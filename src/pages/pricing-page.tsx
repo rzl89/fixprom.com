@@ -87,6 +87,7 @@ export const PricingPage: React.FC = () => {
   const customerName = customName !== null ? customName : profile?.display_name || '';
   const [customerPhone, setCustomerPhone] = useState('');
   const [isProcessingDuitku, setIsProcessingDuitku] = useState(false);
+  const [duitkuError, setDuitkuError] = useState<string | null>(null);
 
   // Return status from Duitku redirect
   const [returnStatus, setReturnStatus] = useState<{
@@ -163,6 +164,7 @@ export const PricingPage: React.FC = () => {
   const handleSelectPlan = (tier: PlanTier) => {
     const order = createOrder(tier, billingCycle, effectivePayment);
     setCurrentOrder(order);
+    setDuitkuError(null);
     if (isDuitkuEnabled) {
       setCheckoutMode('duitku');
     }
@@ -179,11 +181,14 @@ export const PricingPage: React.FC = () => {
   };
 
   const handlePayWithDuitku = async () => {
+    setDuitkuError(null);
     if (!customerEmail || !customerEmail.includes('@')) {
+      const msg = 'Masukkan alamat email yang valid untuk konfirmasi invoice dan aktivasi akun.';
+      setDuitkuError(msg);
       showToast({
         type: 'error',
         title: 'Email Diperlukan',
-        message: 'Masukkan alamat email yang valid untuk konfirmasi invoice dan aktivasi akun.',
+        message: msg,
       });
       return;
     }
@@ -206,13 +211,20 @@ export const PricingPage: React.FC = () => {
         }),
       });
 
-      const data = await res.json();
+      let data: any = {};
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('Gagal mengurai respon dari server Duitku.');
+      }
 
       if (!res.ok || !data.success || !data.paymentUrl) {
+        const errMsg = data.message || 'Terjadi kendala saat menghubungkan ke Duitku. Silakan coba metode manual.';
+        setDuitkuError(errMsg);
         showToast({
           type: 'error',
           title: 'Gagal Membuat Tagihan Duitku',
-          message: data.message || 'Terjadi kendala saat menghubungkan ke Duitku. Silakan coba metode manual.',
+          message: errMsg,
         });
         setIsProcessingDuitku(false);
         return;
@@ -227,10 +239,12 @@ export const PricingPage: React.FC = () => {
       // Redirect to Duitku POP / checkout page
       window.location.href = data.paymentUrl;
     } catch (err: any) {
+      const errMsg = err.message || 'Gagal memanggil endpoint Duitku. Silakan coba lagi atau gunakan opsi manual.';
+      setDuitkuError(errMsg);
       showToast({
         type: 'error',
         title: 'Koneksi Terputus',
-        message: err.message || 'Gagal memanggil endpoint Duitku. Silakan coba lagi atau gunakan opsi manual.',
+        message: errMsg,
       });
       setIsProcessingDuitku(false);
     }
@@ -842,17 +856,30 @@ export const PricingPage: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Inline Error Message */}
+                {duitkuError && (
+                  <div className="flex items-start gap-2.5 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs animate-shake">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold">{t('Kendala Pemrosesan Pembayaran', 'Payment Processing Notice')}</p>
+                      <p className="text-[11px] text-red-300/80 mt-0.5 leading-relaxed">{duitkuError}</p>
+                    </div>
+                  </div>
+                )}
+
                 {/* Action Button */}
                 <div className="pt-2 space-y-2">
                   <Button
                     variant="primary"
                     size="lg"
-                    className="w-full text-black font-bold flex items-center justify-center gap-2"
+                    className="w-full text-black font-bold flex items-center justify-center cursor-pointer"
                     loading={isProcessingDuitku}
                     onClick={handlePayWithDuitku}
                   >
-                    <span>{t('Lanjut ke Pembayaran Duitku', 'Proceed to Duitku Payment')}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span className="flex items-center justify-center gap-2">
+                      <span>{t('Lanjut ke Pembayaran Duitku', 'Proceed to Duitku Payment')}</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </span>
                   </Button>
                   <p className="text-[11px] text-zinc-400 text-center">
                     {t(
