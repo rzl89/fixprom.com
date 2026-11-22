@@ -198,21 +198,6 @@ export const HelpPage: React.FC = () => {
             </div>
           </NavLink>
 
-          <nav className="hidden md:flex items-center gap-6 text-xs text-zinc-400">
-            <NavLink to="/" className="hover:text-zinc-200 transition-colors">
-              {t('Beranda', 'Home')}
-            </NavLink>
-            <NavLink to="/pricing" className="hover:text-zinc-200 transition-colors">
-              {t('Langganan & Paket', 'Pricing')}
-            </NavLink>
-            <a href="#faq" className="hover:text-zinc-200 transition-colors">
-              {t('Pertanyaan FAQ', 'FAQ')}
-            </a>
-            <a href="#contact-form" className="hover:text-zinc-200 transition-colors">
-              {t('Formulir Kontak', 'Contact Form')}
-            </a>
-          </nav>
-
           <div className="flex items-center gap-3">
             <NavLink
               to={user ? '/studio' : '/login'}
