@@ -179,6 +179,11 @@ export const AdminPanelPage: React.FC = () => {
   // ── Duitku Gateway form state ───────────────────────────────────────────────
   const [duitkuForm, setDuitkuForm] = useState<DuitkuConfig>(() => settings.duitkuConfig || DEFAULT_DUITKU_CONFIG);
   const [isSavingDuitku, setIsSavingDuitku] = useState(false);
+  const [isTogglingDuitku, setIsTogglingDuitku] = useState(false);
+  const [showSandboxMerchant, setShowSandboxMerchant] = useState(false);
+  const [showSandboxKey, setShowSandboxKey] = useState(false);
+  const [showProdMerchant, setShowProdMerchant] = useState(false);
+  const [showProdKey, setShowProdKey] = useState(false);
 
   // ── Manual Subscription Activation form state ───────────────────────────────
   const [targetUser, setTargetUser] = useState('');
@@ -376,6 +381,34 @@ export const AdminPanelPage: React.FC = () => {
       setSupportForm(settings.supportConfig);
     }
   }, [settings]);
+
+  // Instant Auto-Save Toggle for Duitku Gateway Checkout Status
+  const handleToggleDuitkuActive = async () => {
+    const nextState = !duitkuForm.isEnabled;
+    const updated = { ...duitkuForm, isEnabled: nextState };
+    setDuitkuForm(updated);
+    setIsTogglingDuitku(true);
+    try {
+      await saveDuitkuConfig(updated);
+      showToast({
+        type: 'success',
+        title: nextState ? 'Duitku Diaktifkan di Checkout' : 'Duitku Dinonaktifkan di Checkout',
+        message: nextState
+          ? 'Metode pembayaran otomatis Duitku kini aktif dan langsung muncul di halaman checkout publik.'
+          : 'Metode Duitku disembunyikan dari halaman checkout publik.',
+      });
+    } catch {
+      showToast({
+        type: 'error',
+        title: 'Gagal Menyimpan Status Duitku',
+        message: 'Terjadi kendala saat menyinkronkan status Duitku ke cloud.',
+      });
+      // Revert state on failure
+      setDuitkuForm({ ...duitkuForm, isEnabled: !nextState });
+    } finally {
+      setIsTogglingDuitku(false);
+    }
+  };
 
   // Save Duitku Config Handler
   const handleSaveDuitku = async () => {
@@ -1731,13 +1764,15 @@ FORMAT:
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setDuitkuForm({ ...duitkuForm, isEnabled: !duitkuForm.isEnabled })}
+                    disabled={isTogglingDuitku}
+                    onClick={handleToggleDuitkuActive}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${duitkuForm.isEnabled
                         ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
                         : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:bg-zinc-700'
-                      }`}
+                      } ${isTogglingDuitku ? 'opacity-60 cursor-wait' : ''}`}
+                    title={duitkuForm.isEnabled ? 'Klik untuk menonaktifkan Duitku di checkout' : 'Klik untuk mengaktifkan Duitku di checkout'}
                   >
-                    <Power className="w-3.5 h-3.5" />
+                    <Power className={`w-3.5 h-3.5 ${isTogglingDuitku ? 'animate-pulse' : ''}`} />
                     <span>{duitkuForm.isEnabled ? 'Aktif di Checkout' : 'Nonaktif di Checkout'}</span>
                   </button>
                 </div>
@@ -1799,6 +1834,7 @@ FORMAT:
                     <Input
                       label="Sandbox Merchant Code"
                       placeholder="Contoh: DXXXX atau D12345"
+                      type={showSandboxMerchant ? 'text' : 'password'}
                       value={duitkuForm.sandboxMerchantCode || duitkuForm.merchantCode || ''}
                       onChange={(e) =>
                         setDuitkuForm({
@@ -1808,11 +1844,21 @@ FORMAT:
                         })
                       }
                       helperText="Diperoleh dari dashboard Sandbox Duitku > Proyek."
+                      rightAction={
+                        <button
+                          type="button"
+                          onClick={() => setShowSandboxMerchant(!showSandboxMerchant)}
+                          className="text-zinc-500 hover:text-zinc-300 transition-colors p-1"
+                          title={showSandboxMerchant ? 'Sembunyikan Merchant Code' : 'Tampilkan Merchant Code'}
+                        >
+                          {showSandboxMerchant ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      }
                     />
                     <Input
                       label="Sandbox API Key"
                       placeholder="Contoh: 732B39FC61796845775D2C4FB05332AF"
-                      type="password"
+                      type={showSandboxKey ? 'text' : 'password'}
                       value={duitkuForm.sandboxApiKey || duitkuForm.apiKey || ''}
                       onChange={(e) =>
                         setDuitkuForm({
@@ -1822,6 +1868,16 @@ FORMAT:
                         })
                       }
                       helperText="API Key rahasia untuk tanda tangan HMAC-SHA256."
+                      rightAction={
+                        <button
+                          type="button"
+                          onClick={() => setShowSandboxKey(!showSandboxKey)}
+                          className="text-zinc-500 hover:text-zinc-300 transition-colors p-1"
+                          title={showSandboxKey ? 'Sembunyikan API Key' : 'Tampilkan API Key'}
+                        >
+                          {showSandboxKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      }
                     />
                   </div>
                 ) : (
@@ -1829,6 +1885,7 @@ FORMAT:
                     <Input
                       label="Production Merchant Code"
                       placeholder="Contoh: DXXXX atau D98765"
+                      type={showProdMerchant ? 'text' : 'password'}
                       value={duitkuForm.prodMerchantCode || duitkuForm.merchantCode || ''}
                       onChange={(e) =>
                         setDuitkuForm({
@@ -1838,11 +1895,21 @@ FORMAT:
                         })
                       }
                       helperText="Diperoleh dari dashboard Production Duitku > Proyek."
+                      rightAction={
+                        <button
+                          type="button"
+                          onClick={() => setShowProdMerchant(!showProdMerchant)}
+                          className="text-zinc-500 hover:text-zinc-300 transition-colors p-1"
+                          title={showProdMerchant ? 'Sembunyikan Merchant Code' : 'Tampilkan Merchant Code'}
+                        >
+                          {showProdMerchant ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      }
                     />
                     <Input
                       label="Production API Key"
                       placeholder="API Key resmi dari dashboard Duitku Production"
-                      type="password"
+                      type={showProdKey ? 'text' : 'password'}
                       value={duitkuForm.prodApiKey || duitkuForm.apiKey || ''}
                       onChange={(e) =>
                         setDuitkuForm({
@@ -1852,6 +1919,16 @@ FORMAT:
                         })
                       }
                       helperText="Kunci rahasia transaksi live."
+                      rightAction={
+                        <button
+                          type="button"
+                          onClick={() => setShowProdKey(!showProdKey)}
+                          className="text-zinc-500 hover:text-zinc-300 transition-colors p-1"
+                          title={showProdKey ? 'Sembunyikan API Key' : 'Tampilkan API Key'}
+                        >
+                          {showProdKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      }
                     />
                   </div>
                 )}

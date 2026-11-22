@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   AlertCircle,
   ArrowRight,
+  Shield,
   ShieldCheck,
   CreditCard,
   MessageCircle,
@@ -69,10 +70,9 @@ export const PricingPage: React.FC = () => {
   const cleanAdminWA = rawAdminWA.replace(/\D/g, '').replace(/^0/, '62');
 
   const duitkuConfig = useAdminStore((s) => s.settings.duitkuConfig);
-  // TEMP: Duitku merchant account is pending verification — lock gateway until approved.
-  // Set DUITKU_PENDING_VERIFICATION to false once merchant verification is complete.
-  const DUITKU_PENDING_VERIFICATION = true;
-  const isDuitkuEnabled = !DUITKU_PENDING_VERIFICATION && duitkuConfig?.isEnabled !== false;
+  // Duitku Gateway: Aktif sesuai toggle konfigurasi di Admin Panel (terhubung realtime)
+  const DUITKU_PENDING_VERIFICATION = false;
+  const isDuitkuEnabled = !DUITKU_PENDING_VERIFICATION && Boolean(duitkuConfig?.isEnabled);
 
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodType>('qris');
@@ -163,6 +163,9 @@ export const PricingPage: React.FC = () => {
   const handleSelectPlan = (tier: PlanTier) => {
     const order = createOrder(tier, billingCycle, effectivePayment);
     setCurrentOrder(order);
+    if (isDuitkuEnabled) {
+      setCheckoutMode('duitku');
+    }
     setIsCheckoutOpen(true);
   };
 
@@ -739,6 +742,22 @@ export const PricingPage: React.FC = () => {
             {/* ═══ TAB 1: DUITKU AUTOMATIC GATEWAY ═══ */}
             {checkoutMode === 'duitku' && isDuitkuEnabled ? (
               <div className="space-y-4">
+                {/* Sandbox Mode Testing Indicator */}
+                {duitkuConfig?.environment === 'sandbox' && (
+                  <div className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300">
+                    <Shield className="w-4 h-4 shrink-0 text-amber-400" />
+                    <div className="text-xs">
+                      <p className="font-semibold">{t('Mode Sandbox (Uji Coba Pembayaran)', 'Sandbox Testing Mode')}</p>
+                      <p className="text-[11px] text-amber-400/80 mt-0.5">
+                        {t(
+                          'Sistem sedang terhubung ke gateway Duitku Sandbox. Anda dapat menguji alur checkout tanpa biaya asli.',
+                          'Connected to Duitku Sandbox. You can test checkout flow safely without real charges.'
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {/* Plan Summary */}
                 <div className="bg-field border border-white/10 rounded-xl p-4 space-y-2.5">
                   <div className="flex justify-between items-center text-xs text-gray-400 pb-2 border-b border-white/5">
