@@ -141,6 +141,8 @@ export default async function handler(req, res) {
           p_plan_tier: planTier,
           p_billing_cycle: billingCycle,
           p_amount: parsedAmount,
+          p_payment_url: null,
+          p_duitku_reference: null,
         }),
       });
     } catch (orderErr) {
