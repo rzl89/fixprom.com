@@ -662,3 +662,40 @@ export interface TopUpPackage {
   popular?: boolean;
   description: string;
 }
+
+// ---------------------------------------------------------------------------
+// Help & Support
+// ---------------------------------------------------------------------------
+
+export interface SupportFaqItem {
+  id: string;
+  question: string;
+  answer: string;
+  category: string;
+  isActive: boolean;
+  order: number;
+}
+
+export interface SupportConfig {
+  email: string;
+  whatsapp: string;
+  phone?: string;
+  hours: string;
+  address: string;
+  helpdeskNote?: string;
+  faqs: SupportFaqItem[];
+}
+
+export interface ContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  category: string;
+  subject: string;
+  message: string;
+  status: 'new' | 'in_progress' | 'resolved' | 'closed';
+  admin_notes?: string;
+  created_at: string;
+  updated_at?: string;
+}

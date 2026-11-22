@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Crown,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSubscriptionStore } from '@/stores/subscription-store';
@@ -335,6 +336,18 @@ export const UserProfileMenu: React.FC = () => {
             >
               <Settings className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
               <span>{t('Pengaturan Model AI', 'AI Model Settings')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                navigate('/help');
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/5 transition-colors text-left"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>{t('Pusat Bantuan & Kontak', 'Help & Support')}</span>
             </button>
           </div>
 

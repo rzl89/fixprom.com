@@ -13,6 +13,7 @@ import { SignupPage } from '@/pages/signup-page';
 import { EmailConfirmPage } from '@/pages/email-confirm-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { PricingPage } from '@/pages/pricing-page';
+import { HelpPage } from '@/pages/help-page';
 
 // Protected studio pages
 import { IdeaStudioPage } from '@/pages/idea-studio-page';
@@ -56,6 +57,12 @@ export function App() {
 
           {/* Public pricing page (viewable without login) */}
           <Route path="/pricing" element={<PricingPage />} />
+
+          {/* Public Help & Contact Page */}
+          <Route path="/help" element={<HelpPage />} />
+          <Route path="/contact" element={<HelpPage />} />
+          <Route path="/kontak" element={<HelpPage />} />
+          <Route path="/bantuan" element={<HelpPage />} />
 
           {/* ── Secret Admin Route (outside AppLayout, no sidebar) ─────── */}
           <Route path={`/${ADMIN_SECRET_PATH}`} element={<AdminPanelPage />} />

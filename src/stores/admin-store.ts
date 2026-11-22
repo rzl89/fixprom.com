@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { supabase } from '@/lib/supabase';
+import type { SupportConfig, SupportFaqItem, ContactMessage } from '@/types';
 
 export interface DynamicPaymentMethod {
   id: string;
@@ -65,6 +66,7 @@ export interface AdminSettings {
   danaHolder: string;
   customPaymentMethods?: DynamicPaymentMethod[];
   duitkuConfig?: DuitkuConfig;
+  supportConfig?: SupportConfig;
 }
 
 interface AdminState {
@@ -103,6 +105,14 @@ interface AdminState {
   // Dynamic Pricing Cloud Sync
   fetchPricingConfig: () => Promise<{ proPriceMonthly: number; proPriceYearly: number }>;
   savePricingConfig: (pricing: { proPriceMonthly: number; proPriceYearly: number }) => Promise<void>;
+
+  // Help & Support Config
+  contactMessages: ContactMessage[];
+  fetchSupportConfig: () => Promise<SupportConfig>;
+  saveSupportConfig: (config: Partial<SupportConfig>) => Promise<void>;
+  fetchContactMessages: (statusFilter?: string) => Promise<ContactMessage[]>;
+  updateContactMessageStatus: (id: string, status: ContactMessage['status'], adminNotes?: string) => Promise<void>;
+  deleteContactMessage: (id: string) => Promise<void>;
 
   // Real-time synchronization
   initRealtimeSync: () => () => void;
@@ -198,6 +208,84 @@ export const DEFAULT_PAYMENT_ACCOUNTS: DynamicPaymentMethod[] = [
   },
 ];
 
+// ─── Default Support FAQs & Helpdesk Config ──────────────────────────────────
+export const DEFAULT_SUPPORT_FAQS: SupportFaqItem[] = [
+  {
+    id: 'faq-1',
+    question: 'Apa itu Fixprom dan bagaimana cara kerjanya?',
+    answer: 'Fixprom adalah platform kurasi ide dan compiler prompt video pendek AI. Anda memilih ide cerita atau formula hook, lalu Fixprom secara otomatis merancang naskah per adegan, kontinuitas karakter, dan paket prompt siap pakai (CODE BLOCK 1 untuk gambar storyboard & CODE BLOCK 2 untuk video multi-shot).',
+    category: 'Umum',
+    isActive: true,
+    order: 1,
+  },
+  {
+    id: 'faq-2',
+    question: 'Bagaimana cara mengubah hasil prompt Fixprom menjadi video utuh?',
+    answer: 'Pertama, salin CODE BLOCK 1 dan tempelkan ke Midjourney atau Flux untuk membuat contact sheet storyboard (2×4 grid). Kedua, masukkan gambar tersebut bersama CODE BLOCK 2 ke generator video AI (Kling, Hailuo, Runway, atau Veo). Ketiga, salin naskah audio via tombol "Salin Voiceover TTS" untuk didubbing di ElevenLabs atau CapCut.',
+    category: 'Prompt Studio',
+    isActive: true,
+    order: 2,
+  },
+  {
+    id: 'faq-3',
+    question: 'Mengapa video yang dihasilkan AI tidak memiliki suara dialog/narasi?',
+    answer: 'Model video AI generasi saat ini (Kling, Runway, Hailuo, Luma) hanya merender gerakan visual dan ambient SFX foley, bukan text-to-speech dialog. Anda cukup klik tombol ungu "Salin Voiceover TTS" di halaman Prompt Desk, lalu tempelkan naskahnya ke ElevenLabs, CapCut TTS, atau TikTok Voice.',
+    category: 'Video AI',
+    isActive: true,
+    order: 3,
+  },
+  {
+    id: 'faq-4',
+    question: 'Berapa lama masa aktif Free Trial dan apa batasannya?',
+    answer: 'Free Trial aktif selama 24 jam penuh sejak pendaftaran pertama, dengan alokasi 20 Kredit AI untuk mencoba 3 kategori unggulan (Time Travel, Stickman, POV) dan ekspor naskah. Setelah 24 jam, Anda dapat upgrade ke Creator Pro untuk akses seluruh 31 kategori.',
+    category: 'Langganan & Kredit',
+    isActive: true,
+    order: 4,
+  },
+  {
+    id: 'faq-5',
+    question: 'Metode pembayaran apa saja yang diterima untuk paket Creator Pro?',
+    answer: 'Kami menerima pembayaran instan via QRIS (semua e-wallet seperti GoPay, OVO, DANA, ShopeePay serta mobile banking seluruh bank), Transfer Bank BCA, Bank Mandiri, dan DANA Bisnis. Aktivasi dikonfirmasi dengan cepat melalui WhatsApp admin.',
+    category: 'Langganan & Kredit',
+    isActive: true,
+    order: 5,
+  },
+  {
+    id: 'faq-6',
+    question: 'Apa itu fitur BYOK (Bring Your Own Key)?',
+    answer: 'BYOK memungkinkan Anda memasukkan API key provider video AI milik Anda sendiri (misal OpenAI Sora, Kling API, atau Runway). Kunci API disimpan terenkripsi dengan AES-GCM langsung di browser perangkat Anda tanpa melewati server pihak ketiga.',
+    category: 'Teknis',
+    isActive: true,
+    order: 6,
+  },
+  {
+    id: 'faq-7',
+    question: 'Apakah sisa kuota Top-Up Booster bisa hangus?',
+    answer: 'Tidak. Kredit tambahan (Top-Up Booster) yang Anda beli tidak memiliki masa kedaluwarsa (lifetime) dan akan terus tersimpan di akun Anda hingga dipakai.',
+    category: 'Langganan & Kredit',
+    isActive: true,
+    order: 7,
+  },
+  {
+    id: 'faq-8',
+    question: 'Bagaimana cara meminta bantuan atau melaporkan kendala teknis?',
+    answer: 'Anda dapat mengirim formulir pesan di halaman Kontak & Bantuan ini, mengirim email langsung ke support@fixprom.com, atau menghubungi customer service via WhatsApp resmi Fixprom (+62 852-1797-5733). Tim kami membalas setiap pesan dalam waktu kurang dari 24 jam.',
+    category: 'Umum',
+    isActive: true,
+    order: 8,
+  },
+];
+
+export const DEFAULT_SUPPORT_CONFIG: SupportConfig = {
+  email: 'support@fixprom.com',
+  whatsapp: '6285217975733',
+  phone: '+62 852-1797-5733',
+  hours: 'Senin – Minggu: 08:00 – 22:00 WIB',
+  address: 'Jakarta, Indonesia',
+  helpdeskNote: 'Layanan pelanggan dan tim teknis Fixprom siap membantu kebutuhan produksi video pendek Anda.',
+  faqs: DEFAULT_SUPPORT_FAQS,
+};
+
 // ─── Default Settings ────────────────────────────────────────────────────────
 export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   defaultModel: 'gpt-6.1-terra',
@@ -223,6 +311,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   danaHolder: (import.meta.env.VITE_PAYMENT_DANA_HOLDER as string) || 'RIZAL - TEMPORAFORGE',
   customPaymentMethods: DEFAULT_PAYMENT_ACCOUNTS,
   duitkuConfig: DEFAULT_DUITKU_CONFIG,
+  supportConfig: DEFAULT_SUPPORT_CONFIG,
 };
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
@@ -241,6 +330,14 @@ function loadSettings(): AdminSettings {
       duitkuConfig: {
         ...DEFAULT_DUITKU_CONFIG,
         ...(parsed.duitkuConfig || {}),
+      },
+      supportConfig: {
+        ...DEFAULT_SUPPORT_CONFIG,
+        ...(parsed.supportConfig || {}),
+        faqs:
+          parsed.supportConfig?.faqs && Array.isArray(parsed.supportConfig.faqs) && parsed.supportConfig.faqs.length > 0
+            ? parsed.supportConfig.faqs
+            : DEFAULT_SUPPORT_CONFIG.faqs,
       },
     };
   } catch {
@@ -650,12 +747,126 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     notifyAdminSync('pricing_config');
   },
 
+  // ─── Help & Support Config ───────────────────────────────────────────────────
+  contactMessages: [],
+
+  fetchSupportConfig: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'support_config')
+        .maybeSingle();
+
+      if (!error && data?.value) {
+        const val = data.value as SupportConfig;
+        const merged: SupportConfig = {
+          ...DEFAULT_SUPPORT_CONFIG,
+          ...val,
+          faqs: Array.isArray(val.faqs) && val.faqs.length > 0 ? val.faqs : DEFAULT_SUPPORT_CONFIG.faqs,
+        };
+        get().updateSettings({ supportConfig: merged });
+        return merged;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch support_config from Supabase', e);
+    }
+    return get().settings.supportConfig || DEFAULT_SUPPORT_CONFIG;
+  },
+
+  saveSupportConfig: async (config) => {
+    const current = get().settings.supportConfig || DEFAULT_SUPPORT_CONFIG;
+    const updated: SupportConfig = {
+      ...current,
+      ...config,
+      faqs: config.faqs || current.faqs,
+    };
+    get().updateSettings({ supportConfig: updated });
+
+    try {
+      await supabase.from('system_settings').upsert({
+        key: 'support_config',
+        value: updated,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.warn('Failed to persist support_config to Supabase', e);
+    }
+
+    notifyAdminSync('support_config');
+  },
+
+  fetchContactMessages: async (statusFilter?: string) => {
+    try {
+      let query = supabase
+        .from('contact_messages')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (statusFilter && statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+
+      const { data, error } = await query;
+      if (!error && data) {
+        set({ contactMessages: data as ContactMessage[] });
+        return data as ContactMessage[];
+      }
+    } catch (e) {
+      console.warn('Failed to fetch contact messages', e);
+    }
+    return get().contactMessages;
+  },
+
+  updateContactMessageStatus: async (id, status, adminNotes) => {
+    try {
+      const updatePayload: Record<string, any> = {
+        status,
+        updated_at: new Date().toISOString(),
+      };
+      if (adminNotes !== undefined) {
+        updatePayload.admin_notes = adminNotes;
+      }
+      await supabase
+        .from('contact_messages')
+        .update(updatePayload)
+        .eq('id', id);
+
+      set((state) => ({
+        contactMessages: state.contactMessages.map((m) =>
+          m.id === id ? { ...m, status, admin_notes: adminNotes !== undefined ? adminNotes : m.admin_notes } : m
+        ),
+      }));
+      notifyAdminSync('contact_messages');
+    } catch (e) {
+      console.warn('Failed to update contact message status', e);
+    }
+  },
+
+  deleteContactMessage: async (id) => {
+    try {
+      await supabase
+        .from('contact_messages')
+        .delete()
+        .eq('id', id);
+
+      set((state) => ({
+        contactMessages: state.contactMessages.filter((m) => m.id !== id),
+      }));
+      notifyAdminSync('contact_messages');
+    } catch (e) {
+      console.warn('Failed to delete contact message', e);
+    }
+  },
+
   initRealtimeSync: () => {
     // 1. Initial fetch from remote Supabase
     void get().fetchPaymentMethods();
     void get().fetchDuitkuConfig();
     void get().fetchSystemPrompt();
     void get().fetchPricingConfig();
+    void get().fetchSupportConfig();
+    void get().fetchContactMessages();
 
     // 2. Multi-tab BroadcastChannel listener
     const bc = getBroadcastChannel();
@@ -670,11 +881,17 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchSystemPrompt();
         } else if (data.key === 'pricing_config') {
           void get().fetchPricingConfig();
+        } else if (data.key === 'support_config') {
+          void get().fetchSupportConfig();
+        } else if (data.key === 'contact_messages') {
+          void get().fetchContactMessages();
         } else {
           void get().fetchPaymentMethods();
           void get().fetchDuitkuConfig();
           void get().fetchSystemPrompt();
           void get().fetchPricingConfig();
+          void get().fetchSupportConfig();
+          void get().fetchContactMessages();
         }
       }
     };
@@ -682,7 +899,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       bc.addEventListener('message', handleBroadcast);
     }
 
-    // 3. Supabase Realtime postgres_changes subscription
+    // 3. Supabase Realtime postgres_changes subscription (system_settings)
     const channel = supabase
       .channel('system_settings_realtime')
       .on(
@@ -724,12 +941,35 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             } else {
               void get().fetchPricingConfig();
             }
+          } else if (rec?.key === 'support_config') {
+            if (rec.value) {
+              get().updateSettings({ supportConfig: rec.value });
+            } else {
+              void get().fetchSupportConfig();
+            }
           } else {
             void get().fetchPaymentMethods();
             void get().fetchDuitkuConfig();
             void get().fetchSystemPrompt();
             void get().fetchPricingConfig();
+            void get().fetchSupportConfig();
           }
+        }
+      )
+      .subscribe();
+
+    // 4. Supabase Realtime postgres_changes subscription (contact_messages)
+    const contactChannel = supabase
+      .channel('contact_messages_realtime')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'contact_messages',
+        },
+        () => {
+          void get().fetchContactMessages();
         }
       )
       .subscribe();
@@ -739,6 +979,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         bc.removeEventListener('message', handleBroadcast);
       }
       void supabase.removeChannel(channel);
+      void supabase.removeChannel(contactChannel);
     };
   },
 }));

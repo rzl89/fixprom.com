@@ -4,6 +4,8 @@ import {
   DEFAULT_ADMIN_SETTINGS,
   DEFAULT_PAYMENT_ACCOUNTS,
   DEFAULT_DUITKU_CONFIG,
+  DEFAULT_SUPPORT_CONFIG,
+  DEFAULT_SUPPORT_FAQS,
   type DynamicPaymentMethod,
   type DuitkuConfig,
 } from '@/stores/admin-store';
@@ -12,7 +14,7 @@ import { useSubscriptionStore, type ManualActivationRecord } from '@/stores/subs
 import { useByokStore } from '@/stores/byok-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { supabase } from '@/lib/supabase';
-import type { PlanTier } from '@/types';
+import type { PlanTier, SupportConfig, SupportFaqItem, ContactMessage } from '@/types';
 import {
   BentoTile,
   Button,
@@ -52,6 +54,11 @@ import {
   Copy,
   Power,
   Wallet,
+  Headphones,
+  Mail,
+  HelpCircle,
+  ExternalLink,
+  MessageCircle,
 } from 'lucide-react';
 
 const PIN_SALT = 'temporaforge_salt_v1';
@@ -94,6 +101,12 @@ export const AdminPanelPage: React.FC = () => {
     saveDuitkuConfig,
     saveSystemPrompt,
     savePricingConfig,
+    fetchSupportConfig,
+    saveSupportConfig,
+    contactMessages,
+    fetchContactMessages,
+    updateContactMessageStatus,
+    deleteContactMessage,
   } = useAdminStore();
 
   const { projects } = useProjectStore();
@@ -114,7 +127,31 @@ export const AdminPanelPage: React.FC = () => {
   const [showPin, setShowPin] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'llm' | 'subscriptions' | 'payment' | 'byok' | 'system'>('llm');
+  const [activeTab, setActiveTab] = useState<'llm' | 'subscriptions' | 'payment' | 'support' | 'byok' | 'system'>('llm');
+
+  // ── Support & Help State ────────────────────────────────────────────────────
+  const [supportSubTab, setSupportSubTab] = useState<'channels' | 'faqs' | 'inbox'>('channels');
+  const [supportForm, setSupportForm] = useState<SupportConfig>(() => settings.supportConfig || DEFAULT_SUPPORT_CONFIG);
+  const [isSavingSupport, setIsSavingSupport] = useState(false);
+
+  // FAQ Modal & Form
+  const [faqModalOpen, setFaqModalOpen] = useState(false);
+  const [editingFaqId, setEditingFaqId] = useState<string | null>(null);
+  const [faqForm, setFaqForm] = useState<SupportFaqItem>({
+    id: '',
+    question: '',
+    answer: '',
+    category: 'Umum',
+    isActive: true,
+    order: 1,
+  });
+
+  // Inbox & Tickets State
+  const [inboxStatusFilter, setInboxStatusFilter] = useState<string>('all');
+  const [selectedMessage, setSelectedMessage] = useState<ContactMessage | null>(null);
+  const [messageModalOpen, setMessageModalOpen] = useState(false);
+  const [adminNotesInput, setAdminNotesInput] = useState('');
+  const [isUpdatingMessage, setIsUpdatingMessage] = useState(false);
 
   // ── Dynamic Payment Methods Modal state ──────────────────────────────────────
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -321,14 +358,21 @@ export const AdminPanelPage: React.FC = () => {
       void fetchDuitkuConfig().then((cfg) => {
         if (cfg) setDuitkuForm(cfg);
       });
+      void fetchSupportConfig().then((cfg) => {
+        if (cfg) setSupportForm(cfg);
+      });
+      void fetchContactMessages();
     }
-  }, [isAuthenticated, fetchPaymentMethods, fetchDuitkuConfig]);
+  }, [isAuthenticated, fetchPaymentMethods, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
 
   // Keep localSettings in sync with store
   useEffect(() => {
     setLocalSettings(settings);
     if (settings.duitkuConfig) {
       setDuitkuForm(settings.duitkuConfig);
+    }
+    if (settings.supportConfig) {
+      setSupportForm(settings.supportConfig);
     }
   }, [settings]);
 
@@ -350,6 +394,131 @@ export const AdminPanelPage: React.FC = () => {
       });
     } finally {
       setIsSavingDuitku(false);
+    }
+  };
+
+  // ── Support & FAQ Handlers ──────────────────────────────────────────────────
+  const handleSaveSupport = async () => {
+    setIsSavingSupport(true);
+    try {
+      await saveSupportConfig(supportForm);
+      showToast({
+        type: 'success',
+        title: 'Konfigurasi Bantuan Disimpan',
+        message: 'Info kontak dan saluran dukungan berhasil diperbarui.',
+      });
+    } catch {
+      showToast({ type: 'error', title: 'Gagal Menyimpan', message: 'Terjadi kesalahan saat menyimpan ke cloud.' });
+    } finally {
+      setIsSavingSupport(false);
+    }
+  };
+
+  const handleOpenAddFaq = () => {
+    setEditingFaqId(null);
+    setFaqForm({
+      id: `faq-${Date.now()}`,
+      question: '',
+      answer: '',
+      category: 'Umum',
+      isActive: true,
+      order: (supportForm.faqs?.length || 0) + 1,
+    });
+    setFaqModalOpen(true);
+  };
+
+  const handleOpenEditFaq = (faq: SupportFaqItem) => {
+    setEditingFaqId(faq.id);
+    setFaqForm({ ...faq });
+    setFaqModalOpen(true);
+  };
+
+  const handleSaveFaq = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!faqForm.question.trim() || !faqForm.answer.trim()) {
+      showToast({ type: 'warning', title: 'Data Belum Lengkap', message: 'Pertanyaan dan jawaban wajib diisi.' });
+      return;
+    }
+
+    const currentFaqs = supportForm.faqs || [];
+    let updatedFaqs: SupportFaqItem[];
+
+    if (editingFaqId) {
+      updatedFaqs = currentFaqs.map((f) => (f.id === editingFaqId ? { ...faqForm } : f));
+    } else {
+      updatedFaqs = [...currentFaqs, { ...faqForm, id: `faq-${Date.now()}` }];
+    }
+
+    const nextConfig = { ...supportForm, faqs: updatedFaqs };
+    setSupportForm(nextConfig);
+    setFaqModalOpen(false);
+    await saveSupportConfig(nextConfig);
+    showToast({
+      type: 'success',
+      title: editingFaqId ? 'FAQ Diperbarui' : 'FAQ Baru Ditambahkan',
+      message: 'Perubahan langsung tampil di halaman Pusat Bantuan publik.',
+    });
+  };
+
+  const handleDeleteFaq = async (id: string, question: string) => {
+    if (window.confirm(`Hapus pertanyaan "${question}" dari FAQ?`)) {
+      const nextFaqs = (supportForm.faqs || []).filter((f) => f.id !== id);
+      const nextConfig = { ...supportForm, faqs: nextFaqs };
+      setSupportForm(nextConfig);
+      await saveSupportConfig(nextConfig);
+      showToast({ type: 'info', title: 'FAQ Dihapus', message: 'Pertanyaan telah dihapus dari daftar.' });
+    }
+  };
+
+  const handleToggleFaq = async (id: string, currentActive: boolean) => {
+    const nextFaqs = (supportForm.faqs || []).map((f) => (f.id === id ? { ...f, isActive: !currentActive } : f));
+    const nextConfig = { ...supportForm, faqs: nextFaqs };
+    setSupportForm(nextConfig);
+    await saveSupportConfig(nextConfig);
+    showToast({
+      type: 'success',
+      title: currentActive ? 'FAQ Dinonaktifkan' : 'FAQ Diaktifkan',
+      message: 'Status tayang FAQ berhasil diperbarui.',
+    });
+  };
+
+  const handleResetFaqs = async () => {
+    if (window.confirm('Reset seluruh daftar FAQ ke daftar bawaan standar Fixprom?')) {
+      const nextConfig = { ...supportForm, faqs: DEFAULT_SUPPORT_FAQS };
+      setSupportForm(nextConfig);
+      await saveSupportConfig(nextConfig);
+      showToast({ type: 'success', title: 'FAQ Direset', message: 'Daftar FAQ dikembalikan ke standar awal.' });
+    }
+  };
+
+  // ── Inbox / Contact Tickets Handlers ─────────────────────────────────────────
+  const handleOpenMessageModal = (msg: ContactMessage) => {
+    setSelectedMessage(msg);
+    setAdminNotesInput(msg.admin_notes || '');
+    setMessageModalOpen(true);
+  };
+
+  const handleUpdateMessageStatus = async (id: string, status: ContactMessage['status']) => {
+    setIsUpdatingMessage(true);
+    await updateContactMessageStatus(id, status, adminNotesInput);
+    if (selectedMessage && selectedMessage.id === id) {
+      setSelectedMessage({ ...selectedMessage, status, admin_notes: adminNotesInput });
+    }
+    setIsUpdatingMessage(false);
+    showToast({
+      type: 'success',
+      title: 'Status Pesan Diperbarui',
+      message: `Pesan kini berstatus: ${status.toUpperCase()}`,
+    });
+  };
+
+  const handleDeleteMessage = async (id: string, name: string) => {
+    if (window.confirm(`Hapus pesan dari "${name}"? Tindakan ini tidak dapat dibatalkan.`)) {
+      await deleteContactMessage(id);
+      if (selectedMessage?.id === id) {
+        setMessageModalOpen(false);
+      }
+      showToast({ type: 'info', title: 'Pesan Dihapus', message: 'Pesan telah dihapus dari inbox.' });
     }
   };
 
@@ -757,10 +926,18 @@ export const AdminPanelPage: React.FC = () => {
   // ═══════════════════════════════════════════════════════════════════════════
   // ADMIN PANEL (authenticated)
   // ═══════════════════════════════════════════════════════════════════════════
+  const unreadTicketsCount = (contactMessages || []).filter((m) => m.status === 'new').length;
+
   const tabs = [
     { id: 'llm' as const, label: 'AI & Model LLM', icon: <Bot className="w-3.5 h-3.5" /> },
     { id: 'subscriptions' as const, label: 'Kelola Langganan', icon: <Users className="w-3.5 h-3.5" /> },
     { id: 'payment' as const, label: 'Pembayaran', icon: <CreditCard className="w-3.5 h-3.5" /> },
+    {
+      id: 'support' as const,
+      label: 'Kontak & Bantuan',
+      icon: <Headphones className="w-3.5 h-3.5" />,
+      badge: unreadTicketsCount > 0 ? `${unreadTicketsCount} Baru` : undefined,
+    },
     { id: 'byok' as const, label: 'BYOK Security', icon: <KeyRound className="w-3.5 h-3.5" /> },
     { id: 'system' as const, label: 'Sistem', icon: <Layers className="w-3.5 h-3.5" /> },
   ] as const;
@@ -811,7 +988,12 @@ export const AdminPanelPage: React.FC = () => {
                 }`}
             >
               {tab.icon}
-              {tab.label}
+              <span>{tab.label}</span>
+              {'badge' in tab && tab.badge && (
+                <span className="bg-amber-500 text-black text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
+                  {tab.badge}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -2055,6 +2237,565 @@ FORMAT:
                 </div>
               </form>
             </Modal>
+          </div>
+        )}
+
+        {/* ══ TAB: Support & Help Center ═══════════════════════════════════ */}
+        {activeTab === 'support' && (
+          <div className="space-y-6">
+            {/* Sub-tab Navigation */}
+            <div className="flex items-center justify-between pb-2 border-b border-white/5 flex-wrap gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setSupportSubTab('channels')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                    supportSubTab === 'channels'
+                      ? 'bg-amber-500 text-black shadow-md'
+                      : 'bg-[#15151e] text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Headphones className="w-3.5 h-3.5" />
+                  <span>Info Kontak & Saluran Bantuan</span>
+                </button>
+                <button
+                  onClick={() => setSupportSubTab('faqs')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                    supportSubTab === 'faqs'
+                      ? 'bg-amber-500 text-black shadow-md'
+                      : 'bg-[#15151e] text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>Kelola FAQ (Pusat Bantuan)</span>
+                  <span className="bg-black/40 text-[10px] px-1.5 py-0.2 rounded-full text-zinc-300">
+                    {supportForm.faqs?.length || 0}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setSupportSubTab('inbox')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                    supportSubTab === 'inbox'
+                      ? 'bg-amber-500 text-black shadow-md'
+                      : 'bg-[#15151e] text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Inbox Pesan Masuk (Tiket Bantuan)</span>
+                  {unreadTicketsCount > 0 ? (
+                    <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full animate-pulse">
+                      {unreadTicketsCount}
+                    </span>
+                  ) : (
+                    <span className="bg-black/40 text-[10px] px-1.5 py-0.2 rounded-full text-zinc-400">
+                      {contactMessages.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              <a
+                href="#/help"
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1"
+              >
+                <span>Lihat Tampilan Publik (/help)</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+
+            {/* Sub-tab 1: Channels */}
+            {supportSubTab === 'channels' && (
+              <div className="space-y-6">
+                <BentoTile className="p-6 space-y-6 bg-[#111115] border-white/10">
+                  <div className="flex items-center justify-between pb-3 border-b border-white/5">
+                    <div>
+                      <h3 className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                        <Headphones className="w-4 h-4 text-amber-400" />
+                        Pengaturan Saluran Kontak & Dukungan Pengguna
+                      </h3>
+                      <p className="text-xs text-zinc-400 mt-1">
+                        Informasi ini ditampilkan di halaman Pusat Bantuan publik (/help) dan formulir kontak.
+                      </p>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={isSavingSupport}
+                      icon={<CheckCircle2 className="w-3.5 h-3.5 text-black" />}
+                      onClick={handleSaveSupport}
+                    >
+                      Simpan Perubahan
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input
+                      label="Alamat Email Dukungan Resmi *"
+                      placeholder="support@fixprom.com"
+                      value={supportForm.email || ''}
+                      onChange={(e) => setSupportForm({ ...supportForm, email: e.target.value })}
+                      helperText="Email utama untuk kontak dan penerimaan tiket."
+                    />
+                    <Input
+                      label="Nomor WhatsApp Dukungan (Format: 628xxxx) *"
+                      placeholder="6285217975733"
+                      value={supportForm.whatsapp || ''}
+                      onChange={(e) => setSupportForm({ ...supportForm, whatsapp: e.target.value })}
+                      helperText="Digunakan untuk tombol langsung chat WhatsApp pengguna."
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input
+                      label="Nomor Telepon Hotline (Opsional)"
+                      placeholder="+62 852-1797-5733"
+                      value={supportForm.phone || ''}
+                      onChange={(e) => setSupportForm({ ...supportForm, phone: e.target.value })}
+                    />
+                    <Input
+                      label="Jam Operasional Layanan"
+                      placeholder="Senin – Minggu: 08:00 – 22:00 WIB"
+                      value={supportForm.hours || ''}
+                      onChange={(e) => setSupportForm({ ...supportForm, hours: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input
+                      label="Alamat / Domisili Kantor"
+                      placeholder="Jakarta, Indonesia"
+                      value={supportForm.address || ''}
+                      onChange={(e) => setSupportForm({ ...supportForm, address: e.target.value })}
+                    />
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                        Catatan Helpdesk / Pernyataan Layanan
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={supportForm.helpdeskNote || ''}
+                        onChange={(e) => setSupportForm({ ...supportForm, helpdeskNote: e.target.value })}
+                        placeholder="Contoh: Tim Fixprom membalas setiap pesan dalam kurun waktu kurang dari 24 jam."
+                        className="w-full bg-[#181822] border border-white/10 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-amber-500 transition-colors"
+                      />
+                    </div>
+                  </div>
+                </BentoTile>
+              </div>
+            )}
+
+            {/* Sub-tab 2: FAQs */}
+            {supportSubTab === 'faqs' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-white/5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-zinc-200">Daftar Pertanyaan Umum (FAQ)</h3>
+                    <p className="text-xs text-zinc-400">
+                      FAQ ini tampil interaktif di halaman /help dengan fitur pencarian dan accordion.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleResetFaqs}
+                      className="text-xs text-zinc-400"
+                    >
+                      Reset Bawaan
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={<Plus className="w-3.5 h-3.5 text-black" />}
+                      onClick={handleOpenAddFaq}
+                    >
+                      Tambah FAQ
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {(supportForm.faqs || []).map((faq, idx) => (
+                    <div
+                      key={faq.id}
+                      className="p-4 rounded-xl bg-[#111116] border border-white/5 hover:border-white/15 transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                    >
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs text-amber-400 font-bold">#{idx + 1}</span>
+                          <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono">
+                            {faq.category}
+                          </span>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                              faq.isActive
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                : 'bg-red-500/10 text-red-400 border border-red-500/20'
+                            }`}
+                          >
+                            {faq.isActive ? 'Tayang' : 'Disembunyikan'}
+                          </span>
+                        </div>
+                        <h4 className="text-sm font-semibold text-white">{faq.question}</h4>
+                        <p className="text-xs text-zinc-400 line-clamp-2">{faq.answer}</p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => handleToggleFaq(faq.id, faq.isActive)}
+                          className="px-2.5 py-1 text-xs rounded-lg border border-white/10 hover:bg-white/5 text-zinc-300 transition-colors"
+                        >
+                          {faq.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<Edit3 className="w-3.5 h-3.5" />}
+                          onClick={() => handleOpenEditFaq(faq)}
+                        >
+                          Edit
+                        </Button>
+                        <button
+                          onClick={() => handleDeleteFaq(faq.id, faq.question)}
+                          className="p-1.5 rounded-lg border border-white/10 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 transition-colors"
+                          title="Hapus FAQ"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Sub-tab 3: Inbox Pesan Masuk */}
+            {supportSubTab === 'inbox' && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-white/5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-zinc-200">Inbox Pesan & Tiket Masuk</h3>
+                    <p className="text-xs text-zinc-400">
+                      Pesan yang dikirimkan oleh pengunjung melalui formulir kontak web.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<RefreshCw className="w-3.5 h-3.5" />}
+                      onClick={() => fetchContactMessages(inboxStatusFilter)}
+                    >
+                      Segarkan
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Filter Status Pills */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    { id: 'all', label: 'Semua Pesan' },
+                    { id: 'new', label: 'Baru' },
+                    { id: 'in_progress', label: 'Sedang Diproses' },
+                    { id: 'resolved', label: 'Selesai' },
+                    { id: 'closed', label: 'Ditutup' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => {
+                        setInboxStatusFilter(f.id);
+                        void fetchContactMessages(f.id);
+                      }}
+                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                        inboxStatusFilter === f.id
+                          ? 'bg-amber-500 text-black font-semibold'
+                          : 'bg-[#15151e] text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Messages List */}
+                <div className="space-y-3">
+                  {contactMessages.length === 0 ? (
+                    <div className="p-8 text-center bg-[#111116] rounded-2xl border border-white/5 space-y-2">
+                      <Mail className="w-8 h-8 text-zinc-500 mx-auto" />
+                      <h4 className="text-sm font-semibold text-zinc-300">Tidak ada pesan masuk</h4>
+                      <p className="text-xs text-zinc-500">
+                        {inboxStatusFilter !== 'all'
+                          ? `Tidak ada pesan dengan filter "${inboxStatusFilter}".`
+                          : 'Belum ada pesan yang dikirimkan lewat formulir kontak web.'}
+                      </p>
+                    </div>
+                  ) : (
+                    contactMessages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={`p-4 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
+                          msg.status === 'new'
+                            ? 'bg-[#141420] border-amber-500/40 shadow-sm'
+                            : 'bg-[#101016] border-white/5'
+                        }`}
+                      >
+                        <div className="space-y-1.5 flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                                msg.status === 'new'
+                                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                  : msg.status === 'in_progress'
+                                  ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                                  : msg.status === 'resolved'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                  : 'bg-zinc-800 text-zinc-400'
+                              }`}
+                            >
+                              {msg.status === 'new'
+                                ? 'Baru'
+                                : msg.status === 'in_progress'
+                                ? 'Diproses'
+                                : msg.status === 'resolved'
+                                ? 'Selesai'
+                                : 'Ditutup'}
+                            </span>
+                            <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono">
+                              {msg.category}
+                            </span>
+                            <span className="text-[11px] text-zinc-500">
+                              {new Date(msg.created_at).toLocaleString('id-ID')}
+                            </span>
+                          </div>
+
+                          <h4 className="text-sm font-bold text-white truncate">{msg.subject}</h4>
+                          <p className="text-xs text-zinc-400 line-clamp-2">{msg.message}</p>
+
+                          <div className="flex items-center gap-4 text-xs text-zinc-400 pt-1">
+                            <span>Pengirim: <strong className="text-zinc-200">{msg.name}</strong></span>
+                            <span>Email: <strong className="text-amber-300 font-mono">{msg.email}</strong></span>
+                            {msg.phone && (
+                              <span>WA: <strong className="text-emerald-300 font-mono">{msg.phone}</strong></span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => handleOpenMessageModal(msg)}
+                          >
+                            Lihat & Balas
+                          </Button>
+                          <button
+                            onClick={() => handleDeleteMessage(msg.id, msg.name)}
+                            className="p-1.5 rounded-lg border border-white/10 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 transition-colors"
+                            title="Hapus Pesan"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Modal Tambah / Edit FAQ */}
+            <Modal
+              isOpen={faqModalOpen}
+              onClose={() => setFaqModalOpen(false)}
+              title={editingFaqId ? 'Edit Pertanyaan FAQ' : 'Tambah Pertanyaan FAQ Baru'}
+              subtitle="Pertanyaan ini akan langsung muncul di halaman /help publik"
+              maxWidth="lg"
+            >
+              <form onSubmit={handleSaveFaq} className="space-y-4 pt-2">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Kategori FAQ *
+                  </label>
+                  <select
+                    value={faqForm.category}
+                    onChange={(e) => setFaqForm({ ...faqForm, category: e.target.value })}
+                    className="w-full bg-[#181824] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="Umum">Umum & Cara Kerja</option>
+                    <option value="Prompt Studio">Prompt Studio & Storyboard</option>
+                    <option value="Video AI">Generator Video AI & Audio</option>
+                    <option value="Langganan & Kredit">Langganan, Pembayaran & Kredit</option>
+                    <option value="Teknis">BYOK & Teknis</option>
+                  </select>
+                </div>
+
+                <Input
+                  label="Pertanyaan *"
+                  placeholder="Contoh: Mengapa video AI saya tidak ada suara narasi?"
+                  value={faqForm.question}
+                  onChange={(e) => setFaqForm({ ...faqForm, question: e.target.value })}
+                  required
+                />
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Jawaban Lengkap *
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={faqForm.answer}
+                    onChange={(e) => setFaqForm({ ...faqForm, answer: e.target.value })}
+                    placeholder="Tuliskan penjelasan yang jelas, solutif, dan mudah dipahami pengguna..."
+                    className="w-full bg-[#181824] border border-white/10 rounded-xl p-3 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500"
+                    required
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="checkbox"
+                    id="faqActive"
+                    checked={faqForm.isActive}
+                    onChange={(e) => setFaqForm({ ...faqForm, isActive: e.target.checked })}
+                    className="rounded border-white/20 bg-black/40 text-amber-500 focus:ring-0"
+                  />
+                  <label htmlFor="faqActive" className="text-xs text-zinc-300 cursor-pointer">
+                    Tampilkan di Halaman Pusat Bantuan (Status Aktif)
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFaqModalOpen(false)}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    icon={<CheckCircle2 className="w-3.5 h-3.5 text-black" />}
+                  >
+                    {editingFaqId ? 'Simpan Perubahan' : 'Tambahkan FAQ'}
+                  </Button>
+                </div>
+              </form>
+            </Modal>
+
+            {/* Modal Detail Pesan & Balas Tiket */}
+            {selectedMessage && (
+              <Modal
+                isOpen={messageModalOpen}
+                onClose={() => setMessageModalOpen(false)}
+                title={`Tiket Pesan: ${selectedMessage.subject}`}
+                subtitle={`Pengirim: ${selectedMessage.name} (${selectedMessage.email})`}
+                maxWidth="lg"
+              >
+                <div className="space-y-4 pt-2 text-xs">
+                  <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-zinc-400">Kategori:</span>
+                      <span className="font-semibold text-amber-300 font-mono">{selectedMessage.category}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-400">Waktu Masuk:</span>
+                      <span className="text-zinc-300 font-mono">
+                        {new Date(selectedMessage.created_at).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                    {selectedMessage.phone && (
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">No. WhatsApp / HP:</span>
+                        <span className="text-emerald-400 font-mono font-semibold">+{selectedMessage.phone}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-zinc-400 font-semibold mb-1">Isi Pesan:</label>
+                    <div className="p-3.5 rounded-xl bg-[#14141c] border border-white/10 text-white leading-relaxed whitespace-pre-line text-xs">
+                      {selectedMessage.message}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-zinc-400 font-semibold mb-1">Catatan Internal Admin:</label>
+                    <textarea
+                      rows={2}
+                      value={adminNotesInput}
+                      onChange={(e) => setAdminNotesInput(e.target.value)}
+                      placeholder="Tuliskan catatan proses penanganan pesan ini..."
+                      className="w-full bg-[#181822] border border-white/10 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="pt-2 border-t border-white/10 space-y-2">
+                    <span className="font-semibold text-zinc-300 block">Tindakan Respon Cepat:</span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {selectedMessage.phone && (
+                        <a
+                          href={`https://wa.me/${selectedMessage.phone.replace(/\D/g, '').replace(/^0/, '62')}?text=${encodeURIComponent(
+                            `Halo Kak ${selectedMessage.name}, terima kasih telah menghubungi Fixprom Support mengenai: "${selectedMessage.subject}". `
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5 transition-colors"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Balas via WhatsApp</span>
+                        </a>
+                      )}
+                      <a
+                        href={`mailto:${selectedMessage.email}?subject=Re:%20${encodeURIComponent(selectedMessage.subject)}`}
+                        className="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5 transition-colors"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>Balas via Email</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/10">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-zinc-400">Ubah Status:</span>
+                      <select
+                        value={selectedMessage.status}
+                        onChange={(e) => handleUpdateMessageStatus(selectedMessage.id, e.target.value as any)}
+                        disabled={isUpdatingMessage}
+                        className="bg-zinc-800 border border-white/10 rounded-lg px-2 py-1 text-xs text-white focus:outline-none"
+                      >
+                        <option value="new">Baru</option>
+                        <option value="in_progress">Sedang Diproses</option>
+                        <option value="resolved">Selesai</option>
+                        <option value="closed">Ditutup</option>
+                      </select>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setMessageModalOpen(false)}
+                      >
+                        Tutup
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        loading={isUpdatingMessage}
+                        onClick={() => handleUpdateMessageStatus(selectedMessage.id, selectedMessage.status)}
+                      >
+                        Simpan Catatan
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </Modal>
+            )}
           </div>
         )}
 

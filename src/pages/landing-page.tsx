@@ -147,6 +147,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             >
               {t('Harga', 'Pricing')}
             </button>
+            <NavLink
+              to="/help"
+              className="hover:text-zinc-200 transition-colors cursor-pointer"
+            >
+              {t('Bantuan & Kontak', 'Help & Contact')}
+            </NavLink>
           </nav>
 
           <div className="flex items-center gap-3">
@@ -258,6 +264,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             >
               {t('Harga', 'Pricing')}
             </button>
+            <NavLink
+              to="/help"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block w-full text-left px-3 py-2 rounded-lg text-xs text-zinc-300 hover:bg-white/5 transition-colors"
+            >
+              {t('Bantuan & Kontak', 'Help & Contact')}
+            </NavLink>
             {!user && (
               <NavLink
                 to="/login"
@@ -827,6 +840,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </NavLink>
             <NavLink to={user ? '/byok' : '/login'} className="hover:text-zinc-300 transition-colors">
               {t('Konektor BYOK', 'BYOK Connect')}
+            </NavLink>
+            <NavLink to="/help" className="hover:text-zinc-300 transition-colors">
+              {t('Bantuan & Kontak', 'Help & Support')}
             </NavLink>
           </div>
 

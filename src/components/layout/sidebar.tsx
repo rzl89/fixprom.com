@@ -14,6 +14,7 @@ import {
   Zap,
   LogOut,
   UserCircle2,
+  HelpCircle,
 } from 'lucide-react';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -81,6 +82,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
       to: '/settings',
       label: t('Pengaturan Model AI', 'AI Model Settings'),
       icon: <Settings className="w-4 h-4" />,
+    },
+    {
+      to: '/help',
+      label: t('Bantuan & Kontak', 'Help & Contact'),
+      icon: <HelpCircle className="w-4 h-4" />,
     },
   ];
 
