@@ -990,6 +990,17 @@ export const AdminPanelPage: React.FC = () => {
               <p className="text-[11px] text-zinc-500">Fixprom Master Control</p>
             </div>
             <Badge variant="amber">MASTER</Badge>
+            {authUser?.email?.toLowerCase() === 'afrizalfirdaus277@gmail.com' ? (
+              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                Admin Cloud Aktif
+              </span>
+            ) : (
+              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                <AlertTriangle className="w-3 h-3 text-amber-400" />
+                Login afrizalfirdaus277@gmail.com untuk sinkronisasi
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-4">

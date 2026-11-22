@@ -161,15 +161,8 @@ export const PricingPage: React.FC = () => {
 
     if (statusParam === 'duitku_return' && orderIdParam) {
       if (resultCodeParam === '00') {
-        // Trigger immediate activation RPC directly to ensure user is upgraded even if webhook is delayed
-        void supabase.rpc('activate_subscription_from_payment', {
-          p_invoice_number: orderIdParam,
-          p_duitku_reference: params.get('reference') || 'duitku_return_direct',
-          p_amount: 39900,
-          p_payment_code: 'duitku',
-        }).then(() => {
-          void syncSubscriptionWithProfile(user?.id);
-        });
+        // Sync profile to reflect verified subscription from webhook
+        void syncSubscriptionWithProfile(user?.id);
 
         setReturnStatus({
           type: 'success',
