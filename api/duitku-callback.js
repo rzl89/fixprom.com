@@ -43,6 +43,81 @@ async function fetchDuitkuApiKeys() {
   return Array.from(keys).filter(Boolean);
 }
 
+async function fetchNotificationConfig() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/system_settings?key=eq.notification_config&select=value`, {
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+      },
+    });
+    if (res.ok) {
+      const rows = await res.json();
+      if (rows && rows.length > 0 && rows[0].value) {
+        return rows[0].value;
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to query notification_config:', err);
+  }
+  return null;
+}
+
+async function sendAdminWhatsAppNotification({ invoiceNumber, amount, paymentCode, reference, orderData }) {
+  const notifConfig = await fetchNotificationConfig();
+  const targetPhone = notifConfig?.adminPhone || process.env.ADMIN_WHATSAPP_PHONE || '085217975733';
+  const fonnteToken = notifConfig?.fonnteToken || process.env.FONNTE_TOKEN || process.env.WHATSAPP_API_TOKEN;
+
+  // Format currency
+  const formattedAmount = new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
+
+  const customerEmail = orderData?.user_email || 'Klien Fixprom';
+  const billingCycle = orderData?.billing_cycle === 'yearly' ? 'Tahunan (1 Tahun)' : 'Bulanan (1 Bulan)';
+  const dateStr = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+
+  const message = `🔔 *NOTIFIKASI TRANSAKSI SUKSES — FIXPROM* 🔔\n\n` +
+    `Halo Admin, pembayaran langganan baru telah berhasil diverifikasi oleh sistem:\n\n` +
+    `🧾 *Invoice:* ${invoiceNumber}\n` +
+    `💰 *Nominal:* ${formattedAmount}\n` +
+    `💳 *Metode:* ${paymentCode || 'Duitku Gateway'}\n` +
+    `👤 *Email User:* ${customerEmail}\n` +
+    `📦 *Paket:* Pro ${billingCycle}\n` +
+    `🔢 *Ref Duitku:* ${reference || '-'}\n` +
+    `🕒 *Waktu:* ${dateStr} WIB\n\n` +
+    `✅ *Status:* Langganan Pro user telah aktif otomatis di database.`;
+
+  if (!fonnteToken) {
+    console.info(`[WA Notification] Token Fonnte belum dikonfigurasi (FONNTE_TOKEN). Notifikasi untuk ${targetPhone} siap dikirim otomatis begitu token dimasukkan di Vercel atau system_settings.`);
+    return { success: false, reason: 'NO_TOKEN' };
+  }
+
+  try {
+    const response = await fetch('https://api.fonnte.com/send', {
+      method: 'POST',
+      headers: {
+        'Authorization': fonnteToken.trim(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        target: targetPhone,
+        message: message,
+        countryCode: '62',
+      }),
+    });
+
+    const result = await response.json();
+    console.info('[WA Notification] Pesan WhatsApp berhasil dikirim via Fonnte:', result);
+    return { success: true, result };
+  } catch (error) {
+    console.error('[WA Notification] Gagal mengirim pesan WhatsApp via Fonnte:', error);
+    return { success: false, error: error.message };
+  }
+}
+
 export default async function handler(req, res) {
   // CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -143,6 +218,41 @@ export default async function handler(req, res) {
 
       const activateData = await activateRes.json();
       console.info('Subscription activated via Duitku callback:', activateData);
+
+      // Fetch order details for admin notification
+      let orderData = null;
+      try {
+        const orderRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}&select=invoice_number,user_email,billing_cycle,total_amount,payment_method`,
+          {
+            headers: {
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+            },
+          }
+        );
+        if (orderRes.ok) {
+          const rows = await orderRes.json();
+          if (rows && rows.length > 0) {
+            orderData = rows[0];
+          }
+        }
+      } catch (errFetchOrder) {
+        console.warn('Could not fetch order details for WA notification:', errFetchOrder);
+      }
+
+      // Send automated WhatsApp notification to admin (085217975733)
+      try {
+        await sendAdminWhatsAppNotification({
+          invoiceNumber: merchantOrderId,
+          amount: Math.round(Number(amount)),
+          paymentCode: paymentCode || orderData?.payment_method || 'Duitku',
+          reference,
+          orderData,
+        });
+      } catch (errWA) {
+        console.error('Error invoking sendAdminWhatsAppNotification:', errWA);
+      }
 
       return res.status(200).json({
         status: 'SUCCESS',
