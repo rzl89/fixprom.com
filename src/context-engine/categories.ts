@@ -1687,6 +1687,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
   // ─────────────────────────────────────────────────────────────
   {
     id: 'howto-cooking',
+    thumbnailUrl: '/previews/categories/22_memasak-resep-viral.png',
     name: 'Memasak & Resep Viral',
     nameEn: 'Cooking & Viral Culinary Hacks',
     description:
@@ -1745,6 +1746,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'howto-diy',
+    thumbnailUrl: '/previews/categories/23_diy-kerajinan-kreatif.png',
     name: 'DIY & Kerajinan Kreatif',
     nameEn: 'DIY & Creative Crafting',
     description:
@@ -1803,6 +1805,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'howto-survival',
+    thumbnailUrl: '/previews/categories/24_survival-alam-terbuka.png',
     name: 'Survival & Alam Terbuka',
     nameEn: 'Wilderness Survival & Bushcraft',
     description:
@@ -1861,6 +1864,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'howto-repair',
+    thumbnailUrl: '/previews/categories/25_reparasi-perawatan-mandiri.png',
     name: 'Reparasi & Perawatan Mandiri',
     nameEn: 'DIY Repair & Vehicle Detailing',
     description:
@@ -1919,6 +1923,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'howto-home-hacks',
+    thumbnailUrl: '/previews/categories/26_home-hacks-trik-rumah-tangga.png',
     name: 'Home Hacks & Trik Rumah Tangga',
     nameEn: 'Home Hacks & Clever Living',
     description:
@@ -1977,6 +1982,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'howto-gardening',
+    thumbnailUrl: '/previews/categories/27_berkebun-tanaman-hijau.png',
     name: 'Berkebun & Tanaman Hijau',
     nameEn: 'Gardening & Urban Plant Care',
     description:
@@ -2035,6 +2041,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'howto-outdoor',
+    thumbnailUrl: '/previews/categories/28_keterampilan-outdoor-petualangan.png',
     name: 'Keterampilan Outdoor & Petualangan',
     nameEn: 'Outdoor Skills & Knot Tying',
     description:
@@ -2093,6 +2100,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'howto-science',
+    thumbnailUrl: '/previews/categories/29_sains-eksperimen-visual.png',
     name: 'Sains & Eksperimen Visual',
     nameEn: 'Science & Visual Experiments',
     description:
@@ -2151,6 +2159,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'howto-art',
+    thumbnailUrl: '/previews/categories/30_seni-ilustrasi-gambar-kreatif.png',
     name: 'Seni, Ilustrasi & Gambar Kreatif',
     nameEn: 'Art, Drawing & Creative Design',
     description:
@@ -2209,6 +2218,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'howto-productivity',
+    thumbnailUrl: '/previews/categories/31_produktivitas-alur-kerja-efisien.png',
     name: 'Produktivitas & Alur Kerja Efisien',
     nameEn: 'Productivity & Smart Workflows',
     description:

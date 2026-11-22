@@ -333,7 +333,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           {/* Social proof metric chips */}
           <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto text-left">
             <div className="p-3.5 rounded-xl bg-[#111115] border border-white/5">
-              <div className="text-xl font-bold font-mono text-amber-400">21</div>
+              <div className="text-xl font-bold font-mono text-amber-400">31</div>
               <div className="text-[11px] text-zinc-400 mt-0.5">
                 {t('Kategori Konten Pendek', 'Short-Form Categories')}
               </div>
@@ -567,13 +567,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
         </div>
       </section>
 
-      {/* 21 Categories Showcase */}
+      {/* 31 Categories Showcase */}
       <section id="kategori" className="px-6 py-16 bg-[#0b0b0e] border-y border-white/5">
         <div className="max-w-6xl mx-auto space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                {t('21 Format Konten Berdaya Retensi Tinggi', '21 High-Retention Content Formats')}
+                {t('31 Format Konten Berdaya Retensi Tinggi', '31 High-Retention Content Formats')}
               </h2>
               <p className="text-xs sm:text-sm text-zinc-400 mt-1">
                 {t(
@@ -649,8 +649,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto">
             {t(
-              'Mulai gratis dengan 20 kredit AI trial. Tingkatkan kapan saja untuk akses penuh ke 21 kategori dan BYOK direct connector.',
-              'Start free with 20 AI trial credits. Upgrade anytime for unrestricted access to all 21 categories and BYOK connectors.'
+              'Mulai gratis dengan 20 kredit AI trial. Tingkatkan kapan saja untuk akses penuh ke 31 kategori dan BYOK direct connector.',
+              'Start free with 20 AI trial credits. Upgrade anytime for unrestricted access to all 31 categories and BYOK connectors.'
             )}
           </p>
         </div>

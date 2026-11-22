@@ -214,7 +214,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
                 </span>
               </div>
               <p className="text-[11px] text-zinc-400">
-                {t('Akses seluruh 21 studio kategori & prompt compiler.', 'Full access to all 21 category studios & prompt compiler.')}
+                {t('Akses seluruh 31 studio kategori & prompt compiler.', 'Full access to all 31 category studios & prompt compiler.')}
               </p>
               <NavLink
                 to="/pricing"
