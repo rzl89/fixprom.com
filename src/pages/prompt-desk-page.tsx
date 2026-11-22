@@ -158,6 +158,8 @@ export const PromptDeskPage: React.FC = () => {
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState<'markdown' | 'json'>('markdown');
   const [exportContent, setExportContent] = useState('');
+  const [voiceoverModalOpen, setVoiceoverModalOpen] = useState(false);
+  const [voiceoverCopyMode, setVoiceoverCopyMode] = useState<'clean' | 'detailed'>('clean');
   const [isRegeneratingStoryboard, setIsRegeneratingStoryboard] = useState(false);
   const [isRegeneratingScene, setIsRegeneratingScene] = useState(false);
   const [studioTab, setStudioTab] = useState<'master_image' | 'master_video' | 'scenes' | 'validation'>('master_image');
@@ -232,27 +234,43 @@ export const PromptDeskPage: React.FC = () => {
     handleCopyText(text, 'Semua Video Prompts');
   };
 
-  const handleCopyVoiceover = async () => {
-    if (!currentProject || scenes.length === 0) {
-      showToast({ type: 'warning', title: 'Belum Ada Storyboard', message: 'Generate storyboard terlebih dahulu.' });
-      return;
-    }
-    const lines = scenes
+  const getCleanVoiceoverText = () => {
+    return scenes
+      .map((s) => {
+        const vo = (s as any).voiceoverLine || s.dialogue || s.narration || '';
+        return vo.trim();
+      })
+      .filter((l) => l.length > 0)
+      .join(' ');
+  };
+
+  const getDetailedVoiceoverText = () => {
+    return scenes
       .map((s, i) => {
         const vo = (s as any).voiceoverLine || s.dialogue || s.narration || '';
         return vo.trim() ? `[Panel ${i + 1} – ${s.beatTitle || `Adegan ${i + 1}`}]\n${vo.trim()}` : '';
       })
       .filter((l) => l.length > 0)
       .join('\n\n');
-    if (!lines) {
+  };
+
+  const handleCopyVoiceover = async (mode: 'clean' | 'detailed' = 'clean') => {
+    if (!currentProject || scenes.length === 0) {
+      showToast({ type: 'warning', title: 'Belum Ada Storyboard', message: 'Generate storyboard terlebih dahulu.' });
+      return;
+    }
+    const text = mode === 'clean' ? getCleanVoiceoverText() : getDetailedVoiceoverText();
+    if (!text) {
       showToast({ type: 'warning', title: 'Naskah Voiceover Kosong', message: 'Pastikan setiap adegan memiliki baris voiceover.' });
       return;
     }
-    await navigator.clipboard.writeText(lines);
+    await navigator.clipboard.writeText(text);
     showToast({
       type: 'success',
-      title: 'Naskah Voiceover Tersalin!',
-      message: 'Tempelkan ke ElevenLabs, CapCut TTS, atau TikTok Voice untuk dubbing audio.',
+      title: mode === 'clean' ? 'Naskah Bersih Tersalin!' : 'Naskah Berlabel Tersalin!',
+      message: mode === 'clean'
+        ? 'Teks murni siap dipaste langsung ke CapCut TTS / TikTok Voice tanpa label panel.'
+        : 'Format per panel tersalin untuk referensi audio editing.',
     });
   };
 
@@ -775,12 +793,12 @@ export const PromptDeskPage: React.FC = () => {
           <Button
             variant="secondary"
             size="sm"
-            icon={<Mic className="w-3.5 h-3.5 text-purple-400" />}
-            onClick={handleCopyVoiceover}
-            title="Salin seluruh naskah voiceover untuk dubbing TTS (ElevenLabs / CapCut / TikTok Voice)"
-            className="border-purple-500/40 text-purple-300 hover:bg-purple-500/10"
+            icon={<Mic className="w-3.5 h-3.5 text-purple-300" />}
+            onClick={() => setVoiceoverModalOpen(true)}
+            title="Buka naskah narasi dan panduan dubbing TTS untuk CapCut / TikTok / ElevenLabs"
+            className="border-purple-500/50 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20 font-medium shadow-sm"
           >
-            Salin Voiceover TTS
+            🎙️ Naskah Voiceover TTS
           </Button>
           <Button
             variant="emerald"
@@ -1174,6 +1192,41 @@ export const PromptDeskPage: React.FC = () => {
               <pre className="p-4 rounded-xl bg-black/90 border border-white/10 font-mono text-xs text-emerald-300/90 overflow-x-auto max-h-72 scrollbar-thin">
                 {JSON.stringify(masterVideoJson, null, 2)}
               </pre>
+            </div>
+
+            {/* Voiceover Quick Action Banner */}
+            <div className="p-4 rounded-xl bg-gradient-to-r from-purple-950/30 via-[#181226] to-purple-950/20 border border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold uppercase tracking-wider">
+                    Audio & Dubbing
+                  </span>
+                  <h4 className="text-sm font-semibold text-white">Naskah Suara Voiceover (TTS)</h4>
+                </div>
+                <p className="text-xs text-zinc-300">
+                  Model video AI hanya membuat visual gerak & efek lingkungan. Dubbing narasi suara manusia dilakukan terpisah dengan sekali klik.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={<Mic className="w-3.5 h-3.5" />}
+                  onClick={() => setVoiceoverModalOpen(true)}
+                  className="bg-purple-600 hover:bg-purple-500 text-white font-medium border-0"
+                >
+                  Buka Naskah & Panduan TTS
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Copy className="w-3.5 h-3.5" />}
+                  onClick={() => handleCopyVoiceover('clean')}
+                  title="Salin teks naskah bersih langsung tanpa label panel"
+                >
+                  Salin Teks Bersih
+                </Button>
+              </div>
             </div>
           </BentoTile>
         </div>
@@ -1802,6 +1855,106 @@ export const PromptDeskPage: React.FC = () => {
             className="w-full h-80 rounded-xl bg-[#0c0c10] border border-white/10 p-4 font-mono text-xs text-zinc-300 leading-relaxed focus:outline-none"
             value={exportContent}
           />
+        </div>
+      </Modal>
+
+      {/* Voiceover Dubbing & TTS Guide Modal */}
+      <Modal
+        isOpen={voiceoverModalOpen}
+        onClose={() => setVoiceoverModalOpen(false)}
+        title="🎙️ Naskah Voiceover & Panduan Dubbing Audio"
+        subtitle="Solusi narasi suara profesional untuk video AI Anda"
+        maxWidth="2xl"
+      >
+        <div className="space-y-5">
+          {/* Why no voiceover in AI video generator */}
+          <div className="p-3.5 rounded-xl bg-purple-950/20 border border-purple-500/20 text-xs text-purple-200/90 leading-relaxed">
+            <span className="font-semibold text-purple-200 block mb-1">
+              💡 Mengapa Generator Video AI (Kling / Runway / Hailuo / Veo) Tidak Bersuara?
+            </span>
+            Generator video AI saat ini difokuskan memproses visual gerak dan efek suara ambient (SFX). Untuk suara narasi manusia berbahasa Indonesia yang jelas dan ekspresif, salin naskah di bawah dan masukkan ke <strong>CapCut TTS</strong> (gratis), <strong>TikTok Voice</strong>, atau <strong>ElevenLabs</strong>.
+          </div>
+
+          {/* Copy Mode Selector */}
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-1.5 p-1 rounded-lg bg-black/40 border border-white/10">
+              <button
+                onClick={() => setVoiceoverCopyMode('clean')}
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
+                  voiceoverCopyMode === 'clean'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Naskah Bersih (Siap TTS)
+              </button>
+              <button
+                onClick={() => setVoiceoverCopyMode('detailed')}
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
+                  voiceoverCopyMode === 'detailed'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Per Adegan (Berlabel Panel)
+              </button>
+            </div>
+
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<Copy className="w-3.5 h-3.5" />}
+              onClick={() => handleCopyVoiceover(voiceoverCopyMode)}
+              className="bg-purple-600 hover:bg-purple-500 text-white font-bold"
+            >
+              {voiceoverCopyMode === 'clean' ? 'Salin Naskah Bersih' : 'Salin Format Per Adegan'}
+            </Button>
+          </div>
+
+          {/* Script Text Box */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-zinc-400">
+              <span>Preview Naskah ({scenes.length} Adegan):</span>
+              <span className="text-[11px] text-zinc-500 font-mono">
+                {voiceoverCopyMode === 'clean'
+                  ? 'Format tanpa tag label (langsung dibaca natural oleh TTS)'
+                  : 'Format terstruktur dengan penanda adegan'}
+              </span>
+            </div>
+            <textarea
+              readOnly
+              rows={7}
+              className="w-full rounded-xl bg-[#0c0c10] border border-white/10 p-3.5 font-mono text-xs text-zinc-200 leading-relaxed focus:outline-none scrollbar-thin"
+              value={voiceoverCopyMode === 'clean' ? getCleanVoiceoverText() : getDetailedVoiceoverText()}
+            />
+          </div>
+
+          {/* 3 Step Tutorial CapCut */}
+          <div className="p-4 rounded-xl bg-white/[0.03] border border-white/5 space-y-2.5">
+            <h5 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
+              3 Langkah Cepat Pasang Suara di CapCut (HP / PC):
+            </h5>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-zinc-300">
+              <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 space-y-1">
+                <span className="text-amber-400 font-bold block">1. Salin Naskah</span>
+                <p className="text-[11px] text-zinc-400">
+                  Klik tombol <strong>Salin Naskah Bersih</strong> di atas.
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 space-y-1">
+                <span className="text-purple-400 font-bold block">2. Teks ke Suara (TTS)</span>
+                <p className="text-[11px] text-zinc-400">
+                  Di CapCut, klik <strong>Teks</strong> → <strong>Tambahkan Teks</strong> (Paste) → pilih <strong>Teks ke Suara</strong> (Pilih suara Bahasa Indonesia seperti &apos;Pemuda Ramah&apos; / &apos;Gadis Manis&apos;).
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 space-y-1">
+                <span className="text-emerald-400 font-bold block">3. Tempelkan Video AI</span>
+                <p className="text-[11px] text-zinc-400">
+                  Masukkan video AI Anda, sesuaikan timeline suara dengan perpindahan adegan. Video selesai & siap diunggah!
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </Modal>
     </div>

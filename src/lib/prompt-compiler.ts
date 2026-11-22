@@ -444,7 +444,6 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
 
   // AI Playbook 8-Panel Infographic Storyboard layout
   const panels: StoryboardPanelItem[] = [];
-  const totalDurationStr = project.selectedIdea?.estimatedDuration === '15s' ? '15 Seconds' : '10 Seconds';
 
   for (let i = 1; i <= 8; i++) {
     const defaultBeat = DEFAULT_8_PLAYBOOK_BEATS[i - 1];
@@ -483,7 +482,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
       columns: 2,
       reading_order: 'left to right, top to bottom 2x4 grid: Row 1 (Panels 1 & 2), Row 2 (Panels 3 & 4), Row 3 (Panels 5 & 6), Row 4 (Panels 7 & 8)',
       panel_borders: 'clean thin black borders with white spacing',
-      panel_numbers: 'bold panel numbers on each panel frame',
+      panel_numbers: 'subtle panel numbers in corner of each panel',
     },
     global_consistency: {
       anchor_description: charAnchor,
@@ -492,7 +491,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
       environment: envDesc,
     },
     on_screen_text: {
-      rule: 'STRICT ZERO TEXT OUTSIDE PANELS: No top header banner, no poster title, no legend icons. 100% pure visual cinematic frames optimized for AI video generation.',
+      rule: 'STRICT ZERO TEXT OUTSIDE PANELS: Pure visual cinematic frames only. Absolute zero text above or around panels. Absolutely NO top header banner, NO poster title bar, NO duration badges, NO action/reaction legend icons, NO keywords bar. Top edge starts directly with Panel 1 and Panel 2.',
       placements: [],
     },
     ingredients_references: [
@@ -504,7 +503,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     ],
     panels,
     negative_prompt:
-      'top header banner, poster title bar, legend icons bar, text at top of image, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, blurry panels, deformed fingers, extra limbs, inconsistent character, watermark',
+      'top header banner, poster title bar, legend icons bar, action reaction legend, duration badge, keywords bar, text at top of image, text banners, headers, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, blurry panels, deformed fingers, extra limbs, inconsistent character, watermark, font, letters, typography',
   };
 }
 
@@ -526,9 +525,7 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
   const charAnchor = getProjectAnchorDescription(project);
   const rawStyle = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle || 'cinematic realistic';
   const cleanStyle = rawStyle.replace(/_/g, ' ');
-  const title = (project.name || 'Mastery Guide').trim();
   const is15s = project.selectedIdea?.estimatedDuration === '15s';
-  const totalDurationStr = is15s ? '15 Seconds' : '10 Seconds';
 
   if (isPlaybook) {
     const s = project.scenes || [];
@@ -543,14 +540,14 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
 
     return [
       `8-panel cinematic storyboard contact sheet, single high-resolution image, balanced 2x4 grid layout (exactly 2 columns across by 4 rows down = 8 rectangular panels).`,
-      `Style: ${cleanStyle}, commercial storyboard quality, clean neutral background, thin black borders separating panels. Aspect ratio 9:16 vertical.`,
-      `STRICT CLEAN GRID: Pure visual contact sheet without any top header bar, poster title banner, or legend icons (100% pure visual panels optimized for Image-to-Video generation).`,
+      `Style: ${cleanStyle}, commercial storyboard quality, clean neutral background, thin clean borders separating panels. Aspect ratio 9:16 vertical.`,
+      `STRICT ZERO HEADER BANNER: 100% pure visual contact sheet without any top header bar, poster title banner, keywords bar, or legend icons. The top edge of the image must begin directly with Panel 1 and Panel 2. Optimized for Image-to-Video generation.`,
       `Consistent Subject: ${charAnchor} across all scenes with identical face and appearance.`,
-      `Row 1: [Panel 1 - Opener] ${p1}. Label: "1 Opener" | [Panel 2 - Preparation] ${p2}. Label: "2 Preparation".`,
-      `Row 2: [Panel 3 - First Action] ${p3}. Label: "3 First Action" | [Panel 4 - Transformation] ${p4}. Label: "4 Transformation".`,
-      `Row 3: [Panel 5 - Progress] ${p5}. Label: "5 Progress" | [Panel 6 - Creative Angle] ${p6}. Label: "6 Creative Angle".`,
-      `Row 4: [Panel 7 - Final Step] ${p7}. Label: "7 Final Step" | [Panel 8 - Final Reveal] ${p8}. Label: "8 Final Reveal".`,
-      `STRICT COMPLETENESS: All 8 panels must be fully rendered in the 2x4 grid from top to bottom. No panels may be omitted, cropped, or cut off. Do NOT print top header banners, camera technical metadata, or speech bubbles as text banners on the image. --ar 9:16 --v 6.1`
+      `Row 1: [Panel 1] ${p1} | [Panel 2] ${p2}`,
+      `Row 2: [Panel 3] ${p3} | [Panel 4] ${p4}`,
+      `Row 3: [Panel 5] ${p5} | [Panel 6] ${p6}`,
+      `Row 4: [Panel 7] ${p7} | [Panel 8] ${p8}`,
+      `STRICT COMPLETENESS: All 8 panels must be fully rendered in the 2x4 grid from top to bottom. No panels may be omitted, cropped, or cut off. Do NOT print top header banners, title bars, camera technical metadata, or speech bubbles as text banners on the image. --ar 9:16 --v 6.1 --no text, header, banner, title, legend, watermark, labels`
     ].join('\n\n');
   }
 

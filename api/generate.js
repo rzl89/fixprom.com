@@ -749,8 +749,8 @@ Your objective: create professional storyboard image prompts and AI video prompt
 ${storyFoundationalDirective}
 STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
 1. BALANCED 2x4 GRID LAYOUT (MANDATORY):
-   - Create a crisp, clean infographic storyboard poster on a white background with clean black borders and bold modern typography.
-   - Commercial storyboard quality, ultra-detailed, highly organized layout, premium cinematic 3D stylized rendering.
+   - Create a crisp, clean 8-panel cinematic contact sheet on a clean neutral background with thin clean borders.
+   - Pure visual storytelling frames, 100% zero typography or text overlay.
    - EXACTLY EIGHT (8) storyboard panels arranged in a balanced 2-column by 4-row grid (2x4 = 8 panels total):
      • Row 1 (top): Panel 1 (left) & Panel 2 (right)
      • Row 2 (upper-mid): Panel 3 (left) & Panel 4 (right)
@@ -759,14 +759,15 @@ STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
    - STRICT COMPLETENESS RULE: ALL 8 PANELS MUST BE FULLY RENDERED AND VISIBLE ON THE POSTER. Never omit, drop, or cut off panels 5, 6, 7, or 8!
    - Total video duration: EXACTLY ${totalSec} SECONDS (${is15s ? 'optimized for Seedance' : 'optimized for Omni Flesh'}).
 2. STRICT ZERO POSTER HEADER BANNER (MANDATORY FOR AI VIDEO GENERATION):
-   - DO NOT render any top header banner, poster title, total time badge, keywords bar, or legend icons at the top of the image!
-   - The entire image canvas must consist 100% purely of the 8 visual cinematic panels in a clean 2x4 grid.
-   - Any text banner across the top of the poster is STRICTLY FORBIDDEN as it ruins AI Image-to-Video generation.
+   - ABSOLUTELY ZERO TEXT AT THE TOP OF THE IMAGE!
+   - DO NOT render any top header banner, poster title, total time badge, keywords bar, or legend icons (such as ACTION | REACTION | TIME | KEY OBJECT | MAIN CHARACTER) at the top of the image!
+   - The top edge of the generated image canvas MUST start directly with the top border of Panels 1 & 2.
+   - Any text banner across the top of the image will be captured by AI Video Generators (Kling, Runway, Veo, Hailuo) and ruin the output video. It is STRICTLY FORBIDDEN.
 ${thoughtExperimentPanels}
 4. METADATA PER PANEL & NO TECHNICAL TEXT ON IMAGE:
-   - Every panel must define: Panel title, camera angle, action, reaction, time hint, key object, emotion, and one short English voice-over sentence (5-12 words).
-   - STRICT: DO NOT render camera angles, shot types, or technical metadata (such as "Wide, table-height 3/4 view", "action:", "Tape flag", etc.) as text labels on the image!
-   - The ONLY allowed text on each panel is the clean numbered panel title header on the frame (e.g. "1 Opener", "2 Preparation"). No speech bubbles, subtitles, or paragraphs inside panels.
+   - Every panel must define in JSON: Panel title, camera angle, action, reaction, time hint, key object, emotion, and one short voice-over sentence in ${languageInstruction} (5-12 words).
+   - STRICT ZERO TEXT OVERLAY ON IMAGE: DO NOT render panel titles, camera angles, shot types, or technical metadata (such as "Wide, table-height 3/4 view", "action:", "Tape flag", etc.) as text labels on the image!
+   - 100% pure photographic or cinematic visual frames without speech bubbles, subtitles, or text banners.
 5. CHARACTER & OBJECT CONSISTENCY:
    - Maintain 100% consistency throughout every panel and video shot (same face, hair, clothing, accessories, body proportions, colors, identity).
 6. VOICE-OVER SCRIPT:
