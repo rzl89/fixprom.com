@@ -41,14 +41,13 @@ const CATEGORY_OPTIONS = [
 export const HelpPage: React.FC = () => {
   const { showToast } = useToast();
   const { t } = useLanguageStore();
-  const { user, profile } = useAuthStore();
+  const { user } = useAuthStore();
   const supportConfig = useAdminStore((s) => s.settings.supportConfig);
-  const adminWhatsApp = useAdminStore((s) => s.settings.adminWhatsApp || '6285217975733');
 
   // Contact Info
   const emailAddress = supportConfig?.email || 'support@fixprom.com';
-  const rawWA = supportConfig?.whatsapp || adminWhatsApp;
-  const cleanWA = (rawWA.replace(/\D/g, '') || '6285217975733').replace(/^0/, '62');
+  const isWhatsAppEnabled = Boolean(supportConfig?.showWhatsapp && supportConfig?.whatsapp?.trim());
+  const cleanWA = (supportConfig?.whatsapp?.trim().replace(/\D/g, '') || '').replace(/^0/, '62');
   const operatingHours = supportConfig?.hours || 'Senin – Minggu: 08:00 – 22:00 WIB';
   const officeAddress = supportConfig?.address || 'Jakarta, Indonesia';
 
@@ -74,9 +73,9 @@ export const HelpPage: React.FC = () => {
     });
   }, [faqs, faqCategory, searchQuery]);
 
-  // Contact Form State
-  const [formName, setFormName] = useState<string>(profile?.display_name || '');
-  const [formEmail, setFormEmail] = useState<string>(user?.email || '');
+  // Contact Form State — SELALU KOSONG SECARA DEFAULT UNTUK PRIVASI PENGGUNA
+  const [formName, setFormName] = useState<string>('');
+  const [formEmail, setFormEmail] = useState<string>('');
   const [formPhone, setFormPhone] = useState<string>('');
   const [formCategory, setFormCategory] = useState<string>('general');
   const [formSubject, setFormSubject] = useState<string>('');
@@ -163,7 +162,9 @@ export const HelpPage: React.FC = () => {
       showToast({
         type: 'error',
         title: 'Gagal Mengirim Pesan',
-        message: err.message || 'Terjadi gangguan jaringan. Anda tetap dapat menghubungi kami via WhatsApp atau Email.',
+        message: err.message || (isWhatsAppEnabled
+          ? 'Terjadi gangguan jaringan. Anda tetap dapat menghubungi kami via WhatsApp atau Email.'
+          : 'Terjadi gangguan jaringan. Silakan hubungi kami via email support@fixprom.com.'),
       });
     } finally {
       setIsSubmitting(false);
@@ -171,6 +172,7 @@ export const HelpPage: React.FC = () => {
   };
 
   const handleWhatsAppRedirect = (ticketCode?: string, subject?: string) => {
+    if (!cleanWA) return;
     const text = ticketCode
       ? `Halo Tim Support Fixprom, saya telah mengirimkan pesan bantuan di web dengan Nomor Tiket *#${ticketCode}* (Subjek: ${subject}). Mohon bantuan tindak lanjutnya. Terima kasih!`
       : `Halo Tim Support Fixprom, saya butuh bantuan mengenai studio prompt video AI Fixprom.`;
@@ -243,8 +245,12 @@ export const HelpPage: React.FC = () => {
 
           <p className="max-w-2xl mx-auto text-sm sm:text-base text-zinc-400 leading-relaxed">
             {t(
-              'Temukan panduan cepat di kumpulan FAQ interaktif kami, atau hubungi saluran bantuan resmi kami melalui email atau chat WhatsApp langsung.',
-              'Find quick answers in our interactive FAQs, or reach out to our official support channels via email or direct WhatsApp chat.'
+              isWhatsAppEnabled
+                ? 'Temukan panduan cepat di kumpulan FAQ interaktif kami, atau hubungi saluran bantuan resmi kami melalui email atau chat WhatsApp langsung.'
+                : 'Temukan panduan cepat di kumpulan FAQ interaktif kami, atau hubungi saluran bantuan resmi kami melalui email resmi support@fixprom.com dan formulir pesan.',
+              isWhatsAppEnabled
+                ? 'Find quick answers in our interactive FAQs, or reach out to our official support channels via email or direct WhatsApp chat.'
+                : 'Find quick answers in our interactive FAQs, or reach out to our official support channels via official email support@fixprom.com or web contact form.'
             )}
           </p>
 
@@ -288,7 +294,7 @@ export const HelpPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className={`grid grid-cols-1 ${isWhatsAppEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-5`}>
             {/* Channel 1: Email Resmi */}
             <BentoTile className="p-6 bg-[#0f0f16] border-white/10 hover:border-amber-500/30 transition-all flex flex-col justify-between space-y-4">
               <div className="space-y-3">
@@ -329,39 +335,41 @@ export const HelpPage: React.FC = () => {
               </div>
             </BentoTile>
 
-            {/* Channel 2: WhatsApp Support */}
-            <BentoTile className="p-6 bg-gradient-to-b from-[#0f0f16] to-[#0e1612] border-emerald-500/30 hover:border-emerald-500/50 transition-all flex flex-col justify-between space-y-4 relative overflow-hidden shadow-lg shadow-emerald-500/5">
-              <div className="absolute top-3 right-3">
-                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                  Respon Cepat
-                </span>
-              </div>
+            {/* Channel 2: WhatsApp Support (Hanya jika diaktifkan admin) */}
+            {isWhatsAppEnabled && (
+              <BentoTile className="p-6 bg-gradient-to-b from-[#0f0f16] to-[#0e1612] border-emerald-500/30 hover:border-emerald-500/50 transition-all flex flex-col justify-between space-y-4 relative overflow-hidden shadow-lg shadow-emerald-500/5">
+                <div className="absolute top-3 right-3">
+                  <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                    Respon Cepat
+                  </span>
+                </div>
 
-              <div className="space-y-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                  <MessageCircle className="w-5 h-5" />
+                <div className="space-y-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                    <MessageCircle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white">WhatsApp Dukungan</h3>
+                    <p className="text-xs text-zinc-400 mt-1">
+                      Konfirmasi pembayaran langganan, kendala kuota, dan aktivasi kilat akun Creator Pro.
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 font-mono text-xs text-emerald-300">
+                    +{cleanWA}
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">WhatsApp Dukungan</h3>
-                  <p className="text-xs text-zinc-400 mt-1">
-                    Konfirmasi pembayaran langganan, kendala kuota, dan aktivasi kilat akun Creator Pro.
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 font-mono text-xs text-emerald-300">
-                  +{cleanWA}
-                </div>
-              </div>
 
-              <div className="pt-2">
-                <button
-                  onClick={() => handleWhatsAppRedirect()}
-                  className="w-full py-2 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold transition-colors shadow-md shadow-emerald-500/20 flex items-center justify-center gap-1.5"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Chat WhatsApp Sekarang</span>
-                </button>
-              </div>
-            </BentoTile>
+                <div className="pt-2">
+                  <button
+                    onClick={() => handleWhatsAppRedirect()}
+                    className="w-full py-2 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold transition-colors shadow-md shadow-emerald-500/20 flex items-center justify-center gap-1.5"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>Chat WhatsApp Sekarang</span>
+                  </button>
+                </div>
+              </BentoTile>
+            )}
 
             {/* Channel 3: Jam Kerja & Komitmen Layanan */}
             <BentoTile className="p-6 bg-[#0f0f16] border-white/10 hover:border-amber-500/30 transition-all flex flex-col justify-between space-y-4">
@@ -521,7 +529,7 @@ export const HelpPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
                     label="Nama Lengkap *"
-                    placeholder="Nama Anda"
+                    placeholder="Contoh: Budi Santoso"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
                     required
@@ -529,7 +537,7 @@ export const HelpPage: React.FC = () => {
                   <Input
                     label="Alamat Email *"
                     type="email"
-                    placeholder="email@anda.com"
+                    placeholder="nama@domain.com"
                     value={formEmail}
                     onChange={(e) => setFormEmail(e.target.value)}
                     required
@@ -538,7 +546,7 @@ export const HelpPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
-                    label="Nomor WhatsApp / HP (Opsional)"
+                    label={isWhatsAppEnabled ? 'Nomor WhatsApp / HP (Opsional)' : 'Nomor Telepon / Kontak (Opsional)'}
                     placeholder="08123456789"
                     value={formPhone}
                     onChange={(e) => setFormPhone(e.target.value)}
@@ -619,7 +627,7 @@ export const HelpPage: React.FC = () => {
               <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
               <div>
                 <strong className="text-white block text-sm">Terima kasih, {submittedTicket.name}!</strong>
-                Pesan Anda telah tercatat dengan aman di sistem bantuan kami. Tim teknis Fixprom akan mempelajari kendala Anda dan mengirimkan balasan via email atau WhatsApp dalam &lt; 24 jam.
+                Pesan Anda telah tercatat dengan aman di sistem bantuan kami. Tim teknis Fixprom akan mempelajari kendala Anda dan mengirimkan tanggapan via email ke alamat Anda dalam &lt; 24 jam.
               </div>
             </div>
 
@@ -635,21 +643,23 @@ export const HelpPage: React.FC = () => {
             </div>
 
             <div className="space-y-2 pt-2">
-              <button
-                onClick={() => handleWhatsAppRedirect(submittedTicket.ticketCode, submittedTicket.subject)}
-                className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>Lanjut Chat WhatsApp (Respon Cepat)</span>
-              </button>
+              {isWhatsAppEnabled && (
+                <button
+                  onClick={() => handleWhatsAppRedirect(submittedTicket.ticketCode, submittedTicket.subject)}
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Lanjut Chat WhatsApp (Respon Cepat)</span>
+                </button>
+              )}
 
               <Button
-                variant="secondary"
+                variant={isWhatsAppEnabled ? 'secondary' : 'primary'}
                 size="sm"
                 onClick={() => setSubmittedTicket(null)}
-                className="w-full text-xs text-zinc-400"
+                className={`w-full text-xs ${!isWhatsAppEnabled ? 'bg-amber-500 hover:bg-amber-400 text-black font-bold py-2.5 shadow-md shadow-amber-500/20' : 'text-zinc-400'}`}
               >
-                Tutup Jendela Ini
+                Selesai / Tutup Jendela Ini
               </Button>
             </div>
           </div>

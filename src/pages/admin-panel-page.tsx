@@ -2338,12 +2338,33 @@ FORMAT:
                       helperText="Email utama untuk kontak dan penerimaan tiket."
                     />
                     <Input
-                      label="Nomor WhatsApp Dukungan (Format: 628xxxx) *"
-                      placeholder="6285217975733"
+                      label="Nomor WhatsApp Dukungan (Format: 628xxxx)"
+                      placeholder="Contoh: 6281234567890"
                       value={supportForm.whatsapp || ''}
                       onChange={(e) => setSupportForm({ ...supportForm, whatsapp: e.target.value })}
-                      helperText="Digunakan untuk tombol langsung chat WhatsApp pengguna."
+                      helperText="Nomor WhatsApp bisnis (opsional, hanya muncul jika toggle di bawah aktif)."
                     />
+                  </div>
+
+                  {/* WhatsApp Support Toggle for Privacy Control */}
+                  <div className="p-4 rounded-xl bg-[#161622] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <span className="text-xs font-semibold text-white block">
+                        Tampilkan Saluran WhatsApp di Halaman Publik (/help)
+                      </span>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">
+                        Aktifkan hanya jika Anda ingin menampilkan nomor WhatsApp dan tombol chat ke publik. Jika dinonaktifkan (default), nomor pribadi Anda terlindungi dan bantuan difokuskan ke email resmi support@fixprom.com.
+                      </p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(supportForm.showWhatsapp)}
+                        onChange={(e) => setSupportForm({ ...supportForm, showWhatsapp: e.target.checked })}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                    </label>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

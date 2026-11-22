@@ -679,6 +679,7 @@ export interface SupportFaqItem {
 export interface SupportConfig {
   email: string;
   whatsapp: string;
+  showWhatsapp?: boolean;
   phone?: string;
   hours: string;
   address: string;

@@ -278,8 +278,9 @@ export const DEFAULT_SUPPORT_FAQS: SupportFaqItem[] = [
 
 export const DEFAULT_SUPPORT_CONFIG: SupportConfig = {
   email: 'support@fixprom.com',
-  whatsapp: '6285217975733',
-  phone: '+62 852-1797-5733',
+  whatsapp: '',
+  showWhatsapp: false,
+  phone: '',
   hours: 'Senin – Minggu: 08:00 – 22:00 WIB',
   address: 'Jakarta, Indonesia',
   helpdeskNote: 'Layanan pelanggan dan tim teknis Fixprom siap membantu kebutuhan produksi video pendek Anda.',
