@@ -147,7 +147,8 @@ export const AdminPage: React.FC = () => {
   };
 
   const handleSavePaymentConfig = () => {
-    const cleanWA = (formWhatsApp.trim().replace(/\D/g, '') || '6285217975733').replace(/^0/, '62');
+    const rawWA = formWhatsApp.trim().replace(/\D/g, '');
+    const cleanWA = rawWA ? rawWA.replace(/^0/, '62') : '';
 
     updateSettings({
       bcaNumber: formBcaNo,
@@ -566,7 +567,7 @@ export const AdminPage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Input
                   label="Nomor WhatsApp Admin Konfirmasi"
-                  placeholder="Contoh: 6285217975733 (Gunakan format 62)"
+                  placeholder="Contoh: 6281234567890 (Gunakan format 62)"
                   value={formWhatsApp}
                   onChange={(e) => setFormWhatsApp(e.target.value)}
                   helperText="Tautan konfirmasi transfer di checkout akan otomatis mengarah ke WA ini."

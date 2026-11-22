@@ -32,20 +32,20 @@ export const PAYMENT_ACCOUNTS: BankAccountInfo[] = [
     id: 'bca',
     name: 'BCA (Bank Central Asia)',
     accountNumber: (import.meta.env.VITE_PAYMENT_BCA_NO as string) || '8290-8812-9901',
-    accountHolder: (import.meta.env.VITE_PAYMENT_BCA_HOLDER as string) || 'TEMPORAFORGE AI / RIZAL',
+    accountHolder: (import.meta.env.VITE_PAYMENT_BCA_HOLDER as string) || 'FIXPROM OFFICIAL',
     icon: '🏦',
     instructions: [
       'Buka BCA mobile atau myBCA.',
       'Pilih m-Transfer > Antar Rekening.',
       'Masukkan nomor rekening dan nominal transfer TEPAT beserta 3 digit kode unik.',
-      'Simpan bukti transfer / struk untuk konfirmasi WhatsApp.',
+      'Simpan bukti transfer / struk untuk konfirmasi.',
     ],
   },
   {
     id: 'mandiri',
     name: 'Bank Mandiri',
     accountNumber: (import.meta.env.VITE_PAYMENT_MANDIRI_NO as string) || '1370-0199-8821-2',
-    accountHolder: (import.meta.env.VITE_PAYMENT_MANDIRI_HOLDER as string) || 'TEMPORAFORGE AI / RIZAL',
+    accountHolder: (import.meta.env.VITE_PAYMENT_MANDIRI_HOLDER as string) || 'FIXPROM OFFICIAL',
     icon: '🏦',
     instructions: [
       'Buka Livin\' by Mandiri.',
@@ -69,14 +69,14 @@ export const PAYMENT_ACCOUNTS: BankAccountInfo[] = [
       'Pindai (Scan) QRIS di layar atau simpan gambar QRIS ke Galeri HP Anda.',
       'Pastikan nama merchant tertera: "Fixprom, Service" (NMID: ID1026641496116).',
       'Input nominal transfer TEPAT beserta 3 digit kode unik.',
-      'Simpan bukti transfer / struk pembayaran untuk konfirmasi WhatsApp.',
+      'Simpan bukti transfer / struk pembayaran untuk konfirmasi.',
     ],
   },
   {
     id: 'dana',
     name: 'DANA / GoPay E-Wallet',
-    accountNumber: (import.meta.env.VITE_PAYMENT_DANA_NO as string) || '085217975733',
-    accountHolder: (import.meta.env.VITE_PAYMENT_DANA_HOLDER as string) || 'RIZAL - TEMPORAFORGE',
+    accountNumber: (import.meta.env.VITE_PAYMENT_DANA_NO as string) || '',
+    accountHolder: (import.meta.env.VITE_PAYMENT_DANA_HOLDER as string) || 'FIXPROM OFFICIAL',
     icon: '💳',
     instructions: [
       'Buka aplikasi DANA atau GoPay.',
@@ -98,7 +98,7 @@ export function getPaymentAccounts(): BankAccountInfo[] {
         id: 'bca',
         name: 'BCA (Bank Central Asia)',
         accountNumber: admin.bcaNumber || '8290-8812-9901',
-        accountHolder: admin.bcaHolder || 'TEMPORAFORGE AI / RIZAL',
+        accountHolder: admin.bcaHolder || 'FIXPROM OFFICIAL',
         icon: '🏦',
         category: 'bank',
         isActive: true,
@@ -106,14 +106,14 @@ export function getPaymentAccounts(): BankAccountInfo[] {
           'Buka BCA mobile atau myBCA.',
           'Pilih m-Transfer > Antar Rekening.',
           'Masukkan nomor rekening dan nominal transfer TEPAT beserta 3 digit kode unik.',
-          'Simpan bukti transfer / struk untuk konfirmasi WhatsApp.',
+          'Simpan bukti transfer / struk untuk konfirmasi.',
         ],
       },
       {
         id: 'mandiri',
         name: 'Bank Mandiri',
         accountNumber: admin.mandiriNumber || '1370-0199-8821-2',
-        accountHolder: admin.mandiriHolder || 'TEMPORAFORGE AI / RIZAL',
+        accountHolder: admin.mandiriHolder || 'FIXPROM OFFICIAL',
         icon: '🏦',
         category: 'bank',
         isActive: true,
@@ -139,14 +139,14 @@ export function getPaymentAccounts(): BankAccountInfo[] {
           'Pindai (Scan) QRIS di layar atau simpan gambar QRIS ke Galeri HP Anda.',
           'Pastikan nama merchant tertera: "Fixprom, Service" (NMID: ID1026641496116).',
           'Input nominal transfer TEPAT beserta 3 digit kode unik.',
-          'Simpan bukti transfer / struk pembayaran untuk konfirmasi WhatsApp.',
+          'Simpan bukti transfer / struk pembayaran untuk konfirmasi.',
         ],
       },
       {
         id: 'dana',
         name: 'DANA / GoPay E-Wallet',
-        accountNumber: admin.danaNumber || '085217975733',
-        accountHolder: admin.danaHolder || 'RIZAL - TEMPORAFORGE',
+        accountNumber: admin.danaNumber || '',
+        accountHolder: admin.danaHolder || 'FIXPROM OFFICIAL',
         icon: '💳',
         category: 'ewallet',
         isActive: true,
@@ -203,7 +203,7 @@ export const PRICING_PLANS = {
       'Compiler Video Prompt Veo 2, Kling 1.5, Runway Gen-3, Luma',
       'Trend Radar Live tervalidasi TikTok, Reels & Shorts',
       'Sinkronisasi Cloud Supabase Database otomatis',
-      'Konfirmasi cepat & CS prioritas via WhatsApp',
+      'Konfirmasi cepat & CS prioritas via Email Support Resmi',
     ],
   },
 };
@@ -396,7 +396,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   subscription: initial.subscription,
   orders: initial.orders,
   activeOrder: null,
-  adminWhatsApp: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '6285217975733', // Nomor WhatsApp konfirmasi admin
+  adminWhatsApp: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '', // Nomor WhatsApp konfirmasi admin
   storyboardGenerationsCount: initial.storyboardGenerationsCount,
   manualActivations: initial.manualActivations,
   auditLogs: initial.auditLogs || [],
@@ -471,7 +471,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   },
 
   generateWhatsAppLink: (order) => {
-    let adminWA = get().adminWhatsApp || '6285217975733';
+    let adminWA = get().adminWhatsApp || '';
     try {
       const admin = useAdminStore.getState().settings;
       if (admin?.adminWhatsApp) {

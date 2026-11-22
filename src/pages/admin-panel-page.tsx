@@ -320,9 +320,10 @@ export const AdminPanelPage: React.FC = () => {
   };
 
   const handleSaveSettings = async () => {
+    const rawWA = localSettings.adminWhatsApp?.trim().replace(/\D/g, '') || '';
     const cleanSettings = {
       ...localSettings,
-      adminWhatsApp: (localSettings.adminWhatsApp?.trim().replace(/\D/g, '') || '6285217975733').replace(/^0/, '62'),
+      adminWhatsApp: rawWA ? rawWA.replace(/^0/, '62') : '',
     };
     updateSettings(cleanSettings);
     setLocalSettings(cleanSettings);
@@ -1692,7 +1693,7 @@ FORMAT:
                   label="WhatsApp Admin Konfirmasi (format internasional: 628xxx)"
                   value={localSettings.adminWhatsApp}
                   onChange={(e) => setLocalSettings({ ...localSettings, adminWhatsApp: e.target.value })}
-                  placeholder="6285217975733"
+                  placeholder="Contoh: 6281234567890 (kosongkan jika tidak aktif)"
                 />
               </div>
 
@@ -2180,7 +2181,7 @@ FORMAT:
                       type="text"
                       value={paymentForm.accountHolder}
                       onChange={(e) => setPaymentForm({ ...paymentForm, accountHolder: e.target.value })}
-                      placeholder="Contoh: TEMPORAFORGE AI / RIZAL"
+                      placeholder="Contoh: PT NAMA PERUSAHAAN / OFFICIAL"
                       required
                       className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-white text-xs focus:outline-none focus:border-amber-500"
                     />

@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Download,
   QrCode,
+  Mail,
 } from 'lucide-react';
 import { BentoTile } from '@/components/ui/bento-tile';
 import { Button } from '@/components/ui/button';
@@ -60,10 +61,12 @@ export const PricingPage: React.FC = () => {
   const yearlySavings = (proPriceMonthly * 12) - proPriceYearly;
   const discountPct = Math.max(1, Math.round((yearlySavings / (proPriceMonthly * 12)) * 100));
 
-  const adminWAFromAdmin = useAdminStore((s) => s.settings.adminWhatsApp);
+  const supportConfig = useAdminStore((s) => s.settings.supportConfig);
+  const settingsWA = useAdminStore((s) => s.settings.adminWhatsApp);
   const adminWAFromSub = useSubscriptionStore((s) => s.adminWhatsApp);
-  const rawAdminWA = adminWAFromAdmin || adminWAFromSub || '6285217975733';
-  const cleanAdminWA = (rawAdminWA.replace(/\D/g, '') || '6285217975733').replace(/^0/, '62');
+  const isWhatsAppEnabled = Boolean(supportConfig?.showWhatsapp && supportConfig?.whatsapp?.trim());
+  const rawAdminWA = isWhatsAppEnabled ? (supportConfig?.whatsapp || settingsWA || adminWAFromSub || '') : '';
+  const cleanAdminWA = rawAdminWA.replace(/\D/g, '').replace(/^0/, '62');
 
   const duitkuConfig = useAdminStore((s) => s.settings.duitkuConfig);
   // TEMP: Duitku merchant account is pending verification — lock gateway until approved.
@@ -507,7 +510,7 @@ export const PricingPage: React.FC = () => {
                   'Prompt Compiler for Veo 2, Kling 1.5/2.0, Runway Gen-3, Luma Ray 2',
                   'Live Verified Trend Radar for TikTok, Reels & Shorts',
                   'Automatic Supabase Cloud Database sync',
-                  'Priority WhatsApp creator support & swift activation',
+                  'Priority creator support & swift activation (support@fixprom.com)',
                 ];
                 return (
                   <div key={i} className="flex items-start gap-2 text-xs text-gray-200">
@@ -603,19 +606,31 @@ export const PricingPage: React.FC = () => {
               </div>
 
               <div className="pt-4 mt-2 border-t border-white/5">
-                <a
-                  href={`https://wa.me/${cleanAdminWA}?text=${encodeURIComponent(
-                    `Halo Admin Fixprom, saya ingin membeli ${pkg.name} seharga Rp ${pkg.price.toLocaleString(
-                      'id-ID'
-                    )} untuk akun saya. Mohon petunjuk pembayarannya.`
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-white/5 hover:bg-amber-500 hover:text-black border border-white/10 hover:border-amber-500 transition-all text-zinc-200"
-                >
-                  <MessageCircle className="w-4 h-4 text-emerald-400" />
-                  {t(`Beli ${pkg.name} via WhatsApp`, `Purchase ${pkg.name} via WhatsApp`)}
-                </a>
+                {isWhatsAppEnabled && cleanAdminWA ? (
+                  <a
+                    href={`https://wa.me/${cleanAdminWA}?text=${encodeURIComponent(
+                      `Halo Admin Fixprom, saya ingin membeli ${pkg.name} seharga Rp ${pkg.price.toLocaleString(
+                        'id-ID'
+                      )} untuk akun saya. Mohon petunjuk pembayarannya.`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-white/5 hover:bg-amber-500 hover:text-black border border-white/10 hover:border-amber-500 transition-all text-zinc-200"
+                  >
+                    <MessageCircle className="w-4 h-4 text-emerald-400" />
+                    {t(`Beli ${pkg.name} via WhatsApp`, `Purchase ${pkg.name} via WhatsApp`)}
+                  </a>
+                ) : (
+                  <a
+                    href={`mailto:support@fixprom.com?subject=Pembelian%20${encodeURIComponent(pkg.name)}&body=${encodeURIComponent(
+                      `Halo Admin Fixprom,\n\nSaya ingin membeli ${pkg.name} seharga Rp ${pkg.price.toLocaleString('id-ID')} untuk akun saya.\n\nMohon info petunjuk pembayarannya. Terima kasih!`
+                    )}`}
+                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-white/5 hover:bg-amber-500 hover:text-black border border-white/10 hover:border-amber-500 transition-all text-zinc-200"
+                  >
+                    <Mail className="w-4 h-4 text-amber-400" />
+                    {t(`Beli ${pkg.name} via Email`, `Purchase ${pkg.name} via Email`)}
+                  </a>
+                )}
               </div>
             </div>
           ))}
@@ -649,13 +664,13 @@ export const PricingPage: React.FC = () => {
           </div>
         </div>
         <div className="bg-field/60 border border-white/5 rounded-xl p-4 flex items-center gap-3">
-          <MessageCircle className="w-8 h-8 text-amber-400 shrink-0" />
+          <Mail className="w-8 h-8 text-amber-400 shrink-0" />
           <div>
             <h4 className="text-xs font-bold text-white">{t('Aktivasi Cepat 5-15 Menit', 'Swift Activation (5-15 Mins)')}</h4>
             <p className="text-[11px] text-gray-400">
               {t(
-                'Konfirmasi langsung ke WhatsApp admin dan akun aktif seketika.',
-                'Direct confirmation via admin WhatsApp and instant account upgrade.'
+                'Konfirmasi resmi via email support@fixprom.com dan akun aktif seketika.',
+                'Direct confirmation via official email support and instant account upgrade.'
               )}
             </p>
           </div>
@@ -1029,21 +1044,37 @@ export const PricingPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* CTA Button: Confirm to WhatsApp */}
+                {/* CTA Button: Confirm via WhatsApp or Email */}
                 <div className="space-y-2 pt-2">
-                  <a
-                    href={generateWhatsAppLink(currentOrder)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition-all shadow-lg shadow-emerald-600/30 text-sm"
-                  >
-                    <MessageCircle className="w-5 h-5 fill-white" />
-                    {t('Konfirmasi Pembayaran via WhatsApp', 'Confirm Payment via WhatsApp')}
-                  </a>
+                  {isWhatsAppEnabled && cleanAdminWA ? (
+                    <a
+                      href={generateWhatsAppLink(currentOrder)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition-all shadow-lg shadow-emerald-600/30 text-sm"
+                    >
+                      <MessageCircle className="w-5 h-5 fill-white" />
+                      {t('Konfirmasi Pembayaran via WhatsApp', 'Confirm Payment via WhatsApp')}
+                    </a>
+                  ) : (
+                    <a
+                      href={`mailto:support@fixprom.com?subject=Konfirmasi%20Pembayaran%20${currentOrder.invoiceNumber}&body=${encodeURIComponent(
+                        `Halo Admin Fixprom,\n\nSaya telah melakukan transfer pembayaran:\n- Nomor Invoice: ${currentOrder.invoiceNumber}\n- Paket: ${currentOrder.planTier.toUpperCase()}\n- Total Tagihan: Rp ${currentOrder.totalAmount.toLocaleString('id-ID')}\n- Metode: ${currentOrder.paymentMethod.toUpperCase()}\n\nBerikut bukti transfer saya lampirkan. Mohon bantuannya untuk mengaktifkan akun. Terima kasih!`
+                      )}`}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-xl transition-all shadow-lg shadow-amber-500/20 text-sm"
+                    >
+                      <Mail className="w-5 h-5" />
+                      {t('Konfirmasi Pembayaran via Email', 'Confirm Payment via Email')}
+                    </a>
+                  )}
                   <p className="text-[11px] text-center text-gray-400">
                     {t(
-                      'Setelah transfer, klik tombol di atas untuk mengirim bukti transfer ke WhatsApp admin. Akun Anda akan diaktifkan dalam hitungan menit!',
-                      'After transferring, click the button above to send proof of payment to admin WhatsApp. Your account will be activated within minutes!'
+                      isWhatsAppEnabled && cleanAdminWA
+                        ? 'Setelah transfer, klik tombol di atas untuk mengirim bukti transfer ke WhatsApp admin. Akun Anda akan diaktifkan dalam hitungan menit!'
+                        : 'Setelah transfer, klik tombol di atas untuk mengirim bukti transfer ke support@fixprom.com. Akun Anda akan diaktifkan dalam hitungan menit!',
+                      isWhatsAppEnabled && cleanAdminWA
+                        ? 'After transferring, click the button above to send proof of payment to admin WhatsApp. Your account will be activated within minutes!'
+                        : 'After transferring, click the button above to send proof of payment to support@fixprom.com. Your account will be activated within minutes!'
                     )}
                   </p>
                 </div>
