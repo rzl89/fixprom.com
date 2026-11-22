@@ -118,9 +118,18 @@ export const PricingPage: React.FC = () => {
             setReturnStatus({
               type: 'success',
               orderId,
-              message: 'Pembayaran Duitku telah berhasil diverifikasi! Akun Anda aktif sebagai Creator Pro.',
+              message: 'Pembayaran Duitku telah berhasil diverifikasi! Akun Anda aktif sebagai Creator Pro. Mengalihkan ke Dashboard dalam 2 detik...',
             });
             await syncSubscriptionWithProfile(user?.id);
+            showToast({
+              type: 'success',
+              title: 'Selamat! Akun Creator Pro Aktif',
+              message: 'Pembayaran berhasil diverifikasi. Mengalihkan ke dashboard...',
+              duration: 3000,
+            });
+            setTimeout(() => {
+              navigate('/studio', { replace: true });
+            }, 2000);
           } else {
             setReturnStatus({
               type: 'pending',
@@ -141,21 +150,41 @@ export const PricingPage: React.FC = () => {
         setIsCheckingReturnStatus(false);
       }
     },
-    [syncSubscriptionWithProfile, user]
+    [syncSubscriptionWithProfile, user, navigate, showToast]
   );
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const statusParam = params.get('status');
-    const orderIdParam = params.get('orderId');
+    const orderIdParam = params.get('orderId') || params.get('merchantOrderId');
+    const resultCodeParam = params.get('resultCode');
 
     if (statusParam === 'duitku_return' && orderIdParam) {
-      const timer = setTimeout(() => {
-        void checkDuitkuStatus(orderIdParam);
-      }, 0);
-      return () => clearTimeout(timer);
+      if (resultCodeParam === '00') {
+        setReturnStatus({
+          type: 'success',
+          orderId: orderIdParam,
+          message: 'Pembayaran Duitku telah berhasil diverifikasi! Akun Anda aktif sebagai Creator Pro. Mengalihkan ke Dashboard dalam 2 detik...',
+        });
+        showToast({
+          type: 'success',
+          title: 'Pembayaran Sukses!',
+          message: 'Akun Anda telah ditingkatkan ke Creator Pro. Mengalihkan ke dashboard...',
+          duration: 3000,
+        });
+        void syncSubscriptionWithProfile(user?.id);
+        const timer = setTimeout(() => {
+          navigate('/studio', { replace: true });
+        }, 2000);
+        return () => clearTimeout(timer);
+      } else {
+        const timer = setTimeout(() => {
+          void checkDuitkuStatus(orderIdParam);
+        }, 0);
+        return () => clearTimeout(timer);
+      }
     }
-  }, [location.search, checkDuitkuStatus]);
+  }, [location.search, checkDuitkuStatus, navigate, syncSubscriptionWithProfile, user, showToast]);
 
   const remainingHours = getRemainingTrialHours();
   const isTrialActive = subscription.status === 'trial' && remainingHours > 0;
@@ -796,36 +825,6 @@ export const PricingPage: React.FC = () => {
                   <div className="pt-2 border-t border-white/5 flex items-center gap-1.5 text-[11px] text-emerald-400">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span>{t('Aktivasi Otomatis Seketika (Tanpa perlu kirim bukti transfer)', 'Instant Auto-Activation (No manual receipts needed)')}</span>
-                  </div>
-                </div>
-
-                {/* Supported Payment Channels Badges */}
-                <div className="p-3 rounded-xl bg-black/30 border border-white/5 space-y-2">
-                  <span className="text-[10px] text-zinc-400 uppercase font-semibold tracking-wider">
-                    {t('Metode yang Didukung di Portal Duitku:', 'Channels Supported in Duitku Portal:')}
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 text-[11px]">
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-white/5 font-mono">
-                      BCA VA
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-white/5 font-mono">
-                      Mandiri VA
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-white/5 font-mono">
-                      BRI VA
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-white/5 font-mono">
-                      BNI VA
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-white/5 font-mono">
-                      Permata VA
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 font-semibold">
-                      QRIS Semua Bank / E-Wallet
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-white/5 font-mono">
-                      OVO / ShopeePay / DANA
-                    </span>
                   </div>
                 </div>
 
