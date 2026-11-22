@@ -592,29 +592,48 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </Button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 text-xs">
             {getLocalizedCategories(language).map((cat) => (
               <div
                 key={cat.id}
-                className="p-3.5 rounded-xl bg-[#111115] border border-white/5 hover:border-amber-500/30 hover:bg-[#14141c] transition-all cursor-pointer group flex flex-col justify-between"
+                className="p-3 rounded-xl bg-[#111115] border border-white/5 hover:border-amber-500/40 hover:bg-[#14141c] transition-all duration-200 cursor-pointer group flex flex-col justify-between overflow-hidden shadow-lg shadow-black/20"
                 onClick={() => navigate('/studio', { state: { categoryId: cat.id } })}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-zinc-400">
-                    <span className="font-semibold text-white group-hover:text-amber-300 transition-colors">
-                      {cat.name}
-                    </span>
-                    <span className="text-[10px] font-mono text-zinc-500">
-                      {cat.group ? cat.group.split(' ')[0] : 'General'}
-                    </span>
+                <div>
+                  {cat.thumbnailUrl && (
+                    <div className="relative aspect-video rounded-lg overflow-hidden mb-3 bg-black/50 border border-white/5">
+                      <img
+                        src={cat.thumbnailUrl}
+                        alt={cat.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+                      />
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[9px] font-mono font-medium bg-black/80 text-amber-300 border border-white/10 backdrop-blur-xs">
+                        {cat.group ? cat.group.split(' ')[0] : 'General'}
+                      </span>
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-zinc-400">
+                      <span className="font-semibold text-white group-hover:text-amber-300 transition-colors line-clamp-1">
+                        {cat.name}
+                      </span>
+                      {!cat.thumbnailUrl && (
+                        <span className="text-[10px] font-mono text-zinc-500">
+                          {cat.group ? cat.group.split(' ')[0] : 'General'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
+                      {cat.description}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
-                    {cat.description}
-                  </p>
                 </div>
-                <div className="pt-2 mt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-500 font-mono">
+                <div className="pt-2.5 mt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-500 font-mono">
                   <span>{cat.suggestedDuration?.[0] || '15-60s'}</span>
-                  <span className="group-hover:translate-x-1 transition-transform text-amber-400">→</span>
+                  <span className="group-hover:translate-x-1 transition-transform text-amber-400 font-bold">
+                    {t('Eksplorasi Ide →', 'Explore Ideas →')}
+                  </span>
                 </div>
               </div>
             ))}

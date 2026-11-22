@@ -13,6 +13,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
   // ─────────────────────────────────────────────────────────────
   {
     id: 'time-travel',
+    thumbnailUrl: '/previews/categories/01_pov-sejarah.png',
     name: 'Perjalanan Waktu & POV Sejarah',
     nameEn: 'Time Travel & Historical POV',
     description:
@@ -89,6 +90,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'stickman',
+    thumbnailUrl: '/previews/categories/02_animasi-stickman.png',
     name: 'Animasi Stickman',
     nameEn: 'Stickman Animation',
     description:
@@ -172,6 +174,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'pov-experience',
+    thumbnailUrl: '/previews/categories/03_pengalaman-pov.png',
     name: 'Pengalaman POV',
     nameEn: 'First-Person POV Experience',
     description:
@@ -255,6 +258,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'relatable-animated',
+    thumbnailUrl: '/previews/categories/04_animasi-relatable.png',
     name: 'Cerita Animasi Relatable',
     nameEn: 'Relatable Animated Stories',
     description:
@@ -339,6 +343,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'microdrama',
+    thumbnailUrl: '/previews/categories/05_microdrama-mini-seri.png',
     name: 'Microdrama & Mini Seri',
     nameEn: 'Microdrama & Mini Series',
     description:
@@ -417,6 +422,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'what-if',
+    thumbnailUrl: '/previews/categories/06_bagaimana-jika-realitas-alternatif.png',
     name: 'Bagaimana Jika & Realitas Alternatif',
     nameEn: 'What If & Alternate Realities',
     description:
@@ -505,6 +511,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
   // ─────────────────────────────────────────────────────────────
   {
     id: 'ai-transformation',
+    thumbnailUrl: '/previews/categories/07_transformasi-ai-before-after.png',
     name: 'Transformasi AI & Before-After',
     nameEn: 'AI Transformation & Before-After',
     description:
@@ -582,6 +589,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'miniature-giant',
+    thumbnailUrl: '/previews/categories/08_dunia-miniatur-raksasa.png',
     name: 'Dunia Miniatur & Raksasa',
     nameEn: 'Miniature Worlds & Giants',
     description:
@@ -659,6 +667,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'fantasy-mythology',
+    thumbnailUrl: '/previews/categories/09_fantasi-mitologi.png',
     name: 'Fantasi & Mitologi',
     nameEn: 'Fantasy & Mythology',
     description:
@@ -736,6 +745,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'satisfying-restoration',
+    thumbnailUrl: '/previews/categories/10_video-satisfying-restorasi.png',
     name: 'Video Satisfying & Restorasi',
     nameEn: 'Satisfying Restorations & Process',
     description:
@@ -813,6 +823,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'scenic-aesthetic',
+    thumbnailUrl: '/previews/categories/11_visual-scenic-estetik.png',
     name: 'Visual Scenic & Estetik',
     nameEn: 'Scenic Visuals & Aesthetic Mood',
     description:
@@ -890,6 +901,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'kids-animation',
+    thumbnailUrl: '/previews/categories/12_animasi-edukasi-cerita-anak.png',
     name: 'Animasi Edukasi & Cerita Anak',
     nameEn: 'Kids Educational & Cheerful Animation',
     description:
@@ -968,6 +980,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
   // ─────────────────────────────────────────────────────────────
   {
     id: 'educational-facts',
+    thumbnailUrl: '/previews/categories/13_fakta-edukatif-rasa-ingin-tahu.png',
     name: 'Fakta Edukatif & Rasa Ingin Tahu',
     nameEn: 'Curiosity & Mind-Blowing Facts',
     description:
@@ -1045,6 +1058,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'mystery-horror',
+    thumbnailUrl: '/previews/categories/14_misteri-horor-tak-terjelaskan.png',
     name: 'Misteri, Horor & Tak Terjelaskan',
     nameEn: 'Mystery, Horror & Unexplained',
     description:
@@ -1125,6 +1139,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
   // ─────────────────────────────────────────────────────────────
   {
     id: 'animal-pet',
+    thumbnailUrl: '/previews/categories/15_hewan-pov-peliharaan.png',
     name: 'Hewan & POV Peliharaan',
     nameEn: 'Animals & Pet POV',
     description:
@@ -1202,6 +1217,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'comedy-meme',
+    thumbnailUrl: '/previews/categories/16_komedi-meme-reaksi.png',
     name: 'Komedi, Meme & Reaksi',
     nameEn: 'Comedy, Memes & Reactions',
     description:
@@ -1280,6 +1296,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'social-relationship',
+    thumbnailUrl: '/previews/categories/17_kehidupan-sosial-hubungan.png',
     name: 'Kehidupan Sosial & Hubungan',
     nameEn: 'Social Life & Relationships',
     description:
@@ -1357,6 +1374,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'challenges-journey',
+    thumbnailUrl: '/previews/categories/18_tantangan-perjalanan-pribadi.png',
     name: 'Tantangan & Perjalanan Pribadi',
     nameEn: 'Personal Challenges & Journeys',
     description:
@@ -1434,6 +1452,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'food-imagination',
+    thumbnailUrl: '/previews/categories/19_makanan-imajinasi.png',
     name: 'Makanan & Imajinasi',
     nameEn: 'Culinary Imagination & Food',
     description:
@@ -1511,6 +1530,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'product-story',
+    thumbnailUrl: '/previews/categories/20_cerita-produk-iklan-ai.png',
     name: 'Cerita Produk & Iklan AI',
     nameEn: 'Product Storytelling & AI Commercials',
     description:
@@ -1588,6 +1608,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
   {
     id: 'affiliate-marketing',
+    thumbnailUrl: '/previews/categories/21_affiliate-review-produk.png',
     name: 'Affiliate & Review Produk TikTok/Shopee',
     nameEn: 'Affiliate & TikTok/Shopee Reviews',
     description:

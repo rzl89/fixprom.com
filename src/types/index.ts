@@ -165,6 +165,8 @@ export interface ContentCategory {
   nameEn?: string;
   description: string;
   descriptionEn?: string;
+  /** Thumbnail preview image URL for visual style & category card showcase */
+  thumbnailUrl?: string;
   /** Grouping label for the sidebar (e.g. "Emotional", "Educational"). */
   group: string;
   groupEn?: string;

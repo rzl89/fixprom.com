@@ -764,7 +764,7 @@ ${idea.localizationNotes}`;
         )}
 
         {/* 31 Categories Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 max-h-[360px] overflow-y-auto p-1 pr-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 max-h-[520px] overflow-y-auto p-1 pr-2">
           {filteredCategories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
             const isAccessible = isCategoryAccessible(cat.id);
@@ -783,7 +783,7 @@ ${idea.localizationNotes}`;
                   setSelectedCategoryId(cat.id);
                   setSelectedSubcatId(cat.subcategories[0]?.id || '');
                 }}
-                className={`p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer flex flex-col justify-between ${
+                className={`p-3 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between group overflow-hidden ${
                   !isAccessible
                     ? 'bg-[#0f0f13] border-white/5 opacity-70 hover:opacity-100 hover:border-amber-500/30'
                     : isSelected
@@ -791,28 +791,54 @@ ${idea.localizationNotes}`;
                     : 'bg-[#111115] border-white/8 hover:border-white/20 hover:bg-[#16161c]'
                 }`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-xs font-semibold text-zinc-200 line-clamp-1">
-                      {cat.name}
-                    </span>
-                    {isSelected && (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    )}
-                    {!isAccessible && (
-                      <span className="flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-white/10 shrink-0">
-                        <Lock className="w-2.5 h-2.5 text-amber-400" />
-                        PRO
+                <div>
+                  {cat.thumbnailUrl && (
+                    <div className="relative aspect-video rounded-lg overflow-hidden mb-2.5 bg-black/50 border border-white/5">
+                      <img
+                        src={cat.thumbnailUrl}
+                        alt={cat.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+                      />
+                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[8.5px] font-mono font-medium bg-black/80 text-amber-300 border border-white/10 backdrop-blur-xs">
+                        {cat.group ? cat.group.split(' ')[0] : 'General'}
                       </span>
-                    )}
+                      {!isAccessible && (
+                        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/80 text-amber-400 border border-amber-500/30 backdrop-blur-xs">
+                          <Lock className="w-2.5 h-2.5 text-amber-400" />
+                          PRO
+                        </span>
+                      )}
+                      {isSelected && isAccessible && (
+                        <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-amber-500 text-black">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-xs font-semibold text-zinc-200 line-clamp-1 group-hover:text-amber-300 transition-colors">
+                        {cat.name}
+                      </span>
+                      {!cat.thumbnailUrl && isSelected && (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      )}
+                      {!cat.thumbnailUrl && !isAccessible && (
+                        <span className="flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-white/10 shrink-0">
+                          <Lock className="w-2.5 h-2.5 text-amber-400" />
+                          PRO
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
+                      {cat.description}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
-                    {cat.description}
-                  </p>
                 </div>
-                <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-400">
+                <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-400 font-mono">
                   <span>{cat.subcategories.length} {t('subkategori', 'subcategories')}</span>
-                  <span className="font-mono text-amber-400/80">{cat.group.split(' ')[0]}</span>
+                  <span className="text-amber-400/80">{cat.group.split(' ')[0]}</span>
                 </div>
               </div>
             );
@@ -823,14 +849,23 @@ ${idea.localizationNotes}`;
       {/* 2. Active Category Creative Logic Inspector */}
       <BentoTile className="p-5 border-amber-500/20 bg-gradient-to-b from-[#14141c] to-[#0e0e12]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/5">
-          <div>
-            <div className="flex items-center gap-2">
-              <h4 className="text-base font-bold text-amber-400">{activeCategory.name}</h4>
-              <Badge variant="amber">{activeCategory.group}</Badge>
+          <div className="flex items-start gap-4">
+            {activeCategory.thumbnailUrl && (
+              <img
+                src={activeCategory.thumbnailUrl}
+                alt={activeCategory.name}
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border border-amber-500/30 shrink-0 shadow-md"
+              />
+            )}
+            <div>
+              <div className="flex items-center gap-2">
+                <h4 className="text-base font-bold text-amber-400">{activeCategory.name}</h4>
+                <Badge variant="amber">{activeCategory.group}</Badge>
+              </div>
+              <p className="text-xs text-zinc-400 mt-1">{activeCategory.description}</p>
             </div>
-            <p className="text-xs text-zinc-400 mt-1">{activeCategory.description}</p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
+          <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono shrink-0">
             <Clock className="w-3.5 h-3.5 text-amber-400" />
             <span>Durasi rekomendasi: {activeCategory.suggestedDuration.join(', ')}</span>
           </div>
