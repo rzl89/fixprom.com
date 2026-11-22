@@ -1,0 +1,55 @@
+/**
+ * Cloudflare Turnstile Configuration & Client Verification Helper
+ * Protects forms against automated bot abuse and replay attacks.
+ */
+
+export const TURNSTILE_SITE_KEY =
+  import.meta.env.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAGNQoml2zrkWwNjk';
+
+export interface VerifyTurnstileResult {
+  success: boolean;
+  message: string;
+  errorCodes?: string[];
+}
+
+/**
+ * Validates a client Turnstile response token against our backend siteverify endpoint.
+ */
+export async function verifyTurnstileToken(
+  token: string,
+  action = 'submit'
+): Promise<VerifyTurnstileResult> {
+  if (!token) {
+    return {
+      success: false,
+      message: 'Verifikasi keamanan Turnstile diperlukan.',
+    };
+  }
+
+  try {
+    const res = await fetch('/api/verify-turnstile', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ token, action }),
+    });
+
+    const data = await res.json();
+    return {
+      success: Boolean(data?.success),
+      message: data?.message || (data?.success ? 'Verifikasi sukses' : 'Verifikasi bot gagal'),
+      errorCodes: data?.errorCodes,
+    };
+  } catch (err: any) {
+    console.warn('Network error during Turnstile verification:', err);
+    // Graceful offline fallback in dev mode if api is unreachable
+    if (import.meta.env.DEV) {
+      return { success: true, message: 'Dev bypass' };
+    }
+    return {
+      success: false,
+      message: 'Koneksi verifikasi keamanan gagal. Silakan coba sesaat lagi.',
+    };
+  }
+}

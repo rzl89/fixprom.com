@@ -6,3 +6,4 @@ export * from './select';
 export * from './modal';
 export * from './tabs';
 export * from './toast';
+export * from './turnstile-widget';
