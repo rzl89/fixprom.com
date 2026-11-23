@@ -1,0 +1,28 @@
+{
+  "name": "fixprom-mcp-server",
+  "version": "1.0.0",
+  "description": "Model Context Protocol (MCP) Server for Fixprom — Viral Content & Cinematic Storyboard Engine",
+  "main": "index.mjs",
+  "type": "module",
+  "bin": {
+    "fixprom-mcp": "./index.mjs"
+  },
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "fixprom",
+    "storyboard",
+    "video-ai",
+    "claude-desktop",
+    "cursor",
+    "prompt-engineering"
+  ],
+  "author": "Fixprom Team",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.6.0"
+  }
+}

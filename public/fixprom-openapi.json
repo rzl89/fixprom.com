@@ -1,0 +1,181 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Fixprom AI — Viral Content & Cinematic Storyboard Engine",
+    "description": "API resmi Fixprom untuk menghasilkan ide konten video pendek viral (TikTok, Instagram Reels, YouTube Shorts) dan storyboard 9-panel lengkap dengan prompt gambar & video AI (Veo, Kling, Luma, Midjourney) serta panduan gaya visual sinematik.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://fixprom.com/api/v1-tools",
+      "description": "Production Server (Fixprom Cloud)"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "listCategoriesOrStyles",
+        "summary": "Mendapatkan daftar kategori konten viral atau gaya visual Fixprom",
+        "description": "Mengambil katalog 21+ kategori konten viral beserta framework kreatifnya, atau katalog 14 gaya visual sinematik beserta prompt keywords.",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": true,
+            "description": "Pilihan data yang ingin diambil: 'list_categories' untuk kategori konten, atau 'list_visual_styles' untuk 14 gaya visual sinematik.",
+            "schema": {
+              "type": "string",
+              "enum": ["list_categories", "list_visual_styles"],
+              "default": "list_categories"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Katalog berhasil dimuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "type": "array", "items": { "type": "object" } },
+                    "total": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "executeFixpromAction",
+        "summary": "Menjalankan Generator Ide Viral atau Storyboard 9-Panel",
+        "description": "Menghasilkan konsep ide video pendek berdaya retensi tinggi (hook 0-3s, premis, twist) atau merancang storyboard 9-panel siap produksi dengan prompt AI bahasa Inggris.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["action"],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": ["generate_viral_ideas", "generate_storyboard"],
+                    "description": "Aksi yang ingin dijalankan: 'generate_viral_ideas' untuk konsep ide, atau 'generate_storyboard' untuk alur scene dan prompt gambar/video AI."
+                  },
+                  "topic": {
+                    "type": "string",
+                    "description": "Topik atau ide dasar video yang ingin dibuat (Contoh: 'Trik mengelola gaji UMR di kota besar' atau 'Misteri situs kuno bawah laut nusantara')"
+                  },
+                  "category": {
+                    "type": "string",
+                    "description": "ID kategori Fixprom (misal: 'time-travel', 'relatable-animation', 'stickman-daily', 'horror-mystery', 'commercial-product-story')"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "default": 3,
+                    "description": "Jumlah konsep ide yang ingin dihasilkan (1 - 5)"
+                  },
+                  "tone": {
+                    "type": "string",
+                    "default": "satir-komedi",
+                    "description": "Gaya bahasa dan mood video (misal: 'satir-komedi', 'dramatis-sinematik', 'edukatif-cepat', 'misteri-gelap')"
+                  },
+                  "targetAudience": {
+                    "type": "string",
+                    "default": "Gen Z dan Milenial Indonesia",
+                    "description": "Kelompok target penonton utama"
+                  },
+                  "ideaTitle": {
+                    "type": "string",
+                    "description": "Judul ide yang akan dijadikan storyboard (khusus action: generate_storyboard)"
+                  },
+                  "premise": {
+                    "type": "string",
+                    "description": "Premis alur cerita untuk storyboard (khusus action: generate_storyboard)"
+                  },
+                  "visualStyleId": {
+                    "type": "string",
+                    "default": "cinematic_realistic",
+                    "enum": [
+                      "cinematic_realistic",
+                      "anime_ghibli",
+                      "3d_animation",
+                      "2d_cartoon",
+                      "anime",
+                      "claymation",
+                      "3d_product_commercial",
+                      "vintage_35mm",
+                      "neon_music_video",
+                      "documentary_realism",
+                      "stickman",
+                      "stylized",
+                      "surreal_fantasy",
+                      "minimalist_faceless"
+                    ],
+                    "description": "Gaya visual yang digunakan untuk menyusun prompt gambar dan video AI"
+                  },
+                  "targetModel": {
+                    "type": "string",
+                    "default": "google-veo-2",
+                    "enum": ["google-veo-2", "kling-2-1", "luma-dream-machine", "runway-gen3", "midjourney-v6"],
+                    "description": "Target tool generator video/gambar AI yang akan dipakai"
+                  },
+                  "panelCount": {
+                    "type": "integer",
+                    "default": 9,
+                    "description": "Jumlah panel adegan storyboard (default 9 panel untuk video pendek 10-60 detik)"
+                  },
+                  "dialogueLanguage": {
+                    "type": "string",
+                    "default": "Bahasa Indonesia santai",
+                    "description": "Bahasa dialog yang diucapkan oleh karakter di dalam adegan"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Berhasil menghasilkan output kreatif",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "ideas": { "type": "array", "items": { "type": "object" } },
+                    "storyboard": { "type": "object" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Otentikasi dibutuhkan atau token tidak valid"
+          },
+          "402": {
+            "description": "Kredit habis atau langganan Pro kedaluwarsa (Paywall)"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "FixpromAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Masukkan API Key Fixprom Anda atau Email akun Fixprom berstatus Creator Pro."
+      }
+    }
+  },
+  "security": [
+    {
+      "FixpromAuth": []
+    }
+  ]
+}
