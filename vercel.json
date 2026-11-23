@@ -51,19 +51,15 @@
   "rewrites": [
     {
       "source": "/.well-known/(.*)",
-      "destination": "/api/oauth-discovery"
+      "destination": "/api/oauth"
     },
     {
-      "source": "/api/oauth/authorize",
-      "destination": "/api/oauth-authorize"
+      "source": "/api/oauth/(.*)",
+      "destination": "/api/oauth"
     },
     {
-      "source": "/api/oauth/token",
-      "destination": "/api/oauth-token"
-    },
-    {
-      "source": "/api/oauth/discovery",
-      "destination": "/api/oauth-discovery"
+      "source": "/api/oauth",
+      "destination": "/api/oauth"
     },
     {
       "source": "/api/(.*)",
