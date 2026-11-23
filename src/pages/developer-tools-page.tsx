@@ -15,6 +15,7 @@ import {
   Code2,
   Cpu,
   Plug,
+  Info,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
@@ -23,7 +24,6 @@ import { useLanguageStore } from '@/stores/language-store';
 import { NavLink } from 'react-router-dom';
 import clsx from 'clsx';
 
-// ─── Tipe ────────────────────────────────────────────────────────────────────
 interface ApiKeyState {
   hasKey: boolean;
   keyPrefix: string | null;
@@ -36,13 +36,14 @@ type TabId = 'apikey' | 'chatgpt' | 'claude' | 'cursor' | 'api';
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'apikey', label: 'API Key', icon: <Key className="w-4 h-4" /> },
-  { id: 'chatgpt', label: 'ChatGPT Actions', icon: <Cpu className="w-4 h-4" /> },
+  { id: 'chatgpt', label: 'ChatGPT', icon: <Cpu className="w-4 h-4" /> },
   { id: 'claude', label: 'Claude Desktop', icon: <Terminal className="w-4 h-4" /> },
   { id: 'cursor', label: 'Cursor / Windsurf', icon: <Code2 className="w-4 h-4" /> },
   { id: 'api', label: 'Direct API', icon: <Plug className="w-4 h-4" /> },
 ];
 
-// ─── Helper: copy to clipboard ───────────────────────────────────────────────
+const MCP_URL = 'https://fixprom.com/api/mcp';
+
 function useCopy() {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (text: string, id: string) => {
@@ -53,7 +54,6 @@ function useCopy() {
   return { copied, copy };
 }
 
-// ─── Code block dengan tombol copy ───────────────────────────────────────────
 function CodeBlock({ code, id, label }: { code: string; id: string; label?: string }) {
   const { copied, copy } = useCopy();
   return (
@@ -68,18 +68,29 @@ function CodeBlock({ code, id, label }: { code: string; id: string; label?: stri
           className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-all opacity-0 group-hover:opacity-100 border border-white/5"
           title="Salin"
         >
-          {copied === id ? (
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-          ) : (
-            <Copy className="w-3.5 h-3.5" />
-          )}
+          {copied === id
+            ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            : <Copy className="w-3.5 h-3.5" />}
         </button>
       </div>
     </div>
   );
 }
 
-// ─── Step list ────────────────────────────────────────────────────────────────
+function InfoBox({ children, type = 'info' }: { children: React.ReactNode; type?: 'info' | 'warn' }) {
+  return (
+    <div className={clsx(
+      'flex gap-2.5 p-3.5 rounded-xl border text-xs',
+      type === 'warn'
+        ? 'bg-amber-950/30 border-amber-500/20 text-amber-200'
+        : 'bg-blue-950/20 border-blue-500/15 text-blue-200',
+    )}>
+      <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 opacity-70" />
+      <span className="leading-relaxed">{children}</span>
+    </div>
+  );
+}
+
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-4">
@@ -111,10 +122,9 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      if (!token) return;
+      if (!session?.access_token) return;
       const res = await fetch('/api/manage-apikey?action=get', {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${session.access_token}` },
       });
       const json = await res.json();
       if (json.success) setState(json);
@@ -126,46 +136,37 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
   useEffect(() => { fetchKeyState(); }, [fetchKeyState]);
 
   const handleGenerate = async () => {
-    setGenerating(true);
-    setMsg(null);
-    setRawKey(null);
+    setGenerating(true); setMsg(null); setRawKey(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
       const res = await fetch('/api/manage-apikey?action=generate', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
       });
       const json = await res.json();
       if (json.success) {
-        setRawKey(json.rawKey);
-        setShowKey(true);
-        setMsg({ type: 'ok', text: 'Key baru berhasil dibuat. Salin sekarang — tidak bisa dilihat lagi.' });
+        setRawKey(json.rawKey); setShowKey(true);
+        setMsg({ type: 'ok', text: 'Key baru berhasil dibuat. Salin sekarang — tidak bisa dilihat lagi setelah halaman ditutup.' });
         fetchKeyState();
       } else {
         setMsg({ type: 'err', text: json.message || 'Gagal generate key.' });
       }
-    } finally {
-      setGenerating(false);
-    }
+    } finally { setGenerating(false); }
   };
 
   const handleRevoke = async () => {
-    if (!confirm('Cabut API key aktif? Semua integrasi yang menggunakannya akan berhenti.')) return;
+    if (!confirm('Cabut API key aktif? Semua integrasi yang menggunakannya akan berhenti bekerja.')) return;
     setRevoking(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
       await fetch('/api/manage-apikey?action=revoke', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
       });
       setRawKey(null);
       setMsg({ type: 'ok', text: 'API key berhasil dicabut.' });
       fetchKeyState();
-    } finally {
-      setRevoking(false);
-    }
+    } finally { setRevoking(false); }
   };
 
   if (!isPro) {
@@ -177,7 +178,7 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
         <div className="space-y-1.5">
           <p className="text-base font-semibold text-zinc-100">Developer Tools — Khusus Pro</p>
           <p className="text-sm text-zinc-400 max-w-xs">
-            Generate API key, sambungkan Fixprom ke ChatGPT, Claude, Cursor, dan API langsung. Tersedia di paket Pro.
+            Generate API key, sambungkan Fixprom ke ChatGPT, Claude, Cursor, Windsurf, atau akses langsung via REST API. Semua fitur tersedia di paket Pro.
           </p>
         </div>
         <NavLink
@@ -186,7 +187,7 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
         >
           Upgrade ke Pro <ChevronRight className="w-4 h-4" />
         </NavLink>
-        <p className="text-xs text-zinc-500">Rp 59.000/bulan · 350 Kredit · API Access</p>
+        <p className="text-xs text-zinc-500">Rp 59.000/bulan · 350 Kredit · API Access Penuh</p>
       </div>
     );
   }
@@ -196,15 +197,15 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
       <div>
         <h3 className="text-sm font-semibold text-zinc-100 mb-1">API Key Anda</h3>
         <p className="text-xs text-zinc-400">
-          Gunakan key ini sebagai <code className="bg-zinc-800 px-1 rounded text-zinc-200">Authorization: Bearer {'<key>'}</code> di semua integrasi Fixprom.
-          Key disimpan sebagai hash — Fixprom tidak menyimpan raw key.
+          Format: <code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code> —
+          gunakan sebagai <code className="bg-zinc-800 px-1 rounded text-zinc-200">Authorization: Bearer {'<key>'}</code> di semua integrasi.
+          Fixprom hanya menyimpan hash SHA-256, bukan raw key.
         </p>
       </div>
 
-      {/* Status key */}
       <div className="p-4 rounded-xl bg-zinc-900 border border-white/8 space-y-3">
         {loading ? (
-          <p className="text-xs text-zinc-400 animate-pulse">Mengambil status key...</p>
+          <p className="text-xs text-zinc-400 animate-pulse">Memeriksa status key...</p>
         ) : state?.hasKey ? (
           <>
             <div className="flex items-center justify-between">
@@ -227,11 +228,10 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
             )}
           </>
         ) : (
-          <p className="text-xs text-zinc-400">Belum ada API key. Generate key pertama Anda.</p>
+          <p className="text-xs text-zinc-400">Belum ada API key aktif. Klik tombol di bawah untuk generate.</p>
         )}
       </div>
 
-      {/* Raw key (hanya muncul sesaat setelah generate) */}
       {rawKey && (
         <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-500/30 space-y-3">
           <div className="flex items-center justify-between">
@@ -259,20 +259,20 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
         </div>
       )}
 
-      {/* Pesan status */}
       {msg && (
         <div className={clsx(
           'flex items-center gap-2 text-xs px-3 py-2 rounded-lg border',
           msg.type === 'ok'
             ? 'bg-emerald-950/30 border-emerald-500/20 text-emerald-300'
-            : 'bg-red-950/30 border-red-500/20 text-red-300'
+            : 'bg-red-950/30 border-red-500/20 text-red-300',
         )}>
-          {msg.type === 'ok' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
+          {msg.type === 'ok'
+            ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            : <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
           {msg.text}
         </div>
       )}
 
-      {/* Tombol aksi */}
       <div className="flex items-center gap-3">
         <button
           onClick={handleGenerate}
@@ -280,7 +280,7 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
           className="flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors disabled:opacity-50"
         >
           <RefreshCw className={clsx('w-3.5 h-3.5', generating && 'animate-spin')} />
-          {state?.hasKey ? 'Rotasi Key' : 'Generate Key'}
+          {state?.hasKey ? 'Rotasi Key Baru' : 'Generate API Key'}
         </button>
         {state?.hasKey && (
           <button
@@ -297,98 +297,156 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
   );
 }
 
-// ─── Tab: ChatGPT Actions ─────────────────────────────────────────────────────
+// ─── Tab: ChatGPT ─────────────────────────────────────────────────────────────
 function ChatGptTab({ isPro }: { isPro: boolean }) {
-  const specUrl = 'https://fixprom.com/fixprom-openapi.json';
   return (
     <div className="space-y-8">
-      <div className="p-4 rounded-xl bg-zinc-900/60 border border-white/8 text-xs text-zinc-400 leading-relaxed">
-        Hubungkan Fixprom ke ChatGPT sebagai <strong className="text-zinc-200">Custom GPT Action</strong>.
-        ChatGPT bisa langsung memanggil <code className="bg-zinc-800 px-1 rounded text-zinc-200">generate_viral_ideas</code> dan <code className="bg-zinc-800 px-1 rounded text-zinc-200">generate_storyboard</code> dari dalam chat.
-        {!isPro && (
-          <span className="ml-1 text-amber-400 font-medium">— Fitur penuh memerlukan API Key Pro.</span>
-        )}
-      </div>
+      <InfoBox type="info">
+        ChatGPT kini mendukung koneksi langsung ke <strong>MCP server</strong> via URL (bukan lagi hanya Custom GPT Actions).
+        Fixprom menyediakan endpoint MCP di <code className="bg-blue-900/40 px-1 rounded">{MCP_URL}</code>.
+        Butuh akun <strong>ChatGPT Pro, Team, Enterprise, atau Edu</strong>.
+        {!isPro && <span className="ml-1 text-amber-300 font-medium">— Juga butuh Fixprom Pro API key.</span>}
+      </InfoBox>
 
       <div className="space-y-6">
-        <Step n={1} title='Buka ChatGPT → "My GPTs" → "Create a GPT"'>
-          <p className="text-xs text-zinc-400">Atau edit GPT yang sudah ada. Klik tab <strong className="text-zinc-200">Configure</strong>, scroll ke bawah ke bagian <strong className="text-zinc-200">Actions</strong>.</p>
+        <Step n={1} title='Buka chatgpt.com → klik "Plugin" di sidebar kiri → klik ikon "+"'>
+          <p className="text-xs text-zinc-400">
+            Atau navigasi langsung ke <code className="bg-zinc-800 px-1 rounded text-zinc-200">chatgpt.com/plugins</code>.
+            Pilih <strong className="text-zinc-200">Tambahkan server MCP kustom</strong>.
+          </p>
         </Step>
 
-        <Step n={2} title='Klik "Add actions" → masukkan URL OpenAPI spec'>
-          <CodeBlock code={specUrl} id="chatgpt-spec" label="URL Schema" />
-          <p className="text-xs text-zinc-400">ChatGPT akan auto-import 4 tools: list_categories, list_visual_styles, generate_viral_ideas, generate_storyboard.</p>
+        <Step n={2} title='Isi formulir "Tambahkan server MCP kustom"'>
+          <div className="text-xs text-zinc-400 space-y-2">
+            <div className="grid grid-cols-[90px_1fr] gap-y-1.5 items-start">
+              <span className="text-zinc-500">Nama</span>
+              <span className="text-zinc-200 font-medium">Fixprom Creative Engine</span>
+              <span className="text-zinc-500">Deskripsi</span>
+              <span className="text-zinc-200">Generate ide konten viral & storyboard video AI</span>
+              <span className="text-zinc-500">Koneksi</span>
+              <span className="text-zinc-200">URL server</span>
+            </div>
+          </div>
+          <CodeBlock code={MCP_URL} id="chatgpt-url" label="URL Server" />
         </Step>
 
-        <Step n={3} title='Set Authentication (jika pakai API Key)'>
+        <Step n={3} title='Set Autentikasi → pilih "API Key"'>
           <div className="text-xs text-zinc-400 space-y-1.5">
             <p>• Auth Type: <strong className="text-zinc-200">API Key</strong></p>
-            <p>• Auth Header: <code className="bg-zinc-800 px-1 rounded text-zinc-200">Authorization</code></p>
-            <p>• Value: <code className="bg-zinc-800 px-1 rounded text-zinc-200">Bearer {'<API Key Anda>'}</code></p>
+            <p>• Header name: <code className="bg-zinc-800 px-1 rounded text-zinc-200">Authorization</code></p>
+            <p>• Value prefix: <code className="bg-zinc-800 px-1 rounded text-zinc-200">Bearer </code> (ada spasi setelah Bearer)</p>
+            <p>• Key value: masukkan API key Fixprom Anda (<code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code>)</p>
           </div>
+          <InfoBox type="warn">
+            ChatGPT juga mendukung OAuth jika Anda tidak ingin memasukkan API key manual.
+            Namun mode API Key lebih mudah — masukkan saja key dari tab API Key di atas.
+          </InfoBox>
         </Step>
 
-        <Step n={4} title='Simpan GPT dan mulai gunakan'>
-          <p className="text-xs text-zinc-400">Ketik di ChatGPT: <em className="text-zinc-200">"Buatkan 3 ide konten viral tentang kehidupan kantor"</em> — ChatGPT akan memanggil Fixprom API secara otomatis.</p>
+        <Step n={4} title='Centang persetujuan keamanan → klik "Tambahkan"'>
+          <p className="text-xs text-zinc-400">
+            ChatGPT akan melakukan handshake ke endpoint MCP Fixprom dan auto-detect 4 tools:
+            <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">list_categories</code>
+            <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">list_visual_styles</code>
+            <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">generate_viral_ideas</code>
+            <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">generate_storyboard</code>
+          </p>
+        </Step>
+
+        <Step n={5} title='Mulai gunakan di chat'>
+          <p className="text-xs text-zinc-400">
+            Ketik di ChatGPT:{' '}
+            <em className="text-zinc-200">"Gunakan Fixprom untuk buatkan 3 ide konten viral tentang kehidupan kantor"</em>
+            {' '}— ChatGPT akan memanggil Fixprom MCP server secara otomatis.
+          </p>
         </Step>
       </div>
 
       <a
-        href={specUrl}
+        href={MCP_URL}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
       >
-        <ExternalLink className="w-3.5 h-3.5" /> Lihat OpenAPI Spec
+        <ExternalLink className="w-3.5 h-3.5" /> Verifikasi endpoint MCP
       </a>
     </div>
   );
 }
 
 // ─── Tab: Claude Desktop ──────────────────────────────────────────────────────
-function ClaudeTab({ isPro }: { isPro: boolean }) {
-  const mcpConfig = `{
+function ClaudeTab() {
+  const mcpRemoteBridge = `{
   "mcpServers": {
     "fixprom": {
-      "command": "node",
-      "args": ["/absolute/path/to/fixprom/mcp-server/index.mjs"],
-      "env": {
-        "FIXPROM_API_KEY": "<API Key Anda>",
-        "OPENAI_API_KEY": "<OpenAI Key Anda>"
-      }
+      "command": "npx",
+      "args": [
+        "mcp-remote",
+        "${MCP_URL}",
+        "--header",
+        "Authorization: Bearer fxp_<API_KEY_ANDA>"
+      ]
     }
   }
 }`;
 
   return (
     <div className="space-y-8">
-      <div className="p-4 rounded-xl bg-zinc-900/60 border border-white/8 text-xs text-zinc-400 leading-relaxed">
-        Sambungkan Fixprom ke <strong className="text-zinc-200">Claude Desktop</strong> via MCP (Model Context Protocol).
-        Claude bisa generate ide dan storyboard langsung dari chat tanpa buka browser.
-        {!isPro && <span className="ml-1 text-amber-400 font-medium">— API Key Pro diperlukan.</span>}
+      <InfoBox type="info">
+        Claude Desktop mendukung dua cara: <strong>(A) UI Connectors</strong> — tambah URL langsung di Settings,
+        atau <strong>(B) config file</strong> menggunakan <code className="bg-blue-900/40 px-1 rounded">mcp-remote</code> sebagai bridge.
+        Cara A lebih mudah; Cara B untuk pengguna advanced yang perlu header custom.
+      </InfoBox>
+
+      {/* Cara A */}
+      <div>
+        <p className="text-xs font-bold text-violet-400 uppercase tracking-wider mb-4">Cara A — UI (Disarankan)</p>
+        <div className="space-y-6">
+          <Step n={1} title="Buka Claude Desktop → Settings">
+            <div className="text-xs text-zinc-400 space-y-1">
+              <p>• <strong className="text-zinc-200">macOS:</strong> klik menu <strong>Claude</strong> di menu bar atas → <strong>Settings...</strong> (atau ⌘,)</p>
+              <p>• <strong className="text-zinc-200">Windows:</strong> klik ikon menu kiri atas → <strong>File → Settings</strong></p>
+            </div>
+          </Step>
+
+          <Step n={2} title='Klik tab "Connectors" → "Add custom connector"'>
+            <CodeBlock code={MCP_URL} id="claude-url-a" label="URL MCP Server Fixprom" />
+          </Step>
+
+          <Step n={3} title="Restart Claude Desktop">
+            <p className="text-xs text-zinc-400">
+              Setelah restart, Fixprom tools akan muncul otomatis. Ketik di chat:{' '}
+              <em className="text-zinc-200">"Buatkan storyboard 9 panel untuk video horor viral"</em>
+            </p>
+          </Step>
+        </div>
       </div>
 
-      <div className="space-y-6">
-        <Step n={1} title="Install Node.js (v18+) dan clone/download MCP server Fixprom">
-          <CodeBlock code="git clone https://github.com/rzl89/contentfinder.git fixprom" id="claude-git" />
-          <CodeBlock code="cd fixprom/mcp-server && npm install" id="claude-npm" />
-        </Step>
+      <div className="border-t border-white/5 pt-6">
+        <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-4">Cara B — Config File (Advanced)</p>
+        <div className="space-y-6">
+          <Step n={1} title="Install Node.js v18+ jika belum ada">
+            <CodeBlock code="node --version  # harus v18 atau lebih baru" id="claude-node" />
+          </Step>
 
-        <Step n={2} title='Buka file konfigurasi Claude Desktop'>
-          <div className="text-xs text-zinc-400 space-y-1">
-            <p>• <strong className="text-zinc-200">macOS:</strong> <code className="bg-zinc-800 px-1 rounded">~/Library/Application Support/Claude/claude_desktop_config.json</code></p>
-            <p>• <strong className="text-zinc-200">Windows:</strong> <code className="bg-zinc-800 px-1 rounded">%APPDATA%\Claude\claude_desktop_config.json</code></p>
-          </div>
-        </Step>
+          <Step n={2} title="Buka file konfigurasi Claude Desktop">
+            <div className="text-xs text-zinc-400 space-y-1">
+              <p>• <strong className="text-zinc-200">macOS:</strong> <code className="bg-zinc-800 px-1 rounded">~/Library/Application Support/Claude/claude_desktop_config.json</code></p>
+              <p>• <strong className="text-zinc-200">Windows:</strong> <code className="bg-zinc-800 px-1 rounded">%APPDATA%\Claude\claude_desktop_config.json</code></p>
+            </div>
+          </Step>
 
-        <Step n={3} title="Tambahkan konfigurasi MCP Fixprom">
-          <CodeBlock code={mcpConfig} id="claude-config" label="claude_desktop_config.json" />
-          <p className="text-xs text-zinc-400">Ganti <code className="bg-zinc-800 px-1 rounded text-zinc-200">/absolute/path/to/fixprom</code> dengan path folder hasil clone di langkah 1.</p>
-        </Step>
+          <Step n={3} title="Tambahkan konfigurasi berikut (ganti API_KEY_ANDA)">
+            <CodeBlock code={mcpRemoteBridge} id="claude-config-b" label="claude_desktop_config.json" />
+            <InfoBox type="warn">
+              Ganti <code className="bg-amber-900/40 px-1 rounded">fxp_{'<API_KEY_ANDA>'}</code> dengan API key Fixprom Anda dari tab API Key.
+            </InfoBox>
+          </Step>
 
-        <Step n={4} title="Restart Claude Desktop">
-          <p className="text-xs text-zinc-400">Setelah restart, Claude akan mendeteksi 4 tools Fixprom. Coba ketik: <em className="text-zinc-200">"Gunakan Fixprom untuk buatkan storyboard 9 panel horor"</em>.</p>
-        </Step>
+          <Step n={4} title="Simpan file → Restart Claude Desktop">
+            <p className="text-xs text-zinc-400">Claude akan mendeteksi 4 tools Fixprom secara otomatis.</p>
+          </Step>
+        </div>
       </div>
     </div>
   );
@@ -396,44 +454,110 @@ function ClaudeTab({ isPro }: { isPro: boolean }) {
 
 // ─── Tab: Cursor / Windsurf ───────────────────────────────────────────────────
 function CursorTab() {
-  const mcpJson = `{
+  const cursorGlobal = `{
   "mcpServers": {
     "fixprom": {
-      "command": "node",
-      "args": ["./mcp-server/index.mjs"],
-      "env": {
-        "FIXPROM_API_KEY": "<API Key Anda>",
-        "OPENAI_API_KEY": "<OpenAI Key Anda>"
+      "url": "${MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer fxp_<API_KEY_ANDA>"
+      }
+    }
+  }
+}`;
+
+  const cursorEnv = `{
+  "mcpServers": {
+    "fixprom": {
+      "url": "${MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer \${env:FIXPROM_API_KEY}"
+      }
+    }
+  }
+}`;
+
+  const windsurfConfig = `{
+  "mcpServers": {
+    "fixprom": {
+      "serverUrl": "${MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer fxp_<API_KEY_ANDA>"
       }
     }
   }
 }`;
 
   return (
-    <div className="space-y-8">
-      <div className="p-4 rounded-xl bg-zinc-900/60 border border-white/8 text-xs text-zinc-400 leading-relaxed">
-        Tambahkan Fixprom sebagai <strong className="text-zinc-200">MCP Tool</strong> di <strong className="text-zinc-200">Cursor</strong> atau <strong className="text-zinc-200">Windsurf</strong>.
-        AI coding assistant Anda bisa generate konten kreatif langsung dari dalam IDE.
+    <div className="space-y-10">
+      {/* Cursor */}
+      <div>
+        <div className="flex items-center gap-2 mb-4">
+          <div className="w-5 h-5 rounded bg-zinc-700 flex items-center justify-center">
+            <Code2 className="w-3 h-3 text-zinc-300" />
+          </div>
+          <p className="text-xs font-bold text-zinc-200 uppercase tracking-wider">Cursor</p>
+        </div>
+        <div className="space-y-6">
+          <Step n={1} title="Buka atau buat file ~/.cursor/mcp.json (global untuk semua project)">
+            <CodeBlock code={cursorGlobal} id="cursor-global" label="~/.cursor/mcp.json" />
+            <InfoBox type="info">
+              Untuk menjaga API key tidak masuk Git, gunakan environment variable:
+            </InfoBox>
+            <CodeBlock code={cursorEnv} id="cursor-env" label="Versi dengan env variable (aman di Git)" />
+            <p className="text-xs text-zinc-500 mt-1">
+              Lalu set di terminal: <code className="bg-zinc-800 px-1 rounded text-zinc-200">export FIXPROM_API_KEY=fxp_...</code>
+            </p>
+          </Step>
+
+          <Step n={2} title="Simpan file → Restart Cursor">
+            <p className="text-xs text-zinc-400">
+              Buka panel <strong className="text-zinc-200">Customize → MCPs</strong> di Cursor untuk verifikasi koneksi.
+              Jika gagal, cek <strong>Output Panel → MCP Logs</strong>.
+            </p>
+          </Step>
+
+          <Step n={3} title="Gunakan di Cursor Chat">
+            <p className="text-xs text-zinc-400">
+              Ketik di Cursor Agent: <em className="text-zinc-200">"Gunakan Fixprom untuk buatkan 3 ide konten niche tech review"</em>
+            </p>
+          </Step>
+        </div>
       </div>
 
-      <div className="space-y-6">
-        <Step n={1} title="Clone MCP server ke folder project">
-          <CodeBlock code="# Di root project Anda
-git clone https://github.com/rzl89/contentfinder.git .fixprom-mcp
-cd .fixprom-mcp/mcp-server && npm install && cd ../.." id="cursor-clone" />
-        </Step>
+      {/* Windsurf */}
+      <div className="border-t border-white/5 pt-6">
+        <div className="flex items-center gap-2 mb-4">
+          <div className="w-5 h-5 rounded bg-zinc-700 flex items-center justify-center">
+            <Code2 className="w-3 h-3 text-zinc-300" />
+          </div>
+          <p className="text-xs font-bold text-zinc-200 uppercase tracking-wider">Windsurf</p>
+        </div>
+        <div className="space-y-6">
+          <Step n={1} title="Buka MCP config file Windsurf">
+            <div className="text-xs text-zinc-400 space-y-1 mb-2">
+              <p>• <strong className="text-zinc-200">macOS/Linux:</strong> <code className="bg-zinc-800 px-1 rounded">~/.codeium/windsurf/mcp_config.json</code></p>
+              <p>• <strong className="text-zinc-200">Windows:</strong> <code className="bg-zinc-800 px-1 rounded">%APPDATA%\codeium\windsurf\mcp_config.json</code></p>
+            </div>
+            <InfoBox type="info">
+              Cara cepat: Di Windsurf, klik ikon <strong>hammer/tools</strong> di toolbar Cascade → titik tiga <strong>(...)</strong> → <strong>Open MCP config file</strong>.
+            </InfoBox>
+          </Step>
 
-        <Step n={2} title='Cursor: Buka Settings → Features → MCP Servers → "Add Server"'>
-          <CodeBlock code={mcpJson} id="cursor-mcp" label=".cursor/mcp.json atau input di Settings UI" />
-        </Step>
+          <Step n={2} title="Tambahkan konfigurasi Fixprom (pakai serverUrl, bukan url)">
+            <CodeBlock code={windsurfConfig} id="windsurf-cfg" label="mcp_config.json — perhatikan: pakai serverUrl (bukan url)" />
+            <InfoBox type="warn">
+              Windsurf menggunakan field <code className="bg-amber-900/40 px-1 rounded">serverUrl</code> (bukan <code className="bg-amber-900/40 px-1 rounded">url</code>).
+              Ini berbeda dengan Cursor — pastikan nama field-nya tepat.
+            </InfoBox>
+          </Step>
 
-        <Step n={3} title="Windsurf: Edit ~/.codeium/windsurf/mcp_config.json">
-          <CodeBlock code={mcpJson} id="windsurf-mcp" label="~/.codeium/windsurf/mcp_config.json" />
-        </Step>
-
-        <Step n={4} title="Restart IDE dan test">
-          <p className="text-xs text-zinc-400">Di Cursor Chat / Windsurf Cascade, ketik: <em className="text-zinc-200">"@fixprom buatkan 3 ide konten untuk niche tech review"</em>.</p>
-        </Step>
+          <Step n={3} title="Simpan → Refresh Cascade panel">
+            <p className="text-xs text-zinc-400">
+              Klik <strong className="text-zinc-200">Refresh</strong> di panel Cascade atau restart Windsurf.
+              Fixprom tools akan muncul di daftar tools Cascade.
+            </p>
+          </Step>
+        </div>
       </div>
     </div>
   );
@@ -445,7 +569,7 @@ function DirectApiTab({ isPro }: { isPro: boolean }) {
 
   const curlIdeas = `curl -X POST "${baseUrl}?action=generate_viral_ideas" \\
   -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer <API_KEY>" \\
+  -H "Authorization: Bearer fxp_<API_KEY>" \\
   -d '{
     "topic": "Kehidupan freelancer Indonesia",
     "category": "relatable-animation",
@@ -457,72 +581,81 @@ function DirectApiTab({ isPro }: { isPro: boolean }) {
 
   const curlStoryboard = `curl -X POST "${baseUrl}?action=generate_storyboard" \\
   -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer <API_KEY>" \\
+  -H "Authorization: Bearer fxp_<API_KEY>" \\
   -d '{
     "ideaTitle": "Deadline 5 Menit Sebelum Jam 12",
     "premise": "Freelancer panik saat klien minta revisi mendadak.",
-    "visualStyleId": "relatable-animation",
+    "visualStyleId": "cinematic_realistic",
     "panelCount": 9,
+    "targetModel": "google-veo-2",
     "dialogueLanguage": "Bahasa Indonesia santai"
   }'`;
 
-  const curlCategories = `curl "${baseUrl}?action=list_categories"
+  const curlFree = `# Tidak butuh auth
+curl "${baseUrl}?action=list_categories"
 curl "${baseUrl}?action=list_visual_styles"`;
+
+  const curlMcpInit = `# Verifikasi MCP endpoint
+curl -X POST "${MCP_URL}" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer fxp_<API_KEY>" \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-05","clientInfo":{"name":"test","version":"1.0"}}}'`;
 
   return (
     <div className="space-y-6">
-      <div className="p-4 rounded-xl bg-zinc-900/60 border border-white/8 text-xs text-zinc-400 leading-relaxed">
-        Panggil Fixprom API langsung dari kode Anda. Base URL:{' '}
-        <code className="bg-zinc-800 px-1 rounded text-zinc-200">{baseUrl}</code>
-        {!isPro && <span className="ml-1 text-amber-400 font-medium">— API Key diperlukan untuk generate tools.</span>}
+      <InfoBox type="info">
+        Dua endpoint tersedia: <code className="bg-blue-900/40 px-1 rounded">/api/v1-tools</code> (REST sederhana) dan
+        <code className="bg-blue-900/40 px-1 mx-1 rounded">/api/mcp</code> (JSON-RPC MCP protocol).
+        Gunakan <code className="bg-blue-900/40 px-1 rounded">/api/v1-tools</code> untuk integrasi kode langsung.
+        {!isPro && <span className="ml-1 text-amber-300 font-medium">— Butuh Fixprom Pro API key untuk generate tools.</span>}
+      </InfoBox>
+
+      <div>
+        <p className="text-xs font-semibold text-zinc-200 mb-2">Endpoint Tersedia</p>
+        <div className="space-y-2 text-xs">
+          {[
+            { endpoint: '/api/v1-tools?action=list_categories', method: 'GET', auth: 'Tidak perlu', desc: 'Daftar 15+ kategori konten' },
+            { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '14 gaya visual sinematik' },
+            { endpoint: '/api/v1-tools?action=generate_viral_ideas', method: 'POST', auth: 'fxp_ key', desc: 'Generate 1–5 konsep ide viral' },
+            { endpoint: '/api/v1-tools?action=generate_storyboard', method: 'POST', auth: 'fxp_ key', desc: 'Generate storyboard 4–15 panel' },
+            { endpoint: '/api/mcp', method: 'POST', auth: 'fxp_ key', desc: 'MCP JSON-RPC (ChatGPT/Claude/Cursor)' },
+          ].map((ep) => (
+            <div key={ep.endpoint} className="flex items-start gap-3 p-3 rounded-lg bg-zinc-900 border border-white/5">
+              <span className={clsx(
+                'shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded font-mono',
+                ep.method === 'GET' ? 'bg-blue-500/15 text-blue-400' : 'bg-amber-500/15 text-amber-400',
+              )}>{ep.method}</span>
+              <div className="min-w-0">
+                <code className="text-zinc-200 text-[11px]">{ep.endpoint}</code>
+                <p className="text-zinc-500 mt-0.5">{ep.desc} · Auth: <span className="text-zinc-400">{ep.auth}</span></p>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      <div className="space-y-5">
-        <div>
-          <p className="text-xs font-semibold text-zinc-200 mb-2">Endpoint Tersedia</p>
-          <div className="grid grid-cols-1 gap-2 text-xs">
-            {[
-              { action: 'list_categories', method: 'GET', auth: 'Tidak perlu', desc: 'Daftar 15+ kategori konten' },
-              { action: 'list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '14 gaya visual sinematik' },
-              { action: 'generate_viral_ideas', method: 'POST', auth: 'API Key', desc: 'Generate 1–5 konsep ide viral' },
-              { action: 'generate_storyboard', method: 'POST', auth: 'API Key', desc: 'Generate storyboard 4–15 panel' },
-            ].map((ep) => (
-              <div key={ep.action} className="flex items-start gap-3 p-3 rounded-lg bg-zinc-900 border border-white/5">
-                <span className={clsx(
-                  'shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded font-mono',
-                  ep.method === 'GET' ? 'bg-blue-500/15 text-blue-400' : 'bg-amber-500/15 text-amber-400'
-                )}>{ep.method}</span>
-                <div className="min-w-0">
-                  <code className="text-zinc-200">{ep.action}</code>
-                  <p className="text-zinc-500 mt-0.5">{ep.desc} · Auth: {ep.auth}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      <CodeBlock code={curlFree} id="api-free" label="List kategori & gaya visual (tanpa auth)" />
+      <CodeBlock code={curlIdeas} id="api-ideas" label="Generate 3 ide viral (POST, butuh fxp_ key)" />
+      <CodeBlock code={curlStoryboard} id="api-storyboard" label="Generate storyboard 9 panel (POST, butuh fxp_ key)" />
+      <CodeBlock code={curlMcpInit} id="api-mcp-init" label="Test MCP endpoint (JSON-RPC initialize)" />
 
-        <CodeBlock code={curlCategories} id="api-cat" label="Ambil kategori & gaya visual (tanpa auth)" />
-        <CodeBlock code={curlIdeas} id="api-ideas" label="Generate 3 ide viral (POST, butuh API Key)" />
-        <CodeBlock code={curlStoryboard} id="api-storyboard" label="Generate storyboard 9 panel (POST, butuh API Key)" />
-
-        <div className="p-4 rounded-xl bg-zinc-900 border border-white/8 text-xs text-zinc-400 space-y-2">
-          <p className="font-semibold text-zinc-200">Response generate_viral_ideas</p>
-          <CodeBlock code={`{
+      <div className="p-4 rounded-xl bg-zinc-900 border border-white/8 space-y-3 text-xs">
+        <p className="font-semibold text-zinc-200">Contoh response generate_viral_ideas</p>
+        <CodeBlock code={`{
   "success": true,
   "ideas": [
     {
       "id": "idea-1",
-      "title": "...",
-      "hook": "...",
-      "premise": "...",
-      "visualStyleRecommendation": "...",
-      "emotionalPayoff": "...",
-      "callToAction": "..."
+      "title": "Judul tajam yang menarik",
+      "hook": "Kalimat pembuka 0-3 detik yang langsung menyentak",
+      "premise": "Konflik → Eskalasi → Twist",
+      "visualStyleRecommendation": "01 — Ultra Photorealistic Cinematic",
+      "emotionalPayoff": "Tertawa miris",
+      "callToAction": "Kamu pernah ngalamin ini? Komen di bawah!"
     }
   ],
   "meta": { "topic": "...", "category": "...", "count": 3, "tier": "pro" }
-}`} id="api-response" />
-        </div>
+}`} id="api-resp" />
       </div>
     </div>
   );
@@ -547,7 +680,9 @@ export function DeveloperToolsPage() {
           </div>
           <h1 className="text-lg font-bold text-zinc-100">Developer Tools</h1>
           {isPro ? (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">PRO</span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+              PRO ACTIVE
+            </span>
           ) : (
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/20">
               <Lock className="w-2.5 h-2.5 inline mr-0.5" />PRO Required
@@ -556,9 +691,12 @@ export function DeveloperToolsPage() {
         </div>
         <p className="text-xs text-zinc-400 ml-11">
           {t(
-            'Sambungkan Fixprom ke ChatGPT, Claude Desktop, Cursor, atau panggil langsung via API.',
-            'Connect Fixprom to ChatGPT, Claude Desktop, Cursor, or call directly via API.'
+            'Sambungkan Fixprom ke ChatGPT, Claude Desktop, Cursor, Windsurf, atau akses langsung via API.',
+            'Connect Fixprom to ChatGPT, Claude Desktop, Cursor, Windsurf, or direct API access.',
           )}
+        </p>
+        <p className="text-[10px] text-zinc-600 ml-11 mt-0.5">
+          MCP endpoint: <span className="font-mono text-zinc-500">{MCP_URL}</span>
         </p>
       </div>
 
@@ -573,7 +711,7 @@ export function DeveloperToolsPage() {
                 'flex items-center gap-2 px-3 py-2.5 rounded-t-lg text-xs font-medium whitespace-nowrap transition-all',
                 activeTab === tab.id
                   ? 'text-violet-300 border-b-2 border-violet-400 bg-violet-500/8'
-                  : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/4'
+                  : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/4',
               )}
             >
               {tab.icon}
@@ -587,7 +725,7 @@ export function DeveloperToolsPage() {
       <div className="px-6 py-8 max-w-3xl">
         {activeTab === 'apikey' && <ApiKeyTab isPro={isPro} />}
         {activeTab === 'chatgpt' && <ChatGptTab isPro={isPro} />}
-        {activeTab === 'claude' && <ClaudeTab isPro={isPro} />}
+        {activeTab === 'claude' && <ClaudeTab />}
         {activeTab === 'cursor' && <CursorTab />}
         {activeTab === 'api' && <DirectApiTab isPro={isPro} />}
       </div>
