@@ -26,6 +26,9 @@ import { SettingsPage } from '@/pages/settings-page';
 // Admin
 import { AdminPanelPage } from '@/pages/admin-panel-page';
 
+// Developer Tools
+import { DeveloperToolsPage } from '@/pages/developer-tools-page';
+
 // Secret admin path — not linked anywhere in the UI
 const ADMIN_SECRET_PATH = 'mstr-ype9-91ek';
 
@@ -84,6 +87,7 @@ export function App() {
             <Route path="byok" element={<ByokPage />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="developer-tools" element={<DeveloperToolsPage />} />
             {/* Redirect legacy /index → /studio */}
             <Route path="index" element={<Navigate to="/studio" replace />} />
           </Route>

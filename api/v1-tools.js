@@ -25,6 +25,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { createHash } from 'node:crypto';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -197,22 +198,49 @@ async function authenticateUser(authHeader, customApiKey) {
   try {
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token);
     const isEmail = token.includes('@');
+    const isFxpKey = token.startsWith('fxp_');
 
     let query = supabase
       .from('profiles')
       .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at');
 
-    if (isUUID) {
+    if (isFxpKey) {
+      const hashed = createHash('sha256').update(token).digest('hex');
+      const { data: keyRow, error: keyErr } = await supabase
+        .from('api_keys')
+        .select('id, user_id, is_active')
+        .eq('key_hash', hashed)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (keyErr || !keyRow) {
+        return {
+          ok: false,
+          status: 401,
+          error: 'INVALID_API_KEY',
+          message: 'API Key Fixprom tidak valid atau telah dicabut. Cek Developer Tools di fixprom.com.',
+        };
+      }
+
+      // Update last_used_at timestamp secara asinkron
+      supabase
+        .from('api_keys')
+        .update({ last_used_at: new Date().toISOString() })
+        .eq('id', keyRow.id)
+        .then(() => {});
+
+      query = query.eq('id', keyRow.user_id);
+    } else if (isUUID) {
       query = query.eq('id', token);
     } else if (isEmail) {
       query = query.eq('email', token.toLowerCase());
     } else {
-      // Token bukan UUID maupun email — tolak agar tidak ada fallback ke demo
+      // Token bukan UUID, email, maupun fxp_ key — tolak agar tidak ada fallback ke demo
       return {
         ok: false,
         status: 401,
         error: 'INVALID_TOKEN_FORMAT',
-        message: 'Token tidak valid. Gunakan email akun Fixprom Pro atau UUID user Anda.',
+        message: 'Token tidak valid. Gunakan API Key (fxp_...), email akun Fixprom Pro, atau UUID user Anda.',
       };
     }
 

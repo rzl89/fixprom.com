@@ -15,6 +15,7 @@ import {
   LogOut,
   UserCircle2,
   HelpCircle,
+  Terminal,
 } from 'lucide-react';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -66,6 +67,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
       label: t('BYOK Video Connect', 'BYOK Video Connect'),
       icon: <KeyRound className="w-4 h-4" />,
       badge: subscription.tier === 'pro' ? 'Secure' : 'PRO',
+    },
+    {
+      to: '/developer-tools',
+      label: t('Developer Tools', 'Developer Tools'),
+      icon: <Terminal className="w-4 h-4" />,
+      badge: subscription.tier === 'pro' ? 'API' : 'PRO',
     },
     {
       to: '/pricing',
