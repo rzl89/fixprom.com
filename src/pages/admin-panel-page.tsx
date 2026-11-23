@@ -127,7 +127,7 @@ export const AdminPanelPage: React.FC = () => {
   const [showPin, setShowPin] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'llm' | 'subscriptions' | 'payment' | 'support' | 'byok' | 'system'>('llm');
+  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'payment' | 'support' | 'byok' | 'system'>('users');
 
   // ── Support & Help State ────────────────────────────────────────────────────
   const [supportSubTab, setSupportSubTab] = useState<'channels' | 'faqs' | 'inbox'>('channels');
@@ -209,6 +209,13 @@ export const AdminPanelPage: React.FC = () => {
   }>>([]);
   const [isLoadingCloudUsers, setIsLoadingCloudUsers] = useState(false);
   const [cloudSearchQuery, setCloudSearchQuery] = useState('');
+  const [userFilterTier, setUserFilterTier] = useState<'all' | 'pro' | 'free'>('all');
+  const [selectedUserForPro, setSelectedUserForPro] = useState<{ id: string; email: string } | null>(null);
+  const [proActivationDuration, setProActivationDuration] = useState<'1m' | '1y' | 'custom'>('1m');
+  const [customDaysInput, setCustomDaysInput] = useState<number>(30);
+  const [isActivatingPro, setIsActivatingPro] = useState(false);
+  const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [manualEmailInput, setManualEmailInput] = useState('');
 
   // ── Settings form state ──────────────────────────────────────────────────────
   const [localSettings, setLocalSettings] = useState(settings);
@@ -813,28 +820,146 @@ export const AdminPanelPage: React.FC = () => {
   }, [listUserProfilesFromSupabase]);
 
   useEffect(() => {
-    if (isAuthenticated && activeTab === 'subscriptions') {
+    if (isAuthenticated && (activeTab === 'users' || activeTab === 'subscriptions')) {
       loadCloudUsers(cloudSearchQuery);
     }
   }, [isAuthenticated, activeTab, loadCloudUsers, cloudSearchQuery]);
 
-  const handleGrantCredits = async (userId: string, amount: number, userEmail: string) => {
+  const handleCopyId = (id: string) => {
     try {
-      const { data, error } = await supabase.rpc('grant_user_credits', {
-        target_user_id: userId,
-        grant_amount: amount,
-        reason: `Top-up admin manual (+${amount} kredit)`,
+      navigator.clipboard.writeText(id);
+      showToast({ type: 'info', title: 'Tersalin', message: 'User ID disalin ke clipboard.' });
+    } catch {
+      // fallback
+    }
+  };
+
+  const handleQuickActivatePro = async (
+    email: string,
+    duration: '1m' | '1y' | 'custom',
+    customDays?: number
+  ) => {
+    setIsActivatingPro(true);
+    try {
+      let days = 30;
+      if (duration === '1y') days = 365;
+      else if (duration === 'custom' && customDays) days = customDays;
+
+      const res = await fetch('/api/admin-users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'activate_pro',
+          email,
+          planTier: 'pro',
+          customDays: days,
+        }),
       });
-      if (error || !data?.success) {
-        showToast({ type: 'error', title: 'Gagal Tambah Kredit', message: error?.message || data?.error });
-      } else {
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        showToast({
+          type: 'error',
+          title: 'Gagal Aktivasi Pro',
+          message: json.message || json.error || 'Terjadi kendala saat aktivasi.',
+        });
+        return;
+      }
+
+      showToast({
+        type: 'success',
+        title: 'Paket Pro Berhasil Aktif',
+        message: json.message || `Paket Pro berhasil diaktifkan untuk ${email}.`,
+      });
+
+      setSelectedUserForPro(null);
+      setManualModalOpen(false);
+      setManualEmailInput('');
+      await loadCloudUsers(cloudSearchQuery);
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Error', message: err.message });
+    } finally {
+      setIsActivatingPro(false);
+    }
+  };
+
+  const handleDeactivatePro = async (email: string) => {
+    if (!window.confirm(`Yakin ingin menonaktifkan paket Pro untuk ${email}? User akan kembali ke tier Free.`)) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/admin-users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'deactivate',
+          email,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
         showToast({
           type: 'success',
-          title: 'Kredit Berhasil Ditambahkan',
-          message: `+${amount} Kredit berhasil ditambahkan ke ${userEmail}. Saldo baru: ${data.balance} kredit.`,
+          title: 'Status Diperbarui',
+          message: `User ${email} telah dikembalikan ke status Free.`,
         });
-        loadCloudUsers(cloudSearchQuery);
+        await loadCloudUsers(cloudSearchQuery);
+      } else {
+        showToast({ type: 'error', title: 'Gagal Nonaktifkan', message: json.error || 'Terjadi kesalahan' });
       }
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Error', message: err.message });
+    }
+  };
+
+  const handleGrantCredits = async (userId: string, amount: number, userEmail: string) => {
+    try {
+      let success = false;
+      let balance = 0;
+
+      // Try serverless API first
+      try {
+        const res = await fetch('/api/admin-users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'grant_credits',
+            userId,
+            credits: amount,
+            reason: `Top-up admin manual (+${amount} kredit)`,
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success) {
+            success = true;
+            balance = json.data?.balance || json.data?.credits_balance;
+          }
+        }
+      } catch (errApi) {
+        console.warn('API grant credits fallback to RPC:', errApi);
+      }
+
+      // Fallback to RPC if API wasn't reached
+      if (!success) {
+        const { data, error } = await supabase.rpc('grant_user_credits', {
+          target_user_id: userId,
+          grant_amount: amount,
+          reason: `Top-up admin manual (+${amount} kredit)`,
+        });
+        if (error || !data?.success) {
+          showToast({ type: 'error', title: 'Gagal Tambah Kredit', message: error?.message || data?.error });
+          return;
+        }
+        balance = data.balance;
+      }
+
+      showToast({
+        type: 'success',
+        title: 'Kredit Berhasil Ditambahkan',
+        message: `+${amount} Kredit berhasil ditambahkan ke ${userEmail}.${balance ? ` Saldo: ${balance} kredit.` : ''}`,
+      });
+      loadCloudUsers(cloudSearchQuery);
     } catch (e: any) {
       showToast({ type: 'error', title: 'Error', message: e.message });
     }
@@ -850,6 +975,18 @@ export const AdminPanelPage: React.FC = () => {
     }
     void handleGrantCredits(userId, amount, userEmail);
   };
+
+  const filteredUsers = cloudUsers.filter((u) => {
+    const q = cloudSearchQuery.trim().toLowerCase();
+    const matchQuery = !q || u.email.toLowerCase().includes(q) || u.id.toLowerCase().includes(q);
+    const matchTier =
+      userFilterTier === 'all'
+        ? true
+        : userFilterTier === 'pro'
+        ? u.plan_tier === 'pro'
+        : u.plan_tier !== 'pro';
+    return matchQuery && matchTier;
+  });
 
   // ── Format session time ───────────────────────────────────────────────────
   const formatTime = (s: number) => {
@@ -963,8 +1100,14 @@ export const AdminPanelPage: React.FC = () => {
   const unreadTicketsCount = (contactMessages || []).filter((m) => m.status === 'new').length;
 
   const tabs = [
+    {
+      id: 'users' as const,
+      label: 'Daftar Pengguna',
+      icon: <Users className="w-3.5 h-3.5" />,
+      badge: cloudUsers.length > 0 ? `${cloudUsers.length} User` : undefined,
+    },
+    { id: 'subscriptions' as const, label: 'Kelola Langganan', icon: <UserCheck className="w-3.5 h-3.5" /> },
     { id: 'llm' as const, label: 'AI & Model LLM', icon: <Bot className="w-3.5 h-3.5" /> },
-    { id: 'subscriptions' as const, label: 'Kelola Langganan', icon: <Users className="w-3.5 h-3.5" /> },
     { id: 'payment' as const, label: 'Pembayaran', icon: <CreditCard className="w-3.5 h-3.5" /> },
     {
       id: 'support' as const,
@@ -1046,6 +1189,311 @@ export const AdminPanelPage: React.FC = () => {
 
       {/* ── Content ──────────────────────────────────────────────────────── */}
       <main className="max-w-6xl mx-auto px-6 py-8 space-y-6">
+
+        {/* ══ TAB: Daftar Pengguna & Aktivasi Pro ══════════════════════════ */}
+        {activeTab === 'users' && (
+          <div className="space-y-6">
+            {/* Stat Summary Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-4 rounded-xl border border-white/5 bg-[#111115] space-y-1 shadow-lg">
+                <div className="flex items-center justify-between text-zinc-400">
+                  <span className="text-xs">Total Pengguna</span>
+                  <Users className="w-4 h-4 text-amber-400" />
+                </div>
+                <div className="text-2xl font-mono font-bold text-white">
+                  {cloudUsers.length}
+                </div>
+                <p className="text-[11px] text-zinc-500">Terdaftar di Fixprom</p>
+              </div>
+
+              <div className="p-4 rounded-xl border border-white/5 bg-[#111115] space-y-1 shadow-lg">
+                <div className="flex items-center justify-between text-zinc-400">
+                  <span className="text-xs">Creator Pro</span>
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                </div>
+                <div className="text-2xl font-mono font-bold text-emerald-400">
+                  {cloudUsers.filter((u) => u.plan_tier === 'pro').length}
+                </div>
+                <p className="text-[11px] text-zinc-500">Langganan aktif</p>
+              </div>
+
+              <div className="p-4 rounded-xl border border-white/5 bg-[#111115] space-y-1 shadow-lg">
+                <div className="flex items-center justify-between text-zinc-400">
+                  <span className="text-xs">Free / Trial</span>
+                  <Clock className="w-4 h-4 text-zinc-400" />
+                </div>
+                <div className="text-2xl font-mono font-bold text-zinc-300">
+                  {cloudUsers.filter((u) => u.plan_tier !== 'pro').length}
+                </div>
+                <p className="text-[11px] text-zinc-500">Trial / expired</p>
+              </div>
+
+              <div className="p-4 rounded-xl border border-white/5 bg-[#111115] space-y-1 shadow-lg">
+                <div className="flex items-center justify-between text-zinc-400">
+                  <span className="text-xs">Total Saldo Kredit</span>
+                  <Zap className="w-4 h-4 text-amber-400" />
+                </div>
+                <div className="text-2xl font-mono font-bold text-amber-400">
+                  {cloudUsers.reduce((sum, u) => sum + (u.credits_balance || 0), 0).toLocaleString('id-ID')}
+                </div>
+                <p className="text-[11px] text-zinc-500">Kredit AI aktif</p>
+              </div>
+            </div>
+
+            {/* Main Users Card */}
+            <BentoTile className="p-6 space-y-5 bg-[#111115] border-white/10">
+              <div className="flex items-center justify-between pb-3 border-b border-white/5 flex-wrap gap-3">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                    <Users className="w-4 h-4 text-amber-400" />
+                    Manajemen Pengguna & Aktivasi Pro
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Cek semua pengguna terdaftar dan aktifkan paket Pro manual tanpa menunggu transaksi Duitku.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setManualEmailInput('');
+                      setManualModalOpen(true);
+                    }}
+                    className="text-xs text-black font-semibold shadow-md shadow-amber-500/20"
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    Aktivasi Pro (Input Email)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => loadCloudUsers(cloudSearchQuery)}
+                    loading={isLoadingCloudUsers}
+                    className="text-xs text-zinc-300 hover:text-white"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                    Refresh
+                  </Button>
+                </div>
+              </div>
+
+              {/* Search & Filter Controls */}
+              <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                <div className="flex-1 max-w-md">
+                  <Input
+                    label=""
+                    placeholder="Cari user berdasarkan email atau ID..."
+                    value={cloudSearchQuery}
+                    onChange={(e) => setCloudSearchQuery(e.target.value)}
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-xl border border-white/5">
+                  <button
+                    onClick={() => setUserFilterTier('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      userFilterTier === 'all'
+                        ? 'bg-amber-500/20 text-amber-300 font-semibold'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Semua ({cloudUsers.length})
+                  </button>
+                  <button
+                    onClick={() => setUserFilterTier('pro')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      userFilterTier === 'pro'
+                        ? 'bg-emerald-500/20 text-emerald-300 font-semibold'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Pro ({cloudUsers.filter((u) => u.plan_tier === 'pro').length})
+                  </button>
+                  <button
+                    onClick={() => setUserFilterTier('free')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      userFilterTier === 'free'
+                        ? 'bg-zinc-800 text-zinc-200 font-semibold'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Free ({cloudUsers.filter((u) => u.plan_tier !== 'pro').length})
+                  </button>
+                </div>
+              </div>
+
+              {/* User List Rows */}
+              {isLoadingCloudUsers ? (
+                <div className="text-center py-12 text-xs text-zinc-500 animate-pulse space-y-2">
+                  <RefreshCw className="w-5 h-5 mx-auto animate-spin text-amber-500" />
+                  <p>Memuat data pengguna dari database Supabase...</p>
+                </div>
+              ) : filteredUsers.length === 0 ? (
+                <div className="text-center py-10 text-xs text-zinc-500 space-y-2">
+                  <Users className="w-8 h-8 mx-auto text-zinc-600" />
+                  <p>Tidak ada pengguna yang cocok dengan kriteria pencarian.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredUsers.map((u) => {
+                    const isPro = u.plan_tier === 'pro';
+                    const initial = (u.email || 'U')[0].toUpperCase();
+                    return (
+                      <div
+                        key={u.id}
+                        className={`p-4 rounded-xl border transition-all ${
+                          isPro
+                            ? 'bg-[#121815]/80 border-emerald-500/25 hover:border-emerald-500/40'
+                            : 'bg-black/40 border-white/5 hover:border-white/15'
+                        }`}
+                      >
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                          {/* User Details */}
+                          <div className="flex items-start gap-3">
+                            <div
+                              className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${
+                                isPro
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                  : 'bg-zinc-800 text-zinc-300 border border-white/5'
+                              }`}
+                            >
+                              {initial}
+                            </div>
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-semibold text-zinc-100 font-mono text-sm">
+                                  {u.email}
+                                </span>
+                                <Badge variant={isPro ? 'emerald' : 'zinc'}>
+                                  {isPro ? (
+                                    <span className="flex items-center gap-1">
+                                      <ShieldCheck className="w-3 h-3" /> CREATOR PRO
+                                    </span>
+                                  ) : (
+                                    'FREE / TRIAL'
+                                  )}
+                                </Badge>
+                              </div>
+                              <div className="flex items-center gap-3 text-[11px] text-zinc-400 flex-wrap">
+                                <button
+                                  onClick={() => handleCopyId(u.id)}
+                                  className="font-mono text-zinc-500 hover:text-zinc-300 flex items-center gap-1"
+                                  title="Salin ID User"
+                                >
+                                  ID: {u.id.substring(0, 8)}...
+                                  <Copy className="w-2.5 h-2.5" />
+                                </button>
+                                <span>•</span>
+                                <span>
+                                  Daftar: {new Date(u.created_at).toLocaleDateString('id-ID', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                  })}
+                                </span>
+                                {u.subscription_expires_at && (
+                                  <>
+                                    <span>•</span>
+                                    <span className={isPro ? 'text-emerald-400 font-medium' : 'text-zinc-500'}>
+                                      Berlaku s/d:{' '}
+                                      {new Date(u.subscription_expires_at).toLocaleDateString('id-ID', {
+                                        day: '2-digit',
+                                        month: 'short',
+                                        year: 'numeric',
+                                      })}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Credits & Action Buttons */}
+                          <div className="flex items-center gap-2 flex-wrap justify-end">
+                            <span className="font-mono text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 flex items-center gap-1.5 shrink-0">
+                              <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                              {u.credits_balance} Kredit
+                            </span>
+
+                            {/* Credit quick buttons */}
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => handleGrantCredits(u.id, 100, u.email)}
+                              title="Tambah 100 Kredit"
+                              className="text-xs"
+                            >
+                              +100
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => handleGrantCredits(u.id, 350, u.email)}
+                              title="Tambah 350 Kredit"
+                              className="text-xs"
+                            >
+                              +350
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleCustomGrant(u.id, u.email)}
+                              title="Input nominal kredit kustom"
+                              className="text-xs text-zinc-400 hover:text-white"
+                            >
+                              +Custom...
+                            </Button>
+
+                            {/* Pro Action Buttons */}
+                            {!isPro ? (
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                onClick={() => {
+                                  setSelectedUserForPro({ id: u.id, email: u.email });
+                                  setProActivationDuration('1m');
+                                }}
+                                className="text-xs text-black font-semibold shadow-md shadow-amber-500/20"
+                              >
+                                <Zap className="w-3.5 h-3.5 mr-1 fill-black" />
+                                Aktifkan Pro
+                              </Button>
+                            ) : (
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setSelectedUserForPro({ id: u.id, email: u.email });
+                                    setProActivationDuration('1m');
+                                  }}
+                                  className="text-xs text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10"
+                                >
+                                  Perpanjang Pro
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleDeactivatePro(u.email)}
+                                  title="Kembalikan user ke status Free"
+                                  className="text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                >
+                                  Nonaktifkan
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </BentoTile>
+          </div>
+        )}
 
         {/* ══ TAB: LLM Config ══════════════════════════════════════════════ */}
         {activeTab === 'llm' && (
@@ -3043,6 +3491,170 @@ FORMAT:
             </BentoTile>
           </div>
         )}
+
+        {/* Modal: Aktivasi Pro untuk Pengguna Terpilih */}
+        <Modal
+          isOpen={!!selectedUserForPro}
+          onClose={() => setSelectedUserForPro(null)}
+          title="Aktivasi Paket Creator Pro"
+          subtitle={`Target Akun: ${selectedUserForPro?.email || ''}`}
+          maxWidth="md"
+        >
+          <div className="space-y-5 text-xs text-zinc-300">
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 space-y-1">
+              <p className="font-semibold flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-amber-400" />
+                Aktivasi Manual Administrator
+              </p>
+              <p className="text-[11px] text-amber-200/80">
+                Mengaktifkan akun ini akan memberikan status Pro langsung di Supabase Cloud, memperbarui masa kedaluwarsa, dan mengalokasikan kuota kredit AI.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-zinc-300">Pilih Durasi Paket</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setProActivationDuration('1m')}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    proActivationDuration === '1m'
+                      ? 'bg-amber-500/15 border-amber-500/50 text-white ring-1 ring-amber-500/30'
+                      : 'bg-black/40 border-white/5 text-zinc-400 hover:border-white/20'
+                  }`}
+                >
+                  <p className="font-semibold text-xs text-zinc-100">1 Bulan (30 Hari)</p>
+                  <p className="text-[11px] text-amber-400 font-mono mt-0.5">+350 Kredit AI</p>
+                  <p className="text-[10px] text-zinc-500 mt-1">Paket Standar Bulanan</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setProActivationDuration('1y')}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    proActivationDuration === '1y'
+                      ? 'bg-emerald-500/15 border-emerald-500/50 text-white ring-1 ring-emerald-500/30'
+                      : 'bg-black/40 border-white/5 text-zinc-400 hover:border-white/20'
+                  }`}
+                >
+                  <p className="font-semibold text-xs text-zinc-100">1 Tahun (365 Hari)</p>
+                  <p className="text-[11px] text-emerald-400 font-mono mt-0.5">+4.200 Kredit AI</p>
+                  <p className="text-[10px] text-zinc-500 mt-1">Paket Tahunan Hemat</p>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-white/5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedUserForPro(null)}
+                disabled={isActivatingPro}
+              >
+                Batal
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  if (selectedUserForPro?.email) {
+                    void handleQuickActivatePro(
+                      selectedUserForPro.email,
+                      proActivationDuration
+                    );
+                  }
+                }}
+                loading={isActivatingPro}
+                className="text-black font-semibold"
+              >
+                Konfirmasi & Aktifkan Pro
+              </Button>
+            </div>
+          </div>
+        </Modal>
+
+        {/* Modal: Aktivasi Pro Bebas Input Email */}
+        <Modal
+          isOpen={manualModalOpen}
+          onClose={() => setManualModalOpen(false)}
+          title="Aktivasi Pro Manual (Input Email)"
+          subtitle="Masukkan email pengguna terdaftar untuk memberikan akses Creator Pro secara langsung."
+          maxWidth="md"
+        >
+          <div className="space-y-4 text-xs text-zinc-300">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-zinc-200">Email Pengguna Fixprom</label>
+              <input
+                type="email"
+                placeholder="nama@gmail.com"
+                value={manualEmailInput}
+                onChange={(e) => setManualEmailInput(e.target.value)}
+                className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500/50 font-mono text-xs"
+              />
+              <p className="text-[11px] text-zinc-500">
+                Pastikan user sudah pernah mendaftar/sign-up di Fixprom.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-zinc-200">Durasi Paket</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setProActivationDuration('1m')}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    proActivationDuration === '1m'
+                      ? 'bg-amber-500/15 border-amber-500/50 text-white ring-1 ring-amber-500/30'
+                      : 'bg-black/40 border-white/5 text-zinc-400 hover:border-white/20'
+                  }`}
+                >
+                  <p className="font-semibold text-xs text-zinc-100">1 Bulan (30 Hari)</p>
+                  <p className="text-[11px] text-amber-400 font-mono mt-0.5">+350 Kredit</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setProActivationDuration('1y')}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    proActivationDuration === '1y'
+                      ? 'bg-emerald-500/15 border-emerald-500/50 text-white ring-1 ring-emerald-500/30'
+                      : 'bg-black/40 border-white/5 text-zinc-400 hover:border-white/20'
+                  }`}
+                >
+                  <p className="font-semibold text-xs text-zinc-100">1 Tahun (365 Hari)</p>
+                  <p className="text-[11px] text-emerald-400 font-mono mt-0.5">+4.200 Kredit</p>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-white/5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setManualModalOpen(false)}
+                disabled={isActivatingPro}
+              >
+                Batal
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  if (!manualEmailInput.trim()) {
+                    showToast({ type: 'warning', title: 'Input Email Kosong', message: 'Ketik alamat email user terlebih dahulu.' });
+                    return;
+                  }
+                  void handleQuickActivatePro(manualEmailInput.trim(), proActivationDuration);
+                }}
+                loading={isActivatingPro}
+                disabled={!manualEmailInput.trim()}
+                className="text-black font-semibold"
+              >
+                Aktifkan Sekarang
+              </Button>
+            </div>
+          </div>
+        </Modal>
       </main>
     </div>
   );

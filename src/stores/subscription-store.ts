@@ -726,8 +726,30 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
       });
     }
 
-    // 3. Sync to Supabase if configured
-    if (isSupabaseConfigured()) {
+    // 3. Sync to Supabase via serverless admin API (service role) or direct RPC
+    let syncedToCloud = false;
+    try {
+      const apiRes = await fetch('/api/admin-users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'activate_pro',
+          email: trimmedTarget,
+          planTier,
+          customDays: Math.max(1, Math.round((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))),
+        }),
+      });
+      if (apiRes.ok) {
+        const apiData = await apiRes.json();
+        if (apiData.success) {
+          syncedToCloud = true;
+        }
+      }
+    } catch {
+      // ignore and fallback
+    }
+
+    if (!syncedToCloud && isSupabaseConfigured()) {
       try {
         const { data, error } = await supabase.rpc('admin_activate_subscription_by_email', {
           target_email: trimmedTarget,
@@ -931,11 +953,25 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
   },
 
   listUserProfilesFromSupabase: async (searchQuery = '') => {
+    // 1. Try serverless admin API first (uses SUPABASE_SERVICE_ROLE_KEY)
+    try {
+      const res = await fetch(`/api/admin-users?search=${encodeURIComponent(searchQuery)}&limit=100`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && Array.isArray(json.users)) {
+          return json.users;
+        }
+      }
+    } catch (apiErr) {
+      console.warn('admin-users API fallback to RPC:', apiErr);
+    }
+
+    // 2. Direct Supabase RPC fallback
     if (!isSupabaseConfigured()) return [];
     try {
       const { data, error } = await supabase.rpc('admin_list_user_profiles', {
         search_query: searchQuery,
-        limit_count: 30,
+        limit_count: 50,
       });
 
       if (error || !data) return [];
