@@ -188,6 +188,51 @@ export default async function handler(req, res) {
         });
       }
 
+      // ── Action D: Delete User Account Permanently ──
+      if (action === 'delete_user') {
+        const targetId = (userId || '').trim();
+        const cleanEmail = (email || '').trim().toLowerCase();
+
+        if (!targetId && !cleanEmail) {
+          return res.status(400).json({ success: false, error: 'Target userId atau email wajib diisi.' });
+        }
+
+        let userToDeleteId = targetId;
+        if (!userToDeleteId && cleanEmail) {
+          const { data: prof } = await supabase.from('profiles').select('id').eq('email', cleanEmail).maybeSingle();
+          if (prof?.id) userToDeleteId = prof.id;
+        }
+
+        if (!userToDeleteId) {
+          return res.status(404).json({ success: false, error: 'User tidak ditemukan.' });
+        }
+
+        // 1. Delete from Supabase Auth admin API
+        let authDeleted = false;
+        try {
+          const { error: adminErr } = await supabase.auth.admin.deleteUser(userToDeleteId);
+          if (!adminErr) authDeleted = true;
+        } catch (e) {
+          console.warn('[admin-users API] auth.admin.deleteUser warning:', e);
+        }
+
+        // 2. Invoke RPC admin_delete_user to ensure cascade deletion
+        const { data: rpcData, error: rpcErr } = await supabase.rpc('admin_delete_user', {
+          target_user_id: userToDeleteId,
+        });
+
+        if (rpcErr && !authDeleted) {
+          console.error('[admin-users API] RPC admin_delete_user error:', rpcErr);
+          return res.status(500).json({ success: false, error: rpcErr.message });
+        }
+
+        return res.status(200).json({
+          success: true,
+          message: rpcData?.message || `Akun ${cleanEmail || userToDeleteId} berhasil dihapus permanen dari Supabase.`,
+          data: rpcData || { user_id: userToDeleteId },
+        });
+      }
+
       return res.status(400).json({ success: false, error: `Action '${action}' tidak dikenal.` });
     } catch (err) {
       console.error('[admin-users API] Unhandled POST error:', err);

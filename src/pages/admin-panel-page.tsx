@@ -912,6 +912,52 @@ export const AdminPanelPage: React.FC = () => {
     }
   };
 
+  const handleDeleteUser = async (userId: string, email: string) => {
+    const confirmText = window.prompt(
+      `PERINGATAN: Penghapusan akun bersifat PERMANEN dan tidak dapat dibatalkan!\n\nSeluruh data akun ${email} (proyek, kredit, riwayat, dan profil) akan dihapus langsung dari database Supabase.\n\nKetik "${email}" untuk konfirmasi penghapusan:`
+    );
+    if (!confirmText || confirmText.trim().toLowerCase() !== email.toLowerCase().trim()) {
+      if (confirmText !== null) {
+        showToast({
+          type: 'error',
+          title: 'Konfirmasi Batal',
+          message: 'Konfirmasi email tidak sesuai. Akun batal dihapus.',
+        });
+      }
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/admin-users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_user',
+          userId,
+          email,
+        }),
+      });
+
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast({
+          type: 'success',
+          title: 'Akun Berhasil Dihapus',
+          message: json.message || `Akun ${email} telah dihapus permanen dari Supabase.`,
+        });
+        await loadCloudUsers(cloudSearchQuery);
+      } else {
+        showToast({
+          type: 'error',
+          title: 'Gagal Hapus Akun',
+          message: json.error || 'Terjadi kesalahan saat menghapus akun dari database.',
+        });
+      }
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Error', message: err.message });
+    }
+  };
+
   const handleGrantCredits = async (userId: string, amount: number, userEmail: string) => {
     try {
       let success = false;
@@ -1484,6 +1530,16 @@ export const AdminPanelPage: React.FC = () => {
                                 </Button>
                               </>
                             )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDeleteUser(u.id, u.email)}
+                              title={`Hapus permanen akun ${u.email} dari database Supabase`}
+                              className="text-xs text-zinc-500 hover:text-red-400 hover:bg-red-500/10 border border-white/5"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 mr-1" />
+                              Hapus
+                            </Button>
                           </div>
                         </div>
                       </div>
