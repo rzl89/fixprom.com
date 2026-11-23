@@ -330,22 +330,29 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           <CodeBlock code={MCP_URL} id="chatgpt-url" label="URL Server" />
         </Step>
 
-        <Step n={3} title='Set Autentikasi → pilih "API Key"'>
-          <div className="text-xs text-zinc-400 space-y-1.5">
-            <p>• Auth Type: <strong className="text-zinc-200">API Key</strong></p>
-            <p>• Header name: <code className="bg-zinc-800 px-1 rounded text-zinc-200">Authorization</code></p>
-            <p>• Value prefix: <code className="bg-zinc-800 px-1 rounded text-zinc-200">Bearer </code> (ada spasi setelah Bearer)</p>
-            <p>• Key value: masukkan API key Fixprom Anda (<code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code>)</p>
+        <Step n={3} title='Autentikasi (OAuth Fixprom)'>
+          <div className="text-xs text-zinc-400 space-y-2">
+            <p>
+              Pilih <strong className="text-zinc-200">Oauth</strong> di dropdown Autentikasi.
+              Fixprom mendukung standar <em>RFC 9728 & RFC 8414</em> sehingga ChatGPT dapat mendeteksi pengaturan otomatis.
+            </p>
+            <div className="p-3 rounded-lg bg-zinc-950 border border-white/5 space-y-1.5 text-[11px]">
+              <p className="font-semibold text-zinc-300">Jika diminta "Pengaturan Oauth tingkat lanjut" secara manual:</p>
+              <p>• URL Otorisasi: <code className="text-amber-300 font-mono">https://fixprom.com/api/oauth/authorize</code></p>
+              <p>• URL Token: <code className="text-amber-300 font-mono">https://fixprom.com/api/oauth/token</code></p>
+              <p>• Cakupan (Scope): <code className="text-amber-300 font-mono">mcp</code></p>
+              <p>• ID Klien (Client ID): <code className="text-amber-300 font-mono">fixprom</code></p>
+              <p>• Rahasia Klien: <em>(kosongkan atau isi bebas)</em></p>
+            </div>
           </div>
-          <InfoBox type="warn">
-            ChatGPT juga mendukung OAuth jika Anda tidak ingin memasukkan API key manual.
-            Namun mode API Key lebih mudah — masukkan saja key dari tab API Key di atas.
-          </InfoBox>
         </Step>
 
-        <Step n={4} title='Centang persetujuan keamanan → klik "Tambahkan"'>
+        <Step n={4} title='Centang persetujuan risiko → klik "Buat sebagai plugin"'>
           <p className="text-xs text-zinc-400">
-            ChatGPT akan melakukan handshake ke endpoint MCP Fixprom dan auto-detect 4 tools:
+            Jendela popup otorisasi Fixprom akan terbuka. Masukkan API Key Fixprom Pro Anda (<code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code>) dari tab <strong>API Key</strong>, lalu klik <strong>Izinkan Akses ChatGPT</strong>.
+          </p>
+          <p className="text-xs text-zinc-400 mt-2">
+            ChatGPT akan otomatis tersambung dan mengimpor 4 tools:
             <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">list_categories</code>
             <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">list_visual_styles</code>
             <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">generate_viral_ideas</code>

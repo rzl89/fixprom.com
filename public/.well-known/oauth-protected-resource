@@ -1,0 +1,12 @@
+{
+  "resource": "https://fixprom.com/api/mcp",
+  "authorization_servers": [
+    "https://fixprom.com"
+  ],
+  "scopes_supported": [
+    "mcp"
+  ],
+  "bearer_methods_supported": [
+    "header"
+  ]
+}

@@ -275,6 +275,9 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, mcp-session-id');
+  res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate, Link');
+  res.setHeader('WWW-Authenticate', 'Bearer resource_metadata="https://fixprom.com/.well-known/oauth-protected-resource"');
+  res.setHeader('Link', '<https://fixprom.com/.well-known/oauth-authorization-server>; rel="oauth-authorization-server"');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
 
