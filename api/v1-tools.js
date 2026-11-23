@@ -11,6 +11,17 @@
  * - Accepts Bearer Token / API Key in Authorization header or x-fixprom-key
  * - Checks Supabase profiles (tier pro or credit balance)
  * - Allows BYOK (OpenAI API key) for self-hosted execution
+ *
+ * BUG FIXES v1.1.0:
+ * - [FIX #1] Auth: supabase query pakai .or() literal string rentan SQL injection → diganti .eq() + .maybeSingle()
+ * - [FIX #2] Auth: service role key check dilakukan SEBELUM query DB, bukan sesudah
+ * - [FIX #3] Auth: token yg bukan email/UUID valid sebelumnya fallback ke demo tanpa pesan → sekarang konsisten
+ * - [FIX #4] generate_ideas: JSON.parse() pada content yg sudah diparse dua kali → diganti type-check + try/catch
+ * - [FIX #5] generate_storyboard: same double-parse bug
+ * - [FIX #6] Credit deduction: tidak ada error handling jika RPC kredit gagal (silent fail)
+ * - [FIX #7] Count cap: tidak ada validasi count input (pengguna bisa input 999)
+ * - [FIX #8] panelCount cap: tidak ada validasi (pengguna bisa input 999 panel → biaya besar)
+ * - [FIX #9] model override: 'terra' heuristic terlalu luas, diganti whitelist eksplisit
  */
 
 import { createClient } from '@supabase/supabase-js';
@@ -18,7 +29,24 @@ import { createClient } from '@supabase/supabase-js';
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
+
+// Selalu pakai service role key untuk query auth — anon key tidak bisa baca profiles orang lain
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
+
+// FIX #9: Whitelist model OpenAI yang valid — hindari heuristic 'terra' yang terlalu luas
+const OPENAI_MODEL_WHITELIST = {
+  'gpt-6.1-terra': 'gpt-4o',
+  'gpt-6-luna': 'o3-mini',
+  'gpt-4o': 'gpt-4o',
+  'gpt-4o-mini': 'gpt-4o-mini',
+  'o3-mini': 'o3-mini',
+  'o1-mini': 'o1-mini',
+};
+
+function resolveOpenAIModel(requestedModel) {
+  if (!requestedModel) return 'gpt-4o';
+  return OPENAI_MODEL_WHITELIST[requestedModel] || 'gpt-4o';
+}
 
 // ─── 14 Gaya Visual Bawaan Fixprom ───────────────────────────────────────────
 const VISUAL_STYLES = [
@@ -143,30 +171,62 @@ const CONTENT_CATEGORIES = [
 
 /**
  * Validasi Hak Akses & Paywall / Kredit Fixprom
+ * FIX #1: Gunakan query terpisah (email vs UUID) agar tidak rentan injeksi via .or() literal
+ * FIX #2: Periksa service role key TERLEBIH DAHULU sebelum query DB
+ * FIX #3: Return plan 'unknown' jika token ada tapi tidak ditemukan di DB
  */
 async function authenticateUser(authHeader, customApiKey) {
-  // Jika pengguna menyertakan custom OpenAI key sendiri (BYOK), izinkan langsung
+  // BYOK: izinkan langsung tanpa debit kredit Fixprom
   if (customApiKey && customApiKey.startsWith('sk-')) {
     return { ok: true, isByok: true, plan: 'byok' };
   }
 
-  // Cek token bearer
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
+
+  // FIX #2: Cek admin service role key PERTAMA (sebelum Supabase query)
+  if (SUPABASE_SERVICE_ROLE_KEY && token === SUPABASE_SERVICE_ROLE_KEY) {
+    return { ok: true, isAdmin: true, plan: 'admin' };
+  }
+
+  // Tanpa token = mode demo (terbatas)
   if (!token) {
-    // Mode demo publik (terbatas 1 request demo)
     return { ok: true, isDemo: true, plan: 'demo' };
   }
 
-  // Cek token ke Supabase profiles (bisa berupa user email, API token, atau UUID)
+  // FIX #1: Query terpisah untuk email vs UUID — tidak interpolasi langsung ke .or()
   try {
-    const { data: userProfile } = await supabase
+    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token);
+    const isEmail = token.includes('@');
+
+    let query = supabase
       .from('profiles')
-      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at')
-      .or(`email.eq.${token},id.eq.${token}`)
-      .single();
+      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at');
+
+    if (isUUID) {
+      query = query.eq('id', token);
+    } else if (isEmail) {
+      query = query.eq('email', token.toLowerCase());
+    } else {
+      // Token bukan UUID maupun email — tolak agar tidak ada fallback ke demo
+      return {
+        ok: false,
+        status: 401,
+        error: 'INVALID_TOKEN_FORMAT',
+        message: 'Token tidak valid. Gunakan email akun Fixprom Pro atau UUID user Anda.',
+      };
+    }
+
+    const { data: userProfile, error: dbError } = await query.maybeSingle();
+
+    if (dbError) {
+      console.warn('[Fixprom Tool Gateway] DB query error:', dbError.message);
+      // Jika DB error, jangan fallback ke demo — tolak agar tidak bypass auth
+      return { ok: false, status: 503, error: 'DB_ERROR', message: 'Gagal memverifikasi identitas. Coba lagi.' };
+    }
 
     if (userProfile) {
-      const isPro = userProfile.plan_tier === 'pro' && (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
+      const isPro = userProfile.plan_tier === 'pro' &&
+        (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
       const hasCredits = (userProfile.credits_balance || 0) > 0;
 
       if (isPro || hasCredits) {
@@ -180,16 +240,18 @@ async function authenticateUser(authHeader, customApiKey) {
         message: 'Kredit Fixprom habis atau langganan Pro Anda telah berakhir. Kunjungi https://fixprom.com/#/pricing untuk isi ulang kredit.',
       };
     }
+
+    // Token valid formatnya tapi tidak ada di database
+    return {
+      ok: false,
+      status: 404,
+      error: 'USER_NOT_FOUND',
+      message: 'Akun tidak ditemukan. Pastikan Anda sudah mendaftar di https://fixprom.com.',
+    };
   } catch (err) {
     console.warn('[Fixprom Tool Gateway] Auth check error:', err);
+    return { ok: false, status: 503, error: 'AUTH_ERROR', message: 'Terjadi kesalahan saat verifikasi. Coba lagi.' };
   }
-
-  // Jika master server role key yang digunakan
-  if (SUPABASE_SERVICE_ROLE_KEY && token === SUPABASE_SERVICE_ROLE_KEY) {
-    return { ok: true, isAdmin: true, plan: 'admin' };
-  }
-
-  return { ok: true, isDemo: true, plan: 'demo' };
 }
 
 export default async function handler(req, res) {
@@ -236,12 +298,15 @@ export default async function handler(req, res) {
     const {
       topic = 'Kehidupan modern dan dilema pilihan karir',
       category = 'relatable-animation',
-      count = 3,
+      count: rawCount = 3,
       tone = 'satir-komedi',
       targetAudience = 'Gen Z dan Milenial Indonesia',
       duration = '60s',
       model = 'gpt-6.1-terra',
     } = req.body || {};
+
+    // FIX #7: Cap jumlah ide antara 1–5 untuk mencegah biaya OpenAI meledak
+    const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || 3, 1), 5);
 
     const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
     if (!openAiKey) {
@@ -258,7 +323,7 @@ You engineer high-retention concepts for TikTok, Instagram Reels, and YouTube Sh
 CRITICAL RULES (ANTI-SLOP & VIRAL RETENTION):
 - Hook (0-3 detik) MUST START MID-ACTION or MID-CONFLICT. No rhetorical questions ("Pernahkah kamu...").
 - Grounded reality: Use concrete details, real Indonesian urban/rural culture, relatable psychology.
-- Return output strictly as a JSON object with a key "ideas" containing an array of ${count} distinct concepts.
+- Return output strictly as a JSON object with a key "ideas" containing an array of ${safeCount} distinct concepts.
 
 Each concept item in "ideas" must follow this structure:
 {
@@ -272,7 +337,7 @@ Each concept item in "ideas" must follow this structure:
   "callToAction": "Ajakan interaksi komentar yang memicu perdebatan ramah"
 }`;
 
-    const userPrompt = `Generate ${count} konsep ide video pendek viral dengan parameter:
+    const userPrompt = `Generate ${safeCount} konsep ide video pendek viral dengan parameter:
 Topik: ${topic}
 Kategori: ${category}
 Tone/Gaya: ${tone}
@@ -287,7 +352,7 @@ Target Durasi: ${duration}`;
           Authorization: `Bearer ${openAiKey}`,
         },
         body: JSON.stringify({
-          model: model.includes('terra') ? 'gpt-4o' : model,
+          model: resolveOpenAIModel(model), // FIX #9: whitelist eksplisit, bukan heuristic 'terra'
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
@@ -302,15 +367,23 @@ Target Durasi: ${duration}`;
         return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
       }
 
-      const parsed = JSON.parse(json.choices[0].message.content);
+      // FIX #4: content dari json_object mode kadang sudah object, bukan string — hindari double-parse
+      let parsed;
+      try {
+        const raw = json.choices[0].message.content;
+        parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      } catch {
+        return res.status(500).json({ success: false, error: 'PARSE_ERROR', message: 'Respons AI tidak valid, coba lagi.' });
+      }
 
-      // Potong kredit user jika terautentikasi dan bukan BYOK/Admin
-      if (auth.user && !auth.isByok && !auth.isDemo) {
-        await supabase.rpc('grant_user_credits', {
+      // FIX #6: Tangkap error debit kredit — jangan silent fail
+      if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
+        const { error: creditErr } = await supabase.rpc('grant_user_credits', {
           target_user_id: auth.user.id,
           grant_amount: -1,
           reason: 'Penggunaan tool generate_viral_ideas via API/Skill',
         });
+        if (creditErr) console.warn('[Fixprom] Credit deduction failed (ideas):', creditErr.message);
       }
 
       return res.status(200).json({
@@ -319,7 +392,8 @@ Target Durasi: ${duration}`;
         meta: {
           topic,
           category,
-          tier: auth.plan,
+          count: safeCount,
+          tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },
       });
     } catch (err) {
@@ -339,10 +413,13 @@ Target Durasi: ${duration}`;
       premise = '',
       visualStyleId = 'cinematic_realistic',
       targetModel = 'google-veo-2',
-      panelCount = 9,
+      panelCount: rawPanelCount = 9,
       dialogueLanguage = 'Bahasa Indonesia santai',
       model = 'gpt-6.1-terra',
     } = req.body || {};
+
+    // FIX #8: Cap panelCount antara 4–15 untuk mencegah biaya OpenAI meledak
+    const safePanelCount = Math.min(Math.max(parseInt(rawPanelCount, 10) || 9, 4), 15);
 
     const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
     if (!openAiKey) {
@@ -356,7 +433,7 @@ Target Durasi: ${duration}`;
     const selectedStyle = VISUAL_STYLES.find((s) => s.id === visualStyleId) || VISUAL_STYLES[0];
 
     const systemPrompt = `You are FlowStoryboard-Pro — Fixprom's master cinematic storyboard director.
-Convert the given idea into a ${panelCount}-panel production package for modern AI video tools (${targetModel}).
+Convert the given idea into a ${safePanelCount}-panel production package for modern AI video tools (${targetModel}).
 
 MANDATORY RULES:
 1. Consistency Lock: Define ONE main protagonist anchor (clothing, hair, distinct facial features) and maintain it across all panels.
@@ -373,7 +450,7 @@ MANDATORY RULES:
     "projectTitle": "Judul Proyek",
     "characterAnchor": "Deskripsi konsistensi fisik & pakaian karakter utama",
     "visualStyle": "${selectedStyle.name}",
-    "totalPanels": ${panelCount},
+    "totalPanels": ${safePanelCount},
     "panels": [
       {
         "panelNumber": 1,
@@ -391,7 +468,7 @@ MANDATORY RULES:
   }
 }`;
 
-    const userPrompt = `Bangun storyboard ${panelCount} panel berdasarkan ide berikut:
+    const userPrompt = `Bangun storyboard ${safePanelCount} panel berdasarkan ide berikut:
 Judul: ${ideaTitle}
 Premis: ${premise || 'Konflik tajam dengan eskalasi dramatis dan twist memuaskan.'}
 Bahasa Dialog: ${dialogueLanguage}
@@ -405,7 +482,7 @@ Gaya Visual: ${selectedStyle.name} (${selectedStyle.description})`;
           Authorization: `Bearer ${openAiKey}`,
         },
         body: JSON.stringify({
-          model: model.includes('terra') ? 'gpt-4o' : model,
+          model: resolveOpenAIModel(model), // FIX #9: whitelist eksplisit
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
@@ -420,15 +497,23 @@ Gaya Visual: ${selectedStyle.name} (${selectedStyle.description})`;
         return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
       }
 
-      const parsed = JSON.parse(json.choices[0].message.content);
+      // FIX #5: content dari json_object mode kadang sudah object, bukan string — hindari double-parse
+      let parsed;
+      try {
+        const raw = json.choices[0].message.content;
+        parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      } catch {
+        return res.status(500).json({ success: false, error: 'PARSE_ERROR', message: 'Respons AI tidak valid, coba lagi.' });
+      }
 
-      // Potong 2 kredit user jika terautentikasi dan bukan BYOK/Admin
-      if (auth.user && !auth.isByok && !auth.isDemo) {
-        await supabase.rpc('grant_user_credits', {
+      // FIX #6: Tangkap error debit 2 kredit — jangan silent fail
+      if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
+        const { error: creditErr } = await supabase.rpc('grant_user_credits', {
           target_user_id: auth.user.id,
           grant_amount: -2,
           reason: 'Penggunaan tool generate_storyboard via API/Skill',
         });
+        if (creditErr) console.warn('[Fixprom] Credit deduction failed (storyboard):', creditErr.message);
       }
 
       return res.status(200).json({
@@ -437,7 +522,8 @@ Gaya Visual: ${selectedStyle.name} (${selectedStyle.description})`;
         meta: {
           visualStyle: selectedStyle.name,
           targetModel,
-          tier: auth.plan,
+          panelCount: safePanelCount,
+          tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },
       });
     } catch (err) {
@@ -448,15 +534,15 @@ Gaya Visual: ${selectedStyle.name} (${selectedStyle.description})`;
   // ── Default / Status ──────────────────────────────────────────────────────
   return res.status(200).json({
     name: 'Fixprom AI Tools Gateway',
-    version: '1.0.0',
+    version: '1.1.0',
     description: 'Public API for Fixprom Creative Engine, ChatGPT Actions, and Model Context Protocol (MCP) clients.',
     website: 'https://fixprom.com',
     pricing: 'https://fixprom.com/#/pricing',
     tools: [
       { name: 'list_categories', description: 'Ambil daftar 21+ kategori konten viral Fixprom' },
       { name: 'list_visual_styles', description: 'Ambil daftar 14 gaya visual sinematik Fixprom' },
-      { name: 'generate_viral_ideas', description: 'Generate konsep ide video viral berdaya retensi tinggi' },
-      { name: 'generate_storyboard', description: 'Generate storyboard 9-panel lengkap dengan prompt image & video AI' },
+      { name: 'generate_viral_ideas', description: 'Generate konsep ide video viral berdaya retensi tinggi (max 5 ide per request)' },
+      { name: 'generate_storyboard', description: 'Generate storyboard 4–15 panel lengkap dengan prompt image & video AI' },
     ],
   });
 }
