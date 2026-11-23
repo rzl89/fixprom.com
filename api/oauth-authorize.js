@@ -1,13 +1,10 @@
 /**
  * OAuth 2.0 Authorization Endpoint
- * GET  /api/oauth/authorize  → tampilkan form masukkan API key
+ * GET  /api/oauth/authorize  → tampilkan form masukkan API key Fixprom Pro
  * POST /api/oauth/authorize  → validasi key → redirect ke ChatGPT callback dengan code
  *
  * ChatGPT akan redirect user ke sini dengan:
  *   ?client_id=...&redirect_uri=...&state=...&code_challenge=...&response_type=code
- *
- * Strategi: API key Fixprom (fxp_...) dipakai langsung sebagai authorization code.
- * Token endpoint lalu mengembalikannya sebagai access_token.
  */
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
@@ -51,6 +48,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
 
@@ -64,18 +62,21 @@ export default async function handler(req, res) {
     const stateParam = body.state || state || '';
 
     if (!apiKey) {
-      return res.status(200).send(renderForm(redirectUri, stateParam, 'API key tidak boleh kosong.'));
+      res.statusCode = 200;
+      return res.end(renderForm(redirectUri, stateParam, 'API key tidak boleh kosong.'));
     }
 
     const keyRow = await validateFxpKey(apiKey);
     if (!keyRow) {
-      return res.status(200).send(renderForm(redirectUri, stateParam, 'API key tidak valid atau telah dicabut. Cek tab Developer Tools di fixprom.com.'));
+      res.statusCode = 200;
+      return res.end(renderForm(redirectUri, stateParam, 'API key tidak valid atau telah dicabut. Buat atau periksa key Anda di tab Developer Tools di fixprom.com.'));
     }
 
     // Key valid → encode sebagai authorization code dan redirect ke ChatGPT
     const code = encodeCode(apiKey);
     if (!redirectUri) {
-      return res.status(400).send('redirect_uri tidak ada. Pastikan ChatGPT menyertakan redirect_uri.');
+      res.statusCode = 400;
+      return res.end('redirect_uri tidak ditemukan. Pastikan ChatGPT menyertakan redirect_uri.');
     }
 
     const callbackUrl = new URL(redirectUri);
@@ -86,7 +87,8 @@ export default async function handler(req, res) {
   }
 
   // ── GET: Tampilkan form masukkan API key ──────────────────────────────────
-  return res.status(200).send(renderForm(redirect_uri || '', state || ''));
+  res.statusCode = 200;
+  return res.end(renderForm(redirect_uri || '', state || ''));
 }
 
 function renderForm(redirectUri, state, error = '') {
@@ -95,11 +97,11 @@ function renderForm(redirectUri, state, error = '') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fixprom — Otorisasi ChatGPT</title>
+  <title>Fixprom — Otorisasi ChatGPT Plugin</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Inter', sans-serif;
       background: #09090c;
       color: #e4e4e7;
       min-height: 100vh;
@@ -113,8 +115,9 @@ function renderForm(redirectUri, state, error = '') {
       border: 1px solid rgba(255,255,255,0.08);
       border-radius: 20px;
       padding: 32px;
-      max-width: 420px;
+      max-width: 440px;
       width: 100%;
+      box-shadow: 0 20px 40px -15px rgba(0,0,0,0.7);
     }
     .logo {
       display: flex;
@@ -123,44 +126,48 @@ function renderForm(redirectUri, state, error = '') {
       margin-bottom: 24px;
     }
     .logo-icon {
-      width: 40px; height: 40px;
+      width: 42px; height: 42px;
       background: linear-gradient(135deg, #f59e0b, #d97706);
       border-radius: 12px;
       display: flex; align-items: center; justify-content: center;
-      font-size: 20px;
+      font-size: 22px;
+      box-shadow: 0 4px 12px rgba(245,158,11,0.25);
     }
     .logo-text h1 { font-size: 18px; font-weight: 700; color: #fff; }
-    .logo-text p { font-size: 12px; color: #71717a; margin-top: 2px; }
-    h2 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-    .desc { font-size: 13px; color: #71717a; margin-bottom: 24px; line-height: 1.6; }
-    label { display: block; font-size: 12px; font-weight: 500; color: #a1a1aa; margin-bottom: 6px; }
+    .logo-text p { font-size: 12px; color: #71717a; margin-top: 1px; }
+    h2 { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #f4f4f5; }
+    .desc { font-size: 13px; color: #a1a1aa; margin-bottom: 24px; line-height: 1.6; }
+    label { display: block; font-size: 12px; font-weight: 500; color: #a1a1aa; margin-bottom: 8px; }
     input[type="text"] {
       width: 100%;
       background: #09090c;
-      border: 1px solid rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.12);
       border-radius: 10px;
-      padding: 10px 14px;
+      padding: 12px 14px;
       font-size: 13px;
-      color: #e4e4e7;
+      color: #f4f4f5;
       font-family: 'SF Mono', 'Fira Code', monospace;
       outline: none;
+      transition: border-color 0.15s;
     }
-    input[type="text"]:focus { border-color: rgba(245,158,11,0.5); }
+    input[type="text"]:focus { border-color: rgba(245,158,11,0.6); }
     .error {
-      background: rgba(239,68,68,0.1);
-      border: 1px solid rgba(239,68,68,0.2);
-      border-radius: 8px;
-      padding: 10px 14px;
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 10px;
+      padding: 12px 14px;
       font-size: 12px;
-      color: #f87171;
-      margin: 12px 0;
+      color: #fca5a5;
+      margin-bottom: 18px;
+      line-height: 1.5;
     }
-    .help { font-size: 11px; color: #52525b; margin-top: 8px; }
-    .help a { color: #f59e0b; text-decoration: none; }
+    .help { font-size: 11px; color: #71717a; margin-top: 8px; }
+    .help a { color: #f59e0b; text-decoration: none; font-weight: 500; }
+    .help a:hover { text-decoration: underline; }
     button {
       width: 100%;
-      margin-top: 20px;
-      padding: 12px;
+      margin-top: 22px;
+      padding: 13px;
       background: #f59e0b;
       border: none;
       border-radius: 10px;
@@ -168,10 +175,11 @@ function renderForm(redirectUri, state, error = '') {
       font-weight: 600;
       color: #000;
       cursor: pointer;
+      transition: background 0.15s;
     }
     button:hover { background: #fbbf24; }
-    .divider { border-top: 1px solid rgba(255,255,255,0.05); margin: 20px 0; }
-    .footnote { font-size: 11px; color: #3f3f46; text-align: center; line-height: 1.6; }
+    .divider { border-top: 1px solid rgba(255,255,255,0.06); margin: 24px 0; }
+    .footnote { font-size: 11px; color: #52525b; text-align: center; line-height: 1.6; }
   </style>
 </head>
 <body>
@@ -180,13 +188,13 @@ function renderForm(redirectUri, state, error = '') {
       <div class="logo-icon">⚡</div>
       <div class="logo-text">
         <h1>Fixprom</h1>
-        <p>Viral Content Generator</p>
+        <p>Viral Video Idea & Storyboard Engine</p>
       </div>
     </div>
 
     <h2>Sambungkan ke ChatGPT</h2>
     <p class="desc">
-      Masukkan API key Fixprom Pro Anda. ChatGPT akan menggunakan key ini untuk mengakses tools Fixprom (generate ide konten & storyboard).
+      Masukkan API Key Fixprom Pro Anda untuk mengizinkan ChatGPT memanggil tools Fixprom secara otomatis.
     </p>
 
     ${error ? `<div class="error">⚠ ${error}</div>` : ''}
@@ -203,10 +211,11 @@ function renderForm(redirectUri, state, error = '') {
         placeholder="fxp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
         autocomplete="off"
         spellcheck="false"
+        required
         autofocus
       >
       <p class="help">
-        Belum punya API key? <a href="https://fixprom.com/developer-tools" target="_blank">Buat di Developer Tools →</a>
+        Belum punya API key? <a href="https://fixprom.com/#/developer-tools" target="_blank">Generate di Developer Tools Fixprom →</a>
       </p>
 
       <button type="submit">Izinkan Akses ChatGPT</button>
@@ -214,8 +223,8 @@ function renderForm(redirectUri, state, error = '') {
 
     <div class="divider"></div>
     <p class="footnote">
-      Fixprom tidak menyimpan raw API key — hanya hash SHA-256.<br>
-      Key ini hanya digunakan untuk autentikasi permintaan dari ChatGPT.
+      Fixprom hanya menyimpan hash kriptografis SHA-256.<br>
+      Anda dapat mencabut akses kapan saja melalui dashboard Fixprom.
     </p>
   </div>
 </body>

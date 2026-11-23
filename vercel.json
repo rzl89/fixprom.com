@@ -50,12 +50,24 @@
   ],
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
+      "source": "/.well-known/(.*)",
+      "destination": "/api/oauth-discovery"
     },
     {
-      "source": "/.well-known/(.*)",
-      "destination": "/api/oauth/discovery"
+      "source": "/api/oauth/authorize",
+      "destination": "/api/oauth-authorize"
+    },
+    {
+      "source": "/api/oauth/token",
+      "destination": "/api/oauth-token"
+    },
+    {
+      "source": "/api/oauth/discovery",
+      "destination": "/api/oauth-discovery"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
     },
     {
       "source": "/(.*)",

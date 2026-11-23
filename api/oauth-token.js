@@ -1,18 +1,9 @@
 /**
  * OAuth 2.0 Token Endpoint
- * POST /api/oauth/token
+ * POST /api/oauth/token (mapped to /api/oauth-token)
  *
  * ChatGPT memanggil ini setelah mendapat authorization code dari authorize endpoint.
  * Kita decode code → fxp_ key dan kembalikan sebagai access_token.
- *
- * Request body (application/x-www-form-urlencoded atau JSON):
- *   grant_type=authorization_code
- *   code=<base64url-encoded-fxp-key>
- *   redirect_uri=...
- *   code_verifier=... (PKCE — kita abaikan karena kita pakai key langsung)
- *
- * Response:
- *   { access_token, token_type, scope }
  */
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
@@ -92,6 +83,6 @@ export default async function handler(req, res) {
     access_token: fxpKey,
     token_type: 'Bearer',
     scope: 'mcp',
-    expires_in: 31536000, // 1 tahun (token tidak expire, revoke manual via Developer Tools)
+    expires_in: 31536000,
   });
 }

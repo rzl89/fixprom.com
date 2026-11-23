@@ -1,12 +1,6 @@
 /**
  * OAuth 2.0 Discovery Endpoint
- * Supports:
- * 1. RFC 9728: OAuth Protected Resource Metadata
- *    /.well-known/oauth-protected-resource
- * 2. RFC 8414: OAuth Authorization Server Metadata
- *    /.well-known/oauth-authorization-server
- * 3. OpenID Connect Discovery
- *    /.well-known/openid-configuration
+ * Supports RFC 9728 & RFC 8414
  */
 export default function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -34,7 +28,7 @@ export default function handler(req, res) {
     issuer: 'https://fixprom.com',
     authorization_endpoint: 'https://fixprom.com/api/oauth/authorize',
     token_endpoint: 'https://fixprom.com/api/oauth/token',
-    jwks_uri: 'https://fixprom.com/api/oauth/discovery',
+    jwks_uri: 'https://fixprom.com/api/oauth-discovery',
     scopes_supported: ['mcp', 'openid'],
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code'],
