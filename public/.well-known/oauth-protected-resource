@@ -1,6 +1,7 @@
 {
-  "resource": "https://fixprom.com/api/mcp",
+  "resource": "https://www.fixprom.com/api/mcp",
   "authorization_servers": [
+    "https://www.fixprom.com",
     "https://fixprom.com"
   ],
   "scopes_supported": [

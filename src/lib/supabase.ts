@@ -5,28 +5,43 @@ import type { Project, ContentIdea } from '@/types';
  * ============================================================================
  * SUPABASE DATABASE CLIENT & PROJECT PERSISTENCE
  * ============================================================================
- *
- * Target Supabase Project Ref: uoxoljiucezwdpqfnuga
- * URL: https://uoxoljiucezwdpqfnuga.supabase.co
+ * Kredensial dibaca 100% dari environment variables (import.meta.env)
+ * Tanpa hardcoded token atau secret di frontend bundle.
  */
 
-export const SUPABASE_PROJECT_REF = 'uoxoljiucezwdpqfnuga';
-export const SUPABASE_DEFAULT_URL = `https://${SUPABASE_PROJECT_REF}.supabase.co`;
-export const SUPABASE_DEFAULT_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || SUPABASE_DEFAULT_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || SUPABASE_DEFAULT_ANON_KEY;
+export const SUPABASE_PROJECT_REF = supabaseUrl
+  ? (() => {
+      try {
+        return new URL(supabaseUrl).hostname.split('.')[0] || '';
+      } catch {
+        return '';
+      }
+    })()
+  : '';
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-  },
-});
+export const SUPABASE_DEFAULT_URL = supabaseUrl;
+
+// Inisialisasi Supabase client dengan environment variables
+export const supabase = createClient(
+  supabaseUrl || 'https://placeholder.supabase.co',
+  supabaseAnonKey || 'placeholder-anon-key',
+  {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+    },
+  }
+);
 
 export function isSupabaseConfigured(): boolean {
-  return Boolean(supabaseAnonKey && supabaseAnonKey.trim().length > 10);
+  return Boolean(
+    supabaseAnonKey &&
+    supabaseAnonKey.length > 10 &&
+    !supabaseAnonKey.includes('placeholder')
+  );
 }
 
 export function getSupabaseConfig() {

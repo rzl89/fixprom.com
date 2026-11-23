@@ -1,8 +1,9 @@
 {
-  "issuer": "https://fixprom.com",
-  "authorization_endpoint": "https://fixprom.com/api/oauth/authorize",
-  "token_endpoint": "https://fixprom.com/api/oauth/token",
-  "jwks_uri": "https://fixprom.com/api/oauth/discovery",
+  "issuer": "https://www.fixprom.com",
+  "authorization_endpoint": "https://www.fixprom.com/api/oauth/authorize",
+  "token_endpoint": "https://www.fixprom.com/api/oauth/token",
+  "registration_endpoint": "https://www.fixprom.com/api/oauth/register",
+  "jwks_uri": "https://www.fixprom.com/api/oauth?action=jwks",
   "scopes_supported": [
     "mcp",
     "openid"
@@ -21,5 +22,5 @@
     "client_secret_post",
     "client_secret_basic"
   ],
-  "service_documentation": "https://fixprom.com/developer-tools"
+  "service_documentation": "https://www.fixprom.com/#/developer-tools"
 }

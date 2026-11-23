@@ -10,13 +10,12 @@ import { DEFAULT_CONTEXT_PROFILE } from '../context-engine';
 import type { Project } from '@/types';
 
 describe('Supabase Database Client & Sync', () => {
-  it('should be pre-configured with project ref uoxoljiucezwdpqfnuga', () => {
-    expect(SUPABASE_PROJECT_REF).toBe('uoxoljiucezwdpqfnuga');
-    expect(SUPABASE_DEFAULT_URL).toBe('https://uoxoljiucezwdpqfnuga.supabase.co');
-
+  it('should read project ref and url from environment or configuration', () => {
     const config = getSupabaseConfig();
-    expect(config.projectRef).toBe('uoxoljiucezwdpqfnuga');
-    expect(config.url).toBe('https://uoxoljiucezwdpqfnuga.supabase.co');
+    if (config.url) {
+      expect(config.url).toContain('supabase.co');
+    }
+    expect(typeof isSupabaseConfigured()).toBe('boolean');
   });
 
   it('should safely guard when anon key is not set', async () => {

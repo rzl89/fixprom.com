@@ -1,11 +1,12 @@
 /**
- * Fixprom OAuth 2.0 & RFC 9728 Discovery Gateway
+ * Fixprom OAuth 2.0, RFC 9728 & RFC 7591 Gateway
  * Single serverless function handling:
  * 1. GET  /.well-known/oauth-protected-resource
  * 2. GET  /.well-known/oauth-authorization-server & openid-configuration
- * 3. GET  /api/oauth/authorize  → tampilkan form otorisasi Fixprom
- * 4. POST /api/oauth/authorize  → validasi API key Fixprom → redirect ke ChatGPT dengan code
- * 5. POST /api/oauth/token      → exchange code (fxp_ key) → access_token untuk ChatGPT
+ * 3. POST /api/oauth/register   → RFC 7591 Dynamic Client Registration (ChatGPT MCP)
+ * 4. GET  /api/oauth/authorize  → tampilkan form otorisasi Fixprom (API Key atau Email)
+ * 5. POST /api/oauth/authorize  → validasi kredensial Fixprom → redirect ke ChatGPT dengan code
+ * 6. POST /api/oauth/token      → exchange code → access_token untuk ChatGPT
  */
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
@@ -27,16 +28,56 @@ function getParsedBody(req) {
   }
 }
 
-async function validateFxpKey(key) {
-  if (!key || !key.startsWith('fxp_')) return null;
-  const hashed = createHash('sha256').update(key).digest('hex');
-  const { data } = await adminSupabase
-    .from('api_keys')
-    .select('id, user_id, is_active')
-    .eq('key_hash', hashed)
-    .eq('is_active', true)
-    .maybeSingle();
-  return data || null;
+async function validateUserCredential(credential) {
+  if (!credential) return null;
+  const cred = credential.trim();
+
+  // 1. Cek API key fxp_
+  if (cred.startsWith('fxp_')) {
+    const hashed = createHash('sha256').update(cred).digest('hex');
+    const { data: keyRow } = await adminSupabase
+      .from('api_keys')
+      .select('id, user_id, is_active')
+      .eq('key_hash', hashed)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (!keyRow) return null;
+
+    const { data: profile } = await adminSupabase
+      .from('profiles')
+      .select('id, email, plan_tier, subscription_expires_at, credits_balance')
+      .eq('id', keyRow.user_id)
+      .maybeSingle();
+
+    return { userId: keyRow.user_id, profile, keyId: keyRow.id, token: cred };
+  }
+
+  // 2. Cek via Email akun Fixprom
+  if (cred.includes('@')) {
+    const { data: profile } = await adminSupabase
+      .from('profiles')
+      .select('id, email, plan_tier, subscription_expires_at, credits_balance')
+      .eq('email', cred.toLowerCase())
+      .maybeSingle();
+
+    if (!profile) return null;
+    return { userId: profile.id, profile, token: cred };
+  }
+
+  // 3. Cek via UUID akun
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cred)) {
+    const { data: profile } = await adminSupabase
+      .from('profiles')
+      .select('id, email, plan_tier, subscription_expires_at, credits_balance')
+      .eq('id', cred)
+      .maybeSingle();
+
+    if (!profile) return null;
+    return { userId: profile.id, profile, token: cred };
+  }
+
+  return null;
 }
 
 function escapeHtml(str) {
@@ -53,7 +94,7 @@ function renderForm(redirectUri, state, error = '') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fixprom — Otorisasi ChatGPT Plugin</title>
+  <title>Fixprom — Otorisasi ChatGPT & MCP</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -148,9 +189,9 @@ function renderForm(redirectUri, state, error = '') {
       </div>
     </div>
 
-    <h2>Sambungkan ke ChatGPT</h2>
+    <h2>Sambungkan ke ChatGPT / AI Host</h2>
     <p class="desc">
-      Masukkan API Key Fixprom Pro Anda untuk mengizinkan ChatGPT memanggil tools Fixprom secara otomatis.
+      Masukkan API Key Fixprom Pro atau Email akun Fixprom Anda untuk mengizinkan AI memanggil tools Fixprom secara otomatis.
     </p>
 
     ${error ? `<div class="error">⚠ ${error}</div>` : ''}
@@ -159,19 +200,19 @@ function renderForm(redirectUri, state, error = '') {
       <input type="hidden" name="redirect_uri" value="${escapeHtml(redirectUri)}">
       <input type="hidden" name="state" value="${escapeHtml(state)}">
 
-      <label for="api_key">API Key Fixprom Pro</label>
+      <label for="api_key">API Key Fixprom (fxp_...) atau Email Akun</label>
       <input
         type="text"
         id="api_key"
         name="api_key"
-        placeholder="fxp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        placeholder="fxp_xxxxxxxx atau nama@email.com"
         autocomplete="off"
         spellcheck="false"
         required
         autofocus
       >
       <p class="help">
-        Belum punya API key? <a href="https://fixprom.com/#/developer-tools" target="_blank">Generate di Developer Tools Fixprom →</a>
+        API key bisa dibuat di <a href="https://www.fixprom.com/#/developer-tools" target="_blank">Developer Tools Fixprom →</a>
       </p>
 
       <button type="submit">Izinkan Akses ChatGPT</button>
@@ -201,8 +242,8 @@ export default async function handler(req, res) {
   if (url.includes('protected-resource') || action === 'protected-resource') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
-      resource: 'https://fixprom.com/api/mcp',
-      authorization_servers: ['https://fixprom.com'],
+      resource: 'https://www.fixprom.com/api/mcp',
+      authorization_servers: ['https://www.fixprom.com', 'https://fixprom.com'],
       scopes_supported: ['mcp'],
       bearer_methods_supported: ['header'],
     });
@@ -212,20 +253,39 @@ export default async function handler(req, res) {
   if (url.includes('authorization-server') || url.includes('openid-configuration') || action === 'discovery') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
-      issuer: 'https://fixprom.com',
-      authorization_endpoint: 'https://fixprom.com/api/oauth/authorize',
-      token_endpoint: 'https://fixprom.com/api/oauth/token',
-      jwks_uri: 'https://fixprom.com/api/oauth?action=discovery',
+      issuer: 'https://www.fixprom.com',
+      authorization_endpoint: 'https://www.fixprom.com/api/oauth/authorize',
+      token_endpoint: 'https://www.fixprom.com/api/oauth/token',
+      registration_endpoint: 'https://www.fixprom.com/api/oauth/register',
+      jwks_uri: 'https://www.fixprom.com/api/oauth?action=jwks',
       scopes_supported: ['mcp', 'openid'],
       response_types_supported: ['code'],
       grant_types_supported: ['authorization_code'],
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
-      service_documentation: 'https://fixprom.com/developer-tools',
+      service_documentation: 'https://www.fixprom.com/#/developer-tools',
     });
   }
 
-  // ── 3. Token Exchange: POST /api/oauth/token ──────────────────────────────
+  // ── 3. RFC 7591 Dynamic Client Registration: POST /api/oauth/register ────
+  if (url.includes('/register') || action === 'register') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    const body = getParsedBody(req);
+    const redirectUris = body.redirect_uris || ['https://chatgpt.com'];
+    const clientId = 'fixprom-' + createHash('sha256').update(JSON.stringify(redirectUris)).digest('hex').slice(0, 16);
+
+    return res.status(201).json({
+      client_id: clientId,
+      client_name: body.client_name || 'ChatGPT Custom MCP',
+      redirect_uris: redirectUris,
+      grant_types: ['authorization_code'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+      scope: 'mcp',
+    });
+  }
+
+  // ── 4. Token Exchange: POST /api/oauth/token ──────────────────────────────
   if (url.includes('/token') || action === 'token') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
@@ -242,54 +302,58 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'invalid_request', error_description: 'Missing code parameter.' });
     }
 
-    let fxpKey;
+    let rawCredential;
     try {
-      fxpKey = Buffer.from(code, 'base64url').toString('utf-8');
+      rawCredential = Buffer.from(code, 'base64url').toString('utf-8');
     } catch {
       return res.status(400).json({ error: 'invalid_grant', error_description: 'Invalid code format.' });
     }
 
-    if (!fxpKey.startsWith('fxp_')) {
-      return res.status(400).json({ error: 'invalid_grant', error_description: 'Invalid authorization code.' });
+    const authResult = await validateUserCredential(rawCredential);
+    if (!authResult) {
+      return res.status(400).json({ error: 'invalid_grant', error_description: 'Kredensial tidak valid atau akun tidak ditemukan.' });
     }
 
-    const keyRow = await validateFxpKey(fxpKey);
-    if (!keyRow) {
-      return res.status(400).json({ error: 'invalid_grant', error_description: 'API key tidak valid atau telah dicabut.' });
+    if (authResult.keyId) {
+      adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', authResult.keyId).then(() => {});
     }
-
-    adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {});
 
     return res.status(200).json({
-      access_token: fxpKey,
+      access_token: authResult.token,
       token_type: 'Bearer',
       scope: 'mcp',
       expires_in: 31536000,
     });
   }
 
-  // ── 4. Authorize: GET or POST /api/oauth/authorize ─────────────────────────
+  // ── 5. JWKS placeholder ───────────────────────────────────────────────────
+  if (action === 'jwks') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.status(200).json({ keys: [] });
+  }
+
+  // ── 6. Authorize: GET or POST /api/oauth/authorize ─────────────────────────
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   const { redirect_uri, state } = req.query;
 
   if (req.method === 'POST') {
     const body = getParsedBody(req);
-    const apiKey = (body.api_key || req.query.api_key || '').trim();
+    const credential = (body.api_key || req.query.api_key || '').trim();
     const redirectUri = body.redirect_uri || redirect_uri || '';
     const stateParam = body.state || state || '';
 
-    if (!apiKey) {
+    if (!credential) {
       res.statusCode = 200;
-      return res.end(renderForm(redirectUri, stateParam, 'API key tidak boleh kosong.'));
+      return res.end(renderForm(redirectUri, stateParam, 'API Key atau Email tidak boleh kosong.'));
     }
 
-    const keyRow = await validateFxpKey(apiKey);
-    if (!keyRow) {
+    const authResult = await validateUserCredential(credential);
+    if (!authResult) {
       res.statusCode = 200;
-      return res.end(renderForm(redirectUri, stateParam, 'API key tidak valid atau telah dicabut. Cek Developer Tools di fixprom.com.'));
+      return res.end(renderForm(redirectUri, stateParam, 'Kredensial tidak valid. Pastikan akun Fixprom aktif atau cek API key di Developer Tools.'));
     }
 
-    const code = Buffer.from(apiKey).toString('base64url');
+    const code = Buffer.from(credential).toString('base64url');
     if (!redirectUri) {
       res.statusCode = 400;
       return res.end('redirect_uri tidak ditemukan.');

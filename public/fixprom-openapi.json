@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "https://fixprom.com/api/v1-tools",
+      "url": "https://www.fixprom.com/api/v1-tools",
       "description": "Production Server (Fixprom Cloud)"
     }
   ],
