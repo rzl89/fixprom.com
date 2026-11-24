@@ -440,10 +440,12 @@ Target Durasi: ${duration}`;
 
     const {
       projectType = 'ad', // 'ad' (Product ad) | 'cinematic' (Movie / clip)
-      ideaTitle = 'Konsep Video FlowStoryboard Pro',
+      ideaTitle = '',
       premise = '',
       idea = '',
       productOrTitle = '',
+      productCategory = '',
+      referenceImageNotes = '',
       visualStyleId = '01_cinematic_realistic',
       aspectRatio = '16:9',
       voiceoverLanguage = 'ID', // 'ID' | 'EN'
@@ -453,8 +455,37 @@ Target Durasi: ${duration}`;
       model = 'gpt-6.1-terra',
     } = req.body || {};
 
-    const activeTitle = productOrTitle || ideaTitle || 'FlowStoryboard Pro Project';
-    const activePremise = premise || idea || 'Konflik tajam dengan eskalasi dramatis, visual konsisten, dan twist memuaskan.';
+    const CATEGORY_DEFAULTS = {
+      '1': { title: 'HydraGlow Skin Renewal Serum', premise: 'Kulit kusam dan lelah akibat polusi kota langsung bertransformasi menjadi glowing dan kenyal seketika dengan formula micro-hydrating serum.' },
+      'skincare': { title: 'HydraGlow Skin Renewal Serum', premise: 'Kulit kusam dan lelah akibat polusi kota langsung bertransformasi menjadi glowing dan kenyal seketika dengan formula micro-hydrating serum.' },
+      'skincare_beauty': { title: 'HydraGlow Skin Renewal Serum', premise: 'Kulit kusam dan lelah akibat polusi kota langsung bertransformasi menjadi glowing dan kenyal seketika dengan formula micro-hydrating serum.' },
+      '2': { title: 'Aroma Senja Artisanal Coffee', premise: 'Pagi hari yang dingin dan penat langsung berubah menjadi penuh energi dan kehangatan saat tetesan espresso artisanal menyatu dengan susu creamy dingin.' },
+      'coffee': { title: 'Aroma Senja Artisanal Coffee', premise: 'Pagi hari yang dingin dan penat langsung berubah menjadi penuh energi dan kehangatan saat tetesan espresso artisanal menyatu dengan susu creamy dingin.' },
+      'fnb': { title: 'Aroma Senja Artisanal Coffee', premise: 'Pagi hari yang dingin dan penat langsung berubah menjadi penuh energi dan kehangatan saat tetesan espresso artisanal menyatu dengan susu creamy dingin.' },
+      'fnb_coffee': { title: 'Aroma Senja Artisanal Coffee', premise: 'Pagi hari yang dingin dan penat langsung berubah menjadi penuh energi dan kehangatan saat tetesan espresso artisanal menyatu dengan susu creamy dingin.' },
+      '3': { title: 'Pulse X Pro Smartwatch', premise: 'Aktivitas sibuk dan mobilitas tinggi tetap terkontrol sempurna dengan pelacakan kesehatan real-time dan desain titanium futuristik.' },
+      'gadget': { title: 'Pulse X Pro Smartwatch', premise: 'Aktivitas sibuk dan mobilitas tinggi tetap terkontrol sempurna dengan pelacakan kesehatan real-time dan desain titanium futuristik.' },
+      'gadget_tech': { title: 'Pulse X Pro Smartwatch', premise: 'Aktivitas sibuk dan mobilitas tinggi tetap terkontrol sempurna dengan pelacakan kesehatan real-time dan desain titanium futuristik.' },
+      '4': { title: 'UrbanApex Streetwear & Sneakers', premise: 'Menembus keramaian jalanan kota metropolis dengan gaya percaya diri, siluet modern, dan bantalan langkah ultra-responsif.' },
+      'fashion': { title: 'UrbanApex Streetwear & Sneakers', premise: 'Menembus keramaian jalanan kota metropolis dengan gaya percaya diri, siluet modern, dan bantalan langkah ultra-responsif.' },
+      'fashion_apparel': { title: 'UrbanApex Streetwear & Sneakers', premise: 'Menembus keramaian jalanan kota metropolis dengan gaya percaya diri, siluet modern, dan bantalan langkah ultra-responsif.' },
+      '5': { title: 'Midnight Velvet Luxury Fragrance', premise: 'Aroma mewah dengan paduan black amber dan vanilla bourbon yang memikat perhatian dalam sekali semprotan di malam pesta sinematik.' },
+      'perfume': { title: 'Midnight Velvet Luxury Fragrance', premise: 'Aroma mewah dengan paduan black amber dan vanilla bourbon yang memikat perhatian dalam sekali semprotan di malam pesta sinematik.' },
+      'perfume_luxury': { title: 'Midnight Velvet Luxury Fragrance', premise: 'Aroma mewah dengan paduan black amber dan vanilla bourbon yang memikat perhatian dalam sekali semprotan di malam pesta sinematik.' },
+      '6': { title: 'NovaFlow AI Workspace', premise: 'Kerumitan pekerjaan harian dan deadline menumpuk selesai dalam hitungan detik dengan kolaborasi cerdas dan automasi sekali klik.' },
+      'software': { title: 'NovaFlow AI Workspace', premise: 'Kerumitan pekerjaan harian dan deadline menumpuk selesai dalam hitungan detik dengan kolaborasi cerdas dan automasi sekali klik.' },
+      'software_saas': { title: 'NovaFlow AI Workspace', premise: 'Kerumitan pekerjaan harian dan deadline menumpuk selesai dalam hitungan detik dengan kolaborasi cerdas dan automasi sekali klik.' },
+    };
+
+    const catKey = (productCategory || '').toLowerCase();
+    const catDefault = CATEGORY_DEFAULTS[catKey] || {};
+
+    const activeTitle = productOrTitle || ideaTitle || catDefault.title || 'FlowStoryboard Pro Commercial';
+    let activePremise = premise || idea || catDefault.premise || 'Promosi produk komersial dengan hook masalah, demo solusi dramatis, dan visual kemewahan produk.';
+    if (referenceImageNotes) {
+      activePremise += ` [Referensi Visual Gambar/Avatar: ${referenceImageNotes}]`;
+    }
+
     const isAd = projectType === 'ad';
     const voLang = (voiceoverLanguage || 'ID').toUpperCase() === 'EN' ? 'EN' : 'ID';
     const validAspectRatio = ['16:9', '9:16', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
