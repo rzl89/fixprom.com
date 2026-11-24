@@ -429,8 +429,8 @@ Target Durasi: ${duration}`;
     }
   }
 
-  // ── 4. Tool: Generate Storyboard (FlowStoryboard-Pro Master Engine) ──────
-  if (action === 'generate_storyboard') {
+  // ── 4. Tool: FlowStoryboard-Pro Master Engine ────────────────────────────
+  if (action === 'generate_storyboard' || action === 'flowstoryboard_pro') {
     const auth = await authenticateUser(authHeader, customApiKey);
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });

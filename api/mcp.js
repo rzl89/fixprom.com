@@ -28,131 +28,95 @@ const BASE_URL = 'https://www.fixprom.com';
 
 const adminSupabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
 
-// ─── Tool definitions (MCP schema format dengan Option Enums) ───────────────────
+// ─── 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro ────────────────────────
+const FLOWSTORYBOARD_STYLES = [
+  {
+    id: '01_cinematic_realistic',
+    name: 'Ultra Photorealistic Cinematic',
+    description: 'Pencahayaan dramatis 35mm film look, tekstur kulit nyata, shallow depth of field, warna sinematik natural.',
+    negative_prompt: 'no cartoon look, no illustration look, no plastic or over-smoothed skin, no CGI look, no oversaturated colors',
+  },
+  {
+    id: '02_anime_ghibli',
+    name: 'Studio Ghibli Anime',
+    description: 'Ilustrasi indah bergaya anime klasik Ghibli, palet warna pastel hangat, latar lukisan tangan kaya detail.',
+    negative_prompt: 'no photorealism, no 3D render look, no glossy plastic shading, no neon lighting, no harsh digital gradients, no western comic style',
+  },
+  {
+    id: '03_3d_animation',
+    name: '3D Cartoon Animation',
+    description: 'Animasi 3D modern berkualitas studio layar lebar (Pixar/Disney), karakter ekspresif, pencahayaan lembut.',
+    negative_prompt: 'no photorealism, no flat 2D look, no uncanny realistic skin, no anime shading, no gritty textures',
+  },
+  {
+    id: '04_2d_cartoon',
+    name: '2D Cartoon (Flat Colors, Bold Outlines)',
+    description: 'Kartun 2D klasik dengan garis tegas, warna flat solid cerah, visual bersih dan dinamis.',
+    negative_prompt: 'no 3D rendering, no photorealism, no soft gradient shading, no realistic textures, no inconsistent outline thickness',
+  },
+  {
+    id: '05_modern_anime',
+    name: 'Modern Anime (Shonen Style)',
+    description: 'Anime modern penuh energi, efek aksi dinamis, garis karakter tajam, pencahayaan kontras tinggi.',
+    negative_prompt: 'no photorealism, no 3D render look, no western cartoon style, no off-model faces, no inconsistent line weight',
+  },
+  {
+    id: '06_claymation',
+    name: 'Stop-Motion / Claymation',
+    description: 'Estetika plastisin clay stop-motion, tekstur sidik jari halus, gerakan frame-by-frame berkarakter unik.',
+    negative_prompt: 'no smooth CGI motion, no glossy digital shading, no photorealistic skin, no hand-drawn 2D look, no perfectly clean geometry',
+  },
+  {
+    id: '07_3d_product_commercial',
+    name: 'Glossy 3D Product Commercial (Studio Look)',
+    description: 'Visual komersial iklan premium, pencahayaan studio 3-titik presisi, refleksi bersih pada produk, latar minimalis mewah.',
+    negative_prompt: 'no cartoon look, no cluttered background, no flat dull lighting, no dirty or scratched surfaces, no distorted product proportions',
+  },
+  {
+    id: '08_vintage_35mm',
+    name: 'Vintage Retro 35mm Film',
+    description: 'Tampilan film seluloid klasik tahun 70/80-an, grain film analog alami, saturasi hangat, lensa vintage aberration.',
+    negative_prompt: 'no clean digital sharpness, no modern HDR look, no oversaturated modern colors, no anachronistic modern props, no flat digital video look',
+  },
+  {
+    id: '09_neon_music_video',
+    name: 'Neon Stylized Music-Video Look',
+    description: 'Pencahayaan neon cyberpunk vibran, suasana malam dramatis, kontras magenta dan cyan mencolok.',
+    negative_prompt: 'no dull muted colors, no flat daylight look, no documentary realism, no washed-out neon, no unlit scenes',
+  },
+  {
+    id: '10_documentary_realism',
+    name: 'Documentary Realism',
+    description: 'Tampilan dokumenter otentik, pencahayaan alami tanpa polesan studio, kamera genggam (handheld) stabil, realistis.',
+    negative_prompt: 'no stylized color grading, no glamour lighting, no staged posing, no fantasy or neon elements, no overly polished look',
+  },
+];
+
+// ─── Tool definitions: Murni FlowStoryboard-Pro (ChatGPT & AI Host) ───────────
 const TOOLS = [
   {
-    name: 'list_categories',
-    description: 'Ambil daftar 31 kategori konten viral Fixprom lengkap dengan deskripsi dan grup. Gunakan categoryId-nya saat memanggil generate_viral_ideas.',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-      required: [],
-    },
-  },
-  {
-    name: 'list_visual_styles',
-    description: 'Ambil daftar 14 gaya visual sinematik Fixprom (cinematic, anime, 3D, stickman, dsb) beserta promptKeywords yang bisa dipakai di image/video generator.',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-      required: [],
-    },
-  },
-  {
-    name: 'generate_viral_ideas',
-    description: 'Generate 1–5 konsep ide video pendek viral berdaya retensi tinggi untuk TikTok, Instagram Reels, dan YouTube Shorts. Setiap konsep mencakup hook 0–3 detik, premis alur cerita, rekomendasi gaya visual, emotional payoff, dan call-to-action komentar.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        topic: {
-          type: 'string',
-          description: 'Topik atau tema konten (contoh: "kehidupan freelancer Indonesia", "tips produktivitas")',
-        },
-        category: {
-          type: 'string',
-          description: 'ID kategori konten viral Fixprom',
-          enum: [
-            'relatable-animation',
-            'stickman-animation',
-            'historical-pov',
-            'pov-experience',
-            'microdrama-series',
-            'whatif-alternate-reality',
-            'ai-transformation',
-            'miniature-giant-world',
-            'mythology-fantasy',
-            'satisfying-restoration',
-            'scenic-aesthetic',
-            'kids-educational-animation',
-            'did-you-know-facts',
-            'horror-mystery',
-            'pet-pov',
-            'comedy-meme-reaction',
-            'social-life-relationships',
-            'personal-challenge',
-            'culinary-imagination',
-            'ai-commercial-story',
-            'affiliate-product-review',
-            'cooking-viral-recipes',
-            'diy-crafts',
-            'outdoor-survival',
-            'repair-maintenance',
-            'home-hacks',
-            'gardening-plants',
-            'outdoor-skills-adventure',
-            'science-visual-experiments',
-            'creative-illustration-art',
-            'productivity-workflow',
-          ],
-          default: 'relatable-animation',
-        },
-        count: {
-          type: 'number',
-          description: 'Jumlah ide yang diinginkan (1–5)',
-          enum: [1, 2, 3, 4, 5],
-          default: 3,
-        },
-        tone: {
-          type: 'string',
-          description: 'Tone atau gaya narasi konten',
-          enum: [
-            'satir-komedi',
-            'inspiratif',
-            'edukatif-santai',
-            'menegangkan-misterius',
-            'emosional-dramatis',
-            'informatif-cepat',
-          ],
-          default: 'satir-komedi',
-        },
-        targetAudience: {
-          type: 'string',
-          description: 'Target audiens konten',
-          default: 'Gen Z dan Milenial Indonesia',
-        },
-        duration: {
-          type: 'string',
-          description: 'Target durasi video',
-          enum: ['30s', '60s', '90s'],
-          default: '60s',
-        },
-      },
-      required: ['topic'],
-    },
-  },
-  {
-    name: 'generate_storyboard',
-    description: 'FlowStoryboard-Pro Master Engine: Generate produksi storyboard 9-panel sinkron (3x3 grid) dan video sequence 10 detik siap pakai untuk Google Flow, Veo, Kling, & Midjourney. Menghasilkan Plan Summary, Markdown visual, Image JSON Prompt, Video JSON Prompt, dan Self-Validation Report dengan konsistensi anchor karakter yang terkunci.',
+    name: 'flowstoryboard_pro',
+    description: 'FlowStoryboard-Pro Master Engine: Turns product-ad and cinematic clip ideas into a production-ready 9-panel storyboard image prompt (3x3 grid) and a timed 10-second continuous image-to-video prompt sequence for Google Flow, Veo 2, Kling, and Midjourney. Produces Plan Summary, 9-panel visual breakdown, Code Block 1 (Image JSON), Code Block 2 (Video JSON), Self-Validation Report with exact canonical anchor consistency lock, and interactive next action guide.',
     inputSchema: {
       type: 'object',
       properties: {
         ideaTitle: {
           type: 'string',
-          description: 'Nama produk / brand atau judul film/klip animasi',
+          description: 'Nama produk / brand atau judul film/adegan (contoh: "Kopi Kenangan Senja" atau "Pertemuan Agen Rahasia")',
         },
         premise: {
           type: 'string',
-          description: 'Ide iklan produk atau skrip/premis adegan 10 detik (konflik, eskalasi, payoff)',
+          description: 'Ide iklan produk atau skrip/premis adegan 10 detik (konflik pembuka, eskalasi, payoff/resolusi)',
         },
         projectType: {
           type: 'string',
-          description: 'Jenis storyboard: "ad" (iklan produk/komersial) atau "cinematic" (movie, drama, klip animasi)',
+          description: 'Jenis storyboard: "ad" (iklan produk/komersial) atau "cinematic" (movie, drama, atau klip animasi)',
           enum: ['ad', 'cinematic'],
           default: 'ad',
         },
         visualStyleId: {
           type: 'string',
-          description: 'Pilihan 10 gaya visual sinematik FlowStoryboard-Pro',
+          description: 'Pilihan 10 gaya visual sinematik FlowStoryboard-Pro (gunakan tool get_flowstoryboard_styles untuk melihat detail)',
           enum: [
             '01_cinematic_realistic',
             '02_anime_ghibli',
@@ -164,20 +128,6 @@ const TOOLS = [
             '08_vintage_35mm',
             '09_neon_music_video',
             '10_documentary_realism',
-            'cinematic_realistic',
-            'anime_ghibli',
-            '3d_animation',
-            '2d_cartoon',
-            'anime',
-            'claymation',
-            '3d_product_commercial',
-            'vintage_35mm',
-            'neon_cyberpunk',
-            'documentary',
-            'stickman',
-            'stylized_pixar',
-            'surreal_fantasy',
-            'minimalist_faceless',
           ],
           default: '01_cinematic_realistic',
         },
@@ -195,11 +145,11 @@ const TOOLS = [
         },
         characters: {
           type: 'string',
-          description: 'Deskripsi identitas & pakaian karakter utama untuk penguncian konsistensi visual di seluruh panel',
+          description: 'Deskripsi identitas visual karakter utama atau detail fisik produk untuk dikunci konsistensinya (consistency lock) di seluruh 9 panel',
         },
         targetModel: {
           type: 'string',
-          description: 'Target platform video AI utama',
+          description: 'Target platform generator video AI utama',
           enum: [
             'google-veo-2',
             'google-flow',
@@ -212,7 +162,16 @@ const TOOLS = [
           default: 'google-veo-2',
         },
       },
-      required: ['ideaTitle'],
+      required: ['ideaTitle', 'premise'],
+    },
+  },
+  {
+    name: 'get_flowstoryboard_styles',
+    description: 'Ambil katalog 10 gaya visual sinematik resmi FlowStoryboard-Pro lengkap dengan deskripsi visual, rekomendasi use-case, dan aturan negative prompt-nya.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
     },
   },
 ];
@@ -317,60 +276,29 @@ async function authenticateMcpRequest(authHeader) {
 async function executeTool(toolName, args, auth) {
   const baseToolUrl = `${BASE_URL}/api/v1-tools`;
 
-  if (toolName === 'list_categories') {
-    const r = await fetch(`${baseToolUrl}?action=list_categories`);
-    const json = await r.json();
-    return { content: [{ type: 'text', text: JSON.stringify(json.data, null, 2) }] };
-  }
-
-  if (toolName === 'list_visual_styles') {
-    const r = await fetch(`${baseToolUrl}?action=list_visual_styles`);
-    const json = await r.json();
-    return { content: [{ type: 'text', text: JSON.stringify(json.data, null, 2) }] };
-  }
-
-  if (toolName === 'generate_viral_ideas') {
-    if (!OPENAI_API_KEY) {
-      return { isError: true, content: [{ type: 'text', text: 'Server belum dikonfigurasi dengan OpenAI API Key.' }] };
-    }
-    const r = await fetch(`${baseToolUrl}?action=generate_viral_ideas`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${auth.userId || 'admin'}`,
-        'x-mcp-internal': 'true',
-      },
-      body: JSON.stringify(args),
-    });
-    const json = await r.json();
-    if (!json.success) {
-      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal generate ide.' }] };
-    }
-    const formatted = json.ideas
-      .map((idea, i) =>
-        `## Ide ${i + 1}: ${idea.title}\n` +
-        `**Hook (0–3 detik):** ${idea.hook}\n` +
-        `**Premis:** ${idea.premise}\n` +
-        `**Gaya Visual:** ${idea.visualStyleRecommendation}\n` +
-        `**Emotional Payoff:** ${idea.emotionalPayoff}\n` +
-        `**CTA:** ${idea.callToAction}`
+  // 1. Tool Referensi: 10 Gaya Visual Sinematik FlowStoryboard-Pro
+  if (toolName === 'get_flowstoryboard_styles') {
+    const listMarkdown = FLOWSTORYBOARD_STYLES
+      .map((s, i) =>
+        `### ${i + 1}. ${s.name} (\`${s.id}\`)\n` +
+        `- **Deskripsi:** ${s.description}\n` +
+        `- **Aturan Negative Prompt:** \`${s.negative_prompt}\``
       )
-      .join('\n\n---\n\n');
+      .join('\n\n');
 
-    // Interactive Option Buttons / Next Action Guide
-    const interactiveOptions =
-      `\n\n---\n` +
-      `### 🔘 Opsi Langkah Selanjutnya (Ketik Angka atau Langsung Klik):\n` +
-      `- **[1] Buat Storyboard dari Ide #1** (otomatis siapkan prompt video Veo/Kling)\n` +
-      `- **[2] Buat Storyboard dari Ide #2**\n` +
-      `- **[3] Buat Storyboard dari Ide #3**\n` +
-      `- **[4] Ubah Gaya Visual** (contoh: Studio Ghibli, 3D Pixar, Claymation, Stickman)\n` +
-      `- **[5] Generate Ide Baru** dengan topik atau sudut pandang lain`;
+    const result =
+      `# 🎨 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro\n\n` +
+      `Gunakan salah satu \`id\` gaya visual di bawah ini pada parameter \`visualStyleId\` saat memanggil tool \`flowstoryboard_pro\`:\n\n` +
+      `${listMarkdown}\n\n---\n` +
+      `### 💡 Aturan Voiceover Language Negative Prompt:\n` +
+      `- **Bahasa Indonesia (ID):** Otomatis menyematkan proteksi anti aksen asing & anti salah pelafalan nama produk.\n` +
+      `- **English (EN):** Otomatis menyematkan proteksi anti mixed-language & anti aksen non-Inggris.`;
 
-    return { content: [{ type: 'text', text: formatted + interactiveOptions }] };
+    return { content: [{ type: 'text', text: result }] };
   }
 
-  if (toolName === 'generate_storyboard') {
+  // 2. Tool Utama: FlowStoryboard-Pro Master Engine
+  if (toolName === 'flowstoryboard_pro' || toolName === 'generate_storyboard') {
     if (!OPENAI_API_KEY) {
       return { isError: true, content: [{ type: 'text', text: 'Server belum dikonfigurasi dengan OpenAI API Key.' }] };
     }
@@ -488,7 +416,7 @@ export default async function handler(req, res) {
   // GET: Health / info ping
   if (req.method === 'GET') {
     return res.status(200).json({
-      name: 'Fixprom Creative Engine',
+      name: 'Fixprom - FlowStoryboard Pro',
       version: '1.0.0',
       protocol: 'MCP/2024-11-05 Streamable HTTP',
       endpoint: `${BASE_URL}/api/mcp`,
@@ -531,9 +459,9 @@ export default async function handler(req, res) {
         protocolVersion: clientProto,
         capabilities: { tools: {} },
         serverInfo: {
-          name: 'Fixprom Creative Engine',
+          name: 'Fixprom - FlowStoryboard Pro',
           version: '1.0.0',
-          description: 'FlowStoryboard-Pro Master Engine: Generate viral short-form video ideas & 9-panel synchronized video sequences for Google Flow, Veo 2, Kling, and Midjourney.',
+          description: 'Official FlowStoryboard-Pro MCP Server: 9-panel storyboard image prompts & timed 10-second continuous video sequences for Google Flow, Veo 2, Kling, and Midjourney.',
           homepage: 'https://www.fixprom.com',
         },
         instructions: 'Masukkan API key Fixprom Pro Anda (fxp_...) sebagai Authorization Bearer token di pengaturan plugin ChatGPT.',
@@ -559,8 +487,8 @@ export default async function handler(req, res) {
   if (method === 'tools/call') {
     const authHeader = req.headers.authorization;
 
-    // Skip auth untuk operasi non-destructive tanpa kredit (categories, visual_styles)
-    const freeTools = ['list_categories', 'list_visual_styles'];
+    // Skip auth untuk operasi non-destructive tanpa kredit (get_flowstoryboard_styles)
+    const freeTools = ['get_flowstoryboard_styles'];
     const toolName = params?.name;
     const isFree = freeTools.includes(toolName);
 

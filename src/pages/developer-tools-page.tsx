@@ -320,9 +320,9 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           <div className="text-xs text-zinc-400 space-y-2">
             <div className="grid grid-cols-[90px_1fr] gap-y-1.5 items-start">
               <span className="text-zinc-500">Nama</span>
-              <span className="text-zinc-200 font-medium">Fixprom Creative Engine</span>
+              <span className="text-zinc-200 font-medium">Fixprom - FlowStoryboard Pro</span>
               <span className="text-zinc-500">Deskripsi</span>
-              <span className="text-zinc-200">Generate ide konten viral & storyboard video AI</span>
+              <span className="text-zinc-200">9-panel storyboard image prompts & timed 10-second video prompts for Google Flow & Veo 2</span>
               <span className="text-zinc-500">Koneksi</span>
               <span className="text-zinc-200">URL server</span>
             </div>
@@ -347,19 +347,17 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
 
         <Step n={4} title='Centang persetujuan risiko → klik "Buat sebagai plugin" / "Simpan"'>
           <p className="text-xs text-zinc-400">
-            ChatGPT akan langsung mengonfirmasi koneksi server dan mengimpor 4 tools Fixprom:
+            ChatGPT akan langsung mengonfirmasi koneksi server dan mengimpor 2 tools murni FlowStoryboard-Pro:
           </p>
           <div className="flex flex-wrap gap-1.5 mt-2">
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">list_categories</code>
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">list_visual_styles</code>
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">generate_viral_ideas</code>
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-amber-300 font-mono">generate_storyboard (FlowStoryboard-Pro)</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-amber-300 font-mono">flowstoryboard_pro</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">get_flowstoryboard_styles</code>
           </div>
 
           <div className="mt-3 p-3 rounded-lg bg-blue-950/30 border border-blue-500/20 text-[11px] text-blue-200 space-y-1">
             <p className="font-semibold text-blue-300">💡 Solusi jika muncul "We couldn't confirm the connection":</p>
             <p>1. Buka <strong>Settings (Pengaturan)</strong> ChatGPT → menu <strong>Connected apps / Aplikasi Terhubung</strong>.</p>
-            <p>2. Hapus / cabut draft plugin <em>Fixprom Creative Engine</em> yang gagal terhubung sebelumnya.</p>
+            <p>2. Hapus / cabut draft plugin <em>Fixprom Creative Engine</em> atau yang gagal terhubung sebelumnya.</p>
             <p>3. Tambahkan kembali dengan memilih metode <strong className="text-white">Kunci API</strong> dan masukkan API key <code className="bg-blue-900/50 px-1 rounded text-white">fxp_...</code>.</p>
           </div>
         </Step>
@@ -367,8 +365,8 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
         <Step n={5} title='Mulai gunakan di chat'>
           <p className="text-xs text-zinc-400">
             Ketik di ChatGPT:{' '}
-            <em className="text-zinc-200">"Gunakan Fixprom untuk buatkan 3 ide konten viral tentang kehidupan kantor"</em>
-            {' '}— ChatGPT akan memanggil Fixprom MCP server secara otomatis.
+            <em className="text-zinc-200">"Gunakan FlowStoryboard Pro untuk buatkan storyboard iklan produk kopi botol dingin 10 detik gaya cinematic photorealistic"</em>
+            {' '}— ChatGPT akan memanggil tool FlowStoryboard Pro secara otomatis.
           </p>
         </Step>
       </div>
@@ -629,7 +627,7 @@ curl -X POST "${MCP_URL}" \\
             { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '14 gaya visual sinematik' },
             { endpoint: '/api/v1-tools?action=generate_viral_ideas', method: 'POST', auth: 'fxp_ key', desc: 'Generate 1–5 konsep ide viral' },
             { endpoint: '/api/v1-tools?action=generate_storyboard', method: 'POST', auth: 'fxp_ key', desc: 'Generate storyboard 4–15 panel' },
-            { endpoint: '/api/mcp', method: 'POST', auth: 'fxp_ key', desc: 'MCP JSON-RPC (ChatGPT/Claude/Cursor)' },
+            { endpoint: '/api/mcp', method: 'POST', auth: 'fxp_ key', desc: 'MCP JSON-RPC (flowstoryboard_pro & get_flowstoryboard_styles)' },
           ].map((ep) => (
             <div key={ep.endpoint} className="flex items-start gap-3 p-3 rounded-lg bg-zinc-900 border border-white/5">
               <span className={clsx(
