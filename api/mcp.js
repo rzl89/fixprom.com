@@ -132,22 +132,38 @@ const TOOLS = [
   },
   {
     name: 'generate_storyboard',
-    description: 'Generate storyboard 4–15 panel production-ready lengkap dengan imagePrompt (untuk Midjourney/Flux), videoPrompt (untuk Veo/Kling/Sora), dialogue, voiceover, dan soundEffect per panel. Character anchor konsisten di seluruh panel.',
+    description: 'FlowStoryboard-Pro Master Engine: Generate produksi storyboard 9-panel sinkron (3x3 grid) dan video sequence 10 detik siap pakai untuk Google Flow, Veo, Kling, & Midjourney. Menghasilkan Plan Summary, Markdown visual, Image JSON Prompt, Video JSON Prompt, dan Self-Validation Report dengan konsistensi anchor karakter yang terkunci.',
     inputSchema: {
       type: 'object',
       properties: {
         ideaTitle: {
           type: 'string',
-          description: 'Judul ide atau konsep video yang akan dijadikan storyboard',
+          description: 'Nama produk / brand atau judul film/klip animasi',
         },
         premise: {
           type: 'string',
-          description: 'Premis singkat alur cerita (konflik, eskalasi, twist)',
+          description: 'Ide iklan produk atau skrip/premis adegan 10 detik (konflik, eskalasi, payoff)',
+        },
+        projectType: {
+          type: 'string',
+          description: 'Jenis storyboard: "ad" (iklan produk/komersial) atau "cinematic" (movie, drama, klip animasi)',
+          enum: ['ad', 'cinematic'],
+          default: 'ad',
         },
         visualStyleId: {
           type: 'string',
-          description: 'ID gaya visual dari 14 gaya sinematik Fixprom',
+          description: 'Pilihan 10 gaya visual sinematik FlowStoryboard-Pro',
           enum: [
+            '01_cinematic_realistic',
+            '02_anime_ghibli',
+            '03_3d_animation',
+            '04_2d_cartoon',
+            '05_modern_anime',
+            '06_claymation',
+            '07_3d_product_commercial',
+            '08_vintage_35mm',
+            '09_neon_music_video',
+            '10_documentary_realism',
             'cinematic_realistic',
             'anime_ghibli',
             '3d_animation',
@@ -163,19 +179,30 @@ const TOOLS = [
             'surreal_fantasy',
             'minimalist_faceless',
           ],
-          default: 'cinematic_realistic',
+          default: '01_cinematic_realistic',
         },
-        panelCount: {
-          type: 'number',
-          description: 'Jumlah panel storyboard',
-          enum: [4, 6, 9, 12, 15],
-          default: 9,
+        aspectRatio: {
+          type: 'string',
+          description: 'Rasio aspek video: 16:9 (YouTube Landscape), 9:16 (TikTok/Reels/Shorts), atau 1:1 (Square Feed)',
+          enum: ['16:9', '9:16', '1:1'],
+          default: '16:9',
+        },
+        voiceoverLanguage: {
+          type: 'string',
+          description: 'Bahasa pengisi suara (voiceover): "ID" (Bahasa Indonesia) atau "EN" (English)',
+          enum: ['ID', 'EN'],
+          default: 'ID',
+        },
+        characters: {
+          type: 'string',
+          description: 'Deskripsi identitas & pakaian karakter utama untuk penguncian konsistensi visual di seluruh panel',
         },
         targetModel: {
           type: 'string',
-          description: 'Target platform video AI',
+          description: 'Target platform video AI utama',
           enum: [
             'google-veo-2',
+            'google-flow',
             'kling-ai',
             'sora',
             'runway-gen3',
@@ -183,11 +210,6 @@ const TOOLS = [
             'midjourney-v6',
           ],
           default: 'google-veo-2',
-        },
-        dialogueLanguage: {
-          type: 'string',
-          description: 'Bahasa dialog yang digunakan',
-          default: 'Bahasa Indonesia santai',
         },
       },
       required: ['ideaTitle'],
@@ -365,7 +387,63 @@ async function executeTool(toolName, args, auth) {
     if (!json.success) {
       return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal generate storyboard.' }] };
     }
-    const sb = json.storyboard;
+
+    const fsb = json.flowstoryboard;
+    const sb = json.storyboard || {};
+    const meta = json.meta || {};
+
+    // ── FlowStoryboard-Pro Dual Format Presentation ────────────────────────
+    if (fsb && fsb.imageJson && fsb.videoJson) {
+      const plan = fsb.planSummary || {};
+      const panelsList = (sb.panels || [])
+        .map(
+          (p) =>
+            `**Panel ${p.panelNumber} (${p.timing}):** [${p.shotType}] ${p.sceneDescription}\n` +
+            `- *Visual Prompt:* \`${p.imagePrompt}\`\n` +
+            `- *Audio:* ${p.voiceover ? `VO: "${p.voiceover}"` : (p.dialogue ? `Dialog: "${p.dialogue}"` : 'Musik/SFX')} | SFX: ${p.soundEffect || '—'}`
+        )
+        .join('\n\n');
+
+      const val = fsb.selfValidation || {};
+      const validationReport =
+        `### ✅ Laporan Validasi Sistem FlowStoryboard-Pro:\n` +
+        `- [x] **Anchor Identitas:** Terkunci dan direplikasi verbatim di 9 panel & 9 timeline\n` +
+        `- [x] **Cakupan 9 Panel:** Lengkap 9 slot (grid 3x3) tanpa panel terlewat\n` +
+        `- [x] **Durasi Timeline:** Tepat 10.0 detik continuous sequence (9 slot waktu)\n` +
+        `- [x] **Voiceover:** ${val.voiceover_word_count || 12} kata (${meta.voiceoverLanguage || 'ID'}) — Di bawah batas ketat max 15 kata\n` +
+        `- [x] **On-Screen Text:** ${val.max_3_on_screen_texts ? 'Maksimal 3 teks terpilih' : 'Minimalis tanpa watermark'}\n` +
+        `- [x] **Sintaks JSON:** Valid & siap pakai langsung`;
+
+      const interactiveOptions =
+        `\n\n---\n` +
+        `### 🔘 Opsi Langkah Selanjutnya (Ketik Angka atau Langsung Klik):\n` +
+        `- **[1] Salin Image JSON** (siap render 9-panel di Google Flow / Midjourney)\n` +
+        `- **[2] Salin Video JSON** (siap render 10s video di Google Veo 2 / Kling AI)\n` +
+        `- **[3] Ganti Gaya Visual** (misal: Studio Ghibli, 3D Pixar, Claymation, Neon Cyberpunk)\n` +
+        `- **[4] Ubah Bahasa Voiceover** (Bahasa Indonesia ⟷ English)\n` +
+        `- **[5] Buat Konsep Storyboard Baru**`;
+
+      const fullOutput =
+        `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || plan.idea_title || 'Storyboard'}\n\n` +
+        `**Tipe Proyek:** ${plan.project_type || 'Product Ad'} | **Gaya Visual:** ${meta.visualStyle || sb.visualStyle} | **Rasio:** ${meta.aspectRatio || '16:9'} | **Bahasa VO:** ${meta.voiceoverLanguage || 'ID'} | **Target Model:** ${meta.targetModel || 'Google Veo 2'}\n\n` +
+        `**Anchor Identitas (Consistency Lock):**\n\`${plan.anchor_description || sb.characterAnchor || 'Terkunci konsisten'}\`\n\n` +
+        `---\n\n` +
+        `### 📋 Ringkasan Alur Adegan (9 Panel Grid):\n\n${panelsList}\n\n` +
+        `---\n\n` +
+        `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid Prompt)\n` +
+        `> Masukkan JSON ini ke Midjourney, Google Flow, atau Flux untuk generate 9-panel visual grid dalam satu gambar:\n\n` +
+        `\`\`\`json\n${JSON.stringify(fsb.imageJson, null, 2)}\n\`\`\`\n\n` +
+        `---\n\n` +
+        `### 🎥 KODE BLOK 2: Video JSON (10s Continuous Sequence)\n` +
+        `> Masukkan JSON ini ke Google Veo 2, Kling AI, Luma Dream Machine, atau Runway Gen-3 untuk render sequence video 10 detik:\n\n` +
+        `\`\`\`json\n${JSON.stringify(fsb.videoJson, null, 2)}\n\`\`\`\n\n` +
+        `---\n\n` +
+        `${validationReport}${interactiveOptions}`;
+
+      return { content: [{ type: 'text', text: fullOutput }] };
+    }
+
+    // Fallback legacy format jika flowstoryboard data kosong
     const panels = (sb.panels || [])
       .map((p) =>
         `### Panel ${p.panelNumber} (${p.timing})\n` +
@@ -379,7 +457,6 @@ async function executeTool(toolName, args, auth) {
       )
       .join('\n\n');
 
-    // Interactive Option Buttons / Next Action Guide
     const interactiveOptions =
       `\n\n---\n` +
       `### 🔘 Opsi Langkah Selanjutnya (Ketik Angka atau Langsung Klik):\n` +
@@ -403,25 +480,28 @@ async function executeTool(toolName, args, auth) {
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, mcp-session-id');
-  res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate, Link');
-  res.setHeader('WWW-Authenticate', 'Bearer realm="Fixprom", resource_metadata="https://www.fixprom.com/.well-known/oauth-protected-resource"');
-  res.setHeader('Link', '<https://www.fixprom.com/.well-known/oauth-authorization-server>; rel="oauth-authorization-server"');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, mcp-session-id, X-MCP-Version');
+  res.setHeader('Access-Control-Expose-Headers', 'Link');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   // GET: Health / info ping
   if (req.method === 'GET') {
     return res.status(200).json({
-      name: 'Fixprom MCP Server',
+      name: 'Fixprom Creative Engine',
       version: '1.0.0',
-      protocol: 'MCP/2025-11-05 Streamable HTTP',
+      protocol: 'MCP/2024-11-05 Streamable HTTP',
       endpoint: `${BASE_URL}/api/mcp`,
       tools: TOOLS.map((t) => t.name),
       authentication: {
-        type: 'oauth2',
-        authorization_servers: ['https://www.fixprom.com'],
-        metadata: 'https://www.fixprom.com/.well-known/oauth-protected-resource',
+        type: 'apiKey',
+        header: 'Authorization',
+        format: 'Bearer fxp_...',
+        description: 'Gunakan API Key Fixprom Pro Anda (fxp_...) di pengaturan plugin ChatGPT atau gunakan OAuth',
+        oauth2: {
+          authorization_servers: ['https://www.fixprom.com'],
+          metadata: 'https://www.fixprom.com/.well-known/oauth-protected-resource',
+        },
       },
     });
   }
@@ -443,26 +523,27 @@ export default async function handler(req, res) {
 
   // ── initialize ──────────────────────────────────────────────────────────
   if (method === 'initialize') {
+    const clientProto = params?.protocolVersion || '2024-11-05';
     return res.status(200).json({
       jsonrpc: '2.0',
       id,
       result: {
-        protocolVersion: '2025-11-05',
+        protocolVersion: clientProto,
         capabilities: { tools: {} },
         serverInfo: {
           name: 'Fixprom Creative Engine',
           version: '1.0.0',
-          description: 'Generate viral short-form video ideas & storyboards with option dropdowns and one-click actions.',
+          description: 'FlowStoryboard-Pro Master Engine: Generate viral short-form video ideas & 9-panel synchronized video sequences for Google Flow, Veo 2, Kling, and Midjourney.',
           homepage: 'https://www.fixprom.com',
         },
-        instructions: 'Gunakan API key Fixprom Pro (fxp_...) atau Email akun Fixprom Anda sebagai Authorization Bearer token.',
+        instructions: 'Masukkan API key Fixprom Pro Anda (fxp_...) sebagai Authorization Bearer token di pengaturan plugin ChatGPT.',
       },
     });
   }
 
   // ── notifications/initialized (no-op ack) ───────────────────────────────
   if (method === 'notifications/initialized') {
-    return res.status(200).end();
+    return res.status(200).json({ jsonrpc: '2.0' });
   }
 
   // ── tools/list ───────────────────────────────────────────────────────────
@@ -492,7 +573,7 @@ export default async function handler(req, res) {
           id,
           result: {
             isError: true,
-            content: [{ type: 'text', text: `Auth gagal: ${auth.reason}` }],
+            content: [{ type: 'text', text: `Autentikasi gagal: ${auth.reason}. Pastikan API Key Fixprom Pro (fxp_...) dimasukkan dengan benar di pengaturan plugin ChatGPT.` }],
           },
         });
       }

@@ -429,7 +429,7 @@ Target Durasi: ${duration}`;
     }
   }
 
-  // ── 4. Tool: Generate Storyboard ──────────────────────────────────────────
+  // ── 4. Tool: Generate Storyboard (FlowStoryboard-Pro Master Engine) ──────
   if (action === 'generate_storyboard') {
     const auth = await authenticateUser(authHeader, customApiKey);
     if (!auth.ok) {
@@ -437,17 +437,25 @@ Target Durasi: ${duration}`;
     }
 
     const {
-      ideaTitle = 'Konsep Video Viral',
+      projectType = 'ad', // 'ad' (Product ad) | 'cinematic' (Movie / clip)
+      ideaTitle = 'Konsep Video FlowStoryboard Pro',
       premise = '',
-      visualStyleId = 'cinematic_realistic',
+      idea = '',
+      productOrTitle = '',
+      visualStyleId = '01_cinematic_realistic',
+      aspectRatio = '16:9',
+      voiceoverLanguage = 'ID', // 'ID' | 'EN'
+      characters = '',
       targetModel = 'google-veo-2',
       panelCount: rawPanelCount = 9,
-      dialogueLanguage = 'Bahasa Indonesia santai',
       model = 'gpt-6.1-terra',
     } = req.body || {};
 
-    // FIX #8: Cap panelCount antara 4–15 untuk mencegah biaya OpenAI meledak
-    const safePanelCount = Math.min(Math.max(parseInt(rawPanelCount, 10) || 9, 4), 15);
+    const activeTitle = productOrTitle || ideaTitle || 'FlowStoryboard Pro Project';
+    const activePremise = premise || idea || 'Konflik tajam dengan eskalasi dramatis, visual konsisten, dan twist memuaskan.';
+    const isAd = projectType === 'ad';
+    const voLang = (voiceoverLanguage || 'ID').toUpperCase() === 'EN' ? 'EN' : 'ID';
+    const validAspectRatio = ['16:9', '9:16', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
 
     const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
     if (!openAiKey) {
@@ -458,49 +466,167 @@ Target Durasi: ${duration}`;
       });
     }
 
-    const selectedStyle = VISUAL_STYLES.find((s) => s.id === visualStyleId) || VISUAL_STYLES[0];
+    // Resolve visual style
+    const selectedStyle =
+      VISUAL_STYLES.find((s) => s.id === visualStyleId || visualStyleId.includes(s.id)) ||
+      VISUAL_STYLES[0];
 
-    const systemPrompt = `You are FlowStoryboard-Pro — Fixprom's master cinematic storyboard director.
-Convert the given idea into a ${safePanelCount}-panel production package for modern AI video tools (${targetModel}).
+    // Style-specific negative prompt mapping
+    const styleNegativesMap = {
+      '01_cinematic_realistic': 'no cartoon look, no illustration look, no plastic or over-smoothed skin, no CGI look, no oversaturated colors',
+      'cinematic_realistic': 'no cartoon look, no illustration look, no plastic or over-smoothed skin, no CGI look, no oversaturated colors',
+      '02_anime_ghibli': 'no photorealism, no 3D render look, no glossy plastic shading, no neon lighting, no harsh digital gradients, no western comic style',
+      'anime_ghibli': 'no photorealism, no 3D render look, no glossy plastic shading, no neon lighting, no harsh digital gradients, no western comic style',
+      '03_3d_animation': 'no photorealism, no flat 2D look, no uncanny realistic skin, no anime shading, no gritty textures',
+      '3d_animation': 'no photorealism, no flat 2D look, no uncanny realistic skin, no anime shading, no gritty textures',
+      '04_2d_cartoon': 'no 3D rendering, no photorealism, no soft gradient shading, no realistic textures, no inconsistent outline thickness',
+      '2d_cartoon': 'no 3D rendering, no photorealism, no soft gradient shading, no realistic textures, no inconsistent outline thickness',
+      '05_modern_anime': 'no photorealism, no 3D render look, no western cartoon style, no off-model faces, no inconsistent line weight',
+      'anime': 'no photorealism, no 3D render look, no western cartoon style, no off-model faces, no inconsistent line weight',
+      '06_claymation': 'no smooth CGI motion, no glossy digital shading, no photorealistic skin, no hand-drawn 2D look, no perfectly clean geometry',
+      'claymation': 'no smooth CGI motion, no glossy digital shading, no photorealistic skin, no hand-drawn 2D look, no perfectly clean geometry',
+      '07_3d_product_commercial': 'no cartoon look, no cluttered background, no flat dull lighting, no dirty or scratched surfaces, no distorted product proportions',
+      '3d_product_commercial': 'no cartoon look, no cluttered background, no flat dull lighting, no dirty or scratched surfaces, no distorted product proportions',
+      '08_vintage_35mm': 'no clean digital sharpness, no modern HDR look, no oversaturated modern colors, no anachronistic modern props, no flat digital video look',
+      'vintage_35mm': 'no clean digital sharpness, no modern HDR look, no oversaturated modern colors, no anachronistic modern props, no flat digital video look',
+      '09_neon_music_video': 'no dull muted colors, no flat daylight look, no documentary realism, no washed-out neon, no unlit scenes',
+      'neon_cyberpunk': 'no dull muted colors, no flat daylight look, no documentary realism, no washed-out neon, no unlit scenes',
+      '10_documentary_realism': 'no stylized color grading, no glamour lighting, no staged posing, no fantasy or neon elements, no overly polished look',
+      'documentary': 'no stylized color grading, no glamour lighting, no staged posing, no fantasy or neon elements, no overly polished look',
+    };
+    const styleNegative = styleNegativesMap[visualStyleId] || styleNegativesMap[selectedStyle.id] || 'no blurry panels, no distorted geometry';
 
-MANDATORY RULES:
-1. Consistency Lock: Define ONE main protagonist anchor (clothing, hair, distinct facial features) and maintain it across all panels.
-2. Prompts in English:
-   - "imagePrompt": Cinematic still shot description, lighting, camera framing, textures. Include keywords: "${selectedStyle.promptKeywords}".
-   - "videoPrompt": Motion dynamics, subject actions, camera movement tailored for ${targetModel}.
-3. Narrative & Audio:
-   - "voiceover": Narration line (Indonesian or specified language).
-   - "dialogue": Spoken dialogue.
-   - "soundEffect": Specific ambient SFX (foley).
-4. Output JSON schema:
+    const langNegative =
+      voLang === 'ID'
+        ? 'no voiceover in any language other than Indonesian, no mixed-language voiceover, no English voiceover, no foreign accent, no mispronounced Indonesian words, no mispronounced brand names, no auto-generated subtitles or captions beyond the specified on_screen_text placements, no extra or altered voiceover lines'
+        : 'no voiceover in any language other than English, no mixed-language voiceover, no Indonesian voiceover, no foreign accent, no mispronounced English words, no mispronounced brand names, no auto-generated subtitles or captions beyond the specified on_screen_text placements, no extra or altered voiceover lines';
+
+    const baseImageNegative = 'no more than 9 panels, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no long paragraphs of text, no misspelled brand names, no blurry panels, no inconsistent product design, no distorted characters';
+    const finalImageNegative = `${baseImageNegative}, ${styleNegative}`;
+
+    const baseVideoNegative = 'no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration';
+    const finalVideoNegative = `${baseVideoNegative}, ${styleNegative}, ${langNegative}`;
+
+    const systemPrompt = `You are FlowStoryboard-Pro, an expert commercial director and ad-film engineer specializing in cinematic advertising, clips, animation, and the Google Flow + Omni Flash (Veo) workflow.
+
+Your task is to convert the user's idea into two production-ready, synchronized prompts:
+1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9).
+2. "video_json": A synchronized 10-second image-to-video sequence transforming the 9 panels into sequential timeline scenes.
+
+CRITICAL FLOWSTORYBOARD-PRO RULES:
+1. Exact Anchor Consistency: Define ONE exact canonical "anchor_description" string detailing visual identity (colors, materials, distinctive marks, wardrobe, silhouette). You MUST reuse this exact string verbatim in all 9 image panel descriptions and all 9 video timeline actions.
+2. Structure:
+   - For Ads (projectType="ad"): 1 Hook → 2 Problem/Context → 3 Product Reveal → 4-5 Feature Close-ups → 6 Benefit Demo → 7 Lifestyle Shot → 8 Result/Social Proof → 9 CTA + Logo.
+   - For Cinematic (projectType="cinematic"): 1 Establishing → 2 Character Intro → 3 Setup → 4-5 Build-up → 6 Conflict → 7-8 Climax → 9 Resolution / End Frame.
+3. On-screen text: MINIMAL (maximum 3 placements across all 9 panels, e.g. panel 1 hook, panel 5 spec callout, panel 9 end card).
+4. Audio & Voiceover:
+   - Exactly 2 voiceover lines in video_json (time windows: "1.1s-3.3s" and "6.6s-8.8s").
+   - Voiceover language MUST be ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}.
+   - TOTAL SPOKEN WORDS across both lines MUST BE 15 WORDS OR FEWER (strict limit).
+   - Voiceover covers only about 50% runtime (5s of speech out of 10s). Music + SFX carry the rest.
+5. Timeline: Exactly 9 slots: "0.0s-1.1s", "1.1s-2.2s", "2.2s-3.3s", "3.3s-4.4s", "4.4s-5.5s", "5.5s-6.6s", "6.6s-7.7s", "7.7s-8.8s", "8.8s-10.0s".
+6. JSON Schema: You must return a single JSON object with this exact shape:
 {
-  "storyboard": {
-    "projectTitle": "Judul Proyek",
-    "characterAnchor": "Deskripsi konsistensi fisik & pakaian karakter utama",
-    "visualStyle": "${selectedStyle.name}",
-    "totalPanels": ${safePanelCount},
+  "plan_summary": {
+    "visual_style": "${selectedStyle.name}",
+    "project_type": "${isAd ? 'Product ad / commercial' : 'Movie / drama / animated clip'}",
+    "aspect_ratio": "${validAspectRatio}",
+    "voiceover_language": "${voLang === 'ID' ? 'Bahasa Indonesia (ID)' : 'English (EN)'}",
+    "anchor_identity": "..."
+  },
+  "image_json": {
+    "task": "9-panel storyboard grid, single image",
+    "style": "${selectedStyle.name}",
+    "aspect_ratio": "${validAspectRatio}",
+    "grid_layout": {
+      "total_panels": 9,
+      "rows": 3,
+      "columns": 3,
+      "reading_order": "left to right, top to bottom, panels numbered 1-9",
+      "panel_borders": "thin clean white gutters separating every panel",
+      "panel_numbers": "small clear number badge in top-left corner of each panel"
+    },
+    "global_consistency": {
+      "anchor_description": "...",
+      "color_palette": "...",
+      "lighting": "...",
+      "environment": "..."
+    },
+    "on_screen_text": {
+      "rule": "MINIMAL premium typography — maximum 3 text placements across all 9 panels.",
+      "placements": [
+        { "panel": 1, "text": "...", "style": "..." },
+        { "panel": 5, "text": "...", "style": "..." },
+        { "panel": 9, "text": "...", "style": "..." }
+      ]
+    },
+    "ingredients_references": [],
     "panels": [
-      {
-        "panelNumber": 1,
-        "timing": "0.0s - 1.1s",
-        "shotType": "Extreme Close-Up / Low-Angle",
-        "cameraMovement": "Slow push in / Pan right",
-        "sceneDescription": "Ringkasan visual adegan",
-        "imagePrompt": "Detailed English image generation prompt...",
-        "videoPrompt": "Detailed English video generation prompt...",
-        "dialogue": "Teks dialog yang diucapkan",
-        "voiceover": "Narasi pengisi suara",
-        "soundEffect": "Keterangan efek suara latar"
+      { "panel": 1, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
+      { "panel": 2, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
+      { "panel": 3, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
+      { "panel": 4, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
+      { "panel": 5, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
+      { "panel": 6, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
+      { "panel": 7, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
+      { "panel": 8, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
+      { "panel": 9, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." }
+    ],
+    "negative_prompt": "${finalImageNegative}"
+  },
+  "video_json": {
+    "task": "image-to-video, single continuous 10-second video built from the 9-panel storyboard grid, panels become sequential scenes",
+    "source_image": "the generated 9-panel storyboard grid",
+    "style": "${selectedStyle.name}",
+    "aspect_ratio": "${validAspectRatio}",
+    "duration_seconds": 10,
+    "ingredients_references": [],
+    "on_screen_text": {
+      "rule": "same minimal placements as the image JSON",
+      "placements": []
+    },
+    "timeline": [
+      { "frame_ref": "panel 1", "time": "0.0s-1.1s", "action": "...", "camera_move": "...", "motion_intensity": "low/medium/high", "transition_to_next": "cut/match-cut", "audio": "..." },
+      { "frame_ref": "panel 2", "time": "1.1s-2.2s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
+      { "frame_ref": "panel 3", "time": "2.2s-3.3s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
+      { "frame_ref": "panel 4", "time": "3.3s-4.4s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
+      { "frame_ref": "panel 5", "time": "4.4s-5.5s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
+      { "frame_ref": "panel 6", "time": "5.5s-6.6s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
+      { "frame_ref": "panel 7", "time": "6.6s-7.7s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
+      { "frame_ref": "panel 8", "time": "7.7s-8.8s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
+      { "frame_ref": "panel 9", "time": "8.8s-10.0s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "end", "audio": "..." }
+    ],
+    "audio_design": {
+      "music_mood": "...",
+      "sfx_layers": "...",
+      "voiceover": {
+        "language": "${voLang === 'ID' ? 'Indonesian' : 'English'}",
+        "lines": [
+          { "time": "1.1s-3.3s", "line": "..." },
+          { "time": "6.6s-8.8s", "line": "..." }
+        ]
       }
-    ]
+    },
+    "consistency_lock": "...",
+    "negative_prompt": "${finalVideoNegative}"
+  },
+  "self_validation": {
+    "panel_count_check": "9 of 9 panels present",
+    "anchor_verbatim_check": "passed",
+    "video_duration_check": "10.0 seconds exact",
+    "voiceover_word_count": "N words (<= 15 words limit)",
+    "aspect_ratio_match": "${validAspectRatio}"
   }
 }`;
 
-    const userPrompt = `Bangun storyboard ${safePanelCount} panel berdasarkan ide berikut:
-Judul: ${ideaTitle}
-Premis: ${premise || 'Konflik tajam dengan eskalasi dramatis dan twist memuaskan.'}
-Bahasa Dialog: ${dialogueLanguage}
-Gaya Visual: ${selectedStyle.name} (${selectedStyle.description})`;
+    const userPrompt = `Generate a complete FlowStoryboard-Pro 9-panel production package:
+Project Type: ${isAd ? 'Product Advertisement / Commercial' : 'Movie, Drama, or Animated Clip'}
+Title / Product: ${activeTitle}
+Idea / Premise: ${activePremise}
+Visual Style: ${selectedStyle.name} (${selectedStyle.promptKeywords})
+Aspect Ratio: ${validAspectRatio}
+Voiceover Language: ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}
+${characters ? `Characters / Identities: ${characters}` : ''}`;
 
     try {
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -510,7 +636,7 @@ Gaya Visual: ${selectedStyle.name} (${selectedStyle.description})`;
           Authorization: `Bearer ${openAiKey}`,
         },
         body: JSON.stringify({
-          model: resolveOpenAIModel(model), // FIX #9: whitelist eksplisit
+          model: resolveOpenAIModel(model),
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
@@ -525,7 +651,6 @@ Gaya Visual: ${selectedStyle.name} (${selectedStyle.description})`;
         return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
       }
 
-      // FIX #5: content dari json_object mode kadang sudah object, bukan string — hindari double-parse
       let parsed;
       try {
         const raw = json.choices[0].message.content;
@@ -534,23 +659,58 @@ Gaya Visual: ${selectedStyle.name} (${selectedStyle.description})`;
         return res.status(500).json({ success: false, error: 'PARSE_ERROR', message: 'Respons AI tidak valid, coba lagi.' });
       }
 
-      // FIX #6: Tangkap error debit 2 kredit — jangan silent fail
+      // Format legacy panels compatibility for existing clients
+      const imageJson = parsed.image_json || {};
+      const videoJson = parsed.video_json || {};
+      const panels = (imageJson.panels || []).map((p, idx) => {
+        const timelineSlot = videoJson.timeline?.[idx] || {};
+        return {
+          panelNumber: p.panel || idx + 1,
+          timing: timelineSlot.time || `${(idx * 1.1).toFixed(1)}s - ${((idx + 1) * 1.1).toFixed(1)}s`,
+          shotType: p.shot_type || 'Medium Shot',
+          cameraMovement: p.camera || timelineSlot.camera_move || 'Static',
+          sceneDescription: p.description || '',
+          imagePrompt: `${selectedStyle.promptKeywords}, ${p.description || ''}`,
+          videoPrompt: timelineSlot.action || p.description || '',
+          dialogue: '—',
+          voiceover: idx === 1 ? videoJson.audio_design?.voiceover?.lines?.[0]?.line || '—' : idx === 6 ? videoJson.audio_design?.voiceover?.lines?.[1]?.line || '—' : '—',
+          soundEffect: timelineSlot.audio || 'Ambient room tone',
+        };
+      });
+
+      const legacyStoryboard = {
+        projectTitle: activeTitle,
+        characterAnchor: imageJson.global_consistency?.anchor_description || '',
+        visualStyle: selectedStyle.name,
+        totalPanels: 9,
+        panels,
+      };
+
+      // Deduct 2 credits for Pro / trial user
       if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
         const { error: creditErr } = await supabase.rpc('grant_user_credits', {
           target_user_id: auth.user.id,
           grant_amount: -2,
-          reason: 'Penggunaan tool generate_storyboard via API/Skill',
+          reason: 'Penggunaan tool FlowStoryboard Pro via MCP/API',
         });
         if (creditErr) console.warn('[Fixprom] Credit deduction failed (storyboard):', creditErr.message);
       }
 
       return res.status(200).json({
         success: true,
-        storyboard: parsed.storyboard || parsed,
+        flowstoryboard: {
+          planSummary: parsed.plan_summary || {},
+          imageJson,
+          videoJson,
+          selfValidation: parsed.self_validation || {},
+        },
+        storyboard: legacyStoryboard,
         meta: {
           visualStyle: selectedStyle.name,
+          aspectRatio: validAspectRatio,
+          voiceoverLanguage: voLang,
+          projectType,
           targetModel,
-          panelCount: safePanelCount,
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },
       });

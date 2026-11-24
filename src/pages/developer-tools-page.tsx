@@ -330,34 +330,38 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           <CodeBlock code={MCP_URL} id="chatgpt-url" label="URL Server" />
         </Step>
 
-        <Step n={3} title='Autentikasi (OAuth Fixprom)'>
+        <Step n={3} title='Autentikasi — Kunci API (Direkomendasikan & Paling Stabil)'>
           <div className="text-xs text-zinc-400 space-y-2">
             <p>
-              Pilih <strong className="text-zinc-200">Oauth</strong> di dropdown Autentikasi.
-              Fixprom mendukung standar <em>RFC 9728 & RFC 8414</em> sehingga ChatGPT dapat mendeteksi pengaturan otomatis.
+              Pada dropdown <strong className="text-zinc-200">Autentikasi</strong> di ChatGPT, pilih <strong className="text-amber-400">Kunci API (API Key / Bearer)</strong>.
             </p>
             <div className="p-3 rounded-lg bg-zinc-950 border border-white/5 space-y-1.5 text-[11px]">
-              <p className="font-semibold text-zinc-300">Jika diminta "Pengaturan Oauth tingkat lanjut" secara manual:</p>
-              <p>• URL Otorisasi: <code className="text-amber-300 font-mono">https://fixprom.com/api/oauth/authorize</code></p>
-              <p>• URL Token: <code className="text-amber-300 font-mono">https://fixprom.com/api/oauth/token</code></p>
-              <p>• Cakupan (Scope): <code className="text-amber-300 font-mono">mcp</code></p>
-              <p>• ID Klien (Client ID): <code className="text-amber-300 font-mono">fixprom</code></p>
-              <p>• Rahasia Klien: <em>(kosongkan atau isi bebas)</em></p>
+              <p>• <strong>Jenis Autentikasi:</strong> <code className="text-amber-300 font-mono">Bearer</code></p>
+              <p>• <strong>Kunci API:</strong> Masukkan API Key Fixprom Pro Anda (<code className="text-amber-300 font-mono">fxp_...</code>) dari tab <strong className="text-zinc-200">API Key</strong></p>
             </div>
+            <p className="text-[11px] text-zinc-500">
+              Catatan: Fixprom juga mendukung autentikasi <em>OAuth 2.0</em> otomatis (RFC 9728 & RFC 8414). Namun, opsi <strong>Kunci API</strong> lebih direkomendasikan karena bebas gangguan pop-up browser blocker.
+            </p>
           </div>
         </Step>
 
-        <Step n={4} title='Centang persetujuan risiko → klik "Buat sebagai plugin"'>
+        <Step n={4} title='Centang persetujuan risiko → klik "Buat sebagai plugin" / "Simpan"'>
           <p className="text-xs text-zinc-400">
-            Jendela popup otorisasi Fixprom akan terbuka. Masukkan API Key Fixprom Pro Anda (<code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code>) dari tab <strong>API Key</strong>, lalu klik <strong>Izinkan Akses ChatGPT</strong>.
+            ChatGPT akan langsung mengonfirmasi koneksi server dan mengimpor 4 tools Fixprom:
           </p>
-          <p className="text-xs text-zinc-400 mt-2">
-            ChatGPT akan otomatis tersambung dan mengimpor 4 tools:
-            <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">list_categories</code>
-            <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">list_visual_styles</code>
-            <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">generate_viral_ideas</code>
-            <code className="bg-zinc-800 px-1 mx-1 rounded text-zinc-200">generate_storyboard</code>
-          </p>
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">list_categories</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">list_visual_styles</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">generate_viral_ideas</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-amber-300 font-mono">generate_storyboard (FlowStoryboard-Pro)</code>
+          </div>
+
+          <div className="mt-3 p-3 rounded-lg bg-blue-950/30 border border-blue-500/20 text-[11px] text-blue-200 space-y-1">
+            <p className="font-semibold text-blue-300">💡 Solusi jika muncul "We couldn't confirm the connection":</p>
+            <p>1. Buka <strong>Settings (Pengaturan)</strong> ChatGPT → menu <strong>Connected apps / Aplikasi Terhubung</strong>.</p>
+            <p>2. Hapus / cabut draft plugin <em>Fixprom Creative Engine</em> yang gagal terhubung sebelumnya.</p>
+            <p>3. Tambahkan kembali dengan memilih metode <strong className="text-white">Kunci API</strong> dan masukkan API key <code className="bg-blue-900/50 px-1 rounded text-white">fxp_...</code>.</p>
+          </div>
         </Step>
 
         <Step n={5} title='Mulai gunakan di chat'>

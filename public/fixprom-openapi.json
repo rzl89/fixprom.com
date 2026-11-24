@@ -128,6 +128,28 @@
                     "default": 9,
                     "description": "Jumlah panel adegan storyboard (default 9 panel untuk video pendek 10-60 detik)"
                   },
+                  "projectType": {
+                    "type": "string",
+                    "default": "ad",
+                    "enum": ["ad", "cinematic"],
+                    "description": "Jenis storyboard: 'ad' (iklan produk/komersial) atau 'cinematic' (klip film/animasi 10 detik)"
+                  },
+                  "aspectRatio": {
+                    "type": "string",
+                    "default": "16:9",
+                    "enum": ["16:9", "9:16", "1:1"],
+                    "description": "Rasio aspek video: 16:9 (Landscape YouTube), 9:16 (Vertical TikTok/Reels), atau 1:1 (Square)"
+                  },
+                  "voiceoverLanguage": {
+                    "type": "string",
+                    "default": "ID",
+                    "enum": ["ID", "EN"],
+                    "description": "Bahasa pengisi suara voiceover ('ID' untuk Bahasa Indonesia, 'EN' untuk English)"
+                  },
+                  "characters": {
+                    "type": "string",
+                    "description": "Deskripsi identitas visual karakter utama untuk konsistensi di seluruh 9 panel"
+                  },
                   "dialogueLanguage": {
                     "type": "string",
                     "default": "Bahasa Indonesia santai",
