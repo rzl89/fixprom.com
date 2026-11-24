@@ -211,8 +211,7 @@ export const AdminPanelPage: React.FC = () => {
   const [cloudSearchQuery, setCloudSearchQuery] = useState('');
   const [userFilterTier, setUserFilterTier] = useState<'all' | 'pro' | 'free'>('all');
   const [selectedUserForPro, setSelectedUserForPro] = useState<{ id: string; email: string } | null>(null);
-  const [proActivationDuration, setProActivationDuration] = useState<'1m' | '1y' | 'custom'>('1m');
-  const [customDaysInput, setCustomDaysInput] = useState<number>(30);
+  const [proActivationDuration, setProActivationDuration] = useState<'1m' | '1y'>('1m');
   const [isActivatingPro, setIsActivatingPro] = useState(false);
   const [manualModalOpen, setManualModalOpen] = useState(false);
   const [manualEmailInput, setManualEmailInput] = useState('');
@@ -225,6 +224,7 @@ export const AdminPanelPage: React.FC = () => {
 
   // ── Session timer ───────────────────────────────────────────────────────────
   const [sessionLeft, setSessionLeft] = useState<number>(0);
+  const [currentTimestamp, setCurrentTimestamp] = useState(() => Date.now());
   const activityRef = useRef<number>(0);
 
   // Track activity to refresh session
@@ -242,13 +242,15 @@ export const AdminPanelPage: React.FC = () => {
   useEffect(() => {
     if (!isAuthenticated) return;
     const interval = setInterval(() => {
+      const now = Date.now();
+      setCurrentTimestamp(now);
       const valid = checkSession();
       if (!valid) {
         showToast({ type: 'warning', title: 'Sesi Berakhir', message: 'Anda telah logout otomatis karena tidak aktif.' });
         return;
       }
       if (sessionExpiresAt) {
-        setSessionLeft(Math.max(0, Math.floor((sessionExpiresAt - Date.now()) / 1000)));
+        setSessionLeft(Math.max(0, Math.floor((sessionExpiresAt - now) / 1000)));
       }
     }, 5000);
     return () => clearInterval(interval);
@@ -379,13 +381,19 @@ export const AdminPanelPage: React.FC = () => {
   }, [isAuthenticated, fetchPaymentMethods, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
 
   // Keep localSettings in sync with store
+  const prevSettingsRef = useRef(settings);
   useEffect(() => {
-    setLocalSettings(settings);
-    if (settings.duitkuConfig) {
-      setDuitkuForm(settings.duitkuConfig);
-    }
-    if (settings.supportConfig) {
-      setSupportForm(settings.supportConfig);
+    if (prevSettingsRef.current !== settings) {
+      prevSettingsRef.current = settings;
+      queueMicrotask(() => {
+        setLocalSettings(settings);
+        if (settings.duitkuConfig) {
+          setDuitkuForm(settings.duitkuConfig);
+        }
+        if (settings.supportConfig) {
+          setSupportForm(settings.supportConfig);
+        }
+      });
     }
   }, [settings]);
 
@@ -720,8 +728,8 @@ export const AdminPanelPage: React.FC = () => {
   };
 
   // ── Manual Subscription Activation Handlers ──────────────────────────────
-  const getComputedExpiresAt = (): { iso: string; label: string } => {
-    const now = Date.now();
+  const getComputedExpiresAt = useCallback((): { iso: string; label: string } => {
+    const now = currentTimestamp;
     if (durationPreset === '1m') {
       const d = new Date(now + 30 * 24 * 60 * 60 * 1000);
       return { iso: d.toISOString(), label: '1 Bulan (30 Hari)' };
@@ -748,7 +756,7 @@ export const AdminPanelPage: React.FC = () => {
       iso: isNaN(parsed.getTime()) ? new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString() : parsed.toISOString(),
       label: 'Kustom (Pilihan Admin)',
     };
-  };
+  }, [currentTimestamp, durationPreset, customExpiresAt]);
 
   const handleActivateSubscription = async () => {
     const target = targetUser.trim() || authUser?.email || 'current';
@@ -836,14 +844,11 @@ export const AdminPanelPage: React.FC = () => {
 
   const handleQuickActivatePro = async (
     email: string,
-    duration: '1m' | '1y' | 'custom',
-    customDays?: number
+    duration: '1m' | '1y'
   ) => {
     setIsActivatingPro(true);
     try {
-      let days = 30;
-      if (duration === '1y') days = 365;
-      else if (duration === 'custom' && customDays) days = customDays;
+      const days = duration === '1y' ? 365 : 30;
 
       const res = await fetch('/api/admin-users', {
         method: 'POST',
@@ -1881,7 +1886,7 @@ FORMAT:
                         (a.notes || '').toLowerCase().includes(activationSearch.toLowerCase())
                     )
                     .map((record) => {
-                      const isExpired = new Date(record.expiresAt).getTime() < Date.now();
+                      const isExpired = new Date(record.expiresAt).getTime() < currentTimestamp;
                       const isRevoked = record.status === 'revoked';
                       return (
                         <div
