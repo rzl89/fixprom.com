@@ -325,13 +325,15 @@ export default async function handler(req, res) {
 
     const {
       topic = 'Kehidupan modern dan dilema pilihan karir',
-      category = 'relatable-animation',
+      category: rawCategory,
+      categoryId,
       count: rawCount = 3,
       tone = 'satir-komedi',
       targetAudience = 'Gen Z dan Milenial Indonesia',
       duration = '60s',
       model = 'gpt-6.1-terra',
     } = req.body || {};
+    const category = rawCategory || categoryId || 'relatable-animation';
 
     // FIX #7: Cap jumlah ide antara 1–5 untuk mencegah biaya OpenAI meledak
     const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || 3, 1), 5);

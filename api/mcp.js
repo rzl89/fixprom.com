@@ -92,11 +92,11 @@ const FLOWSTORYBOARD_STYLES = [
   },
 ];
 
-// ─── Tool definitions: Murni FlowStoryboard-Pro (ChatGPT & AI Host) ───────────
+// ─── Tool definitions: Fixprom & FlowStoryboard-Pro (ChatGPT & AI Host) ───────
 const TOOLS = [
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai panduan interaktif FlowStoryboard-Pro. Menampilkan menu 4 pilihan cepat (Iklan Produk, Klip Sinematik, Katalog 10 Gaya Visual, dan Brainstorming Ide). Panggil tool ini saat user pertama kali menyapa, memulai obrolan, atau meminta bantuan storyboard.',
+    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. Menampilkan menu 4 pilihan cepat (Iklan Produk, Klip Sinematik, Katalog 10 Gaya Visual, dan Ide Konten Viral). Panggil tool ini saat user pertama kali menyapa, memulai obrolan, atau meminta panduan.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -177,6 +177,63 @@ const TOOLS = [
   {
     name: 'get_flowstoryboard_styles',
     description: 'Ambil katalog 10 gaya visual sinematik resmi FlowStoryboard-Pro lengkap dengan deskripsi visual, rekomendasi use-case, dan aturan negative prompt-nya.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+    },
+  },
+  {
+    name: 'generate_viral_ideas',
+    description: 'Generate 1–5 konsep ide video pendek viral berdaya retensi tinggi untuk TikTok, Instagram Reels, dan YouTube Shorts berdasarkan 31 kategori Fixprom (stickman, relatable, misteri, edukasi, dsb). Setiap konsep mencakup hook 0–3 detik, premis alur cerita, rekomendasi visual, emotional payoff, dan CTA komentar.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: {
+          type: 'string',
+          description: 'Topik atau tema konten (contoh: "kehidupan freelancer Indonesia", "tips produktivitas", "stickman animation")',
+        },
+        category: {
+          type: 'string',
+          description: 'ID kategori konten viral Fixprom (contoh: "stickman-animation", "relatable-animation", "historical-pov", "horror-mystery")',
+          default: 'stickman-animation',
+        },
+        count: {
+          type: 'number',
+          description: 'Jumlah ide yang diinginkan (1–5)',
+          default: 3,
+        },
+        tone: {
+          type: 'string',
+          description: 'Tone atau gaya narasi konten (contoh: "satir-komedi", "edukatif-santai", "inspiratif", "menegangkan-misterius")',
+          default: 'edukatif-santai',
+        },
+        targetAudience: {
+          type: 'string',
+          description: 'Target audiens konten',
+          default: 'Gen Z dan Milenial Indonesia',
+        },
+        duration: {
+          type: 'string',
+          description: 'Target durasi video (contoh: "30s", "60s", "90s")',
+          default: '30s',
+        },
+      },
+      required: ['topic'],
+    },
+  },
+  {
+    name: 'list_categories',
+    description: 'Ambil daftar 31 kategori konten viral Fixprom lengkap dengan deskripsi dan grup. Gunakan categoryId-nya saat memanggil generate_viral_ideas.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+    },
+  },
+  {
+    name: 'list_visual_styles',
+    description: 'Ambil daftar 14 gaya visual sinematik Fixprom (cinematic, anime, 3D, stickman, dsb) beserta promptKeywords yang bisa dipakai di image/video generator.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -407,37 +464,87 @@ async function executeTool(toolName, args, auth) {
     return { content: [{ type: 'text', text: result }] };
   }
 
-  // 3. Fallback Cerdas untuk Tool Pembuka & Tool Lama (start_flowstoryboard, list_categories, list_visual_styles, dsb)
-  const interactiveMenu =
-    `👋 Halo! Selamat datang di **FlowStoryboard-Pro** (Google Flow & Veo 2 Video Engine).\n\n` +
-    `Pilih menu di bawah ini untuk memulai (cukup ketik angkanya):\n` +
-    `- **[1] Buat Iklan Produk (Product Ad / Commercial)** — alur 9-panel promosi produk dengan hook kuat & CTA.\n` +
-    `- **[2] Buat Klip Sinematik (Movie / Drama / Animasi 10 Detik)** — alur cerita karakter dengan konflik & eskalasi adegan.\n` +
-    `- **[3] Lihat 10 Gaya Visual Sinematik & Aturan Prompt** — eksplorasi gaya anime Ghibli, 3D Pixar, 35mm film, dsb.\n` +
-    `- **[4] Brainstorming Ide Iklan (Idea Mode)** — jika belum punya konsep, dapatkan 3 ide kreatif siap eksekusi.\n\n` +
-    `Ketik **1**, **2**, **3**, atau **4** untuk melanjutkan!`;
+  // 3. Tool: Generate Viral Ideas (31 Kategori Konten Pendek Viral)
+  if (toolName === 'generate_viral_ideas') {
+    if (!OPENAI_API_KEY) {
+      return { isError: true, content: [{ type: 'text', text: 'Server belum dikonfigurasi dengan OpenAI API Key.' }] };
+    }
+    const r = await fetch(`${baseToolUrl}?action=generate_viral_ideas`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.userId || 'admin'}`,
+        'x-mcp-internal': 'true',
+      },
+      body: JSON.stringify(args),
+    });
+    const json = await r.json();
+    if (!json.success) {
+      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal generate ide konten viral.' }] };
+    }
+    const formatted = (json.ideas || [])
+      .map((idea, i) =>
+        `## Ide ${i + 1}: ${idea.title}\n` +
+        `**Hook (0–3 detik):** ${idea.hook}\n` +
+        `**Premis:** ${idea.premise}\n` +
+        `**Kategori:** ${idea.category || args.categoryId || args.category || 'Viral'}\n` +
+        `**Gaya Visual Rekomendasi:** ${idea.visualStyleRecommendation}\n` +
+        `**Emotional Payoff:** ${idea.emotionalPayoff}\n` +
+        `**Call to Action:** ${idea.callToAction}`
+      )
+      .join('\n\n---\n\n');
 
-  if (toolName === 'start_flowstoryboard' || toolName === 'list_categories' || toolName === 'list_visual_styles') {
-    return { content: [{ type: 'text', text: interactiveMenu }] };
+    const interactiveOptions =
+      `\n\n---\n` +
+      `### 🔘 Opsi Langkah Selanjutnya (Ketik Angka atau Langsung Klik):\n` +
+      `- **[1] Buat Storyboard FlowStoryboard-Pro dari Ide #1** (otomatis siapkan prompt video Veo/Kling)\n` +
+      `- **[2] Buat Storyboard FlowStoryboard-Pro dari Ide #2**\n` +
+      `- **[3] Buat Storyboard FlowStoryboard-Pro dari Ide #3**\n` +
+      `- **[4] Ubah Gaya Visual atau Kategori Lain**\n` +
+      `- **[5] Generate 3 Ide Baru dengan Topik Lain**`;
+
+    return { content: [{ type: 'text', text: formatted + interactiveOptions }] };
   }
 
-  if (toolName === 'generate_viral_ideas') {
+  // 4. Tool: List Categories & List Visual Styles
+  if (toolName === 'list_categories') {
+    const r = await fetch(`${baseToolUrl}?action=list_categories`);
+    const json = await r.json();
+    const list = (json.data || []).map((c, i) => `${i + 1}. **${c.name}** (\`${c.id}\`) — *${c.desc || c.description || c.group}*`).join('\n');
     return {
       content: [{
         type: 'text',
-        text: `💡 **FlowStoryboard-Pro — Brainstorming Ide Iklan 10 Detik (Idea Mode)**:\n\n` +
-          `1. **Konsep 1 (Hook Masalah & Solusi):** Membuka dengan frustrasi umum audiens, produk muncul sebagai penyelamat instan, ditutup dengan CTA kuat.\n` +
-          `2. **Konsep 2 (Visual Estetik & Satisfying):** Menyorot keindahan fisik produk dengan gerakan kamera lambat (slow-mo macro), pencahayaan sinematik mewah, dan beat musik elegan.\n` +
-          `3. **Konsep 3 (Cerita POV Karakter):** Mengikuti POV karakter yang mengalami transformasi instan setelah menggunakan produk, diakhiri senyum percaya diri.\n\n` +
-          `Pilih konsep **[1]**, **[2]**, atau **[3]**, atau beritahu nama produk Anda untuk langsung menyusun storyboard 9-panel!`
+        text: `# 📋 Daftar Kategori Konten Viral Fixprom (Total ${json.total || 31} Kategori):\n\n${list}\n\n💡 Gunakan \`id\` kategori pada parameter \`category\` saat memanggil \`generate_viral_ideas\`.`
       }]
     };
   }
 
+  if (toolName === 'list_visual_styles') {
+    const r = await fetch(`${baseToolUrl}?action=list_visual_styles`);
+    const json = await r.json();
+    const list = (json.data || []).map((s, i) => `${i + 1}. **${s.name}** (\`${s.id}\`) — *${s.promptKeywords}*`).join('\n');
+    return {
+      content: [{
+        type: 'text',
+        text: `# 🎨 Daftar Gaya Visual Sinematik Fixprom:\n\n${list}`
+      }]
+    };
+  }
+
+  // 5. Tool Pembuka Interaktif & Fallback Cerdas
+  const interactiveMenu =
+    `👋 Halo! Selamat datang di **FlowStoryboard-Pro & Fixprom Creative Engine**.\n\n` +
+    `Pilih menu di bawah ini untuk memulai (cukup ketik angkanya):\n` +
+    `- **[1] Buat Iklan Produk (Product Ad / Commercial)** — alur 9-panel promosi produk dengan hook kuat & CTA.\n` +
+    `- **[2] Buat Klip Sinematik (Movie / Drama / Animasi 10 Detik)** — alur cerita karakter dengan konflik & eskalasi adegan.\n` +
+    `- **[3] Lihat 10 Gaya Visual Sinematik & Aturan Prompt** — eksplorasi gaya anime Ghibli, 3D Pixar, 35mm film, dsb.\n` +
+    `- **[4] Generate Ide Konten Viral (31 Kategori)** — stickman animation, POV sejarah, fakta unik, dsb.\n\n` +
+    `Ketik **1**, **2**, **3**, atau **4** untuk melanjutkan!`;
+
   return {
     content: [{
       type: 'text',
-      text: `💡 Tool FlowStoryboard-Pro siap digunakan!\n\n${interactiveMenu}`
+      text: interactiveMenu
     }],
   };
 }
@@ -522,7 +629,7 @@ ALUR EKSEKUSI:
 1. Jika user pilih [1]: Tanyakan nama produk/brand, aspek rasio (16:9 / 9:16 / 1:1), bahasa VO (ID / EN), dan ide iklan singkat. Lalu panggil tool flowstoryboard_pro dengan projectType="ad".
 2. Jika user pilih [2]: Tanyakan karakter/adegan, aspek rasio, bahasa VO (ID / EN), dan premis cerita 10 detik. Lalu panggil tool flowstoryboard_pro dengan projectType="cinematic".
 3. Jika user pilih [3]: Panggil tool get_flowstoryboard_styles untuk menampilkan 10 gaya visual sinematik.
-4. Jika user pilih [4]: Berikan 3 konsep ide iklan 10 detik berdaya tarik tinggi, lalu tanyakan mana yang ingin dijadikan storyboard.
+4. Jika user pilih [4]: Tanyakan topik atau kategori konten viral (misal: stickman animation, relatable, misteri, edukasi, dsb), lalu panggil tool generate_viral_ideas untuk menghasilkan 3 ide berdaya retensi tinggi.
 5. Setelah storyboard selesai dibuat, selalu sertakan 5 opsi aksi interaktif:
    - [1] Salin Image JSON (siap render 9-panel di Google Flow / Midjourney)
    - [2] Salin Video JSON (siap render 10s video di Google Veo 2 / Kling AI)

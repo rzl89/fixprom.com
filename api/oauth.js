@@ -238,6 +238,28 @@ export default async function handler(req, res) {
   const url = req.url || '';
   const action = req.query.action || '';
 
+  // ── 0. Discovery: ChatGPT Plugin Manifest /.well-known/ai-plugin.json ───────
+  if (url.includes('ai-plugin.json') || action === 'ai-plugin') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.status(200).json({
+      schema_version: 'v1',
+      name_for_human: 'Fixprom Creative Engine',
+      name_for_model: 'fixprom_creative_engine',
+      description_for_human: 'Generate ide konten viral & storyboard video AI',
+      description_for_model: 'Generate viral short video concepts across 31 categories and 9-panel storyboard prompts for Google Flow & Veo 2.',
+      auth: {
+        type: 'none'
+      },
+      api: {
+        type: 'openapi',
+        url: 'https://www.fixprom.com/fixprom-openapi.json'
+      },
+      logo_url: 'https://www.fixprom.com/fixprom-icon.png',
+      contact_email: 'afrizalfirdaus277@gmail.com',
+      legal_info_url: 'https://www.fixprom.com'
+    });
+  }
+
   // ── 1. Discovery: RFC 9728 Protected Resource ─────────────────────────────
   if (url.includes('protected-resource') || action === 'protected-resource') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
