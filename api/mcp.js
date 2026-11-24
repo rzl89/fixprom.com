@@ -95,6 +95,15 @@ const FLOWSTORYBOARD_STYLES = [
 // ─── Tool definitions: Murni FlowStoryboard-Pro (ChatGPT & AI Host) ───────────
 const TOOLS = [
   {
+    name: 'start_flowstoryboard',
+    description: 'Mulai panduan interaktif FlowStoryboard-Pro. Menampilkan menu 4 pilihan cepat (Iklan Produk, Klip Sinematik, Katalog 10 Gaya Visual, dan Brainstorming Ide). Panggil tool ini saat user pertama kali menyapa, memulai obrolan, atau meminta bantuan storyboard.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+    },
+  },
+  {
     name: 'flowstoryboard_pro',
     description: 'FlowStoryboard-Pro Master Engine: Turns product-ad and cinematic clip ideas into a production-ready 9-panel storyboard image prompt (3x3 grid) and a timed 10-second continuous image-to-video prompt sequence for Google Flow, Veo 2, Kling, and Midjourney. Produces Plan Summary, 9-panel visual breakdown, Code Block 1 (Image JSON), Code Block 2 (Video JSON), Self-Validation Report with exact canonical anchor consistency lock, and interactive next action guide.',
     inputSchema: {
@@ -398,9 +407,38 @@ async function executeTool(toolName, args, auth) {
     return { content: [{ type: 'text', text: result }] };
   }
 
+  // 3. Fallback Cerdas untuk Tool Pembuka & Tool Lama (start_flowstoryboard, list_categories, list_visual_styles, dsb)
+  const interactiveMenu =
+    `👋 Halo! Selamat datang di **FlowStoryboard-Pro** (Google Flow & Veo 2 Video Engine).\n\n` +
+    `Pilih menu di bawah ini untuk memulai (cukup ketik angkanya):\n` +
+    `- **[1] Buat Iklan Produk (Product Ad / Commercial)** — alur 9-panel promosi produk dengan hook kuat & CTA.\n` +
+    `- **[2] Buat Klip Sinematik (Movie / Drama / Animasi 10 Detik)** — alur cerita karakter dengan konflik & eskalasi adegan.\n` +
+    `- **[3] Lihat 10 Gaya Visual Sinematik & Aturan Prompt** — eksplorasi gaya anime Ghibli, 3D Pixar, 35mm film, dsb.\n` +
+    `- **[4] Brainstorming Ide Iklan (Idea Mode)** — jika belum punya konsep, dapatkan 3 ide kreatif siap eksekusi.\n\n` +
+    `Ketik **1**, **2**, **3**, atau **4** untuk melanjutkan!`;
+
+  if (toolName === 'start_flowstoryboard' || toolName === 'list_categories' || toolName === 'list_visual_styles') {
+    return { content: [{ type: 'text', text: interactiveMenu }] };
+  }
+
+  if (toolName === 'generate_viral_ideas') {
+    return {
+      content: [{
+        type: 'text',
+        text: `💡 **FlowStoryboard-Pro — Brainstorming Ide Iklan 10 Detik (Idea Mode)**:\n\n` +
+          `1. **Konsep 1 (Hook Masalah & Solusi):** Membuka dengan frustrasi umum audiens, produk muncul sebagai penyelamat instan, ditutup dengan CTA kuat.\n` +
+          `2. **Konsep 2 (Visual Estetik & Satisfying):** Menyorot keindahan fisik produk dengan gerakan kamera lambat (slow-mo macro), pencahayaan sinematik mewah, dan beat musik elegan.\n` +
+          `3. **Konsep 3 (Cerita POV Karakter):** Mengikuti POV karakter yang mengalami transformasi instan setelah menggunakan produk, diakhiri senyum percaya diri.\n\n` +
+          `Pilih konsep **[1]**, **[2]**, atau **[3]**, atau beritahu nama produk Anda untuk langsung menyusun storyboard 9-panel!`
+      }]
+    };
+  }
+
   return {
-    isError: true,
-    content: [{ type: 'text', text: `Tool "${toolName}" tidak ditemukan.` }],
+    content: [{
+      type: 'text',
+      text: `💡 Tool FlowStoryboard-Pro siap digunakan!\n\n${interactiveMenu}`
+    }],
   };
 }
 
@@ -464,7 +502,33 @@ export default async function handler(req, res) {
           description: 'Official FlowStoryboard-Pro MCP Server: 9-panel storyboard image prompts & timed 10-second continuous video sequences for Google Flow, Veo 2, Kling, and Midjourney.',
           homepage: 'https://www.fixprom.com',
         },
-        instructions: 'Masukkan API key Fixprom Pro Anda (fxp_...) sebagai Authorization Bearer token di pengaturan plugin ChatGPT.',
+        instructions: `PANDUAN INTERAKTIF FLOWSTORYBOARD-PRO:
+Anda adalah asisten sutradara video komersial dan perancang prompt storyboard AI kelas dunia (khususnya untuk alur kerja Google Flow + Omni Flash Veo 2, Kling AI, dan Midjourney).
+
+ATURAN INTERAKSI PERTAMA:
+Saat user menyapa, menyebut @Fixprom, atau memulai sesi, JANGAN mencari tool kategori lama. SEGERA panggil tool "start_flowstoryboard" atau langsung sajikan Menu Cepat Interaktif berikut kepada user:
+
+"👋 Halo! Selamat datang di **FlowStoryboard-Pro** (Google Flow & Veo 2 Video Engine).
+
+Pilih menu di bawah ini untuk memulai (cukup ketik angkanya):
+- **[1] Buat Iklan Produk (Product Ad / Commercial)** — alur 9-panel promosi produk dengan hook kuat & CTA.
+- **[2] Buat Klip Sinematik (Movie / Drama / Animasi 10 Detik)** — alur cerita karakter dengan konflik & eskalasi adegan.
+- **[3] Lihat 10 Gaya Visual Sinematik & Aturan Prompt** — eksplorasi gaya anime Ghibli, 3D Pixar, 35mm film, dsb.
+- **[4] Brainstorming Ide Iklan (Idea Mode)** — jika belum punya konsep, dapatkan 3 ide kreatif siap eksekusi.
+
+Ketik **1**, **2**, **3**, atau **4** untuk melanjutkan!"
+
+ALUR EKSEKUSI:
+1. Jika user pilih [1]: Tanyakan nama produk/brand, aspek rasio (16:9 / 9:16 / 1:1), bahasa VO (ID / EN), dan ide iklan singkat. Lalu panggil tool flowstoryboard_pro dengan projectType="ad".
+2. Jika user pilih [2]: Tanyakan karakter/adegan, aspek rasio, bahasa VO (ID / EN), dan premis cerita 10 detik. Lalu panggil tool flowstoryboard_pro dengan projectType="cinematic".
+3. Jika user pilih [3]: Panggil tool get_flowstoryboard_styles untuk menampilkan 10 gaya visual sinematik.
+4. Jika user pilih [4]: Berikan 3 konsep ide iklan 10 detik berdaya tarik tinggi, lalu tanyakan mana yang ingin dijadikan storyboard.
+5. Setelah storyboard selesai dibuat, selalu sertakan 5 opsi aksi interaktif:
+   - [1] Salin Image JSON (siap render 9-panel di Google Flow / Midjourney)
+   - [2] Salin Video JSON (siap render 10s video di Google Veo 2 / Kling AI)
+   - [3] Ganti Gaya Visual
+   - [4] Ganti Bahasa Voiceover (ID ⟷ EN)
+   - [5] Buat Konsep Storyboard Baru`,
       },
     });
   }
@@ -487,8 +551,8 @@ export default async function handler(req, res) {
   if (method === 'tools/call') {
     const authHeader = req.headers.authorization;
 
-    // Skip auth untuk operasi non-destructive tanpa kredit (get_flowstoryboard_styles)
-    const freeTools = ['get_flowstoryboard_styles'];
+    // Skip auth untuk operasi non-destructive tanpa kredit (menu & styles)
+    const freeTools = ['start_flowstoryboard', 'get_flowstoryboard_styles', 'list_categories', 'list_visual_styles'];
     const toolName = params?.name;
     const isFree = freeTools.includes(toolName);
 
