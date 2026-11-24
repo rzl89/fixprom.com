@@ -30,7 +30,7 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
 
     expect(order.invoiceNumber).toMatch(/^TF-INV-\d{8}-[A-Z0-9]{4}$/);
     expect(order.amount).toBe(PRICING_PLANS.pro.monthlyPrice);
-    expect(order.amount).toBe(59000);
+    expect(order.amount).toBe(39900);
     expect(order.uniqueCode).toBeGreaterThanOrEqual(100);
     expect(order.uniqueCode).toBeLessThanOrEqual(999);
     expect(order.totalAmount).toBe(order.amount + order.uniqueCode);

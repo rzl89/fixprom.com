@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   Lock,
   ExternalLink,
+  Download,
   ChevronRight,
   Code2,
   Cpu,
@@ -136,7 +137,11 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
     }
   }, [user]);
 
-  useEffect(() => { fetchKeyState(); }, [fetchKeyState]);
+  useEffect(() => {
+    queueMicrotask(() => {
+      void fetchKeyState();
+    });
+  }, [fetchKeyState]);
 
   const handleGenerate = async () => {
     setGenerating(true); setMsg(null); setRawKey(null);
@@ -190,7 +195,7 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
         >
           Upgrade ke Pro <ChevronRight className="w-4 h-4" />
         </NavLink>
-        <p className="text-xs text-zinc-500">Rp 59.000/bulan · 350 Kredit · API Access Penuh</p>
+        <p className="text-xs text-zinc-500">{formattedMonthlyPrice}/bulan · 350 Kredit · API Access Penuh</p>
       </div>
     );
   }
@@ -374,14 +379,24 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
         </Step>
       </div>
 
-      <a
-        href={MCP_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
-      >
-        <ExternalLink className="w-3.5 h-3.5" /> Verifikasi endpoint MCP
-      </a>
+      <div className="flex flex-wrap items-center gap-4 pt-2">
+        <a
+          href="/FlowStoryboard_Pro.zip"
+          download="FlowStoryboard_Pro.zip"
+          className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-500/30 transition-colors shadow"
+        >
+          <Download className="w-3.5 h-3.5" /> Unduh Paket Plugin (FlowStoryboard_Pro.zip)
+        </a>
+
+        <a
+          href={MCP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
+        >
+          <ExternalLink className="w-3.5 h-3.5" /> Verifikasi endpoint MCP
+        </a>
+      </div>
     </div>
   );
 }
@@ -676,11 +691,10 @@ curl -X POST "${MCP_URL}" \\
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export function DeveloperToolsPage() {
   const [activeTab, setActiveTab] = useState<TabId>('apikey');
-  const { subscription } = useSubscriptionStore();
+  const { isFeatureAccessible } = useSubscriptionStore();
   const { t } = useLanguageStore();
 
-  const isPro = subscription.tier === 'pro' &&
-    (!subscription.expiresAt || new Date(subscription.expiresAt) > new Date());
+  const isPro = isFeatureAccessible('pro');
 
   return (
     <div className="min-h-screen bg-[#09090c] text-white">

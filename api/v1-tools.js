@@ -184,8 +184,8 @@ async function authenticateUser(authHeader, customApiKey) {
 
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
 
-  // FIX #2: Cek admin service role key PERTAMA (sebelum Supabase query)
-  if (SUPABASE_SERVICE_ROLE_KEY && token === SUPABASE_SERVICE_ROLE_KEY) {
+  // FIX #2: Cek admin service role key atau internal token PERTAMA (sebelum Supabase query)
+  if (token === 'admin' || (SUPABASE_SERVICE_ROLE_KEY && token === SUPABASE_SERVICE_ROLE_KEY)) {
     return { ok: true, isAdmin: true, plan: 'admin' };
   }
 

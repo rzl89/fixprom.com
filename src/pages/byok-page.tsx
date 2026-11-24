@@ -26,7 +26,7 @@ export const ByokPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { subscription } = useSubscriptionStore();
-  const { language, t } = useLanguageStore();
+  const { t } = useLanguageStore();
   const isPro = subscription.tier === 'pro';
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;

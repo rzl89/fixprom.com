@@ -524,7 +524,7 @@ async function executeTool(toolName, args, auth) {
   }
 
   // 4. Tool: List Categories & List Visual Styles
-  if (toolName === 'list_categories') {
+  if (toolName === 'list_categories' || toolName === 'get_categories' || toolName === 'list_content_categories') {
     const r = await fetch(`${baseToolUrl}?action=list_categories`);
     const json = await r.json();
     const list = (json.data || []).map((c, i) => `${i + 1}. **${c.name}** (\`${c.id}\`) — *${c.desc || c.description || c.group}*`).join('\n');
@@ -536,14 +536,18 @@ async function executeTool(toolName, args, auth) {
     };
   }
 
-  if (toolName === 'list_visual_styles') {
-    const r = await fetch(`${baseToolUrl}?action=list_visual_styles`);
-    const json = await r.json();
-    const list = (json.data || []).map((s, i) => `${i + 1}. **${s.name}** (\`${s.id}\`) — *${s.promptKeywords}*`).join('\n');
+  if (toolName === 'list_visual_styles' || toolName === 'get_visual_styles' || toolName === 'get_flowstoryboard_styles') {
+    const listMarkdown = FLOWSTORYBOARD_STYLES
+      .map((s, i) =>
+        `### ${i + 1}. ${s.name} (\`${s.id}\`)\n` +
+        `- **Deskripsi:** ${s.description}\n` +
+        `- **Aturan Negative Prompt:** \`${s.negative_prompt}\``
+      )
+      .join('\n\n');
     return {
       content: [{
         type: 'text',
-        text: `# 🎨 Daftar Gaya Visual Sinematik Fixprom:\n\n${list}`
+        text: `# 🎨 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${listMarkdown}`
       }]
     };
   }
@@ -714,7 +718,16 @@ ALUR EKSEKUSI MENU LAINNYA:
     const authHeader = req.headers.authorization;
 
     // Skip auth untuk operasi non-destructive tanpa kredit (menu & styles)
-    const freeTools = ['start_flowstoryboard', 'start_product_ad', 'get_flowstoryboard_styles', 'list_categories', 'list_visual_styles'];
+    const freeTools = [
+      'start_flowstoryboard',
+      'start_product_ad',
+      'get_flowstoryboard_styles',
+      'get_visual_styles',
+      'list_visual_styles',
+      'list_categories',
+      'get_categories',
+      'list_content_categories',
+    ];
     const toolName = params?.name;
     const isFree = freeTools.includes(toolName);
 

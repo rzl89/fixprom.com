@@ -299,8 +299,8 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   allowedProviders: ['Google Veo', 'Kling 1.5 Pro', 'Runway Gen-3', 'Luma Dream Machine'],
 
   trialDurationHours: 24,
-  proPriceMonthly: 59000,
-  proPriceYearly: 499000,
+  proPriceMonthly: 39900,
+  proPriceYearly: 359000,
   adminWhatsApp: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '',
   bcaNumber: (import.meta.env.VITE_PAYMENT_BCA_NO as string) || '8290-8812-9901',
   bcaHolder: (import.meta.env.VITE_PAYMENT_BCA_HOLDER as string) || 'FIXPROM OFFICIAL',
@@ -715,8 +715,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
       if (!error && data && data.value) {
         const val = data.value as { proPriceMonthly?: number; proPriceYearly?: number };
-        const proPriceMonthly = Number(val.proPriceMonthly) || 59000;
-        const proPriceYearly = Number(val.proPriceYearly) || 499000;
+        const proPriceMonthly = Number(val.proPriceMonthly) || 39900;
+        const proPriceYearly = Number(val.proPriceYearly) || 359000;
         get().updateSettings({ proPriceMonthly, proPriceYearly });
         return { proPriceMonthly, proPriceYearly };
       }
@@ -724,14 +724,14 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       console.warn('Failed to fetch pricing_config from Supabase', e);
     }
     return {
-      proPriceMonthly: get().settings.proPriceMonthly || 59000,
-      proPriceYearly: get().settings.proPriceYearly || 499000,
+      proPriceMonthly: get().settings.proPriceMonthly || 39900,
+      proPriceYearly: get().settings.proPriceYearly || 359000,
     };
   },
 
   savePricingConfig: async (pricing) => {
-    const proPriceMonthly = Number(pricing.proPriceMonthly) || 59000;
-    const proPriceYearly = Number(pricing.proPriceYearly) || 499000;
+    const proPriceMonthly = Number(pricing.proPriceMonthly) || 39900;
+    const proPriceYearly = Number(pricing.proPriceYearly) || 359000;
 
     get().updateSettings({ proPriceMonthly, proPriceYearly });
 
@@ -936,8 +936,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             if (rec.value) {
               const val = rec.value as { proPriceMonthly?: number; proPriceYearly?: number };
               get().updateSettings({
-                proPriceMonthly: Number(val.proPriceMonthly) || 59000,
-                proPriceYearly: Number(val.proPriceYearly) || 499000,
+                proPriceMonthly: Number(val.proPriceMonthly) || 39900,
+                proPriceYearly: Number(val.proPriceYearly) || 359000,
               });
             } else {
               void get().fetchPricingConfig();

@@ -189,8 +189,8 @@ export const PRICING_PLANS = {
   },
   pro: {
     name: 'Creator Pro (Akses Penuh)',
-    monthlyPrice: 59000,
-    yearlyPrice: 499000, // ~41.500/bulan (hemat ~30%)
+    monthlyPrice: 39900,
+    yearlyPrice: 359000, // ~29.900/bulan (hemat ~25%)
     popular: true,
     description: 'Langganan terjangkau untuk kreator video pendek tanpa batasan kuota.',
     features: [

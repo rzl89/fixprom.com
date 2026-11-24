@@ -1,0 +1,41 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "flowstoryboard-pro",
+  "version": "1.0.0",
+  "description": "Turns product-ad and cinematic clip ideas into a production-ready 9-panel storyboard image prompt and a synchronized dynamic 10s-60s image-to-video prompt for Google Flow, Veo 2, Kling, and Midjourney, with zero-typing menus, photo reference uploads, and Indonesian/English voiceover support.",
+  "author": {
+    "name": "Fixprom Creative Engine"
+  },
+  "keywords": [
+    "storyboard",
+    "prompt engineering",
+    "Google Flow",
+    "Veo 2",
+    "Kling AI",
+    "image to video",
+    "product advertisement",
+    "cinematic prompts",
+    "voiceover",
+    "Bahasa Indonesia"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "FlowStoryboard Pro",
+        "shortDescription": "9-panel storyboard & dynamic video prompts",
+        "longDescription": "Interactive commercial director & prompt engineer for Product Advertisements and Cinematic Storyboards with zero-typing workflow, product photo and avatar model upload support, 10 official visual styles, and dynamic video duration (10s, 15s, 30s, 60s) for Google Flow, Veo 2, Kling, and Midjourney.",
+        "developerName": "Fixprom Creative Engine",
+        "category": "Creativity",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": [
+          "1. Buat iklan produk dengan FlowStoryboard Pro",
+          "2. Buat klip cerita sinematik 9 panel",
+          "3. Tampilkan 10 katalog gaya visual sinematik",
+          "4. Generate ide konten viral berdaya retensi tinggi"
+        ]
+      }
+    }
+  }
+}
