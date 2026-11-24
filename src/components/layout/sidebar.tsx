@@ -20,6 +20,7 @@ import {
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useAdminStore } from '@/stores/admin-store';
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -31,6 +32,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
   const { user, profile, signOut } = useAuthStore();
   const { t } = useLanguageStore();
   const remainingHours = getRemainingTrialHours();
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
+  const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
 
   const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || '';
 
@@ -242,7 +245,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
                 </span>
               </div>
               <p className="text-[11px] text-zinc-400">
-                {t('Upgrade ke Pro hanya Rp 59rb/bln (350 Kredit + Semua Fitur).', 'Upgrade to Pro for just Rp 59k/mo (350 Credits + All Features).')}
+                {t(
+                  `Upgrade ke Pro hanya ${formattedMonthlyPrice}/bln (350 Kredit + Semua Fitur).`,
+                  `Upgrade to Pro for just ${formattedMonthlyPrice}/mo (350 Credits + All Features).`
+                )}
               </p>
               <NavLink
                 to="/pricing"
@@ -260,7 +266,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
                 </span>
               </div>
               <p className="text-[11px] text-zinc-400">
-                {t('Aktifkan akun Pro hanya Rp 59rb/bln untuk lanjut.', 'Activate Pro account for just Rp 59k/mo to continue.')}
+                {t(
+                  `Aktifkan akun Pro hanya ${formattedMonthlyPrice}/bln untuk lanjut.`,
+                  `Activate Pro account for just ${formattedMonthlyPrice}/mo to continue.`
+                )}
               </p>
               <NavLink
                 to="/pricing"

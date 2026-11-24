@@ -21,6 +21,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useAdminStore } from '@/stores/admin-store';
 import { NavLink } from 'react-router-dom';
 import clsx from 'clsx';
 
@@ -108,6 +109,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 // ─── Tab: API Key Generator ───────────────────────────────────────────────────
 function ApiKeyTab({ isPro }: { isPro: boolean }) {
   const { user } = useAuthStore();
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
+  const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
   const [state, setState] = useState<ApiKeyState | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);

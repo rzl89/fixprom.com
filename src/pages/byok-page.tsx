@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useByokStore } from '@/stores/byok-store';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useAdminStore } from '@/stores/admin-store';
 import {
   BentoTile,
   Button,
@@ -27,6 +28,8 @@ export const ByokPage: React.FC = () => {
   const { subscription } = useSubscriptionStore();
   const { language, t } = useLanguageStore();
   const isPro = subscription.tier === 'pro';
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
+  const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
 
   const {
     isKmsConfigured,
@@ -61,7 +64,7 @@ export const ByokPage: React.FC = () => {
               BYOK Video Connectors
             </h2>
             <p className="text-sm font-semibold text-amber-400">
-              {t('Fitur ini eksklusif Creator Pro — Rp 59rb/bln', 'Exclusive to Creator Pro — Rp 59k/mo')}
+              {t(`Fitur ini eksklusif Creator Pro — ${formattedMonthlyPrice}/bln`, `Exclusive to Creator Pro — ${formattedMonthlyPrice}/mo`)}
             </p>
             <p className="text-xs text-zinc-400 leading-relaxed pt-1">
               {t(
