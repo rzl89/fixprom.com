@@ -44,7 +44,7 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'api', label: 'Direct API', icon: <Plug className="w-4 h-4" /> },
 ];
 
-const MCP_URL = 'https://fixprom.com/api/mcp';
+const MCP_URL = 'https://www.fixprom.com/api/mcp';
 
 function useCopy() {
   const [copied, setCopied] = useState<string | null>(null);
@@ -348,18 +348,21 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
               <p>• <strong>Kunci API:</strong> Masukkan API Key Fixprom Pro Anda (<code className="text-amber-300 font-mono">fxp_...</code>) dari tab <strong className="text-zinc-200">API Key</strong></p>
             </div>
             <p className="text-[11px] text-zinc-500">
-              Catatan: Fixprom juga mendukung autentikasi <em>OAuth 2.0</em> otomatis (RFC 9728 & RFC 8414). Namun, opsi <strong>Kunci API</strong> lebih direkomendasikan karena bebas gangguan pop-up browser blocker.
+              Catatan: Fixprom juga mendukung autentikasi <em>OAuth 2.1 + PKCE S256</em> (RFC 9728 & RFC 8414). Namun, opsi <strong>Kunci API</strong> lebih direkomendasikan karena bebas gangguan pop-up browser blocker.
             </p>
           </div>
         </Step>
 
         <Step n={4} title='Centang persetujuan risiko → klik "Buat sebagai plugin" / "Simpan"'>
           <p className="text-xs text-zinc-400">
-            ChatGPT akan langsung mengonfirmasi koneksi server dan mengimpor 2 tools murni FlowStoryboard-Pro:
+            ChatGPT akan langsung mengonfirmasi koneksi server dan mengimpor 5 tool inti FlowStoryboard-Pro (serta tool kompatibilitas):
           </p>
           <div className="flex flex-wrap gap-1.5 mt-2">
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-amber-300 font-mono">flowstoryboard_pro</code>
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">get_flowstoryboard_styles</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-amber-300 font-mono">flowstoryboard_get_workflow</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">flowstoryboard_get_templates</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">flowstoryboard_build_negative_prompts</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-amber-300 font-mono">flowstoryboard_build_timeline</code>
+            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-emerald-300 font-mono">flowstoryboard_validate</code>
           </div>
 
           <div className="mt-3 p-3 rounded-lg bg-blue-950/30 border border-blue-500/20 text-[11px] text-blue-200 space-y-1">
@@ -592,7 +595,7 @@ function CursorTab() {
 
 // ─── Tab: Direct API ──────────────────────────────────────────────────────────
 function DirectApiTab({ isPro }: { isPro: boolean }) {
-  const baseUrl = 'https://fixprom.com/api/v1-tools';
+  const baseUrl = 'https://www.fixprom.com/api/v1-tools';
 
   const curlIdeas = `curl -X POST "${baseUrl}?action=generate_viral_ideas" \\
   -H "Content-Type: application/json" \\
@@ -645,7 +648,7 @@ curl -X POST "${MCP_URL}" \\
             { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '14 gaya visual sinematik' },
             { endpoint: '/api/v1-tools?action=generate_viral_ideas', method: 'POST', auth: 'fxp_ key', desc: 'Generate 1–5 konsep ide viral' },
             { endpoint: '/api/v1-tools?action=generate_storyboard', method: 'POST', auth: 'fxp_ key', desc: 'Generate storyboard 4–15 panel' },
-            { endpoint: '/api/mcp', method: 'POST', auth: 'fxp_ key', desc: 'MCP JSON-RPC (flowstoryboard_pro & get_flowstoryboard_styles)' },
+            { endpoint: '/api/mcp', method: 'POST', auth: 'fxp_ key / OAuth 2.1', desc: 'MCP JSON-RPC (5 tool FlowStoryboard-Pro + legacy compatibility)' },
           ].map((ep) => (
             <div key={ep.endpoint} className="flex items-start gap-3 p-3 rounded-lg bg-zinc-900 border border-white/5">
               <span className={clsx(
