@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation, NavLink } from 'react-router-dom';
 import {
   CONTENT_CATEGORIES,
@@ -484,7 +484,10 @@ ${idea.localizationNotes}`;
     }
   };
 
-  const handleGenerateIdeas = async () => {
+  const ideasResultRef = useRef<HTMLElement | null>(null);
+
+  const handleGenerateIdeas = async (modeOverride?: 'ai_generate' | 'manual_input') => {
+    const activeIdeaMode = modeOverride ?? ideaMode;
     // Check Free Trial category access
     if (!isCategoryAccessible(selectedCategoryId)) {
       showToast({
@@ -531,7 +534,7 @@ ${idea.localizationNotes}`;
         targetAudience: 'Audiens umum & kreator konten digital',
         ideaCount,
         storyboardType,
-        ideaMode,
+        ideaMode: activeIdeaMode,
         productBrandName: productBrandName.trim(),
         targetModel,
         creativeFramework: activeCategory.creativeFramework,
@@ -552,6 +555,10 @@ ${idea.localizationNotes}`;
         title: `${generated.length} Ide Berhasil Dihasilkan!`,
         message: `Kategori: ${activeCategory.name} dengan profil ${CONTEXT_PRESETS[contextPreset].name}. (-${ideaCreditsCost} Kredit AI)`,
       });
+
+      setTimeout(() => {
+        ideasResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -1286,19 +1293,34 @@ ${idea.localizationNotes}`;
               <div className="inline-flex rounded-lg bg-[#0c0c10] p-0.5 border border-white/10 self-start sm:self-auto">
                 <button
                   type="button"
-                  onClick={() => setIdeaMode('ai_generate')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                  disabled={isGenerating}
+                  title={
                     ideaMode === 'ai_generate'
-                      ? 'bg-amber-500 text-black font-semibold'
+                      ? t('Klik untuk langsung menghasilkan ide AI', 'Click to generate AI ideas now')
+                      : t('Aktifkan mode Generate Ide AI', 'Switch to AI Idea Generation mode')
+                  }
+                  onClick={() => {
+                    if (ideaMode !== 'ai_generate') {
+                      setIdeaMode('ai_generate');
+                      return;
+                    }
+                    void handleGenerateIdeas('ai_generate');
+                  }}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                    ideaMode === 'ai_generate'
+                      ? 'bg-amber-500 text-black font-semibold hover:bg-amber-400 active:scale-[0.98]'
                       : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  ✨ Generate Ide AI
+                  {isGenerating && ideaMode === 'ai_generate'
+                    ? '⏳ Menghasilkan Ide...'
+                    : '✨ Generate Ide AI'}
                 </button>
                 <button
                   type="button"
+                  disabled={isGenerating}
                   onClick={() => setIdeaMode('manual_input')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                     ideaMode === 'manual_input'
                       ? 'bg-amber-500 text-black font-semibold'
                       : 'text-zinc-400 hover:text-zinc-200'
@@ -1371,7 +1393,7 @@ ${idea.localizationNotes}`;
                 size="lg"
                 loading={isGenerating}
                 icon={<Sparkles className="w-5 h-5 text-black" />}
-                onClick={handleGenerateIdeas}
+                onClick={() => void handleGenerateIdeas()}
                 className="w-full sm:w-auto font-bold shadow-lg shadow-amber-500/20"
               >
                 {t(
@@ -1406,7 +1428,7 @@ ${idea.localizationNotes}`;
 
       {/* 4. Generated Ideas Results Section */}
       {ideas.length > 0 && (
-        <section className="space-y-4">
+        <section ref={ideasResultRef} className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-semibold text-zinc-100 flex items-center gap-2">

@@ -24,7 +24,6 @@ import { saveIdeasToSupabase, fetchRecentIdeasFromSupabase } from '@/lib/supabas
 import {
   getDiverseAngles,
   filterDiverseBatch,
-  isDuplicateIdea,
   CREATIVE_DIMENSIONS,
 } from '@/lib/diversity-engine';
 
@@ -112,10 +111,24 @@ export async function generateContentIdeas(
       }),
     });
 
-    if (res.ok) {
-      const data = await res.json();
-      const rawList = Array.isArray(data.ideas) ? data.ideas : data.ideas ? [data.ideas] : [];
-      if (data.success && rawList.length > 0) {
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      const errMsg =
+        errBody?.message ||
+        errBody?.error ||
+        `Server AI mengembalikan status ${res.status}.`;
+      throw new Error(errMsg);
+    }
+
+    const data = await res.json();
+    const rawList = Array.isArray(data.ideas) ? data.ideas : data.ideas ? [data.ideas] : [];
+    if (!data.success || rawList.length === 0) {
+      throw new Error(
+        data?.message || 'Server AI tidak mengembalikan ide konten. Silakan coba lagi.'
+      );
+    }
+
+    if (data.success && rawList.length > 0) {
         const candidateIdeas: ContentIdea[] = rawList.map((raw: any, idx: number): ContentIdea => ({
           id: `idea_ai_${Date.now()}_${idx + 1}_${Math.random().toString(36).substring(2, 6)}`,
           title: raw.title || `${category.name} #${idx + 1}`,
@@ -203,10 +216,18 @@ export async function generateContentIdeas(
         void saveIdeasToSupabase(diverseAccepted, config.projectId);
 
         return diverseAccepted;
-      }
     }
   } catch (err) {
-    console.info('Backend AI proxy offline or unconfigured, utilizing Diverse Algorithmic Engine.', err);
+    // Preserve offline fallback only in headless Node/test environments (no window)
+    if (typeof window === 'undefined') {
+      console.info('Node/test environment detected, utilizing Diverse Algorithmic Engine.', err);
+    } else if (err instanceof Error && err.message && !/failed to fetch|networkerror|load failed/i.test(err.message)) {
+      throw err;
+    } else {
+      throw new Error(
+        'Gagal terhubung ke server AI (/api/generate). Periksa koneksi internet Anda atau coba beberapa saat lagi.'
+      );
+    }
   }
 
   // 4. Diverse Algorithmic Fallback (Dynamic combinatorial generation)
