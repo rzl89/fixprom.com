@@ -9,7 +9,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -49,6 +49,64 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const action = req.query.action || req.body?.action;
+
+  // ── SERVER-TO-SERVER VERIFICATION: action=verify_server / verify ─────────
+  if (action === 'verify_server' || action === 'verify') {
+    const serverSecret = process.env.MCP_VERIFY_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+    const givenSecret = String(req.headers['x-server-secret'] || '');
+    if (!serverSecret || serverSecret.length < 16) {
+      return res.status(503).json({ error: 'not_configured', message: 'MCP_VERIFY_SECRET is not configured.' });
+    }
+    const a = Buffer.from(givenSecret);
+    const b = Buffer.from(serverSecret);
+    const isSecretOk = a.length === b.length && timingSafeEqual(a, b);
+    if (!isSecretOk) {
+      return res.status(401).json({ error: 'unauthorized', message: 'Invalid server secret.' });
+    }
+
+    const { key, key_id: keyId } = req.body || req.query || {};
+    const KEY_RE = /^fxp_[0-9a-f]{64}$/;
+    const KEY_ID_RE = /^[0-9a-zA-Z-]{8,64}$/;
+
+    let query = adminSupabase.from('api_keys').select('id, user_id, key_prefix, is_active').eq('is_active', true);
+
+    if (typeof key === 'string') {
+      if (!KEY_RE.test(key)) return res.status(200).json({ valid: false });
+      query = query.eq('key_hash', hashKey(key));
+    } else if (typeof keyId === 'string') {
+      if (!KEY_ID_RE.test(keyId)) return res.status(200).json({ valid: false });
+      query = query.eq('id', keyId);
+    } else {
+      return res.status(400).json({ error: 'bad_request', message: 'Missing key or key_id.' });
+    }
+
+    const { data: row, error } = await query.maybeSingle();
+    if (error) return res.status(502).json({ error: 'db_error', message: error.message });
+    if (!row) return res.status(200).json({ valid: false });
+
+    const { data: profile } = await adminSupabase
+      .from('profiles')
+      .select('plan_tier, subscription_expires_at, credits_balance')
+      .eq('id', row.user_id)
+      .maybeSingle();
+
+    const planActive = profile?.plan_tier === 'pro' &&
+      (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+
+    if (typeof key === 'string') {
+      adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', row.id).then(() => {}, () => {});
+    }
+
+    return res.status(200).json({
+      valid: true,
+      user_id: row.user_id,
+      key_id: String(row.id),
+      key_prefix: row.key_prefix || null,
+      plan_tier: profile?.plan_tier || 'free',
+      plan_active: planActive,
+      has_credits: (profile?.credits_balance || 0) > 0,
+    });
+  }
 
   // Verifikasi session JWT
   const authHeader = req.headers.authorization;

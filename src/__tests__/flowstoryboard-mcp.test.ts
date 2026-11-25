@@ -1,0 +1,215 @@
+// @ts-nocheck
+import { describe, it, expect } from 'vitest';
+import { buildTimeline } from '../lib/flowstoryboard/timing.mjs';
+import { composeNegativePrompts, spec } from '../lib/flowstoryboard/spec.mjs';
+import { validateStoryboard } from '../lib/flowstoryboard/validate.mjs';
+import { pkceS256, signJwt, verifyJwt, safeEqual } from '../lib/flowstoryboard/crypto.mjs';
+
+describe('FlowStoryboard MCP Engine & Helpers', () => {
+  describe('1. Timing Engine (timing.mjs)', () => {
+    it('builds standard 10-second timeline with 9 panels', () => {
+      const tl = buildTimeline();
+      expect(tl.ok).toBe(true);
+      expect(tl.total_seconds).toBe(10);
+      expect(tl.slots.length).toBe(9);
+      expect(tl.is_standard).toBe(true);
+      expect(tl.slots[0]).toBe('0.0s-1.1s');
+      expect(tl.slots[8]).toBe('8.8s-10.0s');
+      expect(tl.voiceover_windows).toEqual(['1.1s-3.3s', '6.6s-8.8s']);
+    });
+
+    it('builds custom 15-second timeline with weighted slots', () => {
+      const customSlots = [1.5, 1.5, 1.8, 1.8, 1.8, 1.8, 1.8, 1.5, 1.5];
+      const tl = buildTimeline(customSlots);
+      expect(tl.ok).toBe(true);
+      expect(tl.total_seconds).toBe(15);
+      expect(tl.is_standard).toBe(false);
+      expect(tl.slots[0]).toBe('0.0s-1.5s');
+      expect(tl.slots[8]).toBe('13.5s-15.0s');
+    });
+
+    it('builds custom 30-second timeline', () => {
+      const slots = [3.0, 3.0, 3.5, 3.5, 4.0, 4.0, 3.5, 2.5, 3.0];
+      const tl = buildTimeline(slots);
+      expect(tl.ok).toBe(true);
+      expect(tl.total_seconds).toBe(30);
+    });
+
+    it('rejects invalid panel counts or negative durations', () => {
+      expect(buildTimeline([1, 2, 3]).ok).toBe(false);
+      expect(buildTimeline([1, 1, 1, 1, 1, 1, 1, 1, -1]).ok).toBe(false);
+    });
+  });
+
+  describe('2. Negative Prompts Composer & Spec (spec.mjs)', () => {
+    it('contains all 10 official cinematic styles', () => {
+      expect(Object.keys(spec.styles).length).toBe(10);
+      expect(spec.styles['01'].label).toBe('Ultra photorealistic cinematic');
+      expect(spec.styles['07'].label).toBe('Glossy 3D product commercial');
+      expect(spec.styles['10'].label).toBe('Documentary realism');
+    });
+
+    it('composes negative prompts with language specific exclusions', () => {
+      const negID = composeNegativePrompts({ styleCode: '07', voiceoverLanguage: 'ID', userDialogueSupplied: false });
+      expect(negID.image_negative_prompt).toContain('no cartoon look');
+      expect(negID.video_negative_prompt).toContain('no English voiceover');
+
+      const negEN = composeNegativePrompts({ styleCode: '07', voiceoverLanguage: 'EN', userDialogueSupplied: false });
+      expect(negEN.video_negative_prompt).toContain('no Indonesian voiceover');
+    });
+
+    it('removes dialogue restrictions when cinematic dialogue is provided', () => {
+      const withDialogue = composeNegativePrompts({ styleCode: '01', voiceoverLanguage: 'ID', userDialogueSupplied: true });
+      expect(withDialogue.video_negative_prompt).not.toContain('no talking characters');
+    });
+  });
+
+  describe('3. Storyboard Validation Engine (validate.mjs)', () => {
+    const ANCHOR = 'Sleek matte-teal stainless steel tumbler, 24oz, cylindrical silhouette';
+
+    function buildValidStoryboard(styleCode = '07', lang = 'ID') {
+      const tl = buildTimeline();
+      const neg = composeNegativePrompts({ styleCode, voiceoverLanguage: lang });
+      const beats = ['Hook', 'Problem', 'Product Reveal', 'Feature A', 'Feature B', 'Benefit Demo', 'Lifestyle', 'Proof', 'CTA + Logo'];
+      const lines = lang === 'ID'
+        ? ['Rasakan kesegaran baru setiap pagi bersama kami', 'Aero siap menemani setiap langkah harimu']
+        : ['Feel the freshness of every single morning', 'Built to keep up with your whole day'];
+
+      const image_json = {
+        ...structuredClone(spec.templates.image_json),
+        style: 'Minimalist studio aesthetic with clean studio lighting and neutral backdrop',
+        aspect_ratio: '9:16',
+        global_consistency: {
+          anchor_description: ANCHOR,
+          color_palette: 'teal, white, silver',
+          lighting: 'soft diffused',
+          environment: 'clean studio',
+        },
+        on_screen_text: {
+          placements: [{ panel: 1, text: 'Segar Setiap Pagi', style: 'clean sans-serif' }],
+        },
+        ingredients_references: [{ id: 'REF_PRODUCT_01', description: 'Tumbler photo', used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8, 9] }],
+        panels: beats.map((b, i) => ({
+          panel: i + 1,
+          beat: b,
+          shot_type: 'Close-up',
+          camera: '50mm',
+          description: `${ANCHOR}. Panel ${i + 1}: ${b}.`,
+        })),
+        negative_prompt: neg.image_negative_prompt,
+      };
+
+      const video_json = {
+        ...structuredClone(spec.templates.video_json),
+        style: image_json.style,
+        aspect_ratio: image_json.aspect_ratio,
+        consistency_lock: ANCHOR,
+        duration_seconds: 10,
+        ingredients_references: ['REF_PRODUCT_01'],
+        on_screen_text: {
+          placements: [{ appears_at: tl.slots[0], text: 'Segar Setiap Pagi', animation: 'fade' }],
+        },
+        timeline: tl.slots.map((s, i) => ({
+          frame_ref: `panel ${i + 1}`,
+          time: s,
+          action: `${ANCHOR} shown with smooth cinematic motion for beat ${i + 1}.`,
+          camera_move: 'slow push-in',
+          motion_intensity: 'medium',
+          transition_to_next: i === 8 ? 'end' : 'morph',
+          audio: 'SFX: gentle click',
+        })),
+        audio_design: {
+          ...structuredClone(spec.templates.video_json.audio_design),
+          music_mood: 'modern and clean',
+          sfx_layers: 'soft ambient',
+          voiceover: {
+            ...structuredClone(spec.templates.video_json.audio_design.voiceover),
+            language: spec.voiceoverLanguageStrings[lang],
+            lines: [
+              { time: tl.voiceover_windows[0], line: lines[0] },
+              { time: tl.voiceover_windows[1], line: lines[1] },
+            ],
+          },
+        },
+        negative_prompt: neg.video_negative_prompt,
+      };
+
+      return { image_json, video_json };
+    }
+
+    it('passes validation for valid 9-panel ID and EN storyboards', () => {
+      const idSb = buildValidStoryboard('07', 'ID');
+      const resID = validateStoryboard({
+        image_json: idSb.image_json,
+        video_json: idSb.video_json,
+        style_code: '07',
+        voiceover_language: 'ID',
+      });
+      expect(resID.valid).toBe(true);
+
+      const enSb = buildValidStoryboard('07', 'EN');
+      const resEN = validateStoryboard({
+        image_json: enSb.image_json,
+        video_json: enSb.video_json,
+        style_code: '07',
+        voiceover_language: 'EN',
+      });
+      expect(resEN.valid).toBe(true);
+    });
+
+    it('detects mismatched duration and missing panels', () => {
+      const sb = buildValidStoryboard('07', 'ID');
+      sb.video_json.duration_seconds = 15; // Mismatch with 10s timeline
+      const res = validateStoryboard({
+        image_json: sb.image_json,
+        video_json: sb.video_json,
+        style_code: '07',
+        voiceover_language: 'ID',
+      });
+      expect(res.valid).toBe(false);
+      expect(res.checks.some(c => c.id === 'video.duration' && c.status === 'fail')).toBe(true);
+    });
+  });
+
+  describe('4. Cryptographic Security Engine (crypto.mjs)', () => {
+    it('computes and verifies PKCE S256 challenges', () => {
+      const verifier = 'E9Melhoa2OwvFrGMTJguCH5rtG6j344-93_375T5_ad8';
+      const challenge = pkceS256(verifier);
+      expect(challenge).toBeTruthy();
+      expect(typeof challenge).toBe('string');
+      expect(pkceS256(verifier)).toBe(challenge);
+    });
+
+    it('signs and verifies JWT tokens with HS256', () => {
+      const secret = 'super_secret_test_key_32_characters_long!';
+      const nowSec = Math.floor(Date.now() / 1000);
+      const payload = { sub: 'user_123', aud: 'https://api.fixprom.com/mcp', exp: nowSec + 60 };
+
+      const token = signJwt(payload, secret, 'access');
+      expect(token).toBeTruthy();
+
+      const decoded = verifyJwt(token, secret, 'access');
+      expect(decoded.sub).toBe('user_123');
+      expect(decoded.aud).toBe('https://api.fixprom.com/mcp');
+    });
+
+    it('rejects expired or tampered JWTs', () => {
+      const secret = 'super_secret_test_key_32_characters_long!';
+      const nowSec = Math.floor(Date.now() / 1000);
+      const expiredPayload = { sub: 'user_abc', exp: nowSec - 10 };
+      const expiredToken = signJwt(expiredPayload, secret, 'access');
+      expect(() => verifyJwt(expiredToken, secret, 'access')).toThrow(/token_expired/);
+
+      const validPayload = { sub: 'user_xyz', exp: nowSec + 60 };
+      const validToken = signJwt(validPayload, secret, 'access');
+      const tampered = validToken.slice(0, -4) + 'abcd';
+      expect(() => verifyJwt(tampered, secret, 'access')).toThrow(/token_signature/);
+    });
+
+    it('performs timing-safe string comparison', () => {
+      expect(safeEqual('secret_token_12345', 'secret_token_12345')).toBe(true);
+      expect(safeEqual('secret_token_12345', 'secret_token_12346')).toBe(false);
+      expect(safeEqual('short', 'longer_string')).toBe(false);
+    });
+  });
+});

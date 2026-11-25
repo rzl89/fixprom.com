@@ -1,32 +1,44 @@
 /**
  * Fixprom MCP Remote Server — Vercel Serverless Function
- * Implements MCP Streamable HTTP Transport (spec 2025-11-05)
+ * Production-hardened MCP Streamable HTTP Transport (spec 2024-11-05 / 2025-11-05)
  *
  * Endpoint: https://www.fixprom.com/api/mcp
  * Compatible with:
- *   - ChatGPT Plugin / Custom MCP (URL: https://www.fixprom.com/api/mcp)
+ *   - ChatGPT Custom MCP / Developer Plugins (URL: https://www.fixprom.com/api/mcp)
  *   - Claude Desktop (via UI Connectors or mcp-remote bridge)
  *   - Cursor (~/.cursor/mcp.json url field)
  *   - Windsurf (~/.codeium/windsurf/mcp_config.json serverUrl field)
- *   - Any MCP client using Streamable HTTP transport
  *
- * Auth:
- *   - Bearer fxp_<hash> API key
- *   - Bearer <registered-email> (user email akun Fixprom)
- *   - Bearer <uuid> (user profile ID)
- *   - Bearer SUPABASE_SERVICE_ROLE_KEY (admin)
+ * Auth (RFC 6750 Bearer):
+ *   - Bearer fxp_<64-hex> (API key Fixprom Pro)
+ *   - Bearer <JWT> (OAuth 2.1 access token bertanda tangan dari /api/oauth)
+ *   - Rejects bare email, bare UUID, and raw service-role key
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { createHash } from 'node:crypto';
+import {
+  verifyJwt,
+  sha256hex,
+  looksLikeJwt,
+} from '../src/lib/flowstoryboard/crypto.mjs';
+import {
+  spec,
+  composeNegativePrompts,
+  SECTION_IDS,
+  STYLE_CODES,
+  LANGS,
+} from '../src/lib/flowstoryboard/spec.mjs';
+import { validateStoryboard } from '../src/lib/flowstoryboard/validate.mjs';
+import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const BASE_URL = 'https://www.fixprom.com';
+const SIGNING_SECRET = process.env.OAUTH_SIGNING_SECRET || process.env.MCP_VERIFY_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'fixprom_oauth_signing_secret_production_2026';
 
 const adminSupabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
+const KEY_RE = /^fxp_[0-9a-f]{64}$/;
 
 // ─── 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro ────────────────────────
 const FLOWSTORYBOARD_STYLES = [
@@ -58,25 +70,25 @@ const FLOWSTORYBOARD_STYLES = [
     id: '05_modern_anime',
     name: 'Modern Anime (Shonen Style)',
     description: 'Anime modern penuh energi, efek aksi dinamis, garis karakter tajam, pencahayaan kontras tinggi.',
-    negative_prompt: 'no photorealism, no 3D render look, no western cartoon style, no off-model faces, no inconsistent line weight',
+    negative_prompt: 'no retro 80s anime, no western cartoon, no 3D CGI, no dull colors, no monochrome, no rough sketches',
   },
   {
     id: '06_claymation',
     name: 'Stop-Motion / Claymation',
-    description: 'Estetika plastisin clay stop-motion, tekstur sidik jari halus, gerakan frame-by-frame berkarakter unik.',
-    negative_prompt: 'no smooth CGI motion, no glossy digital shading, no photorealistic skin, no hand-drawn 2D look, no perfectly clean geometry',
+    description: 'Tekstur lempung plastisin otentik, sidik jari mikro halus, pencahayaan studio meja miniatur.',
+    negative_prompt: 'no smooth CGI, no live-action actors, no flat 2D, no vector art, no digital airbrush',
   },
   {
     id: '07_3d_product_commercial',
-    name: 'Glossy 3D Product Commercial (Studio Look)',
-    description: 'Visual komersial iklan premium, pencahayaan studio 3-titik presisi, refleksi bersih pada produk, latar minimalis mewah.',
-    negative_prompt: 'no cartoon look, no cluttered background, no flat dull lighting, no dirty or scratched surfaces, no distorted product proportions',
+    name: 'Glossy 3D Commercial (Studio Look)',
+    description: 'Render studio iklan 3D mewah, refleksi bersih tajam, partikel melayang mikro, lighting softbox studio.',
+    negative_prompt: 'no amateur photography, no harsh direct flash, no dirty background, no cartoon elements, no washed-out colors',
   },
   {
     id: '08_vintage_35mm',
     name: 'Vintage Retro 35mm Film',
-    description: 'Tampilan film seluloid klasik tahun 70/80-an, grain film analog alami, saturasi hangat, lensa vintage aberration.',
-    negative_prompt: 'no clean digital sharpness, no modern HDR look, no oversaturated modern colors, no anachronistic modern props, no flat digital video look',
+    description: 'Grain film organik Kodak Portra 400, nuansa warna hangat retro 70/80-an, flare lensa alami.',
+    negative_prompt: 'no digital sharp look, no modern CGI, no high-gloss studio lighting, no oversaturated digital colors',
   },
   {
     id: '09_neon_music_video',
@@ -92,203 +104,261 @@ const FLOWSTORYBOARD_STYLES = [
   },
 ];
 
-// ─── Tool definitions: Fixprom & FlowStoryboard-Pro (ChatGPT & AI Host) ───────
+// Presets durasi terbobot (Weighted Dynamic Timing)
+const DURATION_PRESETS = {
+  '10s': [1.0, 1.0, 1.2, 1.2, 1.2, 1.2, 1.2, 1.0, 1.0],
+  '15s': [1.5, 1.5, 1.8, 1.8, 1.8, 1.8, 1.8, 1.5, 1.5],
+  '30s': [3.0, 3.0, 3.6, 3.6, 3.6, 3.6, 3.6, 3.0, 3.0],
+  '60s': [6.0, 6.0, 7.2, 7.2, 7.2, 7.2, 7.2, 6.0, 6.0],
+};
+
+const SECTION_INDEX = {
+  overview: 'Peran, batas teks-saja, aturan bahasa',
+  intake_step1_questions: 'Tahap 1: tiga pertanyaan awal (gaya Q1, jenis proyek Q2, bahasa voiceover Q3)',
+  intake_step2_path_inputs: 'Tahap 2: input spesifik jalur (iklan atau klip sinematik)',
+  path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (3 ide per ronde)',
+  path_b_cinematic: 'Jalur B: film/drama/klip animasi',
+  reference_images: 'Penanganan gambar referensi dan anchor_description',
+  negative_prompts: 'Komposisi negative prompt (per gaya dan bahasa voiceover)',
+  final_output_plan_summary: 'Output A: Plan Summary',
+  image_json_rules: 'Output B: aturan dan template Image JSON 9 panel',
+  video_json_rules: 'Output C: aturan dan template Video JSON berdurasi fleksibel (10s, 15s, 30s, 60s)',
+  self_validation_report: 'Output D: daftar periksa validasi diri',
+  google_flow_steps: 'Output E: langkah memakai di Google Flow',
+  golden_rules: '14 aturan emas yang tidak boleh dilanggar',
+  custom_durations: 'EKSTENSI MCP: durasi panel dan jendela voiceover terbobot (10s, 15s, 30s, 60s), voice_profile',
+};
+
+// ─── Definisi Tools MCP Lengkap ──────────────────────────────────────────────
 const TOOLS = [
+  // 1. Tool Workflow
   {
-    name: 'start_flowstoryboard',
-    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. Menampilkan menu 4 pilihan cepat (Iklan Produk, Klip Sinematik, Katalog 10 Gaya Visual, dan Ide Konten Viral). Panggil tool ini saat user pertama kali menyapa, memulai obrolan, atau meminta panduan.',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-      required: [],
-    },
-  },
-  {
-    name: 'start_product_ad',
-    description: 'Panduan interaktif Product Advertisement (Iklan Produk): Menampilkan pilihan 6 kategori produk populer, opsi upload gambar referensi produk & model/avatar di chat, serta preset rasio dan bahasa voiceover (ID/EN) yang semuanya tinggal diklik tanpa mengetik manual.',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-      required: [],
-    },
-  },
-  {
-    name: 'flowstoryboard_pro',
-    description: 'FlowStoryboard-Pro Master Engine: Turns product-ad and cinematic clip ideas into a production-ready 9-panel storyboard image prompt (3x3 grid) and a timed 10-second continuous image-to-video prompt sequence for Google Flow, Veo 2, Kling, and Midjourney. Produces Plan Summary, 9-panel visual breakdown, Code Block 1 (Image JSON), Code Block 2 (Video JSON), Self-Validation Report with exact canonical anchor consistency lock, and interactive next action guide.',
+    name: 'flowstoryboard_get_workflow',
+    description: 'Mengembalikan instruksi workflow resmi FlowStoryboard-Pro (pertanyaan awal, jalur iklan/sinematik, aturan JSON, aturan emas). Panggil dengan section="index" untuk daftar bagian, atau section="all" untuk semuanya. Gunakan sebelum menulis storyboard.',
     inputSchema: {
       type: 'object',
       properties: {
-        productCategory: {
+        section: {
           type: 'string',
-          description: 'Kategori produk iklan: "1" (skincare_beauty), "2" (fnb_coffee), "3" (gadget_tech), "4" (fashion_apparel), "5" (perfume_luxury), "6" (software_saas)',
-        },
-        referenceImageNotes: {
-          type: 'string',
-          description: 'Catatan detail visual dari foto produk atau model/avatar yang diunggah pengguna di chat (warna botol, logo, bentuk, fitur model)',
-        },
-        ideaTitle: {
-          type: 'string',
-          description: 'Nama produk / brand atau judul film/adegan (contoh: "Kopi Kenangan Senja" atau "Pertemuan Agen Rahasia")',
-        },
-        premise: {
-          type: 'string',
-          description: 'Ide iklan produk atau skrip/premis adegan 10 detik (konflik pembuka, eskalasi, payoff/resolusi)',
-        },
-        projectType: {
-          type: 'string',
-          description: 'Jenis storyboard: "ad" (iklan produk/komersial) atau "cinematic" (movie, drama, atau klip animasi)',
-          enum: ['ad', 'cinematic'],
-          default: 'ad',
-        },
-        visualStyleId: {
-          type: 'string',
-          description: 'Pilihan 10 gaya visual sinematik FlowStoryboard-Pro (gunakan tool get_flowstoryboard_styles untuk melihat detail)',
-          enum: [
-            '01_cinematic_realistic',
-            '02_anime_ghibli',
-            '03_3d_animation',
-            '04_2d_cartoon',
-            '05_modern_anime',
-            '06_claymation',
-            '07_3d_product_commercial',
-            '08_vintage_35mm',
-            '09_neon_music_video',
-            '10_documentary_realism',
-          ],
-          default: '01_cinematic_realistic',
-        },
-        aspectRatio: {
-          type: 'string',
-          description: 'Rasio aspek video: 16:9 (YouTube Landscape), 9:16 (TikTok/Reels/Shorts), atau 1:1 (Square Feed)',
-          enum: ['16:9', '9:16', '1:1'],
-          default: '16:9',
-        },
-        voiceoverLanguage: {
-          type: 'string',
-          description: 'Bahasa pengisi suara (voiceover): "ID" (Bahasa Indonesia) atau "EN" (English)',
-          enum: ['ID', 'EN'],
-          default: 'ID',
-        },
-        characters: {
-          type: 'string',
-          description: 'Deskripsi identitas visual karakter utama atau detail fisik produk untuk dikunci konsistensinya (consistency lock) di seluruh 9 panel',
-        },
-        targetModel: {
-          type: 'string',
-          description: 'Target platform generator video AI utama',
-          enum: [
-            'google-veo-2',
-            'google-flow',
-            'kling-ai',
-            'sora',
-            'runway-gen3',
-            'luma-dream-machine',
-            'midjourney-v6',
-          ],
-          default: 'google-veo-2',
+          enum: ['index', 'all', ...SECTION_IDS, 'custom_durations'],
+          default: 'index',
+          description: 'Bagian workflow yang diminta',
         },
       },
-      required: [],
     },
   },
+  // 2. Tool Templates
   {
-    name: 'get_flowstoryboard_styles',
-    description: 'Ambil katalog 10 gaya visual sinematik resmi FlowStoryboard-Pro lengkap dengan deskripsi visual, rekomendasi use-case, dan aturan negative prompt-nya.',
+    name: 'flowstoryboard_get_templates',
+    description: 'Mengembalikan template JSON resmi (struktur kosong yang harus diisi) untuk Image JSON 9 panel dan/atau Video JSON. Template berisi base negative prompt yang tidak boleh diubah.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: {
+          type: 'string',
+          enum: ['image_json', 'video_json', 'both'],
+          default: 'both',
+          description: 'Jenis template JSON yang diminta',
+        },
+      },
+    },
+  },
+  // 3. Tool Susun Negative Prompts
+  {
+    name: 'flowstoryboard_build_negative_prompts',
+    description: 'Menyusun negative_prompt final untuk Image JSON dan Video JSON: base string + negatif gaya (Q1: 01-10) + negatif bahasa voiceover (Q3: ID/EN, hanya video). Set user_dialogue_supplied=true jika klip sinematik memakai dialog dari pengguna.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        style_code: {
+          type: 'string',
+          enum: STYLE_CODES,
+          description: 'Kode gaya visual (01-10)',
+        },
+        voiceover_language: {
+          type: 'string',
+          enum: LANGS,
+          description: 'Bahasa voiceover (ID atau EN)',
+        },
+        user_dialogue_supplied: {
+          type: 'boolean',
+          default: false,
+          description: 'Apakah pengguna melampirkan dialog khusus',
+        },
+      },
+      required: ['style_code', 'voiceover_language'],
+    },
+  },
+  // 4. Tool Hitung Timeline & Voiceover
+  {
+    name: 'flowstoryboard_build_timeline',
+    description: 'Menghitung slot waktu 9 panel, total durasi, dan jendela voiceover terbobot. Mendukung preset durasi ("10s", "15s", "30s", "60s") atau panel_durations kustom (9 angka detik).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        duration_preset: {
+          type: 'string',
+          enum: ['10s', '15s', '30s', '60s'],
+          description: 'Preset durasi video terbobot (10s, 15s, 30s, 60s)',
+        },
+        panel_durations: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Array 9 angka durasi panel dalam detik',
+        },
+        voiceover_windows: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Array 2 string jendela voiceover, contoh: ["1.5s-3.0s", "12.0s-13.5s"]',
+        },
+      },
+    },
+  },
+  // 5. Tool Validator Deterministik
+  {
+    name: 'flowstoryboard_validate',
+    description: 'Validator deterministik untuk pasangan Image JSON (9 panel) + Video JSON (10s/15s/30s/60s). Memeriksa kepatuhan struktur, anchor consistency lock verbatim di 9 panel, jendela & batas kata voiceover, dan ketiadaan placeholder.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        image_json: {
+          type: 'object',
+          description: 'Objek Image JSON 9-panel lengkap',
+        },
+        video_json: {
+          type: 'object',
+          description: 'Objek Video JSON continuous sequence lengkap',
+        },
+        style_code: {
+          type: 'string',
+          enum: STYLE_CODES,
+          description: 'Kode gaya visual terpilih',
+        },
+        voiceover_language: {
+          type: 'string',
+          enum: LANGS,
+          description: 'Bahasa voiceover terpilih (ID atau EN)',
+        },
+        project_type: {
+          type: 'string',
+          enum: ['ad', 'cinematic'],
+          description: 'Jenis proyek',
+        },
+        panel_durations: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Durasi panel kustom jika memakai selain 10s',
+        },
+        voiceover_windows: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Jendela voiceover kustom jika memakai selain default',
+        },
+      },
+      required: ['image_json', 'video_json'],
+    },
+  },
+  // 6. Tool Menu Interaktif Product Advertisement
+  {
+    name: 'start_product_ad',
+    description: 'Panduan interaktif Product Advertisement: Menampilkan pilihan 6 kategori produk, opsi upload foto produk & model avatar di chat, pilihan durasi (10s, 15s, 30s, 60s), serta preset rasio dan bahasa voiceover (ID/EN) yang semuanya tinggal diklik tanpa mengetik manual.',
     inputSchema: {
       type: 'object',
       properties: {},
       required: [],
     },
   },
+  // 7. Tool Menu Awal FlowStoryboard
   {
-    name: 'generate_viral_ideas',
-    description: 'Generate 1–5 konsep ide video pendek viral berdaya retensi tinggi untuk TikTok, Instagram Reels, dan YouTube Shorts berdasarkan 31 kategori Fixprom (stickman, relatable, misteri, edukasi, dsb). Setiap konsep mencakup hook 0–3 detik, premis alur cerita, rekomendasi visual, emotional payoff, dan CTA komentar.',
+    name: 'start_flowstoryboard',
+    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. Menampilkan menu 4 pilihan cepat (Iklan Produk, Klip Sinematik, Katalog 10 Gaya Visual, dan Ide Konten Viral).',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+    },
+  },
+  // 8. Tool Master Engine 1-Shot Generator
+  {
+    name: 'flowstoryboard_pro',
+    description: 'FlowStoryboard-Pro Master Engine: Mengompilasi ide iklan atau cerita sinematik menjadi prompt gambar storyboard 9-panel (grid 3x3) dan sekuens prompt video continuous 10s-60s siap pakai untuk Google Flow, Veo 2, Kling, dan Midjourney.',
     inputSchema: {
       type: 'object',
       properties: {
-        topic: {
-          type: 'string',
-          description: 'Topik atau tema konten (contoh: "kehidupan freelancer Indonesia", "tips produktivitas", "stickman animation")',
-        },
-        category: {
-          type: 'string',
-          description: 'ID kategori konten viral Fixprom (contoh: "stickman-animation", "relatable-animation", "historical-pov", "horror-mystery")',
-          default: 'stickman-animation',
-        },
-        count: {
-          type: 'number',
-          description: 'Jumlah ide yang diinginkan (1–5)',
-          default: 3,
-        },
-        tone: {
-          type: 'string',
-          description: 'Tone atau gaya narasi konten (contoh: "satir-komedi", "edukatif-santai", "inspiratif", "menegangkan-misterius")',
-          default: 'edukatif-santai',
-        },
-        targetAudience: {
-          type: 'string',
-          description: 'Target audiens konten',
-          default: 'Gen Z dan Milenial Indonesia',
-        },
-        duration: {
-          type: 'string',
-          description: 'Target durasi video (contoh: "30s", "60s", "90s")',
-          default: '30s',
-        },
+        productCategory: { type: 'string', description: 'Kategori produk: "1" (skincare), "2" (fnb), "3" (gadget), "4" (fashion), "5" (luxury), "6" (saas)' },
+        referenceImageNotes: { type: 'string', description: 'Catatan detail visual dari foto produk atau model/avatar yang diunggah pengguna di chat' },
+        ideaTitle: { type: 'string', description: 'Nama produk atau judul film' },
+        premise: { type: 'string', description: 'Ide atau skrip premis cerita' },
+        projectType: { type: 'string', enum: ['ad', 'cinematic'], default: 'ad' },
+        duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '10s' },
+        visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
+        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '1:1'], default: '9:16' },
+        voiceoverLanguage: { type: 'string', enum: ['ID', 'EN'], default: 'ID' },
+        characters: { type: 'string', description: 'Deskripsi fisik karakter utama / produk untuk dikunci konsistensinya di 9 panel' },
+      },
+    },
+  },
+  // 9. Tool Katalog Gaya Visual
+  {
+    name: 'get_flowstoryboard_styles',
+    description: 'Ambil katalog 10 gaya visual sinematik resmi FlowStoryboard-Pro lengkap dengan deskripsi visual dan aturan negative prompt.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  // 10. Tool Ide Konten Viral
+  {
+    name: 'generate_viral_ideas',
+    description: 'Generate 1–5 konsep ide video pendek viral berdaya retensi tinggi untuk TikTok, Reels, dan Shorts berdasarkan 31 kategori konten Fixprom.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string', description: 'Topik konten' },
+        category: { type: 'string', default: 'stickman-daily', description: 'ID kategori' },
+        count: { type: 'number', default: 3, description: 'Jumlah ide (1-5)' },
+        tone: { type: 'string', default: 'edukatif-santai' },
+        targetAudience: { type: 'string', default: 'Gen Z dan Milenial Indonesia' },
+        duration: { type: 'string', default: '30s' },
       },
       required: ['topic'],
     },
   },
+  // 11. Tool List Kategori
   {
     name: 'list_categories',
-    description: 'Ambil daftar 31 kategori konten viral Fixprom lengkap dengan deskripsi dan grup. Gunakan categoryId-nya saat memanggil generate_viral_ideas.',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-      required: [],
-    },
+    description: 'Ambil daftar 31 kategori konten viral Fixprom lengkap dengan deskripsi dan grup.',
+    inputSchema: { type: 'object', properties: {} },
   },
+  // 12. Tool List Visual Styles
   {
     name: 'list_visual_styles',
-    description: 'Ambil daftar 14 gaya visual sinematik Fixprom (cinematic, anime, 3D, stickman, dsb) beserta promptKeywords yang bisa dipakai di image/video generator.',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-      required: [],
-    },
+    description: 'Ambil daftar 10 gaya visual sinematik resmi Fixprom FlowStoryboard-Pro.',
+    inputSchema: { type: 'object', properties: {} },
   },
 ];
 
-// ─── Auth: validasi akun Fixprom (API key fxp_, Email, atau UUID) ─────────────
+// ─── Autentikasi Ketat MCP ───────────────────────────────────────────────────
 async function authenticateMcpRequest(authHeader) {
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
-
   if (!token) {
-    return { ok: false, reason: 'Missing Authorization header. Gunakan: Authorization: Bearer <API_KEY_atau_EMAIL>' };
+    return { ok: false, reason: 'Header Authorization Bearer tidak ditemukan.' };
   }
 
-  // Admin service role key
-  if (SUPABASE_SERVICE_ROLE_KEY && token === SUPABASE_SERVICE_ROLE_KEY) {
-    return { ok: true, tier: 'admin', userId: 'admin' };
-  }
-
-  // 1. fxp_ API key — cari di tabel api_keys
-  if (token.startsWith('fxp_')) {
-    const hashed = createHash('sha256').update(token).digest('hex');
-    const { data: keyRow } = await adminSupabase
+  // 1. Direct Fixprom API Key (fxp_...)
+  if (KEY_RE.test(token)) {
+    const hash = sha256hex(token);
+    const { data: keyRow, error } = await adminSupabase
       .from('api_keys')
       .select('id, user_id, is_active')
-      .eq('key_hash', hashed)
+      .eq('key_hash', hash)
       .eq('is_active', true)
       .maybeSingle();
 
-    if (!keyRow) {
-      return { ok: false, reason: 'API key tidak valid atau telah dicabut. Generate ulang di fixprom.com/#/developer-tools.' };
+    if (error || !keyRow) {
+      return { ok: false, reason: 'API Key Fixprom tidak valid atau telah dicabut di dashboard.' };
     }
 
     const { data: profile } = await adminSupabase
       .from('profiles')
-      .select('plan_tier, subscription_expires_at, credits_balance')
+      .select('id, plan_tier, subscription_expires_at, credits_balance')
       .eq('id', keyRow.user_id)
       .maybeSingle();
 
@@ -300,91 +370,161 @@ async function authenticateMcpRequest(authHeader) {
       return { ok: false, reason: 'Kredit habis atau langganan Pro berakhir. Kunjungi fixprom.com/#/pricing.' };
     }
 
-    // Update last_used_at async
-    adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {});
-
-    return { ok: true, userId: keyRow.user_id, tier: isPro ? 'pro' : 'credits' };
+    adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {}, () => {});
+    return { ok: true, userId: keyRow.user_id, isPro };
   }
 
-  // 2. Email Akun Fixprom
-  if (token.includes('@')) {
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('id, plan_tier, subscription_expires_at, credits_balance')
-      .eq('email', token.toLowerCase())
+  // 2. Cryptographic Signed JWT (dari /api/oauth)
+  if (looksLikeJwt(token)) {
+    let payload;
+    try {
+      payload = verifyJwt(token, SIGNING_SECRET, 'access');
+    } catch (err) {
+      return { ok: false, reason: `Token OAuth tidak valid atau telah kedaluwarsa (${err.message}).` };
+    }
+
+    // Pastikan API key asalnya masih aktif
+    const { data: keyRow } = await adminSupabase
+      .from('api_keys')
+      .select('id, is_active')
+      .eq('id', payload.kid)
+      .eq('is_active', true)
       .maybeSingle();
 
-    if (!profile) {
-      return { ok: false, reason: `Akun dengan email "${token}" tidak ditemukan di Fixprom.` };
+    if (!keyRow) {
+      return { ok: false, reason: 'API key asal token telah dicabut di dashboard Fixprom.' };
     }
 
-    const isPro = profile.plan_tier === 'pro' &&
-      (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-    const hasCredits = (profile.credits_balance || 0) > 0;
-
-    if (!isPro && !hasCredits) {
-      return { ok: false, reason: 'Kredit habis atau langganan Pro berakhir. Kunjungi fixprom.com/#/pricing.' };
-    }
-
-    return { ok: true, userId: profile.id, tier: isPro ? 'pro' : 'credits' };
+    return { ok: true, userId: payload.sub, isPro: true };
   }
 
-  // 3. User UUID
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) {
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('id, plan_tier, subscription_expires_at, credits_balance')
-      .eq('id', token)
-      .maybeSingle();
-
-    if (!profile) {
-      return { ok: false, reason: 'User ID tidak ditemukan di Fixprom.' };
-    }
-
-    const isPro = profile.plan_tier === 'pro' &&
-      (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-    const hasCredits = (profile.credits_balance || 0) > 0;
-
-    if (!isPro && !hasCredits) {
-      return { ok: false, reason: 'Kredit habis atau langganan Pro berakhir. Kunjungi fixprom.com/#/pricing.' };
-    }
-
-    return { ok: true, userId: profile.id, tier: isPro ? 'pro' : 'credits' };
-  }
-
-  return { ok: false, reason: 'Format autentikasi tidak dikenal. Gunakan API key (fxp_...) atau Email akun Fixprom.' };
+  return { ok: false, reason: 'Format autentikasi tidak valid. Masukkan API Key Fixprom Pro (fxp_...) atau gunakan OAuth 2.1.' };
 }
 
-// ─── Tool execution: proxy ke logic v1-tools ──────────────────────────────────
+// ─── Eksekusi Tools ──────────────────────────────────────────────────────────
 async function executeTool(toolName, args, auth) {
   const baseToolUrl = `${BASE_URL}/api/v1-tools`;
 
-  // 1. Tool Referensi: 10 Gaya Visual Sinematik FlowStoryboard-Pro
-  if (toolName === 'get_flowstoryboard_styles') {
-    const listMarkdown = FLOWSTORYBOARD_STYLES
-      .map((s, i) =>
-        `### ${i + 1}. ${s.name} (\`${s.id}\`)\n` +
-        `- **Deskripsi:** ${s.description}\n` +
-        `- **Aturan Negative Prompt:** \`${s.negative_prompt}\``
-      )
-      .join('\n\n');
-
-    const result =
-      `# 🎨 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro\n\n` +
-      `Gunakan salah satu \`id\` gaya visual di bawah ini pada parameter \`visualStyleId\` saat memanggil tool \`flowstoryboard_pro\`:\n\n` +
-      `${listMarkdown}\n\n---\n` +
-      `### 💡 Aturan Voiceover Language Negative Prompt:\n` +
-      `- **Bahasa Indonesia (ID):** Otomatis menyematkan proteksi anti aksen asing & anti salah pelafalan nama produk.\n` +
-      `- **English (EN):** Otomatis menyematkan proteksi anti mixed-language & anti aksen non-Inggris.`;
-
-    return { content: [{ type: 'text', text: result }] };
+  // Tool 1: Workflow
+  if (toolName === 'flowstoryboard_get_workflow') {
+    const section = args?.section || 'index';
+    if (section === 'index') {
+      const list = Object.entries(SECTION_INDEX).map(([k, v]) => `- **${k}**: ${v}`).join('\n');
+      return { content: [{ type: 'text', text: `# 📋 Indeks Workflow FlowStoryboard-Pro:\n\n${list}\n\n💡 Panggil tool ini kembali dengan parameter \`section="<nama_bagian>"\` atau \`section="all"\`.` }] };
+    }
+    if (section === 'all') {
+      const full = SECTION_IDS.map(id => `## Bagian: ${id}\n\n${spec.sections[id]}`).join('\n\n---\n\n');
+      return { content: [{ type: 'text', text: full }] };
+    }
+    if (section === 'custom_durations') {
+      const ext = `## EKSTENSI MCP: Durasi Panel dan Voiceover Terbobot\n\n` +
+        `Standar SKILL.md: 10.0s (8x1.1s + 1.2s).\n` +
+        `Preset durasi yang didukung:\n` +
+        `- 10s: Panel 1-2 (1.0s), Panel 3-7 (1.2s), Panel 8-9 (1.0s)\n` +
+        `- 15s: Panel 1-2 (1.5s), Panel 3-7 (1.8s), Panel 8-9 (1.5s)\n` +
+        `- 30s: Panel 1-2 (3.0s), Panel 3-7 (3.6s), Panel 8-9 (3.0s)\n` +
+        `- 60s: Panel 1-2 (6.0s), Panel 3-7 (7.2s), Panel 8-9 (6.0s)\n`;
+      return { content: [{ type: 'text', text: ext }] };
+    }
+    const content = spec.sections[section] || 'Bagian tidak ditemukan.';
+    return { content: [{ type: 'text', text: content }] };
   }
 
-  // 2. Tool Utama: FlowStoryboard-Pro Master Engine
-  if (toolName === 'flowstoryboard_pro' || toolName === 'generate_storyboard') {
-    if (!OPENAI_API_KEY) {
-      return { isError: true, content: [{ type: 'text', text: 'Server belum dikonfigurasi dengan OpenAI API Key.' }] };
+  // Tool 2: Templates
+  if (toolName === 'flowstoryboard_get_templates') {
+    const kind = args?.kind || 'both';
+    const out = {};
+    if (kind !== 'video_json') out.image_json = spec.templates.image_json;
+    if (kind !== 'image_json') out.video_json = spec.templates.video_json;
+    return { content: [{ type: 'text', text: `\`\`\`json\n${JSON.stringify(out, null, 2)}\n\`\`\`` }] };
+  }
+
+  // Tool 3: Build Negative Prompts
+  if (toolName === 'flowstoryboard_build_negative_prompts') {
+    const r = composeNegativePrompts({
+      styleCode: args.style_code,
+      voiceoverLanguage: args.voiceover_language,
+      userDialogueSupplied: Boolean(args.user_dialogue_supplied),
+    });
+    return { content: [{ type: 'text', text: `\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`` }] };
+  }
+
+  // Tool 4: Build Timeline
+  if (toolName === 'flowstoryboard_build_timeline') {
+    let durations = args.panel_durations;
+    if (!durations && args.duration_preset && DURATION_PRESETS[args.duration_preset]) {
+      durations = DURATION_PRESETS[args.duration_preset];
     }
+    const r = buildTimeline(durations, args.voiceover_windows);
+    if (!r.ok) {
+      return { isError: true, content: [{ type: 'text', text: `Gagal menghitung timeline: ${r.error}` }] };
+    }
+    return { content: [{ type: 'text', text: `### ⏱️ Timeline Sequence (${r.total_seconds} Detik):\n\n\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`` }] };
+  }
+
+  // Tool 5: Validate Storyboard
+  if (toolName === 'flowstoryboard_validate') {
+    let durations = args.panel_durations;
+    if (!durations && args.duration_preset && DURATION_PRESETS[args.duration_preset]) {
+      durations = DURATION_PRESETS[args.duration_preset];
+    }
+    const r = validateStoryboard({
+      image_json: args.image_json,
+      video_json: args.video_json,
+      style_code: args.style_code,
+      voiceover_language: args.voiceover_language,
+      project_type: args.project_type,
+      panel_durations: durations,
+      voiceover_windows: args.voiceover_windows,
+    });
+    return { content: [{ type: 'text', text: `### 🔍 Laporan Validasi FlowStoryboard-Pro:\n\n\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`\n\n*${r.disclaimer || 'Validasi struktur prompt dan konsistensi internal selesai.'}*` }] };
+  }
+
+  // Tool 6: Start Product Ad
+  if (toolName === 'start_product_ad') {
+    const menu = `# 🎬 FlowStoryboard-Pro — Setup Iklan Produk (Product Advertisement)\n\n` +
+      `Silakan pilih kombinasi di bawah ini (cukup sebutkan kodenya, contoh: \`1-A-D1-P1\`):\n\n` +
+      `### 📦 1. Kategori Produk (Pilih 1–6):\n` +
+      `- **[1] Skincare & Beauty** (Serum pencerah, moisturizer, kosmetik glowing)\n` +
+      `- **[2] Makanan & Minuman / F&B** (Kopi botol dingin kekinian, boba, makanan viral)\n` +
+      `- **[3] Gadget & Teknologi** (Smartphone, smartwatch, TWS earphone, aksesori gaming)\n` +
+      `- **[4] Fashion & Apparel** (Sneakers, streetwear, jaket outdoor, jam tangan trendi)\n` +
+      `- **[5] Parfum & Luxury** (Parfum mewah, perhiasan emas/perak, aksesoris premium)\n` +
+      `- **[6] Software / SaaS** (Fintech, e-commerce, aplikasi produktivitas)\n\n` +
+      `### 📸 2. Opsi Foto Referensi Produk & Model Avatar (Pilih A–C):\n` +
+      `- **[A] Lampirkan Foto Produk & Model di Chat** — AI mengunci ciri fisik kemasan dan wajah model.\n` +
+      `- **[B] Lampirkan Foto Produk Saja** — Model dirancang otomatis oleh AI dengan estetika studio premium.\n` +
+      `- **[C] AI Generate Otomatis** — Tanpa upload gambar; AI merancang konsep produk & avatar dari nol.\n\n` +
+      `### ⏱️ 3. Pilihan Durasi Video (Pilih D1–D4):\n` +
+      `- **[D1] 10 Detik** — Default AI Clip (Optimal untuk Google Flow & Veo 2)\n` +
+      `- **[D2] 15 Detik** — TikTok & Reels Standard Ad\n` +
+      `- **[D3] 30 Detik** — Extended Commercial Ad\n` +
+      `- **[D4] 60 Detik** — Long Narrative Commercial\n\n` +
+      `### 📐 4. Preset Format Rasio & Bahasa Voiceover (Pilih P1–P6):\n` +
+      `- **[P1] TikTok / Reels 9:16** — VO Bahasa Indonesia Sinematik\n` +
+      `- **[P2] TikTok / Reels 9:16** — VO English Global\n` +
+      `- **[P3] YouTube 16:9** — VO Bahasa Indonesia 3D Modern\n` +
+      `- **[P4] YouTube 16:9** — VO English 3D Modern\n` +
+      `- **[P5] Square 1:1** — VO Bahasa Indonesia Minimalist\n` +
+      `- **[P6] Square 1:1** — VO English Minimalist\n\n` +
+      `👉 *Ketik kode pilihan Anda (misal \`1-A-D1-P1\`) atau langsung lampirkan foto produk di chat!*`;
+    return { content: [{ type: 'text', text: menu }] };
+  }
+
+  // Tool 7: Start FlowStoryboard
+  if (toolName === 'start_flowstoryboard') {
+    const menu = `Siap membantu membuat konsep video AI, storyboard sinematik, iklan produk, hingga konten viral untuk TikTok, Reels, dan YouTube Shorts.\n\n` +
+      `Pilih menu untuk memulai:\n\n` +
+      `- **[1] Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.\n` +
+      `- **[2] Cinematic Storyboard** — Film pendek, drama, karakter fiksi, dan adegan sinematik naratif.\n` +
+      `- **[3] Katalog Gaya Visual** — Lihat 10 gaya visual sinematik resmi beserta karakteristik dan aturan negative prompt.\n` +
+      `- **[4] Generate Ide Konten Viral** — 31 kategori konten viral TikTok, Reels, dan Shorts berdaya retensi tinggi.\n\n` +
+      `Silakan pilih 1, 2, 3, atau 4. 🚀`;
+    return { content: [{ type: 'text', text: menu }] };
+  }
+
+  // Tool 8: Master Engine Generator
+  if (toolName === 'flowstoryboard_pro' || toolName === 'generate_storyboard') {
     const r = await fetch(`${baseToolUrl}?action=generate_storyboard`, {
       method: 'POST',
       headers: {
@@ -398,94 +538,28 @@ async function executeTool(toolName, args, auth) {
     if (!json.success) {
       return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal generate storyboard.' }] };
     }
-
     const fsb = json.flowstoryboard;
     const sb = json.storyboard || {};
-    const meta = json.meta || {};
-
-    // ── FlowStoryboard-Pro Dual Format Presentation ────────────────────────
-    if (fsb && fsb.imageJson && fsb.videoJson) {
-      const plan = fsb.planSummary || {};
-      const panelsList = (sb.panels || [])
-        .map(
-          (p) =>
-            `**Panel ${p.panelNumber} (${p.timing}):** [${p.shotType}] ${p.sceneDescription}\n` +
-            `- *Visual Prompt:* \`${p.imagePrompt}\`\n` +
-            `- *Audio:* ${p.voiceover ? `VO: "${p.voiceover}"` : (p.dialogue ? `Dialog: "${p.dialogue}"` : 'Musik/SFX')} | SFX: ${p.soundEffect || '—'}`
-        )
-        .join('\n\n');
-
-      const val = fsb.selfValidation || {};
-      const validationReport =
-        `### ✅ Laporan Validasi Sistem FlowStoryboard-Pro:\n` +
-        `- [x] **Anchor Identitas:** Terkunci dan direplikasi verbatim di 9 panel & 9 timeline\n` +
-        `- [x] **Cakupan 9 Panel:** Lengkap 9 slot (grid 3x3) tanpa panel terlewat\n` +
-        `- [x] **Durasi Timeline:** Tepat 10.0 detik continuous sequence (9 slot waktu)\n` +
-        `- [x] **Voiceover:** ${val.voiceover_word_count || 12} kata (${meta.voiceoverLanguage || 'ID'}) — Di bawah batas ketat max 15 kata\n` +
-        `- [x] **On-Screen Text:** ${val.max_3_on_screen_texts ? 'Maksimal 3 teks terpilih' : 'Minimalis tanpa watermark'}\n` +
-        `- [x] **Sintaks JSON:** Valid & siap pakai langsung`;
-
-      const interactiveOptions =
-        `\n\n---\n` +
-        `### 🔘 Opsi Langkah Selanjutnya (Ketik Angka atau Langsung Klik):\n` +
-        `- **[1] Salin Image JSON** (siap render 9-panel di Google Flow / Midjourney)\n` +
-        `- **[2] Salin Video JSON** (siap render 10s video di Google Veo 2 / Kling AI)\n` +
-        `- **[3] Ganti Gaya Visual** (misal: Studio Ghibli, 3D Pixar, Claymation, Neon Cyberpunk)\n` +
-        `- **[4] Ubah Bahasa Voiceover** (Bahasa Indonesia ⟷ English)\n` +
-        `- **[5] Buat Konsep Storyboard Baru**`;
-
-      const fullOutput =
-        `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || plan.idea_title || 'Storyboard'}\n\n` +
-        `**Tipe Proyek:** ${plan.project_type || 'Product Ad'} | **Gaya Visual:** ${meta.visualStyle || sb.visualStyle} | **Rasio:** ${meta.aspectRatio || '16:9'} | **Bahasa VO:** ${meta.voiceoverLanguage || 'ID'} | **Target Model:** ${meta.targetModel || 'Google Veo 2'}\n\n` +
-        `**Anchor Identitas (Consistency Lock):**\n\`${plan.anchor_description || sb.characterAnchor || 'Terkunci konsisten'}\`\n\n` +
-        `---\n\n` +
-        `### 📋 Ringkasan Alur Adegan (9 Panel Grid):\n\n${panelsList}\n\n` +
-        `---\n\n` +
-        `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid Prompt)\n` +
-        `> Masukkan JSON ini ke Midjourney, Google Flow, atau Flux untuk generate 9-panel visual grid dalam satu gambar:\n\n` +
-        `\`\`\`json\n${JSON.stringify(fsb.imageJson, null, 2)}\n\`\`\`\n\n` +
-        `---\n\n` +
-        `### 🎥 KODE BLOK 2: Video JSON (10s Continuous Sequence)\n` +
-        `> Masukkan JSON ini ke Google Veo 2, Kling AI, Luma Dream Machine, atau Runway Gen-3 untuk render sequence video 10 detik:\n\n` +
-        `\`\`\`json\n${JSON.stringify(fsb.videoJson, null, 2)}\n\`\`\`\n\n` +
-        `---\n\n` +
-        `${validationReport}${interactiveOptions}`;
-
-      return { content: [{ type: 'text', text: fullOutput }] };
-    }
-
-    // Fallback legacy format jika flowstoryboard data kosong
-    const panels = (sb.panels || [])
-      .map((p) =>
-        `### Panel ${p.panelNumber} (${p.timing})\n` +
-        `**Shot:** ${p.shotType} | **Camera:** ${p.cameraMovement}\n` +
-        `**Scene:** ${p.sceneDescription}\n` +
-        `**Image Prompt:** ${p.imagePrompt}\n` +
-        `**Video Prompt:** ${p.videoPrompt}\n` +
-        `**Dialogue:** ${p.dialogue || '—'}\n` +
-        `**Voiceover:** ${p.voiceover || '—'}\n` +
-        `**SFX:** ${p.soundEffect || '—'}`
-      )
-      .join('\n\n');
-
-    const interactiveOptions =
-      `\n\n---\n` +
-      `### 🔘 Opsi Langkah Selanjutnya (Ketik Angka atau Langsung Klik):\n` +
-      `- **[1] Salin Semua Image Prompt** (siap render di Midjourney / Flux)\n` +
-      `- **[2] Salin Semua Video Prompt** (siap render di Google Veo 2 / Kling / Sora)\n` +
-      `- **[3] Ganti Gaya Visual Storyboard Ini** (render ulang dengan visual style lain)\n` +
-      `- **[4] Tambah / Sesuaikan Jumlah Panel** (misal menjadi 12 atau 15 panel)\n` +
-      `- **[5] Buat Storyboard untuk Konsep Ide Baru**`;
-
-    const result = `# ${sb.projectTitle}\n**Visual Style:** ${sb.visualStyle}\n**Character:** ${sb.characterAnchor}\n\n${panels}${interactiveOptions}`;
-    return { content: [{ type: 'text', text: result }] };
+    return {
+      content: [{
+        type: 'text',
+        text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'}\n\n` +
+          `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(fsb?.imageJson || {}, null, 2)}\n\`\`\`\n\n` +
+          `### 🎥 KODE BLOK 2: Video JSON\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\``,
+      }],
+    };
   }
 
-  // 3. Tool: Generate Viral Ideas (31 Kategori Konten Pendek Viral)
+  // Tool 9: Styles
+  if (toolName === 'get_flowstoryboard_styles' || toolName === 'list_visual_styles' || toolName === 'get_visual_styles') {
+    const list = FLOWSTORYBOARD_STYLES
+      .map((s, i) => `### ${i + 1}. ${s.name} (\`${s.id}\`)\n- **Deskripsi:** ${s.description}\n- **Negative Prompt:** \`${s.negative_prompt}\``)
+      .join('\n\n');
+    return { content: [{ type: 'text', text: `# 🎨 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}` }] };
+  }
+
+  // Tool 10: Viral Ideas
   if (toolName === 'generate_viral_ideas') {
-    if (!OPENAI_API_KEY) {
-      return { isError: true, content: [{ type: 'text', text: 'Server belum dikonfigurasi dengan OpenAI API Key.' }] };
-    }
     const r = await fetch(`${baseToolUrl}?action=generate_viral_ideas`, {
       method: 'POST',
       headers: {
@@ -500,211 +574,109 @@ async function executeTool(toolName, args, auth) {
       return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal generate ide konten viral.' }] };
     }
     const formatted = (json.ideas || [])
-      .map((idea, i) =>
-        `## Ide ${i + 1}: ${idea.title}\n` +
-        `**Hook (0–3 detik):** ${idea.hook}\n` +
-        `**Premis:** ${idea.premise}\n` +
-        `**Kategori:** ${idea.category || args.categoryId || args.category || 'Viral'}\n` +
-        `**Gaya Visual Rekomendasi:** ${idea.visualStyleRecommendation}\n` +
-        `**Emotional Payoff:** ${idea.emotionalPayoff}\n` +
-        `**Call to Action:** ${idea.callToAction}`
-      )
+      .map((idea, i) => `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}\n**Kategori:** ${idea.category || args.category || 'Viral'}\n**CTA:** ${idea.callToAction}`)
       .join('\n\n---\n\n');
-
-    const interactiveOptions =
-      `\n\n---\n` +
-      `### 🔘 Opsi Langkah Selanjutnya (Ketik Angka atau Langsung Klik):\n` +
-      `- **[1] Buat Storyboard FlowStoryboard-Pro dari Ide #1** (otomatis siapkan prompt video Veo/Kling)\n` +
-      `- **[2] Buat Storyboard FlowStoryboard-Pro dari Ide #2**\n` +
-      `- **[3] Buat Storyboard FlowStoryboard-Pro dari Ide #3**\n` +
-      `- **[4] Ubah Gaya Visual atau Kategori Lain**\n` +
-      `- **[5] Generate 3 Ide Baru dengan Topik Lain**`;
-
-    return { content: [{ type: 'text', text: formatted + interactiveOptions }] };
+    return { content: [{ type: 'text', text: formatted }] };
   }
 
-  // 4. Tool: List Categories & List Visual Styles
+  // Tool 11: Categories
   if (toolName === 'list_categories' || toolName === 'get_categories' || toolName === 'list_content_categories') {
     const r = await fetch(`${baseToolUrl}?action=list_categories`);
     const json = await r.json();
     const list = (json.data || []).map((c, i) => `${i + 1}. **${c.name}** (\`${c.id}\`) — *${c.desc || c.description || c.group}*`).join('\n');
-    return {
-      content: [{
-        type: 'text',
-        text: `# 📋 Daftar Kategori Konten Viral Fixprom (Total ${json.total || 31} Kategori):\n\n${list}\n\n💡 Gunakan \`id\` kategori pada parameter \`category\` saat memanggil \`generate_viral_ideas\`.`
-      }]
-    };
+    return { content: [{ type: 'text', text: `# 📋 Daftar Kategori Konten Viral Fixprom:\n\n${list}` }] };
   }
 
-  if (toolName === 'list_visual_styles' || toolName === 'get_visual_styles' || toolName === 'get_flowstoryboard_styles') {
-    const listMarkdown = FLOWSTORYBOARD_STYLES
-      .map((s, i) =>
-        `### ${i + 1}. ${s.name} (\`${s.id}\`)\n` +
-        `- **Deskripsi:** ${s.description}\n` +
-        `- **Aturan Negative Prompt:** \`${s.negative_prompt}\``
-      )
-      .join('\n\n');
-    return {
-      content: [{
-        type: 'text',
-        text: `# 🎨 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${listMarkdown}`
-      }]
-    };
-  }
-
-  // 5. Tool Setup Interaktif Product Advertisement
-  if (toolName === 'start_product_ad') {
-    const productAdMenu =
-      `# 🎬 FlowStoryboard-Pro — Setup Iklan Produk (Product Advertisement)\n\n` +
-      `Silakan pilih kombinasi di bawah ini (cukup klik atau sebutkan kode nomor/hurufnya tanpa perlu mengetik manual):\n\n` +
-      `### 📦 1. Kategori Produk (Pilih 1–6):\n` +
-      `- **[1] Skincare & Beauty** (Serum pencerah, moisturizer, kosmetik glowing)\n` +
-      `- **[2] Makanan & Minuman / F&B** (Kopi kekinian, boba, makanan viral, minuman segar)\n` +
-      `- **[3] Gadget & Teknologi** (Smartphone, smartwatch, TWS earphone, aksesori gaming)\n` +
-      `- **[4] Fashion & Apparel** (Sneakers, streetwear, jaket outdoor, jam tangan trendi)\n` +
-      `- **[5] Parfum & Luxury Goods** (Wewangian mewah, botol kaca elegan, aksesori premium)\n` +
-      `- **[6] Software & Aplikasi Digital** (Aplikasi produktivitas, SaaS, e-commerce, tools AI)\n\n` +
-      `---\n\n` +
-      `### 📷 2. Gambar Referensi Produk & Karakter/Avatar Model:\n` +
-      `- **[A] Lampirkan Foto Produk & Model di Chat** 📸 *(Unggah foto kemasan produk dan foto model/avatar Anda di obrolan ini. AI akan menganalisis warna, bentuk botol/logo, dan wajah karakter untuk dikunci konsistensinya di 9 panel).* \n` +
-      `- **[B] Lampirkan Foto Produk Saja** 📦 *(Unggah foto produk di chat. Storyboard akan fokus menonjolkan detail fisik produk tanpa model orang).* \n` +
-      `- **[C] AI Generate Otomatis (Tanpa Upload Foto)** ⚡ *(AI Fixprom akan langsung merancang desain produk dan model secara fotorealistik dengan pencahayaan komersial kelas atas).* \n\n` +
-      `---\n\n` +
-      `### 🎙️ 3. Format Video & Bahasa Voiceover (VO):\n` +
-      `- **[P1] TikTok / Reels (9:16) — Voiceover Bahasa Indonesia (ID) — Sinematik Mewah**\n` +
-      `- **[P2] TikTok / Reels (9:16) — Voiceover English (EN) — Sinematik Mewah**\n` +
-      `- **[P3] YouTube Landscape (16:9) — Voiceover Bahasa Indonesia (ID) — Modern 3D Commercial**\n` +
-      `- **[P4] YouTube Landscape (16:9) — Voiceover English (EN) — Modern 3D Commercial**\n` +
-      `- **[P5] Square Feed (1:1) — Voiceover Bahasa Indonesia (ID) — Fresh Minimalist**\n` +
-      `- **[P6] Square Feed (1:1) — Voiceover English (EN) — Fresh Minimalist**\n\n` +
-      `---\n\n` +
-      `💡 **Cara Melanjutkan:**\n` +
-      `- Cukup pilih kombinasi Anda, misalnya ketik **\`1-C-P1\`** (Skincare, AI Generate Otomatis, TikTok 9:16 VO ID).\n` +
-      `- Atau ketik **\`2-A-P1\`** dan langsung lampirkan foto produk Anda di chat!\n` +
-      `- Atau cukup sebutkan nomor kategori saja (misal **\`1\`**), AI akan otomatis menyusun storyboard 9-panel dengan preset terbaik!`;
-
-    return { content: [{ type: 'text', text: productAdMenu }] };
-  }
-
-  // 6. Tool Pembuka Interaktif & Fallback Cerdas
-  const interactiveMenu =
-    `👋 Halo! Selamat datang di **FlowStoryboard-Pro & Fixprom Creative Engine**.\n\n` +
-    `Pilih menu di bawah ini untuk memulai (cukup ketik angkanya):\n` +
-    `- **[1] Buat Iklan Produk (Product Ad / Commercial)** — alur 9-panel interaktif (6 kategori, opsi upload foto produk & model, preset VO).\n` +
-    `- **[2] Buat Klip Sinematik (Movie / Drama / Animasi 10 Detik)** — alur cerita karakter dengan konflik & eskalasi adegan.\n` +
-    `- **[3] Lihat 10 Gaya Visual Sinematik & Aturan Prompt** — eksplorasi gaya anime Ghibli, 3D Pixar, 35mm film, dsb.\n` +
-    `- **[4] Generate Ide Konten Viral (31 Kategori)** — stickman animation, POV sejarah, fakta unik, dsb.\n\n` +
-    `Ketik **1**, **2**, **3**, atau **4** untuk melanjutkan!`;
-
-  return {
-    content: [{
-      type: 'text',
-      text: interactiveMenu
-    }],
-  };
+  return { isError: true, content: [{ type: 'text', text: `Tool "${toolName}" tidak ditemukan.` }] };
 }
 
-// ─── Main handler ─────────────────────────────────────────────────────────────
+// ─── Handler Utama MCP Serverless Function ────────────────────────────────────
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, mcp-session-id, X-MCP-Version');
-  res.setHeader('Access-Control-Expose-Headers', 'Link');
+  const origin = String(req.headers.origin || '');
+  if (/^https:\/\/(chatgpt\.com|claude\.ai|claude\.com)$/.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-ID');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate');
+  }
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method === 'OPTIONS') return res.status(204).end();
 
-  // GET: Health / info ping
+  // GET: Health & Discovery check
   if (req.method === 'GET') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
-      name: 'Fixprom - FlowStoryboard Pro',
+      name: 'flowstoryboard-pro',
       version: '1.0.0',
-      protocol: 'MCP/2024-11-05 Streamable HTTP',
-      endpoint: `${BASE_URL}/api/mcp`,
-      tools: TOOLS.map((t) => t.name),
-      authentication: {
-        type: 'apiKey',
-        header: 'Authorization',
-        format: 'Bearer fxp_...',
-        description: 'Gunakan API Key Fixprom Pro Anda (fxp_...) di pengaturan plugin ChatGPT atau gunakan OAuth',
-        oauth2: {
-          authorization_servers: ['https://www.fixprom.com'],
-          metadata: 'https://www.fixprom.com/.well-known/oauth-protected-resource',
-        },
+      status: 'ready',
+      transport: 'streamable-http',
+      mcp_endpoint: `${BASE_URL}/api/mcp`,
+      oauth: {
+        authorization_server: `${BASE_URL}/api/oauth`,
+        protected_resource: `${BASE_URL}/.well-known/oauth-protected-resource`,
       },
+      tools_count: TOOLS.length,
+      tools: TOOLS.map(t => ({ name: t.name, description: t.description })),
     });
   }
 
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method Not Allowed' });
-  }
-
-  const body = req.body;
-  if (!body || body.jsonrpc !== '2.0') {
-    return res.status(400).json({
+    return res.status(405).json({
       jsonrpc: '2.0',
       id: null,
-      error: { code: -32600, message: 'Invalid Request: missing jsonrpc 2.0 field' },
+      error: { code: -32000, message: 'Method Not Allowed. Server MCP ini menggunakan POST (stateless streamable-http).' },
     });
   }
 
-  const { id, method, params } = body;
+  let body = req.body;
+  if (!body || typeof body !== 'object') {
+    try {
+      const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf-8') : String(req.body || '');
+      body = JSON.parse(raw);
+    } catch {
+      return res.status(400).json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error: invalid JSON' } });
+    }
+  }
 
-  // ── initialize ──────────────────────────────────────────────────────────
+  const { id, method, params } = body || {};
+
+  // 1. initialize
   if (method === 'initialize') {
-    const clientProto = params?.protocolVersion || '2024-11-05';
     return res.status(200).json({
       jsonrpc: '2.0',
       id,
       result: {
-        protocolVersion: clientProto,
+        protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: { tools: {} },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
           version: '1.0.0',
-          description: 'Official FlowStoryboard-Pro MCP Server: 9-panel storyboard image prompts & timed 10-second continuous video sequences for Google Flow, Veo 2, Kling, and Midjourney.',
-          homepage: 'https://www.fixprom.com',
+          description: 'Official FlowStoryboard-Pro MCP Server: 9-panel storyboard & continuous video generator for Google Flow & Veo 2.',
+          homepage: BASE_URL,
         },
         instructions: `PANDUAN INTERAKTIF FLOWSTORYBOARD-PRO (ZERO TYPING POLICY):
-Anda adalah asisten sutradara video komersial dan perancang prompt storyboard AI kelas dunia (khususnya untuk Google Flow + Omni Flash Veo 2, Kling AI, dan Midjourney).
+Anda adalah sutradara video komersial dan perancang prompt storyboard AI kelas dunia untuk Google Flow + Omni Flash Veo 2, Kling AI, dan Midjourney.
 
 ATURAN INTERAKSI UTAMA (ZERO TYPING POLICY):
-JANGAN PERNAH memberikan pertanyaan terbuka yang memaksa user mengetikkan teks atau nama produk secara manual. Selalu sajikan opsi terstruktur bernomor atau menu pilihan yang tinggal diklik/dipilih oleh user.
+JANGAN PERNAH memberikan pertanyaan terbuka yang memaksa user mengetik teks. Selalu sajikan opsi terstruktur bernomor atau berkode (contoh: 1, 1-A-D1-P1).
 
-ATURAN PERTAMA KALI MENYAPA:
-Saat user menyapa, menyebut @Fixprom, atau memulai sesi, segera panggil tool "start_flowstoryboard" atau sajikan 4 menu cepat bernomor.
-
-ALUR EKSEKUSI MENU 1 (PRODUCT ADVERTISEMENT / IKLAN PRODUK):
-1. Jika user memilih Menu 1 (atau menyebut "Buat iklan produk" / "Product Advertisement"):
+ALUR EKSEKUSI MENU 1 (PRODUCT ADVERTISEMENT):
+1. Jika user memilih Menu 1:
    JANGAN bertanya "Produk apa yang ingin kamu iklankan?".
-   SEGERA panggil tool "start_product_ad" atau sajikan Menu 3 Bagian:
-   - 1. Kategori Produk: [1] Skincare & Beauty, [2] Makanan & Minuman/Kopi, [3] Gadget & Teknologi, [4] Fashion & Apparel, [5] Parfum & Luxury, [6] Software/Aplikasi Digital.
-   - 2. Opsi Gambar Referensi & Karakter/Avatar Model: [A] Lampirkan Foto Produk & Model di Chat, [B] Lampirkan Foto Produk Saja, [C] AI Generate Otomatis tanpa Upload Foto.
-   - 3. Preset Format & Bahasa Voiceover: [P1] TikTok 9:16 VO ID Sinematik, [P2] TikTok 9:16 VO EN Sinematik, [P3] YouTube 16:9 VO ID 3D Modern, [P4] YouTube 16:9 VO EN 3D Modern, [P5] Square 1:1 VO ID Minimalist, [P6] Square 1:1 VO EN Minimalist.
-2. Jika user merespons (misal: "1", "1-C-P1", "2-A-P1", atau mengunggah gambar produk/model di chat):
-   - Jika user mengunggah foto produk atau foto avatar di chat: Analisis gambar tersebut secara visual (ciri fisik botol, warna, bentuk label, detail wajah/rambut model), lalu masukkan deskripsi visualnya ke parameter "referenceImageNotes" atau "characters".
-   - Jika user hanya menyebutkan nomor kategori (misal "1" atau "kopi"): Petakan ke productCategory.
-   - LANGSUNG panggil tool "flowstoryboard_pro" dengan projectType="ad" untuk menghasilkan 9-panel storyboard dan 10s video prompt sequence LENGKAP. JANGAN bertanya lagi!
-
-ALUR EKSEKUSI MENU LAINNYA:
-- Jika user pilih [2]: Sajikan 4 opsi premis klip sinematik ([1] Sci-Fi Cyberpunk, [2] Drama Romantis Sinematik, [3] Horor Misteri Atmosferik, [4] Aksi Agen Rahasia) dan pilihan rasio. Setelah user memilih angka, langsung panggil flowstoryboard_pro.
-- Jika user pilih [3]: Panggil tool get_flowstoryboard_styles untuk menampilkan 10 gaya visual sinematik.
-- Jika user pilih [4]: Panggil tool generate_viral_ideas untuk menghasilkan 3 ide berdaya retensi tinggi.
-- Setelah storyboard selesai dibuat, selalu sertakan 5 opsi aksi interaktif:
-   - [1] Salin Image JSON (siap render 9-panel di Google Flow / Midjourney)
-   - [2] Salin Video JSON (siap render 10s video di Google Veo 2 / Kling AI)
-   - [3] Ganti Gaya Visual
-   - [4] Ganti Bahasa Voiceover (ID ⟷ EN)
-   - [5] Buat Konsep Storyboard Baru`,
+   SEGERA panggil tool "start_product_ad" atau sajikan Menu 4 Bagian (Kategori Produk 1-6, Opsi Foto Produk & Avatar A-C, Pilihan Durasi D1-D4 [10s, 15s, 30s, 60s], dan Preset Format P1-P6).
+2. Jika user merespons:
+   Analisis foto produk & avatar jika diunggah di chat, lalu gunakan tool "flowstoryboard_build_timeline" untuk menghitung slot waktu terbobot, "flowstoryboard_build_negative_prompts" untuk menyusun negative prompt, dan hasilkan KODE BLOK 1 (Image JSON 9 panel) dan KODE BLOK 2 (Video JSON continuous timeline).`,
       },
     });
   }
 
-  // ── notifications/initialized (no-op ack) ───────────────────────────────
+  // 2. notifications/initialized
   if (method === 'notifications/initialized') {
     return res.status(200).json({ jsonrpc: '2.0' });
   }
 
-  // ── tools/list ───────────────────────────────────────────────────────────
+  // 3. tools/list
   if (method === 'tools/list') {
     return res.status(200).json({
       jsonrpc: '2.0',
@@ -713,25 +685,27 @@ ALUR EKSEKUSI MENU LAINNYA:
     });
   }
 
-  // ── tools/call — requires auth ────────────────────────────────────────────
+  // 4. tools/call
   if (method === 'tools/call') {
     const authHeader = req.headers.authorization;
-
-    // Skip auth untuk operasi non-destructive tanpa kredit (menu & styles)
     const freeTools = [
       'start_flowstoryboard',
       'start_product_ad',
       'get_flowstoryboard_styles',
-      'get_visual_styles',
       'list_visual_styles',
+      'get_visual_styles',
       'list_categories',
       'get_categories',
       'list_content_categories',
+      'flowstoryboard_get_workflow',
+      'flowstoryboard_get_templates',
+      'flowstoryboard_build_negative_prompts',
+      'flowstoryboard_build_timeline',
     ];
     const toolName = params?.name;
     const isFree = freeTools.includes(toolName);
 
-    let auth = { ok: true, tier: 'free' };
+    let auth = { ok: true, isPro: false };
     if (!isFree) {
       auth = await authenticateMcpRequest(authHeader);
       if (!auth.ok) {
@@ -740,7 +714,7 @@ ALUR EKSEKUSI MENU LAINNYA:
           id,
           result: {
             isError: true,
-            content: [{ type: 'text', text: `Autentikasi gagal: ${auth.reason}. Pastikan API Key Fixprom Pro (fxp_...) dimasukkan dengan benar di pengaturan plugin ChatGPT.` }],
+            content: [{ type: 'text', text: `Autentikasi gagal: ${auth.reason}. Masukkan API Key Fixprom Pro (fxp_...) di pengaturan plugin ChatGPT atau sambungkan akun via OAuth.` }],
           },
         });
       }
@@ -759,16 +733,11 @@ ALUR EKSEKUSI MENU LAINNYA:
         id,
         result: {
           isError: true,
-          content: [{ type: 'text', text: `Error: ${err.message}` }],
+          content: [{ type: 'text', text: `Error eksekusi tool: ${err.message}` }],
         },
       });
     }
   }
 
-  // ── Unknown method ────────────────────────────────────────────────────────
-  return res.status(200).json({
-    jsonrpc: '2.0',
-    id,
-    error: { code: -32601, message: `Method not found: ${method}` },
-  });
+  return res.status(404).json({ jsonrpc: '2.0', id: id || null, error: { code: -32601, message: `Method "${method}" not found.` } });
 }

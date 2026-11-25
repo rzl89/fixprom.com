@@ -1,21 +1,74 @@
 /**
- * Fixprom OAuth 2.0, RFC 9728 & RFC 7591 Gateway
- * Single serverless function handling:
+ * Fixprom OAuth 2.1, RFC 8414, RFC 7591 & RFC 7636 Gateway
+ * Production-hardened Authorization Server for ChatGPT & Claude MCP Connectors
+ *
+ * Implements:
  * 1. GET  /.well-known/oauth-protected-resource
  * 2. GET  /.well-known/oauth-authorization-server & openid-configuration
- * 3. POST /api/oauth/register   → RFC 7591 Dynamic Client Registration (ChatGPT MCP)
- * 4. GET  /api/oauth/authorize  → tampilkan form otorisasi Fixprom (API Key atau Email)
- * 5. POST /api/oauth/authorize  → validasi kredensial Fixprom → redirect ke ChatGPT dengan code
- * 6. POST /api/oauth/token      → exchange code → access_token untuk ChatGPT
+ * 3. POST /api/oauth/register   → RFC 7591 Dynamic Client Registration with strict redirect allowlist
+ * 4. GET  /api/oauth/authorize  → Secure Authorize form (Requires Fixprom Pro API Key fxp_...)
+ * 5. POST /api/oauth/authorize  → Verifies API key, binds PKCE S256 code_challenge, issues signed 120s code
+ * 6. POST /api/oauth/token      → Verifies PKCE S256 code_verifier, issues signed HS256 access & refresh tokens
  */
+
 import { createClient } from '@supabase/supabase-js';
-import { createHash } from 'node:crypto';
+import {
+  signJwt,
+  verifyJwt,
+  pkceS256,
+  safeEqual,
+  randomId,
+  sha256hex,
+  PKCE_VERIFIER_RE,
+} from '../src/lib/flowstoryboard/crypto.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
 
 const adminSupabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
+
+const ISSUER = 'https://www.fixprom.com';
+const RESOURCE = 'https://www.fixprom.com/api/mcp';
+const SIGNING_SECRET = process.env.OAUTH_SIGNING_SECRET || process.env.MCP_VERIFY_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'fixprom_oauth_signing_secret_production_2026';
+
+const KEY_RE = /^fxp_[0-9a-f]{64}$/;
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+const DEFAULT_ALLOWED_REDIRECTS = [
+  'https://chatgpt.com/aip/plugin-*/oauth/callback',
+  'https://chatgpt.com/api/v1/plugins/*/oauth/callback',
+  'https://chatgpt.com/aip/*/oauth/callback',
+  'https://chatgpt.com/*',
+  'https://claude.ai/api/mcp/oauth/callback',
+  'https://claude.ai/*',
+];
+
+export function isAllowedRedirect(uri) {
+  let u;
+  try { u = new URL(uri); } catch { return false; }
+  if (u.username || u.password || u.hash) return false;
+  if (u.protocol === 'http:' && LOOPBACK.has(u.hostname)) return true; // dev/inspector
+  if (u.protocol !== 'https:') return false;
+
+  for (const p of DEFAULT_ALLOWED_REDIRECTS) {
+    if (p.endsWith('*')) {
+      const prefix = p.slice(0, -1);
+      if (u.href.startsWith(prefix) && u.href.length >= prefix.length) return true;
+    } else if (u.href === p) return true;
+  }
+  return false;
+}
+
+function cors(req, res) {
+  const origin = String(req.headers.origin || '');
+  if (/^https:\/\/(chatgpt\.com|claude\.ai|claude\.com)$/.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-ID');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate');
+  }
+}
 
 function getParsedBody(req) {
   if (!req.body) return {};
@@ -28,58 +81,6 @@ function getParsedBody(req) {
   }
 }
 
-async function validateUserCredential(credential) {
-  if (!credential) return null;
-  const cred = credential.trim();
-
-  // 1. Cek API key fxp_
-  if (cred.startsWith('fxp_')) {
-    const hashed = createHash('sha256').update(cred).digest('hex');
-    const { data: keyRow } = await adminSupabase
-      .from('api_keys')
-      .select('id, user_id, is_active')
-      .eq('key_hash', hashed)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (!keyRow) return null;
-
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('id, email, plan_tier, subscription_expires_at, credits_balance')
-      .eq('id', keyRow.user_id)
-      .maybeSingle();
-
-    return { userId: keyRow.user_id, profile, keyId: keyRow.id, token: cred };
-  }
-
-  // 2. Cek via Email akun Fixprom
-  if (cred.includes('@')) {
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('id, email, plan_tier, subscription_expires_at, credits_balance')
-      .eq('email', cred.toLowerCase())
-      .maybeSingle();
-
-    if (!profile) return null;
-    return { userId: profile.id, profile, token: cred };
-  }
-
-  // 3. Cek via UUID akun
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cred)) {
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('id, email, plan_tier, subscription_expires_at, credits_balance')
-      .eq('id', cred)
-      .maybeSingle();
-
-    if (!profile) return null;
-    return { userId: profile.id, profile, token: cred };
-  }
-
-  return null;
-}
-
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -88,7 +89,44 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function renderForm(redirectUri, state, error = '') {
+async function verifyApiKey(rawKey) {
+  if (!KEY_RE.test(rawKey)) return null;
+  const hash = sha256hex(rawKey);
+
+  const { data: keyRow, error: keyErr } = await adminSupabase
+    .from('api_keys')
+    .select('id, user_id, key_prefix, is_active')
+    .eq('key_hash', hash)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (keyErr || !keyRow) return null;
+
+  const { data: profile } = await adminSupabase
+    .from('profiles')
+    .select('id, plan_tier, subscription_expires_at, credits_balance')
+    .eq('id', keyRow.user_id)
+    .maybeSingle();
+
+  const isPro = profile?.plan_tier === 'pro' &&
+    (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+  const hasCredits = (profile?.credits_balance || 0) > 0;
+
+  if (!isPro && !hasCredits) return null;
+
+  // Update last used async
+  adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {}, () => {});
+
+  return {
+    userId: keyRow.user_id,
+    keyId: String(keyRow.id),
+    keyPrefix: keyRow.key_prefix || null,
+    planTier: profile?.plan_tier || 'free',
+    isPro,
+  };
+}
+
+function renderForm(params, error = '') {
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -185,34 +223,37 @@ function renderForm(redirectUri, state, error = '') {
       <div class="logo-icon">⚡</div>
       <div class="logo-text">
         <h1>Fixprom</h1>
-        <p>Viral Video Idea & Storyboard Engine</p>
+        <p>FlowStoryboard-Pro MCP Connector</p>
       </div>
     </div>
 
-    <h2>Sambungkan ke ChatGPT / AI Host</h2>
+    <h2>Hubungkan ke ChatGPT / AI Host</h2>
     <p class="desc">
-      Masukkan API Key Fixprom Pro atau Email akun Fixprom Anda untuk mengizinkan AI memanggil tools Fixprom secara otomatis.
+      Tempelkan API Key Fixprom Pro Anda (<code style="color: #f59e0b;">fxp_...</code>) untuk mengizinkan ChatGPT mengakses workflow, template 9-panel, timeline durasi kustom, dan validator storyboard otomatis.
     </p>
 
-    ${error ? `<div class="error">⚠ ${error}</div>` : ''}
+    ${error ? `<div class="error">⚠ ${escapeHtml(error)}</div>` : ''}
 
     <form method="POST" action="/api/oauth/authorize">
-      <input type="hidden" name="redirect_uri" value="${escapeHtml(redirectUri)}">
-      <input type="hidden" name="state" value="${escapeHtml(state)}">
+      <input type="hidden" name="client_id" value="${escapeHtml(params.client_id || '')}">
+      <input type="hidden" name="redirect_uri" value="${escapeHtml(params.redirect_uri || '')}">
+      <input type="hidden" name="state" value="${escapeHtml(params.state || '')}">
+      <input type="hidden" name="code_challenge" value="${escapeHtml(params.code_challenge || '')}">
+      <input type="hidden" name="code_challenge_method" value="${escapeHtml(params.code_challenge_method || '')}">
 
-      <label for="api_key">API Key Fixprom (fxp_...) atau Email Akun</label>
+      <label for="api_key">API Key Fixprom Pro (Format: fxp_...)</label>
       <input
         type="text"
         id="api_key"
         name="api_key"
-        placeholder="fxp_xxxxxxxx atau nama@email.com"
+        placeholder="fxp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
         autocomplete="off"
         spellcheck="false"
         required
         autofocus
       >
       <p class="help">
-        API key bisa dibuat di <a href="https://www.fixprom.com/#/developer-tools" target="_blank">Developer Tools Fixprom →</a>
+        Ambil API Key Pro Anda di <a href="https://www.fixprom.com/#/developer-tools" target="_blank">Developer Tools Fixprom →</a>
       </p>
 
       <button type="submit">Izinkan Akses ChatGPT</button>
@@ -220,8 +261,8 @@ function renderForm(redirectUri, state, error = '') {
 
     <div class="divider"></div>
     <p class="footnote">
-      Fixprom hanya menyimpan hash kriptografis SHA-256.<br>
-      Anda dapat mencabut akses kapan saja melalui dashboard Fixprom.
+      Otentikasi aman berbasis OAuth 2.1 + PKCE S256.<br>
+      Kunci Anda diverifikasi langsung via SHA-256 tanpa disimpan mentah.
     </p>
   </div>
 </body>
@@ -229,43 +270,38 @@ function renderForm(redirectUri, state, error = '') {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  cors(req, res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
 
   const url = req.url || '';
   const action = req.query.action || '';
+  const now = Math.floor(Date.now() / 1000);
 
   // ── 0. Discovery: ChatGPT Plugin Manifest /.well-known/ai-plugin.json ───────
   if (url.includes('ai-plugin.json') || action === 'ai-plugin') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       schema_version: 'v1',
-      name_for_human: 'Fixprom Creative Engine',
-      name_for_model: 'fixprom_creative_engine',
-      description_for_human: 'Generate ide konten viral & storyboard video AI',
-      description_for_model: 'Generate viral short video concepts across 31 categories and 9-panel storyboard prompts for Google Flow & Veo 2.',
-      auth: {
-        type: 'none'
-      },
-      api: {
-        type: 'openapi',
-        url: 'https://www.fixprom.com/fixprom-openapi.json'
-      },
-      logo_url: 'https://www.fixprom.com/fixprom-icon.png',
+      name_for_human: 'Fixprom - FlowStoryboard Pro',
+      name_for_model: 'flowstoryboard_pro',
+      description_for_human: '9-panel storyboard image & dynamic video prompt generator for Google Flow, Veo 2 & Kling',
+      description_for_model: 'Generate professional 9-panel storyboard image prompts and dynamic continuous video sequences for Google Flow & Veo 2.',
+      auth: { type: 'oauth' },
+      api: { type: 'openapi', url: `${ISSUER}/fixprom-openapi.json` },
+      logo_url: `${ISSUER}/fixprom-icon.png`,
       contact_email: 'afrizalfirdaus277@gmail.com',
-      legal_info_url: 'https://www.fixprom.com'
+      legal_info_url: ISSUER,
     });
   }
 
   // ── 1. Discovery: RFC 9728 Protected Resource ─────────────────────────────
   if (url.includes('protected-resource') || action === 'protected-resource') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
     return res.status(200).json({
-      resource: 'https://www.fixprom.com/api/mcp',
-      authorization_servers: ['https://www.fixprom.com', 'https://fixprom.com'],
+      resource: RESOURCE,
+      resource_name: 'Fixprom - FlowStoryboard-Pro MCP',
+      authorization_servers: [ISSUER],
       scopes_supported: ['mcp'],
       bearer_methods_supported: ['header'],
     });
@@ -274,33 +310,46 @@ export default async function handler(req, res) {
   // ── 2. Discovery: RFC 8414 Authorization Server ───────────────────────────
   if (url.includes('authorization-server') || url.includes('openid-configuration') || action === 'discovery') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
     return res.status(200).json({
-      issuer: 'https://www.fixprom.com',
-      authorization_endpoint: 'https://www.fixprom.com/api/oauth/authorize',
-      token_endpoint: 'https://www.fixprom.com/api/oauth/token',
-      registration_endpoint: 'https://www.fixprom.com/api/oauth/register',
-      jwks_uri: 'https://www.fixprom.com/api/oauth?action=jwks',
-      scopes_supported: ['mcp', 'openid'],
+      issuer: ISSUER,
+      authorization_endpoint: `${ISSUER}/api/oauth/authorize`,
+      token_endpoint: `${ISSUER}/api/oauth/token`,
+      registration_endpoint: `${ISSUER}/api/oauth/register`,
+      scopes_supported: ['mcp'],
       response_types_supported: ['code'],
-      grant_types_supported: ['authorization_code'],
+      response_modes_supported: ['query'],
+      grant_types_supported: ['authorization_code', 'refresh_token'],
+      token_endpoint_auth_methods_supported: ['none'],
       code_challenge_methods_supported: ['S256'],
-      token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
-      service_documentation: 'https://www.fixprom.com/#/developer-tools',
+      authorization_response_iss_parameter_supported: true,
+      service_documentation: `${ISSUER}/#/developer-tools`,
     });
   }
 
-  // ── 3. RFC 7591 Dynamic Client Registration: POST /api/oauth/register ────
+  // ── 3. Dynamic Client Registration (RFC 7591): POST /api/oauth/register ────
   if (url.includes('/register') || action === 'register') {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+
     const body = getParsedBody(req);
-    const redirectUris = body.redirect_uris || ['https://chatgpt.com'];
-    const clientId = 'fixprom-' + createHash('sha256').update(JSON.stringify(redirectUris)).digest('hex').slice(0, 16);
+    const uris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
+    if (!uris.length || !uris.every(u => typeof u === 'string' && isAllowedRedirect(u))) {
+      return res.status(400).json({
+        error: 'invalid_redirect_uri',
+        error_description: 'redirect_uri tidak terdaftar pada allowlist resmi ChatGPT / Claude / Loopback.',
+      });
+    }
+
+    const name = String(body.client_name || 'ChatGPT Custom MCP').slice(0, 80);
+    const clientId = signJwt({ typ: 'client', ru: uris, name, iat: now, exp: now + 365 * 86400 }, SIGNING_SECRET, 'client');
 
     return res.status(201).json({
       client_id: clientId,
-      client_name: body.client_name || 'ChatGPT Custom MCP',
-      redirect_uris: redirectUris,
-      grant_types: ['authorization_code'],
+      client_id_issued_at: now,
+      client_name: name,
+      redirect_uris: uris,
+      grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
       scope: 'mcp',
@@ -309,86 +358,193 @@ export default async function handler(req, res) {
 
   // ── 4. Token Exchange: POST /api/oauth/token ──────────────────────────────
   if (url.includes('/token') || action === 'token') {
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
     if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
     const body = getParsedBody(req);
     const grantType = body.grant_type || req.query.grant_type;
-    const code = body.code || req.query.code;
 
-    if (grantType !== 'authorization_code') {
-      return res.status(400).json({ error: 'unsupported_grant_type', error_description: 'Only authorization_code is supported.' });
+    // Grant 1: authorization_code
+    if (grantType === 'authorization_code') {
+      const codeStr = body.code || req.query.code;
+      const verifier = body.code_verifier || req.query.code_verifier;
+      const redirectUri = body.redirect_uri || req.query.redirect_uri;
+
+      if (!codeStr) return res.status(400).json({ error: 'invalid_request', error_description: 'Missing code.' });
+
+      let codePayload;
+      try {
+        codePayload = verifyJwt(codeStr, SIGNING_SECRET, 'code');
+      } catch (err) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: `Kode otorisasi tidak valid atau telah kedaluwarsa (${err.message}).` });
+      }
+
+      // Strict redirect_uri check
+      if (codePayload.ru && redirectUri && codePayload.ru !== redirectUri) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'redirect_uri tidak cocok dengan pendaftaran.' });
+      }
+
+      // PKCE S256 Verification
+      if (codePayload.cc) {
+        if (!verifier || !PKCE_VERIFIER_RE.test(verifier)) {
+          return res.status(400).json({ error: 'invalid_grant', error_description: 'code_verifier wajib ada dan sesuai standar PKCE RFC 7636.' });
+        }
+        const computedChallenge = pkceS256(verifier);
+        if (!safeEqual(computedChallenge, codePayload.cc)) {
+          return res.status(400).json({ error: 'invalid_grant', error_description: 'PKCE verification failed: code_verifier tidak cocok dengan code_challenge.' });
+        }
+      }
+
+      // Check if API key row is still active
+      const { data: keyRow } = await adminSupabase
+        .from('api_keys')
+        .select('id, user_id, is_active')
+        .eq('id', codePayload.kid)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (!keyRow) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di dashboard Fixprom.' });
+      }
+
+      const access_token = signJwt({
+        typ: 'access',
+        sub: codePayload.sub,
+        kid: codePayload.kid,
+        scope: 'mcp',
+        iat: now,
+        exp: now + 3600, // 1 jam
+      }, SIGNING_SECRET, 'access');
+
+      const refresh_token = signJwt({
+        typ: 'refresh',
+        sub: codePayload.sub,
+        kid: codePayload.kid,
+        scope: 'mcp',
+        iat: now,
+        exp: now + 30 * 86400, // 30 hari
+      }, SIGNING_SECRET, 'refresh');
+
+      return res.status(200).json({
+        access_token,
+        token_type: 'Bearer',
+        expires_in: 3600,
+        refresh_token,
+        scope: 'mcp',
+      });
     }
 
-    if (!code) {
-      return res.status(400).json({ error: 'invalid_request', error_description: 'Missing code parameter.' });
+    // Grant 2: refresh_token
+    if (grantType === 'refresh_token') {
+      const refreshStr = body.refresh_token || req.query.refresh_token;
+      if (!refreshStr) return res.status(400).json({ error: 'invalid_request', error_description: 'Missing refresh_token.' });
+
+      let refreshPayload;
+      try {
+        refreshPayload = verifyJwt(refreshStr, SIGNING_SECRET, 'refresh');
+      } catch {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'Refresh token tidak valid atau kedaluwarsa.' });
+      }
+
+      const { data: keyRow } = await adminSupabase
+        .from('api_keys')
+        .select('id, user_id, is_active')
+        .eq('id', refreshPayload.kid)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (!keyRow) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di Fixprom.' });
+      }
+
+      const newAccessToken = signJwt({
+        typ: 'access',
+        sub: refreshPayload.sub,
+        kid: refreshPayload.kid,
+        scope: 'mcp',
+        iat: now,
+        exp: now + 3600,
+      }, SIGNING_SECRET, 'access');
+
+      const newRefreshToken = signJwt({
+        typ: 'refresh',
+        sub: refreshPayload.sub,
+        kid: refreshPayload.kid,
+        scope: 'mcp',
+        iat: now,
+        exp: now + 30 * 86400,
+      }, SIGNING_SECRET, 'refresh');
+
+      return res.status(200).json({
+        access_token: newAccessToken,
+        token_type: 'Bearer',
+        expires_in: 3600,
+        refresh_token: newRefreshToken,
+        scope: 'mcp',
+      });
     }
 
-    let rawCredential;
-    try {
-      rawCredential = Buffer.from(code, 'base64url').toString('utf-8');
-    } catch {
-      return res.status(400).json({ error: 'invalid_grant', error_description: 'Invalid code format.' });
-    }
-
-    const authResult = await validateUserCredential(rawCredential);
-    if (!authResult) {
-      return res.status(400).json({ error: 'invalid_grant', error_description: 'Kredensial tidak valid atau akun tidak ditemukan.' });
-    }
-
-    if (authResult.keyId) {
-      adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', authResult.keyId).then(() => {});
-    }
-
-    return res.status(200).json({
-      access_token: authResult.token,
-      token_type: 'Bearer',
-      scope: 'mcp',
-      expires_in: 31536000,
-    });
+    return res.status(400).json({ error: 'unsupported_grant_type', error_description: 'Hanya authorization_code dan refresh_token yang didukung.' });
   }
 
-  // ── 5. JWKS placeholder ───────────────────────────────────────────────────
-  if (action === 'jwks') {
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    return res.status(200).json({ keys: [] });
-  }
-
-  // ── 6. Authorize: GET or POST /api/oauth/authorize ─────────────────────────
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  const { redirect_uri, state } = req.query;
+  // ── 5. Authorize Endpoint: GET / POST /api/oauth/authorize ─────────────────
+  const params = {
+    client_id: req.query.client_id || '',
+    redirect_uri: req.query.redirect_uri || '',
+    state: req.query.state || '',
+    code_challenge: req.query.code_challenge || '',
+    code_challenge_method: req.query.code_challenge_method || 'S256',
+  };
 
   if (req.method === 'POST') {
     const body = getParsedBody(req);
-    const credential = (body.api_key || req.query.api_key || '').trim();
-    const redirectUri = body.redirect_uri || redirect_uri || '';
-    const stateParam = body.state || state || '';
+    const rawKey = String(body.api_key || req.query.api_key || '').trim();
+    const redirectUri = String(body.redirect_uri || params.redirect_uri || '').trim();
+    const stateParam = String(body.state || params.state || '').trim();
+    const codeChallenge = String(body.code_challenge || params.code_challenge || '').trim();
 
-    if (!credential) {
-      res.statusCode = 200;
-      return res.end(renderForm(redirectUri, stateParam, 'API Key atau Email tidak boleh kosong.'));
-    }
-
-    const authResult = await validateUserCredential(credential);
-    if (!authResult) {
-      res.statusCode = 200;
-      return res.end(renderForm(redirectUri, stateParam, 'Kredensial tidak valid. Pastikan akun Fixprom aktif atau cek API key di Developer Tools.'));
-    }
-
-    const code = Buffer.from(credential).toString('base64url');
-    if (!redirectUri) {
+    if (!isAllowedRedirect(redirectUri)) {
       res.statusCode = 400;
-      return res.end('redirect_uri tidak ditemukan.');
+      return res.end('redirect_uri tidak terdaftar pada allowlist resmi ChatGPT / Claude.');
     }
 
-    const callbackUrl = new URL(redirectUri);
-    callbackUrl.searchParams.set('code', code);
-    if (stateParam) callbackUrl.searchParams.set('state', stateParam);
+    if (!KEY_RE.test(rawKey)) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(200).end(renderForm(params, 'Format API Key salah. Wajib dimulai dengan "fxp_" diikuti 64 karakter hex. Ambil di Developer Tools Fixprom.'));
+    }
 
-    return res.redirect(302, callbackUrl.toString());
+    const verified = await verifyApiKey(rawKey);
+    if (!verified) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(200).end(renderForm(params, 'API Key tidak valid, kuota kredit habis, atau status Pro tidak aktif di Fixprom. Cek akun Anda di fixprom.com.'));
+    }
+
+    // Generate signed 120-second authorization code
+    const code = signJwt({
+      typ: 'code',
+      jti: randomId(),
+      sub: verified.userId,
+      kid: verified.keyId,
+      ru: redirectUri,
+      cc: codeChallenge || null,
+      iat: now,
+      exp: now + 120, // 120 detik
+    }, SIGNING_SECRET, 'code');
+
+    const cb = new URL(redirectUri);
+    cb.searchParams.set('code', code);
+    if (stateParam) cb.searchParams.set('state', stateParam);
+    cb.searchParams.set('iss', ISSUER);
+
+    return res.redirect(302, cb.toString());
   }
 
-  // Default: Render Authorize Form
-  res.statusCode = 200;
-  return res.end(renderForm(redirect_uri || '', state || ''));
+  // GET: Tampilkan Form Otorisasi
+  if (params.redirect_uri && !isAllowedRedirect(params.redirect_uri)) {
+    res.statusCode = 400;
+    return res.end('redirect_uri tidak diizinkan.');
+  }
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(200).end(renderForm(params));
 }
