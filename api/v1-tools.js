@@ -49,7 +49,7 @@ function resolveOpenAIModel(requestedModel) {
   return OPENAI_MODEL_WHITELIST[requestedModel] || 'gpt-4o';
 }
 
-// ─── 20 Gaya Visual Bawaan Fixprom (Diperbarui Nov 2026) ──────────────────────
+// ─── 22 Gaya Visual Bawaan Fixprom (Diperbarui Nov 2026) ──────────────────────
 const VISUAL_STYLES = [
   {
     id: 'cinematic_realistic',
@@ -190,6 +190,20 @@ const VISUAL_STYLES = [
     category: 'Artistic',
     description: 'Ilustrasi kerajinan tangan dari potongan kertas karton berlapis dan kain felt wol lembut dengan bayangan studio nyata.',
     promptKeywords: 'Layered handcrafted cardstock paper cutout and wool felt stop-motion, visible paper edge thickness, soft felt fiber texture, gentle overhead studio softbox shadows, tactile storybook charm',
+  },
+  {
+    id: 'motion_explainer',
+    name: '21 — Motion Graphic / Infographic Explainer',
+    category: 'Commercial',
+    description: 'Animasi motion-graphics vektor 2D/2.5D modern dengan kartu data isometrik, kurva halus, dan aksen warna kontras tinggi.',
+    promptKeywords: 'Clean 2.5D vector motion-graphics explainer, dark slate-navy canvas, crisp isometric data cards, glowing emerald and amber geometric accents, smooth minimalist UI iconography, Kurzgesagt-inspired clarity',
+  },
+  {
+    id: 'dark_noir_mystery',
+    name: '22 — Dark Atmospheric Noir / Mystery',
+    category: 'Cinematic',
+    description: 'Sinematografi neo-noir penuh ketegangan dengan kabut malam, bayangan chiaroscuro dalam, dan pantulan jalan basah.',
+    promptKeywords: 'Atmospheric neo-noir thriller cinematography, dramatic single-source streetlight through swirling mist, deep chiaroscuro shadows, rain-slicked cobblestones, cool steel-blue and subtle amber contrast',
   },
 ];
 
@@ -617,6 +631,8 @@ Target Durasi: ${duration}`;
       'dark_editorial_3d': 'no bright daylight, no cluttered pastel background, no hand-drawn sketch look, no noisy film grain',
       'isometric_diorama': 'no wide flat horizon, no gritty harsh shadows, no photorealistic human close-ups, no dark horror lighting',
       'paper_felt_craft': 'no glossy metallic reflections, no photorealistic human skin, no digital neon glow, no smooth plastic CGI',
+      'motion_explainer': 'no photorealistic human skin, no messy cluttered backgrounds, no film grain, no handheld camera shake',
+      'dark_noir_mystery': 'no bright pastel colors, no cheerful cartoon look, no flat daylight studio lighting, no comedic doodles',
     };
     const styleNegative = styleNegativesMap[visualStyleId] || styleNegativesMap[selectedStyle.id] || 'no blurry panels, no distorted geometry';
 

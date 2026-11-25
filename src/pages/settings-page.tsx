@@ -285,6 +285,8 @@ export const SettingsPage: React.FC = () => {
                 { value: 'dark_editorial_3d', label: '18 — Dark Moody Editorial / 3D Glassmorphism' },
                 { value: 'isometric_diorama', label: '19 — Cozy Isometric / Tilt-Shift Diorama' },
                 { value: 'paper_felt_craft', label: '20 — Paper Cutout / Felt Craft Stop-Motion' },
+                { value: 'motion_explainer', label: '21 — Motion Graphic / Infographic Explainer' },
+                { value: 'dark_noir_mystery', label: '22 — Dark Atmospheric Noir / Mystery' },
               ]}
             />
 

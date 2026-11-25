@@ -138,6 +138,18 @@ const FLOWSTORYBOARD_STYLES = [
     description: 'Ilustrasi kerajinan tangan dari potongan kertas karton berlapis dan kain felt wol lembut dengan bayangan studio nyata.',
     negative_prompt: 'no glossy metallic reflections, no photorealistic human skin, no digital neon glow, no smooth plastic CGI',
   },
+  {
+    id: '21_motion_explainer',
+    name: 'Motion Graphic / Infographic Explainer',
+    description: 'Animasi motion-graphics vektor 2D/2.5D modern dengan kartu data isometrik dan aksen kontras tinggi untuk edukasi & bisnis.',
+    negative_prompt: 'no photorealistic human skin, no messy cluttered backgrounds, no film grain, no handheld camera shake',
+  },
+  {
+    id: '22_dark_noir_mystery',
+    name: 'Dark Atmospheric Noir / Mystery',
+    description: 'Sinematografi neo-noir penuh ketegangan dengan kabut malam, bayangan chiaroscuro dalam, dan pantulan jalan basah.',
+    negative_prompt: 'no bright pastel colors, no cheerful cartoon look, no flat daylight studio lighting, no comedic doodles',
+  },
 ];
 
 // Presets durasi terbobot (Weighted Dynamic Timing)

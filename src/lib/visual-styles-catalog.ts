@@ -168,6 +168,22 @@ export const VISUAL_STYLES: VisualStyleItem[] = [
     promptKeywords: 'Layered handcrafted cardstock paper cutout and wool felt stop-motion, visible paper edge thickness, soft felt fiber texture, gentle overhead studio softbox shadows, tactile storybook charm',
     sampleImageUrl: '/previews/styles/20_paper-cutout-felt-craft.png',
   },
+  {
+    id: 'motion_explainer',
+    name: '21 — Motion Graphic / Infographic Explainer',
+    category: 'Commercial',
+    description: 'Animasi motion-graphics vektor 2D/2.5D modern di atas kanvas gelap bersih dengan kartu data isometrik, kurva halus, dan aksen warna kontras tinggi.',
+    promptKeywords: 'Clean 2.5D vector motion-graphics explainer, dark slate-navy canvas, crisp isometric data cards, glowing emerald and amber geometric accents, smooth minimalist UI iconography, Kurzgesagt-inspired clarity',
+    sampleImageUrl: '/previews/styles/21_motion-graphic-explainer.png',
+  },
+  {
+    id: 'dark_noir_mystery',
+    name: '22 — Dark Atmospheric Noir / Mystery',
+    category: 'Cinematic',
+    description: 'Sinematografi neo-noir penuh ketegangan dengan kabut malam, bayangan chiaroscuro dalam, pantulan jalan basah, dan kontras cahaya amber-biru dingin.',
+    promptKeywords: 'Atmospheric neo-noir thriller cinematography, dramatic single-source streetlight through swirling mist, deep chiaroscuro shadows, rain-slicked cobblestones, cool steel-blue and subtle amber contrast',
+    sampleImageUrl: '/previews/styles/22_dark-atmospheric-noir.png',
+  },
 ];
 
 export function getVisualStyleById(id: string): VisualStyleItem {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation, NavLink } from 'react-router-dom';
 import {
   CONTENT_CATEGORIES,
@@ -10,6 +10,7 @@ import {
 } from '@/context-engine';
 import { MODEL_CAPABILITIES } from '@/lib/model-catalog';
 import { VISUAL_STYLES, getVisualStyleById } from '@/lib/visual-styles-catalog';
+import { recommendVisualStyle } from '@/lib/visual-style-recommender';
 import {
   BentoTile,
   Button,
@@ -193,7 +194,23 @@ export const IdeaStudioPage: React.FC = () => {
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => savedStudioPrefs?.defaultPlatform || 'tiktok');
   const [duration, setDuration] = useState<DurationRange>(() => savedStudioPrefs?.defaultDuration || '10s');
-  const [visualStyle, setVisualStyle] = useState<VisualStyle>(() => savedStudioPrefs?.defaultVisualStyle || 'cinematic_realistic');
+  const [manualVisualStyle, setManualVisualStyle] = useState<{
+    style: VisualStyle;
+    forRecId: VisualStyle;
+  } | null>(() =>
+    savedStudioPrefs?.defaultVisualStyle
+      ? {
+          style: savedStudioPrefs.defaultVisualStyle,
+          forRecId: recommendVisualStyle({
+            categoryId:
+              (routeState.categoryId && isCategoryAccessible(routeState.categoryId) && routeState.categoryId) ||
+              (currentProject?.categoryId && isCategoryAccessible(currentProject.categoryId) && currentProject.categoryId) ||
+              'time-travel',
+            topic: routeState.topic || '',
+          }).styleId,
+        }
+      : null
+  );
   const [contextPreset] = useState<ContextProfilePreset>('indonesia_natural');
   const [dialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => savedStudioPrefs?.defaultDialogLanguage || 'indonesian');
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
@@ -208,7 +225,9 @@ export const IdeaStudioPage: React.FC = () => {
       const detail = (e as CustomEvent).detail;
       if (detail) {
         if (detail.defaultModelId) setTargetModelOverride(detail.defaultModelId);
-        if (detail.defaultVisualStyle) setVisualStyle(detail.defaultVisualStyle);
+        if (detail.defaultVisualStyle) {
+          setManualVisualStyle({ style: detail.defaultVisualStyle, forRecId: detail.defaultVisualStyle });
+        }
         if (detail.defaultPlatform) setPlatform(detail.defaultPlatform);
         if (detail.defaultDuration) setDuration(detail.defaultDuration);
         if (detail.defaultDialogLanguage) setDialogLanguage(detail.defaultDialogLanguage);
@@ -235,8 +254,29 @@ export const IdeaStudioPage: React.FC = () => {
     }
   };
 
+  const styleRecommendation = useMemo(
+    () =>
+      recommendVisualStyle({
+        categoryId: selectedCategoryId,
+        subcategoryId: selectedSubcatId,
+        topic: additionalTheme,
+      }),
+    [selectedCategoryId, selectedSubcatId, additionalTheme]
+  );
+
+  const isUsingManualOverride =
+    manualVisualStyle !== null && manualVisualStyle.forRecId === styleRecommendation.styleId;
+  const visualStyle: VisualStyle = isUsingManualOverride
+    ? manualVisualStyle.style
+    : styleRecommendation.styleId;
+  const isAutoRecommendedStyle = !isUsingManualOverride || visualStyle === styleRecommendation.styleId;
+
   const handleVisualStyleChange = (style: VisualStyle) => {
-    setVisualStyle(style);
+    if (style === styleRecommendation.styleId) {
+      setManualVisualStyle(null);
+    } else {
+      setManualVisualStyle({ style, forRecId: styleRecommendation.styleId });
+    }
     try {
       const raw = localStorage.getItem('fixprom_user_studio_prefs');
       const current = raw ? JSON.parse(raw) : {};
@@ -1071,29 +1111,62 @@ ${idea.localizationNotes}`;
               />
               {(() => {
                 const cur = getVisualStyleById(visualStyle);
+                const recommendedStyle = getVisualStyleById(styleRecommendation.styleId);
+                const isUsingRecommended = visualStyle === styleRecommendation.styleId;
                 return (
-                  <div className="flex items-center gap-2 p-1.5 rounded-lg bg-black/40 border border-white/10 text-xs">
-                    <img
-                      src={cur.sampleImageUrl}
-                      alt={cur.name}
-                      className="w-10 h-10 rounded-md object-cover border border-white/10 shrink-0"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-semibold text-zinc-200 truncate">
-                          {cur.name}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 p-1.5 rounded-lg bg-black/40 border border-white/10 text-xs">
+                      <img
+                        src={cur.sampleImageUrl}
+                        alt={cur.name}
+                        className="w-10 h-10 rounded-md object-cover border border-white/10 shrink-0"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-semibold text-zinc-200 truncate">
+                            {cur.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setIsVisualGalleryOpen(true)}
+                            className="text-[10px] text-amber-400 hover:text-amber-300 hover:underline shrink-0 font-medium"
+                          >
+                            Lihat Contoh 🖼️
+                          </button>
+                        </div>
+                        <p className="text-[10px] text-zinc-400 line-clamp-1 mt-0.5 leading-tight">
+                          {cur.description}
+                        </p>
+                      </div>
+                    </div>
+                    <div
+                      className={`flex items-start justify-between gap-2 px-2 py-1.5 rounded-lg border text-[10px] leading-snug ${
+                        isUsingRecommended
+                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+                          : 'bg-amber-500/10 border-amber-500/25 text-amber-200'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="font-semibold">
+                          {isAutoRecommendedStyle && isUsingRecommended
+                            ? styleRecommendation.source === 'topic'
+                              ? '✨ Rekomendasi AI (dari Topik): '
+                              : '✨ Rekomendasi AI (dari Kategori): '
+                            : `💡 Saran AI: ${recommendedStyle.name} — `}
                         </span>
+                        <span className="opacity-90">
+                          {language === 'en' ? styleRecommendation.reasonEn : styleRecommendation.reasonId}
+                        </span>
+                      </div>
+                      {!isUsingRecommended && (
                         <button
                           type="button"
-                          onClick={() => setIsVisualGalleryOpen(true)}
-                          className="text-[10px] text-amber-400 hover:text-amber-300 hover:underline shrink-0 font-medium"
+                          onClick={() => handleVisualStyleChange(styleRecommendation.styleId)}
+                          className="shrink-0 font-semibold text-amber-300 hover:text-amber-200 underline"
                         >
-                          Lihat Contoh 🖼️
+                          Pakai
                         </button>
-                      </div>
-                      <p className="text-[10px] text-zinc-400 line-clamp-1 mt-0.5 leading-tight">
-                        {cur.description}
-                      </p>
+                      )}
                     </div>
                   </div>
                 );
@@ -1474,7 +1547,7 @@ ${idea.localizationNotes}`;
         isOpen={isVisualGalleryOpen}
         onClose={() => setIsVisualGalleryOpen(false)}
         title="Galeri Referensi Gaya Visual AI"
-        subtitle="14 pilihan estetika visual untuk storyboard video Anda. Klik salah satu untuk memilih langsung."
+        subtitle={`${VISUAL_STYLES.length} pilihan estetika visual untuk storyboard video Anda. Klik salah satu untuk memilih langsung.`}
         maxWidth="2xl"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[70vh] overflow-y-auto p-1 pr-2">

@@ -39,7 +39,9 @@ export type VisualStyle =
   | 'y2k_minidv'
   | 'dark_editorial_3d'
   | 'isometric_diorama'
-  | 'paper_felt_craft';
+  | 'paper_felt_craft'
+  | 'motion_explainer'
+  | 'dark_noir_mystery';
 
 export type ContextProfilePreset =
   | 'indonesia_natural'
