@@ -456,13 +456,24 @@ Target Durasi: ${duration}`;
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
     }
 
+    // ─── ARCHETYPE MAP (mirrors generate.js & _archetype-engine.ts) ──────────
+    const STORYBOARD_ARCHETYPE_MAP = {
+      'product-story': 'commercial', 'affiliate-marketing': 'commercial',
+      'howto-cooking': 'how_to', 'howto-diy': 'how_to', 'howto-survival': 'how_to',
+      'howto-repair': 'how_to', 'howto-home-hacks': 'how_to', 'howto-gardening': 'how_to',
+      'howto-outdoor': 'how_to', 'howto-science': 'how_to', 'howto-art': 'how_to',
+      'howto-productivity': 'how_to', 'satisfying-restoration': 'how_to',
+      'what-if': 'thought_experiment', 'educational-facts': 'thought_experiment',
+      'mystery-horror': 'thought_experiment',
+    };
+
     const {
-      projectType = 'ad', // 'ad' (Product ad) | 'cinematic' (Movie / clip)
       ideaTitle = '',
       premise = '',
       idea = '',
       productOrTitle = '',
       productCategory = '',
+      categoryId = '',
       referenceImageNotes = '',
       visualStyleId = '01_cinematic_realistic',
       aspectRatio = '16:9',
@@ -472,6 +483,17 @@ Target Durasi: ${duration}`;
       panelCount: _rawPanelCount = 9,
       model = 'gpt-6.1-terra',
     } = req.body || {};
+
+    // Auto-detect archetype from categoryId; legacy projectType='ad' kept for backward compat
+    const rawProjectType = req.body?.projectType;
+    const detectedArchetype = STORYBOARD_ARCHETYPE_MAP[categoryId] || null;
+    const isCommercialCategory = detectedArchetype === 'commercial';
+    // isAd only when: commercial ad category, OR explicit projectType='ad' with no categoryId override
+    const isExplicitAd = rawProjectType === 'ad' && !categoryId;
+    const isAd = isCommercialCategory || isExplicitAd;
+    const projectType = isAd ? 'ad' : 'cinematic';
+    // Fine-grained archetype for prompt branching
+    const storyArchetype = detectedArchetype || (isAd ? 'commercial' : 'storytelling');
 
     const CATEGORY_DEFAULTS = {
       '1': { title: 'HydraGlow Skin Renewal Serum', premise: 'Kulit kusam dan lelah akibat polusi kota langsung bertransformasi menjadi glowing dan kenyal seketika dengan formula micro-hydrating serum.' },
@@ -498,13 +520,16 @@ Target Durasi: ${duration}`;
     const catKey = (productCategory || '').toLowerCase();
     const catDefault = CATEGORY_DEFAULTS[catKey] || {};
 
-    const activeTitle = productOrTitle || ideaTitle || catDefault.title || 'FlowStoryboard Pro Commercial';
-    let activePremise = premise || idea || catDefault.premise || 'Promosi produk komersial dengan hook masalah, demo solusi dramatis, dan visual kemewahan produk.';
+    const cinematicDefaultPremise = isAd
+      ? 'Promosi produk komersial dengan hook masalah, demo solusi dramatis, dan visual kemewahan produk.'
+      : 'Cerita sinematik pendek dengan arc narasi yang kuat, karakter relatable, dan payoff emosional yang memuaskan.';
+
+    const activeTitle = productOrTitle || ideaTitle || catDefault.title || (isAd ? 'FlowStoryboard Pro Commercial' : 'FlowStoryboard Pro Cinematic');
+    let activePremise = premise || idea || catDefault.premise || cinematicDefaultPremise;
     if (referenceImageNotes) {
       activePremise += ` [Referensi Visual Gambar/Avatar: ${referenceImageNotes}]`;
     }
 
-    const isAd = projectType === 'ad';
     const voLang = (voiceoverLanguage || 'ID').toUpperCase() === 'EN' ? 'EN' : 'ID';
     const validAspectRatio = ['16:9', '9:16', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
 
@@ -558,7 +583,68 @@ Target Durasi: ${duration}`;
     const baseVideoNegative = 'no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration';
     const finalVideoNegative = `${baseVideoNegative}, ${styleNegative}, ${langNegative}`;
 
-    const systemPrompt = `You are FlowStoryboard-Pro, an expert commercial director and ad-film engineer specializing in cinematic advertising, clips, animation, and the Google Flow + Omni Flash (Veo) workflow.
+    // Build archetype-specific beat structure for the system prompt
+    const archetypeBeatStructure = isAd
+      ? `9-PANEL COMMERCIAL ARC (Product Ad):
+   - Panel 1: Hook — attention-grabbing opener (consumer problem statement, 0-3s visual)
+   - Panel 2: Pain Amplification — close-up showing the consumer's frustration or need
+   - Panel 3: Product Reveal — first appearance of the hero product in premium framing
+   - Panel 4: Feature Demo — close-up of key feature or ingredient in action
+   - Panel 5: Feature Callout — second feature or USP with graphic callout
+   - Panel 6: Benefit / Before-After — transformation scene or lifestyle benefit
+   - Panel 7: Lifestyle Shot — aspirational scene of product integrated into ideal life
+   - Panel 8: Social Proof / Result — testimonial, rating badge, or visible end result
+   - Panel 9: CTA + Brand End-Card — price, offer, urgency cue, brand logo, website`
+      : storyArchetype === 'how_to'
+      ? `9-PANEL HOW-TO / TUTORIAL ARC:
+   - Panel 1: Goal Reveal — show the finished result first (reverse hook), tease the wow outcome
+   - Panel 2: Problem / Starting Point — show the messy or unfinished starting state
+   - Panel 3: Materials & Tools — lay out what is needed, clean flat-lay or hands-presenting shot
+   - Panel 4: First Action — the process begins, hands in motion, first visible step
+   - Panel 5: Key Technique — the most important or surprising technique, extreme close-up
+   - Panel 6: Mid-Progress — clear visible improvement, satisfying transformation underway
+   - Panel 7: Final Step — almost done, anticipation building, hands in final motion
+   - Panel 8: Dramatic Reveal — finished product unveiled, satisfying beauty shot
+   - Panel 9: Takeaway / Celebration — presenter reaction + 1-line tip or call to action
+   STRICT RULE: ZERO brand CTA panels, ZERO product logo end-cards. Pure tutorial arc.`
+      : storyArchetype === 'thought_experiment'
+      ? `9-PANEL EXPLANATORY / THOUGHT EXPERIMENT ARC (Kurzgesagt / Vsauce style):
+   - Panel 1: Hook Question — sharp scenario question posed visually, wide dramatic shot
+   - Panel 2: Initial Condition — show the world as it currently is (baseline reality)
+   - Panel 3: Scenario Trigger — the pivotal event begins, first physical effect visible
+   - Panel 4: Immediate Cascade — direct cause-and-effect domino shown in close detail
+   - Panel 5: Systemic Spread — effects ripple across ecosystems, infrastructure, or society
+   - Panel 6: Global Scale Impact — consequences at civilizational or planetary scale
+   - Panel 7: Scientific Mechanism — diagram overlay or explainer of why this happens
+   - Panel 8: Counterpoint / Paradox — unexpected twist or overlooked reality check
+   - Panel 9: Conclusion & Insight — final takeaway: what reality teaches us from this scenario
+   STRICT RULE: NO fictional teen drama, NO romantic subplot, NO brand CTA. Subject = phenomenon, science, civilization.`
+      : `9-PANEL CINEMATIC STORY ARC:
+   - Panel 1: Establishing Shot — set the world, mood, and stakes; introduce protagonist in context
+   - Panel 2: Character & Desire — introduce character's goal, want, or daily reality up close
+   - Panel 3: Inciting Incident — the disruption that sets the story in motion
+   - Panel 4: Rising Tension — stakes escalate, internal or external conflict intensifies
+   - Panel 5: Obstacle / Complication — biggest barrier or misunderstanding appears
+   - Panel 6: Turning Point — character makes a crucial decision or takes a risk
+   - Panel 7: Climax Build-Up — maximum emotional or physical tension, the point of no return
+   - Panel 8: Climax Moment — the peak: confrontation, revelation, or most emotional beat
+   - Panel 9: Resolution / Payoff — emotional release, twist, or earned transformation end frame
+   STRICT RULE: ZERO product CTA, ZERO brand taglines, ZERO commercial end-cards. Pure story arc.`;
+
+    // On-screen text rule varies by archetype: ads get 3 placements, cinematic gets zero or title only
+    const onScreenTextRule = isAd
+      ? `MINIMAL premium typography — maximum 3 text placements across all 9 panels (panel 1 hook, panel 5 spec callout, panel 9 brand end-card).`
+      : `STRICT ZERO COMMERCIAL TEXT: No brand taglines, no price callouts, no CTA buttons. At most 1 clean title overlay (panel 1 or panel 9 only, 3-5 words max).`;
+
+    const onScreenTextPlacements = isAd
+      ? `[
+        { "panel": 1, "text": "...", "style": "..." },
+        { "panel": 5, "text": "...", "style": "..." },
+        { "panel": 9, "text": "...", "style": "..." }
+      ]`
+      : `[]`;
+
+    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.
 
 Your task is to convert the user's idea into two production-ready, synchronized prompts:
 1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9).
@@ -566,10 +652,9 @@ Your task is to convert the user's idea into two production-ready, synchronized 
 
 CRITICAL FLOWSTORYBOARD-PRO RULES:
 1. Exact Anchor Consistency: Define ONE exact canonical "anchor_description" string detailing visual identity (colors, materials, distinctive marks, wardrobe, silhouette). You MUST reuse this exact string verbatim in all 9 image panel descriptions and all 9 video timeline actions.
-2. Structure:
-   - For Ads (projectType="ad"): 1 Hook → 2 Problem/Context → 3 Product Reveal → 4-5 Feature Close-ups → 6 Benefit Demo → 7 Lifestyle Shot → 8 Result/Social Proof → 9 CTA + Logo.
-   - For Cinematic (projectType="cinematic"): 1 Establishing → 2 Character Intro → 3 Setup → 4-5 Build-up → 6 Conflict → 7-8 Climax → 9 Resolution / End Frame.
-3. On-screen text: MINIMAL (maximum 3 placements across all 9 panels, e.g. panel 1 hook, panel 5 spec callout, panel 9 end card).
+2. BEAT STRUCTURE — follow this 9-panel arc EXACTLY:
+${archetypeBeatStructure}
+3. On-screen text: ${onScreenTextRule}
 4. Audio & Voiceover:
    - Exactly 2 voiceover lines in video_json (time windows: "1.1s-3.3s" and "6.6s-8.8s").
    - Voiceover language MUST be ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}.
@@ -604,12 +689,8 @@ CRITICAL FLOWSTORYBOARD-PRO RULES:
       "environment": "..."
     },
     "on_screen_text": {
-      "rule": "MINIMAL premium typography — maximum 3 text placements across all 9 panels.",
-      "placements": [
-        { "panel": 1, "text": "...", "style": "..." },
-        { "panel": 5, "text": "...", "style": "..." },
-        { "panel": 9, "text": "...", "style": "..." }
-      ]
+      "rule": "${onScreenTextRule}",
+      "placements": ${onScreenTextPlacements}
     },
     "ingredients_references": [],
     "panels": [
@@ -671,13 +752,15 @@ CRITICAL FLOWSTORYBOARD-PRO RULES:
 }`;
 
     const userPrompt = `Generate a complete FlowStoryboard-Pro 9-panel production package:
-Project Type: ${isAd ? 'Product Advertisement / Commercial' : 'Movie, Drama, or Animated Clip'}
+Project Type: ${isAd ? 'Product Advertisement / Commercial' : storyArchetype === 'how_to' ? 'How-To / Tutorial / Demonstration' : storyArchetype === 'thought_experiment' ? 'Educational Thought Experiment / What-If / Science Communication' : 'Cinematic Story / Drama / Animated Clip'}
+Content Archetype: ${storyArchetype}
 Title / Product: ${activeTitle}
 Idea / Premise: ${activePremise}
 Visual Style: ${selectedStyle.name} (${selectedStyle.promptKeywords})
 Aspect Ratio: ${validAspectRatio}
 Voiceover Language: ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}
-${characters ? `Characters / Identities: ${characters}` : ''}`;
+${characters ? `Characters / Identities: ${characters}` : ''}
+${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
     try {
       const response = await fetch('https://api.openai.com/v1/chat/completions', {

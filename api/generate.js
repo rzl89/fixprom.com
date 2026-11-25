@@ -184,11 +184,11 @@ export default async function handler(req, res) {
         platform = 'TikTok',
         duration = '10s',
         visualStyle = 'cinematic_realistic',
-        contextName = 'Universal',
-        targetMarket = 'Indonesia',
+        contextName: _contextName = 'Universal',
+        targetMarket: _targetMarket = 'Indonesia',
         targetAudience = 'General digital audience',
         dialogLanguage = 'indonesian',
-        trendApproach = 'trend_first',
+        trendApproach: _trendApproach = 'trend_first',
         storyboardType = 'clip',
         productBrandName = '',
         additionalTheme,
@@ -242,7 +242,12 @@ export default async function handler(req, res) {
         'what-if': 'thought_experiment', 'educational-facts': 'thought_experiment',
         'mystery-horror': 'thought_experiment',
       };
-      const contentArchetype = isProductAd ? 'commercial' : (ARCHETYPE_MAP[categoryId] || 'storytelling');
+      const rawArchetype = ARCHETYPE_MAP[categoryId] || 'storytelling';
+      // Commercial ad format is strictly limited to commercial/product/affiliate categories (or ad-only calls with no category)
+      const contentArchetype =
+        rawArchetype === 'commercial' || (!categoryId && isProductAd)
+          ? 'commercial'
+          : rawArchetype;
 
       const outputLanguageInstruction =
         uiLanguage === 'en'
@@ -413,18 +418,19 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 }`;
 
       } else {
-        // ── STORYTELLING: Cinematic narrative / comedy / animation / social ──
-        archetypeSystemPrompt = `You are "StoryDirector-Pro", a veteran short-form narrative director and content strategist with 10+ years crafting viral cinematic stories, character-driven comedy sketches, animated shorts, and emotionally resonant social content.
+        // ── STORYTELLING: Cinematic narrative / visual / social grounded in real life ──
+        archetypeSystemPrompt = `You are "StoryDirector-Pro", a veteran short-form narrative director and content strategist with 10+ years crafting viral cinematic stories, character-driven sketches, visual concepts, and emotionally resonant social content grounded in real human life.
 Your job: Convert the user's category, theme, and parameters into EXACTLY ${count} production-ready, diverse CINEMATIC STORY / NARRATIVE VIDEO CONCEPTS.
 ${foundationalDirective}
 GOLDEN RULES (STRICT):
 1. Output ONLY valid JSON code blocks. Zero prose outside JSON.
-2. STORY ARC (Micro 4-Beat Arc): 1 Hook (Establish character + inciting moment) → 2 Escalation (tension builds, stakes rise) → 3 Climax (peak emotional moment, pivotal decision) → 4 Twist / Payoff (resolution, surprise, emotional release, or punchline).
-3. premise = The unique story premise: who is the character, what do they want, and what stands in their way?
-4. synopsis = A concise story synopsis covering all 4 beats with clear character motivation and emotional arc.
-5. DIVERSITY: Every concept must have a distinct character archetype, emotional tone, and central conflict.
-6. Visual style must be grounded in "${visualStyle}" — be specific about how the narrative is visually told.
-7. ${outputLanguageInstruction}
+2. REAL-WORLD LOGICAL GROUNDING: Every concept MUST feel realistic, logically coherent with the selected category, and anchored in real human behavior, authentic settings, or verifiable social realities. NEVER insert product ads, marketing pitches, or commercial CTAs.
+3. STORY ARC (Micro 4-Beat Cinematic Arc): 1 Hook (Establish grounded setting, protagonist & inciting moment) → 2 Escalation (realistic tension builds, stakes rise) → 3 Climax (peak emotional/dramatic moment, pivotal decision) → 4 Resolution / Payoff (earned emotional release, reflection, or logical twist).
+4. premise = The unique story premise: who is the character, what real-world situation/goal drives them, and what stands in their way?
+5. synopsis = A concise story synopsis covering all 4 beats with clear character motivation, logical cause-and-effect, and emotional arc.
+6. DIVERSITY: Every concept must have a distinct character archetype, emotional tone, and central conflict.
+7. Visual style must be grounded in "${visualStyle}" — be specific about how the narrative is visually told.
+8. ${outputLanguageInstruction}
 ${historyContext}${anglesContext}
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of EXACTLY ${count} distinct idea objects.
@@ -475,7 +481,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 Category: ${categoryName}
 Description: ${categoryDescription || ''}
 Content Archetype: ${contentArchetype} — ${contentArchetype === 'commercial' ? 'High-converting product commercial / affiliate ad' : contentArchetype === 'how_to' ? 'Practical step-by-step tutorial / DIY / demonstration' : contentArchetype === 'thought_experiment' ? 'Educational thought experiment / what-if / informational — NO fictional teen drama, NO romantic storylines' : 'Cinematic narrative / character-driven story / comedy / animation'}
-${diversityInstruction}
+${contentArchetype === 'commercial' && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${diversityInstruction}
 Target Platform: ${platform}
 Target Duration: ${duration}
 Visual Style: ${visualStyle}
@@ -616,14 +622,6 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
           ? 'All descriptions, role, appearance, clothing, personality, voiceStyle, world description, and scene summaries MUST be generated in natural, fluent ENGLISH.'
           : 'Deskripsi karakter, role, penampilan, pakaian, kepribadian, gaya bicara, deskripsi dunia, dan ringkasan scene harus ditulis dalam Bahasa Indonesia yang alami dan modern.';
 
-      // Check whether this request is for Advertisement / Affiliate or general How-To / Storytelling
-      const isAdOrAffiliate =
-        payload?.storyboardType === 'ad' ||
-        payload?.isProductAd ||
-        idea?.categoryId === 'affiliate-marketing' ||
-        idea?.categoryId === 'product-story' ||
-        (idea?.subcategoryId && (idea.subcategoryId.startsWith('affiliate-') || idea.subcategoryId.startsWith('product-')));
-
       // Determine story archetype from idea's category
       let ideaCatId = idea?.categoryId || '';
       const ideaTitle = (idea?.title || '').toLowerCase();
@@ -639,7 +637,13 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         'what-if': 'thought_experiment', 'educational-facts': 'thought_experiment',
         'mystery-horror': 'thought_experiment',
       };
-      const storyArchetype = isAdOrAffiliate ? 'commercial' : (storyArchetypeMap[ideaCatId] || 'storytelling');
+      const resolvedCategoryArchetype = ideaCatId ? (storyArchetypeMap[ideaCatId] || 'storytelling') : null;
+      // Check whether this request is for Advertisement / Affiliate ONLY (commercial categories or explicit ad with no non-commercial category)
+      const isAdOrAffiliate =
+        resolvedCategoryArchetype === 'commercial' ||
+        (idea?.subcategoryId && (idea.subcategoryId.startsWith('affiliate-') || idea.subcategoryId.startsWith('product-'))) ||
+        (!ideaCatId && (payload?.storyboardType === 'ad' || payload?.isProductAd));
+      const storyArchetype = isAdOrAffiliate ? 'commercial' : (resolvedCategoryArchetype || 'storytelling');
 
       // Target Platform & Aspect Ratio Synchronization
       const platformRaw = (payload?.platform || idea?.platform || '').toLowerCase();
@@ -721,36 +725,51 @@ CRITICAL RULES (FOLLOW STRICTLY):
    - Every scene must include a natural spoken dialogue in ${languageInstruction}.
 7. ${storyOutputLangInstruction}`;
 
-      // AI Playbook (8-Panel Infographic Storyboard & Video) prompt — archetype-aware
-      // For thought_experiment: treat panels as 4 exploration phases × 2 panels each
-      const thoughtExperimentPanels = storyArchetype === 'thought_experiment' ? `
-3. 8-PANEL EXPLANATORY & CAUSE-AND-EFFECT ARC (Thought Experiment / Explanatory):
-   - Panel 1 — PERNYATAAN HIPOTESIS (Wide concept shot): Skenario eksplanatori dibuka ("Bagaimana jika..."). Visualisasi konsep inti.
-   - Panel 2 — KEJADIAN AWAL / SIMULASI (Close dramatic shot): Kejadian fisik nyata yang terjadi di detik/menit pertama saat kondisi berlangsung.
-   - Panel 3 — SEBAB-AKIBAT LANGSUNG (Medium shot): Bagaimana objek, manusia, dan lingkungan sekitar langsung terpengaruh oleh kejadian tersebut.
-   - Panel 4 — KASKADE SEBAB-AKIBAT SISTEMIK (Infographic cutaway): Rantai domino — kegagalan atau perubahan sistem (fisika, biosfer, jaringan teknologi, rantai makanan).
-   - Panel 5 — DAMPAK SKALA BESAR / GLOBAL (Wide epic shot): Visualisasi skala planet, benua, atau peradaban luas.
-   - Panel 6 — TITIK KRITIS SEBAB-AKIBAT (Dramatic angle): Titik balik paling ekstrem atau paradoks yang tak terduga.
-   - Panel 7 — EKSPLANASI SAINS / MEKANISME (Narrator / diagram overlay): Penjelasan sains mengapa ini terjadi berdasarkan hukum alam nyata.
-   - Panel 8 — KONKLUSI & KESIMPULAN (Wide reflective shot): Kesimpulan ilmiah penutup — apa arti eksperimen ini bagi pemahaman dunia nyata kita.
-   STRICT RULE: DILARANG menulis drama anak sekolah, kisah romansa, atau fiksi karakter individu. Subjek utamanya adalah fenomena, hukum alam, dan peradaban.` : `
-3. 8-PANEL NARRATIVE ARC:
-   - Panel 1 — Opener (Wide establishing shot): Introduce the character, environment, goal, and important key object.
-   - Panel 2 — Preparation (Medium shot): Character prepares, reveal necessary tools.
-   - Panel 3 — First Action (Close-up): Process begins, visible progress.
-   - Panel 4 — Transformation (Extreme close-up): Most visually satisfying moment, highlight the transformation.
-   - Panel 5 — Progress (Medium close-up): Continue the process, show clear improvement.
-   - Panel 6 — Creative Camera Angle: Cinematic angle (POV, Overhead, Low Angle, Side Angle, or Reflection).
-   - Panel 7 — Final Step (Close dramatic shot): Almost finished, build anticipation.
-   - Panel 8 — Final Reveal (Wide cinematic shot): Show finished result, natural character reaction, strong satisfying payoff.`;
+      // AI Playbook (8-Panel Storyboard & Video) prompt — strictly routed per non-commercial archetype
+      const archetypePanelsDirective =
+        storyArchetype === 'thought_experiment'
+          ? `
+3. 8-PANEL EXPLANATORY & CAUSE-AND-EFFECT ARC (Education, Facts, Mystery & Thought Experiment):
+   - Panel 1 — PERNYATAAN HIPOTESIS / PERTANYAAN NYATA (Wide concept shot): Skenario atau fakta nyata dibuka secara tajam dan visual.
+   - Panel 2 — KONDISI AWAL REALITAS (Close dramatic shot): Kondisi nyata atau data awal di kehidupan manusia/alam sebelum perubahan terjadi.
+   - Panel 3 — PEMICU / SEBAB-AKIBAT LANGSUNG (Medium shot): Kejadian fisik atau psikologis pertama yang terbukti terjadi.
+   - Panel 4 — KASKADE SEBAB-AKIBAT SISTEMIK (Infographic / cutaway): Rantai domino berbasis hukum fisika, biologi, psikologi, atau sistem sosial nyata.
+   - Panel 5 — DAMPAK SKALA LUAS (Wide epic shot): Konsekuensi nyata pada lingkungan, masyarakat, atau kehidupan sehari-hari.
+   - Panel 6 — TITIK KRITIS / FAKTA MENGEJUTKAN (Dramatic angle): Paradoks atau temuan paling mengejutkan yang jarang disadari orang.
+   - Panel 7 — MEKANISME ILMIAH / PENJELASAN LOGIS (Narrator / visual proof): Penjelasan logis mengapa hal ini terjadi berdasarkan informasi nyata.
+   - Panel 8 — KONKLUSI & REFLEKSI NYATA (Wide reflective shot): Kesimpulan mendalam tentang apa arti fakta/fenomena ini bagi kehidupan kita.
+   STRICT RULE: DILARANG membuat konsep iklan produk, CTA jualan, atau drama fiksi remaja. Fokus pada informasi nyata, logika sebab-akibat, dan pengetahuan.`
+          : storyArchetype === 'how_to'
+          ? `
+3. 8-PANEL PRACTICAL HOW-TO & TUTORIAL ARC (How-To, Restoration & Skill):
+   - Panel 1 — HOOK HASIL AKHIR (Wide/hero shot): Tunjukkan hasil akhir yang rapi/berhasil terlebih dahulu agar penonton langsung paham tujuannya.
+   - Panel 2 — KONDISI AWAL & PERSIAPAN ALAT/BAHAN (Medium shot): Kondisi awal masalah nyata + bahan/alat realistis yang mudah ditemukan.
+   - Panel 3 — LANGKAH PERTAMA (Close-up): Proses dimulai dengan teknik dasar yang jelas dan logis.
+   - Panel 4 — TEKNIK KUNCI / TRANSFORMASI (Extreme close-up): Momen krusial di mana trik utama bekerja secara fisik/nyata.
+   - Panel 5 — PROGRES & KOREKSI KESALAHAN UMUM (Medium close-up): Perkembangan nyata + detail agar penonton tidak gagal saat meniru.
+   - Panel 6 — SUDUT PANDANG KREATIF (POV / Overhead / Macro): Detail visual yang memperjelas presisi proses.
+   - Panel 7 — PENYELESAIAN AKHIR (Close dramatic shot): Sentuhan akhir sebelum hasil benar-benar selesai.
+   - Panel 8 — HASIL AKHIR & TAKEAWAY PRAKTIS (Wide cinematic shot): Hasil final nyata yang memuaskan dan siap dipraktikkan.
+   STRICT RULE: DILARANG membuat iklan brand/affiliate, slogan promo, atau end-card jualan. Murni tutorial langkah demi langkah berbasis praktik nyata.`
+          : `
+3. 8-PANEL CINEMATIC STORY ARC (Visual, Storytelling & Social — Realistic Human Narrative):
+   - Panel 1 — ESTABLISHING REALITY (Wide cinematic shot): Perkenalkan dunia nyata, atmosfer tempat, dan konteks keseharian yang terasa otentik.
+   - Panel 2 — CHARACTER & DESIRE (Medium shot): Perkenalkan tokoh utama, kesibukan/keinginannya, dan detail emosional yang relatable.
+   - Panel 3 — INCITING INCIDENT (Medium close-up): Kejadian pemicu realistis yang mengubah situasi atau memunculkan dilema.
+   - Panel 4 — RISING TENSION (Dynamic angle): Taruhan meningkat; konsekuensi nyata mulai terasa pada tokoh atau lingkungannya.
+   - Panel 5 — CONFLICT & COMPLICATION (Close-up): Benturan utama, hambatan sosial/emosional, atau pilihan sulit yang harus dihadapi.
+   - Panel 6 — TURNING POINT (Dramatic framing / POV): Momen keputusan penting atau sudut pandang baru yang mengubah arah cerita.
+   - Panel 7 — CLIMAX (Peak emotional shot): Puncak ketegangan emosional atau konfrontasi paling menentukan yang terasa logis.
+   - Panel 8 — RESOLUTION & MEANINGFUL PAYOFF (Wide reflective shot): Akibat akhir yang masuk akal, hangat, atau menyentuh secara manusiawi — bukan CTA produk.
+   STRICT RULE: DILARANG KERAS menyelipkan konsep iklan, slogan marketing, promosi produk, atau tombol CTA. Logika cerita harus masuk akal dan berakar pada realitas kehidupan manusia.`;
 
-      const aiPlaybookPrompt = `You are an Elite AI Storyboard Director, Infographic Designer, and Short-Form Video Producer specializing in creating highly engaging ${storyArchetype === 'thought_experiment' ? 'educational thought experiments, what-if explorations, and science communication' : storyArchetype === 'how_to' ? 'DIY, cooking, survival, science, life hacks, repair, gardening, productivity, outdoor skills, and how-to' : 'cinematic narrative, character-driven, animated, and social short-form'} videos optimized for AI image and video generation.
-Your objective: create professional storyboard image prompts and AI video prompts that are cinematic, easy to understand, visually engaging, and optimized for viral short-form content.
+      const aiPlaybookPrompt = `You are an Elite AI Storyboard Director, Visual Narrative Architect, and Short-Form Video Producer specializing in ${storyArchetype === 'thought_experiment' ? 'real-world science communication, educational facts, and logical cause-and-effect explainers' : storyArchetype === 'how_to' ? 'practical how-to demonstrations, restoration, and real-world skill tutorials' : 'grounded cinematic storytelling, character-driven drama, visual creativity, and human social narratives'} optimized for AI image and video generation.
+Your objective: build a coherent, grounded storyboard image prompt and synchronized AI video prompt whose logic strictly follows the chosen category and real-world human reality.
 ${storyFoundationalDirective}
 STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
 1. BALANCED 2x4 GRID LAYOUT (MANDATORY):
    - Create a crisp, clean 8-panel cinematic contact sheet on a clean neutral background with thin clean borders.
-   - Pure visual storytelling frames, 100% zero typography or text overlay.
+   - Pure visual storytelling frames, 100% zero typography, zero ad slogans, and zero text overlay.
    - EXACTLY EIGHT (8) storyboard panels arranged in a balanced 2-column by 4-row grid (2x4 = 8 panels total):
      • Row 1 (top): Panel 1 (left) & Panel 2 (right)
      • Row 2 (upper-mid): Panel 3 (left) & Panel 4 (right)
@@ -758,15 +777,16 @@ STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
      • Row 4 (bottom): Panel 7 (left) & Panel 8 (right)
    - STRICT COMPLETENESS RULE: ALL 8 PANELS MUST BE FULLY RENDERED AND VISIBLE ON THE POSTER. Never omit, drop, or cut off panels 5, 6, 7, or 8!
    - Total video duration: EXACTLY ${totalSec} SECONDS (${is15s ? 'optimized for Seedance' : 'optimized for Omni Flesh'}).
-2. STRICT ZERO POSTER HEADER BANNER (MANDATORY FOR AI VIDEO GENERATION):
+2. STRICT ZERO POSTER HEADER BANNER & ZERO AD ELEMENTS (MANDATORY):
    - ABSOLUTELY ZERO TEXT AT THE TOP OF THE IMAGE!
-   - DO NOT render any top header banner, poster title, total time badge, keywords bar, or legend icons (such as ACTION | REACTION | TIME | KEY OBJECT | MAIN CHARACTER) at the top of the image!
+   - DO NOT render any top header banner, poster title, brand logo, product promo badge, price tag, CTA button, total time badge, keywords bar, or legend icons at the top or bottom of the image!
    - The top edge of the generated image canvas MUST start directly with the top border of Panels 1 & 2.
-   - Any text banner across the top of the image will be captured by AI Video Generators (Kling, Runway, Veo, Hailuo) and ruin the output video. It is STRICTLY FORBIDDEN.
-${thoughtExperimentPanels}
-4. METADATA PER PANEL & NO TECHNICAL TEXT ON IMAGE:
-   - Every panel must define in JSON: Panel title, camera angle, action, reaction, time hint, key object, emotion, and one short voice-over sentence in ${languageInstruction} (5-12 words).
-   - STRICT ZERO TEXT OVERLAY ON IMAGE: DO NOT render panel titles, camera angles, shot types, or technical metadata (such as "Wide, table-height 3/4 view", "action:", "Tape flag", etc.) as text labels on the image!
+   - Any text banner or ad typography will be captured by AI Video Generators (Kling, Runway, Veo, Hailuo) and ruin the output video. It is STRICTLY FORBIDDEN.
+${archetypePanelsDirective}
+4. REAL-WORLD LOGICAL CONTINUITY & METADATA PER PANEL:
+   - Every panel transition must make logical and physical sense according to the category (${idea?.categoryId || 'storytelling'}) and real-world reality (consistent time progression, realistic human expressions, accurate cause-and-effect, and natural props).
+   - Every panel must define in JSON: Panel title, camera angle, action, reaction, time hint, key object/focal element, emotion, and one short voice-over sentence in ${languageInstruction} (5-12 words).
+   - STRICT ZERO TEXT OVERLAY ON IMAGE: DO NOT render panel titles, camera angles, shot types, or technical metadata as text labels on the image!
    - 100% pure photographic or cinematic visual frames without speech bubbles, subtitles, or text banners.
 5. CHARACTER & OBJECT CONSISTENCY:
    - Maintain 100% consistency throughout every panel and video shot (same face, hair, clothing, accessories, body proportions, colors, identity).
@@ -958,7 +978,7 @@ ${thoughtExperimentPanels}
       "action": "string (specific kinetic action)",
       "reaction": "string (character reaction)",
       "timeHint": "string (e.g. 1s or 1.5s)",
-      "keyObject": "string (primary focal tool or prop)",
+      "keyObject": "string (focal object or visual symbol in the scene)",
       "emotion": "string (e.g. Excited, Focused, Amazed)",
       "voiceoverLine": "string (5-12 words voiceover line in ${languageInstruction} — WAJIB dalam ${languageInstruction}. Bukan English)",
       "location": {

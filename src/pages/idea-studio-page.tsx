@@ -15,6 +15,7 @@ import {
   Button,
   Badge,
   Input,
+  Textarea,
   Select,
   Modal,
 } from '@/components/ui';
@@ -209,7 +210,83 @@ export const IdeaStudioPage: React.FC = () => {
     'Visual & AI Creativity',
     'Education, Facts & Mystery',
     'Social & Short-form Formats',
+    'How-To & Viral Knowledge',
   ];
+
+  // Category-aware realistic placeholder examples for the autonomous custom idea / topic field
+  const getCategoryIdeaPlaceholder = (
+    categoryId: string,
+    groupName: string,
+    mode: 'ai_generate' | 'manual_input',
+    lang: string
+  ): string => {
+    const isEn = lang === 'en';
+    const byCategoryId: Record<string, { id: string; en: string }> = {
+      'product-story': {
+        id: 'Contoh: Pekerja komuter kulit kusam → demo serum vit-C 10 detik di cermin pagi → kulit segar cerah + promo keranjang kuning',
+        en: 'Example: Tired commuter with dull skin → 10-second morning vit-C serum demo → visible glow result + limited promo CTA',
+      },
+      'affiliate-marketing': {
+        id: 'Contoh: Review jujur blender portable setelah 30 hari dipakai anak kos, uji es batu langsung & perbandingan harga hemat',
+        en: 'Example: Honest 30-day review of a portable blender in a small dorm room, live ice-crush test & value comparison',
+      },
+      'time-travel': {
+        id: 'Contoh: Pekerja kantoran 2026 duduk di warung kopi dan bertemu dirinya versi 2016 untuk membahas pilihan karier & utang gaya hidup',
+        en: 'Example: An office worker in 2026 sits in a neighborhood cafe across from their 2016 self, debating career choices and lifestyle debt',
+      },
+      'educational-facts': {
+        id: 'Contoh: Fakta psikologi "revenge bedtime procrastination" — mengapa orang tetap scroll HP jam 2 pagi padahal besok kerja',
+        en: 'Example: The psychology of "revenge bedtime procrastination" — why exhausted workers scroll at 2 AM despite early alarms',
+      },
+      'mystery-horror': {
+        id: 'Contoh: Penjelasan ilmiah & kisah nyata di balik fenomena kelumpuhan tidur (tindihan) jam 3 pagi di kamar kos sempit',
+        en: 'Example: The real science and nocturnal atmosphere behind sleep paralysis at 3 AM in a quiet apartment',
+      },
+      'what-if': {
+        id: 'Contoh: Bagaimana jika seluruh listrik dan internet di kota besar mati total selama 72 jam — apa yang terjadi pada transaksi & logistik?',
+        en: 'Example: What if a major city lost all power and internet for 72 hours — how would payments, food supply, and neighbors adapt?',
+      },
+      'satisfying-restoration': {
+        id: 'Contoh: Restorasi kompor gas tua berkarat milik warung kaki lima hingga bersih mengilap dan menyala biru kembali',
+        en: 'Example: Full mechanical restoration of a rusted street-vendor stove back to spotless condition and clean blue flame',
+      },
+    };
+
+    if (byCategoryId[categoryId]) {
+      return isEn ? byCategoryId[categoryId].en : byCategoryId[categoryId].id;
+    }
+
+    const byGroup: Record<string, { id: string; en: string }> = {
+      'Storytelling & Entertainment': {
+        id: 'Contoh: Driver ojol hujan deras menemukan dompet berisi uang SPP anak penumpang; konflik batin antara lelah bekerja dan kejujuran',
+        en: 'Example: A delivery rider in heavy rain finds a wallet containing school tuition cash; an honest dilemma unfolds across 8 scenes',
+      },
+      'Visual & AI Creativity': {
+        id: 'Contoh: Transformasi sudut pasar tradisional Indonesia dari tahun 1975 ke 2026 dengan aktivitas pedagang dan detail arsitektur nyata',
+        en: 'Example: Visual transformation of a neighborhood street market from 1975 to 2026 showing real daily craft and architecture',
+      },
+      'Education, Facts & Mystery': {
+        id: 'Contoh: Mengapa suara di ruang anechoic paling sunyi di dunia bisa membuat detak jantung terdengar keras — penjelasan fisika & psikologi',
+        en: 'Example: Why the world’s quietest anechoic chamber amplifies your own heartbeat — real acoustics and perception explained',
+      },
+      'Social & Short-form Formats': {
+        id: 'Contoh: Kebiasaan kucing duduk tepat di depan pintu kos 5 menit sebelum pemiliknya pulang kerja berdasarkan kepekaan rutinitas harian',
+        en: 'Example: Why a house cat waits by the door exactly 5 minutes before its owner returns home from work',
+      },
+      'How-To & Viral Knowledge': {
+        id: 'Contoh: Cara membuat kompos dapur tanpa bau di balkon apartemen sempit hanya pakai ember bekas dan serbuk kayu dalam 7 hari',
+        en: 'Example: How to make odor-free kitchen compost on a small apartment balcony using a bucket and sawdust in 7 days',
+      },
+    };
+
+    const fallback = byGroup[groupName] || byGroup['Storytelling & Entertainment'];
+    if (mode === 'manual_input') {
+      return isEn
+        ? `Write your own concept/scene flow independently. ${fallback.en}`
+        : `Tulis ide cerita atau urutan adegan versi Anda sendiri. ${fallback.id}`;
+    }
+    return isEn ? fallback.en : fallback.id;
+  };
 
   const filteredCategories = localizedCategories.filter((cat) => {
     const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
@@ -1064,17 +1141,56 @@ ${idea.localizationNotes}`;
           )}
 
 
-          <div className="pt-1">
-            <Input
-              label={
+          {/* Kolom Pilihan Pembuatan Ide (Generate AI vs Tulis Mandiri) */}
+          <div className="pt-2 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-zinc-200 tracking-wide">
+                {ideaMode === 'manual_input'
+                  ? t('Tulis Ide / Cerita Anda Secara Mandiri (Wajib)', 'Write Your Own Idea / Concept Independently (Required)')
+                  : t('Kolom Ide / Topik Pilihan Anda (Opsional — bisa ditulis sendiri)', 'Custom Idea or Topic Input (Optional — write your own)')}
+              </label>
+              <div className="inline-flex rounded-lg bg-[#0c0c10] p-0.5 border border-white/10 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setIdeaMode('ai_generate')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                    ideaMode === 'ai_generate'
+                      ? 'bg-amber-500 text-black font-semibold'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  ✨ Generate Ide AI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIdeaMode('manual_input')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                    ideaMode === 'manual_input'
+                      ? 'bg-amber-500 text-black font-semibold'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  ✍️ Tulis Ide Sendiri
+                </button>
+              </div>
+            </div>
+
+            <Textarea
+              rows={3}
+              placeholder={getCategoryIdeaPlaceholder(
+                activeCategory.id,
+                activeCategory.groupEn || activeCategory.group,
+                ideaMode,
+                language
+              )}
+              helperText={
                 ideaMode === 'manual_input'
-                  ? 'Ide Cerita / Naskah Klip / Konsep Iklan Anda (Wajib)'
-                  : 'Ide Cerita, Tema, atau Kata Kunci (Opsional)'
-              }
-              placeholder={
-                ideaMode === 'manual_input'
-                  ? `Tuliskan alur cerita lengkap, adegan demi adegan, atau konsep produk Anda. AI akan langsung menyusun ${isAdOrAffiliateCategory ? '9-panel commercial storyboard' : '8-panel infographic storyboard'}...`
-                  : 'Contoh: Stickman menemukan portal rahasia di lukisan kuno, rahasia teknologi AI, kedai kopi senja...'
+                  ? isAdOrAffiliateCategory
+                    ? 'Mode Iklan Mandiri: tuliskan produk, masalah konsumen, demo fitur, dan CTA Anda. Sistem langsung menyusun storyboard iklan 9 panel.'
+                    : `Mode Storyboard Mandiri (${activeCategory.name}): tuliskan alur cerita atau konsep nyata versi Anda sendiri. Sistem menyusun storyboard cinematic tanpa konsep iklan.`
+                  : isAdOrAffiliateCategory
+                  ? 'Kosongkan agar AI mencarikan sudut iklan segar, atau isi topik/produk Anda sendiri sebagai pijakan ide.'
+                  : `Kosongkan agar AI meriset ide viral nyata untuk kategori "${activeCategory.name}", atau ketik ide mandiri Anda di sini.`
               }
               value={additionalTheme}
               onChange={(e) => setAdditionalTheme(e.target.value)}
@@ -1084,7 +1200,17 @@ ${idea.localizationNotes}`;
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-white/5">
             <div className="space-y-1.5 text-xs">
               <div className="text-zinc-400">
-                Engine: <span className="text-amber-400 font-medium">{isAdOrAffiliateCategory ? 'FlowStoryboard-Pro Master (9-Panel Grid)' : 'AI Playbook Master (8-Panel Infographic)'}</span>. Prompt teknis visual otomatis siap pakai.
+                Engine:{' '}
+                <span className="text-amber-400 font-medium">
+                  {isAdOrAffiliateCategory
+                    ? 'Commercial Ad Engine (9-Panel Grid)'
+                    : activeArchetype === 'how_to'
+                    ? 'How-To Tutorial Engine (8-Panel Grid)'
+                    : activeArchetype === 'thought_experiment'
+                    ? 'Explanatory Science Engine (8-Panel Grid)'
+                    : 'Cinematic Story Engine (8-Panel Grid)'}
+                </span>
+                . Prompt teknis visual otomatis siap pakai.
               </div>
               <div className="inline-flex items-center gap-2 text-[11px] text-amber-300 font-mono bg-amber-500/10 px-3 py-1 rounded-lg border border-amber-500/20">
                 <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />

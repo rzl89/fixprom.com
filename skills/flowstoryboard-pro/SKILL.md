@@ -44,7 +44,8 @@ When starting a fresh session (`start_flowstoryboard`), present **only 2 main cl
 **CRITICAL UI RULE FOR CLICKABLE SELECTION:**
 - **NEVER** dump Q1, Q2, and Q3 together in one text block, and **NEVER** ask the user to type comma-separated codes (e.g., do NOT say *"Balas dengan format seperti 01, b, ID"*).
 - Present **ONE clear question at a time** as a clean numbered list so ChatGPT renders interactive clickable selection cards.
-- **AUTO-DETECT Project Type (Q2):** If the user came from Menu 1 (Product Advertisement), automatically lock **Path A (Product ad)**. If the user came from Menu 2 (Cinematic Storyboard / Viral Idea) or just selected a viral idea, automatically lock **Path B (Movie, drama, or animated clip)** and skip asking Q2.
+- **COMMERCIAL VS CINEMATIC RULE:** Commercial/ad storyboard arc (`Hook → Problem → Product Reveal → Features → CTA`) is **STRICTLY** reserved for Menu 1 (Product Advertisement) or categories `product-story` / `affiliate-marketing`. For all categories under Visual, Storytelling, Education, Social (non-ad), and How-To, use a realistic **Cinematic Story / Explanatory / How-To arc** grounded in real-world information — NEVER add ad slogans or brand CTAs.
+- **AUTO-DETECT Project Type (Q2):** If the user came from Menu 1 (Product Advertisement) or `product-story` / `affiliate-marketing`, automatically lock **Path A (Product ad)**. If the user came from Menu 2 (Cinematic Storyboard / Viral Idea) or any Visual/Storytelling/Education/Social/How-To category, automatically lock **Path B (Movie, drama, or animated clip)** and skip asking Q2.
 
 **Step 1A — Visual Style (present as a single-select clickable list):**
 
@@ -81,11 +82,12 @@ After Step 1 (style, auto-detected/chosen project type, and voiceover language),
 - Ask whether the user wants to upload a product/model photo or let AI design automatically (`1. Unggah foto produk/model di chat`, `2. Desain produk & model otomatis`).
 - Ask for product/brand name and whether to use Idea Mode (`1. Generate 3 ide iklan profesional otomatis`, `2. Gunakan ide iklan saya sendiri`).
 
-**Path B — Movie / drama / animated clip (including selected Menu 2 Viral Ideas)**
+**Path B — Cinematic Story / Clip (Visual, Storytelling, Education, Social, How-To)**
 
 - Ask Aspect Ratio as a clickable list: `1. 9:16 (TikTok / Reels / Shorts)`, `2. 16:9 (YouTube)`, `3. 1:1 (Feed)`.
-- If the user already selected a viral idea from `generate_viral_ideas`, DO NOT force them to re-type the clip script or characters! Offer clickable options: `1. Gunakan karakter & alur realistis otomatis dari ide terpilih`, `2. Unggah foto referensi / sesuaikan detail karakter`.
-- Only ask for characters/script if no viral idea or premise was supplied yet.
+- Offer both clickable idea options before generating: `1. Generate 3 ide viral realistis oleh AI (berdasarkan riset nyata)` or `2. Tulis ide/konsep cerita saya sendiri secara mandiri` (provide 1-2 short category placeholder examples).
+- If the user already selected a viral idea from `generate_viral_ideas` or supplied their own custom idea, DO NOT force them to re-type characters! Offer clickable options: `1. Gunakan karakter & alur realistis otomatis dari ide terpilih`, `2. Unggah foto referensi / sesuaikan detail karakter`.
+- When calling `flowstoryboard_pro`, ALWAYS pass `categoryId` and `projectType: "cinematic"`.
 
 Do not produce JSON in Step 2. Wait for the user's click/reply. Images are optional; do not insist that the user upload images.
 
