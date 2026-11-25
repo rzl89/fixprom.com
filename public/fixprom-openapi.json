@@ -15,14 +15,14 @@
     "/": {
       "get": {
         "operationId": "listCategoriesOrStyles",
-        "summary": "Mendapatkan daftar kategori konten viral atau gaya visual Fixprom",
-        "description": "Mengambil katalog 21+ kategori konten viral beserta framework kreatifnya, atau katalog 14 gaya visual sinematik beserta prompt keywords.",
+        "summary": "Mendapatkan daftar 31 kategori konten viral atau gaya visual Fixprom",
+        "description": "Mengambil katalog 31 kategori konten viral realistis beserta deskripsinya sebagai dasar storyboard sinematik, atau daftar gaya visual sinematik beserta prompt keywords.",
         "parameters": [
           {
             "name": "action",
             "in": "query",
             "required": true,
-            "description": "Pilihan data yang ingin diambil: 'list_categories' untuk kategori konten, atau 'list_visual_styles' untuk 14 gaya visual sinematik.",
+            "description": "Pilihan data yang ingin diambil: 'list_categories' untuk 31 kategori konten viral realistis, atau 'list_visual_styles' untuk gaya visual sinematik.",
             "schema": {
               "type": "string",
               "enum": ["list_categories", "list_visual_styles"],
@@ -50,8 +50,8 @@
       },
       "post": {
         "operationId": "executeFixpromAction",
-        "summary": "Menjalankan Generator Ide Viral atau Storyboard 9-Panel",
-        "description": "Menghasilkan konsep ide video pendek berdaya retensi tinggi (hook 0-3s, premis, twist) atau merancang storyboard 9-panel siap produksi dengan prompt AI bahasa Inggris.",
+        "summary": "Menjalankan Generator Ide Viral Realistis atau Storyboard 9-Panel",
+        "description": "Menghasilkan konsep ide video pendek berdaya retensi tinggi yang realistis dan didasarkan pada riset perilaku manusia nyata (hook 0-3s, premis, realWorldBasis, twist) dari 31 kategori atau merancang storyboard 9-panel siap produksi dengan prompt AI bahasa Inggris.",
         "requestBody": {
           "required": true,
           "content": {
@@ -63,7 +63,7 @@
                   "action": {
                     "type": "string",
                     "enum": ["generate_viral_ideas", "generate_storyboard"],
-                    "description": "Aksi yang ingin dijalankan: 'generate_viral_ideas' untuk konsep ide, atau 'generate_storyboard' untuk alur scene dan prompt gambar/video AI."
+                    "description": "Aksi yang ingin dijalankan: 'generate_viral_ideas' untuk konsep ide viral realistis dari 31 kategori, atau 'generate_storyboard' untuk alur scene dan prompt gambar/video AI."
                   },
                   "topic": {
                     "type": "string",
@@ -71,7 +71,7 @@
                   },
                   "category": {
                     "type": "string",
-                    "description": "ID kategori Fixprom (misal: 'time-travel', 'relatable-animation', 'stickman-daily', 'horror-mystery', 'commercial-product-story')"
+                    "description": "ID kategori Fixprom dari 31 kategori resmi (misal: 'time-travel', 'relatable-animated', 'stickman', 'mystery-horror', 'product-story')"
                   },
                   "count": {
                     "type": "integer",

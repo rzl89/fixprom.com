@@ -206,6 +206,13 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(() => verifyJwt(tampered, secret, 'access')).toThrow(/token_signature/);
     });
 
+    it('enforces single-question clickable flow and no comma-code prompt in spec.json', () => {
+      const q1 = spec.sections.intake_step1_questions;
+      expect(q1).toContain('ONE clear question at a time');
+      expect(q1).toContain('AUTO-DETECT Project Type');
+      expect(q1).toContain('NEVER ask the user to type comma-separated codes');
+    });
+
     it('performs timing-safe string comparison', () => {
       expect(safeEqual('secret_token_12345', 'secret_token_12345')).toBe(true);
       expect(safeEqual('secret_token_12345', 'secret_token_12346')).toBe(false);

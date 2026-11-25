@@ -644,7 +644,7 @@ curl -X POST "${MCP_URL}" \\
         <p className="text-xs font-semibold text-zinc-200 mb-2">Endpoint Tersedia</p>
         <div className="space-y-2 text-xs">
           {[
-            { endpoint: '/api/v1-tools?action=list_categories', method: 'GET', auth: 'Tidak perlu', desc: 'Daftar 15+ kategori konten' },
+            { endpoint: '/api/v1-tools?action=list_categories', method: 'GET', auth: 'Tidak perlu', desc: 'Daftar 31 kategori konten viral realistis' },
             { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '14 gaya visual sinematik' },
             { endpoint: '/api/v1-tools?action=generate_viral_ideas', method: 'POST', auth: 'fxp_ key', desc: 'Generate 1–5 konsep ide viral' },
             { endpoint: '/api/v1-tools?action=generate_storyboard', method: 'POST', auth: 'fxp_ key', desc: 'Generate storyboard 4–15 panel' },

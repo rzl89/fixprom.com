@@ -778,10 +778,10 @@ ${characters ? `Characters / Identities: ${characters}` : ''}`;
     website: 'https://fixprom.com',
     pricing: 'https://fixprom.com/#/pricing',
     tools: [
-      { name: 'list_categories', description: 'Ambil daftar 21+ kategori konten viral Fixprom' },
+      { name: 'list_categories', description: 'Ambil daftar 31 kategori konten viral realistis Fixprom sebagai dasar pembuatan storyboard' },
       { name: 'list_visual_styles', description: 'Ambil daftar 14 gaya visual sinematik Fixprom' },
-      { name: 'generate_viral_ideas', description: 'Generate konsep ide video viral berdaya retensi tinggi (max 5 ide per request)' },
-      { name: 'generate_storyboard', description: 'Generate storyboard 4–15 panel lengkap dengan prompt image & video AI' },
+      { name: 'generate_viral_ideas', description: 'Generate konsep ide video viral realistis berbasis riset perilaku manusia (max 5 ide per request)' },
+      { name: 'generate_storyboard', description: 'Generate storyboard 9 panel lengkap dengan prompt image & video AI' },
     ],
   });
 }

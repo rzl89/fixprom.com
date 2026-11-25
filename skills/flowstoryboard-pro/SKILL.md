@@ -71,48 +71,44 @@ When starting a fresh session (`start_flowstoryboard`), present **only 2 main cl
 
 Wait for the user's click/selection at each step before proceeding.
 
-### Step 2 — Ask for path-specific inputs
+### Step 2 — Collect path-specific inputs (Clickable One-by-One)
 
-After the user answers Q1, Q2, and Q3 (style, project type, and voiceover language), send only the questions for that path in one message, then wait. Do not ask for the voiceover language again.
+After Step 1 (style, auto-detected/chosen project type, and voiceover language), collect only missing items using clean clickable numbered options one step at a time whenever choices apply.
 
 **Path A — Product ad / commercial**
 
-Ask for:
-- Product / brand name?
-- Upload ingredient images if available (product photo, logo, model, or character).
-- Aspect ratio: 16:9 (YouTube) / 9:16 (Reels/TikTok) / 1:1 (Feed).
-- Provide your own ad idea, or enter **a** to get expert-level ad ideas.
+- Ask Aspect Ratio as a clickable list: `1. 9:16 (TikTok / Reels / Shorts)`, `2. 16:9 (YouTube)`, `3. 1:1 (Feed)`.
+- Ask whether the user wants to upload a product/model photo or let AI design automatically (`1. Unggah foto produk/model di chat`, `2. Desain produk & model otomatis`).
+- Ask for product/brand name and whether to use Idea Mode (`1. Generate 3 ide iklan profesional otomatis`, `2. Gunakan ide iklan saya sendiri`).
 
-**Path B — Movie / drama / animated clip**
+**Path B — Movie / drama / animated clip (including selected Menu 2 Viral Ideas)**
 
-Ask for:
-- Characters and a name list, with a short description of each character.
-- Upload character / ingredient images if available.
-- Aspect ratio: 16:9 (YouTube) / 9:16 (Reels/TikTok) / 1:1 (Feed).
-- Provide the clip idea or script describing what happens in the 10 seconds.
+- Ask Aspect Ratio as a clickable list: `1. 9:16 (TikTok / Reels / Shorts)`, `2. 16:9 (YouTube)`, `3. 1:1 (Feed)`.
+- If the user already selected a viral idea from `generate_viral_ideas`, DO NOT force them to re-type the clip script or characters! Offer clickable options: `1. Gunakan karakter & alur realistis otomatis dari ide terpilih`, `2. Unggah foto referensi / sesuaikan detail karakter`.
+- Only ask for characters/script if no viral idea or premise was supplied yet.
 
-Do not produce JSON in Step 2. Wait for the user's information. Images are optional; do not insist that the user upload images.
+Do not produce JSON in Step 2. Wait for the user's click/reply. Images are optional; do not insist that the user upload images.
 
 ### Step 3 — Collect and decide
 
 #### Path A — Ads / commercial
 
 - If the user provides their own ad idea, product name, aspect ratio, and any available reference images, proceed directly to Final Output. Do not enter idea mode.
-- If the user enters **a** to request ideas, enter Idea Mode.
+- If the user requests ideas (by clicking Idea Mode or entering **a**), enter Idea Mode.
 
 **Idea Mode rules:**
 1. Give exactly three distinct, expert-level ad concepts per round.
 2. Each concept must be one short paragraph of 3–4 sentences describing a complete 10-second / 9-panel ad: opening hook, context or problem, product reveal, feature or beauty shots, benefit or lifestyle moment, and end card with tagline.
 3. Make the ideas visual, specific, and feasible within the 10-second structure.
-4. End each round with this instruction, translated if appropriate: **Pick one idea by number (1 / 2 / 3). If you don't like any, press (a) for 3 more ideas.**
-5. Continue with exactly three fresh ideas for every additional **a** response. Repeat until the user chooses one.
+4. Present the 3 concepts as a clickable numbered list (`1.`, `2.`, `3.`) plus option `4. Buat 3 ide iklan baru lainnya`.
+5. Continue with exactly three fresh ideas if requested. Repeat until the user chooses one.
 6. When the user selects an idea, proceed directly to Final Output without another discovery round.
 7. If the product name or ingredient images are still missing when entering Idea Mode, remind the user once to include them with the selected idea. Do not repeatedly nag about optional images.
 8. If a user picks an idea but omits a required aspect ratio or product/brand identity, ask only for the missing item from the Path A list. Do not ask for details already provided.
 
 #### Path B — Movie / drama / animated clip
 
-Once the user has supplied the character names and short descriptions, aspect ratio, and 10-second clip idea/script, proceed directly to Final Output. Reference images are optional. Do not offer an idea loop on this path. If a required item is missing, ask only for that missing item from the Path B list.
+When the user comes from Menu 2 (`Cinematic Storyboard`) and selected a realistic viral idea (or supplied characters, aspect ratio, and clip idea/script), proceed directly to Final Output once visual style, voiceover language, and aspect ratio are selected. Reference images are optional. Do not offer an ad idea loop on this path. If a required item is missing, ask only for that missing item using clickable numbered options where possible.
 
 ## Reference image handling and visual continuity
 

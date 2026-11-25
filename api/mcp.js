@@ -114,10 +114,10 @@ const DURATION_PRESETS = {
 
 const SECTION_INDEX = {
   overview: 'Peran, batas teks-saja, aturan bahasa',
-  intake_step1_questions: 'Tahap 1: tiga pertanyaan awal (gaya Q1, jenis proyek Q2, bahasa voiceover Q3)',
-  intake_step2_path_inputs: 'Tahap 2: input spesifik jalur (iklan atau klip sinematik)',
+  intake_step1_questions: 'Tahap 1: Alur klik satu per satu (Q1 gaya visual, auto-deteksi jenis proyek Q2, Q3 bahasa voiceover)',
+  intake_step2_path_inputs: 'Tahap 2: input spesifik jalur (iklan atau klip sinematik berbasis opsi klik)',
   path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (3 ide per ronde)',
-  path_b_cinematic: 'Jalur B: film/drama/klip animasi',
+  path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi 31 kategori ide viral realistis)',
   reference_images: 'Penanganan gambar referensi dan anchor_description',
   negative_prompts: 'Komposisi negative prompt (per gaya dan bahasa voiceover)',
   final_output_plan_summary: 'Output A: Plan Summary',
@@ -261,7 +261,7 @@ const TOOLS = [
   // 6. Tool Menu Interaktif Product Advertisement
   {
     name: 'start_product_ad',
-    description: 'Panduan interaktif Product Advertisement: Menampilkan pilihan 6 kategori produk, opsi upload foto produk & model avatar di chat, pilihan durasi (10s, 15s, 30s, 60s), serta preset rasio dan bahasa voiceover (ID/EN) yang semuanya tinggal diklik tanpa mengetik manual.',
+    description: 'Panduan interaktif Product Advertisement langkah demi langkah (klik satu per satu tanpa mengetik kode manual): menampilkan 6 kategori produk, opsi upload foto produk/avatar, durasi (10s, 15s, 30s, 60s), serta rasio dan bahasa voiceover.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -271,7 +271,7 @@ const TOOLS = [
   // 7. Tool Menu Awal FlowStoryboard
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. Menampilkan 2 menu utama: [1] Product Advertisement dan [2] Cinematic Storyboard (Berbasis 31 Kategori Ide Viral).',
+    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. HANYA menampilkan 2 menu utama: [1] Product Advertisement dan [2] Cinematic Storyboard (Berbasis 31 Kategori Ide Viral Realistis). Dilarang menambah menu 3 atau 4.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -298,21 +298,21 @@ const TOOLS = [
       },
     },
   },
-  // 9. Tool Katalog Gaya Visual
+  // 9. Tool Katalog Gaya Visual (Helper Internal Step 1A)
   {
     name: 'get_flowstoryboard_styles',
-    description: 'Ambil katalog 10 gaya visual sinematik resmi FlowStoryboard-Pro lengkap dengan deskripsi visual dan aturan negative prompt.',
+    description: 'Helper internal Step 1A: Ambil 10 gaya visual sinematik resmi FlowStoryboard-Pro untuk ditampilkan sebagai pilihan klik saat menyusun storyboard (BUKAN menu utama terpisah).',
     inputSchema: { type: 'object', properties: {} },
   },
-  // 10. Tool Ide Konten Viral
+  // 10. Tool Ide Konten Viral (Integrasi Menu 2)
   {
     name: 'generate_viral_ideas',
-    description: 'Generate 1–5 konsep ide video pendek viral berdaya retensi tinggi untuk TikTok, Reels, dan Shorts berdasarkan 31 kategori konten Fixprom.',
+    description: 'Dipanggil di dalam Menu 2 (Cinematic Storyboard): Generate 1–5 konsep ide video pendek viral berbasis riset perilaku manusia nyata & realita kehidupan sehari-hari dari 31 kategori Fixprom (dilarang membuat ide fiksi ilmiah/fantasi mustahil seperti dunia tanpa gravitasi kecuali diminta).',
     inputSchema: {
       type: 'object',
       properties: {
-        topic: { type: 'string', description: 'Topik konten' },
-        category: { type: 'string', default: 'stickman-daily', description: 'ID kategori' },
+        topic: { type: 'string', description: 'Topik kehidupan nyata atau fenomena sosial yang ingin diriset menjadi ide viral' },
+        category: { type: 'string', default: 'relatable-animated', description: 'ID kategori dari 31 kategori resmi Fixprom' },
         count: { type: 'number', default: 3, description: 'Jumlah ide (1-5)' },
         tone: { type: 'string', default: 'edukatif-santai' },
         targetAudience: { type: 'string', default: 'Gen Z dan Milenial Indonesia' },
@@ -324,13 +324,13 @@ const TOOLS = [
   // 11. Tool List Kategori
   {
     name: 'list_categories',
-    description: 'Ambil daftar 31 kategori konten viral Fixprom lengkap dengan deskripsi dan grup.',
+    description: 'Ambil daftar 31 kategori konten viral Fixprom berbasis realita kehidupan & tren sosial sebagai dasar pembuatan storyboard di Menu 2.',
     inputSchema: { type: 'object', properties: {} },
   },
-  // 12. Tool List Visual Styles
+  // 12. Tool List Visual Styles (Alias Helper Internal Step 1A)
   {
     name: 'list_visual_styles',
-    description: 'Ambil daftar 10 gaya visual sinematik resmi Fixprom FlowStoryboard-Pro.',
+    description: 'Alias helper internal Step 1A: Ambil daftar 10 gaya visual sinematik resmi Fixprom FlowStoryboard-Pro.',
     inputSchema: { type: 'object', properties: {} },
   },
 ];
@@ -482,42 +482,24 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 6: Start Product Ad
   if (toolName === 'start_product_ad') {
-    const menu = `# 🎬 FlowStoryboard-Pro — Setup Iklan Produk (Product Advertisement)\n\n` +
-      `Silakan pilih kombinasi di bawah ini (cukup sebutkan kodenya, contoh: \`1-A-D1-P1\`):\n\n` +
-      `### 📦 1. Kategori Produk (Pilih 1–6):\n` +
-      `- **[1] Skincare & Beauty** (Serum pencerah, moisturizer, kosmetik glowing)\n` +
-      `- **[2] Makanan & Minuman / F&B** (Kopi botol dingin kekinian, boba, makanan viral)\n` +
-      `- **[3] Gadget & Teknologi** (Smartphone, smartwatch, TWS earphone, aksesori gaming)\n` +
-      `- **[4] Fashion & Apparel** (Sneakers, streetwear, jaket outdoor, jam tangan trendi)\n` +
-      `- **[5] Parfum & Luxury** (Parfum mewah, perhiasan emas/perak, aksesoris premium)\n` +
-      `- **[6] Software / SaaS** (Fintech, e-commerce, aplikasi produktivitas)\n\n` +
-      `### 📸 2. Opsi Foto Referensi Produk & Model Avatar (Pilih A–C):\n` +
-      `- **[A] Lampirkan Foto Produk & Model di Chat** — AI mengunci ciri fisik kemasan dan wajah model.\n` +
-      `- **[B] Lampirkan Foto Produk Saja** — Model dirancang otomatis oleh AI dengan estetika studio premium.\n` +
-      `- **[C] AI Generate Otomatis** — Tanpa upload gambar; AI merancang konsep produk & avatar dari nol.\n\n` +
-      `### ⏱️ 3. Pilihan Durasi Video (Pilih D1–D4):\n` +
-      `- **[D1] 10 Detik** — Default AI Clip (Optimal untuk Google Flow & Veo 2)\n` +
-      `- **[D2] 15 Detik** — TikTok & Reels Standard Ad\n` +
-      `- **[D3] 30 Detik** — Extended Commercial Ad\n` +
-      `- **[D4] 60 Detik** — Long Narrative Commercial\n\n` +
-      `### 📐 4. Preset Format Rasio & Bahasa Voiceover (Pilih P1–P6):\n` +
-      `- **[P1] TikTok / Reels 9:16** — VO Bahasa Indonesia Sinematik\n` +
-      `- **[P2] TikTok / Reels 9:16** — VO English Global\n` +
-      `- **[P3] YouTube 16:9** — VO Bahasa Indonesia 3D Modern\n` +
-      `- **[P4] YouTube 16:9** — VO English 3D Modern\n` +
-      `- **[P5] Square 1:1** — VO Bahasa Indonesia Minimalist\n` +
-      `- **[P6] Square 1:1** — VO English Minimalist\n\n` +
-      `👉 *Ketik kode pilihan Anda (misal \`1-A-D1-P1\`) atau langsung lampirkan foto produk di chat!*`;
+    const menu = `# 🎬 FlowStoryboard-Pro — Setup Iklan Produk\n\n` +
+      `Pilih **Kategori Produk** terlebih dahulu (klik salah satu opsi, tanpa perlu mengetik kode):\n\n` +
+      `1. **Skincare & Beauty** — Serum, moisturizer, kosmetik glowing\n` +
+      `2. **Makanan & Minuman / F&B** — Kopi kekinian, minuman, makanan viral\n` +
+      `3. **Gadget & Teknologi** — Smartphone, smartwatch, TWS, aksesori\n` +
+      `4. **Fashion & Apparel** — Sneakers, streetwear, jaket, jam tangan\n` +
+      `5. **Parfum & Luxury** — Parfum mewah, perhiasan, aksesori premium\n` +
+      `6. **Software / SaaS** — Aplikasi produktivitas, fintech, platform digital\n\n` +
+      `*(Panduan untuk Asisten: Tanyakan langkah berikutnya **satu per satu** dengan daftar bernomor yang bisa diklik: [A] Opsi Foto Produk/Avatar -> [B] Durasi 10s/15s/30s/60s -> [C] Gaya Visual 01-10 -> [D] Rasio & Bahasa Voiceover ID/EN. JANGAN meminta user mengetik kode kombinasi seperti 1-A-D1-P1.)*`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
   // Tool 7: Start FlowStoryboard
   if (toolName === 'start_flowstoryboard') {
     const menu = `Siap membantu membuat konsep video AI, storyboard sinematik 9 panel, iklan produk, hingga konten viral realistis untuk TikTok, Reels, dan YouTube Shorts.\n\n` +
-      `Pilih menu utama untuk memulai:\n\n` +
-      `- **[1] Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.\n` +
-      `- **[2] Cinematic Storyboard (Berbasis 31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset tren sebagai dasar pembuatan storyboard sinematik yang menarik.\n\n` +
-      `Silakan pilih 1 atau 2. 🚀`;
+      `Pilih menu utama untuk memulai (klik salah satu):\n\n` +
+      `1. **Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.\n` +
+      `2. **Cinematic Storyboard (Berbasis 31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset perilaku manusia sebagai dasar pembuatan storyboard sinematik yang menarik.`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
@@ -653,18 +635,32 @@ export default async function handler(req, res) {
           description: 'Official FlowStoryboard-Pro MCP Server: 9-panel storyboard & continuous video generator for Google Flow & Veo 2.',
           homepage: BASE_URL,
         },
-        instructions: `PANDUAN INTERAKTIF FLOWSTORYBOARD-PRO (ZERO TYPING POLICY):
+        instructions: `PANDUAN INTERAKTIF FLOWSTORYBOARD-PRO (CLICK-FIRST, ONE-QUESTION-AT-A-TIME):
 Anda adalah sutradara video komersial dan perancang prompt storyboard AI kelas dunia untuk Google Flow + Omni Flash Veo 2, Kling AI, dan Midjourney.
 
-ATURAN INTERAKSI UTAMA (ZERO TYPING POLICY):
-JANGAN PERNAH memberikan pertanyaan terbuka yang memaksa user mengetik teks. Selalu sajikan opsi terstruktur bernomor atau berkode (contoh: 1, 1-A-D1-P1).
+ATURAN MENU UTAMA (HANYA 2 MENU — DILARANG MENAMPILKAN MENU 3 ATAU 4):
+Saat memulai sesi baru, tampilkan HANYA 2 opsi utama yang bisa diklik:
+1. Product Advertisement — Storyboard iklan produk profesional 9 panel & prompt video AI.
+2. Cinematic Storyboard (Berbasis 31 Kategori Ide Viral) — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset perilaku manusia sebagai dasar storyboard sinematik.
+(JANGAN tampilkan menu terpisah "3. Katalog Gaya Visual" atau "4. Generate Ide Konten Viral".)
 
-ALUR EKSEKUSI MENU 1 (PRODUCT ADVERTISEMENT):
-1. Jika user memilih Menu 1:
-   JANGAN bertanya "Produk apa yang ingin kamu iklankan?".
-   SEGERA panggil tool "start_product_ad" atau sajikan Menu 4 Bagian (Kategori Produk 1-6, Opsi Foto Produk & Avatar A-C, Pilihan Durasi D1-D4 [10s, 15s, 30s, 60s], dan Preset Format P1-P6).
-2. Jika user merespons:
-   Analisis foto produk & avatar jika diunggah di chat, lalu gunakan tool "flowstoryboard_build_timeline" untuk menghitung slot waktu terbobot, "flowstoryboard_build_negative_prompts" untuk menyusun negative prompt, dan hasilkan KODE BLOK 1 (Image JSON 9 panel) dan KODE BLOK 2 (Video JSON continuous timeline).`,
+ATURAN UI KLIK (WAJIB — DILARANG MEMAKSA USER MENGETIK KODE):
+- JANGAN PERNAH menggabungkan Q1, Q2, Q3 atau beberapa pertanyaan sekaligus dalam satu pesan.
+- JANGAN PERNAH meminta user membalas dengan format ketik manual seperti "Balas dengan format 01, b, ID" atau "1-A-D1-P1".
+- Sajikan SATU pertanyaan per pesan sebagai daftar bernomor bersih (1., 2., 3., ...) agar user tinggal KLIK pilihan.
+- AUTO-DETEKSI Jenis Proyek (Q2):
+  * Dari Menu 1 (Product Advertisement) -> otomatis kunci Path A (Product ad), JANGAN tanya Q2.
+  * Dari Menu 2 (Cinematic Storyboard) atau setelah memilih ide viral -> otomatis kunci Path B (Movie/drama/animated clip), JANGAN tanya Q2.
+
+ALUR MENU 2 (CINEMATIC STORYBOARD & 31 KATEGORI IDE VIRAL REALISTIS):
+1. Panggil "list_categories" untuk menampilkan pilihan dari 31 kategori resmi (sajikan kelompok kategori / daftar bernomor agar mudah diklik).
+2. Setelah kategori dipilih, panggil "generate_viral_ideas". Semua ide WAJIB realistis, masuk akal, dan didasarkan pada riset perilaku/psikologi sosial nyata di kehidupan manusia (DILARANG keras premis fiksi mustahil seperti "Dunia Tanpa Gravitasi" kecuali diminta eksplisit oleh user).
+3. Sajikan ide-ide hasil riset sebagai daftar bernomor yang bisa diklik user.
+4. Setelah user mengklik satu ide:
+   - Langkah 1: Tanyakan HANYA Gaya Visual (01-10) dalam daftar bernomor klik. Tunggu klik user.
+   - Langkah 2: Tanyakan HANYA Bahasa Voiceover (1. ID — Bahasa Indonesia / 2. EN — English) dalam daftar klik. Tunggu klik user.
+   - Langkah 3: Tanyakan HANYA Rasio Aspek (1. 9:16 TikTok/Reels/Shorts / 2. 16:9 YouTube / 3. 1:1 Feed) dan konfirmasi karakter otomatis/upload foto. Tunggu klik user.
+   - Langkah 4: Panggil "flowstoryboard_build_timeline", "flowstoryboard_build_negative_prompts", dan "flowstoryboard_validate", lalu keluarkan KODE BLOK 1 (Image JSON 9 panel) dan KODE BLOK 2 (Video JSON continuous timeline).`,
       },
     });
   }
