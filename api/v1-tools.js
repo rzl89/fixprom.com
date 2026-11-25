@@ -926,8 +926,8 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
     pricing: 'https://fixprom.com/#/pricing',
     tools: [
       { name: 'list_categories', description: 'Ambil daftar 31 kategori konten viral realistis Fixprom sebagai dasar pembuatan storyboard' },
-      { name: 'list_visual_styles', description: 'Ambil daftar 14 gaya visual sinematik Fixprom' },
-      { name: 'generate_viral_ideas', description: 'Generate konsep ide video viral realistis berbasis riset perilaku manusia (max 5 ide per request)' },
+      { name: 'list_visual_styles', description: 'Ambil daftar 22 gaya visual sinematik Fixprom (Update Nov 2026)' },
+      { name: 'generate_viral_ideas', description: 'Generate konsep ide video viral realistis berbasis riset perilaku manusia (maks 3 ide per request)' },
       { name: 'generate_storyboard', description: 'Generate storyboard 9 panel lengkap dengan prompt image & video AI' },
     ],
   });

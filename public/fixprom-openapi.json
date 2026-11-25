@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Fixprom AI — Viral Content & Cinematic Storyboard Engine",
-    "description": "API resmi Fixprom untuk menghasilkan ide konten video pendek viral (TikTok, Instagram Reels, YouTube Shorts) dan storyboard 9-panel lengkap dengan prompt gambar & video AI (Veo, Kling, Luma, Midjourney) serta panduan gaya visual sinematik.",
-    "version": "1.0.0"
+    "description": "API resmi Fixprom untuk menghasilkan ide konten video pendek viral (TikTok, Instagram Reels, YouTube Shorts) dan storyboard 9-panel lengkap dengan prompt gambar & video AI (Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2) serta panduan 22 gaya visual sinematik.",
+    "version": "2.0.0"
   },
   "servers": [
     {
@@ -75,8 +75,10 @@
                   },
                   "count": {
                     "type": "integer",
-                    "default": 3,
-                    "description": "Jumlah konsep ide yang ingin dihasilkan (1 - 5)"
+                    "minimum": 1,
+                    "maximum": 3,
+                    "default": 1,
+                    "description": "Jumlah konsep ide yang ingin dihasilkan (1 - 3, maksimal 3 ide)"
                   },
                   "tone": {
                     "type": "string",

@@ -17,6 +17,7 @@ import {
   Cpu,
   Plug,
   Info,
+  Sparkles,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
@@ -34,12 +35,13 @@ interface ApiKeyState {
   isPro: boolean;
 }
 
-type TabId = 'apikey' | 'chatgpt' | 'claude' | 'cursor' | 'api';
+type TabId = 'apikey' | 'chatgpt' | 'claude' | 'gemini' | 'cursor' | 'api';
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'apikey', label: 'API Key', icon: <Key className="w-4 h-4" /> },
   { id: 'chatgpt', label: 'ChatGPT', icon: <Cpu className="w-4 h-4" /> },
-  { id: 'claude', label: 'Claude Desktop', icon: <Terminal className="w-4 h-4" /> },
+  { id: 'claude', label: 'Claude Chat / Desktop', icon: <Terminal className="w-4 h-4" /> },
+  { id: 'gemini', label: 'Gemini', icon: <Sparkles className="w-4 h-4" /> },
   { id: 'cursor', label: 'Cursor / Windsurf', icon: <Code2 className="w-4 h-4" /> },
   { id: 'api', label: 'Direct API', icon: <Plug className="w-4 h-4" /> },
 ];
@@ -478,6 +480,103 @@ function ClaudeTab() {
           </Step>
         </div>
       </div>
+
+      <div className="flex flex-wrap items-center gap-3 pt-2">
+        <a
+          href="/FlowStoryboard_Pro-Claude.zip"
+          download="FlowStoryboard_Pro-Claude.zip"
+          className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-500/30 transition-colors shadow"
+        >
+          <Download className="w-3.5 h-3.5" /> Unduh Paket Claude (FlowStoryboard_Pro-Claude.zip)
+        </a>
+        <a
+          href={MCP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
+        >
+          <ExternalLink className="w-3.5 h-3.5" /> Verifikasi endpoint MCP
+        </a>
+      </div>
+
+      <InfoBox type="info">
+        <strong>Claude Chat (Web) — Upload Skill & Connector:</strong> Buka{' '}
+        <strong>claude.ai → Settings → Capabilities / Connectors</strong>, tambahkan URL MCP di atas
+        dan upload <code className="bg-blue-900/40 px-1 rounded">FlowStoryboard_Pro-Claude.zip</code> (berisi{' '}
+        <code className="bg-blue-900/40 px-1 rounded">.claude-plugin/plugin.json</code>,{' '}
+        <code className="bg-blue-900/40 px-1 rounded">.mcp.json</code>, dan{' '}
+        <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> v2.0 Nov 2026).
+      </InfoBox>
+    </div>
+  );
+}
+
+// ─── Tab: Gemini (Gems, Google AI Studio & Gemini CLI / Antigravity) ──────────
+function GeminiTab() {
+  return (
+    <div className="space-y-8">
+      <InfoBox type="info">
+        Paket <strong>FlowStoryboard_Pro-Gemini.zip</strong> berisi{' '}
+        <code className="bg-blue-900/40 px-1 rounded">gemini-extension.json</code>,{' '}
+        <code className="bg-blue-900/40 px-1 rounded">GEMINI.md</code> (System Instructions),{' '}
+        <code className="bg-blue-900/40 px-1 rounded">openapi-fixprom.json</code> (31 kategori, 22 gaya visual, maks 3 ide), dan{' '}
+        <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> siap pakai untuk Gemini Chat (Gems), Google AI Studio, maupun Gemini CLI.
+      </InfoBox>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <a
+          href="/FlowStoryboard_Pro-Gemini.zip"
+          download="FlowStoryboard_Pro-Gemini.zip"
+          className="inline-flex items-center gap-2 text-xs font-semibold py-2.5 px-4 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition-colors shadow"
+        >
+          <Download className="w-3.5 h-3.5" /> Unduh Paket Gemini (FlowStoryboard_Pro-Gemini.zip)
+        </a>
+        <a
+          href="/fixprom-openapi.json"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 text-xs text-zinc-300 hover:text-white py-2 px-3 rounded-lg bg-white/5 border border-white/10 transition-colors"
+        >
+          <ExternalLink className="w-3.5 h-3.5" /> Lihat OpenAPI Schema (JSON)
+        </a>
+      </div>
+
+      <div>
+        <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-4">Cara 1 — Gemini Chat (Custom Gem)</p>
+        <div className="space-y-6">
+          <Step n={1} title="Ekstrak FlowStoryboard_Pro-Gemini.zip">
+            <p className="text-xs text-zinc-400">
+              Di dalamnya tersedia <code className="bg-zinc-800 px-1 rounded text-zinc-200">GEMINI.md</code>,{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">skills/flowstoryboard-pro/SKILL.md</code>, dan{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">openapi-fixprom.json</code>.
+            </p>
+          </Step>
+          <Step n={2} title='Buka gemini.google.com → Explore Gems → "+ New Gem"'>
+            <p className="text-xs text-zinc-400">
+              Salin isi <code className="bg-zinc-800 px-1 rounded text-zinc-200">GEMINI.md</code> ke kolom <strong>Instructions</strong>, lalu unggah{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code> dan{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">openapi-fixprom.json</code> ke bagian <strong>Knowledge</strong>.
+            </p>
+          </Step>
+          <Step n={3} title="Simpan & mulai gunakan">
+            <p className="text-xs text-zinc-400">
+              Ketik: <em className="text-zinc-200">"Mulai FlowStoryboard Pro"</em> — Gemini akan memandu pilihan gaya visual & format prompt video Nov 2026.
+            </p>
+          </Step>
+        </div>
+      </div>
+
+      <div className="border-t border-white/5 pt-6">
+        <p className="text-xs font-bold text-violet-400 uppercase tracking-wider mb-4">Cara 2 — Gemini CLI / Antigravity MCP Extension</p>
+        <div className="space-y-4">
+          <Step n={1} title="Sambungkan endpoint MCP Fixprom">
+            <CodeBlock code={MCP_URL} id="gemini-mcp-url" label="MCP Server URL (gemini-extension.json)" />
+            <InfoBox type="warn">
+              Untuk autentikasi via API Key Pro, sertakan header <code className="bg-amber-900/40 px-1 rounded">Authorization: Bearer fxp_{'<API_KEY_ANDA>'}</code>.
+            </InfoBox>
+          </Step>
+        </div>
+      </div>
     </div>
   );
 }
@@ -720,8 +819,8 @@ export function DeveloperToolsPage() {
         </div>
         <p className="text-xs text-zinc-400 ml-11">
           {t(
-            'Sambungkan Fixprom ke ChatGPT, Claude Desktop, Cursor, Windsurf, atau akses langsung via API.',
-            'Connect Fixprom to ChatGPT, Claude Desktop, Cursor, Windsurf, or direct API access.',
+            'Sambungkan Fixprom ke ChatGPT, Claude Chat/Desktop, Gemini, Cursor, Windsurf, atau akses langsung via API.',
+            'Connect Fixprom to ChatGPT, Claude Chat/Desktop, Gemini, Cursor, Windsurf, or direct API access.',
           )}
         </p>
         <p className="text-[10px] text-zinc-600 ml-11 mt-0.5">
@@ -755,6 +854,7 @@ export function DeveloperToolsPage() {
         {activeTab === 'apikey' && <ApiKeyTab isPro={isPro} />}
         {activeTab === 'chatgpt' && <ChatGptTab isPro={isPro} />}
         {activeTab === 'claude' && <ClaudeTab />}
+        {activeTab === 'gemini' && <GeminiTab />}
         {activeTab === 'cursor' && <CursorTab />}
         {activeTab === 'api' && <DirectApiTab isPro={isPro} />}
       </div>
