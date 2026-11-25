@@ -193,7 +193,7 @@ export default async function handler(req, res) {
         productBrandName = '',
         additionalTheme,
         topic,
-        count = 5,
+        count: rawCount = 1,
         temperature = 0.75,
         ideaMemory,
         assignedAngles = [],
@@ -204,6 +204,7 @@ export default async function handler(req, res) {
         globalGuidance,
       } = payload || {};
 
+      const count = Math.min(Math.max(Number(rawCount) || 1, 1), 3);
       const effectiveTopic = (additionalTheme || topic || '').trim();
       const isProductAd = storyboardType === 'ad';
 

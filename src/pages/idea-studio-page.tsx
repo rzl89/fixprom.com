@@ -214,7 +214,7 @@ export const IdeaStudioPage: React.FC = () => {
   const [contextPreset] = useState<ContextProfilePreset>('indonesia_natural');
   const [dialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => savedStudioPrefs?.defaultDialogLanguage || 'indonesian');
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
-  const [ideaCount, setIdeaCount] = useState<number>(5);
+  const [ideaCount, setIdeaCount] = useState<number>(1);
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
   const targetModel =
     targetModelOverride ?? currentProject?.targetModel ?? savedStudioPrefs?.defaultModelId ?? 'universal-neutral';
@@ -1230,15 +1230,13 @@ ${idea.localizationNotes}`;
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {ideaMode === 'ai_generate' ? (
               <Select
-                label="Jumlah Ide yang Dihasilkan"
-                value={ideaCount.toString()}
-                onChange={(e) => setIdeaCount(Number(e.target.value))}
+                label="Jumlah Ide yang Dihasilkan (Maks. 3 Ide)"
+                value={Math.min(Math.max(ideaCount, 1), 3).toString()}
+                onChange={(e) => setIdeaCount(Math.min(Math.max(Number(e.target.value), 1), 3))}
                 options={[
-                  { value: '1', label: '1 Ide Spesifik (Cepat & Fokus)' },
+                  { value: '1', label: '1 Ide Spesifik (Cepat & Hemat)' },
                   { value: '2', label: '2 Pilihan Ide (Perbandingan A/B)' },
-                  { value: '3', label: '3 Pilihan Ide Terkurasi' },
-                  { value: '4', label: '4 Pilihan Ide Variatif' },
-                  { value: '5', label: '5 Pilihan Ide Lengkap (Standar)' },
+                  { value: '3', label: '3 Pilihan Ide Maksimal (Terkurasi)' },
                 ]}
               />
             ) : (

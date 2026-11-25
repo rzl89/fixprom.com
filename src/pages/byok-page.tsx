@@ -68,8 +68,8 @@ export const ByokPage: React.FC = () => {
             </p>
             <p className="text-xs text-zinc-400 leading-relaxed pt-1">
               {t(
-                'Hubungkan API Key Anda sendiri ke 10 engine AI Video terverifikasi generasi terbaru (Google Veo 3, Kling 2.1, Runway Gen-4, Luma Ray 2 Flash, MiniMax Live, Sora Turbo, Pika 2.2, PixVerse V4, Wan 2.1, Hunyuan Turbo). Terenkripsi dengan standar AES-256-GCM.',
-                'Connect your personal API keys to 10 verified latest-gen AI video engines (Google Veo 3, Kling 2.1, Runway Gen-4, Luma Ray 2 Flash, MiniMax Live, Sora Turbo, Pika 2.2, PixVerse V4, Wan 2.1, Hunyuan Turbo). Encrypted with AES-256-GCM.'
+                'Hubungkan API Key Anda sendiri ke 10 engine AI Video terverifikasi update November 2026 (Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, ByteDance Seedance 2.5, Luma Ray 3.2, Wan 2.2, MiniMax Hailuo 2.3, Pika 2.2, PixVerse V4.5, Hunyuan Turbo). Terenkripsi dengan standar AES-256-GCM.',
+                'Connect your personal API keys to 10 verified Nov 2026 AI video engines (Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, ByteDance Seedance 2.5, Luma Ray 3.2, Wan 2.2, MiniMax Hailuo 2.3, Pika 2.2, PixVerse V4.5, Hunyuan Turbo). Encrypted with AES-256-GCM.'
               )}
             </p>
           </div>
@@ -77,15 +77,15 @@ export const ByokPage: React.FC = () => {
           {/* Provider chips / locked items */}
           <div className="p-4 rounded-xl bg-black/40 border border-white/5 text-left space-y-2.5 max-h-56 overflow-y-auto">
             {[
-              'Google Veo 3 (Vertex AI)',
-              'Kling 2.1 Pro (Kuaishou)',
-              'Runway Gen-4 Turbo',
-              'Luma Ray 2 Flash (Dream Machine)',
-              'MiniMax Video-01-Live (Hailuo)',
-              'OpenAI Sora Turbo',
+              'Google Veo 3.1 (Google Flow / Vertex AI)',
+              'Kling 3.0 Omni (Kuaishou)',
+              'Runway Gen-4.5 (Aleph)',
+              'ByteDance Seedance 2.5',
+              'Luma Ray 3.2 (Dream Machine)',
+              'Wan 2.2 Video (Alibaba)',
+              'MiniMax Hailuo 2.3',
               'Pika 2.2 (Pikaffects)',
-              'PixVerse V4 Pro',
-              'Wan 2.1 Video (Alibaba)',
+              'PixVerse V4.5 Pro',
               'Hunyuan Video Turbo (Tencent)',
             ].map((provider) => (
               <div key={provider} className="flex items-center justify-between text-xs">

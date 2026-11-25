@@ -575,16 +575,17 @@ export const PricingPage: React.FC = () => {
               </p>
               {PRICING_PLANS.pro.features.map((f, i) => {
                 const enProFeatures = [
-                  '350 AI Credits / month (~70 full video scripts & storyboards)',
+                  '350 AI Credits / month (~87 full idea + storyboard packs)',
                   'All 31 Content Categories Unlocked',
                   'Top-Up credit boosters available anytime from Rp 20,000',
-                  'BYOK (Bring Your Own Key) Direct Video Generation with zero credit limits',
-                  'Complete Story Studio with Continuity Anchors',
+                  'API Key & MCP Server Access (Connect Plugin directly to ChatGPT & Claude)',
+                  'AES-256-GCM Encrypted BYOK Vault to store personal AI Video API Keys',
+                  'Complete Story Studio with Character & World Bible + Continuity Anchors',
                   'Clean Prompt JSON & TXT Export without watermarks',
-                  'Prompt Compiler for Veo 2, Kling 1.5/2.0, Runway Gen-3, Luma Ray 2',
-                  'Live Verified Trend Radar for TikTok, Reels & Shorts',
+                  'Nov 2026 Video Prompt Compiler (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2)',
+                  'Trend Radar Studio (Curated Format Database for TikTok, Reels & Shorts)',
                   'Automatic Supabase Cloud Database sync',
-                  'Priority creator support & swift activation (support@fixprom.com)',
+                  'Priority creator support via WhatsApp & Email',
                 ];
                 return (
                   <div key={i} className="flex items-start gap-2 text-xs text-gray-200">

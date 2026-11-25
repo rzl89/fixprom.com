@@ -728,12 +728,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <div className="space-y-2.5 text-xs text-zinc-300 pt-2 border-t border-white/5">
                 {[
-                  t('350 Kredit AI / bulan (~70 storyboard video lengkap)', '350 AI Credits / month (~70 complete video storyboards)'),
+                  t('350 Kredit AI / bulan (~87 paket ide + storyboard lengkap)', '350 AI Credits / month (~87 full idea + storyboard packs)'),
                   t('Semua 31 Kategori Konten Terbuka Penuh', 'All 31 Short-Form Categories Unlocked'),
-                  t('Regenerasi adegan & storyboard kapan saja', 'Unlimited scene & storyboard regeneration'),
+                  t('Akses API Key & Server MCP untuk ChatGPT & Claude', 'API Key & MCP Server access for ChatGPT & Claude'),
                   t('Opsi Top-Up Booster mulai Rp 20.000 (tidak hangus)', 'Booster top-up packs available (credits never expire)'),
-                  t('Konektor BYOK Video Vault aman (Kling, Veo 2, Runway)', 'Secure BYOK Video Vault (Kling, Veo 2, Runway, Hailuo)'),
-                  t('Format ekspor semua vendor model AI', 'Full export support for all AI video vendors'),
+                  t('Konektor BYOK Vault Terenkripsi (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)', 'Encrypted BYOK Vault (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)'),
+                  t('Format ekspor JSON & TXT semua vendor AI Video Nov 2026', 'Full JSON & TXT export for all Nov 2026 AI video vendors'),
                   t('Penyimpanan cloud database privat Supabase', 'Private cloud sync via Supabase PostgreSQL'),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-center gap-2">

@@ -88,23 +88,43 @@ export function compileScenePrompt(
   }
 
   // Model-specific syntax formatting (Strict vendor syntax adherence)
-  if (targetModelId === 'kling-1-5' || targetModelId === 'kling-2-1') {
+  if (targetModelId === 'kling-1-5' || targetModelId === 'kling-2-1' || targetModelId === 'kling-3-0') {
     // Kling format: prefers explicit camera direction prefix
     compiledVideoPrompt = `[Camera: ${scene.camera.movement}] ${compiledVideoPrompt}`;
-  } else if (targetModelId === 'luma-dream-machine' || targetModelId === 'luma-ray2-flash') {
+  } else if (
+    targetModelId === 'luma-dream-machine' ||
+    targetModelId === 'luma-ray2-flash' ||
+    targetModelId === 'luma-ray3-2'
+  ) {
     // Luma format: movement speed & cinematic clarity
     compiledVideoPrompt = `${compiledVideoPrompt} Smooth tracking shot, photorealistic rendering, accurate momentum.`;
-  } else if (targetModelId === 'google-veo-2' || targetModelId === 'google-veo-3') {
+  } else if (
+    targetModelId === 'google-veo-2' ||
+    targetModelId === 'google-veo-3' ||
+    targetModelId === 'google-veo-3-1'
+  ) {
     // Veo format: high-fidelity prompt
     compiledVideoPrompt = `High-definition cinematic capture: ${compiledVideoPrompt}`;
-  } else if (targetModelId === 'runway-gen3' || targetModelId === 'runway-gen3-alpha' || targetModelId === 'runway-gen4-turbo') {
+  } else if (
+    targetModelId === 'runway-gen3' ||
+    targetModelId === 'runway-gen3-alpha' ||
+    targetModelId === 'runway-gen4-turbo' ||
+    targetModelId === 'runway-gen4-5'
+  ) {
     // Runway format: continuous motion vectors and cinematic physical momentum
     compiledVideoPrompt = `${compiledVideoPrompt} Photorealistic motion, continuous dynamic vector, 4k master.`;
-  } else if (targetModelId === 'minimax-hailuo' || targetModelId === 'minimax-video-01-live') {
+  } else if (targetModelId === 'seedance-2-5') {
+    // ByteDance Seedance 2.5 format: multi-scene character & reference continuity
+    compiledVideoPrompt = `[Subject Continuity] ${compiledVideoPrompt} Consistent character identity across cuts, smooth temporal motion, 2K master.`;
+  } else if (
+    targetModelId === 'minimax-hailuo' ||
+    targetModelId === 'minimax-video-01-live' ||
+    targetModelId === 'minimax-hailuo-2-3'
+  ) {
     // MiniMax format: focus on physics realism and camera dynamics
     compiledVideoPrompt = `${compiledVideoPrompt} Photorealistic motion, natural physics momentum, cinema textures.`;
   } else if (targetModelId === 'openai-sora' || targetModelId === 'openai-sora-turbo') {
-    // Sora format: detailed physical simulation & cinematography
+    // Sora legacy format: detailed physical simulation & cinematography
     compiledVideoPrompt = `Cinematic video shot. ${compiledVideoPrompt} Fluid dynamics, accurate physical momentum, 8k render.`;
   } else if (targetModelId === 'pika-2-0' || targetModelId === 'pika-2-2') {
     // Pika format: camera motion parameter emphasis & focal lock
@@ -115,8 +135,8 @@ export function compileScenePrompt(
   } else if (targetModelId === 'tencent-hunyuan' || targetModelId === 'hunyuan-turbo') {
     // Hunyuan format: rich descriptive text-to-video details
     compiledVideoPrompt = `Cinematic video: ${compiledVideoPrompt}. Realistic rendering, accurate temporal motion, rich texture details.`;
-  } else if (targetModelId === 'wan-2-1') {
-    // Wan format: Alibaba Wan 2.1 cinematic prompt structure
+  } else if (targetModelId === 'wan-2-1' || targetModelId === 'wan-2-2') {
+    // Wan format: Alibaba Wan 2.2 cinematic prompt structure
     compiledVideoPrompt = `Cinematic motion shot: ${compiledVideoPrompt}. High visual consistency, master cinematography, realistic physics.`;
   }
 
@@ -253,23 +273,30 @@ export function exportProductionSheetMarkdown(project: Project): string {
       const formatHint: Record<string, string> = {
         'kling-1-5': '→ Paste langsung ke Kling AI · Prefix [Camera: ...] sudah diformat',
         'kling-2-1': '→ Paste langsung ke Kling 2.1 Pro · Prefix [Camera: ...] & face-ref ready',
+        'kling-3-0': '→ Paste langsung ke Kling 3.0 Omni · Prefix [Camera: ...] & multi-speaker lip-sync ready',
         'google-veo-2': '→ Paste ke Google Flow / Veo 2 · Optimized untuk 4K optical realism',
         'google-veo-3': '→ Paste ke Google Flow / Veo 3 · Native dialogue, sfx & 4K cinematic capture',
+        'google-veo-3-1': '→ Paste ke Google Flow / Veo 3.1 · Native dialogue, sfx & 4K optical realism',
         'runway-gen3-alpha': '→ Paste ke Runway Gen-3 Alpha · Format [Camera Movement / Framing]: sudah disiapkan',
         'runway-gen4-turbo': '→ Paste ke Runway Gen-4 Turbo · Format continuous motion vectors aktif',
+        'runway-gen4-5': '→ Paste ke Runway Gen-4.5 (Aleph) · Precision motion vectors & Act-One audio ready',
+        'seedance-2-5': '→ Paste ke ByteDance Seedance 2.5 · Multi-scene continuity & reference stack ready',
         'luma-dream-machine': '→ Paste ke Luma Ray 2 · Camera motion paths sudah diformat',
         'luma-ray2-flash': '→ Paste ke Luma Ray 2 Flash · Fast camera tracking paths aktif',
+        'luma-ray3-2': '→ Paste ke Luma Ray 3.2 · Smooth camera orbits & 4K B-roll tracking aktif',
         'minimax-hailuo': '→ Paste ke MiniMax Hailuo Video-01 · Micro-expression focus aktif',
         'minimax-video-01-live': '→ Paste ke MiniMax Video-01-Live · Subject & live expression focus aktif',
-        'openai-sora': '→ Paste ke OpenAI Sora · 3D spatial consistency sudah diformat',
-        'openai-sora-turbo': '→ Paste ke OpenAI Sora Turbo · Foley sound & 3D spatial consistency aktif',
+        'minimax-hailuo-2-3': '→ Paste ke MiniMax Hailuo 2.3 · Physics realism & live expression focus aktif',
+        'openai-sora': '→ Format Legacy OpenAI Sora (Diarsipkan)',
+        'openai-sora-turbo': '→ Format Legacy OpenAI Sora Turbo (Diarsipkan)',
         'pika-2-0': '→ Paste ke Pika 2.0 · Parameter -camera -motion -fps sudah diformat',
         'pika-2-2': '→ Paste ke Pika 2.2 · Parameter -camera -motion -fps & Pikaffects aktif',
         'pixverse-v3': '→ Paste ke PixVerse V3 Pro · Character consistency lock aktif',
-        'pixverse-v4': '→ Paste ke PixVerse V4 Pro · 4K UHD & style-ref character lock aktif',
+        'pixverse-v4': '→ Paste ke PixVerse V4.5 Pro · 4K UHD & style-ref character lock aktif',
         'tencent-hunyuan': '→ Paste ke Tencent Hunyuan Video · Rich descriptive format aktif',
         'hunyuan-turbo': '→ Paste ke Hunyuan Video Turbo · High temporal motion consistency aktif',
         'wan-2-1': '→ Paste ke Alibaba Wan 2.1 · Master visual consistency & text-to-audio format aktif',
+        'wan-2-2': '→ Paste ke Alibaba Wan 2.2 · Master visual consistency & native dialogue sync aktif',
       };
       const hint = formatHint[model.modelId];
       if (hint) lines.push(`> ℹ️ ${hint}`);
