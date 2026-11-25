@@ -584,7 +584,6 @@ export const PricingPage: React.FC = () => {
                   'Clean Prompt JSON & TXT Export without watermarks',
                   'Nov 2026 Video Prompt Compiler (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2)',
                   'Trend Radar Studio (Curated Format Database for TikTok, Reels & Shorts)',
-                  'Automatic Supabase Cloud Database sync',
                   'Priority creator support via WhatsApp & Email',
                 ];
                 return (

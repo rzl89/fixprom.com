@@ -203,7 +203,6 @@ export const PRICING_PLANS = {
       'Ekspor Prompt JSON & TXT tanpa watermark',
       'Compiler Video Prompt Nov 2026 (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2)',
       'Trend Radar Studio (Database Format Tren Terkurasi TikTok, Reels & Shorts)',
-      'Sinkronisasi Cloud Supabase Database otomatis',
       'Konfirmasi cepat & CS prioritas via WhatsApp & Email Support',
     ],
   },

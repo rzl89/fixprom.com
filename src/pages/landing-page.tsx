@@ -734,7 +734,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   t('Opsi Top-Up Booster mulai Rp 20.000 (tidak hangus)', 'Booster top-up packs available (credits never expire)'),
                   t('Konektor BYOK Vault Terenkripsi (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)', 'Encrypted BYOK Vault (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)'),
                   t('Format ekspor JSON & TXT semua vendor AI Video Nov 2026', 'Full JSON & TXT export for all Nov 2026 AI video vendors'),
-                  t('Penyimpanan cloud database privat Supabase', 'Private cloud sync via Supabase PostgreSQL'),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
