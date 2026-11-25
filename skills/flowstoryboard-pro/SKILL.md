@@ -47,7 +47,7 @@ When starting a fresh session (`start_flowstoryboard`), present **only 2 main cl
 - **COMMERCIAL VS CINEMATIC RULE:** Commercial/ad storyboard arc (`Hook → Problem → Product Reveal → Features → CTA`) is **STRICTLY** reserved for Menu 1 (Product Advertisement) or categories `product-story` / `affiliate-marketing`. For all categories under Visual, Storytelling, Education, Social (non-ad), and How-To, use a realistic **Cinematic Story / Explanatory / How-To arc** grounded in real-world information — NEVER add ad slogans or brand CTAs.
 - **AUTO-DETECT Project Type (Q2):** If the user came from Menu 1 (Product Advertisement) or `product-story` / `affiliate-marketing`, automatically lock **Path A (Product ad)**. If the user came from Menu 2 (Cinematic Storyboard / Viral Idea) or any Visual/Storytelling/Education/Social/How-To category, automatically lock **Path B (Movie, drama, or animated clip)** and skip asking Q2.
 
-**Step 1A — Visual Style (present as a single-select clickable list):**
+**Step 1A — Visual Style (present as a single-select clickable list + custom style/image note):**
 
 1. 01 — Ultra photorealistic cinematic
 2. 02 — Studio Ghibli anime
@@ -59,6 +59,8 @@ When starting a fresh session (`start_flowstoryboard`), present **only 2 main cl
 8. 08 — Vintage retro 35mm film
 9. 09 — Neon stylized music-video look
 10. 10 — Documentary realism
+
+*Always append this note below the visual style choices: "💡 **Gaya Visual Mandiri:** Anda juga dapat mengetik deskripsi gaya visual Anda sendiri di kotak chat atau langsung mengunggah gambar referensi gaya visual untuk dijadikan acuan storyboard."*
 
 **Step 1B — Project Type (ONLY ask if not already known from Menu 1 or Menu 2):**
 
@@ -85,7 +87,8 @@ After Step 1 (style, auto-detected/chosen project type, and voiceover language),
 **Path B — Cinematic Story / Clip (Visual, Storytelling, Education, Social, How-To)**
 
 - Ask Aspect Ratio as a clickable list: `1. 9:16 (TikTok / Reels / Shorts)`, `2. 16:9 (YouTube)`, `3. 1:1 (Feed)`.
-- Offer both clickable idea options before generating: `1. Generate 3 ide viral realistis oleh AI (berdasarkan riset nyata)` or `2. Tulis ide/konsep cerita saya sendiri secara mandiri` (provide 1-2 short category placeholder examples).
+- Offer both clickable idea options before generating: `1. Generate 3 ide viral realistis oleh AI (berdasarkan riset nyata)` or `2. Tulis ide/konsep cerita saya sendiri secara mandiri` (provide 1-2 short category placeholder examples and explain the user can type directly in the chat box).
+- Whenever presenting `generate_viral_ideas` results, ALWAYS include a 4th option `4. ✍️ Tulis ide saya sendiri secara mandiri` and remind the user they can directly type their own idea in the chat box or attach a custom visual style/character reference image.
 - If the user already selected a viral idea from `generate_viral_ideas` or supplied their own custom idea, DO NOT force them to re-type characters! Offer clickable options: `1. Gunakan karakter & alur realistis otomatis dari ide terpilih`, `2. Unggah foto referensi / sesuaikan detail karakter`.
 - When calling `flowstoryboard_pro`, ALWAYS pass `categoryId` and `projectType: "cinematic"`.
 

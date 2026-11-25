@@ -500,7 +500,8 @@ async function executeTool(toolName, args, auth) {
     const menu = `Siap membantu membuat konsep video AI, storyboard sinematik 9 panel, iklan produk, hingga konten viral realistis untuk TikTok, Reels, dan YouTube Shorts.\n\n` +
       `Pilih menu utama untuk memulai (klik salah satu):\n\n` +
       `1. **Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.\n` +
-      `2. **Cinematic Storyboard (Berbasis 31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset perilaku manusia sebagai dasar pembuatan storyboard sinematik yang menarik.`;
+      `2. **Cinematic Storyboard (Berbasis 31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset perilaku manusia sebagai dasar pembuatan storyboard sinematik yang menarik.\n\n` +
+      `💡 **Catatan Input Mandiri:** Anda juga bisa langsung mengetik **ide/cerita Anda sendiri** maupun mendeskripsikan / **mengunggah gambar gaya visual mandiri** langsung di kotak chat kapan saja.`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
@@ -536,7 +537,8 @@ async function executeTool(toolName, args, auth) {
     const list = FLOWSTORYBOARD_STYLES
       .map((s, i) => `### ${i + 1}. ${s.name} (\`${s.id}\`)\n- **Deskripsi:** ${s.description}\n- **Negative Prompt:** \`${s.negative_prompt}\``)
       .join('\n\n');
-    return { content: [{ type: 'text', text: `# 🎨 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}` }] };
+    const customStyleNote = `\n\n---\n\n💡 **Gaya Visual Mandiri:** Selain memilih 10 gaya resmi di atas, Anda bisa **mengetik deskripsi gaya visual Anda sendiri** di kotak chat atau **mengunggah gambar referensi gaya visual secara langsung** untuk dijadikan acuan storyboard.`;
+    return { content: [{ type: 'text', text: `# 🎨 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}${customStyleNote}` }] };
   }
 
   // Tool 10: Viral Ideas
@@ -557,7 +559,8 @@ async function executeTool(toolName, args, auth) {
     const formatted = (json.ideas || [])
       .map((idea, i) => `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}${idea.realWorldBasis ? `\n**Dasar Riset & Realita Manusia:** ${idea.realWorldBasis}` : ''}\n**Kategori:** ${idea.category || args.category || 'Viral'}\n**CTA:** ${idea.callToAction}`)
       .join('\n\n---\n\n');
-    return { content: [{ type: 'text', text: formatted }] };
+    const customIdeaOption = `\n\n---\n\n## Opsi ${(json.ideas || []).length + 1}: ✍️ Tulis Ide Saya Sendiri Secara Mandiri\nIngin memakai ide Anda sendiri atau gaya visual khusus? Anda bisa **langsung mengetik ide cerita/topik pilihan Anda di kotak chat di bawah** *(contoh: "Driver ojol malam hari menemukan dompet penumpang berisi uang SPP...")*, dan/atau **mengunggah gambar referensi gaya visual/karakter** secara langsung di chat.\n\n*(Panduan untuk Asisten: Saat menyajikan daftar pilihan ide ke user, WAJIB sertakan juga opsi "Tulis ide saya sendiri secara mandiri" dan sampaikan secara jelas bahwa user bisa mengetik ide sendiri atau mengunggah gambar gaya visual langsung di kotak chat.)*`;
+    return { content: [{ type: 'text', text: `${formatted}${customIdeaOption}` }] };
   }
 
   // Tool 11: Categories
@@ -660,12 +663,12 @@ ATURAN UI KLIK (WAJIB — DILARANG MEMAKSA USER MENGETIK KODE):
 
 ALUR MENU 2 (CINEMATIC STORYBOARD & 31 KATEGORI REALISTIS):
 1. Panggil "list_categories" untuk menampilkan pilihan kategori (sajikan daftar bernomor agar mudah diklik).
-2. Setelah kategori dipilih, tawarkan 2 opsi klik kepada user:
+2. Setelah kategori dipilih, tawarkan 2 opsi klik kepada user (plus catatan bahwa user bisa langsung mengetik di kotak chat atau melampirkan gambar):
    - 1. Generate 3 ide viral realistis oleh AI (berdasarkan riset & informasi nyata)
-   - 2. Tulis ide/konsep cerita saya sendiri secara mandiri (berikan 1-2 contoh placeholder singkat sesuai kategori yang dipilih)
-3. Jika memilih opsi 1, panggil "generate_viral_ideas". Semua ide WAJIB realistis, logis, dan berakar pada informasi nyata kehidupan manusia (DILARANG fiksi mustahil kecuali diminta). Sajikan ide sebagai daftar bernomor yang bisa diklik user.
+   - 2. Tulis ide/konsep cerita saya sendiri secara mandiri (berikan 1-2 contoh placeholder singkat sesuai kategori yang dipilih agar user tinggal mengetiknya di kotak chat)
+3. Jika memilih opsi 1, panggil "generate_viral_ideas". Semua ide WAJIB realistis, logis, dan berakar pada informasi nyata kehidupan manusia (DILARANG fiksi mustahil kecuali diminta). Sajikan ide sebagai daftar bernomor yang bisa diklik user DAN WAJIB tambahkan opsi terakhir "Tulis ide saya sendiri secara mandiri" serta teks informasi bahwa user bisa mengetik ide sendiri atau mengunggah gambar gaya visual langsung di kotak chat.
 4. Setelah ide dipilih atau ditulis user:
-   - Langkah 1: Tanyakan HANYA Gaya Visual (01-10) dalam daftar bernomor klik. Tunggu klik user.
+   - Langkah 1: Tanyakan HANYA Gaya Visual (01-10) dalam daftar bernomor klik, DAN WAJIB cantumkan teks informasi di bawahnya bahwa user juga dapat mengetik gaya visual sendiri di kotak chat atau mengunggah gambar referensi gaya visual secara mandiri. Jika user mengunggah gambar gaya visual atau menuliskan gaya visual mandiri, gunakan gaya tersebut untuk mengisi visualStyleId & referenceImageNotes. Tunggu pilihan/input user.
    - Langkah 2: Tanyakan HANYA Bahasa Voiceover (1. ID — Bahasa Indonesia / 2. EN — English) dalam daftar klik. Tunggu klik user.
    - Langkah 3: Tanyakan HANYA Rasio Aspek (1. 9:16 TikTok/Reels/Shorts / 2. 16:9 YouTube / 3. 1:1 Feed) dan konfirmasi karakter otomatis/upload foto. Tunggu klik user.
    - Langkah 4: Panggil "flowstoryboard_pro" (dengan categoryId + projectType: "cinematic") atau "flowstoryboard_build_timeline" + "flowstoryboard_build_negative_prompts" + "flowstoryboard_validate", lalu keluarkan KODE BLOK 1 (Image JSON 9 panel) dan KODE BLOK 2 (Video JSON continuous timeline).`,
