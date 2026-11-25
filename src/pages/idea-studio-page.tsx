@@ -50,6 +50,101 @@ import {
   Crown,
 } from 'lucide-react';
 
+function buildManualIdea(params: {
+  userPromptText: string;
+  archetype: ReturnType<typeof getContentArchetype>;
+  storyboardType: 'clip' | 'ad';
+  productBrandName: string;
+  duration: DurationRange;
+  visualStyle: VisualStyle;
+  categoryId: string;
+  platform: Platform;
+  targetModel: string;
+  creativeFramework?: string;
+  hookStyle?: string;
+  globalGuidance?: string;
+}): ContentIdea {
+  const {
+    userPromptText,
+    archetype,
+    storyboardType,
+    productBrandName,
+    duration,
+    visualStyle,
+    categoryId,
+    platform,
+    targetModel,
+    creativeFramework,
+    hookStyle,
+    globalGuidance,
+  } = params;
+
+  const isAd = storyboardType === 'ad' && archetype === 'commercial';
+  const generatedTitle =
+    isAd && productBrandName.trim()
+      ? `${productBrandName.trim()} Commercial`
+      : userPromptText.slice(0, 50) + (userPromptText.length > 50 ? '...' : '');
+
+  const storyBeats = isAd
+    ? [
+        'Beat 1 (Hook): Masalah nyata konsumen langsung menarik perhatian di 3 detik pertama.',
+        'Beat 2 (Reveal & Demo): Produk diperkenalkan sebagai solusi konkret lewat demonstrasi fitur.',
+        'Beat 3 (Benefit): Bukti perubahan nyata dan manfaat utama dalam keseharian.',
+        'Beat 4 (CTA): Penawaran dan ajakan bertindak yang ringkas.',
+      ]
+    : archetype === 'how_to'
+    ? [
+        'Beat 1 (Goal Hook): Tampilkan hasil akhir yang rapi terlebih dahulu.',
+        'Beat 2 (Persiapan & Langkah Awal): Alat/bahan realistis dan proses tahap pertama.',
+        'Beat 3 (Teknik Kunci): Detail momen transformasi yang mudah ditiru.',
+        'Beat 4 (Hasil Akhir): Output nyata dan poin pelajaran utama.',
+      ]
+    : archetype === 'thought_experiment'
+    ? [
+        'Beat 1 (Hipotesis/Fakta): Pertanyaan atau fenomena nyata yang langsung memicu rasa ingin tahu.',
+        'Beat 2 (Kondisi Awal & Pemicu): Situasi awal dan efek langsung berbasis logika nyata.',
+        'Beat 3 (Kaskade Sebab-Akibat): Rantai dampak sistemik pada manusia atau lingkungan.',
+        'Beat 4 (Konklusi): Wawasan nyata dan kesimpulan berbasis informasi faktual.',
+      ]
+    : [
+        'Beat 1 (Establishing & Tokoh): Latar nyata dan situasi keseharian tokoh utama.',
+        'Beat 2 (Pemicu & Eskalasi): Peristiwa nyata yang memunculkan konflik atau dilema.',
+        'Beat 3 (Klimaks): Momen keputusan atau puncak emosi yang logis.',
+        'Beat 4 (Resolusi): Akibat akhir dan makna cerita yang terasa manusiawi.',
+      ];
+
+  return {
+    id: `idea_manual_${Date.now()}`,
+    title: generatedTitle,
+    hook: `[Detik 0-3] Pembuka visual: ${userPromptText.slice(0, 80)}`,
+    premise: userPromptText,
+    synopsis: userPromptText,
+    storyBeats,
+    conflict: isAd
+      ? 'Hambatan atau kebutuhan nyata konsumen sebelum memakai produk'
+      : 'Konflik, tantangan nyata, atau titik kritis utama dalam cerita',
+    ending: isAd
+      ? 'Ajakan bertindak (CTA) dan identitas brand penutup'
+      : 'Resolusi logis dan dampak emosional atau pengetahuan penutup',
+    estimatedDuration: duration,
+    visualStyle,
+    suggestedLocation: 'Latar nyata yang konsisten dengan tema cerita',
+    localizationNotes: 'Format universal FlowStoryboard-Pro',
+    creativeRationale: `Storyboard mandiri: ${isAd ? 'Product Commercial' : 'Cinematic Storyboard'}`,
+    storyboardType: isAd ? 'ad' : 'clip',
+    categoryId,
+    platform,
+    productBrandName: productBrandName.trim(),
+    targetModel: targetModel || 'universal-neutral',
+    targetAudience: 'Audiens umum & kreator konten digital',
+    saved: true,
+    creativeFramework,
+    hookStyle,
+    globalGuidance,
+    createdAt: new Date().toISOString(),
+  };
+}
+
 export const IdeaStudioPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -93,7 +188,7 @@ export const IdeaStudioPage: React.FC = () => {
   })();
 
   const [ideaMode, setIdeaMode] = useState<'ai_generate' | 'manual_input'>('ai_generate');
-  const [storyboardType, setStoryboardType] = useState<'clip' | 'ad'>('clip');
+  const [commercialStoryboardType, setCommercialStoryboardType] = useState<'clip' | 'ad'>('ad');
   const [productBrandName, setProductBrandName] = useState<string>('');
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => savedStudioPrefs?.defaultPlatform || 'tiktok');
@@ -103,16 +198,16 @@ export const IdeaStudioPage: React.FC = () => {
   const [dialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => savedStudioPrefs?.defaultDialogLanguage || 'indonesian');
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
   const [ideaCount, setIdeaCount] = useState<number>(5);
-  const [targetModel, setTargetModel] = useState<string>(
-    () => currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral'
-  );
+  const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
+  const targetModel =
+    targetModelOverride ?? currentProject?.targetModel ?? savedStudioPrefs?.defaultModelId ?? 'universal-neutral';
 
   // Two-way reactive sync: listen to settings updates from Settings page or external events
   useEffect(() => {
     const handlePrefsUpdated = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail) {
-        if (detail.defaultModelId) setTargetModel(detail.defaultModelId);
+        if (detail.defaultModelId) setTargetModelOverride(detail.defaultModelId);
         if (detail.defaultVisualStyle) setVisualStyle(detail.defaultVisualStyle);
         if (detail.defaultPlatform) setPlatform(detail.defaultPlatform);
         if (detail.defaultDuration) setDuration(detail.defaultDuration);
@@ -125,22 +220,9 @@ export const IdeaStudioPage: React.FC = () => {
     };
   }, []);
 
-  // Sync when currentProject changes
-  useEffect(() => {
-    if (currentProject?.targetModel) {
-      setTargetModel(currentProject.targetModel);
-    }
-  }, [currentProject?.id, currentProject?.targetModel]);
-
-  // Auto-sync storyboardType when category changes based on its archetype
-  useEffect(() => {
-    const arch = getContentArchetype(selectedCategoryId);
-    setStoryboardType(arch === 'commercial' ? 'ad' : 'clip');
-  }, [selectedCategoryId]);
-
   // Instant Two-Way Handlers: automatically save parameter modifications to project & studio prefs
   const handleTargetModelChange = (newModelId: string) => {
-    setTargetModel(newModelId);
+    setTargetModelOverride(newModelId);
     useProjectStore.getState().updateCurrentProject({ targetModel: newModelId });
     try {
       const raw = localStorage.getItem('fixprom_user_studio_prefs');
@@ -203,6 +285,16 @@ export const IdeaStudioPage: React.FC = () => {
   const validSubcatId = activeCategory.subcategories.some((s) => s.id === selectedSubcatId)
     ? selectedSubcatId
     : activeCategory.subcategories[0]?.id || '';
+
+  // Archetype-aware format & labels (commercial/ad strictly limited to commercial categories)
+  const activeArchetype = getContentArchetype(activeCategory.id);
+  const storyboardType: 'clip' | 'ad' =
+    activeArchetype === 'commercial' ? commercialStoryboardType : 'clip';
+  const archetypeLabels = getArchetypeLabels(activeArchetype, language as 'id' | 'en');
+  const isAdOrAffiliateCategory =
+    activeCategory.id === 'affiliate-marketing' ||
+    activeCategory.id === 'product-story' ||
+    (activeArchetype === 'commercial' && storyboardType === 'ad');
 
   const categoryGroups = [
     'all',
@@ -567,46 +659,24 @@ ${idea.localizationNotes}`;
 
     setIsGenerating(true);
     try {
-      const generatedTitle =
-        storyboardType === 'ad' && productBrandName.trim()
-          ? `${productBrandName.trim()} Commercial`
-          : userPromptText.slice(0, 50) + (userPromptText.length > 50 ? '...' : '');
-
-      const manualIdea: ContentIdea = {
-        id: `idea_manual_${Date.now()}`,
-        title: generatedTitle,
-        hook: `[Detik 0-3] Pembuka visual: ${userPromptText.slice(0, 80)}`,
-        premise: userPromptText,
-        synopsis: userPromptText,
-        storyBeats: [
-          'Beat 1 (Hook): Kejadian tak terduga langsung menghentikan scroll penonton.',
-          'Beat 2 (Eskalasi): Situasi berkembang rumit dengan konflik atau adegan produk utama.',
-          'Beat 3 (Puncak/Climax): Momen paling memukau dan bernilai tinggi.',
-          'Beat 4 (Payoff/End Card): Resolusi kuat atau call to action yang berkesan.',
-        ],
-        conflict: 'Tantangan visual narasi utama',
-        ending: 'Penyelesaian cerita atau call-to-action berkesan',
-        estimatedDuration: duration,
-        visualStyle,
-        suggestedLocation: 'Latar sinematik terkurasi sesuai arahan ide',
-        localizationNotes: 'Format universal FlowStoryboard-Pro',
-        creativeRationale: `Storyboard mandiri: ${storyboardType === 'ad' ? 'Product Commercial' : 'Cinematic Clip'}`,
+      const manualIdea = buildManualIdea({
+        userPromptText,
+        archetype: activeArchetype,
         storyboardType,
+        productBrandName,
+        duration,
+        visualStyle,
         categoryId: activeCategory.id,
         platform,
-        productBrandName: productBrandName.trim(),
-        targetModel: targetModel || 'universal-neutral',
-        targetAudience: 'Audiens umum & kreator konten digital',
-        saved: true,
+        targetModel,
         creativeFramework: activeCategory.creativeFramework,
         hookStyle: activeCategory.hookStyle,
         globalGuidance: activeCategory.globalGuidance,
-        createdAt: new Date().toISOString(),
-      };
+      });
 
       let proj = currentProject;
       if (!proj) {
-        proj = createProject(generatedTitle, activeCategory.id, contextPreset);
+        proj = createProject(manualIdea.title, activeCategory.id, contextPreset);
       }
 
       const isAdOrAffiliate =
@@ -635,7 +705,7 @@ ${idea.localizationNotes}`;
       );
 
       useProjectStore.getState().updateCurrentProject({
-        name: generatedTitle,
+        name: manualIdea.title,
         categoryId: activeCategory.id,
         targetModel: activeModel,
         platform,
@@ -661,7 +731,7 @@ ${idea.localizationNotes}`;
       showToast({
         type: 'success',
         title: 'Storyboard Berhasil Disusun!',
-        message: `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Infographic Storyboard'} dan Video Prompt telah siap. (-${storyboardCost} Kredit AI)`,
+        message: `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Cinematic Storyboard'} dan Video Prompt telah siap. (-${storyboardCost} Kredit AI)`,
       });
 
       navigate('/prompt-desk');
@@ -675,15 +745,6 @@ ${idea.localizationNotes}`;
       setIsGenerating(false);
     }
   };
-
-  // Archetype-aware labels for idea cards
-  const activeArchetype = getContentArchetype(activeCategory.id);
-  const archetypeLabels = getArchetypeLabels(activeArchetype, language as 'id' | 'en');
-
-  const isAdOrAffiliateCategory =
-    activeCategory.id === 'affiliate-marketing' ||
-    activeCategory.id === 'product-story' ||
-    (activeArchetype === 'commercial' && storyboardType === 'ad');
 
   return (
     <div className="space-y-8 animate-fade-in pb-12">
@@ -974,7 +1035,7 @@ ${idea.localizationNotes}`;
               <Select
                 label="Tipe Storyboard"
                 value={storyboardType}
-                onChange={(e) => setStoryboardType(e.target.value as 'clip' | 'ad')}
+                onChange={(e) => setCommercialStoryboardType(e.target.value as 'clip' | 'ad')}
                 options={[
                   { value: 'clip', label: '🎬 Movie, Drama, or Animated Clip' },
                   { value: 'ad', label: '🏷️ Product Ad / Commercial' },
