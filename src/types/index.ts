@@ -33,7 +33,13 @@ export type VisualStyle =
   | 'stickman'
   | 'stylized'
   | 'surreal_fantasy'
-  | 'minimalist_faceless';
+  | 'minimalist_faceless'
+  | 'ugc_handheld'
+  | 'spiderverse_halftone'
+  | 'y2k_minidv'
+  | 'dark_editorial_3d'
+  | 'isometric_diorama'
+  | 'paper_felt_craft';
 
 export type ContextProfilePreset =
   | 'indonesia_natural'

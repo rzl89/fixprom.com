@@ -102,6 +102,42 @@ const FLOWSTORYBOARD_STYLES = [
     description: 'Tampilan dokumenter otentik, pencahayaan alami tanpa polesan studio, kamera genggam (handheld) stabil, realistis.',
     negative_prompt: 'no stylized color grading, no glamour lighting, no staged posing, no fantasy or neon elements, no overly polished look',
   },
+  {
+    id: '15_ugc_handheld',
+    name: 'UGC Smartphone Handheld (Raw TikTok Look)',
+    description: 'Rekaman kamera smartphone alami tanpa lighting studio, tekstur kulit autentik, cocok untuk hook UGC & testimoni.',
+    negative_prompt: 'no studio softbox lighting, no airbrushed skin, no cinematic color grading, no tripod perfection, no CGI look',
+  },
+  {
+    id: '16_spiderverse_halftone',
+    name: 'Spider-Verse 2.5D Comic Halftone',
+    description: 'Animasi 3D bergaya buku komik 2.5D dengan titik halftone Ben-Day, garis tinta ekspresif, dan chromatic aberration tipis.',
+    negative_prompt: 'no photorealism, no smooth gradients without halftone, no muted flat lighting, no generic 3D corporate look',
+  },
+  {
+    id: '17_y2k_minidv',
+    name: 'Y2K / MiniDV Camcorder Retro',
+    description: 'Estetika kamera digital awal 2000-an, bloom sorotan sensor CCD, dan nuansa nostalgia jalanan malam.',
+    negative_prompt: 'no modern 4K razor sharpness, no HDR tone mapping, no clean studio lighting, no modern flat vector look',
+  },
+  {
+    id: '18_dark_editorial_3d',
+    name: 'Dark Moody Editorial / 3D Glassmorphism',
+    description: 'Visual tech & SaaS premium berlatar obsidian gelap dengan kaca frosted transparan dan rim light cyan-indigo tajam.',
+    negative_prompt: 'no bright daylight, no cluttered pastel background, no hand-drawn sketch look, no noisy film grain',
+  },
+  {
+    id: '19_isometric_diorama',
+    name: 'Cozy Isometric / Tilt-Shift Diorama',
+    description: 'Miniatur ruang isometrik hangat dengan efek tilt-shift bokeh dan lampu meja keemasan untuk edukasi & storytelling.',
+    negative_prompt: 'no wide flat horizon, no gritty harsh shadows, no photorealistic human close-ups, no dark horror lighting',
+  },
+  {
+    id: '20_paper_felt_craft',
+    name: 'Paper Cutout / Felt Craft Stop-Motion',
+    description: 'Ilustrasi kerajinan tangan dari potongan kertas karton berlapis dan kain felt wol lembut dengan bayangan studio nyata.',
+    negative_prompt: 'no glossy metallic reflections, no photorealistic human skin, no digital neon glow, no smooth plastic CGI',
+  },
 ];
 
 // Presets durasi terbobot (Weighted Dynamic Timing)

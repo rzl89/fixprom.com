@@ -16,10 +16,7 @@ import {
   Sliders,
   Sparkles,
   Film,
-  Camera,
   Info,
-  Layers,
-  Zap,
 } from 'lucide-react';
 import type { VisualStyle, Platform, DurationRange, DialogLanguage } from '@/types';
 
@@ -278,10 +275,16 @@ export const SettingsPage: React.FC = () => {
                 { value: 'vintage_35mm', label: '08 — Vintage Retro 35mm Film' },
                 { value: 'neon_music_video', label: '09 — Neon Stylized Music-Video Look' },
                 { value: 'documentary_realism', label: '10 — Documentary Realism' },
-                { value: 'stickman', label: 'Stickman Minimalist Animation (Viral Spec)' },
-                { value: 'stylized', label: 'Stylized Pixar / 3D Character' },
-                { value: 'surreal_fantasy', label: 'Surreal / Fantasy Ethereal' },
-                { value: 'minimalist_faceless', label: 'Minimalist Faceless Aesthetic' },
+                { value: 'stickman', label: '11 — Stickman Minimalist Animation (Viral Spec)' },
+                { value: 'stylized', label: '12 — Stylized Pixar / 3D Character' },
+                { value: 'surreal_fantasy', label: '13 — Surreal / Fantasy Ethereal' },
+                { value: 'minimalist_faceless', label: '14 — Minimalist Faceless Aesthetic' },
+                { value: 'ugc_handheld', label: '15 — UGC Smartphone Handheld (Raw TikTok Look)' },
+                { value: 'spiderverse_halftone', label: '16 — Spider-Verse 2.5D Comic Halftone' },
+                { value: 'y2k_minidv', label: '17 — Y2K / MiniDV Camcorder Retro' },
+                { value: 'dark_editorial_3d', label: '18 — Dark Moody Editorial / 3D Glassmorphism' },
+                { value: 'isometric_diorama', label: '19 — Cozy Isometric / Tilt-Shift Diorama' },
+                { value: 'paper_felt_craft', label: '20 — Paper Cutout / Felt Craft Stop-Motion' },
               ]}
             />
 
