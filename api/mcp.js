@@ -271,7 +271,7 @@ const TOOLS = [
   // 7. Tool Menu Awal FlowStoryboard
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. Menampilkan menu 4 pilihan cepat (Iklan Produk, Klip Sinematik, Katalog 10 Gaya Visual, dan Ide Konten Viral).',
+    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. Menampilkan 2 menu utama: [1] Product Advertisement dan [2] Cinematic Storyboard (Berbasis 31 Kategori Ide Viral).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -513,13 +513,11 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 7: Start FlowStoryboard
   if (toolName === 'start_flowstoryboard') {
-    const menu = `Siap membantu membuat konsep video AI, storyboard sinematik, iklan produk, hingga konten viral untuk TikTok, Reels, dan YouTube Shorts.\n\n` +
-      `Pilih menu untuk memulai:\n\n` +
+    const menu = `Siap membantu membuat konsep video AI, storyboard sinematik 9 panel, iklan produk, hingga konten viral realistis untuk TikTok, Reels, dan YouTube Shorts.\n\n` +
+      `Pilih menu utama untuk memulai:\n\n` +
       `- **[1] Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.\n` +
-      `- **[2] Cinematic Storyboard** — Film pendek, drama, karakter fiksi, dan adegan sinematik naratif.\n` +
-      `- **[3] Katalog Gaya Visual** — Lihat 10 gaya visual sinematik resmi beserta karakteristik dan aturan negative prompt.\n` +
-      `- **[4] Generate Ide Konten Viral** — 31 kategori konten viral TikTok, Reels, dan Shorts berdaya retensi tinggi.\n\n` +
-      `Silakan pilih 1, 2, 3, atau 4. 🚀`;
+      `- **[2] Cinematic Storyboard (Berbasis 31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset tren sebagai dasar pembuatan storyboard sinematik yang menarik.\n\n` +
+      `Silakan pilih 1 atau 2. 🚀`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
@@ -574,7 +572,7 @@ async function executeTool(toolName, args, auth) {
       return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal generate ide konten viral.' }] };
     }
     const formatted = (json.ideas || [])
-      .map((idea, i) => `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}\n**Kategori:** ${idea.category || args.category || 'Viral'}\n**CTA:** ${idea.callToAction}`)
+      .map((idea, i) => `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}${idea.realWorldBasis ? `\n**Dasar Riset & Realita Manusia:** ${idea.realWorldBasis}` : ''}\n**Kategori:** ${idea.category || args.category || 'Viral'}\n**CTA:** ${idea.callToAction}`)
       .join('\n\n---\n\n');
     return { content: [{ type: 'text', text: formatted }] };
   }

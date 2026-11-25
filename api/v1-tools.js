@@ -151,23 +151,39 @@ const VISUAL_STYLES = [
   },
 ];
 
-// ─── Kategori Populer Konten Fixprom ─────────────────────────────────────────
+// ─── 31 Kategori Konten Resmi Fixprom (Sinkron dengan Context Engine) ─────────
 const CONTENT_CATEGORIES = [
-  { id: 'time-travel', name: 'Perjalanan Waktu & POV Sejarah', group: 'Storytelling & Entertainment', desc: 'Sudut pandang orang pertama melintasi era sejarah penting atau masa depan.' },
-  { id: 'stickman-daily', name: 'Animasi Stickman Satir & Humor Relatable', group: 'Storytelling & Entertainment', desc: 'Kisah lucu figur stik tentang kehidupan harian, kantor, dan percintaan.' },
-  { id: 'pov-experience', name: 'Eksperimen POV & Realitas Tersembunyi', group: 'Storytelling & Entertainment', desc: 'Sensasi menjadi profesi rahasia atau berada di situasi ekstrem.' },
-  { id: 'relatable-animation', name: 'Animasi Satir Sosial & Relatable', group: 'Storytelling & Entertainment', desc: 'Komedi situasi sehari-hari yang sangat dekat dengan realitas penonton.' },
-  { id: 'horror-mystery', name: 'Horor, Misteri & Urban Legend', group: 'Storytelling & Entertainment', desc: 'Cerita horor atmosferik, mitos lokal, dan misteri yang belum terpecahkan.' },
-  { id: 'what-if-alternate', name: 'Bagaimana Jika? (Realitas Alternatif)', group: 'Storytelling & Entertainment', desc: 'Eksperimen pikiran jika suatu peristiwa sejarah atau sains berubah drastis.' },
-  { id: 'ai-transformations', name: 'Transformasi AI & Before-After', group: 'Visual & Seni Kontemporer', desc: 'Perbandingan dramatis perubahan bentuk, kota masa lalu vs masa depan.' },
-  { id: 'miniature-worlds', name: 'Dunia Miniatur & Perspektif Mikro', group: 'Visual & Seni Kontemporer', desc: 'Perspektif dunia kecil di bawah kaki manusia dengan detail memukau.' },
-  { id: 'mythology-folklore', name: 'Mitologi, Cerita Rakyat & Epos Kuno', group: 'Storytelling & Entertainment', desc: 'Legenda dewa, monster mitologi, dan kearifan lokal masa lampau.' },
-  { id: 'satisfying-restoration', name: 'Restorasi Objek & Visual Memuaskan', group: 'Visual & Seni Kontemporer', desc: 'Proses pembersihan, perbaikan barang antik, atau ASMR mekanis.' },
-  { id: 'commercial-product-story', name: 'Cerita Produk Komersial & Iklan AI', group: 'Bisnis & Pemasaran', desc: 'Visual sinematik kemewahan produk dengan narasi problem-solution.' },
-  { id: 'recipe-viral-food', name: 'Resep Masakan Viral & Trik Kuliner', group: 'Edukasi & How-To Praktis', desc: 'Video masak menggugah selera dengan transisi tajam dan trik cepat.' },
-  { id: 'diy-crafts', name: 'DIY & Kerajinan Tangan Kreatif', group: 'Edukasi & How-To Praktis', desc: 'Pembuatan karya unik dari bahan sederhana dengan hasil estetis.' },
-  { id: 'life-hacks', name: 'Home Hacks & Trik Rumah Tangga', group: 'Edukasi & How-To Praktis', desc: 'Solusi cerdas menyelesaikan masalah harian rumah tangga secara instan.' },
-  { id: 'outdoor-survival', name: 'Survival Alam Terbuka & Petualangan', group: 'Edukasi & How-To Praktis', desc: 'Trik bertahan hidup di alam liar, mendirikan tenda darurat, dan teknik api.' },
+  { id: 'time-travel', name: 'Perjalanan Waktu & POV Sejarah', group: 'Storytelling & Entertainment', desc: 'Perspektif orang pertama melintasi era sejarah nyata atau refleksi lintas generasi.' },
+  { id: 'stickman', name: 'Animasi Stickman', group: 'Storytelling & Entertainment', desc: 'Cerita visual figur stik sederhana tentang realita keseharian, kerja, dan dilema manusia.' },
+  { id: 'pov-experience', name: 'Pengalaman POV', group: 'Storytelling & Entertainment', desc: 'Sudut pandang orang pertama dalam profesi nyata, situasi sosial, atau keseharian manusia.' },
+  { id: 'relatable-animated', name: 'Cerita Animasi Relatable', group: 'Storytelling & Entertainment', desc: 'Kisah animasi dekat dengan realitas sosial, tekanan ekonomi, keluarga, dan pertemanan.' },
+  { id: 'microdrama', name: 'Microdrama & Mini Seri', group: 'Storytelling & Entertainment', desc: 'Drama pendek berkonflik emosional nyata dengan alur tajam dan plot twist realistis.' },
+  { id: 'what-if', name: 'Bagaimana Jika & Realitas Alternatif', group: 'Storytelling & Entertainment', desc: 'Skenario "bagaimana jika" yang tetap realistis secara sosial, ekonomi, atau sejarah manusia.' },
+  { id: 'ai-transformation', name: 'Transformasi AI & Before-After', group: 'Visual & AI Creativity', desc: 'Perbandingan sebelum-sesudah yang nyata pada ruang, kota, profesi, atau gaya hidup.' },
+  { id: 'miniature-giant', name: 'Dunia Miniatur & Raksasa', group: 'Visual & AI Creativity', desc: 'Visualisasi skala mikro-makro untuk menggambarkan detail benda atau proses nyata sehari-hari.' },
+  { id: 'fantasy-mythology', name: 'Fantasi & Mitologi', group: 'Visual & AI Creativity', desc: 'Adaptasi cerita rakyat, legenda Nusantara, dan mitologi budaya dengan nilai moral manusia.' },
+  { id: 'satisfying-restoration', name: 'Video Satisfying & Restorasi', group: 'Visual & AI Creativity', desc: 'Proses nyata pembersihan, perbaikan barang usang, dan restorasi mekanis yang memuaskan.' },
+  { id: 'scenic-aesthetic', name: 'Visual Scenic & Estetik', group: 'Visual & AI Creativity', desc: 'Keindahan lanskap alam nyata, suasana pagi/hujan, dan ketenangan ruang hidup manusia.' },
+  { id: 'kids-animation', name: 'Animasi Edukasi & Cerita Anak', group: 'Visual & AI Creativity', desc: 'Cerita edukatif pembentukan karakter, empati, dan kebiasaan baik anak dalam keseharian.' },
+  { id: 'educational-facts', name: 'Fakta Edukatif & Rasa Ingin Tahu', group: 'Education, Facts & Mystery', desc: 'Fakta ilmiah, psikologi, sejarah, dan fenomena nyata kehidupan manusia yang jarang diketahui.' },
+  { id: 'mystery-horror', name: 'Misteri, Horor & Tak Terjelaskan', group: 'Education, Facts & Mystery', desc: 'Kisah misteri berbasis urban legend lokal, kejadian nyata, atau fenomena psikologis manusia.' },
+  { id: 'animal-pet', name: 'Hewan & POV Peliharaan', group: 'Social & Short-form Formats', desc: 'Perilaku unik hewan peliharaan dan ikatan emosional nyata dengan pemiliknya.' },
+  { id: 'comedy-meme', name: 'Komedi, Meme & Reaksi', group: 'Social & Short-form Formats', desc: 'Humor observasional dari kejadian nyata sehari-hari, kantor, dan interaksi sosial.' },
+  { id: 'social-relationship', name: 'Kehidupan Sosial & Hubungan', group: 'Social & Short-form Formats', desc: 'Dinamika nyata keluarga, pasangan, persahabatan, dan komunikasi antarmanusia.' },
+  { id: 'challenges-journey', name: 'Tantangan & Perjalanan Pribadi', group: 'Social & Short-form Formats', desc: 'Dokumentasi progres nyata, perubahan kebiasaan, perjuangan karier, dan pencapaian diri.' },
+  { id: 'food-imagination', name: 'Makanan & Imajinasi', group: 'Social & Short-form Formats', desc: 'Eksplorasi kuliner nyata, tekstur makanan menggugah selera, dan budaya makan masyarakat.' },
+  { id: 'product-story', name: 'Cerita Produk & Iklan AI', group: 'Social & Short-form Formats', desc: 'Narasi iklan produk yang berangkat dari masalah nyata konsumen menuju solusi konkret.' },
+  { id: 'affiliate-marketing', name: 'Affiliate & Review Produk TikTok/Shopee', group: 'Social & Short-form Formats', desc: 'Ulasan produk jujur berbasis pengalaman pemakaian nyata dan perbandingan value.' },
+  { id: 'howto-cooking', name: 'Memasak & Resep Viral', group: 'How-To & Viral Knowledge', desc: 'Resep praktis, teknik dapur rumahan, dan trik kuliner nyata yang mudah ditiru.' },
+  { id: 'howto-diy', name: 'DIY & Kerajinan Kreatif', group: 'How-To & Viral Knowledge', desc: 'Proyek kerajinan fungsional dari bahan terjangkau untuk kebutuhan rumah tangga nyata.' },
+  { id: 'howto-survival', name: 'Survival & Alam Terbuka', group: 'How-To & Viral Knowledge', desc: 'Keterampilan bertahan hidup nyata di alam bebas, mitigasi darurat, dan teknik lapangan.' },
+  { id: 'howto-repair', name: 'Reparasi & Perawatan Mandiri', group: 'How-To & Viral Knowledge', desc: 'Panduan perbaikan alat rumah tangga, elektronik, atau kendaraan secara mandiri dan aman.' },
+  { id: 'howto-home-hacks', name: 'Home Hacks & Trik Rumah Tangga', group: 'How-To & Viral Knowledge', desc: 'Trik praktis menata ruang, membersihkan noda, dan menghemat waktu pekerjaan rumah.' },
+  { id: 'howto-gardening', name: 'Berkebun & Tanaman Hijau', group: 'How-To & Viral Knowledge', desc: 'Cara merawat tanaman hias, hidroponik, atau kebun sayur di lahan sempit perkotaan.' },
+  { id: 'howto-outdoor', name: 'Keterampilan Outdoor & Petualangan', group: 'How-To & Viral Knowledge', desc: 'Tips hiking, berkemah, dan persiapan perjalanan alam yang aman serta realistis.' },
+  { id: 'howto-science', name: 'Sains & Eksperimen Visual', group: 'How-To & Viral Knowledge', desc: 'Demonstrasi prinsip fisika/kimia nyata dalam kehidupan sehari-hari yang mengejutkan.' },
+  { id: 'howto-art', name: 'Seni, Ilustrasi & Gambar Kreatif', group: 'How-To & Viral Knowledge', desc: 'Proses kreatif menggambar, melukis, atau tipografi dengan teknik yang bisa dipelajari.' },
+  { id: 'howto-productivity', name: 'Produktivitas & Alur Kerja Efisien', group: 'How-To & Viral Knowledge', desc: 'Strategi manajemen waktu, fokus kerja, dan kebiasaan produktif berbasis riset perilaku.' },
 ];
 
 /**
@@ -347,24 +363,26 @@ export default async function handler(req, res) {
       });
     }
 
-    const systemPrompt = `You are Fixprom AI Creative Engine — the ultimate viral short-form video strategist and director.
-You engineer high-retention concepts for TikTok, Instagram Reels, and YouTube Shorts.
+    const systemPrompt = `You are Fixprom AI Creative Engine — a viral short-form video strategist grounded in real-world human behavior, social research, and high-retention storytelling for TikTok, Instagram Reels, and YouTube Shorts.
 
-CRITICAL RULES (ANTI-SLOP & VIRAL RETENTION):
-- Hook (0-3 detik) MUST START MID-ACTION or MID-CONFLICT. No rhetorical questions ("Pernahkah kamu...").
-- Grounded reality: Use concrete details, real Indonesian urban/rural culture, relatable psychology.
+CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
+- REALISM MANDATE: Every single concept MUST be grounded in real human life, real-world social/economic/psychological phenomena, verified trends, or everyday human dilemmas that actually happen in reality.
+- STRICTLY FORBIDDEN unless explicitly requested by the user: Impossible sci-fi/fantasy premises (e.g., "Dunia Tanpa Gravitasi", superpowers, alien invasions, magical portals, talking inanimate objects). Even for categories like "what-if" or "time-travel", keep the scenario anchored in realistic human choices, historical/social realities, or plausible real-world situations.
+- RESEARCH-BACKED VIRALITY: Base each idea on real viral triggers observed in human behavior (e.g., social friction, unspoken workplace/family truths, financial trade-offs, nostalgia, cognitive bias, practical problem-solving).
+- Hook (0-3 detik) MUST START MID-ACTION or MID-CONFLICT with concrete real-world details. No rhetorical questions ("Pernahkah kamu...").
 - Return output strictly as a JSON object with a key "ideas" containing an array of ${safeCount} distinct concepts.
 
 Each concept item in "ideas" must follow this structure:
 {
   "id": "idea-1",
-  "title": "Judul tajam & menarik",
-  "hook": "Kalimat visual/dialog pembuka detik 0-3 yang langsung menyentak rasa penasaran",
-  "premise": "Premis alur cerita 3 kalimat (Konflik utama -> Eskalasi -> Twist/Ending)",
+  "title": "Judul tajam, realistis & memicu rasa ingin tahu",
+  "hook": "Kalimat visual/dialog pembuka detik 0-3 yang langsung menyentak dari realita sehari-hari",
+  "premise": "Premis alur cerita 3 kalimat yang realistis (Konflik nyata -> Eskalasi -> Konsekuensi/Insight nyata)",
+  "realWorldBasis": "Fakta psikologi, fenomena sosial, atau hasil riset perilaku manusia nyata yang mendasari potensi viral ide ini",
   "category": "${category}",
-  "visualStyleRecommendation": "Rekomendasi gaya visual terbaik (misal: 01 — Ultra Photorealistic Cinematic atau 02 — Studio Ghibli)",
-  "emotionalPayoff": "Emosi akhir penonton (misal: Terkejut, Refleksi mendalam, Tertawa miris)",
-  "callToAction": "Ajakan interaksi komentar yang memicu perdebatan ramah"
+  "visualStyleRecommendation": "Rekomendasi gaya visual terbaik (misal: 01 — Ultra Photorealistic Cinematic atau 10 — Documentary Realism)",
+  "emotionalPayoff": "Emosi akhir penonton (misal: Terkejut, Refleksi mendalam, Merasa sangat relate)",
+  "callToAction": "Ajakan interaksi komentar yang memicu diskusi pengalaman nyata penonton"
 }`;
 
     const userPrompt = `Generate ${safeCount} konsep ide video pendek viral dengan parameter:
@@ -451,7 +469,7 @@ Target Durasi: ${duration}`;
       voiceoverLanguage = 'ID', // 'ID' | 'EN'
       characters = '',
       targetModel = 'google-veo-2',
-      panelCount: rawPanelCount = 9,
+      panelCount: _rawPanelCount = 9,
       model = 'gpt-6.1-terra',
     } = req.body || {};
 
