@@ -7,6 +7,14 @@
 
 import crypto from 'crypto';
 
+function timingSafeHexEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a.trim().toLowerCase(), 'utf8');
+  const bufB = Buffer.from(b.trim().toLowerCase(), 'utf8');
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_ANON_KEY =
@@ -63,9 +71,52 @@ async function fetchNotificationConfig() {
   return null;
 }
 
-async function sendAdminWhatsAppNotification({ invoiceNumber, amount, paymentCode, reference, orderData }) {
+async function sendAdminWhatsAppNotification({
+  invoiceNumber,
+  amount,
+  paymentCode,
+  reference,
+  orderData,
+  alreadyActivated = false,
+}) {
   const notifConfig = await fetchNotificationConfig();
   const targetPhone = notifConfig?.adminPhone || process.env.ADMIN_WHATSAPP_PHONE || '085217975733';
+  const n8nWebhookUrl = (notifConfig?.n8nWebhookUrl || process.env.N8N_PAYMENT_WEBHOOK_URL || '').trim();
+  const n8nWebhookSecret = (notifConfig?.n8nWebhookSecret || process.env.N8N_PAYMENT_WEBHOOK_SECRET || '').trim();
+  const n8nHeaderName = (notifConfig?.n8nWebhookHeaderName || process.env.N8N_PAYMENT_WEBHOOK_HEADER || 'Authorization').trim();
+
+  if (n8nWebhookUrl && n8nWebhookSecret) {
+    try {
+      const n8nRes = await fetch(n8nWebhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          [n8nHeaderName]: n8nWebhookSecret,
+        },
+        body: JSON.stringify({
+          invoiceNumber,
+          resultCode: '00',
+          amount: Math.round(Number(amount || 0)),
+          paymentCode: paymentCode || orderData?.payment_method || 'Duitku Gateway',
+          reference: reference || '-',
+          userEmail: orderData?.user_email || '',
+          billingCycle: orderData?.billing_cycle === 'yearly' ? 'yearly' : 'monthly',
+          alreadyActivated: Boolean(alreadyActivated),
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (n8nRes.ok) {
+        const result = await n8nRes.json().catch(() => ({ ok: true }));
+        console.info('[WA Notification] Notifikasi & aktivasi diteruskan ke n8n:', result);
+        return { success: true, provider: 'n8n', result };
+      }
+      console.error(`[WA Notification] n8n webhook returned HTTP ${n8nRes.status}`);
+    } catch (error) {
+      console.error('[WA Notification] Gagal memanggil n8n webhook:', error);
+    }
+  }
+
   const fonnteToken = notifConfig?.fonnteToken || process.env.FONNTE_TOKEN || process.env.WHATSAPP_API_TOKEN;
 
   // Format currency
@@ -91,8 +142,8 @@ async function sendAdminWhatsAppNotification({ invoiceNumber, amount, paymentCod
     `✅ *Status:* Langganan Pro user telah aktif otomatis di database.`;
 
   if (!fonnteToken) {
-    console.info(`[WA Notification] Token Fonnte belum dikonfigurasi (FONNTE_TOKEN). Notifikasi untuk ${targetPhone} siap dikirim otomatis begitu token dimasukkan di Vercel atau system_settings.`);
-    return { success: false, reason: 'NO_TOKEN' };
+    console.info(`[WA Notification] Webhook n8n (N8N_PAYMENT_WEBHOOK_URL/N8N_PAYMENT_WEBHOOK_SECRET) atau Fonnte belum dikonfigurasi untuk ${targetPhone}.`);
+    return { success: false, reason: 'NO_NOTIFICATION_PROVIDER' };
   }
 
   try {
@@ -174,14 +225,14 @@ export default async function handler(req, res) {
     for (const key of candidateKeys) {
       // 1. HMAC-SHA256 (Duitku standard)
       const hmacSha256 = crypto.createHmac('sha256', key).update(stringToSign).digest('hex');
-      if (hmacSha256.toLowerCase() === signature.toLowerCase()) {
+      if (timingSafeHexEqual(hmacSha256, signature)) {
         isSignatureValid = true;
         break;
       }
 
       // 2. MD5 fallback (Older Duitku projects)
       const md5Hash = crypto.createHash('md5').update(`${merchantCode}${amount}${merchantOrderId}${key}`).digest('hex');
-      if (md5Hash.toLowerCase() === signature.toLowerCase()) {
+      if (timingSafeHexEqual(md5Hash, signature)) {
         isSignatureValid = true;
         break;
       }
@@ -216,8 +267,13 @@ export default async function handler(req, res) {
         }),
       });
 
-      const activateData = await activateRes.json();
-      console.info('Subscription activated via Duitku callback:', activateData);
+      const activateData = await activateRes.json().catch(() => null);
+      const alreadyActivated = Boolean(activateRes.ok && activateData && activateData.success !== false);
+      if (!alreadyActivated) {
+        console.error('Supabase activate_subscription_from_payment failed in Duitku callback:', activateRes.status, activateData);
+      } else {
+        console.info('Subscription activated via Duitku callback:', activateData);
+      }
 
       // Fetch order details for admin notification
       let orderData = null;
@@ -241,17 +297,27 @@ export default async function handler(req, res) {
         console.warn('Could not fetch order details for WA notification:', errFetchOrder);
       }
 
-      // Send automated WhatsApp notification to admin (085217975733)
+      // Send automated WhatsApp notification to admin (085217975733) via n8n/Evolution API
+      let waResult = { success: false };
       try {
-        await sendAdminWhatsAppNotification({
+        waResult = await sendAdminWhatsAppNotification({
           invoiceNumber: merchantOrderId,
           amount: Math.round(Number(amount)),
           paymentCode: paymentCode || orderData?.payment_method || 'Duitku',
           reference,
           orderData,
+          alreadyActivated,
         });
       } catch (errWA) {
         console.error('Error invoking sendAdminWhatsAppNotification:', errWA);
+      }
+
+      if (!alreadyActivated && waResult?.provider !== 'n8n') {
+        return res.status(500).json({
+          status: 'ERROR',
+          message: 'Failed to activate subscription.',
+          orderId: merchantOrderId,
+        });
       }
 
       return res.status(200).json({

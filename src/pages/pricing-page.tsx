@@ -161,25 +161,30 @@ export const PricingPage: React.FC = () => {
 
     if (statusParam === 'duitku_return' && orderIdParam) {
       if (resultCodeParam === '00') {
-        // Sync profile to reflect verified subscription from webhook
-        void syncSubscriptionWithProfile(user?.id);
+        let redirectTimer: ReturnType<typeof setTimeout> | undefined;
+        const immediateTimer = setTimeout(() => {
+          // Sync profile to reflect verified subscription from webhook
+          void syncSubscriptionWithProfile(user?.id);
 
-        setReturnStatus({
-          type: 'success',
-          orderId: orderIdParam,
-          message: 'Pembayaran Duitku telah berhasil diverifikasi! Akun Anda aktif sebagai Creator Pro. Mengalihkan ke Dashboard dalam 2 detik...',
-        });
-        showToast({
-          type: 'success',
-          title: 'Pembayaran Sukses!',
-          message: 'Akun Anda telah ditingkatkan ke Creator Pro. Mengalihkan ke dashboard...',
-          duration: 3000,
-        });
-        void syncSubscriptionWithProfile(user?.id);
-        const timer = setTimeout(() => {
-          navigate('/studio', { replace: true });
-        }, 2000);
-        return () => clearTimeout(timer);
+          setReturnStatus({
+            type: 'success',
+            orderId: orderIdParam,
+            message: 'Pembayaran Duitku telah berhasil diverifikasi! Akun Anda aktif sebagai Creator Pro. Mengalihkan ke Dashboard dalam 2 detik...',
+          });
+          showToast({
+            type: 'success',
+            title: 'Pembayaran Sukses!',
+            message: 'Akun Anda telah ditingkatkan ke Creator Pro. Mengalihkan ke dashboard...',
+            duration: 3000,
+          });
+          redirectTimer = setTimeout(() => {
+            navigate('/studio', { replace: true });
+          }, 2000);
+        }, 0);
+        return () => {
+          clearTimeout(immediateTimer);
+          if (redirectTimer) clearTimeout(redirectTimer);
+        };
       } else {
         const timer = setTimeout(() => {
           void checkDuitkuStatus(orderIdParam);
@@ -188,6 +193,26 @@ export const PricingPage: React.FC = () => {
       }
     }
   }, [location.search, checkDuitkuStatus, navigate, syncSubscriptionWithProfile, user, showToast]);
+
+  // Auto-poll pending Duitku return status so user plan unlocks automatically without reload or re-login
+  useEffect(() => {
+    if (returnStatus.type !== 'pending' || !returnStatus.orderId) return;
+
+    const targetOrderId = returnStatus.orderId;
+    let attempts = 0;
+    const maxAttempts = 24;
+
+    const interval = setInterval(() => {
+      attempts += 1;
+      if (attempts > maxAttempts) {
+        clearInterval(interval);
+        return;
+      }
+      void checkDuitkuStatus(targetOrderId);
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [returnStatus.type, returnStatus.orderId, checkDuitkuStatus]);
 
   const remainingHours = getRemainingTrialHours();
   const isTrialActive = subscription.status === 'trial' && remainingHours > 0;

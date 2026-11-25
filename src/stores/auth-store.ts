@@ -69,6 +69,35 @@ function cleanupProfileRealtime() {
   }
 }
 
+let profileSyncListenersAttached = false;
+
+function syncActiveUserProfile() {
+  const state = useAuthStore.getState();
+  const userId = state.user?.id;
+  if (!userId) return;
+  void useSubscriptionStore.getState().syncSubscriptionWithProfile(userId);
+  void state.fetchProfile();
+}
+
+function handleWindowFocusOrVisible() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  syncActiveUserProfile();
+}
+
+function ensureProfileSyncListeners() {
+  if (profileSyncListenersAttached || typeof window === 'undefined') return;
+  window.addEventListener('focus', handleWindowFocusOrVisible);
+  document.addEventListener('visibilitychange', handleWindowFocusOrVisible);
+  profileSyncListenersAttached = true;
+}
+
+function cleanupProfileSyncListeners() {
+  if (!profileSyncListenersAttached || typeof window === 'undefined') return;
+  window.removeEventListener('focus', handleWindowFocusOrVisible);
+  document.removeEventListener('visibilitychange', handleWindowFocusOrVisible);
+  profileSyncListenersAttached = false;
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   session: null,
@@ -94,6 +123,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               user: data.session.user,
               initialized: true,
             });
+            setupProfileRealtime(data.session.user.id);
+            ensureProfileSyncListeners();
+            void useSubscriptionStore.getState().syncSubscriptionWithProfile(data.session.user.id);
+            void get().fetchProfile();
             if (window.location.hash.includes('access_token')) {
               window.location.hash = '#/studio';
             }
@@ -122,6 +155,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     if (data.session?.user) {
       setupProfileRealtime(data.session.user.id);
+      ensureProfileSyncListeners();
       void useSubscriptionStore.getState().syncSubscriptionWithProfile(data.session.user.id);
       void get().fetchProfile();
     }
@@ -131,6 +165,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const email = session?.user?.email;
       if (email && validateEmailAddress(email).isDisposable) {
         cleanupProfileRealtime();
+        cleanupProfileSyncListeners();
         void supabase.auth.signOut();
         set({ session: null, user: null, profile: null });
         return;
@@ -142,10 +177,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       if (session?.user) {
         setupProfileRealtime(session.user.id);
+        ensureProfileSyncListeners();
         void useSubscriptionStore.getState().syncSubscriptionWithProfile(session.user.id);
         void get().fetchProfile();
       } else {
         cleanupProfileRealtime();
+        cleanupProfileSyncListeners();
         set({ profile: null });
       }
     });
@@ -203,6 +240,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signOut: async () => {
     cleanupProfileRealtime();
+    cleanupProfileSyncListeners();
     set({ loading: true });
     await supabase.auth.signOut();
     set({ user: null, session: null, profile: null, loading: false });
