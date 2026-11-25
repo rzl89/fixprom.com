@@ -507,6 +507,14 @@ function ClaudeTab() {
         <code className="bg-blue-900/40 px-1 rounded">.mcp.json</code>, dan{' '}
         <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> v2.0 Nov 2026).
       </InfoBox>
+
+      <InfoBox type="warn">
+        <strong>Wajib Otorisasi API Key Pro:</strong> Jika di dialog Claude Anda memilih opsi{' '}
+        <strong>"Tanpa masuk"</strong> (tanpa OAuth), Anda <strong>tetap wajib</strong> mengisi bagian{' '}
+        <strong>Header permintaan</strong> dengan <code className="bg-amber-900/40 px-1 rounded">authorization</code>{' '}
+        bernilai <code className="bg-amber-900/40 px-1 rounded">Bearer fxp_{'<API_KEY_ANDA>'}</code>. Tanpa API Key
+        Fixprom Pro yang valid, pemanggilan tool generate akan ditolak server (401).
+      </InfoBox>
     </div>
   );
 }
@@ -572,7 +580,8 @@ function GeminiTab() {
           <Step n={1} title="Sambungkan endpoint MCP Fixprom">
             <CodeBlock code={MCP_URL} id="gemini-mcp-url" label="MCP Server URL (gemini-extension.json)" />
             <InfoBox type="warn">
-              Untuk autentikasi via API Key Pro, sertakan header <code className="bg-amber-900/40 px-1 rounded">Authorization: Bearer fxp_{'<API_KEY_ANDA>'}</code>.
+              <strong>Wajib Otorisasi API Key Pro:</strong> Baik via MCP (<code className="bg-amber-900/40 px-1 rounded">gemini-extension.json</code>) maupun OpenAPI (<code className="bg-amber-900/40 px-1 rounded">/api/v1-tools</code>), sertakan header{' '}
+              <code className="bg-amber-900/40 px-1 rounded">Authorization: Bearer fxp_{'<API_KEY_ANDA>'}</code>. Request generate tanpa API Key Pro akan ditolak (401).
             </InfoBox>
           </Step>
         </div>

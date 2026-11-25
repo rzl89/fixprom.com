@@ -261,9 +261,15 @@ async function authenticateUser(authHeader, customApiKey) {
     return { ok: true, isAdmin: true, plan: 'admin' };
   }
 
-  // Tanpa token = mode demo (terbatas)
+  // Tanpa token = tolak (401 Unauthorized), selaras dengan /api/mcp
   if (!token) {
-    return { ok: true, isDemo: true, plan: 'demo' };
+    return {
+      ok: false,
+      status: 401,
+      error: 'AUTH_REQUIRED',
+      message:
+        'Header Authorization: Bearer fxp_<API_KEY_ANDA> wajib disertakan. Paket plugin hanya dapat memanggil generator dengan API Key Creator Pro yang valid.',
+    };
   }
 
   // FIX #1: Query terpisah untuk email vs UUID — tidak interpolasi langsung ke .or()

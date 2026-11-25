@@ -143,8 +143,12 @@ readme_claude = """# FlowStoryboard Pro — Panduan Koneksi Claude Chat & Claude
 1. Buka **claude.ai → Settings → Connectors → Add custom connector**.
 2. Masukkan URL MCP Server Fixprom:
    `https://www.fixprom.com/api/mcp`
-3. Untuk mengunggah Skill/Plugin: buka **Settings → Capabilities → Skills** (atau Projects Knowledge) dan unggah file `FlowStoryboard_Pro-Claude.zip` atau `skills/flowstoryboard-pro/SKILL.md`.
-4. Di chat baru, ketik: *"Mulai FlowStoryboard Pro"* atau *"Buatkan 3 ide video viral kategori misteri"*.
+3. **Penting (Otorisasi API Key Wajib):** Jika Anda memilih **"Tanpa masuk"** (tanpa OAuth), Anda **tetap wajib** mengisi **Header permintaan**:
+   - Nama header: `authorization`
+   - Nilai: `Bearer fxp_<API_KEY_ANDA>` (ambil dari Fixprom → Developer Tools, khusus Creator Pro)
+   - Centang **Wajib** → klik **Tambahkan**.
+4. Untuk mengunggah Skill/Plugin: buka **Settings → Capabilities → Skills** (atau Projects Knowledge) dan unggah file `FlowStoryboard_Pro-Claude.zip` atau `skills/flowstoryboard-pro/SKILL.md`.
+5. Di chat baru, ketik: *"Mulai FlowStoryboard Pro"* atau *"Buatkan 3 ide video viral kategori misteri"*.
 
 ## Cara 2: Claude Desktop (`claude_desktop_config.json`)
 Tambahkan isi `.mcp.json` / konfigurasi `mcp-remote` dengan API Key Pro Anda (`fxp_...` dari halaman Developer Tools Fixprom):
@@ -166,7 +170,7 @@ readme_gemini = """# FlowStoryboard Pro — Panduan Koneksi Gemini (Gems, AI Stu
 ## Cara 2: Google AI Studio
 1. Buka `https://aistudio.google.com` → Create Prompt.
 2. Tempel isi `GEMINI.md` ke **System Instructions**.
-3. Jika memakai Function Calling / Tools, gunakan skema `openapi-fixprom.json` (endpoint `https://www.fixprom.com/api/v1-tools`) dengan header `Authorization: Bearer fxp_<API_KEY_ANDA>`.
+3. Jika memakai Function Calling / Tools, gunakan skema `openapi-fixprom.json` (endpoint `https://www.fixprom.com/api/v1-tools`) dan **wajib** sertakan header `Authorization: Bearer fxp_<API_KEY_ANDA>` (tanpa API Key Pro yang valid, aksi generate akan ditolak server dengan HTTP 401).
 
 ## Cara 3: Gemini CLI / Antigravity Extension
 Ekstrak folder ini sehingga `gemini-extension.json` dan `GEMINI.md` berada di root extension, lalu ganti `fxp_<API_KEY_ANDA>` pada `gemini-extension.json` dengan API Key Pro Anda.
