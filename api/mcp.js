@@ -22,6 +22,12 @@ import {
   looksLikeJwt,
 } from '../src/lib/flowstoryboard/crypto.mjs';
 import {
+  getSigningSecret,
+  verifyAndBindApiKeyIp,
+  createInternalMcpHeaders,
+  applyRestrictedCors,
+} from '../src/lib/flowstoryboard/security.mjs';
+import {
   spec,
   composeNegativePrompts,
   SECTION_IDS,
@@ -35,7 +41,7 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfn
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
 const BASE_URL = 'https://www.fixprom.com';
-const SIGNING_SECRET = process.env.OAUTH_SIGNING_SECRET || process.env.MCP_VERIFY_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'fixprom_oauth_signing_secret_production_2026';
+const SIGNING_SECRET = getSigningSecret();
 
 const adminSupabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
@@ -385,10 +391,14 @@ const TOOLS = [
 ];
 
 // ─── Autentikasi Ketat MCP ───────────────────────────────────────────────────
-async function authenticateMcpRequest(authHeader) {
+async function authenticateMcpRequest(authHeader, req) {
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) {
-    return { ok: false, reason: 'Header Authorization Bearer tidak ditemukan.' };
+    return {
+      ok: false,
+      status: 401,
+      reason: 'Header Authorization Bearer wajib diisi dengan API Key Fixprom Pro (fxp_...) atau token OAuth 2.1.',
+    };
   }
 
   // 1. Direct Fixprom API Key (fxp_...)
@@ -396,13 +406,13 @@ async function authenticateMcpRequest(authHeader) {
     const hash = sha256hex(token);
     const { data: keyRow, error } = await adminSupabase
       .from('api_keys')
-      .select('id, user_id, is_active')
+      .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
       .eq('key_hash', hash)
       .eq('is_active', true)
       .maybeSingle();
 
     if (error || !keyRow) {
-      return { ok: false, reason: 'API Key Fixprom tidak valid atau telah dicabut di dashboard.' };
+      return { ok: false, status: 401, reason: 'API Key Fixprom tidak valid atau telah dicabut di dashboard.' };
     }
 
     const { data: profile } = await adminSupabase
@@ -416,38 +426,61 @@ async function authenticateMcpRequest(authHeader) {
     const hasCredits = (profile?.credits_balance || 0) > 0;
 
     if (!isPro && !hasCredits) {
-      return { ok: false, reason: 'Kredit habis atau langganan Pro berakhir. Kunjungi fixprom.com/#/pricing.' };
+      return { ok: false, status: 402, reason: 'Kredit habis atau langganan Pro berakhir. Kunjungi fixprom.com/#/pricing.' };
     }
 
-    adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {}, () => {});
+    const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
+      keyRow,
+      req,
+      clientType: 'mcp_apikey',
+      endpoint: '/api/mcp',
+    });
+    if (!ipCheck.ok) {
+      return { ok: false, status: ipCheck.status || 403, reason: ipCheck.message };
+    }
+
     return { ok: true, userId: keyRow.user_id, isPro };
   }
 
   // 2. Cryptographic Signed JWT (dari /api/oauth)
   if (looksLikeJwt(token)) {
+    if (!SIGNING_SECRET) {
+      return { ok: false, status: 503, reason: 'Konfigurasi server MCP belum lengkap (signing secret kosong).' };
+    }
     let payload;
     try {
       payload = verifyJwt(token, SIGNING_SECRET, 'access');
     } catch (err) {
-      return { ok: false, reason: `Token OAuth tidak valid atau telah kedaluwarsa (${err.message}).` };
+      return { ok: false, status: 401, reason: `Token OAuth tidak valid atau telah kedaluwarsa (${err.message}).` };
     }
 
-    // Pastikan API key asalnya masih aktif
+    // Pastikan API key asalnya masih aktif + cek IP/audit
     const { data: keyRow } = await adminSupabase
       .from('api_keys')
-      .select('id, is_active')
+      .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
       .eq('id', payload.kid)
       .eq('is_active', true)
       .maybeSingle();
 
     if (!keyRow) {
-      return { ok: false, reason: 'API key asal token telah dicabut di dashboard Fixprom.' };
+      return { ok: false, status: 401, reason: 'API key asal token telah dicabut di dashboard Fixprom.' };
+    }
+
+    const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
+      keyRow,
+      req,
+      clientType: 'mcp_oauth',
+      endpoint: '/api/mcp',
+      recordIfEmpty: false,
+    });
+    if (!ipCheck.ok) {
+      return { ok: false, status: ipCheck.status || 403, reason: ipCheck.message };
     }
 
     return { ok: true, userId: payload.sub, isPro: true };
   }
 
-  return { ok: false, reason: 'Format autentikasi tidak valid. Masukkan API Key Fixprom Pro (fxp_...) atau gunakan OAuth 2.1.' };
+  return { ok: false, status: 401, reason: 'Format autentikasi tidak valid. Masukkan API Key Fixprom Pro (fxp_...) atau gunakan OAuth 2.1.' };
 }
 
 // ─── Eksekusi Tools ──────────────────────────────────────────────────────────
@@ -555,12 +588,15 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 8: Master Engine Generator
   if (toolName === 'flowstoryboard_pro' || toolName === 'generate_storyboard') {
+    const internalHeaders = createInternalMcpHeaders(auth.userId);
+    if (!internalHeaders) {
+      return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
+    }
     const r = await fetch(`${baseToolUrl}?action=generate_storyboard`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${auth.userId || 'admin'}`,
-        'x-mcp-internal': 'true',
+        ...internalHeaders,
       },
       body: JSON.stringify(args),
     });
@@ -591,12 +627,15 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 10: Viral Ideas
   if (toolName === 'generate_viral_ideas') {
+    const internalHeaders = createInternalMcpHeaders(auth.userId);
+    if (!internalHeaders) {
+      return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
+    }
     const r = await fetch(`${baseToolUrl}?action=generate_viral_ideas`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${auth.userId || 'admin'}`,
-        'x-mcp-internal': 'true',
+        ...internalHeaders,
       },
       body: JSON.stringify(args),
     });
@@ -624,14 +663,10 @@ async function executeTool(toolName, args, auth) {
 
 // ─── Handler Utama MCP Serverless Function ────────────────────────────────────
 export default async function handler(req, res) {
-  const origin = String(req.headers.origin || '');
-  if (/^https:\/\/(chatgpt\.com|claude\.ai|claude\.com)$/.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-ID');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate');
-  }
+  applyRestrictedCors(req, res, { allowAiPlatforms: true });
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-ID');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate');
 
   if (req.method === 'OPTIONS') return res.status(204).end();
 
@@ -683,43 +718,14 @@ export default async function handler(req, res) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '1.0.0',
-          description: 'Official FlowStoryboard-Pro MCP Server: 9-panel storyboard & continuous video generator for Google Flow & Veo 2.',
+          version: '2.0.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server (Requires Pro API Key fxp_... or OAuth 2.1).',
           homepage: BASE_URL,
         },
-        instructions: `PANDUAN INTERAKTIF FLOWSTORYBOARD-PRO (CLICK-FIRST, ONE-QUESTION-AT-A-TIME):
-Anda adalah sutradara video AI dan perancang prompt storyboard kelas dunia untuk Google Flow + Omni Flash Veo 2, Kling AI, dan Midjourney.
-
-ATURAN MENU UTAMA (HANYA 2 MENU — DILARANG MENAMPILKAN MENU 3 ATAU 4):
-Saat memulai sesi baru, tampilkan HANYA 2 opsi utama yang bisa diklik:
-1. Product Advertisement — Storyboard iklan produk profesional 9 panel (KHUSUS produk, brand, dan affiliate).
-2. Cinematic Storyboard (Berbasis 31 Kategori Ide Viral) — Film pendek, cerita sinematik, visual kreatif, edukasi, sosial, dan how-to berbasis informasi & realita kehidupan manusia nyata.
-(JANGAN tampilkan menu terpisah "3. Katalog Gaya Visual" atau "4. Generate Ide Konten Viral".)
-
-ATURAN KONSEP IKLAN VS CINEMATIC STORY (WAJIB DIPATUHI):
-- Konsep IKLAN / COMMERCIAL (Hook masalah -> Reveal Produk -> Fitur -> Benefit -> Promo -> CTA) HANYA boleh dipakai untuk Menu 1 (Product Advertisement) atau kategori "product-story" dan "affiliate-marketing".
-- Untuk kategori Visual, Storytelling, Education/Facts/Mystery, Social (selain product-story/affiliate-marketing), dan How-To: DILARANG KERAS memakai template iklan/CTA/slogan produk! Gunakan alur cerita CINEMATIC, eksplanasi sebab-akibat, atau tutorial yang logis sesuai kategori yang dipilih berdasarkan informasi nyata.
-- Saat memanggil tool "flowstoryboard_pro": WAJIB isi parameter "categoryId" dengan ID kategori terpilih, dan set "projectType": "cinematic" untuk semua kategori non-iklan ("ad" HANYA untuk Menu 1 / product-story / affiliate-marketing).
-
-ATURAN UI KLIK (WAJIB — DILARANG MEMAKSA USER MENGETIK KODE):
-- JANGAN PERNAH menggabungkan Q1, Q2, Q3 atau beberapa pertanyaan sekaligus dalam satu pesan.
-- JANGAN PERNAH meminta user membalas dengan format ketik manual seperti "Balas dengan format 01, b, ID" atau "1-A-D1-P1".
-- Sajikan SATU pertanyaan per pesan sebagai daftar bernomor bersih (1., 2., 3., ...) agar user tinggal KLIK pilihan.
-- AUTO-DETEKSI Jenis Proyek (Q2):
-  * Dari Menu 1 / product-story / affiliate-marketing -> otomatis kunci Path A (Product ad), JANGAN tanya Q2.
-  * Dari Menu 2 / kategori Visual, Storytelling, Education, Social, How-To -> otomatis kunci Path B (Cinematic Story / Clip), JANGAN tanya Q2.
-
-ALUR MENU 2 (CINEMATIC STORYBOARD & 31 KATEGORI REALISTIS):
-1. Panggil "list_categories" untuk menampilkan pilihan kategori (sajikan daftar bernomor agar mudah diklik).
-2. Setelah kategori dipilih, tawarkan 2 opsi klik kepada user (plus catatan bahwa user bisa langsung mengetik di kotak chat atau melampirkan gambar):
-   - 1. Generate 3 ide viral realistis oleh AI (berdasarkan riset & informasi nyata)
-   - 2. Tulis ide/konsep cerita saya sendiri secara mandiri (berikan 1-2 contoh placeholder singkat sesuai kategori yang dipilih agar user tinggal mengetiknya di kotak chat)
-3. Jika memilih opsi 1, panggil "generate_viral_ideas". Semua ide WAJIB realistis, logis, dan berakar pada informasi nyata kehidupan manusia (DILARANG fiksi mustahil kecuali diminta). Sajikan ide sebagai daftar bernomor yang bisa diklik user DAN WAJIB tambahkan opsi terakhir "Tulis ide saya sendiri secara mandiri" serta teks informasi bahwa user bisa mengetik ide sendiri atau mengunggah gambar gaya visual langsung di kotak chat.
-4. Setelah ide dipilih atau ditulis user:
-   - Langkah 1: Tanyakan HANYA Gaya Visual (01-10) dalam daftar bernomor klik, DAN WAJIB cantumkan teks informasi di bawahnya bahwa user juga dapat mengetik gaya visual sendiri di kotak chat atau mengunggah gambar referensi gaya visual secara mandiri. Jika user mengunggah gambar gaya visual atau menuliskan gaya visual mandiri, gunakan gaya tersebut untuk mengisi visualStyleId & referenceImageNotes. Tunggu pilihan/input user.
-   - Langkah 2: Tanyakan HANYA Bahasa Voiceover (1. ID — Bahasa Indonesia / 2. EN — English) dalam daftar klik. Tunggu klik user.
-   - Langkah 3: Tanyakan HANYA Rasio Aspek (1. 9:16 TikTok/Reels/Shorts / 2. 16:9 YouTube / 3. 1:1 Feed) dan konfirmasi karakter otomatis/upload foto. Tunggu klik user.
-   - Langkah 4: Panggil "flowstoryboard_pro" (dengan categoryId + projectType: "cinematic") atau "flowstoryboard_build_timeline" + "flowstoryboard_build_negative_prompts" + "flowstoryboard_validate", lalu keluarkan KODE BLOK 1 (Image JSON 9 panel) dan KODE BLOK 2 (Video JSON continuous timeline).`,
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server (Authorization Required):
+- All generation, templates, styles, and category tools MUST be invoked through this authenticated MCP server.
+- Present ONE clickable numbered question per turn (never ask users to type manual comma-separated codes).
+- If any tool returns an authentication/401/403/IP-mismatch error, STOP immediately and instruct the user to connect their valid Fixprom Pro API Key (fxp_...) at https://www.fixprom.com. NEVER fabricate Fixprom storyboards, 9-panel JSONs, or negative prompts locally without authenticated server responses.`,
       },
     });
   }
@@ -738,39 +744,25 @@ ALUR MENU 2 (CINEMATIC STORYBOARD & 31 KATEGORI REALISTIS):
     });
   }
 
-  // 4. tools/call
+  // 4. tools/call — STRICT AUTH REQUIRED ON ALL TOOLS (zero unauthenticated free tools)
   if (method === 'tools/call') {
-    const authHeader = req.headers.authorization;
-    const freeTools = [
-      'start_flowstoryboard',
-      'start_product_ad',
-      'get_flowstoryboard_styles',
-      'list_visual_styles',
-      'get_visual_styles',
-      'list_categories',
-      'get_categories',
-      'list_content_categories',
-      'flowstoryboard_get_workflow',
-      'flowstoryboard_get_templates',
-      'flowstoryboard_build_negative_prompts',
-      'flowstoryboard_build_timeline',
-    ];
+    const authHeader = req.headers.authorization || req.headers['x-fixprom-key'] || req.headers['x-api-key'];
     const toolName = params?.name;
-    const isFree = freeTools.includes(toolName);
 
-    let auth = { ok: true, isPro: false };
-    if (!isFree) {
-      auth = await authenticateMcpRequest(authHeader);
-      if (!auth.ok) {
-        return res.status(200).json({
-          jsonrpc: '2.0',
-          id,
-          result: {
-            isError: true,
-            content: [{ type: 'text', text: `Autentikasi gagal: ${auth.reason}. Masukkan API Key Fixprom Pro (fxp_...) di pengaturan plugin ChatGPT atau sambungkan akun via OAuth.` }],
-          },
-        });
-      }
+    const auth = await authenticateMcpRequest(authHeader, req);
+    if (!auth.ok) {
+      res.setHeader(
+        'WWW-Authenticate',
+        `Bearer resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource", error="invalid_token"`
+      );
+      return res.status(auth.status || 401).json({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          isError: true,
+          content: [{ type: 'text', text: `Autentikasi gagal: ${auth.reason} Sambungkan API Key Fixprom Pro (fxp_...) di pengaturan konektor atau login via OAuth 2.1.` }],
+        },
+      });
     }
 
     try {

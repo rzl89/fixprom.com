@@ -3,6 +3,7 @@ import { useAdminStore } from '@/stores/admin-store';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useByokStore } from '@/stores/byok-store';
+import { supabase } from '@/lib/supabase';
 import {
   BentoTile,
   Button,
@@ -113,9 +114,14 @@ export const AdminPage: React.FC = () => {
     setIsTestingAi(true);
     setAiTestResult(null);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
       const res = await fetch('/api/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           action: 'test_connection',
           customApiKey: formApiKey || undefined,

@@ -20,7 +20,7 @@ import {
 import { getCategoryById } from '@/context-engine';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
-import { saveIdeasToSupabase, fetchRecentIdeasFromSupabase } from '@/lib/supabase';
+import { saveIdeasToSupabase, fetchRecentIdeasFromSupabase, supabase } from '@/lib/supabase';
 import {
   getDiverseAngles,
   filterDiverseBatch,
@@ -66,9 +66,16 @@ export async function generateContentIdeas(
   // 3. Try calling the secure backend AI proxy
   try {
     const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
+    const { data: { session } } = typeof window !== 'undefined'
+      ? await supabase.auth.getSession()
+      : { data: { session: null } };
+    const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (session?.access_token) {
+      authHeaders.Authorization = `Bearer ${session.access_token}`;
+    }
     const res = await fetch('/api/generate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         action: 'generate_ideas',
         customApiKey: admin?.openAiApiKey || undefined,
@@ -323,9 +330,16 @@ export async function developStoryFromIdea(
   try {
     const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
     const currentLang = typeof window !== 'undefined' ? useLanguageStore.getState().language : 'id';
+    const { data: { session: storySession } } = typeof window !== 'undefined'
+      ? await supabase.auth.getSession()
+      : { data: { session: null } };
+    const storyAuthHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (storySession?.access_token) {
+      storyAuthHeaders.Authorization = `Bearer ${storySession.access_token}`;
+    }
     const res = await fetch('/api/generate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: storyAuthHeaders,
       body: JSON.stringify({
         action: 'develop_story',
         customApiKey: admin?.openAiApiKey || undefined,

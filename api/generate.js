@@ -6,6 +6,11 @@
 
 import fs from 'fs';
 import path from 'path';
+import { createClient } from '@supabase/supabase-js';
+import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
+
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
 
 let cachedDisposableDomains = null;
 function isDomainDisposable(domain) {
@@ -35,13 +40,13 @@ function isDomainDisposable(domain) {
 }
 
 export default async function handler(req, res) {
-  // CORS Headers
+  // CORS Headers (restricted to Fixprom first-party & Vercel previews)
   res.setHeader('Access-Control-Allow-Credentials', true);
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  applyRestrictedCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
+    'Authorization, X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
   );
 
   if (req.method === 'OPTIONS') {
@@ -50,6 +55,23 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // Enforce authenticated Supabase user session before consuming OPENAI_API_KEY
+  const bearerToken = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  if (!bearerToken) {
+    return res.status(401).json({
+      error: 'AUTH_REQUIRED',
+      message: 'Sesi login Fixprom wajib aktif untuk mengakses generator AI.',
+    });
+  }
+  const userSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const { data: authData, error: authErr } = await userSupabase.auth.getUser(bearerToken);
+  if (authErr || !authData?.user) {
+    return res.status(401).json({
+      error: 'INVALID_SESSION',
+      message: 'Sesi login Anda tidak valid atau telah berakhir. Silakan login ulang.',
+    });
   }
 
   // Anti-Abuse: Block disposable / temporary emails (108,000+ domain database)

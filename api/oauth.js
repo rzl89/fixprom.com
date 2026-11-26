@@ -21,6 +21,10 @@ import {
   sha256hex,
   PKCE_VERIFIER_RE,
 } from '../src/lib/flowstoryboard/crypto.mjs';
+import {
+  getSigningSecret,
+  verifyAndBindApiKeyIp,
+} from '../src/lib/flowstoryboard/security.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -30,7 +34,7 @@ const adminSupabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SU
 
 const ISSUER = 'https://www.fixprom.com';
 const RESOURCE = 'https://www.fixprom.com/api/mcp';
-const SIGNING_SECRET = process.env.OAUTH_SIGNING_SECRET || process.env.MCP_VERIFY_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'fixprom_oauth_signing_secret_production_2026';
+const SIGNING_SECRET = getSigningSecret();
 
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -89,18 +93,20 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-async function verifyApiKey(rawKey) {
-  if (!KEY_RE.test(rawKey)) return null;
+async function verifyApiKey(rawKey, req) {
+  if (!KEY_RE.test(rawKey)) return { error: 'Format API Key salah.' };
   const hash = sha256hex(rawKey);
 
   const { data: keyRow, error: keyErr } = await adminSupabase
     .from('api_keys')
-    .select('id, user_id, key_prefix, is_active')
+    .select('id, user_id, key_prefix, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
     .eq('key_hash', hash)
     .eq('is_active', true)
     .maybeSingle();
 
-  if (keyErr || !keyRow) return null;
+  if (keyErr || !keyRow) {
+    return { error: 'API Key tidak valid atau telah dicabut di dashboard.' };
+  }
 
   const { data: profile } = await adminSupabase
     .from('profiles')
@@ -112,10 +118,20 @@ async function verifyApiKey(rawKey) {
     (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
   const hasCredits = (profile?.credits_balance || 0) > 0;
 
-  if (!isPro && !hasCredits) return null;
+  if (!isPro && !hasCredits) {
+    return { error: 'Kuota kredit habis atau status Creator Pro tidak aktif di Fixprom.' };
+  }
 
-  // Update last used async
-  adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {}, () => {});
+  // Record & enforce user browser IP at OAuth authorization time
+  const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
+    keyRow,
+    req,
+    clientType: 'oauth_authorize',
+    endpoint: '/api/oauth/authorize',
+  });
+  if (!ipCheck.ok) {
+    return { error: ipCheck.message };
+  }
 
   return {
     userId: keyRow.user_id,
@@ -272,6 +288,12 @@ function renderForm(params, error = '') {
 export default async function handler(req, res) {
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
+  if (!SIGNING_SECRET) {
+    return res.status(503).json({
+      error: 'server_misconfigured',
+      error_description: 'OAUTH_SIGNING_SECRET / SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi di server.',
+    });
+  }
 
   const url = req.url || '';
   const action = req.query.action || '';
@@ -513,10 +535,10 @@ export default async function handler(req, res) {
       return res.status(200).end(renderForm(params, 'Format API Key salah. Wajib dimulai dengan "fxp_" diikuti 64 karakter hex. Ambil di Developer Tools Fixprom.'));
     }
 
-    const verified = await verifyApiKey(rawKey);
-    if (!verified) {
+    const verified = await verifyApiKey(rawKey, req);
+    if (!verified || verified.error) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).end(renderForm(params, 'API Key tidak valid, kuota kredit habis, atau status Pro tidak aktif di Fixprom. Cek akun Anda di fixprom.com.'));
+      return res.status(200).end(renderForm(params, verified?.error || 'API Key tidak valid, kuota kredit habis, atau status Pro tidak aktif di Fixprom.'));
     }
 
     // Generate signed 120-second authorization code

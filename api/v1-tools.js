@@ -26,6 +26,13 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
+import { verifyJwt, looksLikeJwt } from '../src/lib/flowstoryboard/crypto.mjs';
+import {
+  getSigningSecret,
+  verifyAndBindApiKeyIp,
+  verifyInternalMcpHeaders,
+  applyRestrictedCors,
+} from '../src/lib/flowstoryboard/security.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -248,18 +255,29 @@ const CONTENT_CATEGORIES = [
  * FIX #2: Periksa service role key TERLEBIH DAHULU sebelum query DB
  * FIX #3: Return plan 'unknown' jika token ada tapi tidak ditemukan di DB
  */
-async function authenticateUser(authHeader, customApiKey) {
-  // BYOK: izinkan langsung tanpa debit kredit Fixprom
-  if (customApiKey && customApiKey.startsWith('sk-')) {
-    return { ok: true, isByok: true, plan: 'byok' };
+async function authenticateUser(authHeader, req) {
+  // 1. Cryptographically signed internal call from /api/mcp (no hardcoded 'admin' token)
+  const internalUserId = verifyInternalMcpHeaders(req);
+  if (internalUserId) {
+    const { data: userProfile, error: dbError } = await supabase
+      .from('profiles')
+      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at')
+      .eq('id', internalUserId)
+      .maybeSingle();
+
+    if (dbError || !userProfile) {
+      return { ok: false, status: 404, error: 'USER_NOT_FOUND', message: 'Akun pengguna MCP tidak ditemukan.' };
+    }
+    const isPro = userProfile.plan_tier === 'pro' &&
+      (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
+    const hasCredits = (userProfile.credits_balance || 0) > 0;
+    if (!isPro && !hasCredits) {
+      return { ok: false, status: 402, error: 'SUBSCRIPTION_REQUIRED', message: 'Kredit Fixprom habis atau langganan Pro telah berakhir.' };
+    }
+    return { ok: true, user: userProfile, isPro, credits: userProfile.credits_balance };
   }
 
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
-
-  // FIX #2: Cek admin service role key atau internal token PERTAMA (sebelum Supabase query)
-  if (token === 'admin' || (SUPABASE_SERVICE_ROLE_KEY && token === SUPABASE_SERVICE_ROLE_KEY)) {
-    return { ok: true, isAdmin: true, plan: 'admin' };
-  }
 
   // Tanpa token = tolak (401 Unauthorized), selaras dengan /api/mcp
   if (!token) {
@@ -272,21 +290,17 @@ async function authenticateUser(authHeader, customApiKey) {
     };
   }
 
-  // FIX #1: Query terpisah untuk email vs UUID — tidak interpolasi langsung ke .or()
+  const KEY_RE = /^fxp_[0-9a-f]{64}$/;
+
   try {
-    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token);
-    const isEmail = token.includes('@');
-    const isFxpKey = token.startsWith('fxp_');
+    let targetUserId = null;
 
-    let query = supabase
-      .from('profiles')
-      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at');
-
-    if (isFxpKey) {
+    // 2. Official Fixprom API Key (fxp_<64-hex>) with IP tracking & binding
+    if (KEY_RE.test(token)) {
       const hashed = createHash('sha256').update(token).digest('hex');
       const { data: keyRow, error: keyErr } = await supabase
         .from('api_keys')
-        .select('id, user_id, is_active')
+        .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
         .eq('key_hash', hashed)
         .eq('is_active', true)
         .maybeSingle();
@@ -300,33 +314,86 @@ async function authenticateUser(authHeader, customApiKey) {
         };
       }
 
-      // Update last_used_at timestamp secara asinkron
-      supabase
-        .from('api_keys')
-        .update({ last_used_at: new Date().toISOString() })
-        .eq('id', keyRow.id)
-        .then(() => {});
+      const ipCheck = await verifyAndBindApiKeyIp(supabase, {
+        keyRow,
+        req,
+        clientType: 'openapi_v1_tools',
+        endpoint: '/api/v1-tools',
+      });
+      if (!ipCheck.ok) {
+        return {
+          ok: false,
+          status: ipCheck.status || 403,
+          error: ipCheck.error || 'IP_MISMATCH',
+          message: ipCheck.message,
+        };
+      }
 
-      query = query.eq('id', keyRow.user_id);
-    } else if (isUUID) {
-      query = query.eq('id', token);
-    } else if (isEmail) {
-      query = query.eq('email', token.toLowerCase());
+      targetUserId = keyRow.user_id;
+    } else if (looksLikeJwt(token)) {
+      // 3. Signed Fixprom OAuth JWT OR verified Supabase session JWT
+      const signingSecret = getSigningSecret();
+      let oauthVerified = false;
+      if (signingSecret) {
+        try {
+          const payload = verifyJwt(token, signingSecret, 'access');
+          const { data: keyRow } = await supabase
+            .from('api_keys')
+            .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+            .eq('id', payload.kid)
+            .eq('is_active', true)
+            .maybeSingle();
+          if (!keyRow) {
+            return { ok: false, status: 401, error: 'REVOKED_KEY', message: 'API Key asal token telah dicabut.' };
+          }
+          const ipCheck = await verifyAndBindApiKeyIp(supabase, {
+            keyRow,
+            req,
+            clientType: 'oauth_v1_tools',
+            endpoint: '/api/v1-tools',
+            recordIfEmpty: false,
+          });
+          if (!ipCheck.ok) {
+            return { ok: false, status: ipCheck.status || 403, error: ipCheck.error || 'IP_MISMATCH', message: ipCheck.message };
+          }
+          targetUserId = payload.sub;
+          oauthVerified = true;
+        } catch {
+          // Fall through to Supabase user JWT verification
+        }
+      }
+
+      if (!oauthVerified) {
+        const userSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const { data: authData, error: authErr } = await userSupabase.auth.getUser(token);
+        if (authErr || !authData?.user) {
+          return {
+            ok: false,
+            status: 401,
+            error: 'INVALID_JWT',
+            message: 'Token JWT tidak valid atau telah kedaluwarsa.',
+          };
+        }
+        targetUserId = authData.user.id;
+      }
     } else {
-      // Token bukan UUID, email, maupun fxp_ key — tolak agar tidak ada fallback ke demo
+      // Tolak token email, UUID polos, admin literal, atau format tidak resmi
       return {
         ok: false,
         status: 401,
         error: 'INVALID_TOKEN_FORMAT',
-        message: 'Token tidak valid. Gunakan API Key (fxp_...), email akun Fixprom Pro, atau UUID user Anda.',
+        message: 'Token tidak valid. Wajib menggunakan API Key Fixprom Pro (fxp_...) atau OAuth JWT yang sah.',
       };
     }
 
-    const { data: userProfile, error: dbError } = await query.maybeSingle();
+    const { data: userProfile, error: dbError } = await supabase
+      .from('profiles')
+      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at')
+      .eq('id', targetUserId)
+      .maybeSingle();
 
     if (dbError) {
       console.warn('[Fixprom Tool Gateway] DB query error:', dbError.message);
-      // Jika DB error, jangan fallback ke demo — tolak agar tidak bypass auth
       return { ok: false, status: 503, error: 'DB_ERROR', message: 'Gagal memverifikasi identitas. Coba lagi.' };
     }
 
@@ -347,7 +414,6 @@ async function authenticateUser(authHeader, customApiKey) {
       };
     }
 
-    // Token valid formatnya tapi tidak ada di database
     return {
       ok: false,
       status: 404,
@@ -361,8 +427,7 @@ async function authenticateUser(authHeader, customApiKey) {
 }
 
 export default async function handler(req, res) {
-  // Set CORS headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  applyRestrictedCors(req, res, { allowAiPlatforms: true });
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-fixprom-key, X-Api-Key');
 
@@ -371,8 +436,8 @@ export default async function handler(req, res) {
   }
 
   const action = req.query.action || req.body?.action || (req.url || '').split('/').pop()?.split('?')[0];
-  const authHeader = req.headers.authorization || req.headers['x-fixprom-key'] || req.headers['x-api-key'] || req.query.api_key;
-  const customApiKey = req.body?.customApiKey || req.query?.openai_key;
+  const authHeader = req.headers.authorization || req.headers['x-fixprom-key'] || req.headers['x-api-key'];
+  const customApiKey = req.body?.customApiKey;
 
   // ── 1. Tool: List Categories ──────────────────────────────────────────────
   if (action === 'categories' || action === 'list_categories') {
@@ -396,7 +461,7 @@ export default async function handler(req, res) {
 
   // ── 3. Tool: Generate Viral Ideas ─────────────────────────────────────────
   if (action === 'generate_ideas' || action === 'generate_viral_ideas') {
-    const auth = await authenticateUser(authHeader, customApiKey);
+    const auth = await authenticateUser(authHeader, req);
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
     }
@@ -405,7 +470,7 @@ export default async function handler(req, res) {
       topic = 'Kehidupan modern dan dilema pilihan karir',
       category: rawCategory,
       categoryId,
-      count: rawCount = 3,
+      count: rawCount = 1,
       tone = 'satir-komedi',
       targetAudience = 'Gen Z dan Milenial Indonesia',
       duration = '60s',
@@ -413,8 +478,8 @@ export default async function handler(req, res) {
     } = req.body || {};
     const category = rawCategory || categoryId || 'relatable-animation';
 
-    // FIX #7: Cap jumlah ide antara 1–5 untuk mencegah biaya OpenAI meledak
-    const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || 3, 1), 5);
+    // Cap jumlah ide antara 1–3
+    const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || 1, 1), 3);
 
     const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
     if (!openAiKey) {
@@ -513,7 +578,7 @@ Target Durasi: ${duration}`;
 
   // ── 4. Tool: FlowStoryboard-Pro Master Engine ────────────────────────────
   if (action === 'generate_storyboard' || action === 'flowstoryboard_pro') {
-    const auth = await authenticateUser(authHeader, customApiKey);
+    const auth = await authenticateUser(authHeader, req);
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
     }

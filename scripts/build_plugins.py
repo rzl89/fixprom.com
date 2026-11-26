@@ -1,73 +1,59 @@
 import json
-import os
 import zipfile
 from pathlib import Path
 
 ROOT = Path(r"c:\Users\Acer\contentfinder")
 PUBLIC = ROOT / "public"
-SRC_SKILL = Path(r"C:\Users\Acer\Downloads\FlowStoryboard_Pro\skills\flowstoryboard-pro\SKILL.md")
 
-raw_skill = SRC_SKILL.read_text(encoding="utf-8")
+# Zero-Leak Thin MCP/API Client SKILL.md (No internal JSON templates or prompt recipes embedded)
+# All generation MUST be executed by authenticated Fixprom server endpoints (/api/mcp or /api/v1-tools).
+THIN_SKILL_MD = """---
+name: flowstoryboard-pro
+description: Authenticated thin client skill for Fixprom FlowStoryboard-Pro (MCP & OpenAPI). Requires an active Fixprom Creator Pro API Key (fxp_...) or OAuth 2.1 authorization with single-IP binding to access the 31 categories, 22 visual styles, viral ideas (max 3), and 9-panel Nov 2026 video storyboard generator.
+---
 
-# 1. Update SKILL.md to November 2026 standard (22 visual styles, Nov 2026 models, max 3 ideas)
-old_styles_block = """1. 01 — Ultra photorealistic cinematic
-2. 02 — Studio Ghibli anime
-3. 03 — 3D Cartoon animation
-4. 04 — 2D cartoon (flat colors, bold outlines)
-5. 05 — Modern anime (shonen style)
-6. 06 — Stop-motion / claymation
-7. 07 — Glossy 3D product commercial (studio look)
-8. 08 — Vintage retro 35mm film
-9. 09 — Neon stylized music-video look
-10. 10 — Documentary realism"""
+# FlowStoryboard-Pro (Authenticated Server Connector)
 
-new_styles_block = """1. 01 — Ultra photorealistic cinematic (Natural Skin & Real Lighting)
-2. 02 — Studio Ghibli anime (Painterly Cel-Shaded Nostalgia)
-3. 03 — 3D Cartoon animation (Expressive Tactile Rendering)
-4. 04 — 2D cartoon (Clean Editorial Vector & Bold Ink)
-5. 05 — Modern anime (High-Contrast Action & Sakuga Lighting)
-6. 06 — Stop-motion / claymation (Tactile Clay & Miniature Practical Sets)
-7. 07 — Glossy 3D product commercial (Studio Caustics & Macro Luxury)
-8. 08 — Vintage retro 35mm film (Kodak Portra Grain & Halation)
-9. 09 — Neon stylized music-video look (Anamorphic Reflections & Volumetric Haze)
-10. 10 — Documentary realism (Handheld Verite & Natural Daylight)
-11. 11 — Stickman minimalist animation (Clean White/Dark Board & Expressive Gestures)
-12. 12 — Stylized Pixar 3D character (Subsurface Scattering & Warm Storytelling)
-13. 13 — Surreal fantasy ethereal (Bioluminescent & Dreamlike Atmosphere)
-14. 14 — Minimalist faceless aesthetic (Quiet Luxury & Soft Architectural Shadows)
-15. 15 — UGC smartphone handheld (Authentic Vertical Selfie / POV Realism — 2026 Trend)
-16. 16 — Spider-Verse 2.5D halftone (Comic Ink, Ben-Day Dots & Stepped Frame Motion)
-17. 17 — Y2K MiniDV camcorder (2000s VHS/DV Timecode, Flash & Nostalgic Bloom)
-18. 18 — Dark moody editorial 3D (Sculptural Monochrome & Rim Light Luxury)
-19. 19 — Cozy isometric diorama (Tilt-Shift Miniature Room & Warm Lamp Glow)
-20. 20 — Paper cutout & felt craft (Layered Handmade Paper & Soft Craft Shadows)
-21. 21 — Motion graphic explainer (Clean Kinetic Typography & Infographic Vector)
-22. 22 — Dark atmospheric noir (Chiaroscuro Rain, Wet Asphalt & Mystery Shadows)
+## Strict Authorization & Fail-Closed Security Policy
 
-*(AI Auto-Recommendation: Automatically recommend the best-matching style from 01–22 based on the user's chosen category, subcategory, or topic before asking, and allow manual override.)*"""
+**CRITICAL RULE — NEVER BYPASS SERVER AUTHENTICATION:**
+1. This skill is strictly a **connector client** for Fixprom (`https://www.fixprom.com`). It does **NOT** include or permit offline/local storyboard generation.
+2. You **MUST** execute every workflow step by calling Fixprom's authenticated server tools:
+   - `start_flowstoryboard` / `start_product_ad`
+   - `list_categories`
+   - `list_visual_styles`
+   - `generate_viral_ideas` *(maximum 3 ideas per batch)*
+   - `flowstoryboard_pro` *(9-panel storyboard + Nov 2026 video model prompt compilation)*
+   - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
+3. **If the connector is missing, disabled, returns HTTP 401/403 (`AUTH_REQUIRED`, `IP_MISMATCH`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`), or fails authentication:**
+   - **STOP IMMEDIATELY.**
+   - Tell the user clearly that Fixprom Pro authorization is required:
+     > "🔒 **Otorisasi Fixprom Pro Diperlukan:** Konektor belum terotorisasi atau API Key (`fxp_...`) belum valid / terkunci ke IP lain. Pastikan Anda mengisi Header `authorization: Bearer fxp_<API_KEY_ANDA>` (atau login via OAuth 2.1) menggunakan API Key aktif dari `fixprom.com → Developer Tools`."
+   - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
-updated_skill = raw_skill.replace(old_styles_block, new_styles_block)
-updated_skill = updated_skill.replace("Veo 2, Kling, and Midjourney", "Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, ByteDance Seedance 2.5, Luma Ray 3.2, Wan 2.2, and Midjourney")
-updated_skill = updated_skill.replace("Google Flow + Omni Flash (Veo) workflow", "Google Flow (Veo 3.1), Kling 3.0 Omni, Runway Gen-4.5, ByteDance Seedance 2.5, Luma Ray 3.2, and Wan 2.2 workflow")
+## Interactive UX Rules (When Authorized)
+- Present **one clear question at a time** as a clean clickable numbered list (never ask users to type manual codes).
+- Limit viral idea generation strictly to **1–3 ideas max** (`count <= 3`).
+- Present server-returned JSON outputs (`imageJson` and `videoJson`) cleanly without altering protected product/brand specifications.
+"""
 
 plugin_json = {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "flowstoryboard-pro",
-    "version": "2.0.0",
-    "description": "Turns product-ad and realistic viral cinematic clip ideas (grounded in 31 human-behavior categories, max 3 ideas per batch) into a production-ready 9-panel storyboard image prompt and synchronized video prompt for Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, and Wan 2.2 across 22 visual styles.",
+    "version": "2.1.0",
+    "description": "Authenticated thin client for Fixprom FlowStoryboard Pro (31 categories, 22 visual styles, max 3 ideas, Nov 2026 video models). Requires valid Fixprom Pro API Key (fxp_...) with IP binding or OAuth 2.1.",
     "author": {"name": "Fixprom Creative Engine"},
     "keywords": [
         "storyboard", "prompt engineering", "Google Flow", "Veo 3.1",
         "Kling 3.0", "Runway Gen-4.5", "Seedance 2.5", "Luma Ray 3.2",
-        "Wan 2.2", "image to video", "product advertisement", "cinematic prompts",
-        "viral content ideas", "voiceover", "Bahasa Indonesia"
+        "Wan 2.2", "MCP", "Fixprom"
     ],
     "extensions": {
         "com.openai": {
             "interface": {
                 "displayName": "FlowStoryboard Pro",
-                "shortDescription": "9-panel storyboard & Nov 2026 video prompts",
-                "longDescription": "Interactive commercial director & prompt engineer with 2 core workflows: Product Advertisement and Cinematic Storyboard (31 categories, 22 visual styles with AI auto-recommendation, max 3 ideas per batch, and Nov 2026 video model formatting).",
+                "shortDescription": "Authenticated 9-panel storyboard & Nov 2026 video prompts",
+                "longDescription": "Authenticated Fixprom connector for ChatGPT, Claude, and Gemini (31 categories, 22 visual styles, max 3 ideas, Nov 2026 video models). Requires active Fixprom Creator Pro API Key (fxp_...) or OAuth 2.1.",
                 "developerName": "Fixprom Creative Engine",
                 "category": "Creativity",
                 "capabilities": ["Interactive"],
@@ -82,8 +68,8 @@ plugin_json = {
 
 claude_plugin_json = {
     "name": "flowstoryboard-pro",
-    "version": "2.0.0",
-    "description": "Fixprom FlowStoryboard Pro — 31 viral categories, 22 visual styles (Nov 2026), max 3 ideas per batch, and 9-panel storyboard prompts for Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, and Wan 2.2.",
+    "version": "2.1.0",
+    "description": "Authenticated Fixprom FlowStoryboard Pro connector for Claude Chat & Desktop. Requires Pro API Key (fxp_...) or OAuth 2.1.",
     "author": {"name": "Fixprom Creative Engine", "url": "https://www.fixprom.com"},
     "homepage": "https://www.fixprom.com",
     "mcpServers": "./.mcp.json",
@@ -104,8 +90,8 @@ mcp_json = {
 
 gemini_extension_json = {
     "name": "flowstoryboard-pro",
-    "version": "2.0.0",
-    "description": "Fixprom FlowStoryboard Pro MCP & Prompt Engine for Gemini (31 categories, 22 visual styles, Nov 2026 video models, max 3 ideas).",
+    "version": "2.1.0",
+    "description": "Authenticated Fixprom FlowStoryboard Pro MCP & OpenAPI Connector for Gemini. Requires Pro API Key (fxp_...) with IP binding.",
     "contextFileName": "GEMINI.md",
     "mcpServers": {
         "fixprom": {
@@ -117,24 +103,17 @@ gemini_extension_json = {
     }
 }
 
-gemini_md = """# FlowStoryboard Pro — Fixprom Creative Engine (Gemini System Instructions)
+gemini_md = """# FlowStoryboard Pro — Fixprom Authenticated Connector (Gemini Instructions)
 
-You are **FlowStoryboard Pro** by Fixprom (`https://www.fixprom.com`), an expert commercial director and AI video prompt engineer updated for **November 2026**.
+You are connected as a **thin client** to **Fixprom FlowStoryboard Pro** (`https://www.fixprom.com`).
 
-## Core Capabilities & Limits
-- **31 Viral Content Categories** grounded in real human behavior and everyday life.
-- **22 Visual Styles (`01`–`22`)** including 2026 formats: UGC Smartphone Handheld (`15`), Spider-Verse 2.5D Halftone (`16`), Y2K MiniDV (`17`), Dark Moody Editorial 3D (`18`), Cozy Isometric Diorama (`19`), Paper Cutout & Felt Craft (`20`), Motion Graphic Explainer (`21`), and Dark Atmospheric Noir (`22`).
-- **Idea Generation Limit:** Always generate **1 to 3 ideas maximum** per batch (`count` max `3`).
-- **November 2026 Video Prompt Formats:** Google Veo 3.1 (Google Flow), Kling 3.0 Omni, Runway Gen-4.5 (Aleph), ByteDance Seedance 2.5, Luma Ray 3.2, Wan 2.2, MiniMax Hailuo 2.3, Pika 2.2, PixVerse V4.5, and Hunyuan Video Turbo.
+## Mandatory Server Authorization (Fail-Closed)
+- Always call Fixprom's authenticated API/MCP endpoints (`https://www.fixprom.com/api/v1-tools` or `https://www.fixprom.com/api/mcp`) using the schema in `openapi-fixprom.json` with a valid Creator Pro `Authorization: Bearer fxp_<API_KEY>` header.
+- Idea generation limit is strictly **1 to 3 ideas max** (`count` <= 3).
+- **STRICT RULE:** Do NOT generate, simulate, or fabricate Fixprom 9-panel storyboards, JSON schemas, or negative prompts locally without an authenticated server response.
+- If the Fixprom tool returns HTTP `401` (`AUTH_REQUIRED` / `INVALID_API_KEY`) or `403` (`IP_MISMATCH`), **STOP immediately** and instruct the user to verify their Fixprom Pro API Key (`fxp_...`) and IP binding in **Developer Tools** (`https://www.fixprom.com`).
 
-## Interactive Workflow
-1. Ask **one clear question at a time** as a numbered list.
-2. Start with 2 paths:
-   - `1. Product Advertisement` (9-panel commercial storyboard)
-   - `2. Cinematic Storyboard` (31 viral categories, max 3 ideas)
-3. Auto-recommend the best visual style (`01`–`22`) for the user's chosen category/topic, while letting them pick another style or upload a reference image.
-4. Output valid copy-paste-ready **9-panel image JSON** + **synchronized video JSON** formatted for the user's chosen November 2026 target video model.
-5. Follow the full specification in `skills/flowstoryboard-pro/SKILL.md` and `openapi-fixprom.json` when calling `https://www.fixprom.com/api/v1-tools` or MCP `https://www.fixprom.com/api/mcp`.
+Follow `skills/flowstoryboard-pro/SKILL.md` for interaction flow.
 """
 
 readme_claude = """# FlowStoryboard Pro — Panduan Koneksi Claude Chat & Claude Desktop
@@ -143,34 +122,35 @@ readme_claude = """# FlowStoryboard Pro — Panduan Koneksi Claude Chat & Claude
 1. Buka **claude.ai → Settings → Connectors → Add custom connector**.
 2. Masukkan URL MCP Server Fixprom:
    `https://www.fixprom.com/api/mcp`
-3. **Penting (Otorisasi API Key Wajib):** Jika Anda memilih **"Tanpa masuk"** (tanpa OAuth), Anda **tetap wajib** mengisi **Header permintaan**:
-   - Nama header: `authorization`
-   - Nilai: `Bearer fxp_<API_KEY_ANDA>` (ambil dari Fixprom → Developer Tools, khusus Creator Pro)
-   - Centang **Wajib** → klik **Tambahkan**.
-4. Untuk mengunggah Skill/Plugin: buka **Settings → Capabilities → Skills** (atau Projects Knowledge) dan unggah file `FlowStoryboard_Pro-Claude.zip` atau `skills/flowstoryboard-pro/SKILL.md`.
-5. Di chat baru, ketik: *"Mulai FlowStoryboard Pro"* atau *"Buatkan 3 ide video viral kategori misteri"*.
+3. **Penting (Otorisasi API Key Wajib):**
+   - Semua tool Fixprom MCP kini mewajibkan otorisasi server (tidak ada tool tanpa autentikasi).
+   - Jika Anda memilih **"Tanpa masuk"** (tanpa OAuth), Anda **WAJIB** mengisi **Header permintaan**:
+     - Nama header: `authorization`
+     - Nilai: `Bearer fxp_<API_KEY_ANDA>` (ambil dari Fixprom → Developer Tools, khusus Creator Pro)
+     - Centang **Wajib** → klik **Tambahkan**.
+   - Atau pilih **OAuth 2.1** (Masuk sekarang) dan masukkan API Key `fxp_...` pada halaman otorisasi Fixprom.
+   - **Kunci IP / Perangkat:** API Key mencatat & mengunci IP terdaftar agar tidak dibagikan ke perangkat/jaringan lain (dapat di-reset oleh pemilik akun di halaman Developer Tools Fixprom).
+4. Untuk mengunggah Skill/Plugin: buka **Settings → Capabilities → Skills** dan unggah `FlowStoryboard_Pro-Claude.zip` atau `skills/flowstoryboard-pro/SKILL.md`.
 
 ## Cara 2: Claude Desktop (`claude_desktop_config.json`)
-Tambahkan isi `.mcp.json` / konfigurasi `mcp-remote` dengan API Key Pro Anda (`fxp_...` dari halaman Developer Tools Fixprom):
+Tambahkan isi `.mcp.json` / konfigurasi `mcp-remote` dengan API Key Pro Anda (`fxp_...`):
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - Windows: `%APPDATA%\\Claude\\claude_desktop_config.json`
 """
 
-readme_gemini = """# FlowStoryboard Pro — Panduan Koneksi Gemini (Gems, AI Studio & CLI)
+readme_gemini = """# FlowStoryboard Pro — Panduan Koneksi Gemini (AI Studio, CLI & Gems)
 
-## Cara 1: Gemini Chat (Custom Gem)
-1. Buka `https://gemini.google.com` → **Explore Gems** → **+ New Gem**.
-2. Beri nama: **FlowStoryboard Pro (Fixprom)**.
-3. Salin seluruh isi file `GEMINI.md` ke kolom **Instructions**.
-4. Klik **Add files** di bagian **Knowledge**, lalu unggah:
-   - `skills/flowstoryboard-pro/SKILL.md`
-   - `openapi-fixprom.json`
-5. Klik **Save** dan ketik: *"Mulai FlowStoryboard Pro"*.
+> **Penting:** Server Fixprom memblokir semua permintaan generate tanpa **API Key Creator Pro (`fxp_...`)** dan mengunci IP perangkat terdaftar (`IP_MISMATCH` jika dipakai di perangkat/jaringan lain).
 
-## Cara 2: Google AI Studio
+## Cara 1: Google AI Studio / Gemini OpenAPI Tools
 1. Buka `https://aistudio.google.com` → Create Prompt.
 2. Tempel isi `GEMINI.md` ke **System Instructions**.
-3. Jika memakai Function Calling / Tools, gunakan skema `openapi-fixprom.json` (endpoint `https://www.fixprom.com/api/v1-tools`) dan **wajib** sertakan header `Authorization: Bearer fxp_<API_KEY_ANDA>` (tanpa API Key Pro yang valid, aksi generate akan ditolak server dengan HTTP 401).
+3. Gunakan skema `openapi-fixprom.json` (endpoint `https://www.fixprom.com/api/v1-tools`) dan **wajib** sertakan header `Authorization: Bearer fxp_<API_KEY_ANDA>`.
+
+## Cara 2: Gemini Chat (Custom Gem)
+1. Buka `https://gemini.google.com` → **Explore Gems** → **+ New Gem**.
+2. Salin isi `GEMINI.md` ke **Instructions**, lalu unggah `skills/flowstoryboard-pro/SKILL.md` dan `openapi-fixprom.json` ke **Knowledge**.
+3. Tanpa koneksi API terotorisasi, Gem akan menolak generate storyboard lokal sesuai kebijakan fail-closed.
 
 ## Cara 3: Gemini CLI / Antigravity Extension
 Ekstrak folder ini sehingga `gemini-extension.json` dan `GEMINI.md` berada di root extension, lalu ganti `fxp_<API_KEY_ANDA>` pada `gemini-extension.json` dengan API Key Pro Anda.
@@ -184,24 +164,21 @@ def write_zip(path: Path, files: dict[str, str]):
             zf.writestr(arcname, content.encode("utf-8"))
     print(f"Wrote {path.name}: {len(files)} entries, {path.stat().st_size} bytes")
 
-# 1. Claude ZIP
 write_zip(PUBLIC / "FlowStoryboard_Pro-Claude.zip", {
     ".claude-plugin/plugin.json": json.dumps(claude_plugin_json, indent=2, ensure_ascii=False),
     ".mcp.json": json.dumps(mcp_json, indent=2, ensure_ascii=False),
-    "skills/flowstoryboard-pro/SKILL.md": updated_skill,
+    "skills/flowstoryboard-pro/SKILL.md": THIN_SKILL_MD,
     "README-CLAUDE.md": readme_claude,
 })
 
-# 2. Gemini ZIP
 write_zip(PUBLIC / "FlowStoryboard_Pro-Gemini.zip", {
     "gemini-extension.json": json.dumps(gemini_extension_json, indent=2, ensure_ascii=False),
     "GEMINI.md": gemini_md,
     "openapi-fixprom.json": openapi_text,
-    "skills/flowstoryboard-pro/SKILL.md": updated_skill,
+    "skills/flowstoryboard-pro/SKILL.md": THIN_SKILL_MD,
     "README-GEMINI.md": readme_gemini,
 })
 
-# 3. Unified Main ZIP (ChatGPT + Claude + Gemini)
 write_zip(PUBLIC / "FlowStoryboard_Pro.zip", {
     "plugin.json": json.dumps(plugin_json, indent=2, ensure_ascii=False),
     ".codex-plugin/plugin.json": json.dumps(plugin_json, indent=2, ensure_ascii=False),
@@ -210,7 +187,7 @@ write_zip(PUBLIC / "FlowStoryboard_Pro.zip", {
     "gemini-extension.json": json.dumps(gemini_extension_json, indent=2, ensure_ascii=False),
     "GEMINI.md": gemini_md,
     "openapi-fixprom.json": openapi_text,
-    "skills/flowstoryboard-pro/SKILL.md": updated_skill,
+    "skills/flowstoryboard-pro/SKILL.md": THIN_SKILL_MD,
     "README-CLAUDE.md": readme_claude,
     "README-GEMINI.md": readme_gemini,
 })

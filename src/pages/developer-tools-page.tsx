@@ -27,11 +27,26 @@ import { useAdminStore } from '@/stores/admin-store';
 import { NavLink } from 'react-router-dom';
 import clsx from 'clsx';
 
+interface ApiKeyAccessLog {
+  client_ip: string;
+  client_type: string;
+  endpoint: string;
+  status: string;
+  reason?: string | null;
+  created_at: string;
+}
+
 interface ApiKeyState {
   hasKey: boolean;
   keyPrefix: string | null;
   createdAt: string | null;
   lastUsedAt: string | null;
+  boundIp?: string | null;
+  lastIp?: string | null;
+  currentIp?: string | null;
+  ipLockEnabled?: boolean;
+  ipResetCount?: number;
+  accessLogs?: ApiKeyAccessLog[];
   isPro: boolean;
 }
 
@@ -118,6 +133,7 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [revoking, setRevoking] = useState(false);
+  const [resettingIp, setResettingIp] = useState(false);
   const [rawKey, setRawKey] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -179,6 +195,25 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
     } finally { setRevoking(false); }
   };
 
+  const handleResetIpLock = async () => {
+    setResettingIp(true);
+    setMsg(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/manage-apikey?action=reset_ip', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
+      });
+      const json = await res.json();
+      if (json.success) {
+        setMsg({ type: 'ok', text: json.message || 'Kunci IP berhasil diperbarui ke perangkat ini.' });
+        fetchKeyState();
+      } else {
+        setMsg({ type: 'err', text: json.message || 'Gagal memperbarui kunci IP.' });
+      }
+    } finally { setResettingIp(false); }
+  };
+
   if (!isPro) {
     return (
       <div className="flex flex-col items-center justify-center py-16 gap-5 text-center">
@@ -235,6 +270,46 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
               <p className="text-[10px] text-zinc-500">
                 Terakhir digunakan: {new Date(state.lastUsedAt).toLocaleString('id-ID')}
               </p>
+            )}
+            <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="space-y-0.5 text-zinc-400">
+                <p>
+                  IP Terikat (Device Lock):{' '}
+                  <code className="text-emerald-300 bg-zinc-950 px-1.5 py-0.5 rounded font-mono">
+                    {state.boundIp || state.currentIp || 'Menunggu koneksi pertama'}
+                  </code>
+                </p>
+                {state.lastIp && (
+                  <p className="text-[10px] text-zinc-500">
+                    IP akses terakhir: <span className="font-mono text-zinc-400">{state.lastIp}</span>
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleResetIpLock}
+                disabled={resettingIp}
+                className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 transition-colors disabled:opacity-50"
+              >
+                {resettingIp ? 'Menyimpan...' : 'Kunci ke IP Saat Ini'}
+              </button>
+            </div>
+            {state.accessLogs && state.accessLogs.length > 0 && (
+              <div className="pt-2 border-t border-white/5 space-y-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Log Akses IP Terbaru
+                </p>
+                <div className="space-y-1 max-h-28 overflow-y-auto">
+                  {state.accessLogs.map((log, idx) => (
+                    <div key={idx} className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
+                      <span>{log.client_ip} · {log.endpoint}</span>
+                      <span className={log.status.startsWith('blocked') ? 'text-red-400' : 'text-emerald-400'}>
+                        {log.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </>
         ) : (
