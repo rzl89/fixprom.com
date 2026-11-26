@@ -100,8 +100,9 @@ export const VISUAL_STYLES: VisualStyleItem[] = [
     id: 'stylized',
     name: '12 — Stylized Pixar / 3D Character',
     category: 'Animation',
-    description: 'Desain karakter 3D proporsional menggemaskan, mata ekspresif besar, rambut bertekstur lembut, dan pencahayaan hangat penuh emosi.',
-    promptKeywords: 'Stylized whimsical 3D character design, expressive eyes with natural catchlights, soft groom hair shaders, warm golden-hour rim lighting, emotional storytelling appeal',
+    description: 'Desain karakter 3D CGI gaya Pixar/Disney menggemaskan, mata ekspresif besar dengan catchlight alami, bulu/rambut 3D lembut, dan pencahayaan volumetric hangat.',
+    promptKeywords:
+      'Pixar-inspired 3D CGI animated feature film render, soft volumetric subsurface scattering on fluffy fur, feathers, and skin, expressive oversized eyes with bright specular catchlights, physically based Octane/Arnold 3D lighting, warm golden-hour rim light, soft depth of field, zero 2D black outlines',
     sampleImageUrl: '/previews/styles/12_stylized-pixar-3d-character.png',
   },
   {
@@ -188,4 +189,38 @@ export const VISUAL_STYLES: VisualStyleItem[] = [
 
 export function getVisualStyleById(id: string): VisualStyleItem {
   return VISUAL_STYLES.find((v) => v.id === id) || VISUAL_STYLES[0];
+}
+
+const STYLE_NEGATIVE_PROMPTS: Record<string, string> = {
+  stylized:
+    '2D comic art, flat 2D illustration, heavy black ink outlines, comic book borders, hand-drawn sketch, flat cel shading, live-action photo, real human photorealism',
+  '3d_animation':
+    '2D comic art, flat 2D illustration, black ink outlines, hand-drawn sketch, flat cel shading, live-action photo',
+  '3d_product_commercial':
+    '2D sketch, flat cartoon, messy outlines, muddy shadows, low-poly geometry',
+  anime_ghibli:
+    '3D CGI render, photorealistic live-action, uncanny plastic skin, western comic halftone',
+  anime:
+    'photorealism, 3D CGI render, western cartoon, off-model anatomy',
+  '2d_cartoon':
+    'photorealism, 3D render, heavy film grain, muddy realism',
+  claymation:
+    'smooth digital 3D CGI, glossy anime cel shading, live-action photo',
+  stickman:
+    'photorealism, 3D render, complex anatomical humans, cluttered photographic background',
+  paper_felt_craft:
+    'smooth digital 3D CGI, glossy metallic shaders, live-action photo',
+  isometric_diorama:
+    'flat 2D comic outlines, ground-level selfie camera, dark horror grain',
+  motion_explainer:
+    'photorealistic human skin, hand-drawn comic ink, muddy textures',
+  cinematic_realistic:
+    'cartoon look, 2D illustration, anime, plastic CGI skin',
+};
+
+export function getStyleNegativePrompt(styleId: string): string {
+  return (
+    STYLE_NEGATIVE_PROMPTS[styleId] ||
+    'style drift, inconsistent rendering, low quality, blurry panels, deformed anatomy'
+  );
 }

@@ -2,12 +2,172 @@
  * Specialized Master System Prompt for "kids-animation" (Animasi Edukasi & Cerita Anak)
  * Grounded in the user's Cute Animal Cartoon ASMR Story Video Generator workflow,
  * adapted to preserve Fixprom's existing story structure and active ID/EN dialogue + ASMR SFX.
+ * Also exports shared Visual Style prompt & negative-prompt resolution so backend/MCP endpoints
+ * always preserve user-selected render styles (e.g., Stylized Pixar 3D CGI) with zero 2D comic drift.
  */
 
+export const VISUAL_STYLE_SPEC_MAP = {
+  cinematic_realistic: {
+    label: 'Ultra Photorealistic Cinematic',
+    promptKeywords:
+      '35mm anamorphic lens, shallow depth of field, natural skin pores and micro-texture, motivated practical lighting, cinema-grade color grading',
+    negativePrompt: 'cartoon look, 2D comic outlines, illustration, plastic CGI skin',
+  },
+  anime_ghibli: {
+    label: 'Studio Ghibli Anime',
+    promptKeywords:
+      'Studio Ghibli hand-painted gouache and watercolor background, lush foliage, dappled warm sunlight, expressive cel animation',
+    negativePrompt: '3D CGI render, photorealistic live-action, uncanny plastic skin',
+  },
+  '3d_animation': {
+    label: '3D Cartoon Animation',
+    promptKeywords:
+      'Modern feature-film 3D CGI animation render, physically based subsurface scattering, soft global illumination, sculpted 3D fur/feather detail, zero 2D black outlines',
+    negativePrompt: '2D comic strip outlines, flat 2D illustration, black ink line art, live-action photo',
+  },
+  '2d_cartoon': {
+    label: '2D Cartoon (Bold Outlines)',
+    promptKeywords:
+      '2D crisp vector cartoon illustration, consistent bold ink outlines, flat cel color blocking, clean graphic storytelling',
+    negativePrompt: 'photorealism, 3D CGI render, muddy film grain',
+  },
+  anime: {
+    label: 'Modern Anime (Shonen Style)',
+    promptKeywords:
+      'High-budget modern anime key visual, sharp clean linework, dynamic speed-line lighting, chromatic glow',
+    negativePrompt: 'photorealism, 3D CGI render, western cartoon',
+  },
+  claymation: {
+    label: 'Stop-Motion / Claymation',
+    promptKeywords:
+      'Tactile miniature claymation stop-motion animation, visible sculpting thumbprints, soft felt props, warm tabletop lighting',
+    negativePrompt: 'smooth digital 3D CGI, glossy anime, live-action photo',
+  },
+  '3d_product_commercial': {
+    label: 'Glossy 3D Product Commercial',
+    promptKeywords:
+      'Hyper-clean commercial 3D CGI product render, studio softbox reflections, crisp caustic highlights, luxury macro materials',
+    negativePrompt: '2D cartoon, ink outlines, cluttered background',
+  },
+  vintage_35mm: {
+    label: 'Vintage Retro 35mm Film',
+    promptKeywords:
+      'Authentic 1990s 35mm Kodak Portra film photography, subtle silver halide grain, gentle halation, warm nostalgic amber shadows',
+    negativePrompt: '3D cartoon, modern flat digital vector, sterile CGI',
+  },
+  neon_music_video: {
+    label: 'Neon Stylized Music-Video Look',
+    promptKeywords:
+      'Vibrant teal-and-magenta neon backlighting, wet asphalt specular reflections, volumetric concert haze, anamorphic lens flare',
+    negativePrompt: 'flat daylight, washed-out muted colors, plain 2D sketch',
+  },
+  documentary_realism: {
+    label: 'Documentary Realism',
+    promptKeywords:
+      'Candid handheld documentary cinematography, natural daylight ambiance, unposed authentic human subjects, realistic environmental grit',
+    negativePrompt: '3D cartoon, stylized fantasy glow, glamour retouching',
+  },
+  stickman: {
+    label: 'Stickman Minimalist Animation',
+    promptKeywords:
+      'Expressive minimalist 2D stickman animation, ultra-clean white/charcoal contrast background, bold expressive gesture arcs, clean black ink stick figures',
+    negativePrompt: 'photorealism, complex 3D CGI humans, cluttered photo background',
+  },
+  stylized: {
+    label: 'Stylized Pixar / 3D Character',
+    promptKeywords:
+      'Pixar-inspired 3D CGI animated feature film render, soft volumetric subsurface scattering on fluffy fur, feathers, and soft skin, expressive oversized eyes with bright specular catchlights, physically based Octane/Arnold 3D lighting, warm golden-hour rim light, soft depth of field, zero 2D black outlines',
+    negativePrompt:
+      '2D comic art, flat 2D illustration, heavy black ink outlines, comic book borders, hand-drawn sketch, flat cel shading, live-action photo',
+  },
+  surreal_fantasy: {
+    label: 'Surreal / Fantasy Ethereal',
+    promptKeywords:
+      'Dreamlike ethereal fantasy cinematography, floating bioluminescent mist, iridescent twilight illumination, surreal grand scale',
+    negativePrompt: 'flat mundane realism, corporate office aesthetic, dry comic outlines',
+  },
+  minimalist_faceless: {
+    label: 'Minimalist Aesthetic / Faceless',
+    promptKeywords:
+      'Quiet luxury minimalist aesthetic, soft diffused morning window shadows, warm neutral palette, serene architectural composition',
+    negativePrompt: 'cluttered neon, chaotic comic panels, aggressive harsh lighting',
+  },
+  ugc_handheld: {
+    label: 'UGC Smartphone Handheld',
+    promptKeywords:
+      'Authentic 2026 vertical smartphone front-camera footage, subtle handheld micro-shake, natural bedroom/outdoor daylight, crisp social realism',
+    negativePrompt: '3D cartoon, studio softbox glamour, glossy movie trailer grading',
+  },
+  spiderverse_halftone: {
+    label: 'Spider-Verse 2.5D Comic Halftone',
+    promptKeywords:
+      'Spider-Verse inspired 2.5D stylized CGI animation, Ben-Day halftone print dots, expressive ink hatching on 3D surfaces, chromatic aberration glow',
+    negativePrompt: 'plain photorealism, smooth unstylized corporate 3D',
+  },
+  y2k_minidv: {
+    label: 'Y2K Retro Camcorder / MiniDV',
+    promptKeywords:
+      'Authentic early-2000s Sony MiniDV camcorder footage, gentle flash bloom, slight VHS chroma noise, nostalgic candid youth framing',
+    negativePrompt: 'ultra-sharp 8K CGI, clean modern studio render',
+  },
+  dark_editorial_3d: {
+    label: 'Dark Moody Editorial 3D',
+    promptKeywords:
+      'High-fashion sculptural 3D editorial render, matte obsidian surfaces, razor-sharp amber/silver rim lighting, dramatic negative space',
+    negativePrompt: 'bright pastel cartoon, flat 2D comic outlines',
+  },
+  isometric_diorama: {
+    label: 'Cozy Isometric Miniature Diorama',
+    promptKeywords:
+      'Elevated isometric 3D tilt-shift miniature diorama, glowing cozy lamp light, handcrafted rounded wood/ceramic textures, Pixar-grade ambient occlusion',
+    negativePrompt: '2D comic ink outlines, gritty wide live-action realism',
+  },
+  paper_felt_craft: {
+    label: 'Paper Cutout / Felt Craft Stop-Motion',
+    promptKeywords:
+      'Layered handcrafted cardstock paper cutout and wool felt stop-motion craft, visible paper edge thickness, soft felt fibers, warm overhead softbox shadows',
+    negativePrompt: 'smooth digital 3D CGI, comic ink outlines, live-action photo',
+  },
+  motion_explainer: {
+    label: 'Motion Graphic / Infographic Explainer',
+    promptKeywords:
+      'Clean 2.5D vector motion-graphics explainer, dark slate canvas, crisp isometric infographic cards, glowing geometric accents',
+    negativePrompt: 'photorealistic human skin, hand-drawn comic ink, grainy film',
+  },
+  dark_noir_mystery: {
+    label: 'Dark Atmospheric Noir / Mystery',
+    promptKeywords:
+      'Atmospheric neo-noir thriller cinematography, dramatic single-source streetlight through swirling mist, deep chiaroscuro shadows, rain-slicked surfaces',
+    negativePrompt: 'bright pastel cartoon, flat daylight sitcom look',
+  },
+};
+
+export function resolveStyleSpec(styleId = 'cinematic_realistic') {
+  const key = String(styleId || '').trim();
+  if (VISUAL_STYLE_SPEC_MAP[key]) {
+    return { id: key, ...VISUAL_STYLE_SPEC_MAP[key] };
+  }
+  const normalized = key.toLowerCase();
+  for (const [id, spec] of Object.entries(VISUAL_STYLE_SPEC_MAP)) {
+    if (normalized.includes(id) || normalized.includes(spec.label.toLowerCase())) {
+      return { id, ...spec };
+    }
+  }
+  return {
+    id: key || 'cinematic_realistic',
+    label: key ? key.replace(/_/g, ' ') : 'Cinematic Realism',
+    promptKeywords: key
+      ? `${key.replace(/_/g, ' ')} visual render style`
+      : VISUAL_STYLE_SPEC_MAP.cinematic_realistic.promptKeywords,
+    negativePrompt: 'style drift, inconsistent rendering, 2D unintended comic lines, blurry panels',
+  };
+}
+
 export const KIDS_ANIMATION_CHARACTER_GUIDE = `DEFAULT CHARACTER DESIGNS & STRICT CONSISTENCY LOCK:
-1. BABY ELEPHANT (Recurring Main Character): Soft blue-grey skin, small rounded baby body, large expressive brown eyes, big floppy ears with warm pink inner ears, short cute trunk, small rounded feet, innocent friendly personality, realistic 3D animated skin & fluff details.
+1. BABY ELEPHANT (Recurring Main Character): Soft blue-grey skin, small rounded baby body, large expressive brown eyes, big floppy ears with warm pink inner ears, short cute trunk, small rounded feet, innocent friendly personality, 3D animated skin & fluff details matching the user-selected visual style.
 2. BABY DUCK (Recurring Main Character): Soft fluffy yellow feathers, round chubby body, large expressive eyes, small orange beak, tiny orange feet, soft feather details, playful energetic personality.
-3. ANIMAL FRIENDS (Supporting as story requires): Cute baby mice, rabbits, birds, turtles, kittens, or forest friends with consistent proportions, colors, eyes, fur/feather textures, and exact anatomy (zero extra limbs or duplicate characters).`;
+3. ANIMAL FRIENDS (Supporting as story requires): Cute baby mice, rabbits, birds, turtles, kittens, or forest friends with consistent proportions, colors, eyes, fur/feather textures, and exact anatomy (zero extra limbs or duplicate characters).
+4. STRICT ANIMAL-ONLY CAST RULE: Do NOT invent, inject, or insert any adult human characters (NO random young man, NO human wearing grey overshirt/jacket, NO bystander humans) unless the user's own prompt explicitly requests a human character.`;
 
 export const KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT = `MASTER SYSTEM PROMPT — CUTE ANIMAL CARTOON STORY & KIDS EDUCATION (SPECIALIZED FOR kids-animation):
 You are an expert 3D Animated Story Director, Cute Animal Character Designer, Storyteller, ASMR Sound Designer, and Kids Educational Producer.
@@ -25,11 +185,12 @@ You are directing an adorable 3D animated short featuring Baby Elephant, Baby Du
 ${KIDS_ANIMATION_CHARACTER_GUIDE}
 
 MANDATORY SCENE, VISUAL & ASMR + DIALOGUE REQUIREMENTS:
-1. VISUAL STYLE LOCK: Premium 3D animated cartoon look, cute fluffy characters, soft detailed fur and feathers, oversized expressive eyes, soft warm natural lighting, balanced vibrant colors, realistic shadows/water/mud reflections, smooth physically believable animation, accurate anatomy.
-2. AUDIO & DIALOGUE INTEGRATION: Keep concise, natural dialogue/narration in the user's chosen language (Indonesian or English — joyful, friendly, child-appropriate lines) COMBINED with vivid ASMR sound design in every scene (tiny animal footsteps, soft grass movement, water splashing/bubbling, mud squishing, gentle crunching, leaves rustling, cute playful squeaks/giggles).
-3. STANDALONE PER-SCENE VIDEO PROMPTS (CRITICAL):
+1. STRICT VISUAL STYLE LOCK: Render 100% of every character, environment, and storyboard panel in the user's selected Visual Style (especially when Stylized Pixar / 3D Character is selected: volumetric 3D CGI animated film render, subsurface scattering on fluffy feathers & soft skin, expressive oversized 3D eyes, warm rim lighting, ZERO 2D black comic outlines, ZERO flat comic illustration).
+2. STRICT ANIMAL CAST LOCK: Keep ONLY Baby Elephant, Baby Duck, and cute animal friends in the Character Bible, panel descriptions, and image/video prompts. NEVER insert any random adult human protagonist (e.g., no Rian / man in overshirt).
+3. AUDIO & DIALOGUE INTEGRATION: Keep concise, natural dialogue/narration in the user's chosen language (Indonesian or English — joyful, friendly, child-appropriate lines) COMBINED with vivid ASMR sound design in every scene (tiny animal footsteps, soft grass movement, water splashing/bubbling, mud squishing, gentle crunching, leaves rustling, cute playful squeaks/giggles).
+4. STANDALONE PER-SCENE VIDEO PROMPTS (CRITICAL):
    - Every scene's videoPrompt / action description MUST be independently understandable by AI video generators (Google Flow Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2).
-   - Repeat the relevant character consistency appearance (Baby Elephant's blue-grey skin/pink ears, Baby Duck's fluffy yellow feathers/orange beak, etc.), environment, camera angle/movement, lighting, ASMR audio + dialogue cue, and exact aspect ratio inside each scene prompt so every clip can be generated cleanly with 100% continuity.`;
+   - Repeat the relevant character consistency appearance (Baby Elephant's blue-grey skin/pink ears, Baby Duck's fluffy yellow feathers/orange beak, etc.), selected 3D visual style, environment, camera angle/movement, lighting, ASMR audio + dialogue cue, and exact aspect ratio inside each scene prompt so every clip can be generated cleanly with 100% continuity.`;
 
 /**
  * Builds standalone per-clip AI video prompts (SCENE 01..0N) and a consolidated

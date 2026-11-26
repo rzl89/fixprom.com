@@ -11,6 +11,7 @@ import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 import {
   KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
   KIDS_ANIMATION_STORY_SYSTEM_PROMPT,
+  resolveStyleSpec,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
@@ -698,8 +699,11 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
       const is90s = durationRaw.includes('90');
       const totalSec = is15s ? 15 : is5s ? 5 : is30s ? 30 : is60s ? 60 : is90s ? 90 : 10;
 
-      // Visual Style & Target Model resolution
-      const resolvedVisualStyle = (payload?.visualStyle || idea?.visualStyle || 'Cinematic Realism').toString().replace(/_/g, ' ');
+      // Visual Style & Target Model resolution (full render keywords + style negative prompt)
+      const styleSpec = resolveStyleSpec(payload?.visualStyle || idea?.visualStyle || 'cinematic_realistic');
+      const resolvedVisualStyle = `${styleSpec.label} — ${styleSpec.promptKeywords}`;
+      const isKidsStyleCast = ideaCatId === 'kids-animation';
+      const styleNegativeClause = `${styleSpec.negativePrompt}${isKidsStyleCast ? ', adult human man, random human in overshirt/jacket, human bystander' : ''}`;
       const resolvedTargetModel = payload?.targetModel || idea?.targetModel || targetModel || 'universal-neutral';
       const aiPlaybookEngine = is15s ? 'Seedance' : (resolvedTargetModel !== 'universal-neutral' ? resolvedTargetModel : 'Omni Flesh');
       const resolvedProductBrand = payload?.productBrandName || idea?.productBrandName || '';
@@ -833,11 +837,18 @@ ${archetypePanelsDirective}
 
       const isKidsAnimationStory = ideaCatId === 'kids-animation';
       const kidsStoryDirective = isKidsAnimationStory ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n` : '';
+      const strictStyleDirective = `
+--- MANDATORY VISUAL STYLE LOCK (NON-NEGOTIABLE) ---
+Selected Visual Style: ${styleSpec.label} (${styleSpec.id})
+Required Render Keywords: ${styleSpec.promptKeywords}
+- EVERY scene's "imagePrompt", EVERY panel's "description" inside "imagePromptJson.panels", and "imagePromptJson.style" MUST explicitly embody "${styleSpec.promptKeywords}".
+- If the style is 3D/Pixar/Animation, NEVER output photorealistic live-action descriptions or 2D black-ink comic book outlines.
+- Strictly enforce EXACTLY 8 panels (2 columns x 4 rows) for Story/How-To/Kids playbooks — NEVER generate 12 panels or 2x6 grids.`;
 
       // Choose prompt based on category
       const activeBasePrompt = isAdOrAffiliate
-        ? flowStoryboardAdPrompt
-        : `${aiPlaybookPrompt}${kidsStoryDirective}`;
+        ? `${flowStoryboardAdPrompt}\n${strictStyleDirective}`
+        : `${aiPlaybookPrompt}${kidsStoryDirective}\n${strictStyleDirective}`;
 
       const adJsonSchema = `{
   "planSummary": [
@@ -1082,7 +1093,7 @@ ${archetypePanelsDirective}
         "voiceover": "string"
       }
     ],
-    "negative_prompt": "top header banner, poster title header, total time header, legend icons bar, text at top of image, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, weapons, blood, disturbing visuals, watermark, blurry, deformed fingers, extra limbs, inconsistent character"
+    "negative_prompt": "12 panels, 10 panels, 6 rows, 2x6 grid, 3x4 grid, top header banner, poster title header, total time header, legend icons bar, text at top of image, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, weapons, blood, disturbing visuals, watermark, blurry, deformed fingers, extra limbs, inconsistent character, ${styleNegativeClause}"
   },
   "videoPromptJson": {
     "task": "image-to-video, single continuous ${totalSec}-second multi-shot video built from the 8-panel storyboard grid",

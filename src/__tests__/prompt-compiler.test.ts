@@ -146,4 +146,45 @@ describe('Prompt Compiler & Exporter', () => {
     expect(naturalPrompt).toContain('STRICT COMPLETENESS: All 8 panels must be fully rendered');
     expect(naturalPrompt).toContain('--ar 9:16');
   });
+
+  it('enforces Pixar 3D CGI render keywords, 8-panel grid, and animal-only anchor for kids-animation stylized projects', () => {
+    const kidsProject: Project = {
+      ...sampleProject,
+      categoryId: 'kids-animation',
+      characters: [],
+      contextProfile: {
+        ...sampleProject.contextProfile,
+        visualStyle: 'stylized',
+      },
+      selectedIdea: {
+        id: 'idea_kids',
+        categoryId: 'kids-animation',
+        title: 'Gajah Kecil & Bebek Kecil Bermain Bulu',
+        hook: 'Bebek kecil bersin saat bulu mendarat di paruhnya',
+        premise: 'Persahabatan imut di padang rumput',
+        synopsis: 'Kisah ceria',
+        storyBeats: ['Beat 1'],
+        conflict: 'Bulu terbang terbawa angin',
+        ending: 'Tertawa bersama',
+        estimatedDuration: '30-60s',
+        visualStyle: 'stylized',
+        platform: 'tiktok',
+        suggestedLocation: 'Padang rumput cerah',
+        localizationNotes: 'Bahasa Indonesia ceria',
+        creativeRationale: 'Cute 3D animal ASMR',
+        saved: false,
+        createdAt: new Date().toISOString(),
+      },
+      scenes: [],
+    };
+
+    const imgJson = generateStoryboardImageJson(kidsProject);
+    expect(imgJson.grid_layout.total_panels).toBe(8);
+    expect(imgJson.panels.length).toBe(8);
+    expect(imgJson.style).toContain('Pixar-inspired 3D CGI animated feature film render');
+    expect(imgJson.global_consistency.anchor_description).toContain('Baby Elephant');
+    expect(imgJson.global_consistency.anchor_description).not.toContain('overshirt');
+    expect(imgJson.negative_prompt).toContain('12 panels');
+    expect(imgJson.negative_prompt).toContain('heavy black ink outlines');
+  });
 });

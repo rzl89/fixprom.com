@@ -18,6 +18,7 @@ import {
   validateStoryboardPackage,
 } from '@/lib/prompt-compiler';
 import { getCategoryById } from '@/context-engine';
+import { getVisualStyleById, getStyleNegativePrompt } from '@/lib/visual-styles-catalog';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { saveIdeasToSupabase, fetchRecentIdeasFromSupabase, supabase } from '@/lib/supabase';
@@ -323,6 +324,10 @@ export async function developStoryFromIdea(
     idea.storyboardType === 'ad' ||
     idea.categoryId === 'affiliate-marketing' ||
     idea.categoryId === 'product-story';
+  const resolvedStyleId = options?.visualStyle || idea.visualStyle || 'cinematic_realistic';
+  const resolvedStyleSpec = getVisualStyleById(resolvedStyleId);
+  const resolvedStyleNeg = getStyleNegativePrompt(resolvedStyleSpec.id);
+  const isKidsAnimationCategory = idea.categoryId === 'kids-animation';
   const defaultSceneCount = isAdOrAffiliate ? 9 : 8;
   const effectiveCount = targetSceneCount && targetSceneCount >= 4 ? targetSceneCount : defaultSceneCount;
 
@@ -528,27 +533,68 @@ export async function developStoryFromIdea(
   // 2. Deterministic Algorithmic Fallback
   await new Promise((resolve) => setTimeout(resolve, 800));
 
-  const characters: CharacterBible[] = [
-    {
-      id: `char_${Date.now()}_1`,
-      projectId,
-      name: 'Rian Adiputra',
-      age: 26,
-      gender: 'Laki-laki',
-      appearance: 'Pria muda berambut rapi bergelombang, tatapan observatif, postur tegak atletis.',
-      clothing: 'Jaket overshirt katun abu-abu tua di atas kaos hitam polos, celana chino gelap.',
-      personality: 'Cerdas, tenang, mudah penasaran terhadap hal-hal ganjil di sekitarnya.',
-      role: 'Protagonis Utama',
-      backstory: 'Seorang profesional muda yang gemar mendokumentasikan fenomena visual unik.',
-      voiceStyle:
-        'Bicara pelan tapi tegas, nada rendah tenang. Jarang berteriak. Ketika penasaran, suaranya melembut dan lambat. Ketika terkejut, kalimatnya singkat dan tajam.',
-      consistencyAnchors: [
-        'Jaket overshirt abu-abu tua katun',
-        'Jam tangan kulit cokelat tua di tangan kiri',
-        'Gaya rambut undercut belah samping rapi',
-      ],
-    },
-  ];
+  const characters: CharacterBible[] = isKidsAnimationCategory
+    ? [
+        {
+          id: `char_${Date.now()}_1`,
+          projectId,
+          name: 'Gajah Kecil (Baby Elephant)',
+          age: 4,
+          gender: 'Karakter Hewan',
+          appearance:
+            'Cute rounded baby elephant with soft blue-grey velvety skin, oversized expressive brown eyes with bright catchlights, big floppy ears with warm pink inner ears, short cute trunk, and small rounded feet.',
+          clothing: 'Natural bare animal character (zero human clothes).',
+          personality: 'Ceria, polos, suka membantu teman, dan penuh rasa ingin tahu.',
+          role: 'Protagonis Utama 1',
+          backstory: 'Anak gajah ceria yang selalu bertualang bersama Bebek Kecil.',
+          voiceStyle: 'Suara imut hangat ramah anak, cekikikan lembut, dipadukan suara langkah kaki kecil dan cipratan air ASMR.',
+          consistencyAnchors: [
+            'Soft blue-grey baby elephant skin',
+            'Big floppy ears with warm pink inner ears',
+            'Short cute trunk and oversized sparkling brown eyes',
+          ],
+        },
+        {
+          id: `char_${Date.now()}_2`,
+          projectId,
+          name: 'Bebek Kecil (Baby Duck)',
+          age: 3,
+          gender: 'Karakter Hewan',
+          appearance:
+            'Adorable round chubby baby duck with fluffy golden-yellow feathers, large expressive eyes, small bright orange beak, and tiny webbed orange feet.',
+          clothing: 'Natural fluffy yellow feathers (zero human clothes).',
+          personality: 'Energik, lucu, ekspresif, dan senang bermain air.',
+          role: 'Protagonis Utama 2',
+          backstory: 'Sahabat setia Gajah Kecil yang penuh kejutan lucu.',
+          voiceStyle: 'Suara riang imut dengan kwek-kwek ceria dan efek ASMR bulu halus serta cipratan air.',
+          consistencyAnchors: [
+            'Fluffy soft yellow duckling feathers',
+            'Small orange beak and tiny orange webbed feet',
+            'Oversized expressive eyes',
+          ],
+        },
+      ]
+    : [
+        {
+          id: `char_${Date.now()}_1`,
+          projectId,
+          name: 'Rian Adiputra',
+          age: 26,
+          gender: 'Laki-laki',
+          appearance: 'Pria muda berambut rapi bergelombang, tatapan observatif, postur tegak atletis.',
+          clothing: 'Jaket overshirt katun abu-abu tua di atas kaos hitam polos, celana chino gelap.',
+          personality: 'Cerdas, tenang, mudah penasaran terhadap hal-hal ganjil di sekitarnya.',
+          role: 'Protagonis Utama',
+          backstory: 'Seorang profesional muda yang gemar mendokumentasikan fenomena visual unik.',
+          voiceStyle:
+            'Bicara pelan tapi tegas, nada rendah tenang. Jarang berteriak. Ketika penasaran, suaranya melembut dan lambat. Ketika terkejut, kalimatnya singkat dan tajam.',
+          consistencyAnchors: [
+            'Jaket overshirt abu-abu tua katun',
+            'Jam tangan kulit cokelat tua di tangan kiri',
+            'Gaya rambut undercut belah samping rapi',
+          ],
+        },
+      ];
 
   const worldBible: WorldBible = {
     id: `wb_${Date.now()}`,
@@ -597,37 +643,42 @@ export async function developStoryFromIdea(
   for (let s = 1; s <= effectiveCount; s++) {
     const beat = beats[(s - 1) % beats.length];
 
+    const castDesc = isKidsAnimationCategory
+      ? 'Cute Baby Elephant with soft blue-grey skin, pink inner ears, big expressive brown eyes and adorable fluffy yellow Baby Duck with small orange beak in a sunny enchanted meadow'
+      : 'A 26-year-old protagonist named Rian wearing a dark grey cotton overshirt in a contemporary setting';
+
     scenes.push({
       id: `scene_${Date.now()}_${s}`,
       projectId,
       sceneNumber: s,
       beatTitle: `Scene ${s}: ${beat.title}`,
       purpose: beat.purpose,
-      summary: `Rian berada di lokasi adegan ke-${s}. ${idea.storyBeats?.[(s - 1) % (idea.storyBeats?.length || 1)] || 'Peristiwa penting berlangsung dengan intensitas sinematik.'}`,
+      summary: `${isKidsAnimationCategory ? 'Gajah Kecil & Bebek Kecil' : 'Rian'} berada di adegan ke-${s}. ${idea.storyBeats?.[(s - 1) % (idea.storyBeats?.length || 1)] || 'Peristiwa penting berlangsung dengan intensitas emosional.'}`,
       location: {
-        environmentType: 'urban',
-        description: 'Modern architectural interior with wide floor-to-ceiling glass windows overlooking ambient landscape',
-        timeOfDay: s % 2 === 1 ? 'Golden hour evening light' : 'Twilight dusk ambient lighting',
-        weather: 'Clear atmosphere with soft ambient dust particles',
+        environmentType: isKidsAnimationCategory ? 'natural' : 'urban',
+        description: isKidsAnimationCategory
+          ? 'Lush colorful sunny forest clearing beside a sparkling shallow pond with soft moss and gentle wildflowers'
+          : 'Modern architectural interior with wide floor-to-ceiling glass windows overlooking ambient landscape',
+        timeOfDay: isKidsAnimationCategory ? 'Warm sunny golden morning' : s % 2 === 1 ? 'Golden hour evening light' : 'Twilight dusk ambient lighting',
+        weather: 'Clear warm atmosphere',
       },
-      characterActions: 'Rian inspects the surroundings carefully, turning his head towards camera with focused expression.',
-      props: ['Smartphone with illuminated screen', 'Leather notebook'],
+      characterActions: isKidsAnimationCategory
+        ? 'Baby Elephant wiggles its cute trunk playfully while fluffy yellow Baby Duck hops happily, synchronized with gentle ASMR footsteps and water splashes.'
+        : 'Rian inspects the surroundings carefully, turning his head towards camera with focused expression.',
+      props: isKidsAnimationCategory ? ['Fresh green leaves', 'Sparkling water droplets'] : ['Smartphone with illuminated screen', 'Leather notebook'],
       dialogue: fallbackDialogues[(s - 1) % fallbackDialogues.length],
-      narration: s === 2 ? 'Setiap detik membawa petunjuk baru yang tak terduga.' : undefined,
+      narration: s === 2 ? (isKidsAnimationCategory ? 'Langkah kecil mereka membawa kejutan manis di tepi kolam.' : 'Setiap detik membawa petunjuk baru yang tak terduga.') : undefined,
       camera: {
         shot: s === 1 ? 'Medium Close-Up' : s === 7 ? 'Hero Close-Up' : 'Tracking Shot',
-        angle: 'Eye-level cinematic angle',
-        movement: s === 1 ? 'Static tripod with subtle breathing motion' : 'Smooth motorized gimbal tracking',
+        angle: isKidsAnimationCategory ? 'Low-angle adorable character perspective' : 'Eye-level cinematic angle',
+        movement: s === 1 ? 'Gentle push-in' : 'Smooth tracking shot',
         framing: 'Rule of thirds, strong subject separation from background',
       },
-      lighting: 'Warm key light at 45 degrees, soft cool rim light along jawline',
-      continuityAnchors: [
-        'Rian wears dark grey cotton overshirt and black t-shirt',
-        'Brown leather watch strap on left wrist',
-      ],
-      imagePrompt: `Cinematic photorealistic still frame of a 26-year-old Indonesian man named Rian with neatly styled wavy hair, wearing a dark grey cotton overshirt. Standing in a modern interior with floor-to-ceiling windows during golden hour. Warm directional sunlight creating soft shadows, 35mm lens photography, 8k resolution, Kodak Portra color tones.`,
-      videoPrompt: `Cinematic tracking shot. Camera smoothly glides closer to the man in dark grey overshirt as he turns his gaze towards the horizon. Natural cinematic motion, high frame rate smoothness, photorealistic depth of field.`,
-      negativePrompt: `blurry, distorted facial features, extra limbs, cartoon rendering, low resolution, watermark, bad anatomy`,
+      lighting: 'Warm key light at 45 degrees, soft rim light along character silhouette',
+      continuityAnchors: characters[0].consistencyAnchors,
+      imagePrompt: `${resolvedStyleSpec.promptKeywords}. ${castDesc}. ${beat.title}. Rich tactile lighting, accurate anatomy.`,
+      videoPrompt: `${resolvedStyleSpec.promptKeywords}. Smooth tracking shot featuring ${castDesc}. Accurate physics, natural expressive motion.`,
+      negativePrompt: `${resolvedStyleNeg}, blurry, distorted facial features, extra limbs, watermark, bad anatomy${isKidsAnimationCategory ? ', adult human man, random human in grey jacket' : ''}`,
       locked: false,
     });
   }

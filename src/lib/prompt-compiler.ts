@@ -10,6 +10,7 @@ import type {
   StoryboardTimelineEntry,
 } from '@/types';
 import { getModelCapability } from './model-catalog';
+import { getVisualStyleById, getStyleNegativePrompt } from './visual-styles-catalog';
 
 /**
  * ============================================================================
@@ -43,7 +44,8 @@ export function compileScenePrompt(
   targetModelId: string = 'universal-neutral',
   characters: CharacterBible[] = [],
   _worldBible?: WorldBible,
-  productReferenceImages?: string[]
+  productReferenceImages?: string[],
+  visualStyleId: string = 'cinematic_realistic'
 ): CompiledScenePrompts {
   const model = getModelCapability(targetModelId);
 
@@ -69,8 +71,11 @@ export function compileScenePrompt(
     .filter(Boolean)
     .join(' ');
 
-  // 1. Image Prompt (One still frame, composition, texture, lighting)
-  let compiledImagePrompt = `Cinematic still shot. ${visualContext} Ultra-detailed textures, photorealistic depth of field, balanced color grading.`;
+  const styleSpec = getVisualStyleById(visualStyleId);
+  const styleNegative = getStyleNegativePrompt(styleSpec.id);
+
+  // 1. Image Prompt (One still frame locked strictly to selected visualStyle)
+  let compiledImagePrompt = `Cinematic still shot. ${styleSpec.promptKeywords}. ${visualContext} High-craft composition, crisp detail, style fidelity lock.`;
 
   // 2. Video Prompt (Action sequence, camera movement, timing)
   let compiledVideoPrompt = `Cinematic sequence. Camera movement: ${scene.camera.movement}. ${scene.characterActions}. Smooth motion cadence, natural physical momentum in ${scene.location.description}.`;
@@ -161,7 +166,7 @@ export function compileScenePrompt(
     videoPrompt: finalVideoPrompt,
     negativePrompt:
       scene.negativePrompt ||
-      'blurry, plastic skin, oversaturated, deformed hands, extra fingers, mutated limbs, text artifacts, watermark, low quality, glitch',
+      `blurry, oversaturated, deformed hands, extra fingers, mutated limbs, text artifacts, watermark, low quality, glitch, ${styleNegative}`,
     dialogueQuote: scene.dialogue,
     audioInstruction,
     technicalMetadata: {
@@ -179,13 +184,15 @@ export function compileProjectPrompts(
   targetModelId?: string
 ): CompiledScenePrompts[] {
   const modelId = targetModelId || project.targetModel || 'universal-neutral';
+  const projectStyleId = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle || 'cinematic_realistic';
   return project.scenes.map((scene) =>
     compileScenePrompt(
       scene,
       modelId,
       project.characters,
       project.worldBible,
-      project.productReferenceImages
+      project.productReferenceImages,
+      projectStyleId
     )
   );
 }
@@ -368,17 +375,26 @@ const DEFAULT_8_PLAYBOOK_BEATS = [
 
 export function getProjectAnchorDescription(project: Project): string {
   if (project.characters && project.characters.length > 0) {
-    const c = project.characters[0];
-    const anchors = c.consistencyAnchors?.length ? c.consistencyAnchors.join(', ') : 'consistent canonical attire';
-    return `${c.name}: ${c.appearance}. Wearing ${c.clothing}. Key features: ${anchors}.`;
+    const primary = project.characters[0];
+    const anchors = primary.consistencyAnchors?.length ? primary.consistencyAnchors.join(', ') : 'consistent canonical attire';
+    return `${primary.name}: ${primary.appearance}. ${primary.clothing ? `Attire/coat: ${primary.clothing}. ` : ''}Key features: ${anchors}.`;
   }
-  return `Consistent protagonist: 26-year-old creator with athletic posture, wearing charcoal cotton overshirt, black tee, brown leather watch.`;
+  if (project.categoryId === 'kids-animation') {
+    return 'Cute Baby Elephant (soft blue-grey skin, rounded baby body, big expressive brown eyes, floppy ears with warm pink inner ears, short cute trunk) and adorable Baby Duck (soft fluffy yellow feathers, round chubby body, large expressive eyes, small orange beak and tiny orange feet). No adult human characters.';
+  }
+  return `Consistent protagonist matching the story premise and selected category aesthetic.`;
 }
 
 export function generateStoryboardImageJson(project: Project): StoryboardImagePromptJSON {
   const charAnchor = getProjectAnchorDescription(project);
   const rawStyle = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle || 'cinematic_realistic';
-  const cleanStyle = rawStyle.replace(/_/g, ' ');
+  const styleSpec = getVisualStyleById(rawStyle);
+  const styleNegative = getStyleNegativePrompt(styleSpec.id);
+  const cleanStyle = `${styleSpec.name} — ${styleSpec.promptKeywords}`;
+  const isKidsAnimation = project.categoryId === 'kids-animation';
+  const extraKidsNegative = isKidsAnimation
+    ? ', adult human man, random human bystander, human in grey shirt/jacket'
+    : '';
   const platformVal = (project as any).platform || project.selectedIdea?.platform;
   let aspectRatio = '16:9';
   if (platformVal && ['tiktok', 'instagram_reels', 'youtube_shorts'].includes(platformVal)) {
@@ -394,6 +410,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
   const isPlaybook =
     !isAdOrAffiliate &&
     (project.scenes?.length === 8 ||
+      isKidsAnimation ||
       project.categoryId?.startsWith('howto-') ||
       Boolean(project.selectedIdea?.creativeFramework?.includes('AI PLAYBOOK')));
 
@@ -426,7 +443,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
         beat: beatName,
         shot_type: shotType,
         camera: cameraInfo,
-        description: `[Panel ${i}: ${beatName}] ${shotType}. ${cameraInfo}. Subject: ${charAnchor} Action: ${actionDesc}. Setting: ${envDesc}. Lighting: ${lighting}. High-resolution cinematic commercial frame.`,
+        description: `[Panel ${i}: ${beatName}] Render Style: ${styleSpec.promptKeywords}. ${shotType}. ${cameraInfo}. Subject: ${charAnchor} Action: ${actionDesc}. Setting: ${envDesc}. Lighting: ${lighting}.`,
       });
     }
 
@@ -465,7 +482,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
       ],
       panels,
       negative_prompt:
-        'no more than 9 panels, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no blurry panels, no distorted characters',
+        `no more than 9 panels, no 12 panels, no 2x6 grid, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no blurry panels, no distorted characters, ${styleNegative}${extraKidsNegative}`,
     };
   }
 
@@ -481,7 +498,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     const cameraInfo = sceneSource?.camera ? `${sceneSource.camera.angle}, ${sceneSource.camera.movement}` : defaultBeat.camera;
     const actionDesc = sceneSource?.action || sceneSource?.characterActions || defaultBeat.action;
     const emotion = sceneSource?.emotion || defaultBeat.emotion;
-    const keyObj = sceneSource?.keyObject || (sceneSource?.props?.[0] || 'Tool / Object');
+    const keyObj = sceneSource?.keyObject || (sceneSource?.props?.[0] || 'Story Object');
     const vo = sceneSource?.voiceoverLine || sceneSource?.dialogue || 'Learn the smart method.';
 
     panels.push({
@@ -489,9 +506,9 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
       beat: beatName,
       shot_type: shotType,
       camera: cameraInfo,
-      description: `[Panel ${i}: ${beatName}] ${shotType}. ${actionDesc}. Subject: ${charAnchor}. Key tool/prop: ${keyObj}. Setting: ${envDesc}. Note: clean visual frame without text labels or camera metadata.`,
+      description: `[Panel ${i}: ${beatName}] Render Style: ${styleSpec.promptKeywords}. ${shotType}. ${actionDesc}. Subject: ${charAnchor}. Key prop: ${keyObj}. Setting: ${envDesc}. Note: pure visual frame without text labels or comic outlines.`,
       action: actionDesc,
-      reaction: sceneSource?.reaction || 'Natural focus',
+      reaction: sceneSource?.reaction || 'Natural expressive focus',
       time_hint: project.selectedIdea?.estimatedDuration === '15s' ? '1.8s' : '1.2s',
       key_object: keyObj,
       emotion: emotion,
@@ -500,15 +517,15 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
   }
 
   return {
-    task: '8-panel storyboard contact sheet grid, single image',
+    task: '8-panel storyboard contact sheet grid (strictly 2 columns by 4 rows), single image',
     style: cleanStyle,
     aspect_ratio: aspectRatio,
     grid_layout: {
       total_panels: 8,
       rows: 4,
       columns: 2,
-      reading_order: 'left to right, top to bottom 2x4 grid: Row 1 (Panels 1 & 2), Row 2 (Panels 3 & 4), Row 3 (Panels 5 & 6), Row 4 (Panels 7 & 8)',
-      panel_borders: 'clean thin black borders with white spacing',
+      reading_order: 'left to right, top to bottom 2x4 grid ONLY: Row 1 (Panels 1 & 2), Row 2 (Panels 3 & 4), Row 3 (Panels 5 & 6), Row 4 (Panels 7 & 8). STRICTLY 8 PANELS TOTAL — NEVER 12 PANELS.',
+      panel_borders: 'clean thin borders with white spacing',
       panel_numbers: 'subtle panel numbers in corner of each panel',
     },
     global_consistency: {
@@ -530,7 +547,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     ],
     panels,
     negative_prompt:
-      'top header banner, poster title bar, legend icons bar, action reaction legend, duration badge, keywords bar, text at top of image, text banners, headers, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, blurry panels, deformed fingers, extra limbs, inconsistent character, watermark, font, letters, typography',
+      `12 panels, 10 panels, 6 rows, 2x6 grid, 3x4 grid, top header banner, poster title bar, legend icons bar, action reaction legend, duration badge, keywords bar, text at top of image, text banners, headers, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, blurry panels, deformed fingers, extra limbs, inconsistent character, watermark, font, letters, typography, ${styleNegative}${extraKidsNegative}`,
   };
 }
 
@@ -543,16 +560,19 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
 export function generateStoryboardNaturalPrompt(project: Project): string {
   const isAdOrAffiliate =
     project.categoryId === 'affiliate-marketing' || project.categoryId === 'product-story';
+  const isKidsAnimation = project.categoryId === 'kids-animation';
   const isPlaybook =
     !isAdOrAffiliate &&
     (project.scenes?.length === 8 ||
+      isKidsAnimation ||
       project.categoryId?.startsWith('howto-') ||
       Boolean(project.selectedIdea?.creativeFramework?.includes('AI PLAYBOOK')));
 
   const charAnchor = getProjectAnchorDescription(project);
-  const rawStyle = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle || 'cinematic realistic';
-  const cleanStyle = rawStyle.replace(/_/g, ' ');
-  const is15s = project.selectedIdea?.estimatedDuration === '15s';
+  const rawStyle = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle || 'cinematic_realistic';
+  const styleSpec = getVisualStyleById(rawStyle);
+  const cleanStyle = `${styleSpec.name} — ${styleSpec.promptKeywords}`;
+  const _is15s = project.selectedIdea?.estimatedDuration === '15s';
 
   if (isPlaybook) {
     const s = project.scenes || [];
