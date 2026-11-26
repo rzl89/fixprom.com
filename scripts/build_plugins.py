@@ -80,10 +80,7 @@ mcp_json = {
     "mcpServers": {
         "fixprom": {
             "type": "http",
-            "url": "https://www.fixprom.com/api/mcp",
-            "headers": {
-                "Authorization": "Bearer fxp_<API_KEY_ANDA>"
-            }
+            "url": "https://www.fixprom.com/api/mcp"
         }
     }
 }
@@ -118,19 +115,15 @@ Follow `skills/flowstoryboard-pro/SKILL.md` for interaction flow.
 
 readme_claude = """# FlowStoryboard Pro — Panduan Koneksi Claude Chat & Claude Desktop
 
-## Cara 1: Claude Chat (Web — claude.ai) Connectors & Skills
-1. Buka **claude.ai → Settings → Connectors → Add custom connector**.
-2. Masukkan URL MCP Server Fixprom:
+## Cara 1: Claude Chat (Web — claude.ai) Upload Plugin / Connector (OAuth 2.1 Wajib)
+1. Buka **claude.ai → Settings → Capabilities / Connectors** lalu unggah `FlowStoryboard_Pro-Claude.zip` atau klik **Add custom connector** dengan URL:
    `https://www.fixprom.com/api/mcp`
-3. **Penting (Otorisasi API Key Wajib):**
-   - Semua tool Fixprom MCP kini mewajibkan otorisasi server (tidak ada tool tanpa autentikasi).
-   - Jika Anda memilih **"Tanpa masuk"** (tanpa OAuth), Anda **WAJIB** mengisi **Header permintaan**:
-     - Nama header: `authorization`
-     - Nilai: `Bearer fxp_<API_KEY_ANDA>` (ambil dari Fixprom → Developer Tools, khusus Creator Pro)
-     - Centang **Wajib** → klik **Tambahkan**.
-   - Atau pilih **OAuth 2.1** (Masuk sekarang) dan masukkan API Key `fxp_...` pada halaman otorisasi Fixprom.
-   - **Kunci IP / Perangkat:** API Key mencatat & mengunci IP terdaftar agar tidak dibagikan ke perangkat/jaringan lain (dapat di-reset oleh pemilik akun di halaman Developer Tools Fixprom).
-4. Untuk mengunggah Skill/Plugin: buka **Settings → Capabilities → Skills** dan unggah `FlowStoryboard_Pro-Claude.zip` atau `skills/flowstoryboard-pro/SKILL.md`.
+2. **Wajib Autentikasi OAuth 2.1 (Mode "Tanpa masuk" Ditolak):**
+   - Server MCP Fixprom merespons **HTTP 401 OAuth Challenge** untuk semua probe tanpa token, sehingga Claude otomatis memunculkan jendela **Masuk / Connect via OAuth 2.1** (`https://www.fixprom.com/api/oauth/authorize`).
+   - Login memakai **Email & Kata Sandi akun Creator Pro Fixprom Anda** (atau API Key Pro `fxp_...` milik akun Anda).
+   - Akun gratis/non-Pro atau pengguna yang tidak login akan **ditolak otomatis oleh server**, meskipun mereka menerima salinan file ZIP ini.
+   - **IP Lock:** IP perangkat dicatat untuk mencegah penyalahgunaan multi-perangkat.
+3. Di chat baru, ketik: *"Mulai FlowStoryboard Pro"* atau *"Buatkan 3 ide video viral kategori misteri"*.
 
 ## Cara 2: Claude Desktop (`claude_desktop_config.json`)
 Tambahkan isi `.mcp.json` / konfigurasi `mcp-remote` dengan API Key Pro Anda (`fxp_...`):

@@ -337,24 +337,26 @@ async function authenticateUser(authHeader, req) {
       if (signingSecret) {
         try {
           const payload = verifyJwt(token, signingSecret, 'access');
-          const { data: keyRow } = await supabase
-            .from('api_keys')
-            .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
-            .eq('id', payload.kid)
-            .eq('is_active', true)
-            .maybeSingle();
-          if (!keyRow) {
-            return { ok: false, status: 401, error: 'REVOKED_KEY', message: 'API Key asal token telah dicabut.' };
-          }
-          const ipCheck = await verifyAndBindApiKeyIp(supabase, {
-            keyRow,
-            req,
-            clientType: 'oauth_v1_tools',
-            endpoint: '/api/v1-tools',
-            recordIfEmpty: false,
-          });
-          if (!ipCheck.ok) {
-            return { ok: false, status: ipCheck.status || 403, error: ipCheck.error || 'IP_MISMATCH', message: ipCheck.message };
+          if (payload.kid) {
+            const { data: keyRow } = await supabase
+              .from('api_keys')
+              .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+              .eq('id', payload.kid)
+              .eq('is_active', true)
+              .maybeSingle();
+            if (!keyRow) {
+              return { ok: false, status: 401, error: 'REVOKED_KEY', message: 'API Key asal token telah dicabut.' };
+            }
+            const ipCheck = await verifyAndBindApiKeyIp(supabase, {
+              keyRow,
+              req,
+              clientType: 'oauth_v1_tools',
+              endpoint: '/api/v1-tools',
+              recordIfEmpty: false,
+            });
+            if (!ipCheck.ok) {
+              return { ok: false, status: ipCheck.status || 403, error: ipCheck.error || 'IP_MISMATCH', message: ipCheck.message };
+            }
           }
           targetUserId = payload.sub;
           oauthVerified = true;

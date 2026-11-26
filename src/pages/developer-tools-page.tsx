@@ -469,7 +469,7 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
         </a>
 
         <a
-          href={MCP_URL}
+          href={`${MCP_URL}?health=1`}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
@@ -565,7 +565,7 @@ function ClaudeTab() {
           <Download className="w-3.5 h-3.5" /> Unduh Paket Claude (FlowStoryboard_Pro-Claude.zip)
         </a>
         <a
-          href={MCP_URL}
+          href={`${MCP_URL}?health=1`}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
@@ -575,20 +575,20 @@ function ClaudeTab() {
       </div>
 
       <InfoBox type="info">
-        <strong>Claude Chat (Web) — Upload Skill & Connector:</strong> Buka{' '}
-        <strong>claude.ai → Settings → Capabilities / Connectors</strong>, tambahkan URL MCP di atas
-        dan upload <code className="bg-blue-900/40 px-1 rounded">FlowStoryboard_Pro-Claude.zip</code> (berisi{' '}
+        <strong>Claude Chat (Web) — Upload Plugin &amp; OAuth 2.1 Wajib:</strong> Buka{' '}
+        <strong>claude.ai → Settings → Capabilities / Connectors</strong>, unggah{' '}
+        <code className="bg-blue-900/40 px-1 rounded">FlowStoryboard_Pro-Claude.zip</code> (berisi{' '}
         <code className="bg-blue-900/40 px-1 rounded">.claude-plugin/plugin.json</code>,{' '}
-        <code className="bg-blue-900/40 px-1 rounded">.mcp.json</code>, dan{' '}
-        <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> v2.0 Nov 2026).
+        <code className="bg-blue-900/40 px-1 rounded">.mcp.json</code> OAuth discovery, dan thin-client{' '}
+        <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> v2.1).
       </InfoBox>
 
       <InfoBox type="warn">
-        <strong>Wajib Otorisasi API Key Pro:</strong> Jika di dialog Claude Anda memilih opsi{' '}
-        <strong>"Tanpa masuk"</strong> (tanpa OAuth), Anda <strong>tetap wajib</strong> mengisi bagian{' '}
-        <strong>Header permintaan</strong> dengan <code className="bg-amber-900/40 px-1 rounded">authorization</code>{' '}
-        bernilai <code className="bg-amber-900/40 px-1 rounded">Bearer fxp_{'<API_KEY_ANDA>'}</code>. Tanpa API Key
-        Fixprom Pro yang valid, pemanggilan tool generate akan ditolak server (401).
+        <strong>Wajib Autentikasi OAuth 2.1 (Mode "Tanpa masuk" Ditolak):</strong> Server MCP Fixprom merespons
+        HTTP 401 OAuth Challenge pada seluruh probe awal, sehingga Claude otomatis meminta login{' '}
+        <strong>OAuth 2.1</strong> (<code className="bg-amber-900/40 px-1 rounded">/api/oauth/authorize</code>).
+        Pengguna harus masuk dengan <strong>Email &amp; Kata Sandi akun Creator Pro</strong> atau{' '}
+        <code className="bg-amber-900/40 px-1 rounded">API Key (fxp_...)</code> yang terkunci ke IP perangkat.
       </InfoBox>
     </div>
   );

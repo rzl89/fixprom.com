@@ -139,6 +139,71 @@ async function verifyApiKey(rawKey, req) {
     keyPrefix: keyRow.key_prefix || null,
     planTier: profile?.plan_tier || 'free',
     isPro,
+    authMethod: 'apikey',
+  };
+}
+
+async function verifyEmailPasswordPro(email, password, req) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPassword = String(password || '');
+  if (!cleanEmail || !cleanPassword) {
+    return { error: 'Email dan kata sandi Fixprom wajib diisi.' };
+  }
+
+  const userSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const { data: signInData, error: signInErr } = await userSupabase.auth.signInWithPassword({
+    email: cleanEmail,
+    password: cleanPassword,
+  });
+
+  if (signInErr || !signInData?.user) {
+    return { error: 'Email atau kata sandi akun Fixprom salah.' };
+  }
+
+  const userId = signInData.user.id;
+  const { data: profile } = await adminSupabase
+    .from('profiles')
+    .select('id, plan_tier, subscription_expires_at, credits_balance')
+    .eq('id', userId)
+    .maybeSingle();
+
+  const isPro = profile?.plan_tier === 'pro' &&
+    (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+  const hasCredits = (profile?.credits_balance || 0) > 0;
+
+  if (!isPro) {
+    return { error: 'Akses ditolak: Akun Anda bukan Creator Pro aktif. Upgrade ke Creator Pro di fixprom.com/#/pricing untuk menggunakan plugin.' };
+  }
+  if (!hasCredits) {
+    return { error: 'Kredit AI akun Anda habis. Silakan top-up atau perpanjang Creator Pro di fixprom.com/#/pricing.' };
+  }
+
+  // Enforce IP binding on user's active API key (if exists) and record OAuth login IP telemetry
+  const { data: activeKey } = await adminSupabase
+    .from('api_keys')
+    .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+    .eq('user_id', userId)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (activeKey) {
+    const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
+      keyRow: activeKey,
+      req,
+      clientType: 'oauth_password',
+      endpoint: '/api/oauth/authorize',
+    });
+    if (!ipCheck.ok) {
+      return { error: ipCheck.message };
+    }
+  }
+
+  return {
+    userId,
+    keyId: activeKey ? String(activeKey.id) : null,
+    planTier: profile.plan_tier,
+    isPro: true,
+    authMethod: 'password',
   };
 }
 
@@ -243,37 +308,78 @@ function renderForm(params, error = '') {
       </div>
     </div>
 
-    <h2>Hubungkan ke ChatGPT / AI Host</h2>
+    <h2>Login Creator Pro — ChatGPT &amp; Claude</h2>
     <p class="desc">
-      Tempelkan API Key Fixprom Pro Anda (<code style="color: #f59e0b;">fxp_...</code>) untuk mengizinkan ChatGPT mengakses workflow, template 9-panel, timeline durasi kustom, dan validator storyboard otomatis.
+      Masuk dengan <strong>akun Fixprom Creator Pro</strong> (atau API Key <code style="color: #f59e0b;">fxp_...</code>). Pengguna bukan Pro tidak dapat menggunakan plugin ini. IP perangkat Anda dicatat untuk keamanan akun.
     </p>
 
     ${error ? `<div class="error">⚠ ${escapeHtml(error)}</div>` : ''}
 
-    <form method="POST" action="/api/oauth/authorize">
+    <form method="POST" action="/api/oauth/authorize" id="oauth-form">
       <input type="hidden" name="client_id" value="${escapeHtml(params.client_id || '')}">
       <input type="hidden" name="redirect_uri" value="${escapeHtml(params.redirect_uri || '')}">
       <input type="hidden" name="state" value="${escapeHtml(params.state || '')}">
       <input type="hidden" name="code_challenge" value="${escapeHtml(params.code_challenge || '')}">
       <input type="hidden" name="code_challenge_method" value="${escapeHtml(params.code_challenge_method || '')}">
+      <input type="hidden" name="auth_mode" id="auth_mode" value="password">
 
-      <label for="api_key">API Key Fixprom Pro (Format: fxp_...)</label>
-      <input
-        type="text"
-        id="api_key"
-        name="api_key"
-        placeholder="fxp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-        autocomplete="off"
-        spellcheck="false"
-        required
-        autofocus
-      >
-      <p class="help">
-        Ambil API Key Pro Anda di <a href="https://www.fixprom.com/#/developer-tools" target="_blank">Developer Tools Fixprom →</a>
-      </p>
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <button type="button" id="tab-pass" onclick="switchMode('password')" style="margin-top:0;flex:1;padding:9px;font-size:12px;background:#f59e0b;color:#000;">Akun Fixprom Pro</button>
+        <button type="button" id="tab-key" onclick="switchMode('apikey')" style="margin-top:0;flex:1;padding:9px;font-size:12px;background:#18181f;color:#a1a1aa;border:1px solid rgba(255,255,255,0.1);">API Key (fxp_...)</button>
+      </div>
 
-      <button type="submit">Izinkan Akses ChatGPT</button>
+      <div id="panel-password">
+        <label for="email">Email Akun Fixprom Pro</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          placeholder="nama@email.com"
+          autocomplete="email"
+          style="width:100%;background:#09090c;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 14px;font-size:13px;color:#f4f4f5;margin-bottom:14px;outline:none;"
+          autofocus
+        >
+        <label for="password">Kata Sandi</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          placeholder="••••••••"
+          autocomplete="current-password"
+          style="width:100%;background:#09090c;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 14px;font-size:13px;color:#f4f4f5;outline:none;"
+        >
+      </div>
+
+      <div id="panel-apikey" style="display:none;">
+        <label for="api_key">API Key Fixprom Pro (Format: fxp_...)</label>
+        <input
+          type="text"
+          id="api_key"
+          name="api_key"
+          placeholder="fxp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <p class="help">
+          Ambil API Key Pro Anda di <a href="https://www.fixprom.com/#/developer-tools" target="_blank">Developer Tools Fixprom →</a>
+        </p>
+      </div>
+
+      <button type="submit">Verifikasi &amp; Izinkan Akses</button>
     </form>
+
+    <script>
+      function switchMode(mode) {
+        document.getElementById('auth_mode').value = mode;
+        var isPass = mode === 'password';
+        document.getElementById('panel-password').style.display = isPass ? 'block' : 'none';
+        document.getElementById('panel-apikey').style.display = isPass ? 'none' : 'block';
+        document.getElementById('tab-pass').style.background = isPass ? '#f59e0b' : '#18181f';
+        document.getElementById('tab-pass').style.color = isPass ? '#000' : '#a1a1aa';
+        document.getElementById('tab-key').style.background = !isPass ? '#f59e0b' : '#18181f';
+        document.getElementById('tab-key').style.color = !isPass ? '#000' : '#a1a1aa';
+      }
+    </script>
 
     <div class="divider"></div>
     <p class="footnote">
@@ -417,16 +523,28 @@ export default async function handler(req, res) {
         }
       }
 
-      // Check if API key row is still active
-      const { data: keyRow } = await adminSupabase
-        .from('api_keys')
-        .select('id, user_id, is_active')
-        .eq('id', codePayload.kid)
-        .eq('is_active', true)
-        .maybeSingle();
+      if (codePayload.kid) {
+        const { data: keyRow } = await adminSupabase
+          .from('api_keys')
+          .select('id, user_id, is_active')
+          .eq('id', codePayload.kid)
+          .eq('is_active', true)
+          .maybeSingle();
 
-      if (!keyRow) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di dashboard Fixprom.' });
+        if (!keyRow) {
+          return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di dashboard Fixprom.' });
+        }
+      } else {
+        const { data: profile } = await adminSupabase
+          .from('profiles')
+          .select('plan_tier, subscription_expires_at, credits_balance')
+          .eq('id', codePayload.sub)
+          .maybeSingle();
+        const isPro = profile?.plan_tier === 'pro' &&
+          (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+        if (!isPro || (profile?.credits_balance || 0) <= 0) {
+          return res.status(400).json({ error: 'invalid_grant', error_description: 'Status Creator Pro tidak aktif atau kredit habis.' });
+        }
       }
 
       const access_token = signJwt({
@@ -468,15 +586,28 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'invalid_grant', error_description: 'Refresh token tidak valid atau kedaluwarsa.' });
       }
 
-      const { data: keyRow } = await adminSupabase
-        .from('api_keys')
-        .select('id, user_id, is_active')
-        .eq('id', refreshPayload.kid)
-        .eq('is_active', true)
-        .maybeSingle();
+      if (refreshPayload.kid) {
+        const { data: keyRow } = await adminSupabase
+          .from('api_keys')
+          .select('id, user_id, is_active')
+          .eq('id', refreshPayload.kid)
+          .eq('is_active', true)
+          .maybeSingle();
 
-      if (!keyRow) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di Fixprom.' });
+        if (!keyRow) {
+          return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di Fixprom.' });
+        }
+      } else {
+        const { data: profile } = await adminSupabase
+          .from('profiles')
+          .select('plan_tier, subscription_expires_at, credits_balance')
+          .eq('id', refreshPayload.sub)
+          .maybeSingle();
+        const isPro = profile?.plan_tier === 'pro' &&
+          (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+        if (!isPro || (profile?.credits_balance || 0) <= 0) {
+          return res.status(400).json({ error: 'invalid_grant', error_description: 'Status Creator Pro berakhir.' });
+        }
       }
 
       const newAccessToken = signJwt({
@@ -520,7 +651,10 @@ export default async function handler(req, res) {
 
   if (req.method === 'POST') {
     const body = getParsedBody(req);
+    const authMode = String(body.auth_mode || (body.api_key ? 'apikey' : 'password')).trim();
     const rawKey = String(body.api_key || req.query.api_key || '').trim();
+    const email = String(body.email || '').trim();
+    const password = String(body.password || '');
     const redirectUri = String(body.redirect_uri || params.redirect_uri || '').trim();
     const stateParam = String(body.state || params.state || '').trim();
     const codeChallenge = String(body.code_challenge || params.code_challenge || '').trim();
@@ -530,15 +664,20 @@ export default async function handler(req, res) {
       return res.end('redirect_uri tidak terdaftar pada allowlist resmi ChatGPT / Claude.');
     }
 
-    if (!KEY_RE.test(rawKey)) {
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).end(renderForm(params, 'Format API Key salah. Wajib dimulai dengan "fxp_" diikuti 64 karakter hex. Ambil di Developer Tools Fixprom.'));
+    let verified;
+    if (authMode === 'apikey' || rawKey) {
+      if (!KEY_RE.test(rawKey)) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(200).end(renderForm(params, 'Format API Key salah. Wajib dimulai dengan "fxp_" diikuti 64 karakter hex. Ambil di Developer Tools Fixprom.'));
+      }
+      verified = await verifyApiKey(rawKey, req);
+    } else {
+      verified = await verifyEmailPasswordPro(email, password, req);
     }
 
-    const verified = await verifyApiKey(rawKey, req);
     if (!verified || verified.error) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).end(renderForm(params, verified?.error || 'API Key tidak valid, kuota kredit habis, atau status Pro tidak aktif di Fixprom.'));
+      return res.status(200).end(renderForm(params, verified?.error || 'Akun atau API Key tidak valid, kuota kredit habis, atau status Creator Pro tidak aktif.'));
     }
 
     // Generate signed 120-second authorization code
@@ -546,7 +685,8 @@ export default async function handler(req, res) {
       typ: 'code',
       jti: randomId(),
       sub: verified.userId,
-      kid: verified.keyId,
+      kid: verified.keyId || null,
+      auth_method: verified.authMethod || 'password',
       ru: redirectUri,
       cc: codeChallenge || null,
       iat: now,

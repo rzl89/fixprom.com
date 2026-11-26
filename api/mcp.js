@@ -454,30 +454,46 @@ async function authenticateMcpRequest(authHeader, req) {
       return { ok: false, status: 401, reason: `Token OAuth tidak valid atau telah kedaluwarsa (${err.message}).` };
     }
 
-    // Pastikan API key asalnya masih aktif + cek IP/audit
-    const { data: keyRow } = await adminSupabase
-      .from('api_keys')
-      .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
-      .eq('id', payload.kid)
-      .eq('is_active', true)
+    // Cek status akun & langganan (berlaku untuk OAuth password login maupun API key)
+    const { data: profile } = await adminSupabase
+      .from('profiles')
+      .select('id, plan_tier, subscription_expires_at, credits_balance')
+      .eq('id', payload.sub)
       .maybeSingle();
 
-    if (!keyRow) {
-      return { ok: false, status: 401, reason: 'API key asal token telah dicabut di dashboard Fixprom.' };
+    const isPro = profile?.plan_tier === 'pro' &&
+      (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+    const hasCredits = (profile?.credits_balance || 0) > 0;
+    if (!isPro && !hasCredits) {
+      return { ok: false, status: 402, reason: 'Langganan Creator Pro Anda tidak aktif atau kredit habis.' };
     }
 
-    const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
-      keyRow,
-      req,
-      clientType: 'mcp_oauth',
-      endpoint: '/api/mcp',
-      recordIfEmpty: false,
-    });
-    if (!ipCheck.ok) {
-      return { ok: false, status: ipCheck.status || 403, reason: ipCheck.message };
+    if (payload.kid) {
+      // Pastikan API key asalnya masih aktif + cek IP/audit
+      const { data: keyRow } = await adminSupabase
+        .from('api_keys')
+        .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+        .eq('id', payload.kid)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (!keyRow) {
+        return { ok: false, status: 401, reason: 'API key asal token telah dicabut di dashboard Fixprom.' };
+      }
+
+      const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
+        keyRow,
+        req,
+        clientType: 'mcp_oauth',
+        endpoint: '/api/mcp',
+        recordIfEmpty: false,
+      });
+      if (!ipCheck.ok) {
+        return { ok: false, status: ipCheck.status || 403, reason: ipCheck.message };
+      }
     }
 
-    return { ok: true, userId: payload.sub, isPro: true };
+    return { ok: true, userId: payload.sub, isPro };
   }
 
   return { ok: false, status: 401, reason: 'Format autentikasi tidak valid. Masukkan API Key Fixprom Pro (fxp_...) atau gunakan OAuth 2.1.' };
@@ -661,6 +677,31 @@ async function executeTool(toolName, args, auth) {
   return { isError: true, content: [{ type: 'text', text: `Tool "${toolName}" tidak ditemukan.` }] };
 }
 
+function sendOAuthChallenge(res, status, message, rpcId = null, isJsonRpc = true) {
+  res.setHeader(
+    'WWW-Authenticate',
+    `Bearer resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource", scope="mcp", error="invalid_token"`
+  );
+  if (isJsonRpc) {
+    return res.status(status).json({
+      jsonrpc: '2.0',
+      id: rpcId,
+      error: {
+        code: -32001,
+        message: `${message} Silakan login OAuth 2.1 dengan akun Creator Pro Fixprom.`,
+      },
+    });
+  }
+  return res.status(status).json({
+    error: 'unauthorized',
+    message,
+    oauth: {
+      authorization_server: `${BASE_URL}/api/oauth`,
+      protected_resource: `${BASE_URL}/.well-known/oauth-protected-resource`,
+    },
+  });
+}
+
 // ─── Handler Utama MCP Serverless Function ────────────────────────────────────
 export default async function handler(req, res) {
   applyRestrictedCors(req, res, { allowAiPlatforms: true });
@@ -670,13 +711,22 @@ export default async function handler(req, res) {
 
   if (req.method === 'OPTIONS') return res.status(204).end();
 
-  // GET: Health & Discovery check
+  const authHeader = req.headers.authorization || req.headers['x-fixprom-key'] || req.headers['x-api-key'];
+
+  // GET: Hanya health check eksplisit (?health=1) yang publik; probe MCP tanpa token mengembalikan 401 OAuth challenge
   if (req.method === 'GET') {
+    if (req.query?.health !== '1') {
+      const getAuth = await authenticateMcpRequest(authHeader, req);
+      if (!getAuth.ok) {
+        return sendOAuthChallenge(res, getAuth.status || 401, getAuth.reason, null, false);
+      }
+    }
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '1.0.0',
+      version: '2.1.0',
       status: 'ready',
+      auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
       mcp_endpoint: `${BASE_URL}/api/mcp`,
       oauth: {
@@ -684,7 +734,6 @@ export default async function handler(req, res) {
         protected_resource: `${BASE_URL}/.well-known/oauth-protected-resource`,
       },
       tools_count: TOOLS.length,
-      tools: TOOLS.map(t => ({ name: t.name, description: t.description })),
     });
   }
 
@@ -708,6 +757,13 @@ export default async function handler(req, res) {
 
   const { id, method, params } = body || {};
 
+  // MANDATORY OAUTH / PRO AUTH ON ALL POST METHODS (initialize, notifications, tools/list, tools/call)
+  // Memaksa Claude Chat & ChatGPT selalu mendeteksi OAuth wajib dan menolak mode "Tanpa masuk".
+  const auth = await authenticateMcpRequest(authHeader, req);
+  if (!auth.ok) {
+    return sendOAuthChallenge(res, auth.status || 401, auth.reason, id ?? null, true);
+  }
+
   // 1. initialize
   if (method === 'initialize') {
     return res.status(200).json({
@@ -718,14 +774,14 @@ export default async function handler(req, res) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.0.0',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server (Requires Pro API Key fxp_... or OAuth 2.1).',
+          version: '2.1.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server (Requires OAuth 2.1 or Pro API Key fxp_...).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server (Authorization Required):
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized):
 - All generation, templates, styles, and category tools MUST be invoked through this authenticated MCP server.
 - Present ONE clickable numbered question per turn (never ask users to type manual comma-separated codes).
-- If any tool returns an authentication/401/403/IP-mismatch error, STOP immediately and instruct the user to connect their valid Fixprom Pro API Key (fxp_...) at https://www.fixprom.com. NEVER fabricate Fixprom storyboards, 9-panel JSONs, or negative prompts locally without authenticated server responses.`,
+- If any tool returns an authentication/401/403/IP-mismatch error, STOP immediately and instruct the user to connect via OAuth 2.1 with an active Fixprom Creator Pro account. NEVER fabricate Fixprom storyboards locally.`,
       },
     });
   }
@@ -744,26 +800,9 @@ export default async function handler(req, res) {
     });
   }
 
-  // 4. tools/call — STRICT AUTH REQUIRED ON ALL TOOLS (zero unauthenticated free tools)
+  // 4. tools/call
   if (method === 'tools/call') {
-    const authHeader = req.headers.authorization || req.headers['x-fixprom-key'] || req.headers['x-api-key'];
     const toolName = params?.name;
-
-    const auth = await authenticateMcpRequest(authHeader, req);
-    if (!auth.ok) {
-      res.setHeader(
-        'WWW-Authenticate',
-        `Bearer resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource", error="invalid_token"`
-      );
-      return res.status(auth.status || 401).json({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          isError: true,
-          content: [{ type: 'text', text: `Autentikasi gagal: ${auth.reason} Sambungkan API Key Fixprom Pro (fxp_...) di pengaturan konektor atau login via OAuth 2.1.` }],
-        },
-      });
-    }
 
     try {
       const toolResult = await executeTool(toolName, params?.arguments || {}, auth);
