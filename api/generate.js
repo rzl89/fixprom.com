@@ -15,6 +15,7 @@ import {
   getPilotViralDirective,
   PILOT_VIRAL_CATEGORY_IDS,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
+import { fetchPromptEngineOverrides } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -318,16 +319,40 @@ export default async function handler(req, res) {
               .join('\n')}\n`
           : '';
 
+      const promptOverrides = await fetchPromptEngineOverrides(
+        createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY)
+      );
+      const catOverride = promptOverrides?.categories?.[categoryId] || {};
+      const engOverride = promptOverrides?.engines?.[contentArchetype] || {};
+      const effFramework =
+        typeof catOverride.creativeFramework === 'string'
+          ? catOverride.creativeFramework
+          : creativeFramework;
+      const effHookStyle =
+        typeof catOverride.hookStyle === 'string' ? catOverride.hookStyle : hookStyle;
+      const effGlobalGuidance =
+        typeof catOverride.globalGuidance === 'string' ? catOverride.globalGuidance : globalGuidance;
+      const effVisualGuidance =
+        typeof catOverride.visualGuidance === 'string' ? catOverride.visualGuidance : '';
+      const effCustomDirective =
+        typeof catOverride.customDirective === 'string' ? catOverride.customDirective.trim() : '';
+
       // Build foundational creative directives block from category data (always injected)
       const foundationalBlock = [
-        creativeFramework
-          ? `CREATIVE FRAMEWORK (MANDATORY — apply to every idea's beat structure):\n${creativeFramework}`
+        effFramework
+          ? `CREATIVE FRAMEWORK (MANDATORY — apply to every idea's beat structure):\n${effFramework}`
           : null,
-        hookStyle
-          ? `HOOK STYLE (0-3s) (MANDATORY — every idea's hook MUST follow this pattern):\n${hookStyle}`
+        effHookStyle
+          ? `HOOK STYLE (0-3s) (MANDATORY — every idea's hook MUST follow this pattern):\n${effHookStyle}`
           : null,
-        globalGuidance
-          ? `GLOBAL CULTURAL & VISUAL REFERENCE (apply as contextual foundation for settings, visual cues, and world-building):\n${globalGuidance}`
+        effVisualGuidance
+          ? `VISUAL GUIDANCE:\n${effVisualGuidance}`
+          : null,
+        effGlobalGuidance
+          ? `GLOBAL CULTURAL & VISUAL REFERENCE (apply as contextual foundation for settings, visual cues, and world-building):\n${effGlobalGuidance}`
+          : null,
+        effCustomDirective
+          ? `ADMIN CUSTOM DIRECTIVE (${categoryId || 'Category'}):\n${effCustomDirective}`
           : null,
       ]
         .filter(Boolean)
@@ -486,12 +511,15 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 }`;
       }
 
-      const pilotIdeasDirective = getPilotViralDirective(categoryId);
-      const defaultSystemPromptIdeas = isKidsAnimation
-        ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}${pilotIdeasDirective}\n\n${archetypeSystemPrompt}`
-        : pilotIdeasDirective
-        ? `${pilotIdeasDirective}\n\n${archetypeSystemPrompt}`
-        : archetypeSystemPrompt;
+      const pilotIdeasDirective = catOverride.disableBuiltinDirective
+        ? ''
+        : getPilotViralDirective(categoryId);
+      const engineIdeasOverrideBlock = engOverride.ideasPrompt
+        ? `\n\n=== ADMIN ENGINE OVERRIDE (${contentArchetype}) ===\n${engOverride.ideasPrompt}\n`
+        : '';
+      const defaultSystemPromptIdeas = isKidsAnimation && !catOverride.disableBuiltinDirective
+        ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}${pilotIdeasDirective}${engineIdeasOverrideBlock}\n\n${archetypeSystemPrompt}`
+        : `${pilotIdeasDirective}${engineIdeasOverrideBlock}\n\n${archetypeSystemPrompt}`.trim();
 
       const systemPrompt = adminSystemPromptOverride
         ? `${adminSystemPromptOverride}
@@ -840,10 +868,46 @@ ${archetypePanelsDirective}
      "Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence."
 8. ${storyOutputLangInstruction}`;
 
+      const promptOverridesStory = await fetchPromptEngineOverrides(
+        createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY)
+      );
+      const catOverrideStory = promptOverridesStory?.categories?.[ideaCatId] || {};
+      const engOverrideStory = promptOverridesStory?.engines?.[storyArchetype] || {};
+      const storyOverrideBlock = [
+        typeof catOverrideStory.creativeFramework === 'string' && catOverrideStory.creativeFramework
+          ? `CREATIVE FRAMEWORK OVERRIDE:\n${catOverrideStory.creativeFramework}`
+          : null,
+        typeof catOverrideStory.hookStyle === 'string' && catOverrideStory.hookStyle
+          ? `HOOK STYLE OVERRIDE:\n${catOverrideStory.hookStyle}`
+          : null,
+        typeof catOverrideStory.visualGuidance === 'string' && catOverrideStory.visualGuidance
+          ? `VISUAL GUIDANCE OVERRIDE:\n${catOverrideStory.visualGuidance}`
+          : null,
+        typeof catOverrideStory.globalGuidance === 'string' && catOverrideStory.globalGuidance
+          ? `GLOBAL GUIDANCE OVERRIDE:\n${catOverrideStory.globalGuidance}`
+          : null,
+        typeof catOverrideStory.customDirective === 'string' && catOverrideStory.customDirective.trim()
+          ? `ADMIN CUSTOM CATEGORY DIRECTIVE:\n${catOverrideStory.customDirective.trim()}`
+          : null,
+        typeof engOverrideStory.storyboardPrompt === 'string' && engOverrideStory.storyboardPrompt.trim()
+          ? `ADMIN ENGINE STORYBOARD OVERRIDE (${storyArchetype}):\n${engOverrideStory.storyboardPrompt.trim()}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+      const storyOverrideDirective = storyOverrideBlock
+        ? `\n\n=== ADMIN PROMPT ENGINE OVERRIDES ===\n${storyOverrideBlock}\n`
+        : '';
+
       const isKidsAnimationStory = ideaCatId === 'kids-animation';
       const isPilotViralCategory = PILOT_VIRAL_CATEGORY_IDS.has(ideaCatId);
-      const kidsStoryDirective = isKidsAnimationStory ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n` : '';
-      const pilotStoryDirective = getPilotViralDirective(ideaCatId);
+      const kidsStoryDirective =
+        isKidsAnimationStory && !catOverrideStory.disableBuiltinDirective
+          ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n`
+          : '';
+      const pilotStoryDirective = catOverrideStory.disableBuiltinDirective
+        ? ''
+        : getPilotViralDirective(ideaCatId);
       const pilotPublishingRule = isPilotViralCategory
         ? `\n- Include a top-level "publishingPack" JSON object: { "viralTitle": "CTR-optimized Shorts/TikTok title", "hookOverlay3s": "short 3-second mobile overlay hook (max 8 words)", "caption": "engaging 1-2 sentence caption", "hashtags": ["#Tag1", "#Tag2", ...], "loopCue": "how the final scene loops seamlessly back into Scene 1" }.`
         : '';
@@ -857,8 +921,8 @@ Required Render Keywords: ${styleSpec.promptKeywords}
 
       // Choose prompt based on category
       const activeBasePrompt = isAdOrAffiliate
-        ? `${flowStoryboardAdPrompt}\n${strictStyleDirective}`
-        : `${aiPlaybookPrompt}${kidsStoryDirective}${pilotStoryDirective}\n${strictStyleDirective}`;
+        ? `${flowStoryboardAdPrompt}${storyOverrideDirective}\n${strictStyleDirective}`
+        : `${aiPlaybookPrompt}${kidsStoryDirective}${pilotStoryDirective}${storyOverrideDirective}\n${strictStyleDirective}`;
 
       const adJsonSchema = `{
   "planSummary": [

@@ -16,6 +16,12 @@ import {
   buildPublishingPackFallback,
   resolveStyleSpec,
 } from '../lib/flowstoryboard/kids-animation-prompt.mjs';
+import {
+  CATEGORY_ARCHETYPE_MAP,
+  ENGINE_ARCHETYPE_DEFAULTS,
+  resolveCategoryWithOverrides,
+  getBuiltinCategoryDirective,
+} from '../lib/flowstoryboard/prompt-engine-registry.mjs';
 
 describe('Security Hardening — IP Binding, Internal HMAC, Fail-Closed Auth', () => {
   const originalEnv = { ...process.env };
@@ -188,5 +194,40 @@ describe('Security Hardening — IP Binding, Internal HMAC, Fail-Closed Auth', (
     expect(spec.promptKeywords).toContain('Pixar-inspired 3D CGI');
     expect(spec.negativePrompt).toContain('2D comic art');
     expect(spec.negativePrompt).toContain('heavy black ink outlines');
+  });
+
+  it('provides 31-category archetype mappings, 4 core engines, and category override resolution', () => {
+    expect(Object.keys(CATEGORY_ARCHETYPE_MAP).length).toBe(31);
+    expect(Object.keys(ENGINE_ARCHETYPE_DEFAULTS).sort()).toEqual([
+      'commercial',
+      'how_to',
+      'storytelling',
+      'thought_experiment',
+    ]);
+    expect(getBuiltinCategoryDirective('kids-animation')).toContain('BABY ELEPHANT');
+    expect(getBuiltinCategoryDirective('stickman')).toContain('ANIMASI STICKMAN');
+
+    const base = {
+      id: 'stickman',
+      name: 'Animasi Stickman',
+      creativeFramework: 'DEFAULT_FW',
+      hookStyle: 'DEFAULT_HOOK',
+      visualGuidance: 'DEFAULT_VIS',
+      globalGuidance: 'DEFAULT_GLOBAL',
+    };
+    const overridden = resolveCategoryWithOverrides(base, {
+      categories: {
+        stickman: {
+          hookStyle: 'CUSTOM_HOOK',
+          customDirective: 'ALWAYS_LOOP',
+          disableBuiltinDirective: true,
+        },
+      },
+    });
+    expect(overridden.creativeFramework).toBe('DEFAULT_FW');
+    expect(overridden.hookStyle).toBe('CUSTOM_HOOK');
+    expect(overridden.customDirective).toBe('ALWAYS_LOOP');
+    expect(overridden.disableBuiltinDirective).toBe(true);
+    expect(overridden.isCustomized).toBe(true);
   });
 });

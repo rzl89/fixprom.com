@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { supabase } from '@/lib/supabase';
 import type { SupportConfig, SupportFaqItem, ContactMessage } from '@/types';
+import {
+  PROMPT_ENGINE_SETTINGS_KEY,
+  type PromptEngineOverrides,
+} from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
 
 export interface DynamicPaymentMethod {
   id: string;
@@ -45,6 +49,7 @@ export interface AdminSettings {
   temperature: number;
   openAiApiKey: string;
   systemPromptOverride: string;
+  promptEngineOverrides?: PromptEngineOverrides;
 
   // BYOK Security Config
   byokEnabled: boolean;
@@ -101,6 +106,11 @@ interface AdminState {
   // System Prompt Cloud Sync
   fetchSystemPrompt: () => Promise<string>;
   saveSystemPrompt: (prompt: string) => Promise<void>;
+
+  // 31-Category & 4-Engine Prompt Overrides Cloud Sync
+  fetchPromptEngineOverrides: () => Promise<PromptEngineOverrides>;
+  savePromptEngineOverrides: (overrides: PromptEngineOverrides) => Promise<void>;
+  resetPromptEngineOverrides: () => Promise<void>;
 
   // Dynamic Pricing Cloud Sync
   fetchPricingConfig: () => Promise<{ proPriceMonthly: number; proPriceYearly: number }>;
@@ -293,6 +303,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   temperature: 0.9,
   openAiApiKey: '',
   systemPromptOverride: '',
+  promptEngineOverrides: { engines: {}, categories: {} },
 
   byokEnabled: true,
   byokEncryptionMode: 'client_aes_gcm',
@@ -705,6 +716,54 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     notifyAdminSync('system_prompt_override');
   },
 
+  fetchPromptEngineOverrides: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', PROMPT_ENGINE_SETTINGS_KEY)
+        .maybeSingle();
+
+      if (!error && data?.value && typeof data.value === 'object') {
+        const val = data.value as Partial<PromptEngineOverrides>;
+        const normalized: PromptEngineOverrides = {
+          engines: val.engines && typeof val.engines === 'object' ? val.engines : {},
+          categories: val.categories && typeof val.categories === 'object' ? val.categories : {},
+        };
+        get().updateSettings({ promptEngineOverrides: normalized });
+        return normalized;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch prompt_engine_overrides from Supabase', e);
+    }
+    return get().settings.promptEngineOverrides || { engines: {}, categories: {} };
+  },
+
+  savePromptEngineOverrides: async (overrides: PromptEngineOverrides) => {
+    const normalized: PromptEngineOverrides = {
+      engines: overrides?.engines || {},
+      categories: overrides?.categories || {},
+    };
+    get().updateSettings({ promptEngineOverrides: normalized });
+
+    try {
+      await supabase.from('system_settings').upsert({
+        key: PROMPT_ENGINE_SETTINGS_KEY,
+        value: normalized,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.warn('Failed to persist prompt_engine_overrides to Supabase', e);
+    }
+
+    notifyAdminSync(PROMPT_ENGINE_SETTINGS_KEY);
+  },
+
+  resetPromptEngineOverrides: async () => {
+    const empty: PromptEngineOverrides = { engines: {}, categories: {} };
+    await get().savePromptEngineOverrides(empty);
+  },
+
   fetchPricingConfig: async () => {
     try {
       const { data, error } = await supabase
@@ -865,6 +924,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     void get().fetchPaymentMethods();
     void get().fetchDuitkuConfig();
     void get().fetchSystemPrompt();
+    void get().fetchPromptEngineOverrides();
     void get().fetchPricingConfig();
     void get().fetchSupportConfig();
     void get().fetchContactMessages();
@@ -880,6 +940,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchDuitkuConfig();
         } else if (data.key === 'system_prompt_override') {
           void get().fetchSystemPrompt();
+        } else if (data.key === PROMPT_ENGINE_SETTINGS_KEY) {
+          void get().fetchPromptEngineOverrides();
+    void get().fetchPromptEngineOverrides();
         } else if (data.key === 'pricing_config') {
           void get().fetchPricingConfig();
         } else if (data.key === 'support_config') {
@@ -890,6 +953,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchPaymentMethods();
           void get().fetchDuitkuConfig();
           void get().fetchSystemPrompt();
+    void get().fetchPromptEngineOverrides();
           void get().fetchPricingConfig();
           void get().fetchSupportConfig();
           void get().fetchContactMessages();
@@ -932,6 +996,17 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             } else {
               void get().fetchSystemPrompt();
             }
+          } else if (rec?.key === PROMPT_ENGINE_SETTINGS_KEY) {
+            if (rec.value && typeof rec.value === 'object') {
+              get().updateSettings({
+                promptEngineOverrides: {
+                  engines: rec.value.engines || {},
+                  categories: rec.value.categories || {},
+                },
+              });
+            } else {
+              void get().fetchPromptEngineOverrides();
+            }
           } else if (rec?.key === 'pricing_config') {
             if (rec.value) {
               const val = rec.value as { proPriceMonthly?: number; proPriceYearly?: number };
@@ -952,6 +1027,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             void get().fetchPaymentMethods();
             void get().fetchDuitkuConfig();
             void get().fetchSystemPrompt();
+    void get().fetchPromptEngineOverrides();
             void get().fetchPricingConfig();
             void get().fetchSupportConfig();
           }

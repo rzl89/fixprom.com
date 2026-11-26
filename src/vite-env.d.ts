@@ -55,3 +55,64 @@ declare module '@/lib/flowstoryboard/kids-animation-prompt.mjs' {
     dialogLang?: string
   ): PublishingPackFallback | undefined;
 }
+
+declare module '@/lib/flowstoryboard/prompt-engine-registry.mjs' {
+  export const PROMPT_ENGINE_SETTINGS_KEY: string;
+  export const CATEGORY_ARCHETYPE_MAP: Record<
+    string,
+    'commercial' | 'how_to' | 'thought_experiment' | 'storytelling'
+  >;
+
+  export interface EngineArchetypeDefault {
+    id: 'commercial' | 'how_to' | 'thought_experiment' | 'storytelling';
+    name: string;
+    shortName: string;
+    badge: string;
+    description: string;
+    defaultIdeasPrompt: string;
+    defaultStoryboardPrompt: string;
+  }
+
+  export const ENGINE_ARCHETYPE_DEFAULTS: Record<string, EngineArchetypeDefault>;
+
+  export interface EngineOverrideEntry {
+    ideasPrompt?: string;
+    storyboardPrompt?: string;
+  }
+
+  export interface CategoryPromptOverrideEntry {
+    creativeFramework?: string;
+    hookStyle?: string;
+    visualGuidance?: string;
+    globalGuidance?: string;
+    customDirective?: string;
+    disableBuiltinDirective?: boolean;
+  }
+
+  export interface PromptEngineOverrides {
+    engines: Record<string, EngineOverrideEntry>;
+    categories: Record<string, CategoryPromptOverrideEntry>;
+  }
+
+  export function getArchetypeForCategory(
+    categoryId?: string
+  ): 'commercial' | 'how_to' | 'thought_experiment' | 'storytelling';
+
+  export function getBuiltinCategoryDirective(categoryId?: string): string;
+
+  export function resolveCategoryWithOverrides<
+    T extends {
+      id: string;
+      creativeFramework: string;
+      hookStyle: string;
+      visualGuidance: string;
+      globalGuidance?: string;
+    },
+  >(
+    categoryObj: T,
+    overrides?: Partial<PromptEngineOverrides>
+  ): T & { customDirective: string; disableBuiltinDirective: boolean; isCustomized: boolean };
+
+  export function clearPromptEngineCache(): void;
+  export function fetchPromptEngineOverrides(supabaseClient: unknown): Promise<PromptEngineOverrides>;
+}

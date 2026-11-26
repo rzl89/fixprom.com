@@ -42,6 +42,10 @@ import {
   buildPublishingPackFallback,
   PILOT_VIRAL_CATEGORY_IDS,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
+import {
+  fetchPromptEngineOverrides,
+  getArchetypeForCategory,
+} from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -513,8 +517,23 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
 - Hook (0-3 detik) MUST START MID-ACTION or MID-CONFLICT with concrete real-world details. No rhetorical questions ("Pernahkah kamu...").
 - Return output strictly as a JSON object with a key "ideas" containing an array of ${safeCount} distinct concepts.`;
 
-    const pilotIdeasDirective = getPilotViralDirective(category);
-    const systemPrompt = `${isKidsAnimation ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}\n\n` : ''}${pilotIdeasDirective ? `${pilotIdeasDirective.trim()}\n\n` : ''}${baseIdeaPrompt}
+    const promptOverrides = await fetchPromptEngineOverrides(supabase);
+    const ideaArchetype = getArchetypeForCategory(category);
+    const ideaCatOv = promptOverrides?.categories?.[category] || {};
+    const ideaEngOv = promptOverrides?.engines?.[ideaArchetype] || {};
+    const ideaAdminBlock = [
+      ideaEngOv.ideasPrompt ? `ADMIN ENGINE OVERRIDE (${ideaArchetype}):\n${ideaEngOv.ideasPrompt}` : null,
+      ideaCatOv.creativeFramework ? `CREATIVE FRAMEWORK:\n${ideaCatOv.creativeFramework}` : null,
+      ideaCatOv.hookStyle ? `HOOK STYLE:\n${ideaCatOv.hookStyle}` : null,
+      ideaCatOv.visualGuidance ? `VISUAL GUIDANCE:\n${ideaCatOv.visualGuidance}` : null,
+      ideaCatOv.globalGuidance ? `GLOBAL GUIDANCE:\n${ideaCatOv.globalGuidance}` : null,
+      ideaCatOv.customDirective ? `CUSTOM DIRECTIVE:\n${ideaCatOv.customDirective}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const pilotIdeasDirective = ideaCatOv.disableBuiltinDirective ? '' : getPilotViralDirective(category);
+    const systemPrompt = `${isKidsAnimation && !ideaCatOv.disableBuiltinDirective ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}\n\n` : ''}${pilotIdeasDirective ? `${pilotIdeasDirective.trim()}\n\n` : ''}${ideaAdminBlock ? `${ideaAdminBlock}\n\n` : ''}${baseIdeaPrompt}
 
 Each concept item in "ideas" must follow this structure:
 {
@@ -802,9 +821,31 @@ Target Durasi: ${duration}`;
       ]`
       : `[]`;
 
-    const kidsDirective = categoryId === 'kids-animation' ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n` : '';
+    const storyOverrides = await fetchPromptEngineOverrides(supabase);
+    const storyCatOv = storyOverrides?.categories?.[categoryId || ''] || {};
+    const storyEngOv = storyOverrides?.engines?.[storyArchetype] || {};
+    const storyAdminBlock = [
+      storyEngOv.storyboardPrompt
+        ? `ADMIN ENGINE STORYBOARD OVERRIDE (${storyArchetype}):\n${storyEngOv.storyboardPrompt}`
+        : null,
+      storyCatOv.creativeFramework ? `CREATIVE FRAMEWORK:\n${storyCatOv.creativeFramework}` : null,
+      storyCatOv.hookStyle ? `HOOK STYLE:\n${storyCatOv.hookStyle}` : null,
+      storyCatOv.visualGuidance ? `VISUAL GUIDANCE:\n${storyCatOv.visualGuidance}` : null,
+      storyCatOv.globalGuidance ? `GLOBAL GUIDANCE:\n${storyCatOv.globalGuidance}` : null,
+      storyCatOv.customDirective ? `CUSTOM DIRECTIVE:\n${storyCatOv.customDirective}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const kidsDirective =
+      categoryId === 'kids-animation' && !storyCatOv.disableBuiltinDirective
+        ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n`
+        : '';
     const isPilotCategory = PILOT_VIRAL_CATEGORY_IDS.has(categoryId || '');
-    const pilotDirective = getPilotViralDirective(categoryId || '');
+    const pilotDirective = storyCatOv.disableBuiltinDirective
+      ? ''
+      : getPilotViralDirective(categoryId || '');
+    const adminStoryDirective = storyAdminBlock ? `\n\n=== ADMIN PROMPT OVERRIDES ===\n${storyAdminBlock}\n` : '';
     const pilotPublishingSchema = isPilotCategory
       ? `,\n  "publishing_pack": {\n    "viral_title": "string (CTR-optimized YouTube Shorts / TikTok title)",\n    "hook_overlay_3s": "string (max 8 words 3-second mobile overlay hook, NOT baked into panels)",\n    "caption": "string (1-2 engaging sentences)",\n    "hashtags": ["#Tag1", "#Tag2", "#Tag3"],\n    "loop_cue": "string (how final panel loops cleanly into panel 1)"\n  }`
       : '';
@@ -812,7 +853,7 @@ Target Durasi: ${duration}`;
       ? `\n6. VIRAL PUBLISHING PACK (PILOT): Include top-level "publishing_pack" JSON alongside image_json/video_json (keep text OUT of panels; put mobile overlay text in "hook_overlay_3s").\n7. VISUAL STYLE LOCK: Every panel and timeline slot MUST strictly embody "${mergedPromptKeywords}" (Avoid: ${styleNegative}).`
       : `\n6. VISUAL STYLE LOCK: Every panel and timeline slot MUST strictly embody "${mergedPromptKeywords}" (Avoid: ${styleNegative}).`;
 
-    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.${kidsDirective}${pilotDirective}
+    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.${kidsDirective}${pilotDirective}${adminStoryDirective}
 
 Your task is to convert the user's idea into two production-ready, synchronized prompts:
 1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9).

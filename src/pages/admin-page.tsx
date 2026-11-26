@@ -26,7 +26,9 @@ import {
   Zap,
   Radio,
   Layers,
+  Sparkles,
 } from 'lucide-react';
+import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
 
 export const AdminPage: React.FC = () => {
   const { showToast } = useToast();
@@ -49,7 +51,7 @@ export const AdminPage: React.FC = () => {
   const [pinError, setPinError] = useState(false);
 
   // Active Admin Tab
-  const [activeTab, setActiveTab] = useState<'ai' | 'byok' | 'payment' | 'system'>('ai');
+  const [activeTab, setActiveTab] = useState<'ai' | 'prompts' | 'byok' | 'payment' | 'system'>('ai');
 
   // Change PIN modal state
   const [isChangingPin, setIsChangingPin] = useState(false);
@@ -312,6 +314,17 @@ export const AdminPage: React.FC = () => {
         </button>
 
         <button
+          onClick={() => setActiveTab('prompts')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === 'prompts'
+              ? 'bg-amber-500 text-black shadow-lg font-bold'
+              : 'bg-[#111115] text-zinc-400 hover:text-white border border-white/5'
+            }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>Prompt Engine 31 Kategori</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('byok')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === 'byok'
               ? 'bg-amber-500 text-black shadow-lg font-bold'
@@ -443,6 +456,9 @@ export const AdminPage: React.FC = () => {
           </BentoTile>
         </div>
       )}
+
+      {/* TAB: 31-CATEGORY & 4-ENGINE PROMPT EDITOR */}
+      {activeTab === 'prompts' && <PromptEngineEditor />}
 
       {/* TAB 2: BYOK SECURITY GOVERNANCE */}
       {activeTab === 'byok' && (
