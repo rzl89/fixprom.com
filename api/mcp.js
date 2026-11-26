@@ -27,6 +27,7 @@ import {
   createInternalMcpHeaders,
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
+import { buildPerClipVideoPrompts } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
   spec,
   composeNegativePrompts,
@@ -622,12 +623,37 @@ async function executeTool(toolName, args, auth) {
     }
     const fsb = json.flowstoryboard;
     const sb = json.storyboard || {};
+    const clipData =
+      Array.isArray(fsb?.clipPrompts) && fsb.clipPrompts.length > 0
+        ? { clipPrompts: fsb.clipPrompts, copyAllVideoPrompts: fsb.copyAllVideoPrompts }
+        : buildPerClipVideoPrompts(fsb, {
+            visualStyle: sb.visualStyle,
+            aspectRatio: args?.aspectRatio || '9:16',
+            targetModel: args?.targetModel || 'universal-neutral',
+            characterAnchor: sb.characterAnchor,
+          });
+
+    const perClipSections = (clipData.clipPrompts || [])
+      .map(
+        (clip) =>
+          `#### ${clip.sceneCode} — ${clip.beatTitle} (${clip.timeSlot})\n` +
+          `\`\`\`text\n${clip.videoPrompt}\n\`\`\`\n` +
+          `- **Audio / ASMR:** ${clip.audioDesign}\n` +
+          `- **Continuity:** ${clip.continuity}`
+      )
+      .join('\n\n');
+
+    const copyAllSection = clipData.copyAllVideoPrompts
+      ? `\n\n### 📋 COPY ALL VIDEO GENERATION PROMPTS\n\`\`\`text\n${clipData.copyAllVideoPrompts}\n\`\`\``
+      : '';
+
     return {
       content: [{
         type: 'text',
         text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'}\n\n` +
           `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(fsb?.imageJson || {}, null, 2)}\n\`\`\`\n\n` +
-          `### 🎥 KODE BLOK 2: Video JSON\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\``,
+          `### 🎥 KODE BLOK 2: Video JSON\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
+          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE)\n${perClipSections}${copyAllSection}`,
       }],
     };
   }

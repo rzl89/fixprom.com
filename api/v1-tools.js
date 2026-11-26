@@ -33,6 +33,11 @@ import {
   verifyInternalMcpHeaders,
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
+import {
+  KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
+  KIDS_ANIMATION_STORY_SYSTEM_PROMPT,
+  buildPerClipVideoPrompts,
+} from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -479,9 +484,12 @@ export default async function handler(req, res) {
       model = 'gpt-6.1-terra',
     } = req.body || {};
     const category = rawCategory || categoryId || 'relatable-animation';
+    const isKidsAnimation = category === 'kids-animation';
 
-    // Cap jumlah ide antara 1–3
-    const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || 1, 1), 3);
+    // Cap jumlah ide antara 1–10 (khusus kids-animation) atau 1–3 (kategori lainnya)
+    const maxCount = isKidsAnimation ? 10 : 3;
+    const defaultCount = isKidsAnimation ? 10 : 1;
+    const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || defaultCount, 1), maxCount);
 
     const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
     if (!openAiKey) {
@@ -492,14 +500,16 @@ export default async function handler(req, res) {
       });
     }
 
-    const systemPrompt = `You are Fixprom AI Creative Engine — a viral short-form video strategist grounded in real-world human behavior, social research, and high-retention storytelling for TikTok, Instagram Reels, and YouTube Shorts.
+    const baseIdeaPrompt = `You are Fixprom AI Creative Engine — a viral short-form video strategist grounded in real-world human behavior, social research, and high-retention storytelling for TikTok, Instagram Reels, and YouTube Shorts.
 
 CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
 - REALISM MANDATE: Every single concept MUST be grounded in real human life, real-world social/economic/psychological phenomena, verified trends, or everyday human dilemmas that actually happen in reality.
 - STRICTLY FORBIDDEN unless explicitly requested by the user: Impossible sci-fi/fantasy premises (e.g., "Dunia Tanpa Gravitasi", superpowers, alien invasions, magical portals, talking inanimate objects). Even for categories like "what-if" or "time-travel", keep the scenario anchored in realistic human choices, historical/social realities, or plausible real-world situations.
 - RESEARCH-BACKED VIRALITY: Base each idea on real viral triggers observed in human behavior (e.g., social friction, unspoken workplace/family truths, financial trade-offs, nostalgia, cognitive bias, practical problem-solving).
 - Hook (0-3 detik) MUST START MID-ACTION or MID-CONFLICT with concrete real-world details. No rhetorical questions ("Pernahkah kamu...").
-- Return output strictly as a JSON object with a key "ideas" containing an array of ${safeCount} distinct concepts.
+- Return output strictly as a JSON object with a key "ideas" containing an array of ${safeCount} distinct concepts.`;
+
+    const systemPrompt = `${isKidsAnimation ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}\n\n` : ''}${baseIdeaPrompt}
 
 Each concept item in "ideas" must follow this structure:
 {
@@ -781,7 +791,9 @@ Target Durasi: ${duration}`;
       ]`
       : `[]`;
 
-    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.
+    const kidsDirective = categoryId === 'kids-animation' ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n` : '';
+
+    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.${kidsDirective}
 
 Your task is to convert the user's idea into two production-ready, synchronized prompts:
 1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9).
@@ -957,6 +969,16 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         panels,
       };
 
+      const clipBundle = buildPerClipVideoPrompts(
+        { imageJson, videoJson },
+        {
+          visualStyle: selectedStyle.name,
+          aspectRatio: validAspectRatio,
+          targetModel,
+          characterAnchor: legacyStoryboard.characterAnchor,
+        }
+      );
+
       // Deduct 2 credits for Pro / trial user
       if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
         const { error: creditErr } = await supabase.rpc('grant_user_credits', {
@@ -973,6 +995,8 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           planSummary: parsed.plan_summary || {},
           imageJson,
           videoJson,
+          clipPrompts: clipBundle.clipPrompts,
+          copyAllVideoPrompts: clipBundle.copyAllVideoPrompts,
           selfValidation: parsed.self_validation || {},
         },
         storyboard: legacyStoryboard,

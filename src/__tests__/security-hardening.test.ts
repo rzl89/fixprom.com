@@ -8,6 +8,10 @@ import {
   verifyInternalMcpHeaders,
   getSigningSecret,
 } from '../lib/flowstoryboard/security.mjs';
+import {
+  KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
+  buildPerClipVideoPrompts,
+} from '../lib/flowstoryboard/kids-animation-prompt.mjs';
 
 describe('Security Hardening — IP Binding, Internal HMAC, Fail-Closed Auth', () => {
   const originalEnv = { ...process.env };
@@ -104,5 +108,42 @@ describe('Security Hardening — IP Binding, Internal HMAC, Fail-Closed Auth', (
         headers: { 'user-agent': 'python-requests/2.31' },
       })
     ).toBe(false);
+  });
+
+  it('builds per-clip video prompts and COPY ALL block for MCP/API storyboard outputs', () => {
+    expect(KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT).toContain('BABY ELEPHANT');
+    expect(KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT).toContain('BABY DUCK');
+
+    const bundle = buildPerClipVideoPrompts(
+      {
+        imageJson: {
+          global_consistency: {
+            anchor_description: 'Cute blue-grey baby elephant and fluffy yellow baby duck',
+            lighting: 'warm morning sunlight',
+            environment: 'meadow by a sparkling pond',
+          },
+          panels: [
+            { panel: 1, beat: 'Hook', shot_type: 'Wide', camera: 'Slow push-in', description: 'Both discover a giant watermelon.' },
+            { panel: 2, beat: 'Splash', shot_type: 'Close-up', camera: 'Low angle', description: 'Duck splashes puddle.' },
+          ],
+        },
+        videoJson: {
+          aspect_ratio: '9:16',
+          style: '3D Cartoon animation',
+          timeline: [
+            { frame_ref: 'panel 1', time: '0.0s-1.1s', action: 'Elephant sniffs watermelon gently.', camera_move: 'push-in', audio: 'SFX: leaves rustling + cheerful giggle' },
+            { frame_ref: 'panel 2', time: '1.1s-2.2s', action: 'Duck hops into splash.', camera_move: 'orbit', audio: 'SFX: water splashing' },
+          ],
+        },
+      },
+      { visualStyle: '3D Cartoon animation', aspectRatio: '9:16', targetModel: 'google-veo-3-1' }
+    );
+
+    expect(bundle.clipPrompts.length).toBe(2);
+    expect(bundle.clipPrompts[0].sceneCode).toBe('SCENE 01');
+    expect(bundle.clipPrompts[0].videoPrompt).toContain('Aspect Ratio: 9:16');
+    expect(bundle.clipPrompts[0].videoPrompt).toContain('Cute blue-grey baby elephant');
+    expect(bundle.copyAllVideoPrompts).toContain('SCENE 01 — Hook');
+    expect(bundle.copyAllVideoPrompts).toContain('SCENE 02 — Splash');
   });
 });

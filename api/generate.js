@@ -8,6 +8,10 @@ import fs from 'fs';
 import path from 'path';
 import { createClient } from '@supabase/supabase-js';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
+import {
+  KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
+  KIDS_ANIMATION_STORY_SYSTEM_PROMPT,
+} from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -226,10 +230,6 @@ export default async function handler(req, res) {
         globalGuidance,
       } = payload || {};
 
-      const count = Math.min(Math.max(Number(rawCount) || 1, 1), 3);
-      const effectiveTopic = (additionalTheme || topic || '').trim();
-      const isProductAd = storyboardType === 'ad';
-
       // ── CONTENT ARCHETYPE DETECTION ──────────────────────────────────────
       // Determine which of the 4 production engines to use based on category ID or category Name.
       let categoryId = payload?.categoryId || '';
@@ -238,6 +238,7 @@ export default async function handler(req, res) {
         if (catName.includes('bagaimana jika') || catName.includes('what if')) categoryId = 'what-if';
         else if (catName.includes('fakta') || catName.includes('edukatif') || catName.includes('curiosity')) categoryId = 'educational-facts';
         else if (catName.includes('misteri') || catName.includes('horror') || catName.includes('unexplained')) categoryId = 'mystery-horror';
+        else if (catName.includes('anak') || catName.includes('kids')) categoryId = 'kids-animation';
         else if (catName.includes('masak') || catName.includes('cooking')) categoryId = 'howto-cooking';
         else if (catName.includes('diy') || catName.includes('kerajinan')) categoryId = 'howto-diy';
         else if (catName.includes('survival')) categoryId = 'howto-survival';
@@ -252,6 +253,13 @@ export default async function handler(req, res) {
         else if (catName.includes('afiliasi') || catName.includes('affiliate')) categoryId = 'affiliate-marketing';
         else if (catName.includes('produk') || catName.includes('product')) categoryId = 'product-story';
       }
+
+      const isKidsAnimation = categoryId === 'kids-animation';
+      const maxIdeaCount = isKidsAnimation ? 10 : 3;
+      const defaultIdeaCount = isKidsAnimation ? 10 : 1;
+      const count = Math.min(Math.max(Number(rawCount) || defaultIdeaCount, 1), maxIdeaCount);
+      const effectiveTopic = (additionalTheme || topic || '').trim();
+      const isProductAd = storyboardType === 'ad';
 
       const ARCHETYPE_MAP = {
         // Commercial (2)
@@ -475,7 +483,9 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 }`;
       }
 
-      const defaultSystemPromptIdeas = archetypeSystemPrompt;
+      const defaultSystemPromptIdeas = isKidsAnimation
+        ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}\n\n${archetypeSystemPrompt}`
+        : archetypeSystemPrompt;
 
       const systemPrompt = adminSystemPromptOverride
         ? `${adminSystemPromptOverride}
@@ -821,8 +831,13 @@ ${archetypePanelsDirective}
      "Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence."
 8. ${storyOutputLangInstruction}`;
 
+      const isKidsAnimationStory = ideaCatId === 'kids-animation';
+      const kidsStoryDirective = isKidsAnimationStory ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n` : '';
+
       // Choose prompt based on category
-      const activeBasePrompt = isAdOrAffiliate ? flowStoryboardAdPrompt : aiPlaybookPrompt;
+      const activeBasePrompt = isAdOrAffiliate
+        ? flowStoryboardAdPrompt
+        : `${aiPlaybookPrompt}${kidsStoryDirective}`;
 
       const adJsonSchema = `{
   "planSummary": [

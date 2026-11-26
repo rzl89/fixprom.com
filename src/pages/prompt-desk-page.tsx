@@ -229,9 +229,13 @@ export const PromptDeskPage: React.FC = () => {
     if (!currentProject || scenes.length === 0) return;
     const compiled = compileProjectPrompts(currentProject, activeModelId);
     const text = compiled
-      .map((s) => `// Scene ${s.sceneNumber}: ${s.beatTitle}\n${s.videoPrompt}`)
+      .map((s) => {
+        const sceneCode = `SCENE ${String(s.sceneNumber).padStart(2, '0')}`;
+        const audio = s.audioInstruction ? `\nAudio/ASMR: ${s.audioInstruction}` : '';
+        return `${sceneCode} — ${s.beatTitle}\n${s.videoPrompt}${audio}`;
+      })
       .join('\n\n');
-    handleCopyText(text, 'Semua Video Prompts');
+    handleCopyText(text, 'COPY ALL Video Clip Prompts');
   };
 
   const getCleanVoiceoverText = () => {

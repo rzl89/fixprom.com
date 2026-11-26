@@ -214,7 +214,9 @@ export const IdeaStudioPage: React.FC = () => {
   const [contextPreset] = useState<ContextProfilePreset>('indonesia_natural');
   const [dialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => savedStudioPrefs?.defaultDialogLanguage || 'indonesian');
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
-  const [ideaCount, setIdeaCount] = useState<number>(1);
+  const [ideaCount, setIdeaCount] = useState<number>(() =>
+    selectedCategoryId === 'kids-animation' ? 10 : 1
+  );
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
   const targetModel =
     targetModelOverride ?? currentProject?.targetModel ?? savedStudioPrefs?.defaultModelId ?? 'universal-neutral';
@@ -967,6 +969,11 @@ ${idea.localizationNotes}`;
                   }
                   setSelectedCategoryId(cat.id);
                   setSelectedSubcatId(cat.subcategories[0]?.id || '');
+                  if (cat.id === 'kids-animation') {
+                    setIdeaCount(10);
+                  } else if (ideaCount > 3) {
+                    setIdeaCount(1);
+                  }
                 }}
                 className={`p-3 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between group overflow-hidden ${
                   !isAccessible
@@ -1230,14 +1237,34 @@ ${idea.localizationNotes}`;
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {ideaMode === 'ai_generate' ? (
               <Select
-                label="Jumlah Ide yang Dihasilkan (Maks. 3 Ide)"
-                value={Math.min(Math.max(ideaCount, 1), 3).toString()}
-                onChange={(e) => setIdeaCount(Math.min(Math.max(Number(e.target.value), 1), 3))}
-                options={[
-                  { value: '1', label: '1 Ide Spesifik (Cepat & Hemat)' },
-                  { value: '2', label: '2 Pilihan Ide (Perbandingan A/B)' },
-                  { value: '3', label: '3 Pilihan Ide Maksimal (Terkurasi)' },
-                ]}
+                label={
+                  selectedCategoryId === 'kids-animation'
+                    ? 'Jumlah Ide yang Dihasilkan (Workflow Khusus: 10 Ide)'
+                    : 'Jumlah Ide yang Dihasilkan (Maks. 3 Ide)'
+                }
+                value={
+                  selectedCategoryId === 'kids-animation'
+                    ? String(Math.min(Math.max(ideaCount, 1), 10))
+                    : String(Math.min(Math.max(ideaCount, 1), 3))
+                }
+                onChange={(e) => {
+                  const maxAllowed = selectedCategoryId === 'kids-animation' ? 10 : 3;
+                  setIdeaCount(Math.min(Math.max(Number(e.target.value), 1), maxAllowed));
+                }}
+                options={
+                  selectedCategoryId === 'kids-animation'
+                    ? [
+                        { value: '10', label: '10 Ide Cerita Hewan Imut ASMR (Master Prompt Default)' },
+                        { value: '1', label: '1 Ide Spesifik (Cepat & Hemat)' },
+                        { value: '2', label: '2 Pilihan Ide (Perbandingan A/B)' },
+                        { value: '3', label: '3 Pilihan Ide Terkurasi' },
+                      ]
+                    : [
+                        { value: '1', label: '1 Ide Spesifik (Cepat & Hemat)' },
+                        { value: '2', label: '2 Pilihan Ide (Perbandingan A/B)' },
+                        { value: '3', label: '3 Pilihan Ide Maksimal (Terkurasi)' },
+                      ]
+                }
               />
             ) : (
               <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 flex items-center gap-2.5 text-xs text-zinc-400">

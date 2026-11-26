@@ -947,31 +947,38 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'CHEERFUL MORAL ARC — Buka dengan visual karakter imut berenergi positif dalam dunia penuh warna. ' +
-      'Gunakan struktur: "Momen Ceria (Detik 0-3) → Masalah Kecil/Tantangan (3-8s) → Kolaborasi/Penyelesaian Menyenangkan (8-20s) → Lagu/Pesan Moral Gembira (20-30s)". ' +
-      'Gunakan kalimat pendek, ritme pengucapan jelas, dan repetisi kata kunci yang mudah ditirukan anak-anak.',
-    creativeFrameworkEn: 'CHEERFUL MORAL ARC — Energetic opening greeting (0-3s) → Playful challenge (3-10s) → Fun collaborative solution (10-22s) → Joyful rhyme or song payoff (22-30s).',
+      'CUTE ANIMAL CARTOON ASMR + MORAL STORYTELLING (MASTER WORKFLOW) — ' +
+      'Gunakan karakter utama berulang Gajah Kecil (kulit biru-abu lembut, mata cokelat besar ekspresif, telinga besar merah muda, belalai imut) & Bebek Kecil (bulu kuning lembut mengembang, paruh oranye kecil, kaki oranye mungil) serta teman hewan imut lainnya. ' +
+      'Alur: Hook Visual Gemas (Detik 0-3) -> Situasi Lucu / Masalah Kecil -> Aksi Ekspresif + Momen ASMR Alami (langkah kaki kecil, cipratan air, lumpur, kunyahan renyah, gesekan rumput/bulu) -> Akhir Hangat & Pesan Moral Anak. ' +
+      'Tetap pertahankan dialog/narasi ramah anak (Indonesia atau Inggris sesuai pilihan) berpadu dengan efek suara ASMR alami.',
+    creativeFrameworkEn:
+      'CUTE ANIMAL CARTOON ASMR + MORAL STORYTELLING (MASTER WORKFLOW) — ' +
+      'Feature recurring cute Baby Elephant (soft blue-grey skin, big brown eyes, pink inner ears, cute trunk) & Baby Duck (fluffy yellow feathers, small orange beak & feet) plus baby animal friends. ' +
+      'Arc: Adorable Visual Hook (0-3s) -> Playful Dilemma -> Expressive Actions + Natural ASMR Moments (tiny footsteps, water splashes, mud squishes, gentle crunching, grass/feather rustles) -> Heartwarming Ending & Kid-Friendly Lesson. ' +
+      'Keep natural child-friendly dialogue/narration active alongside crisp ASMR sound design.',
     hookStyle:
-      'Karakter imut melambaikan tangan ke arah kamera sambil menyapa ceria atau bertanya hal seru: "Halo teman-teman! Siapa yang tahu kenapa gajah punya belalai panjang?". Efek suara pop/chime cerah dalam 1 detik pertama.',
-    hookStyleEn: 'Cute rounded character waves cheerfully directly at the camera with an engaging question and bright chime sound effect.',
+      'Momen visual menggemaskan di detik 0-3 (misal Gajah Kecil & Bebek Kecil menemukan buah raksasa, kolam lumpur, atau kejutan ulang tahun), dilengkapi bunyi ASMR renyah dan sapaan/reaksi ekspresif.',
+    hookStyleEn:
+      'Adorable visual hook in 0-3s (e.g., Baby Elephant & Baby Duck discovering a giant fruit, mud puddle, or surprise gift) paired with crisp ASMR sounds and cheerful dialogue/reactions.',
     visualGuidance:
-      'Warna primer cerah (bright yellow, sky blue, candy pink) dan pastel lembut. Karakter 3D stylized rounded chibi (gaya Pixar/Disney kartun anak). Pencahayaan terang merata (high-key soft lighting), ekspresi mata besar ekspresif, tanpa elemen tajam atau menakutkan.',
-    visualGuidanceEn: 'Saturated primary colors, soft pastel backdrops, rounded chibi 3D characters, high-key warm lighting, friendly expressive eyes.',
+      'Premium 3D Animated Cartoon aesthetic: karakter hewan bayi imut berbulu/kulit halus realistis bergaya film animasi 3D, mata besar ekspresif, pencahayaan alami hangat dan sinematik, bayangan serta pantulan air/lumpur realistis, anatomi akurat tanpa distorsi.',
+    visualGuidanceEn:
+      'Premium 3D animated cartoon film look: fluffy detailed fur and feathers, oversized expressive eyes, soft natural cinematic lighting, realistic water/mud shadows & reflections, balanced rich colors, accurate anatomy.',
     globalGuidance:
-      'Dunia fantasi anak-anak penuh warna dengan nilai moral universal: persahabatan hewan hutan, petualangan roket kartun ke planet permen, dan eksplorasi rasa ingin tahu anak dengan palet warna cerah.',
+      'Workflow khusus Animasi Edukasi & Cerita Anak: memadukan cerita hewan bayi 3D yang lucu/emosional (Baby Elephant, Baby Duck & teman hewan), desain audio ASMR alami (suara kaki kecil, air, dedaunan, cekikikan imut), konsistensi karakter ketat, serta dialog/narasi Indonesia atau Inggris yang mudah dipahami anak.',
     globalGuidanceEn:
-      'Whimsical, colorful worlds with universal developmental lessons: cheerful animal friendships, cartoon space missions, and playful problem-solving designed for family viewing.',
+      'Kids Educational & Cute Animal 3D Cartoon workflow: emotional/funny baby animal stories (Baby Elephant, Baby Duck & friends), satisfying tactile ASMR sound effects, strict character consistency, and natural child-friendly dialogue/narration.',
     suggestedDuration: ['15-30s', '30-60s', '1-3min'],
     exampleIdeas: [
-      'Si Kancil & Pohon Buah Bersama: Kancil mengajak Monyet membagikan buah rambutan kepada kura-kura yang lapar',
-      'Petualangan Dino Kecil Mencari Pelangi: Belajar mengenali 7 warna pelangi lewat gelembung sabun ajaib di taman',
-      'Ayo Sikat Gigi Sebelum Tidur!: Lagu dan animasi seru kuman gigi yang kabur saat sikat gigi berbusa stroberi',
+      'Lomba Balap Lucu Gajah Kecil & Bebek Kecil: Gajah Kecil tersandung daun besar sementara Bebek Kecil terpeleset ke kolam lumpur yang memicu tawa bersama',
+      'Pesta Kejutan Ulang Tahun Bebek Kecil: Gajah Kecil dan teman-teman kelinci menyiapkan kue buah beri sambil berusaha menjaga rahasia dengan suara langkah kaki pelan',
+      'Misteri Semangka Raksasa di Kebun: Gajah Kecil & Bebek Kecil menemukan semangka sebesar rumah dan memanggil kura-kura untuk membaginya bersama',
     ],
     exampleIdeasEn: [
-      "The Little Clever Deer & The Fruit Tree: Working together with friends to pick sweet tropical fruits",
-      "Little Dino Rainbow Safari: Discovering 7 colors of the rainbow through magic floating soap bubbles",
-      "Brush Your Teeth Song: Fun cartoon tooth monsters dancing away under strawberry foam"
-],
+      "Elephant and Duck's Funny Racing Competition: Baby Elephant trips over a giant leaf while Baby Duck splashes into a squishy mud puddle",
+      "The Duck's Surprise Birthday Party: Baby Elephant and baby rabbits sneak around tip-toeing to bake a crisp berry cake",
+      'The Giant Watermelon Mystery: Baby Elephant and Baby Duck discover an oversized watermelon and team up with tiny forest friends to share it',
+    ],
     icon: 'Sparkles',
   },
 
