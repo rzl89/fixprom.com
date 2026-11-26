@@ -11,6 +11,10 @@ import {
 import {
   KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
   buildPerClipVideoPrompts,
+  PILOT_VIRAL_CATEGORY_IDS,
+  getPilotViralDirective,
+  buildPublishingPackFallback,
+  resolveStyleSpec,
 } from '../lib/flowstoryboard/kids-animation-prompt.mjs';
 
 describe('Security Hardening — IP Binding, Internal HMAC, Fail-Closed Auth', () => {
@@ -145,5 +149,44 @@ describe('Security Hardening — IP Binding, Internal HMAC, Fail-Closed Auth', (
     expect(bundle.clipPrompts[0].videoPrompt).toContain('Cute blue-grey baby elephant');
     expect(bundle.copyAllVideoPrompts).toContain('SCENE 01 — Hook');
     expect(bundle.copyAllVideoPrompts).toContain('SCENE 02 — Splash');
+  });
+
+  it('scopes pilot viral directives and Publishing Pack strictly to kids-animation and stickman', () => {
+    expect(Array.from(PILOT_VIRAL_CATEGORY_IDS).sort()).toEqual(['kids-animation', 'stickman']);
+
+    expect(getPilotViralDirective('kids-animation')).toContain('0-2s ADORABLE SCROLL-STOPPER HOOK');
+    expect(getPilotViralDirective('stickman')).toContain('0-2s PATTERN-INTERRUPT HOOK');
+    expect(getPilotViralDirective('relatable-animation')).toBe('');
+    expect(getPilotViralDirective('psychology')).toBe('');
+
+    const kidsPack = buildPublishingPackFallback(
+      { title: 'Semangka Ajaib', hook: 'Bebek terkejut melihat semangka raksasa!', categoryId: 'kids-animation' },
+      [],
+      'indonesian'
+    );
+    expect(kidsPack?.viralTitle).toContain('Semangka Ajaib');
+    expect(kidsPack?.hashtags).toContain('#AnimasiAnak');
+    expect(kidsPack?.loopCue).toContain('Scene 1');
+
+    const stickmanPack = buildPublishingPackFallback(
+      { title: 'Rebutan Charger 1%', hook: 'Dua stickman loncat berebut kabel!', categoryId: 'stickman' },
+      [],
+      'english'
+    );
+    expect(stickmanPack?.viralTitle).toContain('Rebutan Charger 1%');
+    expect(stickmanPack?.hashtags).toContain('#StickmanAnimation');
+    expect(stickmanPack?.loopCue).toContain('Scene 1');
+
+    expect(
+      buildPublishingPackFallback({ title: 'Other', hook: 'Test', categoryId: 'what-if' }, [], 'indonesian')
+    ).toBeUndefined();
+  });
+
+  it('resolves stylized Pixar 3D CGI style with anti-2D comic negative prompts', () => {
+    const spec = resolveStyleSpec('stylized');
+    expect(spec.label).toContain('Pixar');
+    expect(spec.promptKeywords).toContain('Pixar-inspired 3D CGI');
+    expect(spec.negativePrompt).toContain('2D comic art');
+    expect(spec.negativePrompt).toContain('heavy black ink outlines');
   });
 });

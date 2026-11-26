@@ -493,6 +493,7 @@ export const PromptDeskPage: React.FC = () => {
         masterStoryboardVideoPrompt: developed.videoPromptJson,
         storyboardPlanSummary: developed.planSummary,
         storyboardValidationReport: developed.validationReport,
+        publishingPack: developed.publishingPack,
       });
 
       incrementStoryboardCount();
@@ -891,6 +892,66 @@ export const PromptDeskPage: React.FC = () => {
           )}
         </div>
       </BentoTile>
+
+      {/* Pilot Viral Publishing Pack (Animasi Edukasi & Cerita Anak + Animasi Stickman) */}
+      {currentProject?.publishingPack && (
+        <BentoTile className="p-4 border-amber-500/25 bg-[#121218] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-400" />
+              <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
+                Publishing Pack — Siap Upload YouTube Shorts &amp; TikTok
+              </span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Copy className="w-3.5 h-3.5" />}
+              onClick={() =>
+                handleCopyText(
+                  `Judul: ${currentProject.publishingPack?.viralTitle}\n` +
+                    `Hook 3 Detik (Teks Layar): ${currentProject.publishingPack?.hookOverlay3s}\n\n` +
+                    `Caption:\n${currentProject.publishingPack?.caption}\n\n` +
+                    `${(currentProject.publishingPack?.hashtags || []).join(' ')}`,
+                  'Publishing Pack'
+                )
+              }
+            >
+              Salin Paket Upload
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 space-y-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Judul Viral (CTR)
+              </p>
+              <p className="text-zinc-100 font-medium">{currentProject.publishingPack.viralTitle}</p>
+            </div>
+            <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 space-y-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Teks Hook 3 Detik (Overlay Editor Video)
+              </p>
+              <p className="text-amber-300 font-semibold">{currentProject.publishingPack.hookOverlay3s}</p>
+            </div>
+            <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 space-y-1 md:col-span-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Caption &amp; Hashtags SEO
+              </p>
+              <p className="text-zinc-300">{currentProject.publishingPack.caption}</p>
+              <p className="text-[11px] font-mono text-sky-400 pt-1">
+                {(currentProject.publishingPack.hashtags || []).join(' ')}
+              </p>
+            </div>
+            <div className="p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/20 space-y-1 md:col-span-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                Cue Seamless Loop (Tingkatkan Rewatch Rate)
+              </p>
+              <p className="text-zinc-300">{currentProject.publishingPack.loopCue}</p>
+            </div>
+          </div>
+        </BentoTile>
+      )}
 
       {/* QC Status Alert Box if issues exist */}
       {qc && qc.issues.length > 0 && (

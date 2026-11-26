@@ -10,6 +10,7 @@ import type {
   StoryboardImagePromptJSON,
   StoryboardVideoPromptJSON,
   StoryboardValidationReport,
+  PublishingPack,
   Project,
 } from '@/types';
 import {
@@ -19,6 +20,10 @@ import {
 } from '@/lib/prompt-compiler';
 import { getCategoryById } from '@/context-engine';
 import { getVisualStyleById, getStyleNegativePrompt } from '@/lib/visual-styles-catalog';
+import {
+  buildPublishingPackFallback,
+  PILOT_VIRAL_CATEGORY_IDS,
+} from '@/lib/flowstoryboard/kids-animation-prompt.mjs';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { saveIdeasToSupabase, fetchRecentIdeasFromSupabase, supabase } from '@/lib/supabase';
@@ -317,6 +322,7 @@ export async function developStoryFromIdea(
   videoPromptJson: StoryboardVideoPromptJSON;
   planSummary: string[];
   validationReport: StoryboardValidationReport;
+  publishingPack?: PublishingPack;
 }> {
   const projectId = `proj_${Date.now()}`;
   const isAdOrAffiliate =
@@ -513,6 +519,20 @@ export async function developStoryFromIdea(
               `Audio & VO: 10.0s total runtime, ~50% VO coverage (max 15 words total)`,
             ];
 
+        const publishingPack: PublishingPack | undefined = PILOT_VIRAL_CATEGORY_IDS.has(idea.categoryId)
+          ? pkg.publishingPack && pkg.publishingPack.viralTitle
+            ? {
+                viralTitle: String(pkg.publishingPack.viralTitle),
+                hookOverlay3s: String(pkg.publishingPack.hookOverlay3s || ''),
+                caption: String(pkg.publishingPack.caption || ''),
+                hashtags: Array.isArray(pkg.publishingPack.hashtags)
+                  ? pkg.publishingPack.hashtags.map(String)
+                  : [],
+                loopCue: String(pkg.publishingPack.loopCue || ''),
+              }
+            : buildPublishingPackFallback(idea, scenes, dialogLanguage)
+          : undefined;
+
         if (scenes.length > 0) {
           return {
             characters: [character],
@@ -522,6 +542,7 @@ export async function developStoryFromIdea(
             videoPromptJson,
             planSummary,
             validationReport,
+            publishingPack,
           };
         }
       }
@@ -533,6 +554,7 @@ export async function developStoryFromIdea(
   // 2. Deterministic Algorithmic Fallback
   await new Promise((resolve) => setTimeout(resolve, 800));
 
+  const isStickmanCategory = idea.categoryId === 'stickman';
   const characters: CharacterBible[] = isKidsAnimationCategory
     ? [
         {
@@ -574,7 +596,30 @@ export async function developStoryFromIdea(
           ],
         },
       ]
-    : [
+    : isStickmanCategory
+      ? [
+          {
+            id: `char_${Date.now()}_1`,
+            projectId,
+            name: 'Stik (Hero Stickman)',
+            age: 20,
+            gender: 'Minimalist Stickman Figure',
+            appearance:
+              'Minimalist high-contrast white/black stickman figure with crisp uniform stroke weight, expressive round head, big comedic reaction eyes/brows when surprised, and dynamic stretch-and-squash limbs.',
+            clothing: 'Minimalist stick silhouette (zero human clothes or photo textures).',
+            personality: 'Ekspresif, impulsif, penuh energi komedi slapstick.',
+            role: 'Protagonis Utama',
+            backstory: 'Figur stickman ikonik yang selalu terjebak dalam situasi kacau penuh plot twist.',
+            voiceStyle:
+              'Dialog singkat tajam dipadu SFX kartun whoosh, boing, elastic snap, dan dramatic bass drop.',
+            consistencyAnchors: [
+              'Crisp uniform stickman stroke weight',
+              'Clean high-contrast minimalist background',
+              'Signature expressive posture & motion smear accents',
+            ],
+          },
+        ]
+      : [
         {
           id: `char_${Date.now()}_1`,
           projectId,
@@ -734,5 +779,6 @@ export async function developStoryFromIdea(
       `Audio & VO: 10.0s total runtime, ~50% VO coverage (max 15 words total)`,
     ],
     validationReport,
+    publishingPack: buildPublishingPackFallback(idea, scenes, dialogLanguage),
   };
 }

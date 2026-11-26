@@ -256,3 +256,84 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
 
   return { clipPrompts, copyAllVideoPrompts };
 }
+
+export const PILOT_VIRAL_CATEGORY_IDS = new Set(['kids-animation', 'stickman']);
+
+export const STICKMAN_VIRAL_BLUEPRINT = `VIRAL SHORT-FORM PILOT DIRECTIVE — ANIMASI STICKMAN (YOUTUBE SHORTS / TIKTOK):
+1. 0-2s PATTERN-INTERRUPT HOOK (CRITICAL): Start Panel 1 / Scene 1 strictly MID-ACTION or MID-CHAOS (stickman mid-air falling, lunging for the last charger, dodging a giant red hazard, or arguing with the animator's mouse cursor). NEVER open with a slow static standing pose.
+2. KINETIC TIMING & SLAPSTICK FOLEY: Exaggerated smear frames, squash-and-stretch impact, snappy 1.0-1.5s visual escalations, and punchy cartoon Foley SFX (whoosh, boing, elastic snap, chalk/pencil scratch, dramatic bass drop on twist).
+3. GLOBAL VISUAL CLARITY: High-contrast crisp stickman silhouettes on clean white or dark studio canvas with bold accent colors (red = hazard/anger, amber = goal, blue = shock) so viewers understand every gag even muted on mobile.
+4. SEAMLESS REWATCH LOOP: End the final beat with a punchline visual or recursive callback that loops cleanly back into Panel 1's opening motion to boost >100% completion rate.
+5. PUBLISHING PACK REQUIRED: Output "publishingPack" JSON containing scroll-stopping viralTitle, 3-second mobile hookOverlay3s (separate from clean storyboard frames), SEO caption, hashtags, and loopCue.`;
+
+export const KIDS_ANIMATION_VIRAL_BLUEPRINT = `VIRAL SHORT-FORM PILOT DIRECTIVE — ANIMASI EDUKASI & CERITA ANAK (YOUTUBE SHORTS / TIKTOK):
+1. 0-2s ADORABLE SCROLL-STOPPER HOOK: Open Panel 1 / Scene 1 mid-discovery or mid-reaction (Baby Elephant & Baby Duck widening big expressive eyes at an oversized watermelon, giant mud splash, or mystery gift) — NEVER start with an empty static scenery shot.
+2. TACTILE ASMR FOLEY + FRIENDLY DIALOGUE: Combine natural, cheerful Indonesian/English child-friendly dialogue with crisp ASMR sound cues in every scene (tiny animal footsteps, mud squishes, water droplets/splashes, leaf rustles, happy giggles).
+3. EMOTIONAL MICRO-ARCS: Mini dilemma -> cute teamwork/mishap -> satisfying heartwarming resolution & gentle moral lesson readable within 15-60 seconds.
+4. SEAMLESS REWATCH LOOP: Design the final reaction shot (joyful wave, giggle, or playful bounce) so the closing frame transitions smoothly back into Scene 1's opening hook.
+5. PUBLISHING PACK REQUIRED: Output "publishingPack" JSON containing family-friendly viralTitle, 3-second mobile hookOverlay3s (for video editor overlay only), caption, hashtags, and loopCue.`;
+
+export function getPilotViralDirective(categoryId = '') {
+  if (categoryId === 'kids-animation') return `\n\n${KIDS_ANIMATION_VIRAL_BLUEPRINT}\n`;
+  if (categoryId === 'stickman') return `\n\n${STICKMAN_VIRAL_BLUEPRINT}\n`;
+  return '';
+}
+
+export function buildPublishingPackFallback(idea, scenes = [], dialogLang = 'indonesian') {
+  const cat = idea?.categoryId || '';
+  if (!PILOT_VIRAL_CATEGORY_IDS.has(cat)) return undefined;
+
+  const isEn = dialogLang === 'english';
+  const titleBase = (idea?.title || 'Viral Story').trim();
+  const hookShort = (idea?.hook || scenes[0]?.beatTitle || titleBase)
+    .replace(/^\[.*?\]\s*/, '')
+    .split(/[.!?]/)[0]
+    .trim()
+    .slice(0, 56);
+
+  if (cat === 'kids-animation') {
+    return {
+      viralTitle: isEn
+        ? `${titleBase} 🥺🐘🐥 Cute 3D Animal Story`
+        : `${titleBase} 🥺🐘🐥 Cerita Hewan Lucu & Pesan Baik`,
+      hookOverlay3s: hookShort || (isEn ? 'Wait till Baby Duck sees this! 👀' : 'Lihat reaksi Bebek Kecil! 👀'),
+      caption: isEn
+        ? `${titleBase} — Adorable 3D Baby Elephant & Baby Duck adventure with relaxing ASMR sounds and heartwarming lessons. Watch till the end!`
+        : `${titleBase} — Petualangan gemas Gajah Kecil & Bebek Kecil penuh tawa, suara ASMR alami, dan pesan baik untuk anak. Tonton sampai akhir!`,
+      hashtags: [
+        '#AnimasiAnak',
+        '#CeritaAnak',
+        '#3DCartoon',
+        '#CuteAnimals',
+        '#KidsAnimation',
+        '#ASMRStory',
+        '#Shorts',
+      ],
+      loopCue: isEn
+        ? 'End with Baby Duck & Baby Elephant giggling and turning toward the glowing object so it loops straight back to Scene 1.'
+        : 'Akhiri dengan Gajah Kecil & Bebek Kecil tertawa ceria sambil menoleh ke objek pembuka agar menyambung mulus ke Scene 1.',
+    };
+  }
+
+  return {
+    viralTitle: isEn
+      ? `${titleBase} 💀⚡ (Wait for the Ending!)`
+      : `${titleBase} 💀⚡ (Tonton Sampai Twist Akhir!)`,
+    hookOverlay3s: hookShort || (isEn ? 'Nobody expected what happened next 👀' : 'Plot twist-nya bikin melongo 👀'),
+    caption: isEn
+      ? `${titleBase} — Fast-paced stickman comedy & kinetic action. Would you do the same? Drop your reaction below!`
+      : `${titleBase} — Animasi stickman cepat penuh aksi & komedi relatable. Pernah ngalamin? Tulis di komentar!`,
+    hashtags: [
+      '#StickmanAnimation',
+      '#AnimasiStickman',
+      '#Stickman',
+      '#PlotTwist',
+      '#Shorts',
+      '#FYP',
+      '#AnimasiLucu',
+    ],
+    loopCue: isEn
+      ? 'Cut directly on the final punchline freeze-frame or reset bounce back into Scene 1 opening motion.'
+      : 'Potong tepat di ekspresi punchline terakhir atau pantulan balik agar langsung menyambung ke gerakan awal Scene 1.',
+  };
+}

@@ -647,13 +647,23 @@ async function executeTool(toolName, args, auth) {
       ? `\n\n### 📋 COPY ALL VIDEO GENERATION PROMPTS\n\`\`\`text\n${clipData.copyAllVideoPrompts}\n\`\`\``
       : '';
 
+    const pubPack = fsb?.publishingPack;
+    const publishingSection = pubPack
+      ? `\n\n### 🚀 PUBLISHING PACK (Siap Upload YouTube Shorts & TikTok)\n` +
+        `- **Judul Viral:** ${pubPack.viralTitle}\n` +
+        `- **Teks Hook 3 Detik (Overlay Editor):** ${pubPack.hookOverlay3s}\n` +
+        `- **Caption:** ${pubPack.caption}\n` +
+        `- **Hashtags:** ${(pubPack.hashtags || []).join(' ')}\n` +
+        `- **Cue Seamless Loop:** ${pubPack.loopCue}`
+      : '';
+
     return {
       content: [{
         type: 'text',
         text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'}\n\n` +
           `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(fsb?.imageJson || {}, null, 2)}\n\`\`\`\n\n` +
           `### 🎥 KODE BLOK 2: Video JSON\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
-          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE)\n${perClipSections}${copyAllSection}`,
+          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE)\n${perClipSections}${copyAllSection}${publishingSection}`,
       }],
     };
   }

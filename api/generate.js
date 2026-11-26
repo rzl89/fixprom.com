@@ -12,6 +12,8 @@ import {
   KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
   KIDS_ANIMATION_STORY_SYSTEM_PROMPT,
   resolveStyleSpec,
+  getPilotViralDirective,
+  PILOT_VIRAL_CATEGORY_IDS,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
@@ -484,8 +486,11 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 }`;
       }
 
+      const pilotIdeasDirective = getPilotViralDirective(categoryId);
       const defaultSystemPromptIdeas = isKidsAnimation
-        ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}\n\n${archetypeSystemPrompt}`
+        ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}${pilotIdeasDirective}\n\n${archetypeSystemPrompt}`
+        : pilotIdeasDirective
+        ? `${pilotIdeasDirective}\n\n${archetypeSystemPrompt}`
         : archetypeSystemPrompt;
 
       const systemPrompt = adminSystemPromptOverride
@@ -836,19 +841,24 @@ ${archetypePanelsDirective}
 8. ${storyOutputLangInstruction}`;
 
       const isKidsAnimationStory = ideaCatId === 'kids-animation';
+      const isPilotViralCategory = PILOT_VIRAL_CATEGORY_IDS.has(ideaCatId);
       const kidsStoryDirective = isKidsAnimationStory ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n` : '';
+      const pilotStoryDirective = getPilotViralDirective(ideaCatId);
+      const pilotPublishingRule = isPilotViralCategory
+        ? `\n- Include a top-level "publishingPack" JSON object: { "viralTitle": "CTR-optimized Shorts/TikTok title", "hookOverlay3s": "short 3-second mobile overlay hook (max 8 words)", "caption": "engaging 1-2 sentence caption", "hashtags": ["#Tag1", "#Tag2", ...], "loopCue": "how the final scene loops seamlessly back into Scene 1" }.`
+        : '';
       const strictStyleDirective = `
 --- MANDATORY VISUAL STYLE LOCK (NON-NEGOTIABLE) ---
 Selected Visual Style: ${styleSpec.label} (${styleSpec.id})
 Required Render Keywords: ${styleSpec.promptKeywords}
 - EVERY scene's "imagePrompt", EVERY panel's "description" inside "imagePromptJson.panels", and "imagePromptJson.style" MUST explicitly embody "${styleSpec.promptKeywords}".
 - If the style is 3D/Pixar/Animation, NEVER output photorealistic live-action descriptions or 2D black-ink comic book outlines.
-- Strictly enforce EXACTLY 8 panels (2 columns x 4 rows) for Story/How-To/Kids playbooks — NEVER generate 12 panels or 2x6 grids.`;
+- Strictly enforce EXACTLY 8 panels (2 columns x 4 rows) for Story/How-To/Kids playbooks — NEVER generate 12 panels or 2x6 grids.${pilotPublishingRule}`;
 
       // Choose prompt based on category
       const activeBasePrompt = isAdOrAffiliate
         ? `${flowStoryboardAdPrompt}\n${strictStyleDirective}`
-        : `${aiPlaybookPrompt}${kidsStoryDirective}\n${strictStyleDirective}`;
+        : `${aiPlaybookPrompt}${kidsStoryDirective}${pilotStoryDirective}\n${strictStyleDirective}`;
 
       const adJsonSchema = `{
   "planSummary": [
@@ -1157,7 +1167,7 @@ Duration: ${totalSec} Seconds
 Dialogue language: ${languageInstruction}
 Output language: ${storyOutputLangInstruction}
 Target AI video model: ${isAdOrAffiliate ? resolvedTargetModel : aiPlaybookEngine}
-${vendorAlignmentBlock}${storyFoundationalDirective}
+${vendorAlignmentBlock}${storyFoundationalDirective}${!isAdOrAffiliate && isPilotViralCategory ? `${pilotStoryDirective}${pilotPublishingRule}` : ''}
 
 Respond ONLY with a valid JSON object matching this structure:
 ${targetJsonSchema}`
@@ -1200,6 +1210,9 @@ Ensure every panel in imagePromptJson and every timeline shot in videoPromptJson
       );
 
       const parsed = JSON.parse(content);
+      if (!isPilotViralCategory && parsed && typeof parsed === 'object') {
+        delete parsed.publishingPack;
+      }
       return res.status(200).json({ success: true, package: parsed, modelUsed, usage });
     }
 

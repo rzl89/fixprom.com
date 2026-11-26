@@ -37,6 +37,10 @@ import {
   KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
   KIDS_ANIMATION_STORY_SYSTEM_PROMPT,
   buildPerClipVideoPrompts,
+  resolveStyleSpec,
+  getPilotViralDirective,
+  buildPublishingPackFallback,
+  PILOT_VIRAL_CATEGORY_IDS,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
@@ -509,7 +513,8 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
 - Hook (0-3 detik) MUST START MID-ACTION or MID-CONFLICT with concrete real-world details. No rhetorical questions ("Pernahkah kamu...").
 - Return output strictly as a JSON object with a key "ideas" containing an array of ${safeCount} distinct concepts.`;
 
-    const systemPrompt = `${isKidsAnimation ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}\n\n` : ''}${baseIdeaPrompt}
+    const pilotIdeasDirective = getPilotViralDirective(category);
+    const systemPrompt = `${isKidsAnimation ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}\n\n` : ''}${pilotIdeasDirective ? `${pilotIdeasDirective.trim()}\n\n` : ''}${baseIdeaPrompt}
 
 Each concept item in "ideas" must follow this structure:
 {
@@ -681,10 +686,12 @@ Target Durasi: ${duration}`;
       });
     }
 
-    // Resolve visual style
+    // Resolve visual style (syncs full 3D CGI / Stylized Pixar / Stickman specs & negative prompts)
     const selectedStyle =
       VISUAL_STYLES.find((s) => s.id === visualStyleId || visualStyleId.includes(s.id)) ||
       VISUAL_STYLES[0];
+    const resolvedSpec = resolveStyleSpec(selectedStyle?.id || visualStyleId);
+    const mergedPromptKeywords = resolvedSpec.promptKeywords || selectedStyle.promptKeywords;
 
     // Style-specific negative prompt mapping
     const styleNegativesMap = {
@@ -717,7 +724,11 @@ Target Durasi: ${duration}`;
       'motion_explainer': 'no photorealistic human skin, no messy cluttered backgrounds, no film grain, no handheld camera shake',
       'dark_noir_mystery': 'no bright pastel colors, no cheerful cartoon look, no flat daylight studio lighting, no comedic doodles',
     };
-    const styleNegative = styleNegativesMap[visualStyleId] || styleNegativesMap[selectedStyle.id] || 'no blurry panels, no distorted geometry';
+    const styleNegative =
+      styleNegativesMap[visualStyleId] ||
+      styleNegativesMap[selectedStyle.id] ||
+      resolvedSpec.negativePrompt ||
+      'no blurry panels, no distorted geometry';
 
     const langNegative =
       voLang === 'ID'
@@ -792,8 +803,16 @@ Target Durasi: ${duration}`;
       : `[]`;
 
     const kidsDirective = categoryId === 'kids-animation' ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n` : '';
+    const isPilotCategory = PILOT_VIRAL_CATEGORY_IDS.has(categoryId || '');
+    const pilotDirective = getPilotViralDirective(categoryId || '');
+    const pilotPublishingSchema = isPilotCategory
+      ? `,\n  "publishing_pack": {\n    "viral_title": "string (CTR-optimized YouTube Shorts / TikTok title)",\n    "hook_overlay_3s": "string (max 8 words 3-second mobile overlay hook, NOT baked into panels)",\n    "caption": "string (1-2 engaging sentences)",\n    "hashtags": ["#Tag1", "#Tag2", "#Tag3"],\n    "loop_cue": "string (how final panel loops cleanly into panel 1)"\n  }`
+      : '';
+    const pilotRuleLine = isPilotCategory
+      ? `\n6. VIRAL PUBLISHING PACK (PILOT): Include top-level "publishing_pack" JSON alongside image_json/video_json (keep text OUT of panels; put mobile overlay text in "hook_overlay_3s").\n7. VISUAL STYLE LOCK: Every panel and timeline slot MUST strictly embody "${mergedPromptKeywords}" (Avoid: ${styleNegative}).`
+      : `\n6. VISUAL STYLE LOCK: Every panel and timeline slot MUST strictly embody "${mergedPromptKeywords}" (Avoid: ${styleNegative}).`;
 
-    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.${kidsDirective}
+    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.${kidsDirective}${pilotDirective}
 
 Your task is to convert the user's idea into two production-ready, synchronized prompts:
 1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9).
@@ -809,8 +828,8 @@ ${archetypeBeatStructure}
    - Voiceover language MUST be ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}.
    - TOTAL SPOKEN WORDS across both lines MUST BE 15 WORDS OR FEWER (strict limit).
    - Voiceover covers only about 50% runtime (5s of speech out of 10s). Music + SFX carry the rest.
-5. Timeline: Exactly 9 slots: "0.0s-1.1s", "1.1s-2.2s", "2.2s-3.3s", "3.3s-4.4s", "4.4s-5.5s", "5.5s-6.6s", "6.6s-7.7s", "7.7s-8.8s", "8.8s-10.0s".
-6. JSON Schema: You must return a single JSON object with this exact shape:
+5. Timeline: Exactly 9 slots: "0.0s-1.1s", "1.1s-2.2s", "2.2s-3.3s", "3.3s-4.4s", "4.4s-5.5s", "5.5s-6.6s", "6.6s-7.7s", "7.7s-8.8s", "8.8s-10.0s".${pilotRuleLine}
+${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON object with this exact shape:
 {
   "plan_summary": {
     "visual_style": "${selectedStyle.name}",
@@ -897,7 +916,7 @@ ${archetypeBeatStructure}
     "video_duration_check": "10.0 seconds exact",
     "voiceover_word_count": "N words (<= 15 words limit)",
     "aspect_ratio_match": "${validAspectRatio}"
-  }
+  }${pilotPublishingSchema}
 }`;
 
     const userPrompt = `Generate a complete FlowStoryboard-Pro 9-panel production package:
@@ -905,7 +924,7 @@ Project Type: ${isAd ? 'Product Advertisement / Commercial' : storyArchetype ===
 Content Archetype: ${storyArchetype}
 Title / Product: ${activeTitle}
 Idea / Premise: ${activePremise}
-Visual Style: ${selectedStyle.name} (${selectedStyle.promptKeywords})
+Visual Style: ${selectedStyle.name} (${mergedPromptKeywords})
 Aspect Ratio: ${validAspectRatio}
 Voiceover Language: ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}
 ${characters ? `Characters / Identities: ${characters}` : ''}
@@ -953,7 +972,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           shotType: p.shot_type || 'Medium Shot',
           cameraMovement: p.camera || timelineSlot.camera_move || 'Static',
           sceneDescription: p.description || '',
-          imagePrompt: `${selectedStyle.promptKeywords}, ${p.description || ''}`,
+          imagePrompt: `${mergedPromptKeywords}, ${p.description || ''}`,
           videoPrompt: timelineSlot.action || p.description || '',
           dialogue: '—',
           voiceover: idx === 1 ? videoJson.audio_design?.voiceover?.lines?.[0]?.line || '—' : idx === 6 ? videoJson.audio_design?.voiceover?.lines?.[1]?.line || '—' : '—',
@@ -989,6 +1008,24 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         if (creditErr) console.warn('[Fixprom] Credit deduction failed (storyboard):', creditErr.message);
       }
 
+      const rawPub = parsed.publishing_pack || parsed.publishingPack;
+      const fallbackPub = isPilotCategory
+        ? buildPublishingPackFallback(
+            { title: activeTitle, hook: activePremise, categoryId },
+            panels.map((p) => ({ beatTitle: p.shotType })),
+            voLang === 'EN' ? 'english' : 'indonesian'
+          )
+        : undefined;
+      const publishingPack = isPilotCategory
+        ? {
+            viralTitle: rawPub?.viral_title || rawPub?.viralTitle || fallbackPub?.viralTitle || activeTitle,
+            hookOverlay3s: rawPub?.hook_overlay_3s || rawPub?.hookOverlay3s || fallbackPub?.hookOverlay3s || '',
+            caption: rawPub?.caption || fallbackPub?.caption || '',
+            hashtags: Array.isArray(rawPub?.hashtags) && rawPub.hashtags.length ? rawPub.hashtags : (fallbackPub?.hashtags || []),
+            loopCue: rawPub?.loop_cue || rawPub?.loopCue || fallbackPub?.loopCue || '',
+          }
+        : undefined;
+
       return res.status(200).json({
         success: true,
         flowstoryboard: {
@@ -997,6 +1034,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           videoJson,
           clipPrompts: clipBundle.clipPrompts,
           copyAllVideoPrompts: clipBundle.copyAllVideoPrompts,
+          ...(publishingPack ? { publishingPack } : {}),
           selfValidation: parsed.self_validation || {},
         },
         storyboard: legacyStoryboard,

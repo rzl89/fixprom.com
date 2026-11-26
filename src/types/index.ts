@@ -511,6 +511,14 @@ export interface QCResult {
 // Project
 // ---------------------------------------------------------------------------
 
+export interface PublishingPack {
+  viralTitle: string;
+  hookOverlay3s: string;
+  caption: string;
+  hashtags: string[];
+  loopCue: string;
+}
+
 export interface Project {
   id: string;
   userId: string;
@@ -533,6 +541,7 @@ export interface Project {
   masterStoryboardVideoPrompt?: StoryboardVideoPromptJSON | string;
   storyboardPlanSummary?: string[];
   storyboardValidationReport?: StoryboardValidationReport;
+  publishingPack?: PublishingPack;
   status: 'draft' | 'in_progress' | 'completed';
   createdAt: string; // ISO-8601
   updatedAt: string; // ISO-8601

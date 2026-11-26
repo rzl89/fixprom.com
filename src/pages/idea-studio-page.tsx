@@ -650,6 +650,7 @@ ${idea.localizationNotes}`;
         masterStoryboardVideoPrompt: developed.videoPromptJson,
         storyboardPlanSummary: developed.planSummary,
         storyboardValidationReport: developed.validationReport,
+        publishingPack: developed.publishingPack,
       });
 
       // 4. Increment usage counter & deduct credits with audit metadata
@@ -769,6 +770,7 @@ ${idea.localizationNotes}`;
         masterStoryboardVideoPrompt: developed.videoPromptJson,
         storyboardPlanSummary: developed.planSummary,
         storyboardValidationReport: developed.validationReport,
+        publishingPack: developed.publishingPack,
       });
 
       incrementStoryboardCount();
