@@ -490,9 +490,9 @@ export default async function handler(req, res) {
     const category = rawCategory || categoryId || 'relatable-animation';
     const isKidsAnimation = category === 'kids-animation';
 
-    // Cap jumlah ide antara 1–10 (khusus kids-animation) atau 1–3 (kategori lainnya)
-    const maxCount = isKidsAnimation ? 10 : 3;
-    const defaultCount = isKidsAnimation ? 10 : 1;
+    // Cap jumlah ide antara 1–3 untuk semua kategori
+    const maxCount = 3;
+    const defaultCount = 1;
     const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || defaultCount, 1), maxCount);
 
     const openAiKey = customApiKey || process.env.OPENAI_API_KEY;

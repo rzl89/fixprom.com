@@ -258,8 +258,8 @@ export default async function handler(req, res) {
       }
 
       const isKidsAnimation = categoryId === 'kids-animation';
-      const maxIdeaCount = isKidsAnimation ? 10 : 3;
-      const defaultIdeaCount = isKidsAnimation ? 10 : 1;
+      const maxIdeaCount = 3;
+      const defaultIdeaCount = 1;
       const count = Math.min(Math.max(Number(rawCount) || defaultIdeaCount, 1), maxIdeaCount);
       const effectiveTopic = (additionalTheme || topic || '').trim();
       const isProductAd = storyboardType === 'ad';
