@@ -703,14 +703,20 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   saveSystemPrompt: async (prompt: string) => {
     get().updateSettings({ systemPromptOverride: prompt });
 
-    try {
-      await supabase.from('system_settings').upsert({
-        key: 'system_prompt_override',
-        value: { prompt },
-        updated_at: new Date().toISOString(),
-      });
-    } catch (e) {
-      console.warn('Failed to persist system_prompt_override to Supabase', e);
+    const { error } = await supabase
+      .from('system_settings')
+      .upsert(
+        {
+          key: 'system_prompt_override',
+          value: { prompt },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' }
+      );
+
+    if (error) {
+      console.warn('Failed to persist system_prompt_override to Supabase', error);
+      throw new Error(error.message || 'Gagal menyimpan system_prompt_override ke Supabase');
     }
 
     notifyAdminSync('system_prompt_override');
@@ -746,14 +752,20 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     };
     get().updateSettings({ promptEngineOverrides: normalized });
 
-    try {
-      await supabase.from('system_settings').upsert({
-        key: PROMPT_ENGINE_SETTINGS_KEY,
-        value: normalized,
-        updated_at: new Date().toISOString(),
-      });
-    } catch (e) {
-      console.warn('Failed to persist prompt_engine_overrides to Supabase', e);
+    const { error } = await supabase
+      .from('system_settings')
+      .upsert(
+        {
+          key: PROMPT_ENGINE_SETTINGS_KEY,
+          value: normalized,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' }
+      );
+
+    if (error) {
+      console.warn('Failed to persist prompt_engine_overrides to Supabase', error);
+      throw new Error(error.message || 'Gagal menyimpan prompt_engine_overrides ke Supabase');
     }
 
     notifyAdminSync(PROMPT_ENGINE_SETTINGS_KEY);

@@ -59,7 +59,9 @@ import {
   HelpCircle,
   ExternalLink,
   MessageCircle,
+  Sparkles,
 } from 'lucide-react';
+import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
 
 const PIN_SALT = 'temporaforge_salt_v1';
 const PIN_HASH_KEY = 'temporaforge_admin_pin_hash_v2';
@@ -99,7 +101,9 @@ export const AdminPanelPage: React.FC = () => {
     resetPaymentMethodsToDefault,
     fetchDuitkuConfig,
     saveDuitkuConfig,
+    fetchSystemPrompt,
     saveSystemPrompt,
+    fetchPromptEngineOverrides,
     savePricingConfig,
     fetchSupportConfig,
     saveSupportConfig,
@@ -127,7 +131,7 @@ export const AdminPanelPage: React.FC = () => {
   const [showPin, setShowPin] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'prompts' | 'payment' | 'support' | 'byok' | 'system'>('users');
 
   // ── Support & Help State ────────────────────────────────────────────────────
   const [supportSubTab, setSupportSubTab] = useState<'channels' | 'faqs' | 'inbox'>('channels');
@@ -343,11 +347,13 @@ export const AdminPanelPage: React.FC = () => {
     setLocalSettings(cleanSettings);
 
     // Persist system prompt to Supabase cloud sync & broadcast to all clients
+    let systemPromptError: string | null = null;
     if (typeof cleanSettings.systemPromptOverride === 'string') {
       try {
         await saveSystemPrompt(cleanSettings.systemPromptOverride);
       } catch (e) {
         console.warn('Failed cloud sync for system prompt', e);
+        systemPromptError = e instanceof Error ? e.message : 'Gagal menyimpan System Prompt ke cloud Supabase.';
       }
     }
 
@@ -363,13 +369,28 @@ export const AdminPanelPage: React.FC = () => {
       }
     }
 
+    if (systemPromptError) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Menyimpan System Prompt ke Cloud',
+        message: systemPromptError,
+      });
+      return;
+    }
+
     showToast({ type: 'success', title: 'Pengaturan Disimpan', message: 'Semua perubahan konfigurasi LLM, Harga & System Prompt telah disimpan ke cloud dan tersinkronisasi realtime.' });
   };
 
-  // Sync payment methods & Duitku config from Supabase on mount
+  // Sync payment methods, Duitku config & system prompts from Supabase on mount
   useEffect(() => {
     if (isAuthenticated) {
       void fetchPaymentMethods();
+      void fetchSystemPrompt().then((prompt) => {
+        if (typeof prompt === 'string') {
+          setLocalSettings((prev) => ({ ...prev, systemPromptOverride: prompt }));
+        }
+      });
+      void fetchPromptEngineOverrides();
       void fetchDuitkuConfig().then((cfg) => {
         if (cfg) setDuitkuForm(cfg);
       });
@@ -378,7 +399,7 @@ export const AdminPanelPage: React.FC = () => {
       });
       void fetchContactMessages();
     }
-  }, [isAuthenticated, fetchPaymentMethods, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
+  }, [isAuthenticated, fetchPaymentMethods, fetchSystemPrompt, fetchPromptEngineOverrides, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
 
   // Keep localSettings in sync with store
   const prevSettingsRef = useRef(settings);
@@ -1159,6 +1180,7 @@ export const AdminPanelPage: React.FC = () => {
     },
     { id: 'subscriptions' as const, label: 'Kelola Langganan', icon: <UserCheck className="w-3.5 h-3.5" /> },
     { id: 'llm' as const, label: 'AI & Model LLM', icon: <Bot className="w-3.5 h-3.5" /> },
+    { id: 'prompts' as const, label: 'Prompt Engine 31 Kategori', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'payment' as const, label: 'Pembayaran', icon: <CreditCard className="w-3.5 h-3.5" /> },
     {
       id: 'support' as const,
@@ -1759,6 +1781,9 @@ FORMAT:
             </BentoTile>
           </div>
         )}
+
+        {/* ══ TAB: Prompt Engine 31 Kategori & 4 Engine Utama ════════════════ */}
+        {activeTab === 'prompts' && <PromptEngineEditor />}
 
         {/* ══ TAB: Kelola Langganan ═══════════════════════════════════════ */}
         {activeTab === 'subscriptions' && (

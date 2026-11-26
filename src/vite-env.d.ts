@@ -115,4 +115,5 @@ declare module '@/lib/flowstoryboard/prompt-engine-registry.mjs' {
 
   export function clearPromptEngineCache(): void;
   export function fetchPromptEngineOverrides(supabaseClient: unknown): Promise<PromptEngineOverrides>;
+  export function fetchGlobalSystemPromptOverride(supabaseClient: unknown): Promise<string | null>;
 }

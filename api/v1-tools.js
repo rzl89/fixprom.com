@@ -44,6 +44,7 @@ import {
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
   fetchPromptEngineOverrides,
+  fetchGlobalSystemPromptOverride,
   getArchetypeForCategory,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
 
@@ -517,11 +518,15 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
 - Hook (0-3 detik) MUST START MID-ACTION or MID-CONFLICT with concrete real-world details. No rhetorical questions ("Pernahkah kamu...").
 - Return output strictly as a JSON object with a key "ideas" containing an array of ${safeCount} distinct concepts.`;
 
-    const promptOverrides = await fetchPromptEngineOverrides(supabase);
+    const [promptOverrides, globalAdminPrompt] = await Promise.all([
+      fetchPromptEngineOverrides(supabase),
+      fetchGlobalSystemPromptOverride(supabase),
+    ]);
     const ideaArchetype = getArchetypeForCategory(category);
     const ideaCatOv = promptOverrides?.categories?.[category] || {};
     const ideaEngOv = promptOverrides?.engines?.[ideaArchetype] || {};
     const ideaAdminBlock = [
+      globalAdminPrompt ? `ADMIN MASTER SYSTEM PROMPT OVERRIDE:\n${globalAdminPrompt}` : null,
       ideaEngOv.ideasPrompt ? `ADMIN ENGINE OVERRIDE (${ideaArchetype}):\n${ideaEngOv.ideasPrompt}` : null,
       ideaCatOv.creativeFramework ? `CREATIVE FRAMEWORK:\n${ideaCatOv.creativeFramework}` : null,
       ideaCatOv.hookStyle ? `HOOK STYLE:\n${ideaCatOv.hookStyle}` : null,
@@ -821,10 +826,16 @@ Target Durasi: ${duration}`;
       ]`
       : `[]`;
 
-    const storyOverrides = await fetchPromptEngineOverrides(supabase);
+    const [storyOverrides, globalAdminStoryPrompt] = await Promise.all([
+      fetchPromptEngineOverrides(supabase),
+      fetchGlobalSystemPromptOverride(supabase),
+    ]);
     const storyCatOv = storyOverrides?.categories?.[categoryId || ''] || {};
     const storyEngOv = storyOverrides?.engines?.[storyArchetype] || {};
     const storyAdminBlock = [
+      globalAdminStoryPrompt
+        ? `ADMIN MASTER SYSTEM PROMPT OVERRIDE:\n${globalAdminStoryPrompt}`
+        : null,
       storyEngOv.storyboardPrompt
         ? `ADMIN ENGINE STORYBOARD OVERRIDE (${storyArchetype}):\n${storyEngOv.storyboardPrompt}`
         : null,

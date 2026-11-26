@@ -204,11 +204,40 @@ export function resolveCategoryWithOverrides(categoryObj, overrides = {}) {
 
 let cachedOverrides = null;
 let cachedAtMs = 0;
+let cachedGlobalPrompt = null;
+let cachedGlobalPromptAtMs = 0;
 const OVERRIDE_CACHE_TTL_MS = 15_000;
 
 export function clearPromptEngineCache() {
   cachedOverrides = null;
   cachedAtMs = 0;
+  cachedGlobalPrompt = null;
+  cachedGlobalPromptAtMs = 0;
+}
+
+export async function fetchGlobalSystemPromptOverride(supabaseClient) {
+  const now = Date.now();
+  if (cachedGlobalPrompt !== null && now - cachedGlobalPromptAtMs < OVERRIDE_CACHE_TTL_MS) {
+    return cachedGlobalPrompt || null;
+  }
+  if (!supabaseClient) return null;
+  try {
+    const { data, error } = await supabaseClient
+      .from('system_settings')
+      .select('value')
+      .eq('key', 'system_prompt_override')
+      .maybeSingle();
+
+    if (!error && data?.value && typeof data.value.prompt === 'string') {
+      const trimmed = data.value.prompt.trim();
+      cachedGlobalPrompt = trimmed.length > 20 ? trimmed : '';
+      cachedGlobalPromptAtMs = now;
+      return cachedGlobalPrompt || null;
+    }
+  } catch {
+    // Fail open to default system prompt
+  }
+  return null;
 }
 
 export async function fetchPromptEngineOverrides(supabaseClient) {

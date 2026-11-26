@@ -201,6 +201,12 @@ export const PromptEngineEditor: React.FC = () => {
         title: 'System Prompt Disimpan & Disinkronkan',
         message: 'Perubahan aktif di Web App (/api/generate) dan MCP/API (/api/v1-tools & /api/mcp).',
       });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Menyimpan ke Cloud',
+        message: err instanceof Error ? err.message : 'Periksa koneksi Supabase atau izin tabel system_settings.',
+      });
     } finally {
       setIsSaving(false);
     }
@@ -215,6 +221,12 @@ export const PromptEngineEditor: React.FC = () => {
         type: 'info',
         title: 'Semua Prompt Direset',
         message: 'Seluruh 31 kategori dan 4 engine utama kembali ke default bawaan.',
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Mereset di Cloud',
+        message: err instanceof Error ? err.message : 'Periksa koneksi Supabase.',
       });
     } finally {
       setIsSaving(false);
