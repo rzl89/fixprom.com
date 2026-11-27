@@ -7,3 +7,4 @@ export * from './modal';
 export * from './tabs';
 export * from './toast';
 export * from './turnstile-widget';
+export * from './percentage-infographic';

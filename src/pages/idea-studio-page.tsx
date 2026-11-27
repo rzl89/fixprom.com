@@ -19,6 +19,9 @@ import {
   Textarea,
   Select,
   Modal,
+  GenerationProgressInfographic,
+  ScoreInfographicCard,
+  computeIdeaScoreMetrics,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useProjectStore } from '@/stores/project-store';
@@ -224,8 +227,14 @@ export const IdeaStudioPage: React.FC = () => {
   });
   const [manualDialogOverrideForCat, setManualDialogOverrideForCat] = useState<string | null>(null);
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
+  const [ideaCount, setIdeaCount] = useState<number>(3);
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
   const [ideaEnhancedBadge, setIdeaEnhancedBadge] = useState(false);
+  const [enhancedMetrics, setEnhancedMetrics] = useState<{
+    viralScore: number;
+    rationale: string;
+  } | null>(null);
+  const [generationPhase, setGenerationPhase] = useState<'ideas' | 'enhance' | 'storyboard' | null>(null);
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
   const targetModel =
     targetModelOverride ?? currentProject?.targetModel ?? savedStudioPrefs?.defaultModelId ?? 'universal-neutral';
@@ -512,9 +521,9 @@ ${idea.localizationNotes}`;
     }
 
     const inputWords = additionalTheme.trim().split(/\s+/).filter(Boolean).length;
-    const baseCost = 1;
-    const creditCalculation = calculateActionCredits('generate_ideas', inputWords);
-    const ideaCreditsCost = creditCalculation.isExtended ? baseCost + creditCalculation.extraCredits : baseCost;
+    // Murni 1 ide = 1 kredit (1–5 kredit sesuai dropdown jumlah ide)
+    const clampedIdeaCount = Math.min(Math.max(ideaCount, 1), 5);
+    const ideaCreditsCost = clampedIdeaCount;
 
     // Check Credits
     if (!hasSufficientCredits(ideaCreditsCost)) {
@@ -531,6 +540,7 @@ ${idea.localizationNotes}`;
     }
 
     setIsGenerating(true);
+    setGenerationPhase('ideas');
     try {
       const generated = await generateContentIdeas({
         projectId: currentProject?.id,
@@ -544,7 +554,7 @@ ${idea.localizationNotes}`;
         trendApproach: 'trend_first',
         additionalTheme: additionalTheme.trim(),
         targetAudience: 'Audiens umum & kreator konten digital',
-        ideaCount: 1,
+        ideaCount: clampedIdeaCount,
         storyboardType,
         ideaMode: activeIdeaMode,
         productBrandName: productBrandName.trim(),
@@ -556,10 +566,9 @@ ${idea.localizationNotes}`;
 
       setIdeas(generated);
 
-      // Deduct credits atomically with token/wordCount metadata for admin logging
+      // Deduct credits atomically (1 ide = 1 kredit)
       await deductCredits(ideaCreditsCost, 'generate_ideas', {
         wordCount: inputWords,
-        isExtended: creditCalculation.isExtended,
       });
 
       showToast({
@@ -579,6 +588,7 @@ ${idea.localizationNotes}`;
       });
     } finally {
       setIsGenerating(false);
+      setGenerationPhase(null);
     }
   };
 
@@ -602,6 +612,7 @@ ${idea.localizationNotes}`;
     }
 
     setDevelopingIdeaId(idea.id);
+    setGenerationPhase('storyboard');
     try {
       // 1. Ensure project exists or create one
       let proj = currentProject;
@@ -688,6 +699,7 @@ ${idea.localizationNotes}`;
       });
     } finally {
       setDevelopingIdeaId(null);
+      setGenerationPhase(null);
     }
   };
 
@@ -720,6 +732,7 @@ ${idea.localizationNotes}`;
     }
 
     setIsGenerating(true);
+    setGenerationPhase('storyboard');
     try {
       const manualIdea = buildManualIdea({
         userPromptText,
@@ -808,6 +821,7 @@ ${idea.localizationNotes}`;
       });
     } finally {
       setIsGenerating(false);
+      setGenerationPhase(null);
     }
   };
 
@@ -1086,51 +1100,22 @@ ${idea.localizationNotes}`;
 
       {/* 3. Studio Production Parameters Form */}
       <section id="idea-generator-form" className="space-y-4">
-        <h3 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-          <Wand2 className="w-4 h-4 text-amber-400" />
-          <span>2. Konfigurasi Parameter Produksi Konten</span>
-        </h3>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h3 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
+            <Wand2 className="w-4 h-4 text-amber-400" />
+            <span>2. Konfigurasi Parameter Produksi Konten</span>
+          </h3>
+          {!(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
+            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-semibold self-start sm:self-auto ${archetypeLabels.colorClass}`}>
+              <span>{archetypeLabels.badge}</span>
+              <span className="opacity-65 font-normal">• {language === 'en' ? 'Auto by category' : 'Otomatis sesuai kategori'}</span>
+            </div>
+          )}
+        </div>
 
         <BentoTile className="p-6 space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* 1. Metode Pembuatan Ide — locked to manual_input */}
-            <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 flex items-center gap-2.5 text-xs text-zinc-400">
-              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>
-                Mode Buat Sendiri aktif: Langsung menyusun{' '}
-                {isAdOrAffiliateCategory ? '9-panel commercial storyboard grid' : '8-panel infographic storyboard'}.
-              </span>
-            </div>
-
-            {/* 2. Tipe Storyboard — hidden for non-commercial archetypes; archetype badge shown instead */}
-            {(activeArchetype === 'commercial' || isAdOrAffiliateCategory) ? (
-              <Select
-                label="Tipe Storyboard"
-                value={storyboardType}
-                onChange={(e) => setCommercialStoryboardType(e.target.value as 'clip' | 'ad')}
-                options={[
-                  { value: 'clip', label: '🎬 Movie, Drama, or Animated Clip' },
-                  { value: 'ad', label: '🏷️ Product Ad / Commercial' },
-                ]}
-              />
-            ) : (
-              <div className="space-y-1">
-                <label className="block text-xs font-medium text-zinc-400 uppercase tracking-wider">
-                  {language === 'en' ? 'Content Format (Auto)' : 'Format Konten (Otomatis)'}
-                </label>
-                <div className={`flex items-start gap-3 p-3 rounded-xl border ${archetypeLabels.colorClass}`}>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-xs font-bold tracking-wide">{archetypeLabels.badge}</span>
-                    <p className="text-[11px] opacity-80 mt-0.5 leading-snug">{archetypeLabels.description}</p>
-                  </div>
-                  <span className="text-[10px] opacity-60 shrink-0 mt-0.5">
-                    {language === 'en' ? 'Locked by category' : 'Dikunci oleh kategori'}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* 3. Gaya Visual dengan Preview Thumbnail & Galeri Contoh */}
+            {/* 1. Gaya Visual dengan Preview Thumbnail & Galeri Contoh */}
             <div className="space-y-1.5">
               <Select
                 label="Gaya Visual"
@@ -1251,15 +1236,20 @@ ${idea.localizationNotes}`;
             />
           </div>
 
-          {/* Baris ke-3: Grid 2 Kolom Seimbang [Jumlah Ide yang Dihasilkan] & [Target Model AI] */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* ideaCount removed — always manual_input, 1 storyboard at a time */}
-            <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 flex items-center gap-2.5 text-xs text-zinc-400">
-              <Info className="w-4 h-4 text-amber-400/80 shrink-0" />
-              <span>
-                1 storyboard per sesi — tulis ide Anda lalu klik <strong className="text-zinc-200">Kembangkan Ide</strong> untuk dioptimalkan AI.
-              </span>
-            </div>
+          {/* Baris ke-2: Jumlah Ide AI (1–5) & Target Model AI (+ Tipe Storyboard khusus Komersial) */}
+          <div className={`grid grid-cols-1 ${(activeArchetype === 'commercial' || isAdOrAffiliateCategory) ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}>
+            <Select
+              label="Jumlah Ide AI (1–5 Ide • 1 Ide = 1 Kredit)"
+              value={String(ideaCount)}
+              onChange={(e) => setIdeaCount(Math.min(Math.max(Number(e.target.value), 1), 5))}
+              options={[
+                { value: '1', label: '1 Ide AI (1 Kredit)' },
+                { value: '2', label: '2 Ide AI (2 Kredit)' },
+                { value: '3', label: '3 Ide AI (3 Kredit)' },
+                { value: '4', label: '4 Ide AI (4 Kredit)' },
+                { value: '5', label: '5 Ide AI (5 Kredit)' },
+              ]}
+            />
 
             <Select
               label="Target Model AI (Format Prompt Video)"
@@ -1270,6 +1260,18 @@ ${idea.localizationNotes}`;
                 label: m.modelId === 'universal-neutral' ? `${m.displayName} • Default` : m.displayName,
               }))}
             />
+
+            {(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
+              <Select
+                label="Tipe Storyboard"
+                value={storyboardType}
+                onChange={(e) => setCommercialStoryboardType(e.target.value as 'clip' | 'ad')}
+                options={[
+                  { value: 'clip', label: '🎬 Movie, Drama, or Animated Clip' },
+                  { value: 'ad', label: '🏷️ Product Ad / Commercial' },
+                ]}
+              />
+            )}
           </div>
 
           <div className="flex items-center gap-2 text-[11px] text-zinc-500 pt-0.5">
@@ -1292,23 +1294,34 @@ ${idea.localizationNotes}`;
           )}
 
 
-          {/* Kolom Pilihan Pembuatan Ide (Generate AI vs Tulis Mandiri) */}
-          {/* Kolom Ide Mandiri + tombol Kembangkan Ide */}
+          {/* Kolom Ide / Topik (Opsional untuk Generate Ide AI, Wajib untuk Susun Storyboard Mandiri) */}
           <div className="pt-2 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <label className="text-xs font-semibold text-zinc-200 tracking-wide">
-                {t('Tulis Ide / Cerita Anda Secara Mandiri (Wajib)', 'Write Your Own Idea / Concept Independently (Required)')}
+                {t('Tulis Ide / Topik Anda (Opsional untuk Generate Ide AI)', 'Write Your Idea / Topic (Optional for AI Idea Gen)')}
               </label>
 
-              {/* ✨ Kembangkan Ide — shown only when user has typed something */}
+              {/* ✨ Kembangkan Ide Ini (1 Kredit) — shown when user has typed something */}
               {additionalTheme.trim().length > 0 && (
                 <button
                   type="button"
                   disabled={isEnhancingIdea || isGenerating}
                   onClick={async () => {
+                    const enhanceCost = 1;
+                    if (!hasSufficientCredits(enhanceCost)) {
+                      showToast({
+                        type: 'warning',
+                        title: t('Kredit Tidak Cukup', 'Insufficient Credits'),
+                        message: 'Mengembangkan ide membutuhkan 1 Kredit AI.',
+                      });
+                      navigate('/pricing');
+                      return;
+                    }
                     setIsEnhancingIdea(true);
+                    setGenerationPhase('enhance');
                     setIdeaEnhancedBadge(false);
                     try {
+                      const rawWords = additionalTheme.trim().split(/\s+/).filter(Boolean).length;
                       const result = await enhanceUserIdea({
                         rawIdea: additionalTheme.trim(),
                         categoryId: selectedCategoryId,
@@ -1320,12 +1333,16 @@ ${idea.localizationNotes}`;
                       if (result.enhancedText && result.enhancedText !== additionalTheme.trim()) {
                         setAdditionalTheme(result.enhancedText);
                         setIdeaEnhancedBadge(true);
-                        setTimeout(() => setIdeaEnhancedBadge(false), 5000);
+                        setEnhancedMetrics({
+                          viralScore: result.viralScore || 85,
+                          rationale: result.rationale || '',
+                        });
+                        await deductCredits(enhanceCost, 'enhance_idea', { wordCount: rawWords });
                         showToast({
                           type: 'success',
-                          title: '✨ Ide Dioptimalkan!',
+                          title: '✨ Ide Dioptimalkan! (-1 Kredit AI)',
                           message: result.viralScore
-                            ? `Viral Score: ${result.viralScore}/100 — ${result.rationale || 'Ide Anda telah ditingkatkan untuk potensi viral lebih tinggi.'}`
+                            ? `Viral Score: ${result.viralScore}% — ${result.rationale || 'Ide Anda telah ditingkatkan untuk potensi viral lebih tinggi.'}`
                             : 'Ide Anda telah diperkuat untuk potensi viral lebih tinggi.',
                         });
                       }
@@ -1333,6 +1350,7 @@ ${idea.localizationNotes}`;
                       showToast({ type: 'error', title: 'Gagal mengembangkan ide', message: 'Coba lagi sebentar.' });
                     } finally {
                       setIsEnhancingIdea(false);
+                      setGenerationPhase(null);
                     }
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/40 text-violet-300 hover:text-violet-100 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97]"
@@ -1340,7 +1358,7 @@ ${idea.localizationNotes}`;
                   {isEnhancingIdea ? (
                     <>⏳ Menganalisis...</>
                   ) : (
-                    <><Sparkles className="w-3.5 h-3.5" /> Kembangkan Ide Ini</>
+                    <><Sparkles className="w-3.5 h-3.5" /> Kembangkan Ide Ini (1 Kredit)</>
                   )}
                 </button>
               )}
@@ -1357,25 +1375,40 @@ ${idea.localizationNotes}`;
                 )}
                 helperText={
                   isAdOrAffiliateCategory
-                    ? 'Mode Iklan Mandiri: tuliskan produk, masalah konsumen, demo fitur, dan CTA Anda. Sistem langsung menyusun storyboard iklan 9 panel.'
-                    : `Mode Storyboard Mandiri (${activeCategory.name}): tuliskan alur cerita atau konsep nyata versi Anda sendiri. Sistem menyusun storyboard cinematic tanpa konsep iklan.`
+                    ? 'Ketik topik/produk Anda lalu klik "Generate Ide AI" untuk variasi sudut iklan, atau klik "Langsung Susun Storyboard".'
+                    : `Kosongkan agar AI meriset ${ideaCount} ide viral untuk kategori "${activeCategory.name}", atau ketik ide mandiri Anda sendiri.`
                 }
                 value={additionalTheme}
                 onChange={(e) => {
                   setAdditionalTheme(e.target.value);
                   if (ideaEnhancedBadge) setIdeaEnhancedBadge(false);
+                  if (enhancedMetrics) setEnhancedMetrics(null);
                 }}
               />
               {/* ✓ badge setelah ide dikembangkan */}
               {ideaEnhancedBadge && (
                 <div className="absolute top-2 right-2 inline-flex items-center gap-1 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-[10px] font-semibold px-2 py-0.5 rounded-full pointer-events-none">
-                  <Check className="w-3 h-3" /> Ide dioptimalkan untuk viral
+                  <Check className="w-3 h-3" /> Ide dioptimalkan ({enhancedMetrics?.viralScore ?? 85}%)
                 </div>
               )}
             </div>
+
+            {enhancedMetrics && (
+              <ScoreInfographicCard
+                compact
+                title="Infografis Optimasi Ide Mandiri"
+                overallPercent={enhancedMetrics.viralScore}
+                metrics={[
+                  { label: 'Potensi Viral', value: enhancedMetrics.viralScore, color: 'emerald' },
+                  { label: 'Kekuatan Hook', value: Math.min(97, enhancedMetrics.viralScore + 2), color: 'amber' },
+                  { label: 'Retensi Penonton', value: Math.max(75, enhancedMetrics.viralScore - 2), color: 'violet' },
+                  { label: 'Kesesuaian Platform', value: Math.min(96, enhancedMetrics.viralScore + 1), color: 'cyan' },
+                ]}
+              />
+            )}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-white/5">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pt-4 border-t border-white/5">
             <div className="space-y-1.5 text-xs">
               <div className="text-zinc-400">
                 Engine:{' '}
@@ -1393,43 +1426,57 @@ ${idea.localizationNotes}`;
               <div className="inline-flex items-center gap-2 text-[11px] text-amber-300 font-mono bg-amber-500/10 px-3 py-1 rounded-lg border border-amber-500/20">
                 <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
                 <span>
-                  Biaya aksi: <strong>3 Kredit AI</strong> • Saldo Anda: <strong>{subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)} Kredit</strong>
+                  Generate Ide: <strong>{ideaCount} Kredit</strong> • Susun Storyboard: <strong>3 Kredit</strong> • Saldo: <strong>{subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)} Kredit</strong>
                 </span>
               </div>
             </div>
 
-            <Button
-              variant="primary"
-              size="lg"
-              loading={isGenerating}
-              icon={<ArrowRight className="w-5 h-5 text-black" />}
-              onClick={handleDevelopManualIdea}
-              className="w-full sm:w-auto font-bold shadow-lg shadow-amber-500/20"
-            >
-              Langsung Susun Storyboard (3 Kredit)
-            </Button>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+              <Button
+                variant="secondary"
+                size="lg"
+                loading={isGenerating && generationPhase === 'ideas'}
+                disabled={isGenerating || isEnhancingIdea}
+                icon={<Sparkles className="w-4 h-4 text-amber-400" />}
+                onClick={() => void handleGenerateIdeas('ai_generate')}
+                className="w-full sm:w-auto font-bold border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200"
+              >
+                {t(
+                  `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
+                  `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
+                )}
+              </Button>
+
+              <Button
+                variant="primary"
+                size="lg"
+                loading={isGenerating && generationPhase === 'storyboard'}
+                disabled={isGenerating || isEnhancingIdea}
+                icon={<ArrowRight className="w-5 h-5 text-black" />}
+                onClick={handleDevelopManualIdea}
+                className="w-full sm:w-auto font-bold shadow-lg shadow-amber-500/20"
+              >
+                Langsung Susun Storyboard (3 Kredit)
+              </Button>
+            </div>
           </div>
         </BentoTile>
       </section>
 
-      {/* Informative loading state while storyboard is being built */}
-      {isGenerating && (
-        <BentoTile className="p-8 border-amber-500/30 bg-[#111115] text-center space-y-3 animate-pulse">
-          <div className="w-10 h-10 mx-auto rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center">
-            <Sparkles className="w-5 h-5 text-amber-400 animate-spin" />
-          </div>
-          <div className="space-y-1">
-            <h4 className="text-sm font-bold text-zinc-100">
-              {t('Fixprom AI Sedang Merancang Storyboard Anda', 'Fixprom AI is Crafting Your Storyboard')}
-            </h4>
-            <p className="text-xs text-zinc-400 max-w-md mx-auto">
-              {t(
-                'Menyusun alur cerita, karakter, dan prompt visual per panel. Mohon tunggu sebentar.',
-                'Building story arc, characters, and per-panel visual prompts. Please wait a moment.'
-              )}
-            </p>
-          </div>
-        </BentoTile>
+      {/* Live Percentage Progress Infographic during AI generation / enhancement */}
+      {(isGenerating || isEnhancingIdea || Boolean(developingIdeaId)) && (
+        <GenerationProgressInfographic
+          isActive={isGenerating || isEnhancingIdea || Boolean(developingIdeaId)}
+          mode={generationPhase || (isEnhancingIdea ? 'enhance' : 'ideas')}
+          itemCount={ideaCount}
+          subtitle={
+            generationPhase === 'ideas'
+              ? `Menerapkan creative angle unik untuk ${ideaCount} ide sesuai parameter kategori, gaya visual, dan platform pilihan Anda.`
+              : generationPhase === 'enhance'
+              ? 'Menganalisis hook, premis, alur emosional, dan skor probabilitas viral dari ide Anda.'
+              : 'Menyusun Character Bible, World Bible, panel storyboard, dan prompt video siap pakai.'
+          }
+        />
       )}
 
       {/* 4. Generated Ideas Results Section */}
@@ -1513,6 +1560,13 @@ ${idea.localizationNotes}`;
                   </span>
                   <p className="text-zinc-200 italic font-mono">{idea.hook}</p>
                 </div>
+
+                {/* Infografis Persentase Skor & Potensi Viral Ide */}
+                <ScoreInfographicCard
+                  compact
+                  title="Infografis Skor & Potensi Viral Ide"
+                  {...computeIdeaScoreMetrics(idea)}
+                />
 
                 {/* Synopsis & Premise */}
                 <div className="space-y-2 text-xs">

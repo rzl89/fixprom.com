@@ -11,6 +11,9 @@ import {
   Input,
   Select,
   Modal,
+  GenerationProgressInfographic,
+  ScoreInfographicCard,
+  computePromptScoreMetrics,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { MODEL_CAPABILITIES, getModelCapability } from '@/lib/model-catalog';
@@ -859,6 +862,20 @@ export const PromptDeskPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* Live Percentage Progress Infographic when regenerating storyboard or scene */}
+      {(isRegeneratingStoryboard || isRegeneratingScene) && (
+        <GenerationProgressInfographic
+          isActive={isRegeneratingStoryboard || isRegeneratingScene}
+          mode="regenerate"
+          title={
+            isRegeneratingStoryboard
+              ? 'Fixprom AI Sedang Menyusun Ulang Storyboard & Master Prompt'
+              : 'Fixprom AI Sedang Memperbarui Prompt Adegan'
+          }
+          subtitle="Menjaga konsistensi karakter, angle kamera, durasi, dan aturan prompt."
+        />
+      )}
 
       {/* Model Selector & Capability Inspector Bar */}
       <BentoTile className="p-4 bg-[#14141c] border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1780,6 +1797,17 @@ export const PromptDeskPage: React.FC = () => {
               </div>
             </BentoTile>
           )}
+
+          {/* Infografis Persentase Skor Kualitas & Kesiapan Prompt */}
+          <ScoreInfographicCard
+            title="Infografis Skor Kualitas & Kesiapan Prompt"
+            {...computePromptScoreMetrics(
+              validationReport,
+              scenes.length,
+              Boolean(masterImageJson && Object.keys(masterImageJson).length > 0),
+              Boolean(masterVideoJson && Object.keys(masterVideoJson).length > 0)
+            )}
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Self-Validation Report Card */}

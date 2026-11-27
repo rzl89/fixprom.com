@@ -229,6 +229,12 @@ export interface ContentIdea {
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;
+  viralMetrics?: {
+    viralScore: number;
+    hookScore: number;
+    retentionScore: number;
+    visualFitScore: number;
+  };
   productReferenceImages?: string[];
   createdAt: string; // ISO-8601
 }
@@ -246,6 +252,12 @@ export interface DevelopStoryOptions {
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;
+  viralMetrics?: {
+    viralScore: number;
+    hookScore: number;
+    retentionScore: number;
+    visualFitScore: number;
+  };
   includeVoiceoverInVideo?: boolean;
 }
 
@@ -269,6 +281,12 @@ export interface IdeaGenerationConfig {
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;
+  viralMetrics?: {
+    viralScore: number;
+    hookScore: number;
+    retentionScore: number;
+    visualFitScore: number;
+  };
   productReferenceImages?: string[];
 }
 
@@ -539,6 +557,12 @@ export interface Project {
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;
+  viralMetrics?: {
+    viralScore: number;
+    hookScore: number;
+    retentionScore: number;
+    visualFitScore: number;
+  };
   productReferenceImages?: string[];
   masterStoryboardImagePrompt?: StoryboardImagePromptJSON | string;
   masterStoryboardVideoPrompt?: StoryboardVideoPromptJSON | string;
