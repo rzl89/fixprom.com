@@ -634,6 +634,7 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         visualGuidance: storyVisualGuidance,
         globalGuidance: storyGlobalGuidance,
         customDirective: storyCustomDirective,
+        includeVoiceoverInVideo: requestedIncludeVoiceover,
       } = payload || {};
 
       // Also pull from idea object & 31-category default registry as fallback
@@ -714,6 +715,21 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         (idea?.subcategoryId && (idea.subcategoryId.startsWith('affiliate-') || idea.subcategoryId.startsWith('product-'))) ||
         (!ideaCatId && (payload?.storyboardType === 'ad' || payload?.isProductAd));
       const storyArchetype = isAdOrAffiliate ? 'commercial' : (resolvedCategoryArchetype || 'storytelling');
+
+      const SILENT_BY_DEFAULT_CATEGORIES = new Set([
+        'stickman',
+        'pov-experience',
+        'time-travel',
+        'satisfying-restoration',
+        'scenic-aesthetic',
+        'ai-transformation',
+        'miniature-giant',
+      ]);
+      const includeVoiceover =
+        typeof requestedIncludeVoiceover === 'boolean'
+          ? requestedIncludeVoiceover
+          : dialogLanguage !== 'none' && !SILENT_BY_DEFAULT_CATEGORIES.has(ideaCatId);
+      const silentVideoNegClause = includeVoiceover ? '' : ', no voiceover, no spoken narration, no talking, no speech';
 
       // Target Platform & Aspect Ratio Synchronization
       const platformRaw = (payload?.platform || idea?.platform || '').toLowerCase();
@@ -861,7 +877,7 @@ STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
 ${archetypePanelsDirective}
 4. REAL-WORLD LOGICAL CONTINUITY & METADATA PER PANEL:
    - Every panel transition must make logical and physical sense according to the category (${idea?.categoryId || 'storytelling'}) and real-world reality (consistent time progression, realistic human expressions, accurate cause-and-effect, and natural props).
-   - Every panel must define in JSON: Panel title, camera angle, action, reaction, time hint, key object/focal element, emotion, and one short voice-over sentence in ${languageInstruction} (5-12 words).
+   - Every panel must define in JSON: Panel title, camera angle, action, reaction, time hint, key object/focal element, emotion, and ${includeVoiceover ? `one short natural voice-over sentence in ${languageInstruction} (4-10 words)` : `empty voiceover ("") because voiceover is disabled`}.
    - STRICT ZERO TEXT OVERLAY ON IMAGE: DO NOT render panel titles, camera angles, shot types, or technical metadata as text labels on the image!
    - 100% pure photographic or cinematic visual frames without speech bubbles, subtitles, or text banners.
 5. CHARACTER & OBJECT CONSISTENCY:
@@ -869,7 +885,10 @@ ${archetypePanelsDirective}
    - If only one character is detected, still use the "characters" array with a single entry.
    - Maintain 100% consistency throughout every panel and video shot (same face, hair, clothing, accessories, body proportions, colors, identity).
 6. VOICE-OVER SCRIPT:
-   - Exactly 8 narration lines (one per panel), 5 to 12 words each. ${storyArchetype === 'thought_experiment' ? 'Educational, factual, thought-provoking — Kurzgesagt narrator tone.' : 'Friendly, educational, natural, easy to understand.'} ALL voiceover / narration lines MUST be in ${languageInstruction}. STRICTLY FORBIDDEN to use English if languageInstruction is not English.
+   ${includeVoiceover
+     ? `- Exactly 8 natural spoken lines (one per panel), 4 to 10 words each, strictly aligned with the selected story idea & plot. ${storyArchetype === 'thought_experiment' ? 'Educational, factual, thought-provoking — Kurzgesagt narrator tone.' : 'Natural, story-faithful, easy to understand.'} ALL voiceover / narration lines MUST be in ${languageInstruction}. STRICTLY FORBIDDEN to use English if languageInstruction is not English.
+   - CRITICAL: NEVER include panel numbers ("Panel 1", "Panel 1-2"), timestamps ("detik 0-2", "0.0s-1.2s"), or beat labels ("Hook:", "Klimaks:") inside voiceoverLine, dialogue, or audio_design.voiceover.lines!`
+     : `- VOICEOVER DISABLED: Set "voiceoverLine": "", "dialogue": "", "audio_design.voiceover.lines": [], and keep "timeline[].audio" strictly SFX & music only (NO "VO:" spoken lines).`}
    - Multi-shot sequence based exactly on the 8 storyboard panels representing ${totalSec} seconds.
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field.
    - MUST strictly end with this exact sentence:
@@ -1205,7 +1224,7 @@ Required Render Keywords: ${styleSpec.promptKeywords}
       }
     },
     "consistency_lock": "repeat the EXACT anchor_description",
-    "negative_prompt": "subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}",
+    "negative_prompt": "subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}${silentVideoNegClause}",
     "closing_directive": "Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence."
   },
   "validationReport": {

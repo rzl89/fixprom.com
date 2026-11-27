@@ -23,6 +23,8 @@ import {
   generateStoryboardVideoJson,
   generateStoryboardNaturalPrompt,
   validateStoryboardPackage,
+  shouldIncludeVoiceoverInVideo,
+  applyVoiceoverModeToVideoJson,
 } from '@/lib/prompt-compiler';
 import type {
   ContentIdea,
@@ -627,6 +629,37 @@ export const PromptDeskPage: React.FC = () => {
   const isPlaybookFormat = panelCount === 8 || !!(masterImageJson as any)?.header;
   const videoDuration: number = (masterVideoJson as any)?.duration_seconds ?? 10;
   const targetModelName: string = (masterVideoJson as any)?.model_target || (isPlaybookFormat ? 'Omni Flesh' : 'Google Flow (Omni Flash)');
+  const includeVoiceoverInVideo = currentProject ? shouldIncludeVoiceoverInVideo(currentProject) : false;
+
+  const handleToggleVoiceoverInVideo = (nextIncludeVo: boolean) => {
+    if (!currentProject) return;
+    const updatedProject = {
+      ...currentProject,
+      includeVoiceoverInVideo: nextIncludeVo,
+    };
+    const nextVideoJson = applyVoiceoverModeToVideoJson(
+      masterVideoJson,
+      updatedProject,
+      nextIncludeVo
+    );
+    const nextImageJson = generateStoryboardImageJson(updatedProject);
+    useProjectStore.getState().updateCurrentProject({
+      includeVoiceoverInVideo: nextIncludeVo,
+      masterStoryboardVideoPrompt: nextVideoJson,
+      masterStoryboardImagePrompt:
+        typeof currentProject.masterStoryboardImagePrompt === 'object' &&
+        currentProject.masterStoryboardImagePrompt
+          ? currentProject.masterStoryboardImagePrompt
+          : nextImageJson,
+    });
+    showToast({
+      type: 'info',
+      title: nextIncludeVo ? 'Voiceover Disertakan di Prompt Video' : 'Voiceover Dikosongkan dari Prompt Video',
+      message: nextIncludeVo
+        ? 'CODE BLOCK 2 kini menyertakan baris voiceover bersih sesuai alur cerita.'
+        : 'CODE BLOCK 2 kini murni visual & SFX tanpa teks/instruksi voiceover.',
+    });
+  };
 
   const planSummary = currentProject?.storyboardPlanSummary || [
     `Style: ${masterImageJson.style || 'Cinematic'} | Aspect Ratio: ${masterImageJson.aspect_ratio || '16:9'}`,
@@ -1210,6 +1243,42 @@ export const PromptDeskPage: React.FC = () => {
                 >
                   Unduh JSON
                 </Button>
+              </div>
+            </div>
+
+            {/* Voiceover in Video Prompt Toggle */}
+            <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <span className="text-xs font-semibold text-zinc-200 block">
+                  Mode Voiceover pada Prompt Image-to-Video (CODE BLOCK 2)
+                </span>
+                <p className="text-[11px] text-zinc-400">
+                  Pilih apakah baris narasi voiceover disertakan ke prompt generator video atau dikosongkan (khusus visual &amp; SFX).
+                </p>
+              </div>
+              <div className="inline-flex rounded-lg bg-[#0c0c10] p-1 border border-white/10 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleToggleVoiceoverInVideo(true)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    includeVoiceoverInVideo
+                      ? 'bg-emerald-500 text-black font-semibold'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  🎙️ Sertakan Voiceover
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleVoiceoverInVideo(false)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    !includeVoiceoverInVideo
+                      ? 'bg-amber-500 text-black font-semibold'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  🔇 Kosongkan Voiceover
+                </button>
               </div>
             </div>
 

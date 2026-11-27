@@ -17,6 +17,9 @@ import {
   generateStoryboardImageJson,
   generateStoryboardVideoJson,
   validateStoryboardPackage,
+  shouldIncludeVoiceoverInVideo,
+  sanitizeVoiceoverLine,
+  applyVoiceoverModeToVideoJson,
 } from '@/lib/prompt-compiler';
 import { getCategoryById } from '@/context-engine';
 import { getVisualStyleById, getStyleNegativePrompt } from '@/lib/visual-styles-catalog';
@@ -339,6 +342,11 @@ export async function developStoryFromIdea(
   const isKidsAnimationCategory = idea.categoryId === 'kids-animation';
   const defaultSceneCount = isAdOrAffiliate ? 9 : 8;
   const effectiveCount = targetSceneCount && targetSceneCount >= 4 ? targetSceneCount : defaultSceneCount;
+  const includeVoiceoverInVideo = shouldIncludeVoiceoverInVideo({
+    categoryId: idea.categoryId,
+    contextProfile: { dialogLanguage: dialogLanguage as any } as any,
+    includeVoiceoverInVideo: options?.includeVoiceoverInVideo,
+  });
 
   // 1. Try calling the secure backend proxy
   try {
@@ -381,6 +389,7 @@ export async function developStoryFromIdea(
             getCategoryById(idea?.categoryId || '')?.visualGuidance,
           customDirective:
             getCategoryById(idea?.categoryId || '')?.customDirective,
+          includeVoiceoverInVideo,
         },
       }),
     });
@@ -451,8 +460,8 @@ export async function developStoryFromIdea(
           },
           characterActions: s.characterActions || `${character.name} mengamati situasi di sekelilingnya.`,
           props: Array.isArray(s.props) ? s.props : ['Perangkat digital'],
-          dialogue: s.dialogue,
-          narration: s.narration,
+          dialogue: includeVoiceoverInVideo ? sanitizeVoiceoverLine(s.dialogue, 10) || s.dialogue : undefined,
+          narration: includeVoiceoverInVideo ? sanitizeVoiceoverLine(s.narration, 12) || s.narration : undefined,
           camera: {
             shot: s.camera?.shot || 'Medium Close-Up',
             angle: s.camera?.angle || 'Eye-level',
@@ -480,7 +489,9 @@ export async function developStoryFromIdea(
           timeHint: s.timeHint || s.time_hint,
           keyObject: s.keyObject || s.key_object,
           emotion: s.emotion,
-          voiceoverLine: s.voiceoverLine || s.voiceover,
+          voiceoverLine: includeVoiceoverInVideo
+            ? sanitizeVoiceoverLine(s.voiceoverLine || s.voiceover, 10)
+            : '',
         }));
 
         // Mock project representation to compute or validate FlowStoryboard package
@@ -489,13 +500,14 @@ export async function developStoryFromIdea(
           userId: 'owner',
           name: idea.title,
           categoryId: idea.categoryId,
+          includeVoiceoverInVideo,
           contextProfile: {
             id: 'profile',
             name: 'Indonesia Natural',
             targetMarket: 'Indonesia',
             environment: 'urban',
             visualStyle: idea.visualStyle,
-            dialogLanguage: 'indonesian',
+            dialogLanguage: dialogLanguage as any,
             captionLanguage: 'id',
             promptLanguage: 'en',
             localization: {
@@ -521,10 +533,16 @@ export async function developStoryFromIdea(
             ? pkg.imagePromptJson
             : generateStoryboardImageJson(mockProject);
 
-        const videoPromptJson: StoryboardVideoPromptJSON =
+        const rawVideoPromptJson: StoryboardVideoPromptJSON =
           pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline)
             ? pkg.videoPromptJson
-            : generateStoryboardVideoJson(mockProject, imagePromptJson);
+            : generateStoryboardVideoJson(mockProject, imagePromptJson, { includeVoiceover: includeVoiceoverInVideo });
+
+        const videoPromptJson: StoryboardVideoPromptJSON = applyVoiceoverModeToVideoJson(
+          rawVideoPromptJson,
+          mockProject,
+          includeVoiceoverInVideo
+        );
 
         const validationReport: StoryboardValidationReport =
           pkg.validationReport || validateStoryboardPackage(imagePromptJson, videoPromptJson);
@@ -751,25 +769,30 @@ export async function developStoryFromIdea(
   const ideaLocation = idea.suggestedLocation ||
     (isKidsOrAnimal ? 'Lush colorful sunny meadow with gentle wildflowers' : 'Contemporary setting matching the story premise');
 
-  const fallbackDialogues = idea.storyBeats && idea.storyBeats.length > 0
-    ? idea.storyBeats.map((b: string) => b.slice(0, 80))
-    : [
-        'Ada sesuatu yang menarik di sini.',
-        'Ini bukan seperti yang aku bayangkan.',
-        'Kita harus mencoba cara lain.',
-        'Momen ini tidak akan aku lupakan.',
-        'Semua menjadi lebih jelas sekarang.',
-        'Inilah yang sebenarnya terjadi.',
-        'Kita berhasil melewati ini bersama.',
-        'Cerita ini baru saja dimulai.',
-        'Terima kasih sudah ada di sini.',
-      ];
+  const fallbackDialogues = includeVoiceoverInVideo
+    ? (idea.storyBeats && idea.storyBeats.length > 0
+        ? idea.storyBeats.map((b: string) => sanitizeVoiceoverLine(b, 10)).filter(Boolean)
+        : [
+            'Ada sesuatu yang menarik di sini.',
+            'Ini bukan seperti yang aku bayangkan.',
+            'Kita harus mencoba cara lain.',
+            'Momen ini tidak akan aku lupakan.',
+            'Semua menjadi lebih jelas sekarang.',
+            'Inilah yang sebenarnya terjadi.',
+            'Kita berhasil melewati ini bersama.',
+            'Cerita ini baru saja dimulai.',
+            'Terima kasih sudah ada di sini.',
+          ])
+    : [];
 
   const scenes: Scene[] = [];
 
   for (let s = 1; s <= effectiveCount; s++) {
     const beat = beats[(s - 1) % beats.length];
     const beatSummary = beat.purpose || `Adegan ke-${s} dari cerita "${idea.title}"`;
+    const cleanVo = includeVoiceoverInVideo && fallbackDialogues.length > 0
+      ? fallbackDialogues[(s - 1) % fallbackDialogues.length]
+      : undefined;
 
     scenes.push({
       id: `scene_${Date.now()}_${s}`,
@@ -786,8 +809,9 @@ export async function developStoryFromIdea(
       },
       characterActions: `${charNames} ${beatSummary.toLowerCase().includes('climax') ? 'reaches the peak emotional moment' : 'acts according to the story beat'}.`,
       props: idea.suggestedLocation ? [idea.suggestedLocation.slice(0, 50)] : ['Properti cerita'],
-      dialogue: fallbackDialogues[(s - 1) % fallbackDialogues.length],
-      narration: s === 2 ? (idea.premise ? idea.premise.slice(0, 80) : undefined) : undefined,
+      dialogue: cleanVo,
+      voiceoverLine: cleanVo,
+      narration: includeVoiceoverInVideo && s === 2 ? (idea.premise ? sanitizeVoiceoverLine(idea.premise, 12) : undefined) : undefined,
       camera: {
         shot: s === 1 ? 'Medium Close-Up' : s === 7 ? 'Hero Close-Up' : 'Tracking Shot',
         angle: isKidsOrAnimal ? 'Low-angle adorable character perspective' : 'Eye-level cinematic angle',
@@ -809,13 +833,14 @@ export async function developStoryFromIdea(
     name: idea.title,
     categoryId: idea.categoryId,
     platform: options?.platform || idea.platform,
+    includeVoiceoverInVideo,
     contextProfile: {
       id: 'profile',
       name: 'Indonesia Natural',
       targetMarket: 'Indonesia',
       environment: 'urban',
       visualStyle: idea.visualStyle,
-      dialogLanguage: 'indonesian',
+      dialogLanguage: dialogLanguage as any,
       captionLanguage: 'id',
       promptLanguage: 'en',
       localization: {

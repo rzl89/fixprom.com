@@ -14,6 +14,60 @@ import { getVisualStyleById, getStyleNegativePrompt } from './visual-styles-cata
 import { getCategoryNegativePrompt } from '@/lib/flowstoryboard/category-defaults.mjs';
 
 /**
+ * Categories that rely on visual motion, SFX, or minimal on-screen gag instead of continuous voiceover.
+ * Voiceover in Image-to-Video prompts is disabled by default unless the user explicitly enables it.
+ */
+export const SILENT_BY_DEFAULT_CATEGORIES = new Set<string>([
+  'stickman',
+  'pov-experience',
+  'time-travel',
+  'satisfying-restoration',
+  'scenic-aesthetic',
+  'ai-transformation',
+  'miniature-giant',
+]);
+
+/**
+ * Determines whether voiceover should be injected into Image-to-Video prompts.
+ */
+export function shouldIncludeVoiceoverInVideo(
+  project: Pick<Project, 'categoryId' | 'contextProfile' | 'includeVoiceoverInVideo'>
+): boolean {
+  if (typeof project.includeVoiceoverInVideo === 'boolean') {
+    return project.includeVoiceoverInVideo;
+  }
+  if (project.contextProfile?.dialogLanguage === 'none') {
+    return false;
+  }
+  if (SILENT_BY_DEFAULT_CATEGORIES.has(project.categoryId || '')) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Strips structural beat prefixes ("Panel 1-2, detik 0-2 — Hook:", "Klimaks:", etc.)
+ * and trims cleanly on whole-word boundaries (4-10 natural words) so video generators
+ * never read timestamps or panel numbers aloud or cut words mid-syllable.
+ */
+export function sanitizeVoiceoverLine(rawText?: string, maxWords: number = 10): string {
+  if (!rawText) return '';
+  let cleaned = String(rawText)
+    .replace(/^\s*\[[^\]]*\]\s*/g, '')
+    .replace(/^\s*(?:panel|scene|beat)\s*\d+(?:\s*[-–—]\s*\d+)?\s*(?:,?\s*(?:detik|sec|second|seconds|s)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)?\s*[:\-–—]*\s*/i, '')
+    .replace(/^\s*(?:detik|sec|seconds?)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*[:\-–—]*\s*/i, '')
+    .replace(/^\s*(?:hook|setup|eskalasi|escalation|komplikasi|complication|klimaks|climax|penyelesaian|resolusi|resolution|payoff|ending|twist|intro|outro)\s*[:\-–—]\s*/i, '')
+    .replace(/^["'“”]+|["'“”]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return '';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return cleaned;
+  return words.slice(0, maxWords).join(' ').replace(/[,;:\-–—]+$/, '');
+}
+
+/**
  * ============================================================================
  * PROMPT COMPILER & EXPORT ENGINE
  * ============================================================================
@@ -513,6 +567,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     Boolean(project.categoryId?.startsWith('howto-')) ||
     project.categoryId === 'satisfying-restoration';
   const active8Beats = isHowToCategory ? DEFAULT_8_PLAYBOOK_BEATS : DEFAULT_8_STORY_BEATS;
+  const includeVo = shouldIncludeVoiceoverInVideo(project);
   const panels: StoryboardPanelItem[] = [];
 
   for (let i = 1; i <= 8; i++) {
@@ -525,7 +580,8 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     const actionDesc = sceneSource?.action || sceneSource?.characterActions || defaultBeat.action;
     const emotion = sceneSource?.emotion || defaultBeat.emotion;
     const keyObj = sceneSource?.keyObject || (sceneSource?.props?.[0] || 'Story Object');
-    const vo = sceneSource?.voiceoverLine || sceneSource?.dialogue || (isHowToCategory ? 'Learn the smart method.' : (sceneSource?.summary || 'Follow the story moment.'));
+    const rawVo = sceneSource?.voiceoverLine || sceneSource?.dialogue || (isHowToCategory ? 'Learn the smart method.' : (sceneSource?.summary || ''));
+    const vo = includeVo ? sanitizeVoiceoverLine(rawVo, 10) : '';
 
     panels.push({
       panel: i,
@@ -639,7 +695,8 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
 
 export function generateStoryboardVideoJson(
   project: Project,
-  imageJson?: StoryboardImagePromptJSON
+  imageJson?: StoryboardImagePromptJSON,
+  options?: { includeVoiceover?: boolean }
 ): StoryboardVideoPromptJSON {
   const imgData = imageJson || generateStoryboardImageJson(project);
   const charAnchor = imgData.global_consistency.anchor_description;
@@ -647,12 +704,17 @@ export function generateStoryboardVideoJson(
   const aspectRatio = imgData.aspect_ratio;
   const isPlaybook = imgData.grid_layout?.total_panels === 8;
   const categoryNegative = getCategoryNegativePrompt(project.categoryId);
+  const includeVo =
+    typeof options?.includeVoiceover === 'boolean'
+      ? options.includeVoiceover
+      : shouldIncludeVoiceoverInVideo(project);
+  const silentNegClause = includeVo ? '' : ', no voiceover, no spoken narration, no talking, no speech';
 
   const is15s = project.selectedIdea?.estimatedDuration === '15s';
   const durationSec = isPlaybook ? (is15s ? 15 : 10) : 10;
   const targetEngine = isPlaybook ? (is15s ? 'Seedance' : 'Omni Flesh') : 'universal-neutral';
 
-  const hookWords = imgData.on_screen_text.placements[0]?.text || 'Witness the moment';
+  const hookWords = imgData.on_screen_text.placements[0]?.text || '';
   const endcardWords = imgData.on_screen_text.placements[2]?.text || `${project.name} — Official Clip`;
 
   if (isPlaybook) {
@@ -666,8 +728,15 @@ export function generateStoryboardVideoJson(
 
     for (let i = 0; i < 8; i++) {
       const panel = imgData.panels[i] || imgData.panels[0];
+      const sceneSource = project.scenes?.[i];
       const isLast = i === 7;
-      const voSentence = panel?.voiceover || `Step ${i + 1} action executed with precision.`;
+      const rawVo =
+        panel?.voiceover ||
+        sceneSource?.voiceoverLine ||
+        sceneSource?.dialogue ||
+        sceneSource?.summary ||
+        '';
+      const voSentence = includeVo ? sanitizeVoiceoverLine(rawVo, 10) : '';
 
       timeline.push({
         frame_ref: `panel ${i + 1}`,
@@ -676,13 +745,18 @@ export function generateStoryboardVideoJson(
         camera_move: panel?.camera || 'Steady cinematic track',
         motion_intensity: i === 3 || i === 7 ? 'high' : 'medium',
         transition_to_next: isLast ? 'smooth final hold' : 'natural motion cut',
-        audio: `SFX: Tactile Foley & ambient room sound | VO: "${voSentence}"`,
+        audio:
+          includeVo && voSentence
+            ? `SFX: Tactile Foley & ambient room sound | VO: "${voSentence}"`
+            : 'SFX: Tactile Foley, kinetic impact & ambient environment sound (no spoken voiceover)',
       });
 
-      voLines.push({
-        time: timeSlots8[i],
-        line: voSentence,
-      });
+      if (includeVo && voSentence) {
+        voLines.push({
+          time: timeSlots8[i],
+          line: voSentence,
+        });
+      }
     }
 
     return {
@@ -693,25 +767,30 @@ export function generateStoryboardVideoJson(
       duration_seconds: durationSec,
       ingredients_references: ['REF_CHARACTER_01'],
       on_screen_text: {
-        rule: 'Minimal typography: header only, no distracting text',
-        placements: [
-          { appears_at: '0.0s-1.2s', text: hookWords, animation: 'clean bold reveal' },
-        ],
+        rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
+        placements: [],
       },
       timeline,
       audio_design: {
-        music_mood: 'Upbeat, curious, satisfying instructional rhythm',
-        sfx_layers: 'Crisp Foley: clicks, cutting, pouring, tactile mechanism sounds',
-        voiceover: {
-          coverage_rule: 'Exactly 8 narration lines (one per panel), 5 to 12 words each. Friendly, educational, natural.',
-          voice_match_rule: 'voice matches the canonical character identity throughout',
-          lines: voLines,
-          total_word_limit: '50-80 words total across the whole video',
-        },
+        music_mood: 'Upbeat, expressive background score matching story pacing',
+        sfx_layers: 'Crisp Foley: footsteps, kinetic impacts, environment ambience',
+        voiceover: includeVo
+          ? {
+              coverage_rule: 'Short natural narration lines (4 to 10 words per panel), strictly aligned with story plot without panel/timestamp labels.',
+              voice_match_rule: 'voice matches the canonical character identity throughout',
+              lines: voLines,
+              total_word_limit: '40-80 words total across the whole video',
+            }
+          : {
+              coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
+              voice_match_rule: 'none',
+              lines: [],
+              total_word_limit: '0 words',
+            },
       },
       consistency_lock: charAnchor,
       negative_prompt:
-        `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs, discontinuous objects${categoryNegative ? `, ${categoryNegative}` : ''}`,
+        `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs, discontinuous objects${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
     };
   }
 
@@ -759,8 +838,12 @@ export function generateStoryboardVideoJson(
     });
   }
 
-  const voLine1 = (project.scenes?.[1]?.dialogue || 'A mystery awaits in every shadow.').split(/\s+/).slice(0, 7).join(' ');
-  const voLine2 = (project.scenes?.[6]?.dialogue || 'Nothing will ever be the same.').split(/\s+/).slice(0, 7).join(' ');
+  const voLine1 = includeVo
+    ? sanitizeVoiceoverLine(project.scenes?.[1]?.voiceoverLine || project.scenes?.[1]?.dialogue || 'A mystery awaits in every shadow.', 7)
+    : '';
+  const voLine2 = includeVo
+    ? sanitizeVoiceoverLine(project.scenes?.[6]?.voiceoverLine || project.scenes?.[6]?.dialogue || 'Nothing will ever be the same.', 7)
+    : '';
 
   return {
     task: 'image-to-video, single continuous 10-second video built from the 9-panel storyboard grid, panels become sequential scenes',
@@ -772,7 +855,7 @@ export function generateStoryboardVideoJson(
     on_screen_text: {
       rule: "same minimal placements as the image JSON; each text animates in only during its panel's time slot with a soft fade/slide, then disappears",
       placements: [
-        { appears_at: '0.0s-1.1s', text: hookWords, animation: 'soft fade-in, hold, fade-out' },
+        ...(hookWords ? [{ appears_at: '0.0s-1.1s', text: hookWords, animation: 'soft fade-in, hold, fade-out' }] : []),
         { appears_at: '8.8s-10.0s', text: endcardWords, animation: 'clean end-card reveal' },
       ],
     },
@@ -780,20 +863,126 @@ export function generateStoryboardVideoJson(
     audio_design: {
       music_mood: 'Cinematic tension building to an impactful, memorable climax',
       sfx_layers: 'Subtle atmospheric ambience, footsteps on concrete, gentle wind and riser swells',
-      voiceover: {
-        coverage_rule: 'LIGHT background narration — voiceover covers only ~50% of the runtime (about 5 seconds of speech out of 10). Music + SFX carry the remaining half. Never wall-to-wall talking.',
-        voice_match_rule: 'voice MUST match the on-screen character from ingredients: male character → male voice | female character → female voice | child → child voice | no character on screen → brand-appropriate voice',
-        lines: [
-          { time: '1.1s-3.3s', line: voLine1 },
-          { time: '6.6s-8.8s', line: voLine2 },
-        ],
-        total_word_limit: 'maximum 15 spoken words across the whole video',
-      },
-      dialogue_for_cinematic: project.scenes?.[0]?.dialogue ? `Dialogue excerpts in ${project.scenes[0].dialogue}` : undefined,
+      voiceover: includeVo
+        ? {
+            coverage_rule: 'LIGHT background narration — voiceover covers only ~50% of the runtime (about 5 seconds of speech out of 10). Music + SFX carry the remaining half. Never wall-to-wall talking.',
+            voice_match_rule: 'voice MUST match the on-screen character from ingredients: male character → male voice | female character → female voice | child → child voice | no character on screen → brand-appropriate voice',
+            lines: [
+              ...(voLine1 ? [{ time: '1.1s-3.3s', line: voLine1 }] : []),
+              ...(voLine2 ? [{ time: '6.6s-8.8s', line: voLine2 }] : []),
+            ],
+            total_word_limit: 'maximum 15 spoken words across the whole video',
+          }
+        : {
+            coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
+            voice_match_rule: 'none',
+            lines: [],
+            total_word_limit: '0 words',
+          },
+      dialogue_for_cinematic: includeVo && project.scenes?.[0]?.dialogue ? `Dialogue excerpts in ${sanitizeVoiceoverLine(project.scenes[0].dialogue, 10)}` : undefined,
     },
     consistency_lock: charAnchor,
     negative_prompt:
-      `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration${categoryNegative ? `, ${categoryNegative}` : ''}`,
+      `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
+  };
+}
+
+/**
+ * Applies an explicit "include vs empty voiceover" toggle to an existing StoryboardVideoPromptJSON
+ * without discarding AI-generated camera moves, visual actions, or SFX descriptions.
+ */
+export function applyVoiceoverModeToVideoJson(
+  videoJson: StoryboardVideoPromptJSON,
+  project: Project,
+  includeVoiceover: boolean
+): StoryboardVideoPromptJSON {
+  const isPlaybook = (videoJson.timeline?.length || 0) === 8;
+  const silentTokens = ['no voiceover', 'no spoken narration', 'no talking', 'no speech'];
+
+  const baseNegative = String(videoJson.negative_prompt || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s && !silentTokens.includes(s.toLowerCase()));
+
+  if (!includeVoiceover) {
+    const cleanedTimeline = (videoJson.timeline || []).map((t) => ({
+      ...t,
+      audio:
+        String(t.audio || '')
+          .replace(/\|\s*VO\s*:.*$/i, '')
+          .replace(/VO\s*:\s*["']?[^|]*["']?/i, '')
+          .trim() || 'SFX: Tactile Foley & ambient environment sound (no spoken voiceover)',
+    }));
+    return {
+      ...videoJson,
+      on_screen_text: isPlaybook
+        ? {
+            rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
+            placements: [],
+          }
+        : videoJson.on_screen_text,
+      timeline: cleanedTimeline,
+      audio_design: {
+        ...videoJson.audio_design,
+        voiceover: {
+          coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
+          voice_match_rule: 'none',
+          lines: [],
+          total_word_limit: '0 words',
+        },
+        dialogue_for_cinematic: undefined,
+      },
+      negative_prompt: [...baseNegative, ...silentTokens].join(', '),
+    };
+  }
+
+  // Re-enable VO using sanitized scene dialogue/voiceoverLine/summary
+  const rebuiltLines: Array<{ time: string; line: string }> = [];
+  const updatedTimeline = (videoJson.timeline || []).map((t, idx) => {
+    const scene = project.scenes?.[idx];
+    const existingLine = videoJson.audio_design?.voiceover?.lines?.[idx]?.line;
+    const rawLine =
+      existingLine ||
+      scene?.voiceoverLine ||
+      scene?.dialogue ||
+      scene?.narration ||
+      scene?.summary ||
+      '';
+    const cleanLine = sanitizeVoiceoverLine(rawLine, isPlaybook ? 10 : 7);
+    if (cleanLine) {
+      rebuiltLines.push({ time: t.time, line: cleanLine });
+    }
+    const cleanSfx = String(t.audio || 'SFX: Tactile Foley & ambient sound')
+      .replace(/\|\s*VO\s*:.*$/i, '')
+      .replace(/\(no spoken voiceover\)/i, '')
+      .trim();
+    return {
+      ...t,
+      audio: cleanLine ? `${cleanSfx} | VO: "${cleanLine}"` : cleanSfx,
+    };
+  });
+
+  return {
+    ...videoJson,
+    on_screen_text: isPlaybook
+      ? {
+          rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
+          placements: [],
+        }
+      : videoJson.on_screen_text,
+    timeline: updatedTimeline,
+    audio_design: {
+      ...videoJson.audio_design,
+      voiceover: {
+        coverage_rule: isPlaybook
+          ? 'Short natural narration lines (4 to 10 words per panel), strictly aligned with story plot.'
+          : 'LIGHT background narration (~50% runtime coverage)',
+        voice_match_rule: 'voice matches the canonical character identity throughout',
+        lines: isPlaybook ? rebuiltLines : rebuiltLines.slice(0, 2),
+        total_word_limit: isPlaybook ? '40-80 words total across the whole video' : 'maximum 15 spoken words',
+      },
+    },
+    negative_prompt: baseNegative.join(', '),
   };
 }
 

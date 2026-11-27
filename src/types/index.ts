@@ -246,6 +246,7 @@ export interface DevelopStoryOptions {
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;
+  includeVoiceoverInVideo?: boolean;
 }
 
 export interface IdeaGenerationConfig {
@@ -544,6 +545,7 @@ export interface Project {
   storyboardPlanSummary?: string[];
   storyboardValidationReport?: StoryboardValidationReport;
   publishingPack?: PublishingPack;
+  includeVoiceoverInVideo?: boolean;
   status: 'draft' | 'in_progress' | 'completed';
   createdAt: string; // ISO-8601
   updatedAt: string; // ISO-8601

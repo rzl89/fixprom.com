@@ -8,6 +8,9 @@ import {
   generateStoryboardImageJson,
   generateStoryboardVideoJson,
   getProjectAnchorDescription,
+  sanitizeVoiceoverLine,
+  shouldIncludeVoiceoverInVideo,
+  applyVoiceoverModeToVideoJson,
 } from '../lib/prompt-compiler';
 import { developStoryFromIdea } from '../lib/ai-generator';
 import { CONTENT_CATEGORIES, DEFAULT_CONTEXT_PROFILE } from '../context-engine';
@@ -306,5 +309,48 @@ describe('Prompt Compiler & Exporter', () => {
     expect(kidsImg.negative_prompt).not.toContain('adult human man');
     expect(kidsImg.negative_prompt).not.toContain('human bystander');
     expect(kidsImg.negative_prompt).not.toContain('overshirt');
+  });
+
+  it('defaults stickman to empty voiceover without Witness the moment overlay, strips panel/detik prefixes, and supports live VO toggle', () => {
+    const cleaned = sanitizeVoiceoverLine(
+      'Panel 1–2, detik 0–2 — Hook: Di ruang penyimpanan, pekerja berdasi melompat menahan kardus yang hampir jatuh menimpa rekannya.',
+      10
+    );
+    expect(cleaned).not.toMatch(/panel|detik|hook/i);
+    expect(cleaned.split(/\s+/).length).toBeLessThanOrEqual(10);
+    expect(cleaned).toBe('Di ruang penyimpanan, pekerja berdasi melompat menahan kardus yang hampir');
+
+    const stickmanProject: Project = {
+      ...sampleProject,
+      categoryId: 'stickman',
+      scenes: Array(8)
+        .fill(null)
+        .map((_, idx) => ({
+          ...sampleScene,
+          sceneNumber: idx + 1,
+          beatTitle: `Beat ${idx + 1}`,
+          dialogue: `Panel ${idx + 1}, detik ${idx}-${idx + 1}: Pekerja berdasi menahan kardus di gudang.`,
+        })),
+    };
+
+    expect(shouldIncludeVoiceoverInVideo(stickmanProject)).toBe(false);
+
+    const imgSilent = generateStoryboardImageJson(stickmanProject);
+    const vidSilent = generateStoryboardVideoJson(stickmanProject, imgSilent);
+    expect(vidSilent.on_screen_text.placements).toEqual([]);
+    expect(JSON.stringify(vidSilent.on_screen_text)).not.toContain('Witness the moment');
+    expect(vidSilent.audio_design.voiceover.lines).toEqual([]);
+    expect(vidSilent.negative_prompt).toContain('no voiceover');
+    vidSilent.timeline.forEach((t) => {
+      expect(t.audio).not.toContain('VO:');
+    });
+
+    const vidVoEnabled = applyVoiceoverModeToVideoJson(vidSilent, stickmanProject, true);
+    expect(vidVoEnabled.audio_design.voiceover.lines.length).toBe(8);
+    expect(vidVoEnabled.audio_design.voiceover.lines[0].line).toBe(
+      'Pekerja berdasi menahan kardus di gudang.'
+    );
+    expect(vidVoEnabled.audio_design.voiceover.lines[0].line).not.toMatch(/panel|detik/i);
+    expect(vidVoEnabled.negative_prompt).not.toContain('no voiceover');
   });
 });

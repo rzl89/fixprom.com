@@ -26,6 +26,7 @@ import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscript
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { generateContentIdeas, developStoryFromIdea } from '@/lib/ai-generator';
+import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
 import type {
   ContentIdea,
   Platform,
@@ -212,7 +213,15 @@ export const IdeaStudioPage: React.FC = () => {
       : null
   );
   const [contextPreset] = useState<ContextProfilePreset>('indonesia_natural');
-  const [dialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => savedStudioPrefs?.defaultDialogLanguage || 'indonesian');
+  const [dialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => {
+    const initialCat =
+      (routeState.categoryId && isCategoryAccessible(routeState.categoryId) && routeState.categoryId) ||
+      (currentProject?.categoryId && isCategoryAccessible(currentProject.categoryId) && currentProject.categoryId) ||
+      'time-travel';
+    if (SILENT_BY_DEFAULT_CATEGORIES.has(initialCat)) return 'none';
+    return savedStudioPrefs?.defaultDialogLanguage || 'indonesian';
+  });
+  const [manualDialogOverrideForCat, setManualDialogOverrideForCat] = useState<string | null>(null);
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
   const [ideaCount, setIdeaCount] = useState<number>(1);
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
@@ -304,6 +313,7 @@ export const IdeaStudioPage: React.FC = () => {
 
   const handleDialogLanguageChange = (l: DialogLanguage) => {
     setDialogLanguage(l);
+    setManualDialogOverrideForCat(selectedCategoryId);
     try {
       const raw = localStorage.getItem('fixprom_user_studio_prefs');
       const current = raw ? JSON.parse(raw) : {};
@@ -620,6 +630,7 @@ ${idea.localizationNotes}`;
           creativeFramework: idea.creativeFramework || activeCategory.creativeFramework,
           hookStyle: idea.hookStyle || activeCategory.hookStyle,
           globalGuidance: idea.globalGuidance || activeCategory.globalGuidance,
+          includeVoiceoverInVideo: dialogLanguage !== 'none',
         }
       );
 
@@ -629,6 +640,7 @@ ${idea.localizationNotes}`;
         categoryId: idea.categoryId,
         targetModel: activeModel,
         platform,
+        includeVoiceoverInVideo: dialogLanguage !== 'none',
         selectedIdea: {
           ...idea,
           platform,
@@ -749,6 +761,7 @@ ${idea.localizationNotes}`;
           creativeFramework: activeCategory.creativeFramework,
           hookStyle: activeCategory.hookStyle,
           globalGuidance: activeCategory.globalGuidance,
+          includeVoiceoverInVideo: dialogLanguage !== 'none',
         }
       );
 
@@ -757,6 +770,7 @@ ${idea.localizationNotes}`;
         categoryId: activeCategory.id,
         targetModel: activeModel,
         platform,
+        includeVoiceoverInVideo: dialogLanguage !== 'none',
         selectedIdea: manualIdea,
         creativeFramework: activeCategory.creativeFramework,
         hookStyle: activeCategory.hookStyle,
@@ -969,6 +983,14 @@ ${idea.localizationNotes}`;
                   }
                   setSelectedCategoryId(cat.id);
                   setSelectedSubcatId(cat.subcategories[0]?.id || '');
+                  if (manualDialogOverrideForCat !== cat.id) {
+                    if (SILENT_BY_DEFAULT_CATEGORIES.has(cat.id)) {
+                      setDialogLanguage('none');
+                    } else {
+                      const prefLang = savedStudioPrefs?.defaultDialogLanguage;
+                      setDialogLanguage(prefLang && prefLang !== 'none' ? prefLang : 'indonesian');
+                    }
+                  }
                   if (ideaCount > 3) {
                     setIdeaCount(1);
                   }
@@ -1226,7 +1248,7 @@ ${idea.localizationNotes}`;
                 { value: 'javanese', label: 'Bahasa Jawa' },
                 { value: 'sundanese', label: 'Bahasa Sunda' },
                 { value: 'mixed', label: 'Campuran / Code-switching' },
-                { value: 'none', label: 'Tanpa Dialog (Ambient SFX / Musik)' },
+                { value: 'none', label: 'Tanpa Voiceover / Dialog (Visual & SFX Saja)' },
               ]}
             />
           </div>
