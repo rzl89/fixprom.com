@@ -221,7 +221,7 @@ const TOOLS = [
   // 3. Tool Susun Negative Prompts
   {
     name: 'flowstoryboard_build_negative_prompts',
-    description: 'Menyusun negative_prompt final untuk Image JSON dan Video JSON: base string + negatif gaya (Q1: 01-10) + negatif bahasa voiceover (Q3: ID/EN, hanya video). Set user_dialogue_supplied=true jika klip sinematik memakai dialog dari pengguna.',
+    description: 'Menyusun negative_prompt final untuk Image JSON dan Video JSON: base string + negatif gaya (Q1: 01-10) + negatif kategori (opsional dari 31 kategori) + negatif bahasa voiceover (ID/EN/NONE). Set include_voiceover=false atau voiceover_language="NONE" untuk mode visual & SFX tanpa suara narasi.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -233,7 +233,16 @@ const TOOLS = [
         voiceover_language: {
           type: 'string',
           enum: LANGS,
-          description: 'Bahasa voiceover (ID atau EN)',
+          description: 'Bahasa voiceover (ID, EN, atau NONE untuk tanpa voiceover)',
+        },
+        category_id: {
+          type: 'string',
+          description: 'ID kategori konten (opsional, dari 31 kategori Fixprom) untuk menambahkan negative prompt spesifik kategori',
+        },
+        include_voiceover: {
+          type: 'boolean',
+          default: true,
+          description: 'False untuk mode visual & SFX saja tanpa voiceover',
         },
         user_dialogue_supplied: {
           type: 'boolean',
@@ -292,7 +301,11 @@ const TOOLS = [
         voiceover_language: {
           type: 'string',
           enum: LANGS,
-          description: 'Bahasa voiceover terpilih (ID atau EN)',
+          description: 'Bahasa voiceover terpilih (ID, EN, atau NONE)',
+        },
+        include_voiceover: {
+          type: 'boolean',
+          description: 'Apakah mode menyertakan voiceover atau kosong (visual & SFX saja)',
         },
         project_type: {
           type: 'string',
@@ -349,7 +362,15 @@ const TOOLS = [
         duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '10s' },
         visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '1:1'], default: '9:16' },
-        voiceoverLanguage: { type: 'string', enum: ['ID', 'EN'], default: 'ID' },
+        voiceoverLanguage: {
+          type: 'string',
+          enum: ['ID', 'EN', 'NONE'],
+          description: 'Bahasa voiceover: ID, EN, atau NONE (kosongkan voiceover / visual & SFX saja). Jika dikosongkan, kategori visual/gerak (stickman, pov-experience, time-travel, scenic-aesthetic, satisfying-restoration, ai-transformation, miniature-giant) otomatis default tanpa voiceover.',
+        },
+        includeVoiceover: {
+          type: 'boolean',
+          description: 'Opsional: true untuk paksa menyertakan voiceover di prompt video (termasuk pada stickman), false untuk mengosongkan voiceover (visual & SFX saja).',
+        },
         characters: { type: 'string', description: 'Deskripsi fisik karakter utama / produk untuk dikunci konsistensinya di 9 panel' },
       },
     },
@@ -544,6 +565,8 @@ async function executeTool(toolName, args, auth) {
       styleCode: args.style_code,
       voiceoverLanguage: args.voiceover_language,
       userDialogueSupplied: Boolean(args.user_dialogue_supplied),
+      categoryId: args.category_id || '',
+      includeVoiceover: args.include_voiceover !== false,
     });
     return { content: [{ type: 'text', text: `\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`` }] };
   }
@@ -572,6 +595,7 @@ async function executeTool(toolName, args, auth) {
       video_json: args.video_json,
       style_code: args.style_code,
       voiceover_language: args.voiceover_language,
+      include_voiceover: args.include_voiceover,
       project_type: args.project_type,
       panel_durations: durations,
       voiceover_windows: args.voiceover_windows,

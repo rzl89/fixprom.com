@@ -62,6 +62,19 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       const withDialogue = composeNegativePrompts({ styleCode: '01', voiceoverLanguage: 'ID', userDialogueSupplied: true });
       expect(withDialogue.video_negative_prompt).not.toContain('no talking characters');
     });
+
+    it('supports category_id negative prompt and silent NONE voiceover mode in MCP composeNegativePrompts', () => {
+      const silentStickman = composeNegativePrompts({
+        styleCode: '04',
+        voiceoverLanguage: 'NONE',
+        categoryId: 'stickman',
+        includeVoiceover: false,
+      });
+      expect(silentStickman.image_negative_prompt).toContain('photorealistic human anatomy');
+      expect(silentStickman.video_negative_prompt).toContain('no voiceover');
+      expect(silentStickman.video_negative_prompt).not.toContain('no English voiceover');
+      expect(silentStickman.video_negative_prompt).not.toContain('no Indonesian voiceover');
+    });
   });
 
   describe('3. Storyboard Validation Engine (validate.mjs)', () => {
@@ -168,6 +181,27 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       });
       expect(res.valid).toBe(false);
       expect(res.checks.some(c => c.id === 'video.duration' && c.status === 'fail')).toBe(true);
+    });
+
+    it('validates silent NONE voiceover mode cleanly with empty lines and no voiceover negative', () => {
+      const silentNeg = composeNegativePrompts({
+        styleCode: '04',
+        voiceoverLanguage: 'NONE',
+        categoryId: 'stickman',
+        includeVoiceover: false,
+      });
+      const sb = buildValidStoryboard('04', 'ID');
+      sb.image_json.negative_prompt = silentNeg.image_negative_prompt;
+      sb.video_json.negative_prompt = silentNeg.video_negative_prompt;
+      sb.video_json.audio_design.voiceover.lines = [];
+      const resSilent = validateStoryboard({
+        image_json: sb.image_json,
+        video_json: sb.video_json,
+        style_code: '04',
+        voiceover_language: 'NONE',
+        include_voiceover: false,
+      });
+      expect(resSilent.valid).toBe(true);
     });
   });
 

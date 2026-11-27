@@ -43,8 +43,12 @@ import {
   fetchPromptEngineOverrides,
   getArchetypeForCategory,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
-import { getCategoryNegativePrompt } from '../src/lib/flowstoryboard/category-defaults.mjs';
-import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
+import {
+  DEFAULT_CATEGORY_PROMPTS,
+  SILENT_BY_DEFAULT_CATEGORIES,
+  sanitizeVoiceoverLine,
+  getCategoryNegativePrompt,
+} from '../src/lib/flowstoryboard/category-defaults.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -643,7 +647,8 @@ Target Durasi: ${duration}`;
       referenceImageNotes = '',
       visualStyleId = '01_cinematic_realistic',
       aspectRatio = '16:9',
-      voiceoverLanguage = 'ID', // 'ID' | 'EN'
+      voiceoverLanguage, // 'ID' | 'EN' | 'NONE' | undefined
+      includeVoiceover,
       characters = '',
       targetModel = 'google-veo-2',
       panelCount: _rawPanelCount = 9,
@@ -696,7 +701,16 @@ Target Durasi: ${duration}`;
       activePremise += ` [Referensi Visual Gambar/Avatar: ${referenceImageNotes}]`;
     }
 
-    const voLang = (voiceoverLanguage || 'ID').toUpperCase() === 'EN' ? 'EN' : 'ID';
+    const rawVoLang = typeof voiceoverLanguage === 'string' ? voiceoverLanguage.trim().toUpperCase() : '';
+    const includeVo =
+      typeof includeVoiceover === 'boolean'
+        ? includeVoiceover
+        : rawVoLang === 'NONE'
+          ? false
+          : rawVoLang === 'ID' || rawVoLang === 'EN'
+            ? true
+            : !SILENT_BY_DEFAULT_CATEGORIES.has(categoryId);
+    const voLang = rawVoLang === 'EN' ? 'EN' : 'ID';
     const validAspectRatio = ['16:9', '9:16', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
 
     const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
@@ -752,8 +766,9 @@ Target Durasi: ${duration}`;
       resolvedSpec.negativePrompt ||
       'no blurry panels, no distorted geometry';
 
-    const langNegative =
-      voLang === 'ID'
+    const langNegative = !includeVo
+      ? 'no voiceover, no spoken narration, no talking, no speech, no subtitles or auto-generated captions'
+      : voLang === 'ID'
         ? 'no voiceover in any language other than Indonesian, no mixed-language voiceover, no English voiceover, no foreign accent, no mispronounced Indonesian words, no mispronounced brand names, no auto-generated subtitles or captions beyond the specified on_screen_text placements, no extra or altered voiceover lines'
         : 'no voiceover in any language other than English, no mixed-language voiceover, no Indonesian voiceover, no foreign accent, no mispronounced English words, no mispronounced brand names, no auto-generated subtitles or captions beyond the specified on_screen_text placements, no extra or altered voiceover lines';
 
@@ -812,10 +827,10 @@ Target Durasi: ${duration}`;
    - Panel 9: Resolution / Payoff — emotional release, twist, or earned transformation end frame
    STRICT RULE: ZERO product CTA, ZERO brand taglines, ZERO commercial end-cards. Pure story arc.`;
 
-    // On-screen text rule varies by archetype: ads get 3 placements, cinematic gets zero or title only
+    // On-screen text rule varies by archetype: ads get 3 placements, cinematic gets zero on-screen text overlays
     const onScreenTextRule = isAd
       ? `MINIMAL premium typography — maximum 3 text placements across all 9 panels (panel 1 hook, panel 5 spec callout, panel 9 brand end-card).`
-      : `STRICT ZERO COMMERCIAL TEXT: No brand taglines, no price callouts, no CTA buttons. At most 1 clean title overlay (panel 1 or panel 9 only, 3-5 words max).`;
+      : `STRICT ZERO TEXT OVERLAY: Pure visual cinematic frames only — no brand taglines, no price callouts, no CTA buttons, no on-screen text overlays.`;
 
     const onScreenTextPlacements = isAd
       ? `[
@@ -863,15 +878,18 @@ Your task is to convert the user's idea into two production-ready, synchronized 
 2. "video_json": A synchronized 10-second image-to-video sequence transforming the 9 panels into sequential timeline scenes.
 
 CRITICAL FLOWSTORYBOARD-PRO RULES:
-1. Exact Anchor Consistency: Define ONE exact canonical "anchor_description" string detailing visual identity (colors, materials, distinctive marks, wardrobe, silhouette). You MUST reuse this exact string verbatim in all 9 image panel descriptions and all 9 video timeline actions.
+1. Exact Anchor Consistency & Story Fidelity: Define ONE exact canonical "anchor_description" string detailing visual identity (all characters if multiple characters appear in the idea, colors, materials, distinctive marks, wardrobe, silhouette). NEVER invent unrelated characters or alter the user's core plot/characters/ending. You MUST reuse this exact anchor string verbatim in all 9 image panel descriptions and all 9 video timeline actions.
 2. BEAT STRUCTURE — follow this 9-panel arc EXACTLY:
 ${archetypeBeatStructure}
 3. On-screen text: ${onScreenTextRule}
 4. Audio & Voiceover:
-   - Exactly 2 voiceover lines in video_json (time windows: "1.1s-3.3s" and "6.6s-8.8s").
+   ${includeVo
+     ? `- Exactly 2 natural spoken voiceover lines in video_json (time windows: "1.1s-3.3s" and "6.6s-8.8s"), strictly aligned with the story idea & plot.
    - Voiceover language MUST be ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}.
-   - TOTAL SPOKEN WORDS across both lines MUST BE 15 WORDS OR FEWER (strict limit).
-   - Voiceover covers only about 50% runtime (5s of speech out of 10s). Music + SFX carry the rest.
+   - TOTAL SPOKEN WORDS across both lines MUST BE 15 WORDS OR FEWER (4-7 words per line).
+   - CRITICAL: NEVER include panel numbers ("Panel 1", "Panel 1-2"), timestamps ("detik 0-2", "1.1s-3.3s"), or structural labels ("Hook:", "Klimaks:") inside voiceover.lines or timeline[].audio!
+   - Voiceover covers only about 50% runtime (5s of speech out of 10s). Music + SFX carry the rest.`
+     : `- VOICEOVER DISABLED (Visual & SFX Only): Set "audio_design.voiceover.lines": [], "language": "None (Visual & SFX only)", and keep "timeline[].audio" strictly SFX & music only (NO "VO:" spoken lines).`}
 5. Timeline: Exactly 9 slots: "0.0s-1.1s", "1.1s-2.2s", "2.2s-3.3s", "3.3s-4.4s", "4.4s-5.5s", "5.5s-6.6s", "6.6s-7.7s", "7.7s-8.8s", "8.8s-10.0s".${pilotRuleLine}
 ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON object with this exact shape:
 {
@@ -879,7 +897,7 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
     "visual_style": "${selectedStyle.name}",
     "project_type": "${isAd ? 'Product ad / commercial' : 'Movie / drama / animated clip'}",
     "aspect_ratio": "${validAspectRatio}",
-    "voiceover_language": "${voLang === 'ID' ? 'Bahasa Indonesia (ID)' : 'English (EN)'}",
+    "voiceover_language": "${includeVo ? (voLang === 'ID' ? 'Bahasa Indonesia (ID)' : 'English (EN)') : 'None (Visual & SFX only)'}",
     "anchor_identity": "..."
   },
   "image_json": {
@@ -944,11 +962,13 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
       "music_mood": "...",
       "sfx_layers": "...",
       "voiceover": {
-        "language": "${voLang === 'ID' ? 'Indonesian' : 'English'}",
-        "lines": [
+        "language": "${includeVo ? (voLang === 'ID' ? 'Indonesian' : 'English') : 'None (Visual & SFX only)'}",
+        "lines": ${includeVo
+          ? `[
           { "time": "1.1s-3.3s", "line": "..." },
           { "time": "6.6s-8.8s", "line": "..." }
-        ]
+        ]`
+          : `[]`}
       }
     },
     "consistency_lock": "...",
@@ -970,7 +990,7 @@ Title / Product: ${activeTitle}
 Idea / Premise: ${activePremise}
 Visual Style: ${selectedStyle.name} (${mergedPromptKeywords})
 Aspect Ratio: ${validAspectRatio}
-Voiceover Language: ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}
+Voiceover Language: ${includeVo ? (voLang === 'ID' ? 'Bahasa Indonesia' : 'English') : 'NONE (Visual & SFX only — do NOT generate spoken voiceover)'}
 ${characters ? `Characters / Identities: ${characters}` : ''}
 ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
@@ -1005,9 +1025,33 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         return res.status(500).json({ success: false, error: 'PARSE_ERROR', message: 'Respons AI tidak valid, coba lagi.' });
       }
 
-      // Format legacy panels compatibility for existing clients
+      // Format legacy panels compatibility for existing clients & enforce clean/silent VO policy
       const imageJson = parsed.image_json || {};
       const videoJson = parsed.video_json || {};
+      if (!isAd && videoJson.on_screen_text) {
+        videoJson.on_screen_text.placements = [];
+      }
+      if (!includeVo) {
+        if (Array.isArray(videoJson.timeline)) {
+          videoJson.timeline = videoJson.timeline.map((t) => ({
+            ...t,
+            audio:
+              String(t?.audio || '')
+                .replace(/\|\s*VO\s*:.*$/i, '')
+                .replace(/VO\s*:\s*["']?[^|]*["']?/i, '')
+                .trim() || 'SFX: Tactile Foley & ambient environment sound (no spoken voiceover)',
+          }));
+        }
+        if (videoJson.audio_design?.voiceover) {
+          videoJson.audio_design.voiceover.language = 'None (Visual & SFX only)';
+          videoJson.audio_design.voiceover.lines = [];
+        }
+      } else if (Array.isArray(videoJson.audio_design?.voiceover?.lines)) {
+        videoJson.audio_design.voiceover.lines = videoJson.audio_design.voiceover.lines.map((l) => ({
+          ...l,
+          line: sanitizeVoiceoverLine(l?.line, 10) || l?.line || '',
+        }));
+      }
       const panels = (imageJson.panels || []).map((p, idx) => {
         const timelineSlot = videoJson.timeline?.[idx] || {};
         return {
@@ -1019,7 +1063,13 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           imagePrompt: `${mergedPromptKeywords}, ${p.description || ''}`,
           videoPrompt: timelineSlot.action || p.description || '',
           dialogue: '—',
-          voiceover: idx === 1 ? videoJson.audio_design?.voiceover?.lines?.[0]?.line || '—' : idx === 6 ? videoJson.audio_design?.voiceover?.lines?.[1]?.line || '—' : '—',
+          voiceover: !includeVo
+            ? '—'
+            : idx === 1
+              ? videoJson.audio_design?.voiceover?.lines?.[0]?.line || '—'
+              : idx === 6
+                ? videoJson.audio_design?.voiceover?.lines?.[1]?.line || '—'
+                : '—',
           soundEffect: timelineSlot.audio || 'Ambient room tone',
         };
       });
@@ -1085,7 +1135,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         meta: {
           visualStyle: selectedStyle.name,
           aspectRatio: validAspectRatio,
-          voiceoverLanguage: voLang,
+          voiceoverLanguage: includeVo ? voLang : 'NONE',
           projectType,
           targetModel,
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),

@@ -11,21 +11,13 @@ import type {
 } from '@/types';
 import { getModelCapability } from './model-catalog';
 import { getVisualStyleById, getStyleNegativePrompt } from './visual-styles-catalog';
-import { getCategoryNegativePrompt } from '@/lib/flowstoryboard/category-defaults.mjs';
+import {
+  getCategoryNegativePrompt,
+  SILENT_BY_DEFAULT_CATEGORIES,
+  sanitizeVoiceoverLine,
+} from '@/lib/flowstoryboard/category-defaults.mjs';
 
-/**
- * Categories that rely on visual motion, SFX, or minimal on-screen gag instead of continuous voiceover.
- * Voiceover in Image-to-Video prompts is disabled by default unless the user explicitly enables it.
- */
-export const SILENT_BY_DEFAULT_CATEGORIES = new Set<string>([
-  'stickman',
-  'pov-experience',
-  'time-travel',
-  'satisfying-restoration',
-  'scenic-aesthetic',
-  'ai-transformation',
-  'miniature-giant',
-]);
+export { SILENT_BY_DEFAULT_CATEGORIES, sanitizeVoiceoverLine };
 
 /**
  * Determines whether voiceover should be injected into Image-to-Video prompts.
@@ -43,28 +35,6 @@ export function shouldIncludeVoiceoverInVideo(
     return false;
   }
   return true;
-}
-
-/**
- * Strips structural beat prefixes ("Panel 1-2, detik 0-2 — Hook:", "Klimaks:", etc.)
- * and trims cleanly on whole-word boundaries (4-10 natural words) so video generators
- * never read timestamps or panel numbers aloud or cut words mid-syllable.
- */
-export function sanitizeVoiceoverLine(rawText?: string, maxWords: number = 10): string {
-  if (!rawText) return '';
-  let cleaned = String(rawText)
-    .replace(/^\s*\[[^\]]*\]\s*/g, '')
-    .replace(/^\s*(?:panel|scene|beat)\s*\d+(?:\s*[-–—]\s*\d+)?\s*(?:,?\s*(?:detik|sec|second|seconds|s)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)?\s*[:\-–—]*\s*/i, '')
-    .replace(/^\s*(?:detik|sec|seconds?)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*[:\-–—]*\s*/i, '')
-    .replace(/^\s*(?:hook|setup|eskalasi|escalation|komplikasi|complication|klimaks|climax|penyelesaian|resolusi|resolution|payoff|ending|twist|intro|outro)\s*[:\-–—]\s*/i, '')
-    .replace(/^["'“”]+|["'“”]+$/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!cleaned) return '';
-  const words = cleaned.split(/\s+/).filter(Boolean);
-  if (words.length <= maxWords) return cleaned;
-  return words.slice(0, maxWords).join(' ').replace(/[,;:\-–—]+$/, '');
 }
 
 /**

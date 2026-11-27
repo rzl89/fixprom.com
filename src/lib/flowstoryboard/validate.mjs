@@ -45,7 +45,7 @@ function placementPanel(p) {
 }
 const placementTime = (p) => isObj(p) ? (p.time ?? p.appears_at ?? p.slot ?? null) : null;
 
-export function validateStoryboard({ image_json, video_json, style_code, voiceover_language, project_type, user_dialogue_supplied, panel_durations, voiceover_windows, voice_profile, strict_word_limit = false, allowed_terms = [] } = {}) {
+export function validateStoryboard({ image_json, video_json, style_code, voiceover_language, project_type, user_dialogue_supplied, panel_durations, voiceover_windows, voice_profile, strict_word_limit = false, allowed_terms = [], include_voiceover } = {}) {
   const checks = [];
   const add = (status, id, message, path) => checks.push({ status, id, message, ...(path ? { path } : {}) });
   const pass = (id, message) => add('pass', id, message);
@@ -63,7 +63,7 @@ export function validateStoryboard({ image_json, video_json, style_code, voiceov
   if (T.total_seconds > 15) add('warn', 'timing.long_duration', `Durasi total ${T.total_seconds}s: banyak generator video membatasi panjang klip; pastikan generator Anda mendukungnya.`);
 
   if (img) validateImage(img, { style_code }, add, pass);
-  if (vid) validateVideo(vid, { style_code, voiceover_language, project_type, user_dialogue_supplied, voice_profile, strict_word_limit, allowed_terms, anchor: img?.global_consistency?.anchor_description ?? vid.consistency_lock }, T, add, pass);
+  if (vid) validateVideo(vid, { style_code, voiceover_language, project_type, user_dialogue_supplied, voice_profile, strict_word_limit, allowed_terms, anchor: img?.global_consistency?.anchor_description ?? vid.consistency_lock, include_voiceover }, T, add, pass);
   if (img && vid) validateCross(img, vid, T, add, pass);
 
   const errors = checks.filter(c => c.status === 'fail').length;
@@ -169,7 +169,7 @@ function validateImage(img, { style_code }, add, pass) {
   hits.length ? add('fail', 'image.placeholders', `Placeholder/elipsis ditemukan di: ${hits.slice(0, 5).join(', ')}.`) : pass('image.placeholders', 'Tidak ada placeholder atau elipsis.');
 }
 
-function validateVideo(vid, { style_code, voiceover_language, project_type, user_dialogue_supplied, voice_profile, strict_word_limit, allowed_terms, anchor }, T, add, pass) {
+function validateVideo(vid, { style_code, voiceover_language, project_type, user_dialogue_supplied, voice_profile, strict_word_limit, allowed_terms, anchor, include_voiceover }, T, add, pass) {
   const required = ['task', 'source_image', 'style', 'aspect_ratio', 'duration_seconds', 'ingredients_references', 'on_screen_text', 'timeline', 'audio_design', 'consistency_lock', 'negative_prompt'];
   const missing = required.filter(k => !(k in vid));
   missing.length ? add('fail', 'video.structure', `Field wajib hilang: ${missing.join(', ')}.`) : pass('video.structure', 'Semua field tingkat atas ada.');
@@ -210,8 +210,16 @@ function validateVideo(vid, { style_code, voiceover_language, project_type, user
     const adMiss = ['music_mood', 'sfx_layers'].filter(k => !nonEmpty(ad[k]));
     adMiss.length ? add('fail', 'video.audio_design.fields', `audio_design kosong: ${adMiss.join(', ')}.`) : pass('video.audio_design.fields', 'music_mood dan sfx_layers terisi.');
     const vo = ad.voiceover;
+    const isSilentMode = voiceover_language === 'NONE' || include_voiceover === false;
     if (!isObj(vo)) add('fail', 'video.voiceover', 'audio_design.voiceover harus objek.', 'audio_design.voiceover');
-    else {
+    else if (isSilentMode) {
+      const lines = vo.lines;
+      if (Array.isArray(lines) && lines.length === 0) {
+        pass('video.voiceover.silent', 'Mode tanpa voiceover valid (voiceover.lines kosong).');
+      } else {
+        add('fail', 'video.voiceover.silent', 'Mode tanpa voiceover mensyaratkan voiceover.lines berupa array kosong [].', 'audio_design.voiceover.lines');
+      }
+    } else {
       const wantStr = voiceover_language ? spec.voiceoverLanguageStrings[voiceover_language] : null;
       const langKey = Object.keys(spec.voiceoverLanguageStrings).find(k => spec.voiceoverLanguageStrings[k] === vo.language);
       if (wantStr) vo.language === wantStr ? pass('video.voiceover.language', `voiceover.language sesuai pilihan ${voiceover_language}.`) : add('fail', 'video.voiceover.language', `voiceover.language harus tepat "${wantStr}".`, 'audio_design.voiceover.language');
@@ -257,9 +265,10 @@ function validateVideo(vid, { style_code, voiceover_language, project_type, user
   // negative prompt
   if (!nonEmpty(vid.negative_prompt)) add('fail', 'video.negative_prompt', 'negative_prompt kosong.', 'negative_prompt');
   else {
-    const lang = voiceover_language || Object.keys(spec.voiceoverLanguageStrings).find(k => spec.voiceoverLanguageStrings[k] === vid.audio_design?.voiceover?.language);
-    let langNegs = [...(spec.languageNegatives[lang] || [])];
-    if (user_dialogue_supplied) for (let i = 0; i < Math.min(3, langNegs.length); i++) langNegs[i] += spec.dialogueException;
+    const isSilentMode = voiceover_language === 'NONE' || include_voiceover === false;
+    const lang = isSilentMode ? null : (voiceover_language || Object.keys(spec.voiceoverLanguageStrings).find(k => spec.voiceoverLanguageStrings[k] === vid.audio_design?.voiceover?.language));
+    let langNegs = lang ? [...(spec.languageNegatives[lang] || [])] : (isSilentMode ? ['no voiceover'] : []);
+    if (lang && user_dialogue_supplied) for (let i = 0; i < Math.min(3, langNegs.length); i++) langNegs[i] += spec.dialogueException;
     const need = [BASE_VID, ...(spec.styles[style_code]?.negatives || []), ...langNegs];
     const miss = hasAll(vid.negative_prompt, need);
     miss.length ? add('fail', 'video.negative_prompt', `negative_prompt tidak memuat: ${miss.map(m => `"${m.slice(0, 60)}${m.length > 60 ? '…' : ''}"`).join(' | ')}.`, 'negative_prompt')

@@ -69,6 +69,8 @@ declare module '@/lib/flowstoryboard/category-defaults.mjs' {
     }
   >;
 
+  export const SILENT_BY_DEFAULT_CATEGORIES: Set<string>;
+  export function sanitizeVoiceoverLine(rawText?: string, maxWords?: number): string;
   export function getCategoryNegativePrompt(categoryId?: string): string;
 }
 

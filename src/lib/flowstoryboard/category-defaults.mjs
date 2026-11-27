@@ -256,6 +256,42 @@ export const DEFAULT_CATEGORY_PROMPTS = {
 };
 
 /**
+ * Categories that rely on visual motion, SFX, or minimal on-screen gag instead of continuous voiceover.
+ * Voiceover in Image-to-Video prompts is disabled by default unless the user explicitly enables it.
+ */
+export const SILENT_BY_DEFAULT_CATEGORIES = new Set([
+  'stickman',
+  'pov-experience',
+  'time-travel',
+  'satisfying-restoration',
+  'scenic-aesthetic',
+  'ai-transformation',
+  'miniature-giant',
+]);
+
+/**
+ * Strips structural beat prefixes ("Panel 1-2, detik 0-2 — Hook:", "Klimaks:", etc.)
+ * and trims cleanly on whole-word boundaries (4-10 natural words) so video generators
+ * never read timestamps or panel numbers aloud or cut words mid-syllable.
+ */
+export function sanitizeVoiceoverLine(rawText = '', maxWords = 10) {
+  if (!rawText) return '';
+  const cleaned = String(rawText)
+    .replace(/^\s*\[[^\]]*\]\s*/g, '')
+    .replace(/^\s*(?:panel|scene|beat)\s*\d+(?:\s*[-–—]\s*\d+)?\s*(?:,?\s*(?:detik|sec|second|seconds|s)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)?\s*[:\-–—]*\s*/i, '')
+    .replace(/^\s*(?:detik|sec|seconds?)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*[:\-–—]*\s*/i, '')
+    .replace(/^\s*(?:hook|setup|eskalasi|escalation|komplikasi|complication|klimaks|climax|penyelesaian|resolusi|resolution|payoff|ending|twist|intro|outro)\s*[:\-–—]\s*/i, '')
+    .replace(/^["'“”]+|["'“”]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return '';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return cleaned;
+  return words.slice(0, maxWords).join(' ').replace(/[,;:\-–—]+$/, '');
+}
+
+/**
  * Returns the category-specific negative prompt tokens for any of the 31 categories,
  * or an empty string if the category ID is unknown or unset.
  */
