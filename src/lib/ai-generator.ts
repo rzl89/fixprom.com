@@ -113,11 +113,13 @@ export async function generateContentIdeas(
           targetModel: config.targetModel || 'universal-neutral',
           creativeFramework: config.creativeFramework || category.creativeFramework,
           hookStyle: config.hookStyle || category.hookStyle,
+          visualGuidance: category.visualGuidance,
           globalGuidance:
             config.globalGuidance ||
             (currentLang === 'en'
               ? category.globalGuidanceEn || category.globalGuidance
               : category.globalGuidance),
+          customDirective: category.customDirective,
           productReferenceImages: config.productReferenceImages || [],
         },
       }),
@@ -373,6 +375,10 @@ export async function developStoryFromIdea(
           creativeFramework: options?.creativeFramework || idea?.creativeFramework,
           hookStyle: options?.hookStyle || idea?.hookStyle,
           globalGuidance: options?.globalGuidance || idea?.globalGuidance,
+          visualGuidance:
+            getCategoryById(idea?.categoryId || '')?.visualGuidance,
+          customDirective:
+            getCategoryById(idea?.categoryId || '')?.customDirective,
         },
       }),
     });

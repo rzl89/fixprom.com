@@ -4,7 +4,6 @@ import { useAdminStore } from '@/stores/admin-store';
 import {
   ENGINE_ARCHETYPE_DEFAULTS,
   getArchetypeForCategory,
-  getBuiltinCategoryDirective,
   resolveCategoryWithOverrides,
   type PromptEngineOverrides,
 } from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
@@ -86,7 +85,6 @@ export const PromptEngineEditor: React.FC = () => {
 
   const activeArchetype = getArchetypeForCategory(activeCategoryRaw?.id);
   const activeEngineMeta = ENGINE_ARCHETYPE_DEFAULTS[activeArchetype];
-  const builtinDirective = getBuiltinCategoryDirective(activeCategoryRaw?.id);
 
   const customizedCategoriesCount = Object.keys(draftOverrides.categories || {}).length;
   const customizedEnginesCount = Object.keys(draftOverrides.engines || {}).length;
@@ -112,13 +110,6 @@ export const PromptEngineEditor: React.FC = () => {
           existing.disableBuiltinDirective = true;
         } else {
           delete existing.disableBuiltinDirective;
-        }
-      } else if (field === 'customDirective') {
-        const str = String(value);
-        if (str.trim().length > 0) {
-          existing.customDirective = str;
-        } else {
-          delete existing.customDirective;
         }
       } else {
         const str = String(value);
@@ -273,7 +264,6 @@ export const PromptEngineEditor: React.FC = () => {
     for (const cat of CONTENT_CATEGORIES) {
       const resolved = resolveCategoryWithOverrides(cat, draftOverrides);
       const arch = getArchetypeForCategory(cat.id);
-      const builtin = getBuiltinCategoryDirective(cat.id);
       lines.push(`### ${cat.name} (\`${cat.id}\`)`);
       lines.push(`- **Grup:** ${cat.group} | **Engine:** \`${arch}\` | **Custom:** ${resolved.isCustomized ? 'Ya' : 'Default'}`);
       lines.push('');
@@ -287,13 +277,6 @@ export const PromptEngineEditor: React.FC = () => {
       if (resolved.customDirective) {
         lines.push('');
         lines.push(`**Custom Directive:**\n${resolved.customDirective}`);
-      }
-      if (builtin && !resolved.disableBuiltinDirective) {
-        lines.push('');
-        lines.push('**Built-in Master Directive:**');
-        lines.push('```text');
-        lines.push(builtin);
-        lines.push('```');
       }
       lines.push('', '---', '');
     }
@@ -640,39 +623,6 @@ export const PromptEngineEditor: React.FC = () => {
                   className="w-full rounded-xl bg-black/40 border border-amber-500/20 p-3 text-xs text-zinc-200 focus:border-amber-500/60 focus:outline-none font-mono leading-relaxed"
                 />
               </div>
-
-              {builtinDirective && (
-                <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <span className="text-xs font-bold text-amber-300 block">
-                        Built-in Master Blueprint Aktif ({activeCategoryRaw.id})
-                      </span>
-                      <span className="text-[11px] text-zinc-400">
-                        Kategori ini memiliki master prompt khusus bawaan. Anda dapat menonaktifkannya jika ingin mengganti penuh lewat Custom Directive di atas.
-                      </span>
-                    </div>
-                    <label className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={activeCategoryResolved.disableBuiltinDirective}
-                        onChange={(e) =>
-                          updateCategoryField(
-                            activeCategoryRaw.id,
-                            'disableBuiltinDirective',
-                            e.target.checked
-                          )
-                        }
-                        className="rounded border-white/20 bg-black/40 text-amber-500"
-                      />
-                      <span>Nonaktifkan Bawaan</span>
-                    </label>
-                  </div>
-                  <pre className="whitespace-pre-wrap text-[11px] text-zinc-400 font-mono bg-black/40 p-3 rounded-lg max-h-44 overflow-y-auto">
-                    {builtinDirective}
-                  </pre>
-                </div>
-              )}
             </div>
           </BentoTile>
         </div>

@@ -34,11 +34,8 @@ import {
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
 import {
-  KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
-  KIDS_ANIMATION_STORY_SYSTEM_PROMPT,
   buildPerClipVideoPrompts,
   resolveStyleSpec,
-  getPilotViralDirective,
   buildPublishingPackFallback,
   PILOT_VIRAL_CATEGORY_IDS,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
@@ -46,6 +43,7 @@ import {
   fetchPromptEngineOverrides,
   getArchetypeForCategory,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
+import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -492,7 +490,6 @@ export default async function handler(req, res) {
       model = 'gpt-6.1-terra',
     } = req.body || {};
     const category = rawCategory || categoryId || 'relatable-animation';
-    const isKidsAnimation = category === 'kids-animation';
 
     // Cap jumlah ide antara 1–3 untuk semua kategori
     const maxCount = 3;
@@ -520,20 +517,25 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
     const promptOverrides = await fetchPromptEngineOverrides(supabase);
     const ideaArchetype = getArchetypeForCategory(category);
     const ideaCatOv = promptOverrides?.categories?.[category] || {};
+    const ideaCatDef = DEFAULT_CATEGORY_PROMPTS[category] || {};
     const ideaEngOv = promptOverrides?.engines?.[ideaArchetype] || {};
+    const effIdeaFramework = ideaCatOv.creativeFramework || ideaCatDef.creativeFramework;
+    const effIdeaHook = ideaCatOv.hookStyle || ideaCatDef.hookStyle;
+    const effIdeaVisual = ideaCatOv.visualGuidance || ideaCatDef.visualGuidance;
+    const effIdeaGlobal = ideaCatOv.globalGuidance || ideaCatDef.globalGuidance;
+    const effIdeaCustom = ideaCatOv.customDirective || ideaCatDef.customDirective;
     const ideaAdminBlock = [
       ideaEngOv.ideasPrompt ? `ADMIN ENGINE OVERRIDE (${ideaArchetype}):\n${ideaEngOv.ideasPrompt}` : null,
-      ideaCatOv.creativeFramework ? `CREATIVE FRAMEWORK:\n${ideaCatOv.creativeFramework}` : null,
-      ideaCatOv.hookStyle ? `HOOK STYLE:\n${ideaCatOv.hookStyle}` : null,
-      ideaCatOv.visualGuidance ? `VISUAL GUIDANCE:\n${ideaCatOv.visualGuidance}` : null,
-      ideaCatOv.globalGuidance ? `GLOBAL GUIDANCE:\n${ideaCatOv.globalGuidance}` : null,
-      ideaCatOv.customDirective ? `CUSTOM DIRECTIVE:\n${ideaCatOv.customDirective}` : null,
+      effIdeaFramework ? `CREATIVE FRAMEWORK:\n${effIdeaFramework}` : null,
+      effIdeaHook ? `HOOK STYLE:\n${effIdeaHook}` : null,
+      effIdeaVisual ? `VISUAL GUIDANCE:\n${effIdeaVisual}` : null,
+      effIdeaGlobal ? `GLOBAL GUIDANCE:\n${effIdeaGlobal}` : null,
+      effIdeaCustom ? `CUSTOM DIRECTIVE:\n${effIdeaCustom}` : null,
     ]
       .filter(Boolean)
       .join('\n\n');
 
-    const pilotIdeasDirective = ideaCatOv.disableBuiltinDirective ? '' : getPilotViralDirective(category);
-    const systemPrompt = `${isKidsAnimation && !ideaCatOv.disableBuiltinDirective ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}\n\n` : ''}${pilotIdeasDirective ? `${pilotIdeasDirective.trim()}\n\n` : ''}${ideaAdminBlock ? `${ideaAdminBlock}\n\n` : ''}${baseIdeaPrompt}
+    const systemPrompt = `${ideaAdminBlock ? `${ideaAdminBlock}\n\n` : ''}${baseIdeaPrompt}
 
 Each concept item in "ideas" must follow this structure:
 {
@@ -823,29 +825,28 @@ Target Durasi: ${duration}`;
 
     const storyOverrides = await fetchPromptEngineOverrides(supabase);
     const storyCatOv = storyOverrides?.categories?.[categoryId || ''] || {};
+    const storyCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId || ''] || {};
     const storyEngOv = storyOverrides?.engines?.[storyArchetype] || {};
+    const effStoryFramework = storyCatOv.creativeFramework || storyCatDef.creativeFramework;
+    const effStoryHook = storyCatOv.hookStyle || storyCatDef.hookStyle;
+    const effStoryVisual = storyCatOv.visualGuidance || storyCatDef.visualGuidance;
+    const effStoryGlobal = storyCatOv.globalGuidance || storyCatDef.globalGuidance;
+    const effStoryCustom = storyCatOv.customDirective || storyCatDef.customDirective;
     const storyAdminBlock = [
       storyEngOv.storyboardPrompt
         ? `ADMIN ENGINE STORYBOARD OVERRIDE (${storyArchetype}):\n${storyEngOv.storyboardPrompt}`
         : null,
-      storyCatOv.creativeFramework ? `CREATIVE FRAMEWORK:\n${storyCatOv.creativeFramework}` : null,
-      storyCatOv.hookStyle ? `HOOK STYLE:\n${storyCatOv.hookStyle}` : null,
-      storyCatOv.visualGuidance ? `VISUAL GUIDANCE:\n${storyCatOv.visualGuidance}` : null,
-      storyCatOv.globalGuidance ? `GLOBAL GUIDANCE:\n${storyCatOv.globalGuidance}` : null,
-      storyCatOv.customDirective ? `CUSTOM DIRECTIVE:\n${storyCatOv.customDirective}` : null,
+      effStoryFramework ? `CREATIVE FRAMEWORK:\n${effStoryFramework}` : null,
+      effStoryHook ? `HOOK STYLE:\n${effStoryHook}` : null,
+      effStoryVisual ? `VISUAL GUIDANCE:\n${effStoryVisual}` : null,
+      effStoryGlobal ? `GLOBAL GUIDANCE:\n${effStoryGlobal}` : null,
+      effStoryCustom ? `CUSTOM DIRECTIVE:\n${effStoryCustom}` : null,
     ]
       .filter(Boolean)
       .join('\n\n');
 
-    const kidsDirective =
-      categoryId === 'kids-animation' && !storyCatOv.disableBuiltinDirective
-        ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n`
-        : '';
     const isPilotCategory = PILOT_VIRAL_CATEGORY_IDS.has(categoryId || '');
-    const pilotDirective = storyCatOv.disableBuiltinDirective
-      ? ''
-      : getPilotViralDirective(categoryId || '');
-    const adminStoryDirective = storyAdminBlock ? `\n\n=== ADMIN PROMPT OVERRIDES ===\n${storyAdminBlock}\n` : '';
+    const adminStoryDirective = storyAdminBlock ? `\n\n=== CATEGORY & ENGINE PROMPT DIRECTIVES ===\n${storyAdminBlock}\n` : '';
     const pilotPublishingSchema = isPilotCategory
       ? `,\n  "publishing_pack": {\n    "viral_title": "string (CTR-optimized YouTube Shorts / TikTok title)",\n    "hook_overlay_3s": "string (max 8 words 3-second mobile overlay hook, NOT baked into panels)",\n    "caption": "string (1-2 engaging sentences)",\n    "hashtags": ["#Tag1", "#Tag2", "#Tag3"],\n    "loop_cue": "string (how final panel loops cleanly into panel 1)"\n  }`
       : '';
@@ -853,7 +854,7 @@ Target Durasi: ${duration}`;
       ? `\n6. VIRAL PUBLISHING PACK (PILOT): Include top-level "publishing_pack" JSON alongside image_json/video_json (keep text OUT of panels; put mobile overlay text in "hook_overlay_3s").\n7. VISUAL STYLE LOCK: Every panel and timeline slot MUST strictly embody "${mergedPromptKeywords}" (Avoid: ${styleNegative}).`
       : `\n6. VISUAL STYLE LOCK: Every panel and timeline slot MUST strictly embody "${mergedPromptKeywords}" (Avoid: ${styleNegative}).`;
 
-    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.${kidsDirective}${pilotDirective}${adminStoryDirective}
+    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.${adminStoryDirective}
 
 Your task is to convert the user's idea into two production-ready, synchronized prompts:
 1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9).

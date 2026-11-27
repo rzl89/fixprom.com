@@ -107,6 +107,7 @@ declare module '@/lib/flowstoryboard/prompt-engine-registry.mjs' {
       hookStyle: string;
       visualGuidance: string;
       globalGuidance?: string;
+      customDirective?: string;
     },
   >(
     categoryObj: T,

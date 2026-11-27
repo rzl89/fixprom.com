@@ -9,15 +9,12 @@ import path from 'path';
 import { createClient } from '@supabase/supabase-js';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 import {
-  KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
-  KIDS_ANIMATION_STORY_SYSTEM_PROMPT,
   resolveStyleSpec,
-  getPilotViralDirective,
-  PILOT_VIRAL_CATEGORY_IDS,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
   fetchPromptEngineOverrides,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
+import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -227,7 +224,9 @@ export default async function handler(req, res) {
         uiLanguage = 'id',
         creativeFramework,
         hookStyle,
+        visualGuidance,
         globalGuidance,
+        customDirective,
       } = payload || {};
 
       // ── CONTENT ARCHETYPE DETECTION ──────────────────────────────────────
@@ -254,7 +253,6 @@ export default async function handler(req, res) {
         else if (catName.includes('produk') || catName.includes('product')) categoryId = 'product-story';
       }
 
-      const isKidsAnimation = categoryId === 'kids-animation';
       const maxIdeaCount = 3;
       const defaultIdeaCount = 1;
       const count = Math.min(Math.max(Number(rawCount) || defaultIdeaCount, 1), maxIdeaCount);
@@ -319,19 +317,28 @@ export default async function handler(req, res) {
         createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY)
       );
       const catOverride = promptOverrides?.categories?.[categoryId] || {};
+      const catDefault = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
       const engOverride = promptOverrides?.engines?.[contentArchetype] || {};
       const effFramework =
         typeof catOverride.creativeFramework === 'string'
           ? catOverride.creativeFramework
-          : creativeFramework;
+          : creativeFramework || catDefault.creativeFramework || '';
       const effHookStyle =
-        typeof catOverride.hookStyle === 'string' ? catOverride.hookStyle : hookStyle;
+        typeof catOverride.hookStyle === 'string'
+          ? catOverride.hookStyle
+          : hookStyle || catDefault.hookStyle || '';
       const effGlobalGuidance =
-        typeof catOverride.globalGuidance === 'string' ? catOverride.globalGuidance : globalGuidance;
+        typeof catOverride.globalGuidance === 'string'
+          ? catOverride.globalGuidance
+          : globalGuidance || catDefault.globalGuidance || '';
       const effVisualGuidance =
-        typeof catOverride.visualGuidance === 'string' ? catOverride.visualGuidance : '';
+        typeof catOverride.visualGuidance === 'string'
+          ? catOverride.visualGuidance
+          : visualGuidance || catDefault.visualGuidance || '';
       const effCustomDirective =
-        typeof catOverride.customDirective === 'string' ? catOverride.customDirective.trim() : '';
+        typeof catOverride.customDirective === 'string'
+          ? catOverride.customDirective.trim()
+          : (customDirective || catDefault.customDirective || '').trim();
 
       // Build foundational creative directives block from category data (always injected)
       const foundationalBlock = [
@@ -507,15 +514,10 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 }`;
       }
 
-      const pilotIdeasDirective = catOverride.disableBuiltinDirective
-        ? ''
-        : getPilotViralDirective(categoryId);
       const engineIdeasOverrideBlock = engOverride.ideasPrompt
         ? `\n\n=== ADMIN ENGINE OVERRIDE (${contentArchetype}) ===\n${engOverride.ideasPrompt}\n`
         : '';
-      const systemPrompt = isKidsAnimation && !catOverride.disableBuiltinDirective
-        ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}${pilotIdeasDirective}${engineIdeasOverrideBlock}\n\n${archetypeSystemPrompt}`
-        : `${pilotIdeasDirective}${engineIdeasOverrideBlock}\n\n${archetypeSystemPrompt}`.trim();
+      const systemPrompt = `${engineIdeasOverrideBlock}\n\n${archetypeSystemPrompt}`.trim();
 
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -626,13 +628,23 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         uiLanguage = 'id',
         creativeFramework: storyCreativeFramework,
         hookStyle: storyHookStyle,
+        visualGuidance: storyVisualGuidance,
         globalGuidance: storyGlobalGuidance,
+        customDirective: storyCustomDirective,
       } = payload || {};
 
-      // Also pull from idea object as fallback
-      const resolvedCreativeFramework = storyCreativeFramework || idea?.creativeFramework;
-      const resolvedHookStyle = storyHookStyle || idea?.hookStyle;
-      const resolvedGlobalGuidance = storyGlobalGuidance || idea?.globalGuidance;
+      // Also pull from idea object & 31-category default registry as fallback
+      const storyCatDefault = DEFAULT_CATEGORY_PROMPTS[idea?.categoryId || ''] || {};
+      const resolvedCreativeFramework =
+        storyCreativeFramework || idea?.creativeFramework || storyCatDefault.creativeFramework;
+      const resolvedHookStyle =
+        storyHookStyle || idea?.hookStyle || storyCatDefault.hookStyle;
+      const resolvedVisualGuidance =
+        storyVisualGuidance || storyCatDefault.visualGuidance;
+      const resolvedGlobalGuidance =
+        storyGlobalGuidance || idea?.globalGuidance || storyCatDefault.globalGuidance;
+      const resolvedCustomDirective =
+        storyCustomDirective || storyCatDefault.customDirective;
 
       // Build foundational directives block for story development
       const storyFoundationalBlock = [
@@ -642,8 +654,14 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         resolvedHookStyle
           ? `HOOK STYLE (0-3s) (MANDATORY — Scene 1 MUST implement this exact hook pattern):\n${resolvedHookStyle}`
           : null,
+        resolvedVisualGuidance
+          ? `VISUAL GUIDANCE (camera, lighting & composition):\n${resolvedVisualGuidance}`
+          : null,
         resolvedGlobalGuidance
           ? `GLOBAL CULTURAL & VISUAL REFERENCE (apply as the primary foundation for world-building, character setting, and scene environments):\n${resolvedGlobalGuidance}`
+          : null,
+        resolvedCustomDirective
+          ? `CATEGORY RULES & DIRECTIVES:\n${resolvedCustomDirective}`
           : null,
       ]
         .filter(Boolean)
@@ -881,30 +899,18 @@ ${archetypePanelsDirective}
         ? `\n\n=== ADMIN PROMPT ENGINE OVERRIDES ===\n${storyOverrideBlock}\n`
         : '';
 
-      const isKidsAnimationStory = ideaCatId === 'kids-animation';
-      const isPilotViralCategory = PILOT_VIRAL_CATEGORY_IDS.has(ideaCatId);
-      const kidsStoryDirective =
-        isKidsAnimationStory && !catOverrideStory.disableBuiltinDirective
-          ? `\n\n${KIDS_ANIMATION_STORY_SYSTEM_PROMPT}\n`
-          : '';
-      const pilotStoryDirective = catOverrideStory.disableBuiltinDirective
-        ? ''
-        : getPilotViralDirective(ideaCatId);
-      const pilotPublishingRule = isPilotViralCategory
-        ? `\n- Include a top-level "publishingPack" JSON object: { "viralTitle": "CTR-optimized Shorts/TikTok title", "hookOverlay3s": "short 3-second mobile overlay hook (max 8 words)", "caption": "engaging 1-2 sentence caption", "hashtags": ["#Tag1", "#Tag2", ...], "loopCue": "how the final scene loops seamlessly back into Scene 1" }.`
-        : '';
       const strictStyleDirective = `
 --- MANDATORY VISUAL STYLE LOCK (NON-NEGOTIABLE) ---
 Selected Visual Style: ${styleSpec.label} (${styleSpec.id})
 Required Render Keywords: ${styleSpec.promptKeywords}
 - EVERY scene's "imagePrompt", EVERY panel's "description" inside "imagePromptJson.panels", and "imagePromptJson.style" MUST explicitly embody "${styleSpec.promptKeywords}".
 - If the style is 3D/Pixar/Animation, NEVER output photorealistic live-action descriptions or 2D black-ink comic book outlines.
-- Strictly enforce EXACTLY 8 panels (2 columns x 4 rows) for Story/How-To/Kids playbooks — NEVER generate 12 panels or 2x6 grids.${pilotPublishingRule}`;
+- Strictly enforce EXACTLY 8 panels (2 columns x 4 rows) for Story/How-To/Kids playbooks — NEVER generate 12 panels or 2x6 grids.`;
 
       // Choose prompt based on category
       const activeBasePrompt = isAdOrAffiliate
         ? `${flowStoryboardAdPrompt}${storyOverrideDirective}\n${strictStyleDirective}`
-        : `${aiPlaybookPrompt}${kidsStoryDirective}${pilotStoryDirective}${storyOverrideDirective}\n${strictStyleDirective}`;
+        : `${aiPlaybookPrompt}${storyOverrideDirective}\n${strictStyleDirective}`;
 
       const adJsonSchema = `{
   "planSummary": [

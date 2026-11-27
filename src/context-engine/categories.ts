@@ -59,21 +59,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'TEMPORAL CONTRAST — Struktur cerita dibangun di atas kontras antara dua era. ' +
-      'Mulai di satu titik waktu, lalu "lompat" ke titik lain untuk menciptakan kejutan, ironi, atau refleksi. ' +
-      'Gunakan detail sensorik era tersebut (pakaian, suara, bau) agar penonton "merasakan" perpindahan waktu. ' +
-      'Akhiri dengan insight yang menghubungkan masa lalu & masa kini.',
+      "Alur 'portal ke era lain': (1) momen peralihan, cahaya dan suara berubah; (2) tiba di era itu, detail pertama terlihat lewat tangan dan pakaian sendiri; (3-4) menjelajah satu lokasi ikonik dan satu interaksi dengan warga setempat; (5-6) satu kejadian penting atau menegangkan di era itu; (7-8) puncak: momen sejarah atau futuristik paling mengesankan; (9) end frame berupa reaksi atau refleksi. Satu era, satu tempat, satu momen per video.",
     creativeFrameworkEn: 'TEMPORAL CONTRAST — Story arc built on contrast between two eras. Start at one point in time, jump to another to spark wonder, irony, or reflection. Use era-specific sensory cues and close with a resonant insight.',
     hookStyle:
-      'Buka dengan visual yang langsung menunjukkan "ini bukan zaman sekarang" — pakaian kuno, arsitektur historis, atau teks overlay tahun (misal "Jakarta, 1942"). Efek transisi waktu dalam 1 detik pertama.',
+      "Dalam 3 detik pertama tampilkan transisi waktu yang jelas: tangan penonton menyentuh benda (jam, pintu, cermin retak) lalu dunia berganti era. Panel 1 adalah momen tiba yang mengejutkan, bukan establishing shot biasa. Jangan buka dengan teks judul panjang.",
     hookStyleEn: 'Open with a visual cue establishing \'this is not modern day\' — historic attire, period architecture, or year timestamp. Deliver time-shift transition in the first second.',
     visualGuidance:
-      'Gunakan color grading berbeda untuk setiap era: sepia/warm untuk masa lalu, cool-toned untuk masa depan. Transisi waktu menggunakan efek distorsi, flash, atau morphing. Detail kostum & setting harus akurat per era.',
+      "Kamera first-person setinggi mata (24-28mm) dengan ayunan ringan seperti kepala berjalan; tangan dan lengan baju era itu selalu terlihat di bagian bawah frame. Variasikan wide arrival, insert tangan memegang artefak, medium saat berinteraksi, dan wide di puncak. Cahaya motivated sesuai era: obor, lilin, matahari rendah; untuk masa depan, neon atau hologram bersih.",
     visualGuidanceEn: 'Distinct color grading per era: sepia/warm for the past, cool/sleek for the future. Time transitions using distortion, light bursts, or smooth morphing.',
     globalGuidance:
-      'Kombinasikan peristiwa sejarah dunia dan lokal: era Renaisans, Dinasti Ming, era Nusantara kuno (Majapahit/Sriwijaya), hingga revolusi industri London dan New York abad ke-20. Detail arsitektur, pakaian periodik, dan artefak waktu menciptakan kontras waktu autentik.',
+      "Akurasi era: kostum, material, arsitektur, alat, dan bahasa tubuh harus sesuai periode dan wilayah. Jika pengguna tidak menyebut era, pilih satu era populer yang jelas (misalnya Majapahit, Mesir Kuno, Jakarta 1920-an, abad ke-22) dan pertahankan sepanjang video. Jangan menampilkan wajah tokoh sejarah nyata; pakai warga anonim. Konflik lewat suasana, bukan gore, dan jangan mengagungkan kekejaman.",
     globalGuidanceEn:
       'Synthesize pivotal world history and regional heritage: Renaissance ateliers, ancient dynasties, industrial-era capitals, and timeless maritime empires with tactile period attire and architectural precision.',
+    customDirective: "Wajib: tangan dan lengan baju penonton konsisten (warna kulit, perhiasan, kain) di semua panel. Dilarang: wajah penonton terlihat, refleksi wajah di cermin atau air, benda anachronistic (plastik, jam tangan modern) pada era lampau. Tanpa dialog; voiceover, jika aktif, berupa pikiran batin orang pertama. Teks layar maksimal 2: nama era atau tahun (panel 1) dan satu kalimat penutup (panel 9).",
     suggestedDuration: ['30-60s', '1-3min'],
     exampleIdeas: [
       'POV: Kamu pedagang rempah di Pelabuhan Sunda Kelapa tahun 1527, tiba-tiba terlempar ke Jakarta 2024',
@@ -143,21 +141,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'MINIMALIST EXPRESSIONISM — Kekuatan ada pada kesederhanaan. ' +
-      'Cerita hanya mengandalkan gesture, pose, dan timing karena karakter tidak punya detail wajah. ' +
-      'Gunakan prinsip "show, don\'t tell" secara literal: setiap beat harus bisa dipahami tanpa dialog. ' +
-      'Komedi muncul dari physical comedy dan situasi absurd; drama muncul dari body language dan konteks.',
+      "Struktur komedi atau pesan: (1) papan bersih dan stickman utama dalam situasi sehari-hari; (2-3) tujuan atau masalah sederhana; (4-5) rencana yang makin keliru atau ekstrem; (6) benturan: kesalahan besar atau twist; (7-8) reaksi berantai hingga puncak; (9) punchline atau pesan moral dalam satu gambar. Satu pesan jelas per video, disampaikan lewat gerak, bukan dialog panjang.",
     creativeFrameworkEn: 'MINIMALIST EXPRESSIONISM — Power in simplicity. Rely on gestures, posture, and pacing. Pure \'show, don\'t tell\'. Slapstick comedy and dramatic gravity expressed entirely through physical momentum.',
     hookStyle:
-      'Langsung masuk ke aksi atau situasi yang menarik perhatian — stickman jatuh, berlari, atau menghadapi masalah. Tidak ada buildup panjang; visual pertama sudah bergerak.',
+      "Dalam 3 detik pertama tampilkan stickman melakukan gestur ekstrem atau situasi absurd yang langsung terbaca (jatuh, kaget, mengejar sesuatu). Mulai dari aksi, bukan perkenalan.",
     hookStyleEn: 'Dive directly into dynamic motion — stickman falling, sprinting, or colliding with a dilemma. Zero long preamble; immediate kinetic hook.',
     visualGuidance:
-      'Background putih atau solid color sederhana. Garis hitam tebal untuk karakter. Gunakan efek warna hanya untuk emphasis (merah untuk bahaya, biru untuk sedih). Animasi harus smooth dengan timing komedi yang tepat.',
+      "Latar putih atau gelap polos dengan satu warna aksen. Garis tebal dan konsisten, kepala bulat polos, ekspresi dari alis dan mulut sederhana. Kamera statis atau push-in dan pan sederhana; komposisi di tengah dengan banyak ruang negatif; props dari bentuk dasar. Gunakan squash and stretch dan smear frame untuk gerak lucu.",
     visualGuidanceEn: 'Clean white or solid background. Bold black outlines for characters. Accent color used sparingly for emphasis (red for hazard, blue for melancholy). Snappy comedic timing.',
     globalGuidance:
-      'Referensi visual universal: komedi slapstick lintas budaya, dinamika fisika kartun modern, ekspresi kinetik tanpa batas geografis. Karakter stickman cocok untuk humor global tanpa batasan bahasa.',
+      "Dunia 2D minimalis tanpa kedalaman realistis dan tanpa anatomi manusia detail. Situasi harus relatable lintas budaya (kerja, sekolah, macet, dompet menipis), tanpa latar budaya spesifik. Hindari humor SARA, kekerasan grafis, dan merendahkan kelompok tertentu.",
     globalGuidanceEn:
       'Universal visual language: cross-cultural slapstick timing, modern kinetic physics, and globally readable physical expressions without language barriers.',
+    customDirective: "Anchor: stickman dengan ketebalan garis, bentuk kepala, warna aksen, dan satu aksesori (topi, dasi, kacamata) yang tidak berubah. Maksimal 3 karakter. Dialog opsional: maksimal 3 kata, hanya di panel 1, 4, 5, 6, 9. Teks layar maksimal 3 item, masing-masing 6 kata atau kurang. Efek gerak (garis kecepatan, tanda seru, keringat) boleh, digambar sederhana.",
     suggestedDuration: ['15-30s', '30-60s'],
     exampleIdeas: [
       'Stickman mencoba semua cara untuk mendapatkan WiFi gratis — semakin absurd tiap percobaan',
@@ -227,21 +223,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'IMMERSIVE FIRST-PERSON — Semua elemen dirancang agar penonton merasa "ini terjadi padaku". ' +
-      'Kamera selalu dari eye-level atau hand-held POV. Narasi menggunakan "kamu" untuk memperkuat identifikasi. ' +
-      'Bangun tension lewat apa yang penonton "lihat" dan "dengar" secara bertahap. ' +
-      'Kunci: penonton harus bereaksi secara emosional seolah mereka ada di sana.',
+      "Satu pengalaman imersif utuh dari mata penonton: (1) tiba atau memulai; (2) detail sensorik pertama lewat tangan menyentuh atau memegang sesuatu; (3) tujuan terlihat; (4-5) bergerak masuk makin dalam; (6) ketegangan atau kejutan; (7-8) puncak pengalaman; (9) reaksi atau akhir yang menggantung. Penonton adalah pelaku, bukan pengamat.",
     creativeFrameworkEn: 'IMMERSIVE FIRST-PERSON — Designed so viewers instinctively feel \'this is happening to me\'. Eye-level or handheld camera. Gradual tension build through sensory soundscape and visual reveals.',
     hookStyle:
-      'Teks overlay "POV:" diikuti skenario spesifik dan menarik. Frame pertama langsung dari sudut pandang orang pertama — tangan terlihat, atau environment dari eye-level.',
+      "Panel 1-3 harus langsung 'di dalam' pengalaman: tangan sudah memegang sesuatu atau bergerak, tanpa establishing shot jauh. Mulai dengan momen berdebar (pintu dibuka, tali dilepas, mulai meluncur).",
     hookStyleEn: 'Bold \'POV:\' on-screen text paired with an intriguing premise. First frame instantly locks into eye-level hands or immediate foreground view.',
     visualGuidance:
-      'Kamera selalu first-person: eye-level, slight shake untuk realisme. Tangan atau bagian tubuh terlihat di frame. Depth of field dangkal untuk fokus pada apa yang "dilihat". Sound design krusial — suara ambient harus mendukung immersion.',
+      "Kamera sepenuhnya first-person, setinggi mata, lensa 16-24mm dengan FOV lebar. Gerak mengikuti kepala: sway napas, belok cepat, dorongan ke depan. Tangan dan lengan selalu masuk frame di sisi bawah. Cahaya natural atau praktis dari sumber yang ada di scene; sedikit motion blur dan lens flare saat bergerak cepat.",
     visualGuidanceEn: 'Authentic camera shake, visible hands/gestures interacting with props, shallow depth of field, spatial ambient sound design.',
     globalGuidance:
-      'Kombinasikan sudut pandang orang pertama dari lanskap urban global (subway Tokyo, rooftop Manhattan, pasar malam Bangkok) dan suasana lokal yang intim. Tangan berinteraksi langsung dengan objek menciptakan immersi total.',
+      "Dunia harus terasa nyata dan masuk akal secara fisik: skala, jarak, dan perilaku benda. Aktivitas ekstrem (panjat, terjun, kebut) ditampilkan tanpa mendorong tindakan berbahaya yang bisa ditiru. Lokasi mengikuti ide pengguna; bila tidak disebut, pilih lokasi yang natural.",
     globalGuidanceEn:
       'Blend first-person POV across global urban landmarks (Tokyo subways, Manhattan rooftops, night bazaars) with intimate local settings. Tactile hand interactions and spatial audio deliver total immersion.',
+    customDirective: "Dilarang: wajah pemilik POV terlihat, selfie cermin, sudut kamera orang ketiga, cut-away dari sudut pandang pemilik. Anchor = tangan dan lengan (warna kulit, lengan baju, sarung tangan atau jam) ditambah satu objek kunci. Tanpa dialog; voiceover opsional berupa napas atau pikiran singkat. Teks layar maksimal 2.",
     suggestedDuration: ['15-30s', '30-60s'],
     exampleIdeas: [
       'POV: Kamu driver ojol yang ternyata penumpangnya mantan yang belum move on',
@@ -311,22 +305,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'MIRROR COMEDY — Cerita berfungsi sebagai "cermin" pengalaman penonton. ' +
-      'Identifikasi satu micro-moment spesifik yang dialami banyak orang tapi jarang dibicarakan. ' +
-      'Exaggerate reaksi karakter untuk efek komedi, tapi situasinya harus tetap realistis. ' +
-      'Punchline terbaik adalah saat penonton berpikir "kok tahu sih?!". ' +
-      'Gunakan setup-payoff yang cepat karena audiensnya sudah tahu konteksnya.',
+      "Format 'itu aku banget': (1) rutinitas awal yang familiar; (2) karakter muncul dengan kebiasaan khas; (3) pemicu kecil; (4-5) niat melawan godaan; (6) momen canggung atau gagal; (7-8) eskalasi lucu yang makin parah; (9) pasrah yang manis atau punchline yang membuat penonton menertawakan diri sendiri.",
     creativeFrameworkEn: 'MIRROR COMEDY — Holds up a mirror to shared human habits. Exaggerated animated reactions grounded in authentic micro-moments. Quick setup-to-punchline rhythm.',
     hookStyle:
-      'Buka dengan situasi yang langsung dikenali penonton — teks "Kalau kamu pernah…" atau visual yang menunjukkan momen spesifik. Ekspresi karakter di frame pertama harus memicu rasa penasaran.',
+      "3 detik pertama menampilkan situasi yang langsung dikenali (alarm ke-5, chat dibaca tak dibalas, isi dompet) dengan ekspresi karakter yang jelas. Tanpa pengantar. Boleh satu teks hook relatable.",
     hookStyleEn: 'Instant recognition hook: \'When you tell your mom 5 more minutes...\' with expressive opening frame that hooks curiosity.',
     visualGuidance:
-      'Gaya animasi yang hangat dan friendly — warna cerah, karakter dengan ekspresi berlebihan. Chibi atau semi-realistic style. Panel komik bisa digunakan untuk mempercepat storytelling. Ekspresi wajah adalah kunci utama.',
+      "Gaya animasi hangat dan ekspresif: close-up wajah untuk emosi, medium shot untuk aksi, insert benda sehari-hari (HP, kopi, jam). Palet pastel hangat, cahaya lembut dari jendela atau lampu kamar. Komposisi sederhana, mata karakter besar dan terbaca, gerak squash and stretch ringan.",
     visualGuidanceEn: 'Warm, inviting palette, expressive chibi or stylized 2D characters, snappy comedic zooms and visual sound effects.',
     globalGuidance:
-      'Eksplorasi kecanggungan hidup modern yang dipahami di seluruh dunia: baterai ponsel habis di saat kritis, canggung di lift, panik presentasi online, dan overthinking sebelum tidur. Ekspresi mikro kartun yang universal.',
+      "Latar kehidupan sehari-hari yang universal (kamar, kantor, kos, kafe, kampus). Detail budaya mengikuti bahasa voiceover (ID: warung, ojol, mi instan) bila relevan, tanpa stereotip negatif. Humor ramah, tidak menyindir kelompok tertentu.",
     globalGuidanceEn:
       'Explore universally relatable modern micro-dilemmas: dead battery panic, awkward elevator encounters, video call mishaps, and late-night insomnia overthinking with sharp comedic timing.',
+    customDirective: "Satu protagonis, maksimal 2 karakter. Dialog opsional, maksimal 3 kata di panel 1, 4, 5, 6, 9; ekspresi dan gerak lebih utama. Teks layar maksimal 3 item, 6 kata atau kurang. Akhiri dengan punchline visual, bukan ceramah moral.",
     suggestedDuration: ['15-30s', '30-60s'],
     exampleIdeas: [
       'Saat kamu bilang "5 menit lagi" ke ibu tapi sudah lewat 2 jam',
@@ -389,23 +380,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'COMPRESSED DRAMA ARC — Gunakan struktur tiga babak yang dipadatkan: ' +
-      '(1) Setup cepat dalam 3-5 detik — karakter + konflik langsung terlihat. ' +
-      '(2) Escalation — konflik meningkat dengan satu atau dua beat. ' +
-      '(3) Twist/Resolution — akhir yang tidak terduga atau emosional. ' +
-      'Setiap detik harus memajukan plot. Tidak ada filler. ' +
-      'Untuk seri: akhiri setiap episode dengan cliffhanger yang membuat penonton HARUS lihat episode berikutnya.',
+      "Mini-drama tiga babak: (1) suasana awal; (2) tokoh dan hubungan mereka; (3) kondisi normal mulai retak; (4-5) konflik meningkat, rahasia atau pilihan sulit; (6) titik balik emosional; (7-8) konfrontasi puncak; (9) akhir menggantung (cliffhanger) yang memaksa penasaran. Satu konflik inti, maksimal 2 tokoh utama.",
     creativeFrameworkEn: 'COMPRESSED DRAMA ARC — 3-act structure condensed into 30-90 seconds: Immediate hook/crisis (0-5s) → Escalation (5-25s) → Climax twist or cliffhanger (25-45s). Zero wasted seconds.',
     hookStyle:
-      'Mulai dari tengah konflik — karakter sedang menangis, berteriak, atau situasi sudah tegang. Jangan mulai dari "suatu hari…". Overlay "Part 1" atau "Episode X" untuk menandakan seri.',
+      "Mulai di tengah ketegangan (in medias res): panel 1-3 menampilkan momen emosional kuat atau penemuan mengejutkan (pesan masuk, foto, pintu terbuka) lalu mundur pelan. Tidak ada pembukaan tenang.",
     hookStyleEn: 'Drop into the middle of intense conflict — tears, confrontation, or high stakes. Clear \'Part 1 / Episode 1\' badge to establish serial format.',
     visualGuidance:
-      'Cinematic framing: close-up untuk emosi, wide shot untuk establishing. Lighting dramatis — kontras tinggi untuk thriller, warm untuk romansa. Gunakan slow-motion di momen puncak emosi. Music scoring sangat penting.',
+      "Sinematik realistis: depth of field tipis, close-up mata atau tangan gemetar, over-the-shoulder, slow push-in saat konflik. Cahaya kontras (low-key, rim light, cahaya jendela), warna dingin atau teal-orange untuk tegang, hangat untuk kenangan. Satu motif visual berulang berupa objek simbol.",
     visualGuidanceEn: 'Cinematic close-ups, high contrast lighting, dynamic handheld or slow push-in, expressive orchestral or ambient score.',
     globalGuidance:
-      'Dramatisasi konflik interpersonal berlatar kosmopolitan: ruang dewan direksi modern, kafe retro Eropa di tengah hujan, stasiun transit larut malam. Tensi psikologis dibangun melalui pacing dialog tajam.',
+      "Konflik membumi: keluarga, pasangan, uang, pekerjaan, rahasia. Latar budaya mengikuti ide, atau mengikuti bahasa voiceover bila tidak disebut. Emosi nyata, tanpa kekerasan grafis, tanpa KDRT eksplisit, tanpa konten seksual. Jangan memakai tokoh nyata.",
     globalGuidanceEn:
       'Intense interpersonal drama set in cosmopolitan hubs: sleek executive suites, moody rain-soaked European cafes, late-night transit platforms, and understated domestic conflicts.',
+    customDirective: "Wajib ending cliffhanger: panel 9 berupa pertanyaan yang belum terjawab. Dialog boleh sebagai senjata drama: maksimal 3 kata per ujaran, hanya di panel 1, 4, 5, 6, 9, total 10 kata atau kurang. Voiceover, jika ada, berupa suara hati. Teks layar maksimal 2 (judul atau nomor episode).",
     suggestedDuration: ['30-60s', '1-3min'],
     exampleIdeas: [
       'Seorang ibu menjual perhiasannya diam-diam untuk biayai kuliah anaknya — twist: anaknya sudah tahu sejak awal',
@@ -475,23 +462,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'EXPLANATORY SIMULATION & CAUSE-AND-EFFECT (SEBAB-AKIBAT) — Format edukasi eksplanatori spekulatif murni. ' +
-      'DILARANG membuat cerita drama fiksi tokoh atau kisah asmara. ' +
-      'Struktur wajib mengikuti 4 fase sebab-akibat: (1) Pernyataan Hipotesis/Kejadian Awal, ' +
-      '(2) Eksplanasi Efek Fisik Langsung (Detik 0-15), ' +
-      '(3) Kaskade Sebab-Akibat Sistemik & Global (Detik 15-45), dan ' +
-      '(4) Kesimpulan/Konklusi Ilmiah mendalam (Detik 45-60) yang mengungkap fakta mencengangkan tentang dunia nyata.',
+      "Rantai sebab-akibat: (1) pertanyaan 'Bagaimana jika' dalam bentuk visual; (2) kondisi normal dunia; (3) pemicu perubahan; (4-5) efek langsung lalu efek berantai tahap 1-2; (6) komplikasi tak terduga; (7-8) konsekuensi besar bagi manusia dan alam; (9) kesimpulan yang membuka wawasan dalam satu kalimat. Setiap panel adalah satu tahap logis berikutnya.",
     creativeFrameworkEn: 'EXPLANATORY SIMULATION & CAUSE-AND-EFFECT — Pure educational speculative explainer. Strictly NO fictional character drama. Must follow the 4-phase consequence escalation: (1) Core Hypothesis / Event, (2) Direct Physical Cause-and-Effect, (3) Systemic & Planetary Cascades, and (4) Scientific / Philosophical Conclusion.',
     hookStyle:
-      'Teks eksplanatori tajam: "BAGAIMANA JIKA [Skenario Spesifik]?" disertai visual simulasi detik pertama kejadian yang menghentikan scroll.',
+      "3 detik pertama menampilkan pemicu dramatis skenario (bumi berhenti berputar, matahari padam) disertai pertanyaan lewat teks atau voiceover. Visual besar, jelas, tanpa jargon.",
     hookStyleEn: 'Sharp speculative inquiry: \'WHAT IF [Specific Scenario]?\' backed by an immediate physical simulation visual that breaks assumptions.',
     visualGuidance:
-      'Gaya visual simulasi ilmiah, diagram infografis sinematik, efek fisika partikel realistis, split-screen komparasi peradaban, dan cinematic scale spektakuler.',
+      "Padukan wide establishing skala kota atau planet dengan insert detail manusia. Gunakan visual metafora dan diagram bersih bila gaya mengizinkan. Pencahayaan berubah per tahap (terang, redup, kacau) sebagai penanda waktu. Kamera sinematik stabil, slow dolly atau orbit, satu fokus visual per panel.",
     visualGuidanceEn: 'Scientific simulation aesthetics, cinematic infographic cutaways, realistic particle physics, civilizational split-screens, and grand planetary scales.',
     globalGuidance:
-      'Eksplorasi skenario hipotetis berskala global: bagaimana jika gravitasi Bumi hilang 10 detik, bagaimana jika internet mati permanen, atau bagaimana jika manusia bisa melihat frekuensi suara secara visual.',
+      "Berdasarkan sains yang mapan: jangan mengarang angka, tahun, atau statistik; pakai rentang umum atau kata kualitatif bila tidak pasti. Realisme fisik dijaga, teori konspirasi tidak disajikan sebagai fakta. Hindari kesan menakut-nakuti berlebihan; fokus pada rasa ingin tahu.",
     globalGuidanceEn:
       'Explore planetary what-if scenarios: temporary loss of gravity, global digital blackouts, or visible soundwaves — combining scientific wonder with cinematic realism.',
+    customDirective: "Tanpa dialog; voiceover memimpin dan harus akurat. Anchor: elemen visual yang konsisten (bumi, kota, atau objek sentral) di semua panel. Teks layar maksimal 3: pertanyaan (panel 1), satu istilah kunci (panel 5), kesimpulan (panel 9). Dilarang menampilkan grafik, kutipan, atau sumber palsu.",
     suggestedDuration: ['30-60s', '1-3min'],
     exampleIdeas: [
       'BAGAIMANA JIKA Gravitasi Bumi Hilang Selama 10 Detik? Analisis rantai kehancuran atmosfer, pelepasan rotasi kinetik, dan konklusi stabilitas orbit.',
@@ -557,22 +540,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'REVEAL ARCHITECTURE — Struktur dibangun di atas momen "reveal". ' +
-      'Tunjukkan keadaan "sebelum" cukup lama agar penonton membentuk ekspektasi, ' +
-      'lalu gunakan transisi yang memuaskan untuk menunjukkan hasil transformasi. ' +
-      'Kunci: gap antara ekspektasi dan hasil harus sebesar mungkin. ' +
-      'Bisa dibalik (mulai dari hasil, reveal asal) untuk efek berbeda.',
+      "Metamorfosis bertahap: (1) hook berupa bagian paling mencolok dari hasil akhir; (2) kondisi awal (before) lengkap; (3-5) tiga tahap transformasi yang berbeda; (6) titik balik atau puncak transformasi; (7-8) hasil hampir selesai dengan detail terbaik; (9) reveal final (after) yang bisa ditahan atau di-loop. Framing dijaga sama antar tahap agar perubahan terasa.",
     creativeFrameworkEn: 'REVEAL ARCHITECTURE — Built around the anticipation and payoff of the transformation reveal. Establish the \'before\' baseline, heighten suspense, and unleash a satisfying visual transition.',
     hookStyle:
-      'Tunjukkan keadaan "sebelum" yang biasa atau bahkan jelek di frame pertama — penonton harus penasaran "akan jadi apa?". Tambahkan teks "Tunggu sampai akhir…" atau countdown visual.',
+      "3 detik pertama: teaser sekilas hasil akhir atau momen ajaib pertama (cahaya, partikel) lalu cut ke kondisi awal, atau langsung mulai dari before yang mencolok. Tanpa pengantar panjang.",
     hookStyleEn: 'Display the raw, humble \'before\' state with a high-stakes promise or countdown: \'Watch till the end to see the 50-year leap...\'',
     visualGuidance:
-      'Transisi harus mulus dan memuaskan — morph, swipe, atau dissolve. Sebelum: pencahayaan flat, tanpa filter. Sesudah: pencahayaan dramatis, warna saturated. Slow-motion di momen reveal. Angle kamera harus konsisten before/after.',
+      "Kamera dikunci (locked-off) atau slow push-in dengan framing, sudut, dan jarak identik antar tahap agar before dan after bisa dibandingkan. Gunakan match cut dengan elemen yang sama (garis, bentuk). Pencahayaan konsisten, kontras dan warna naik halus di tahap akhir. Partikel, glow, dan morphing halus diperbolehkan.",
     visualGuidanceEn: 'Seamless morphs, wipes, or particle dissolves. Flat realistic lighting in \'before\' transitioning to dramatic cinematic lighting in \'after\'.',
     globalGuidance:
-      'Metamorfosis visual futuristik dan lintas era: mobil klasik bertransformasi menjadi hovercraft futuristik, artefak kuno menjadi perangkat kuantum, atau kota tua bermutasi menjadi metropolis neon cyberpunk.',
+      "Transformasi harus plausible dan estetis: glow-up, penuaan, restorasi bangunan atau benda, metamorfosis objek. Untuk orang gunakan karakter fiktif; jangan meniru orang nyata atau figur publik, dan jangan menampilkan perubahan tubuh yang tidak sehat. Tanpa klaim kosmetik atau medis.",
     globalGuidanceEn:
       'Futuristic visual metamorphosis across eras: vintage roadsters morphing into cyberpunk hovercrafts, ancient relics turning into quantum devices via fluid particle transitions.',
+    customDirective: "Tanpa dialog. Voiceover default nonaktif (musik dan SFX transformasi); aktif hanya bila pengguna memilih bahasa. Anchor = subjek yang berubah (bentuk, ukuran, posisi) ditambah elemen yang tetap. Teks layar maksimal 2: label 'Before' dan 'After' atau judul.",
     suggestedDuration: ['15-30s', '30-60s'],
     exampleIdeas: [
       'Transformasi AI: Bagaimana wajah pahlawan nasional Indonesia akan terlihat jika hidup di tahun 2024',
@@ -635,22 +615,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'SCALE DISRUPTION — Keajaiban muncul dari pelanggaran skala yang sudah kita kenal. ' +
-      'Mulai dengan establishing shot di skala normal, lalu zoom in/out untuk memecahkan ekspektasi. ' +
-      'Detail adalah segalanya: semakin detail dunia miniatur, semakin memukau. ' +
-      'Untuk dunia raksasa, interaksi dengan objek skala normal adalah kunci impact. ' +
-      'Musik dan sound design harus mendukung pergeseran skala.',
+      "Pilih satu mode sesuai ide. MINIATUR: (1) benda sehari-hari; (2) zoom masuk ke dunia kecil; (3-5) kehidupan dan detail dunia mini; (6) kejadian kecil yang dramatis; (7-8) spektakel mini di puncak; (9) zoom-out yang membuka skala sebenarnya. RAKSASA: (1) kota biasa; (2) tanda kehadiran (getaran, bayangan); (3-5) raksasa muncul bertahap; (6) interaksi dengan manusia atau kota; (7-8) puncak skala; (9) siluet pergi atau reaksi.",
     creativeFrameworkEn: 'SCALE DISRUPTION — Violate conventional scale rules. Establish standard frame, then zoom into microscopic detail or pull back to reveal a towering presence.',
     hookStyle:
-      'Visual pertama terlihat "normal" — lalu kamera bergerak untuk menunjukkan bahwa skalanya salah. Zoom-in ke objek biasa yang ternyata berisi dunia miniatur, atau zoom-out untuk reveal makhluk raksasa.',
+      "3 detik pertama menampilkan kontras skala yang mengejutkan: tangan manusia menyentuh kota mini, atau bayangan raksasa menutupi jalan. Tampilkan benda pembanding skala (tangan, mobil, orang) sejak panel 1.",
     hookStyleEn: 'Frame opens on a seemingly ordinary object, then camera dives in to reveal an entire functioning city inside it.',
     visualGuidance:
-      'Depth of field ekstrem untuk efek tilt-shift (miniatur). Partikel debu atau efek atmosfer untuk sense of scale. Lighting harus konsisten antara elemen miniatur/raksasa dan environment asli. Komposisi memanfaatkan leading lines untuk menunjukkan kontras skala.',
+      "Miniatur: lensa macro, tilt-shift, depth of field tipis, cahaya hangat praktis (lampu kecil), tekstur nyata. Raksasa: low angle dari jalan, lensa lebar, kabut atau debu atmosferik, orang kecil di foreground. Slow push-in atau orbit; selalu sisakan benda pembanding skala.",
     visualGuidanceEn: 'Extreme tilt-shift depth of field for miniature dioramas; volumetric fog, scale dust particles, and low-angle camera perspective for giants.',
     globalGuidance:
-      'Eksperimen skala ekstrem: kota metropolitan berukuran maket di atas meja kerja, kucing raksasa bersantai di puncak pencakar langit, atau kapal kargo mini berlayar di dalam baskom air. Proporsi visual yang memukau.',
+      "Dunia konsisten dalam skala dan fisika visual (bayangan, perspektif, debu); aturan miniatur atau raksasa tidak berubah di tengah video. Jangan memakai monster atau karakter dari franchise yang ada. Adegan kehancuran tanpa korban atau gore dan tidak menyerupai tragedi nyata.",
     globalGuidanceEn:
       'Mind-bending macro-micro scale contrasts: bustling miniature metropolises on a study desk, colossal house cats perched on skyscrapers, and miniature ships navigating everyday basins.',
+    customDirective: "Wajib ada objek pembanding skala di setiap panel. Anchor = raksasa atau dunia mini (bentuk, material, warna). Tanpa dialog; voiceover nonaktif secara default. Teks layar maksimal 2.",
     suggestedDuration: ['15-30s', '30-60s'],
     exampleIdeas: [
       'Di dalam sepiring nasi goreng ternyata ada seluruh peradaban miniatur yang hidup',
@@ -713,22 +690,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'MYTHIC WORLDBUILDING — Setiap video adalah jendela ke dunia yang utuh. ' +
-      'Bangun "aturan dunia" yang konsisten meskipun fantastis. ' +
-      'Makhluk mitologi harus punya "personality" dan motivasi, bukan hanya visual. ' +
-      'Gunakan struktur mitos klasik: ada keajaiban, ada bahaya, ada pelajaran. ' +
-      'Visual harus "lived-in" — dunia fantasi terasa pernah dihuni, bukan baru dibuat.',
+      "Saga ringkas: (1) dunia mitos terbentang; (2) pahlawan atau makhluk utama diperkenalkan; (3) panggilan atau ancaman; (4-5) perjalanan dan ujian; (6) pertemuan dengan kekuatan besar; (7-8) pertempuran atau mukjizat klimaks; (9) akibat legendaris berupa simbol atau kalimat penutup yang membekas.",
     creativeFrameworkEn: 'MYTHIC WORLDBUILDING — Every frame feels lived-in and steeped in deep lore. Mythical beings with clear agency and characterization rather than generic CGI.',
     hookStyle:
-      'Buka dengan visual yang impossible tapi indah — makhluk terbang, dunia terbalik, atau landscape fantasi yang detail. Musik orkestra atau gamelan modern untuk membangun atmosphere epik.',
+      "3 detik pertama: tampilkan visual megah paling ikonik (naga di langit, gerbang cahaya, dewa turun) dengan skala besar dan gerak berani, baru perkenalkan tokoh. Hook = 'wow' visual.",
     hookStyleEn: 'Open with an awe-inspiring, impossible vision — an ancient leviathan breaching clouds or a glowing celestial portal.',
     visualGuidance:
-      'Warna-warna saturated dan dramatic: emas, ungu, hijau zamrud. Volumetric lighting dan god rays. Desain makhluk harus detail dan konsisten. Environment fantasi dengan elemen arsitektur yang recognizable. Partikel magic dan efek cahaya supernatural.',
+      "Sinematik epik: wide shot skala masif, low angle untuk sang pahlawan, close-up mata atau senjata, slow-motion di momen puncak. Cahaya dramatis (god rays, golden hour, bioluminescent), atmosfer berkabut, palet terbatas per adegan; komposisi simetris atau rule of thirds.",
     visualGuidanceEn: 'Luminous volumetric rays, deep jewel tones (emerald, gold, obsidian), mystical particulate effects, authentic cultural ornamentation.',
     globalGuidance:
-      'Perpaduan epik mitologi dunia: dewa Nordik, legenda naga Asia Timur, makhluk mistis hutan hujan tropis, ksatria Arthurian, hingga reruntuhan peradaban Atlantis dengan detail rendering sinematik.',
+      "Gunakan mitologi atau folklor domain publik, atau fantasi orisinal (legenda Nusantara, Yunani, Nordik) dengan hormat pada sumber budayanya. Jangan meniru karakter, makhluk, atau dunia dari franchise berhak cipta. Kekerasan bergaya tanpa gore. Jangan merendahkan simbol agama yang masih dipuja.",
     globalGuidanceEn:
       'Cross-cultural mythic synthesis: Norse deities, Eastern mythical dragons, rainforest folklore spirits, and submerged ancient citadels rendered in high-end cinematic detail.',
+    customDirective: "Anchor = protagonis dan makhluk utama, maksimal 2. Dialog opsional: maksimal 3 kata di panel 1, 4, 5, 6, 9; narasi bergaya legenda lebih diutamakan. Teks layar maksimal 3 (judul legenda di panel 1, nama tokoh, penutup).",
     suggestedDuration: ['30-60s', '1-3min'],
     exampleIdeas: [
       'Garuda Pancasila terbangun dari tidur panjangnya dan terbang melintasi seluruh Indonesia modern',
@@ -791,22 +765,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'TENSION-RELEASE LOOP — Bangun "ketidaknyamanan visual" (kotor, berantakan, rusak), ' +
-      'lalu release melalui proses yang memuaskan. ' +
-      'Kunci: proses itu sendiri harus visible dan gradual — penonton menikmati perjalanan, bukan hanya hasil. ' +
-      'Gunakan ritme: setup ketidaknyamanan → proses → moment of satisfaction → repeat. ' +
-      'Audio ASMR (suara scrubbing, clicking, pouring) memperkuat kepuasan.',
+      "Proses bersih menuju hasil: (1) hook berupa detail macro paling memuaskan; (2) kondisi awal kotor atau rusak; (3-5) tahap pengerjaan berurutan dengan gerak ritmis; (6) titik balik: perubahan signifikan pertama terlihat; (7-8) penyelesaian presisi dan detail akhir; (9) reveal final dengan perbandingan sekilas. Satu objek, satu proses.",
     creativeFrameworkEn: 'TENSION-RELEASE LOOP — Build visual discomfort through heavy dirt, rust, or chaos, then deliver visceral release through gradual, immaculate cleansing.',
     hookStyle:
-      'Tunjukkan keadaan paling kotor/berantakan/rusak di detik pertama — semakin "parah" semakin baik. Penonton langsung ingin melihat proses pembersihannya. Sound effect yang crisp di awal.',
+      "3 detik pertama: close-up macro tindakan paling memuaskan (kerak terkelupas, busa tersapu, ukiran pertama) dengan suara ASMR jelas. Tanpa penjelasan; satisfying dulu.",
     hookStyleEn: 'Frame 1 presents the most severe grimy condition possible. Crisp tactile ASMR sound right at second zero.',
     visualGuidance:
-      'Close-up ekstrem untuk menunjukkan detail proses. Time-lapse untuk proses panjang. Before/after split-screen di akhir. Warna kontras antara kotor (kusam, coklat) dan bersih (cerah, putih). Pencahayaan merata tanpa shadow keras.',
+      "Macro dan close-up dominan, lensa 85-100mm, depth of field tipis; kamera statis di tripod atau slow slider; sudut top-down untuk proses di meja. Cahaya studio lembut tanpa bayangan keras, highlight pada tekstur; framing konsisten antar tahap agar progres terlihat.",
     visualGuidanceEn: 'Macro close-ups on bristles, peeling rust, high-definition water jets, and side-by-side spotless split screens.',
     globalGuidance:
-      'Restorasi benda-benda ikonik dunia: pedang katana berkarat berusia ratusan tahun, konsol video game retro 90-an, jam saku mekanik Swiss, mobil klasik Eropa, dibersihkan step-by-step dengan audio ASMR renyah.',
+      "Realistis dan taktil: material, alat, dan teknik harus benar (kayu, logam, keramik, karpet, sepatu, dan sebagainya). Hindari bahan atau tindakan berbahaya (bahan kimia keras, api terbuka tanpa pengaman). Tanpa tokoh nyata; tangan pekerja boleh terlihat.",
     globalGuidanceEn:
       'Step-by-step restoration of globally cherished items: centuries-old samurai blades, 90s retro gaming consoles, Swiss timepieces, and power-washed stone terraces with hyper-crisp ASMR audio.',
+    customDirective: "Tanpa dialog; voiceover default nonaktif, sound design ASMR (gesekan, tetesan, klik) dituliskan di kolom audio tiap panel. Anchor = objek utama (jenis, warna, material, kondisi awal). Teks layar maksimal 2: judul dan label hasil.",
     suggestedDuration: ['15-30s', '30-60s'],
     exampleIdeas: [
       'Restorasi sepatu sneaker putih yang sudah sangat kotor — dari lumpur hingga kembali seperti baru',
@@ -869,22 +840,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'VISUAL POETRY — Tidak ada plot tradisional; "cerita" disampaikan melalui mood, ritme visual, dan emosi. ' +
-      'Setiap shot harus bisa berdiri sendiri sebagai artwork. ' +
-      'Gunakan musik sebagai narasi utama — visual mengikuti ritme dan emosi musik. ' +
-      'Transisi antar shot harus seamless dan mengalir. ' +
-      'Ciptakan "visual rhythm": shot cepat → lambat → cepat untuk mengendalikan emosi penonton.',
+      "Puisi visual tanpa plot: (1) establishing megah; (2) detail kecil yang membuka suasana; (3-4) bergerak perlahan menyusuri lanskap; (5-6) momen cahaya berubah (golden hour, lampu kota menyala); (7-8) puncak keindahan dalam satu komposisi terbaik; (9) end frame tenang yang bisa di-loop. Tentukan satu mood (tenang, melankolis, megah) dan jaga konsisten.",
     creativeFrameworkEn: 'VISUAL POETRY — Mood and emotional cadence replace conventional dialogue. Every shot stands as fine-art photography synchronized to evocative audio.',
     hookStyle:
-      'Buka dengan shot paling dramatis dan indah — aerial view, golden hour extreme, atau visual impossible. Musik harus langsung menyentuh emosi di detik pertama. Tidak perlu teks atau narasi.',
+      "3 detik pertama berupa satu gambar paling memukau (matahari terbit di balik kabut, jalan neon basah hujan) dengan gerak kamera lambat. Tanpa teks dan tanpa figur di depan kamera. Biarkan visual bernapas.",
     hookStyleEn: 'Begin with a jaw-dropping establishing aerial shot or sunrise breakthrough that commands immediate stillness and wonder.',
     visualGuidance:
-      'Aspect ratio cinematic (21:9 letterbox di dalam 9:16 bisa efektif). Color grading yang kuat dan konsisten per video. Drone shots dan gimbal movements yang smooth. Golden hour dan blue hour lighting. Slow-motion untuk momen-momen kecil yang indah.',
+      "Gerak kamera lambat dan halus: drone-style reveal, slow dolly atau pan, parallax lapisan depan-tengah-belakang. Komposisi leading lines, rule of thirds, atau simetri; golden atau blue hour, cahaya volumetrik, kabut tipis, refleksi air. Palet terbatas dan harmonis; lensa lebar dan telephoto bergantian.",
     visualGuidanceEn: 'Anamorphic aspect ratio, subtle slow-motion, golden hour/blue hour lighting, smooth gimbal or drone camera trajectories.',
     globalGuidance:
-      'Lanskap visual menenangkan dari berbagai penjuru bumi: aurora borealis di Islandia, gang basah berhias lampion Tokyo malam hari, perbukitan teh berkabut, hingga sunset dramatis di tebing pantai Mediterania.',
+      "Lokasi nyata atau imajiner yang indah dan konsisten, satu wilayah dan satu iklim per video; bila tidak disebut, pilih lanskap yang cocok dengan mood. Tanpa tokoh nyata dan tanpa merek; manusia hanya siluet kecil sebagai skala. Tidak ada elemen perusak mood (sampah, papan reklame, logo).",
     globalGuidanceEn:
       'Tranquil cinematic worldscapes: Icelandic aurora borealis over glacial lakes, glowing lantern-lit Kyoto alleyways, misty highland tea estates, and dramatic Mediterranean cliffside sunsets.',
+    customDirective: "Tanpa dialog; voiceover default nonaktif, musik ambient dan SFX alam atau kota. Anchor = elemen lanskap utama (gunung, jalan, pantai) beserta palet cahayanya. Teks layar maksimal 2 (judul lokasi atau mood), kecil dan elegan.",
     suggestedDuration: ['15-30s', '30-60s', '1-3min'],
     exampleIdeas: [
       'Cinematic journey matahari terbit di Gunung Bromo — dari gelap total hingga emas menyala',
@@ -947,27 +915,25 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'CUTE ANIMAL CARTOON ASMR + MORAL STORYTELLING (MASTER WORKFLOW) — ' +
-      'Gunakan karakter utama berulang Gajah Kecil (kulit biru-abu lembut, mata cokelat besar ekspresif, telinga besar merah muda, belalai imut) & Bebek Kecil (bulu kuning lembut mengembang, paruh oranye kecil, kaki oranye mungil) serta teman hewan imut lainnya. ' +
-      'Alur: Hook Visual Gemas (Detik 0-3) -> Situasi Lucu / Masalah Kecil -> Aksi Ekspresif + Momen ASMR Alami (langkah kaki kecil, cipratan air, lumpur, kunyahan renyah, gesekan rumput/bulu) -> Akhir Hangat & Pesan Moral Anak. ' +
-      'Tetap pertahankan dialog/narasi ramah anak (Indonesia atau Inggris sesuai pilihan) berpadu dengan efek suara ASMR alami.',
+      "Mini-cerita pembelajaran: (1) dunia ceria; (2) tokoh lucu diperkenalkan; (3) tantangan kecil atau pertanyaan; (4-5) mencoba dan salah dengan lucu; (6) bantuan teman atau ide cerdas; (7-8) berhasil dan merayakan; (9) pesan belajar sederhana (angka, warna, sopan santun, kebiasaan baik) diulang sekali lagi.",
     creativeFrameworkEn:
       'CUTE ANIMAL CARTOON ASMR + MORAL STORYTELLING (MASTER WORKFLOW) — ' +
       'Feature recurring cute Baby Elephant (soft blue-grey skin, big brown eyes, pink inner ears, cute trunk) & Baby Duck (fluffy yellow feathers, small orange beak & feet) plus baby animal friends. ' +
       'Arc: Adorable Visual Hook (0-3s) -> Playful Dilemma -> Expressive Actions + Natural ASMR Moments (tiny footsteps, water splashes, mud squishes, gentle crunching, grass/feather rustles) -> Heartwarming Ending & Kid-Friendly Lesson. ' +
       'Keep natural child-friendly dialogue/narration active alongside crisp ASMR sound design.',
     hookStyle:
-      'Momen visual menggemaskan di detik 0-3 (misal Gajah Kecil & Bebek Kecil menemukan buah raksasa, kolam lumpur, atau kejutan ulang tahun), dilengkapi bunyi ASMR renyah dan sapaan/reaksi ekspresif.',
+      "3 detik pertama: tokoh lucu bergerak ceria dengan warna terang dan gerak yang memancing anak (melambai, melompat). Satu pertanyaan sederhana ke penonton bila perlu.",
     hookStyleEn:
       'Adorable visual hook in 0-3s (e.g., Baby Elephant & Baby Duck discovering a giant fruit, mud puddle, or surprise gift) paired with crisp ASMR sounds and cheerful dialogue/reactions.',
     visualGuidance:
-      'Premium 3D Animated Cartoon aesthetic: karakter hewan bayi imut berbulu/kulit halus realistis bergaya film animasi 3D, mata besar ekspresif, pencahayaan alami hangat dan sinematik, bayangan serta pantulan air/lumpur realistis, anatomi akurat tanpa distorsi.',
+      "Kamera stabil dengan framing ramah anak: medium dan close-up wajah, gerak halus. Warna cerah dan jenuh namun lembut, cahaya hangat merata tanpa bayangan gelap. Karakter bulat bermata besar, latar sederhana, props besar dan jelas.",
     visualGuidanceEn:
       'Premium 3D animated cartoon film look: fluffy detailed fur and feathers, oversized expressive eyes, soft natural cinematic lighting, realistic water/mud shadows & reflections, balanced rich colors, accurate anatomy.',
     globalGuidance:
-      'Workflow khusus Animasi Edukasi & Cerita Anak: memadukan cerita hewan bayi 3D yang lucu/emosional (Baby Elephant, Baby Duck & teman hewan), desain audio ASMR alami (suara kaki kecil, air, dedaunan, cekikikan imut), konsistensi karakter ketat, serta dialog/narasi Indonesia atau Inggris yang mudah dipahami anak.',
+      "Aman dan ramah anak: tidak ada hal menakutkan, kekerasan, kata kasar, atau perilaku berbahaya yang bisa ditiru. Nilai positif (berbagi, sopan, rapi, jujur) dengan budaya yang mengikuti bahasa voiceover. Gunakan hewan atau karakter fiktif; jangan memakai karakter berhak cipta atau wajah anak nyata.",
     globalGuidanceEn:
       'Kids Educational & Cute Animal 3D Cartoon workflow: emotional/funny baby animal stories (Baby Elephant, Baby Duck & friends), satisfying tactile ASMR sound effects, strict character consistency, and natural child-friendly dialogue/narration.',
+    customDirective: "Teks layar maksimal 3 item, 4 kata atau kurang, huruf besar dan jelas (angka, warna, atau kata sederhana). Dialog opsional: maksimal 3 kata di panel 1, 4, 5, 6, 9, bernada riang. Anchor = tokoh utama (bentuk, warna, aksesori), maksimal 2 tokoh. Tempo ceria tetapi tidak terlalu cepat.",
     suggestedDuration: ['15-30s', '30-60s', '1-3min'],
     exampleIdeas: [
       'Lomba Balap Lucu Gajah Kecil & Bebek Kecil: Gajah Kecil tersandung daun besar sementara Bebek Kecil terpeleset ke kolam lumpur yang memicu tawa bersama',
@@ -1033,22 +999,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'CURIOSITY GAP — Mulai dengan pertanyaan atau fakta yang menciptakan "gap" pengetahuan, ' +
-      'lalu tutup gap tersebut secara bertahap dengan penjelasan yang semakin dalam. ' +
-      'Setiap beat harus membuat penonton berpikir "oh, tapi kenapa?" — sehingga mereka terus menonton. ' +
-      'Gunakan analogi visual yang konkret untuk konsep abstrak. ' +
-      'Akhiri dengan implikasi yang membuat penonton berpikir setelah video selesai.',
+      "Fakta, penjelasan, lalu kejutan: (1) hook berupa fakta yang terasa mustahil; (2) fenomena atau objek diperkenalkan; (3) mengapa itu terjadi (mekanisme); (4-5) visual penjelasan bertahap; (6) detail paling mengejutkan; (7-8) dampaknya pada kehidupan sehari-hari; (9) takeaway satu kalimat yang membuat penonton bilang 'oh begitu'. Satu fakta saja per video.",
     creativeFrameworkEn: 'CURIOSITY GAP — Spark a knowledge gap with an impossible-sounding fact, then systematically explain it with vivid analogies and accelerating intrigue.',
     hookStyle:
-      'Buka dengan pertanyaan provokatif atau fakta mengejutkan: "Tahukah kamu bahwa…?" atau "Ini adalah benda yang bisa menghancurkan…". Visual pertama harus mendukung klaim bold tersebut.',
+      "3 detik pertama berupa pernyataan atau pertanyaan paling mencengangkan dengan visual besar (misalnya 'Ada hewan yang tidak pernah tidur'). Tegas, tanpa basa-basi 'tahukah kamu'.",
     hookStyleEn: 'Provocative fact or challenging question: \'Did you know that...\' backed by a bold graphic statement.',
     visualGuidance:
-      'Infografis animasi yang clean dan modern. Zoom-in/zoom-out untuk menunjukkan skala. Diagram dan visualisasi data yang atraktif. Split-screen untuk perbandingan. Teks overlay untuk angka dan fakta kunci — ukuran besar, font bold.',
+      "Visual metafora dan cutaway edukatif: macro, cross-section, zoom dari skala besar ke kecil, ikon atau animasi sederhana bila gaya mengizinkan. Kamera sinematik bersih, satu objek fokus per panel; cahaya terang dan kontras tinggi agar mudah dipahami.",
     visualGuidanceEn: 'Clean kinetic typography, animated infographic overlays, comparative split-screens, dynamic zoom scale diagrams.',
     globalGuidance:
-      'Fakta sains, geografi, dan misteri kosmik dunia: formasi lubang hitam, misteri laut dalam Palung Mariana, evolusi kecerdasan buatan, dan keajaiban biologi manusia dengan infografik 3D sinematik.',
+      "Akurat dan bisa diverifikasi: gunakan fakta yang mapan; jangan mengarang statistik, tanggal, atau nama peneliti. Bila tidak yakin, pakai bahasa umum atau kualitatif. Hindari mitos populer dan pseudosains. Pilih contoh yang dekat dengan budaya penonton.",
     globalGuidanceEn:
       'Global science, deep-sea ecology, and cosmic phenomena: black hole thermodynamics, Mariana Trench mysteries, and cellular biology brought to life with sleek 3D visualization.',
+    customDirective: "Tanpa dialog; voiceover memimpin dengan kalimat tajam. Teks layar maksimal 3: inti fakta (panel 1), istilah kunci (panel 5), takeaway (panel 9). Dilarang menampilkan grafik, kutipan, atau sumber palsu.",
     suggestedDuration: ['30-60s', '1-3min'],
     exampleIdeas: [
       'Kenapa Indonesia punya 17.000 pulau tapi mayoritas penduduknya tinggal di Jawa? Penjelasan geologis dan historis',
@@ -1111,22 +1074,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'SUSPENSE ARCHITECTURE — Informasi diberikan secara terkontrol untuk memaksimalkan ketegangan. ' +
-      'Gunakan prinsip "apa yang tidak ditunjukkan lebih menakutkan daripada yang ditunjukkan". ' +
-      'Build-up bertahap: normal → sedikit aneh → sangat aneh → reveal yang mengganggu. ' +
-      'Sisakan satu pertanyaan yang tidak terjawab di akhir — biarkan penonton memikirkannya. ' +
-      'Sound design adalah 50% dari horor: silence → ambient → sudden sound.',
+      "Misteri slow-burn: (1) suasana ganjil; (2) tempat atau legenda diperkenalkan; (3) anomali pertama; (4-5) petunjuk bertambah, tensi naik; (6) penemuan yang membuat ragu; (7-8) puncak: sesuatu hampir terungkap; (9) akhir ambigu dengan pertanyaan tak terjawab. Tunjukkan lewat implikasi, bukan sosok yang jelas.",
     creativeFrameworkEn: 'SUSPENSE ARCHITECTURE — Strict control of information. What remains unseen in the shadows terrifies more than what is revealed. Sudden silence followed by ambient chill.',
     hookStyle:
-      'Buka dengan visual yang "something is off" — tampak normal tapi ada sesuatu yang salah. Atau mulai dengan kalimat misterius: "Sampai hari ini, tidak ada yang bisa menjelaskan…". Suara ambient yang unsettling.',
+      "3 detik pertama menampilkan detail janggal yang tidak nyaman (pintu terbuka sendiri, bayangan tak sesuai, suara dari ruang kosong) dalam gelap-redup. Tegang sejak awal, tanpa jump scare murahan.",
     hookStyleEn: 'Frame opens on an ordinary setting where one subtle detail is completely wrong, paired with an unsettling ambient frequency.',
     visualGuidance:
-      'Desaturated colors, kontras tinggi dengan shadow dalam. Grain dan noise untuk efek raw/found footage. Camera movement tidak stabil untuk membangun unease. Negative space yang banyak — biarkan penonton membayangkan apa yang ada di kegelapan. Flash frame dan glitch untuk jump scare subtle.',
+      "Low-key lighting, chiaroscuro, kabut, senter atau lampu praktis. Kamera handheld pelan atau slow push-in; frame dengan ruang negatif dan sosok jauh di tepi, Dutch angle sesekali. Palet dingin desaturated dengan satu warna aksen (merah redup atau kuning sodium).",
     visualGuidanceEn: 'Desaturated palettes, deep shadow contrast, vintage film grain, uneasy handheld motion, subtle glitch frames.',
     globalGuidance:
-      'Ketegangan psikologis global: stasiun kereta bawah tanah berhantu, kabin bersalju terpencil, perpustakaan abad pertengahan gelap, hingga legenda urban kota modern dengan pencahayaan chiaroscuro mencekam.',
+      "Atmosferik, bukan grafis: tanpa gore, mutilasi, atau kekerasan detail. Kasus nyata (true crime) wajib difiksionalisasi: jangan menyebut nama korban atau tersangka nyata, jangan menuduh siapa pun, jangan memakai wajah nyata. Legenda urban lokal boleh dengan hormat; jangan menyerang agama atau kepercayaan.",
     globalGuidanceEn:
       'Atmospheric global thriller and psychological suspense: abandoned subway tunnels, snowbound isolated chalets, cavernous antique archives, and chilling modern urban legends.',
+    customDirective: "Tanpa dialog; voiceover, jika aktif, berbisik dan datar. Anchor = lokasi utama ditambah satu objek atau sosok motif berulang. Teks layar maksimal 2 (judul dan pertanyaan penutup). Akhiri tanpa penjelasan tuntas.",
     suggestedDuration: ['30-60s', '1-3min'],
     exampleIdeas: [
       'Misteri Pulau Sentinel Utara Indonesia: Mengapa penduduknya menolak semua kontak dengan dunia luar?',
@@ -1192,22 +1152,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'ANTHROPOMORPHIC NARRATION — Berikan "suara batin" dan "personality" pada hewan. ' +
-      'Humor muncul dari gap antara apa yang hewan "pikirkan" vs realitas situasi. ' +
-      'Narasi inner-monolog hewan dengan bahasa casual dan relatable. ' +
-      'Emosi kunci: gemas, lucu, dan "aww". ' +
-      'Untuk konten edukatif, gunakan fakta hewan yang mind-blowing sebagai hook.',
+      "Dunia lewat mata hewan: (1) rutinitas hewan di rumah atau alam; (2) tokoh hewan dengan keunikannya; (3) pemicu (benda aneh, makanan, tamu); (4-5) rencana dan usaha yang lucu; (6) kekacauan atau kegagalan; (7-8) puncak reaksi; (9) punchline atau momen manis. Boleh monolog batin yang lucu atau perilaku satwa liar yang nyata.",
     creativeFrameworkEn: 'ANTHROPOMORPHIC NARRATION — Give animals a distinct personality and inner monologue. Comedy stems from the gap between their lofty thoughts and goofy actions.',
     hookStyle:
-      'Close-up wajah hewan dengan ekspresi "judging" atau menggemaskan. Teks overlay narasi inner-monolog hewan: "POV: Majikan pulang setelah 5 menit tapi menurutku sudah 5 tahun."',
+      "3 detik pertama: close-up wajah atau ekspresi hewan yang menggemaskan, atau tingkah mencurigakan (mencuri camilan, menatap kamera). Langsung punya kepribadian.",
     hookStyleEn: 'Close-up on a pet with a deadpan judgmental stare with on-screen monologue text: \'POV: My human was gone for 3 minutes which is 30 dog years...\'',
     visualGuidance:
-      'Eye-level kamera sejajar hewan untuk POV. Warna warm dan cerah. Slow-motion untuk momen menggemaskan. Focus on ekspresi — mata dan telinga hewan sangat ekspresif. Background blur agar fokus pada hewan.',
+      "Kamera setinggi mata hewan (low angle), close-up wajah dan kaki, tracking cepat saat bergerak, sesekali over-the-shoulder pemilik. Pencahayaan natural hangat; bulu dan tekstur detail, gerak otot dan telinga ekspresif tetapi realistis.",
     visualGuidanceEn: 'Low camera eye-level matching pet height, warm vibrant hues, snappy comedic zoom-ins on ear twitches or expressive eyes.',
     globalGuidance:
-      'Karakter hewan peliharaan dan fauna dunia dengan perspektif humoris: dialog batin kucing apartemen yang sarkastik, petualangan anjing retriever di kota besar, atau tingkah satwa liar dengan narasi komedik.',
+      "Perilaku hewan wajar dan aman: tidak ada penyiksaan, ketakutan berlebihan, atau tindakan berbahaya bagi hewan; satwa liar sesuai habitatnya. Anatomi akurat, tidak antropomorfik berlebihan kecuali gaya animasi memintanya. Jangan memakai hewan karakter berhak cipta.",
     globalGuidanceEn:
       'Charismatic pet and wildlife perspectives: dry-humored feline inner thoughts, energetic canine escapades, and touching animal camaraderie that resonates across pet lovers worldwide.',
+    customDirective: "Anchor = hewan (spesies, ras, warna dan pola bulu, ukuran, aksesori seperti kalung); pola bulu tidak boleh berubah. Dialog atau monolog batin opsional: maksimal 3 kata di panel 1, 4, 5, 6, 9 dengan suara yang cocok karakter. Teks layar maksimal 2.",
     suggestedDuration: ['10-15s', '15-30s', '30-60s'],
     exampleIdeas: [
       'POV: Kamu kucing warung kopi yang menilai setiap pelanggan berdasarkan pesanan mereka',
@@ -1270,23 +1227,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'COMEDIC TIMING ENGINE — Humor = Setup + Subverted Expectation + Timing. ' +
-      'Setup harus singkat (max 5 detik) agar punchline tidak kehilangan momentum. ' +
-      'Subvert ekspektasi: arahkan penonton ke satu hal, deliver yang lain. ' +
-      'Beat komedi: pause sebelum punchline, lalu deliver dengan cepat. ' +
-      'Rule of Three: dua hal normal → yang ketiga absurd. ' +
-      'Callback ke joke sebelumnya memperkuat humor di akhir.',
+      "Struktur setup, eskalasi, punchline: (1) situasi normal; (2) tokoh dan niatnya; (3) setup aturan atau ekspektasi; (4-5) eskalasi absurd dua tahap; (6) hampir berhasil atau salah langkah; (7) benturan; (8) punchline; (9) reaksi atau tag akhir. Aturan tiga: ulangi pola dua kali, patahkan di yang ketiga.",
     creativeFrameworkEn: 'COMEDIC TIMING ENGINE — Setup + Subverted Expectation + Razor Timing. Deliver setup within 4 seconds, subvert sharply at the 12-second mark, hit with an unexpected callback.',
     hookStyle:
-      'Langsung masuk ke situasi lucu — tidak ada intro. Ekspresi berlebihan atau situasi absurd di frame pertama. Sound effect yang familiar dan lucu (cartoon boing, record scratch).',
+      "3 detik pertama langsung ke inti lelucon atau format meme (reaksi wajah, situasi canggung). Tanpa perkenalan. Hook = ekspektasi yang akan dipatahkan.",
     hookStyleEn: 'Immediate plunge into absurdity — outrageous facial reaction, iconic sound cue, zero unnecessary introduction.',
     visualGuidance:
-      'Warna cerah dan saturated. Ekspresi wajah/karakter yang exaggerated. Zoom-in cepat ke momen punchline. Meme text: font Impact atau bold sans-serif. Pacing cepat — cut setiap 2-3 detik.',
+      "Energi tinggi: potongan cepat, zoom crash atau push-in cepat ke wajah, reaction close-up, whip pan, static wide untuk kekacauan. Pencahayaan terang merata, komposisi jelas untuk komedi fisik, properti dan ekspresi dilebih-lebihkan.",
     visualGuidanceEn: 'Vibrant high-saturation tones, rapid cuts (1.5-3 seconds per cut), sudden zooms into deadpan faces, crisp sound effects.',
     globalGuidance:
-      'Pola komedi dan tren meme internet global: humor visual timing cepat, parodi klise film blockbuster, ekspresi konyol tak terduga, dan smash-cut dinamis yang memicu tawa di linimasa media sosial internasional.',
+      "Humor relatable dan aman: tanpa SARA, body shaming, seksual, atau merendahkan kelompok atau orang nyata. Jangan memakai figur publik atau meme berhak cipta yang spesifik; buat format meme orisinal. Konteks budaya mengikuti bahasa voiceover.",
     globalGuidanceEn:
       'Fast-paced internet meme tropes: universal slapstick physical comedy, movie trope parodies, expressive smash-cuts, and universally viral relatable punchlines.',
+    customDirective: "Punchline di panel 8, reaksi di panel 9. Dialog opsional: maksimal 3 kata, hanya di panel 1, 4, 5, 6, 9 (punchline boleh lewat gerak atau SFX). Teks layar maksimal 3 (caption meme singkat di panel 1, reaksi di panel 9). SFX komedi boleh di kolom audio.",
     suggestedDuration: ['10-15s', '15-30s'],
     exampleIdeas: [
       'Ekspektasi vs Realita: Masak mengikuti tutorial chef vs hasilnya yang bikin sedih',
@@ -1349,22 +1302,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'EMOTIONAL RESONANCE MAPPING — Identifikasi emosi universal (rindu, canggung, bangga, cemburu) ' +
-      'lalu wujudkan dalam situasi hyper-specific yang membuat penonton berpikir "kok bisa sama persis". ' +
-      'Kekuatan bukan di plot tapi di DETAIL kecil yang authentic. ' +
-      'Gunakan kontras emosi: lucu → sedih → lucu untuk menjaga engagement. ' +
-      'Tinggalkan ruang untuk penonton "mengisi" emosi mereka sendiri.',
+      "Momen kecil yang bermakna: (1) suasana tempat; (2) dua orang atau kelompok diperkenalkan; (3) interaksi ringan; (4-5) dinamika atau ketegangan halus (canggung, rindu, salah paham); (6) momen jujur; (7-8) resolusi hangat atau pahit-manis; (9) gambar penutup emosional yang tenang.",
     creativeFrameworkEn: 'EMOTIONAL RESONANCE MAPPING — Focus on micro-moments of emotional truth that viewers recognize instantly. Juxtapose humor with authentic vulnerability.',
     hookStyle:
-      'Buka dengan situasi yang langsung memicu identifikasi emosional. Teks: "Tag seseorang yang…" atau "Pernah nggak sih…". Musik yang langsung membangun mood (lagu romantis, nostalgic, atau upbeat).',
+      "3 detik pertama menampilkan interaksi dengan emosi yang terbaca (tatapan, tawa pecah, tangan hampir bersentuhan) pada momen yang spesifik. Tanpa establishing panjang.",
     hookStyleEn: 'Open with a deeply relatable sentiment: \'Tag that one friend who...\' or a touching text screenshot that immediately pulls on heartstrings.',
     visualGuidance:
-      'Warm tones untuk momen positif, cool/muted untuk momen sedih. Candid-style framing, bukan posed. Close-up tangan yang bersentuhan, ekspresi mata, gestur kecil. Soft lighting untuk momen intim. Montage style untuk menunjukkan perjalanan hubungan.',
+      "Natural-sinematik: medium two-shot, close-up ekspresi, over-the-shoulder, handheld ringan. Cahaya hangat natural (jendela, lampu kafe, golden hour), depth of field lembut, komposisi yang menekankan jarak atau kedekatan antar tokoh.",
     visualGuidanceEn: 'Warm natural lighting, candid framing, medium close-ups on hands, glances, and genuine micro-expressions.',
     globalGuidance:
-      'Dinamika hubungan manusia lintas latar belakang: persahabatan antarbudaya, kencan pertama canggung di kafe metropolitan, kehangatan keluarga multi-generasi, dan momen saling peduli di tengah dunia serba cepat.',
+      "Hubungan manusia yang realistis dan sehat: keluarga, pertemanan, pacaran, rekan kerja dengan norma budaya sesuai bahasa voiceover. Tanpa konten seksual eksplisit, kekerasan, atau stereotip gender yang merendahkan. Jangan memakai orang nyata.",
     globalGuidanceEn:
       'Authentic human connection: cross-cultural friendships, tender multi-generational family bonds, modern romance complexities, and quiet moments of solidarity in bustling cities.',
+    customDirective: "Maksimal 2-3 tokoh dengan anchor lengkap. Dialog opsional: maksimal 3 kata di panel 1, 4, 5, 6, 9; keheningan dan tatapan boleh lebih kuat. Teks layar maksimal 2. Akhir tidak harus bahagia, tetapi harus jujur.",
     suggestedDuration: ['15-30s', '30-60s', '1-3min'],
     exampleIdeas: [
       'Perjalanan hubungan dari "siapa sih ini?" di DM Instagram sampai "bismillah, temuin orangtua"',
@@ -1427,22 +1377,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'PROGRESS NARRATIVE — Struktur dibangun di atas perjalanan dari titik A ke titik B. ' +
-      'Tunjukkan "titik terendah" agar titik tertinggi terasa lebih bermakna. ' +
-      'Dokumentasi proses lebih penting daripada hasil — penonton ingin melihat perjuangan. ' +
-      'Milestone markers: tunjukkan progress di titik-titik tertentu (hari ke-1, ke-15, ke-30). ' +
-      'Kunci: vulnerability dan authenticity — kesempurnaan tidak menginspirasi, perjuangan yang menginspirasi.',
+      "Perjalanan progres: (1) hook berupa hasil atau momen kunci; (2) titik awal (hari 1); (3) keputusan untuk memulai; (4-5) montase usaha harian dengan jam atau kalender berganti; (6) hari terberat, hampir menyerah; (7-8) kemajuan nyata mulai terlihat; (9) hasil dan refleksi. Perubahan kecil bertahap, bukan transformasi instan.",
     creativeFrameworkEn: 'PROGRESS NARRATIVE — Track growth from vulnerable rock-bottom to triumphant breakthrough. Highlight the messy middle days where most give up.',
     hookStyle:
-      'Tunjukkan hasil akhir yang menakjubkan di detik pertama, lalu flashback ke awal perjalanan. Atau tunjukkan tantangan yang tampak mustahil dengan teks "Aku akan coba ini selama 30 hari…".',
+      "3 detik pertama: kontras awal dan akhir (hari 1 vs hari 30), atau momen tersulit lalu 'rewind' ke awal. Hook = tujuan atau taruhan yang jelas.",
     hookStyleEn: 'Tease the breathtaking final outcome in second one, then flash back to day 1 with: \'I decided to attempt this for 30 days...\'',
     visualGuidance:
-      'Before/after split screen atau side-by-side. Time-lapse untuk menunjukkan proses. Teks overlay untuk day counter dan milestone. Musik yang build-up dari mellow ke triumphant. Raw/unfiltered footage untuk authenticity.',
+      "Dokumenter-sinematik: close-up usaha dengan handheld (keringat, tulisan, tangan), time-lapse jam atau kalender, match cut antar hari dengan lokasi dan sudut yang sama. Cahaya natural pagi di awal dan hangat di akhir; palet makin cerah seiring progres.",
     visualGuidanceEn: 'Split-screen day-1 vs day-30, dynamic on-screen day counter, tempo-building score shifting from melancholy to triumph.',
     globalGuidance:
-      'Perjalanan transformasi diri dan tantangan nyata: disiplin workout 30 hari, belajar keahlian baru dari nol, proyek zero-waste, atau petualangan solo melintasi perbatasan dengan visual time-lapse inspiratif.',
+      "Tantangan yang realistis dan aman (kebiasaan, olahraga ringan, belajar skill, menabung, menulis). Tanpa diet atau olahraga ekstrem, tanpa klaim medis atau hasil tubuh yang tidak realistis, tanpa angka berat badan atau uang yang menyesatkan. Nilai yang dibawa: konsistensi, bukan perfeksionisme.",
     globalGuidanceEn:
       'Compelling personal growth journeys: 30-day fitness milestones, learning new creative crafts from scratch, zero-waste lifestyle shifts, and uplifting solo travel transformations.',
+    customDirective: "Satu protagonis. Anchor memuat ciri visual yang hanya berubah halus sesuai progres (postur, ekspresi), bukan perubahan tubuh dramatis. Dialog opsional maksimal 3 kata; voiceover sebagai catatan harian. Teks layar maksimal 3: 'Hari 1', 'Hari N', dan hasil.",
     suggestedDuration: ['30-60s', '1-3min'],
     exampleIdeas: [
       'Tantangan 30 hari: belajar membatik dari nol sampai bisa membuat karya sendiri',
@@ -1505,22 +1452,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'SENSORY STORYTELLING — Makanan bukan hanya visual, tapi pengalaman multisensori. ' +
-      'Setiap shot harus membuat penonton "merasakan" melalui layar: uap, tekstur, warna, dan suara. ' +
-      'Bangun narasi di balik makanan — siapa yang membuatnya, apa ceritanya, mengapa makanan ini spesial. ' +
-      'Twist imajinatif: bagaimana jika makanan ini hidup? Bagaimana jika makanan dari 2 budaya digabung? ' +
-      'Close-up dan slow-mo adalah bahasa utama food content.',
+      "Petualangan rasa: (1) hook berupa sajian atau bahan paling menggugah; (2) bahan dan asal-usul atau legenda singkat; (3) persiapan; (4-5) proses memasak dengan tahap kreatif (twist atau fusi); (6) momen sensori puncak (sizzle, uap, tuangan); (7-8) plating; (9) gigitan atau reveal akhir. Ini cerita kuliner, bukan iklan.",
     creativeFrameworkEn: 'SENSORY STORYTELLING — Engage all senses through the screen: sizzling steam, crisp crunches, velvety textures, and golden sauces.',
     hookStyle:
-      'Close-up ASMR makanan yang sedang dimasak — suara minyak mendesis, keju meleleh, atau saus dituang. Visual pertama harus memicu air liur. Atau konsep makanan yang begitu unik sehingga penonton harus tahu apa itu.',
+      "3 detik pertama adalah sensori kuat: close-up cairan menetes, uap mengepul, minyak mendesis, potongan renyah. Suara ASMR makanan; tanpa teks kecuali nama hidangan.",
     hookStyleEn: 'Extreme macro ASMR shot of cheese stretching, sauce drizzling, or hot butter sizzling. Visuals that trigger instant cravings.',
     visualGuidance:
-      'Macro close-up untuk detail tekstur. Warm lighting yang membuat makanan terlihat lebih appetizing. Steam dan smoke effects. Overhead shot untuk plating. Slow-motion pour, drizzle, dan cut. Warna dominan warm: oranye, merah, kuning emas.',
+      "Macro food photography 85-100mm dengan depth of field tipis; top-down untuk proses, 45 derajat untuk plating. Cahaya hangat samping atau backlight untuk uap dan kilau; warna makanan jenuh namun natural; slow-motion untuk menuang dan memotong.",
     visualGuidanceEn: 'Macro lenses, warm appetizing lighting, overhead flat-lays, slow-motion pours and chops, deep golden tones.',
     globalGuidance:
-      'Seni kuliner sensorik tinggi lintas benua: potongan wagyu yang mendesis di bara api, tarikan keju mozzarella pizza kayu bakar, aroma kari rempah harum, hingga seni plating dessert bintang lima dalam visual makro 4K.',
+      "Makanan tampak higienis dan menggugah; teknik dan bahan masuk akal (fusi kreatif tetap bisa dimakan). Hormati budaya kuliner asal dan pantangan (misalnya halal) bila disebut. Jangan memakai logo atau merek restoran kecuali diberikan pengguna. Tanpa ajakan membeli.",
     globalGuidanceEn:
       'Multi-sensory global gastronomy: sizzling wood-fired grills, velvety cheese stretches, aromatic spice grinding, and elegant high-end dessert plating captured in mouth-watering macro 4K.',
+    customDirective: "Anchor = hidangan utama (bahan, warna, plating, wadah). Tanpa dialog; voiceover ringan bergaya bercerita. Teks layar maksimal 2: nama hidangan dan asal atau twist-nya.",
     suggestedDuration: ['15-30s', '30-60s'],
     exampleIdeas: [
       'AI membayangkan: bagaimana jika semua 34 provinsi di Indonesia membuat versi Nasi Goreng mereka?',
@@ -1583,22 +1527,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'STEALTH STORYTELLING — Produk bukan hero, cerita adalah hero. ' +
-      'Penonton harus engage dengan cerita terlebih dahulu, baru menyadari bahwa ada produk di dalamnya. ' +
-      'Gunakan "problem → struggle → discovery → transformation" arc dimana produk muncul natural di tahap discovery. ' +
-      'Jangan pernah buka dengan produk; buka dengan masalah atau emosi. ' +
-      'CTA (jika ada) harus muncul setelah value sudah delivered.',
+      "Cerita dulu, produk kemudian: (1) momen emosional sebagai hook; (2) tokoh dan kebutuhannya; (3) masalah yang halus; (4) produk hadir secara organik (reveal); (5-6) produk beraksi, dua fitur lewat pengalaman, bukan daftar spesifikasi; (7) hidup yang lebih baik; (8) bukti rasa atau hasil; (9) end card berisi nama brand dan tagline singkat.",
     creativeFrameworkEn: 'STEALTH STORYTELLING — The story is the hero, the product is the tool. Hook with a relatable pain point or emotional quest; reveal the product as an organic turning point.',
     hookStyle:
-      'Buka dengan masalah yang relatable atau momen emosional — BUKAN dengan produk. Penonton harus berpikir mereka menonton cerita, bukan iklan. Reveal produk secara natural di pertengahan atau akhir.',
+      "3 detik pertama: momen manusiawi atau visual sinematik yang membuat berhenti scroll; produk belum wajib muncul. Boleh teaser siluet atau detail produk di detik 2-3.",
     hookStyleEn: 'Open with a compelling human dilemma or visual spectacle — never a dry product logo. Let viewers get invested in the journey first.',
     visualGuidance:
-      'Cinematic quality tinggi — iklan AI harus terlihat lebih baik dari iklan tradisional. Product shot dengan dramatic lighting dan slow-motion. Lifestyle shots: produk digunakan dalam konteks nyata. Color grading yang premium dan consistent.',
+      "Sinematik komersial: hero shot produk dengan rim light, macro tekstur material, dolly atau slider halus, depth of field tipis. Cahaya lembut studio atau golden hour; komposisi bersih, produk selalu terbaca jelas dan tidak tertutup teks. Selaras dengan palet brand.",
     visualGuidanceEn: 'Commercial-grade rim lighting, slow-motion turntable product spins, high-end color grading, tactile close-ups.',
     globalGuidance:
-      'Narasi produk komersial berstandar internasional: filosofi pembuatan jam tangan mewah Swiss, kisah keberlanjutan brand fesyen, eksplorasi teknologi smartphone mutakhir, atau perjalanan kopi spesialti dari pegunungan tinggi.',
+      "Produk harus sama persis dengan foto atau referensi (bentuk, warna, logo, kemasan); jangan mengubah desain. Bila tanpa foto, buat desain fiktif dan tandai sebagai rancangan. Klaim jujur: tanpa superlatif tak terbukti, tanpa klaim medis atau keuangan, tanpa testimoni atau diskon palsu, tanpa merek pesaing.",
     globalGuidanceEn:
       'World-class product storytelling: bespoke horology craftsmanship, eco-conscious streetwear origins, high-tech engineering reveals, and farm-to-cup specialty coffee journeys with cinematic studio lighting.',
+    customDirective: "Arc iklan (hook, problem, reveal, fitur, CTA) hanya berlaku untuk kategori ini. Teks layar maksimal 3, nama brand dan tagline persis seperti input pengguna. Tanpa dialog; voiceover ringan sesuai suara karakter. CTA lembut di panel 9.",
     suggestedDuration: ['15-30s', '30-60s', '1-3min'],
     exampleIdeas: [
       'Cerita: Nenek di Yogyakarta masih membuat batik tulis selama 50 tahun — produk batiknya kini dikirim ke seluruh dunia',
@@ -1661,20 +1602,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'CONVERSION RETENTION ARC — Struktur psikologis konversi belanja kilat: ' +
-      '"Pain Point Agitation (Detik 0-3) → Product Reveal & WOW Factor (3-8s) → Visual Proof / Demo Nyata (8-18s) → Objections Handled / Harga Relatable (18-24s) → Urgent Call-to-Action (24-30s)". ' +
-      'Tekankan utilitas nyata produk bagi hidup penonton, bukan sekadar spesifikasi teknis membosankan.',
+      "Konversi cepat: (1) hook berupa masalah atau unboxing dramatis; (2) masalah nyata; (3) produk dibuka atau ditunjukkan; (4) demo solusi instan; (5) close-up fitur utama; (6) before vs after atau hasil; (7) kemudahan atau manfaat harian; (8) reaksi puas atau bukti; (9) CTA jelas (cek keranjang atau link) dengan harga atau promo bila diberikan pengguna.",
     creativeFrameworkEn: 'CONVERSION RETENTION ARC — Pain Point Agitation (0-3s) → Product Reveal WOW Factor (3-8s) → Visual Proof / Demo (8-18s) → Objection Handling (18-24s) → Urgent Call to Action (24-30s).',
     hookStyle:
-      'Buka dengan kalimat pencegah penyesalan atau tantangan berani: "Jangan checkout barang ini sebelum lihat video ini!", "Nyesel banget baru tahu ada alat semurah ini!", atau visual masalah berantakan yang diselesaikan seketika.',
+      "Detik 0-1 menangkap perhatian dengan masalah yang dikenali ('Noda ini nggak bisa hilang?') atau unboxing penuh antusias. Produk harus terlihat dalam 3 detik pertama.",
     hookStyleEn: 'Stop-the-scroll warning hook: \'Don\'t check out that viral gadget until you see this test!\' or dramatic visual demonstration of a problem solved in 2 seconds.',
     visualGuidance:
-      'Pencahayaan produk tajam studio (high-contrast punchy lighting). Macro close-up detail bahan dan tekstur. Split screen Before-After dinamis. Sudut pandang tangan interaktif memegang barang. Ruang komposisi bawah bersih untuk tombol keranjang kuning/keranjang oranye.',
+      "Gaya UGC: handheld vertikal, close-up produk, jari menunjuk fitur, demonstrasi dari sudut POV. Cahaya terang natural atau ring light; produk besar di frame dan terbaca; potongan cepat sekitar satu detik per fakta, tanpa dekorasi berlebihan.",
     visualGuidanceEn: 'Studio ring-light illumination, macro focus on materials, dynamic before-and-after split screens, clean lower-third space for affiliate shopping cart buttons.',
     globalGuidance:
-      'Strategi review produk konversi tinggi: uji solusi instan untuk masalah sehari-hari, perbandingan side-by-side sebelum vs sesudah, unboxing taktil berkecepatan tinggi, dan demonstrasi keunggulan produk yang transparan.',
+      "Review jujur: tunjukkan fungsi nyata; tanpa klaim berlebihan, tanpa klaim penyembuhan atau medis, tanpa testimoni atau ulasan palsu, tanpa logo pesaing. Produk sesuai foto referensi. Bahasa gaul ringan sesuai bahasa voiceover, tetap sopan.",
     globalGuidanceEn:
       'High-converting product demonstration: instant problem-solving stress tests, crystal-clear before-and-after comparisons, tactile unboxings, and transparent benefit-driven hooks optimized for social commerce.',
+    customDirective: "Teks layar maksimal 5 item, 6 kata atau kurang: hook, fitur kunci, harga atau promo (hanya jika diberikan pengguna), CTA. CTA platform (misalnya 'Cek keranjang kuning') ditulis dalam bahasa voiceover. Tanpa dialog; voiceover energik namun ringkas.",
     suggestedDuration: ['10-15s', '15-30s', '30-60s'],
     exampleIdeas: [
       'Alat Pel Putar Otomatis: Tes membersihkan tumpahan kopi kental di lantai keramik hanya dalam 5 detik — tanpa tangan kotor!',
@@ -1726,17 +1666,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK CULINARY FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Resep hack yang jelas dan berurutan: hasil jadi yang menggugah, bahan dan alat, lalu langkah kunci (potong, bumbui, olah, masak, sajikan), diakhiri hasil dan satu tips. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — 8-shot precision sequence: 1. Opener -> 2. Preparation -> 3. First Action -> 4. Transformation -> 5. Progress -> 6. Creative Angle -> 7. Final Step -> 8. Final Reveal with tactile key objects and crisp voiceover.',
     hookStyle:
-      'Tampilkan hasil makanan matang paling menggoda (keju meleleh, desis panggangan, saus lumer) di detik pertama dengan teks judul resep bold.',
+      "3 detik pertama: hasil akhir yang menggugah (keju melar, kulit renyah) dengan teks judul hack. Kejutan teknik: 'nggak nyangka bisa begini'.",
     hookStyleEn: 'Lead with the mouth-watering finished hero shot within second 0-1 paired with bold punchy recipe title text.',
     visualGuidance:
-      'Warm studio lighting, macro shot pada tekstur makanan, uap panas alami, palet warna oranye keemasan, layout infografis bersih.',
+      "Top-down untuk proses (tangan dan talenan), sudut 45 derajat untuk plating, macro untuk tekstur. Cahaya hangat lembut; satu komposisi jelas per langkah dengan bahan utama di tengah; warna segar. Kamera statis atau slow push-in.",
     visualGuidanceEn: 'Warm high-CRI kitchen lighting, macro focus on sizzle and textures, authentic steam, clean infographic borders.',
     globalGuidance:
-      'Kombinasikan inspirasi kuliner dunia: burger keju Amerika, artisan pizza Napoli, kopi pour-over Tokyo, hingga street grill Asia dengan bahan yang mudah dijangkau di mana saja.',
+      "Teknik, takaran, dan suhu masuk akal dan aman; tampilkan penggunaan pisau, api, dan minyak panas dengan benar. Hormati pantangan (halal, alergen) bila disebut; higienis. Gunakan bahan yang lazim di wilayah penonton.",
     globalGuidanceEn: 'Blend globally popular comfort dishes: artisanal sourdough pizzas, precision espresso pours, and sizzling street delicacies with universally accessible ingredients.',
+    customDirective: "Anchor = tangan (warna kulit, kuku bersih, lengan baju) ditambah bahan dan alat kunci (jenis, warna, ukuran) yang bentuknya tidak berubah antar panel. Voiceover menyebut langkah dengan singkat. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Make the Perfect Cheeseburger',
@@ -1785,17 +1726,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK DIY & CRAFT FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Proyek kerajinan dari bahan sehari-hari: hasil jadi beserta fungsinya, bahan dan alat, lalu langkah (potong, rakit, rekat, hias, uji), diakhiri hasil yang dipakai dan tips. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — 8-shot precision sequence: 1. Opener -> 2. Preparation -> 3. First Action -> 4. Transformation -> 5. Progress -> 6. Creative Angle -> 7. Final Step -> 8. Final Reveal.',
     hookStyle:
-      'Tunjukkan alat yang sudah menyala atau bekerja di detik 0-1 dengan teks tantangan "How to make a DIY ... in seconds".',
+      "3 detik pertama: tunjukkan gadget atau kerajinan jadi yang sedang berfungsi (lampu menyala, penyangga HP berdiri), lalu mundur ke bahan bekasnya.",
     hookStyleEn: 'Demonstrate the functioning DIY gadget at second zero with bold high-contrast challenge header.',
     visualGuidance:
-      'Meja kerja terang dengan pencahayaan merata, alat kerja tersusun rapi (gunting, lem, penggaris), shot makro pemotongan presisi.',
+      "Top-down di meja kerja, close-up tangan dan alat, cahaya terang merata. Warna bahan kontras terhadap alas netral; satu komposisi per langkah; macro pada sambungan atau lem; slow-motion pada momen 'klik'.",
     visualGuidanceEn: 'Clean workbench layout, organized tools, precise macro assembly cuts, high contrast white border infographics.',
     globalGuidance:
-      'Gunakan barang-barang rumah tangga universal (kotak kontainer transparan, pipa PVC, kawat, kardus tebal, kipas USB) yang mudah ditemukan secara global.',
+      "Bahan murah dan mudah ditemukan (kardus, botol, kayu, kabel). Proyek aman: tanpa solder, listrik tegangan, atau bahan kimia berbahaya; pisau dan gunting dipakai dengan benar. Jangan meniru produk bermerek.",
     globalGuidanceEn: 'Utilize universally available household items: clear storage tubs, USB fans, PVC elbows, craft blades, and zip ties.',
+    customDirective: "Anchor = tangan ditambah bahan utama dan alat kunci. Hasil akhir harus benar-benar terlihat dipakai. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Make a DIY Air Cooler with Ice and a Fan',
@@ -1844,17 +1786,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK BUSHCRAFT & SURVIVAL FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Keterampilan bertahan: hasil berhasil (api menyala atau air jernih), bahan alam dan alat minimal, lalu langkah teknik berurutan, diakhiri hasil dan peringatan keselamatan. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — 8-shot precision sequence focusing on outdoor bushcraft and survival readiness.',
     hookStyle:
-      'Buka dengan nyala api membara di tengah hutan atau situasi bertahan hidup ekstrem di detik pertama.',
+      "3 detik pertama: momen 'berhasil' (percikan menjadi api, air keruh menjadi jernih) di alam terbuka. Hook: 'kalau tersesat, ini yang kamu butuhkan'.",
     hookStyleEn: 'Ignite viewer interest with vibrant campfire flames or urgent wilderness dilemmas right at second zero.',
     visualGuidance:
-      'Pemandangan hutan alami berlumut, pencahayaan golden hour menembus kanopi pohon, tekstur logam kaleng dan kayu bakar, asap realistis.',
+      "Dokumenter outdoor: handheld stabil, close-up tangan, macro percikan atau api, wide hutan sebagai konteks. Cahaya natural (golden hour atau teduh), asap dan uap terlihat; palet bumi (hijau, cokelat); sudut rendah pada api.",
     visualGuidanceEn: 'Forest floor setting, dappled canopy sunlight, tactile steel and rough bark textures, photorealistic smoke plume.',
     globalGuidance:
-      'Setting hutan cemara, perbukitan tropis, atau pegunungan berbatu lintas benua dengan perlengkapan survival outdoor universal.',
+      "Hanya teknik yang aman, legal, dan umum diajarkan; tampilkan kewaspadaan (area aman untuk api, air harus dimasak atau disaring dengan benar, jangan mengonsumsi tanaman liar tak dikenal). Hindari berburu atau jebakan satwa, bahan mudah meledak, dan tindakan merusak alam. Bila metode berbahaya diminta, ganti dengan alternatif aman.",
     globalGuidanceEn: 'Cross-continental wilderness environments: pine groves, rugged trails, and temperate creeks with standard outdoor gear.',
+    customDirective: "Anchor = tangan ditambah alat kunci (pisau lipat, kaleng, ferro rod). Panel terakhir wajib menampilkan tips keselamatan singkat. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Build a Mini Campfire Stove from Tin Cans',
@@ -1903,17 +1846,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK REPAIR & DETAILING FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Perbaikan terstruktur: hasil mulus atau kinclong, alat dan bahan, lalu langkah (persiapan, perbaikan, pelapisan atau finishing, perapian), diakhiri perbandingan before-after dan tips perawatan. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — 8-shot repair and transformation arc with satisfying visual progression.',
     hookStyle:
-      'Tampilkan kontras ekstrem antara objek yang kotor/rusak dan kilau sempurna hasil akhirnya dalam 1 detik pembuka.',
+      "3 detik pertama: split cepat dari before rusak ke after mulus (dinding bolong jadi rata, mobil kusam jadi mengilap). Hook: kejutan hasil.",
     hookStyleEn: 'Present the high-contrast dirty vs mirror-shine condition within the opening split second.',
     visualGuidance:
-      'Pantulan cahaya pada cat bodi mengkilap, busa sabun tebal berbusa, tetesan air jernih, kain microfiber lembut, pencahayaan outdoor terang.',
+      "Close-up tangan dan alat, sudut 45 derajat pada permukaan. Cahaya raking untuk menonjolkan tekstur dan cacat; macro pada detail; framing konsisten untuk membandingkan sebelum dan sesudah; kamera stabil.",
     visualGuidanceEn: 'Glossy clear-coat reflections, thick snowy car shampoo suds, high-pressure water beads, plush microfiber towels.',
     globalGuidance:
-      'Area garasi modern, halaman paving bersih, atau workshop perkotaan dengan peralatan perawatan standar internasional.',
+      "Prosedur realistis (dempul, amplas, cat; sabun, clay bar, wax) dengan urutan yang benar; tampilkan APD (sarung tangan, masker, kacamata) saat perlu. Tanpa pekerjaan listrik tegangan tinggi, gas, atau struktur bangunan berisiko. Tanpa merek asli.",
     globalGuidanceEn: 'Modern clean suburban driveway, paved carports, and organized tool sheds recognized worldwide.',
+    customDirective: "Anchor = tangan (dan sarung tangan bila dipakai) ditambah objek yang diperbaiki dalam kondisi awal tertentu. Panel 2 memperlihatkan semua alat sekaligus. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Wash a Car Like a Pro',
@@ -1962,17 +1906,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK HOME HACKS FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Hack rumah tangga: hasil rapi atau bersih instan, masalah dan bahan sehari-hari, lalu gerakan cepat yang jelas, diakhiri hasil dan tips agar bisa diulang. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — Rapid, highly repeatable 8-step daily hacks.',
     hookStyle:
-      'Mulai dengan gerakan tangan super cepat yang langsung menyelesaikan masalah atau visual lemari berantakan yang mendadak rapi.',
+      "3 detik pertama: payoff instan (kaos terlipat rapi, noda hilang) dengan teks judul. Hook: 'kenapa baru tahu sekarang'.",
     hookStyleEn: 'Kick off with lightning-fast finger gestures solving a mess in under 2 seconds.',
     visualGuidance:
-      'Interior rumah bersih bernuansa terang, meja kayu hangat, pencahayaan alami jendela, teks overlay hitungan detik yang dinamis.',
+      "Top-down dan 45 derajat dengan tangan memenuhi frame; gerak dipercepat dengan jelas (speed ramp) dan slow-motion pada gerakan kunci. Cahaya terang dan bersih khas ruang rumah, latar netral, close-up pada hasil.",
     visualGuidanceEn: 'Bright scandinavian interiors, warm wooden tabletops, soft natural morning light, crisp graphic overlays.',
     globalGuidance:
-      'Konteks hunian modern perkotaan (apartemen minimalis, rumah suburban) dengan busana santai dan perabot universal.',
+      "Hanya bahan rumah tangga yang aman; dilarang mencampur bahan kimia (misalnya pemutih dengan amonia atau cuka) dan tindakan berbahaya. Lingkungan rumah realistis sesuai budaya penonton (rumah Indonesia bila voiceover ID).",
     globalGuidanceEn: 'Modern urban domestic spaces, modular storage organizers, and clean contemporary lifestyle settings.',
+    customDirective: "Anchor = tangan ditambah benda utama (kaos, pakaian, botol) dengan warna dan ukuran tetap. Gerakan harus bisa ditiru di kehidupan nyata. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Fold a T-Shirt in 2 Seconds Flat',
@@ -2021,17 +1966,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK BOTANICAL & GARDENING FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Tanam dan rawat: tanaman subur, bahan dan alat sederhana, lalu langkah (siapkan media, tanam atau stek, atur air dan cahaya, rawat), diakhiri pertumbuhan dan tips jadwal. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — Organic green life journey in 8 structured instructional shots.',
     hookStyle:
-      'Pot tanaman basil hijau rimbun yang dipetik daunnya dengan suara petikan renyah di detik pembuka.',
+      "3 detik pertama: tanaman hijau segar di balkon atau jendela. Hook: 'dari sisa dapur jadi kebun', atau time-lapse tumbuh.",
     hookStyleEn: 'Close-up of fresh aromatic herb leaves harvested with a crisp tactile sound at second 0.',
     visualGuidance:
-      'Warna hijau daun segar kontras dengan pot tanah liat terracotta, butiran air berkilau di atas daun, sinar matahari pagi hangat.',
+      "Cahaya natural pagi yang lembut, nuansa hijau segar. Close-up tangan menyentuh tanah dan akar, macro daun dan tunas, top-down di meja tanam; time-lapse untuk pertumbuhan; kamera stabil.",
     visualGuidanceEn: 'Lush botanical emerald tones, terracotta pots, glistening dew droplets, warm morning sunbeams.',
     globalGuidance:
-      'Balkon apartemen kota, pot jendela dapur modern, atau kebun belakang rumah dengan tanaman herba yang disukai dunia.',
+      "Teknik hortikultura benar (media, drainase, penyiraman); sesuaikan tanaman dengan iklim penonton (tropis untuk ID). Hindari pestisida kimia berbahaya; tanaman beracun hanya bila disebut dan disertai peringatan.",
     globalGuidanceEn: 'Sunlit apartment balconies, modern kitchen herb racks, and urban terrace gardens.',
+    customDirective: "Anchor = tangan ditambah tanaman utama (jenis, ukuran daun, warna) dan pot. Hasil akhir menunjukkan pertumbuhan yang masuk akal. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Grow Unlimited Fresh Basil at Home',
@@ -2080,17 +2026,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK OUTDOOR & KNOT RIGGING FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Keterampilan simpul atau shelter: simpul kuat atau tenda berdiri, tali dan perlengkapan, lalu gerakan tali berurutan, diakhiri uji beban dan tips. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — 8-shot practical outdoor skills visualization.',
     hookStyle:
-      'Uji coba tali ditarik dengan beban berat yang membuktikan simpul tidak melorot sama sekali dalam 1 detik pembuka.',
+      "3 detik pertama: demo kekuatan hasil (simpul menahan beban, tenda tegak kuat). Hook: 'simpul paling kuat yang wajib kamu tahu'.",
     hookStyleEn: 'Violent tension test on a paracord knot proving zero slippage at second zero.',
     visualGuidance:
-      'Tekstur tali paracord warna-warni kontras dengan latar pohon pinus, tangan terampil memutar simpul, bidikan kamera sudut atas (overhead).',
+      "Close-up tangan dan tali dengan warna kontras terhadap latar; sudut top-down dan sedikit dari samping; macro pada lilitan. Kamera stabil dan gerak lambat agar arah tali terlihat; cahaya natural outdoor dengan bayangan lembut.",
     visualGuidanceEn: 'High-contrast paracord cordage, overhead top-down rope looping shots, weathered wooden post anchors.',
     globalGuidance:
-      'Pemandangan alam perkemahan global: lereng danau berangin, hutan pinus, atau area piknik alam bebas.',
+      "Teknik standar dan aman; jalur lilitan tali harus tergambar benar dan konsisten di tiap panel. Jangan menampilkan simpul untuk menyakiti atau menjerat; beban uji aman.",
     globalGuidanceEn: 'International camp settings: lakeside campgrounds, mountain foothills, and pine trailheads.',
+    customDirective: "Anchor = tangan ditambah tali (warna, ketebalan, jenis); jalur tali berurutan antar panel. Tiap panel menampilkan satu perubahan posisi tali yang jelas. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Tie the Strongest Camping Knot (Bowline Hitch)',
@@ -2139,17 +2086,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK SCIENCE EXPERIMENT FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Eksperimen visual: payoff memukau (pusaran, fluida yang menahan beban), bahan dan alat, lalu langkah penyiapan hingga reaksi, diakhiri hasil dan penjelasan sains satu kalimat. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — Mind-expanding visual science demonstrations in 8 shots.',
     hookStyle:
-      'Visual fenomena aneh yang menentang logika mata penonton di detik 0 (panah mendadak berbalik arah, tornado air berputar).',
+      "3 detik pertama: visual fenomena paling memukau (pusaran air, fluida yang berdiri). Hook: 'kok bisa?'.",
     hookStyleEn: 'Visual optical paradox or rapid fluid vortex unfolding at second 0.',
     visualGuidance:
-      'Meja laboratorium bersih beralas putih, kaca bening berpantulan jernih, cairan berpigmen warna terang (biru, merah cerah), pencahayaan studio tajam.',
+      "Macro dan close-up pada fenomena, slow-motion untuk gerak fluida. Backlight atau cahaya kontras untuk menonjolkan cairan dan refraksi; latar polos gelap atau putih; kamera tripod stabil; warna fluida kontras.",
     visualGuidanceEn: 'Clean white lab counter, crystalline glassware reflections, vibrant liquid dyes, studio backlight edge definition.',
     globalGuidance:
-      'Konsep sains visual universal dengan materi yang dapat direplikasi di ruang kelas atau rumah di seluruh belahan dunia.',
+      "Hanya bahan rumah tangga yang aman (air, pewarna makanan, tepung maizena, botol plastik); tanpa bahan kimia berbahaya, api, listrik, campuran gas, atau ledakan. Penjelasan sains harus akurat dan sederhana, tanpa klaim palsu.",
     globalGuidanceEn: 'Universal visual physics and chemistry principles accessible across homes and classrooms globally.',
+    customDirective: "Anchor = tangan ditambah wadah dan bahan utama (warna fluida, bentuk botol). Teks penjelasan fenomena di panel terakhir cukup satu istilah. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Create a Miniature Tornado Inside a Water Bottle',
@@ -2198,17 +2146,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK ART & DRAWING FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Tutorial seni: karya akhir, alat dan media, lalu tahap (sketsa, blok warna, gradasi, detail, finishing), diakhiri karya jadi dan tips latihan. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — Visual artistic creation broken into 8 seamless progression panels.',
     hookStyle:
-      'Goresan spidol pertama yang lincah membentuk siluet tak terduga dalam 1 detik pembuka.',
+      "3 detik pertama: karya jadi yang berkilau atau momen goresan paling memuaskan. Hook: 'pemula pun bisa'.",
     hookStyleEn: 'Rapid marker stroke instantly outlining an intriguing silhouette at second zero.',
     visualGuidance:
-      'Kamera top-down (overhead) menyorot kertas gambar putih bersih, pigmen warna kontras tinggi, gerakan tangan yang luwes dan fokus tajam.',
+      "Top-down meja kerja dengan tangan dan alat terlihat; close-up goresan kuas atau pensil; macro tekstur cat air. Cahaya lembut merata; framing konsisten agar progres karya terlihat; warna cerah dan bersih.",
     visualGuidanceEn: 'Crisp top-down 90-degree camera angle, textured paper fibers, saturated pigment bleeds, steady artist hand flow.',
     globalGuidance:
-      'Studio seni kreatif modern dengan alat gambar standar universal (pensil grafit, spidol pigmen hitam, kuas air, kertas sketsa).',
+      "Teknik seni nyata yang bisa ditiru pemula; jangan meniru karya atau karakter berhak cipta atau gaya seniman hidup secara spesifik; alat aman (cat non-toksik). Karya orisinal.",
     globalGuidanceEn: 'Contemporary sunlit art studio, wooden drawing boards, and universal fine art stationery.',
+    customDirective: "Anchor = tangan ditambah media (kertas, palet, kuas) dan karya yang berkembang konsisten. Karya harus berkembang jelas antar panel. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Draw a 3D Hole in Paper that Tricks Your Brain',
@@ -2257,17 +2206,18 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
       },
     ],
     creativeFramework:
-      'AI PLAYBOOK PRODUCTIVITY & WORKFLOW FLOW — Struktur 8 shot presisi: 1. Opener (Wide establishing) -> 2. Preparation (Medium) -> 3. First Action (Close-up) -> 4. Transformation (Extreme close-up) -> 5. Progress (Medium close-up) -> 6. Creative Angle (POV/Low angle) -> 7. Final Step (Dramatic close shot) -> 8. Final Reveal (Wide cinematic shot). Setiap shot memuat Action, Reaction, Time, Key Object, dan Voice-over singkat.',
+      "Rutinitas efisien: hasil (meja rapi, fokus), masalah dan alat, lalu langkah metode (setup, mulai timer 25 menit, catat cepat, istirahat, tinjau), diakhiri hasil dan tips kebiasaan. Pemetaan panel: untuk 8 panel, 1 = hasil jadi (hook), 2 = bahan dan alat, 3-7 = lima langkah berurutan (satu aksi per panel), 8 = hasil dan satu tips. Untuk 9 panel, 1 = hasil jadi, 2 = bahan dan alat, 3-8 = enam langkah, 9 = hasil dan tips.",
     creativeFrameworkEn: 'AI PLAYBOOK 8-PANEL INFOGRAPHIC FLOW — Streamlined modern workflow habits captured in 8 crisp shots.',
     hookStyle:
-      'Visual timer analog yang mulai berdetik atau meja kerja yang berubah dari semrawut menjadi rapi dalam 1 detik.',
+      "3 detik pertama: kontras meja berantakan ke rapi, atau layar fokus. Hook berupa janji yang jelas ('25 menit, lebih fokus'), tanpa klaim ilmiah palsu.",
     hookStyleEn: 'Snap transition from chaotic desktop clutter to immaculate zen workspace at second zero.',
     visualGuidance:
-      'Gaya minimalis monokrom dengan sentuhan kayu hangat, lampu meja LED terarah, shot close-up pengetikan keyboard mekanik dan pencatatan taktil.',
+      "Top-down desk shot, close-up 45 derajat tangan menulis atau mengetik, macro timer. Cahaya natural atau lampu meja hangat, warna netral dengan satu aksen; UI layar bersih; time-lapse perubahan meja; kamera stabil.",
     visualGuidanceEn: 'Minimalist desk aesthetics, directed warm task lighting, tactile mechanical keyboard action, tidy notebook setups.',
     globalGuidance:
-      'Konteks profesional modern dan kreator digital di kota-kota metropolitan dunia yang mencari fokus dan ketenangan bekerja.',
+      "Metode produktivitas umum (Pomodoro, time-blocking) tanpa klaim ilmiah atau angka palsu; layar tidak menampilkan data pribadi atau merek yang terbaca. Setting kerja realistis sesuai budaya (kos, kantor, WFH).",
     globalGuidanceEn: 'Contemporary remote-work settings, coffee shop study nooks, and ergonomic home offices globally.',
+    customDirective: "Anchor = tangan ditambah meja kerja (laptop, buku catatan, timer) yang konsisten. Hindari kesan hustle culture berlebihan. Teks layar: label langkah 4 kata atau kurang di tiap panel bila master prompt mengizinkan lebih dari 3 teks; jika master membatasi 3, pakai judul (panel 1), satu langkah kunci, dan hasil (panel terakhir). Dialog tidak ada.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
       'How to Set Up a Distraction-Free Desk in 5 Minutes',

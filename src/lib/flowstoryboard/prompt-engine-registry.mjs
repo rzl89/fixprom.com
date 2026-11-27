@@ -193,7 +193,10 @@ export function resolveCategoryWithOverrides(categoryObj, overrides = {}) {
       typeof catOverride.globalGuidance === 'string'
         ? catOverride.globalGuidance
         : categoryObj.globalGuidance,
-    customDirective: typeof catOverride.customDirective === 'string' ? catOverride.customDirective : '',
+    customDirective:
+      typeof catOverride.customDirective === 'string'
+        ? catOverride.customDirective
+        : categoryObj.customDirective || '',
     disableBuiltinDirective: Boolean(catOverride.disableBuiltinDirective),
     isCustomized: Boolean(
       overrides?.categories?.[categoryObj.id] &&

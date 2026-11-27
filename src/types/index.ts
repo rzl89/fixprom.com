@@ -191,6 +191,8 @@ export interface ContentCategory {
   /** Global mixed cultural and architectural guidance. */
   globalGuidance?: string;
   globalGuidanceEn?: string;
+  /** Additional category-level rules & constraints (column 5 in Prompt Engine). */
+  customDirective?: string;
   suggestedDuration: DurationRange[];
   exampleIdeas: string[];
   exampleIdeasEn?: string[];
