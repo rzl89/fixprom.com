@@ -133,6 +133,11 @@ declare module '@/lib/flowstoryboard/prompt-engine-registry.mjs' {
   ): T & { customDirective: string; disableBuiltinDirective: boolean; isCustomized: boolean };
 
   export function clearPromptEngineCache(): void;
+
+  export function stripLegacyEngineOverrides(overrides?: Partial<PromptEngineOverrides>): {
+    cleaned: PromptEngineOverrides;
+    changed: boolean;
+  };
   export function fetchPromptEngineOverrides(supabaseClient: unknown): Promise<PromptEngineOverrides>;
   export function fetchGlobalSystemPromptOverride(supabaseClient: unknown): Promise<string | null>;
 }

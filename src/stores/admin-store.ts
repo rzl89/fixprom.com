@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import type { SupportConfig, SupportFaqItem, ContactMessage } from '@/types';
 import {
   PROMPT_ENGINE_SETTINGS_KEY,
+  stripLegacyEngineOverrides,
   type PromptEngineOverrides,
 } from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
 
@@ -732,12 +733,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
       if (!error && data?.value && typeof data.value === 'object') {
         const val = data.value as Partial<PromptEngineOverrides>;
-        const normalized: PromptEngineOverrides = {
-          engines: val.engines && typeof val.engines === 'object' ? val.engines : {},
-          categories: val.categories && typeof val.categories === 'object' ? val.categories : {},
-        };
-        get().updateSettings({ promptEngineOverrides: normalized });
-        return normalized;
+        const { cleaned, changed } = stripLegacyEngineOverrides(val);
+        get().updateSettings({ promptEngineOverrides: cleaned });
+        if (changed) {
+          void get().savePromptEngineOverrides(cleaned);
+        }
+        return cleaned;
       }
     } catch (e) {
       console.warn('Failed to fetch prompt_engine_overrides from Supabase', e);

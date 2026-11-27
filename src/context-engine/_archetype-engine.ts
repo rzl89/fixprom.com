@@ -20,12 +20,12 @@ const ARCHETYPE_MAP: Record<string, 'how_to' | 'thought_experiment' | 'commercia
   'howto-art': 'how_to',
   'howto-productivity': 'how_to',
   'satisfying-restoration': 'how_to',
-  // ── THOUGHT EXPERIMENT / EXPLANATORY (3) ──
+  // ── THOUGHT EXPERIMENT / EXPLANATORY (4) ──
   'what-if': 'thought_experiment',
   'educational-facts': 'thought_experiment',
   'mystery-horror': 'thought_experiment',
-  // ── STORYTELLING (15) ──
-  'scenic-aesthetic': 'storytelling',
+  'scenic-aesthetic': 'thought_experiment',
+  // ── STORYTELLING (14) ──
   'time-travel': 'storytelling',
   'stickman': 'storytelling',
   'pov-experience': 'storytelling',

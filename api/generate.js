@@ -270,9 +270,9 @@ export default async function handler(req, res) {
         'howto-repair': 'how_to', 'howto-home-hacks': 'how_to', 'howto-gardening': 'how_to',
         'howto-outdoor': 'how_to', 'howto-science': 'how_to', 'howto-art': 'how_to',
         'howto-productivity': 'how_to', 'satisfying-restoration': 'how_to',
-        // Thought Experiment / Explanatory (3)
+        // Thought Experiment / Explanatory / Scenic (4)
         'what-if': 'thought_experiment', 'educational-facts': 'thought_experiment',
-        'mystery-horror': 'thought_experiment',
+        'mystery-horror': 'thought_experiment', 'scenic-aesthetic': 'thought_experiment',
       };
       const rawArchetype = ARCHETYPE_MAP[categoryId] || 'storytelling';
       // Commercial ad format is strictly limited to commercial/product/affiliate categories (or ad-only calls with no category)
@@ -706,7 +706,7 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         'howto-outdoor': 'how_to', 'howto-science': 'how_to', 'howto-art': 'how_to',
         'howto-productivity': 'how_to', 'satisfying-restoration': 'how_to',
         'what-if': 'thought_experiment', 'educational-facts': 'thought_experiment',
-        'mystery-horror': 'thought_experiment',
+        'mystery-horror': 'thought_experiment', 'scenic-aesthetic': 'thought_experiment',
       };
       const resolvedCategoryArchetype = ideaCatId ? (storyArchetypeMap[ideaCatId] || 'storytelling') : null;
       // Check whether this request is for Advertisement / Affiliate ONLY (commercial categories or explicit ad with no non-commercial category)

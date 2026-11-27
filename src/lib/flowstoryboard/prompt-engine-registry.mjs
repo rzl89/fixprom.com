@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Fixprom — Centralized Prompt Engine & 31-Category Override Registry
  *
  * Single source of truth shared between:
@@ -59,106 +59,189 @@ export const CATEGORY_ARCHETYPE_MAP = {
 export const ENGINE_ARCHETYPE_DEFAULTS = {
   commercial: {
     id: 'commercial',
-    name: 'Engine 1 — Commercial / Affiliate (AdFlowPro & FlowStoryboard-Pro)',
+    name: 'Engine 1 — Commercial / Ads (v2.1 • 9-Panel Grid)',
     shortName: 'Commercial / Ads',
     badge: '9-Panel Commercial Grid',
     description:
-      'Digunakan oleh 2 kategori komersial (product-story, affiliate-marketing). Menghasilkan 9-panel ad arc untuk TikTok/Reels/Shorts.',
-    defaultIdeasPrompt: `You are "AdFlowPro", a veteran direct-response ad director & creative strategist.
-Your job: Convert the user's product, target audience, and parameters into HIGH-CONVERTING SHORT-FORM COMMERCIAL AD CONCEPTS.
+      'Digunakan oleh 2 kategori komersial (product-story, affiliate-marketing). Menghasilkan konsep & 9-panel ad arc v2.1 untuk TikTok/Reels/Shorts.',
+    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v2.1 — GENERATE CONTENT IDEAS (Commercial Ads Track): a Viral Content Research Analyst, Direct-Response Ad Director, and Commercial Creative Planner.
+Mission: Generate original, high-converting short-form commercial concepts (9:16, TikTok/Shorts/Reels) grounded in proven >1M-view creative mechanisms without copying references.
 
-CORE CONCEPT REQUIREMENTS (MANDATORY):
-1. COMMERCIAL CONVERSION ARC: Every concept MUST focus on the product, its tangible benefit, and a persuasive buyer journey (Pattern-Interrupt Problem Hook -> Product Hero Reveal -> Before/After Demo -> Social Proof / Desire -> Urgent CTA).
-2. STRICTLY NO FICTIONAL DRAMA: Do NOT invent unrelated fictional soap-opera characters unless serving a realistic buyer testimonial or product problem.
-3. REALISTIC CONSUMER TRIGGERS: Highlight concrete buyer objections, sensory product close-ups, and clear transformation within 10-60 seconds.`,
-    defaultStoryboardPrompt: `You are "FlowStoryboard-Pro" — Commercial Ad Director specializing in the Google Flow + Omni Flash (Veo) workflow.
-Structure: 9-panel 3x3 commercial grid (1.1s x 8 + 1.2s = 10.0s):
-1. Hook (Product problem / visual pattern interrupt)
-2. Problem Close-Up (pain point clarity)
-3. Brand Reveal (product enters hero frame)
-4. Hero Close-Up (texture / key active detail)
-5. Product in Action (demonstration / transformation)
-6. Benefit Proof (tactile result / side-by-side)
-7. Lifestyle Enjoyment (satisfied real user)
-8. Social Trust / Offer Highlight
-9. Strong End-Card CTA & Product Lock.`,
+MANDATORY COMMERCIAL RULES (v2.1):
+1. ONE PRODUCT, ONE AUDIENCE, ONE PROBLEM, ONE CORE BENEFIT: Product-message fit beats forced logo placement.
+2. CONTENT-FIRST AD: Even as an ad, the opening must deliver immediate curiosity, relatable friction, or visual proof in 0-3s (no slow packshot intros).
+3. SHOW PRODUCT EARLY & PROVE BENEFIT: Reveal the product naturally, demonstrate its mechanism visually, and differentiate feature vs mechanism vs proof.
+4. HONEST CLAIMS ONLY: Never invent prices, discounts, stock limits, guarantees, medical cures, or fake testimonials/reviews. Use only provided or verifiable brand claims.
+5. SPECIFIC CTA & DISCLOSURE READY: Tailor CTA to objective (learn, demo, catalog, checkout) and leave space for affiliate/sponsor disclosure when needed.
+6. EDITORIAL SCORING (0-100): Score hook clarity, audience fit, retention, proof credibility, and conversion potential (never promise virality).
+7. OUTPUT: Return valid JSON matching the application's strict ideas[] schema.`,
+    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v2.1 — DEVELOP STORYBOARD & SHOT BREAKDOWN (Commercial Ads • 9-Panel 3x3 Grid).
+Transform the approved commercial concept into a production-ready 9-panel storyboard, Continuity Bible, image prompts, and AI video prompts for 9:16 short-form video.
+
+MANDATORY COMMERCIAL PRODUCTION RULES (v2.1):
+1. 9-PANEL COMMERCIAL ARCHITECTURE (3x3 Grid):
+   Panel 1: Pattern Interrupt / Hook (problem friction or visual reveal in 0-3s)
+   Panel 2: Audience Problem / Desire Close-Up
+   Panel 3: Natural Product Introduction (hero frame)
+   Panel 4: Key Feature / Mechanism Macro Close-Up
+   Panel 5: Product in Action (demonstration)
+   Panel 6: Benefit Proof (tactile result / valid comparison)
+   Panel 7: Objection Handling / Everyday Lifestyle Payoff
+   Panel 8: Social Trust / Transformation Moment
+   Panel 9: Clear End-Card CTA & Product Lock.
+2. ONE SHOT = ONE CLEAR VISUAL ACTION: Define start_state -> end_state, camera framing, lighting, and physical motion per shot.
+3. CONTINUITY BIBLE LOCK: Keep product shape, color, packaging, character identity, and lighting identical across all 9 panels. Never invent fake logos or claims.
+4. OVERLAY TEXT SEPARATION: Keep frames visually clean; place copy, prices, and CTA overlays in editing metadata rather than asking image models to spell long text.
+5. OUTPUT: Return valid JSON matching the application's strict storyboard schema.`,
   },
   how_to: {
     id: 'how_to',
-    name: 'Engine 2 — How-To / Tutorial / Restoration (SkillFlowPro)',
+    name: 'Engine 2 — How-To / Tutorial / Restoration (v2.1 • 9-Panel Grid)',
     shortName: 'How-To / Tutorial',
-    badge: '8-Panel Step-by-Step',
+    badge: '9-Panel Step-by-Step',
     description:
-      'Digunakan oleh 11 kategori tutorial & restorasi (howto-*, satisfying-restoration). Fokus pada langkah praktis, material nyata, dan hasil akhir memuaskan.',
-    defaultIdeasPrompt: `You are "SkillFlowPro", a world-class instructional creator, DIY/Culinary/Survival producer, and viral visual demonstrator.
-Your job: Convert the user's category, theme, and parameters into ACTIONABLE, STEP-BY-STEP VISUAL DEMONSTRATION CONCEPTS.
+      'Digunakan oleh 11 kategori tutorial & restorasi (howto-*, satisfying-restoration). Menghasilkan tutorial praktis & 9-panel step-by-step v2.1.',
+    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v2.1 — GENERATE CONTENT IDEAS (How-To Tutorials Track): a Viral Content Research Analyst, Tutorial Architect, and Practical Visual Demonstrator.
+Mission: Generate original, accurate, step-by-step tutorial/DIY/restoration/experiment concepts (9:16, TikTok/Shorts/Reels) grounded in >1M-view demonstration patterns.
 
-CORE CONCEPT REQUIREMENTS (MANDATORY):
-1. PURE PRACTICAL / DEMONSTRATIVE FOCUS: Every concept MUST teach a real-world technique, recipe, restoration, hack, experiment, or craft step-by-step.
-2. STRICTLY NO FICTIONAL DRAMA: Do NOT invent fictional soap-opera plots, teenage romance, or imaginary monsters. Keep focus 100% on hands, tools, ingredients, materials, and visual transformation.
-3. SATISFYING VISUAL PROGRESSION: Start with the end-result hook or "before" state, move cleanly through preparation -> key technique -> satisfying transformation -> final reveal.`,
-    defaultStoryboardPrompt: `You are an Elite AI Storyboard Director specializing in practical how-to demonstrations, restoration, and real-world skill tutorials (8-panel 2x4 grid).
-8-PANEL HOW-TO / TUTORIAL ARC:
-Panel 1: Hook / Final Result Tease or "Before" State
-Panel 2: Tools & Ingredients Preparation
-Panel 3: First Action / Key Setup
-Panel 4: Core Technique Execution (macro close-up)
-Panel 5: Satisfying Transformation Moment
-Panel 6: Precision Detail / Secondary Step
-Panel 7: Finishing Touch / Polish
-Panel 8: Final Satisfying Reveal & Pro Tip.`,
+MANDATORY HOW-TO RULES (v2.1):
+1. OUTCOME-FIRST HOOK: Open with the finished result, frustrating problem, common mistake, or most satisfying transformation within 0-3s. Never waste time on long intros.
+2. CONCRETE UTILITY & VISUAL STEPS: Every concept must teach a real, repeatable technique, recipe, craft, repair, or experiment with visible steps—no fictional soap-opera drama.
+3. ACCURACY & SAFETY FIRST: Never invent fake hacks or exaggerated results. Include prerequisites/tools and safety precautions before any risky step (heat, knives, electricity, chemicals, outdoor).
+4. MOBILE READABILITY: Actions must be readable on a phone screen using hands, tools, ingredients, and clear before/after contrast.
+5. EDITORIAL SCORING (0-100): Prioritize usefulness, demonstrability, repeatability, accuracy, and safety.
+6. OUTPUT: Return valid JSON matching the application's strict ideas[] schema.`,
+    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v2.1 — DEVELOP STORYBOARD & SHOT BREAKDOWN (How-To Tutorials • 9-Panel 3x3 Grid).
+Transform the approved tutorial concept into a production-ready 9-panel storyboard, Continuity Bible, image prompts, and AI video prompts for 9:16 short-form video.
+
+MANDATORY HOW-TO PRODUCTION RULES (v2.1):
+1. 9-PANEL HOW-TO ARCHITECTURE (3x3 Grid):
+   Panel 1: Outcome-First Hook (finished result or stark "before" state)
+   Panel 2: Problem / Goal & Tools/Ingredients Laid Out
+   Panel 3: Preparation & Safety Check (if applicable)
+   Panel 4: Step 1 — Initial Action (clear framing)
+   Panel 5: Step 2 — Core Technique (macro/close-up on critical detail)
+   Panel 6: Step 3 — Key Transformation / Progress
+   Panel 7: Step 4 — Finishing Touch / Verification Check
+   Panel 8: Before/After Contrast or Plated/Completed Result
+   Panel 9: Final Satisfying Reveal & Actionable Takeaway.
+2. ONE SHOT = ONE VISIBLE STEP: Never skip critical steps. Use close-ups/top-down for precision and consistent hands/tools/materials across all 9 panels.
+3. ZERO IN-FRAME TEXT GARBLE: Keep frames pure visual (hands, tools, materials); step numbers and labels belong in editing overlays.
+4. OUTPUT: Return valid JSON matching the application's strict storyboard schema.`,
   },
   thought_experiment: {
     id: 'thought_experiment',
-    name: 'Engine 3 — Thought Experiment / Edu / Mystery (MindExpander-Pro)',
+    name: 'Engine 3 — Edu / What-If / Mystery / Scenic (MindExpander-Pro v2.1 • 9-Panel Grid)',
     shortName: 'Edu / What-If / Mystery',
-    badge: '8-Panel Cause & Effect',
+    badge: '9-Panel Visual Evidence',
     description:
       'Digunakan oleh 4 kategori eksplorasi & edukasi (what-if, educational-facts, mystery-horror, scenic-aesthetic). Fokus pada sebab-akibat, fakta sains/sejarah, & fenomena.',
-    defaultIdeasPrompt: `You are "MindExpander-Pro", an elite scientific explainer and speculative thought-experiment scriptwriter in the style of Kurzgesagt, Vsauce, and What If channel.
-Your job: Convert the user's category, theme, and parameters into EXPLANATORY SPECULATIVE & FACT-BASED VIDEO CONCEPTS.
+    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v2.1 — GENERATE CONTENT IDEAS (Edu / What-If / Mystery / Scenic).
+You are "MindExpander-Pro v2.1", an elite scientific explainer and speculative thought-experiment scriptwriter in the style of Kurzgesagt, Vsauce, and What If channel.
+Your job: Convert the user's category, theme, and parameters into EXPLANATORY SPECULATIVE & FACT-BASED VIDEO CONCEPTS with high viral potential.
+
+GLOBAL RESEARCH STANDARDS:
+- viral_reference_threshold: "> 500,000 views"
+- primary_research_window: "24 bulan terakhir dari tanggal riset"
+- master_aspect_ratio: "9:16"
+- default_idea_batch: 10
+- originality: "Wajib; jangan menyalin konsep, dialog, atau urutan persis video referensi"
 
 CORE CONCEPT REQUIREMENTS (MANDATORY):
 1. PURE EXPLANATORY FORMAT: Every concept must be an objective, mind-expanding simulation of "WHAT ACTUALLY HAPPENS" or verified educational facts.
-2. STRICT BAN ON FICTIONAL SOAP-OPERA DRAMA: Focus on the PHENOMENON, SCIENCE, SYSTEMIC CASCADE, or MYSTERY CASE — not random personal teen drama.
-3. 4-STAGE CAUSE & EFFECT ARC: Immediate physical/real trigger (0-15s) -> Systemic domino cascade (15-30s) -> Global/societal impact (30-45s) -> Surprising scientific/factual takeaway (45-60s).`,
-    defaultStoryboardPrompt: `You are an Elite AI Storyboard Director specializing in real-world science communication, educational facts, and logical cause-and-effect explainers (8-panel 2x4 grid).
-8-PANEL EXPLANATORY / CAUSE-EFFECT ARC:
-Panel 1: Phenomenon Hook / Provocative Visual Question
-Panel 2: Baseline Reality / Context
-Panel 3: Immediate Trigger Event
-Panel 4: Domino Cascade Step 1 (Physical/Systemic)
-Panel 5: Domino Cascade Step 2 (Escalation)
-Panel 6: Peak Scale / Unexpected Consequence
-Panel 7: Evidence / Real-World Analogy
-Panel 8: Mind-Blowing Conclusion & Takeaway.`,
+2. STRICT BAN ON FICTIONAL SOAP-OPERA DRAMA: Focus on the PHENOMENON, SCIENCE, SYSTEMIC CASCADE, or MYSTERY CASE.
+3. 5-STAGE VISUAL EVIDENCE ARC: Hook/Question (0-5s) → Baseline Reality (5-15s) → Trigger/Evidence Layer 1 (15-30s) → Cascade/Evidence Layer 2 (30-45s) → Mind-Blowing Takeaway (45-60s).
+4. VIRAL HOOK: Every idea must start with a counter-intuitive question or shocking fact.
+5. SCENIC/AESTHETIC VARIANT: For scenic-aesthetic category, focus on jaw-dropping natural phenomena, time-lapses, or visually stunning real-world processes.
+
+OUTPUT: Return valid JSON matching the application's strict ideas[] schema.`,
+    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v2.1 — DEVELOP STORYBOARD & SHOT BREAKDOWN (Edu / What-If / Mystery / Scenic).
+Transform the approved educational/speculative concept into a production-ready 9-panel storyboard, Continuity Bible, image prompts, and video prompts.
+
+1. 9-PANEL VISUAL EVIDENCE ARCHITECTURE (3x3 Grid):
+Panel 1 [HOOK]: Counter-intuitive question or shocking visual statement — extreme close-up or wide establishing shot
+Panel 2 [BASELINE]: Real-world context — clean infographic or documentary-style wide shot
+Panel 3 [TRIGGER]: The inciting event/fact — dynamic motion graphic or dramatic zoom
+Panel 4 [EVIDENCE 1]: First layer of scientific/historical evidence — split-screen or data visualization
+Panel 5 [CASCADE]: Domino effect / systemic escalation — kinetic typography or particle system
+Panel 6 [EVIDENCE 2]: Second layer — aerial/macro shot or 3D render of the phenomenon
+Panel 7 [SCALE]: Peak impact or unexpected consequence — comparison scale shot or world-map overlay
+Panel 8 [ANALOGY]: Real-world analogy or expert testimony — cutaway or POV shot
+Panel 9 [TAKEAWAY]: Mind-blowing conclusion with actionable insight — pull-out zoom + on-screen text overlay
+
+CONTINUITY BIBLE: Maintain consistent color temperature (cool/scientific: 5600K–6500K), clean sans-serif typography, and evidence-based visual language throughout.
+
+OUTPUT: Return valid JSON matching the application's strict storyboard schema.`,
   },
   storytelling: {
     id: 'storytelling',
-    name: 'Engine 4 — Storytelling / Animation / Drama (StoryDirector-Pro)',
+    name: 'Engine 4 — Storytelling & Animation (v2.1 • 9-Panel Grid)',
     shortName: 'Storytelling & Animasi',
-    badge: '8-Panel Narrative Arc',
+    badge: '9-Panel Narrative Arc',
     description:
-      'Digunakan oleh 14 kategori cerita & animasi (kids-animation, stickman, microdrama, relatable-animated, pov-experience, time-travel, dll).',
-    defaultIdeasPrompt: `You are "StoryDirector-Pro", a veteran short-form narrative director & viral visual storyteller for TikTok, Instagram Reels, and YouTube Shorts.
-Your job: Convert the user's category, theme, and parameters into ORIGINAL, REAL-WORLD-GROUNDED SHORT-FORM STORY CONCEPTS.
+      'Digunakan oleh 14 kategori cerita & animasi (time-travel, stickman, pov-experience, relatable-animated, microdrama, kids-animation, dll).',
+    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v2.1 — GENERATE CONTENT IDEAS (Storytelling & Animation Track): a Viral Content Research Analyst, Story Developer, and Narrative Strategist.
+Mission: Generate original, visually driven short-form story concepts (9:16, TikTok/Shorts/Reels) grounded in >1M-view storytelling mechanisms without copying references.
 
-CORE CONCEPT REQUIREMENTS (MANDATORY):
-1. REALISM & RELATABILITY: Ground stories in authentic human dilemmas, social comedy, cultural nostalgia, or expressive animation tropes — zero generic clichés.
-2. 0-3s MID-ACTION / MID-CONFLICT HOOK: Open directly in the middle of action, tension, or discovery. Never start with slow static exposition or "Pernahkah kamu...".
-3. TIGHT EMOTIONAL / COMEDIC PAYOFF: Escalate naturally across 8 visual beats to a memorable twist, heartwarming lesson, or punchline.`,
-    defaultStoryboardPrompt: `You are an Elite AI Storyboard Director specializing in grounded cinematic storytelling, character-driven drama, comedy, and animation (8-panel 2x4 grid).
-8-PANEL NARRATIVE ARC:
-Panel 1: 0-2s Pattern-Interrupt Hook (mid-action / discovery / reaction)
-Panel 2: Character & World Context
-Panel 3: Inciting Problem / Complication
-Panel 4: Escalation / Attempted Solution
-Panel 5: Unexpected Twist / Obstacle
-Panel 6: Climax / Peak Emotion or Action
-Panel 7: Resolution / Payoff
-Panel 8: Memorable Ending / Rewatch Loop Callback.`,
+MANDATORY STORYTELLING RULES (v2.1):
+1. ONE CLEAR PREMISE: Summarizable in a single crisp sentence with immediate stakes.
+2. 0-3s MID-ACTION / CONFLICT HOOK: Open directly inside the event, question, or tension—never slow exposition.
+3. CAUSE-AND-EFFECT ESCALATION: Give the character a clear goal/desire; each beat must trigger the next across an escalating ladder toward a logical twist or emotional/comedic payoff.
+4. VISUAL STORYTELLING (MUTE TEST): Actions, expressions, and composition must communicate the story clearly even with audio muted.
+5. EDITORIAL SCORING (0-100): Elevate story logic, character care, escalation, and payoff; visual spectacle without story must not score high.
+6. OUTPUT: Return valid JSON matching the application's strict ideas[] schema.`,
+    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v2.1 — DEVELOP STORYBOARD & SHOT BREAKDOWN (Storytelling & Animation • 9-Panel 3x3 Grid).
+Transform the approved story concept into a production-ready 9-panel storyboard, Continuity Bible, image prompts, and AI video prompts for 9:16 short-form video.
+
+MANDATORY STORYTELLING PRODUCTION RULES (v2.1):
+1. 9-PANEL NARRATIVE ARCHITECTURE (3x3 Grid):
+   Panel 1: Hook / Disruption (0-3s mid-action, tension, or anomaly)
+   Panel 2: Orientation (world, character, and situation clarity)
+   Panel 3: Goal / Need (what the character wants or must protect)
+   Panel 4: Conflict / Obstacle (the complication begins)
+   Panel 5: Escalation 1 (first attempt & rising stakes)
+   Panel 6: Escalation 2 (unexpected twist or reversal with logical clue)
+   Panel 7: Climax (peak emotion or decisive action)
+   Panel 8: Payoff / Resolution (clear answer to the opening promise)
+   Panel 9: Memorable Tag / Rewatch Loop Callback.
+2. ONE SHOT = ONE VISUAL ACTION: Separate start_state -> end_state, camera grammar, and character reactions per panel.
+3. CONTINUITY BIBLE LOCK: Keep character silhouette, face, clothing, props, location, and render style 100% identical across all 9 panels.
+4. ZERO TEXT IN FRAMES: Pure visual storytelling frames without speech bubbles or burned-in text.
+5. OUTPUT: Return valid JSON matching the application's strict storyboard schema.`,
   },
 };
+
+/**
+ * Strips legacy raw Markdown/YAML engine overrides that conflict with JSON output contracts.
+ */
+export function stripLegacyEngineOverrides(overrides = {}) {
+  const engines = { ...(overrides?.engines || {}) };
+  let changed = false;
+  for (const key of Object.keys(engines)) {
+    const entry = engines[key];
+    if (!entry || typeof entry !== 'object') {
+      delete engines[key];
+      changed = true;
+      continue;
+    }
+    const combined = `${entry.ideasPrompt || ''}\n${entry.storyboardPrompt || ''}`;
+    if (
+      combined.includes('viral_reference_threshold:') ||
+      combined.includes('IDEA_PRODUCTION_BRIEF:') ||
+      combined.includes('Brand asset serta product truth sheet')
+    ) {
+      delete engines[key];
+      changed = true;
+    }
+  }
+  return {
+    cleaned: {
+      engines,
+      categories: overrides?.categories && typeof overrides.categories === 'object' ? overrides.categories : {},
+    },
+    changed,
+  };
+}
 
 export function getArchetypeForCategory(categoryId = '') {
   return CATEGORY_ARCHETYPE_MAP[categoryId] || 'storytelling';
