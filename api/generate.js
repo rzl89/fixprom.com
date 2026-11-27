@@ -17,7 +17,6 @@ import {
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
   fetchPromptEngineOverrides,
-  fetchGlobalSystemPromptOverride,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
@@ -99,21 +98,6 @@ export default async function handler(req, res) {
   }
 
   const apiKey = req.body?.customApiKey || process.env.OPENAI_API_KEY;
-
-  // Optional admin-defined system prompt override (from request body or Supabase system_settings)
-  const supabasePromptClient = createClient(
-    SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
-  );
-  const bodyPromptOverride =
-    typeof req.body?.systemPromptOverride === 'string' && req.body.systemPromptOverride.trim().length > 20
-      ? req.body.systemPromptOverride.trim()
-      : null;
-  const hasExplicitEmptyOverride =
-    typeof req.body?.systemPromptOverride === 'string' && req.body.systemPromptOverride.trim().length === 0;
-  const adminSystemPromptOverride =
-    bodyPromptOverride ||
-    (hasExplicitEmptyOverride ? null : await fetchGlobalSystemPromptOverride(supabasePromptClient));
 
   if (!apiKey || apiKey.trim().length < 5) {
     return res.status(500).json({
@@ -529,23 +513,9 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       const engineIdeasOverrideBlock = engOverride.ideasPrompt
         ? `\n\n=== ADMIN ENGINE OVERRIDE (${contentArchetype}) ===\n${engOverride.ideasPrompt}\n`
         : '';
-      const defaultSystemPromptIdeas = isKidsAnimation && !catOverride.disableBuiltinDirective
+      const systemPrompt = isKidsAnimation && !catOverride.disableBuiltinDirective
         ? `${KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT}${pilotIdeasDirective}${engineIdeasOverrideBlock}\n\n${archetypeSystemPrompt}`
         : `${pilotIdeasDirective}${engineIdeasOverrideBlock}\n\n${archetypeSystemPrompt}`.trim();
-
-      const systemPrompt = adminSystemPromptOverride
-        ? `${adminSystemPromptOverride}
-
---- DYNAMIC CONTEXT (injected per request) ---
-Content Archetype: ${contentArchetype} (${contentArchetype === 'commercial' ? 'Product Ad / Commercial' : contentArchetype === 'how_to' ? 'How-To / Tutorial / DIY' : contentArchetype === 'thought_experiment' ? 'Educational / Thought Experiment / What-If' : 'Cinematic Storytelling / Narrative'})
-Visual style: ${visualStyle}
-Platform: ${platform}
-Duration: ${duration}
-${outputLanguageInstruction}
-${historyContext}${anglesContext}${foundationalDirective}
-FORMAT REQUIREMENT:
-Respond with a JSON object containing a single key "ideas" which is an array of EXACTLY ${count} distinct idea objects with keys: title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale.`
-        : defaultSystemPromptIdeas;
 
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -1232,22 +1202,9 @@ Required Render Keywords: ${styleSpec.promptKeywords}
 
       const targetJsonSchema = isAdOrAffiliate ? adJsonSchema : playbookJsonSchema;
 
-      // Use admin-defined system prompt override if set; otherwise use category-specialized prompt
-      const systemPrompt = adminSystemPromptOverride
-        ? `${adminSystemPromptOverride}
-
---- DYNAMIC CONTEXT (injected per request) ---
-Category Type: ${isAdOrAffiliate ? 'Advertisement & Affiliate Commercial (9-Panel FlowStoryboard)' : 'How-To / Storytelling (8-Panel Infographic AI Playbook)'}
-Target scene count: ${isAdOrAffiliate ? effectiveSceneCount : 8}
-Duration: ${totalSec} Seconds
-Dialogue language: ${languageInstruction}
-Output language: ${storyOutputLangInstruction}
-Target AI video model: ${isAdOrAffiliate ? resolvedTargetModel : aiPlaybookEngine}
-${vendorAlignmentBlock}${storyFoundationalDirective}${storyOverrideDirective}${!isAdOrAffiliate && isPilotViralCategory ? `${pilotStoryDirective}${pilotPublishingRule}` : ''}
-
-Respond ONLY with a valid JSON object matching this structure:
-${targetJsonSchema}`
-        : `${activeBasePrompt}
+      // Prompt Engine 31 Kategori & 4 Engine (centralized system prompt architecture)
+      const systemPrompt = `${activeBasePrompt}
+${vendorAlignmentBlock}
 
 Respond ONLY with a valid JSON object matching this structure:
 ${targetJsonSchema}`;
