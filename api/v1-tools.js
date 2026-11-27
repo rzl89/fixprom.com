@@ -43,6 +43,7 @@ import {
   fetchPromptEngineOverrides,
   getArchetypeForCategory,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
+import { getCategoryNegativePrompt } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
@@ -756,11 +757,12 @@ Target Durasi: ${duration}`;
         ? 'no voiceover in any language other than Indonesian, no mixed-language voiceover, no English voiceover, no foreign accent, no mispronounced Indonesian words, no mispronounced brand names, no auto-generated subtitles or captions beyond the specified on_screen_text placements, no extra or altered voiceover lines'
         : 'no voiceover in any language other than English, no mixed-language voiceover, no Indonesian voiceover, no foreign accent, no mispronounced English words, no mispronounced brand names, no auto-generated subtitles or captions beyond the specified on_screen_text placements, no extra or altered voiceover lines';
 
+    const catNegative = getCategoryNegativePrompt(categoryId);
     const baseImageNegative = 'no more than 9 panels, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no long paragraphs of text, no misspelled brand names, no blurry panels, no inconsistent product design, no distorted characters';
-    const finalImageNegative = `${baseImageNegative}, ${styleNegative}`;
+    const finalImageNegative = [baseImageNegative, styleNegative, catNegative].filter(Boolean).join(', ');
 
     const baseVideoNegative = 'no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration';
-    const finalVideoNegative = `${baseVideoNegative}, ${styleNegative}, ${langNegative}`;
+    const finalVideoNegative = [baseVideoNegative, styleNegative, langNegative, catNegative].filter(Boolean).join(', ');
 
     // Build archetype-specific beat structure for the system prompt
     const archetypeBeatStructure = isAd

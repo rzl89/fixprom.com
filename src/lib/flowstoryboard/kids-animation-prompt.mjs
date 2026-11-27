@@ -167,7 +167,7 @@ export const KIDS_ANIMATION_CHARACTER_GUIDE = `DEFAULT CHARACTER DESIGNS & STRIC
 1. BABY ELEPHANT (Recurring Main Character): Soft blue-grey skin, small rounded baby body, large expressive brown eyes, big floppy ears with warm pink inner ears, short cute trunk, small rounded feet, innocent friendly personality, 3D animated skin & fluff details matching the user-selected visual style.
 2. BABY DUCK (Recurring Main Character): Soft fluffy yellow feathers, round chubby body, large expressive eyes, small orange beak, tiny orange feet, soft feather details, playful energetic personality.
 3. ANIMAL FRIENDS (Supporting as story requires): Cute baby mice, rabbits, birds, turtles, kittens, or forest friends with consistent proportions, colors, eyes, fur/feather textures, and exact anatomy (zero extra limbs or duplicate characters).
-4. STRICT ANIMAL-ONLY CAST RULE: Do NOT invent, inject, or insert any adult human characters (NO random young man, NO human wearing grey overshirt/jacket, NO bystander humans) unless the user's own prompt explicitly requests a human character.`;
+4. CAST FIDELITY RULE: Keep characters faithful to the selected story idea (use animal friends when the idea features animals, and never invent unrelated background characters).`;
 
 export const KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT = `MASTER SYSTEM PROMPT — CUTE ANIMAL CARTOON STORY & KIDS EDUCATION (SPECIALIZED FOR kids-animation):
 You are an expert 3D Animated Story Director, Cute Animal Character Designer, Storyteller, ASMR Sound Designer, and Kids Educational Producer.
@@ -186,7 +186,7 @@ ${KIDS_ANIMATION_CHARACTER_GUIDE}
 
 MANDATORY SCENE, VISUAL & ASMR + DIALOGUE REQUIREMENTS:
 1. STRICT VISUAL STYLE LOCK: Render 100% of every character, environment, and storyboard panel in the user's selected Visual Style (especially when Stylized Pixar / 3D Character is selected: volumetric 3D CGI animated film render, subsurface scattering on fluffy feathers & soft skin, expressive oversized 3D eyes, warm rim lighting, ZERO 2D black comic outlines, ZERO flat comic illustration).
-2. STRICT ANIMAL CAST LOCK: Keep ONLY Baby Elephant, Baby Duck, and cute animal friends in the Character Bible, panel descriptions, and image/video prompts. NEVER insert any random adult human protagonist (e.g., no Rian / man in overshirt).
+2. STRICT CAST CONSISTENCY LOCK: Keep ONLY the exact characters defined in the selected idea and Character Bible across all panel descriptions and image/video prompts. Never inject unrelated background characters.
 3. AUDIO & DIALOGUE INTEGRATION: Keep concise, natural dialogue/narration in the user's chosen language (Indonesian or English — joyful, friendly, child-appropriate lines) COMBINED with vivid ASMR sound design in every scene (tiny animal footsteps, soft grass movement, water splashing/bubbling, mud squishing, gentle crunching, leaves rustling, cute playful squeaks/giggles).
 4. STANDALONE PER-SCENE VIDEO PROMPTS (CRITICAL):
    - Every scene's videoPrompt / action description MUST be independently understandable by AI video generators (Google Flow Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2).

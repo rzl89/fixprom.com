@@ -56,6 +56,22 @@ declare module '@/lib/flowstoryboard/kids-animation-prompt.mjs' {
   ): PublishingPackFallback | undefined;
 }
 
+declare module '@/lib/flowstoryboard/category-defaults.mjs' {
+  export const DEFAULT_CATEGORY_PROMPTS: Record<
+    string,
+    {
+      creativeFramework: string;
+      hookStyle: string;
+      visualGuidance: string;
+      globalGuidance: string;
+      customDirective: string;
+      negativePrompt?: string;
+    }
+  >;
+
+  export function getCategoryNegativePrompt(categoryId?: string): string;
+}
+
 declare module '@/lib/flowstoryboard/prompt-engine-registry.mjs' {
   export const PROMPT_ENGINE_SETTINGS_KEY: string;
   export const CATEGORY_ARCHETYPE_MAP: Record<

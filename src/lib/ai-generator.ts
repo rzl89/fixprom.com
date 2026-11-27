@@ -24,6 +24,7 @@ import {
   buildPublishingPackFallback,
   PILOT_VIRAL_CATEGORY_IDS,
 } from '@/lib/flowstoryboard/kids-animation-prompt.mjs';
+import { getCategoryNegativePrompt } from '@/lib/flowstoryboard/category-defaults.mjs';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { saveIdeasToSupabase, fetchRecentIdeasFromSupabase, supabase } from '@/lib/supabase';
@@ -334,6 +335,7 @@ export async function developStoryFromIdea(
   const resolvedStyleId = options?.visualStyle || idea.visualStyle || 'cinematic_realistic';
   const resolvedStyleSpec = getVisualStyleById(resolvedStyleId);
   const resolvedStyleNeg = getStyleNegativePrompt(resolvedStyleSpec.id);
+  const resolvedCategoryNeg = getCategoryNegativePrompt(idea.categoryId);
   const isKidsAnimationCategory = idea.categoryId === 'kids-animation';
   const defaultSceneCount = isAdOrAffiliate ? 9 : 8;
   const effectiveCount = targetSceneCount && targetSceneCount >= 4 ? targetSceneCount : defaultSceneCount;
@@ -467,9 +469,11 @@ export async function developStoryFromIdea(
           videoPrompt:
             s.videoPrompt ||
             `Cinematic tracking shot. Camera glides smoothly around subject. Photorealistic motion blur, high frame rate smoothness.`,
-          negativePrompt:
-            s.negativePrompt ||
-            'blurry, distorted facial features, low quality, watermark, extra limbs',
+          negativePrompt: s.negativePrompt
+            ? resolvedCategoryNeg && !s.negativePrompt.toLowerCase().includes(resolvedCategoryNeg.split(',')[0].trim().toLowerCase())
+              ? `${s.negativePrompt}, ${resolvedCategoryNeg}`
+              : s.negativePrompt
+            : `${resolvedStyleNeg}, blurry, distorted facial features, extra limbs, watermark${resolvedCategoryNeg ? `, ${resolvedCategoryNeg}` : ''}`,
           locked: false,
           action: s.action || s.characterActions,
           reaction: s.reaction,
@@ -794,7 +798,7 @@ export async function developStoryFromIdea(
       continuityAnchors: characters[0].consistencyAnchors,
       imagePrompt: `${resolvedStyleSpec.promptKeywords}. ${castDescBase}. ${beat.title}. ${ideaLocation}. Rich tactile lighting, accurate anatomy.`,
       videoPrompt: `${resolvedStyleSpec.promptKeywords}. Smooth tracking shot featuring ${castDescBase}. ${beatSummary}. Accurate physics, natural expressive motion.`,
-      negativePrompt: `${resolvedStyleNeg}, blurry, distorted facial features, extra limbs, watermark, bad anatomy${isKidsOrAnimal ? ', adult human man, random human in grey jacket' : ''}`,
+      negativePrompt: `${resolvedStyleNeg}, blurry, distorted facial features, extra limbs, watermark, bad anatomy${resolvedCategoryNeg ? `, ${resolvedCategoryNeg}` : ''}`,
       locked: false,
     });
   }

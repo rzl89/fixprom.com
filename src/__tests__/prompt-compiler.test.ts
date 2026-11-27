@@ -6,10 +6,12 @@ import {
   exportProjectJSON,
   generateStoryboardNaturalPrompt,
   generateStoryboardImageJson,
+  generateStoryboardVideoJson,
   getProjectAnchorDescription,
 } from '../lib/prompt-compiler';
 import { developStoryFromIdea } from '../lib/ai-generator';
-import { DEFAULT_CONTEXT_PROFILE } from '../context-engine';
+import { CONTENT_CATEGORIES, DEFAULT_CONTEXT_PROFILE } from '../context-engine';
+import { getCategoryNegativePrompt } from '@/lib/flowstoryboard/category-defaults.mjs';
 import type { Scene, Project } from '@/types';
 
 describe('Prompt Compiler & Exporter', () => {
@@ -270,5 +272,39 @@ describe('Prompt Compiler & Exporter', () => {
     expect(charNames.join(' ')).not.toContain('Rian Adiputra');
     expect(result.imagePromptJson?.global_consistency.anchor_description).toContain('Siput');
     expect(result.imagePromptJson?.global_consistency.anchor_description).toContain('Kumbang');
+    expect(result.imagePromptJson?.negative_prompt).toContain('scary monsters');
+    expect(result.imagePromptJson?.negative_prompt).not.toContain('adult human man');
+    expect(result.imagePromptJson?.negative_prompt).not.toContain('overshirt');
+    expect(result.imagePromptJson?.negative_prompt).not.toContain('human bystander');
+  });
+
+  it('provides category-specific negativePrompt for all 31 categories and injects them into storyboard outputs without kids-animation human hardcode', () => {
+    expect(CONTENT_CATEGORIES.length).toBe(31);
+    for (const cat of CONTENT_CATEGORIES) {
+      const catNeg = getCategoryNegativePrompt(cat.id);
+      expect(catNeg.length).toBeGreaterThan(10);
+    }
+
+    const timeTravelImg = generateStoryboardImageJson(sampleProject);
+    const timeTravelVid = generateStoryboardVideoJson(sampleProject, timeTravelImg);
+    const timeTravelNat = generateStoryboardNaturalPrompt(sampleProject);
+    expect(timeTravelImg.negative_prompt).toContain('anachronistic modern objects');
+    expect(timeTravelVid.negative_prompt).toContain('anachronistic modern objects');
+    expect(timeTravelNat).toContain('anachronistic modern objects');
+
+    const kidsProject: Project = {
+      ...sampleProject,
+      categoryId: 'kids-animation',
+      scenes: [],
+    };
+    const kidsImg = generateStoryboardImageJson(kidsProject);
+    const kidsVid = generateStoryboardVideoJson(kidsProject, kidsImg);
+    const kidsNat = generateStoryboardNaturalPrompt(kidsProject);
+    expect(kidsImg.negative_prompt).toContain('scary monsters');
+    expect(kidsVid.negative_prompt).toContain('scary monsters');
+    expect(kidsNat).toContain('scary monsters');
+    expect(kidsImg.negative_prompt).not.toContain('adult human man');
+    expect(kidsImg.negative_prompt).not.toContain('human bystander');
+    expect(kidsImg.negative_prompt).not.toContain('overshirt');
   });
 });

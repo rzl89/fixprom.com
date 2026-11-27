@@ -14,7 +14,10 @@ import {
 import {
   fetchPromptEngineOverrides,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
-import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
+import {
+  DEFAULT_CATEGORY_PROMPTS,
+  getCategoryNegativePrompt,
+} from '../src/lib/flowstoryboard/category-defaults.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -732,11 +735,11 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
       const is90s = durationRaw.includes('90');
       const totalSec = is15s ? 15 : is5s ? 5 : is30s ? 30 : is60s ? 60 : is90s ? 90 : 10;
 
-      // Visual Style & Target Model resolution (full render keywords + style negative prompt)
+      // Visual Style & Target Model resolution (full render keywords + style & category negative prompts)
       const styleSpec = resolveStyleSpec(payload?.visualStyle || idea?.visualStyle || 'cinematic_realistic');
       const resolvedVisualStyle = `${styleSpec.label} — ${styleSpec.promptKeywords}`;
-      const isKidsStyleCast = ideaCatId === 'kids-animation';
-      const styleNegativeClause = `${styleSpec.negativePrompt}${isKidsStyleCast ? ', adult human man, random human in overshirt/jacket, human bystander' : ''}`;
+      const catNegative = getCategoryNegativePrompt(ideaCatId);
+      const styleNegativeClause = [styleSpec.negativePrompt, catNegative].filter(Boolean).join(', ');
       const resolvedTargetModel = payload?.targetModel || idea?.targetModel || targetModel || 'universal-neutral';
       const aiPlaybookEngine = is15s ? 'Seedance' : (resolvedTargetModel !== 'universal-neutral' ? resolvedTargetModel : 'Omni Flesh');
       const resolvedProductBrand = payload?.productBrandName || idea?.productBrandName || '';
@@ -1006,7 +1009,7 @@ Required Render Keywords: ${styleSpec.promptKeywords}
     "panels": [
       { "panel": 1, "beat": "string", "shot_type": "string", "camera": "string", "description": "must include anchor_description" }
     ],
-    "negative_prompt": "no more than 9 panels, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no long paragraphs of text, no misspelled brand names, no blurry panels, no inconsistent product design, no distorted characters"
+    "negative_prompt": "no more than 9 panels, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no long paragraphs of text, no misspelled brand names, no blurry panels, no inconsistent product design, no distorted characters${styleNegativeClause ? `, ${styleNegativeClause}` : ''}"
   },
   "videoPromptJson": {
     "task": "image-to-video, single continuous ${totalSec}-second video built from the 9-panel storyboard grid, panels become sequential scenes",
@@ -1048,7 +1051,7 @@ Required Render Keywords: ${styleSpec.promptKeywords}
       }
     },
     "consistency_lock": "repeat the EXACT anchor_description",
-    "negative_prompt": "no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration"
+    "negative_prompt": "no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration${catNegative ? `, ${catNegative}` : ''}"
   },
   "validationReport": {
     "timingTotal10s": true,
@@ -1202,7 +1205,7 @@ Required Render Keywords: ${styleSpec.promptKeywords}
       }
     },
     "consistency_lock": "repeat the EXACT anchor_description",
-    "negative_prompt": "subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs",
+    "negative_prompt": "subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}",
     "closing_directive": "Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence."
   },
   "validationReport": {

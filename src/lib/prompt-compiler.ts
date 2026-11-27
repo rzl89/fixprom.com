@@ -11,6 +11,7 @@ import type {
 } from '@/types';
 import { getModelCapability } from './model-catalog';
 import { getVisualStyleById, getStyleNegativePrompt } from './visual-styles-catalog';
+import { getCategoryNegativePrompt } from '@/lib/flowstoryboard/category-defaults.mjs';
 
 /**
  * ============================================================================
@@ -45,7 +46,8 @@ export function compileScenePrompt(
   characters: CharacterBible[] = [],
   _worldBible?: WorldBible,
   productReferenceImages?: string[],
-  visualStyleId: string = 'cinematic_realistic'
+  visualStyleId: string = 'cinematic_realistic',
+  categoryId?: string
 ): CompiledScenePrompts {
   const model = getModelCapability(targetModelId);
 
@@ -73,6 +75,7 @@ export function compileScenePrompt(
 
   const styleSpec = getVisualStyleById(visualStyleId);
   const styleNegative = getStyleNegativePrompt(styleSpec.id);
+  const categoryNegative = getCategoryNegativePrompt(categoryId);
 
   // 1. Image Prompt (One still frame locked strictly to selected visualStyle)
   let compiledImagePrompt = `Cinematic still shot. ${styleSpec.promptKeywords}. ${visualContext} High-craft composition, crisp detail, style fidelity lock.`;
@@ -166,7 +169,7 @@ export function compileScenePrompt(
     videoPrompt: finalVideoPrompt,
     negativePrompt:
       scene.negativePrompt ||
-      `blurry, oversaturated, deformed hands, extra fingers, mutated limbs, text artifacts, watermark, low quality, glitch, ${styleNegative}`,
+      `blurry, oversaturated, deformed hands, extra fingers, mutated limbs, text artifacts, watermark, low quality, glitch, ${styleNegative}${categoryNegative ? `, ${categoryNegative}` : ''}`,
     dialogueQuote: scene.dialogue,
     audioInstruction,
     technicalMetadata: {
@@ -192,7 +195,8 @@ export function compileProjectPrompts(
       project.characters,
       project.worldBible,
       project.productReferenceImages,
-      projectStyleId
+      projectStyleId,
+      project.categoryId
     )
   );
 }
@@ -411,9 +415,8 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
   const styleNegative = getStyleNegativePrompt(styleSpec.id);
   const cleanStyle = `${styleSpec.name} — ${styleSpec.promptKeywords}`;
   const isKidsAnimation = project.categoryId === 'kids-animation';
-  const extraKidsNegative = isKidsAnimation
-    ? ', adult human man, random human bystander, human in grey shirt/jacket'
-    : '';
+  const categoryNegative = getCategoryNegativePrompt(project.categoryId);
+  const extraCategoryNegative = categoryNegative ? `, ${categoryNegative}` : '';
   const platformVal = (project as any).platform || project.selectedIdea?.platform;
   let aspectRatio = '16:9';
   if (platformVal && ['tiktok', 'instagram_reels', 'youtube_shorts'].includes(platformVal)) {
@@ -501,7 +504,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
       ],
       panels,
       negative_prompt:
-        `no more than 9 panels, no 12 panels, no 2x6 grid, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no blurry panels, no distorted characters, ${styleNegative}${extraKidsNegative}`,
+        `no more than 9 panels, no 12 panels, no 2x6 grid, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no blurry panels, no distorted characters, ${styleNegative}${extraCategoryNegative}`,
     };
   }
 
@@ -570,7 +573,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     ],
     panels,
     negative_prompt:
-      `12 panels, 10 panels, 6 rows, 2x6 grid, 3x4 grid, top header banner, poster title bar, legend icons bar, action reaction legend, duration badge, keywords bar, text at top of image, text banners, headers, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, blurry panels, deformed fingers, extra limbs, inconsistent character, watermark, font, letters, typography, ${styleNegative}${extraKidsNegative}`,
+      `12 panels, 10 panels, 6 rows, 2x6 grid, 3x4 grid, top header banner, poster title bar, legend icons bar, action reaction legend, duration badge, keywords bar, text at top of image, text banners, headers, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, blurry panels, deformed fingers, extra limbs, inconsistent character, watermark, font, letters, typography, ${styleNegative}${extraCategoryNegative}`,
   };
 }
 
@@ -594,7 +597,10 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
   const charAnchor = getProjectAnchorDescription(project);
   const rawStyle = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle || 'cinematic_realistic';
   const styleSpec = getVisualStyleById(rawStyle);
+  const styleNegative = getStyleNegativePrompt(styleSpec.id);
+  const categoryNegative = getCategoryNegativePrompt(project.categoryId);
   const cleanStyle = `${styleSpec.name} — ${styleSpec.promptKeywords}`;
+  const noSuffix = [styleNegative, categoryNegative].filter(Boolean).join(', ');
   const _is15s = project.selectedIdea?.estimatedDuration === '15s';
 
   if (isPlaybook) {
@@ -617,7 +623,7 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
       `Row 2: [Panel 3] ${p3} | [Panel 4] ${p4}`,
       `Row 3: [Panel 5] ${p5} | [Panel 6] ${p6}`,
       `Row 4: [Panel 7] ${p7} | [Panel 8] ${p8}`,
-      `STRICT COMPLETENESS: All 8 panels must be fully rendered in the 2x4 grid from top to bottom. No panels may be omitted, cropped, or cut off. Do NOT print top header banners, title bars, camera technical metadata, or speech bubbles as text banners on the image. --ar 9:16 --v 6.1 --no text, header, banner, title, legend, watermark, labels`
+      `STRICT COMPLETENESS: All 8 panels must be fully rendered in the 2x4 grid from top to bottom. No panels may be omitted, cropped, or cut off. Do NOT print top header banners, title bars, camera technical metadata, or speech bubbles as text banners on the image. --ar 9:16 --v 6.1 --no text, header, banner, title, legend, watermark, labels${noSuffix ? `, ${noSuffix}` : ''}`
     ].join('\n\n');
   }
 
@@ -627,7 +633,7 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
     `Style: ${cleanStyle}, 35mm cinematic lens, high production commercial still frame, thin white gutters separating panels. Aspect ratio 16:9.`,
     `Consistent Protagonist/Product: ${charAnchor} consistent across all 9 panels.`,
     `Panels 1-9: Hook, Pain Point, Product Reveal, Feature Demo, Benefit, Social Proof, Offer, Urgency, End-Card.`,
-    `STRICT: exactly 9 panels visible, no missing panels, minimal premium typography on panel 1 and 9 only. --ar 16:9 --v 6.1`
+    `STRICT: exactly 9 panels visible, no missing panels, minimal premium typography on panel 1 and 9 only. --ar 16:9 --v 6.1 --no missing panels, watermark${noSuffix ? `, ${noSuffix}` : ''}`
   ].join('\n\n');
 }
 
@@ -640,6 +646,7 @@ export function generateStoryboardVideoJson(
   const style = imgData.style;
   const aspectRatio = imgData.aspect_ratio;
   const isPlaybook = imgData.grid_layout?.total_panels === 8;
+  const categoryNegative = getCategoryNegativePrompt(project.categoryId);
 
   const is15s = project.selectedIdea?.estimatedDuration === '15s';
   const durationSec = isPlaybook ? (is15s ? 15 : 10) : 10;
@@ -704,7 +711,7 @@ export function generateStoryboardVideoJson(
       },
       consistency_lock: charAnchor,
       negative_prompt:
-        'subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs, discontinuous objects',
+        `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs, discontinuous objects${categoryNegative ? `, ${categoryNegative}` : ''}`,
     };
   }
 
@@ -786,7 +793,7 @@ export function generateStoryboardVideoJson(
     },
     consistency_lock: charAnchor,
     negative_prompt:
-      'no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration',
+      `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration${categoryNegative ? `, ${categoryNegative}` : ''}`,
   };
 }
 
