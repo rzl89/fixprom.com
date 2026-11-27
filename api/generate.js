@@ -649,7 +649,7 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
       // Build foundational directives block for story development
       const storyFoundationalBlock = [
         resolvedCreativeFramework
-          ? `CREATIVE FRAMEWORK (MANDATORY — apply to the full narrative arc, beat structure, and Scene 1 hook):\n${resolvedCreativeFramework}`
+          ? `CREATIVE FRAMEWORK (MANDATORY — apply to the full narrative arc, beat structure, and Scene 1 hook; if this framework lists 9 beats for a non-commercial 8-panel playbook, cleanly map/condense all 9 beats into the 8 panels without losing the climax or final payoff):\n${resolvedCreativeFramework}`
           : null,
         resolvedHookStyle
           ? `HOOK STYLE (0-3s) (MANDATORY — Scene 1 MUST implement this exact hook pattern):\n${resolvedHookStyle}`
@@ -808,6 +808,7 @@ CRITICAL RULES (FOLLOW STRICTLY):
    - Panel 6 — TITIK KRITIS / FAKTA MENGEJUTKAN (Dramatic angle): Paradoks atau temuan paling mengejutkan yang jarang disadari orang.
    - Panel 7 — MEKANISME ILMIAH / PENJELASAN LOGIS (Narrator / visual proof): Penjelasan logis mengapa hal ini terjadi berdasarkan informasi nyata.
    - Panel 8 — KONKLUSI & REFLEKSI NYATA (Wide reflective shot): Kesimpulan mendalam tentang apa arti fakta/fenomena ini bagi kehidupan kita.
+   Note: If the category's Creative Framework lists 9 beats, cleanly map/condense them into these 8 panels so the full arc and final payoff/insight are preserved in Panel 8.
    STRICT RULE: DILARANG membuat konsep iklan produk, CTA jualan, atau drama fiksi remaja. Fokus pada informasi nyata, logika sebab-akibat, dan pengetahuan.`
           : storyArchetype === 'how_to'
           ? `
@@ -820,6 +821,7 @@ CRITICAL RULES (FOLLOW STRICTLY):
    - Panel 6 — SUDUT PANDANG KREATIF (POV / Overhead / Macro): Detail visual yang memperjelas presisi proses.
    - Panel 7 — PENYELESAIAN AKHIR (Close dramatic shot): Sentuhan akhir sebelum hasil benar-benar selesai.
    - Panel 8 — HASIL AKHIR & TAKEAWAY PRAKTIS (Wide cinematic shot): Hasil final nyata yang memuaskan dan siap dipraktikkan.
+   Note: If the category's Creative Framework lists 9 beats, cleanly map/condense them into these 8 panels so the full arc and final result are preserved in Panel 8.
    STRICT RULE: DILARANG membuat iklan brand/affiliate, slogan promo, atau end-card jualan. Murni tutorial langkah demi langkah berbasis praktik nyata.`
           : `
 3. 8-PANEL CINEMATIC STORY ARC (Visual, Storytelling & Animation — Category-Faithful Narrative):
@@ -860,6 +862,8 @@ ${archetypePanelsDirective}
    - STRICT ZERO TEXT OVERLAY ON IMAGE: DO NOT render panel titles, camera angles, shot types, or technical metadata as text labels on the image!
    - 100% pure photographic or cinematic visual frames without speech bubbles, subtitles, or text banners.
 5. CHARACTER & OBJECT CONSISTENCY:
+   - If the idea features multiple characters (e.g. two animal friends, two protagonists), generate ALL of them in the "characters" array and maintain 100% visual consistency for EACH character throughout every panel and video shot (same face, hair, clothing, accessories, body proportions, colors, identity).
+   - If only one character is detected, still use the "characters" array with a single entry.
    - Maintain 100% consistency throughout every panel and video shot (same face, hair, clothing, accessories, body proportions, colors, identity).
 6. VOICE-OVER SCRIPT:
    - Exactly 8 narration lines (one per panel), 5 to 12 words each. ${storyArchetype === 'thought_experiment' ? 'Educational, factual, thought-provoking — Kurzgesagt narrator tone.' : 'Friendly, educational, natural, easy to understand.'} ALL voiceover / narration lines MUST be in ${languageInstruction}. STRICTLY FORBIDDEN to use English if languageInstruction is not English.
@@ -920,15 +924,17 @@ Required Render Keywords: ${styleSpec.promptKeywords}
     "On-screen typography: Minimal premium rule (max 3 placements, <= 6 words each)",
     "Timeline & Audio: Exactly ${totalSec}.0s total runtime, ~50% VO coverage (max 15 words)"
   ],
-  "character": {
-    "name": "string",
-    "role": "string",
-    "appearance": "string",
-    "clothing": "string",
-    "personality": "string",
-    "voiceStyle": "string",
-    "consistencyAnchors": ["anchor1", "anchor2", "anchor3"]
-  },
+  "characters": [
+    {
+      "name": "string",
+      "role": "string",
+      "appearance": "string",
+      "clothing": "string",
+      "personality": "string",
+      "voiceStyle": "string",
+      "consistencyAnchors": ["anchor1", "anchor2", "anchor3"]
+    }
+  ],
   "worldBible": {
     "name": "string",
     "environmentType": "urban | suburban | rural | natural | indoor | fantasy | mixed",
@@ -1061,15 +1067,17 @@ Required Render Keywords: ${styleSpec.promptKeywords}
     "Strict zero header: pure 8-panel visual grid only, no top banner ...",
     "Voice-over plan (8 lines, 5-12 words each): ..."
   ],
-  "character": {
-    "name": "string",
-    "role": "string",
-    "appearance": "string",
-    "clothing": "string",
-    "personality": "string",
-    "voiceStyle": "string",
-    "consistencyAnchors": ["anchor1", "anchor2", "anchor3"]
-  },
+  "characters": [
+    {
+      "name": "string",
+      "role": "string",
+      "appearance": "string",
+      "clothing": "string",
+      "personality": "string",
+      "voiceStyle": "string",
+      "consistencyAnchors": ["anchor1", "anchor2", "anchor3"]
+    }
+  ],
   "worldBible": {
     "name": "string",
     "environmentType": "urban | suburban | rural | natural | indoor | fantasy | mixed",

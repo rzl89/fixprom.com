@@ -373,11 +373,30 @@ const DEFAULT_8_PLAYBOOK_BEATS = [
   { beat: 'Final Reveal (Wide Cinematic Shot)', shot_type: 'Wide Cinematic Shot', camera: 'Smooth pull-out tracking shot, 35mm lens', action: 'Show finished result, natural character reaction, strong satisfying ending', emotion: 'Accomplished' },
 ];
 
+/** Narrative-first beats for storytelling, animation, and character-driven categories.
+ *  Distinct from How-To playbook beats — no "tools/setup" or "tutorial" language. */
+const DEFAULT_8_STORY_BEATS = [
+  { beat: 'Hook & World Establishing', shot_type: 'Wide Establishing Shot', camera: 'Eye-level 35mm, wide perspective', action: 'Open with the hook moment and establish the story world', emotion: 'Curious' },
+  { beat: 'Character & Situation', shot_type: 'Medium Shot', camera: 'Slow push in, 50mm lens', action: 'Introduce protagonist(s) and their starting situation', emotion: 'Anticipating' },
+  { beat: 'Inciting Incident', shot_type: 'Medium Close-Up', camera: 'Reactive tracking, 50mm lens', action: 'The triggering event or small challenge begins', emotion: 'Surprised' },
+  { beat: 'Rising Action', shot_type: 'Dynamic Action Shot', camera: 'Handheld tracking, 35mm lens', action: 'Escalation — character tries to solve or overcome the challenge', emotion: 'Determined' },
+  { beat: 'Complication', shot_type: 'Close-Up', camera: 'Over-the-shoulder, 50mm lens', action: 'Key obstacle, funny mistake, or emotional friction arises', emotion: 'Worried' },
+  { beat: 'Turning Point', shot_type: 'Low Angle / Cinematic Perspective', camera: 'Dramatic Dutch angle or POV, 35mm', action: 'Clever idea, turning point, or help arrives', emotion: 'Hopeful' },
+  { beat: 'Climax', shot_type: 'Hero Close-Up', camera: 'Slow orbit, 85mm f/1.4', action: 'The decisive peak moment — emotional or action climax', emotion: 'Excited' },
+  { beat: 'Resolution & Payoff', shot_type: 'Wide Cinematic Shot', camera: 'Smooth pull-out tracking shot, 35mm lens', action: 'Satisfying ending, punchline, or lesson — faithful to the idea', emotion: 'Fulfilled' },
+];
+
 export function getProjectAnchorDescription(project: Project): string {
   if (project.characters && project.characters.length > 0) {
     const primary = project.characters[0];
     const anchors = primary.consistencyAnchors?.length ? primary.consistencyAnchors.join(', ') : 'consistent canonical attire';
-    return `${primary.name}: ${primary.appearance}. ${primary.clothing ? `Attire/coat: ${primary.clothing}. ` : ''}Key features: ${anchors}.`;
+    const primaryDesc = `${primary.name}: ${primary.appearance}. ${primary.clothing ? `Attire/coat: ${primary.clothing}. ` : ''}Key features: ${anchors}.`;
+    if (project.characters.length >= 2) {
+      const secondary = project.characters[1];
+      const anchors2 = secondary.consistencyAnchors?.length ? secondary.consistencyAnchors.join(', ') : 'consistent canonical look';
+      return `${primaryDesc} AND ${secondary.name}: ${secondary.appearance}. ${secondary.clothing ? `Attire: ${secondary.clothing}. ` : ''}Key features: ${anchors2}.`;
+    }
+    return primaryDesc;
   }
   if (project.categoryId === 'kids-animation') {
     return 'Cute Baby Elephant (soft blue-grey skin, rounded baby body, big expressive brown eyes, floppy ears with warm pink inner ears, short cute trunk) and adorable Baby Duck (soft fluffy yellow feathers, round chubby body, large expressive eyes, small orange beak and tiny orange feet). No adult human characters.';
@@ -487,10 +506,14 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
   }
 
   // AI Playbook 8-Panel Infographic Storyboard layout
+  const isHowToCategory =
+    Boolean(project.categoryId?.startsWith('howto-')) ||
+    project.categoryId === 'satisfying-restoration';
+  const active8Beats = isHowToCategory ? DEFAULT_8_PLAYBOOK_BEATS : DEFAULT_8_STORY_BEATS;
   const panels: StoryboardPanelItem[] = [];
 
   for (let i = 1; i <= 8; i++) {
-    const defaultBeat = DEFAULT_8_PLAYBOOK_BEATS[i - 1];
+    const defaultBeat = active8Beats[i - 1];
     const sceneSource = project.scenes?.[i - 1] || project.scenes?.[(i - 1) % (project.scenes.length || 1)];
 
     const beatName = sceneSource?.beatTitle || defaultBeat.beat;
@@ -499,7 +522,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     const actionDesc = sceneSource?.action || sceneSource?.characterActions || defaultBeat.action;
     const emotion = sceneSource?.emotion || defaultBeat.emotion;
     const keyObj = sceneSource?.keyObject || (sceneSource?.props?.[0] || 'Story Object');
-    const vo = sceneSource?.voiceoverLine || sceneSource?.dialogue || 'Learn the smart method.';
+    const vo = sceneSource?.voiceoverLine || sceneSource?.dialogue || (isHowToCategory ? 'Learn the smart method.' : (sceneSource?.summary || 'Follow the story moment.'));
 
     panels.push({
       panel: i,

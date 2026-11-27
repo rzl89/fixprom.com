@@ -6,7 +6,9 @@ import {
   exportProjectJSON,
   generateStoryboardNaturalPrompt,
   generateStoryboardImageJson,
+  getProjectAnchorDescription,
 } from '../lib/prompt-compiler';
+import { developStoryFromIdea } from '../lib/ai-generator';
 import { DEFAULT_CONTEXT_PROFILE } from '../context-engine';
 import type { Scene, Project } from '@/types';
 
@@ -186,5 +188,87 @@ describe('Prompt Compiler & Exporter', () => {
     expect(imgJson.global_consistency.anchor_description).not.toContain('overshirt');
     expect(imgJson.negative_prompt).toContain('12 panels');
     expect(imgJson.negative_prompt).toContain('heavy black ink outlines');
+  });
+
+  it('preserves multi-character anchors and uses storytelling beats instead of how-to beats for narrative categories', () => {
+    const multiCharProject: Project = {
+      ...sampleProject,
+      categoryId: 'kids-animation',
+      characters: [
+        {
+          id: 'c-siput',
+          projectId: 'p-1',
+          name: 'Siput',
+          role: 'Protagonis Utama 1',
+          appearance: 'Siput ungu bulat bersyal merah yang ceria',
+          clothing: 'Syal merah kecil',
+          personality: 'Ceria dan jujur',
+          consistencyAnchors: ['Cangkang ungu bulat', 'Syal merah'],
+        },
+        {
+          id: 'c-kumbang',
+          projectId: 'p-1',
+          name: 'Kumbang',
+          role: 'Protagonis Utama 2',
+          appearance: 'Kumbang kuning berkacamata bulat',
+          clothing: 'Kacamata bulat',
+          personality: 'Teliti dan ramah',
+          consistencyAnchors: ['Sayap kuning', 'Kacamata bulat'],
+        },
+      ],
+      scenes: [],
+    };
+
+    const anchor = getProjectAnchorDescription(multiCharProject);
+    expect(anchor).toContain('Siput');
+    expect(anchor).toContain('Kumbang');
+
+    const imgJson = generateStoryboardImageJson(multiCharProject);
+    expect(imgJson.panels.length).toBe(8);
+    expect(imgJson.panels[0].beat).toBe('Hook & World Establishing');
+    expect(imgJson.panels[1].beat).toBe('Character & Situation');
+    expect(imgJson.panels[0].voiceover).not.toBe('Learn the smart method.');
+    expect(imgJson.global_consistency.anchor_description).toContain('Siput');
+    expect(imgJson.global_consistency.anchor_description).toContain('Kumbang');
+  });
+
+  it('derives fallback characters and beats from the idea instead of hardcoding Baby Elephant/Rian when API fails', async () => {
+    const result = await developStoryFromIdea(
+      {
+        id: 'idea-siput-kumbang',
+        categoryId: 'kids-animation',
+        title: 'Jejak di Barisan Warna',
+        hook: 'Detik 0-3: Siput ungu bulat bersyal merah bergoyang di taman bermain lalu menggeser keping warna milik Kumbang.',
+        premise: 'Siput ingin tetap bermain bersama Kumbang dan belajar mengakui kesalahannya.',
+        synopsis: 'Di taman cerah, Siput tak sengaja mengacak keping warna milik Kumbang. Siput akhirnya meminta maaf kepada Kumbang dan mereka merapikan bersama.',
+        storyBeats: [
+          'Siput melambai di taman lalu menggeser keping warna milik Kumbang.',
+          'Siput mencoba menutupi keping dengan daun namun tetap kacau.',
+          'Siput menatap Kumbang dan berkata maaf.',
+          'Siput dan Kumbang merapikan keping warna bersama dengan riang.',
+        ],
+        conflict: 'Siput malu mengakui kesalahannya kepada Kumbang.',
+        ending: 'Keduanya merapikan susunan warna bersama.',
+        estimatedDuration: '10s',
+        visualStyle: 'stylized',
+        platform: 'youtube_shorts',
+        suggestedLocation: 'Sudut taman bermain fabel dengan daun besar dan keping warna',
+        localizationNotes: 'Bahasa Indonesia santai',
+        creativeRationale: 'Fabel persahabatan dan kejujuran',
+        saved: false,
+        createdAt: new Date().toISOString(),
+      },
+      8,
+      'universal-neutral',
+      'indonesian'
+    );
+
+    const charNames = result.characters.map((c) => c.name);
+    expect(charNames).toContain('Siput');
+    expect(charNames).toContain('Kumbang');
+    expect(charNames.join(' ')).not.toContain('Gajah Kecil');
+    expect(charNames.join(' ')).not.toContain('Rian Adiputra');
+    expect(result.imagePromptJson?.global_consistency.anchor_description).toContain('Siput');
+    expect(result.imagePromptJson?.global_consistency.anchor_description).toContain('Kumbang');
   });
 });

@@ -387,23 +387,34 @@ export async function developStoryFromIdea(
       const data = await res.json();
       if (data.success && data.package) {
         const pkg = data.package;
-        const char = pkg.character || {};
+        // Support both pkg.characters (array) and legacy pkg.character (single object)
+        const rawChars = Array.isArray(pkg.characters) && pkg.characters.length > 0
+          ? pkg.characters
+          : pkg.character
+            ? [pkg.character]
+            : [];
+        const char = rawChars[0] || {};
         const wb = pkg.worldBible || {};
         const rawScenes = Array.isArray(pkg.scenes) ? pkg.scenes : [];
 
-        const character: CharacterBible = {
-          id: `char_${Date.now()}_1`,
+        const mapChar = (c: any, idx: number): CharacterBible => ({
+          id: `char_${Date.now()}_${idx + 1}`,
           projectId,
-          name: char.name || 'Rian Pratama',
-          role: char.role || 'Protagonis Utama',
-          appearance: char.appearance || 'Pria muda berpenampilan rapi dengan pandangan tajam.',
-          clothing: char.clothing || 'Jaket katun gelap dengan kaos polos.',
-          personality: char.personality || 'Tenang, analitis, dan adaptif.',
-          voiceStyle: char.voiceStyle || 'Bicara pelan tapi tegas, nada rendah tenang.',
-          consistencyAnchors: Array.isArray(char.consistencyAnchors)
-            ? char.consistencyAnchors
-            : ['Jaket katun gelap kanonis', 'Jam tangan kulit cokelat'],
-        };
+          name: c.name || (idx === 0 ? 'Protagonis Utama' : `Karakter ${idx + 1}`),
+          role: c.role || (idx === 0 ? 'Protagonis Utama' : 'Protagonis Pendukung'),
+          appearance: c.appearance || 'Karakter utama dengan penampilan khas.',
+          clothing: c.clothing || 'Kostum kanonis karakter.',
+          personality: c.personality || 'Ekspresif dan berkarakter kuat.',
+          voiceStyle: c.voiceStyle || 'Bicara alami dan ekspresif.',
+          consistencyAnchors: Array.isArray(c.consistencyAnchors)
+            ? c.consistencyAnchors
+            : [`Karakter ${idx + 1} kanonis`, 'Kostum konsisten antar panel'],
+        });
+
+        const parsedCharacters: CharacterBible[] = rawChars.length > 0
+          ? rawChars.map(mapChar)
+          : [mapChar({}, 0)];
+        const character = parsedCharacters[0];
 
         const worldBible: WorldBible = {
           id: `wb_${Date.now()}`,
@@ -493,7 +504,7 @@ export async function developStoryFromIdea(
             preset: 'indonesia_natural',
           },
           selectedIdea: idea,
-          characters: [character],
+          characters: parsedCharacters,
           worldBible,
           scenes,
           status: 'draft',
@@ -539,7 +550,7 @@ export async function developStoryFromIdea(
 
         if (scenes.length > 0) {
           return {
-            characters: [character],
+            characters: parsedCharacters,
             worldBible,
             scenes,
             imagePromptJson,
@@ -555,11 +566,77 @@ export async function developStoryFromIdea(
     console.info('Backend story develop proxy offline, utilizing Algorithmic Context Engine.', err);
   }
 
-  // 2. Deterministic Algorithmic Fallback
+  // 2. Deterministic Algorithmic Fallback — derive characters from idea data, not hardcoded names
   await new Promise((resolve) => setTimeout(resolve, 800));
 
+  // --- Idea-derived character extraction for fallback ---
+  const multiCharSeparators = /\b(dan|and|&|bersama|with|vs|versus)\b/i;
+  const hasMultiCharTitle = multiCharSeparators.test(idea.title || '');
+  const ideaCombinedText = `${idea.hook || ''} ${idea.premise || ''} ${idea.synopsis || ''}`;
+  const mentionsCanonicalAnimals = /(gajah|elephant|bebek|duck)/i.test(`${idea.title || ''} ${ideaCombinedText}`);
+
+  // Build appearance snippet from hook or synopsis
+  const ideaHookSnippet = (idea.hook || idea.synopsis || idea.title || '').slice(0, 140);
+
+  // Canonical anchors derived from synopsis sentences
+  const synopsisSentences = (idea.synopsis || '').split(/[.!?]+/).filter(Boolean).map((s: string) => s.trim());
+  const ideaAnchors: string[] = synopsisSentences.slice(0, 3).length > 0
+    ? synopsisSentences.slice(0, 3)
+    : [`${idea.title} — karakter kanonis`, 'Visual konsisten antar panel', 'Kostum dan warna tetap sama'];
+
+  // Extract character names: 1) from title if multi-char separator, 2) capitalized nouns mid-text in hook/premise/synopsis
+  let charNamesFromIdea: string[] = [];
+  if (hasMultiCharTitle) {
+    const parts = (idea.title || '').split(/\b(dan|and|&|bersama|vs|versus)\b/i);
+    charNamesFromIdea = parts.filter((_: string, i: number) => i % 2 === 0).map((p: string) => p.trim()).filter(Boolean);
+  }
+  if (charNamesFromIdea.length < 2) {
+    const stopWords = new Set(['Detik', 'Panel', 'Saat', 'Ketika', 'Namun', 'Tetapi', 'Karena', 'Untuk', 'Dengan', 'Yang', 'Dari', 'Pada', 'Dalam', 'Jika', 'Apakah', 'Bagaimana', 'Mereka', 'Kami', 'Kita', 'Saya', 'Aku', 'Dia', 'Ini', 'Itu', 'Taman', 'Sudut', 'Gunakan', 'Bahasa', 'Indonesia', 'English', 'Scene', 'Hook', 'Premis', 'Sinopsis', 'Usahanya', 'Permintaan', 'Susunan', 'Cerita']);
+    const candidateMatches = ideaCombinedText.match(/\b[A-Z][a-z]{2,}\b/g) || [];
+    const counts = new Map<string, number>();
+    for (const word of candidateMatches) {
+      if (!stopWords.has(word)) {
+        counts.set(word, (counts.get(word) || 0) + 1);
+      }
+    }
+    const frequentNames = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([w]) => w);
+    if (frequentNames.length >= 2) {
+      charNamesFromIdea = frequentNames.slice(0, 2);
+    } else if (charNamesFromIdea.length === 0 && frequentNames.length === 1) {
+      charNamesFromIdea = [frequentNames[0]];
+    }
+  }
+
   const isStickmanCategory = idea.categoryId === 'stickman';
-  const characters: CharacterBible[] = isKidsAnimationCategory
+  const isKidsOrAnimal = isKidsAnimationCategory || idea.categoryId === 'animal-pet' || idea.categoryId === 'relatable-animated';
+
+  const buildFallbackChar = (name: string, role: string, idx: number): CharacterBible => ({
+    id: `char_${Date.now()}_${idx + 1}`,
+    projectId,
+    name,
+    age: isKidsOrAnimal ? 4 : isStickmanCategory ? 20 : 25,
+    gender: isKidsOrAnimal ? 'Karakter Hewan/Animasi' : isStickmanCategory ? 'Minimalist Stickman Figure' : 'Karakter Utama',
+    appearance: ideaHookSnippet || `Karakter utama "${name}" dari cerita "${idea.title}".`,
+    clothing: isKidsOrAnimal
+      ? 'Natural animal/animated character matching the story description — zero random human clothes.'
+      : isStickmanCategory
+        ? 'Minimalist stick silhouette — no textures.'
+        : `Kostum khas ${name} yang konsisten sepanjang cerita.`,
+    personality: (idea.premise || idea.synopsis || '').slice(0, 120) || 'Ekspresif dan berkarakter kuat.',
+    role,
+    backstory: `Karakter dari cerita "${idea.title}": ${(idea.premise || idea.synopsis || '').slice(0, 120)}`,
+    voiceStyle: isKidsOrAnimal
+      ? 'Suara imut ekspresif khas animasi anak, ceria dan hangat.'
+      : isStickmanCategory
+        ? 'Dialog singkat tajam dipadu SFX kartun.'
+        : 'Suara alami ekspresif sesuai emosi cerita.',
+    consistencyAnchors: ideaAnchors,
+  });
+
+  // Only default to Baby Elephant + Baby Duck if kids-animation idea actually uses them or lacks character context
+  const characters: CharacterBible[] = isKidsAnimationCategory && (mentionsCanonicalAnimals || !ideaCombinedText.trim())
     ? [
         {
           id: `char_${Date.now()}_1`,
@@ -572,7 +649,7 @@ export async function developStoryFromIdea(
           clothing: 'Natural bare animal character (zero human clothes).',
           personality: 'Ceria, polos, suka membantu teman, dan penuh rasa ingin tahu.',
           role: 'Protagonis Utama 1',
-          backstory: 'Anak gajah ceria yang selalu bertualang bersama Bebek Kecil.',
+          backstory: idea.synopsis ? idea.synopsis.slice(0, 120) : 'Anak gajah ceria yang selalu bertualang bersama Bebek Kecil.',
           voiceStyle: 'Suara imut hangat ramah anak, cekikikan lembut, dipadukan suara langkah kaki kecil dan cipratan air ASMR.',
           consistencyAnchors: [
             'Soft blue-grey baby elephant skin',
@@ -591,7 +668,7 @@ export async function developStoryFromIdea(
           clothing: 'Natural fluffy yellow feathers (zero human clothes).',
           personality: 'Energik, lucu, ekspresif, dan senang bermain air.',
           role: 'Protagonis Utama 2',
-          backstory: 'Sahabat setia Gajah Kecil yang penuh kejutan lucu.',
+          backstory: idea.premise ? idea.premise.slice(0, 100) : 'Sahabat setia Gajah Kecil yang penuh kejutan lucu.',
           voiceStyle: 'Suara riang imut dengan kwek-kwek ceria dan efek ASMR bulu halus serta cipratan air.',
           consistencyAnchors: [
             'Fluffy soft yellow duckling feathers',
@@ -600,134 +677,124 @@ export async function developStoryFromIdea(
           ],
         },
       ]
-    : isStickmanCategory
+    : charNamesFromIdea.length >= 2
       ? [
-          {
-            id: `char_${Date.now()}_1`,
-            projectId,
-            name: 'Stik (Hero Stickman)',
-            age: 20,
-            gender: 'Minimalist Stickman Figure',
-            appearance:
-              'Minimalist high-contrast white/black stickman figure with crisp uniform stroke weight, expressive round head, big comedic reaction eyes/brows when surprised, and dynamic stretch-and-squash limbs.',
-            clothing: 'Minimalist stick silhouette (zero human clothes or photo textures).',
-            personality: 'Ekspresif, impulsif, penuh energi komedi slapstick.',
-            role: 'Protagonis Utama',
-            backstory: 'Figur stickman ikonik yang selalu terjebak dalam situasi kacau penuh plot twist.',
-            voiceStyle:
-              'Dialog singkat tajam dipadu SFX kartun whoosh, boing, elastic snap, dan dramatic bass drop.',
-            consistencyAnchors: [
-              'Crisp uniform stickman stroke weight',
-              'Clean high-contrast minimalist background',
-              'Signature expressive posture & motion smear accents',
-            ],
-          },
+          buildFallbackChar(charNamesFromIdea[0], 'Protagonis Utama 1', 0),
+          buildFallbackChar(charNamesFromIdea[1], 'Protagonis Utama 2', 1),
         ]
-      : [
-        {
-          id: `char_${Date.now()}_1`,
-          projectId,
-          name: 'Rian Adiputra',
-          age: 26,
-          gender: 'Laki-laki',
-          appearance: 'Pria muda berambut rapi bergelombang, tatapan observatif, postur tegak atletis.',
-          clothing: 'Jaket overshirt katun abu-abu tua di atas kaos hitam polos, celana chino gelap.',
-          personality: 'Cerdas, tenang, mudah penasaran terhadap hal-hal ganjil di sekitarnya.',
-          role: 'Protagonis Utama',
-          backstory: 'Seorang profesional muda yang gemar mendokumentasikan fenomena visual unik.',
-          voiceStyle:
-            'Bicara pelan tapi tegas, nada rendah tenang. Jarang berteriak. Ketika penasaran, suaranya melembut dan lambat. Ketika terkejut, kalimatnya singkat dan tajam.',
-          consistencyAnchors: [
-            'Jaket overshirt abu-abu tua katun',
-            'Jam tangan kulit cokelat tua di tangan kiri',
-            'Gaya rambut undercut belah samping rapi',
-          ],
-        },
-      ];
+      : isStickmanCategory
+        ? [
+            {
+              id: `char_${Date.now()}_1`,
+              projectId,
+              name: charNamesFromIdea[0] || idea.title || 'Stik (Hero Stickman)',
+              age: 20,
+              gender: 'Minimalist Stickman Figure',
+              appearance: ideaHookSnippet ||
+                'Minimalist high-contrast white/black stickman figure with crisp uniform stroke weight, expressive round head, big comedic reaction eyes/brows when surprised, and dynamic stretch-and-squash limbs.',
+              clothing: 'Minimalist stick silhouette (zero human clothes or photo textures).',
+              personality: (idea.synopsis || '').slice(0, 100) || 'Ekspresif, impulsif, penuh energi komedi slapstick.',
+              role: 'Protagonis Utama',
+              backstory: idea.premise ? idea.premise.slice(0, 100) : 'Figur stickman ikonik yang selalu terjebak dalam situasi kacau penuh plot twist.',
+              voiceStyle:
+                'Dialog singkat tajam dipadu SFX kartun whoosh, boing, elastic snap, dan dramatic bass drop.',
+              consistencyAnchors: ideaAnchors,
+            },
+          ]
+        : [buildFallbackChar(charNamesFromIdea[0] || idea.title || 'Protagonis', 'Protagonis Utama', 0)];
 
   const worldBible: WorldBible = {
     id: `wb_${Date.now()}`,
     projectId,
     name: `${idea.title} Universe`,
-    environmentType: 'mixed',
-    description: `Dunia visual sinematik dengan atmosfer mendalam yang mendukung premis: ${idea.premise}`,
-    timeOfDay: 'Sore hari menjelang senja (Golden hour)',
+    environmentType: isKidsOrAnimal ? 'natural' : isStickmanCategory ? 'urban' : 'mixed',
+    description: idea.synopsis || `Dunia visual sinematik yang mendukung premis: ${idea.premise || idea.title}`,
+    timeOfDay: idea.suggestedLocation?.includes('malam') || idea.suggestedLocation?.includes('night') ? 'Malam hari' : 'Sore hari menjelang senja (Golden hour)',
     weather: 'Cerah dengan hembusan angin sejuk',
-    props: ['Smartphone kamera pro', 'Notebook catatan kulit', 'Kunci kuno berukir'],
+    props: idea.suggestedLocation ? [idea.suggestedLocation.slice(0, 60)] : ['Properti cerita sesuai ide'],
     rules: [
       'Pencahayaan naturalistik dengan kontras bayangan tajam.',
       'Karakter selalu mengenakan kostum kanonis yang sama antar-adegan.',
       'Gerakan kamera stabil dengan depth-of-field sinematik.',
     ],
-    moodAndTone: 'Cinematic, suspenseful, grounded realism',
+    moodAndTone: idea.ending ? `Cinematic, emosional — ${idea.ending.slice(0, 60)}` : 'Cinematic, grounded, emotionally authentic',
     colorPalette: ['#0A0A0E', '#F59E0B', '#27272A', '#E4E4E7'],
   };
 
-  const beats = [
-    { title: 'Opening Hook (0-2s)', purpose: 'Menghentikan scroll penonton dalam 2 detik pertama' },
-    { title: 'The Problem Context', purpose: 'Menunjukkan detail dan kompleksitas situasi' },
-    { title: 'The Subject Reveal', purpose: 'Pengungkapan elemen kunci dalam cerita' },
-    { title: 'Core Interaction', purpose: 'Karakter berinteraksi dengan fokus cerita' },
-    { title: 'Escalation & Mystery', purpose: 'Meningkatkan taruhan dan ketegangan' },
-    { title: 'Key Action & Turning Point', purpose: 'Aksi dinamis menuju titik balik' },
-    { title: 'The Climax Moment', purpose: 'Puncak ketegangan visual dan interaksi karakter' },
-    { title: 'The Payoff / Twist', purpose: 'Resolusi akhir yang memuaskan dan berkesan' },
-    { title: 'End Card & Lingering Payoff', purpose: 'Meninggalkan kesan mendalam dan dorongan interaksi' },
-  ];
+  // Idea-derived beat titles — use idea.storyBeats if available, otherwise generic narrative arc
+  const beats = idea.storyBeats && idea.storyBeats.length >= 4
+    ? idea.storyBeats.map((b: string, i: number) => ({ title: `Scene ${i + 1} Beat`, purpose: b }))
+    : [
+        { title: 'Opening Hook (0-2s)', purpose: 'Menghentikan scroll penonton dalam 2 detik pertama' },
+        { title: 'Character & Situation', purpose: 'Memperkenalkan tokoh dan kondisi awal' },
+        { title: 'Inciting Incident', purpose: 'Peristiwa pemicu konflik atau tantangan' },
+        { title: 'Rising Action', purpose: 'Eskalasi konflik atau usaha mengatasi tantangan' },
+        { title: 'Complication', purpose: 'Hambatan atau komplikasi emosional' },
+        { title: 'Turning Point', purpose: 'Titik balik atau momen kunci' },
+        { title: 'Climax', purpose: 'Puncak ketegangan atau momen paling berkesan' },
+        { title: 'Resolution & Payoff', purpose: 'Resolusi akhir yang memuaskan sesuai ide' },
+        { title: 'End Card', purpose: 'Meninggalkan kesan mendalam pada penonton' },
+      ];
 
-  const fallbackDialogues = [
-    'Tunggu... ini bukan tempat yang seharusnya.',
-    'Ada yang aneh di sini. Aku perlu waktu sebentar.',
-    'Ini bukan kebetulan. Tidak mungkin.',
-    'Ada petunjuk lain di balik ini semua.',
-    'Semuanya mengarah pada satu kesimpulan.',
-    'Aku sudah melihat ini sebelumnya — di waktu berbeda.',
-    'Semuanya berubah mulai detik ini.',
-    'Jadi ini yang sebenarnya terjadi selama ini.',
-    'Kebenarannya baru saja dimulai.',
-  ];
+  // Build cast description from actual characters
+  const charNames = characters.map((c) => c.name).join(' & ');
+  const char0 = characters[0];
+  const castDescBase = characters.length >= 2
+    ? `${char0.name} (${char0.appearance?.slice(0, 60) || 'karakter utama'}) and ${characters[1].name} (${characters[1].appearance?.slice(0, 60) || 'karakter pendukung'})`
+    : `${char0.name} — ${char0.appearance?.slice(0, 80) || 'karakter utama'}`;
+
+  // Location description from idea
+  const ideaLocation = idea.suggestedLocation ||
+    (isKidsOrAnimal ? 'Lush colorful sunny meadow with gentle wildflowers' : 'Contemporary setting matching the story premise');
+
+  const fallbackDialogues = idea.storyBeats && idea.storyBeats.length > 0
+    ? idea.storyBeats.map((b: string) => b.slice(0, 80))
+    : [
+        'Ada sesuatu yang menarik di sini.',
+        'Ini bukan seperti yang aku bayangkan.',
+        'Kita harus mencoba cara lain.',
+        'Momen ini tidak akan aku lupakan.',
+        'Semua menjadi lebih jelas sekarang.',
+        'Inilah yang sebenarnya terjadi.',
+        'Kita berhasil melewati ini bersama.',
+        'Cerita ini baru saja dimulai.',
+        'Terima kasih sudah ada di sini.',
+      ];
 
   const scenes: Scene[] = [];
 
   for (let s = 1; s <= effectiveCount; s++) {
     const beat = beats[(s - 1) % beats.length];
-
-    const castDesc = isKidsAnimationCategory
-      ? 'Cute Baby Elephant with soft blue-grey skin, pink inner ears, big expressive brown eyes and adorable fluffy yellow Baby Duck with small orange beak in a sunny enchanted meadow'
-      : 'A 26-year-old protagonist named Rian wearing a dark grey cotton overshirt in a contemporary setting';
+    const beatSummary = beat.purpose || `Adegan ke-${s} dari cerita "${idea.title}"`;
 
     scenes.push({
       id: `scene_${Date.now()}_${s}`,
       projectId,
       sceneNumber: s,
       beatTitle: `Scene ${s}: ${beat.title}`,
-      purpose: beat.purpose,
-      summary: `${isKidsAnimationCategory ? 'Gajah Kecil & Bebek Kecil' : 'Rian'} berada di adegan ke-${s}. ${idea.storyBeats?.[(s - 1) % (idea.storyBeats?.length || 1)] || 'Peristiwa penting berlangsung dengan intensitas emosional.'}`,
+      purpose: beatSummary,
+      summary: `${charNames} — ${beatSummary}`,
       location: {
-        environmentType: isKidsAnimationCategory ? 'natural' : 'urban',
-        description: isKidsAnimationCategory
-          ? 'Lush colorful sunny forest clearing beside a sparkling shallow pond with soft moss and gentle wildflowers'
-          : 'Modern architectural interior with wide floor-to-ceiling glass windows overlooking ambient landscape',
-        timeOfDay: isKidsAnimationCategory ? 'Warm sunny golden morning' : s % 2 === 1 ? 'Golden hour evening light' : 'Twilight dusk ambient lighting',
+        environmentType: isKidsOrAnimal ? 'natural' : isStickmanCategory ? 'urban' : 'mixed',
+        description: ideaLocation,
+        timeOfDay: s <= 2 ? 'Warm golden morning' : s >= 7 ? 'Warm sunset' : 'Bright afternoon',
         weather: 'Clear warm atmosphere',
       },
-      characterActions: isKidsAnimationCategory
-        ? 'Baby Elephant wiggles its cute trunk playfully while fluffy yellow Baby Duck hops happily, synchronized with gentle ASMR footsteps and water splashes.'
-        : 'Rian inspects the surroundings carefully, turning his head towards camera with focused expression.',
-      props: isKidsAnimationCategory ? ['Fresh green leaves', 'Sparkling water droplets'] : ['Smartphone with illuminated screen', 'Leather notebook'],
+      characterActions: `${charNames} ${beatSummary.toLowerCase().includes('climax') ? 'reaches the peak emotional moment' : 'acts according to the story beat'}.`,
+      props: idea.suggestedLocation ? [idea.suggestedLocation.slice(0, 50)] : ['Properti cerita'],
       dialogue: fallbackDialogues[(s - 1) % fallbackDialogues.length],
-      narration: s === 2 ? (isKidsAnimationCategory ? 'Langkah kecil mereka membawa kejutan manis di tepi kolam.' : 'Setiap detik membawa petunjuk baru yang tak terduga.') : undefined,
+      narration: s === 2 ? (idea.premise ? idea.premise.slice(0, 80) : undefined) : undefined,
       camera: {
         shot: s === 1 ? 'Medium Close-Up' : s === 7 ? 'Hero Close-Up' : 'Tracking Shot',
-        angle: isKidsAnimationCategory ? 'Low-angle adorable character perspective' : 'Eye-level cinematic angle',
+        angle: isKidsOrAnimal ? 'Low-angle adorable character perspective' : 'Eye-level cinematic angle',
         movement: s === 1 ? 'Gentle push-in' : 'Smooth tracking shot',
         framing: 'Rule of thirds, strong subject separation from background',
       },
       lighting: 'Warm key light at 45 degrees, soft rim light along character silhouette',
       continuityAnchors: characters[0].consistencyAnchors,
-      imagePrompt: `${resolvedStyleSpec.promptKeywords}. ${castDesc}. ${beat.title}. Rich tactile lighting, accurate anatomy.`,
-      videoPrompt: `${resolvedStyleSpec.promptKeywords}. Smooth tracking shot featuring ${castDesc}. Accurate physics, natural expressive motion.`,
-      negativePrompt: `${resolvedStyleNeg}, blurry, distorted facial features, extra limbs, watermark, bad anatomy${isKidsAnimationCategory ? ', adult human man, random human in grey jacket' : ''}`,
+      imagePrompt: `${resolvedStyleSpec.promptKeywords}. ${castDescBase}. ${beat.title}. ${ideaLocation}. Rich tactile lighting, accurate anatomy.`,
+      videoPrompt: `${resolvedStyleSpec.promptKeywords}. Smooth tracking shot featuring ${castDescBase}. ${beatSummary}. Accurate physics, natural expressive motion.`,
+      negativePrompt: `${resolvedStyleNeg}, blurry, distorted facial features, extra limbs, watermark, bad anatomy${isKidsOrAnimal ? ', adult human man, random human in grey jacket' : ''}`,
       locked: false,
     });
   }
