@@ -1287,6 +1287,63 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
       return res.status(200).json({ success: true, package: parsed, modelUsed, usage });
     }
 
+    // ── enhance_idea ──────────────────────────────────────────────────────────
+    if (action === 'enhance_idea') {
+      const {
+        rawIdea = '',
+        categoryId = 'time-travel',
+        platform = 'tiktok',
+        visualStyle = 'cinematic-realism',
+        dialogLanguage = 'indonesian',
+        uiLanguage = 'id',
+      } = payload || {};
+
+      if (!rawIdea.trim()) {
+        return res.status(400).json({ error: 'MISSING_RAW_IDEA', message: 'rawIdea is required' });
+      }
+
+      const systemPrompt = `You are a world-class viral content strategist and storyteller for short-form video (TikTok, Reels, YouTube Shorts).
+Your job: take a raw user idea and return a significantly enhanced, more viral version.
+
+Analysis framework:
+1. HOOK POWER — Rewrite the opening hook to be irresistible (curiosity gap, controversy, bold claim, or emotional trigger)
+2. PREMISE AMPLIFICATION — Deepen the core concept, add a surprising twist or unique angle not obvious from the raw idea
+3. EMOTIONAL ARC — Map the emotional journey (surprise → tension → satisfaction / shock → empathy → inspiration)
+4. VIRAL PROBABILITY — Score 0–100 and explain WHY this will spread (relatability, shareability, comment-bait, etc.)
+5. KEY IMPROVEMENTS — List 3-5 specific changes you made and why
+
+Category context: "${categoryId}", Platform: "${platform}", Visual Style: "${visualStyle}", Dialog Language: "${dialogLanguage}"
+
+Respond ONLY with valid JSON in this exact shape:
+{
+  "enhancedText": "string — the full improved idea/concept, 2-5 sentences, ready to paste into the storyboard field",
+  "hookLine": "string — a single punchy opening hook sentence (max 15 words)",
+  "viralScore": number (0-100),
+  "rationale": "string — 1-2 sentences explaining the viral potential",
+  "keyChanges": ["string", "string", "string"]
+}`;
+
+      const userMsg = uiLanguage === 'id'
+        ? `Ide mentah pengguna:\n"${rawIdea}"\n\nKembangkan dan optimalkan ide ini agar lebih viral dan menarik.`
+        : `Raw user idea:\n"${rawIdea}"\n\nEnhance and optimize this idea for maximum virality.`;
+
+      const { content, modelUsed, usage } = await callOpenAI(
+        [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userMsg },
+        ],
+        0.85
+      );
+
+      let parsed;
+      try {
+        parsed = JSON.parse(content || '{}');
+      } catch {
+        parsed = { enhancedText: rawIdea, hookLine: '', viralScore: 50, rationale: '', keyChanges: [] };
+      }
+      return res.status(200).json({ success: true, modelUsed, usage, ...parsed });
+    }
+
     return res.status(400).json({ error: 'INVALID_ACTION', message: `Unknown action: ${action}` });
   } catch (error) {
     console.error('AI Gateway Error:', error);

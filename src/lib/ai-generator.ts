@@ -12,7 +12,27 @@ import type {
   StoryboardValidationReport,
   PublishingPack,
   Project,
+  Platform,
+  DialogLanguage,
 } from '@/types';
+
+// ── Idea Enhancer Types ──────────────────────────────────────────────────────
+export interface EnhanceIdeaParams {
+  rawIdea: string;
+  categoryId: string;
+  platform: Platform;
+  visualStyle: VisualStyle;
+  dialogLanguage: DialogLanguage;
+  uiLanguage?: 'id' | 'en';
+}
+
+export interface EnhanceIdeaResult {
+  enhancedText: string;
+  hookLine: string;
+  viralScore: number;
+  rationale: string;
+  keyChanges: string[];
+}
 import {
   generateStoryboardImageJson,
   generateStoryboardVideoJson,
@@ -881,4 +901,77 @@ export async function developStoryFromIdea(
     validationReport,
     publishingPack: buildPublishingPackFallback(idea, scenes, dialogLanguage),
   };
+}
+
+// ============================================================================
+// ENHANCE USER IDEA — calls /api/generate?action=enhance_idea
+// Returns a viral-optimized version of the user's raw typed idea.
+// ============================================================================
+
+export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<EnhanceIdeaResult> {
+  const {
+    rawIdea,
+    categoryId,
+    platform,
+    visualStyle,
+    dialogLanguage,
+    uiLanguage = 'id',
+  } = params;
+
+  // Local fallback: return the raw idea unchanged if fetch fails
+  const fallback: EnhanceIdeaResult = {
+    enhancedText: rawIdea,
+    hookLine: '',
+    viralScore: 50,
+    rationale: '',
+    keyChanges: [],
+  };
+
+  try {
+    const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
+    const { data: { session } } = typeof window !== 'undefined'
+      ? await supabase.auth.getSession()
+      : { data: { session: null } };
+    const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (session?.access_token) {
+      authHeaders.Authorization = `Bearer ${session.access_token}`;
+    }
+
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        action: 'enhance_idea',
+        customApiKey: admin?.openAiApiKey || undefined,
+        payload: {
+          model: admin?.defaultModel || 'gpt-6.1-terra',
+          rawIdea,
+          categoryId,
+          platform,
+          visualStyle,
+          dialogLanguage,
+          uiLanguage,
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      console.warn('[enhanceUserIdea] API error', res.status);
+      return fallback;
+    }
+
+    const data = (await res.json()) as EnhanceIdeaResult & { success?: boolean };
+    if (!data.enhancedText) return fallback;
+
+    return {
+      enhancedText: data.enhancedText,
+      hookLine: data.hookLine ?? '',
+      viralScore: typeof data.viralScore === 'number' ? data.viralScore : 50,
+      rationale: data.rationale ?? '',
+      keyChanges: Array.isArray(data.keyChanges) ? data.keyChanges : [],
+    };
+  } catch (err) {
+    console.warn('[enhanceUserIdea] fetch failed, using fallback', err);
+    return fallback;
+  }
 }

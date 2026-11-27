@@ -25,7 +25,7 @@ import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscription-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
-import { generateContentIdeas, developStoryFromIdea } from '@/lib/ai-generator';
+import { generateContentIdeas, developStoryFromIdea, enhanceUserIdea } from '@/lib/ai-generator';
 import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
 import type {
   ContentIdea,
@@ -189,7 +189,8 @@ export const IdeaStudioPage: React.FC = () => {
     }
   })();
 
-  const [ideaMode, setIdeaMode] = useState<'ai_generate' | 'manual_input'>('ai_generate');
+  // ideaMode is locked to manual_input — user always types their own idea
+  const ideaMode = 'manual_input' as const;
   const [commercialStoryboardType, setCommercialStoryboardType] = useState<'clip' | 'ad'>('ad');
   const [productBrandName, setProductBrandName] = useState<string>('');
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
@@ -223,7 +224,8 @@ export const IdeaStudioPage: React.FC = () => {
   });
   const [manualDialogOverrideForCat, setManualDialogOverrideForCat] = useState<string | null>(null);
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
-  const [ideaCount, setIdeaCount] = useState<number>(1);
+  const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
+  const [ideaEnhancedBadge, setIdeaEnhancedBadge] = useState(false);
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
   const targetModel =
     targetModelOverride ?? currentProject?.targetModel ?? savedStudioPrefs?.defaultModelId ?? 'universal-neutral';
@@ -542,7 +544,7 @@ ${idea.localizationNotes}`;
         trendApproach: 'trend_first',
         additionalTheme: additionalTheme.trim(),
         targetAudience: 'Audiens umum & kreator konten digital',
-        ideaCount,
+        ideaCount: 1,
         storyboardType,
         ideaMode: activeIdeaMode,
         productBrandName: productBrandName.trim(),
@@ -991,11 +993,9 @@ ${idea.localizationNotes}`;
                       setDialogLanguage(prefLang && prefLang !== 'none' ? prefLang : 'indonesian');
                     }
                   }
-                  if (ideaCount > 3) {
-                    setIdeaCount(1);
-                  }
+                  // ideaMode locked to manual_input — no ideaCount needed
                 }}
-                className={`p-3 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between group overflow-hidden ${
+              className={`p-3 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between group overflow-hidden ${
                   !isAccessible
                     ? 'bg-[#0f0f13] border-white/5 opacity-70 hover:opacity-100 hover:border-amber-500/30'
                     : isSelected
@@ -1093,16 +1093,14 @@ ${idea.localizationNotes}`;
 
         <BentoTile className="p-6 space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* 1. Metode Pembuatan Ide */}
-            <Select
-              label="Metode Pembuatan Ide"
-              value={ideaMode}
-              onChange={(e) => setIdeaMode(e.target.value as 'ai_generate' | 'manual_input')}
-              options={[
-                { value: 'ai_generate', label: '✨ Digenerate oleh AI (Eksplorasi Ide Terkurasi)' },
-                { value: 'manual_input', label: '✍️ Buat Sendiri (Langsung Susun Storyboard)' },
-              ]}
-            />
+            {/* 1. Metode Pembuatan Ide — locked to manual_input */}
+            <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 flex items-center gap-2.5 text-xs text-zinc-400">
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                Mode Buat Sendiri aktif: Langsung menyusun{' '}
+                {isAdOrAffiliateCategory ? '9-panel commercial storyboard grid' : '8-panel infographic storyboard'}.
+              </span>
+            </div>
 
             {/* 2. Tipe Storyboard — hidden for non-commercial archetypes; archetype badge shown instead */}
             {(activeArchetype === 'commercial' || isAdOrAffiliateCategory) ? (
@@ -1255,28 +1253,13 @@ ${idea.localizationNotes}`;
 
           {/* Baris ke-3: Grid 2 Kolom Seimbang [Jumlah Ide yang Dihasilkan] & [Target Model AI] */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {ideaMode === 'ai_generate' ? (
-              <Select
-                label="Jumlah Ide yang Dihasilkan (Maks. 3 Ide)"
-                value={String(Math.min(Math.max(ideaCount, 1), 3))}
-                onChange={(e) => {
-                  setIdeaCount(Math.min(Math.max(Number(e.target.value), 1), 3));
-                }}
-                options={[
-                  { value: '1', label: '1 Ide Spesifik (Cepat & Hemat)' },
-                  { value: '2', label: '2 Pilihan Ide (Perbandingan A/B)' },
-                  { value: '3', label: '3 Pilihan Ide Maksimal (Terkurasi)' },
-                ]}
-              />
-            ) : (
-              <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 flex items-center gap-2.5 text-xs text-zinc-400">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>
-                  Mode Buat Sendiri aktif: Langsung menyusun{' '}
-                  {isAdOrAffiliateCategory ? '9-panel commercial storyboard grid' : '8-panel infographic storyboard'}.
-                </span>
-              </div>
-            )}
+            {/* ideaCount removed — always manual_input, 1 storyboard at a time */}
+            <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 flex items-center gap-2.5 text-xs text-zinc-400">
+              <Info className="w-4 h-4 text-amber-400/80 shrink-0" />
+              <span>
+                1 storyboard per sesi — tulis ide Anda lalu klik <strong className="text-zinc-200">Kembangkan Ide</strong> untuk dioptimalkan AI.
+              </span>
+            </div>
 
             <Select
               label="Target Model AI (Format Prompt Video)"
@@ -1310,74 +1293,86 @@ ${idea.localizationNotes}`;
 
 
           {/* Kolom Pilihan Pembuatan Ide (Generate AI vs Tulis Mandiri) */}
+          {/* Kolom Ide Mandiri + tombol Kembangkan Ide */}
           <div className="pt-2 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <label className="text-xs font-semibold text-zinc-200 tracking-wide">
-                {ideaMode === 'manual_input'
-                  ? t('Tulis Ide / Cerita Anda Secara Mandiri (Wajib)', 'Write Your Own Idea / Concept Independently (Required)')
-                  : t('Kolom Ide / Topik Pilihan Anda (Opsional — bisa ditulis sendiri)', 'Custom Idea or Topic Input (Optional — write your own)')}
+                {t('Tulis Ide / Cerita Anda Secara Mandiri (Wajib)', 'Write Your Own Idea / Concept Independently (Required)')}
               </label>
-              <div className="inline-flex rounded-lg bg-[#0c0c10] p-0.5 border border-white/10 self-start sm:self-auto">
+
+              {/* ✨ Kembangkan Ide — shown only when user has typed something */}
+              {additionalTheme.trim().length > 0 && (
                 <button
                   type="button"
-                  disabled={isGenerating}
-                  title={
-                    ideaMode === 'ai_generate'
-                      ? t('Klik untuk langsung menghasilkan ide AI', 'Click to generate AI ideas now')
-                      : t('Aktifkan mode Generate Ide AI', 'Switch to AI Idea Generation mode')
-                  }
-                  onClick={() => {
-                    if (ideaMode !== 'ai_generate') {
-                      setIdeaMode('ai_generate');
-                      return;
+                  disabled={isEnhancingIdea || isGenerating}
+                  onClick={async () => {
+                    setIsEnhancingIdea(true);
+                    setIdeaEnhancedBadge(false);
+                    try {
+                      const result = await enhanceUserIdea({
+                        rawIdea: additionalTheme.trim(),
+                        categoryId: selectedCategoryId,
+                        platform,
+                        visualStyle,
+                        dialogLanguage,
+                        uiLanguage: language as 'id' | 'en',
+                      });
+                      if (result.enhancedText && result.enhancedText !== additionalTheme.trim()) {
+                        setAdditionalTheme(result.enhancedText);
+                        setIdeaEnhancedBadge(true);
+                        setTimeout(() => setIdeaEnhancedBadge(false), 5000);
+                        showToast({
+                          type: 'success',
+                          title: '✨ Ide Dioptimalkan!',
+                          message: result.viralScore
+                            ? `Viral Score: ${result.viralScore}/100 — ${result.rationale || 'Ide Anda telah ditingkatkan untuk potensi viral lebih tinggi.'}`
+                            : 'Ide Anda telah diperkuat untuk potensi viral lebih tinggi.',
+                        });
+                      }
+                    } catch {
+                      showToast({ type: 'error', title: 'Gagal mengembangkan ide', message: 'Coba lagi sebentar.' });
+                    } finally {
+                      setIsEnhancingIdea(false);
                     }
-                    void handleGenerateIdeas('ai_generate');
                   }}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-                    ideaMode === 'ai_generate'
-                      ? 'bg-amber-500 text-black font-semibold hover:bg-amber-400 active:scale-[0.98]'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/40 text-violet-300 hover:text-violet-100 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97]"
                 >
-                  {isGenerating && ideaMode === 'ai_generate'
-                    ? '⏳ Menghasilkan Ide...'
-                    : '✨ Generate Ide AI'}
+                  {isEnhancingIdea ? (
+                    <>⏳ Menganalisis...</>
+                  ) : (
+                    <><Sparkles className="w-3.5 h-3.5" /> Kembangkan Ide Ini</>
+                  )}
                 </button>
-                <button
-                  type="button"
-                  disabled={isGenerating}
-                  onClick={() => setIdeaMode('manual_input')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-                    ideaMode === 'manual_input'
-                      ? 'bg-amber-500 text-black font-semibold'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  ✍️ Tulis Ide Sendiri
-                </button>
-              </div>
+              )}
             </div>
 
-            <Textarea
-              rows={3}
-              placeholder={getCategoryIdeaPlaceholder(
-                activeCategory.id,
-                activeCategory.groupEn || activeCategory.group,
-                ideaMode,
-                language
-              )}
-              helperText={
-                ideaMode === 'manual_input'
-                  ? isAdOrAffiliateCategory
+            <div className="relative">
+              <Textarea
+                rows={3}
+                placeholder={getCategoryIdeaPlaceholder(
+                  activeCategory.id,
+                  activeCategory.groupEn || activeCategory.group,
+                  'manual_input',
+                  language
+                )}
+                helperText={
+                  isAdOrAffiliateCategory
                     ? 'Mode Iklan Mandiri: tuliskan produk, masalah konsumen, demo fitur, dan CTA Anda. Sistem langsung menyusun storyboard iklan 9 panel.'
                     : `Mode Storyboard Mandiri (${activeCategory.name}): tuliskan alur cerita atau konsep nyata versi Anda sendiri. Sistem menyusun storyboard cinematic tanpa konsep iklan.`
-                  : isAdOrAffiliateCategory
-                  ? 'Kosongkan agar AI mencarikan sudut iklan segar, atau isi topik/produk Anda sendiri sebagai pijakan ide.'
-                  : `Kosongkan agar AI meriset ide viral nyata untuk kategori "${activeCategory.name}", atau ketik ide mandiri Anda di sini.`
-              }
-              value={additionalTheme}
-              onChange={(e) => setAdditionalTheme(e.target.value)}
-            />
+                }
+                value={additionalTheme}
+                onChange={(e) => {
+                  setAdditionalTheme(e.target.value);
+                  if (ideaEnhancedBadge) setIdeaEnhancedBadge(false);
+                }}
+              />
+              {/* ✓ badge setelah ide dikembangkan */}
+              {ideaEnhancedBadge && (
+                <div className="absolute top-2 right-2 inline-flex items-center gap-1 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-[10px] font-semibold px-2 py-0.5 rounded-full pointer-events-none">
+                  <Check className="w-3 h-3" /> Ide dioptimalkan untuk viral
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-white/5">
@@ -1398,42 +1393,26 @@ ${idea.localizationNotes}`;
               <div className="inline-flex items-center gap-2 text-[11px] text-amber-300 font-mono bg-amber-500/10 px-3 py-1 rounded-lg border border-amber-500/20">
                 <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
                 <span>
-                  Biaya aksi: <strong>{ideaMode === 'manual_input' ? '3 Kredit AI' : '1 Kredit AI'}</strong> • Saldo Anda: <strong>{subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)} Kredit</strong>
+                  Biaya aksi: <strong>3 Kredit AI</strong> • Saldo Anda: <strong>{subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)} Kredit</strong>
                 </span>
               </div>
             </div>
 
-            {ideaMode === 'manual_input' ? (
-              <Button
-                variant="primary"
-                size="lg"
-                loading={isGenerating}
-                icon={<ArrowRight className="w-5 h-5 text-black" />}
-                onClick={handleDevelopManualIdea}
-                className="w-full sm:w-auto font-bold shadow-lg shadow-amber-500/20"
-              >
-                Langsung Susun Storyboard (3 Kredit)
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="lg"
-                loading={isGenerating}
-                icon={<Sparkles className="w-5 h-5 text-black" />}
-                onClick={() => void handleGenerateIdeas()}
-                className="w-full sm:w-auto font-bold shadow-lg shadow-amber-500/20"
-              >
-                {t(
-                  `Hasilkan ${ideaCount} Ide Sekarang (1 Kredit)`,
-                  `Generate ${ideaCount} Ideas Now (1 Credit)`
-                )}
-              </Button>
-            )}
+            <Button
+              variant="primary"
+              size="lg"
+              loading={isGenerating}
+              icon={<ArrowRight className="w-5 h-5 text-black" />}
+              onClick={handleDevelopManualIdea}
+              className="w-full sm:w-auto font-bold shadow-lg shadow-amber-500/20"
+            >
+              Langsung Susun Storyboard (3 Kredit)
+            </Button>
           </div>
         </BentoTile>
       </section>
 
-      {/* Informative loading state while Fixprom AI produces diverse ideas */}
+      {/* Informative loading state while storyboard is being built */}
       {isGenerating && (
         <BentoTile className="p-8 border-amber-500/30 bg-[#111115] text-center space-y-3 animate-pulse">
           <div className="w-10 h-10 mx-auto rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center">
@@ -1441,12 +1420,12 @@ ${idea.localizationNotes}`;
           </div>
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-zinc-100">
-              {t(`Fixprom AI Sedang Merancang ${ideaCount} Ide Kreatif`, `Fixprom AI is Crafting ${ideaCount} Creative Ideas`)}
+              {t('Fixprom AI Sedang Merancang Storyboard Anda', 'Fixprom AI is Crafting Your Storyboard')}
             </h4>
             <p className="text-xs text-zinc-400 max-w-md mx-auto">
               {t(
-                'Menerapkan creative angle berbeda (hook unik, eskalasi konflik, latar) serta menyaring duplikasi untuk memastikan setiap ide segar.',
-                'Applying diverse creative angles (unique hooks, conflict escalation, settings) and filtering duplicates to ensure fresh concepts.'
+                'Menyusun alur cerita, karakter, dan prompt visual per panel. Mohon tunggu sebentar.',
+                'Building story arc, characters, and per-panel visual prompts. Please wait a moment.'
               )}
             </p>
           </div>
