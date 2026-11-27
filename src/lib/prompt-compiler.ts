@@ -3,6 +3,7 @@ import type {
   Project,
   CharacterBible,
   WorldBible,
+  VisualStyle,
   StoryboardImagePromptJSON,
   StoryboardVideoPromptJSON,
   StoryboardValidationReport,
@@ -1001,5 +1002,62 @@ export function validateStoryboardPackage(
     onScreenTextRuleCompliant,
     voiceoverRuleCompliant,
     timestamp: new Date().toISOString(),
+  };
+}
+
+/**
+ * Pure helper to immediately apply a new VisualStyle across a project's scenes,
+ * master image grid JSON, master video JSON, and validation report (0-credit instant update).
+ */
+export function applyVisualStyleToProject(
+  project: Project,
+  newVisualStyle: VisualStyle,
+  targetModelId?: string
+): Partial<Project> {
+  const modelId = targetModelId || project.targetModel || 'universal-neutral';
+  const updatedContextProfile = project.contextProfile
+    ? { ...project.contextProfile, visualStyle: newVisualStyle }
+    : undefined;
+  const updatedSelectedIdea = project.selectedIdea
+    ? { ...project.selectedIdea, visualStyle: newVisualStyle }
+    : undefined;
+
+  const tempProject: Project = {
+    ...project,
+    ...(updatedContextProfile ? { contextProfile: updatedContextProfile } : {}),
+    ...(updatedSelectedIdea ? { selectedIdea: updatedSelectedIdea } : {}),
+  };
+
+  const compiledScenes = compileProjectPrompts(tempProject, modelId);
+  const updatedScenes: Scene[] = project.scenes.map((scene, idx) => {
+    const compiled = compiledScenes[idx];
+    if (!compiled) return scene;
+    return {
+      ...scene,
+      imagePrompt: compiled.imagePrompt,
+      videoPrompt: compiled.videoPrompt,
+      negativePrompt: compiled.negativePrompt,
+    };
+  });
+
+  const projectWithUpdatedScenes: Project = {
+    ...tempProject,
+    scenes: updatedScenes,
+  };
+
+  const includeVo = shouldIncludeVoiceoverInVideo(projectWithUpdatedScenes);
+  const nextImageJson = generateStoryboardImageJson(projectWithUpdatedScenes);
+  const nextVideoJson = generateStoryboardVideoJson(projectWithUpdatedScenes, nextImageJson, {
+    includeVoiceover: includeVo,
+  });
+  const nextValidationReport = validateStoryboardPackage(nextImageJson, nextVideoJson);
+
+  return {
+    ...(updatedContextProfile ? { contextProfile: updatedContextProfile } : {}),
+    ...(updatedSelectedIdea ? { selectedIdea: updatedSelectedIdea } : {}),
+    scenes: updatedScenes,
+    masterStoryboardImagePrompt: nextImageJson,
+    masterStoryboardVideoPrompt: nextVideoJson,
+    storyboardValidationReport: nextValidationReport,
   };
 }

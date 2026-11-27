@@ -11,6 +11,7 @@ import {
   sanitizeVoiceoverLine,
   shouldIncludeVoiceoverInVideo,
   applyVoiceoverModeToVideoJson,
+  applyVisualStyleToProject,
 } from '../lib/prompt-compiler';
 import { developStoryFromIdea } from '../lib/ai-generator';
 import { CONTENT_CATEGORIES, DEFAULT_CONTEXT_PROFILE } from '../context-engine';
@@ -352,5 +353,18 @@ describe('Prompt Compiler & Exporter', () => {
     );
     expect(vidVoEnabled.audio_design.voiceover.lines[0].line).not.toMatch(/panel|detik/i);
     expect(vidVoEnabled.negative_prompt).not.toContain('no voiceover');
+  });
+
+  it('applyVisualStyleToProject updates scenes, master image JSON, master video JSON, and validation report together', () => {
+    const patch = applyVisualStyleToProject(sampleProject, 'anime_ghibli', 'universal-neutral');
+
+    expect(patch.contextProfile?.visualStyle).toBe('anime_ghibli');
+
+    const imgJson = patch.masterStoryboardImagePrompt as any;
+    const vidJson = patch.masterStoryboardVideoPrompt as any;
+    expect(imgJson.style).toContain('Studio Ghibli');
+    expect(vidJson.style).toContain('Studio Ghibli');
+    expect(patch.scenes?.[0].imagePrompt).toContain('Studio Ghibli');
+    expect(patch.storyboardValidationReport?.styleAspectIdentical).toBe(true);
   });
 });

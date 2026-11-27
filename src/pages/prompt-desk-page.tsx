@@ -17,6 +17,7 @@ import {
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { MODEL_CAPABILITIES, getModelCapability } from '@/lib/model-catalog';
+import { VISUAL_STYLES, getVisualStyleById } from '@/lib/visual-styles-catalog';
 import { runQualityControl } from '@/lib/qc-engine';
 import {
   compileProjectPrompts,
@@ -28,10 +29,12 @@ import {
   validateStoryboardPackage,
   shouldIncludeVoiceoverInVideo,
   applyVoiceoverModeToVideoJson,
+  applyVisualStyleToProject,
 } from '@/lib/prompt-compiler';
 import type {
   ContentIdea,
   Scene,
+  VisualStyle,
   StoryboardImagePromptJSON,
   StoryboardVideoPromptJSON,
   StoryboardValidationReport,
@@ -47,7 +50,6 @@ import {
   Trash2,
   Film,
   Camera,
-  ExternalLink,
   Sliders,
   RotateCw,
   Sparkles,
@@ -167,6 +169,7 @@ export const PromptDeskPage: React.FC = () => {
   const [voiceoverCopyMode, setVoiceoverCopyMode] = useState<'clean' | 'detailed'>('clean');
   const [isRegeneratingStoryboard, setIsRegeneratingStoryboard] = useState(false);
   const [isRegeneratingScene, setIsRegeneratingScene] = useState(false);
+  const [hasPendingAiStyleRewrite, setHasPendingAiStyleRewrite] = useState(false);
   const [studioTab, setStudioTab] = useState<'master_image' | 'master_video' | 'scenes' | 'validation'>('master_image');
   const [copiedBlock, setCopiedBlock] = useState<'block1' | 'block2' | null>(null);
   const [copiedNatural, setCopiedNatural] = useState(false);
@@ -188,6 +191,11 @@ export const PromptDeskPage: React.FC = () => {
   const scenes = currentProject?.scenes || [];
   const currentScene = scenes[selectedSceneIndex] || null;
   const activeModel = getModelCapability(activeModelId);
+  const activeVisualStyle = (
+    currentProject?.selectedIdea?.visualStyle ||
+    currentProject?.contextProfile?.visualStyle ||
+    'cinematic_realistic'
+  ) as VisualStyle;
 
   // Auto-run QC when scenes or model change
   const sceneCount = scenes.length;
@@ -209,6 +217,27 @@ export const PromptDeskPage: React.FC = () => {
       type: 'info',
       title: 'Target Model Diperbarui',
       message: `Prompt disesuaikan dengan kapabilitas ${getModelCapability(modelId).displayName}`,
+    });
+  };
+
+  const handleVisualStyleChange = (nextStyle: VisualStyle) => {
+    if (!currentProject) return;
+    const patch = applyVisualStyleToProject(currentProject, nextStyle, activeModelId);
+    useProjectStore.getState().updateCurrentProject(patch);
+    if (patch.scenes && patch.scenes.length > 0) {
+      setQCResult(
+        runQualityControl({
+          scenes: patch.scenes,
+          targetModelId: activeModelId,
+        })
+      );
+    }
+    setHasPendingAiStyleRewrite(true);
+    const styleInfo = getVisualStyleById(nextStyle);
+    showToast({
+      type: 'success',
+      title: 'Gaya Visual Diperbarui (0 Kredit)',
+      message: `Seluruh prompt & storyboard langsung disinkronkan ke "${styleInfo.name}".`,
     });
   };
 
@@ -514,6 +543,7 @@ export const PromptDeskPage: React.FC = () => {
             : `Variasi ${panelCount} adegan storyboard dan character bible telah dirancang ulang. (-3 Kredit AI)`,
       });
       setSelectedSceneIndex(0);
+      setHasPendingAiStyleRewrite(false);
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -877,70 +907,72 @@ export const PromptDeskPage: React.FC = () => {
         />
       )}
 
-      {/* Model Selector & Capability Inspector Bar */}
-      <BentoTile className="p-4 bg-[#14141c] border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-zinc-300 shrink-0">
-            Target Generator AI Video:
-          </span>
-          <div className="w-72">
-            <Select
-              value={activeModelId}
-              onChange={(e) => handleModelChange(e.target.value)}
-              options={MODEL_CAPABILITIES.map((m) => ({
-                value: m.modelId,
-                label: m.displayName,
-              }))}
-            />
+      {/* Model & Visual Style Selector Bar */}
+      <BentoTile className="p-4 bg-[#14141c] border-white/10 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+            <span className="text-xs font-semibold text-zinc-300 shrink-0">
+              Target Generator AI Video:
+            </span>
+            <div className="w-full sm:w-72">
+              <Select
+                value={activeModelId}
+                onChange={(e) => handleModelChange(e.target.value)}
+                options={MODEL_CAPABILITIES.map((m) => ({
+                  value: m.modelId,
+                  label: m.displayName,
+                }))}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 lg:justify-end">
+            <span className="text-xs font-semibold text-zinc-300 shrink-0">
+              Gaya Visual:
+            </span>
+            <div className="w-full sm:w-80">
+              <Select
+                value={activeVisualStyle}
+                onChange={(e) => handleVisualStyleChange(e.target.value as VisualStyle)}
+                options={VISUAL_STYLES.map((v) => ({
+                  value: v.id,
+                  label: v.name,
+                }))}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Verified Capability Badges */}
-        <div className="flex items-center gap-2 flex-wrap text-xs">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/40 border border-white/5 text-zinc-300">
-            <span className="text-zinc-500">Fitur Suara:</span>
-            <span
-              className={
-                activeModel.dialogueLipSync === true
-                  ? 'text-emerald-400 font-semibold'
-                  : activeModel.dialogueLipSync === false
-                  ? 'text-amber-400'
-                  : 'text-zinc-400'
-              }
-            >
-              {activeModel.dialogueLipSync === true
-                ? 'Didukung Native 🔊'
-                : activeModel.dialogueLipSync === false
-                ? 'Dubbing Terpisah 🎙️'
-                : 'Format Netral'}
-            </span>
+        {hasPendingAiStyleRewrite && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-white/10 text-xs">
+            <div className="flex items-center gap-2 text-emerald-300">
+              <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>
+                Prompt langsung diperbarui ke <strong>{getVisualStyleById(activeVisualStyle).name}</strong> (0 Kredit). Ingin AI menulis ulang deskripsi tiap adegan secara mendalam?
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={isRegeneratingStoryboard}
+                icon={<RotateCw className="w-3.5 h-3.5 text-amber-400" />}
+                onClick={handleRegenerateStoryboard}
+                className="border-amber-500/40 text-amber-300 hover:bg-amber-500/10"
+              >
+                Tulis Ulang Detail Adegan dgn AI (3 Kredit)
+              </Button>
+              <button
+                type="button"
+                onClick={() => setHasPendingAiStyleRewrite(false)}
+                className="px-2 py-1 rounded text-zinc-400 hover:text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer"
+                title="Tutup info"
+              >
+                Tutup
+              </button>
+            </div>
           </div>
-
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/40 border border-white/5 text-zinc-300">
-            <span className="text-zinc-500">Estimasi Durasi:</span>
-            <span className="font-mono text-zinc-300">
-              {activeModel.supportedDurations.join(', ')}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
-            <span className="font-medium text-[11px]">
-              Format Prompt Sesuai Dokumentasi Vendor ⚡
-            </span>
-          </div>
-
-          {activeModel.documentationUrl && (
-            <a
-              href={activeModel.documentationUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-1 rounded text-zinc-400 hover:text-amber-400 transition-colors"
-              title="Panduan Resmi Vendor AI"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          )}
-        </div>
+        )}
       </BentoTile>
 
       {/* Pilot Viral Publishing Pack (Animasi Edukasi & Cerita Anak + Animasi Stickman) */}
