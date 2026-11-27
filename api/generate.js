@@ -106,8 +106,11 @@ export default async function handler(req, res) {
     });
   }
 
-  // Model default: gpt-6.1-terra per user specification
-  const requestedModel = req.body?.payload?.model || process.env.OPENAI_MODEL || 'gpt-6.1-terra';
+  // Model default: gpt-4o-mini — fast, cost-efficient, ideal for idea generation.
+  // User can override via payload.model or OPENAI_MODEL env var.
+  // Reasoning models (gpt-6.1-terra, o1, o3, o4) are intentionally NOT default
+  // because they add 30–120s "thinking" latency per request with no quality gain for creative ideas.
+  const requestedModel = req.body?.payload?.model || process.env.OPENAI_MODEL || 'gpt-4o-mini';
   const { action, payload } = req.body || {};
 
   /**
@@ -256,7 +259,7 @@ export default async function handler(req, res) {
         else if (catName.includes('produk') || catName.includes('product')) categoryId = 'product-story';
       }
 
-      const maxIdeaCount = 3;
+      const maxIdeaCount = 5; // Match UI dropdown (1–5 ide)
       const defaultIdeaCount = 1;
       const count = Math.min(Math.max(Number(rawCount) || defaultIdeaCount, 1), maxIdeaCount);
       const effectiveTopic = (additionalTheme || topic || '').trim();
