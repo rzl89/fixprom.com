@@ -486,7 +486,7 @@ Your job: Convert the user's category, theme, and parameters into EXACTLY ${coun
 ${foundationalDirective}
 GOLDEN RULES (STRICT):
 1. Output ONLY valid JSON code blocks. Zero prose outside JSON.
-2. REAL-WORLD LOGICAL GROUNDING: Every concept MUST feel realistic, logically coherent with the selected category, and anchored in real human behavior, authentic settings, or verifiable social realities. NEVER insert product ads, marketing pitches, or commercial CTAs.
+2. CATEGORY-TRUE GROUNDING: Every concept MUST strictly follow the selected category's 5-column directives (Creative Framework, Hook Style, Visual Guidance, Global Guidance, Custom Directive). For realistic categories, anchor in real human life; for animated/kids/fantasy/stickman/miniature categories, embrace the stylized animated or imaginative world defined by the category. NEVER insert product ads, marketing pitches, or commercial CTAs.
 3. STORY ARC (Micro 4-Beat Cinematic Arc): 1 Hook (Establish grounded setting, protagonist & inciting moment) → 2 Escalation (realistic tension builds, stakes rise) → 3 Climax (peak emotional/dramatic moment, pivotal decision) → 4 Resolution / Payoff (earned emotional release, reflection, or logical twist).
 4. premise = The unique story premise: who is the character, what real-world situation/goal drives them, and what stands in their way?
 5. synopsis = A concise story synopsis covering all 4 beats with clear character motivation, logical cause-and-effect, and emotional arc.
@@ -822,16 +822,17 @@ CRITICAL RULES (FOLLOW STRICTLY):
    - Panel 8 — HASIL AKHIR & TAKEAWAY PRAKTIS (Wide cinematic shot): Hasil final nyata yang memuaskan dan siap dipraktikkan.
    STRICT RULE: DILARANG membuat iklan brand/affiliate, slogan promo, atau end-card jualan. Murni tutorial langkah demi langkah berbasis praktik nyata.`
           : `
-3. 8-PANEL CINEMATIC STORY ARC (Visual, Storytelling & Social — Realistic Human Narrative):
-   - Panel 1 — ESTABLISHING REALITY (Wide cinematic shot): Perkenalkan dunia nyata, atmosfer tempat, dan konteks keseharian yang terasa otentik.
-   - Panel 2 — CHARACTER & DESIRE (Medium shot): Perkenalkan tokoh utama, kesibukan/keinginannya, dan detail emosional yang relatable.
-   - Panel 3 — INCITING INCIDENT (Medium close-up): Kejadian pemicu realistis yang mengubah situasi atau memunculkan dilema.
-   - Panel 4 — RISING TENSION (Dynamic angle): Taruhan meningkat; konsekuensi nyata mulai terasa pada tokoh atau lingkungannya.
-   - Panel 5 — CONFLICT & COMPLICATION (Close-up): Benturan utama, hambatan sosial/emosional, atau pilihan sulit yang harus dihadapi.
-   - Panel 6 — TURNING POINT (Dramatic framing / POV): Momen keputusan penting atau sudut pandang baru yang mengubah arah cerita.
-   - Panel 7 — CLIMAX (Peak emotional shot): Puncak ketegangan emosional atau konfrontasi paling menentukan yang terasa logis.
-   - Panel 8 — RESOLUTION & MEANINGFUL PAYOFF (Wide reflective shot): Akibat akhir yang masuk akal, hangat, atau menyentuh secara manusiawi — bukan CTA produk.
-   STRICT RULE: DILARANG KERAS menyelipkan konsep iklan, slogan marketing, promosi produk, atau tombol CTA. Logika cerita harus masuk akal dan berakar pada realitas kehidupan manusia.`;
+3. 8-PANEL CINEMATIC STORY ARC (Visual, Storytelling & Animation — Category-Faithful Narrative):
+   - Panel 1 — HOOK & WORLD ESTABLISHING (Wide shot): Open with the exact 0-3s Hook from the selected idea & category Hook Style.
+   - Panel 2 — CHARACTER & SITUATION (Medium shot): Introduce the exact protagonist(s) and goal from the selected idea.
+   - Panel 3 — INCITING INCIDENT (Medium close-up): The triggering event or small challenge from the idea.
+   - Panel 4 — RISING ACTION / ATTEMPT (Dynamic angle): Escalation or playful/dramatic attempt to solve the challenge.
+   - Panel 5 — COMPLICATION / OBSTACLE (Close-up): Key obstacle, funny mistake, or emotional friction.
+   - Panel 6 — TURNING POINT / HELPFUL TWIST (Dramatic framing / POV): Clever idea, turning point, or friend's help.
+   - Panel 7 — CLIMAX (Peak emotional/action shot): The decisive peak moment of the story.
+   - Panel 8 — RESOLUTION, PAYOFF & LESSON (Wide reflective/happy shot): The exact ending, punchline, or moral lesson from the idea — NEVER a product CTA.
+   Note: If the category's Creative Framework lists 9 beats, cleanly map/condense them into these 8 panels so the full arc and final payoff/lesson are preserved in Panel 8.
+   STRICT RULE: DILARANG KERAS menyelipkan konsep iklan, slogan marketing, promosi produk, atau tombol CTA. Pertahankan tokoh, latar, dan alur cerita sesuai ide yang dipilih.`;
 
       const aiPlaybookPrompt = `You are an Elite AI Storyboard Director, Visual Narrative Architect, and Short-Form Video Producer specializing in ${storyArchetype === 'thought_experiment' ? 'real-world science communication, educational facts, and logical cause-and-effect explainers' : storyArchetype === 'how_to' ? 'practical how-to demonstrations, restoration, and real-world skill tutorials' : 'grounded cinematic storytelling, character-driven drama, visual creativity, and human social narratives'} optimized for AI image and video generation.
 Your objective: build a coherent, grounded storyboard image prompt and synchronized AI video prompt whose logic strictly follows the chosen category and real-world human reality.
@@ -1238,7 +1239,8 @@ ${idea.ending ? `Ending / Payoff / CTA: ${idea.ending}` : ''}
 ${idea.suggestedLocation ? `Location Cue: ${idea.suggestedLocation}` : ''}
 ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 
-Ensure every panel in imagePromptJson and every timeline shot in videoPromptJson strictly reflects the exact Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), Duration (${totalSec}s), and Target AI Model (${isAdOrAffiliate ? resolvedTargetModel : aiPlaybookEngine})!`;
+Ensure every panel in imagePromptJson and every timeline shot in videoPromptJson strictly reflects the exact Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), Duration (${totalSec}s), and Target AI Model (${isAdOrAffiliate ? resolvedTargetModel : aiPlaybookEngine}).
+CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characters, setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — NEVER invent unrelated characters or change the core story!`;
 
       const { content, modelUsed, usage } = await callOpenAI(
         [
@@ -1249,7 +1251,7 @@ Ensure every panel in imagePromptJson and every timeline shot in videoPromptJson
       );
 
       const parsed = JSON.parse(content);
-      if (!isPilotViralCategory && parsed && typeof parsed === 'object') {
+      if (parsed && typeof parsed === 'object') {
         delete parsed.publishingPack;
       }
       return res.status(200).json({ success: true, package: parsed, modelUsed, usage });
