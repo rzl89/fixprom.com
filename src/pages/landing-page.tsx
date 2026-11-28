@@ -294,16 +294,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
 
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.15]">
-            {t('Ide Konten & Prompt Video AI yang', 'AI Video Content Ideas & Prompts')}{' '}
+            {t('Generator Prompt Video AI &', 'AI Video Prompt Generator &')}{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-amber-200 to-amber-500">
-              {t('Siap Masuk Studio Produksi', 'Ready for Production')}
+              {t('Storyboard 9 Panel Siap Produksi', '9-Panel Storyboard Studio')}
             </span>
           </h1>
 
           <p className="text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
             {t(
-              'Hentikan prompt video acak yang menghasilkan visual plastik dan karakter bermutasi. Dari premis cerita lokal yang autentik hingga storyboard 4 adegan dengan parameter optik kamera untuk Kling 1.5, Google Veo 2, dan Runway Gen-3.',
-              'Stop wasting credits on generic AI slop that distorts anatomy and character identity. Move from authentic narrative hooks to 4-scene storyboards with precise camera optics for Kling 1.5/2.0, Google Veo 2, and Runway Gen-3.'
+              'Buat ide konten viral TikTok, Reels & YouTube Shorts, iklan produk, hingga storyboard 9 panel dengan 31 kategori dan 22 gaya visual. Terintegrasi MCP ChatGPT, Claude & Gemini untuk Google Veo, Kling, Sora, dan Runway.',
+              'Create viral TikTok, Reels & YouTube Shorts ideas, product ads, and consistent 9-panel storyboards across 31 categories and 22 visual styles. Connected via MCP to ChatGPT, Claude & Gemini for Google Veo, Kling, Sora, and Runway.'
             )}
           </p>
 

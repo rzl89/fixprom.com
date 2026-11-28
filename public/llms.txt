@@ -1,18 +1,15 @@
-# Fixprom — AI Prompt Studio untuk Konten TikTok, Reels & YouTube Shorts
+# Fixprom — Generator Prompt Video AI & 9-Panel Storyboard Studio (TikTok, Reels, YouTube Shorts)
 
-> Fixprom (https://www.fixprom.com) is a production-grade AI prompt studio and short-form content ideation platform designed for digital creators, video editors, and AI filmmakers. It bridges creative ideation with model-specific prompt engineering for cutting-edge generative video models.
+> Fixprom (https://www.fixprom.com) is an AI video prompt generator, 9-panel storyboard studio, and short-form content ideation platform for digital creators, marketers, and AI filmmakers. It connects via Remote MCP & OpenAPI to ChatGPT, Claude, and Gemini to produce structured prompts for Google Veo, Kling, MiniMax Hailuo, OpenAI Sora, and Runway.
 
 ## Core Capabilities
-- **Creative Diversity Engine**: Generates non-repetitive, culturally grounded content ideas across 21 specialized short-form categories (including POV Immersion, Restoration ASMR, Microdrama, Local Folklore, and Educational Paradox).
-- **Model-Specific Prompt Compiler**: Dynamically formats cinematic prompts to match the exact syntax, keyword priorities, and negative constraints of leading AI video generators (Google Veo 2, Kling 1.5/2.0 Pro, MiniMax Hailuo Video-01, OpenAI Sora, Runway Gen-3 Alpha Turbo, and Luma Ray 2).
-- **Automated Quality Control (QC) Continuity**: Analyzes multi-scene storyboards to enforce visual character continuity anchors (outfit, hair, color palette) and aspect ratio synchronization.
-- **Trend Radar**: Aggregates verified viral video patterns from TikTok Creative Center, YouTube Culture & Trends, and Meta Creators with concrete hook breakdowns.
-- **Bring-Your-Own-Key (BYOK) Video Connect**: Zero-plaintext security architecture utilizing client-side AES-256-GCM encryption for users to generate videos directly via their own API keys (MiniMax Hailuo, Kling, Runway, Luma).
+- **31 Viral Content Categories & 4 Global Engines v2.1**: Generates non-repetitive, retention-engineered ideas with AI viralMetrics across 31 specialized short-form categories (Educational Facts, How-To, Stickman, POV, Microdrama, Product Story, Affiliate Marketing, and more).
+- **FlowStoryboard-Pro (9-Panel Storyboard & 22 Visual Styles)**: Compiles Image JSON (9-panel 3x3 grid) and synchronized Video JSON (10s, 15s, 30s, or 60s) with Indonesian/English/NONE voiceover controls and verbatim character consistency anchors.
+- **Remote MCP Server & Skills**: Native integration at `https://www.fixprom.com/api/mcp` (OAuth 2.1 & API Key) for ChatGPT, Claude, Gemini, and Cursor.
+- **Bring-Your-Own-Key (BYOK) Video Connect**: Client-side AES-256-GCM encryption for direct AI video generation.
 
 ## Key Links & Resources
 - Homepage: https://www.fixprom.com/
-- Features Overview: https://www.fixprom.com/fitur
-- 21 Idea Categories: https://www.fixprom.com/kategori
-- Trend Radar: https://www.fixprom.com/trends
-- Prompt Production Desk: https://www.fixprom.com/prompt-desk
+- MCP Endpoint: https://www.fixprom.com/api/mcp
+- OpenAPI Schema: https://www.fixprom.com/fixprom-openapi.json
 - Full Technical Documentation for LLMs: https://www.fixprom.com/llms-full.txt
