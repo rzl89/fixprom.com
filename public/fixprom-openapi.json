@@ -151,6 +151,12 @@
                     "default": 9,
                     "description": "Jumlah panel adegan storyboard (default 9 panel untuk video pendek 10-60 detik)"
                   },
+                  "duration": {
+                    "type": "string",
+                    "default": "10s",
+                    "enum": ["10s", "15s", "30s", "60s"],
+                    "description": "Pilihan durasi total video ('10s', '15s', '30s', '60s') — menentukan slot waktu 9 panel, voiceover_windows, dan duration_seconds pada Video JSON & prompt per klip"
+                  },
                   "projectType": {
                     "type": "string",
                     "default": "cinematic",

@@ -383,7 +383,7 @@ const TOOLS = [
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
         premise: { type: 'string', description: 'Ide atau skrip premis cerita realistis' },
         projectType: { type: 'string', enum: ['ad', 'cinematic'], default: 'cinematic', description: '"ad" HANYA untuk Menu 1 Product Ad atau kategori product-story/affiliate-marketing. Wajib "cinematic" untuk kategori Visual, Storytelling, Education, Social, dan How-To.' },
-        duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '10s' },
+        duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '10s', description: 'Durasi total video pilihan user ("10s", "15s", "30s", "60s"). Server otomatis menyesuaikan duration_seconds, timeline 9 panel, jendela voiceover, dan prompt per klip.' },
         visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '1:1'], default: '9:16' },
         voiceoverLanguage: {
@@ -637,7 +637,7 @@ async function executeTool(toolName, args, auth) {
       `4. **Fashion & Apparel** — Sneakers, streetwear, jaket, jam tangan\n` +
       `5. **Parfum & Luxury** — Parfum mewah, perhiasan, aksesori premium\n` +
       `6. **Software / SaaS** — Aplikasi produktivitas, fintech, platform digital\n\n` +
-      `*(Panduan untuk Asisten: Tanyakan langkah berikutnya **satu per satu** dengan daftar bernomor yang bisa diklik: [A] Opsi Foto Produk/Avatar -> [B] Durasi 10s/15s/30s/60s -> [C] Gaya Visual 01-10 -> [D] Rasio & Bahasa Voiceover ID/EN. JANGAN meminta user mengetik kode kombinasi seperti 1-A-D1-P1.)*`;
+      `*(Panduan untuk Asisten: Tanyakan langkah berikutnya **satu per satu** dengan daftar bernomor yang bisa diklik: [A] Opsi Foto Produk/Avatar -> [B] Pilihan Durasi Video (10s / 15s / 30s / 60s) -> [C] Gaya Visual (01–22) -> [D] Rasio & Bahasa Voiceover ID/EN/NONE. Kirim pilihan durasi ke parameter \`duration\` pada \`flowstoryboard_pro\`. JANGAN meminta user mengetik kode kombinasi. Jika kuota generate gambar user habis, cukup tampilkan seluruh prompt lengkapnya saja.)*`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
@@ -647,7 +647,8 @@ async function executeTool(toolName, args, auth) {
       `Pilih menu utama untuk memulai (klik salah satu):\n\n` +
       `1. **Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.\n` +
       `2. **Cinematic Storyboard (Berbasis 31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset perilaku manusia sebagai dasar pembuatan storyboard sinematik yang menarik.\n\n` +
-      `💡 **Catatan Input Mandiri:** Anda juga bisa langsung mengetik **ide/cerita Anda sendiri** maupun mendeskripsikan / **mengunggah gambar gaya visual mandiri** langsung di kotak chat kapan saja.`;
+      `💡 **Catatan Input Mandiri:** Anda juga bisa langsung mengetik **ide/cerita Anda sendiri** maupun mendeskripsikan / **mengunggah gambar gaya visual mandiri** langsung di kotak chat kapan saja.\n\n` +
+      `*(Panduan untuk Asisten: Tanyakan parameter kepada user **satu langkah pada satu waktu** sebagai daftar bernomor yang mudah diklik — termasuk pilihan **Durasi Video**: 1. 10 detik / 2. 15 detik / 3. 30 detik / 4. 60 detik — lalu kirim pilihan tersebut ke parameter \`duration\` pada tool \`flowstoryboard_pro\`. Selalu tampilkan prompt JSON & per-scene secara LENGKAP; jika kuota generate gambar di ChatGPT/Gemini user habis, cukup berikan prompt lengkapnya saja agar bisa langsung disalin.)*`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
@@ -705,13 +706,20 @@ async function executeTool(toolName, args, auth) {
         `- **Cue Seamless Loop:** ${pubPack.loopCue}`
       : '';
 
+    const appliedDuration = json.meta?.duration || args?.duration || '10s';
+    const appliedPanelDurations = Array.isArray(json.meta?.panelDurations)
+      ? ` (${json.meta.panelDurations.join('s, ')}s)`
+      : '';
+    const assistantPromptRule =
+      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations}. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\`. WAJIB tampilkan **seluruh** KODE BLOK 1, KODE BLOK 2, Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat agar siap disalin. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
+
     return {
       content: [{
         type: 'text',
-        text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'}\n\n` +
+        text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration})\n\n` +
           `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(fsb?.imageJson || {}, null, 2)}\n\`\`\`\n\n` +
-          `### 🎥 KODE BLOK 2: Video JSON\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
-          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE)\n${perClipSections}${copyAllSection}${publishingSection}`,
+          `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
+          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${assistantPromptRule}`,
       }],
     };
   }

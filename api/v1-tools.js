@@ -49,6 +49,14 @@ import {
   sanitizeVoiceoverLine,
   getCategoryNegativePrompt,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
+import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
+
+const DURATION_PRESETS = {
+  '10s': [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.2],
+  '15s': [1.5, 1.5, 1.8, 1.8, 1.8, 1.8, 1.8, 1.5, 1.5],
+  '30s': [3.0, 3.0, 3.6, 3.6, 3.6, 3.6, 3.6, 3.0, 3.0],
+  '60s': [6.0, 6.0, 7.2, 7.2, 7.2, 7.2, 7.2, 6.0, 6.0],
+};
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -657,9 +665,23 @@ Target Durasi: ${duration}`;
       includeVoiceover,
       characters = '',
       targetModel = 'google-veo-2',
+      duration = '10s',
+      duration_preset,
+      panel_durations,
       panelCount: _rawPanelCount = 9,
       model = 'gpt-6.1-terra',
     } = req.body || {};
+
+    const normalizedDurationKey = String(duration_preset || duration || '10s').toLowerCase().trim();
+    const resolvedPanelDurations =
+      Array.isArray(panel_durations) && panel_durations.length === 9
+        ? panel_durations
+        : DURATION_PRESETS[normalizedDurationKey] || DURATION_PRESETS['10s'];
+    const timelineEval = buildTimeline(resolvedPanelDurations);
+    const activeTimeline = timelineEval.ok ? timelineEval : buildTimeline(DURATION_PRESETS['10s']);
+    const totalDurationSeconds = activeTimeline.total_seconds;
+    const timelineSlots = activeTimeline.slots;
+    const voWindows = activeTimeline.voiceover_windows;
 
     // Auto-detect archetype from categoryId; legacy projectType='ad' kept for backward compat
     const rawProjectType = req.body?.projectType;
@@ -943,26 +965,23 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
     "negative_prompt": "${finalImageNegative}"
   },
   "video_json": {
-    "task": "image-to-video, single continuous 10-second video built from the 9-panel storyboard grid, panels become sequential scenes",
+    "task": "image-to-video, single continuous ${totalDurationSeconds}-second video built from the 9-panel storyboard grid, panels become sequential scenes",
     "source_image": "the generated 9-panel storyboard grid",
     "style": "${selectedStyle.name}",
     "aspect_ratio": "${validAspectRatio}",
-    "duration_seconds": 10,
+    "duration_seconds": ${totalDurationSeconds},
     "ingredients_references": [],
     "on_screen_text": {
       "rule": "same minimal placements as the image JSON",
       "placements": []
     },
     "timeline": [
-      { "frame_ref": "panel 1", "time": "0.0s-1.1s", "action": "...", "camera_move": "...", "motion_intensity": "low/medium/high", "transition_to_next": "cut/match-cut", "audio": "..." },
-      { "frame_ref": "panel 2", "time": "1.1s-2.2s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
-      { "frame_ref": "panel 3", "time": "2.2s-3.3s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
-      { "frame_ref": "panel 4", "time": "3.3s-4.4s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
-      { "frame_ref": "panel 5", "time": "4.4s-5.5s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
-      { "frame_ref": "panel 6", "time": "5.5s-6.6s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
-      { "frame_ref": "panel 7", "time": "6.6s-7.7s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
-      { "frame_ref": "panel 8", "time": "7.7s-8.8s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "...", "audio": "..." },
-      { "frame_ref": "panel 9", "time": "8.8s-10.0s", "action": "...", "camera_move": "...", "motion_intensity": "...", "transition_to_next": "end", "audio": "..." }
+${timelineSlots
+  .map(
+    (slot, idx) =>
+      `      { "frame_ref": "panel ${idx + 1}", "time": "${slot}", "action": "...", "camera_move": "...", "motion_intensity": "${idx === 0 ? 'low/medium/high' : '...'}", "transition_to_next": "${idx === 8 ? 'end' : idx === 0 ? 'cut/match-cut' : '...'}", "audio": "..." }`
+  )
+  .join(',\n')}
     ],
     "audio_design": {
       "music_mood": "...",
@@ -971,8 +990,8 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
         "language": "${includeVo ? (voLang === 'ID' ? 'Indonesian' : 'English') : 'None (Visual & SFX only)'}",
         "lines": ${includeVo
           ? `[
-          { "time": "1.1s-3.3s", "line": "..." },
-          { "time": "6.6s-8.8s", "line": "..." }
+          { "time": "${voWindows[0]}", "line": "..." },
+          { "time": "${voWindows[1]}", "line": "..." }
         ]`
           : `[]`}
       }
@@ -983,7 +1002,7 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
   "self_validation": {
     "panel_count_check": "9 of 9 panels present",
     "anchor_verbatim_check": "passed",
-    "video_duration_check": "10.0 seconds exact",
+    "video_duration_check": "${totalDurationSeconds.toFixed(1)} seconds exact",
     "voiceover_word_count": "N words (<= 15 words limit)",
     "aspect_ratio_match": "${validAspectRatio}"
   }${pilotPublishingSchema}
@@ -992,6 +1011,7 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
     const userPrompt = `Generate a complete FlowStoryboard-Pro 9-panel production package:
 Project Type: ${isAd ? 'Product Advertisement / Commercial' : storyArchetype === 'how_to' ? 'How-To / Tutorial / Demonstration' : storyArchetype === 'thought_experiment' ? 'Educational Thought Experiment / What-If / Science Communication' : 'Cinematic Story / Drama / Animated Clip'}
 Content Archetype: ${storyArchetype}
+Target Duration: ${totalDurationSeconds} seconds (EXACT panel time slots: ${timelineSlots.join(', ')}; voiceover windows: ${voWindows.join(', ')})
 Title / Product: ${activeTitle}
 Idea / Premise: ${activePremise}
 Visual Style: ${selectedStyle.name} (${mergedPromptKeywords})
@@ -1031,9 +1051,27 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         return res.status(500).json({ success: false, error: 'PARSE_ERROR', message: 'Respons AI tidak valid, coba lagi.' });
       }
 
-      // Format legacy panels compatibility for existing clients & enforce clean/silent VO policy
+      // Format legacy panels compatibility for existing clients & enforce clean/silent VO policy + exact duration sync
       const imageJson = parsed.image_json || {};
       const videoJson = parsed.video_json || {};
+      videoJson.duration_seconds = totalDurationSeconds;
+      videoJson.task = `image-to-video, single continuous ${totalDurationSeconds}-second video built from the 9-panel storyboard grid, panels become sequential scenes`;
+      if (Array.isArray(videoJson.timeline)) {
+        videoJson.timeline = videoJson.timeline.map((t, idx) => ({
+          ...t,
+          frame_ref: t?.frame_ref || `panel ${idx + 1}`,
+          time: timelineSlots[idx] || t?.time,
+        }));
+      }
+      if (includeVo && Array.isArray(videoJson.audio_design?.voiceover?.lines)) {
+        videoJson.audio_design.voiceover.lines = videoJson.audio_design.voiceover.lines.map((l, idx) => ({
+          ...l,
+          time: voWindows[idx] || l?.time,
+        }));
+      }
+      if (parsed.self_validation && typeof parsed.self_validation === 'object') {
+        parsed.self_validation.video_duration_check = `${totalDurationSeconds.toFixed(1)} seconds exact`;
+      }
       if (!isAd && videoJson.on_screen_text) {
         videoJson.on_screen_text.placements = [];
       }
@@ -1141,6 +1179,8 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         meta: {
           visualStyle: selectedStyle.name,
           aspectRatio: validAspectRatio,
+          duration: `${totalDurationSeconds}s`,
+          panelDurations: activeTimeline.panel_durations,
           voiceoverLanguage: includeVo ? voLang : 'NONE',
           projectType,
           targetModel,
