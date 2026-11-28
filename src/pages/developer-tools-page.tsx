@@ -599,11 +599,9 @@ function GeminiTab() {
   return (
     <div className="space-y-8">
       <InfoBox type="info">
-        Paket <strong>FlowStoryboard_Pro-Gemini.zip</strong> berisi{' '}
-        <code className="bg-blue-900/40 px-1 rounded">gemini-extension.json</code>,{' '}
-        <code className="bg-blue-900/40 px-1 rounded">GEMINI.md</code> (System Instructions),{' '}
-        <code className="bg-blue-900/40 px-1 rounded">openapi-fixprom.json</code> (31 kategori, 22 gaya visual, 1–5 ide + skor AI), dan{' '}
-        <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> siap pakai untuk Gemini Chat (Gems), Google AI Studio, maupun Gemini CLI.
+        Paket <strong>FlowStoryboard_Pro-Gemini.zip</strong> berisi dua folder terpisah sesuai platform:
+        <br />• <code className="bg-blue-900/40 px-1 rounded">gemini-web-keahlian/</code> — <strong>100% bebas .json</strong> (hanya <code className="bg-blue-900/40 px-1 rounded">.md</code>, <code className="bg-blue-900/40 px-1 rounded">.txt</code>, <code className="bg-blue-900/40 px-1 rounded">.py</code>) agar lolos upload di <strong>Gemini Web (Sesuaikan → Keahlian / Gems)</strong> + script <code className="bg-blue-900/40 px-1 rounded">fixprom_client.py</code> untuk autentikasi <code className="bg-blue-900/40 px-1 rounded">fxp_...</code>.
+        <br />• <code className="bg-blue-900/40 px-1 rounded">gemini-cli-mcp/</code> — Berisi <code className="bg-blue-900/40 px-1 rounded">gemini-extension.json</code>, <code className="bg-blue-900/40 px-1 rounded">GEMINI.md</code>, <code className="bg-blue-900/40 px-1 rounded">openapi-fixprom.json</code>, dan <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> untuk <strong>Gemini CLI / Antigravity</strong>.
       </InfoBox>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -625,25 +623,27 @@ function GeminiTab() {
       </div>
 
       <div>
-        <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-4">Cara 1 — Gemini Chat (Custom Gem)</p>
+        <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-4">Cara 1 — Gemini Web (Sesuaikan → Keahlian / Custom Gem)</p>
         <div className="space-y-6">
           <Step n={1} title="Ekstrak FlowStoryboard_Pro-Gemini.zip">
             <p className="text-xs text-zinc-400">
-              Di dalamnya tersedia <code className="bg-zinc-800 px-1 rounded text-zinc-200">GEMINI.md</code>,{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">skills/flowstoryboard-pro/SKILL.md</code>, dan{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">openapi-fixprom.json</code>.
+              Buka folder <code className="bg-zinc-800 px-1 rounded text-zinc-200">gemini-web-keahlian/</code>. Semua file di dalamnya berformat{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.md</code>,{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.txt</code>, dan{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.py</code> (<code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code>,{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">GEMINI.md</code>,{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">openapi-fixprom.txt</code>,{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">fixprom_client.py</code>) sehingga 100% kompatibel dengan upload Gemini Web.
             </p>
           </Step>
-          <Step n={2} title='Buka gemini.google.com → Explore Gems → "+ New Gem"'>
+          <Step n={2} title='Buka gemini.google.com → Sesuaikan → Keahlian → "Tambahkan file"'>
             <p className="text-xs text-zinc-400">
-              Salin isi <code className="bg-zinc-800 px-1 rounded text-zinc-200">GEMINI.md</code> ke kolom <strong>Instructions</strong>, lalu unggah{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code> dan{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">openapi-fixprom.json</code> ke bagian <strong>Knowledge</strong>.
+              Upload folder <code className="bg-zinc-800 px-1 rounded text-zinc-200">gemini-web-keahlian/</code> (atau pilih semua file di dalamnya). Jangan upload folder <code className="bg-zinc-800 px-1 rounded text-zinc-200">gemini-cli-mcp/</code> ke Gemini Web karena mengandung <code className="bg-zinc-800 px-1 rounded text-zinc-200">.json</code>.
             </p>
           </Step>
-          <Step n={3} title="Simpan & mulai gunakan">
+          <Step n={3} title="Autentikasi & mulai gunakan">
             <p className="text-xs text-zinc-400">
-              Ketik: <em className="text-zinc-200">"Mulai FlowStoryboard Pro"</em> — Gemini akan memandu pilihan gaya visual & format prompt video Nov 2026.
+              Ketik: <em className="text-zinc-200">"Mulai FlowStoryboard Pro"</em> — Gemini akan memandu pilihan kategori, durasi (10s–60s), gaya visual, dan voiceover, lalu mengeksekusi via <code className="bg-zinc-800 px-1 rounded text-zinc-200">fixprom_client.py</code> atau menyiapkan perintah <code className="bg-zinc-800 px-1 rounded text-zinc-200">curl</code> terotorisasi API Key <code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code>.
             </p>
           </Step>
         </div>
