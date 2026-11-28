@@ -18,6 +18,7 @@ import {
 import { useToast } from '@/components/ui/toast';
 import { MODEL_CAPABILITIES, getModelCapability } from '@/lib/model-catalog';
 import { VISUAL_STYLES, getVisualStyleById } from '@/lib/visual-styles-catalog';
+import { getCategoryById } from '@/context-engine';
 import { runQualityControl } from '@/lib/qc-engine';
 import {
   compileProjectPrompts,
@@ -25,7 +26,6 @@ import {
   exportProjectJSON,
   generateStoryboardImageJson,
   generateStoryboardVideoJson,
-  generateStoryboardNaturalPrompt,
   validateStoryboardPackage,
   shouldIncludeVoiceoverInVideo,
   applyVoiceoverModeToVideoJson,
@@ -140,7 +140,7 @@ function formatQCFieldLabel(field: string): string {
 export const PromptDeskPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { t } = useLanguageStore();
+  const { language, t } = useLanguageStore();
   const {
     projects,
     currentProject,
@@ -172,7 +172,9 @@ export const PromptDeskPage: React.FC = () => {
   const [hasPendingAiStyleRewrite, setHasPendingAiStyleRewrite] = useState(false);
   const [studioTab, setStudioTab] = useState<'master_image' | 'master_video' | 'scenes' | 'validation'>('master_image');
   const [copiedBlock, setCopiedBlock] = useState<'block1' | 'block2' | null>(null);
-  const [copiedNatural, setCopiedNatural] = useState(false);
+  const activeCategory = currentProject?.categoryId
+    ? getCategoryById(currentProject.categoryId, language) || getCategoryById(currentProject.categoryId)
+    : null;
 
   // Sync activeModelId when currentProject changes
   useEffect(() => {
@@ -729,25 +731,6 @@ export const PromptDeskPage: React.FC = () => {
     }
   };
 
-  const handleCopyNaturalPrompt = async () => {
-    if (!currentProject) return;
-    try {
-      const text = generateStoryboardNaturalPrompt(currentProject);
-      await navigator.clipboard.writeText(text);
-      setCopiedNatural(true);
-      showToast({
-        type: 'success',
-        title: 'Prompt Midjourney / Flux Tersalin!',
-        message: isPlaybookFormat
-          ? 'Prompt teks 8-panel format grid 2×4 siap ditempel ke Midjourney (--ar 9:16), Flux, atau Ideogram.'
-          : 'Prompt teks 9-panel contact sheet siap ditempel ke Midjourney (--ar 16:9), Flux, atau Ideogram.',
-      });
-      setTimeout(() => setCopiedNatural(false), 2500);
-    } catch {
-      // fallback
-    }
-  };
-
   const qc = currentProject?.qcResult;
 
   return (
@@ -784,17 +767,9 @@ export const PromptDeskPage: React.FC = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-xl font-bold text-white flex items-center gap-2">
               <Film className="w-5 h-5 text-amber-400" />
-              <span>Prompt Production Desk</span>
+              <span>{activeCategory?.name || 'Prompt Production Desk'}</span>
             </h2>
             <Badge variant="amber">{scenes.length} Adegan</Badge>
-            {currentProject?.name && (
-              <span
-                className="text-xs px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 truncate max-w-[220px]"
-                title={currentProject.name}
-              >
-                📁 {currentProject.name}
-              </span>
-            )}
             {qc && (
               <Badge
                 variant={
@@ -814,7 +789,8 @@ export const PromptDeskPage: React.FC = () => {
             )}
           </div>
           <p className="text-xs text-zinc-400">
-            Poles dan kelola naskah video Anda per adegan. Prompt otomatis dirancang siap pakai untuk generator AI video pilihan Anda.
+            {activeCategory?.description ||
+              'Poles dan kelola naskah video Anda per adegan. Prompt otomatis dirancang siap pakai untuk generator AI video pilihan Anda.'}
           </p>
         </div>
 
@@ -1145,15 +1121,6 @@ export const PromptDeskPage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={copiedNatural ? <CheckCircle2 className="w-4 h-4 text-black" /> : <Sparkles className="w-4 h-4 text-black" />}
-                  onClick={handleCopyNaturalPrompt}
-                  className="font-bold shadow-lg shadow-amber-500/20 bg-gradient-to-r from-amber-400 to-amber-500 text-black hover:from-amber-300 hover:to-amber-400"
-                >
-                  {copiedNatural ? 'Teks Tersalin!' : 'Salin Prompt Midjourney / Flux (Teks)'}
-                </Button>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -1537,24 +1504,6 @@ export const PromptDeskPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Core Narrative Fields */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  label="Judul Beat (Beat Title)"
-                  value={currentScene.beatTitle}
-                  onChange={(e) =>
-                    updateScene(currentScene.sceneNumber, { beatTitle: e.target.value })
-                  }
-                />
-                <Input
-                  label="Tujuan Naratif (Purpose)"
-                  value={currentScene.purpose}
-                  onChange={(e) =>
-                    updateScene(currentScene.sceneNumber, { purpose: e.target.value })
-                  }
-                />
-              </div>
-
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-zinc-300 tracking-wide block">
                   Ringkasan Adegan (Scene Summary)
@@ -1644,42 +1593,6 @@ export const PromptDeskPage: React.FC = () => {
                       updateScene(currentScene.sceneNumber, {
                         camera: { ...currentScene.camera, movement: e.target.value },
                       })
-                    }
-                  />
-                </div>
-              </div>
-
-              {/* Dialogue & Narration */}
-              <div className="space-y-3">
-                {/* Voice style hint from character bible */}
-                {currentProject?.characters?.[0]?.voiceStyle && (
-                  <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-purple-500/10 border border-purple-500/20">
-                    <span className="text-purple-300 text-xs mt-0.5">🎙️</span>
-                    <div>
-                      <span className="text-[10px] font-semibold text-purple-400 uppercase tracking-wider">
-                        Karakter Suara — {currentProject.characters[0].name}
-                      </span>
-                      <p className="text-xs text-purple-200/80 mt-0.5 leading-relaxed">
-                        {currentProject.characters[0].voiceStyle}
-                      </p>
-                    </div>
-                  </div>
-                )}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input
-                    label="💬 Dialog Kanonis (Bahasa Indonesia)"
-                    placeholder="Kalimat dialog persis yang diucapkan karakter..."
-                    value={currentScene.dialogue || ''}
-                    onChange={(e) =>
-                      updateScene(currentScene.sceneNumber, { dialogue: e.target.value })
-                    }
-                  />
-                  <Input
-                    label="Narasi Voiceover (Opsional)"
-                    placeholder="Teks narasi pendukung..."
-                    value={currentScene.narration || ''}
-                    onChange={(e) =>
-                      updateScene(currentScene.sceneNumber, { narration: e.target.value })
                     }
                   />
                 </div>

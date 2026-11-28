@@ -11,7 +11,20 @@ export const AppLayout: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { language, setLanguage, t } = useLanguageStore();
   const currentProject = useProjectStore((s) => s.currentProject);
+  const projects = useProjectStore((s) => s.projects);
   const subscription = useSubscriptionStore((s) => s.subscription);
+
+  const rawProjectName = currentProject?.name?.trim() || '';
+  const isDefaultUnnamed =
+    !rawProjectName ||
+    rawProjectName === 'Proyek Produksi Baru' ||
+    rawProjectName === 'Untitled Production Project';
+  const projectIndex = currentProject
+    ? projects.findIndex((p) => p.id === currentProject.id)
+    : -1;
+  const displayProjectName = isDefaultUnnamed
+    ? `Project ${projectIndex >= 0 ? projectIndex + 1 : projects.length + 1}`
+    : rawProjectName;
 
   return (
     <div className="min-h-screen flex bg-[#09090b] text-zinc-100 font-sans">
@@ -59,7 +72,7 @@ export const AppLayout: React.FC = () => {
               <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-amber-300">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                 <span className="max-w-[200px] truncate">
-                  {currentProject?.name || t('Proyek Produksi Baru', 'Untitled Production Project')}
+                  {displayProjectName}
                 </span>
               </div>
             </div>
