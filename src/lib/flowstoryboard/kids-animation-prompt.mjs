@@ -218,6 +218,12 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
     : [];
   const voLangLabel = videoJson.audio_design?.voiceover?.language || '';
   const voEnabled = voLines.length > 0 && !/none/i.test(voLangLabel);
+  const isIndonesianVo = /indonesia/i.test(voLangLabel);
+  const voLangDirective = voEnabled
+    ? isIndonesianVo
+      ? 'Bahasa Indonesia ONLY (native Indonesian narrator, do NOT speak English)'
+      : `${voLangLabel} ONLY`
+    : 'None (Visual & SFX only — no spoken voiceover)';
 
   const count = Math.max(panels.length, timeline.length);
   const clipPrompts = [];
@@ -231,10 +237,10 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
     const visualAction = [p.description, t.action].filter(Boolean).join(' — ');
     const camera = [p.shot_type, t.camera_move || p.camera].filter(Boolean).join(', ');
     let audioCue = t.audio || 'Natural synchronized ASMR SFX and dialogue/narration';
-    if (voEnabled && !/\bVO\s*:/i.test(audioCue)) {
+    if (voEnabled && !/\bVO\b/i.test(audioCue)) {
       const matchedVo = i === 1 ? voLines[0]?.line : i === 6 ? voLines[1]?.line : '';
       if (matchedVo) {
-        audioCue = `${audioCue} | VO (${voLangLabel || 'Spoken'}): "${matchedVo}"`;
+        audioCue = `${audioCue} | VO (${isIndonesianVo ? 'Bahasa Indonesia' : voLangLabel || 'Spoken'}): "${matchedVo}"`;
       }
     }
     const transition = t.transition_to_next || (i === count - 1 ? 'final settle / end' : 'smooth natural cut');
@@ -246,6 +252,7 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
       `Action & Composition: ${visualAction || 'Expressive scene action continuing the story naturally.'}`,
       camera ? `Camera Direction: ${camera}.` : '',
       `Audio & ASMR SFX: ${audioCue}.`,
+      `Spoken Voiceover Language: ${voLangDirective}.`,
       `Motion Rules: Smooth natural motion, accurate physics, consistent anatomy, no morphing or duplicate characters.`,
     ]
       .filter(Boolean)

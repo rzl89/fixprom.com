@@ -913,10 +913,10 @@ ${archetypeBeatStructure}
 4. Audio & Voiceover:
    ${includeVo
      ? `- Exactly 2 natural spoken voiceover lines in video_json (time windows: "${voWindows[0]}" and "${voWindows[1]}"), strictly aligned with the story idea & plot.
-   - Voiceover language MUST be ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}.
+   - Voiceover language MUST be ${voLang === 'ID' ? 'Bahasa Indonesia ONLY (even if the Title/Premise input is in English, translate/write all spoken voiceover lines in natural Bahasa Indonesia!)' : 'English ONLY'}.
    - TOTAL SPOKEN WORDS across both lines MUST BE 15 WORDS OR FEWER (4-7 words per line).
    - CRITICAL: NEVER include panel numbers ("Panel 1", "Panel 1-2"), timestamps ("detik 0-2", "${voWindows[0]}"), or structural labels ("Hook:", "Klimaks:") inside voiceover.lines or timeline[].audio!
-   - Also include the spoken voiceover cue in the corresponding timeline[].audio (e.g., "SFX: ... | VO: \"...\"") so per-scene video generators speak it.
+   - Also include the spoken voiceover cue in the corresponding timeline[].audio prefixed with language (e.g., ${voLang === 'ID' ? '"SFX: ... | VO (Bahasa Indonesia): \\"...\\""' : '"SFX: ... | VO (English): \\"...\\""'}) so per-scene video generators speak in the exact chosen language.
    - Voiceover covers only about 50% runtime (${(totalDurationSeconds * 0.5).toFixed(1)}s of speech out of ${totalDurationSeconds}s). Music + SFX carry the rest.`
      : `- VOICEOVER DISABLED (Visual & SFX Only): Set "audio_design.voiceover.lines": [], "language": "None (Visual & SFX only)", and keep "timeline[].audio" strictly SFX & music only (NO "VO:" spoken lines).`}
 5. Timeline: Exactly 9 slots: ${timelineSlots.map((s) => `"${s}"`).join(', ')}.${pilotRuleLine}
@@ -988,7 +988,7 @@ ${timelineSlots
       "music_mood": "...",
       "sfx_layers": "...",
       "voiceover": {
-        "language": "${includeVo ? (voLang === 'ID' ? 'Indonesian' : 'English') : 'None (Visual & SFX only)'}",
+        "language": "${includeVo ? (voLang === 'ID' ? 'Bahasa Indonesia (Indonesian ONLY — native Indonesian speaker, do NOT speak English)' : 'English (English ONLY)') : 'None (Visual & SFX only)'}",
         "lines": ${includeVo
           ? `[
           { "time": "${voWindows[0]}", "line": "..." },
@@ -1091,11 +1091,17 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           videoJson.audio_design.voiceover.language = 'None (Visual & SFX only)';
           videoJson.audio_design.voiceover.lines = [];
         }
-      } else if (Array.isArray(videoJson.audio_design?.voiceover?.lines)) {
-        videoJson.audio_design.voiceover.lines = videoJson.audio_design.voiceover.lines.map((l) => ({
-          ...l,
-          line: sanitizeVoiceoverLine(l?.line, 10) || l?.line || '',
-        }));
+      } else if (videoJson.audio_design?.voiceover) {
+        videoJson.audio_design.voiceover.language =
+          voLang === 'ID'
+            ? 'Bahasa Indonesia (Indonesian ONLY — native Indonesian speaker, do NOT speak English)'
+            : 'English (English ONLY)';
+        if (Array.isArray(videoJson.audio_design.voiceover.lines)) {
+          videoJson.audio_design.voiceover.lines = videoJson.audio_design.voiceover.lines.map((l) => ({
+            ...l,
+            line: sanitizeVoiceoverLine(l?.line, 10) || l?.line || '',
+          }));
+        }
       }
       const panels = (imageJson.panels || []).map((p, idx) => {
         const timelineSlot = videoJson.timeline?.[idx] || {};
