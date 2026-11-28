@@ -912,13 +912,14 @@ ${archetypeBeatStructure}
 3. On-screen text: ${onScreenTextRule}
 4. Audio & Voiceover:
    ${includeVo
-     ? `- Exactly 2 natural spoken voiceover lines in video_json (time windows: "1.1s-3.3s" and "6.6s-8.8s"), strictly aligned with the story idea & plot.
+     ? `- Exactly 2 natural spoken voiceover lines in video_json (time windows: "${voWindows[0]}" and "${voWindows[1]}"), strictly aligned with the story idea & plot.
    - Voiceover language MUST be ${voLang === 'ID' ? 'Bahasa Indonesia' : 'English'}.
    - TOTAL SPOKEN WORDS across both lines MUST BE 15 WORDS OR FEWER (4-7 words per line).
-   - CRITICAL: NEVER include panel numbers ("Panel 1", "Panel 1-2"), timestamps ("detik 0-2", "1.1s-3.3s"), or structural labels ("Hook:", "Klimaks:") inside voiceover.lines or timeline[].audio!
-   - Voiceover covers only about 50% runtime (5s of speech out of 10s). Music + SFX carry the rest.`
+   - CRITICAL: NEVER include panel numbers ("Panel 1", "Panel 1-2"), timestamps ("detik 0-2", "${voWindows[0]}"), or structural labels ("Hook:", "Klimaks:") inside voiceover.lines or timeline[].audio!
+   - Also include the spoken voiceover cue in the corresponding timeline[].audio (e.g., "SFX: ... | VO: \"...\"") so per-scene video generators speak it.
+   - Voiceover covers only about 50% runtime (${(totalDurationSeconds * 0.5).toFixed(1)}s of speech out of ${totalDurationSeconds}s). Music + SFX carry the rest.`
      : `- VOICEOVER DISABLED (Visual & SFX Only): Set "audio_design.voiceover.lines": [], "language": "None (Visual & SFX only)", and keep "timeline[].audio" strictly SFX & music only (NO "VO:" spoken lines).`}
-5. Timeline: Exactly 9 slots: "0.0s-1.1s", "1.1s-2.2s", "2.2s-3.3s", "3.3s-4.4s", "4.4s-5.5s", "5.5s-6.6s", "6.6s-7.7s", "7.7s-8.8s", "8.8s-10.0s".${pilotRuleLine}
+5. Timeline: Exactly 9 slots: ${timelineSlots.map((s) => `"${s}"`).join(', ')}.${pilotRuleLine}
 ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON object with this exact shape:
 {
   "plan_summary": {

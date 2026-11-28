@@ -373,7 +373,7 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    description: 'FlowStoryboard-Pro Master Engine: Mengompilasi konsep iklan (KHUSUS kategori iklan/product-story/affiliate) ATAU cerita sinematik realistis (untuk kategori Visual, Storytelling, Education, Social, How-To) menjadi Image JSON 9-panel & Video JSON 10s-60s siap pakai.',
+    description: 'FlowStoryboard-Pro Master Engine. WAJIB: selalu kirim voiceoverLanguage (ID/EN/NONE). Rekomendasi voiceover: ID untuk educational-facts/howto-*/kids-animation/challenges-journey/product-story/affiliate-marketing; NONE untuk stickman/pov-experience/time-travel/scenic-aesthetic/satisfying-restoration/ai-transformation/miniature-giant; tanya user untuk kategori lain. Mengompilasi Image JSON 9-panel & Video JSON 10s-60s.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -637,7 +637,7 @@ async function executeTool(toolName, args, auth) {
       `4. **Fashion & Apparel** — Sneakers, streetwear, jaket, jam tangan\n` +
       `5. **Parfum & Luxury** — Parfum mewah, perhiasan, aksesori premium\n` +
       `6. **Software / SaaS** — Aplikasi produktivitas, fintech, platform digital\n\n` +
-      `*(Panduan untuk Asisten: Tanyakan langkah berikutnya **satu per satu** dengan daftar bernomor yang bisa diklik: [A] Opsi Foto Produk/Avatar -> [B] Pilihan Durasi Video (10s / 15s / 30s / 60s) -> [C] Gaya Visual (01–22) -> [D] Rasio & Bahasa Voiceover ID/EN/NONE. Kirim pilihan durasi ke parameter \`duration\` pada \`flowstoryboard_pro\`. JANGAN meminta user mengetik kode kombinasi. Jika kuota generate gambar user habis, cukup tampilkan seluruh prompt lengkapnya saja.)*`;
+      `*(Panduan untuk Asisten: Tanyakan parameter kepada user **satu langkah pada satu waktu** dengan daftar bernomor yang bisa diklik: [A] Opsi Foto Produk/Avatar -> [B] Pilihan Durasi Video (10s / 15s / 30s / 60s) -> [C] Gaya Visual (01–22) -> [D] Rasio (16:9 / 9:16 / 1:1) -> [E] WAJIB tanyakan Pilihan Voiceover. WAJIB Langkah [E]: Sampaikan ke user "Iklan produk DISARANKAN dengan voiceover. Pilih: 1. ID-Bahasa Indonesia (Disarankan) 2. EN-English 3. NONE-Tanpa Voiceover" lalu kirim ke parameter voiceoverLanguage. JANGAN panggil flowstoryboard_pro sebelum user memilih voiceover. Kirim durasi ke parameter `duration`. JANGAN minta user mengetik kode kombinasi. Jika kuota gambar habis, tampilkan prompt lengkap saja.)*`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
@@ -648,7 +648,7 @@ async function executeTool(toolName, args, auth) {
       `1. **Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.\n` +
       `2. **Cinematic Storyboard (Berbasis 31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset perilaku manusia sebagai dasar pembuatan storyboard sinematik yang menarik.\n\n` +
       `💡 **Catatan Input Mandiri:** Anda juga bisa langsung mengetik **ide/cerita Anda sendiri** maupun mendeskripsikan / **mengunggah gambar gaya visual mandiri** langsung di kotak chat kapan saja.\n\n` +
-      `*(Panduan untuk Asisten: Tanyakan parameter kepada user **satu langkah pada satu waktu** sebagai daftar bernomor yang mudah diklik — termasuk pilihan **Durasi Video**: 1. 10 detik / 2. 15 detik / 3. 30 detik / 4. 60 detik — lalu kirim pilihan tersebut ke parameter \`duration\` pada tool \`flowstoryboard_pro\`. Selalu tampilkan prompt JSON & per-scene secara LENGKAP; jika kuota generate gambar di ChatGPT/Gemini user habis, cukup berikan prompt lengkapnya saja agar bisa langsung disalin.)*`;
+      `*(Panduan untuk Asisten: Tanyakan parameter kepada user **satu langkah pada satu waktu** — [1] Topik/Ide -> [2] Kategori -> [3] Durasi (10/15/30/60 detik) -> [4] Gaya Visual -> [5] Rasio -> [6] WAJIB Pilihan Voiceover. WAJIB Langkah [6]: Tampilkan rekomendasi voiceover sesuai kategori: (a) SILENT: stickman/pov-experience/time-travel/scenic-aesthetic/satisfying-restoration/ai-transformation/miniature-giant — sampaikan "Kategori ini cocok tanpa voiceover, disarankan NONE. Konfirmasi? ID/EN/NONE"; (b) NARASI: educational-facts/howto-*/kids-animation/challenges-journey — sampaikan "Kategori ini DISARANKAN dengan voiceover. Pilih: ID (Disarankan)/EN/NONE"; (c) OPSIONAL: semua kategori lain — sampaikan "Voiceover opsional. Pilih: ID/EN/NONE". Kirim pilihan ke parameter voiceoverLanguage ("ID"/"EN"/"NONE"). JANGAN panggil flowstoryboard_pro sebelum user memilih voiceover. Kirim durasi ke parameter `duration`. Selalu tampilkan prompt JSON & per-scene LENGKAP; jika kuota gambar habis, berikan prompt lengkap saja.)*`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
@@ -707,16 +707,17 @@ async function executeTool(toolName, args, auth) {
       : '';
 
     const appliedDuration = json.meta?.duration || args?.duration || '10s';
+    const appliedVo = json.meta?.voiceoverLanguage || args?.voiceoverLanguage || 'ID';
     const appliedPanelDurations = Array.isArray(json.meta?.panelDurations)
       ? ` (${json.meta.panelDurations.join('s, ')}s)`
       : '';
     const assistantPromptRule =
-      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations}. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\`. WAJIB tampilkan **seluruh** KODE BLOK 1, KODE BLOK 2, Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat agar siap disalin. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
+      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. WAJIB tampilkan **seluruh** KODE BLOK 1, KODE BLOK 2, Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat agar siap disalin. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
 
     return {
       content: [{
         type: 'text',
-        text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration})\n\n` +
+        text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration} | VO: ${appliedVo})\n\n` +
           `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(fsb?.imageJson || {}, null, 2)}\n\`\`\`\n\n` +
           `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
           `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${assistantPromptRule}`,

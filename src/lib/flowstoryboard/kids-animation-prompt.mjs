@@ -213,6 +213,12 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
   const lighting = imageJson.global_consistency?.lighting || 'soft natural lighting';
   const environment = imageJson.global_consistency?.environment || 'cohesive atmospheric setting';
 
+  const voLines = Array.isArray(videoJson.audio_design?.voiceover?.lines)
+    ? videoJson.audio_design.voiceover.lines
+    : [];
+  const voLangLabel = videoJson.audio_design?.voiceover?.language || '';
+  const voEnabled = voLines.length > 0 && !/none/i.test(voLangLabel);
+
   const count = Math.max(panels.length, timeline.length);
   const clipPrompts = [];
 
@@ -224,7 +230,13 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
     const timeSlot = t.time || p.time_hint || `${i * 1.1}s`;
     const visualAction = [p.description, t.action].filter(Boolean).join(' — ');
     const camera = [p.shot_type, t.camera_move || p.camera].filter(Boolean).join(', ');
-    const audioCue = t.audio || 'Natural synchronized ASMR SFX and dialogue/narration';
+    let audioCue = t.audio || 'Natural synchronized ASMR SFX and dialogue/narration';
+    if (voEnabled && !/\bVO\s*:/i.test(audioCue)) {
+      const matchedVo = i === 1 ? voLines[0]?.line : i === 6 ? voLines[1]?.line : '';
+      if (matchedVo) {
+        audioCue = `${audioCue} | VO (${voLangLabel || 'Spoken'}): "${matchedVo}"`;
+      }
+    }
     const transition = t.transition_to_next || (i === count - 1 ? 'final settle / end' : 'smooth natural cut');
 
     const promptText = [
