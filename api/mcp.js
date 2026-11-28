@@ -47,7 +47,7 @@ const SIGNING_SECRET = getSigningSecret();
 const adminSupabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
 
-// ─── 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro ────────────────────────
+// ─── 22 Gaya Visual Sinematik Resmi FlowStoryboard-Pro ────────────────────────
 const FLOWSTORYBOARD_STYLES = [
   {
     id: '01_cinematic_realistic',
@@ -108,6 +108,30 @@ const FLOWSTORYBOARD_STYLES = [
     name: 'Documentary Realism',
     description: 'Tampilan dokumenter otentik, pencahayaan alami tanpa polesan studio, kamera genggam (handheld) stabil, realistis.',
     negative_prompt: 'no stylized color grading, no glamour lighting, no staged posing, no fantasy or neon elements, no overly polished look',
+  },
+  {
+    id: '11_stickman',
+    name: 'Stickman Minimalist Animation (Viral Spec)',
+    description: 'Karakter figur stik sederhana bergaris putih bersih di atas latar gelap, efek coretan kartun lucu, dan ekspresi cepat yang viral di medsos.',
+    negative_prompt: 'no photorealism, no 3D render, no complex anatomical humans, no cluttered photographic background',
+  },
+  {
+    id: '12_stylized_pixar',
+    name: 'Stylized Pixar / 3D Character',
+    description: 'Desain karakter 3D CGI gaya Pixar/Disney menggemaskan, mata ekspresif besar dengan catchlight alami, bulu/rambut 3D lembut, dan pencahayaan volumetric hangat.',
+    negative_prompt: 'no 2D comic art, no flat 2D illustration, no heavy black ink outlines, no live-action photo, no real human photorealism',
+  },
+  {
+    id: '13_surreal_fantasy',
+    name: 'Surreal / Fantasy Ethereal',
+    description: 'Dunia fantasi magis dengan partikel bercahaya (bioluminescent), pulau melayang, warna pastel mimpi, dan atmosfer magis tak terbatas.',
+    negative_prompt: 'no mundane office lighting, no flat documentary realism, no gritty street noise, no harsh corporate stock photo look',
+  },
+  {
+    id: '14_minimalist_faceless',
+    name: 'Minimalist Faceless Aesthetic',
+    description: 'Siluet elegan tanpa detail wajah yang rumit, palet warna monokrom atau tanah (earth-tone), memberi kesan misterius dan modern.',
+    negative_prompt: 'no hyper-detailed facial close-ups, no cluttered neon backgrounds, no slapstick cartoon look, no noisy colors',
   },
   {
     id: '15_ugc_handheld',
@@ -171,7 +195,7 @@ const SECTION_INDEX = {
   overview: 'Peran, batas teks-saja, aturan bahasa',
   intake_step1_questions: 'Tahap 1: Alur klik satu per satu (Q1 gaya visual, auto-deteksi jenis proyek Q2, Q3 bahasa voiceover)',
   intake_step2_path_inputs: 'Tahap 2: input spesifik jalur (iklan atau klip sinematik berbasis opsi klik)',
-  path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (3 ide per ronde)',
+  path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (1–5 ide per ronde)',
   path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi 31 kategori ide viral realistis)',
   reference_images: 'Penanganan gambar referensi dan anchor_description',
   negative_prompts: 'Komposisi negative prompt (per gaya dan bahasa voiceover)',
@@ -378,7 +402,7 @@ const TOOLS = [
   // 9. Tool Katalog Gaya Visual (Helper Internal Step 1A)
   {
     name: 'get_flowstoryboard_styles',
-    description: 'Helper internal Step 1A: Ambil 10 gaya visual sinematik resmi FlowStoryboard-Pro untuk ditampilkan sebagai pilihan klik saat menyusun storyboard (BUKAN menu utama terpisah).',
+    description: 'Helper internal Step 1A: Ambil 22 gaya visual sinematik resmi FlowStoryboard-Pro untuk ditampilkan sebagai pilihan klik saat menyusun storyboard (BUKAN menu utama terpisah).',
     inputSchema: { type: 'object', properties: {} },
   },
   // 10. Tool Ide Konten Viral (Integrasi Menu 2)
@@ -407,7 +431,7 @@ const TOOLS = [
   // 12. Tool List Visual Styles (Alias Helper Internal Step 1A)
   {
     name: 'list_visual_styles',
-    description: 'Alias helper internal Step 1A: Ambil daftar 10 gaya visual sinematik resmi Fixprom FlowStoryboard-Pro.',
+    description: 'Alias helper internal Step 1A: Ambil daftar 22 gaya visual sinematik resmi Fixprom FlowStoryboard-Pro.',
     inputSchema: { type: 'object', properties: {} },
   },
 ];
@@ -697,8 +721,8 @@ async function executeTool(toolName, args, auth) {
     const list = FLOWSTORYBOARD_STYLES
       .map((s, i) => `### ${i + 1}. ${s.name} (\`${s.id}\`)\n- **Deskripsi:** ${s.description}\n- **Negative Prompt:** \`${s.negative_prompt}\``)
       .join('\n\n');
-    const customStyleNote = `\n\n---\n\n💡 **Gaya Visual Mandiri:** Selain memilih 10 gaya resmi di atas, Anda bisa **mengetik deskripsi gaya visual Anda sendiri** di kotak chat atau **mengunggah gambar referensi gaya visual secara langsung** untuk dijadikan acuan storyboard.`;
-    return { content: [{ type: 'text', text: `# 🎨 10 Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}${customStyleNote}` }] };
+    const customStyleNote = `\n\n---\n\n💡 **Gaya Visual Mandiri:** Selain memilih ${FLOWSTORYBOARD_STYLES.length} gaya resmi di atas, Anda bisa **mengetik deskripsi gaya visual Anda sendiri** di kotak chat atau **mengunggah gambar referensi gaya visual secara langsung** untuk dijadikan acuan storyboard.`;
+    return { content: [{ type: 'text', text: `# 🎨 ${FLOWSTORYBOARD_STYLES.length} Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}${customStyleNote}` }] };
   }
 
   // Tool 10: Viral Ideas
@@ -720,7 +744,13 @@ async function executeTool(toolName, args, auth) {
       return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal generate ide konten viral.' }] };
     }
     const formatted = (json.ideas || [])
-      .map((idea, i) => `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}${idea.realWorldBasis ? `\n**Dasar Riset & Realita Manusia:** ${idea.realWorldBasis}` : ''}\n**Kategori:** ${idea.category || args.category || 'Viral'}\n**CTA:** ${idea.callToAction}`)
+      .map((idea, i) => {
+        const vm = idea.viralMetrics;
+        const scoreLine = vm
+          ? `\n**Analisis Skor AI:** Viral ${vm.viralScore ?? '-'}% • Hook ${vm.hookScore ?? '-'}% • Retensi ${vm.retentionScore ?? '-'}% • Visual Fit ${vm.visualFitScore ?? '-'}%`
+          : '';
+        return `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}${idea.realWorldBasis ? `\n**Dasar Riset & Realita Manusia:** ${idea.realWorldBasis}` : ''}${scoreLine}\n**Kategori:** ${idea.category || args.category || 'Viral'}\n**CTA:** ${idea.callToAction}`;
+      })
       .join('\n\n---\n\n');
     const customIdeaOption = `\n\n---\n\n## Opsi ${(json.ideas || []).length + 1}: ✍️ Tulis Ide Saya Sendiri Secara Mandiri\nIngin memakai ide Anda sendiri atau gaya visual khusus? Anda bisa **langsung mengetik ide cerita/topik pilihan Anda di kotak chat di bawah** *(contoh: "Driver ojol malam hari menemukan dompet penumpang berisi uang SPP...")*, dan/atau **mengunggah gambar referensi gaya visual/karakter** secara langsung di chat.\n\n*(Panduan untuk Asisten: Saat menyajikan daftar pilihan ide ke user, WAJIB sertakan juga opsi "Tulis ide saya sendiri secara mandiri" dan sampaikan secara jelas bahwa user bisa mengetik ide sendiri atau mengunggah gambar gaya visual langsung di kotak chat.)*`;
     return { content: [{ type: 'text', text: `${formatted}${customIdeaOption}` }] };

@@ -3,7 +3,7 @@
  * Compatible with ChatGPT Actions (OpenAPI) and Model Context Protocol (MCP) clients.
  * Supports:
  * 1. list_categories — 21+ Viral Content Categories with Frameworks
- * 2. list_visual_styles — 14 Cinematic Visual Styles with Camera & Lighting keywords
+ * 2. list_visual_styles — 22 Cinematic Visual Styles with Camera & Lighting keywords
  * 3. generate_viral_ideas — Retention-engineered short-form content ideas (0-3s hook, premise, conflict)
  * 4. generate_storyboard — 9-panel production-ready storyboard (image prompts, video prompts for Veo/Kling, voiceover, dialogue)
  *
@@ -1162,7 +1162,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
     tools: [
       { name: 'list_categories', description: 'Ambil daftar 31 kategori konten viral realistis Fixprom sebagai dasar pembuatan storyboard' },
       { name: 'list_visual_styles', description: 'Ambil daftar 22 gaya visual sinematik Fixprom (Update Nov 2026)' },
-      { name: 'generate_viral_ideas', description: 'Generate konsep ide video viral realistis berbasis riset perilaku manusia (maks 3 ide per request)' },
+      { name: 'generate_viral_ideas', description: 'Generate 1–5 konsep ide video viral realistis berbasis riset perilaku manusia beserta skor AI viralMetrics' },
       { name: 'generate_storyboard', description: 'Generate storyboard 9 panel lengkap dengan prompt image & video AI' },
     ],
   });

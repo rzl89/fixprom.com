@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Fixprom AI — Viral Content & Cinematic Storyboard Engine",
-    "description": "API resmi Fixprom untuk menghasilkan ide konten video pendek viral (TikTok, Instagram Reels, YouTube Shorts) dan storyboard 9-panel lengkap dengan prompt gambar & video AI (Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2) serta panduan 22 gaya visual sinematik.",
-    "version": "2.0.0"
+    "description": "API resmi Fixprom (Update Nov 2026) untuk menghasilkan 1–5 ide konten video pendek viral beserta skor AI (viralMetrics) dan storyboard 9-panel lengkap dengan prompt gambar & video AI (Universal, Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2) serta panduan 22 gaya visual sinematik.",
+    "version": "2.1.0"
   },
   "servers": [
     {
@@ -15,14 +15,14 @@
     "/": {
       "get": {
         "operationId": "listCategoriesOrStyles",
-        "summary": "Mendapatkan daftar 31 kategori konten viral atau gaya visual Fixprom",
-        "description": "Mengambil katalog 31 kategori konten viral realistis beserta deskripsinya sebagai dasar storyboard sinematik, atau daftar gaya visual sinematik beserta prompt keywords.",
+        "summary": "Mendapatkan daftar 31 kategori konten viral atau 22 gaya visual Fixprom",
+        "description": "Mengambil katalog 31 kategori konten viral realistis beserta deskripsinya sebagai dasar storyboard sinematik, atau daftar 22 gaya visual sinematik beserta prompt keywords.",
         "parameters": [
           {
             "name": "action",
             "in": "query",
             "required": true,
-            "description": "Pilihan data yang ingin diambil: 'list_categories' untuk 31 kategori konten viral realistis, atau 'list_visual_styles' untuk gaya visual sinematik.",
+            "description": "Pilihan data yang ingin diambil: 'list_categories' untuk 31 kategori konten viral realistis, atau 'list_visual_styles' untuk 22 gaya visual sinematik.",
             "schema": {
               "type": "string",
               "enum": ["list_categories", "list_visual_styles"],
@@ -50,8 +50,8 @@
       },
       "post": {
         "operationId": "executeFixpromAction",
-        "summary": "Menjalankan Generator Ide Viral Realistis atau Storyboard 9-Panel",
-        "description": "Menghasilkan konsep ide video pendek berdaya retensi tinggi yang realistis dan didasarkan pada riset perilaku manusia nyata (hook 0-3s, premis, realWorldBasis, twist) dari 31 kategori atau merancang storyboard 9-panel siap produksi dengan prompt AI bahasa Inggris.",
+        "summary": "Menjalankan Generator Ide Viral (1–5 Ide + Skor AI) atau Storyboard 9-Panel",
+        "description": "Menghasilkan 1–5 konsep ide video pendek berdaya retensi tinggi yang realistis dan didasarkan pada riset perilaku manusia nyata (hook 0-3s, premis, realWorldBasis, viralMetrics) dari 31 kategori atau merancang storyboard 9-panel siap produksi dengan prompt AI bahasa Inggris.",
         "requestBody": {
           "required": true,
           "content": {
@@ -63,7 +63,7 @@
                   "action": {
                     "type": "string",
                     "enum": ["generate_viral_ideas", "generate_storyboard"],
-                    "description": "Aksi yang ingin dijalankan: 'generate_viral_ideas' untuk konsep ide viral realistis dari 31 kategori, atau 'generate_storyboard' untuk alur scene dan prompt gambar/video AI."
+                    "description": "Aksi yang ingin dijalankan: 'generate_viral_ideas' untuk 1–5 konsep ide viral realistis dari 31 kategori, atau 'generate_storyboard' untuk alur scene dan prompt gambar/video AI."
                   },
                   "topic": {
                     "type": "string",
@@ -71,14 +71,14 @@
                   },
                   "category": {
                     "type": "string",
-                    "description": "ID kategori Fixprom dari 31 kategori resmi (misal: 'time-travel', 'relatable-animated', 'stickman', 'mystery-horror', 'product-story')"
+                    "description": "ID kategori Fixprom dari 31 kategori resmi (misal: 'time-travel', 'relatable-animated', 'stickman', 'mystery-horror', 'scenic-aesthetic', 'product-story')"
                   },
                   "count": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 3,
-                    "default": 1,
-                    "description": "Jumlah konsep ide yang ingin dihasilkan (1 - 3, maksimal 3 ide)"
+                    "maximum": 5,
+                    "default": 3,
+                    "description": "Jumlah konsep ide yang ingin dihasilkan (1 - 5 ide; 1 ide = 1 kredit)"
                   },
                   "tone": {
                     "type": "string",
@@ -115,14 +115,35 @@
                       "stickman",
                       "stylized",
                       "surreal_fantasy",
-                      "minimalist_faceless"
+                      "minimalist_faceless",
+                      "ugc_handheld",
+                      "spiderverse_halftone",
+                      "y2k_minidv",
+                      "dark_editorial_3d",
+                      "isometric_diorama",
+                      "paper_felt_craft",
+                      "motion_explainer",
+                      "dark_noir_mystery"
                     ],
-                    "description": "Gaya visual yang digunakan untuk menyusun prompt gambar dan video AI"
+                    "description": "Salah satu dari 22 gaya visual resmi Fixprom yang digunakan untuk menyusun prompt gambar dan video AI"
                   },
                   "targetModel": {
                     "type": "string",
-                    "default": "google-veo-2",
-                    "enum": ["google-veo-2", "kling-2-1", "luma-dream-machine", "runway-gen3", "midjourney-v6"],
+                    "default": "universal-neutral",
+                    "enum": [
+                      "universal-neutral",
+                      "google-veo-3-1",
+                      "kling-3-0-omni",
+                      "runway-gen-4-5",
+                      "seedance-2-5",
+                      "luma-ray-3-2",
+                      "wan-2-2",
+                      "google-veo-2",
+                      "kling-2-1",
+                      "luma-dream-machine",
+                      "runway-gen3",
+                      "midjourney-v6"
+                    ],
                     "description": "Target tool generator video/gambar AI yang akan dipakai"
                   },
                   "panelCount": {
@@ -132,21 +153,21 @@
                   },
                   "projectType": {
                     "type": "string",
-                    "default": "ad",
+                    "default": "cinematic",
                     "enum": ["ad", "cinematic"],
-                    "description": "Jenis storyboard: 'ad' (iklan produk/komersial) atau 'cinematic' (klip film/animasi 10 detik)"
+                    "description": "Jenis storyboard: 'ad' (khusus iklan produk/komersial) atau 'cinematic' (klip film/edukasi/tutorial/animasi)"
                   },
                   "aspectRatio": {
                     "type": "string",
-                    "default": "16:9",
+                    "default": "9:16",
                     "enum": ["16:9", "9:16", "1:1"],
-                    "description": "Rasio aspek video: 16:9 (Landscape YouTube), 9:16 (Vertical TikTok/Reels), atau 1:1 (Square)"
+                    "description": "Rasio aspek video: 9:16 (Vertical TikTok/Reels), 16:9 (Landscape YouTube), atau 1:1 (Square)"
                   },
                   "voiceoverLanguage": {
                     "type": "string",
                     "default": "ID",
-                    "enum": ["ID", "EN"],
-                    "description": "Bahasa pengisi suara voiceover ('ID' untuk Bahasa Indonesia, 'EN' untuk English)"
+                    "enum": ["ID", "EN", "NONE"],
+                    "description": "Bahasa pengisi suara voiceover ('ID' Bahasa Indonesia, 'EN' English, atau 'NONE' tanpa voiceover)"
                   },
                   "characters": {
                     "type": "string",
@@ -171,7 +192,26 @@
                   "type": "object",
                   "properties": {
                     "success": { "type": "boolean" },
-                    "ideas": { "type": "array", "items": { "type": "object" } },
+                    "ideas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": { "type": "string" },
+                          "hook": { "type": "string" },
+                          "premise": { "type": "string" },
+                          "viralMetrics": {
+                            "type": "object",
+                            "properties": {
+                              "viralScore": { "type": "number" },
+                              "hookScore": { "type": "number" },
+                              "retentionScore": { "type": "number" },
+                              "visualFitScore": { "type": "number" }
+                            }
+                          }
+                        }
+                      }
+                    },
                     "storyboard": { "type": "object" }
                   }
                 }
@@ -193,7 +233,7 @@
       "FixpromAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Masukkan API Key Fixprom Anda atau Email akun Fixprom berstatus Creator Pro."
+        "description": "Masukkan API Key Fixprom Pro Anda (fxp_...) dari menu Developer Tools."
       }
     }
   },

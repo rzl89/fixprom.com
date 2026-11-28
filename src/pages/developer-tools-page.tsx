@@ -602,7 +602,7 @@ function GeminiTab() {
         Paket <strong>FlowStoryboard_Pro-Gemini.zip</strong> berisi{' '}
         <code className="bg-blue-900/40 px-1 rounded">gemini-extension.json</code>,{' '}
         <code className="bg-blue-900/40 px-1 rounded">GEMINI.md</code> (System Instructions),{' '}
-        <code className="bg-blue-900/40 px-1 rounded">openapi-fixprom.json</code> (31 kategori, 22 gaya visual, maks 3 ide), dan{' '}
+        <code className="bg-blue-900/40 px-1 rounded">openapi-fixprom.json</code> (31 kategori, 22 gaya visual, 1–5 ide + skor AI), dan{' '}
         <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> siap pakai untuk Gemini Chat (Gems), Google AI Studio, maupun Gemini CLI.
       </InfoBox>
 
