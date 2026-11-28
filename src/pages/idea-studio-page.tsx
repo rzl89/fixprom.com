@@ -232,6 +232,9 @@ export const IdeaStudioPage: React.FC = () => {
   const [ideaEnhancedBadge, setIdeaEnhancedBadge] = useState(false);
   const [enhancedMetrics, setEnhancedMetrics] = useState<{
     viralScore: number;
+    hookScore?: number;
+    retentionScore?: number;
+    visualFitScore?: number;
     rationale: string;
   } | null>(null);
   const [generationPhase, setGenerationPhase] = useState<'ideas' | 'enhance' | 'storyboard' | null>(null);
@@ -339,6 +342,7 @@ export const IdeaStudioPage: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [ideas, setIdeas] = useState<ContentIdea[]>([]);
   const [developingIdeaId, setDevelopingIdeaId] = useState<string | null>(null);
+  const progressInfographicRef = useRef<HTMLDivElement>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const localizedCategories = getLocalizedCategories(language);
@@ -613,6 +617,9 @@ ${idea.localizationNotes}`;
 
     setDevelopingIdeaId(idea.id);
     setGenerationPhase('storyboard');
+    setTimeout(() => {
+      progressInfographicRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
     try {
       // 1. Ensure project exists or create one
       let proj = currentProject;
@@ -1335,6 +1342,9 @@ ${idea.localizationNotes}`;
                         setIdeaEnhancedBadge(true);
                         setEnhancedMetrics({
                           viralScore: result.viralScore || 85,
+                          hookScore: result.hookScore,
+                          retentionScore: result.retentionScore,
+                          visualFitScore: result.visualFitScore,
                           rationale: result.rationale || '',
                         });
                         await deductCredits(enhanceCost, 'enhance_idea', { wordCount: rawWords });
@@ -1397,12 +1407,18 @@ ${idea.localizationNotes}`;
               <ScoreInfographicCard
                 compact
                 title="Infografis Optimasi Ide Mandiri"
-                overallPercent={enhancedMetrics.viralScore}
+                overallPercent={Math.round(
+                  (enhancedMetrics.viralScore +
+                    (enhancedMetrics.hookScore ?? enhancedMetrics.viralScore) +
+                    (enhancedMetrics.retentionScore ?? enhancedMetrics.viralScore) +
+                    (enhancedMetrics.visualFitScore ?? enhancedMetrics.viralScore)) /
+                    4
+                )}
                 metrics={[
                   { label: 'Potensi Viral', value: enhancedMetrics.viralScore, color: 'emerald' },
-                  { label: 'Kekuatan Hook', value: Math.min(97, enhancedMetrics.viralScore + 2), color: 'amber' },
-                  { label: 'Retensi Penonton', value: Math.max(75, enhancedMetrics.viralScore - 2), color: 'violet' },
-                  { label: 'Kesesuaian Platform', value: Math.min(96, enhancedMetrics.viralScore + 1), color: 'cyan' },
+                  { label: 'Kekuatan Hook', value: enhancedMetrics.hookScore ?? enhancedMetrics.viralScore, color: 'amber' },
+                  { label: 'Retensi Penonton', value: enhancedMetrics.retentionScore ?? enhancedMetrics.viralScore, color: 'violet' },
+                  { label: 'Kesesuaian Visual', value: enhancedMetrics.visualFitScore ?? enhancedMetrics.viralScore, color: 'cyan' },
                 ]}
               />
             )}
@@ -1464,20 +1480,22 @@ ${idea.localizationNotes}`;
       </section>
 
       {/* Live Percentage Progress Infographic during AI generation / enhancement */}
-      {(isGenerating || isEnhancingIdea || Boolean(developingIdeaId)) && (
-        <GenerationProgressInfographic
-          isActive={isGenerating || isEnhancingIdea || Boolean(developingIdeaId)}
-          mode={generationPhase || (isEnhancingIdea ? 'enhance' : 'ideas')}
-          itemCount={ideaCount}
-          subtitle={
-            generationPhase === 'ideas'
-              ? `Menerapkan creative angle unik untuk ${ideaCount} ide sesuai parameter kategori, gaya visual, dan platform pilihan Anda.`
-              : generationPhase === 'enhance'
-              ? 'Menganalisis hook, premis, alur emosional, dan skor probabilitas viral dari ide Anda.'
-              : 'Menyusun Character Bible, World Bible, panel storyboard, dan prompt video siap pakai.'
-          }
-        />
-      )}
+      <div ref={progressInfographicRef}>
+        {(isGenerating || isEnhancingIdea || Boolean(developingIdeaId)) && (
+          <GenerationProgressInfographic
+            isActive={isGenerating || isEnhancingIdea || Boolean(developingIdeaId)}
+            mode={generationPhase || (isEnhancingIdea ? 'enhance' : 'ideas')}
+            itemCount={ideaCount}
+            subtitle={
+              generationPhase === 'ideas'
+                ? `Menerapkan creative angle unik untuk ${ideaCount} ide sesuai parameter kategori, gaya visual, dan platform pilihan Anda.`
+                : generationPhase === 'enhance'
+                ? 'Menganalisis hook, premis, alur emosional, dan skor probabilitas viral dari ide Anda.'
+                : 'Menyusun Character Bible, World Bible, panel storyboard, dan prompt video siap pakai.'
+            }
+          />
+        )}
+      </div>
 
       {/* 4. Generated Ideas Results Section */}
       {ideas.length > 0 && (

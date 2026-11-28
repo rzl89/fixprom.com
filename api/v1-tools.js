@@ -492,12 +492,12 @@ export default async function handler(req, res) {
       tone = 'satir-komedi',
       targetAudience = 'Gen Z dan Milenial Indonesia',
       duration = '60s',
-      model = 'gpt-6.1-terra',
+      model = 'gpt-4o-mini',
     } = req.body || {};
     const category = rawCategory || categoryId || 'relatable-animation';
 
-    // Cap jumlah ide antara 1–3 untuk semua kategori
-    const maxCount = 3;
+    // Cap jumlah ide antara 1–5 untuk semua kategori
+    const maxCount = 5;
     const defaultCount = 1;
     const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || defaultCount, 1), maxCount);
 
@@ -552,7 +552,13 @@ Each concept item in "ideas" must follow this structure:
   "category": "${category}",
   "visualStyleRecommendation": "Rekomendasi gaya visual terbaik (misal: 01 — Ultra Photorealistic Cinematic atau 10 — Documentary Realism)",
   "emotionalPayoff": "Emosi akhir penonton (misal: Terkejut, Refleksi mendalam, Merasa sangat relate)",
-  "callToAction": "Ajakan interaksi komentar yang memicu diskusi pengalaman nyata penonton"
+  "callToAction": "Ajakan interaksi komentar yang memicu diskusi pengalaman nyata penonton",
+  "viralMetrics": {
+    "viralScore": 85,
+    "hookScore": 88,
+    "retentionScore": 84,
+    "visualFitScore": 86
+  }
 }`;
 
     const userPrompt = `Generate ${safeCount} konsep ide video pendek viral dengan parameter:
@@ -634,7 +640,7 @@ Target Durasi: ${duration}`;
       'howto-outdoor': 'how_to', 'howto-science': 'how_to', 'howto-art': 'how_to',
       'howto-productivity': 'how_to', 'satisfying-restoration': 'how_to',
       'what-if': 'thought_experiment', 'educational-facts': 'thought_experiment',
-      'mystery-horror': 'thought_experiment',
+      'mystery-horror': 'thought_experiment', 'scenic-aesthetic': 'thought_experiment',
     };
 
     const {

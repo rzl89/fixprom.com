@@ -401,10 +401,17 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "ending": "string (CTA spesifik dan closing tagline)",
       "suggestedLocation": "string",
       "localizationNotes": "string",
-      "creativeRationale": "string"
+      "creativeRationale": "string",
+      "viralMetrics": {
+        "viralScore": 85,
+        "hookScore": 88,
+        "retentionScore": 84,
+        "visualFitScore": 86
+      }
     }
   ]
-}`;
+}
+(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea based on hook strength, beat retention, and visual/platform fit.)`;
 
       } else if (contentArchetype === 'how_to') {
         // ── HOW-TO: Practical tutorial / DIY / cooking / repair ──
@@ -435,10 +442,17 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "ending": "string (payoff visual: hasil akhir yang memuaskan + saran lanjutan)",
       "suggestedLocation": "string",
       "localizationNotes": "string",
-      "creativeRationale": "string"
+      "creativeRationale": "string",
+      "viralMetrics": {
+        "viralScore": 85,
+        "hookScore": 88,
+        "retentionScore": 84,
+        "visualFitScore": 86
+      }
     }
   ]
-}`;
+}
+(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea based on hook strength, beat retention, and visual/platform fit.)`;
 
       } else if (contentArchetype === 'thought_experiment') {
         // ── THOUGHT EXPERIMENT / EXPLANATORY: What-If, Educational Facts, Science ──
@@ -480,10 +494,17 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "ending": "string (Konklusi & Kesimpulan Ilmiah: fakta mencengangkan tentang dunia nyata yang terbukti)",
       "suggestedLocation": "string (Skala makro/lingkungan ilmiah yang disimulasikan)",
       "localizationNotes": "string",
-      "creativeRationale": "string (Alasan mengapa skenario sebab-akibat ini memicu rasa ingin tahu tinggi)"
+      "creativeRationale": "string (Alasan mengapa skenario sebab-akibat ini memicu rasa ingin tahu tinggi)",
+      "viralMetrics": {
+        "viralScore": 85,
+        "hookScore": 88,
+        "retentionScore": 84,
+        "visualFitScore": 86
+      }
     }
   ]
-}`;
+}
+(Ganti angka contoh pada viralMetrics dengan skor jujur 0-100 hasil analisis mendalam per ide.)`;
 
       } else {
         // ── STORYTELLING: Cinematic narrative / visual / social grounded in real life ──
@@ -514,10 +535,17 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "ending": "string (ending / twist / payoff emosional yang memuaskan)",
       "suggestedLocation": "string",
       "localizationNotes": "string",
-      "creativeRationale": "string"
+      "creativeRationale": "string",
+      "viralMetrics": {
+        "viralScore": 85,
+        "hookScore": 88,
+        "retentionScore": 84,
+        "visualFitScore": 86
+      }
     }
   ]
-}`;
+}
+(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea based on hook strength, beat retention, and visual/platform fit.)`;
       }
 
       const engineIdeasOverrideBlock = engOverride.ideasPrompt
@@ -1321,7 +1349,10 @@ Respond ONLY with valid JSON in this exact shape:
 {
   "enhancedText": "string — the full improved idea/concept, 2-5 sentences, ready to paste into the storyboard field",
   "hookLine": "string — a single punchy opening hook sentence (max 15 words)",
-  "viralScore": number (0-100),
+  "viralScore": number (0-100, overall viral probability),
+  "hookScore": number (0-100, strength of 0-3s opening hook),
+  "retentionScore": number (0-100, watch-time & curiosity-gap retention),
+  "visualFitScore": number (0-100, suitability for the chosen visualStyle & platform),
   "rationale": "string — 1-2 sentences explaining the viral potential",
   "keyChanges": ["string", "string", "string"]
 }`;
@@ -1342,7 +1373,7 @@ Respond ONLY with valid JSON in this exact shape:
       try {
         parsed = JSON.parse(content || '{}');
       } catch {
-        parsed = { enhancedText: rawIdea, hookLine: '', viralScore: 50, rationale: '', keyChanges: [] };
+        parsed = { enhancedText: rawIdea, hookLine: '', viralScore: 50, hookScore: 50, retentionScore: 50, visualFitScore: 50, rationale: '', keyChanges: [] };
       }
       return res.status(200).json({ success: true, modelUsed, usage, ...parsed });
     }

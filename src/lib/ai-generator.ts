@@ -30,6 +30,9 @@ export interface EnhanceIdeaResult {
   enhancedText: string;
   hookLine: string;
   viralScore: number;
+  hookScore?: number;
+  retentionScore?: number;
+  visualFitScore?: number;
   rationale: string;
   keyChanges: string[];
 }
@@ -110,7 +113,7 @@ export async function generateContentIdeas(
         action: 'generate_ideas',
         customApiKey: admin?.openAiApiKey || undefined,
         payload: {
-          model: admin?.defaultModel || 'gpt-6.1-terra',
+          model: admin?.defaultModel && admin.defaultModel !== 'gpt-6.1-terra' ? admin.defaultModel : 'gpt-4o-mini',
           temperature: admin?.temperature || 0.9,
           categoryId: config.categoryId || category.id,
           subcategoryId: config.subcategoryId || subcat?.id,
@@ -202,6 +205,14 @@ export async function generateContentIdeas(
           categoryId: category.id,
           subcategoryId: subcat?.id,
           productReferenceImages: config.productReferenceImages,
+          viralMetrics: raw.viralMetrics && typeof raw.viralMetrics === 'object'
+            ? {
+                viralScore: Math.max(0, Math.min(100, Math.round(Number(raw.viralMetrics.viralScore) || 82))),
+                hookScore: Math.max(0, Math.min(100, Math.round(Number(raw.viralMetrics.hookScore) || 84))),
+                retentionScore: Math.max(0, Math.min(100, Math.round(Number(raw.viralMetrics.retentionScore) || 80))),
+                visualFitScore: Math.max(0, Math.min(100, Math.round(Number(raw.viralMetrics.visualFitScore) || 83))),
+              }
+            : undefined,
           saved: false,
           createdAt: new Date().toISOString(),
         }));
@@ -923,6 +934,9 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
     enhancedText: rawIdea,
     hookLine: '',
     viralScore: 50,
+    hookScore: 50,
+    retentionScore: 50,
+    visualFitScore: 50,
     rationale: '',
     keyChanges: [],
   };
@@ -944,7 +958,7 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
         action: 'enhance_idea',
         customApiKey: admin?.openAiApiKey || undefined,
         payload: {
-          model: admin?.defaultModel || 'gpt-6.1-terra',
+          model: admin?.defaultModel && admin.defaultModel !== 'gpt-6.1-terra' ? admin.defaultModel : 'gpt-4o-mini',
           rawIdea,
           categoryId,
           platform,
@@ -967,6 +981,9 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
       enhancedText: data.enhancedText,
       hookLine: data.hookLine ?? '',
       viralScore: typeof data.viralScore === 'number' ? data.viralScore : 50,
+      hookScore: typeof data.hookScore === 'number' ? data.hookScore : undefined,
+      retentionScore: typeof data.retentionScore === 'number' ? data.retentionScore : undefined,
+      visualFitScore: typeof data.visualFitScore === 'number' ? data.visualFitScore : undefined,
       rationale: data.rationale ?? '',
       keyChanges: Array.isArray(data.keyChanges) ? data.keyChanges : [],
     };
