@@ -288,6 +288,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         // Handle Google OAuth SIGNED_IN event: upsert profile + device fingerprint
         if (event === 'SIGNED_IN' && session.user.app_metadata?.provider === 'google') {
           void handleGoogleSignInSecurity(session.user);
+          if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
+            const cleanUrl = window.location.origin + window.location.pathname;
+            window.history.replaceState(null, '', cleanUrl);
+            window.location.hash = '#/studio';
+          }
         }
 
         void get().fetchProfile();
@@ -306,8 +311,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       password,
       options: {
         data: metadata || {},
-        // Redirect after email confirmation (HashRouter: /#/login)
-        emailRedirectTo: `${window.location.origin}/#/login`,
+        // Redirect after email confirmation (HashRouter: /#/studio)
+        emailRedirectTo: `${window.location.origin}/#/studio`,
       },
     });
     if (!error && data?.session) {
@@ -394,7 +399,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       type: 'signup',
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/#/login`,
+        emailRedirectTo: `${window.location.origin}/#/studio`,
       },
     });
     set({ loading: false });
