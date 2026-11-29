@@ -14,6 +14,7 @@ import { EmailConfirmPage } from '@/pages/email-confirm-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { PricingPage } from '@/pages/pricing-page';
 import { HelpPage } from '@/pages/help-page';
+import { PrivacyPage } from '@/pages/privacy-page';
 
 // Protected studio pages
 import { IdeaStudioPage } from '@/pages/idea-studio-page';
@@ -77,6 +78,9 @@ export function App() {
           <Route path="/contact" element={<HelpPage />} />
           <Route path="/kontak" element={<HelpPage />} />
           <Route path="/bantuan" element={<HelpPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPage />} />
+          <Route path="/kebijakan-privasi" element={<PrivacyPage />} />
 
           {/* ── Secret Admin Route (outside AppLayout, no sidebar) ─────── */}
           <Route path={`/${ADMIN_SECRET_PATH}`} element={<AdminPanelPage />} />
