@@ -37,6 +37,7 @@ import type {
   VisualStyle,
   ContextProfilePreset,
   DialogLanguage,
+  DialogueMode,
 } from '@/types';
 import {
   Sparkles,
@@ -226,6 +227,9 @@ export const IdeaStudioPage: React.FC = () => {
     return savedStudioPrefs?.defaultDialogLanguage || 'indonesian';
   });
   const [manualDialogOverrideForCat, setManualDialogOverrideForCat] = useState<string | null>(null);
+  const [dialogueMode, setDialogueMode] = useState<DialogueMode>(() => {
+    return savedStudioPrefs?.defaultDialogueMode || 'auto';
+  });
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
   const [ideaCount, setIdeaCount] = useState<number>(3);
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
@@ -332,6 +336,15 @@ export const IdeaStudioPage: React.FC = () => {
       const raw = localStorage.getItem('fixprom_user_studio_prefs');
       const current = raw ? JSON.parse(raw) : {};
       localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultDialogLanguage: l }));
+    } catch {}
+  };
+
+  const handleDialogueModeChange = (m: DialogueMode) => {
+    setDialogueMode(m);
+    try {
+      const raw = localStorage.getItem('fixprom_user_studio_prefs');
+      const current = raw ? JSON.parse(raw) : {};
+      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultDialogueMode: m }));
     } catch {}
   };
 
@@ -555,6 +568,7 @@ ${idea.localizationNotes}`;
         visualStyle,
         contextProfile: CONTEXT_PRESETS[contextPreset],
         dialogLanguage,
+        dialogueMode,
         trendApproach: 'trend_first',
         additionalTheme: additionalTheme.trim(),
         targetAudience: 'Audiens umum & kreator konten digital',
@@ -651,6 +665,7 @@ ${idea.localizationNotes}`;
           hookStyle: idea.hookStyle || activeCategory.hookStyle,
           globalGuidance: idea.globalGuidance || activeCategory.globalGuidance,
           includeVoiceoverInVideo: dialogLanguage !== 'none',
+          dialogueMode: idea.dialogueMode || dialogueMode,
         }
       );
 
@@ -784,6 +799,7 @@ ${idea.localizationNotes}`;
           hookStyle: activeCategory.hookStyle,
           globalGuidance: activeCategory.globalGuidance,
           includeVoiceoverInVideo: dialogLanguage !== 'none',
+          dialogueMode,
         }
       );
 
@@ -1239,6 +1255,19 @@ ${idea.localizationNotes}`;
                 { value: 'sundanese', label: 'Bahasa Sunda' },
                 { value: 'mixed', label: 'Campuran / Code-switching' },
                 { value: 'none', label: 'Tanpa Voiceover / Dialog (Visual & SFX Saja)' },
+              ]}
+            />
+
+            {/* 7. Format Dialog & Suara (Opsional) */}
+            <Select
+              label="Format Dialog & Suara (Opsional)"
+              value={dialogLanguage === 'none' ? 'auto' : dialogueMode}
+              disabled={dialogLanguage === 'none'}
+              onChange={(e) => handleDialogueModeChange(e.target.value as DialogueMode)}
+              options={[
+                { value: 'auto', label: 'Otomatis (Sesuai Kategori)' },
+                { value: 'character_dialogue', label: '💬 Dialog Antar Karakter (Tanpa Narasi)' },
+                { value: 'narration', label: '🎙️ Narasi / Voiceover Pencerita' },
               ]}
             />
           </div>

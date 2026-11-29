@@ -127,6 +127,7 @@ export async function generateContentIdeas(
           targetMarket: config.contextProfile.targetMarket,
           targetAudience: config.targetAudience,
           dialogLanguage: config.dialogLanguage || 'indonesian',
+          dialogueMode: config.dialogueMode || 'auto',
           trendApproach: config.trendApproach || 'trend_first',
           storyboardType: config.storyboardType || 'clip',
           productBrandName: config.productBrandName || '',
@@ -421,6 +422,7 @@ export async function developStoryFromIdea(
           customDirective:
             getCategoryById(idea?.categoryId || '')?.customDirective,
           includeVoiceoverInVideo,
+          dialogueMode: options?.dialogueMode || idea?.dialogueMode || 'auto',
         },
       }),
     });

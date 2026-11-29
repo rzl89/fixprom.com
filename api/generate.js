@@ -217,6 +217,7 @@ export default async function handler(req, res) {
         targetMarket: _targetMarket = 'Indonesia',
         targetAudience = 'General digital audience',
         dialogLanguage = 'indonesian',
+        dialogueMode = 'auto',
         trendApproach: _trendApproach = 'trend_first',
         storyboardType = 'clip',
         productBrandName = '',
@@ -573,6 +574,11 @@ Visual Style: ${visualStyle}
 Target AI Video Model: ${payload?.targetModel || 'universal-neutral'}
 Target Audience: ${targetAudience}
 Dialogue Language: ${languageInstruction}
+${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
+  ? `Dialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — Design every idea as a direct back-and-forth spoken conversation between at least 2 distinct characters interacting with each other. DO NOT use a storyteller/narrator voiceover or narration-based storytelling concept.`
+  : dialogueMode === 'narration' && dialogLanguage !== 'none'
+    ? `Dialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — Use a clear storyteller/narrator voiceover format to guide the video.`
+    : ''}
 
 Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a different title, different hook angle, and different core concept from each other AND from any history listed above.`;
 
@@ -666,6 +672,7 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         globalGuidance: storyGlobalGuidance,
         customDirective: storyCustomDirective,
         includeVoiceoverInVideo: requestedIncludeVoiceover,
+        dialogueMode: requestedDialogueMode = 'auto',
       } = payload || {};
 
       // Also pull from idea object & 31-category default registry as fallback
@@ -761,6 +768,17 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
           ? requestedIncludeVoiceover
           : dialogLanguage !== 'none' && !SILENT_BY_DEFAULT_CATEGORIES.has(ideaCatId);
       const silentVideoNegClause = includeVoiceover ? '' : ', no voiceover, no spoken narration, no talking, no speech';
+      const isCharacterDialogueMode = includeVoiceover && requestedDialogueMode === 'character_dialogue';
+      const isNarrationMode = includeVoiceover && requestedDialogueMode === 'narration';
+      const dialogueModeDirective = isCharacterDialogueMode
+        ? `\nCHARACTER-TO-CHARACTER DIALOGUE MODE (MANDATORY):
+- Create AT LEAST 2 distinct speaking characters in the "characters" array with contrasting "voiceStyle" descriptions.
+- ZERO NARRATOR / ZERO STORYTELLING VOICEOVER: Do NOT use a narrator or off-screen storyteller. Set "narration": "" on every scene.
+- Every spoken line in "dialogue", "voiceoverLine", and "audio_design.voiceover.lines" MUST be direct back-and-forth conversation between the characters formatted as "[Character Name]: \\"...\\"" with clear lip-sync, facial expressions, and eye-line interaction in the visual prompts.`
+        : isNarrationMode
+          ? `\nNARRATION / VOICEOVER MODE (MANDATORY):
+- Use a clear storyteller/narrator voiceover guiding the scenes, with concise spoken narration aligned to the visual progression.`
+          : '';
 
       // Target Platform & Aspect Ratio Synchronization
       const platformRaw = (payload?.platform || idea?.platform || '').toLowerCase();
@@ -842,7 +860,7 @@ CRITICAL RULES (FOLLOW STRICTLY):
    - If Tencent Hunyuan: use rich, expressive visual descriptions and temporal stability.
    - If Universal: use neutral studio cinematography terms (Shot, Angle, Movement, Lighting).
 6. SCENE DIALOGUE:
-   - Every scene must include a natural spoken dialogue in ${languageInstruction}.
+   - Every scene must include a natural spoken dialogue in ${languageInstruction}.${dialogueModeDirective}
 7. ${storyOutputLangInstruction}`;
 
       // AI Playbook (8-Panel Storyboard & Video) prompt — strictly routed per non-commercial archetype
@@ -924,7 +942,7 @@ ${archetypePanelsDirective}
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field.
    - MUST strictly end with this exact sentence:
      "Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence."
-8. ${storyOutputLangInstruction}`;
+8. ${storyOutputLangInstruction}${dialogueModeDirective}`;
 
       const promptOverridesStory = await fetchPromptEngineOverrides(
         createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY)

@@ -87,6 +87,11 @@ export type DialogLanguage =
   | 'none'             // No dialogue (text overlay / narration only)
   | 'mixed';           // Code-switching, e.g. Indonesian + English
 
+export type DialogueMode =
+  | 'auto'               // Otomatis sesuai kategori (default)
+  | 'narration'          // Narasi / voiceover pencerita
+  | 'character_dialogue'; // Dialog langsung antar 2+ karakter (tanpa narasi)
+
 // ---------------------------------------------------------------------------
 // Context Profile
 // ---------------------------------------------------------------------------
@@ -236,6 +241,7 @@ export interface ContentIdea {
     visualFitScore: number;
   };
   productReferenceImages?: string[];
+  dialogueMode?: DialogueMode;
   createdAt: string; // ISO-8601
 }
 
@@ -259,6 +265,7 @@ export interface DevelopStoryOptions {
     visualFitScore: number;
   };
   includeVoiceoverInVideo?: boolean;
+  dialogueMode?: DialogueMode;
 }
 
 export interface IdeaGenerationConfig {
@@ -288,6 +295,7 @@ export interface IdeaGenerationConfig {
     visualFitScore: number;
   };
   productReferenceImages?: string[];
+  dialogueMode?: DialogueMode;
 }
 
 // ---------------------------------------------------------------------------
