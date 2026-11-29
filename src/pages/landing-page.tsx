@@ -69,7 +69,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
   const samplePrompt = {
     fixprom: {
-      model: 'Kling 1.5 Pro / Google Veo 2',
+      model: 'Kling 3.0 Omni / Google Veo 3.1',
       camera: 'Tracking forward, 35mm anamorphic, f/2.0, eye-level',
       lighting: 'Volumetric golden hour with soft rim light',
       subject:
@@ -520,8 +520,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               </h3>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                 {t(
-                  'Tiap generator video punya format berbeda. Fixprom mengonversi storyboard Anda ke format perintah kamera Kling, Veo 2, Sora, Hailuo, Runway Gen-3, atau Luma Ray 2 secara otomatis.',
-                  'Every generative video engine interprets instructions uniquely. Fixprom compiles your storyboard into exact syntax for Kling, Veo 2, Sora, Hailuo, Runway Gen-3, and Luma Ray 2.'
+                  'Tiap generator video punya format berbeda. Fixprom mengonversi storyboard Anda ke format perintah kamera Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Hailuo, hingga Luma secara otomatis.',
+                  'Every generative video engine interprets instructions uniquely. Fixprom compiles your storyboard into exact syntax for Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Hailuo, and Luma.'
                 )}
               </p>
             </div>
@@ -732,7 +732,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 {[
                   t('350 Kredit AI / bulan (~87 paket ide + storyboard lengkap)', '350 AI Credits / month (~87 full idea + storyboard packs)'),
                   t('Semua 31 Kategori Konten Terbuka Penuh', 'All 31 Short-Form Categories Unlocked'),
-                  t('Akses API Key & Server MCP untuk ChatGPT & Claude', 'API Key & MCP Server access for ChatGPT & Claude'),
+                  t('Akses API Key, MCP Server & Skill (ChatGPT, Claude, Gemini)', 'API Key, MCP Server & Skill access (ChatGPT, Claude, Gemini)'),
                   t('Opsi Top-Up Booster mulai Rp 20.000 (tidak hangus)', 'Booster top-up packs available (credits never expire)'),
                   t('Konektor BYOK Vault Terenkripsi (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)', 'Encrypted BYOK Vault (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)'),
                   t('Format ekspor JSON & TXT semua vendor AI Video Nov 2026', 'Full JSON & TXT export for all Nov 2026 AI video vendors'),
