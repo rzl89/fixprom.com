@@ -403,7 +403,7 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
 
         <Step n={2} title='Isi formulir "Tambahkan server MCP kustom"'>
           <div className="text-xs text-zinc-400 space-y-2">
-            <div className="grid grid-cols-[90px_1fr] gap-y-1.5 items-start">
+            <div className="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-y-1.5 items-start">
               <span className="text-zinc-500">Nama</span>
               <span className="text-zinc-200 font-medium">Fixprom - FlowStoryboard Pro</span>
               <span className="text-zinc-500">Deskripsi</span>

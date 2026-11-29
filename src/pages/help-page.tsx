@@ -281,7 +281,7 @@ export const HelpPage: React.FC = () => {
 
           <div className={`grid grid-cols-1 ${isWhatsAppEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-5`}>
             {/* Channel 1: Email Resmi */}
-            <BentoTile className="p-6 bg-[#0f0f16] border-white/10 hover:border-amber-500/30 transition-all flex flex-col justify-between space-y-4">
+            <BentoTile className="p-4 sm:p-6 bg-[#0f0f16] border-white/10 hover:border-amber-500/30 transition-all flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                   <Mail className="w-5 h-5" />
@@ -322,7 +322,7 @@ export const HelpPage: React.FC = () => {
 
             {/* Channel 2: WhatsApp Support (Hanya jika diaktifkan admin) */}
             {isWhatsAppEnabled && (
-              <BentoTile className="p-6 bg-gradient-to-b from-[#0f0f16] to-[#0e1612] border-emerald-500/30 hover:border-emerald-500/50 transition-all flex flex-col justify-between space-y-4 relative overflow-hidden shadow-lg shadow-emerald-500/5">
+              <BentoTile className="p-4 sm:p-6 bg-gradient-to-b from-[#0f0f16] to-[#0e1612] border-emerald-500/30 hover:border-emerald-500/50 transition-all flex flex-col justify-between space-y-4 relative overflow-hidden shadow-lg shadow-emerald-500/5">
                 <div className="absolute top-3 right-3">
                   <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
                     Respon Cepat
@@ -357,7 +357,7 @@ export const HelpPage: React.FC = () => {
             )}
 
             {/* Channel 3: Jam Kerja & Komitmen Layanan */}
-            <BentoTile className="p-6 bg-[#0f0f16] border-white/10 hover:border-amber-500/30 transition-all flex flex-col justify-between space-y-4">
+            <BentoTile className="p-4 sm:p-6 bg-[#0f0f16] border-white/10 hover:border-amber-500/30 transition-all flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
                   <Clock className="w-5 h-5" />

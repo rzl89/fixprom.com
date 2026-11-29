@@ -135,7 +135,7 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#06060a] flex items-center justify-center px-4 py-16">
       {/* Ambient glow */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-amber-500/4 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[280px] sm:w-[500px] h-[220px] sm:h-[300px] bg-amber-500/4 rounded-full blur-[120px] pointer-events-none" />
 
       <div className="relative w-full max-w-sm space-y-8">
         {/* Logo */}

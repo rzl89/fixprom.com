@@ -23,9 +23,10 @@ import { useAdminStore } from '@/stores/admin-store';
 
 interface SidebarProps {
   collapsed?: boolean;
+  onNavigate?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate }) => {
   const navigate = useNavigate();
   const { subscription, getRemainingTrialHours } = useSubscriptionStore();
   const { user, profile, signOut } = useAuthStore();
@@ -103,12 +104,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
     <aside
       className={clsx(
         'h-screen sticky top-0 flex flex-col bg-[#0b0b0e] border-r border-white/5 transition-all duration-200 z-30',
-        collapsed ? 'w-20' : 'w-64'
+        collapsed ? 'w-20' : 'w-full lg:w-60 xl:w-64'
       )}
     >
       {/* Brand Header */}
-      <div className="p-5 border-b border-white/5 flex items-center justify-between">
-        <NavLink to="/" className="flex items-center gap-3 min-w-0 group hover:opacity-90 transition-opacity">
+      <div className="p-4 sm:p-5 border-b border-white/5 flex items-center justify-between">
+        <NavLink to="/" onClick={onNavigate} className="flex items-center gap-3 min-w-0 group hover:opacity-90 transition-opacity">
           <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 border border-amber-500/30 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
             <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
           </div>
@@ -132,9 +133,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
           <NavLink
             key={item.to}
             to={item.to}
+            onClick={onNavigate}
             className={({ isActive }) =>
               clsx(
-                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-150 group',
+                'flex items-center gap-3 px-3 py-3 lg:py-2.5 rounded-xl text-xs font-medium transition-all duration-150 group',
                 isActive
                   ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30 font-semibold shadow-[0_0_15px_-3px_rgba(245,158,11,0.15)]'
                   : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/5'

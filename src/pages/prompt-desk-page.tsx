@@ -1104,7 +1104,7 @@ export const PromptDeskPage: React.FC = () => {
       {/* Tab Content 1: Code Block 1 — Image Grid JSON */}
       {studioTab === 'master_image' && (
         <div className="space-y-6">
-          <BentoTile className="p-6 border-amber-500/30 bg-[#121218] space-y-5">
+          <BentoTile className="p-4 sm:p-6 border-amber-500/30 bg-[#121218] space-y-4 sm:space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
               <div>
                 <div className="flex items-center gap-2">
@@ -1214,7 +1214,7 @@ export const PromptDeskPage: React.FC = () => {
       {/* Tab Content 2: Code Block 2 — 10s Video JSON */}
       {studioTab === 'master_video' && (
         <div className="space-y-6">
-          <BentoTile className="p-6 border-amber-500/30 bg-[#121218] space-y-5">
+          <BentoTile className="p-4 sm:p-6 border-amber-500/30 bg-[#121218] space-y-4 sm:space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
               <div>
                 <div className="flex items-center gap-2">
@@ -1386,8 +1386,8 @@ export const PromptDeskPage: React.FC = () => {
       {studioTab === 'scenes' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Scene Thumbnails / Deck Selector */}
-        <div className="lg:col-span-4 space-y-3">
-          <div className="flex items-center justify-between pb-1">
+        <div className="lg:col-span-4 space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
             <h3 className="text-sm font-semibold text-zinc-200">Alur Storyboard</h3>
             <Button
               variant="secondary"
@@ -1459,16 +1459,16 @@ export const PromptDeskPage: React.FC = () => {
         </div>
 
         {/* Right Column: Detailed Structured Scene Editor */}
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-8 min-w-0">
           {currentScene ? (
-            <BentoTile className="p-6 space-y-6 bg-[#111115] border-white/10">
+            <BentoTile className="p-4 sm:p-6 space-y-5 sm:space-y-6 bg-[#111115] border-white/10">
               {/* Scene Top Action Bar */}
-              <div className="flex items-center justify-between pb-4 border-b border-white/5">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-bold">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono text-xs sm:text-sm px-2 sm:px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-bold shrink-0">
                     Scene #{currentScene.sceneNumber}
                   </span>
-                  <h3 className="text-base font-bold text-white">{currentScene.beatTitle}</h3>
+                  <h3 className="text-sm sm:text-base font-bold text-white truncate">{currentScene.beatTitle}</h3>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -1723,7 +1723,7 @@ export const PromptDeskPage: React.FC = () => {
         <div className="space-y-6">
           {/* Plan Summary Card */}
           {planSummary && planSummary.length > 0 && (
-            <BentoTile className="p-6 border-amber-500/20 bg-[#121218] space-y-3">
+            <BentoTile className="p-4 sm:p-6 border-amber-500/20 bg-[#121218] space-y-3">
               <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                 <Sparkles className="w-5 h-5 text-amber-400" />
                 <h3 className="text-base font-bold text-white">
@@ -1756,7 +1756,7 @@ export const PromptDeskPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Self-Validation Report Card */}
-            <BentoTile className="p-6 border-emerald-500/30 bg-[#121218] space-y-4">
+            <BentoTile className="p-4 sm:p-6 border-emerald-500/30 bg-[#121218] space-y-4">
               <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400" />
                 <h3 className="text-base font-bold text-white">Self-Validation Report</h3>
@@ -1856,7 +1856,7 @@ export const PromptDeskPage: React.FC = () => {
             </BentoTile>
 
             {/* How to use in Google Flow / AI Video Guide Card */}
-            <BentoTile className="p-6 border-amber-500/30 bg-[#121218] space-y-4">
+            <BentoTile className="p-4 sm:p-6 border-amber-500/30 bg-[#121218] space-y-4">
               <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                 <Sparkles className="w-5 h-5 text-amber-400" />
                 <h3 className="text-base font-bold text-white">

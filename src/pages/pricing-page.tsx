@@ -543,14 +543,14 @@ export const PricingPage: React.FC = () => {
             <div className="mb-6">
               {billingCycle === 'monthly' ? (
                 <div>
-                  <span className="text-4xl font-extrabold text-white">
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">
                     Rp {proPriceMonthly.toLocaleString('id-ID')}
                   </span>
                   <span className="text-gray-400 text-xs ml-1">{t('/ bulan', '/ month')}</span>
                 </div>
               ) : (
                 <div>
-                  <span className="text-4xl font-extrabold text-white">
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">
                     Rp {proPriceYearly.toLocaleString('id-ID')}
                   </span>
                   <span className="text-gray-400 text-xs ml-1">{t('/ tahun', '/ year')}</span>
@@ -782,7 +782,7 @@ export const PricingPage: React.FC = () => {
 
             {/* Mode Selector Tabs (Duitku vs Manual) */}
             {isDuitkuEnabled && (
-              <div className="grid grid-cols-2 gap-2 p-1 bg-black/40 rounded-xl border border-white/5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 bg-black/40 rounded-xl border border-white/5">
                 <button
                   type="button"
                   onClick={() => setCheckoutMode('duitku')}
@@ -958,7 +958,7 @@ export const PricingPage: React.FC = () => {
                   <label className="text-xs font-semibold text-gray-300">
                     {t('Pilih Rekening / Metode Pembayaran:', 'Select Payment Method / Account:')}
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {activeAccounts.map((account) => (
                       <button
                         key={account.id}

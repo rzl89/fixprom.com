@@ -49,7 +49,7 @@ export const ByokPage: React.FC = () => {
   if (!isPro) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center animate-fade-in p-4">
-        <div className="max-w-md w-full text-center space-y-6 p-8 rounded-3xl bg-[#0e0e13] border border-amber-500/20 shadow-2xl">
+        <div className="max-w-md w-full text-center space-y-6 p-5 sm:p-8 rounded-3xl bg-[#0e0e13] border border-amber-500/20 shadow-2xl">
           {/* Lock icon */}
           <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/5">
             <Lock className="w-8 h-8 text-amber-400" />
@@ -167,7 +167,7 @@ export const ByokPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Top Banner */}
-      <div className="p-6 rounded-2xl bg-gradient-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-xl space-y-2">
+      <div className="p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-xl space-y-2">
         <div className="flex items-center gap-2">
           <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
             <KeyRound className="w-5 h-5" />

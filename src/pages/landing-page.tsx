@@ -100,19 +100,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   };
 
   return (
-    <div className="min-h-screen bg-[#06060a] text-zinc-100 selection:bg-amber-500/30 selection:text-amber-200">
+    <div className="min-h-screen bg-[#06060a] text-zinc-100 selection:bg-amber-500/30 selection:text-amber-200 overflow-x-clip">
       {/* Navbar */}
-      <header className="sticky top-0 z-50 bg-[#06060a]/90 backdrop-blur-md border-b border-white/5 px-6 py-4">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <NavLink to="/" className="flex items-center gap-3 group">
-            <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 border border-amber-500/30 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
+      <header className="sticky top-0 z-50 bg-[#06060a]/90 backdrop-blur-md border-b border-white/5 px-3.5 sm:px-6 py-3 sm:py-4">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
+          <NavLink to="/" className="flex items-center gap-2.5 sm:gap-3 group min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shrink-0 border border-amber-500/30 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
-            <div>
-              <span className="text-base font-bold tracking-tight text-white flex items-center gap-1.5">
+            <div className="min-w-0">
+              <span className="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-1.5">
                 <span>Fixprom</span>
               </span>
-              <p className="text-[10px] text-zinc-500 leading-none">
+              <p className="hidden sm:block text-[10px] text-zinc-500 leading-none truncate">
                 {t('Studio Ide & Prompt Video AI', 'AI Video Idea & Prompt Studio')}
               </p>
             </div>
@@ -155,13 +155,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </NavLink>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {/* Language Switcher (ID / EN) */}
             <div className="flex items-center p-0.5 rounded-xl bg-zinc-900 border border-white/10 text-xs">
               <button
                 type="button"
                 onClick={() => setLanguage('id')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                   language === 'id'
                     ? 'bg-amber-500 text-black shadow-md'
                     : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/5'
@@ -173,7 +173,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                   language === 'en'
                     ? 'bg-amber-500 text-black shadow-md'
                     : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/5'
@@ -187,7 +187,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             {user ? (
               /* Logged in: show user badge + go to studio */
               <>
-                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-zinc-400">
+                <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-zinc-400">
                   <UserCircle2 className="w-3.5 h-3.5 text-amber-400" />
                   <span className="max-w-[120px] truncate">{user.email}</span>
                 </div>
@@ -195,6 +195,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   variant="primary"
                   size="sm"
                   onClick={() => navigate('/studio')}
+                  className="text-[11px] sm:text-xs px-2.5 sm:px-3"
                   icon={<ArrowRight className="w-3.5 h-3.5 text-black" />}
                 >
                   {t('Buka Studio', 'Open Studio')}
@@ -214,6 +215,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   variant="primary"
                   size="sm"
                   onClick={() => navigate('/signup')}
+                  className="text-[11px] sm:text-xs px-2.5 sm:px-3"
                   icon={<ArrowRight className="w-3.5 h-3.5 text-black" />}
                 >
                   {t('Daftar Gratis', 'Get Started')}
@@ -225,7 +227,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white"
+              className="md:hidden p-2 rounded-lg bg-zinc-900 border border-white/10 text-zinc-300 hover:text-white"
               aria-label="Toggle Navigation Menu"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -284,8 +286,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       </header>
 
       {/* Hero Section */}
-      <section className="relative px-6 pt-16 pb-20 md:pt-24 md:pb-28 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-amber-500/5 rounded-full blur-[120px] pointer-events-none" />
+      <section className="relative px-4 sm:px-6 pt-12 pb-16 sm:pt-16 sm:pb-20 md:pt-24 md:pb-28 overflow-hidden">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] sm:w-[600px] h-[250px] sm:h-[350px] bg-amber-500/5 rounded-full blur-[120px] pointer-events-none" />
 
         <div className="max-w-4xl mx-auto text-center space-y-6 relative">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
@@ -361,10 +363,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       </section>
 
       {/* Interactive Demo Section */}
-      <section id="demo" className="px-6 py-16 bg-[#0b0b0e] border-y border-white/5">
-        <div className="max-w-4xl mx-auto space-y-8">
+      <section id="demo" className="px-4 sm:px-6 py-12 sm:py-16 bg-[#0b0b0e] border-y border-white/5">
+        <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
           <div className="text-center space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h2 className="text-xl sm:text-3xl font-bold text-white tracking-tight">
               {t('Perbandingan Kualitas Prompt Video', 'Prompt Quality Comparison')}
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto">
@@ -377,21 +379,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
           {/* Tab selector */}
           <div className="flex justify-center">
-            <div className="inline-flex p-1 rounded-xl bg-black/60 border border-white/10 text-xs">
+            <div className="flex flex-col sm:inline-flex sm:flex-row w-full sm:w-auto p-1 rounded-xl bg-black/60 border border-white/10 text-xs gap-1 sm:gap-0">
               <button
                 onClick={() => setActiveTab('fixprom')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold transition-all ${
+                className={`flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-lg font-semibold transition-all ${
                   activeTab === 'fixprom'
                     ? 'bg-amber-500 text-black shadow-md'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 {t('Prompt Fixprom (Director-Grade)', 'Fixprom Prompt (Director-Grade)')}
               </button>
               <button
                 onClick={() => setActiveTab('generic')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold transition-all ${
+                className={`flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-lg font-semibold transition-all ${
                   activeTab === 'generic'
                     ? 'bg-red-500/20 text-red-300 border border-red-500/30'
                     : 'text-zinc-500 hover:text-zinc-300'
@@ -403,9 +405,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
 
           {/* Prompt card */}
-          <div className="rounded-2xl bg-[#111115] border border-white/10 p-6 space-y-5 shadow-2xl relative">
-            <div className="flex items-center justify-between pb-3 border-b border-white/5">
-              <div className="flex items-center gap-2">
+          <div className="rounded-2xl bg-[#111115] border border-white/10 p-4 sm:p-6 space-y-5 shadow-2xl relative">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/5">
+              <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`text-xs font-mono font-bold px-2 py-0.5 rounded ${
                     activeTab === 'fixprom'
@@ -471,7 +473,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       </section>
 
       {/* Feature Bento Grid */}
-      <section id="fitur" className="px-6 py-20 max-w-6xl mx-auto space-y-12">
+      <section id="fitur" className="px-4 sm:px-6 py-14 sm:py-20 max-w-6xl mx-auto space-y-10 sm:space-y-12">
         <div className="text-center space-y-2">
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             {t('Arsitektur Studio Konten yang Bekerja', 'Production Studio Architecture')}
@@ -568,7 +570,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       </section>
 
       {/* 31 Categories Showcase */}
-      <section id="kategori" className="px-6 py-16 bg-[#0b0b0e] border-y border-white/5">
+      <section id="kategori" className="px-4 sm:px-6 py-14 sm:py-16 bg-[#0b0b0e] border-y border-white/5">
         <div className="max-w-6xl mx-auto space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
@@ -642,7 +644,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       </section>
 
       {/* Pricing Section */}
-      <section id="harga" className="px-6 py-20 max-w-6xl mx-auto space-y-12">
+      <section id="harga" className="px-4 sm:px-6 py-14 sm:py-20 max-w-6xl mx-auto space-y-10 sm:space-y-12">
         <div className="text-center space-y-2">
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             {t('Pilihan Paket & Langganan', 'Flexible Plans & Pricing')}
@@ -812,7 +814,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       </section>
 
       {/* CTA Bottom Banner */}
-      <section className="px-6 py-16 max-w-4xl mx-auto text-center space-y-6">
+      <section className="px-4 sm:px-6 py-14 sm:py-16 max-w-4xl mx-auto text-center space-y-6">
         <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
           {t('Siap Menghasilkan Video AI Berkualitas Tinggi?', 'Ready to Produce High-Retention AI Videos?')}
         </h2>
@@ -835,7 +837,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       </section>
 
       {/* Footer (Clean, Zero GitHub Link) */}
-      <footer className="border-t border-white/5 px-6 py-12 bg-[#06060a] text-xs text-zinc-500">
+      <footer className="border-t border-white/5 px-4 sm:px-6 py-10 sm:py-12 bg-[#06060a] text-xs text-zinc-500">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg overflow-hidden border border-amber-500/30">

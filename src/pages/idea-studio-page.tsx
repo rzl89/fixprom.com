@@ -1521,7 +1521,7 @@ ${idea.localizationNotes}`;
             {ideas.map((idea, idx) => (
               <BentoTile
                 key={idea.id}
-                className="p-6 border-white/10 hover:border-amber-500/30 space-y-4 bg-[#111115]"
+                className="p-4 sm:p-6 border-white/10 hover:border-amber-500/30 space-y-4 bg-[#111115]"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="space-y-1">

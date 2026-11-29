@@ -33,23 +33,24 @@ export const AppLayout: React.FC = () => {
         <Sidebar />
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile / Tablet Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
             className="fixed inset-0 bg-black/80 backdrop-blur-sm"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 w-72 bg-[#0b0b0e] h-full shadow-2xl">
-            <div className="absolute top-4 right-4">
+          <div className="relative z-10 w-[280px] max-w-[85vw] bg-[#0b0b0e] h-full shadow-2xl">
+            <div className="absolute top-3.5 right-3.5 z-20">
               <button
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-white"
+                aria-label="Close navigation menu"
+                className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <Sidebar />
+            <Sidebar onNavigate={() => setMobileMenuOpen(false)} />
           </div>
         </div>
       )}
@@ -57,38 +58,39 @@ export const AppLayout: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="h-16 border-b border-white/5 bg-[#0b0b0e]/80 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-20">
-          <div className="flex items-center gap-3">
+        <header className="h-14 sm:h-16 border-b border-white/5 bg-[#0b0b0e]/80 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-lg bg-zinc-800 text-zinc-300 hover:text-white"
+              aria-label="Open navigation menu"
+              className="lg:hidden p-2 rounded-lg bg-zinc-800 text-zinc-300 hover:text-white shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-zinc-400 hidden sm:inline">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs text-zinc-400 hidden sm:inline shrink-0">
                 {t('Proyek Aktif:', 'Active Project:')}
               </span>
-              <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-amber-300">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span className="max-w-[200px] truncate">
+              <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-amber-300 min-w-0">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="max-w-[96px] sm:max-w-[200px] truncate">
                   {displayProjectName}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {/* Credit Balance Badge */}
             <NavLink
               to="/pricing"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-xs font-semibold text-amber-300 transition-colors shadow-sm"
+              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-xs font-semibold text-amber-300 transition-colors shadow-sm"
               title={t('Sisa Kredit AI Anda — Klik untuk Isi Ulang', 'Your AI Credits Balance — Click to Top Up')}
             >
-              <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+              <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
               <span>
-                {subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)}{' '}
-                {t('Kredit', 'Credits')}
+                {subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)}
+                <span className="hidden sm:inline"> {t('Kredit', 'Credits')}</span>
               </span>
             </NavLink>
 
@@ -97,7 +99,7 @@ export const AppLayout: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setLanguage('id')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   language === 'id'
                     ? 'bg-amber-500 text-black shadow-md'
                     : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/5'
@@ -109,7 +111,7 @@ export const AppLayout: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   language === 'en'
                     ? 'bg-amber-500 text-black shadow-md'
                     : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/5'
@@ -126,7 +128,7 @@ export const AppLayout: React.FC = () => {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-6 md:p-8 max-w-7xl mx-auto w-full">
+        <main className="flex-1 p-3.5 sm:p-6 md:p-8 max-w-7xl mx-auto w-full min-w-0">
           <Outlet />
         </main>
       </div>
