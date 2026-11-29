@@ -3,6 +3,10 @@ import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { useSubscriptionStore } from './subscription-store';
 import { validateEmailAddress } from '@/lib/disposable-email-validator';
+import {
+  checkTrialDeviceEligibility,
+  markDeviceTrialClaimed,
+} from '@/lib/device-fingerprint';
 
 export interface UserProfile {
   id: string;
@@ -26,6 +30,7 @@ interface AuthState {
   initialize: () => Promise<void>;
   signUp: (email: string, password: string, metadata?: Record<string, any>) => Promise<{ error: AuthError | null; session?: Session | null }>;
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
+  signInWithGoogle: () => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<void>;
   resendConfirmation: (email: string) => Promise<{ error: AuthError | null }>;
   setSession: (session: Session | null) => void;
@@ -71,6 +76,84 @@ function cleanupProfileRealtime() {
 
 let profileSyncListenersAttached = false;
 
+/**
+ * Upsert Google profile on first OAuth sign-in.
+ * Uses ignoreDuplicates=true so existing users are NOT overwritten.
+ */
+async function upsertGoogleProfile(user: User, isTrialEligible: boolean): Promise<void> {
+  try {
+    const meta = user.user_metadata || {};
+    const displayName =
+      (meta.full_name as string | undefined) ||
+      (meta.name as string | undefined) ||
+      (user.email?.split('@')[0] ?? '');
+    const avatarUrl = (meta.avatar_url as string | undefined) || null;
+
+    const { error } = await supabase.from('profiles').upsert(
+      {
+        id: user.id,
+        display_name: displayName,
+        avatar_url: avatarUrl,
+        plan_tier: 'free',
+        subscription_status: isTrialEligible ? 'trial' : 'expired',
+        credits_balance: isTrialEligible ? 20 : 0,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id', ignoreDuplicates: true }
+    );
+    if (error) {
+      console.warn('[Auth] upsertGoogleProfile error:', error.message);
+    }
+  } catch (err) {
+    console.warn('[Auth] upsertGoogleProfile exception:', err);
+  }
+}
+
+/**
+ * Device fingerprint check + profile upsert for Google OAuth sign-in.
+ * Called only on SIGNED_IN event for google provider users.
+ */
+async function handleGoogleSignInSecurity(user: User): Promise<void> {
+  try {
+    // Check if this is a new account (no profile yet)
+    const { data: existingProfile } = await supabase
+      .from('profiles')
+      .select('id, display_name, avatar_url')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    let isEligible = true;
+
+    // Profile doesn't exist yet = first Google login = new account
+    if (!existingProfile) {
+      const eligibility = await checkTrialDeviceEligibility(user.email);
+      isEligible = eligibility.eligible;
+      if (eligibility.eligible) {
+        await markDeviceTrialClaimed(user.email);
+      }
+      await upsertGoogleProfile(user, isEligible);
+    } else {
+      // Sync Google display_name / avatar_url if not yet populated
+      const meta = user.user_metadata || {};
+      const googleName = (meta.full_name as string | undefined) || (meta.name as string | undefined);
+      const googleAvatar = (meta.avatar_url as string | undefined) || null;
+      const updates: Record<string, string | null> = {};
+      if (!existingProfile.display_name && googleName) {
+        updates.display_name = googleName;
+      }
+      if (!existingProfile.avatar_url && googleAvatar) {
+        updates.avatar_url = googleAvatar;
+      }
+      if (Object.keys(updates).length > 0) {
+        updates.updated_at = new Date().toISOString();
+        await supabase.from('profiles').update(updates).eq('id', user.id);
+      }
+    }
+  } catch (err) {
+    console.warn('[Auth] handleGoogleSignInSecurity exception:', err);
+  }
+}
+
 function syncActiveUserProfile() {
   const state = useAuthStore.getState();
   const userId = state.user?.id;
@@ -106,10 +189,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   initialized: false,
 
   initialize: async () => {
-    // Automatically capture auth tokens from Supabase email confirmation hash links
+    // ── 1. Email confirmation deep-link: access_token + refresh_token in URL hash ──
+    // This handles Supabase "magic link" / email confirmation callbacks.
+    // Guard: only do this if URL does NOT contain ?code= (which is the PKCE OAuth callback).
     try {
       const fullUrl = window.location.href;
-      if (fullUrl.includes('access_token=') && fullUrl.includes('refresh_token=')) {
+      const hasPkceCode = fullUrl.includes('?code=') || fullUrl.includes('&code=');
+      if (!hasPkceCode && fullUrl.includes('access_token=') && fullUrl.includes('refresh_token=')) {
         const tokenMatch = fullUrl.match(/access_token=([^&]+)/);
         const refreshMatch = fullUrl.match(/refresh_token=([^&]+)/);
         if (tokenMatch && refreshMatch) {
@@ -138,7 +224,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       console.warn('Token recovery error', e);
     }
 
-    // Get initial session from Supabase (persisted in localStorage)
+    // ── 2. PKCE OAuth callback: Supabase exchanged ?code= for session automatically ──
+    // detectSessionInUrl: true in createClient handles the exchange.
+    // We just need to call getSession() to retrieve it.
     const { data } = await supabase.auth.getSession();
     const sessionEmail = data.session?.user?.email;
     if (sessionEmail && validateEmailAddress(sessionEmail).isDisposable) {
@@ -154,14 +242,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
 
     if (data.session?.user) {
-      setupProfileRealtime(data.session.user.id);
+      const user = data.session.user;
+      const isGoogleProvider = user.app_metadata?.provider === 'google';
+
+      setupProfileRealtime(user.id);
       ensureProfileSyncListeners();
-      void useSubscriptionStore.getState().syncSubscriptionWithProfile(data.session.user.id);
+      void useSubscriptionStore.getState().syncSubscriptionWithProfile(user.id);
+
+      // If session was freshly established from Google OAuth callback, handle profile upsert
+      if (isGoogleProvider) {
+        void handleGoogleSignInSecurity(user);
+      }
+
       void get().fetchProfile();
+
+      // Clean up PKCE code from URL bar and navigate HashRouter to /studio
+      if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
+        const cleanUrl = window.location.origin + window.location.pathname;
+        window.history.replaceState(null, '', cleanUrl);
+        window.location.hash = '#/studio';
+      }
     }
 
-    // Listen for future auth state changes
-    supabase.auth.onAuthStateChange((_event, session) => {
+    // ── 3. Listen for future auth state changes (login, logout, token refresh) ──
+    supabase.auth.onAuthStateChange((event, session) => {
       const email = session?.user?.email;
       if (email && validateEmailAddress(email).isDisposable) {
         cleanupProfileRealtime();
@@ -175,10 +279,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         session,
         user: session?.user ?? null,
       });
+
       if (session?.user) {
         setupProfileRealtime(session.user.id);
         ensureProfileSyncListeners();
         void useSubscriptionStore.getState().syncSubscriptionWithProfile(session.user.id);
+
+        // Handle Google OAuth SIGNED_IN event: upsert profile + device fingerprint
+        if (event === 'SIGNED_IN' && session.user.app_metadata?.provider === 'google') {
+          void handleGoogleSignInSecurity(session.user);
+        }
+
         void get().fetchProfile();
       } else {
         cleanupProfileRealtime();
@@ -236,6 +347,37 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     set({ loading: false });
     return { error };
+  },
+
+  signInWithGoogle: async () => {
+    set({ loading: true });
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          // Redirect to root (not hash route) so PKCE ?code= doesn't collide with HashRouter #/
+          redirectTo: `${window.location.origin}/`,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent',
+          },
+        },
+      });
+      if (error) {
+        set({ loading: false });
+        return { error };
+      }
+      // Browser will redirect to Google; keep loading=true until navigation happens
+      return { error: null };
+    } catch (err: any) {
+      set({ loading: false });
+      return {
+        error: {
+          name: 'AuthError',
+          message: err?.message || 'Gagal memulai login dengan Google.',
+        } as AuthError,
+      };
+    }
   },
 
   signOut: async () => {

@@ -32,6 +32,10 @@ export const supabase = createClient(
     auth: {
       persistSession: true,
       autoRefreshToken: true,
+      // PKCE flow: required for Google OAuth with HashRouter
+      // detectSessionInUrl handles the ?code= param returned by Supabase after OAuth
+      flowType: 'pkce',
+      detectSessionInUrl: true,
     },
   }
 );

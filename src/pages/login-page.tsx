@@ -13,12 +13,13 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { Button } from '@/components/ui/button';
+import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { validateEmailAddress, validateEmailOnline } from '@/lib/disposable-email-validator';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signIn, resendConfirmation, loading, user, initialized } = useAuthStore();
+  const { signIn, signInWithGoogle, resendConfirmation, loading, user, initialized } = useAuthStore();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,10 +27,12 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(() => {
     try {
       const fullHash = typeof window !== 'undefined' ? window.location.hash : '';
-      if (fullHash.includes('error=')) {
-        const match = fullHash.match(/error_description=([^&]+)/);
+      const fullSearch = typeof window !== 'undefined' ? window.location.search : '';
+      const raw = `${fullSearch}&${fullHash}`;
+      if (raw.includes('error=')) {
+        const match = raw.match(/error_description=([^&]+)/);
         if (match && match[1]) {
-          return `Tautan tidak valid atau telah kedaluwarsa: ${decodeURIComponent(match[1].replace(/\+/g, ' '))}`;
+          return `Tautan tidak valid atau login dibatalkan: ${decodeURIComponent(match[1].replace(/\+/g, ' '))}`;
         }
       }
     } catch {
@@ -42,6 +45,7 @@ export const LoginPage: React.FC = () => {
   );
   const [isEmailUnconfirmed, setIsEmailUnconfirmed] = useState(false);
   const [resending, setResending] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
 
   const destination = (location.state as any)?.from?.pathname || '/studio';
@@ -132,6 +136,17 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const handleGoogleLogin = async () => {
+    setError(null);
+    setSuccessMessage(null);
+    setGoogleLoading(true);
+    const { error: googleErr } = await signInWithGoogle();
+    if (googleErr) {
+      setGoogleLoading(false);
+      setError(googleErr.message || 'Gagal masuk dengan Google. Silakan coba lagi.');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#06060a] flex items-center justify-center px-4 py-16">
       {/* Ambient glow */}
@@ -189,6 +204,21 @@ export const LoginPage: React.FC = () => {
               )}
             </div>
           )}
+
+          <GoogleAuthButton
+            label="Lanjutkan dengan Google"
+            loading={googleLoading}
+            disabled={loading}
+            onClick={handleGoogleLogin}
+          />
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-white/10" />
+            <span className="shrink-0 mx-3 text-[11px] uppercase tracking-wider text-zinc-500 font-medium">
+              atau
+            </span>
+            <div className="flex-grow border-t border-white/10" />
+          </div>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {/* Email */}

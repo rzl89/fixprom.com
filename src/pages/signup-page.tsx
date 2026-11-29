@@ -4,12 +4,13 @@ import { Sparkles, User, Mail, Lock, UserPlus, AlertCircle, Eye, EyeOff, CheckCi
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { Button } from '@/components/ui/button';
+import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { validateEmailAddress, validateEmailOnline } from '@/lib/disposable-email-validator';
 import { checkTrialDeviceEligibility, markDeviceTrialClaimed } from '@/lib/device-fingerprint';
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
-  const { signUp, loading, user, initialized } = useAuthStore();
+  const { signUp, signInWithGoogle, loading, user, initialized } = useAuthStore();
   const { language, t } = useLanguageStore();
 
   const [fullName, setFullName] = useState('');
@@ -28,6 +29,7 @@ export const SignupPage: React.FC = () => {
   const [submitted, setSubmitted] = useState(false);
   const [isTrialExhaustedAccount, setIsTrialExhaustedAccount] = useState(false);
   const [deviceWarning, setDeviceWarning] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   // Redirect if already logged in
   useEffect(() => {
@@ -127,6 +129,20 @@ export const SignupPage: React.FC = () => {
     } else {
       await markDeviceTrialClaimed(email.trim().toLowerCase());
       setSubmitted(true);
+    }
+  };
+
+  const handleGoogleSignup = async () => {
+    setError(null);
+    setDeviceWarning(null);
+    setGoogleLoading(true);
+    const { error: googleErr } = await signInWithGoogle();
+    if (googleErr) {
+      setGoogleLoading(false);
+      setError(
+        googleErr.message ||
+          t('Gagal mendaftar dengan Google. Silakan coba lagi.', 'Failed to sign up with Google. Please try again.')
+      );
     }
   };
 
@@ -234,6 +250,21 @@ export const SignupPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          <GoogleAuthButton
+            label={t('Lanjutkan dengan Google', 'Continue with Google')}
+            loading={googleLoading}
+            disabled={loading}
+            onClick={handleGoogleSignup}
+          />
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-white/10" />
+            <span className="shrink-0 mx-3 text-[11px] uppercase tracking-wider text-zinc-500 font-medium">
+              {t('atau', 'or')}
+            </span>
+            <div className="flex-grow border-t border-white/10" />
+          </div>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {/* Nama Lengkap / Tampilan */}

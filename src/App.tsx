@@ -33,7 +33,9 @@ import { DeveloperToolsPage } from '@/pages/developer-tools-page';
 const ADMIN_SECRET_PATH = 'mstr-ype9-91ek';
 
 export function App() {
-  const { initialize } = useAuthStore();
+  const { initialize, initialized } = useAuthStore();
+  const isOAuthCallback =
+    typeof window !== 'undefined' && window.location.search.includes('code=');
 
   // Initialize Supabase auth session & Admin realtime sync on app mount
   useEffect(() => {
@@ -43,6 +45,15 @@ export function App() {
       cleanupRealtime?.();
     };
   }, [initialize]);
+
+  if (isOAuthCallback && !initialized) {
+    return (
+      <div className="min-h-screen bg-[#06060a] flex flex-col items-center justify-center gap-3 text-zinc-300">
+        <div className="w-8 h-8 border-2 border-amber-500/30 border-t-amber-400 rounded-full animate-spin" />
+        <p className="text-xs font-medium text-zinc-400">Menyelesaikan autentikasi Google...</p>
+      </div>
+    );
+  }
 
   return (
     <ToastProvider>
