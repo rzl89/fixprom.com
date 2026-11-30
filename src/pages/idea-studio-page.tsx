@@ -165,7 +165,7 @@ export const IdeaStudioPage: React.FC = () => {
     deductCredits,
   } = useSubscriptionStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
-  const hiddenCategoryIds = useAdminStore((s) => s.settings.hiddenCategoryIds || []);
+  const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
   const proPriceLabel = `Rp ${Math.round(proPriceMonthly / 1000)}rb/bln`;
 
   const routeState = (location.state || {}) as { categoryId?: string; topic?: string };
@@ -460,7 +460,6 @@ export const IdeaStudioPage: React.FC = () => {
   };
 
   const filteredCategories = localizedCategories.filter((cat) => {
-    if (hiddenCategoryIds.includes(cat.id)) return false;
     const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
     const matchSearch =
       categorySearch === '' ||
@@ -470,16 +469,16 @@ export const IdeaStudioPage: React.FC = () => {
   });
 
   useEffect(() => {
-    if (hiddenCategoryIds.includes(selectedCategoryId)) {
+    if (categoryVisibility[selectedCategoryId]?.studio) {
       const firstVisible = localizedCategories.find(
-        (cat) => !hiddenCategoryIds.includes(cat.id) && isCategoryAccessible(cat.id)
-      ) || localizedCategories.find((cat) => !hiddenCategoryIds.includes(cat.id));
+        (cat) => !categoryVisibility[cat.id]?.studio && isCategoryAccessible(cat.id)
+      ) || localizedCategories.find((cat) => !categoryVisibility[cat.id]?.studio);
       if (firstVisible) {
         setSelectedCategoryId(firstVisible.id);
         setSelectedSubcatId(firstVisible.subcategories[0]?.id || '');
       }
     }
-  }, [hiddenCategoryIds, selectedCategoryId, localizedCategories, isCategoryAccessible]);
+  }, [categoryVisibility, selectedCategoryId, localizedCategories, isCategoryAccessible]);
 
   const handleCopyHook = async (idea: ContentIdea) => {
     try {
@@ -540,6 +539,17 @@ ${idea.localizationNotes}`;
 
   const handleGenerateIdeas = async (modeOverride?: 'ai_generate' | 'manual_input') => {
     const activeIdeaMode = modeOverride ?? ideaMode;
+    if (categoryVisibility[selectedCategoryId]?.studio) {
+      showToast({
+        type: 'warning',
+        title: t('Sedang Maintenance', 'Under Maintenance'),
+        message: t(
+          `Kategori "${activeCategory.name}" sedang dalam perbaikan sementara. Silakan pilih kategori lain.`,
+          `Category "${activeCategory.name}" is currently under maintenance. Please choose another category.`
+        ),
+      });
+      return;
+    }
     // Check Free Trial category access
     if (!isCategoryAccessible(selectedCategoryId)) {
       showToast({
@@ -1022,10 +1032,22 @@ ${idea.localizationNotes}`;
           {filteredCategories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
             const isAccessible = isCategoryAccessible(cat.id);
+            const isMaintenance = Boolean(categoryVisibility[cat.id]?.studio);
             return (
               <div
                 key={cat.id}
                 onClick={() => {
+                  if (isMaintenance) {
+                    showToast({
+                      type: 'warning',
+                      title: t('Sedang Maintenance', 'Under Maintenance'),
+                      message: t(
+                        `Kategori "${cat.name}" sedang dalam perbaikan sementara dan tidak dapat dipilih saat ini.`,
+                        `Category "${cat.name}" is currently under maintenance and temporarily locked.`
+                      ),
+                    });
+                    return;
+                  }
                   if (!isAccessible) {
                     showToast({
                       type: 'warning',
@@ -1046,12 +1068,14 @@ ${idea.localizationNotes}`;
                   }
                   // ideaMode locked to manual_input — no ideaCount needed
                 }}
-              className={`p-3 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between group overflow-hidden ${
-                  !isAccessible
-                    ? 'bg-[#0f0f13] border-white/5 opacity-70 hover:opacity-100 hover:border-amber-500/30'
+              className={`p-3 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between group overflow-hidden ${
+                  isMaintenance
+                    ? 'bg-[#0d0d12] border-rose-500/25 opacity-65 cursor-not-allowed'
+                    : !isAccessible
+                    ? 'bg-[#0f0f13] border-white/5 opacity-70 hover:opacity-100 hover:border-amber-500/30 cursor-pointer'
                     : isSelected
-                    ? 'bg-amber-500/10 border-amber-500/60 shadow-[0_0_15px_-3px_rgba(245,158,11,0.25)] ring-1 ring-amber-500/40'
-                    : 'bg-[#111115] border-white/8 hover:border-white/20 hover:bg-[#16161c]'
+                    ? 'bg-amber-500/10 border-amber-500/60 shadow-[0_0_15px_-3px_rgba(245,158,11,0.25)] ring-1 ring-amber-500/40 cursor-pointer'
+                    : 'bg-[#111115] border-white/8 hover:border-white/20 hover:bg-[#16161c] cursor-pointer'
                 }`}
               >
                 <div>
@@ -1061,18 +1085,23 @@ ${idea.localizationNotes}`;
                         src={cat.thumbnailUrl}
                         alt={cat.name}
                         loading="lazy"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+                        className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-50' : 'group-hover:scale-105'}`}
                       />
                       <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[8.5px] font-mono font-medium bg-black/80 text-amber-300 border border-white/10 backdrop-blur-xs">
                         {cat.group ? cat.group.split(' ')[0] : 'General'}
                       </span>
-                      {!isAccessible && (
+                      {isMaintenance ? (
+                        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-950/90 text-rose-300 border border-rose-500/40 backdrop-blur-xs">
+                          <Lock className="w-2.5 h-2.5 text-rose-400" />
+                          {t('Sedang Maintenance', 'Maintenance')}
+                        </span>
+                      ) : !isAccessible && (
                         <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/80 text-amber-400 border border-amber-500/30 backdrop-blur-xs">
                           <Lock className="w-2.5 h-2.5 text-amber-400" />
                           PRO
                         </span>
                       )}
-                      {isSelected && isAccessible && (
+                      {isSelected && isAccessible && !isMaintenance && (
                         <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-amber-500 text-black">
                           <Check className="w-3 h-3 stroke-[3]" />
                         </span>
@@ -1095,7 +1124,9 @@ ${idea.localizationNotes}`;
                       )}
                     </div>
                     <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
-                      {cat.description}
+                      {isMaintenance
+                        ? t('Sedang dalam perbaikan sementara dan terkunci.', 'Currently under maintenance and temporarily locked.')
+                        : cat.description}
                     </p>
                   </div>
                 </div>

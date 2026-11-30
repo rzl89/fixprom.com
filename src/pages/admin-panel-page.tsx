@@ -1666,10 +1666,14 @@ export const AdminPanelPage: React.FC = () => {
         {/* ══ TAB: Prompt Engine 31 Kategori & 4 Engine Utama ════════════════ */}
         {activeTab === 'prompts' && <PromptEngineEditor />}
 
-        {/* ══ TAB: Manajemen Kategori (Hide / Publish) ═════════════════════ */}
+        {/* ══ TAB: Manajemen Kategori (Hide / Maintenance per Target) ═════ */}
         {activeTab === 'categories' && (() => {
-          const hiddenIds = settings.hiddenCategoryIds || [];
-          const visibleCount = CONTENT_CATEGORIES.length - hiddenIds.length;
+          const visibilityMap = settings.categoryVisibility || {};
+          const maintenanceCount = CONTENT_CATEGORIES.filter((c) => {
+            const r = visibilityMap[c.id];
+            return Boolean(r?.studio || r?.landing || r?.mcp);
+          }).length;
+          const visibleCount = CONTENT_CATEGORIES.length - maintenanceCount;
           const filteredAdminCategories = CONTENT_CATEGORIES.filter((cat) => {
             const q = categoryFilterQuery.trim().toLowerCase();
             if (!q) return true;
@@ -1680,6 +1684,18 @@ export const AdminPanelPage: React.FC = () => {
             );
           });
 
+          const handleSaveResult = (res: { ok: boolean; error?: string }, successTitle: string, successMsg: string) => {
+            if (!res.ok) {
+              showToast({
+                type: 'error',
+                title: 'Gagal Menyimpan ke Cloud',
+                message: res.error || 'Pastikan akun admin sudah login untuk menyimpan ke Supabase.',
+              });
+              return;
+            }
+            showToast({ type: 'success', title: successTitle, message: successMsg });
+          };
+
           return (
             <div className="space-y-5">
               <BentoTile className="p-6 bg-[#111115] border-white/10 space-y-4">
@@ -1687,15 +1703,15 @@ export const AdminPanelPage: React.FC = () => {
                   <div>
                     <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                       <Eye className="w-4 h-4 text-amber-400" />
-                      Manajemen Visibilitas Kategori (Web Dashboard, Landing & MCP)
+                      Manajemen Kategori & Mode Maintenance (Studio, Landing & MCP)
                     </h3>
                     <p className="text-xs text-zinc-400 mt-1">
-                      Kategori berstatus <span className="text-emerald-400 font-medium">Published</span> tampil di Idea Studio, Landing Page, dan MCP API. Kategori <span className="text-rose-400 font-medium">Hidden</span> disembunyikan dan diblokir dari generate.
+                      Atur status per kategori secara menyeluruh atau spesifik per target (<strong className="text-zinc-200">Idea Studio</strong>, <strong className="text-zinc-200">Landing Page</strong>, <strong className="text-zinc-200">MCP API</strong>). Kategori yang dinonaktifkan di Web akan terkunci dengan keterangan <span className="text-rose-400 font-medium">Sedang Maintenance</span>.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Badge variant="emerald">{visibleCount} Published</Badge>
-                    <Badge variant="red">{hiddenIds.length} Hidden</Badge>
+                    <Badge variant="red">{maintenanceCount} Maintenance</Badge>
                   </div>
                 </div>
 
@@ -1712,8 +1728,8 @@ export const AdminPanelPage: React.FC = () => {
                       variant="secondary"
                       size="sm"
                       onClick={async () => {
-                        await useAdminStore.getState().saveHiddenCategoryIds([]);
-                        showToast({ type: 'success', title: 'Semua Kategori Dipublish', message: 'Seluruh 31 kategori kini tampil untuk user & MCP.' });
+                        const res = await useAdminStore.getState().saveCategoryVisibility({});
+                        handleSaveResult(res, 'Semua Kategori Dipublish', 'Seluruh 31 kategori kini aktif di Idea Studio, Landing, dan MCP.');
                       }}
                     >
                       Publish Semua
@@ -1734,57 +1750,104 @@ export const AdminPanelPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
                   {filteredAdminCategories.map((cat) => {
-                    const isHidden = hiddenIds.includes(cat.id);
+                    const rule = visibilityMap[cat.id] || { studio: false, landing: false, mcp: false };
+                    const anyHidden = rule.studio || rule.landing || rule.mcp;
+                    const allHidden = rule.studio && rule.landing && rule.mcp;
+                    const statusLabel = allHidden ? 'Maintenance (Semua)' : anyHidden ? 'Maintenance (Sebagian)' : 'Published';
+
                     return (
                       <div
                         key={cat.id}
-                        className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
-                          isHidden
-                            ? 'bg-zinc-900/40 border-rose-500/20 opacity-75'
+                        className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
+                          anyHidden
+                            ? 'bg-zinc-900/50 border-rose-500/25'
                             : 'bg-[#16161c] border-white/10 hover:border-amber-500/30'
                         }`}
                       >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-white truncate">{cat.name}</span>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-semibold text-white truncate max-w-[165px]">{cat.name}</span>
+                              <span
+                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                                  allHidden
+                                    ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                                    : anyHidden
+                                      ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                                      : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                                }`}
+                              >
+                                {statusLabel}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-zinc-500 font-mono truncate">
+                              {cat.id} • {cat.group}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={!anyHidden}
+                            title={anyHidden ? 'Publish ke semua target' : 'Set Maintenance di semua target'}
+                            aria-label={`Toggle semua target untuk ${cat.name}`}
+                            onClick={async () => {
+                              const nextHidden = !anyHidden;
+                              const res = await useAdminStore.getState().setCategoryTargetVisibility(cat.id, 'all', nextHidden);
+                              handleSaveResult(
+                                res,
+                                nextHidden ? 'Mode Maintenance Aktif' : 'Kategori Dipublish',
+                                `"${cat.name}" ${nextHidden ? 'dikunci (Maintenance) di Studio, Landing & MCP' : 'aktif kembali di semua target'}.`
+                              );
+                            }}
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                              anyHidden ? 'bg-rose-600/80' : 'bg-emerald-500'
+                            }`}
+                          >
                             <span
-                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                                isHidden
-                                  ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
-                                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                anyHidden ? 'translate-x-0' : 'translate-x-5'
                               }`}
-                            >
-                              {isHidden ? 'Hidden' : 'Published'}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-zinc-500 font-mono truncate">
-                            {cat.id} • {cat.group}
-                          </div>
+                            />
+                          </button>
                         </div>
 
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={!isHidden}
-                          aria-label={`Toggle ${cat.name}`}
-                          onClick={async () => {
-                            await useAdminStore.getState().toggleCategoryVisibility(cat.id);
-                            showToast({
-                              type: isHidden ? 'success' : 'info',
-                              title: isHidden ? 'Kategori Dipublish' : 'Kategori Disembunyikan',
-                              message: `"${cat.name}" sekarang ${isHidden ? 'tampil (Published)' : 'disembunyikan (Hidden)'} di web & MCP.`,
-                            });
-                          }}
-                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                            isHidden ? 'bg-zinc-700' : 'bg-emerald-500'
-                          }`}
-                        >
-                          <span
-                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                              isHidden ? 'translate-x-0' : 'translate-x-5'
-                            }`}
-                          />
-                        </button>
+                        {/* Per-Target Toggles: Idea Studio, Landing Page, MCP API */}
+                        <div className="pt-2 border-t border-white/5 flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] text-zinc-500 mr-0.5">Target:</span>
+                          {(
+                            [
+                              { key: 'studio', label: 'Idea Studio' },
+                              { key: 'landing', label: 'Landing Page' },
+                              { key: 'mcp', label: 'MCP API' },
+                            ] as const
+                          ).map((t) => {
+                            const isTargetHidden = rule[t.key];
+                            return (
+                              <button
+                                key={t.key}
+                                type="button"
+                                onClick={async () => {
+                                  const res = await useAdminStore
+                                    .getState()
+                                    .setCategoryTargetVisibility(cat.id, t.key, !isTargetHidden);
+                                  handleSaveResult(
+                                    res,
+                                    !isTargetHidden ? `${t.label}: Maintenance` : `${t.label}: Published`,
+                                    `"${cat.name}" di ${t.label} sekarang ${!isTargetHidden ? 'dikunci (Maintenance)' : 'Published'}.`
+                                  );
+                                }}
+                                className={`text-[10px] font-medium px-2 py-0.5 rounded-md border transition-colors ${
+                                  isTargetHidden
+                                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/40 hover:bg-rose-500/25'
+                                    : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                                }`}
+                              >
+                                {isTargetHidden ? `🔒 ${t.label}` : `✓ ${t.label}`}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     );
                   })}

@@ -35,7 +35,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { fetchPricingConfig, fetchHiddenCategoryIds } = useAdminStore();
-  const { proPriceMonthly = 59000, proPriceYearly = 499000, hiddenCategoryIds = [] } = useAdminStore((s) => s.settings);
+  const { proPriceMonthly = 59000, proPriceYearly = 499000, categoryVisibility = {} } = useAdminStore((s) => s.settings);
 
   // Dynamic pricing calculations
   const monthlyEquivalent = Math.round(proPriceYearly / 12);
@@ -596,13 +596,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 text-xs">
-            {getLocalizedCategories(language)
-              .filter((cat) => !hiddenCategoryIds.includes(cat.id))
-              .map((cat) => (
+            {getLocalizedCategories(language).map((cat) => {
+              const isMaintenance = Boolean(categoryVisibility[cat.id]?.landing);
+              return (
               <div
                 key={cat.id}
-                className="p-3 rounded-xl bg-[#111115] border border-white/5 hover:border-amber-500/40 hover:bg-[#14141c] transition-all duration-200 cursor-pointer group flex flex-col justify-between overflow-hidden shadow-lg shadow-black/20"
-                onClick={() => navigate('/studio', { state: { categoryId: cat.id } })}
+                className={`p-3 rounded-xl border transition-all duration-200 flex flex-col justify-between overflow-hidden shadow-lg shadow-black/20 ${
+                  isMaintenance
+                    ? 'bg-[#0d0d12] border-rose-500/25 opacity-65 cursor-not-allowed'
+                    : 'bg-[#111115] border-white/5 hover:border-amber-500/40 hover:bg-[#14141c] cursor-pointer group'
+                }`}
+                onClick={() => {
+                  if (isMaintenance) return;
+                  navigate('/studio', { state: { categoryId: cat.id } });
+                }}
               >
                 <div>
                   {cat.thumbnailUrl && (
@@ -611,16 +618,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                         src={cat.thumbnailUrl}
                         alt={cat.name}
                         loading="lazy"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+                        className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-50' : 'group-hover:scale-105'}`}
                       />
                       <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[9px] font-mono font-medium bg-black/80 text-amber-300 border border-white/10 backdrop-blur-xs">
                         {cat.group ? cat.group.split(' ')[0] : 'General'}
                       </span>
+                      {isMaintenance && (
+                        <span className="absolute top-2 right-2 px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-rose-950/90 text-rose-300 border border-rose-500/40 backdrop-blur-xs">
+                          🔒 {t('Sedang Maintenance', 'Maintenance')}
+                        </span>
+                      )}
                     </div>
                   )}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-zinc-400">
-                      <span className="font-semibold text-white group-hover:text-amber-300 transition-colors line-clamp-1">
+                      <span className={`font-semibold line-clamp-1 ${isMaintenance ? 'text-zinc-300' : 'text-white group-hover:text-amber-300 transition-colors'}`}>
                         {cat.name}
                       </span>
                       {!cat.thumbnailUrl && (
@@ -630,18 +642,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                       )}
                     </div>
                     <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
-                      {cat.description}
+                      {isMaintenance
+                        ? t('Sedang dalam perbaikan sementara dan terkunci untuk sementara waktu.', 'Currently under maintenance and temporarily locked.')
+                        : cat.description}
                     </p>
                   </div>
                 </div>
                 <div className="pt-2.5 mt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-500 font-mono">
                   <span>{cat.suggestedDuration?.[0] || '15-60s'}</span>
-                  <span className="group-hover:translate-x-1 transition-transform text-amber-400 font-bold">
-                    {t('Eksplorasi Ide →', 'Explore Ideas →')}
-                  </span>
+                  {isMaintenance ? (
+                    <span className="text-rose-400 font-semibold">
+                      {t('Sedang Dalam Perbaikan', 'Under Maintenance')}
+                    </span>
+                  ) : (
+                    <span className="group-hover:translate-x-1 transition-transform text-amber-400 font-bold">
+                      {t('Eksplorasi Ide →', 'Explore Ideas →')}
+                    </span>
+                  )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>

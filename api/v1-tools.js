@@ -72,7 +72,14 @@ async function getHiddenCategoryIdsSet() {
       .select('value')
       .eq('key', 'hidden_categories')
       .maybeSingle();
-    const rawHidden = hiddenRow?.value?.hiddenIds ?? hiddenRow?.value;
+    const val = hiddenRow?.value;
+    if (val && typeof val === 'object' && val.rules && typeof val.rules === 'object') {
+      const mcpHidden = Object.entries(val.rules)
+        .filter(([, rule]) => Boolean(rule && rule.mcp))
+        .map(([id]) => id);
+      return new Set(mcpHidden);
+    }
+    const rawHidden = val?.hiddenIds ?? val;
     if (Array.isArray(rawHidden)) {
       return new Set(rawHidden.filter((v) => typeof v === 'string'));
     }

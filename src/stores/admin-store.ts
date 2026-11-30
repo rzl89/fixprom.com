@@ -44,6 +44,12 @@ export const DEFAULT_DUITKU_CONFIG: DuitkuConfig = {
   expiryPeriod: 1440,
 };
 
+export interface CategoryVisibilityTargets {
+  studio: boolean;
+  landing: boolean;
+  mcp: boolean;
+}
+
 export interface AdminSettings {
   // LLM Config
   defaultModel: string;
@@ -74,6 +80,7 @@ export interface AdminSettings {
   duitkuConfig?: DuitkuConfig;
   supportConfig?: SupportConfig;
   hiddenCategoryIds?: string[];
+  categoryVisibility?: Record<string, CategoryVisibilityTargets>;
 }
 
 interface AdminState {
@@ -126,10 +133,16 @@ interface AdminState {
   updateContactMessageStatus: (id: string, status: ContactMessage['status'], adminNotes?: string) => Promise<void>;
   deleteContactMessage: (id: string) => Promise<void>;
 
-  // Category Visibility (Publish / Hide) Cloud Sync
+  // Category Visibility (Publish / Maintenance per target) Cloud Sync
   fetchHiddenCategoryIds: () => Promise<string[]>;
   saveHiddenCategoryIds: (ids: string[]) => Promise<void>;
   toggleCategoryVisibility: (categoryId: string) => Promise<void>;
+  saveCategoryVisibility: (map: Record<string, CategoryVisibilityTargets>) => Promise<{ ok: boolean; error?: string }>;
+  setCategoryTargetVisibility: (
+    categoryId: string,
+    target: 'studio' | 'landing' | 'mcp' | 'all',
+    hidden: boolean
+  ) => Promise<{ ok: boolean; error?: string }>;
 
   // Real-time synchronization
   initRealtimeSync: () => () => void;
@@ -332,9 +345,43 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   duitkuConfig: DEFAULT_DUITKU_CONFIG,
   supportConfig: DEFAULT_SUPPORT_CONFIG,
   hiddenCategoryIds: [],
+  categoryVisibility: {},
 };
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
+function parseCategoryVisibilityValue(raw: unknown): {
+  rules: Record<string, CategoryVisibilityTargets>;
+  hiddenIds: string[];
+} {
+  const rules: Record<string, CategoryVisibilityTargets> = {};
+  if (Array.isArray(raw)) {
+    for (const id of raw) {
+      if (typeof id === 'string' && id.trim()) {
+        rules[id] = { studio: true, landing: true, mcp: true };
+      }
+    }
+  } else if (raw && typeof raw === 'object') {
+    const obj = raw as { rules?: Record<string, Partial<CategoryVisibilityTargets>>; hiddenIds?: unknown };
+    if (obj.rules && typeof obj.rules === 'object') {
+      for (const [id, r] of Object.entries(obj.rules)) {
+        const studio = Boolean(r?.studio);
+        const landing = Boolean(r?.landing);
+        const mcp = Boolean(r?.mcp);
+        if (studio || landing || mcp) {
+          rules[id] = { studio, landing, mcp };
+        }
+      }
+    } else if (Array.isArray(obj.hiddenIds)) {
+      for (const id of obj.hiddenIds) {
+        if (typeof id === 'string' && id.trim()) {
+          rules[id] = { studio: true, landing: true, mcp: true };
+        }
+      }
+    }
+  }
+  return { rules, hiddenIds: Object.keys(rules) };
+}
+
 function loadSettings(): AdminSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -885,14 +932,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         .maybeSingle();
 
       if (!error && data?.value) {
-        const raw = data.value as { hiddenIds?: unknown } | string[];
-        const ids = Array.isArray(raw)
-          ? raw.filter((v): v is string => typeof v === 'string')
-          : Array.isArray(raw?.hiddenIds)
-            ? raw.hiddenIds.filter((v): v is string => typeof v === 'string')
-            : [];
-        get().updateSettings({ hiddenCategoryIds: ids });
-        return ids;
+        const { rules, hiddenIds } = parseCategoryVisibilityValue(data.value);
+        get().updateSettings({ categoryVisibility: rules, hiddenCategoryIds: hiddenIds });
+        return hiddenIds;
       }
     } catch (e) {
       console.warn('Failed to fetch hidden_categories from Supabase', e);
@@ -900,28 +942,74 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     return get().settings.hiddenCategoryIds || [];
   },
 
-  saveHiddenCategoryIds: async (ids) => {
-    const uniqueIds = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.trim().length > 0)));
-    get().updateSettings({ hiddenCategoryIds: uniqueIds });
+  saveCategoryVisibility: async (map) => {
+    const cleaned: Record<string, CategoryVisibilityTargets> = {};
+    const hiddenIds: string[] = [];
+    for (const [catId, rule] of Object.entries(map || {})) {
+      const studio = Boolean(rule?.studio);
+      const landing = Boolean(rule?.landing);
+      const mcp = Boolean(rule?.mcp);
+      if (studio || landing || mcp) {
+        cleaned[catId] = { studio, landing, mcp };
+        hiddenIds.push(catId);
+      }
+    }
+
+    get().updateSettings({ categoryVisibility: cleaned, hiddenCategoryIds: hiddenIds });
 
     try {
-      await supabase.from('system_settings').upsert({
-        key: 'hidden_categories',
-        value: { hiddenIds: uniqueIds },
-        updated_at: new Date().toISOString(),
-      });
-    } catch (e) {
+      const { error } = await supabase.from('system_settings').upsert(
+        {
+          key: 'hidden_categories',
+          value: { rules: cleaned, hiddenIds },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' }
+      );
+      if (error) {
+        console.warn('Failed to persist hidden_categories to Supabase:', error);
+        return { ok: false, error: error.message };
+      }
+    } catch (e: any) {
       console.warn('Failed to persist hidden_categories to Supabase', e);
+      return { ok: false, error: e?.message || 'Gagal menyimpan ke Supabase.' };
     }
 
     notifyAdminSync('hidden_categories');
+    return { ok: true };
+  },
+
+  setCategoryTargetVisibility: async (categoryId, target, hidden) => {
+    const current = { ...(get().settings.categoryVisibility || {}) };
+    const existing = current[categoryId] || { studio: false, landing: false, mcp: false };
+    const nextRule: CategoryVisibilityTargets =
+      target === 'all'
+        ? { studio: hidden, landing: hidden, mcp: hidden }
+        : { ...existing, [target]: hidden };
+
+    if (!nextRule.studio && !nextRule.landing && !nextRule.mcp) {
+      delete current[categoryId];
+    } else {
+      current[categoryId] = nextRule;
+    }
+
+    return await get().saveCategoryVisibility(current);
+  },
+
+  saveHiddenCategoryIds: async (ids) => {
+    const map: Record<string, CategoryVisibilityTargets> = {};
+    for (const id of ids) {
+      if (typeof id === 'string' && id.trim().length > 0) {
+        map[id] = { studio: true, landing: true, mcp: true };
+      }
+    }
+    await get().saveCategoryVisibility(map);
   },
 
   toggleCategoryVisibility: async (categoryId) => {
-    const current = get().settings.hiddenCategoryIds || [];
-    const exists = current.includes(categoryId);
-    const next = exists ? current.filter((id) => id !== categoryId) : [...current, categoryId];
-    await get().saveHiddenCategoryIds(next);
+    const current = get().settings.categoryVisibility?.[categoryId];
+    const isAnyHidden = Boolean(current?.studio || current?.landing || current?.mcp);
+    await get().setCategoryTargetVisibility(categoryId, 'all', !isAnyHidden);
   },
 
   fetchContactMessages: async (statusFilter?: string) => {
@@ -1096,11 +1184,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
               void get().fetchSupportConfig();
             }
           } else if (rec?.key === 'hidden_categories') {
-            const raw = rec.value as { hiddenIds?: unknown } | string[] | null;
-            if (Array.isArray(raw)) {
-              get().updateSettings({ hiddenCategoryIds: raw.filter((v): v is string => typeof v === 'string') });
-            } else if (raw && Array.isArray(raw.hiddenIds)) {
-              get().updateSettings({ hiddenCategoryIds: raw.hiddenIds.filter((v): v is string => typeof v === 'string') });
+            if (rec.value) {
+              const { rules, hiddenIds } = parseCategoryVisibilityValue(rec.value);
+              get().updateSettings({ categoryVisibility: rules, hiddenCategoryIds: hiddenIds });
             } else {
               void get().fetchHiddenCategoryIds();
             }
