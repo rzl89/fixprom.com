@@ -17,6 +17,7 @@ import {
   Cpu,
   Plug,
   Info,
+  Sparkles,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
@@ -817,31 +818,41 @@ export function DeveloperToolsPage() {
   return (
     <div className="min-h-screen bg-[#09090c] text-white">
       {/* Header */}
-      <div className="border-b border-white/5 px-6 py-5">
-        <div className="flex items-center gap-3 mb-1">
-          <div className="w-8 h-8 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center">
-            <Terminal className="w-4 h-4 text-violet-400" />
+      <div className="border-b border-white/5 px-6 py-5 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3 mb-1">
+            <div className="w-8 h-8 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center">
+              <Terminal className="w-4 h-4 text-violet-400" />
+            </div>
+            <h1 className="text-lg font-bold text-zinc-100">Developer Tools</h1>
+            {isPro ? (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                PRO ACTIVE
+              </span>
+            ) : (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/20">
+                <Lock className="w-2.5 h-2.5 inline mr-0.5" />PRO Required
+              </span>
+            )}
           </div>
-          <h1 className="text-lg font-bold text-zinc-100">Developer Tools</h1>
-          {isPro ? (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
-              PRO ACTIVE
-            </span>
-          ) : (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/20">
-              <Lock className="w-2.5 h-2.5 inline mr-0.5" />PRO Required
-            </span>
-          )}
+          <p className="text-xs text-zinc-400 ml-11">
+            {t(
+              'Sambungkan Fixprom ke ChatGPT, Claude Chat/Desktop, Cursor, Windsurf, atau akses langsung via API.',
+              'Connect Fixprom to ChatGPT, Claude Chat/Desktop, Cursor, Windsurf, or direct API access.',
+            )}
+          </p>
+          <p className="text-[10px] text-zinc-600 ml-11 mt-0.5">
+            MCP endpoint: <span className="font-mono text-zinc-500">{MCP_URL}</span>
+          </p>
         </div>
-        <p className="text-xs text-zinc-400 ml-11">
-          {t(
-            'Sambungkan Fixprom ke ChatGPT, Claude Chat/Desktop, Cursor, Windsurf, atau akses langsung via API.',
-            'Connect Fixprom to ChatGPT, Claude Chat/Desktop, Cursor, Windsurf, or direct API access.',
-          )}
-        </p>
-        <p className="text-[10px] text-zinc-600 ml-11 mt-0.5">
-          MCP endpoint: <span className="font-mono text-zinc-500">{MCP_URL}</span>
-        </p>
+
+        <NavLink
+          to="/gemini-runner"
+          className="inline-flex items-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          Buka Gemini Bridge Runner (Unduh SKILL.md)
+        </NavLink>
       </div>
 
       {/* Tabs */}
