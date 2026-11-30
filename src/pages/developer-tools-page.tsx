@@ -17,7 +17,6 @@ import {
   Cpu,
   Plug,
   Info,
-  Sparkles,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
@@ -51,13 +50,12 @@ interface ApiKeyState {
   isPro: boolean;
 }
 
-type TabId = 'apikey' | 'chatgpt' | 'claude' | 'gemini' | 'cursor' | 'api';
+type TabId = 'apikey' | 'chatgpt' | 'claude' | 'cursor' | 'api';
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'apikey', label: 'API Key', icon: <Key className="w-4 h-4" /> },
   { id: 'chatgpt', label: 'ChatGPT', icon: <Cpu className="w-4 h-4" /> },
   { id: 'claude', label: 'Claude Chat / Desktop', icon: <Terminal className="w-4 h-4" /> },
-  { id: 'gemini', label: 'Gemini Chat', icon: <Sparkles className="w-4 h-4" /> },
   { id: 'cursor', label: 'Cursor / Windsurf', icon: <Code2 className="w-4 h-4" /> },
   { id: 'api', label: 'Direct API', icon: <Plug className="w-4 h-4" /> },
 ];
@@ -595,61 +593,6 @@ function ClaudeTab() {
   );
 }
 
-// ─── Tab: Gemini Chat (Sesuaikan → Keahlian / Gems) ────────────────────────────
-function GeminiTab() {
-  return (
-    <div className="space-y-8">
-      <InfoBox type="info">
-        Paket <strong>FlowStoryboard_Pro-Gemini.zip</strong> sudah dikemas khusus untuk <strong>Gemini Chat (Web Keahlian / Gems)</strong> dengan struktur folder datar (<em>flat</em>): file <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> berada langsung di <strong>tingkat pertama folder</strong> dan <strong>100% bebas .json / .pyc</strong> (hanya <code className="bg-blue-900/40 px-1 rounded">.md</code>, <code className="bg-blue-900/40 px-1 rounded">.txt</code>, <code className="bg-blue-900/40 px-1 rounded">.py</code>) sehingga langsung lolos validasi upload Gemini Web.
-        <br />• Mendukung <strong>Upload Foto Produk (IMAGE_B) &amp; Foto Model (IMAGE_A)</strong>, <strong>AI Model Gallery (8 model + rekomendasi top 3)</strong>, serta aturan fusion <strong>OUTFIT_3_QUARTER_VIEW</strong>.
-      </InfoBox>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <a
-          href="/FlowStoryboard_Pro-Gemini.zip"
-          download="FlowStoryboard_Pro-Gemini.zip"
-          className="inline-flex items-center gap-2 text-xs font-semibold py-2.5 px-4 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition-colors shadow"
-        >
-          <Download className="w-3.5 h-3.5" /> Unduh Paket Gemini Chat (FlowStoryboard_Pro-Gemini.zip)
-        </a>
-        <a
-          href="/fixprom-openapi.json"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-xs text-zinc-300 hover:text-white py-2 px-3 rounded-lg bg-white/5 border border-white/10 transition-colors"
-        >
-          <ExternalLink className="w-3.5 h-3.5" /> Lihat Skema API Fixprom
-        </a>
-      </div>
-
-      <div>
-        <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-4">Cara Memasang ke Gemini Chat (Sesuaikan → Keahlian / Gems)</p>
-        <div className="space-y-6">
-          <Step n={1} title="Ekstrak FlowStoryboard_Pro-Gemini.zip ke satu folder">
-            <p className="text-xs text-zinc-400">
-              Ekstrak isi ZIP ke sebuah folder (misal <code className="bg-zinc-800 px-1 rounded text-zinc-200">FlowStoryboard_Pro-Gemini/</code>). Pastikan file <code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code>, <code className="bg-zinc-800 px-1 rounded text-zinc-200">GEMINI.md</code>, <code className="bg-zinc-800 px-1 rounded text-zinc-200">openapi-fixprom.txt</code>, dan <code className="bg-zinc-800 px-1 rounded text-zinc-200">fixprom_client.py</code> langsung terlihat di tingkat pertama folder tersebut.
-            </p>
-          </Step>
-          <Step n={2} title='Buka gemini.google.com → Sesuaikan → Keahlian → "Upload keahlian"'>
-            <p className="text-xs text-zinc-400">
-              Pilih/tarik seluruh folder hasil ekstrak (atau pilih semua 4 file di dalamnya sekaligus) ke kotak <strong>Upload keahlian</strong> Gemini Web. Karena <code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code> ada di tingkat pertama dan memakai nama kebab-case <code className="bg-zinc-800 px-1 rounded text-zinc-200">flowstoryboard-pro</code> tanpa file <code className="bg-zinc-800 px-1 rounded text-zinc-200">.json</code>, Gemini langsung menerimanya tanpa error.
-            </p>
-          </Step>
-          <Step n={3} title="Upload foto produk + foto model (atau pilih AI Model) langsung di chat Gemini">
-            <p className="text-xs text-zinc-400">
-              Ketik <em className="text-zinc-200">"Mulai FlowStoryboard Pro"</em> atau langsung lampirkan foto produk (<strong>IMAGE_B</strong>) dan/atau foto model (<strong>IMAGE_A</strong>) lewat ikon lampiran di chat Gemini. Anda bisa memilih: <strong>Upload foto model sendiri</strong>, <strong>Pilih dari AI Model Gallery</strong> (rekomendasi top 3 otomatis), atau <strong>Tanpa model</strong>.
-            </p>
-          </Step>
-        </div>
-      </div>
-
-      <InfoBox type="warn">
-        <strong>Catatan Koneksi Gemini Web Sandbox:</strong> Gemini Web (<em>Keahlian</em>) memblokir koneksi HTTPS keluar langsung dari sandbox browser. Karena itu, setelah memandu semua pilihan produk, model, gaya visual, durasi, dan voiceover Anda di chat, Gemini otomatis menyusun perintah <code className="bg-amber-900/40 px-1 rounded">fixprom_client.py</code> dan <code className="bg-amber-900/40 px-1 rounded">curl</code> terotorisasi API Key <code className="bg-amber-900/40 px-1 rounded">fxp_...</code> yang siap dijalankan ke <code className="bg-amber-900/40 px-1 rounded">https://www.fixprom.com/api/v1-tools</code>.
-      </InfoBox>
-    </div>
-  );
-}
-
 // ─── Tab: Cursor / Windsurf ───────────────────────────────────────────────────
 function CursorTab() {
   const cursorGlobal = `{
@@ -892,8 +835,8 @@ export function DeveloperToolsPage() {
         </div>
         <p className="text-xs text-zinc-400 ml-11">
           {t(
-            'Sambungkan Fixprom ke ChatGPT, Claude Chat/Desktop, Gemini, Cursor, Windsurf, atau akses langsung via API.',
-            'Connect Fixprom to ChatGPT, Claude Chat/Desktop, Gemini, Cursor, Windsurf, or direct API access.',
+            'Sambungkan Fixprom ke ChatGPT, Claude Chat/Desktop, Cursor, Windsurf, atau akses langsung via API.',
+            'Connect Fixprom to ChatGPT, Claude Chat/Desktop, Cursor, Windsurf, or direct API access.',
           )}
         </p>
         <p className="text-[10px] text-zinc-600 ml-11 mt-0.5">
@@ -927,7 +870,6 @@ export function DeveloperToolsPage() {
         {activeTab === 'apikey' && <ApiKeyTab isPro={isPro} />}
         {activeTab === 'chatgpt' && <ChatGptTab isPro={isPro} />}
         {activeTab === 'claude' && <ClaudeTab />}
-        {activeTab === 'gemini' && <GeminiTab />}
         {activeTab === 'cursor' && <CursorTab />}
         {activeTab === 'api' && <DirectApiTab isPro={isPro} />}
       </div>

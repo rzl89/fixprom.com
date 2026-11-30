@@ -1,11 +1,11 @@
 # Fixprom — Generator Prompt Video AI & 9-Panel Storyboard Studio (TikTok, Reels, YouTube Shorts)
 
-> Fixprom (https://www.fixprom.com) is an AI video prompt generator, 9-panel storyboard studio, and short-form content ideation platform for digital creators, marketers, and AI filmmakers. It connects via Remote MCP & OpenAPI to ChatGPT, Claude, and Gemini to produce structured prompts for Google Veo, Kling, MiniMax Hailuo, OpenAI Sora, and Runway.
+> Fixprom (https://www.fixprom.com) is an AI video prompt generator, 9-panel storyboard studio, and short-form content ideation platform for digital creators, marketers, and AI filmmakers. It connects via Remote MCP & OpenAPI to ChatGPT, Claude, Cursor, and Windsurf to produce structured prompts for Google Veo, Kling, MiniMax Hailuo, OpenAI Sora, and Runway.
 
 ## Core Capabilities
 - **31 Viral Content Categories & 4 Global Engines v2.1**: Generates non-repetitive, retention-engineered ideas with AI viralMetrics across 31 specialized short-form categories (Educational Facts, How-To, Stickman, POV, Microdrama, Product Story, Affiliate Marketing, and more).
 - **FlowStoryboard-Pro (9-Panel Storyboard & 22 Visual Styles)**: Compiles Image JSON (9-panel 3x3 grid) and synchronized Video JSON (10s, 15s, 30s, or 60s) with Indonesian/English/NONE voiceover controls and verbatim character consistency anchors.
-- **Remote MCP Server & Skills**: Native integration at `https://www.fixprom.com/api/mcp` (OAuth 2.1 & API Key) for ChatGPT, Claude, Gemini, and Cursor.
+- **Remote MCP Server & Skills**: Native integration at `https://www.fixprom.com/api/mcp` (OAuth 2.1 & API Key) for ChatGPT, Claude, Cursor, and Windsurf.
 - **Bring-Your-Own-Key (BYOK) Video Connect**: Client-side AES-256-GCM encryption for direct AI video generation.
 
 ## Key Links & Resources

@@ -308,8 +308,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
           <p className="text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
             {t(
-              'Buat ide konten viral TikTok, Reels & YouTube Shorts, iklan produk, hingga storyboard 9 panel dengan ' + activeCategoryCount + ' kategori dan 22 gaya visual. Terintegrasi MCP ChatGPT, Claude & Gemini untuk Google Veo, Kling, Sora, dan Runway.',
-              'Create viral TikTok, Reels & YouTube Shorts ideas, product ads, and consistent 9-panel storyboards across ' + activeCategoryCount + ' categories and 22 visual styles. Connected via MCP to ChatGPT, Claude & Gemini for Google Veo, Kling, Sora, and Runway.'
+              'Buat ide konten viral TikTok, Reels & YouTube Shorts, iklan produk, hingga storyboard 9 panel dengan ' + activeCategoryCount + ' kategori dan 22 gaya visual. Terintegrasi MCP ChatGPT, Claude & Cursor untuk Google Veo, Kling, Sora, dan Runway.',
+              'Create viral TikTok, Reels & YouTube Shorts ideas, product ads, and consistent 9-panel storyboards across ' + activeCategoryCount + ' categories and 22 visual styles. Connected via MCP to ChatGPT, Claude & Cursor for Google Veo, Kling, Sora, and Runway.'
             )}
           </p>
 
@@ -759,7 +759,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 {[
                   t('350 Kredit AI / bulan (~87 paket ide + storyboard lengkap)', '350 AI Credits / month (~87 full idea + storyboard packs)'),
                   t('Semua ' + activeCategoryCount + ' Kategori Konten Terbuka Penuh', 'All ' + activeCategoryCount + ' Short-Form Categories Unlocked'),
-                  t('Akses API Key, MCP Server & Skill (ChatGPT, Claude, Gemini)', 'API Key, MCP Server & Skill access (ChatGPT, Claude, Gemini)'),
+                  t('Akses API Key, MCP Server & Skill (ChatGPT, Claude, Cursor)', 'API Key, MCP Server & Skill access (ChatGPT, Claude, Cursor)'),
                   t('Opsi Top-Up Booster mulai Rp 20.000 (tidak hangus)', 'Booster top-up packs available (credits never expire)'),
                   t('Konektor BYOK Vault Terenkripsi (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)', 'Encrypted BYOK Vault (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)'),
                   t('Format ekspor JSON & TXT semua vendor AI Video Nov 2026', 'Full JSON & TXT export for all Nov 2026 AI video vendors'),

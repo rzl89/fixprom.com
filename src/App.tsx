@@ -27,8 +27,9 @@ import { SettingsPage } from '@/pages/settings-page';
 // Admin
 import { AdminPanelPage } from '@/pages/admin-panel-page';
 
-// Developer Tools
+// Developer Tools & Bridge Runner
 import { DeveloperToolsPage } from '@/pages/developer-tools-page';
+import { GeminiRunnerPage } from '@/pages/gemini-runner-page';
 
 // Secret admin path — not linked anywhere in the UI
 const ADMIN_SECRET_PATH = 'mstr-ype9-91ek';
@@ -81,6 +82,8 @@ export function App() {
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/privacy-policy" element={<PrivacyPage />} />
           <Route path="/kebijakan-privasi" element={<PrivacyPage />} />
+          <Route path="/gemini-runner" element={<GeminiRunnerPage />} />
+          <Route path="/runner" element={<GeminiRunnerPage />} />
 
           {/* ── Secret Admin Route (outside AppLayout, no sidebar) ─────── */}
           <Route path={`/${ADMIN_SECRET_PATH}`} element={<AdminPanelPage />} />
