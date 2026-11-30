@@ -65,6 +65,23 @@ const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI
 // Selalu pakai service role key untuk query auth — anon key tidak bisa baca profiles orang lain
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
 
+async function getHiddenCategoryIdsSet() {
+  try {
+    const { data: hiddenRow } = await supabase
+      .from('system_settings')
+      .select('value')
+      .eq('key', 'hidden_categories')
+      .maybeSingle();
+    const rawHidden = hiddenRow?.value?.hiddenIds ?? hiddenRow?.value;
+    if (Array.isArray(rawHidden)) {
+      return new Set(rawHidden.filter((v) => typeof v === 'string'));
+    }
+  } catch {
+    // Fallback: allow all categories if DB check fails
+  }
+  return new Set();
+}
+
 // FIX #9: Whitelist model OpenAI yang valid — hindari heuristic 'terra' yang terlalu luas
 const OPENAI_MODEL_WHITELIST = {
   'gpt-6.1-terra': 'gpt-4o',
@@ -467,10 +484,12 @@ export default async function handler(req, res) {
 
   // ── 1. Tool: List Categories ──────────────────────────────────────────────
   if (action === 'categories' || action === 'list_categories') {
+    const hiddenSet = await getHiddenCategoryIdsSet();
+    const visibleCategories = CONTENT_CATEGORIES.filter((cat) => !hiddenSet.has(cat.id));
     return res.status(200).json({
       success: true,
-      data: CONTENT_CATEGORIES,
-      total: CONTENT_CATEGORIES.length,
+      data: visibleCategories,
+      total: visibleCategories.length,
       recommendation: 'Gunakan parameter `categoryId` saat memanggil generate_viral_ideas.',
     });
   }
@@ -503,6 +522,15 @@ export default async function handler(req, res) {
       model = 'gpt-4o-mini',
     } = req.body || {};
     const category = rawCategory || categoryId || 'relatable-animation';
+
+    const hiddenSet = await getHiddenCategoryIdsSet();
+    if (hiddenSet.has(category)) {
+      return res.status(403).json({
+        success: false,
+        error: 'CATEGORY_HIDDEN',
+        message: `Kategori "${category}" sedang dinonaktifkan/disembunyikan oleh Admin Fixprom. Silakan pilih kategori lain dari list_categories.`,
+      });
+    }
 
     // Cap jumlah ide antara 1–5 untuk semua kategori
     const maxCount = 5;
@@ -671,6 +699,17 @@ Target Durasi: ${duration}`;
       panelCount: _rawPanelCount = 9,
       model = 'gpt-6.1-terra',
     } = req.body || {};
+
+    if (categoryId) {
+      const hiddenSet = await getHiddenCategoryIdsSet();
+      if (hiddenSet.has(categoryId)) {
+        return res.status(403).json({
+          success: false,
+          error: 'CATEGORY_HIDDEN',
+          message: `Kategori "${categoryId}" sedang dinonaktifkan/disembunyikan oleh Admin Fixprom. Silakan pilih kategori lain dari list_categories.`,
+        });
+      }
+    }
 
     const normalizedDurationKey = String(duration_preset || duration || '10s').toLowerCase().trim();
     const resolvedPanelDurations =

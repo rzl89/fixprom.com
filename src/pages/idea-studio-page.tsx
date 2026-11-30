@@ -165,6 +165,7 @@ export const IdeaStudioPage: React.FC = () => {
     deductCredits,
   } = useSubscriptionStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
+  const hiddenCategoryIds = useAdminStore((s) => s.settings.hiddenCategoryIds || []);
   const proPriceLabel = `Rp ${Math.round(proPriceMonthly / 1000)}rb/bln`;
 
   const routeState = (location.state || {}) as { categoryId?: string; topic?: string };
@@ -459,6 +460,7 @@ export const IdeaStudioPage: React.FC = () => {
   };
 
   const filteredCategories = localizedCategories.filter((cat) => {
+    if (hiddenCategoryIds.includes(cat.id)) return false;
     const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
     const matchSearch =
       categorySearch === '' ||
@@ -466,6 +468,18 @@ export const IdeaStudioPage: React.FC = () => {
       cat.description.toLowerCase().includes(categorySearch.toLowerCase());
     return matchGroup && matchSearch;
   });
+
+  useEffect(() => {
+    if (hiddenCategoryIds.includes(selectedCategoryId)) {
+      const firstVisible = localizedCategories.find(
+        (cat) => !hiddenCategoryIds.includes(cat.id) && isCategoryAccessible(cat.id)
+      ) || localizedCategories.find((cat) => !hiddenCategoryIds.includes(cat.id));
+      if (firstVisible) {
+        setSelectedCategoryId(firstVisible.id);
+        setSelectedSubcatId(firstVisible.subcategories[0]?.id || '');
+      }
+    }
+  }, [hiddenCategoryIds, selectedCategoryId, localizedCategories, isCategoryAccessible]);
 
   const handleCopyHook = async (idea: ContentIdea) => {
     try {

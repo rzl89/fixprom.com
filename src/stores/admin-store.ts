@@ -73,6 +73,7 @@ export interface AdminSettings {
   customPaymentMethods?: DynamicPaymentMethod[];
   duitkuConfig?: DuitkuConfig;
   supportConfig?: SupportConfig;
+  hiddenCategoryIds?: string[];
 }
 
 interface AdminState {
@@ -124,6 +125,11 @@ interface AdminState {
   fetchContactMessages: (statusFilter?: string) => Promise<ContactMessage[]>;
   updateContactMessageStatus: (id: string, status: ContactMessage['status'], adminNotes?: string) => Promise<void>;
   deleteContactMessage: (id: string) => Promise<void>;
+
+  // Category Visibility (Publish / Hide) Cloud Sync
+  fetchHiddenCategoryIds: () => Promise<string[]>;
+  saveHiddenCategoryIds: (ids: string[]) => Promise<void>;
+  toggleCategoryVisibility: (categoryId: string) => Promise<void>;
 
   // Real-time synchronization
   initRealtimeSync: () => () => void;
@@ -325,6 +331,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   customPaymentMethods: DEFAULT_PAYMENT_ACCOUNTS,
   duitkuConfig: DEFAULT_DUITKU_CONFIG,
   supportConfig: DEFAULT_SUPPORT_CONFIG,
+  hiddenCategoryIds: [],
 };
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
@@ -869,6 +876,54 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     notifyAdminSync('support_config');
   },
 
+  fetchHiddenCategoryIds: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'hidden_categories')
+        .maybeSingle();
+
+      if (!error && data?.value) {
+        const raw = data.value as { hiddenIds?: unknown } | string[];
+        const ids = Array.isArray(raw)
+          ? raw.filter((v): v is string => typeof v === 'string')
+          : Array.isArray(raw?.hiddenIds)
+            ? raw.hiddenIds.filter((v): v is string => typeof v === 'string')
+            : [];
+        get().updateSettings({ hiddenCategoryIds: ids });
+        return ids;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch hidden_categories from Supabase', e);
+    }
+    return get().settings.hiddenCategoryIds || [];
+  },
+
+  saveHiddenCategoryIds: async (ids) => {
+    const uniqueIds = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.trim().length > 0)));
+    get().updateSettings({ hiddenCategoryIds: uniqueIds });
+
+    try {
+      await supabase.from('system_settings').upsert({
+        key: 'hidden_categories',
+        value: { hiddenIds: uniqueIds },
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.warn('Failed to persist hidden_categories to Supabase', e);
+    }
+
+    notifyAdminSync('hidden_categories');
+  },
+
+  toggleCategoryVisibility: async (categoryId) => {
+    const current = get().settings.hiddenCategoryIds || [];
+    const exists = current.includes(categoryId);
+    const next = exists ? current.filter((id) => id !== categoryId) : [...current, categoryId];
+    await get().saveHiddenCategoryIds(next);
+  },
+
   fetchContactMessages: async (statusFilter?: string) => {
     try {
       let query = supabase
@@ -941,6 +996,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     void get().fetchPricingConfig();
     void get().fetchSupportConfig();
     void get().fetchContactMessages();
+    void get().fetchHiddenCategoryIds();
 
     // 2. Multi-tab BroadcastChannel listener
     const bc = getBroadcastChannel();
@@ -962,14 +1018,17 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchSupportConfig();
         } else if (data.key === 'contact_messages') {
           void get().fetchContactMessages();
+        } else if (data.key === 'hidden_categories') {
+          void get().fetchHiddenCategoryIds();
         } else {
           void get().fetchPaymentMethods();
           void get().fetchDuitkuConfig();
           void get().fetchSystemPrompt();
-    void get().fetchPromptEngineOverrides();
+          void get().fetchPromptEngineOverrides();
           void get().fetchPricingConfig();
           void get().fetchSupportConfig();
           void get().fetchContactMessages();
+          void get().fetchHiddenCategoryIds();
         }
       }
     };
@@ -1036,13 +1095,23 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             } else {
               void get().fetchSupportConfig();
             }
+          } else if (rec?.key === 'hidden_categories') {
+            const raw = rec.value as { hiddenIds?: unknown } | string[] | null;
+            if (Array.isArray(raw)) {
+              get().updateSettings({ hiddenCategoryIds: raw.filter((v): v is string => typeof v === 'string') });
+            } else if (raw && Array.isArray(raw.hiddenIds)) {
+              get().updateSettings({ hiddenCategoryIds: raw.hiddenIds.filter((v): v is string => typeof v === 'string') });
+            } else {
+              void get().fetchHiddenCategoryIds();
+            }
           } else {
             void get().fetchPaymentMethods();
             void get().fetchDuitkuConfig();
             void get().fetchSystemPrompt();
-    void get().fetchPromptEngineOverrides();
+            void get().fetchPromptEngineOverrides();
             void get().fetchPricingConfig();
             void get().fetchSupportConfig();
+            void get().fetchHiddenCategoryIds();
           }
         }
       )

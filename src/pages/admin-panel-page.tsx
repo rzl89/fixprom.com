@@ -14,6 +14,7 @@ import { useSubscriptionStore, type ManualActivationRecord } from '@/stores/subs
 import { useByokStore } from '@/stores/byok-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { supabase } from '@/lib/supabase';
+import { CONTENT_CATEGORIES } from '@/context-engine';
 import type { PlanTier, SupportConfig, SupportFaqItem, ContactMessage } from '@/types';
 import {
   BentoTile,
@@ -129,7 +130,8 @@ export const AdminPanelPage: React.FC = () => {
   const [showPin, setShowPin] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'prompts' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'prompts' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [categoryFilterQuery, setCategoryFilterQuery] = useState('');
 
   // ── Support & Help State ────────────────────────────────────────────────────
   const [supportSubTab, setSupportSubTab] = useState<'channels' | 'faqs' | 'inbox'>('channels');
@@ -1154,6 +1156,12 @@ export const AdminPanelPage: React.FC = () => {
     { id: 'subscriptions' as const, label: 'Kelola Langganan', icon: <UserCheck className="w-3.5 h-3.5" /> },
     { id: 'llm' as const, label: 'AI & Model LLM', icon: <Bot className="w-3.5 h-3.5" /> },
     { id: 'prompts' as const, label: 'Prompt Engine 31 Kategori', icon: <Sparkles className="w-3.5 h-3.5" /> },
+    {
+      id: 'categories' as const,
+      label: 'Manajemen Kategori',
+      icon: <Eye className="w-3.5 h-3.5" />,
+      badge: (settings.hiddenCategoryIds?.length || 0) > 0 ? `${settings.hiddenCategoryIds?.length} Hidden` : undefined,
+    },
     { id: 'payment' as const, label: 'Pembayaran', icon: <CreditCard className="w-3.5 h-3.5" /> },
     {
       id: 'support' as const,
@@ -1657,6 +1665,134 @@ export const AdminPanelPage: React.FC = () => {
 
         {/* ══ TAB: Prompt Engine 31 Kategori & 4 Engine Utama ════════════════ */}
         {activeTab === 'prompts' && <PromptEngineEditor />}
+
+        {/* ══ TAB: Manajemen Kategori (Hide / Publish) ═════════════════════ */}
+        {activeTab === 'categories' && (() => {
+          const hiddenIds = settings.hiddenCategoryIds || [];
+          const visibleCount = CONTENT_CATEGORIES.length - hiddenIds.length;
+          const filteredAdminCategories = CONTENT_CATEGORIES.filter((cat) => {
+            const q = categoryFilterQuery.trim().toLowerCase();
+            if (!q) return true;
+            return (
+              cat.name.toLowerCase().includes(q) ||
+              cat.id.toLowerCase().includes(q) ||
+              (cat.group || '').toLowerCase().includes(q)
+            );
+          });
+
+          return (
+            <div className="space-y-5">
+              <BentoTile className="p-6 bg-[#111115] border-white/10 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <Eye className="w-4 h-4 text-amber-400" />
+                      Manajemen Visibilitas Kategori (Web Dashboard, Landing & MCP)
+                    </h3>
+                    <p className="text-xs text-zinc-400 mt-1">
+                      Kategori berstatus <span className="text-emerald-400 font-medium">Published</span> tampil di Idea Studio, Landing Page, dan MCP API. Kategori <span className="text-rose-400 font-medium">Hidden</span> disembunyikan dan diblokir dari generate.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="emerald">{visibleCount} Published</Badge>
+                    <Badge variant="red">{hiddenIds.length} Hidden</Badge>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  <div className="flex-1 max-w-sm">
+                    <Input
+                      placeholder="Cari nama, ID, atau grup kategori..."
+                      value={categoryFilterQuery}
+                      onChange={(e) => setCategoryFilterQuery(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={async () => {
+                        await useAdminStore.getState().saveHiddenCategoryIds([]);
+                        showToast({ type: 'success', title: 'Semua Kategori Dipublish', message: 'Seluruh 31 kategori kini tampil untuk user & MCP.' });
+                      }}
+                    >
+                      Publish Semua
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={async () => {
+                        await useAdminStore.getState().fetchHiddenCategoryIds();
+                        showToast({ type: 'info', title: 'Sinkronisasi Selesai', message: 'Status kategori dimuat ulang dari Supabase.' });
+                      }}
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                      Sinkronkan
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+                  {filteredAdminCategories.map((cat) => {
+                    const isHidden = hiddenIds.includes(cat.id);
+                    return (
+                      <div
+                        key={cat.id}
+                        className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                          isHidden
+                            ? 'bg-zinc-900/40 border-rose-500/20 opacity-75'
+                            : 'bg-[#16161c] border-white/10 hover:border-amber-500/30'
+                        }`}
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-white truncate">{cat.name}</span>
+                            <span
+                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                                isHidden
+                                  ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                              }`}
+                            >
+                              {isHidden ? 'Hidden' : 'Published'}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-zinc-500 font-mono truncate">
+                            {cat.id} • {cat.group}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={!isHidden}
+                          aria-label={`Toggle ${cat.name}`}
+                          onClick={async () => {
+                            await useAdminStore.getState().toggleCategoryVisibility(cat.id);
+                            showToast({
+                              type: isHidden ? 'success' : 'info',
+                              title: isHidden ? 'Kategori Dipublish' : 'Kategori Disembunyikan',
+                              message: `"${cat.name}" sekarang ${isHidden ? 'tampil (Published)' : 'disembunyikan (Hidden)'} di web & MCP.`,
+                            });
+                          }}
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                            isHidden ? 'bg-zinc-700' : 'bg-emerald-500'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              isHidden ? 'translate-x-0' : 'translate-x-5'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </BentoTile>
+            </div>
+          );
+        })()}
 
         {/* ══ TAB: Kelola Langganan ═══════════════════════════════════════ */}
         {activeTab === 'subscriptions' && (

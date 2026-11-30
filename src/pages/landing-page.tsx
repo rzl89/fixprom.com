@@ -34,8 +34,8 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { fetchPricingConfig } = useAdminStore();
-  const { proPriceMonthly = 59000, proPriceYearly = 499000 } = useAdminStore((s) => s.settings);
+  const { fetchPricingConfig, fetchHiddenCategoryIds } = useAdminStore();
+  const { proPriceMonthly = 59000, proPriceYearly = 499000, hiddenCategoryIds = [] } = useAdminStore((s) => s.settings);
 
   // Dynamic pricing calculations
   const monthlyEquivalent = Math.round(proPriceYearly / 12);
@@ -44,10 +44,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const { language, setLanguage, t } = useLanguageStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Sync pricing config on mount
+  // Sync pricing & hidden categories config on mount
   useEffect(() => {
     void fetchPricingConfig();
-  }, [fetchPricingConfig]);
+    void fetchHiddenCategoryIds();
+  }, [fetchPricingConfig, fetchHiddenCategoryIds]);
 
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
@@ -595,7 +596,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 text-xs">
-            {getLocalizedCategories(language).map((cat) => (
+            {getLocalizedCategories(language)
+              .filter((cat) => !hiddenCategoryIds.includes(cat.id))
+              .map((cat) => (
               <div
                 key={cat.id}
                 className="p-3 rounded-xl bg-[#111115] border border-white/5 hover:border-amber-500/40 hover:bg-[#14141c] transition-all duration-200 cursor-pointer group flex flex-col justify-between overflow-hidden shadow-lg shadow-black/20"
