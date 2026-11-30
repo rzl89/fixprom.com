@@ -50,6 +50,13 @@ export interface CategoryVisibilityTargets {
   mcp: boolean;
 }
 
+export interface CategoryDeleteTargets {
+  web: boolean;
+  mcp: boolean;
+}
+
+export type CategoryDeleteTargetOption = 'web' | 'mcp' | 'both';
+
 export interface AdminSettings {
   // LLM Config
   defaultModel: string;
@@ -82,6 +89,7 @@ export interface AdminSettings {
   hiddenCategoryIds?: string[];
   categoryVisibility?: Record<string, CategoryVisibilityTargets>;
   deletedCategoryIds?: string[];
+  categoryDeleteRules?: Record<string, CategoryDeleteTargets>;
 }
 
 interface AdminState {
@@ -145,10 +153,16 @@ interface AdminState {
     hidden: boolean
   ) => Promise<{ ok: boolean; error?: string }>;
 
-  // Soft-delete categories
+  // Soft-delete categories (per target: web, mcp, or both)
   fetchDeletedCategoryIds: () => Promise<string[]>;
-  softDeleteCategory: (categoryId: string) => Promise<{ ok: boolean; error?: string }>;
-  restoreCategory: (categoryId: string) => Promise<{ ok: boolean; error?: string }>;
+  softDeleteCategory: (
+    categoryId: string,
+    target?: CategoryDeleteTargetOption
+  ) => Promise<{ ok: boolean; error?: string }>;
+  restoreCategory: (
+    categoryId: string,
+    target?: CategoryDeleteTargetOption
+  ) => Promise<{ ok: boolean; error?: string }>;
 
   // Real-time synchronization
   initRealtimeSync: () => () => void;
@@ -353,6 +367,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   hiddenCategoryIds: [],
   categoryVisibility: {},
   deletedCategoryIds: [],
+  categoryDeleteRules: {},
 };
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
@@ -389,6 +404,72 @@ function parseCategoryVisibilityValue(raw: unknown): {
   return { rules, hiddenIds: Object.keys(rules) };
 }
 
+export function parseCategoryDeleteValue(raw: unknown): {
+  rules: Record<string, CategoryDeleteTargets>;
+  webDeletedIds: string[];
+  mcpDeletedIds: string[];
+} {
+  const rules: Record<string, CategoryDeleteTargets> = {};
+  if (Array.isArray(raw)) {
+    for (const id of raw) {
+      if (typeof id === 'string' && id.trim()) {
+        rules[id] = { web: true, mcp: true };
+      }
+    }
+  } else if (raw && typeof raw === 'object') {
+    const obj = raw as {
+      rules?: Record<string, Partial<CategoryDeleteTargets>>;
+      deletedIds?: unknown;
+    };
+    if (obj.rules && typeof obj.rules === 'object') {
+      for (const [id, r] of Object.entries(obj.rules)) {
+        const web = Boolean(r?.web);
+        const mcp = Boolean(r?.mcp);
+        if (web || mcp) {
+          rules[id] = { web, mcp };
+        }
+      }
+    } else if (Array.isArray(obj.deletedIds)) {
+      for (const id of obj.deletedIds) {
+        if (typeof id === 'string' && id.trim()) {
+          rules[id] = { web: true, mcp: true };
+        }
+      }
+    }
+  }
+  const webDeletedIds = Object.entries(rules)
+    .filter(([, r]) => r.web)
+    .map(([id]) => id);
+  const mcpDeletedIds = Object.entries(rules)
+    .filter(([, r]) => r.mcp)
+    .map(([id]) => id);
+  return { rules, webDeletedIds, mcpDeletedIds };
+}
+
+export function getWebDeletedCategoryIds(
+  rules?: Record<string, CategoryDeleteTargets>,
+  legacyDeletedIds?: string[]
+): string[] {
+  if (rules && typeof rules === 'object') {
+    return Object.entries(rules)
+      .filter(([, r]) => Boolean(r?.web))
+      .map(([id]) => id);
+  }
+  return Array.isArray(legacyDeletedIds) ? legacyDeletedIds : [];
+}
+
+export function getMcpDeletedCategoryIds(
+  rules?: Record<string, CategoryDeleteTargets>,
+  legacyDeletedIds?: string[]
+): string[] {
+  if (rules && typeof rules === 'object') {
+    return Object.entries(rules)
+      .filter(([, r]) => Boolean(r?.mcp))
+      .map(([id]) => id);
+  }
+  return Array.isArray(legacyDeletedIds) ? legacyDeletedIds : [];
+}
+
 function loadSettings(): AdminSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -413,6 +494,15 @@ function loadSettings(): AdminSettings {
             ? parsed.supportConfig.faqs
             : DEFAULT_SUPPORT_CONFIG.faqs,
       },
+      ...(() => {
+        const parsedDelete = parsed.categoryDeleteRules
+          ? parseCategoryDeleteValue({ rules: parsed.categoryDeleteRules })
+          : parseCategoryDeleteValue({ deletedIds: parsed.deletedCategoryIds || [] });
+        return {
+          categoryDeleteRules: parsedDelete.rules,
+          deletedCategoryIds: parsedDelete.webDeletedIds,
+        };
+      })(),
     };
   } catch {
     return DEFAULT_ADMIN_SETTINGS;
@@ -997,7 +1087,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     await get().setCategoryTargetVisibility(categoryId, 'all', !isAnyHidden);
   },
 
-  // ── Soft-delete categories ────────────────────────────────────────────────
+  // ── Soft-delete categories (per target: web, mcp, or both) ────────────────
   fetchDeletedCategoryIds: async () => {
     try {
       const { data, error } = await supabase
@@ -1005,26 +1095,52 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         .select('value')
         .eq('key', 'deleted_categories')
         .maybeSingle();
-      if (!error && data?.value && Array.isArray(data.value.deletedIds)) {
-        get().updateSettings({ deletedCategoryIds: data.value.deletedIds });
-        return data.value.deletedIds as string[];
+      if (!error && data?.value) {
+        const { rules, webDeletedIds } = parseCategoryDeleteValue(data.value);
+        get().updateSettings({ categoryDeleteRules: rules, deletedCategoryIds: webDeletedIds });
+        return webDeletedIds;
       }
     } catch (e) {
       console.warn('Failed to fetch deleted_categories from Supabase', e);
     }
-    return get().settings.deletedCategoryIds || [];
+    return getWebDeletedCategoryIds(
+      get().settings.categoryDeleteRules,
+      get().settings.deletedCategoryIds
+    );
   },
 
-  softDeleteCategory: async (categoryId: string) => {
-    const current = get().settings.deletedCategoryIds || [];
-    if (current.includes(categoryId)) return { ok: true };
-    const next = [...current, categoryId];
-    get().updateSettings({ deletedCategoryIds: next });
-    // Also remove from visibility rules (no point hiding a deleted category)
+  softDeleteCategory: async (categoryId: string, target: CategoryDeleteTargetOption = 'both') => {
+    const currentRules = { ...(get().settings.categoryDeleteRules || {}) };
+    const existing = currentRules[categoryId] || { web: false, mcp: false };
+    const nextRule: CategoryDeleteTargets = {
+      web: existing.web || target === 'web' || target === 'both',
+      mcp: existing.mcp || target === 'mcp' || target === 'both',
+    };
+    currentRules[categoryId] = nextRule;
+
+    const webDeletedIds = Object.entries(currentRules)
+      .filter(([, r]) => r.web)
+      .map(([id]) => id);
+    const bothDeletedIds = Object.entries(currentRules)
+      .filter(([, r]) => r.web && r.mcp)
+      .map(([id]) => id);
+
+    // Clean up visibility rules if deleted on both targets
     const visMap = { ...(get().settings.categoryVisibility || {}) };
-    delete visMap[categoryId];
-    get().updateSettings({ categoryVisibility: visMap });
-    const result = await adminApiPost('save_deleted_categories', { deletedIds: next });
+    if (nextRule.web && nextRule.mcp) {
+      delete visMap[categoryId];
+    }
+
+    get().updateSettings({
+      categoryDeleteRules: currentRules,
+      deletedCategoryIds: webDeletedIds,
+      categoryVisibility: visMap,
+    });
+
+    const result = await adminApiPost('save_deleted_categories', {
+      rules: currentRules,
+      deletedIds: bothDeletedIds,
+    });
     if (result.ok) {
       notifyAdminSync('deleted_categories');
     } else {
@@ -1033,11 +1149,41 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     return result;
   },
 
-  restoreCategory: async (categoryId: string) => {
-    const current = get().settings.deletedCategoryIds || [];
-    const next = current.filter((id) => id !== categoryId);
-    get().updateSettings({ deletedCategoryIds: next });
-    const result = await adminApiPost('save_deleted_categories', { deletedIds: next });
+  restoreCategory: async (categoryId: string, target: CategoryDeleteTargetOption = 'both') => {
+    const currentRules = { ...(get().settings.categoryDeleteRules || {}) };
+    const existing = currentRules[categoryId];
+    if (!existing) return { ok: true };
+
+    if (target === 'both') {
+      delete currentRules[categoryId];
+    } else {
+      const nextRule: CategoryDeleteTargets = {
+        web: target === 'web' ? false : existing.web,
+        mcp: target === 'mcp' ? false : existing.mcp,
+      };
+      if (!nextRule.web && !nextRule.mcp) {
+        delete currentRules[categoryId];
+      } else {
+        currentRules[categoryId] = nextRule;
+      }
+    }
+
+    const webDeletedIds = Object.entries(currentRules)
+      .filter(([, r]) => r.web)
+      .map(([id]) => id);
+    const bothDeletedIds = Object.entries(currentRules)
+      .filter(([, r]) => r.web && r.mcp)
+      .map(([id]) => id);
+
+    get().updateSettings({
+      categoryDeleteRules: currentRules,
+      deletedCategoryIds: webDeletedIds,
+    });
+
+    const result = await adminApiPost('save_deleted_categories', {
+      rules: currentRules,
+      deletedIds: bothDeletedIds,
+    });
     if (result.ok) {
       notifyAdminSync('deleted_categories');
     } else {
@@ -1228,8 +1374,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
               void get().fetchHiddenCategoryIds();
             }
           } else if (rec?.key === 'deleted_categories') {
-            if (rec.value && Array.isArray(rec.value.deletedIds)) {
-              get().updateSettings({ deletedCategoryIds: rec.value.deletedIds });
+            if (rec.value) {
+              const { rules, webDeletedIds } = parseCategoryDeleteValue(rec.value);
+              get().updateSettings({ categoryDeleteRules: rules, deletedCategoryIds: webDeletedIds });
             } else {
               void get().fetchDeletedCategoryIds();
             }

@@ -62,8 +62,10 @@ export default async function handler(req, res) {
           .eq('key', 'deleted_categories')
           .maybeSingle();
         if (error) return res.status(500).json({ ok: false, error: error.message });
-        const deletedIds = Array.isArray(data?.value?.deletedIds) ? data.value.deletedIds : [];
-        return res.status(200).json({ ok: true, deletedIds });
+        const val = data?.value || {};
+        const rules = val.rules && typeof val.rules === 'object' ? val.rules : null;
+        const deletedIds = Array.isArray(val.deletedIds) ? val.deletedIds : [];
+        return res.status(200).json({ ok: true, rules, deletedIds });
       } catch (err) {
         return res.status(500).json({ ok: false, error: err.message });
       }
@@ -136,8 +138,29 @@ export default async function handler(req, res) {
             break;
           }
           case 'save_deleted_categories': {
-            const deletedIds = Array.isArray(payload?.deletedIds) ? payload.deletedIds : [];
-            await upsertSetting('deleted_categories', { deletedIds });
+            const rawRules = payload?.rules;
+            if (rawRules && typeof rawRules === 'object') {
+              const cleanedRules = {};
+              const bothDeletedIds = [];
+              for (const [id, rule] of Object.entries(rawRules)) {
+                const web = Boolean(rule?.web);
+                const mcp = Boolean(rule?.mcp);
+                if (web || mcp) {
+                  cleanedRules[id] = { web, mcp };
+                  if (web && mcp) bothDeletedIds.push(id);
+                }
+              }
+              await upsertSetting('deleted_categories', { rules: cleanedRules, deletedIds: bothDeletedIds });
+            } else {
+              const deletedIds = Array.isArray(payload?.deletedIds) ? payload.deletedIds : [];
+              const rules = {};
+              for (const id of deletedIds) {
+                if (typeof id === 'string' && id.trim()) {
+                  rules[id] = { web: true, mcp: true };
+                }
+              }
+              await upsertSetting('deleted_categories', { rules, deletedIds });
+            }
             break;
           }
           case 'save_system_prompt': {

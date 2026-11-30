@@ -19,7 +19,7 @@ import {
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
-import { useAdminStore } from '@/stores/admin-store';
+import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 
 interface SidebarProps {
@@ -34,7 +34,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
   const { t } = useLanguageStore();
   const remainingHours = getRemainingTrialHours();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
-  const deletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds || []);
+  const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
+  const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
+  const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
 

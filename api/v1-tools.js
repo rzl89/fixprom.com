@@ -75,9 +75,16 @@ async function getHiddenCategoryIdsSet() {
     const excluded = new Set();
     for (const row of rows || []) {
       if (row.key === 'deleted_categories') {
-        const deletedIds = Array.isArray(row?.value?.deletedIds) ? row.value.deletedIds : [];
-        for (const id of deletedIds) {
-          if (typeof id === 'string') excluded.add(id);
+        const val = row?.value;
+        if (val && typeof val === 'object' && val.rules && typeof val.rules === 'object') {
+          for (const [id, rule] of Object.entries(val.rules)) {
+            if (rule && rule.mcp) excluded.add(id);
+          }
+        } else {
+          const deletedIds = Array.isArray(val?.deletedIds) ? val.deletedIds : [];
+          for (const id of deletedIds) {
+            if (typeof id === 'string') excluded.add(id);
+          }
         }
       } else if (row.key === 'hidden_categories') {
         const val = row?.value;

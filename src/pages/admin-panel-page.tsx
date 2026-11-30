@@ -6,8 +6,11 @@ import {
   DEFAULT_DUITKU_CONFIG,
   DEFAULT_SUPPORT_CONFIG,
   DEFAULT_SUPPORT_FAQS,
+  getWebDeletedCategoryIds,
+  getMcpDeletedCategoryIds,
   type DynamicPaymentMethod,
   type DuitkuConfig,
+  type CategoryDeleteTargetOption,
 } from '@/stores/admin-store';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, type ManualActivationRecord } from '@/stores/subscription-store';
@@ -219,6 +222,8 @@ export const AdminPanelPage: React.FC = () => {
   const [isActivatingPro, setIsActivatingPro] = useState(false);
   const [manualModalOpen, setManualModalOpen] = useState(false);
   const [manualEmailInput, setManualEmailInput] = useState('');
+  const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isDeletingCategory, setIsDeletingCategory] = useState(false);
 
   // ── Settings form state ──────────────────────────────────────────────────────
   const [localSettings, setLocalSettings] = useState(settings);
@@ -310,6 +315,7 @@ export const AdminPanelPage: React.FC = () => {
       // Update store state directly
       const expiresAt = Date.now() + SESSION_TIMEOUT_MS;
       try { sessionStorage.setItem('temporaforge_admin_session_v1', JSON.stringify({ expiresAt })); } catch { /* noop */ }
+      try { sessionStorage.setItem('fixprom_admin_raw_pin', pinInput.trim()); } catch { /* noop */ }
       try { localStorage.setItem('temporaforge_admin_attempts_v1', JSON.stringify({ failedAttempts: 0, lockedUntil: null })); } catch { /* noop */ }
       useAdminStore.setState({ isAuthenticated: true, sessionExpiresAt: expiresAt, failedAttempts: 0, lockedUntil: null });
       setSessionLeft(Math.floor(SESSION_TIMEOUT_MS / 1000));
@@ -1669,14 +1675,27 @@ export const AdminPanelPage: React.FC = () => {
         {/* ══ TAB: Manajemen Kategori (Hide / Maintenance per Target) ═════ */}
         {activeTab === 'categories' && (() => {
           const visibilityMap = settings.categoryVisibility || {};
-          const deletedIds = settings.deletedCategoryIds || [];
-          const activeCategories = CONTENT_CATEGORIES.filter((c) => !deletedIds.includes(c.id));
-          const deletedCategories = CONTENT_CATEGORIES.filter((c) => deletedIds.includes(c.id));
+          const deleteRules = settings.categoryDeleteRules || {};
+          const webDeletedIds = getWebDeletedCategoryIds(deleteRules, settings.deletedCategoryIds);
+          const mcpDeletedIds = getMcpDeletedCategoryIds(deleteRules, settings.deletedCategoryIds);
+          const fullyDeletedIds = CONTENT_CATEGORIES
+            .filter((c) => webDeletedIds.includes(c.id) && mcpDeletedIds.includes(c.id))
+            .map((c) => c.id);
+          const anyDeletedIds = CONTENT_CATEGORIES
+            .filter((c) => webDeletedIds.includes(c.id) || mcpDeletedIds.includes(c.id))
+            .map((c) => c.id);
+
+          // Partially deleted categories stay in main grid with a target-deleted badge;
+          // fully deleted categories (Web & MCP) move exclusively to "Kategori Dihapus".
+          const activeCategories = CONTENT_CATEGORIES.filter((c) => !fullyDeletedIds.includes(c.id));
+          const deletedCategories = CONTENT_CATEGORIES.filter((c) => anyDeletedIds.includes(c.id));
+
+          const webActiveCount = CONTENT_CATEGORIES.length - webDeletedIds.length;
+          const mcpActiveCount = CONTENT_CATEGORIES.length - mcpDeletedIds.length;
           const maintenanceCount = activeCategories.filter((c) => {
             const r = visibilityMap[c.id];
             return Boolean(r?.studio || r?.landing || r?.mcp);
           }).length;
-          const visibleCount = activeCategories.length - maintenanceCount;
           const filteredAdminCategories = activeCategories.filter((cat) => {
             const q = categoryFilterQuery.trim().toLowerCase();
             if (!q) return true;
@@ -1712,9 +1731,13 @@ export const AdminPanelPage: React.FC = () => {
                       Atur status per kategori secara menyeluruh atau spesifik per target (<strong className="text-zinc-200">Idea Studio</strong>, <strong className="text-zinc-200">Landing Page</strong>, <strong className="text-zinc-200">MCP API</strong>). Kategori yang dinonaktifkan di Web akan terkunci dengan keterangan <span className="text-rose-400 font-medium">Sedang Maintenance</span>.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Badge variant="emerald">{visibleCount} Published</Badge>
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                    <Badge variant="emerald">{webActiveCount} Web Aktif</Badge>
+                    <Badge variant="amber">{mcpActiveCount} MCP Aktif</Badge>
                     <Badge variant="red">{maintenanceCount} Maintenance</Badge>
+                    {deletedCategories.length > 0 && (
+                      <Badge variant="zinc">{deletedCategories.length} Dihapus</Badge>
+                    )}
                   </div>
                 </div>
 
@@ -1732,7 +1755,7 @@ export const AdminPanelPage: React.FC = () => {
                       size="sm"
                       onClick={async () => {
                         const res = await useAdminStore.getState().saveCategoryVisibility({});
-                        handleSaveResult(res, 'Semua Kategori Dipublish', '${activeCategories.length} kategori kini aktif di Idea Studio, Landing, dan MCP.');
+                        handleSaveResult(res, 'Semua Kategori Dipublish', `${activeCategories.length} kategori kini aktif di Idea Studio, Landing, dan MCP.`);
                       }}
                     >
                       Publish Semua
@@ -1741,7 +1764,10 @@ export const AdminPanelPage: React.FC = () => {
                       variant="ghost"
                       size="sm"
                       onClick={async () => {
-                        await useAdminStore.getState().fetchHiddenCategoryIds();
+                        await Promise.all([
+                          useAdminStore.getState().fetchHiddenCategoryIds(),
+                          useAdminStore.getState().fetchDeletedCategoryIds(),
+                        ]);
                         showToast({ type: 'info', title: 'Sinkronisasi Selesai', message: 'Status kategori dimuat ulang dari Supabase.' });
                       }}
                     >
@@ -1754,6 +1780,12 @@ export const AdminPanelPage: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
                   {filteredAdminCategories.map((cat) => {
                     const rule = visibilityMap[cat.id] || { studio: false, landing: false, mcp: false };
+                    const delRule = deleteRules[cat.id] || {
+                      web: webDeletedIds.includes(cat.id),
+                      mcp: mcpDeletedIds.includes(cat.id),
+                    };
+                    const isDeletedWebOnly = delRule.web && !delRule.mcp;
+                    const isDeletedMcpOnly = delRule.mcp && !delRule.web;
                     const anyHidden = rule.studio || rule.landing || rule.mcp;
                     const allHidden = rule.studio && rule.landing && rule.mcp;
                     const statusLabel = allHidden ? 'Maintenance (Semua)' : anyHidden ? 'Maintenance (Sebagian)' : 'Published';
@@ -1762,7 +1794,7 @@ export const AdminPanelPage: React.FC = () => {
                       <div
                         key={cat.id}
                         className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
-                          anyHidden
+                          anyHidden || isDeletedWebOnly || isDeletedMcpOnly
                             ? 'bg-zinc-900/50 border-rose-500/25'
                             : 'bg-[#16161c] border-white/10 hover:border-amber-500/30'
                         }`}
@@ -1782,6 +1814,16 @@ export const AdminPanelPage: React.FC = () => {
                               >
                                 {statusLabel}
                               </span>
+                              {isDeletedWebOnly && (
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border bg-rose-500/15 text-rose-300 border-rose-500/40">
+                                  Dihapus di Web
+                                </span>
+                              )}
+                              {isDeletedMcpOnly && (
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-300 border-amber-500/40">
+                                  Dihapus di MCP
+                                </span>
+                              )}
                             </div>
                             <div className="text-[10px] text-zinc-500 font-mono truncate">
                               {cat.id} • {cat.group}
@@ -1850,15 +1892,11 @@ export const AdminPanelPage: React.FC = () => {
                               </button>
                             );
                           })}
-                          {/* Delete button */}
+                          {/* Delete button — opens target choice modal (Web / MCP / Both) */}
                           <button
                             type="button"
-                            title={`Hapus kategori "${cat.name}" secara permanen (soft-delete dengan opsi pulihkan)`}
-                            onClick={async () => {
-                              if (!window.confirm(`Hapus kategori "${cat.name}"?\n\nKategori akan disembunyikan dari seluruh halaman dan MCP. Anda dapat memulihkannya kembali dari bagian "Kategori Dihapus".`)) return;
-                              const res = await useAdminStore.getState().softDeleteCategory(cat.id);
-                              handleSaveResult(res, 'Kategori Dihapus', `"${cat.name}" dihapus. Pulihkan kapan saja dari bagian Kategori Dihapus.`);
-                            }}
+                            title={`Hapus kategori "${cat.name}" (pilih target Web Fixprom, MCP, atau Keduanya)`}
+                            onClick={() => setDeleteCategoryTarget({ id: cat.id, name: cat.name })}
                             className="ml-auto text-[10px] font-medium px-2 py-0.5 rounded-md border border-zinc-700/50 text-zinc-500 hover:border-rose-500/50 hover:text-rose-400 hover:bg-rose-500/10 transition-colors flex items-center gap-1"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -1873,32 +1911,87 @@ export const AdminPanelPage: React.FC = () => {
                 {/* ── Deleted Categories Section ── */}
                 {deletedCategories.length > 0 && (
                   <div className="pt-5 border-t border-white/5 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <h4 className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
                         <Trash2 className="w-3.5 h-3.5 text-rose-400" />
                         Kategori Dihapus ({deletedCategories.length})
                       </h4>
-                      <span className="text-[10px] text-zinc-500">Klik "Pulihkan" untuk mengembalikan kategori</span>
+                      <span className="text-[10px] text-zinc-500">Klik "Pulihkan" untuk mengembalikan kategori per target atau sekaligus</span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {deletedCategories.map((cat) => (
-                        <div key={cat.id} className="p-3 rounded-xl border border-rose-500/20 bg-rose-950/20 flex items-center justify-between gap-3 opacity-70">
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-zinc-400 truncate">{cat.name}</div>
-                            <div className="text-[10px] text-zinc-600 font-mono">{cat.id}</div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {deletedCategories.map((cat) => {
+                        const delRule = deleteRules[cat.id] || {
+                          web: webDeletedIds.includes(cat.id),
+                          mcp: mcpDeletedIds.includes(cat.id),
+                        };
+                        const deletedBoth = delRule.web && delRule.mcp;
+                        const targetBadge = deletedBoth
+                          ? 'Web & MCP'
+                          : delRule.web
+                            ? 'Web Fixprom'
+                            : 'MCP Connection';
+
+                        return (
+                          <div key={cat.id} className="p-3 rounded-xl border border-rose-500/20 bg-rose-950/20 flex flex-col justify-between gap-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-zinc-200 truncate">{cat.name}</div>
+                                <div className="text-[10px] text-zinc-500 font-mono truncate">{cat.id}</div>
+                              </div>
+                              <span
+                                className={`shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                                  deletedBoth
+                                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                                    : delRule.web
+                                      ? 'bg-orange-500/15 text-orange-300 border-orange-500/40'
+                                      : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                                }`}
+                              >
+                                {targetBadge}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-white/5">
+                              {delRule.web && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const res = await useAdminStore.getState().restoreCategory(cat.id, 'web');
+                                    handleSaveResult(res, 'Dipulihkan di Web', `"${cat.name}" aktif kembali di Web Fixprom.`);
+                                  }}
+                                  className="text-[10px] font-medium px-2 py-0.5 rounded-md border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/15 transition-colors"
+                                >
+                                  ♻ Pulihkan Web
+                                </button>
+                              )}
+                              {delRule.mcp && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const res = await useAdminStore.getState().restoreCategory(cat.id, 'mcp');
+                                    handleSaveResult(res, 'Dipulihkan di MCP', `"${cat.name}" aktif kembali di MCP Connection.`);
+                                  }}
+                                  className="text-[10px] font-medium px-2 py-0.5 rounded-md border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/15 transition-colors"
+                                >
+                                  ♻ Pulihkan MCP
+                                </button>
+                              )}
+                              {deletedBoth && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const res = await useAdminStore.getState().restoreCategory(cat.id, 'both');
+                                    handleSaveResult(res, 'Kategori Dipulihkan', `"${cat.name}" aktif kembali di Web & MCP.`);
+                                  }}
+                                  className="ml-auto text-[10px] font-medium px-2 py-0.5 rounded-md border border-emerald-400/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+                                >
+                                  ♻ Pulihkan Semua
+                                </button>
+                              )}
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const res = await useAdminStore.getState().restoreCategory(cat.id);
-                              handleSaveResult(res, 'Kategori Dipulihkan', `"${cat.name}" aktif kembali di semua halaman.`);
-                            }}
-                            className="shrink-0 text-[10px] font-medium px-2.5 py-1 rounded-lg border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/15 transition-colors"
-                          >
-                            ♻ Pulihkan
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -3862,6 +3955,111 @@ export const AdminPanelPage: React.FC = () => {
               </Button>
             </div>
           </div>
+        </Modal>
+
+        {/* Modal: Pilih Target Hapus Kategori (Web Fixprom, MCP Connection, atau Keduanya) */}
+        <Modal
+          isOpen={Boolean(deleteCategoryTarget)}
+          onClose={() => !isDeletingCategory && setDeleteCategoryTarget(null)}
+          title="Pilih Target Hapus Kategori"
+          subtitle={deleteCategoryTarget ? `Kategori: ${deleteCategoryTarget.name} (${deleteCategoryTarget.id})` : ''}
+          maxWidth="md"
+        >
+          {deleteCategoryTarget && (() => {
+            const currentRule = settings.categoryDeleteRules?.[deleteCategoryTarget.id] || { web: false, mcp: false };
+            const executeDelete = async (target: CategoryDeleteTargetOption) => {
+              setIsDeletingCategory(true);
+              const res = await useAdminStore.getState().softDeleteCategory(deleteCategoryTarget.id, target);
+              setIsDeletingCategory(false);
+              if (!res.ok) {
+                showToast({
+                  type: 'error',
+                  title: 'Gagal Menghapus Kategori',
+                  message: res.error || 'Terjadi kesalahan saat menyimpan ke cloud.',
+                });
+                return;
+              }
+              const targetText =
+                target === 'web'
+                  ? 'Web Fixprom saja (MCP Connection tetap aktif)'
+                  : target === 'mcp'
+                    ? 'MCP Connection saja (Web Fixprom tetap aktif)'
+                    : 'Web Fixprom & MCP Connection';
+              showToast({
+                type: 'success',
+                title: 'Kategori Dihapus',
+                message: `"${deleteCategoryTarget.name}" dihapus dari ${targetText}.`,
+              });
+              setDeleteCategoryTarget(null);
+            };
+
+            return (
+              <div className="space-y-3 text-xs text-zinc-300">
+                <p className="text-zinc-400 leading-relaxed">
+                  Tentukan di mana kategori <strong className="text-white">{deleteCategoryTarget.name}</strong> akan dihapus beserta pengurangan jumlah total kategori. Anda tetap bisa memulihkannya dari bagian <em>Kategori Dihapus</em>.
+                </p>
+
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isDeletingCategory || currentRule.web}
+                    onClick={() => void executeDelete('web')}
+                    className="w-full p-3.5 rounded-xl border border-white/10 bg-[#14141a] hover:border-orange-500/50 hover:bg-orange-500/10 disabled:opacity-45 disabled:cursor-not-allowed text-left transition-all flex items-start justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-semibold text-white">Hapus di Web Fixprom saja</p>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">
+                        Hilang dari Idea Studio, Landing Page, & hitungan Web ({CONTENT_CATEGORIES.length - getWebDeletedCategoryIds(settings.categoryDeleteRules, settings.deletedCategoryIds).length - (currentRule.web ? 0 : 1)} kategori). MCP API tetap aktif.
+                      </p>
+                    </div>
+                    {currentRule.web && (
+                      <Badge variant="amber">Sudah Dihapus</Badge>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isDeletingCategory || currentRule.mcp}
+                    onClick={() => void executeDelete('mcp')}
+                    className="w-full p-3.5 rounded-xl border border-white/10 bg-[#14141a] hover:border-amber-500/50 hover:bg-amber-500/10 disabled:opacity-45 disabled:cursor-not-allowed text-left transition-all flex items-start justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-semibold text-white">Hapus di MCP Connection saja</p>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">
+                        Hilang dari endpoint MCP / API & total MCP ({CONTENT_CATEGORIES.length - getMcpDeletedCategoryIds(settings.categoryDeleteRules, settings.deletedCategoryIds).length - (currentRule.mcp ? 0 : 1)} kategori). Web Fixprom tetap aktif.
+                      </p>
+                    </div>
+                    {currentRule.mcp && (
+                      <Badge variant="amber">Sudah Dihapus</Badge>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isDeletingCategory}
+                    onClick={() => void executeDelete('both')}
+                    className="w-full p-3.5 rounded-xl border border-rose-500/35 bg-rose-950/20 hover:border-rose-500/60 hover:bg-rose-500/15 disabled:opacity-45 text-left transition-all"
+                  >
+                    <p className="font-semibold text-rose-300">Hapus di Keduanya (Web & MCP)</p>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      Hilang dari seluruh halaman Web Fixprom maupun MCP Connection.
+                    </p>
+                  </button>
+                </div>
+
+                <div className="flex justify-end pt-2 border-t border-white/5">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setDeleteCategoryTarget(null)}
+                    disabled={isDeletingCategory}
+                  >
+                    Batal
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
         </Modal>
       </main>
     </div>

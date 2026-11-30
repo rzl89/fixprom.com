@@ -25,7 +25,7 @@ import { Modal } from '@/components/ui/modal';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { useLanguageStore } from '@/stores/language-store';
-import { useAdminStore } from '@/stores/admin-store';
+import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import { useAuthStore } from '@/stores/auth-store';
 import { supabase } from '@/lib/supabase';
@@ -43,7 +43,9 @@ export const PricingPage: React.FC = () => {
   const { showToast } = useToast();
   const { language, t } = useLanguageStore();
   const { fetchPaymentMethods, fetchDuitkuConfig, fetchPricingConfig } = useAdminStore();
-  const deletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds || []);
+  const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
+  const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
+  const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const { user, profile } = useAuthStore();
   const {

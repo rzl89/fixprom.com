@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/auth-store';
-import { useAdminStore } from '@/stores/admin-store';
+import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { CONTENT_CATEGORIES, getLocalizedCategories } from '@/context-engine';
 
@@ -35,7 +35,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { fetchPricingConfig, fetchHiddenCategoryIds, fetchDeletedCategoryIds } = useAdminStore();
-  const { proPriceMonthly = 59000, proPriceYearly = 499000, categoryVisibility = {}, deletedCategoryIds = [] } = useAdminStore((s) => s.settings);
+  const { proPriceMonthly = 59000, proPriceYearly = 499000, categoryVisibility = {}, categoryDeleteRules, deletedCategoryIds: legacyDeletedIds = [] } = useAdminStore((s) => s.settings);
+  const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
 
   // Dynamic pricing calculations

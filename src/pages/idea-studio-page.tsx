@@ -26,7 +26,7 @@ import {
 import { useToast } from '@/components/ui/toast';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscription-store';
-import { useAdminStore } from '@/stores/admin-store';
+import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { generateContentIdeas, developStoryFromIdea, enhanceUserIdea } from '@/lib/ai-generator';
 import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
@@ -166,7 +166,9 @@ export const IdeaStudioPage: React.FC = () => {
   } = useSubscriptionStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
   const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
-  const deletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds || []);
+  const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
+  const legacyDeletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds);
+  const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedCategoryIds);
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const proPriceLabel = `Rp ${Math.round(proPriceMonthly / 1000)}rb/bln`;
 
