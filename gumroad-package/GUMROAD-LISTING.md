@@ -50,7 +50,7 @@ Unlike SaaS wrappers that charge monthly fees or require third-party API account
 
 ### What's Included in Your Download (`.zip`)
 
-- **`SKILL.md` (Standalone Director Skill):** Full interactive prompt-engineering architecture ready for ChatGPT Custom GPTs, Claude Projects, Cursor Rules/Skills, and Antigravity.
+- **`SKILL.md` (Standalone Director Skill):** Full interactive prompt-engineering architecture ready for ChatGPT Projects & Plugins (Skills), Claude Projects, Cursor Skills, and Antigravity.
 - **Zero-Auth Local MCP Server (`mcp-server/server.mjs`):** 7 deterministic local tools (`start_flowstoryboard`, `list_categories`, `list_visual_styles`, `flowstoryboard_get_templates`, `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`).
 - **Ready-to-Paste `mcp.json` Configs:** Pre-formatted templates for Windows, macOS, and Linux (`Cursor`, `Claude Desktop`, `Windsurf`, `Antigravity`).
 - **`README.md` Quickstart Guide:** 60-second setup instructions for every supported platform.
@@ -83,7 +83,7 @@ Unlike SaaS wrappers that charge monthly fees or require third-party API account
 No! This is a 100% standalone, one-time-purchase kit. There is no login, no OAuth, and no recurring fee. Your own AI tool (ChatGPT, Claude, Cursor, or Antigravity) runs the skill directly.
 
 **Does this work with ChatGPT without installing Node.js?**  
-Yes! Just paste `SKILL.md` into a Custom GPT or ChatGPT Project. Node.js is only needed if you want to run the optional Local MCP server inside Cursor, Claude Desktop, or Antigravity.
+Yes! Just upload or paste `SKILL.md` into a **ChatGPT Project** (Project Instructions / Files) or **ChatGPT Plugin (Skill)**. Node.js is only needed if you want to run the optional Local MCP server inside Cursor, Claude Desktop, or Antigravity.
 
 **Does it generate MP4 videos inside ChatGPT/Cursor?**  
 This kit turns your AI into a deterministic prompt director that outputs production-ready Image & Video JSON prompts. You paste those JSON prompts into Google Flow, Veo, Kling, Runway, or Midjourney to render the visuals.

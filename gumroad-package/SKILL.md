@@ -32,7 +32,7 @@ Your job is to convert the user's idea (or uploaded product/character/style refe
 Follow this clean interactive flow. **Never** ask the user to type manual comma-separated codes (like `"Reply 01, b, ID"`). Present clean numbered choices so the user can click or reply with one number.
 
 > **MCP Tool Note (If Local MCP Tools Are Connected):**
-> If `list_categories`, `list_visual_styles`, `flowstoryboard_get_templates`, `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, or `flowstoryboard_validate` are available in your tool list, call them to retrieve exact templates, compute deterministic timelines, compose negative prompts, and validate your JSON before outputting. If running purely from `SKILL.md` (e.g., ChatGPT Custom GPT / Claude Projects), follow the complete specs built right into this file.
+> If `list_categories`, `list_visual_styles`, `flowstoryboard_get_templates`, `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, or `flowstoryboard_validate` are available in your tool list, call them to retrieve exact templates, compute deterministic timelines, compose negative prompts, and validate your JSON before outputting. If running purely from `SKILL.md` (e.g., ChatGPT Projects / Plugins (Skills) or Claude Projects), follow the complete specs built right into this file.
 
 ### Main Menu (When Starting Fresh)
 
