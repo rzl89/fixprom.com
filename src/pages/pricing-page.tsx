@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore } from '@/stores/admin-store';
+import { CONTENT_CATEGORIES } from '@/context-engine';
 import { useAuthStore } from '@/stores/auth-store';
 import { supabase } from '@/lib/supabase';
 import {
@@ -42,6 +43,8 @@ export const PricingPage: React.FC = () => {
   const { showToast } = useToast();
   const { language, t } = useLanguageStore();
   const { fetchPaymentMethods, fetchDuitkuConfig, fetchPricingConfig } = useAdminStore();
+  const deletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds || []);
+  const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const { user, profile } = useAuthStore();
   const {
     subscription,
@@ -576,7 +579,7 @@ export const PricingPage: React.FC = () => {
               {PRICING_PLANS.pro.features.map((f, i) => {
                 const enProFeatures = [
                   '350 AI Credits / month (~87 full idea + storyboard packs)',
-                  'All 31 Content Categories Unlocked',
+                  'All ' + activeCategoryCount + ' Content Categories Unlocked',
                   'Top-Up credit boosters available anytime from Rp 20,000',
                   'API Key & MCP Server Access (Connect Plugin directly to ChatGPT & Claude)',
                   'AES-256-GCM Encrypted BYOK Vault to store personal AI Video API Keys',

@@ -20,6 +20,7 @@ import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore } from '@/stores/admin-store';
+import { CONTENT_CATEGORIES } from '@/context-engine';
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -33,6 +34,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
   const { t } = useLanguageStore();
   const remainingHours = getRemainingTrialHours();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
+  const deletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds || []);
+  const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
 
   const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || '';
@@ -47,7 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
       to: '/studio',
       label: t('Content Idea Studio', 'Content Idea Studio'),
       icon: <Lightbulb className="w-4 h-4" />,
-      badge: t('31 Kategori', '31 Categories'),
+      badge: t(activeCategoryCount + ' Kategori', activeCategoryCount + ' Categories'),
     },
     {
       to: '/projects',
@@ -225,7 +228,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
                 </span>
               </div>
               <p className="text-[11px] text-zinc-400">
-                {t('Akses seluruh 31 studio kategori & prompt compiler.', 'Full access to all 31 category studios & prompt compiler.')}
+                {t('Akses seluruh ' + activeCategoryCount + ' studio kategori & prompt compiler.', 'Full access to all ' + activeCategoryCount + ' category studios & prompt compiler.')}
               </p>
               <NavLink
                 to="/pricing"

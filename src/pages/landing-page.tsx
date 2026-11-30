@@ -34,8 +34,9 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { fetchPricingConfig, fetchHiddenCategoryIds } = useAdminStore();
-  const { proPriceMonthly = 59000, proPriceYearly = 499000, categoryVisibility = {} } = useAdminStore((s) => s.settings);
+  const { fetchPricingConfig, fetchHiddenCategoryIds, fetchDeletedCategoryIds } = useAdminStore();
+  const { proPriceMonthly = 59000, proPriceYearly = 499000, categoryVisibility = {}, deletedCategoryIds = [] } = useAdminStore((s) => s.settings);
+  const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
 
   // Dynamic pricing calculations
   const monthlyEquivalent = Math.round(proPriceYearly / 12);
@@ -48,7 +49,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   useEffect(() => {
     void fetchPricingConfig();
     void fetchHiddenCategoryIds();
-  }, [fetchPricingConfig, fetchHiddenCategoryIds]);
+    void fetchDeletedCategoryIds();
+  }, [fetchPricingConfig, fetchHiddenCategoryIds, fetchDeletedCategoryIds]);
 
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
@@ -139,7 +141,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               onClick={() => scrollTo('kategori')}
               className="hover:text-zinc-200 transition-colors cursor-pointer"
             >
-              {t('31 Kategori', '31 Categories')}
+              {t(activeCategoryCount + ' Kategori', activeCategoryCount + ' Categories')}
             </button>
             <button
               type="button"
@@ -258,7 +260,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               onClick={() => scrollTo('kategori')}
               className="w-full text-left px-3 py-2 rounded-lg text-xs text-zinc-300 hover:bg-white/5 transition-colors"
             >
-              {t('31 Kategori', '31 Categories')}
+              {t(activeCategoryCount + ' Kategori', activeCategoryCount + ' Categories')}
             </button>
             <button
               type="button"
@@ -305,8 +307,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
           <p className="text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
             {t(
-              'Buat ide konten viral TikTok, Reels & YouTube Shorts, iklan produk, hingga storyboard 9 panel dengan 31 kategori dan 22 gaya visual. Terintegrasi MCP ChatGPT, Claude & Gemini untuk Google Veo, Kling, Sora, dan Runway.',
-              'Create viral TikTok, Reels & YouTube Shorts ideas, product ads, and consistent 9-panel storyboards across 31 categories and 22 visual styles. Connected via MCP to ChatGPT, Claude & Gemini for Google Veo, Kling, Sora, and Runway.'
+              'Buat ide konten viral TikTok, Reels & YouTube Shorts, iklan produk, hingga storyboard 9 panel dengan ' + activeCategoryCount + ' kategori dan 22 gaya visual. Terintegrasi MCP ChatGPT, Claude & Gemini untuk Google Veo, Kling, Sora, dan Runway.',
+              'Create viral TikTok, Reels & YouTube Shorts ideas, product ads, and consistent 9-panel storyboards across ' + activeCategoryCount + ' categories and 22 visual styles. Connected via MCP to ChatGPT, Claude & Gemini for Google Veo, Kling, Sora, and Runway.'
             )}
           </p>
 
@@ -336,7 +338,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           {/* Social proof metric chips */}
           <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto text-left">
             <div className="p-3.5 rounded-xl bg-[#111115] border border-white/5">
-              <div className="text-xl font-bold font-mono text-amber-400">31</div>
+              <div className="text-xl font-bold font-mono text-amber-400">{activeCategoryCount}</div>
               <div className="text-[11px] text-zinc-400 mt-0.5">
                 {t('Kategori Konten Pendek', 'Short-Form Categories')}
               </div>
@@ -576,7 +578,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                {t('31 Format Konten Berdaya Retensi Tinggi', '31 High-Retention Content Formats')}
+                {t(activeCategoryCount + ' Format Konten Berdaya Retensi Tinggi', activeCategoryCount + ' High-Retention Content Formats')}
               </h2>
               <p className="text-xs sm:text-sm text-zinc-400 mt-1">
                 {t(
@@ -596,7 +598,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 text-xs">
-            {getLocalizedCategories(language).map((cat) => {
+            {getLocalizedCategories(language).filter((cat) => !deletedCategoryIds.includes(cat.id)).map((cat) => {
               const isMaintenance = Boolean(categoryVisibility[cat.id]?.landing);
               return (
               <div
@@ -675,8 +677,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto">
             {t(
-              'Mulai gratis dengan 20 kredit AI trial. Tingkatkan kapan saja untuk akses penuh ke 31 kategori dan BYOK direct connector.',
-              'Start free with 20 AI trial credits. Upgrade anytime for unrestricted access to all 31 categories and BYOK connectors.'
+              'Mulai gratis dengan 20 kredit AI trial. Tingkatkan kapan saja untuk akses penuh ke ' + activeCategoryCount + ' kategori dan BYOK direct connector.',
+              'Start free with 20 AI trial credits. Upgrade anytime for unrestricted access to all ' + activeCategoryCount + ' categories and BYOK connectors.'
             )}
           </p>
         </div>
@@ -755,7 +757,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <div className="space-y-2.5 text-xs text-zinc-300 pt-2 border-t border-white/5">
                 {[
                   t('350 Kredit AI / bulan (~87 paket ide + storyboard lengkap)', '350 AI Credits / month (~87 full idea + storyboard packs)'),
-                  t('Semua 31 Kategori Konten Terbuka Penuh', 'All 31 Short-Form Categories Unlocked'),
+                  t('Semua ' + activeCategoryCount + ' Kategori Konten Terbuka Penuh', 'All ' + activeCategoryCount + ' Short-Form Categories Unlocked'),
                   t('Akses API Key, MCP Server & Skill (ChatGPT, Claude, Gemini)', 'API Key, MCP Server & Skill access (ChatGPT, Claude, Gemini)'),
                   t('Opsi Top-Up Booster mulai Rp 20.000 (tidak hangus)', 'Booster top-up packs available (credits never expire)'),
                   t('Konektor BYOK Vault Terenkripsi (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)', 'Encrypted BYOK Vault (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)'),

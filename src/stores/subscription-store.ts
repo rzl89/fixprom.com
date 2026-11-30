@@ -195,7 +195,7 @@ export const PRICING_PLANS = {
     description: 'Langganan terjangkau untuk kreator video pendek dengan akses penuh semua fitur studio.',
     features: [
       '350 Kredit AI / bulan (~87 paket ide + storyboard lengkap)',
-      'Semua 31 Kategori Konten Terbuka Penuh',
+      'Semua Kategori Konten Terbuka Penuh (Full Access)',
       'Opsi Top-Up Kredit tambahan kapan saja mulai Rp 20.000',
       'Akses API Key & Server MCP (Koneksi Plugin langsung ke ChatGPT & Claude)',
       'Konektor BYOK Vault Terenkripsi AES-256-GCM untuk simpan API Key AI Video',

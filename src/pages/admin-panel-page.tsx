@@ -1669,12 +1669,15 @@ export const AdminPanelPage: React.FC = () => {
         {/* ══ TAB: Manajemen Kategori (Hide / Maintenance per Target) ═════ */}
         {activeTab === 'categories' && (() => {
           const visibilityMap = settings.categoryVisibility || {};
-          const maintenanceCount = CONTENT_CATEGORIES.filter((c) => {
+          const deletedIds = settings.deletedCategoryIds || [];
+          const activeCategories = CONTENT_CATEGORIES.filter((c) => !deletedIds.includes(c.id));
+          const deletedCategories = CONTENT_CATEGORIES.filter((c) => deletedIds.includes(c.id));
+          const maintenanceCount = activeCategories.filter((c) => {
             const r = visibilityMap[c.id];
             return Boolean(r?.studio || r?.landing || r?.mcp);
           }).length;
-          const visibleCount = CONTENT_CATEGORIES.length - maintenanceCount;
-          const filteredAdminCategories = CONTENT_CATEGORIES.filter((cat) => {
+          const visibleCount = activeCategories.length - maintenanceCount;
+          const filteredAdminCategories = activeCategories.filter((cat) => {
             const q = categoryFilterQuery.trim().toLowerCase();
             if (!q) return true;
             return (
@@ -1729,7 +1732,7 @@ export const AdminPanelPage: React.FC = () => {
                       size="sm"
                       onClick={async () => {
                         const res = await useAdminStore.getState().saveCategoryVisibility({});
-                        handleSaveResult(res, 'Semua Kategori Dipublish', 'Seluruh 31 kategori kini aktif di Idea Studio, Landing, dan MCP.');
+                        handleSaveResult(res, 'Semua Kategori Dipublish', '${activeCategories.length} kategori kini aktif di Idea Studio, Landing, dan MCP.');
                       }}
                     >
                       Publish Semua
@@ -1847,11 +1850,58 @@ export const AdminPanelPage: React.FC = () => {
                               </button>
                             );
                           })}
+                          {/* Delete button */}
+                          <button
+                            type="button"
+                            title={`Hapus kategori "${cat.name}" secara permanen (soft-delete dengan opsi pulihkan)`}
+                            onClick={async () => {
+                              if (!window.confirm(`Hapus kategori "${cat.name}"?\n\nKategori akan disembunyikan dari seluruh halaman dan MCP. Anda dapat memulihkannya kembali dari bagian "Kategori Dihapus".`)) return;
+                              const res = await useAdminStore.getState().softDeleteCategory(cat.id);
+                              handleSaveResult(res, 'Kategori Dihapus', `"${cat.name}" dihapus. Pulihkan kapan saja dari bagian Kategori Dihapus.`);
+                            }}
+                            className="ml-auto text-[10px] font-medium px-2 py-0.5 rounded-md border border-zinc-700/50 text-zinc-500 hover:border-rose-500/50 hover:text-rose-400 hover:bg-rose-500/10 transition-colors flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            Hapus
+                          </button>
                         </div>
                       </div>
                     );
                   })}
                 </div>
+
+                {/* ── Deleted Categories Section ── */}
+                {deletedCategories.length > 0 && (
+                  <div className="pt-5 border-t border-white/5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
+                        <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+                        Kategori Dihapus ({deletedCategories.length})
+                      </h4>
+                      <span className="text-[10px] text-zinc-500">Klik "Pulihkan" untuk mengembalikan kategori</span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {deletedCategories.map((cat) => (
+                        <div key={cat.id} className="p-3 rounded-xl border border-rose-500/20 bg-rose-950/20 flex items-center justify-between gap-3 opacity-70">
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-zinc-400 truncate">{cat.name}</div>
+                            <div className="text-[10px] text-zinc-600 font-mono">{cat.id}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await useAdminStore.getState().restoreCategory(cat.id);
+                              handleSaveResult(res, 'Kategori Dipulihkan', `"${cat.name}" aktif kembali di semua halaman.`);
+                            }}
+                            className="shrink-0 text-[10px] font-medium px-2.5 py-1 rounded-lg border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/15 transition-colors"
+                          >
+                            ♻ Pulihkan
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </BentoTile>
             </div>
           );

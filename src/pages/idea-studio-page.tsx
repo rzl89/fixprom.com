@@ -166,6 +166,8 @@ export const IdeaStudioPage: React.FC = () => {
   } = useSubscriptionStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
   const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
+  const deletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds || []);
+  const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const proPriceLabel = `Rp ${Math.round(proPriceMonthly / 1000)}rb/bln`;
 
   const routeState = (location.state || {}) as { categoryId?: string; topic?: string };
@@ -359,8 +361,11 @@ export const IdeaStudioPage: React.FC = () => {
   const progressInfographicRef = useRef<HTMLDivElement>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const localizedCategories = getLocalizedCategories(language);
-  const activeCategory = getCategoryById(selectedCategoryId, language) || localizedCategories[0];
+  const rawLocalizedCategories = getLocalizedCategories(language);
+  const localizedCategories = rawLocalizedCategories.filter((cat) => !deletedCategoryIds.includes(cat.id));
+  const activeCategory = (selectedCategoryId && !deletedCategoryIds.includes(selectedCategoryId)
+    ? getCategoryById(selectedCategoryId, language)
+    : null) || localizedCategories[0];
   const validSubcatId = activeCategory.subcategories.some((s) => s.id === selectedSubcatId)
     ? selectedSubcatId
     : activeCategory.subcategories[0]?.id || '';
@@ -469,16 +474,16 @@ export const IdeaStudioPage: React.FC = () => {
   });
 
   useEffect(() => {
-    if (categoryVisibility[selectedCategoryId]?.studio) {
+    if (categoryVisibility[selectedCategoryId]?.studio || deletedCategoryIds.includes(selectedCategoryId)) {
       const firstVisible = localizedCategories.find(
         (cat) => !categoryVisibility[cat.id]?.studio && isCategoryAccessible(cat.id)
-      ) || localizedCategories.find((cat) => !categoryVisibility[cat.id]?.studio);
-      if (firstVisible) {
+      ) || localizedCategories.find((cat) => !categoryVisibility[cat.id]?.studio) || localizedCategories[0];
+      if (firstVisible && firstVisible.id !== selectedCategoryId) {
         setSelectedCategoryId(firstVisible.id);
         setSelectedSubcatId(firstVisible.subcategories[0]?.id || '');
       }
     }
-  }, [categoryVisibility, selectedCategoryId, localizedCategories, isCategoryAccessible]);
+  }, [categoryVisibility, deletedCategoryIds, selectedCategoryId, localizedCategories, isCategoryAccessible]);
 
   const handleCopyHook = async (idea: ContentIdea) => {
     try {
@@ -879,16 +884,13 @@ ${idea.localizationNotes}`;
         <div className="space-y-1.5 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>AI Content Idea Studio — 31 Creative Frameworks</span>
+            <span>AI Content Idea Studio — {activeCategoryCount} Creative Frameworks</span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-white">
             {t('Eksplorasi Ide Konten & Narasi Video Pendek', 'Short-Form Content Ideas & Storytelling Studio')}
           </h2>
           <p className="text-xs text-zinc-400 leading-relaxed">
-            {t(
-              'Pilih dari 31 kategori dengan creative logic spesifik, kunci konteks Indonesia natural tanpa stereotip, dan kembangkan ide menjadi storyboard adegan siap prompt.',
-              'Select from 31 specialized short-form categories, ground narrative context with natural cultural personas, and develop ideas into multi-scene storyboards.'
-            )}
+            {t('Pilih dari ' + activeCategoryCount + ' kategori dengan creative logic spesifik, kunci konteks Indonesia natural tanpa stereotip, dan kembangkan ide menjadi storyboard adegan siap prompt.', 'Select from ' + activeCategoryCount + ' specialized categories, ground narrative context naturally, and develop ideas into multi-scene storyboards.')}
           </p>
         </div>
 
@@ -955,7 +957,7 @@ ${idea.localizationNotes}`;
               <h3 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
                 <Layers className="w-4 h-4 text-amber-400" />
                 <span>
-                  {t('1. Pilih Kategori Konten', '1. Select Content Category')} ({CONTENT_CATEGORIES.length}{' '}
+                  {t('1. Pilih Kategori Konten', '1. Select Content Category')} ({activeCategoryCount}{' '}
                   {t('Kategori', 'Categories')})
                 </span>
               </h3>
@@ -967,14 +969,14 @@ ${idea.localizationNotes}`;
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-medium text-emerald-300">
                   <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                  Creator Pro: 31 Kategori Aktif • Saldo: {subscription.creditsBalance ?? 350} Kredit
+                  Creator Pro: {activeCategoryCount} Kategori Aktif • Saldo: {subscription.creditsBalance ?? 350} Kredit
                 </span>
               )}
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
               {subscription.tier === 'pro'
-                ? 'Seluruh 31 kategori terbuka dengan creative framework dan hook style spesifik.'
-                : 'Free Trial membuka 3 kategori unggulan. Upgrade ke Creator Pro untuk membuka seluruh 31 kategori.'}
+                ? 'Seluruh ' + activeCategoryCount + ' kategori terbuka dengan creative framework dan hook style spesifik.'
+                : 'Free Trial membuka 3 kategori unggulan. Upgrade ke Creator Pro untuk membuka seluruh ' + activeCategoryCount + ' kategori.'}
             </p>
           </div>
 
@@ -1013,7 +1015,7 @@ ${idea.localizationNotes}`;
             <div className="flex items-center gap-2 text-zinc-300">
               <Lock className="w-4 h-4 text-amber-400 shrink-0" />
               <span>
-                <strong className="text-amber-300">Fitur ini eksklusif Creator Pro — {proPriceLabel}.</strong> Akses seluruh 31 kategori konten, kuota storyboard tanpa batas, dan BYOK video generation.
+                <strong className="text-amber-300">Fitur ini eksklusif Creator Pro — {proPriceLabel}.</strong> Akses seluruh {activeCategoryCount} kategori konten, kuota storyboard tanpa batas, dan BYOK video generation.
               </span>
             </div>
             <Button
@@ -1027,7 +1029,7 @@ ${idea.localizationNotes}`;
           </div>
         )}
 
-        {/* 31 Categories Grid */}
+        {/* Categories Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 max-h-[520px] overflow-y-auto p-1 pr-2">
           {filteredCategories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;

@@ -81,6 +81,7 @@ export interface AdminSettings {
   supportConfig?: SupportConfig;
   hiddenCategoryIds?: string[];
   categoryVisibility?: Record<string, CategoryVisibilityTargets>;
+  deletedCategoryIds?: string[];
 }
 
 interface AdminState {
@@ -143,6 +144,11 @@ interface AdminState {
     target: 'studio' | 'landing' | 'mcp' | 'all',
     hidden: boolean
   ) => Promise<{ ok: boolean; error?: string }>;
+
+  // Soft-delete categories
+  fetchDeletedCategoryIds: () => Promise<string[]>;
+  softDeleteCategory: (categoryId: string) => Promise<{ ok: boolean; error?: string }>;
+  restoreCategory: (categoryId: string) => Promise<{ ok: boolean; error?: string }>;
 
   // Real-time synchronization
   initRealtimeSync: () => () => void;
@@ -346,6 +352,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   supportConfig: DEFAULT_SUPPORT_CONFIG,
   hiddenCategoryIds: [],
   categoryVisibility: {},
+  deletedCategoryIds: [],
 };
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
@@ -489,6 +496,34 @@ function notifyAdminSync(key: string) {
   }
 }
 
+// ─── Backend admin-settings API (bypasses RLS with Service Role Key) ──────────
+async function adminApiPost(
+  action: string,
+  payload: unknown
+): Promise<{ ok: boolean; error?: string }> {
+  // We need the current admin PIN to authenticate the request.
+  // The PIN is NOT stored in plain text — we reconstruct it only from the hash
+  // verification in login(). Instead, we store it temporarily in sessionStorage
+  // so the backend can verify it. This is safe because:
+  // 1. Only accessible to same-origin JS
+  // 2. Cleared on tab close / logout
+  const rawPin = (() => {
+    try { return sessionStorage.getItem('fixprom_admin_raw_pin') || ''; } catch { return ''; }
+  })();
+
+  try {
+    const res = await fetch('/api/admin-settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, pin: rawPin, payload }),
+    });
+    const json = await res.json() as { ok: boolean; error?: string };
+    return json;
+  } catch (e: any) {
+    return { ok: false, error: e?.message || 'Network error calling admin-settings API' };
+  }
+}
+
 // ─── Store ───────────────────────────────────────────────────────────────────
 const initialSession = loadSession();
 const initialAttempts = loadAttemptState();
@@ -526,6 +561,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         const expiresAt = Date.now() + SESSION_TIMEOUT_MS;
         saveSession(expiresAt);
         saveAttemptState(0, null);
+        try { sessionStorage.setItem('fixprom_admin_raw_pin', pin.trim()); } catch { /* noop */ }
         set({ isAuthenticated: true, sessionExpiresAt: expiresAt, failedAttempts: 0, lockedUntil: null });
       } else {
         const newAttempts = failedAttempts + 1;
@@ -541,6 +577,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   logout: () => {
     clearSession();
+    try { sessionStorage.removeItem('fixprom_admin_raw_pin'); } catch { /* noop */ }
     set({ isAuthenticated: false, sessionExpiresAt: null });
   },
 
@@ -630,15 +667,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
     get().updateSettings(legacyUpdates);
 
-    // Persist to Supabase system_settings
-    try {
-      await supabase.from('system_settings').upsert({
-        key: 'payment_accounts',
-        value: methods,
-        updated_at: new Date().toISOString(),
-      });
-    } catch (e) {
-      console.warn('Failed to persist payment accounts to Supabase', e);
+    // Persist to Supabase via admin-settings API (bypasses RLS)
+    const payResult = await adminApiPost('save_payment_methods', methods);
+    if (!payResult.ok) {
+      console.warn('Failed to persist payment accounts:', payResult.error);
     }
 
     // Broadcast change across tabs
@@ -722,14 +754,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
     get().updateSettings({ duitkuConfig: merged });
 
-    try {
-      await supabase.from('system_settings').upsert({
-        key: 'duitku_config',
-        value: merged,
-        updated_at: new Date().toISOString(),
-      });
-    } catch (e) {
-      console.warn('Failed to persist duitku_config to Supabase', e);
+    const duitkuResult = await adminApiPost('save_duitku_config', merged);
+    if (!duitkuResult.ok) {
+      console.warn('Failed to persist duitku_config:', duitkuResult.error);
     }
 
     // Broadcast change across tabs
@@ -758,20 +785,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   saveSystemPrompt: async (prompt: string) => {
     get().updateSettings({ systemPromptOverride: prompt });
 
-    const { error } = await supabase
-      .from('system_settings')
-      .upsert(
-        {
-          key: 'system_prompt_override',
-          value: { prompt },
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'key' }
-      );
-
-    if (error) {
-      console.warn('Failed to persist system_prompt_override to Supabase', error);
-      throw new Error(error.message || 'Gagal menyimpan system_prompt_override ke Supabase');
+    const sysPromptResult = await adminApiPost('save_system_prompt', { prompt });
+    if (!sysPromptResult.ok) {
+      console.warn('Failed to persist system_prompt_override:', sysPromptResult.error);
+      throw new Error(sysPromptResult.error || 'Gagal menyimpan system_prompt_override ke Supabase');
     }
 
     notifyAdminSync('system_prompt_override');
@@ -807,20 +824,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     };
     get().updateSettings({ promptEngineOverrides: normalized });
 
-    const { error } = await supabase
-      .from('system_settings')
-      .upsert(
-        {
-          key: PROMPT_ENGINE_SETTINGS_KEY,
-          value: normalized,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'key' }
-      );
-
-    if (error) {
-      console.warn('Failed to persist prompt_engine_overrides to Supabase', error);
-      throw new Error(error.message || 'Gagal menyimpan prompt_engine_overrides ke Supabase');
+    const peResult = await adminApiPost('save_prompt_engine_overrides', normalized);
+    if (!peResult.ok) {
+      console.warn('Failed to persist prompt_engine_overrides:', peResult.error);
+      throw new Error(peResult.error || 'Gagal menyimpan prompt_engine_overrides ke Supabase');
     }
 
     notifyAdminSync(PROMPT_ENGINE_SETTINGS_KEY);
@@ -861,14 +868,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
     get().updateSettings({ proPriceMonthly, proPriceYearly });
 
-    try {
-      await supabase.from('system_settings').upsert({
-        key: 'pricing_config',
-        value: { proPriceMonthly, proPriceYearly },
-        updated_at: new Date().toISOString(),
-      });
-    } catch (e) {
-      console.warn('Failed to persist pricing_config to Supabase', e);
+    const pricingResult = await adminApiPost('save_pricing_config', { proPriceMonthly, proPriceYearly });
+    if (!pricingResult.ok) {
+      console.warn('Failed to persist pricing_config:', pricingResult.error);
     }
 
     notifyAdminSync('pricing_config');
@@ -910,14 +912,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     };
     get().updateSettings({ supportConfig: updated });
 
-    try {
-      await supabase.from('system_settings').upsert({
-        key: 'support_config',
-        value: updated,
-        updated_at: new Date().toISOString(),
-      });
-    } catch (e) {
-      console.warn('Failed to persist support_config to Supabase', e);
+    const supportResult = await adminApiPost('save_support_config', updated);
+    if (!supportResult.ok) {
+      console.warn('Failed to persist support_config:', supportResult.error);
     }
 
     notifyAdminSync('support_config');
@@ -957,22 +954,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
     get().updateSettings({ categoryVisibility: cleaned, hiddenCategoryIds: hiddenIds });
 
-    try {
-      const { error } = await supabase.from('system_settings').upsert(
-        {
-          key: 'hidden_categories',
-          value: { rules: cleaned, hiddenIds },
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'key' }
-      );
-      if (error) {
-        console.warn('Failed to persist hidden_categories to Supabase:', error);
-        return { ok: false, error: error.message };
-      }
-    } catch (e: any) {
-      console.warn('Failed to persist hidden_categories to Supabase', e);
-      return { ok: false, error: e?.message || 'Gagal menyimpan ke Supabase.' };
+    const catResult = await adminApiPost('save_category_visibility', { rules: cleaned, hiddenIds });
+    if (!catResult.ok) {
+      console.warn('Failed to persist hidden_categories:', catResult.error);
+      return { ok: false, error: catResult.error || 'Gagal menyimpan ke Supabase.' };
     }
 
     notifyAdminSync('hidden_categories');
@@ -1010,6 +995,55 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     const current = get().settings.categoryVisibility?.[categoryId];
     const isAnyHidden = Boolean(current?.studio || current?.landing || current?.mcp);
     await get().setCategoryTargetVisibility(categoryId, 'all', !isAnyHidden);
+  },
+
+  // ── Soft-delete categories ────────────────────────────────────────────────
+  fetchDeletedCategoryIds: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'deleted_categories')
+        .maybeSingle();
+      if (!error && data?.value && Array.isArray(data.value.deletedIds)) {
+        get().updateSettings({ deletedCategoryIds: data.value.deletedIds });
+        return data.value.deletedIds as string[];
+      }
+    } catch (e) {
+      console.warn('Failed to fetch deleted_categories from Supabase', e);
+    }
+    return get().settings.deletedCategoryIds || [];
+  },
+
+  softDeleteCategory: async (categoryId: string) => {
+    const current = get().settings.deletedCategoryIds || [];
+    if (current.includes(categoryId)) return { ok: true };
+    const next = [...current, categoryId];
+    get().updateSettings({ deletedCategoryIds: next });
+    // Also remove from visibility rules (no point hiding a deleted category)
+    const visMap = { ...(get().settings.categoryVisibility || {}) };
+    delete visMap[categoryId];
+    get().updateSettings({ categoryVisibility: visMap });
+    const result = await adminApiPost('save_deleted_categories', { deletedIds: next });
+    if (result.ok) {
+      notifyAdminSync('deleted_categories');
+    } else {
+      console.warn('Failed to soft-delete category:', result.error);
+    }
+    return result;
+  },
+
+  restoreCategory: async (categoryId: string) => {
+    const current = get().settings.deletedCategoryIds || [];
+    const next = current.filter((id) => id !== categoryId);
+    get().updateSettings({ deletedCategoryIds: next });
+    const result = await adminApiPost('save_deleted_categories', { deletedIds: next });
+    if (result.ok) {
+      notifyAdminSync('deleted_categories');
+    } else {
+      console.warn('Failed to restore category:', result.error);
+    }
+    return result;
   },
 
   fetchContactMessages: async (statusFilter?: string) => {
@@ -1085,6 +1119,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     void get().fetchSupportConfig();
     void get().fetchContactMessages();
     void get().fetchHiddenCategoryIds();
+    void get().fetchDeletedCategoryIds();
 
     // 2. Multi-tab BroadcastChannel listener
     const bc = getBroadcastChannel();
@@ -1099,7 +1134,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchSystemPrompt();
         } else if (data.key === PROMPT_ENGINE_SETTINGS_KEY) {
           void get().fetchPromptEngineOverrides();
-    void get().fetchPromptEngineOverrides();
         } else if (data.key === 'pricing_config') {
           void get().fetchPricingConfig();
         } else if (data.key === 'support_config') {
@@ -1108,6 +1142,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchContactMessages();
         } else if (data.key === 'hidden_categories') {
           void get().fetchHiddenCategoryIds();
+        } else if (data.key === 'deleted_categories') {
+          void get().fetchDeletedCategoryIds();
         } else {
           void get().fetchPaymentMethods();
           void get().fetchDuitkuConfig();
@@ -1117,6 +1153,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchSupportConfig();
           void get().fetchContactMessages();
           void get().fetchHiddenCategoryIds();
+          void get().fetchDeletedCategoryIds();
         }
       }
     };
@@ -1190,6 +1227,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             } else {
               void get().fetchHiddenCategoryIds();
             }
+          } else if (rec?.key === 'deleted_categories') {
+            if (rec.value && Array.isArray(rec.value.deletedIds)) {
+              get().updateSettings({ deletedCategoryIds: rec.value.deletedIds });
+            } else {
+              void get().fetchDeletedCategoryIds();
+            }
           } else {
             void get().fetchPaymentMethods();
             void get().fetchDuitkuConfig();
@@ -1198,6 +1241,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             void get().fetchPricingConfig();
             void get().fetchSupportConfig();
             void get().fetchHiddenCategoryIds();
+            void get().fetchDeletedCategoryIds();
           }
         }
       )

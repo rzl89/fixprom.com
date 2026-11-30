@@ -196,7 +196,7 @@ const SECTION_INDEX = {
   intake_step1_questions: 'Tahap 1: Alur klik satu per satu (Q1 gaya visual, auto-deteksi jenis proyek Q2, Q3 bahasa voiceover)',
   intake_step2_path_inputs: 'Tahap 2: input spesifik jalur (iklan atau klip sinematik berbasis opsi klik)',
   path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (1–5 ide per ronde)',
-  path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi 31 kategori ide viral realistis)',
+  path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi seluruh kategori ide viral realistis)',
   reference_images: 'Penanganan gambar referensi dan anchor_description',
   negative_prompts: 'Komposisi negative prompt (per gaya dan bahasa voiceover)',
   final_output_plan_summary: 'Output A: Plan Summary',
@@ -261,7 +261,7 @@ const TOOLS = [
         },
         category_id: {
           type: 'string',
-          description: 'ID kategori konten (opsional, dari 31 kategori Fixprom) untuk menambahkan negative prompt spesifik kategori',
+          description: 'ID kategori konten (opsional, dari kategori Fixprom) untuk menambahkan negative prompt spesifik kategori',
         },
         include_voiceover: {
           type: 'boolean',
@@ -363,7 +363,7 @@ const TOOLS = [
   // 7. Tool Menu Awal FlowStoryboard
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. HANYA menampilkan 2 menu utama: [1] Product Advertisement dan [2] Cinematic Storyboard (Berbasis 31 Kategori Ide Viral Realistis). Dilarang menambah menu 3 atau 4.',
+    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. HANYA menampilkan 2 menu utama: [1] Product Advertisement dan [2] Cinematic Storyboard (Berbasis Kategori Ide Viral Realistis). Dilarang menambah menu 3 atau 4.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -377,7 +377,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        categoryId: { type: 'string', description: 'ID kategori dari 31 kategori resmi Fixprom (misal: time-travel, relatable-animated, educational-facts, howto-cooking, product-story, affiliate-marketing). Otomatis menentukan format iklan vs cerita sinematik.' },
+        categoryId: { type: 'string', description: 'ID kategori dari kategori resmi Fixprom (misal: time-travel, relatable-animated, educational-facts, howto-cooking, product-story, affiliate-marketing). Otomatis menentukan format iklan vs cerita sinematik.' },
         productCategory: { type: 'string', description: 'KHUSUS iklan produk: "1" (skincare), "2" (fnb), "3" (gadget), "4" (fashion), "5" (luxury), "6" (saas)' },
         referenceImageNotes: { type: 'string', description: 'Catatan detail visual dari foto produk atau model/avatar yang diunggah pengguna di chat' },
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
@@ -408,12 +408,12 @@ const TOOLS = [
   // 10. Tool Ide Konten Viral (Integrasi Menu 2)
   {
     name: 'generate_viral_ideas',
-    description: 'Dipanggil di dalam Menu 2 (Cinematic Storyboard): Generate 1–5 konsep ide video pendek viral berbasis riset perilaku manusia nyata & realita kehidupan sehari-hari dari 31 kategori Fixprom (dilarang membuat ide fiksi ilmiah/fantasi mustahil seperti dunia tanpa gravitasi kecuali diminta). User juga dapat memasukkan topik/ide kustom secara mandiri lewat parameter topic.',
+    description: 'Dipanggil di dalam Menu 2 (Cinematic Storyboard): Generate 1–5 konsep ide video pendek viral berbasis riset perilaku manusia nyata & realita kehidupan sehari-hari dari kategori Fixprom (dilarang membuat ide fiksi ilmiah/fantasi mustahil seperti dunia tanpa gravitasi kecuali diminta). User juga dapat memasukkan topik/ide kustom secara mandiri lewat parameter topic.',
     inputSchema: {
       type: 'object',
       properties: {
         topic: { type: 'string', description: 'Topik kehidupan nyata, fenomena sosial, atau ide kustom yang ditulis mandiri oleh user' },
-        category: { type: 'string', default: 'relatable-animated', description: 'ID kategori dari 31 kategori resmi Fixprom' },
+        category: { type: 'string', default: 'relatable-animated', description: 'ID kategori dari kategori resmi Fixprom' },
         count: { type: 'number', default: 3, description: 'Jumlah ide (1-5)' },
         tone: { type: 'string', default: 'edukatif-santai' },
         targetAudience: { type: 'string', default: 'Gen Z dan Milenial Indonesia' },
@@ -425,7 +425,7 @@ const TOOLS = [
   // 11. Tool List Kategori
   {
     name: 'list_categories',
-    description: 'Ambil daftar 31 kategori konten viral Fixprom berbasis realita kehidupan & tren sosial sebagai dasar pembuatan storyboard di Menu 2.',
+    description: 'Ambil daftar kategori konten viral Fixprom berbasis realita kehidupan & tren sosial sebagai dasar pembuatan storyboard di Menu 2.',
     inputSchema: { type: 'object', properties: {} },
   },
   // 12. Tool List Visual Styles (Alias Helper Internal Step 1A)
@@ -648,7 +648,7 @@ async function executeTool(toolName, args, auth) {
     const menu = `Siap membantu membuat konsep video AI, storyboard sinematik 9 panel, iklan produk, hingga konten viral realistis untuk TikTok, Reels, dan YouTube Shorts.\n\n` +
       `Pilih menu utama untuk memulai (klik salah satu):\n\n` +
       `1. **Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.\n` +
-      `2. **Cinematic Storyboard (Berbasis 31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset perilaku manusia sebagai dasar pembuatan storyboard sinematik yang menarik.\n\n` +
+      `2. **Cinematic Storyboard (Berbasis Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset perilaku manusia sebagai dasar pembuatan storyboard sinematik yang menarik.\n\n` +
       `💡 **Catatan Input Mandiri:** Anda juga bisa langsung mengetik **ide/cerita Anda sendiri** maupun mendeskripsikan / **mengunggah gambar gaya visual mandiri** langsung di kotak chat kapan saja.\n\n` +
       `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
       `TAHAP 1 (Kategori & Topik dulu): Saat user memilih Menu 2 (Cinematic Storyboard), panggil list_categories dan tampilkan 31 kategori dulu untuk dipilih, lalu minta user mengetik Topik/Ide (atau pilih generate 1-5 ide viral via generate_viral_ideas). JANGAN tanya Gaya Visual/Durasi/Rasio sebelum Kategori & Topik/Ide didapat.\\n` +

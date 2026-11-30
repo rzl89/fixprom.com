@@ -67,22 +67,35 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABAS
 
 async function getHiddenCategoryIdsSet() {
   try {
-    const { data: hiddenRow } = await supabase
+    const { data: rows } = await supabase
       .from('system_settings')
-      .select('value')
-      .eq('key', 'hidden_categories')
-      .maybeSingle();
-    const val = hiddenRow?.value;
-    if (val && typeof val === 'object' && val.rules && typeof val.rules === 'object') {
-      const mcpHidden = Object.entries(val.rules)
-        .filter(([, rule]) => Boolean(rule && rule.mcp))
-        .map(([id]) => id);
-      return new Set(mcpHidden);
+      .select('key, value')
+      .in('key', ['hidden_categories', 'deleted_categories']);
+
+    const excluded = new Set();
+    for (const row of rows || []) {
+      if (row.key === 'deleted_categories') {
+        const deletedIds = Array.isArray(row?.value?.deletedIds) ? row.value.deletedIds : [];
+        for (const id of deletedIds) {
+          if (typeof id === 'string') excluded.add(id);
+        }
+      } else if (row.key === 'hidden_categories') {
+        const val = row?.value;
+        if (val && typeof val === 'object' && val.rules && typeof val.rules === 'object') {
+          for (const [id, rule] of Object.entries(val.rules)) {
+            if (rule && rule.mcp) excluded.add(id);
+          }
+        } else {
+          const rawHidden = val?.hiddenIds ?? val;
+          if (Array.isArray(rawHidden)) {
+            for (const id of rawHidden) {
+              if (typeof id === 'string') excluded.add(id);
+            }
+          }
+        }
+      }
     }
-    const rawHidden = val?.hiddenIds ?? val;
-    if (Array.isArray(rawHidden)) {
-      return new Set(rawHidden.filter((v) => typeof v === 'string'));
-    }
+    return excluded;
   } catch {
     // Fallback: allow all categories if DB check fails
   }

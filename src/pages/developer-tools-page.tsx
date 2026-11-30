@@ -24,6 +24,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore } from '@/stores/admin-store';
+import { CONTENT_CATEGORIES } from '@/context-engine';
 import { NavLink } from 'react-router-dom';
 import clsx from 'clsx';
 
@@ -128,6 +129,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 function ApiKeyTab({ isPro }: { isPro: boolean }) {
   const { user } = useAuthStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
+  const deletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds || []);
+  const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
   const [state, setState] = useState<ApiKeyState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -778,6 +781,8 @@ function CursorTab() {
 
 // ─── Tab: Direct API ──────────────────────────────────────────────────────────
 function DirectApiTab({ isPro }: { isPro: boolean }) {
+  const deletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds || []);
+  const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const baseUrl = 'https://www.fixprom.com/api/v1-tools';
 
   const curlIdeas = `curl -X POST "${baseUrl}?action=generate_viral_ideas" \\
@@ -827,7 +832,7 @@ curl -X POST "${MCP_URL}" \\
         <p className="text-xs font-semibold text-zinc-200 mb-2">Endpoint Tersedia</p>
         <div className="space-y-2 text-xs">
           {[
-            { endpoint: '/api/v1-tools?action=list_categories', method: 'GET', auth: 'Tidak perlu', desc: 'Daftar 31 kategori konten viral realistis' },
+            { endpoint: '/api/v1-tools?action=list_categories', method: 'GET', auth: 'Tidak perlu', desc: 'Daftar ' + activeCategoryCount + ' kategori konten viral realistis' },
             { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '14 gaya visual sinematik' },
             { endpoint: '/api/v1-tools?action=generate_viral_ideas', method: 'POST', auth: 'fxp_ key', desc: 'Generate 1–5 konsep ide viral' },
             { endpoint: '/api/v1-tools?action=generate_storyboard', method: 'POST', auth: 'fxp_ key', desc: 'Generate storyboard 4–15 panel' },
