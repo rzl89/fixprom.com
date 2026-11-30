@@ -1,0 +1,11 @@
+{
+  "name": "flowstoryboard-pro-local-mcp",
+  "version": "2.1.0",
+  "description": "Standalone zero-auth local MCP server for FlowStoryboard-Pro (Claude Desktop, Cursor, Windsurf, Antigravity)",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "license": "Commercial - Single User License"
+}

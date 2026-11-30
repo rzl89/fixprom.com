@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "flowstoryboard-pro": {
+      "command": "node",
+      "args": ["/Users/YOUR_NAME/Downloads/flowstoryboard-pro-kit/mcp-server/server.mjs"]
+    }
+  }
+}
