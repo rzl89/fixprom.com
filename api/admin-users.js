@@ -1,11 +1,12 @@
 /**
- * Serverless Admin User Management API — Fixprom
+ * Serverless Admin Management API — Fixprom
  * Protected serverless endpoint for Admin Panel:
- * 1. GET: Lists all registered users from auth.users + public.profiles
- * 2. POST: Manually activate Pro subscription or grant credits
+ * 1. GET: Lists users OR read public settings (e.g. deleted_categories)
+ * 2. POST: Manually activate Pro subscription, grant credits, delete user, OR save system settings
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { createHash } from 'node:crypto';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -15,6 +16,29 @@ const SUPABASE_ANON_KEY =
 const SUPABASE_KEY = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ── PIN verification for settings updates ────────────────────────────────────
+const PIN_SALT = 'temporaforge_salt_v1';
+const DEFAULT_PIN_HASH = '7af3c32180c6309402473ca09c997b9327646b5e8c20b13e312ca04b6a943f7b';
+
+function hashPin(pin) {
+  return createHash('sha256')
+    .update(pin + PIN_SALT)
+    .digest('hex');
+}
+
+function verifyPin(pin) {
+  if (!pin || typeof pin !== 'string') return false;
+  const expected = process.env.ADMIN_PIN_HASH || DEFAULT_PIN_HASH;
+  return hashPin(pin.trim()) === expected;
+}
+
+async function upsertSetting(key, value) {
+  const { error } = await supabase
+    .from('system_settings')
+    .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  if (error) throw new Error(error.message);
+}
 
 export default async function handler(req, res) {
   // CORS
@@ -26,8 +50,25 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  // ── 1. GET: List all users ────────────────────────────────────────────────
+  // ── 1. GET: List users OR read public settings ─────────────────────────────
   if (req.method === 'GET') {
+    const action = req.query?.action || '';
+
+    if (action === 'get_deleted_categories') {
+      try {
+        const { data, error } = await supabase
+          .from('system_settings')
+          .select('value')
+          .eq('key', 'deleted_categories')
+          .maybeSingle();
+        if (error) return res.status(500).json({ ok: false, error: error.message });
+        const deletedIds = Array.isArray(data?.value?.deletedIds) ? data.value.deletedIds : [];
+        return res.status(200).json({ ok: true, deletedIds });
+      } catch (err) {
+        return res.status(500).json({ ok: false, error: err.message });
+      }
+    }
+
     try {
       const searchQuery = (req.query?.search || req.query?.search_query || '').trim();
       const limitCount = parseInt(req.query?.limit || '100', 10);
@@ -54,9 +95,10 @@ export default async function handler(req, res) {
     }
   }
 
-  // ── 2. POST: Perform Admin Actions ────────────────────────────────────────
+  // ── 2. POST: Perform Admin Actions ─────────────────────────────────────────
   if (req.method === 'POST') {
     try {
+      const body = req.body || {};
       const {
         action,
         email,
@@ -66,7 +108,73 @@ export default async function handler(req, res) {
         customDays,
         credits,
         reason,
-      } = req.body || {};
+        pin,
+        payload,
+      } = body;
+
+      // ── Settings actions (RLS bypass with PIN check) ───────────────────────
+      const settingsActions = [
+        'save_category_visibility',
+        'save_deleted_categories',
+        'save_system_prompt',
+        'save_prompt_engine_overrides',
+        'save_payment_methods',
+        'save_duitku_config',
+        'save_pricing_config',
+        'save_support_config',
+      ];
+
+      if (settingsActions.includes(action)) {
+        if (!verifyPin(pin)) {
+          return res.status(401).json({ ok: false, error: 'PIN tidak valid.' });
+        }
+
+        switch (action) {
+          case 'save_category_visibility': {
+            const { rules, hiddenIds } = payload || {};
+            await upsertSetting('hidden_categories', { rules: rules || {}, hiddenIds: hiddenIds || [] });
+            break;
+          }
+          case 'save_deleted_categories': {
+            const deletedIds = Array.isArray(payload?.deletedIds) ? payload.deletedIds : [];
+            await upsertSetting('deleted_categories', { deletedIds });
+            break;
+          }
+          case 'save_system_prompt': {
+            const prompt = typeof payload?.prompt === 'string' ? payload.prompt : '';
+            await upsertSetting('system_prompt_override', { prompt });
+            break;
+          }
+          case 'save_prompt_engine_overrides': {
+            const overrides = {
+              engines: payload?.engines || {},
+              categories: payload?.categories || {},
+            };
+            await upsertSetting('prompt_engine_overrides', overrides);
+            break;
+          }
+          case 'save_payment_methods': {
+            const methods = Array.isArray(payload) ? payload : [];
+            await upsertSetting('payment_accounts', methods);
+            break;
+          }
+          case 'save_duitku_config': {
+            await upsertSetting('duitku_config', payload || {});
+            break;
+          }
+          case 'save_pricing_config': {
+            const proPriceMonthly = Number(payload?.proPriceMonthly) || 39900;
+            const proPriceYearly = Number(payload?.proPriceYearly) || 359000;
+            await upsertSetting('pricing_config', { proPriceMonthly, proPriceYearly });
+            break;
+          }
+          case 'save_support_config': {
+            await upsertSetting('support_config', payload || {});
+            break;
+          }
+        }
+        return res.status(200).json({ ok: true, success: true });
+      }
 
       // ── Action A: Activate Pro Subscription ──
       if (action === 'activate_pro') {

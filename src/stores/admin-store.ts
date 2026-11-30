@@ -512,7 +512,7 @@ async function adminApiPost(
   })();
 
   try {
-    const res = await fetch('/api/admin-settings', {
+    const res = await fetch('/api/admin-users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, pin: rawPin, payload }),
@@ -520,7 +520,7 @@ async function adminApiPost(
     const json = await res.json() as { ok: boolean; error?: string };
     return json;
   } catch (e: any) {
-    return { ok: false, error: e?.message || 'Network error calling admin-settings API' };
+    return { ok: false, error: e?.message || 'Network error calling admin API' };
   }
 }
 

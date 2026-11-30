@@ -62,6 +62,10 @@
       "destination": "/api/oauth"
     },
     {
+      "source": "/api/admin-settings",
+      "destination": "/api/admin-users"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
