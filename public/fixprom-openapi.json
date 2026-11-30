@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Fixprom AI — Viral Content & Cinematic Storyboard Engine",
-    "description": "API resmi Fixprom (Update Nov 2026) untuk menghasilkan 1–5 ide konten video pendek viral beserta skor AI (viralMetrics) dan storyboard 9-panel lengkap dengan prompt gambar & video AI (Universal, Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2) serta panduan 22 gaya visual sinematik.",
-    "version": "2.1.0"
+    "description": "API resmi Fixprom (v2.2.0) untuk menghasilkan 1–5 ide konten video pendek viral beserta skor AI (viralMetrics), rekomendasi model AI Product Ad, dan storyboard 9-panel lengkap (termasuk fusion foto model IMAGE_A + foto produk IMAGE_B dengan aturan OUTFIT_3_QUARTER_VIEW) dengan prompt gambar & video AI.",
+    "version": "2.2.0"
   },
   "servers": [
     {
@@ -22,10 +22,10 @@
             "name": "action",
             "in": "query",
             "required": true,
-            "description": "Pilihan data yang ingin diambil: 'list_categories' untuk 31 kategori konten viral realistis, atau 'list_visual_styles' untuk 22 gaya visual sinematik.",
+            "description": "Pilihan data yang ingin diambil: 'list_categories' untuk 31 kategori konten viral realistis, 'list_visual_styles' untuk 22 gaya visual sinematik, atau 'list_models' untuk 8 model AI Product Ad.",
             "schema": {
               "type": "string",
-              "enum": ["list_categories", "list_visual_styles"],
+              "enum": ["list_categories", "list_visual_styles", "list_models"],
               "default": "list_categories"
             }
           }
@@ -62,8 +62,21 @@
                 "properties": {
                   "action": {
                     "type": "string",
-                    "enum": ["generate_viral_ideas", "generate_storyboard"],
-                    "description": "Aksi yang ingin dijalankan: 'generate_viral_ideas' untuk 1–5 konsep ide viral realistis dari 31 kategori, atau 'generate_storyboard' untuk alur scene dan prompt gambar/video AI."
+                    "enum": ["generate_viral_ideas", "generate_storyboard", "recommend_models"],
+                    "description": "Aksi yang ingin dijalankan: 'recommend_models' untuk Top 3 rekomendasi model Product Ad, 'generate_viral_ideas' untuk 1–5 konsep ide viral realistis, atau 'generate_storyboard' untuk storyboard 9-panel."
+                  },
+                  "productCategory": {
+                    "type": "string",
+                    "description": "Kategori produk iklan (misal: 'skincare', 'fashion', 'gadget', 'fnb', 'perfume', 'saas')"
+                  },
+                  "brandVibe": {
+                    "type": "string",
+                    "description": "Vibe brand untuk recommend_models (misal: 'natural eco', 'luxury premium', 'tech minimal')"
+                  },
+                  "genderPreference": {
+                    "type": "string",
+                    "enum": ["female", "male", "any"],
+                    "description": "Preferensi gender model AI (female, male, atau any)"
                   },
                   "topic": {
                     "type": "string",
@@ -178,6 +191,36 @@
                   "characters": {
                     "type": "string",
                     "description": "Deskripsi identitas visual karakter utama untuk konsistensi di seluruh 9 panel"
+                  },
+                  "includeModel": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Untuk iklan produk: true = sertakan model manusia (OUTFIT_3_QUARTER_VIEW), false = fokus produk saja tanpa model"
+                  },
+                  "modelId": {
+                    "type": "string",
+                    "description": "ID model AI Gallery (f_01..f_05, m_01..m_03), 'custom_upload' jika pakai foto model sendiri, atau 'none'"
+                  },
+                  "modelDescription": {
+                    "type": "string",
+                    "description": "Deskripsi visual model kustom dari foto yang diunggah user"
+                  },
+                  "imageARef": {
+                    "type": "string",
+                    "description": "Referensi IMAGE_A: deskripsi wajah/penampilan model (dari foto upload atau gallery)"
+                  },
+                  "imageBRef": {
+                    "type": "string",
+                    "description": "Referensi IMAGE_B (wajib untuk Product Ad): deskripsi detail foto produk (warna, kemasan, label, proporsi)"
+                  },
+                  "productKeyFeatures": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "2–3 fitur unggulan produk yang disorot pada panel 4–6"
+                  },
+                  "ctaText": {
+                    "type": "string",
+                    "description": "Teks Call-To-Action untuk panel 9 (misal: 'Beli Sekarang', 'Shop Now')"
                   },
                   "dialogueLanguage": {
                     "type": "string",

@@ -4,6 +4,12 @@ import { buildTimeline } from '../lib/flowstoryboard/timing.mjs';
 import { composeNegativePrompts, spec } from '../lib/flowstoryboard/spec.mjs';
 import { validateStoryboard } from '../lib/flowstoryboard/validate.mjs';
 import { pkceS256, signJwt, verifyJwt, safeEqual } from '../lib/flowstoryboard/crypto.mjs';
+import {
+  AI_MODEL_GALLERY,
+  listProductAdModels,
+  recommendProductAdModels,
+  buildProductAdDirective,
+} from '../lib/flowstoryboard/product-ad-models.mjs';
 
 describe('FlowStoryboard MCP Engine & Helpers', () => {
   describe('1. Timing Engine (timing.mjs)', () => {
@@ -251,6 +257,56 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(safeEqual('secret_token_12345', 'secret_token_12345')).toBe(true);
       expect(safeEqual('secret_token_12345', 'secret_token_12346')).toBe(false);
       expect(safeEqual('short', 'longer_string')).toBe(false);
+    });
+  });
+
+  describe('5. Product Ad Model Gallery & OUTFIT_3_QUARTER_VIEW (product-ad-models.mjs)', () => {
+    it('exposes 8 curated models and supports gender filtering', () => {
+      expect(AI_MODEL_GALLERY.length).toBe(8);
+      expect(listProductAdModels('female').length).toBe(5);
+      expect(listProductAdModels('male').length).toBe(3);
+    });
+
+    it('recommends top 3 models matching product category and brand vibe', () => {
+      const recs = recommendProductAdModels({
+        productCategory: 'skincare',
+        brandVibe: 'natural eco',
+        genderPreference: 'female',
+      });
+      expect(recs.length).toBe(3);
+      expect(recs[0].gender).toBe('Female');
+      expect(recs[0].matchScore).toBeGreaterThan(20);
+    });
+
+    it('builds OUTFIT_3_QUARTER_VIEW fusion directive when model + product are supplied', () => {
+      const dir = buildProductAdDirective({
+        isAd: true,
+        includeModel: true,
+        modelId: 'f_02',
+        imageBRef: 'Frosted glass green tea serum bottle 30ml with gold dropper',
+        productKeyFeatures: ['Niacinamide 10%', 'Instant glow'],
+        ctaText: 'Beli Sekarang',
+        productOrTitle: 'MatchaGlow Serum',
+      });
+      expect(dir.useModel).toBe(true);
+      expect(dir.activeModel?.id).toBe('f_02');
+      expect(dir.directiveText).toContain('OUTFIT_3_QUARTER_VIEW');
+      expect(dir.directiveText).toContain('IMAGE_A');
+      expect(dir.directiveText).toContain('IMAGE_B');
+      expect(dir.ingredientsReferences.length).toBe(2);
+    });
+
+    it('supports product-only mode without human model', () => {
+      const dir = buildProductAdDirective({
+        isAd: true,
+        includeModel: false,
+        imageBRef: 'Matte black espresso tumbler',
+        productOrTitle: 'AeroMug Pro',
+      });
+      expect(dir.useModel).toBe(false);
+      expect(dir.activeModel).toBeNull();
+      expect(dir.directiveText).toContain('PRODUCT-ONLY MODE');
+      expect(dir.ingredientsReferences.length).toBe(1);
     });
   });
 });

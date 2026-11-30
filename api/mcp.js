@@ -37,6 +37,10 @@ import {
 } from '../src/lib/flowstoryboard/spec.mjs';
 import { validateStoryboard } from '../src/lib/flowstoryboard/validate.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
+import {
+  listProductAdModels,
+  recommendProductAdModels,
+} from '../src/lib/flowstoryboard/product-ad-models.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -353,17 +357,42 @@ const TOOLS = [
   // 6. Tool Menu Interaktif Product Advertisement
   {
     name: 'start_product_ad',
-    description: 'Panduan interaktif Product Advertisement langkah demi langkah (klik satu per satu tanpa mengetik kode manual): menampilkan 6 kategori produk, opsi upload foto produk/avatar, durasi (10s, 15s, 30s, 60s), serta rasio dan bahasa voiceover.',
+    description: 'Panduan interaktif Product Advertisement WITH Model / WITHOUT Model: mewajibkan foto produk (IMAGE_B), menawarkan 3 pilihan model (Upload foto model sendiri IMAGE_A / Pilih dari AI Model Gallery / Tanpa model), menerapkan aturan OUTFIT_3_QUARTER_VIEW, serta durasi 10s-60s dan voiceover ID/EN/NONE.',
     inputSchema: {
       type: 'object',
       properties: {},
       required: [],
     },
   },
+  // 6b. Tool Daftar Model Galeri Product Ad
+  {
+    name: 'product_ad_list_models',
+    description: 'Menampilkan daftar 8 model AI bawaan (wanita f_01-f_05 & pria m_01-m_03) untuk Product Advertisement WITH Model. Bisa difilter berdasarkan gender.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        gender: { type: 'string', enum: ['female', 'male', 'all'], description: 'Opsional filter gender model: female, male, atau all' },
+      },
+    },
+  },
+  // 6c. Tool Rekomendasi Model AI Product Ad
+  {
+    name: 'product_ad_recommend_models',
+    description: 'Mengurutkan 3 rekomendasi model terbaik dari AI Model Gallery berdasarkan kategori produk, vibe brand, dan preferensi gender.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        productCategory: { type: 'string', description: 'Kategori produk (misal: skincare, fashion, gadget, fnb, perfume, saas)' },
+        brandVibe: { type: 'string', description: 'Vibe brand (misal: natural eco, luxury premium, tech minimal, playful)' },
+        genderPreference: { type: 'string', enum: ['female', 'male', 'any'], description: 'Preferensi gender model (opsional)' },
+      },
+      required: ['productCategory'],
+    },
+  },
   // 7. Tool Menu Awal FlowStoryboard
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro. HANYA menampilkan 2 menu utama: [1] Product Advertisement dan [2] Cinematic Storyboard (Berbasis Kategori Ide Viral Realistis). Dilarang menambah menu 3 atau 4.',
+    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro dengan pilihan Product Advertisement (WITH/WITHOUT Model + upload foto produk & model) dan Cinematic Storyboard (31 kategori ide viral realistis).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -373,13 +402,20 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    description: 'FlowStoryboard-Pro Master Engine. WAJIB: selalu kirim voiceoverLanguage (ID/EN/NONE). Rekomendasi voiceover: ID untuk educational-facts/howto-*/kids-animation/challenges-journey/product-story/affiliate-marketing; NONE untuk stickman/pov-experience/time-travel/scenic-aesthetic/satisfying-restoration/ai-transformation/miniature-giant; tanya user untuk kategori lain. Mengompilasi Image JSON 9-panel & Video JSON 10s-60s.',
+    description: 'FlowStoryboard-Pro Master Engine. WAJIB: selalu kirim voiceoverLanguage (ID/EN/NONE). Untuk Product Advertisement dengan model, kirimkan modelId / imageARef / imageBRef agar aturan fusion OUTFIT_3_QUARTER_VIEW aktif di semua 9 panel.',
     inputSchema: {
       type: 'object',
       properties: {
         categoryId: { type: 'string', description: 'ID kategori dari kategori resmi Fixprom (misal: time-travel, relatable-animated, educational-facts, howto-cooking, product-story, affiliate-marketing). Otomatis menentukan format iklan vs cerita sinematik.' },
         productCategory: { type: 'string', description: 'KHUSUS iklan produk: "1" (skincare), "2" (fnb), "3" (gadget), "4" (fashion), "5" (luxury), "6" (saas)' },
         referenceImageNotes: { type: 'string', description: 'Catatan detail visual dari foto produk atau model/avatar yang diunggah pengguna di chat' },
+        includeModel: { type: 'boolean', description: 'KHUSUS iklan produk: true = sertakan model manusia (OUTFIT_3_QUARTER_VIEW), false = iklan produk saja tanpa model' },
+        modelId: { type: 'string', description: 'ID model dari product_ad_list_models (f_01..f_05, m_01..m_03) atau "custom_upload" jika user mengunggah foto model sendiri, atau "none"' },
+        modelDescription: { type: 'string', description: 'Deskripsi penampilan model kustom dari foto yang diunggah user' },
+        imageARef: { type: 'string', description: 'Referensi IMAGE_A: deskripsi wajah/penampilan model yang diunggah atau dipilih dari galeri' },
+        imageBRef: { type: 'string', description: 'Referensi IMAGE_B (WAJIB untuk Product Ad): deskripsi detail foto produk (warna, kemasan, label, tekstur, proporsi)' },
+        productKeyFeatures: { type: 'array', items: { type: 'string' }, description: '2-3 fitur unggulan produk yang ditampilkan di panel 4-6' },
+        ctaText: { type: 'string', description: 'Teks CTA pada panel 9 (misal: "Beli Sekarang", "Shop Now")' },
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
         premise: { type: 'string', description: 'Ide atau skrip premis cerita realistis' },
         projectType: { type: 'string', enum: ['ad', 'cinematic'], default: 'cinematic', description: '"ad" HANYA untuk Menu 1 Product Ad atau kategori product-story/affiliate-marketing. Wajib "cinematic" untuk kategori Visual, Storytelling, Education, Social, dan How-To.' },
@@ -629,7 +665,7 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 6: Start Product Ad
   if (toolName === 'start_product_ad') {
-    const menu = `# 🎬 FlowStoryboard-Pro — Setup Iklan Produk\n\n` +
+    const menu = `# 🎬 FlowStoryboard-Pro — Setup Iklan Produk (Dengan / Tanpa Model)\n\n` +
       `Pilih **Kategori Produk** terlebih dahulu (klik salah satu opsi, tanpa perlu mengetik kode):\n\n` +
       `1. **Skincare & Beauty** — Serum, moisturizer, kosmetik glowing\n` +
       `2. **Makanan & Minuman / F&B** — Kopi kekinian, minuman, makanan viral\n` +
@@ -637,22 +673,76 @@ async function executeTool(toolName, args, auth) {
       `4. **Fashion & Apparel** — Sneakers, streetwear, jaket, jam tangan\n` +
       `5. **Parfum & Luxury** — Parfum mewah, perhiasan, aksesori premium\n` +
       `6. **Software / SaaS** — Aplikasi produktivitas, fintech, platform digital\n\n` +
+      `📸 **Catatan Foto:** Anda juga bisa **langsung mengunggah foto produk (\`IMAGE_B\`) dan/atau foto model (\`IMAGE_A\`)** di chat ini kapan saja.\n\n` +
       `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
-      `TAHAP 1 (Topik/Produk dulu): Setelah user memilih Kategori Produk, tanyakan Nama Produk / Topik Iklan / Foto Referensi (atau tawarkan generate 1-5 ide iklan). JANGAN tanya Gaya Visual/Durasi/Rasio sebelum topik/produk didapat.\\n` +
-      `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah topik/produk siap, tampilkan SEMUA pilihan berikut sekaligus dalam **SATU frame/pesan ringkas**: (1) Gaya Visual 01–22, (2) Durasi Video (10s / 15s / 30s / 60s), (3) Aspect Ratio (9:16 / 16:9 / 1:1), (4) Pilihan Voiceover — sampaikan rekomendasi "Iklan produk DISARANKAN pakai voiceover: ID (Disarankan) / EN / NONE". Begitu user menjawab 1 frame tersebut, langsung panggil flowstoryboard_pro dengan duration dan voiceoverLanguage. Jika kuota gambar habis, tampilkan prompt lengkap saja.)*`;
+      `TAHAP 1 (Produk & Model dulu):\\n` +
+      `1) Setelah user memilih Kategori Produk, minta user menulis **Nama Produk** dan **mengunggah Foto Produk (\`IMAGE_B\` — wajib)** (atau gunakan deteksi otomatis jika user sudah melampirkan 1–2 foto di chat).\\n` +
+      `2) Tanyakan **Pilihan Model (\`IMAGE_A\`)**: [A] Upload foto model sendiri, [B] Pilih dari AI Model Gallery (panggil \`product_ad_recommend_models\` atau \`product_ad_list_models\` untuk tampilkan top 3 rekomendasi), atau [C] Tanpa model (\`includeModel: false\`). JANGAN tanya Gaya Visual/Durasi/Rasio sebelum Produk & Model dikonfirmasi.\\n` +
+      `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah Produk & Model siap, tampilkan SEMUA pilihan berikut sekaligus dalam **SATU frame/pesan ringkas**: (1) Gaya Visual 01–22, (2) Durasi Video (10s / 15s / 30s / 60s), (3) Aspect Ratio (9:16 / 16:9 / 1:1), (4) Pilihan Voiceover (ID Disarankan / EN / NONE). Begitu user menjawab 1 frame tersebut, langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\`, \`modelId\`, \`includeModel\`, \`imageARef\`, \`imageBRef\`, \`duration\`, dan \`voiceoverLanguage\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif di semua panel. Jika kuota gambar habis, tampilkan prompt lengkap saja.)*`;
     return { content: [{ type: 'text', text: menu }] };
+  }
+
+  // Tool 6b: List AI Models for Product Ad
+  if (toolName === 'product_ad_list_models') {
+    const models = listProductAdModels(args?.gender);
+    const formatted = models
+      .map(
+        (m, i) =>
+          `${i + 1}. **${m.label}** (\`id: "${m.id}"\`)\n` +
+          `   - **Profil:** ${m.gender}, ${m.ageRange} th, ${m.ethnicity}, kulit ${m.skinTone}\n` +
+          `   - **Rambut & Ciri:** ${m.hairStyle} — ${m.facialFeatures}\n` +
+          `   - **Cocok untuk:** ${m.bestFor.join(', ')}`
+      )
+      .join('\n\n');
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `# 🧑‍🎤 AI Model Gallery FlowStoryboard-Pro (${models.length} Model)\n\n${formatted}\n\n💡 User juga bisa **mengunggah foto model sendiri (\`IMAGE_A\`)** atau memilih **Tanpa model** (\`includeModel: false\`).`,
+        },
+      ],
+    };
+  }
+
+  // Tool 6c: Recommend AI Models for Product Ad
+  if (toolName === 'product_ad_recommend_models') {
+    const recs = recommendProductAdModels({
+      productCategory: args?.productCategory || '',
+      brandVibe: args?.brandVibe || '',
+      genderPreference: args?.genderPreference || '',
+    });
+    const formatted = recs
+      .map(
+        (m, i) =>
+          `${i + 1}. **${m.label}** (\`id: "${m.id}"\` — Match ${m.matchScore}%)\n` +
+          `   - **Alasan:** ${m.matchReason}\n` +
+          `   - **Anchor:** ${m.appearanceAnchor}`
+      )
+      .join('\n\n');
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `# ✨ Top 3 Rekomendasi Model untuk ${args?.productCategory || 'Produk Anda'}\n\n${formatted}\n\n*(Tanyakan ke user: pilih nomor 1–3 di atas, atau [4] Upload foto model sendiri, atau [5] Tanpa model.)*`,
+        },
+      ],
+    };
   }
 
   // Tool 7: Start FlowStoryboard
   if (toolName === 'start_flowstoryboard') {
-    const menu = `Siap membantu membuat konsep video AI, storyboard sinematik 9 panel, iklan produk, hingga konten viral realistis untuk TikTok, Reels, dan YouTube Shorts.\n\n` +
+    const menu = `Siap membantu membuat konsep video AI, storyboard sinematik 9 panel, iklan produk (dengan upload foto model + produk), hingga konten viral realistis untuk TikTok, Reels, dan YouTube Shorts.\n\n` +
       `Pilih menu utama untuk memulai (klik salah satu):\n\n` +
-      `1. **Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.\n` +
-      `2. **Cinematic Storyboard (Berbasis Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset perilaku manusia sebagai dasar pembuatan storyboard sinematik yang menarik.\n\n` +
-      `💡 **Catatan Input Mandiri:** Anda juga bisa langsung mengetik **ide/cerita Anda sendiri** maupun mendeskripsikan / **mengunggah gambar gaya visual mandiri** langsung di kotak chat kapan saja.\n\n` +
+      `1. **Product Advertisement WITH Model** — Upload foto produk (IMAGE_B) + pilih/upload foto model (IMAGE_A atau AI Model Gallery) dengan aturan OUTFIT_3_QUARTER_VIEW.\n` +
+      `2. **Product Advertisement WITHOUT Model** — Storyboard iklan fokus pada produk saja (tanpa presenter manusia).\n` +
+      `3. **Cinematic Storyboard (31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis.\n\n` +
+      `💡 **Catatan Input Mandiri:** Anda bisa langsung mengunggah **foto produk / foto model / gaya visual** atau mengetik ide cerita Anda sendiri di kotak chat kapan saja.\n\n` +
       `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
-      `TAHAP 1 (Kategori & Topik dulu): Saat user memilih Menu 2 (Cinematic Storyboard), panggil list_categories dan tampilkan 31 kategori dulu untuk dipilih, lalu minta user mengetik Topik/Ide (atau pilih generate 1-5 ide viral via generate_viral_ideas). JANGAN tanya Gaya Visual/Durasi/Rasio sebelum Kategori & Topik/Ide didapat.\\n` +
-      `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah Topik/Ide siap, tampilkan SEMUA pilihan berikut sekaligus dalam **SATU frame/pesan ringkas** agar user cukup menjawab 1 kali: (1) Gaya Visual (01–22 / custom), (2) Durasi Video (10s / 15s / 30s / 60s), (3) Aspect Ratio (9:16 / 16:9 / 1:1), (4) Pilihan Voiceover (ID / EN / NONE) beserta rekomendasi kategori: SILENT [stickman, pov-experience, time-travel, scenic-aesthetic, satisfying-restoration, ai-transformation, miniature-giant] -> disarankan NONE; NARASI [educational-facts, howto-*, kids-animation, challenges-journey] -> disarankan ID; lainnya -> opsional. Begitu user menjawab 1 frame tersebut, langsung panggil flowstoryboard_pro dengan semua parameter termasuk duration dan voiceoverLanguage. Selalu tampilkan prompt JSON & per-scene LENGKAP; jika kuota gambar habis, berikan prompt lengkap saja.)*`;
+      `TAHAP 1:\\n` +
+      `- Jika user pilih Menu 1 (Product Ad WITH Model): panggil \`start_product_ad\` atau minta foto produk (IMAGE_B wajib) + 3 pilihan model (Upload foto model sendiri / AI Model Gallery via \`product_ad_recommend_models\` / Tanpa model). Jika user langsung upload 1-2 foto di chat, deteksi & konfirmasi mana IMAGE_A (model) dan IMAGE_B (produk).\\n` +
+      `- Jika user pilih Menu 2 (Product Ad WITHOUT Model): minta foto produk (IMAGE_B) + nama produk, set \`includeModel: false\`.\\n` +
+      `- Jika user pilih Menu 3 (Cinematic Storyboard): panggil \`list_categories\` dan tampilkan 31 kategori dulu, lalu minta Topik/Ide (atau generate 1-5 ide viral).\\n` +
+      `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah Tahap 1 selesai, tampilkan (1) Gaya Visual 01-22, (2) Durasi 10s/15s/30s/60s, (3) Aspect Ratio 9:16/16:9/1:1, (4) Voiceover ID/EN/NONE dalam SATU pesan ringkas. Lalu panggil \`flowstoryboard_pro\`.)*`;
     return { content: [{ type: 'text', text: menu }] };
   }
 

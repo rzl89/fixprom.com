@@ -50,6 +50,11 @@ import {
   getCategoryNegativePrompt,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
+import {
+  listProductAdModels,
+  recommendProductAdModels,
+  buildProductAdDirective,
+} from '../src/lib/flowstoryboard/product-ad-models.mjs';
 
 const DURATION_PRESETS = {
   '10s': [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.2],
@@ -531,6 +536,32 @@ export default async function handler(req, res) {
     });
   }
 
+  // ── 2b. Tool: List Product Ad AI Models ───────────────────────────────────
+  if (action === 'models' || action === 'list_models') {
+    const gender = req.query.gender || req.body?.gender || '';
+    const models = listProductAdModels(gender);
+    return res.status(200).json({
+      success: true,
+      data: models,
+      total: models.length,
+      recommendation: 'Pilih `id` model (misal f_01..f_05, m_01..m_03) atau gunakan "custom_upload" + `imageARef` jika mengunggah foto model sendiri.',
+    });
+  }
+
+  // ── 2c. Tool: Recommend Product Ad AI Models ──────────────────────────────
+  if (action === 'recommend_models') {
+    const productCategory = req.body?.productCategory || req.query.productCategory || '';
+    const brandVibe = req.body?.brandVibe || req.query.brandVibe || '';
+    const genderPreference = req.body?.genderPreference || req.query.genderPreference || '';
+    const recommended = recommendProductAdModels({ productCategory, brandVibe, genderPreference });
+    return res.status(200).json({
+      success: true,
+      data: recommended,
+      total: recommended.length,
+      recommendation: 'Tampilkan 3 rekomendasi model ini ke user agar memilih salah satu, atau tawarkan upload foto model sendiri (IMAGE_A) / tanpa model.',
+    });
+  }
+
   // ── 3. Tool: Generate Viral Ideas ─────────────────────────────────────────
   if (action === 'generate_ideas' || action === 'generate_viral_ideas') {
     const auth = await authenticateUser(authHeader, req);
@@ -714,6 +745,13 @@ Target Durasi: ${duration}`;
       productCategory = '',
       categoryId = '',
       referenceImageNotes = '',
+      includeModel,
+      modelId = '',
+      modelDescription = '',
+      imageARef = '',
+      imageBRef = '',
+      productKeyFeatures = [],
+      ctaText = '',
       visualStyleId = '01_cinematic_realistic',
       aspectRatio = '16:9',
       voiceoverLanguage, // 'ID' | 'EN' | 'NONE' | undefined
@@ -793,6 +831,26 @@ Target Durasi: ${duration}`;
     let activePremise = premise || idea || catDefault.premise || cinematicDefaultPremise;
     if (referenceImageNotes) {
       activePremise += ` [Referensi Visual Gambar/Avatar: ${referenceImageNotes}]`;
+    }
+
+    const productAdDir = buildProductAdDirective({
+      isAd,
+      includeModel,
+      modelId,
+      modelDescription,
+      imageARef,
+      imageBRef,
+      referenceImageNotes,
+      characters,
+      productOrTitle: activeTitle,
+      productKeyFeatures,
+      ctaText,
+    });
+    if (productAdDir.activeModel) {
+      activePremise += ` [Model AI: ${productAdDir.activeModel.label}]`;
+    }
+    if (imageBRef) {
+      activePremise += ` [IMAGE_B Produk: ${imageBRef}]`;
     }
 
     const rawVoLang = typeof voiceoverLanguage === 'string' ? voiceoverLanguage.trim().toUpperCase() : '';
@@ -957,7 +1015,10 @@ Target Durasi: ${duration}`;
       .join('\n\n');
 
     const isPilotCategory = PILOT_VIRAL_CATEGORY_IDS.has(categoryId || '');
-    const adminStoryDirective = storyAdminBlock ? `\n\n=== CATEGORY & ENGINE PROMPT DIRECTIVES ===\n${storyAdminBlock}\n` : '';
+    const productAdDirectiveBlock = productAdDir.directiveText
+      ? `\n\n=== PRODUCT AD MODEL & PRODUCT FUSION DIRECTIVE (OUTFIT_3_QUARTER_VIEW) ===\n${productAdDir.directiveText}\n`
+      : '';
+    const adminStoryDirective = `${storyAdminBlock ? `\n\n=== CATEGORY & ENGINE PROMPT DIRECTIVES ===\n${storyAdminBlock}\n` : ''}${productAdDirectiveBlock}`;
     const pilotPublishingSchema = isPilotCategory
       ? `,\n  "publishing_pack": {\n    "viral_title": "string (CTR-optimized YouTube Shorts / TikTok title)",\n    "hook_overlay_3s": "string (max 8 words 3-second mobile overlay hook, NOT baked into panels)",\n    "caption": "string (1-2 engaging sentences)",\n    "hashtags": ["#Tag1", "#Tag2", "#Tag3"],\n    "loop_cue": "string (how final panel loops cleanly into panel 1)"\n  }`
       : '';
@@ -1017,7 +1078,7 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
       "rule": "${onScreenTextRule}",
       "placements": ${onScreenTextPlacements}
     },
-    "ingredients_references": [],
+    "ingredients_references": ${JSON.stringify(productAdDir.ingredientsReferences)},
     "panels": [
       { "panel": 1, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
       { "panel": 2, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
@@ -1037,7 +1098,7 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
     "style": "${selectedStyle.name}",
     "aspect_ratio": "${validAspectRatio}",
     "duration_seconds": ${totalDurationSeconds},
-    "ingredients_references": [],
+    "ingredients_references": ${JSON.stringify(productAdDir.ingredientsReferences)},
     "on_screen_text": {
       "rule": "same minimal placements as the image JSON",
       "placements": []
@@ -1084,6 +1145,7 @@ Idea / Premise: ${activePremise}
 Visual Style: ${selectedStyle.name} (${mergedPromptKeywords})
 Aspect Ratio: ${validAspectRatio}
 Voiceover Language: ${includeVo ? (voLang === 'ID' ? 'Bahasa Indonesia' : 'English') : 'NONE (Visual & SFX only — do NOT generate spoken voiceover)'}
+${productAdDir.anchorHint ? `Anchor Hint (OUTFIT_3_QUARTER_VIEW): ${productAdDir.anchorHint}` : ''}
 ${characters ? `Characters / Identities: ${characters}` : ''}
 ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
@@ -1121,6 +1183,14 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       // Format legacy panels compatibility for existing clients & enforce clean/silent VO policy + exact duration sync
       const imageJson = parsed.image_json || {};
       const videoJson = parsed.video_json || {};
+      if (productAdDir.ingredientsReferences.length > 0) {
+        if (!Array.isArray(imageJson.ingredients_references) || imageJson.ingredients_references.length === 0) {
+          imageJson.ingredients_references = productAdDir.ingredientsReferences;
+        }
+        if (!Array.isArray(videoJson.ingredients_references) || videoJson.ingredients_references.length === 0) {
+          videoJson.ingredients_references = productAdDir.ingredientsReferences;
+        }
+      }
       videoJson.duration_seconds = totalDurationSeconds;
       videoJson.task = `image-to-video, single continuous ${totalDurationSeconds}-second video built from the 9-panel storyboard grid, panels become sequential scenes`;
       if (Array.isArray(videoJson.timeline)) {
@@ -1257,6 +1327,8 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           voiceoverLanguage: includeVo ? voLang : 'NONE',
           projectType,
           targetModel,
+          includeModel: productAdDir.useModel,
+          modelId: productAdDir.activeModel?.id || modelId || (productAdDir.useModel ? 'custom_or_auto' : 'none'),
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },
       });
@@ -1275,8 +1347,10 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
     tools: [
       { name: 'list_categories', description: 'Ambil daftar 31 kategori konten viral realistis Fixprom sebagai dasar pembuatan storyboard' },
       { name: 'list_visual_styles', description: 'Ambil daftar 22 gaya visual sinematik Fixprom (Update Nov 2026)' },
+      { name: 'list_models', description: 'Ambil daftar 8 AI Model Gallery untuk Product Advertisement WITH Model' },
+      { name: 'recommend_models', description: 'Rekomendasikan 3 model AI terbaik berdasarkan kategori produk & brand vibe' },
       { name: 'generate_viral_ideas', description: 'Generate 1–5 konsep ide video viral realistis berbasis riset perilaku manusia beserta skor AI viralMetrics' },
-      { name: 'generate_storyboard', description: 'Generate storyboard 9 panel lengkap dengan prompt image & video AI' },
+      { name: 'generate_storyboard', description: 'Generate storyboard 9 panel lengkap dengan prompt image & video AI serta dukungan OUTFIT_3_QUARTER_VIEW' },
     ],
   });
 }

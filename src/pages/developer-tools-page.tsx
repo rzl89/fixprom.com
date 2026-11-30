@@ -57,7 +57,7 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'apikey', label: 'API Key', icon: <Key className="w-4 h-4" /> },
   { id: 'chatgpt', label: 'ChatGPT', icon: <Cpu className="w-4 h-4" /> },
   { id: 'claude', label: 'Claude Chat / Desktop', icon: <Terminal className="w-4 h-4" /> },
-  { id: 'gemini', label: 'Gemini', icon: <Sparkles className="w-4 h-4" /> },
+  { id: 'gemini', label: 'Gemini Chat', icon: <Sparkles className="w-4 h-4" /> },
   { id: 'cursor', label: 'Cursor / Windsurf', icon: <Code2 className="w-4 h-4" /> },
   { id: 'api', label: 'Direct API', icon: <Plug className="w-4 h-4" /> },
 ];
@@ -595,14 +595,13 @@ function ClaudeTab() {
   );
 }
 
-// ─── Tab: Gemini (Gems, Google AI Studio & Gemini CLI / Antigravity) ──────────
+// ─── Tab: Gemini Chat (Sesuaikan → Keahlian / Gems) ────────────────────────────
 function GeminiTab() {
   return (
     <div className="space-y-8">
       <InfoBox type="info">
-        Paket <strong>FlowStoryboard_Pro-Gemini.zip</strong> berisi dua folder terpisah sesuai platform:
-        <br />• <code className="bg-blue-900/40 px-1 rounded">gemini-web-keahlian/</code> — <strong>100% bebas .json</strong> (hanya <code className="bg-blue-900/40 px-1 rounded">.md</code>, <code className="bg-blue-900/40 px-1 rounded">.txt</code>, <code className="bg-blue-900/40 px-1 rounded">.py</code>) agar lolos upload di <strong>Gemini Web (Sesuaikan → Keahlian / Gems)</strong> + script <code className="bg-blue-900/40 px-1 rounded">fixprom_client.py</code> untuk autentikasi <code className="bg-blue-900/40 px-1 rounded">fxp_...</code>.
-        <br />• <code className="bg-blue-900/40 px-1 rounded">gemini-cli-mcp/</code> — Berisi <code className="bg-blue-900/40 px-1 rounded">gemini-extension.json</code>, <code className="bg-blue-900/40 px-1 rounded">GEMINI.md</code>, <code className="bg-blue-900/40 px-1 rounded">openapi-fixprom.json</code>, dan <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> untuk <strong>Gemini CLI / Antigravity</strong>.
+        Paket <strong>FlowStoryboard_Pro-Gemini.zip</strong> sudah dikemas khusus untuk <strong>Gemini Chat (Web Keahlian / Gems)</strong> dengan struktur folder datar (<em>flat</em>): file <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> berada langsung di <strong>tingkat pertama folder</strong> dan <strong>100% bebas .json / .pyc</strong> (hanya <code className="bg-blue-900/40 px-1 rounded">.md</code>, <code className="bg-blue-900/40 px-1 rounded">.txt</code>, <code className="bg-blue-900/40 px-1 rounded">.py</code>) sehingga langsung lolos validasi upload Gemini Web.
+        <br />• Mendukung <strong>Upload Foto Produk (IMAGE_B) &amp; Foto Model (IMAGE_A)</strong>, <strong>AI Model Gallery (8 model + rekomendasi top 3)</strong>, serta aturan fusion <strong>OUTFIT_3_QUARTER_VIEW</strong>.
       </InfoBox>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -611,7 +610,7 @@ function GeminiTab() {
           download="FlowStoryboard_Pro-Gemini.zip"
           className="inline-flex items-center gap-2 text-xs font-semibold py-2.5 px-4 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition-colors shadow"
         >
-          <Download className="w-3.5 h-3.5" /> Unduh Paket Gemini (FlowStoryboard_Pro-Gemini.zip)
+          <Download className="w-3.5 h-3.5" /> Unduh Paket Gemini Chat (FlowStoryboard_Pro-Gemini.zip)
         </a>
         <a
           href="/fixprom-openapi.json"
@@ -619,49 +618,34 @@ function GeminiTab() {
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 text-xs text-zinc-300 hover:text-white py-2 px-3 rounded-lg bg-white/5 border border-white/10 transition-colors"
         >
-          <ExternalLink className="w-3.5 h-3.5" /> Lihat OpenAPI Schema (JSON)
+          <ExternalLink className="w-3.5 h-3.5" /> Lihat Skema API Fixprom
         </a>
       </div>
 
       <div>
-        <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-4">Cara 1 — Gemini Web (Sesuaikan → Keahlian / Custom Gem)</p>
+        <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-4">Cara Memasang ke Gemini Chat (Sesuaikan → Keahlian / Gems)</p>
         <div className="space-y-6">
-          <Step n={1} title="Ekstrak FlowStoryboard_Pro-Gemini.zip">
+          <Step n={1} title="Ekstrak FlowStoryboard_Pro-Gemini.zip ke satu folder">
             <p className="text-xs text-zinc-400">
-              Buka folder <code className="bg-zinc-800 px-1 rounded text-zinc-200">gemini-web-keahlian/</code>. Semua file di dalamnya berformat{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.md</code>,{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.txt</code>, dan{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.py</code> (<code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code>,{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">GEMINI.md</code>,{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">openapi-fixprom.txt</code>,{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">fixprom_client.py</code>) sehingga 100% kompatibel dengan upload Gemini Web.
+              Ekstrak isi ZIP ke sebuah folder (misal <code className="bg-zinc-800 px-1 rounded text-zinc-200">FlowStoryboard_Pro-Gemini/</code>). Pastikan file <code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code>, <code className="bg-zinc-800 px-1 rounded text-zinc-200">GEMINI.md</code>, <code className="bg-zinc-800 px-1 rounded text-zinc-200">openapi-fixprom.txt</code>, dan <code className="bg-zinc-800 px-1 rounded text-zinc-200">fixprom_client.py</code> langsung terlihat di tingkat pertama folder tersebut.
             </p>
           </Step>
-          <Step n={2} title='Buka gemini.google.com → Sesuaikan → Keahlian → "Tambahkan file"'>
+          <Step n={2} title='Buka gemini.google.com → Sesuaikan → Keahlian → "Upload keahlian"'>
             <p className="text-xs text-zinc-400">
-              Upload folder <code className="bg-zinc-800 px-1 rounded text-zinc-200">gemini-web-keahlian/</code> (atau pilih semua file di dalamnya). Jangan upload folder <code className="bg-zinc-800 px-1 rounded text-zinc-200">gemini-cli-mcp/</code> ke Gemini Web karena mengandung <code className="bg-zinc-800 px-1 rounded text-zinc-200">.json</code>.
+              Pilih/tarik seluruh folder hasil ekstrak (atau pilih semua 4 file di dalamnya sekaligus) ke kotak <strong>Upload keahlian</strong> Gemini Web. Karena <code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code> ada di tingkat pertama dan memakai nama kebab-case <code className="bg-zinc-800 px-1 rounded text-zinc-200">flowstoryboard-pro</code> tanpa file <code className="bg-zinc-800 px-1 rounded text-zinc-200">.json</code>, Gemini langsung menerimanya tanpa error.
             </p>
           </Step>
-          <Step n={3} title="Autentikasi & mulai gunakan">
+          <Step n={3} title="Upload foto produk + foto model (atau pilih AI Model) langsung di chat Gemini">
             <p className="text-xs text-zinc-400">
-              Ketik: <em className="text-zinc-200">"Mulai FlowStoryboard Pro"</em> — Gemini akan memandu pilihan kategori, durasi (10s–60s), gaya visual, dan voiceover, lalu mengeksekusi via <code className="bg-zinc-800 px-1 rounded text-zinc-200">fixprom_client.py</code> atau menyiapkan perintah <code className="bg-zinc-800 px-1 rounded text-zinc-200">curl</code> terotorisasi API Key <code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code>.
+              Ketik <em className="text-zinc-200">"Mulai FlowStoryboard Pro"</em> atau langsung lampirkan foto produk (<strong>IMAGE_B</strong>) dan/atau foto model (<strong>IMAGE_A</strong>) lewat ikon lampiran di chat Gemini. Anda bisa memilih: <strong>Upload foto model sendiri</strong>, <strong>Pilih dari AI Model Gallery</strong> (rekomendasi top 3 otomatis), atau <strong>Tanpa model</strong>.
             </p>
           </Step>
         </div>
       </div>
 
-      <div className="border-t border-white/5 pt-6">
-        <p className="text-xs font-bold text-violet-400 uppercase tracking-wider mb-4">Cara 2 — Gemini CLI / Antigravity MCP Extension</p>
-        <div className="space-y-4">
-          <Step n={1} title="Sambungkan endpoint MCP Fixprom">
-            <CodeBlock code={MCP_URL} id="gemini-mcp-url" label="MCP Server URL (gemini-extension.json)" />
-            <InfoBox type="warn">
-              <strong>Wajib Otorisasi API Key Pro:</strong> Baik via MCP (<code className="bg-amber-900/40 px-1 rounded">gemini-extension.json</code>) maupun OpenAPI (<code className="bg-amber-900/40 px-1 rounded">/api/v1-tools</code>), sertakan header{' '}
-              <code className="bg-amber-900/40 px-1 rounded">Authorization: Bearer fxp_{'<API_KEY_ANDA>'}</code>. Request generate tanpa API Key Pro akan ditolak (401).
-            </InfoBox>
-          </Step>
-        </div>
-      </div>
+      <InfoBox type="warn">
+        <strong>Catatan Koneksi Gemini Web Sandbox:</strong> Gemini Web (<em>Keahlian</em>) memblokir koneksi HTTPS keluar langsung dari sandbox browser. Karena itu, setelah memandu semua pilihan produk, model, gaya visual, durasi, dan voiceover Anda di chat, Gemini otomatis menyusun perintah <code className="bg-amber-900/40 px-1 rounded">fixprom_client.py</code> dan <code className="bg-amber-900/40 px-1 rounded">curl</code> terotorisasi API Key <code className="bg-amber-900/40 px-1 rounded">fxp_...</code> yang siap dijalankan ke <code className="bg-amber-900/40 px-1 rounded">https://www.fixprom.com/api/v1-tools</code>.
+      </InfoBox>
     </div>
   );
 }

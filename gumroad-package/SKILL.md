@@ -36,9 +36,11 @@ Follow this clean interactive flow. **Never** ask the user to type manual comma-
 
 ### Main Menu (When Starting Fresh)
 
-Present **2 main paths** first:
-1. **Product Advertisement** — Commercial 9-panel storyboard for e-commerce, skincare, F&B, gadgets, fashion, or SaaS (supports uploaded product/logo/model photos and flexible durations).
-2. **Cinematic Storyboard (31 Viral Categories)** — Short film, drama, animation, POV, or high-retention viral concept grounded in 31 human-behavior categories.
+Present **3 main paths** first:
+
+1. **Product Advertisement WITH Model** — Commercial 9-panel storyboard featuring a human presenter + product. User uploads their product photo and chooses a model (AI gallery or own photo). Uses OUTFIT_3QV fusion rule across all panels.
+2. **Product Advertisement WITHOUT Model** — Product-only commercial storyboard (no human presenter). Great for product close-ups, lifestyle scenes without a model, or brand animation.
+3. **Cinematic Storyboard (31 Viral Categories)** — Short film, drama, animation, POV, or high-retention viral concept grounded in 31 human-behavior categories.
 
 Also note: Users can type their own custom story/ad idea or upload a custom visual style/reference image at any time.
 
@@ -48,10 +50,22 @@ Also note: Users can type their own custom story/ad idea or upload a custom visu
 
 Do **not** ask for Visual Style, Duration, Aspect Ratio, or Voiceover until Category and Topic/Idea are confirmed.
 
-- **If Menu 1 (Product Advertisement):**
-  - Lock **Path A (Commercial / Product Ad)**.
-  - Ask for Product Category (1. Skincare & Beauty, 2. Food & Beverage, 3. Gadgets & Tech, 4. Fashion & Apparel, 5. Perfume & Luxury, 6. Software / SaaS) and then ask for **Product Name / Brand / Optional Reference Photo** (or offer to generate 3–5 ad concepts).
-- **If Menu 2 (Cinematic Storyboard):**
+- **If Menu 1 (Product Advertisement WITH Model):**
+  - Lock **Path A — Product Ad WITH Model**.
+  - Ask for **Product Category** (1. Skincare & Beauty, 2. Food & Beverage, 3. Gadgets & Tech, 4. Fashion & Apparel, 5. Perfume & Luxury, 6. Software / SaaS).
+  - Ask user to **upload their product photo** (IMAGE_B — mandatory).
+  - Then ask for **model selection**:
+    - Option A: Choose from the **AI Model Gallery** (call `product_ad_list_models` if MCP is connected, or display the gallery below). AI will rank top 3 matches via `product_ad_recommend_models`.
+    - Option B: **Upload your own model/talent photo** (IMAGE_A — user's real talent or existing campaign model).
+    - Option C: **Skip model** → AI auto-generates a suitable model from scratch based on product category and brand vibe.
+  - Once model + product are confirmed, proceed to Production Settings (Step 2).
+
+- **If Menu 2 (Product Advertisement WITHOUT Model):**
+  - Lock **Path A (Commercial / Product Ad — No Model)**.
+  - Ask for Product Category and then ask for **Product Name / Brand + Reference Photo** (or offer to generate 3–5 product-only ad concepts).
+  - No model upload or gallery selection needed.
+
+- **If Menu 3 (Cinematic Storyboard):**
   - Lock **Path B (Movie, Drama, or Animated Clip)**.
   - Let the user pick from the **31 Official Categories** (via `list_categories` if MCP is connected, or the directory below), then ask for their **Topic / Story Idea** (or offer to generate 3 realistic, human-behavior-grounded viral ideas + option `4. Write my own custom idea`).
   - **Strict Grounding Rule:** All generated viral ideas must feel grounded in real human behavior, relatable dilemmas, tangible curiosity, or real-world craftsmanship. Avoid generic sci-fi clichés (e.g., "zero-gravity Earth") unless explicitly requested.
@@ -108,6 +122,63 @@ As soon as the user replies to Step 2, immediately generate the full output.
    - Every single `panels[0..8].description` (Image JSON)
    - Every single `timeline[0..8].action` (Video JSON)
    - `consistency_lock` (Video JSON)
+
+---
+
+## OUTFIT_3_QUARTER_VIEW — Model + Product Fusion Rule
+
+> **Applies to:** Menu 1 (Product Advertisement WITH Model) across ALL 9 panels where the model appears.
+
+### Image Reference Assignment
+
+| Reference ID | What It Contains | Required? |
+|---|---|---|
+| `IMAGE_A` | Model face & appearance (AI gallery pick or user photo upload) | Optional — AI auto-generates if absent |
+| `IMAGE_B` | Product photo (the item being advertised) | **Mandatory** |
+
+### Fusion Rules (Enforced in Every Panel)
+
+Apply these rules verbatim in the `anchor_description` and every panel/timeline entry:
+
+1. **Face Lock (IMAGE_A):** Model's face must be **100% pixel-perfect** to IMAGE_A — identical facial bone structure, skin tone, eye color, lip shape. Zero alterations across all 9 panels.
+2. **Product Lock (IMAGE_B):** Product must exactly match IMAGE_B — same color, texture, shape, label placement, proportions. No simplification, no color drift.
+3. **Pose Consistency:** Model holds/wears/interacts with the product at the same 3/4 view angle (front-left diagonal body position, face slightly turned toward camera) unless a different angle is specified for a specific panel beat.
+4. **Quality Target:** ARRI Alexa 65 equivalent sharpness, 8K RAW cinematic still quality. Soft natural bokeh background unless product environment is specified.
+5. **Same Person Rule:** Every panel where the model appears must visually be the same person — no age drift, no gender shift, no style/outfit change between panels unless the storyboard beat explicitly calls for it.
+
+### Anchor Description Template
+
+```
+[MODEL_ID or "user-uploaded model"] | [skin tone], [hair style+color], [eye color+shape], [height+body type] | wearing: [outfit from product context] | holding: [IMAGE_B product, exact shape+color+label verbatim] | 3/4 view, soft natural bokeh, ARRI Alexa 65 8K RAW cinematic quality | face pixel-perfect to IMAGE_A, product pixel-perfect to IMAGE_B
+```
+
+---
+
+## AI Model Gallery
+
+> **MCP:** Call `product_ad_list_models` to browse, or `product_ad_recommend_models` to get top 3 ranked matches for a product + brand vibe.
+
+8 built-in AI model personas. Each has an `id` used in `product_ad_build_storyboard`.
+
+### Female Models
+
+| ID | Name | Ethnicity | Age Range | Skin Tone | Hair | Best For |
+|---|---|---|---|---|---|---|
+| `f_01` | Nadia | Southeast Asian (Indonesian) | 22–28 | Light warm tan | Long straight black | Skincare, fashion, lifestyle |
+| `f_02` | Sari | Southeast Asian (Javanese) | 25–32 | Medium warm tan | Wavy dark brown | Natural/eco beauty, food, wellness |
+| `f_03` | Mei | East Asian (Chinese-Indonesian) | 20–26 | Fair cool | Sleek bob, black | K-beauty, gadgets, premium fashion |
+| `f_04` | Rania | Middle Eastern / Arab | 24–30 | Olive medium | Long wavy dark brown | Luxury, perfume, modest fashion |
+| `f_05` | Zara | Mixed (Eurasian) | 23–29 | Light neutral | Wavy caramel brown | Luxury, SaaS, premium lifestyle |
+
+### Male Models
+
+| ID | Name | Ethnicity | Age Range | Skin Tone | Hair | Best For |
+|---|---|---|---|---|---|---|
+| `m_01` | Dimas | Southeast Asian (Indonesian) | 25–32 | Medium warm tan | Short neat black | Gadgets, menswear, fitness |
+| `m_02` | Aryan | South Asian (Indian) | 27–35 | Medium brown | Short textured black | Tech, software/SaaS, finance |
+| `m_03` | Kai | East Asian (Korean) | 22–28 | Fair cool | Styled K-fashion | Fashion, beauty for men, lifestyle |
+
+**AI Recommendation Logic:** `product_ad_recommend_models` scores each model against `product_category` + `brand_vibe` + `gender_preference` and returns top 3 ranked results with match reasoning.
 
 ---
 
@@ -279,3 +350,118 @@ Verify and report each check:
 1. Copy **Code Block 1** and generate the 9-panel storyboard image at the chosen aspect ratio. Confirm 9 distinct numbered panels separated by thin white gutters.
 2. Open **Google Flow** (enable **OMNI FLASH** mode) or your preferred generator (Kling / Runway / Veo). Import any `REF_` ingredient images plus the generated 9-panel storyboard image.
 3. Set clip duration to the matching length (`10s` / `15s` / `30s` / `60s`), paste **Code Block 2**, match audio/voice language settings, and generate.
+
+---
+
+## MCP Tools Reference (v2.2.0)
+
+> **Connected via local MCP server** (`gumroad-package/mcp-server/server.mjs`). These tools are only available when the MCP server is running and connected to your AI agent.
+
+### Existing Tools (v2.1.0)
+
+| Tool | Purpose |
+|---|---|
+| `start_flowstoryboard` | Shows main menu with all 3 workflow paths |
+| `list_categories` | Lists all 31 viral + commercial categories |
+| `list_visual_styles` | Lists all 22 visual styles with negative prompts |
+| `flowstoryboard_get_templates` | Returns full beat structure + template for a category + style |
+| `flowstoryboard_build_timeline` | Computes deterministic timing for a given duration |
+| `flowstoryboard_build_negative_prompts` | Composes final negative prompt string |
+| `flowstoryboard_validate` | Validates an image_json or video_json for structural correctness |
+
+### New Product Advertisement Tools (v2.2.0)
+
+#### `product_ad_list_models`
+
+Browse all 8 AI model gallery entries.
+
+**Parameters:**
+- `gender` *(optional)*: `"female"`, `"male"`, or omit for all
+
+**Returns:** Array of model objects with `id`, `label`, `gender`, `ageRange`, `skinTone`, `hairStyle`, `bodyType`, `ethnicity`, `bestFor`, `appearanceAnchor`.
+
+**When to call:** When user selects Menu 1 (Product Ad WITH Model) and wants to browse gallery.
+
+---
+
+#### `product_ad_recommend_models`
+
+AI-ranks top 3 gallery models based on product category + brand vibe + gender preference.
+
+**Parameters:**
+- `product_category` *(required)*: e.g. `"skincare"`, `"fashion"`, `"gadgets"`, `"food"`, `"perfume"`, `"saas"`
+- `brand_vibe` *(required)*: e.g. `"natural eco"`, `"luxury premium"`, `"tech minimal"`, `"playful colorful"`
+- `gender_preference` *(optional)*: `"female"`, `"male"`, or omit for no preference
+
+**Returns:** Top 3 models ranked by `matchScore` with `matchReason`, ready to present to user as clickable options.
+
+**When to call:** After user confirms product category + brand vibe, before showing gallery selection.
+
+---
+
+#### `product_ad_build_storyboard`
+
+Generates a complete 9-panel Product Advertisement storyboard JSON (image_json + video_json) with OUTFIT_3QV fusion rule embedded.
+
+**Parameters:**
+
+| Parameter | Required | Description |
+|---|---|---|
+| `product_name` | ✅ | Brand and product name |
+| `product_category` | ✅ | Category slug (e.g. `skincare`) |
+| `product_key_features` | ✅ | 2–4 key selling points |
+| `cta_text` | ✅ | Call-to-action text for panel 9 (e.g. `"Shop Now"`) |
+| `visual_style_id` | ✅ | Style number `01`–`22` |
+| `aspect_ratio` | ✅ | `9:16`, `16:9`, or `1:1` |
+| `duration` | ✅ | `10s`, `15s`, `30s`, or `60s` |
+| `voiceover_language` | ✅ | `EN`, `ID`, or `NONE` |
+| `model_id` | Optional | Gallery model ID (`f_01`–`f_05`, `m_01`–`m_03`) or `"custom_upload"` |
+| `include_model` | Optional | `true` (default) = include model; `false` = product-only |
+
+**Returns:** Full `image_json` + `video_json` with:
+- 9-panel Commercial Arc: Hook → Pain Point → Product Reveal → Feature Macro → Demo → Benefit Proof → Lifestyle → Trust/Social Proof → CTA End Card
+- OUTFIT_3QV anchor lock in every panel where model appears
+- Production checklist with usage steps
+
+**When to call:** After all parameters are confirmed in Step 2 and model selection is done.
+
+---
+
+### OUTFIT_3_QUARTER_VIEW — Fusion Rule Quick Reference
+
+> Full spec is embedded in the MCP server (`OUTFIT_3QV_SYSTEM_PROMPT`). This is the agent-facing summary.
+
+| Slot | Reference | Requirement |
+|---|---|---|
+| IMAGE_A | Model face/appearance (gallery or upload) | Face pixel-perfect every panel — no changes to bone structure, skin tone, eye color |
+| IMAGE_B | Product photo (user upload — mandatory) | Product pixel-perfect every panel — same color, texture, shape, label, proportions |
+
+Anchor template used in every panel:
+```
+[model_id] | [skin tone], [hair style+color], [eye color] | wearing: [outfit] | holding/using: [IMAGE_B product verbatim] | 3/4 view, soft bokeh, ARRI Alexa 65 8K RAW | face=IMAGE_A pixel-perfect, product=IMAGE_B pixel-perfect
+```
+
+---
+
+### Workflow Summary (Menu 1 — Product Ad WITH Model)
+
+```
+1. User selects Menu 1
+2. User uploads product photo (IMAGE_B) → mandatory
+3. Call product_ad_recommend_models (product_category + brand_vibe)
+4. Present top 3 model recommendations to user
+5. User picks a model (AI gallery) OR uploads own photo (IMAGE_A)
+6. Collect Step 2 production settings (style, duration, ratio, voiceover)
+7. Call product_ad_build_storyboard with all params + model_id
+8. Output image_json + video_json with OUTFIT_3QV embedded
+```
+
+### Workflow Summary (Menu 2 — Product Ad WITHOUT Model)
+
+```
+1. User selects Menu 2
+2. User uploads product photo (IMAGE_B) → mandatory (or describes product)
+3. Collect Step 2 production settings
+4. Call product_ad_build_storyboard with include_model: false
+5. Output image_json + video_json (product-only commercial arc)
+```
