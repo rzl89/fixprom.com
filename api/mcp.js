@@ -892,7 +892,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.1.0',
+      version: '2.3.0',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -942,7 +942,7 @@ export default async function handler(req, res) {
         capabilities: { tools: {}, resources: {} },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.1.0',
+          version: '2.3.0',
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server (Requires OAuth 2.1 or Pro API Key fxp_...).',
           homepage: BASE_URL,
         },
