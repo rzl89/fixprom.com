@@ -16,9 +16,9 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
 ## Strict Authorization & Fail-Closed Security Policy
 
 **CRITICAL RULE — NEVER BYPASS SERVER AUTHENTICATION:**
-1. This skill is strictly a **connector client** for Fixprom (`https://www.fixprom.com/api/mcp`). It does **NOT** include or permit offline/local storyboard generation.
+1. This skill is strictly a **connector client** for Fixprom (`https://www.fixprom.com/api/mcp`). It does **NOT** include or permit offline/local storyboard generation. The ZIP contains only the MCP endpoint URL; it never embeds a shared customer API key.
 2. You **MUST** execute every workflow step by calling Fixprom's authenticated MCP server tools:
-   - `start_flowstoryboard` / `start_product_ad` *(opens the interactive Product Ad Upload & Ratio Widget)*
+   - `start_flowstoryboard` / `start_product_ad` *(opens the clickable Workflow Studio; Product Ad opens its dedicated upload widget)*
    - `product_ad_list_models` / `product_ad_recommend_models`
    - `list_categories`
    - `list_visual_styles`
@@ -27,7 +27,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
 3. **If the MCP connector is unauthorized or returns HTTP 401/403 (`AUTH_REQUIRED`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`):**
    - **STOP IMMEDIATELY.**
-   - Ask the user to complete **OAuth 2.1 Login** (Fixprom Creator Pro email/password or API Key `fxp_...`) or verify their key in `https://www.fixprom.com/#/developer-tools`.
+   - Ask the user to complete the Fixprom OAuth 2.1 authorization using their own active Creator Pro Developer Tools API Key `fxp_...` at `https://www.fixprom.com/#/developer-tools`. Do not claim that an existing connection is newly authorized; cached OAuth tokens may be reused until revoked or expired.
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
 ## Interactive UX Rules (When Authorized)
@@ -39,7 +39,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
 plugin_manifest = {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "flowstoryboard-pro",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin (31 viral categories, 22 visual styles, AI Model Gallery, Product Ad Upload Widget + OUTFIT_3_QUARTER_VIEW). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
     "author": {
         "name": "Fixprom Creative Engine",
@@ -55,14 +55,15 @@ plugin_manifest = {
     "mcpServers": "./.mcp.json",
     "interface": {
         "displayName": "FlowStoryboard Pro",
-        "shortDescription": "9-panel storyboard & Product Ad upload widget (OUTFIT_3_QUARTER_VIEW)",
-        "longDescription": "Authenticated Fixprom MCP plugin for ChatGPT: upload product & model photos inside chat, choose aspect ratio (9:16, 4:5, 16:9, 1:1), select AI Model Gallery personas, and compile 9-panel image & video JSON prompts.",
+        "shortDescription": "Clickable workflow studio + Product Ad upload widget + 9-panel storyboard",
+        "longDescription": "Authenticated Fixprom MCP plugin for ChatGPT with clickable project menu, category and production settings widgets, product/model photo upload, AI Model Gallery, and 9-panel image & video JSON prompts.",
         "developerName": "Fixprom Creative Engine",
         "category": "Productivity",
         "capabilities": ["Interactive", "Read", "Write"],
         "websiteURL": "https://www.fixprom.com",
         "privacyPolicyURL": "https://www.fixprom.com/#/privacy",
         "defaultPrompt": [
+            "Buka FlowStoryboard Pro Studio — pilih menu dan semua parameter melalui widget interaktif",
             "Buatkan iklan produk dengan upload foto produk dan model",
             "Buat storyboard sinematik 9 panel dari 31 kategori viral"
         ]
