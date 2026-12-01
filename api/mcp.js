@@ -18,15 +18,14 @@
 import { createClient } from '@supabase/supabase-js';
 import {
   verifyJwt,
-  sha256hex,
   looksLikeJwt,
 } from '../src/lib/flowstoryboard/crypto.mjs';
 import {
   getSigningSecret,
-  recordApiKeyUse,
   createInternalMcpHeaders,
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
+import { verifyDeveloperApiKey } from '../src/lib/flowstoryboard/developer-apikey.mjs';
 import { buildPerClipVideoPrompts } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
   spec,
@@ -57,7 +56,6 @@ const SIGNING_SECRET = getSigningSecret();
 
 const adminSupabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
-const FSB_KEY_RE = /^fsb_[0-9a-f]{64}$/;
 
 // ─── 22 Gaya Visual Sinematik Resmi FlowStoryboard-Pro ────────────────────────
 const FLOWSTORYBOARD_STYLES = [
@@ -493,65 +491,33 @@ const TOOLS = [
 
 // ─── Autentikasi Ketat MCP ───────────────────────────────────────────────────
 async function authenticateMcpRequest(authHeader, req) {
-  const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
+  const token = (authHeader || '').replace(/^Bearer\\s+/i, '').trim();
   if (!token) {
     return {
       ok: false,
       status: 401,
-      reason: 'Header Authorization Bearer wajib diisi dengan API Key FlowStoryboard Pro (fsb_...) atau token OAuth 2.1.',
+      reason: 'Header Authorization: Bearer fxp_<API_KEY> wajib diisi menggunakan API Key Developer Tools Fixprom.',
     };
   }
 
-  // 1. Direct Fixprom API Key (fxp_...)
+  // FlowStoryboard Pro always uses the existing Developer Tools fxp_ key.
   if (KEY_RE.test(token)) {
-    const hash = sha256hex(token);
-    const { data: keyRow, error } = await adminSupabase
-      .from('api_keys')
-      .select('id, user_id, is_active')
-      .eq('key_hash', hash)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (error || !keyRow) {
-      return { ok: false, status: 401, reason: 'API Key Fixprom tidak valid atau telah dicabut di dashboard.' };
+    const verified = await verifyDeveloperApiKey({ key: token });
+    if (!verified.ok) {
+      return { ok: false, status: verified.status || 401, reason: verified.reason };
     }
-
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('id, plan_tier, subscription_expires_at, credits_balance')
-      .eq('id', keyRow.user_id)
-      .maybeSingle();
-
-    const isPro = profile?.plan_tier === 'pro' &&
-      (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-    const hasCredits = (profile?.credits_balance || 0) > 0;
-
-    if (!isPro && !hasCredits) {
-      return { ok: false, status: 402, reason: 'Kredit habis atau langganan Pro berakhir. Kunjungi fixprom.com/#/pricing.' };
+    if (!verified.planActive) {
+      return { ok: false, status: 402, reason: 'Akses FlowStoryboard Pro membutuhkan langganan Creator Pro yang masih aktif.' };
     }
-
-    recordApiKeyUse(adminSupabase, keyRow);
-
-    return { ok: true, userId: keyRow.user_id, isPro };
+    return { ok: true, userId: verified.userId, isPro: true };
   }
 
-  // 1b. FlowStoryboard Pro key — entitlement follows active Creator Pro, no credit check.
-  if (FSB_KEY_RE.test(token)) {
-    const { data: keyRow, error } = await adminSupabase.from('flowstoryboard_api_keys')
-      .select('id, user_id, is_active').eq('key_hash', sha256hex(token)).eq('is_active', true).maybeSingle();
-    if (error || !keyRow) return { ok: false, status: 401, reason: 'fsb_ API Key tidak valid atau telah dicabut.' };
-    const { data: profile } = await adminSupabase.from('profiles')
-      .select('plan_tier, subscription_expires_at').eq('id', keyRow.user_id).maybeSingle();
-    const isPro = profile?.plan_tier === 'pro' && (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-    if (!isPro) return { ok: false, status: 402, reason: 'Langganan Creator Pro tidak aktif atau telah berakhir.' };
-    adminSupabase.from('flowstoryboard_api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {}, () => {});
-    return { ok: true, userId: keyRow.user_id, isPro: true };
-  }
-  // 2. Cryptographic Signed JWT (dari /api/oauth)
+  // OAuth access tokens must remain bound to the same active Developer Tools key.
   if (looksLikeJwt(token)) {
     if (!SIGNING_SECRET) {
       return { ok: false, status: 503, reason: 'Konfigurasi server MCP belum lengkap (signing secret kosong).' };
     }
+
     let payload;
     try {
       payload = verifyJwt(token, SIGNING_SECRET, 'access');
@@ -559,41 +525,27 @@ async function authenticateMcpRequest(authHeader, req) {
       return { ok: false, status: 401, reason: `Token OAuth tidak valid atau telah kedaluwarsa (${err.message}).` };
     }
 
-    // Cek status akun & langganan (berlaku untuk OAuth password login maupun API key)
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('id, plan_tier, subscription_expires_at, credits_balance')
-      .eq('id', payload.sub)
-      .maybeSingle();
-
-    const isPro = profile?.plan_tier === 'pro' &&
-      (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-    const hasCredits = (profile?.credits_balance || 0) > 0;
-    if (!isPro && !hasCredits) {
-      return { ok: false, status: 402, reason: 'Langganan Creator Pro Anda tidak aktif atau kredit habis.' };
+    if (!payload?.sub || !payload?.kid) {
+      return { ok: false, status: 401, reason: 'Token OAuth tidak terikat ke API Key Developer Tools. Sambungkan ulang menggunakan API Key fxp_ yang aktif.' };
     }
 
-    if (payload.kid && payload.key_type === 'flowstoryboard') {
-      const { data: keyRow } = await adminSupabase.from('flowstoryboard_api_keys')
-        .select('id, user_id, is_active').eq('id', payload.kid).eq('is_active', true).maybeSingle();
-      if (!keyRow || keyRow.user_id !== payload.sub) {
-        return { ok: false, status: 401, reason: 'fsb_ API Key asal token telah dicabut.' };
-      }
-      if (!isPro) return { ok: false, status: 402, reason: 'Langganan Creator Pro telah berakhir.' };
-      adminSupabase.from('flowstoryboard_api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {}, () => {});
-    } else if (payload.kid) {
-      const { data: keyRow } = await adminSupabase.from('api_keys').select('id, user_id, is_active')
-        .eq('id', payload.kid).eq('is_active', true).maybeSingle();
-      if (!keyRow) return { ok: false, status: 401, reason: 'API key asal token telah dicabut di dashboard Fixprom.' };
-      recordApiKeyUse(adminSupabase, keyRow);
+    const verified = await verifyDeveloperApiKey({ keyId: String(payload.kid) });
+    if (!verified.ok || verified.userId !== String(payload.sub)) {
+      return { ok: false, status: verified.status || 401, reason: verified.reason || 'API Key asal token OAuth tidak valid atau telah dicabut.' };
+    }
+    if (!verified.planActive) {
+      return { ok: false, status: 402, reason: 'Langganan Creator Pro tidak aktif atau telah berakhir.' };
     }
 
-    return { ok: true, userId: payload.sub, isPro };
+    return { ok: true, userId: String(payload.sub), isPro: true };
   }
 
-  return { ok: false, status: 401, reason: 'Format autentikasi tidak valid. Masukkan API Key Fixprom Pro (fxp_...) atau gunakan OAuth 2.1.' };
+  return {
+    ok: false,
+    status: 401,
+    reason: 'Format autentikasi tidak valid. Gunakan API Key Developer Tools Fixprom dengan format fxp_....',
+  };
 }
-
 // ─── Eksekusi Tools ──────────────────────────────────────────────────────────
 async function executeTool(toolName, args, auth) {
   const baseToolUrl = `${BASE_URL}/api/v1-tools`;
