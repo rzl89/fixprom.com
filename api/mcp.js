@@ -492,7 +492,7 @@ const TOOLS = [
 
 // Attach the universal interactive UI to every user-facing choice/parameter tool.
 for (const tool of TOOLS) {
-  if (['start_flowstoryboard', 'list_categories', 'get_categories', 'list_content_categories', 'get_flowstoryboard_styles', 'list_visual_styles', 'get_visual_styles', 'generate_viral_ideas', 'product_ad_list_models', 'product_ad_recommend_models'].includes(tool.name)) {
+  if (['start_flowstoryboard', 'list_categories', 'get_categories', 'list_content_categories', 'get_flowstoryboard_styles', 'list_visual_styles', 'get_visual_styles', 'generate_viral_ideas'].includes(tool.name)) {
     tool._meta = getFlowStoryboardToolMeta();
   }
 }
