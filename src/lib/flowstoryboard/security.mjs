@@ -15,120 +15,22 @@ export function getSigningSecret() {
 }
 
 /**
- * Extract normalized client IP address from Vercel / proxy request headers.
+ * Record API key usage without collecting or binding the caller's IP address.
+ * The existing key hash, active status, subscription checks, and revocation
+ * remain the authentication controls.
  */
-export function extractClientIp(req) {
-  const xff = req?.headers?.['x-forwarded-for'];
-  let raw = '';
-  if (typeof xff === 'string' && xff.trim()) {
-    raw = xff.split(',')[0].trim();
-  } else if (Array.isArray(xff) && xff.length > 0) {
-    raw = String(xff[0]).split(',')[0].trim();
-  } else if (req?.headers?.['cf-connecting-ip']) {
-    raw = String(req.headers['cf-connecting-ip']).trim();
-  } else if (req?.headers?.['x-real-ip']) {
-    raw = String(req.headers['x-real-ip']).trim();
-  } else if (req?.socket?.remoteAddress) {
-    raw = String(req.socket.remoteAddress).trim();
-  }
-
-  if (!raw) return 'unknown';
-  if (raw.startsWith('::ffff:')) raw = raw.slice(7);
-  return raw.slice(0, 64);
-}
-
-/**
- * Detect official AI cloud connector runners (Claude Chat Web / ChatGPT Web)
- * whose HTTP egress originates from Anthropic / OpenAI cloud pools.
- */
-export function isAiPlatformCloudAgent(req) {
-  const ua = String(req?.headers?.['user-agent'] || '').toLowerCase();
-  const origin = String(req?.headers?.origin || '').toLowerCase();
-  return (
-    ua.includes('claude-user') ||
-    ua.includes('anthropic') ||
-    ua.includes('openai') ||
-    ua.includes('chatgpt') ||
-    /^https:\/\/(chatgpt\.com|claude\.ai|claude\.com)$/.test(origin)
-  );
-}
-
-/**
- * Mask an IPv4/IPv6 address for safe user-facing error messages.
- */
-export function maskIp(ip) {
-  if (!ip || ip === 'unknown') return 'unknown';
-  if (ip.includes('.')) {
-    const parts = ip.split('.');
-    if (parts.length === 4) return `${parts[0]}.${parts[1]}.*.*`;
-  }
-  return `${ip.slice(0, 8)}***`;
-}
-
-/**
- * Enforce single-IP binding (when applicable) and record access audit telemetry.
- */
-export async function verifyAndBindApiKeyIp(
-  adminSupabase,
-  { keyRow, req, clientType, endpoint, recordIfEmpty = true }
-) {
-  const clientIp = extractClientIp(req);
-  const userAgent = String(req?.headers?.['user-agent'] || '').slice(0, 240);
-  const cloudRunner = isAiPlatformCloudAgent(req);
-  const lockEnabled = keyRow?.ip_lock_enabled !== false;
-
-  const logEvent = (status, reason = null) => {
-    try {
-      adminSupabase
-        .from('api_key_access_logs')
-        .insert({
-          api_key_id: keyRow.id,
-          user_id: keyRow.user_id,
-          client_ip: clientIp,
-          user_agent: userAgent || null,
-          client_type: clientType,
-          endpoint,
-          status,
-          reason,
-        })
-        .then(() => {}, () => {});
-    } catch {
-      // non-blocking telemetry
-    }
-  };
-
-  // Non-cloud callers (Direct API, CLI, Claude Desktop, OAuth browser form) are strictly locked to bound_ip
-  if (!cloudRunner && lockEnabled && clientIp !== 'unknown') {
-    if (keyRow.bound_ip && keyRow.bound_ip !== clientIp) {
-      logEvent('blocked_ip_mismatch', `Expected ${keyRow.bound_ip}, got ${clientIp}`);
-      return {
-        ok: false,
-        status: 403,
-        error: 'IP_MISMATCH',
-        message: `API Key Fixprom terkunci ke IP terdaftar (${maskIp(keyRow.bound_ip)}) dan tidak dapat dipakai di perangkat/jaringan lain. Reset Kunci IP di fixprom.com -> Developer Tools jika Anda berpindah jaringan.`,
-      };
-    }
-  }
-
-  const updates = {
-    last_used_at: new Date().toISOString(),
-    last_ip: clientIp !== 'unknown' ? clientIp : keyRow.last_ip || null,
-    last_user_agent: userAgent || keyRow.last_user_agent || null,
-  };
-
-  // First direct/browser use binds the IP automatically if not set yet
-  if (!cloudRunner && !keyRow.bound_ip && recordIfEmpty && clientIp !== 'unknown') {
-    updates.bound_ip = clientIp;
-  }
+export function recordApiKeyUse(adminSupabase, keyRow) {
+  if (!keyRow?.id) return;
 
   try {
-    adminSupabase.from('api_keys').update(updates).eq('id', keyRow.id).then(() => {}, () => {});
+    adminSupabase
+      .from('api_keys')
+      .update({ last_used_at: new Date().toISOString() })
+      .eq('id', keyRow.id)
+      .then(() => {}, () => {});
   } catch {
-    // non-blocking
+    // Non-blocking usage telemetry.
   }
-
-  logEvent(cloudRunner ? 'allowed_cloud_mcp' : 'allowed');
-  return { ok: true, clientIp, boundIp: updates.bound_ip || keyRow.bound_ip || null };
 }
 
 /**
