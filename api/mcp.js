@@ -357,7 +357,7 @@ const TOOLS = [
   // 6. Tool Menu Interaktif Product Advertisement
   {
     name: 'start_product_ad',
-    description: 'Panduan interaktif Product Advertisement WITH Model / WITHOUT Model: mewajibkan foto produk (IMAGE_B), menawarkan 3 pilihan model (Upload foto model sendiri IMAGE_A / Pilih dari AI Model Gallery / Tanpa model), menerapkan aturan OUTFIT_3_QUARTER_VIEW, serta durasi 10s-60s dan voiceover ID/EN/NONE.',
+    description: 'Panduan Product Advertisement dengan SATU formulir intake terpadu setelah kategori dipilih: Nama Brand dan Nama Produk sebagai field terpisah (keduanya wajib), deskripsi opsional, unggah IMAGE_B produk wajib dan IMAGE_A model bila upload sendiri, atau pilih satu model dari AI Model Gallery, atau tanpa model. Lanjutkan ke pengaturan produksi setelah validasi; terapkan OUTFIT_3_QUARTER_VIEW jika memakai model.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -658,10 +658,12 @@ async function executeTool(toolName, args, auth) {
       `6. **Software / SaaS** — Aplikasi produktivitas, fintech, platform digital\n\n` +
       `📸 **Catatan Foto:** Anda juga bisa **langsung mengunggah foto produk (\`IMAGE_B\`) dan/atau foto model (\`IMAGE_A\`)** di chat ini kapan saja.\n\n` +
       `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
-      `TAHAP 1 (Produk & Model dulu):\\n` +
-      `1) Setelah user memilih Kategori Produk, minta user menulis **Nama Produk** dan **mengunggah Foto Produk (\`IMAGE_B\` — wajib)** (atau gunakan deteksi otomatis jika user sudah melampirkan 1–2 foto di chat).\\n` +
-      `2) Tanyakan **Pilihan Model (\`IMAGE_A\`)**: [A] Upload foto model sendiri, [B] Pilih dari AI Model Gallery (panggil \`product_ad_recommend_models\` atau \`product_ad_list_models\` untuk tampilkan top 3 rekomendasi), atau [C] Tanpa model (\`includeModel: false\`). JANGAN tanya Gaya Visual/Durasi/Rasio sebelum Produk & Model dikonfirmasi.\\n` +
-      `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah Produk & Model siap, tampilkan SEMUA pilihan berikut sekaligus dalam **SATU frame/pesan ringkas**: (1) Gaya Visual 01–22, (2) Durasi Video (10s / 15s / 30s / 60s), (3) Aspect Ratio (9:16 / 16:9 / 1:1), (4) Pilihan Voiceover (ID Disarankan / EN / NONE). Begitu user menjawab 1 frame tersebut, langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\`, \`modelId\`, \`includeModel\`, \`imageARef\`, \`imageBRef\`, \`duration\`, dan \`voiceoverLanguage\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif di semua panel. Jika kuota gambar habis, tampilkan prompt lengkap saja.)*`;
+      `*(Panduan untuk Asisten — alur Product Ad wajib:\\n` +
+      `TAHAP 1 (Kategori): User memilih salah satu dari 6 kategori di atas. Setelah kategori dipilih, jangan meminta data produk/model satu per satu.\\n` +
+      `TAHAP 2 (SATU FORM / SATU PESAN TERPADU): Sebelum menampilkan form, panggil product_ad_list_models agar opsi galeri tersedia. Dalam satu form, kartu, atau pesan yang sama, kumpulkan: (1) Nama Brand — field terpisah dan wajib; (2) Nama Produk — field terpisah dan wajib; (3) Deskripsi Produk — opsional; (4) Pilihan Model: A Upload foto model sendiri, B pilih satu model dari AI Model Gallery, C Tanpa model; (5) SATU bagian Unggah Foto Referensi yang menampung IMAGE_B (foto produk, wajib) dan IMAGE_A (foto model, wajib hanya jika opsi A dipilih). Tampilkan pilihan model galeri di dalam form/pesan yang sama agar pengguna dapat memilih model tanpa langkah terpisah.\\n` +
+      `ATURAN FOTO: Pengguna boleh melampirkan IMAGE_B dan IMAGE_A sekaligus dalam satu balasan. Jika foto sudah diunggah, gunakan dan petakan otomatis bila jelas; bila tidak jelas, minta konfirmasi label foto. Untuk opsi B, gunakan modelId dan appearanceAnchor dari galeri serta jangan meminta upload IMAGE_A. Untuk opsi C, set includeModel=false dan modelId=none; jangan meminta IMAGE_A.\\n` +
+      `VALIDASI: Wajib ada Nama Brand, Nama Produk, dan IMAGE_B. Jika opsi A dipilih, IMAGE_A juga wajib. Jika opsi B dipilih, wajib ada modelId galeri yang dipilih. Jangan lanjut sebelum syarat pilihan pengguna lengkap. Jika ada data yang sudah tersedia di chat, jangan minta ulang. Jangan memecah form menjadi pertanyaan atau langkah upload terpisah.\\n` +
+      `SETELAH FORM DIKONFIRMASI: Baru tampilkan seluruh pengaturan produksi dalam satu pesan: gaya visual 01–22, durasi 10s / 15s / 30s / 60s, rasio 9:16 / 16:9 / 1:1, dan voiceover ID / EN / NONE. Setelah pengguna memilih, panggil flowstoryboard_pro dengan projectType: "ad", productCategory, ideaTitle berisi Nama Brand + Nama Produk, premise berisi deskripsi produk, includeModel, modelId, modelDescription, imageARef, dan imageBRef. Terapkan OUTFIT_3_QUARTER_VIEW jika model digunakan. Jika kuota gambar habis, tampilkan prompt lengkap saja.)*`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
@@ -722,8 +724,8 @@ async function executeTool(toolName, args, auth) {
       `💡 **Catatan Input Mandiri:** Anda bisa langsung mengunggah **foto produk / foto model / gaya visual** atau mengetik ide cerita Anda sendiri di kotak chat kapan saja.\n\n` +
       `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
       `TAHAP 1:\\n` +
-      `- Jika user pilih Menu 1 (Product Ad WITH Model): panggil \`start_product_ad\` atau minta foto produk (IMAGE_B wajib) + 3 pilihan model (Upload foto model sendiri / AI Model Gallery via \`product_ad_recommend_models\` / Tanpa model). Jika user langsung upload 1-2 foto di chat, deteksi & konfirmasi mana IMAGE_A (model) dan IMAGE_B (produk).\\n` +
-      `- Jika user pilih Menu 2 (Product Ad WITHOUT Model): minta foto produk (IMAGE_B) + nama produk, set \`includeModel: false\`.\\n` +
+      `- Jika user pilih Menu 1 (Product Advertisement): panggil \`start_product_ad\` untuk kategori, lalu setelah kategori terpilih WAJIB tampilkan satu form terpadu berisi Nama Brand, Nama Produk, deskripsi opsional, pilihan model A/B/C, pilihan satu model galeri bila B, dan satu bagian unggah IMAGE_B + IMAGE_A bila A. Jangan kumpulkan data secara terpisah.\\n` +
+      `- Jika user memilih jalur Product Ad WITHOUT Model, gunakan form terpadu yang sama tetapi tetapkan pilihan model C (Tanpa model), tetap wajib Nama Brand, Nama Produk, dan IMAGE_B.\\n` +
       `- Jika user pilih Menu 3 (Cinematic Storyboard): panggil \`list_categories\` dan tampilkan 31 kategori dulu, lalu minta Topik/Ide (atau generate 1-5 ide viral).\\n` +
       `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah Tahap 1 selesai, tampilkan (1) Gaya Visual 01-22, (2) Durasi 10s/15s/30s/60s, (3) Aspect Ratio 9:16/16:9/1:1, (4) Voiceover ID/EN/NONE dalam SATU pesan ringkas. Lalu panggil \`flowstoryboard_pro\`.)*`;
     return { content: [{ type: 'text', text: menu }] };
