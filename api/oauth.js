@@ -23,7 +23,7 @@ import {
 } from '../src/lib/flowstoryboard/crypto.mjs';
 import {
   getSigningSecret,
-  verifyAndBindApiKeyIp,
+  recordApiKeyUse,
 } from '../src/lib/flowstoryboard/security.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
@@ -99,7 +99,7 @@ async function verifyApiKey(rawKey, req) {
 
   const { data: keyRow, error: keyErr } = await adminSupabase
     .from('api_keys')
-    .select('id, user_id, key_prefix, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+    .select('id, user_id, key_prefix, is_active')
     .eq('key_hash', hash)
     .eq('is_active', true)
     .maybeSingle();
@@ -122,16 +122,7 @@ async function verifyApiKey(rawKey, req) {
     return { error: 'Kuota kredit habis atau status Creator Pro tidak aktif di Fixprom.' };
   }
 
-  // Record & enforce user browser IP at OAuth authorization time
-  const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
-    keyRow,
-    req,
-    clientType: 'oauth_authorize',
-    endpoint: '/api/oauth/authorize',
-  });
-  if (!ipCheck.ok) {
-    return { error: ipCheck.message };
-  }
+  recordApiKeyUse(adminSupabase, keyRow);
 
   return {
     userId: keyRow.user_id,
@@ -143,7 +134,7 @@ async function verifyApiKey(rawKey, req) {
   };
 }
 
-async function verifyEmailPasswordPro(email, password, req) {
+async function verifyEmailPasswordPro(email, password) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPassword = String(password || '');
   if (!cleanEmail || !cleanPassword) {
@@ -178,25 +169,14 @@ async function verifyEmailPasswordPro(email, password, req) {
     return { error: 'Kredit AI akun Anda habis. Silakan top-up atau perpanjang Creator Pro di fixprom.com/#/pricing.' };
   }
 
-  // Enforce IP binding on user's active API key (if exists) and record OAuth login IP telemetry
+  // Associate the active API key with OAuth tokens so revocation also invalidates the token.
   const { data: activeKey } = await adminSupabase
     .from('api_keys')
-    .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+    .select('id, user_id, is_active')
     .eq('user_id', userId)
     .eq('is_active', true)
     .maybeSingle();
 
-  if (activeKey) {
-    const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
-      keyRow: activeKey,
-      req,
-      clientType: 'oauth_password',
-      endpoint: '/api/oauth/authorize',
-    });
-    if (!ipCheck.ok) {
-      return { error: ipCheck.message };
-    }
-  }
 
   return {
     userId,
@@ -672,7 +652,7 @@ export default async function handler(req, res) {
       }
       verified = await verifyApiKey(rawKey, req);
     } else {
-      verified = await verifyEmailPasswordPro(email, password, req);
+      verified = await verifyEmailPasswordPro(email, password);
     }
 
     if (!verified || verified.error) {

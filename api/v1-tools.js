@@ -29,7 +29,7 @@ import { createHash } from 'node:crypto';
 import { verifyJwt, looksLikeJwt } from '../src/lib/flowstoryboard/crypto.mjs';
 import {
   getSigningSecret,
-  verifyAndBindApiKeyIp,
+  recordApiKeyUse,
   verifyInternalMcpHeaders,
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
@@ -368,12 +368,12 @@ async function authenticateUser(authHeader, req) {
   try {
     let targetUserId = null;
 
-    // 2. Official Fixprom API Key (fxp_<64-hex>) with IP tracking & binding
+    // 2. Official Fixprom API Key (fxp_<64-hex>)
     if (KEY_RE.test(token)) {
       const hashed = createHash('sha256').update(token).digest('hex');
       const { data: keyRow, error: keyErr } = await supabase
         .from('api_keys')
-        .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+        .select('id, user_id, is_active')
         .eq('key_hash', hashed)
         .eq('is_active', true)
         .maybeSingle();
@@ -387,20 +387,7 @@ async function authenticateUser(authHeader, req) {
         };
       }
 
-      const ipCheck = await verifyAndBindApiKeyIp(supabase, {
-        keyRow,
-        req,
-        clientType: 'openapi_v1_tools',
-        endpoint: '/api/v1-tools',
-      });
-      if (!ipCheck.ok) {
-        return {
-          ok: false,
-          status: ipCheck.status || 403,
-          error: ipCheck.error || 'IP_MISMATCH',
-          message: ipCheck.message,
-        };
-      }
+      recordApiKeyUse(supabase, keyRow);
 
       targetUserId = keyRow.user_id;
     } else if (looksLikeJwt(token)) {
@@ -413,23 +400,14 @@ async function authenticateUser(authHeader, req) {
           if (payload.kid) {
             const { data: keyRow } = await supabase
               .from('api_keys')
-              .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+              .select('id, user_id, is_active')
               .eq('id', payload.kid)
               .eq('is_active', true)
               .maybeSingle();
             if (!keyRow) {
               return { ok: false, status: 401, error: 'REVOKED_KEY', message: 'API Key asal token telah dicabut.' };
             }
-            const ipCheck = await verifyAndBindApiKeyIp(supabase, {
-              keyRow,
-              req,
-              clientType: 'oauth_v1_tools',
-              endpoint: '/api/v1-tools',
-              recordIfEmpty: false,
-            });
-            if (!ipCheck.ok) {
-              return { ok: false, status: ipCheck.status || 403, error: ipCheck.error || 'IP_MISMATCH', message: ipCheck.message };
-            }
+            recordApiKeyUse(supabase, keyRow);
           }
           targetUserId = payload.sub;
           oauthVerified = true;

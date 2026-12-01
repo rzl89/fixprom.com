@@ -25,7 +25,7 @@ description: Authenticated thin client skill for Fixprom FlowStoryboard-Pro (MCP
    - `generate_viral_ideas` *(1-5 ideas per batch)*
    - `flowstoryboard_pro` *(9-panel storyboard + OUTFIT_3_QUARTER_VIEW fusion when IMAGE_A/IMAGE_B provided)*
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
-3. **If the connector is missing, disabled, returns HTTP 401/403 (`AUTH_REQUIRED`, `IP_MISMATCH`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`), or fails authentication:**
+3. **If the connector is missing, disabled, returns HTTP 401/403 (`AUTH_REQUIRED`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`), or fails authentication:**
    - **STOP IMMEDIATELY.**
    - Tell the user clearly that Fixprom Pro authorization is required:
      > "Otorisasi Fixprom Pro Diperlukan: Konektor belum terotorisasi atau API Key (`fxp_...`) belum valid / terkunci ke IP lain. Pastikan Anda mengisi Header `authorization: Bearer fxp_<API_KEY_ANDA>` (atau login via OAuth 2.1) menggunakan API Key aktif dari `fixprom.com -> Developer Tools`."
