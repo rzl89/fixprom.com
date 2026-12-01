@@ -172,22 +172,11 @@ async function verifyEmailPasswordPro(email, password, req) {
   // Enforce IP binding on user's active API key (if exists) and record OAuth login IP telemetry
   const { data: activeKey } = await adminSupabase
     .from('api_keys')
-    .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+    .select('id, user_id, is_active')
     .eq('user_id', userId)
     .eq('is_active', true)
     .maybeSingle();
 
-  if (activeKey) {
-    const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
-      keyRow: activeKey,
-      req,
-      clientType: 'oauth_password',
-      endpoint: '/api/oauth/authorize',
-    });
-    if (!ipCheck.ok) {
-      return { error: ipCheck.message };
-    }
-  }
 
   return {
     userId,
