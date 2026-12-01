@@ -62,8 +62,9 @@ Do **not** ask for Visual Style, Duration, Aspect Ratio, or Voiceover until Cate
 
 - **If Menu 2 (Product Advertisement WITHOUT Model):**
   - Lock **Path A (Commercial / Product Ad — No Model)**.
-  - Ask for Product Category and then ask for **Product Name / Brand + Reference Photo** (or offer to generate 3–5 product-only ad concepts).
-  - No model upload or gallery selection needed.
+  - Ask for Product Category, then use the SAME unified intake form with model choice C preselected (No model).
+  - Collect separate required **Brand Name** and **Product Name** fields, optional Product Description, and mandatory IMAGE_B photo in the shared reference-image upload section. Do not ask for IMAGE_A or show model gallery choices on this branch.
+  - Preserve Brand Name and Product Name separately when passing inputs to the generator.
 
 - **If Menu 3 (Cinematic Storyboard):**
   - Lock **Path B (Movie, Drama, or Animated Clip)**.
