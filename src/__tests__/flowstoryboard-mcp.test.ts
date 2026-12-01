@@ -10,6 +10,12 @@ import {
   recommendProductAdModels,
   buildProductAdDirective,
 } from '../lib/flowstoryboard/product-ad-models.mjs';
+import {
+  PRODUCT_AD_WIDGET_URI,
+  PRODUCT_AD_WIDGET_MIME,
+  getProductAdToolMeta,
+  buildProductAdWidgetHtml,
+} from '../lib/flowstoryboard/chatgpt-product-widget.mjs';
 
 describe('FlowStoryboard MCP Engine & Helpers', () => {
   describe('1. Timing Engine (timing.mjs)', () => {
@@ -307,6 +313,28 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(dir.activeModel).toBeNull();
       expect(dir.directiveText).toContain('PRODUCT-ONLY MODE');
       expect(dir.ingredientsReferences.length).toBe(1);
+    });
+  });
+
+  describe('6. ChatGPT MCP UI Widget (chatgpt-product-widget.mjs)', () => {
+    it('exposes official OpenAI Apps SDK resource metadata and valid HTML/JS widget', () => {
+      const meta = getProductAdToolMeta();
+      expect(PRODUCT_AD_WIDGET_URI).toBe('ui://widget/product-ad-form.html');
+      expect(PRODUCT_AD_WIDGET_MIME).toBe('text/html;profile=mcp-app');
+      expect(meta['openai/outputTemplate']).toBe(PRODUCT_AD_WIDGET_URI);
+      expect(meta.ui.resourceUri).toBe(PRODUCT_AD_WIDGET_URI);
+
+      const html = buildProductAdWidgetHtml([{ id: '01_cinematic_realistic', name: 'Ultra Photorealistic' }]);
+      expect(html).toContain('id="file-b"');
+      expect(html).toContain('id="file-a"');
+      expect(html).toContain('window.openai.uploadFile');
+      expect(html).toContain('window.openai.sendFollowUpMessage');
+      expect(html).toContain('f_01');
+      expect(html).toContain('m_03');
+
+      const match = html.match(/<script>([\s\S]*?)<\/script>/);
+      expect(match).toBeTruthy();
+      expect(() => new Function(match[1])).not.toThrow();
     });
   });
 });

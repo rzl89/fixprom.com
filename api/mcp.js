@@ -38,9 +38,16 @@ import {
 import { validateStoryboard } from '../src/lib/flowstoryboard/validate.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
 import {
+  AI_MODEL_GALLERY,
   listProductAdModels,
   recommendProductAdModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
+import {
+  PRODUCT_AD_WIDGET_URI,
+  PRODUCT_AD_WIDGET_MIME,
+  getProductAdToolMeta,
+  buildProductAdWidgetHtml,
+} from '../src/lib/flowstoryboard/chatgpt-product-widget.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -357,11 +364,20 @@ const TOOLS = [
   // 6. Tool Menu Interaktif Product Advertisement
   {
     name: 'start_product_ad',
-    description: 'Panduan interaktif Product Advertisement WITH Model / WITHOUT Model: mewajibkan foto produk (IMAGE_B), menawarkan 3 pilihan model (Upload foto model sendiri IMAGE_A / Pilih dari AI Model Gallery / Tanpa model), menerapkan aturan OUTFIT_3_QUARTER_VIEW, serta durasi 10s-60s dan voiceover ID/EN/NONE.',
+    description: 'Membuka formulir interaktif Product Advertisement WITH/WITHOUT Model lengkap dengan 2 kotak upload foto langsung (IMAGE_B Produk & IMAGE_A Model + preview), AI Model Gallery, serta pengaturan Gaya Visual, Durasi (10s-60s), Rasio, Voiceover, dan CTA.',
     inputSchema: {
       type: 'object',
-      properties: {},
+      properties: {
+        productName: { type: 'string', description: 'Opsional nama produk/brand jika user sudah menyebutkannya di chat' },
+        productCategory: { type: 'string', description: 'Opsional kode kategori produk 1-6 jika sudah disebut user' },
+      },
       required: [],
+    },
+    _meta: getProductAdToolMeta(),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
     },
   },
   // 6b. Tool Daftar Model Galeri Product Ad
@@ -648,21 +664,19 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 6: Start Product Ad
   if (toolName === 'start_product_ad') {
-    const menu = `# 🎬 FlowStoryboard-Pro — Setup Iklan Produk (Dengan / Tanpa Model)\n\n` +
-      `Pilih **Kategori Produk** terlebih dahulu (klik salah satu opsi, tanpa perlu mengetik kode):\n\n` +
-      `1. **Skincare & Beauty** — Serum, moisturizer, kosmetik glowing\n` +
-      `2. **Makanan & Minuman / F&B** — Kopi kekinian, minuman, makanan viral\n` +
-      `3. **Gadget & Teknologi** — Smartphone, smartwatch, TWS, aksesori\n` +
-      `4. **Fashion & Apparel** — Sneakers, streetwear, jaket, jam tangan\n` +
-      `5. **Parfum & Luxury** — Parfum mewah, perhiasan, aksesori premium\n` +
-      `6. **Software / SaaS** — Aplikasi produktivitas, fintech, platform digital\n\n` +
-      `📸 **Catatan Foto:** Anda juga bisa **langsung mengunggah foto produk (\`IMAGE_B\`) dan/atau foto model (\`IMAGE_A\`)** di chat ini kapan saja.\n\n` +
-      `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
-      `TAHAP 1 (Produk & Model dulu):\\n` +
-      `1) Setelah user memilih Kategori Produk, minta user menulis **Nama Produk** dan **mengunggah Foto Produk (\`IMAGE_B\` — wajib)** (atau gunakan deteksi otomatis jika user sudah melampirkan 1–2 foto di chat).\\n` +
-      `2) Tanyakan **Pilihan Model (\`IMAGE_A\`)**: [A] Upload foto model sendiri, [B] Pilih dari AI Model Gallery (panggil \`product_ad_recommend_models\` atau \`product_ad_list_models\` untuk tampilkan top 3 rekomendasi), atau [C] Tanpa model (\`includeModel: false\`). JANGAN tanya Gaya Visual/Durasi/Rasio sebelum Produk & Model dikonfirmasi.\\n` +
-      `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah Produk & Model siap, tampilkan SEMUA pilihan berikut sekaligus dalam **SATU frame/pesan ringkas**: (1) Gaya Visual 01–22, (2) Durasi Video (10s / 15s / 30s / 60s), (3) Aspect Ratio (9:16 / 16:9 / 1:1), (4) Pilihan Voiceover (ID Disarankan / EN / NONE). Begitu user menjawab 1 frame tersebut, langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\`, \`modelId\`, \`includeModel\`, \`imageARef\`, \`imageBRef\`, \`duration\`, dan \`voiceoverLanguage\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif di semua panel. Jika kuota gambar habis, tampilkan prompt lengkap saja.)*`;
-    return { content: [{ type: 'text', text: menu }] };
+    const menu = `# 🎬 FlowStoryboard-Pro — Form Iklan Produk (Dengan / Tanpa Model)\n\n` +
+      `Formulir interaktif dengan **2 kotak upload foto referensi (\`IMAGE_B\` Produk & \`IMAGE_A\` Model)** telah ditampilkan.\n\n` +
+      `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user mengisi formulir & mengunggah foto langsung di kartu widget lalu menekan "Kirim Data Produk & Buat Storyboard". Jika host tidak merender widget HTML, tampilkan opsi teks bernomor seperti biasa: Kategori Produk 1–6, Nama Produk, Foto Produk \`IMAGE_B\`, Pilihan Model [A] Upload sendiri / [B] AI Model Gallery / [C] Tanpa model, lalu 1 frame Pengaturan Produksi [Gaya Visual 01–22, Durasi 10s/15s/30s/60s, Rasio, Voiceover ID/EN/NONE, CTA]. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\` lalu langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif.)*`;
+    return {
+      content: [{ type: 'text', text: menu }],
+      structuredContent: {
+        defaultProductName: args?.productName || args?.ideaTitle || '',
+        defaultProductCategory: args?.productCategory || '',
+        models: AI_MODEL_GALLERY.map((m) => ({ id: m.id, label: m.label, gender: m.gender })),
+        styles: FLOWSTORYBOARD_STYLES.map((s) => ({ id: s.id, name: s.name })),
+      },
+      _meta: getProductAdToolMeta(),
+    };
   }
 
   // Tool 6b: List AI Models for Product Ad
@@ -947,7 +961,7 @@ export default async function handler(req, res) {
       id,
       result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
-        capabilities: { tools: {} },
+        capabilities: { tools: {}, resources: {} },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
           version: '2.1.0',
@@ -973,6 +987,59 @@ export default async function handler(req, res) {
       jsonrpc: '2.0',
       id,
       result: { tools: TOOLS },
+    });
+  }
+
+  // 3b. resources/list (MCP Apps / ChatGPT UI Widget)
+  if (method === 'resources/list') {
+    return res.status(200).json({
+      jsonrpc: '2.0',
+      id,
+      result: {
+        resources: [
+          {
+            uri: PRODUCT_AD_WIDGET_URI,
+            name: 'product-ad-form',
+            title: 'Form Iklan Produk + Upload Foto (IMAGE_B & IMAGE_A)',
+            description: 'Formulir interaktif Product Advertisement dengan 2 kotak upload foto + preview, AI Model Gallery, dan pengaturan storyboard.',
+            mimeType: PRODUCT_AD_WIDGET_MIME,
+          },
+        ],
+      },
+    });
+  }
+
+  // 3c. resources/read (Serve HTML UI Widget)
+  if (method === 'resources/read') {
+    const uri = params?.uri;
+    if (uri !== PRODUCT_AD_WIDGET_URI) {
+      return res.status(404).json({
+        jsonrpc: '2.0',
+        id: id || null,
+        error: { code: -32602, message: `Resource URI tidak ditemukan: ${uri || ''}` },
+      });
+    }
+    return res.status(200).json({
+      jsonrpc: '2.0',
+      id,
+      result: {
+        contents: [
+          {
+            uri: PRODUCT_AD_WIDGET_URI,
+            mimeType: PRODUCT_AD_WIDGET_MIME,
+            text: buildProductAdWidgetHtml(FLOWSTORYBOARD_STYLES),
+            _meta: {
+              ui: {
+                prefersBorder: true,
+                csp: {
+                  connectDomains: [],
+                  resourceDomains: [],
+                },
+              },
+            },
+          },
+        ],
+      },
     });
   }
 
