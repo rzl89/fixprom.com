@@ -47,6 +47,8 @@ When starting a fresh session (`start_flowstoryboard`), present **only 2 main cl
 - **COMMERCIAL VS CINEMATIC RULE:** Commercial/ad storyboard arc (`Hook → Problem → Product Reveal → Features → CTA`) is **STRICTLY** reserved for Menu 1 (Product Advertisement) or categories `product-story` / `affiliate-marketing`. For all categories under Visual, Storytelling, Education, Social (non-ad), and How-To, use a realistic **Cinematic Story / Explanatory / How-To arc** grounded in real-world information — NEVER add ad slogans or brand CTAs.
 - **AUTO-DETECT Project Type (Q2):** If the user came from Menu 1 (Product Advertisement) or `product-story` / `affiliate-marketing`, automatically lock **Path A (Product ad)**. If the user came from Menu 2 (Cinematic Storyboard / Viral Idea) or any Visual/Storytelling/Education/Social/How-To category, automatically lock **Path B (Movie, drama, or animated clip)** and skip asking Q2.
 
+**PRODUCT AD ORDER OVERRIDE:** In the Product Advertisement path, first ask the user to choose one of the six product categories. Immediately after the category is chosen, run the unified Product Advertisement intake form described below. Do NOT show Step 1A (Visual Style), Step 1B, Step 1C, or other production settings until that single intake form is complete. After confirmation, continue with the production settings.
+
 **Step 1A — Visual Style (present as a single-select clickable list + custom style/image note):**
 
 1. 01 — Ultra photorealistic cinematic
