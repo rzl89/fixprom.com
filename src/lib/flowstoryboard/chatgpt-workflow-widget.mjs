@@ -48,6 +48,7 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
 <button class="choice" data-menu="ad_no_model"><strong>Product Advertisement WITHOUT Model</strong><small>Iklan fokus pada produk</small></button>
 <button class="choice" data-menu="cinematic"><strong>Cinematic Storyboard</strong><small>Film pendek, drama, animasi, dan 31 kategori viral</small></button>
 </div></section>
+<section class="section hidden" id="ideas-section"><h2>Pilih ide yang akan dikembangkan</h2><div class="choices" id="idea-choices"></div></section>
 <section class="section hidden" id="cinematic-section"><h2>2. Kategori konten</h2><label>Kategori<select id="category"></select></label><div class="hint">Pilih kategori yang paling sesuai. Anda juga dapat memilih kategori umum atau menulis ide sendiri.</div>
 <label>Topik / premis cerita<textarea id="premise" placeholder="Tulis ide cerita atau topik (opsional jika ingin AI membuat ide)"></textarea></label>
 <div class="grid"><label>Jumlah ide AI<select id="idea-count"><option value="1">1 ide</option><option value="3" selected>3 ide</option><option value="5">5 ide</option></select></label><label>Bahasa output<select id="output-language"><option value="ID">Bahasa Indonesia</option><option value="EN">English</option></select></label></div>
@@ -67,7 +68,7 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
 <script>
 (function(){
  const $=id=>document.getElementById(id);
- const state={menu:'',categories:[],styles:[]};
+ const state={menu:'',categories:[],styles:[],ideas:[],selectedIdea:null,view:'main'};
  const defaults=[
   {id:'01_cinematic_realistic',name:'01 — Ultra Photorealistic Cinematic'},
   {id:'02_anime_ghibli',name:'02 — Studio Ghibli Anime'},
@@ -96,6 +97,9 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
   const oa=window.openai||{}, out=oa.toolOutput||oa.structuredContent||{};
   state.categories=Array.isArray(out.categories)?out.categories:[];
   state.styles=Array.isArray(out.styles)?out.styles:defaults;
+  state.ideas=Array.isArray(out.ideas)?out.ideas:[];
+  state.view=out.view||'main';
+  if(state.view==='ideas' && state.ideas.length){$('ideas-section').classList.remove('hidden');$('menu-section').classList.add('hidden');$('cinematic-section').classList.add('hidden');$('settings-section').classList.add('hidden');const wrap=$('idea-choices');wrap.innerHTML='';state.ideas.forEach((idea,i)=>{const b=document.createElement('button');b.className='choice';b.type='button';b.innerHTML='<strong></strong><small></small>';b.querySelector('strong').textContent=idea.title||('Ide '+(i+1));b.querySelector('small').textContent=idea.hook||idea.premise||'';b.addEventListener('click',()=>{state.selectedIdea=idea;wrap.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));b.setAttribute('aria-pressed','true')});wrap.appendChild(b)});$('status').textContent='Klik salah satu ide, lalu tekan Terapkan pilihan.'}
   const cat=$('category');cat.innerHTML='';
   const cats=state.categories.length?state.categories:[{id:'general',name:'Umum / Ide Bebas',desc:'Ide cerita pilihan Anda'}];
   cats.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name+(c.group?' — '+c.group:'');cat.appendChild(o)});
@@ -112,8 +116,9 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
   $('status').textContent=cin?'Lengkapi kategori, ide, dan pengaturan produksi.':'Anda akan diarahkan ke form iklan produk untuk upload foto dan parameter visual.';
  }
  document.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.menu)));
- $('reset').addEventListener('click',()=>{state.menu='';document.querySelectorAll('[data-menu]').forEach(b=>b.setAttribute('aria-pressed','false'));$('cinematic-section').classList.add('hidden');$('settings-section').classList.add('hidden');$('premise').value='';$('notes').value='';$('cta').value='Ikuti untuk info selanjutnya';$('status').textContent='Pilih jenis proyek untuk menampilkan parameter berikutnya.'});
+ $('reset').addEventListener('click',()=>{state.menu='';document.querySelectorAll('[data-menu]').forEach(b=>b.setAttribute('aria-pressed','false'));$('cinematic-section').classList.add('hidden');$('settings-section').classList.add('hidden');$('ideas-section').classList.add('hidden');$('premise').value='';$('notes').value='';$('cta').value='Ikuti untuk info selanjutnya';$('status').textContent='Pilih jenis proyek untuk menampilkan parameter berikutnya.'});
  $('submit').addEventListener('click',async()=>{
+  if(state.view==='ideas'){if(!state.selectedIdea){$('status').textContent='Pilih salah satu ide terlebih dahulu.';return}const idea=state.selectedIdea;const prompt='Saya memilih ide storyboard berikut: '+JSON.stringify(idea)+'. Gunakan ide ini sebagai premise, lalu lanjutkan flowstoryboard_pro dengan parameter produksi yang sudah saya pilih sebelumnya. Jangan minta saya mengetik ulang parameter.';const oa=window.openai||{};if(typeof oa.sendFollowUpMessage==='function'){await oa.sendFollowUpMessage({prompt,scrollToBottom:true});$('status').textContent='Ide terpilih dikirim ke ChatGPT.'}return}
   if(!state.menu){$('status').textContent='Pilih salah satu jenis proyek terlebih dahulu.';return}
   let prompt='';
   if(state.menu==='ad_model') prompt='Saya memilih Product Advertisement WITH Model. Panggil start_product_ad sekarang untuk membuka widget upload foto produk dan pilihan model.';
