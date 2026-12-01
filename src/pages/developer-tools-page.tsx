@@ -312,87 +312,92 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
   return (
     <div className="space-y-8">
       <InfoBox type="info">
-        ChatGPT kini mendukung koneksi langsung ke <strong>MCP server</strong> via URL (bukan lagi hanya Custom GPT Actions).
-        Fixprom menyediakan endpoint MCP di <code className="bg-blue-900/40 px-1 rounded">{MCP_URL}</code>.
-        Butuh akun <strong>ChatGPT Pro, Team, Enterprise, atau Edu</strong>.
-        {!isPro && <span className="ml-1 text-amber-300 font-medium">— Juga butuh Fixprom Pro API key.</span>}
+        <strong>FlowStoryboard_Pro.zip</strong> kini sudah menyertakan manifest <code className="bg-blue-900/40 px-1 rounded">.codex-plugin/plugin.json</code>,{' '}
+        <code className="bg-blue-900/40 px-1 rounded">.mcp.json</code> (<code className="bg-blue-900/40 px-1 rounded">{MCP_URL}</code>), dan{' '}
+        <code className="bg-blue-900/40 px-1 rounded">skills/flowstoryboard-pro/SKILL.md</code>. Saat di-upload ke ChatGPT, server MCP terdeteksi otomatis dan langsung memunculkan autentikasi <strong>OAuth 2.1</strong>.
+        {!isPro && <span className="ml-1 text-amber-300 font-medium">— Membutuhkan akun Creator Pro aktif.</span>}
       </InfoBox>
 
-      <div className="space-y-6">
-        <Step n={1} title='Buka chatgpt.com → klik "Plugin" di sidebar kiri → klik ikon "+"'>
-          <p className="text-xs text-zinc-400">
-            Atau navigasi langsung ke <code className="bg-zinc-800 px-1 rounded text-zinc-200">chatgpt.com/plugins</code>.
-            Pilih <strong className="text-zinc-200">Tambahkan server MCP kustom</strong>.
+      {/* Cara 1 — Upload Plugin ZIP (Otomatis OAuth 2.1) */}
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+            Cara 1 — Upload Plugin ZIP (Otomatis Muncul Login OAuth 2.1)
           </p>
-        </Step>
+          <a
+            href="/FlowStoryboard_Pro.zip"
+            download="FlowStoryboard_Pro.zip"
+            className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors shadow"
+          >
+            <Download className="w-3.5 h-3.5" /> Unduh FlowStoryboard_Pro.zip
+          </a>
+        </div>
 
-        <Step n={2} title='Isi formulir "Tambahkan server MCP kustom"'>
+        <div className="space-y-6">
+          <Step n={1} title="Unduh paket plugin FlowStoryboard_Pro.zip">
+            <p className="text-xs text-zinc-400">
+              Paket khusus ChatGPT ini berisi <code className="bg-zinc-800 px-1 rounded text-zinc-200">.codex-plugin/plugin.json</code>,{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.mcp.json</code>, dan <code className="bg-zinc-800 px-1 rounded text-zinc-200">skills/flowstoryboard-pro/SKILL.md</code> (bebas file platform lain).
+            </p>
+          </Step>
+
+          <Step n={2} title='Buka chatgpt.com → menu "Plugin" → "Upload plugin"'>
+            <p className="text-xs text-zinc-400">
+              Unggah file <code className="bg-zinc-800 px-1 rounded text-zinc-200">FlowStoryboard_Pro.zip</code>. ChatGPT otomatis membaca{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.mcp.json</code> ke endpoint <code className="bg-zinc-800 px-1 rounded text-zinc-200">{MCP_URL}</code>.
+            </p>
+          </Step>
+
+          <Step n={3} title='Klik "Hubungkan / Connect" → Login OAuth 2.1 Fixprom'>
+            <p className="text-xs text-zinc-400">
+              Karena endpoint MCP mengembalikan tantangan <strong>OAuth 2.1 (HTTP 401)</strong>, jendela otorisasi Fixprom (<code className="bg-zinc-800 px-1 rounded text-zinc-200">/api/oauth/authorize</code>) muncul otomatis. Masukkan <strong>Email &amp; Kata Sandi Creator Pro Fixprom</strong> Anda (atau API Key <code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code>).
+            </p>
+          </Step>
+        </div>
+      </div>
+
+      {/* Cara 2 — Koneksi Manual URL MCP */}
+      <div className="border-t border-white/5 pt-6 space-y-6">
+        <p className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+          Cara 2 — Tambahkan Server MCP Manual (Alternatif jika Pakai API Key Bearer)
+        </p>
+
+        <Step n={1} title='Buka chatgpt.com → Plugin → "Tambahkan server MCP kustom"'>
           <div className="text-xs text-zinc-400 space-y-2">
             <div className="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-y-1.5 items-start">
               <span className="text-zinc-500">Nama</span>
               <span className="text-zinc-200 font-medium">Fixprom - FlowStoryboard Pro</span>
-              <span className="text-zinc-500">Deskripsi</span>
-              <span className="text-zinc-200">9-panel storyboard image prompts & timed 10-second video prompts for Google Flow & Veo 2</span>
               <span className="text-zinc-500">Koneksi</span>
               <span className="text-zinc-200">URL server</span>
             </div>
           </div>
-          <CodeBlock code={MCP_URL} id="chatgpt-url" label="URL Server" />
+          <CodeBlock code={MCP_URL} id="chatgpt-url" label="URL Server MCP" />
         </Step>
 
-        <Step n={3} title='Autentikasi — Kunci API (Direkomendasikan & Paling Stabil)'>
+        <Step n={2} title='Pilih Autentikasi: OAuth 2.1 atau Kunci API (Bearer fxp_...)'>
           <div className="text-xs text-zinc-400 space-y-2">
             <p>
-              Pada dropdown <strong className="text-zinc-200">Autentikasi</strong> di ChatGPT, pilih <strong className="text-amber-400">Kunci API (API Key / Bearer)</strong>.
-            </p>
-            <div className="p-3 rounded-lg bg-zinc-950 border border-white/5 space-y-1.5 text-[11px]">
-              <p>• <strong>Jenis Autentikasi:</strong> <code className="text-amber-300 font-mono">Bearer</code></p>
-              <p>• <strong>Kunci API:</strong> Masukkan API Key Fixprom Pro Anda (<code className="text-amber-300 font-mono">fxp_...</code>) dari tab <strong className="text-zinc-200">API Key</strong></p>
-            </div>
-            <p className="text-[11px] text-zinc-500">
-              Catatan: Fixprom juga mendukung autentikasi <em>OAuth 2.1 + PKCE S256</em> (RFC 9728 & RFC 8414). Namun, opsi <strong>Kunci API</strong> lebih direkomendasikan karena bebas gangguan pop-up browser blocker.
+              Pilih <strong className="text-amber-400">OAuth</strong> untuk login akun Pro otomatis, atau <strong className="text-zinc-200">Kunci API (Bearer)</strong> lalu masukkan API Key <code className="text-amber-300 font-mono">fxp_...</code> dari tab <strong className="text-zinc-200">API Key</strong>.
             </p>
           </div>
         </Step>
 
-        <Step n={4} title='Centang persetujuan risiko → klik "Buat sebagai plugin" / "Simpan"'>
-          <p className="text-xs text-zinc-400">
-            ChatGPT akan langsung mengonfirmasi koneksi server dan mengimpor 5 tool inti FlowStoryboard-Pro (serta tool kompatibilitas):
-          </p>
-          <div className="flex flex-wrap gap-1.5 mt-2">
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-amber-300 font-mono">flowstoryboard_get_workflow</code>
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">flowstoryboard_get_templates</code>
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-zinc-200 font-mono">flowstoryboard_build_negative_prompts</code>
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-amber-300 font-mono">flowstoryboard_build_timeline</code>
-            <code className="bg-zinc-800 px-2 py-0.5 rounded text-xs text-emerald-300 font-mono">flowstoryboard_validate</code>
-          </div>
-
-          <div className="mt-3 p-3 rounded-lg bg-blue-950/30 border border-blue-500/20 text-[11px] text-blue-200 space-y-1">
-            <p className="font-semibold text-blue-300">💡 Solusi jika muncul "We couldn't confirm the connection":</p>
-            <p>1. Buka <strong>Settings (Pengaturan)</strong> ChatGPT → menu <strong>Connected apps / Aplikasi Terhubung</strong>.</p>
-            <p>2. Hapus / cabut draft plugin <em>Fixprom Creative Engine</em> atau yang gagal terhubung sebelumnya.</p>
-            <p>3. Tambahkan kembali dengan memilih metode <strong className="text-white">Kunci API</strong> dan masukkan API key <code className="bg-blue-900/50 px-1 rounded text-white">fxp_...</code>.</p>
-          </div>
-        </Step>
-
-        <Step n={5} title='Mulai gunakan di chat'>
+        <Step n={3} title='Mulai gunakan widget upload & storyboard di chat'>
           <p className="text-xs text-zinc-400">
             Ketik di ChatGPT:{' '}
-            <em className="text-zinc-200">"Gunakan FlowStoryboard Pro untuk buatkan storyboard iklan produk kopi botol dingin 10 detik gaya cinematic photorealistic"</em>
-            {' '}— ChatGPT akan memanggil tool FlowStoryboard Pro secara otomatis.
+            <em className="text-zinc-200">"Buatkan iklan produk dengan upload foto produk dan model"</em>
+            {' '}— ChatGPT akan memanggil <code className="bg-zinc-800 px-1 rounded text-amber-300">start_product_ad</code> dan menampilkan widget upload foto + pilihan rasio langsung di dalam obrolan.
           </p>
+
+          <div className="mt-3 p-3 rounded-lg bg-blue-950/30 border border-blue-500/20 text-[11px] text-blue-200 space-y-1">
+            <p className="font-semibold text-blue-300">Solusi jika muncul "We couldn't confirm the connection":</p>
+            <p>1. Buka <strong>Settings → Connected apps / Aplikasi Terhubung</strong> di ChatGPT.</p>
+            <p>2. Hapus / cabut draft plugin <em>Fixprom</em> yang gagal sebelumnya, lalu upload ulang <code className="bg-blue-900/50 px-1 rounded text-white">FlowStoryboard_Pro.zip</code> atau sambungkan kembali via OAuth 2.1 / Bearer <code className="bg-blue-900/50 px-1 rounded text-white">fxp_...</code>.</p>
+          </div>
         </Step>
       </div>
 
       <div className="flex flex-wrap items-center gap-4 pt-2">
-        <a
-          href="/FlowStoryboard_Pro.zip"
-          download="FlowStoryboard_Pro.zip"
-          className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-500/30 transition-colors shadow"
-        >
-          <Download className="w-3.5 h-3.5" /> Unduh Paket Plugin (FlowStoryboard_Pro.zip)
-        </a>
-
         <a
           href={`${MCP_URL}?health=1`}
           target="_blank"
