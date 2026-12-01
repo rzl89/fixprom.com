@@ -2,7 +2,7 @@ import json
 import zipfile
 from pathlib import Path
 
-ROOT = Path(r"c:\Users\Acer\contentfinder")
+ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "public"
 
 # Zero-Leak Thin MCP Client SKILL.md (for ChatGPT Plugin ZIP)
