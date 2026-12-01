@@ -53,12 +53,12 @@ Do **not** ask for Visual Style, Duration, Aspect Ratio, or Voiceover until Cate
 - **If Menu 1 (Product Advertisement WITH Model):**
   - Lock **Path A — Product Ad WITH Model**.
   - Ask for **Product Category** (1. Skincare & Beauty, 2. Food & Beverage, 3. Gadgets & Tech, 4. Fashion & Apparel, 5. Perfume & Luxury, 6. Software / SaaS).
-  - Ask user to **upload their product photo** (IMAGE_B — mandatory).
-  - Then ask for **model selection**:
-    - Option A: Choose from the **AI Model Gallery** (call `product_ad_list_models` if MCP is connected, or display the gallery below). AI will rank top 3 matches via `product_ad_recommend_models`.
-    - Option B: **Upload your own model/talent photo** (IMAGE_A — user's real talent or existing campaign model).
-    - Option C: **Skip model** → AI auto-generates a suitable model from scratch based on product category and brand vibe.
-  - Once model + product are confirmed, proceed to Production Settings (Step 2).
+  - Immediately after category selection, call `product_ad_list_models` (when available) and show ONE combined Product & Model intake form. Do not request the inputs in separate messages.
+  - The same form must contain separate required fields for **Brand Name** and **Product Name**, an optional **Product Description**, the three model choices, and one shared reference-image upload section.
+  - Model choices: **A. Upload my own model photo** (IMAGE_A required); **B. Select one model from AI Model Gallery** (show the model choices in this same form and save the selected model ID); **C. No model** (`includeModel: false`, `modelId: "none"`). Do not reinterpret option C as auto-generating a model.
+  - In the single shared upload section, require **IMAGE_B — product photo** for every product ad and require **IMAGE_A — model photo** only when option A is selected. Users may attach both reference images in one reply. Reuse already-attached images when their roles are clear; ask only to resolve ambiguity.
+  - Validate that Brand Name, Product Name, and IMAGE_B are present before continuing. For option A, IMAGE_A must also be present; for option B, a gallery model ID must be selected; for option C, no IMAGE_A is needed.
+  - Once the form is complete and confirmed, proceed to Production Settings (Step 2). Keep brand and product as separate values in all later prompts.
 
 - **If Menu 2 (Product Advertisement WITHOUT Model):**
   - Lock **Path A (Commercial / Product Ad — No Model)**.
