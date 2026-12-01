@@ -431,6 +431,17 @@ export function buildProductAdWidgetHtml(styles = []) {
         </div>
       </div>
 
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="field-label" for="brand-name">Nama Brand (opsional)</label>
+          <input id="brand-name" type="text" placeholder="Contoh: Yumna Gamis &amp; Hijab" />
+        </div>
+        <div>
+          <label class="field-label" for="prod-name">Nama Produk <span class="req-dot">*</span></label>
+          <input id="prod-name" type="text" placeholder="Contoh: Gamis Dress Premium High Quality" />
+        </div>
+      </div>
+
       <div style="margin-bottom:10px;">
         <label class="field-label" for="prod-features">Fitur Utama Produk (opsional)</label>
         <input id="prod-features" type="text" placeholder="Contoh: Bahan ceruty adem, cutting flowy elegan" />
@@ -565,6 +576,7 @@ export function buildProductAdWidgetHtml(styles = []) {
   var voSelect = document.getElementById('vo-select');
   var prodCatEl = document.getElementById('prod-cat');
   var prodNameEl = document.getElementById('prod-name');
+  var brandNameEl = document.getElementById('brand-name');
   var prodFeaturesEl = document.getElementById('prod-features');
   var ctaInputEl = document.getElementById('cta-input');
   var galleryWrap = document.getElementById('gallery-wrap');
@@ -588,8 +600,12 @@ export function buildProductAdWidgetHtml(styles = []) {
     var oa = window.openai || {};
     var out = oa.toolOutput || oa.structuredContent || {};
     var inp = oa.toolInput || {};
-    var brand = out.defaultProductName || inp.productName || inp.ideaTitle || inp.productOrTitle || '';
-    if (brand && !prodNameEl.value) prodNameEl.value = brand;
+    var productName = out.defaultProductName || inp.productName || inp.ideaTitle || inp.productOrTitle || '';
+    if (productName && !prodNameEl.value) prodNameEl.value = productName;
+    var brandName = out.defaultBrandName || inp.brandName || '';
+    if (brandName && !brandNameEl.value) brandNameEl.value = brandName;
+    var initialModelMode = out.defaultModelMode || inp.modelMode || '';
+    if (['custom', 'gallery', 'none'].includes(initialModelMode)) state.modelMode = initialModelMode;
     var cat = out.defaultProductCategory || inp.productCategory || '';
     if (cat && prodCatEl.querySelector('option[value="' + cat + '"]')) prodCatEl.value = cat;
   }
@@ -819,6 +835,7 @@ export function buildProductAdWidgetHtml(styles = []) {
     state.files = [];
     state.selectedRatioId = 'tiktok';
     state.modelMode = 'custom';
+    brandNameEl.value = '';
     prodFeaturesEl.value = '';
     ctaInputEl.value = 'Pesan Sekarang';
     durSelect.value = '15s';
@@ -841,7 +858,7 @@ export function buildProductAdWidgetHtml(styles = []) {
     var modelImages = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Model'; });
     var extraRefs = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Referensi'; });
 
-    if (state.files.length === 0 || (productImages.length === 0 && extraRefs.length === 0)) {
+    if (productImages.length === 0) {
       showToast('Unggah minimal 1 foto berlabel Produk terlebih dahulu.');
       return;
     }
@@ -858,6 +875,7 @@ export function buildProductAdWidgetHtml(styles = []) {
 
     var activeRatio = RATIO_OPTIONS.find(function (r) { return r.id === state.selectedRatioId; }) || RATIO_OPTIONS[0];
     var detailPayload = {
+      brandName: brandNameEl.value.trim(),
       productName: prodName,
       productCategory: prodCatEl.value,
       productFeatures: prodFeaturesEl.value.trim(),
@@ -906,7 +924,8 @@ export function buildProductAdWidgetHtml(styles = []) {
     var promptText = [
       'Berikut parameter & aset upload Iklan Produk dari Widget ChatGPT:',
       '- Kategori Produk: ' + prodCatEl.value,
-      '- Nama Produk / Brand: ' + prodName,
+      detailPayload.brandName ? '- Nama Brand: ' + detailPayload.brandName : null,
+      '- Nama Produk: ' + prodName,
       detailPayload.productFeatures ? '- Fitur Utama: ' + detailPayload.productFeatures : null,
       '- IMAGE_B (Foto Produk Wajib): ' + productText,
       extraRefs.length && productImages.length ? '- Referensi Tambahan: ' + extraRefs.map(function (f) { return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : ''); }).join('; ') : null,
