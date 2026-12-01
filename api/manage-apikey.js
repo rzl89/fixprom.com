@@ -126,41 +126,6 @@ export default async function handler(req, res) {
   const isPro = profile?.plan_tier === 'pro' &&
     (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
 
-  // ── FlowStoryboard Pro key lifecycle (separate from fxp_) ─────────────────
-  if (['fsb_get', 'fsb_generate', 'fsb_revoke'].includes(action)) {
-    if (action === 'fsb_get') {
-      const { data: row, error } = await adminSupabase.from('flowstoryboard_api_keys')
-        .select('key_prefix, created_at, last_used_at, is_active').eq('user_id', sessionUser.id).maybeSingle();
-      if (error) return res.status(502).json({ success: false, message: 'Gagal membaca status fsb_ API Key.' });
-      return res.status(200).json({
-        success: true, entitled: isPro, hasKey: Boolean(row?.is_active),
-        keyPrefix: row?.is_active ? row.key_prefix : null,
-        createdAt: row?.created_at || null, lastUsedAt: row?.last_used_at || null,
-      });
-    }
-
-    if (!isPro) return res.status(403).json({
-      success: false, error: 'CREATOR_PRO_REQUIRED',
-      message: 'fsb_ API Key hanya tersedia selama langganan Creator Pro aktif.',
-    });
-
-    if (action === 'fsb_generate') {
-      const rawKey = `fsb_${randomBytes(32).toString('hex')}`;
-      const prefix = rawKey.substring(0, 12);
-      const { error } = await adminSupabase.from('flowstoryboard_api_keys').upsert({
-        user_id: sessionUser.id, key_hash: hashKey(rawKey), key_prefix: prefix,
-        is_active: true, created_at: new Date().toISOString(), last_used_at: null,
-      }, { onConflict: 'user_id' });
-      if (error) return res.status(500).json({ success: false, message: 'Gagal menerbitkan fsb_ API Key.' });
-      return res.status(200).json({ success: true, rawKey, keyPrefix: prefix });
-    }
-
-    const { error } = await adminSupabase.from('flowstoryboard_api_keys')
-      .update({ is_active: false }).eq('user_id', sessionUser.id);
-    if (error) return res.status(500).json({ success: false, message: 'Gagal mencabut fsb_ API Key.' });
-    return res.status(200).json({ success: true });
-  }
-
   // ── GET: Ambil key aktif ──────────────────────────────────────────────────
   if (req.method === 'GET' || action === 'get') {
     const { data: keyRow } = await adminSupabase
