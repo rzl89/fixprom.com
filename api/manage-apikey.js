@@ -10,7 +10,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { extractClientIp, applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
+import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -130,21 +130,10 @@ export default async function handler(req, res) {
   if (req.method === 'GET' || action === 'get') {
     const { data: keyRow } = await adminSupabase
       .from('api_keys')
-      .select('id, key_prefix, created_at, last_used_at, is_active, bound_ip, last_ip, ip_lock_enabled, ip_reset_count')
+      .select('id, key_prefix, created_at, last_used_at, is_active')
       .eq('user_id', sessionUser.id)
       .eq('is_active', true)
       .maybeSingle();
-
-    let accessLogs = [];
-    if (keyRow?.id) {
-      const { data: logs } = await adminSupabase
-        .from('api_key_access_logs')
-        .select('client_ip, client_type, endpoint, status, reason, created_at')
-        .eq('api_key_id', keyRow.id)
-        .order('created_at', { ascending: false })
-        .limit(5);
-      accessLogs = logs || [];
-    }
 
     return res.status(200).json({
       success: true,
@@ -152,12 +141,6 @@ export default async function handler(req, res) {
       keyPrefix: keyRow?.key_prefix || null,
       createdAt: keyRow?.created_at || null,
       lastUsedAt: keyRow?.last_used_at || null,
-      boundIp: keyRow?.bound_ip || null,
-      lastIp: keyRow?.last_ip || null,
-      ipLockEnabled: keyRow?.ip_lock_enabled !== false,
-      ipResetCount: keyRow?.ip_reset_count || 0,
-      currentIp: extractClientIp(req),
-      accessLogs,
       isPro,
     });
   }
@@ -181,8 +164,6 @@ export default async function handler(req, res) {
     const rawKey = generateRawKey();
     const prefix = rawKey.substring(0, 12); // "fxp_" + 8 char untuk tampilan
     const hashed = hashKey(rawKey);
-    const clientIp = extractClientIp(req);
-    const ua = String(req.headers['user-agent'] || '').slice(0, 240);
 
     const { error: insertErr } = await adminSupabase
       .from('api_keys')
@@ -191,10 +172,6 @@ export default async function handler(req, res) {
         key_hash: hashed,
         key_prefix: prefix,
         is_active: true,
-        bound_ip: clientIp !== 'unknown' ? clientIp : null,
-        last_ip: clientIp !== 'unknown' ? clientIp : null,
-        last_user_agent: ua || null,
-        ip_lock_enabled: true,
       });
 
     if (insertErr) {
@@ -207,43 +184,7 @@ export default async function handler(req, res) {
       success: true,
       rawKey,         // ⚠️ Tampilkan SEKALI ke user, lalu buang
       keyPrefix: prefix,
-      boundIp: clientIp !== 'unknown' ? clientIp : null,
-      message: 'Simpan key ini sekarang. Key otomatis dikunci ke IP perangkat Anda.',
-    });
-  }
-
-  // ── POST: Reset Bound IP (pindah perangkat/jaringan milik user sendiri) ──
-  if (action === 'reset_ip') {
-    if (!isPro) {
-      return res.status(403).json({ success: false, error: 'PRO_REQUIRED' });
-    }
-    const clientIp = extractClientIp(req);
-    const { data: activeKey } = await adminSupabase
-      .from('api_keys')
-      .select('id, ip_reset_count')
-      .eq('user_id', sessionUser.id)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (!activeKey) {
-      return res.status(404).json({ success: false, error: 'NO_ACTIVE_KEY', message: 'Belum ada API key aktif.' });
-    }
-
-    const nextResetCount = (activeKey.ip_reset_count || 0) + 1;
-    await adminSupabase
-      .from('api_keys')
-      .update({
-        bound_ip: clientIp !== 'unknown' ? clientIp : null,
-        last_ip: clientIp !== 'unknown' ? clientIp : null,
-        ip_reset_count: nextResetCount,
-      })
-      .eq('id', activeKey.id);
-
-    return res.status(200).json({
-      success: true,
-      boundIp: clientIp !== 'unknown' ? clientIp : null,
-      ipResetCount: nextResetCount,
-      message: `Kunci IP diperbarui ke ${clientIp}.`,
+      message: 'Simpan key ini sekarang. API key hanya ditampilkan sekali dan tidak dapat dilihat kembali setelah ditutup.',
     });
   }
 
