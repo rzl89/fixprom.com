@@ -723,7 +723,6 @@ async function executeTool(toolName, args, auth) {
       `2. **Product Advertisement WITHOUT Model** — Storyboard iklan fokus pada produk saja (tanpa presenter manusia).\n` +
       `3. **Cinematic Storyboard (31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis.\n\n` +
       `💡 **Catatan Input Mandiri:** Anda bisa langsung mengunggah **foto produk / foto model / gaya visual** atau mengetik ide cerita Anda sendiri di kotak chat kapan saja.\n\n` +
-      `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
       `TAHAP 1:\\n` +
       `- Jika user pilih Menu 1 (Product Advertisement): panggil \`start_product_ad\` untuk kategori, lalu setelah kategori terpilih WAJIB tampilkan satu form terpadu berisi Nama Brand, Nama Produk, deskripsi opsional, pilihan model A/B/C, pilihan satu model galeri bila B, dan satu bagian unggah IMAGE_B + IMAGE_A bila A. Jangan kumpulkan data secara terpisah.\\n` +
       `- Jika user memilih jalur Product Ad WITHOUT Model, gunakan form terpadu yang sama tetapi tetapkan pilihan model C (Tanpa model), tetap wajib Nama Brand, Nama Produk, dan IMAGE_B.\\n` +
