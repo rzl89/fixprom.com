@@ -37,6 +37,7 @@ const RESOURCE = 'https://www.fixprom.com/api/mcp';
 const SIGNING_SECRET = getSigningSecret();
 
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
+const FSB_KEY_RE = /^fsb_[0-9a-f]{64}$/;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 const DEFAULT_ALLOWED_REDIRECTS = [
   'https://chatgpt.com/aip/plugin-*/oauth/callback',
@@ -134,6 +135,16 @@ async function verifyApiKey(rawKey, req) {
   };
 }
 
+async function verifyFlowStoryboardKey(rawKey) {
+  if (!FSB_KEY_RE.test(rawKey)) return { error: 'Format fsb_ API Key tidak valid.' };
+  const { data: keyRow, error } = await adminSupabase.from('flowstoryboard_api_keys').select('id, user_id, key_prefix, is_active').eq('key_hash', sha256hex(rawKey)).eq('is_active', true).maybeSingle();
+  if (error || !keyRow) return { error: 'fsb_ API Key tidak valid atau telah dicabut.' };
+  const { data: profile } = await adminSupabase.from('profiles').select('plan_tier, subscription_expires_at').eq('id', keyRow.user_id).maybeSingle();
+  const isPro = profile?.plan_tier === 'pro' && (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+  if (!isPro) return { error: 'Langganan Creator Pro tidak aktif. Perpanjang langganan di Fixprom.' };
+  adminSupabase.from('flowstoryboard_api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {}, () => {});
+  return { userId: keyRow.user_id, keyId: String(keyRow.id), keyType: 'flowstoryboard', planTier: 'pro', isPro: true, authMethod: 'fsb_apikey' };
+}
 async function verifyEmailPasswordPro(email, password) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPassword = String(password || '');
@@ -290,7 +301,7 @@ function renderForm(params, error = '') {
 
     <h2>Login Creator Pro — ChatGPT &amp; Claude</h2>
     <p class="desc">
-      Masuk dengan <strong>akun Fixprom Creator Pro</strong> (atau API Key <code style="color: #f59e0b;">fxp_...</code>). Pengguna bukan Pro tidak dapat menggunakan plugin ini. IP perangkat Anda dicatat untuk keamanan akun.
+      Masuk dengan <strong>akun Fixprom Creator Pro</strong> (atau API Key <code style="color: #f59e0b;">fsb_...</code>). Pengguna bukan Pro tidak dapat menggunakan plugin ini. IP perangkat Anda dicatat untuk keamanan akun.
     </p>
 
     ${error ? `<div class="error">⚠ ${escapeHtml(error)}</div>` : ''}
@@ -305,7 +316,7 @@ function renderForm(params, error = '') {
 
       <div style="display:flex;gap:8px;margin-bottom:16px;">
         <button type="button" id="tab-pass" onclick="switchMode('password')" style="margin-top:0;flex:1;padding:9px;font-size:12px;background:#f59e0b;color:#000;">Akun Fixprom Pro</button>
-        <button type="button" id="tab-key" onclick="switchMode('apikey')" style="margin-top:0;flex:1;padding:9px;font-size:12px;background:#18181f;color:#a1a1aa;border:1px solid rgba(255,255,255,0.1);">API Key (fxp_...)</button>
+        <button type="button" id="tab-key" onclick="switchMode('apikey')" style="margin-top:0;flex:1;padding:9px;font-size:12px;background:#18181f;color:#a1a1aa;border:1px solid rgba(255,255,255,0.1);">API Key (fsb_...)</button>
       </div>
 
       <div id="panel-password">
@@ -331,12 +342,12 @@ function renderForm(params, error = '') {
       </div>
 
       <div id="panel-apikey" style="display:none;">
-        <label for="api_key">API Key Fixprom Pro (Format: fxp_...)</label>
+        <label for="api_key">FlowStoryboard Pro API Key (Format: fsb_...)</label>
         <input
           type="text"
           id="api_key"
           name="api_key"
-          placeholder="fxp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          placeholder="fsb_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
           autocomplete="off"
           spellcheck="false"
         >
@@ -531,6 +542,7 @@ export default async function handler(req, res) {
         typ: 'access',
         sub: codePayload.sub,
         kid: codePayload.kid,
+        key_type: codePayload.key_type || 'fixprom',
         scope: 'mcp',
         iat: now,
         exp: now + 3600, // 1 jam
@@ -594,6 +606,7 @@ export default async function handler(req, res) {
         typ: 'access',
         sub: refreshPayload.sub,
         kid: refreshPayload.kid,
+        key_type: refreshPayload.key_type || 'fixprom',
         scope: 'mcp',
         iat: now,
         exp: now + 3600,
@@ -646,11 +659,12 @@ export default async function handler(req, res) {
 
     let verified;
     if (authMode === 'apikey' || rawKey) {
-      if (!KEY_RE.test(rawKey)) {
+      if (FSB_KEY_RE.test(rawKey)) verified = await verifyFlowStoryboardKey(rawKey);
+      else if (KEY_RE.test(rawKey)) verified = await verifyApiKey(rawKey, req);
+      else {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.status(200).end(renderForm(params, 'Format API Key salah. Wajib dimulai dengan "fxp_" diikuti 64 karakter hex. Ambil di Developer Tools Fixprom.'));
+        return res.status(200).end(renderForm(params, 'Masukkan fsb_ API Key FlowStoryboard Pro yang valid dari Developer Tools Fixprom.'));
       }
-      verified = await verifyApiKey(rawKey, req);
     } else {
       verified = await verifyEmailPasswordPro(email, password);
     }
@@ -667,6 +681,7 @@ export default async function handler(req, res) {
       sub: verified.userId,
       kid: verified.keyId || null,
       auth_method: verified.authMethod || 'password',
+      key_type: verified.keyType || 'fixprom',
       ru: redirectUri,
       cc: codeChallenge || null,
       iat: now,
