@@ -23,7 +23,7 @@ import {
 } from '../src/lib/flowstoryboard/crypto.mjs';
 import {
   getSigningSecret,
-  verifyAndBindApiKeyIp,
+  recordApiKeyUse,
   createInternalMcpHeaders,
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
@@ -488,7 +488,7 @@ async function authenticateMcpRequest(authHeader, req) {
     const hash = sha256hex(token);
     const { data: keyRow, error } = await adminSupabase
       .from('api_keys')
-      .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+      .select('id, user_id, is_active')
       .eq('key_hash', hash)
       .eq('is_active', true)
       .maybeSingle();
@@ -511,15 +511,7 @@ async function authenticateMcpRequest(authHeader, req) {
       return { ok: false, status: 402, reason: 'Kredit habis atau langganan Pro berakhir. Kunjungi fixprom.com/#/pricing.' };
     }
 
-    const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
-      keyRow,
-      req,
-      clientType: 'mcp_apikey',
-      endpoint: '/api/mcp',
-    });
-    if (!ipCheck.ok) {
-      return { ok: false, status: ipCheck.status || 403, reason: ipCheck.message };
-    }
+    recordApiKeyUse(adminSupabase, keyRow);
 
     return { ok: true, userId: keyRow.user_id, isPro };
   }
@@ -554,7 +546,7 @@ async function authenticateMcpRequest(authHeader, req) {
       // Pastikan API key asalnya masih aktif + cek IP/audit
       const { data: keyRow } = await adminSupabase
         .from('api_keys')
-        .select('id, user_id, is_active, bound_ip, last_ip, last_user_agent, ip_lock_enabled')
+        .select('id, user_id, is_active')
         .eq('id', payload.kid)
         .eq('is_active', true)
         .maybeSingle();
@@ -563,16 +555,7 @@ async function authenticateMcpRequest(authHeader, req) {
         return { ok: false, status: 401, reason: 'API key asal token telah dicabut di dashboard Fixprom.' };
       }
 
-      const ipCheck = await verifyAndBindApiKeyIp(adminSupabase, {
-        keyRow,
-        req,
-        clientType: 'mcp_oauth',
-        endpoint: '/api/mcp',
-        recordIfEmpty: false,
-      });
-      if (!ipCheck.ok) {
-        return { ok: false, status: ipCheck.status || 403, reason: ipCheck.message };
-      }
+      recordApiKeyUse(adminSupabase, keyRow);
     }
 
     return { ok: true, userId: payload.sub, isPro };
