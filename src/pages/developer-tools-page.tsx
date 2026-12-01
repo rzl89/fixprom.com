@@ -324,7 +324,7 @@ function FlowStoryboardKeySection() {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) return;
-      const response = await fetch('/api/manage-flowstoryboard-key?action=get', {
+      const response = await fetch('/api/manage-apikey?action=fsb_get', {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       const json = await response.json();
@@ -340,7 +340,7 @@ function FlowStoryboardKeySection() {
     setBusy(true); setMessage(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const response = await fetch(`/api/manage-flowstoryboard-key?action=${action}`, {
+      const response = await fetch(`/api/manage-apikey?action=fsb_${action}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
       });
