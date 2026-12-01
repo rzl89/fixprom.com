@@ -304,94 +304,6 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
         )}
       </div>
 
-      <FlowStoryboardKeySection />
-    </div>
-  );
-}
-
-function FlowStoryboardKeySection() {
-  const { user } = useAuthStore();
-  const [state, setState] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [rawKey, setRawKey] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const { copied, copy } = useCopy();
-
-  const refresh = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) return;
-      const response = await fetch('/api/manage-apikey?action=fsb_get', {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-      const json = await response.json();
-      if (json.success) setState(json);
-      else setMessage(json.message || 'Gagal memeriksa lisensi FlowStoryboard Pro.');
-    } finally { setLoading(false); }
-  }, [user]);
-
-  useEffect(() => { void refresh(); }, [refresh]);
-
-  const runAction = async (action: 'generate' | 'revoke') => {
-    if (action === 'revoke' && !confirm('Cabut fsb_ API Key? Koneksi FlowStoryboard Pro yang menggunakannya akan berhenti.')) return;
-    setBusy(true); setMessage(null);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const response = await fetch(`/api/manage-apikey?action=fsb_${action}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
-      });
-      const json = await response.json();
-      if (!json.success) { setMessage(json.message || 'Permintaan gagal.'); return; }
-      if (action === 'generate') setRawKey(json.rawKey);
-      else setRawKey(null);
-      setMessage(action === 'generate' ? 'fsb_ API Key berhasil diterbitkan. Salin sekarang; key hanya ditampilkan sekali.' : 'fsb_ API Key berhasil dicabut.');
-      await refresh();
-    } finally { setBusy(false); }
-  };
-
-  return (
-    <div className="border-t border-white/8 pt-6 space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold text-zinc-100 mb-1">FlowStoryboard Pro — API Key</h3>
-        <p className="text-xs text-zinc-400">
-          Format <code className="bg-zinc-800 px-1 rounded text-zinc-200">fsb_...</code>. Otomatis tersedia selama langganan Creator Pro aktif dan tidak menggunakan saldo kredit. Key ini terpisah dari <code>fxp_</code>.
-        </p>
-      </div>
-      <div className="p-4 rounded-xl bg-zinc-900 border border-white/8 space-y-2">
-        {loading ? <p className="text-xs text-zinc-400">Memeriksa akses...</p> : (
-          <>
-            <p className={`text-xs font-semibold ${state?.entitled ? 'text-emerald-400' : 'text-amber-400'}`}>
-              {state?.entitled ? 'Creator Pro aktif — FlowStoryboard Pro tersedia' : 'Langganan Creator Pro tidak aktif'}
-            </p>
-            {state?.hasKey && <p className="font-mono text-xs text-zinc-300">{state.keyPrefix}••••••••••••••••</p>}
-            {!state?.hasKey && state?.entitled && <p className="text-xs text-zinc-400">Belum ada fsb_ API Key aktif.</p>}
-          </>
-        )}
-      </div>
-      {rawKey && (
-        <div className="p-3 rounded-lg bg-amber-950/30 border border-amber-500/30 space-y-2">
-          <p className="text-xs font-semibold text-amber-300">Salin key ini sekarang — hanya ditampilkan sekali.</p>
-          <div className="font-mono text-xs text-amber-100 break-all">{rawKey}</div>
-          <button onClick={() => copy(rawKey, 'fsbkey')} className="text-xs px-3 py-1.5 rounded bg-amber-500 text-black font-semibold">
-            {copied === 'fsbkey' ? 'Tersalin' : 'Salin fsb_ API Key'}
-          </button>
-        </div>
-      )}
-      {message && <p className="text-xs text-zinc-300">{message}</p>}
-      <div className="flex flex-wrap gap-3">
-        <button onClick={() => runAction('generate')} disabled={busy || loading || !state?.entitled}
-          className="text-xs font-semibold px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black disabled:opacity-50">
-          {busy ? 'Memproses...' : state?.hasKey ? 'Rotasi fsb_ API Key' : 'Generate fsb_ API Key'}
-        </button>
-        {state?.hasKey && <button onClick={() => runAction('revoke')} disabled={busy}
-          className="text-xs font-medium px-4 py-2 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20 disabled:opacity-50">
-          Cabut fsb_ API Key
-        </button>}
-      </div>
     </div>
   );
 }
@@ -439,7 +351,7 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
 
           <Step n={3} title='Klik "Hubungkan / Connect" → Login OAuth 2.1 Fixprom'>
             <p className="text-xs text-zinc-400">
-              Karena endpoint MCP mengembalikan tantangan <strong>OAuth 2.1 (HTTP 401)</strong>, jendela otorisasi Fixprom (<code className="bg-zinc-800 px-1 rounded text-zinc-200">/api/oauth/authorize</code>) muncul otomatis. Masukkan <strong>fsb_ API Key</strong> dari bagian FlowStoryboard Pro di tab API Key Developer Tools.
+              Karena endpoint MCP mengembalikan tantangan <strong>OAuth 2.1 (HTTP 401)</strong>, jendela otorisasi Fixprom (<code className="bg-zinc-800 px-1 rounded text-zinc-200">/api/oauth/authorize</code>) muncul otomatis. Masukkan <strong>API Key fxp_</strong> yang sudah diterbitkan pada tab API Key Developer Tools.
             </p>
           </Step>
         </div>
@@ -463,10 +375,10 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           <CodeBlock code={MCP_URL} id="chatgpt-url" label="URL Server MCP" />
         </Step>
 
-        <Step n={2} title='Pilih Autentikasi: OAuth 2.1 atau Kunci API (Bearer fsb_...)'>
+        <Step n={2} title='Pilih Autentikasi: OAuth 2.1 atau Kunci API (Bearer fxp_...)'>
           <div className="text-xs text-zinc-400 space-y-2">
             <p>
-              Pilih <strong className="text-amber-400">OAuth</strong> untuk login akun Pro otomatis, atau <strong className="text-zinc-200">Kunci API (Bearer)</strong> lalu masukkan API Key <code className="text-amber-300 font-mono">fsb_...</code> dari tab <strong className="text-zinc-200">API Key</strong>.
+              Pilih <strong className="text-amber-400">OAuth 2.1</strong> atau <strong className="text-zinc-200">Kunci API (Bearer)</strong>, lalu gunakan API Key <code className="text-amber-300 font-mono">fxp_...</code> yang sama dari tab <strong className="text-zinc-200">API Key</strong>.
             </p>
           </div>
         </Step>
@@ -481,7 +393,7 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           <div className="mt-3 p-3 rounded-lg bg-blue-950/30 border border-blue-500/20 text-[11px] text-blue-200 space-y-1">
             <p className="font-semibold text-blue-300">Solusi jika muncul "We couldn't confirm the connection":</p>
             <p>1. Buka <strong>Settings → Connected apps / Aplikasi Terhubung</strong> di ChatGPT.</p>
-            <p>2. Hapus / cabut draft plugin <em>Fixprom</em> yang gagal sebelumnya, lalu upload ulang <code className="bg-blue-900/50 px-1 rounded text-white">FlowStoryboard_Pro.zip</code> atau sambungkan kembali via OAuth 2.1 / Bearer <code className="bg-blue-900/50 px-1 rounded text-white">fsb_...</code>.</p>
+            <p>2. Hapus / cabut draft plugin <em>Fixprom</em> yang gagal sebelumnya, lalu upload ulang <code className="bg-blue-900/50 px-1 rounded text-white">FlowStoryboard_Pro.zip</code> atau sambungkan kembali via OAuth 2.1 / Bearer <code className="bg-blue-900/50 px-1 rounded text-white">fxp_...</code>.</p>
           </div>
         </Step>
       </div>
