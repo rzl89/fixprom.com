@@ -303,6 +303,95 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
           </button>
         )}
       </div>
+
+      <FlowStoryboardKeySection />
+    </div>
+  );
+}
+
+function FlowStoryboardKeySection() {
+  const { user } = useAuthStore();
+  const [state, setState] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [rawKey, setRawKey] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const { copied, copy } = useCopy();
+
+  const refresh = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      const response = await fetch('/api/manage-flowstoryboard-key?action=get', {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const json = await response.json();
+      if (json.success) setState(json);
+      else setMessage(json.message || 'Gagal memeriksa lisensi FlowStoryboard Pro.');
+    } finally { setLoading(false); }
+  }, [user]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const runAction = async (action: 'generate' | 'revoke') => {
+    if (action === 'revoke' && !confirm('Cabut fsb_ API Key? Koneksi FlowStoryboard Pro yang menggunakannya akan berhenti.')) return;
+    setBusy(true); setMessage(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch(`/api/manage-flowstoryboard-key?action=${action}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
+      });
+      const json = await response.json();
+      if (!json.success) { setMessage(json.message || 'Permintaan gagal.'); return; }
+      if (action === 'generate') setRawKey(json.rawKey);
+      else setRawKey(null);
+      setMessage(action === 'generate' ? 'fsb_ API Key berhasil diterbitkan. Salin sekarang; key hanya ditampilkan sekali.' : 'fsb_ API Key berhasil dicabut.');
+      await refresh();
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="border-t border-white/8 pt-6 space-y-4">
+      <div>
+        <h3 className="text-sm font-semibold text-zinc-100 mb-1">FlowStoryboard Pro — API Key</h3>
+        <p className="text-xs text-zinc-400">
+          Format <code className="bg-zinc-800 px-1 rounded text-zinc-200">fsb_...</code>. Otomatis tersedia selama langganan Creator Pro aktif dan tidak menggunakan saldo kredit. Key ini terpisah dari <code>fxp_</code>.
+        </p>
+      </div>
+      <div className="p-4 rounded-xl bg-zinc-900 border border-white/8 space-y-2">
+        {loading ? <p className="text-xs text-zinc-400">Memeriksa akses...</p> : (
+          <>
+            <p className={`text-xs font-semibold ${state?.entitled ? 'text-emerald-400' : 'text-amber-400'}`}>
+              {state?.entitled ? 'Creator Pro aktif — FlowStoryboard Pro tersedia' : 'Langganan Creator Pro tidak aktif'}
+            </p>
+            {state?.hasKey && <p className="font-mono text-xs text-zinc-300">{state.keyPrefix}••••••••••••••••</p>}
+            {!state?.hasKey && state?.entitled && <p className="text-xs text-zinc-400">Belum ada fsb_ API Key aktif.</p>}
+          </>
+        )}
+      </div>
+      {rawKey && (
+        <div className="p-3 rounded-lg bg-amber-950/30 border border-amber-500/30 space-y-2">
+          <p className="text-xs font-semibold text-amber-300">Salin key ini sekarang — hanya ditampilkan sekali.</p>
+          <div className="font-mono text-xs text-amber-100 break-all">{rawKey}</div>
+          <button onClick={() => copy(rawKey, 'fsbkey')} className="text-xs px-3 py-1.5 rounded bg-amber-500 text-black font-semibold">
+            {copied === 'fsbkey' ? 'Tersalin' : 'Salin fsb_ API Key'}
+          </button>
+        </div>
+      )}
+      {message && <p className="text-xs text-zinc-300">{message}</p>}
+      <div className="flex flex-wrap gap-3">
+        <button onClick={() => runAction('generate')} disabled={busy || loading || !state?.entitled}
+          className="text-xs font-semibold px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black disabled:opacity-50">
+          {busy ? 'Memproses...' : state?.hasKey ? 'Rotasi fsb_ API Key' : 'Generate fsb_ API Key'}
+        </button>
+        {state?.hasKey && <button onClick={() => runAction('revoke')} disabled={busy}
+          className="text-xs font-medium px-4 py-2 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20 disabled:opacity-50">
+          Cabut fsb_ API Key
+        </button>}
+      </div>
     </div>
   );
 }
