@@ -364,7 +364,7 @@ const TOOLS = [
   // 6. Tool Menu Interaktif Product Advertisement
   {
     name: 'start_product_ad',
-    description: 'Membuka formulir interaktif Product Advertisement WITH/WITHOUT Model lengkap dengan 2 kotak upload foto langsung (IMAGE_B Produk & IMAGE_A Model + preview), AI Model Gallery, serta pengaturan Gaya Visual, Durasi (10s-60s), Rasio, Voiceover, dan CTA.',
+    description: 'Panduan interaktif Product Advertisement WITH Model / WITHOUT Model: mewajibkan foto produk (IMAGE_B), menawarkan 3 pilihan model (Upload foto model sendiri IMAGE_A / Pilih dari AI Model Gallery / Tanpa model), menerapkan aturan OUTFIT_3_QUARTER_VIEW, serta durasi 10s-60s dan voiceover ID/EN/NONE.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -424,6 +424,8 @@ const TOOLS = [
       properties: {
         categoryId: { type: 'string', description: 'ID kategori dari kategori resmi Fixprom (misal: time-travel, relatable-animated, educational-facts, howto-cooking, product-story, affiliate-marketing). Otomatis menentukan format iklan vs cerita sinematik.' },
         productCategory: { type: 'string', description: 'KHUSUS iklan produk: "1" (skincare), "2" (fnb), "3" (gadget), "4" (fashion), "5" (luxury), "6" (saas)' },
+        brandName: { type: 'string', description: 'Nama brand untuk Product Advertisement, terpisah dari productName' },
+        productName: { type: 'string', description: 'Nama produk untuk Product Advertisement, terpisah dari brandName' },
         referenceImageNotes: { type: 'string', description: 'Catatan detail visual dari foto produk atau model/avatar yang diunggah pengguna di chat' },
         includeModel: { type: 'boolean', description: 'KHUSUS iklan produk: true = sertakan model manusia (OUTFIT_3_QUARTER_VIEW), false = iklan produk saja tanpa model' },
         modelId: { type: 'string', description: 'ID model dari product_ad_list_models (f_01..f_05, m_01..m_03) atau "custom_upload" jika user mengunggah foto model sendiri, atau "none"' },
@@ -664,19 +666,21 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 6: Start Product Ad
   if (toolName === 'start_product_ad') {
-    const menu = `# 🎬 FlowStoryboard-Pro — Form Iklan Produk (Dengan / Tanpa Model)\n\n` +
-      `Formulir interaktif dengan **2 kotak upload foto referensi (\`IMAGE_B\` Produk & \`IMAGE_A\` Model)** telah ditampilkan.\n\n` +
-      `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user mengisi formulir & mengunggah foto langsung di kartu widget lalu menekan "Kirim Data Produk & Buat Storyboard". Jika host tidak merender widget HTML, tampilkan opsi teks bernomor seperti biasa: Kategori Produk 1–6, Nama Produk, Foto Produk \`IMAGE_B\`, Pilihan Model [A] Upload sendiri / [B] AI Model Gallery / [C] Tanpa model, lalu 1 frame Pengaturan Produksi [Gaya Visual 01–22, Durasi 10s/15s/30s/60s, Rasio, Voiceover ID/EN/NONE, CTA]. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\` lalu langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif.)*`;
-    return {
-      content: [{ type: 'text', text: menu }],
-      structuredContent: {
-        defaultProductName: args?.productName || args?.ideaTitle || '',
-        defaultProductCategory: args?.productCategory || '',
-        models: AI_MODEL_GALLERY.map((m) => ({ id: m.id, label: m.label, gender: m.gender })),
-        styles: FLOWSTORYBOARD_STYLES.map((s) => ({ id: s.id, name: s.name })),
-      },
-      _meta: getProductAdToolMeta(),
-    };
+    const menu = `# 🎬 FlowStoryboard-Pro — Setup Iklan Produk (Dengan / Tanpa Model)\n\n` +
+      `Pilih **Kategori Produk** terlebih dahulu (klik salah satu opsi, tanpa perlu mengetik kode):\n\n` +
+      `1. **Skincare & Beauty** — Serum, moisturizer, kosmetik glowing\n` +
+      `2. **Makanan & Minuman / F&B** — Kopi kekinian, minuman, makanan viral\n` +
+      `3. **Gadget & Teknologi** — Smartphone, smartwatch, TWS, aksesori\n` +
+      `4. **Fashion & Apparel** — Sneakers, streetwear, jaket, jam tangan\n` +
+      `5. **Parfum & Luxury** — Parfum mewah, perhiasan, aksesori premium\n` +
+      `6. **Software / SaaS** — Aplikasi produktivitas, fintech, platform digital\n\n` +
+      `📸 **Catatan Foto:** Anda juga bisa **langsung mengunggah foto produk (\`IMAGE_B\`) dan/atau foto model (\`IMAGE_A\`)** di chat ini kapan saja.\n\n` +
+      `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
+      `TAHAP 1 (Produk & Model dulu):\\n` +
+      `1) Setelah user memilih Kategori Produk, minta user menulis **Nama Produk** dan **mengunggah Foto Produk (\`IMAGE_B\` — wajib)** (atau gunakan deteksi otomatis jika user sudah melampirkan 1–2 foto di chat).\\n` +
+      `2) Tanyakan **Pilihan Model (\`IMAGE_A\`)**: [A] Upload foto model sendiri, [B] Pilih dari AI Model Gallery (panggil \`product_ad_recommend_models\` atau \`product_ad_list_models\` untuk tampilkan top 3 rekomendasi), atau [C] Tanpa model (\`includeModel: false\`). JANGAN tanya Gaya Visual/Durasi/Rasio sebelum Produk & Model dikonfirmasi.\\n` +
+      `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah Produk & Model siap, tampilkan SEMUA pilihan berikut sekaligus dalam **SATU frame/pesan ringkas**: (1) Gaya Visual 01–22, (2) Durasi Video (10s / 15s / 30s / 60s), (3) Aspect Ratio (9:16 / 16:9 / 1:1), (4) Pilihan Voiceover (ID Disarankan / EN / NONE). Begitu user menjawab 1 frame tersebut, langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\`, \`modelId\`, \`includeModel\`, \`imageARef\`, \`imageBRef\`, \`duration\`, dan \`voiceoverLanguage\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif di semua panel. Jika kuota gambar habis, tampilkan prompt lengkap saja.)*`;
+    return { content: [{ type: 'text', text: menu }] };
   }
 
   // Tool 6b: List AI Models for Product Ad
@@ -734,10 +738,9 @@ async function executeTool(toolName, args, auth) {
       `2. **Product Advertisement WITHOUT Model** — Storyboard iklan fokus pada produk saja (tanpa presenter manusia).\n` +
       `3. **Cinematic Storyboard (31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis.\n\n` +
       `💡 **Catatan Input Mandiri:** Anda bisa langsung mengunggah **foto produk / foto model / gaya visual** atau mengetik ide cerita Anda sendiri di kotak chat kapan saja.\n\n` +
-      `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
       `TAHAP 1:\\n` +
-      `- Jika user pilih Menu 1 (Product Ad WITH Model): panggil \`start_product_ad\` atau minta foto produk (IMAGE_B wajib) + 3 pilihan model (Upload foto model sendiri / AI Model Gallery via \`product_ad_recommend_models\` / Tanpa model). Jika user langsung upload 1-2 foto di chat, deteksi & konfirmasi mana IMAGE_A (model) dan IMAGE_B (produk).\\n` +
-      `- Jika user pilih Menu 2 (Product Ad WITHOUT Model): minta foto produk (IMAGE_B) + nama produk, set \`includeModel: false\`.\\n` +
+      `- Jika user pilih Menu 1 (Product Advertisement): panggil \`start_product_ad\` untuk kategori, lalu setelah kategori terpilih WAJIB tampilkan satu form terpadu berisi Nama Brand, Nama Produk, deskripsi opsional, pilihan model A/B/C, pilihan satu model galeri bila B, dan satu bagian unggah IMAGE_B + IMAGE_A bila A. Jangan kumpulkan data secara terpisah.\\n` +
+      `- Jika user memilih jalur Product Ad WITHOUT Model, gunakan form terpadu yang sama tetapi tetapkan pilihan model C (Tanpa model), tetap wajib Nama Brand, Nama Produk, dan IMAGE_B.\\n` +
       `- Jika user pilih Menu 3 (Cinematic Storyboard): panggil \`list_categories\` dan tampilkan 31 kategori dulu, lalu minta Topik/Ide (atau generate 1-5 ide viral).\\n` +
       `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah Tahap 1 selesai, tampilkan (1) Gaya Visual 01-22, (2) Durasi 10s/15s/30s/60s, (3) Aspect Ratio 9:16/16:9/1:1, (4) Voiceover ID/EN/NONE dalam SATU pesan ringkas. Lalu panggil \`flowstoryboard_pro\`.)*`;
     return { content: [{ type: 'text', text: menu }] };
@@ -767,11 +770,11 @@ async function executeTool(toolName, args, auth) {
       Array.isArray(fsb?.clipPrompts) && fsb.clipPrompts.length > 0
         ? { clipPrompts: fsb.clipPrompts, copyAllVideoPrompts: fsb.copyAllVideoPrompts }
         : buildPerClipVideoPrompts(fsb, {
-            visualStyle: sb.visualStyle,
-            aspectRatio: args?.aspectRatio || '9:16',
-            targetModel: args?.targetModel || 'universal-neutral',
-            characterAnchor: sb.characterAnchor,
-          });
+          visualStyle: sb.visualStyle,
+          aspectRatio: args?.aspectRatio || '9:16',
+          targetModel: args?.targetModel || 'universal-neutral',
+          characterAnchor: sb.characterAnchor,
+        });
 
     const perClipSections = (clipData.clipPrompts || [])
       .map(
@@ -790,11 +793,11 @@ async function executeTool(toolName, args, auth) {
     const pubPack = fsb?.publishingPack;
     const publishingSection = pubPack
       ? `\n\n### 🚀 PUBLISHING PACK (Siap Upload YouTube Shorts & TikTok)\n` +
-        `- **Judul Viral:** ${pubPack.viralTitle}\n` +
-        `- **Teks Hook 3 Detik (Overlay Editor):** ${pubPack.hookOverlay3s}\n` +
-        `- **Caption:** ${pubPack.caption}\n` +
-        `- **Hashtags:** ${(pubPack.hashtags || []).join(' ')}\n` +
-        `- **Cue Seamless Loop:** ${pubPack.loopCue}`
+      `- **Judul Viral:** ${pubPack.viralTitle}\n` +
+      `- **Teks Hook 3 Detik (Overlay Editor):** ${pubPack.hookOverlay3s}\n` +
+      `- **Caption:** ${pubPack.caption}\n` +
+      `- **Hashtags:** ${(pubPack.hashtags || []).join(' ')}\n` +
+      `- **Cue Seamless Loop:** ${pubPack.loopCue}`
       : '';
 
     const appliedDuration = json.meta?.duration || args?.duration || '10s';

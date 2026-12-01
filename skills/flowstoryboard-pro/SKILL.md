@@ -47,6 +47,8 @@ When starting a fresh session (`start_flowstoryboard`), present **only 2 main cl
 - **COMMERCIAL VS CINEMATIC RULE:** Commercial/ad storyboard arc (`Hook → Problem → Product Reveal → Features → CTA`) is **STRICTLY** reserved for Menu 1 (Product Advertisement) or categories `product-story` / `affiliate-marketing`. For all categories under Visual, Storytelling, Education, Social (non-ad), and How-To, use a realistic **Cinematic Story / Explanatory / How-To arc** grounded in real-world information — NEVER add ad slogans or brand CTAs.
 - **AUTO-DETECT Project Type (Q2):** If the user came from Menu 1 (Product Advertisement) or `product-story` / `affiliate-marketing`, automatically lock **Path A (Product ad)**. If the user came from Menu 2 (Cinematic Storyboard / Viral Idea) or any Visual/Storytelling/Education/Social/How-To category, automatically lock **Path B (Movie, drama, or animated clip)** and skip asking Q2.
 
+**PRODUCT AD ORDER OVERRIDE:** In the Product Advertisement path, first ask the user to choose one of the six product categories. Immediately after the category is chosen, run the unified Product Advertisement intake form described below. Do NOT show Step 1A (Visual Style), Step 1B, Step 1C, or other production settings until that single intake form is complete. After confirmation, continue with the production settings.
+
 **Step 1A — Visual Style (present as a single-select clickable list + custom style/image note):**
 
 1. 01 — Ultra photorealistic cinematic
@@ -74,15 +76,26 @@ When starting a fresh session (`start_flowstoryboard`), present **only 2 main cl
 
 Wait for the user's click/selection at each step before proceeding.
 
-### Step 2 — Collect path-specific inputs (Clickable One-by-One)
+### Product Advertisement — Unified Intake Form (Mandatory Override)
 
-After Step 1 (style, auto-detected/chosen project type, and voiceover language), collect only missing items using clean clickable numbered options one step at a time whenever choices apply.
+For Product Advertisement, collect product identity, reference images, and model selection together in ONE combined form/card/message immediately after the user selects a product category. This rule overrides the generic one-question-at-a-time guidance below for this intake only. Do not ask for brand, product name, photos, and model selection in separate turns.
+
+The single form must contain:
+1. **Nama Brand** — its own required field.
+2. **Nama Produk** — its own required field, separate from the brand field.
+3. **Deskripsi Produk** — optional field.
+4. **Pilihan Model** — A: upload a user-supplied model photo; B: choose one specific model from the AI Model Gallery; C: without a model.
+5. **Unggah Foto Referensi** — one shared upload section that accepts IMAGE_B (the product photo, always required) and IMAGE_A (the model photo, required only for option A). The user may attach both files in the same reply. If an image is already attached and its role is clear, reuse it; if not clear, ask the user to identify it.
+
+Before rendering the form, call `product_ad_list_models` when available so the gallery choices can appear inside the same form. When option B is selected, show selectable gallery entries and store the selected model ID and appearance anchor; do not ask the user to upload IMAGE_A. For option C, set `includeModel: false` and `modelId: "none"`, and do not request IMAGE_A. For option A, require IMAGE_A before continuing.
+
+Validate the submission before moving on: brand name, product name, and IMAGE_B are always required; IMAGE_A is required only for option A; option B requires a selected gallery model; option C requires no model image. Ask only for genuinely missing information. Do not show production settings until this form is complete. Once confirmed, continue to the production settings and pass the separate brand/product values, selected model ID, IMAGE_A reference (when applicable), and IMAGE_B reference to the generator without altering brand or product identity.
 
 **Path A — Product ad / commercial**
 
-- Ask Aspect Ratio as a clickable list: `1. 9:16 (TikTok / Reels / Shorts)`, `2. 16:9 (YouTube)`, `3. 1:1 (Feed)`.
-- Ask whether the user wants to upload a product/model photo or let AI design automatically (`1. Unggah foto produk/model di chat`, `2. Desain produk & model otomatis`).
-- Ask for product/brand name and whether to use Idea Mode (`1. Generate 3 ide iklan profesional otomatis`, `2. Gunakan ide iklan saya sendiri`).
+- Do not ask for the brand, product name, reference photos, or model choice again; those are already collected in the unified intake form above.
+- Ask for any remaining production settings (Aspect Ratio, Visual Style, Duration, Voiceover) only after the intake form is complete.
+- Preserve the brand and product names as separate values when passing inputs to `flowstoryboard_pro`.
 
 **Path B — Cinematic Story / Clip (Visual, Storytelling, Education, Social, How-To)**
 

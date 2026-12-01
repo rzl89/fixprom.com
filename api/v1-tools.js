@@ -717,6 +717,8 @@ Target Durasi: ${duration}`;
 
     const {
       ideaTitle = '',
+      brandName = '',
+      productName = '',
       premise = '',
       idea = '',
       productOrTitle = '',
@@ -805,8 +807,10 @@ Target Durasi: ${duration}`;
       ? 'Promosi produk komersial dengan hook masalah, demo solusi dramatis, dan visual kemewahan produk.'
       : 'Cerita sinematik pendek dengan arc narasi yang kuat, karakter relatable, dan payoff emosional yang memuaskan.';
 
-    const activeTitle = productOrTitle || ideaTitle || catDefault.title || (isAd ? 'FlowStoryboard Pro Commercial' : 'FlowStoryboard Pro Cinematic');
+    const activeTitle = productName || productOrTitle || ideaTitle || catDefault.title || (isAd ? 'FlowStoryboard Pro Commercial' : 'FlowStoryboard Pro Cinematic');
     let activePremise = premise || idea || catDefault.premise || cinematicDefaultPremise;
+    if (brandName) activePremise += ` [Brand Name: ${brandName}]`;
+    if (productName) activePremise += ` [Product Name: ${productName}]`;
     if (referenceImageNotes) {
       activePremise += ` [Referensi Visual Gambar/Avatar: ${referenceImageNotes}]`;
     }

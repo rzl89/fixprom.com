@@ -32,8 +32,12 @@ description: Authenticated thin client skill for Fixprom FlowStoryboard-Pro (MCP
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
 ## Interactive UX Rules (When Authorized)
-- Present **one clear question at a time** as a clean clickable numbered list (never ask users to type manual codes).
-- For Product Advertisement: require Product Photo (`IMAGE_B`), offer Model choice (Upload own photo `IMAGE_A` / AI Model Gallery / No model), and apply `OUTFIT_3_QUARTER_VIEW`.
+- Present clean clickable choices; do not ask users to type manual codes. Keep one-question-at-a-time for normal steps, except the unified Product Ad intake form below.
+- After Product Advertisement category selection, collect all intake data in ONE combined form/message: required Brand Name field, separate required Product Name field, optional Product Description, model selection (A upload own model photo / B choose one AI Model Gallery entry / C no model), and one shared reference-image upload section.
+- Require `IMAGE_B` product photo for every Product Advertisement. Require `IMAGE_A` model photo only for option A. Users may attach both images together in one reply; map already-attached images when their roles are clear.
+- For option B, call `product_ad_list_models` and show gallery entries inside the same form so the user can select one model ID. For option C, set `includeModel: false` and `modelId: "none"`; do not ask for `IMAGE_A` and do not auto-generate a model.
+- Do not split this intake into separate follow-up questions. Validate all required values, then move to production settings. Keep Brand Name and Product Name as separate values.
+- Apply `OUTFIT_3_QUARTER_VIEW` whenever a model is used.
 - Present server-returned JSON outputs (`imageJson` and `videoJson`) cleanly without altering protected product/brand specifications.
 """
 
