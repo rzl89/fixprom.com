@@ -514,17 +514,20 @@ export default async function handler(req, res) {
         }
       }
 
-      if (codePayload.kid) {
-        const { data: keyRow } = await adminSupabase
-          .from('api_keys')
-          .select('id, user_id, is_active')
-          .eq('id', codePayload.kid)
-          .eq('is_active', true)
-          .maybeSingle();
-
-        if (!keyRow) {
-          return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di dashboard Fixprom.' });
+      if (codePayload.kid && codePayload.key_type === 'flowstoryboard') {
+        const { data: keyRow } = await adminSupabase.from('flowstoryboard_api_keys')
+          .select('id, user_id, is_active').eq('id', codePayload.kid).eq('is_active', true).maybeSingle();
+        if (!keyRow || keyRow.user_id !== codePayload.sub) {
+          return res.status(400).json({ error: 'invalid_grant', error_description: 'fsb_ API Key telah dicabut.' });
         }
+        const { data: profile } = await adminSupabase.from('profiles')
+          .select('plan_tier, subscription_expires_at').eq('id', codePayload.sub).maybeSingle();
+        const isPro = profile?.plan_tier === 'pro' && (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+        if (!isPro) return res.status(400).json({ error: 'invalid_grant', error_description: 'Langganan Creator Pro tidak aktif.' });
+      } else if (codePayload.kid) {
+        const { data: keyRow } = await adminSupabase.from('api_keys').select('id, user_id, is_active')
+          .eq('id', codePayload.kid).eq('is_active', true).maybeSingle();
+        if (!keyRow) return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di dashboard Fixprom.' });
       } else {
         const { data: profile } = await adminSupabase
           .from('profiles')
@@ -552,6 +555,7 @@ export default async function handler(req, res) {
         typ: 'refresh',
         sub: codePayload.sub,
         kid: codePayload.kid,
+        key_type: codePayload.key_type || 'fixprom',
         scope: 'mcp',
         iat: now,
         exp: now + 30 * 86400, // 30 hari
@@ -578,17 +582,20 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'invalid_grant', error_description: 'Refresh token tidak valid atau kedaluwarsa.' });
       }
 
-      if (refreshPayload.kid) {
-        const { data: keyRow } = await adminSupabase
-          .from('api_keys')
-          .select('id, user_id, is_active')
-          .eq('id', refreshPayload.kid)
-          .eq('is_active', true)
-          .maybeSingle();
-
-        if (!keyRow) {
-          return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di Fixprom.' });
+      if (refreshPayload.kid && refreshPayload.key_type === 'flowstoryboard') {
+        const { data: keyRow } = await adminSupabase.from('flowstoryboard_api_keys')
+          .select('id, user_id, is_active').eq('id', refreshPayload.kid).eq('is_active', true).maybeSingle();
+        if (!keyRow || keyRow.user_id !== refreshPayload.sub) {
+          return res.status(400).json({ error: 'invalid_grant', error_description: 'fsb_ API Key telah dicabut.' });
         }
+        const { data: profile } = await adminSupabase.from('profiles')
+          .select('plan_tier, subscription_expires_at').eq('id', refreshPayload.sub).maybeSingle();
+        const isPro = profile?.plan_tier === 'pro' && (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+        if (!isPro) return res.status(400).json({ error: 'invalid_grant', error_description: 'Langganan Creator Pro tidak aktif.' });
+      } else if (refreshPayload.kid) {
+        const { data: keyRow } = await adminSupabase.from('api_keys').select('id, user_id, is_active')
+          .eq('id', refreshPayload.kid).eq('is_active', true).maybeSingle();
+        if (!keyRow) return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di Fixprom.' });
       } else {
         const { data: profile } = await adminSupabase
           .from('profiles')
@@ -616,6 +623,7 @@ export default async function handler(req, res) {
         typ: 'refresh',
         sub: refreshPayload.sub,
         kid: refreshPayload.kid,
+        key_type: refreshPayload.key_type || 'fixprom',
         scope: 'mcp',
         iat: now,
         exp: now + 30 * 86400,
