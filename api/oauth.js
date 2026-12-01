@@ -299,78 +299,39 @@ function renderForm(params, error = '') {
       </div>
     </div>
 
-    <h2>Login Creator Pro — ChatGPT &amp; Claude</h2>
+    <h2>Otorisasi FlowStoryboard Pro — ChatGPT &amp; Claude</h2>
     <p class="desc">
-      Masuk dengan <strong>akun Fixprom Creator Pro</strong> (atau API Key <code style="color: #f59e0b;">fsb_...</code>). Pengguna bukan Pro tidak dapat menggunakan plugin ini. IP perangkat Anda dicatat untuk keamanan akun.
+      Masukkan API Key <strong>fxp_...</strong> yang sudah diterbitkan di <strong>Developer Tools → API Key</strong>. API Key dan status langganan Creator Pro akan diverifikasi melalui endpoint Developer Tools yang sama.
     </p>
 
-    ${error ? `<div class="error">⚠ ${escapeHtml(error)}</div>` : ''}
+    \${error ? \`<div class="error">⚠ \${escapeHtml(error)}</div>\` : ''}
 
     <form method="POST" action="/api/oauth/authorize" id="oauth-form">
-      <input type="hidden" name="client_id" value="${escapeHtml(params.client_id || '')}">
-      <input type="hidden" name="redirect_uri" value="${escapeHtml(params.redirect_uri || '')}">
-      <input type="hidden" name="state" value="${escapeHtml(params.state || '')}">
-      <input type="hidden" name="code_challenge" value="${escapeHtml(params.code_challenge || '')}">
-      <input type="hidden" name="code_challenge_method" value="${escapeHtml(params.code_challenge_method || '')}">
-      <input type="hidden" name="auth_mode" id="auth_mode" value="password">
+      <input type="hidden" name="client_id" value="\${escapeHtml(params.client_id || '')}">
+      <input type="hidden" name="redirect_uri" value="\${escapeHtml(params.redirect_uri || '')}">
+      <input type="hidden" name="state" value="\${escapeHtml(params.state || '')}">
+      <input type="hidden" name="code_challenge" value="\${escapeHtml(params.code_challenge || '')}">
+      <input type="hidden" name="code_challenge_method" value="\${escapeHtml(params.code_challenge_method || '')}">
+      <input type="hidden" name="auth_mode" value="apikey">
 
-      <div style="display:flex;gap:8px;margin-bottom:16px;">
-        <button type="button" id="tab-pass" onclick="switchMode('password')" style="margin-top:0;flex:1;padding:9px;font-size:12px;background:#f59e0b;color:#000;">Akun Fixprom Pro</button>
-        <button type="button" id="tab-key" onclick="switchMode('apikey')" style="margin-top:0;flex:1;padding:9px;font-size:12px;background:#18181f;color:#a1a1aa;border:1px solid rgba(255,255,255,0.1);">API Key (fsb_...)</button>
-      </div>
-
-      <div id="panel-password">
-        <label for="email">Email Akun Fixprom Pro</label>
-        <input
-          type="email"
-          id="email"
-          name="email"
-          placeholder="nama@email.com"
-          autocomplete="email"
-          style="width:100%;background:#09090c;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 14px;font-size:13px;color:#f4f4f5;margin-bottom:14px;outline:none;"
-          autofocus
-        >
-        <label for="password">Kata Sandi</label>
-        <input
-          type="password"
-          id="password"
-          name="password"
-          placeholder="••••••••"
-          autocomplete="current-password"
-          style="width:100%;background:#09090c;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 14px;font-size:13px;color:#f4f4f5;outline:none;"
-        >
-      </div>
-
-      <div id="panel-apikey" style="display:none;">
-        <label for="api_key">FlowStoryboard Pro API Key (Format: fsb_...)</label>
-        <input
-          type="text"
-          id="api_key"
-          name="api_key"
-          placeholder="fsb_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-          autocomplete="off"
-          spellcheck="false"
-        >
-        <p class="help">
-          Ambil API Key Pro Anda di <a href="https://www.fixprom.com/#/developer-tools" target="_blank">Developer Tools Fixprom →</a>
-        </p>
-      </div>
+      <label for="api_key">Fixprom Developer API Key (Format: fxp_...)</label>
+      <input
+        type="password"
+        id="api_key"
+        name="api_key"
+        placeholder="fxp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        autocomplete="off"
+        spellcheck="false"
+        required
+        autofocus
+        style="width:100%;background:#09090c;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 14px;font-size:13px;color:#f4f4f5;outline:none;margin-bottom:12px;"
+      >
+      <p class="help">
+        Gunakan key yang sama dengan integrasi Developer Tools Anda. Lihat <a href="https://www.fixprom.com/#/developer-tools" target="_blank" rel="noopener noreferrer">Developer Tools Fixprom → API Key</a>.
+      </p>
 
       <button type="submit">Verifikasi &amp; Izinkan Akses</button>
     </form>
-
-    <script>
-      function switchMode(mode) {
-        document.getElementById('auth_mode').value = mode;
-        var isPass = mode === 'password';
-        document.getElementById('panel-password').style.display = isPass ? 'block' : 'none';
-        document.getElementById('panel-apikey').style.display = isPass ? 'none' : 'block';
-        document.getElementById('tab-pass').style.background = isPass ? '#f59e0b' : '#18181f';
-        document.getElementById('tab-pass').style.color = isPass ? '#000' : '#a1a1aa';
-        document.getElementById('tab-key').style.background = !isPass ? '#f59e0b' : '#18181f';
-        document.getElementById('tab-key').style.color = !isPass ? '#000' : '#a1a1aa';
-      }
-    </script>
 
     <div class="divider"></div>
     <p class="footnote">
@@ -652,10 +613,7 @@ export default async function handler(req, res) {
 
   if (req.method === 'POST') {
     const body = getParsedBody(req);
-    const authMode = String(body.auth_mode || (body.api_key ? 'apikey' : 'password')).trim();
     const rawKey = String(body.api_key || req.query.api_key || '').trim();
-    const email = String(body.email || '').trim();
-    const password = String(body.password || '');
     const redirectUri = String(body.redirect_uri || params.redirect_uri || '').trim();
     const stateParam = String(body.state || params.state || '').trim();
     const codeChallenge = String(body.code_challenge || params.code_challenge || '').trim();
@@ -666,15 +624,11 @@ export default async function handler(req, res) {
     }
 
     let verified;
-    if (authMode === 'apikey' || rawKey) {
-      if (FSB_KEY_RE.test(rawKey)) verified = await verifyFlowStoryboardKey(rawKey);
-      else if (KEY_RE.test(rawKey)) verified = await verifyApiKey(rawKey, req);
-      else {
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.status(200).end(renderForm(params, 'Masukkan fsb_ API Key FlowStoryboard Pro yang valid dari Developer Tools Fixprom.'));
-      }
+    if (KEY_RE.test(rawKey)) {
+      verified = await verifyApiKey(rawKey);
     } else {
-      verified = await verifyEmailPasswordPro(email, password);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(200).end(renderForm(params, 'Masukkan API Key fxp_ yang aktif dari Developer Tools → API Key Fixprom.'));
     }
 
     if (!verified || verified.error) {
@@ -689,7 +643,7 @@ export default async function handler(req, res) {
       sub: verified.userId,
       kid: verified.keyId || null,
       auth_method: verified.authMethod || 'password',
-      key_type: verified.keyType || 'fixprom',
+      key_type: 'fixprom',
       ru: redirectUri,
       cc: codeChallenge || null,
       iat: now,
