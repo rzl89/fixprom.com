@@ -26,6 +26,7 @@ import {
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
 import { verifyDeveloperApiKey } from '../src/lib/flowstoryboard/developer-apikey.mjs';
+import { FLOWSTORYBOARD_WIDGET_URI, FLOWSTORYBOARD_WIDGET_MIME, getFlowStoryboardToolMeta, buildFlowStoryboardWidgetHtml } from '../src/lib/flowstoryboard/chatgpt-workflow-widget.mjs';
 import { buildPerClipVideoPrompts } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
   spec,
@@ -489,9 +490,16 @@ const TOOLS = [
   },
 ];
 
+// Attach the universal interactive UI to every user-facing choice/parameter tool.
+for (const tool of TOOLS) {
+  if (['start_flowstoryboard', 'list_categories', 'get_categories', 'list_content_categories', 'get_flowstoryboard_styles', 'list_visual_styles', 'get_visual_styles', 'generate_viral_ideas'].includes(tool.name)) {
+    tool._meta = getFlowStoryboardToolMeta();
+  }
+}
+
 // ─── Autentikasi Ketat MCP ───────────────────────────────────────────────────
 async function authenticateMcpRequest(authHeader, req) {
-  const token = (authHeader || '').replace(/^Bearer\\s+/i, '').trim();
+  const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) {
     return {
       ok: false,
@@ -694,18 +702,23 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 7: Start FlowStoryboard
   if (toolName === 'start_flowstoryboard') {
-    const menu = `Siap membantu membuat konsep video AI, storyboard sinematik 9 panel, iklan produk (dengan upload foto model + produk), hingga konten viral realistis untuk TikTok, Reels, dan YouTube Shorts.\n\n` +
-      `Pilih menu utama untuk memulai (klik salah satu):\n\n` +
-      `1. **Product Advertisement WITH Model** — Upload foto produk (IMAGE_B) + pilih/upload foto model (IMAGE_A atau AI Model Gallery) dengan aturan OUTFIT_3_QUARTER_VIEW.\n` +
-      `2. **Product Advertisement WITHOUT Model** — Storyboard iklan fokus pada produk saja (tanpa presenter manusia).\n` +
-      `3. **Cinematic Storyboard (31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis.\n\n` +
-      `💡 **Catatan Input Mandiri:** Anda bisa langsung mengunggah **foto produk / foto model / gaya visual** atau mengetik ide cerita Anda sendiri di kotak chat kapan saja.\n\n` +
-      `TAHAP 1:\\n` +
-      `- Jika user pilih Menu 1 (Product Advertisement): panggil \`start_product_ad\` untuk kategori, lalu setelah kategori terpilih WAJIB tampilkan satu form terpadu berisi Nama Brand, Nama Produk, deskripsi opsional, pilihan model A/B/C, pilihan satu model galeri bila B, dan satu bagian unggah IMAGE_B + IMAGE_A bila A. Jangan kumpulkan data secara terpisah.\\n` +
-      `- Jika user memilih jalur Product Ad WITHOUT Model, gunakan form terpadu yang sama tetapi tetapkan pilihan model C (Tanpa model), tetap wajib Nama Brand, Nama Produk, dan IMAGE_B.\\n` +
-      `- Jika user pilih Menu 3 (Cinematic Storyboard): panggil \`list_categories\` dan tampilkan 31 kategori dulu, lalu minta Topik/Ide (atau generate 1-5 ide viral).\\n` +
-      `TAHAP 2 (Semua Pengaturan dalam 1 Frame): Setelah Tahap 1 selesai, tampilkan (1) Gaya Visual 01-22, (2) Durasi 10s/15s/30s/60s, (3) Aspect Ratio 9:16/4:5/16:9/1:1, (4) Voiceover ID/EN/NONE dalam SATU pesan ringkas. Lalu panggil \`flowstoryboard_pro\`.)*`;
-    return { content: [{ type: 'text', text: menu }] };
+    let categories = [];
+    try {
+      const categoryResponse = await fetch(`${baseToolUrl}?action=list_categories`);
+      const categoryJson = await categoryResponse.json();
+      categories = Array.isArray(categoryJson.data) ? categoryJson.data : [];
+    } catch (error) {
+      console.error('[FlowStoryboard] category preload failed:', error?.message || error);
+    }
+    return {
+      content: [{ type: 'text', text: 'Pilih jenis proyek dan parameter produksi melalui widget FlowStoryboard Pro. Untuk iklan produk, widget akan membuka form upload khusus.' }],
+      structuredContent: {
+        view: 'main',
+        categories,
+        styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })),
+      },
+      _meta: getFlowStoryboardToolMeta('Membuka studio pilihan FlowStoryboard Pro...', 'Studio pilihan FlowStoryboard Pro siap'),
+    };
   }
 
   // Tool 8: Master Engine Generator
@@ -787,7 +800,7 @@ async function executeTool(toolName, args, auth) {
       .map((s, i) => `### ${i + 1}. ${s.name} (\`${s.id}\`)\n- **Deskripsi:** ${s.description}\n- **Negative Prompt:** \`${s.negative_prompt}\``)
       .join('\n\n');
     const customStyleNote = `\n\n---\n\n💡 **Gaya Visual Mandiri:** Selain memilih ${FLOWSTORYBOARD_STYLES.length} gaya resmi di atas, Anda bisa **mengetik deskripsi gaya visual Anda sendiri** di kotak chat atau **mengunggah gambar referensi gaya visual secara langsung** untuk dijadikan acuan storyboard.`;
-    return { content: [{ type: 'text', text: `# 🎨 ${FLOWSTORYBOARD_STYLES.length} Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}${customStyleNote}` }] };
+    return { content: [{ type: 'text', text: `# 🎨 ${FLOWSTORYBOARD_STYLES.length} Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}${customStyleNote}` }], structuredContent: { view: 'styles', styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })) }, _meta: getFlowStoryboardToolMeta() };
   }
 
   // Tool 10: Viral Ideas
@@ -818,7 +831,7 @@ async function executeTool(toolName, args, auth) {
       })
       .join('\n\n---\n\n');
     const customIdeaOption = `\n\n---\n\n## Opsi ${(json.ideas || []).length + 1}: ✍️ Tulis Ide Saya Sendiri Secara Mandiri\nIngin memakai ide Anda sendiri atau gaya visual khusus? Anda bisa **langsung mengetik ide cerita/topik pilihan Anda di kotak chat di bawah** *(contoh: "Driver ojol malam hari menemukan dompet penumpang berisi uang SPP...")*, dan/atau **mengunggah gambar referensi gaya visual/karakter** secara langsung di chat.\n\n*(Panduan untuk Asisten: Saat menyajikan daftar pilihan ide ke user, WAJIB sertakan juga opsi "Tulis ide saya sendiri secara mandiri" dan sampaikan secara jelas bahwa user bisa mengetik ide sendiri atau mengunggah gambar gaya visual langsung di kotak chat.)*`;
-    return { content: [{ type: 'text', text: `${formatted}${customIdeaOption}` }] };
+    return { content: [{ type: 'text', text: `${formatted}${customIdeaOption}` }], structuredContent: { view: 'ideas', ideas: json.ideas || [] }, _meta: getFlowStoryboardToolMeta() };
   }
 
   // Tool 11: Categories
@@ -826,7 +839,7 @@ async function executeTool(toolName, args, auth) {
     const r = await fetch(`${baseToolUrl}?action=list_categories`);
     const json = await r.json();
     const list = (json.data || []).map((c, i) => `${i + 1}. **${c.name}** (\`${c.id}\`) — *${c.desc || c.description || c.group}*`).join('\n');
-    return { content: [{ type: 'text', text: `# 📋 Daftar Kategori Konten Viral Fixprom:\n\n${list}` }] };
+    return { content: [{ type: 'text', text: `# 📋 Daftar Kategori Konten Viral Fixprom:\n\n${list}` }], structuredContent: { view: 'categories', categories: json.data || [], styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })) }, _meta: getFlowStoryboardToolMeta() };
   }
 
   return { isError: true, content: [{ type: 'text', text: `Tool "${toolName}" tidak ditemukan.` }] };
@@ -969,6 +982,13 @@ export default async function handler(req, res) {
             description: 'Widget dark-mode ChatGPT dengan dropzone upload gambar Produk/Model berlabel tag, pilihan AI Model Gallery, kartu rasio (9:16, 4:5, 16:9, 1:1), dan parameter storyboard.',
             mimeType: PRODUCT_AD_WIDGET_MIME,
           },
+          {
+            uri: FLOWSTORYBOARD_WIDGET_URI,
+            name: 'flowstoryboard-workflow',
+            title: 'Menu, Kategori & Semua Parameter FlowStoryboard Pro',
+            description: 'Widget pilihan klik untuk menu proyek, kategori konten, ide, gaya visual, durasi, rasio, voiceover, CTA, dan catatan produksi.',
+            mimeType: FLOWSTORYBOARD_WIDGET_MIME,
+          },
         ],
       },
     });
@@ -977,6 +997,13 @@ export default async function handler(req, res) {
   // 3c. resources/read (Serve HTML UI Widget)
   if (method === 'resources/read') {
     const uri = params?.uri;
+    if (uri === FLOWSTORYBOARD_WIDGET_URI) {
+      return res.status(200).json({
+        jsonrpc: '2.0',
+        id,
+        result: { contents: [{ uri: FLOWSTORYBOARD_WIDGET_URI, mimeType: FLOWSTORYBOARD_WIDGET_MIME, text: buildFlowStoryboardWidgetHtml(), _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } } }] },
+      });
+    }
     if (uri !== PRODUCT_AD_WIDGET_URI) {
       return res.status(404).json({
         jsonrpc: '2.0',
