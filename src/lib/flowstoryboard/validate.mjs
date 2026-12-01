@@ -87,7 +87,7 @@ function validateImage(img, { style_code }, add, pass) {
   const missing = required.filter(k => !(k in img));
   missing.length ? add('fail', 'image.structure', `Field wajib hilang: ${missing.join(', ')}.`) : pass('image.structure', 'Semua field tingkat atas ada.');
 
-  if (!spec.aspectRatios.includes(img.aspect_ratio)) add('fail', 'image.aspect_ratio', 'aspect_ratio harus tepat 16:9, 9:16, atau 1:1.', 'aspect_ratio');
+  if (!spec.aspectRatios.includes(img.aspect_ratio)) add('fail', 'image.aspect_ratio', 'aspect_ratio harus tepat 16:9, 9:16, 4:5, atau 1:1.', 'aspect_ratio');
   else pass('image.aspect_ratio', `aspect_ratio ${img.aspect_ratio}.`);
 
   if (!nonEmpty(img.style)) add('fail', 'image.style', 'style kosong.', 'style');
@@ -177,7 +177,7 @@ function validateVideo(vid, { style_code, voiceover_language, project_type, user
   vid.duration_seconds === T.total_seconds ? pass('video.duration', `duration_seconds = ${T.total_seconds}.`) : add('fail', 'video.duration', `duration_seconds harus tepat ${T.total_seconds} (jumlah durasi panel).`, 'duration_seconds');
   /image-to-video/i.test(str(vid.task)) ? pass('video.task', 'task berupa image-to-video.') : add('warn', 'video.task', 'task sebaiknya memuat "image-to-video ... 9-panel storyboard grid".', 'task');
   if (!T.is_standard && !new RegExp(`\\b${T.total_seconds}-second\\b`).test(str(vid.task))) add('warn', 'video.task_duration', `task sebaiknya menyebut "${T.total_seconds}-second" sesuai durasi total kustom.`, 'task');
-  if (!spec.aspectRatios.includes(vid.aspect_ratio)) add('fail', 'video.aspect_ratio', 'aspect_ratio harus tepat 16:9, 9:16, atau 1:1.', 'aspect_ratio');
+  if (!spec.aspectRatios.includes(vid.aspect_ratio)) add('fail', 'video.aspect_ratio', 'aspect_ratio harus tepat 16:9, 9:16, 4:5, atau 1:1.', 'aspect_ratio');
 
   // timeline
   const tl = vid.timeline;

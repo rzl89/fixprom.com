@@ -3,8 +3,9 @@
  * Resource URI: ui://widget/product-ad-form.html
  * MIME Type: text/html;profile=mcp-app
  *
- * Provides 2 in-chat image upload slots (IMAGE_B Product + IMAGE_A Model) with live thumbnail preview,
- * AI Model Gallery picker, full production settings, and window.openai.uploadFile + sendFollowUpMessage integration.
+ * ChatGPT Dark Mode UI (#171717 / #212121 / #10a37f) with inline CSS (CSP-safe, zero CDN),
+ * unified multi-file dropzone with clickable Produk/Model/Referensi tags, visual Ratio cards (incl. 4:5),
+ * AI Model Gallery picker, full Fixprom parameters, and window.openai.uploadFile + sendFollowUpMessage.
  */
 
 import { AI_MODEL_GALLERY } from './product-ad-models.mjs';
@@ -17,8 +18,8 @@ export function getProductAdToolMeta() {
     ui: { resourceUri: PRODUCT_AD_WIDGET_URI },
     'openai/outputTemplate': PRODUCT_AD_WIDGET_URI,
     'openai/widgetAccessible': true,
-    'openai/toolInvocation/invoking': 'Menyiapkan formulir Iklan Produk & kolom upload foto...',
-    'openai/toolInvocation/invoked': 'Formulir Iklan Produk & kolom upload foto siap',
+    'openai/toolInvocation/invoking': 'Menyiapkan widget upload aset & parameter Iklan Produk...',
+    'openai/toolInvocation/invoked': 'Widget upload & parameter Iklan Produk siap',
   };
 }
 
@@ -40,521 +41,898 @@ export function buildProductAdWidgetHtml(styles = []) {
     })),
   ).replace(/<\//g, '<\\/');
 
-  return `<!doctype html>
-<html lang="id">
+  return `<!DOCTYPE html>
+<html lang="id" class="dark">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>FlowStoryboard Pro — Form Iklan Produk</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FlowStoryboard Pro — Media &amp; Parameter Iklan Produk</title>
 <style>
   :root {
-    --bg: #ffffff;
-    --surface: #f8f9fb;
-    --border: #e5e7eb;
-    --text: #111827;
-    --muted: #6b7280;
-    --accent: #111827;
-    --accent-text: #ffffff;
-    --badge-bg: #fee2e2;
-    --badge-text: #b91c1c;
-    --ok-bg: #dcfce7;
-    --ok-text: #15803d;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #18181b;
-      --surface: #27272a;
-      --border: #3f3f46;
-      --text: #f4f4f5;
-      --muted: #a1a1aa;
-      --accent: #f59e0b;
-      --accent-text: #111827;
-      --badge-bg: #451a1a;
-      --badge-text: #fca5a5;
-      --ok-bg: #14532d;
-      --ok-text: #86efac;
-    }
+    --bg: #171717;
+    --surface: #212121;
+    --elevated: #2b2b2b;
+    --hover: #343434;
+    --border: #383838;
+    --accent: #10a37f;
+    --accent-hover: #0e8f6f;
+    --text: #f4f4f5;
+    --text-soft: #e4e4e7;
+    --muted: #a1a1aa;
+    --subtle: #71717a;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     padding: 16px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: var(--bg);
     color: var(--text);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 13px;
     line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
   }
-  .card {
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 16px;
-    background: var(--bg);
-    max-width: 680px;
+  .hidden { display: none !important; }
+  .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .widget-main {
+    width: 100%;
+    max-width: 600px;
     margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
   }
-  .sec { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-  .sec:last-of-type { border-bottom: none; padding-bottom: 0; }
-  .sec-title { font-size: 14px; font-weight: 700; margin: 0 0 10px; }
-  label.field-label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+  .widget-header {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .header-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: rgba(16, 163, 127, 0.15);
+    border: 1px solid rgba(16, 163, 127, 0.3);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .header-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+  .header-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .btn-reset {
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    background: var(--elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn-reset:hover { background: var(--hover); color: var(--text); }
+  .widget-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 22px; }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+  .sec-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #d4d4d8;
+    margin: 0;
+  }
+  .badge-count {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--elevated);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .badge-accent { font-size: 12px; font-weight: 500; color: var(--accent); }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 520px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  .field-label { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-bottom: 5px; }
+  .req-dot { color: #34d399; font-weight: 700; }
   input[type="text"], select {
     width: 100%;
-    padding: 8px 10px;
+    padding: 9px 11px;
+    background: var(--elevated);
     border: 1px solid var(--border);
-    border-radius: 9px;
-    background: var(--surface);
+    border-radius: 12px;
     color: var(--text);
-    font-size: 13px;
+    font-size: 12.5px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--accent); }
+  /* Dropzone */
+  .dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 22px 16px;
+    border-radius: 16px;
+    border: 2px dashed rgba(82, 82, 91, 0.85);
+    background: rgba(43, 43, 43, 0.6);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
     outline: none;
   }
-  input[type="text"]:focus, select:focus { border-color: #f59e0b; }
-  .radio-group { display: flex; flex-direction: column; gap: 8px; }
-  .radio-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 8px 10px;
+  .dropzone:hover, .dropzone.drag-active {
+    border-color: rgba(16, 163, 127, 0.85);
+    background: rgba(16, 163, 127, 0.08);
+  }
+  .dropzone:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .dz-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    cursor: pointer;
-    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+    color: #d4d4d8;
   }
-  .radio-item input { margin-top: 2px; }
-  .radio-desc { font-size: 11px; color: var(--muted); display: block; }
-  .badge {
-    display: inline-block;
-    font-size: 10px;
-    font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 6px;
-    background: var(--badge-bg);
-    color: var(--badge-text);
-    margin-left: 6px;
-    vertical-align: middle;
+  .dropzone:hover .dz-icon { color: var(--accent); }
+  .dz-title { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--text-soft); }
+  .dz-sub { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
+  .preview-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 12px;
   }
-  .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
-  .dropzone {
-    border: 1.5px dashed var(--border);
-    border-radius: 12px;
-    padding: 12px;
-    background: var(--surface);
-    text-align: center;
-    cursor: pointer;
-    transition: border-color 0.15s ease;
+  @media (max-width: 480px) { .preview-grid { grid-template-columns: repeat(2, 1fr); } }
+  .prev-card {
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--elevated);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+  .prev-img-wrap {
     position: relative;
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    background: #18181b;
+    overflow: hidden;
   }
-  .dropzone:hover, .dropzone.drag { border-color: #f59e0b; }
-  .dropzone input[type="file"] { display: none; }
-  .preview-wrap {
+  .prev-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .btn-remove {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.72);
+    border: none;
+    color: #e4e4e7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .btn-remove:hover { background: #ef4444; color: #ffffff; }
+  .btn-tag {
+    position: absolute;
+    bottom: 6px;
+    left: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+  .tag-produk { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+  .tag-model { background: rgba(14, 165, 233, 0.25); color: #7dd3fc; border-color: rgba(14, 165, 233, 0.4); }
+  .tag-referensi { background: rgba(245, 158, 11, 0.25); color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); }
+  .prev-meta { padding: 7px 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .prev-name { font-size: 11px; color: var(--text-soft); margin: 0; }
+  .prev-size { font-size: 10px; color: var(--subtle); flex-shrink: 0; }
+  .prev-host { padding: 0 9px 7px; font-size: 10px; color: var(--muted); }
+  /* Model mode selector */
+  .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 500px) { .mode-grid { grid-template-columns: 1fr; } }
+  .mode-btn {
+    padding: 9px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(43, 43, 43, 0.7);
+    color: #d4d4d8;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-btn:hover { background: var(--hover); }
+  .mode-btn.active {
+    background: rgba(16, 163, 127, 0.15);
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .mode-title { display: block; font-size: 12px; font-weight: 600; }
+  .mode-desc { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  /* Ratio Cards */
+  .ratio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  @media (max-width: 500px) { .ratio-grid { grid-template-columns: repeat(2, 1fr); } }
+  .ratio-btn {
     display: flex;
     align-items: center;
     gap: 10px;
-    text-align: left;
-  }
-  .preview-img {
-    width: 64px;
-    height: 64px;
-    object-fit: cover;
-    border-radius: 8px;
+    padding: 10px 11px;
+    border-radius: 14px;
     border: 1px solid var(--border);
+    background: rgba(43, 43, 43, 0.7);
+    color: #d4d4d8;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .ratio-btn:hover { background: var(--hover); border-color: #71717a; }
+  .ratio-btn.active { background: rgba(16, 163, 127, 0.15); border-color: var(--accent); color: var(--text); }
+  .ratio-icon-box {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
   }
-  .preview-meta { flex: 1; min-width: 0; }
-  .preview-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .preview-status { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .btn-clear {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    border-radius: 7px;
-    padding: 4px 8px;
-    font-size: 11px;
-    cursor: pointer;
+  .ratio-shape { display: block; border-radius: 3px; border: 2px solid #a1a1aa; }
+  .ratio-btn.active .ratio-shape { border-color: var(--accent); background: rgba(16, 163, 127, 0.2); }
+  .ratio-platform { display: block; font-size: 12.5px; font-weight: 600; }
+  .ratio-sub { display: block; font-size: 11px; color: var(--muted); }
+  .ratio-btn.active .ratio-sub { color: var(--accent); font-weight: 500; }
+  /* Footer */
+  .widget-footer {
+    padding: 14px 22px;
+    background: rgba(43, 43, 43, 0.5);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
   }
-  .btn-submit {
-    width: 100%;
-    padding: 11px 16px;
+  .summary-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; flex: 1; }
+  .dot-accent { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
+  .btn-apply {
+    padding: 10px 20px;
     border: none;
-    border-radius: 999px;
+    border-radius: 12px;
     background: var(--accent);
-    color: var(--accent-text);
+    color: #ffffff;
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
-    margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.15s;
   }
-  .btn-submit:disabled { opacity: 0.55; cursor: not-allowed; }
-  .msg { font-size: 12px; margin-top: 8px; padding: 8px 10px; border-radius: 8px; display: none; }
-  .msg.err { display: block; background: var(--badge-bg); color: var(--badge-text); }
-  .msg.ok { display: block; background: var(--ok-bg); color: var(--ok-text); }
-  .hidden { display: none !important; }
+  .btn-apply:hover { background: var(--accent-hover); }
+  .btn-apply:disabled { opacity: 0.55; cursor: not-allowed; }
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translate(-50%, 8px);
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast-inner {
+    padding: 9px 15px;
+    border-radius: 12px;
+    background: #18181b;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  }
 </style>
 </head>
 <body>
-<div class="card">
-  <!-- 1. Produk -->
-  <div class="sec">
-    <p class="sec-title">1. Kategori &amp; Info Produk</p>
-    <div class="grid-2" style="margin-bottom:8px;">
-      <div>
-        <label class="field-label" for="prod-cat">Kategori Produk</label>
-        <select id="prod-cat">
-          <option value="1">1. Skincare &amp; Beauty</option>
-          <option value="2">2. Makanan &amp; Minuman / F&amp;B</option>
-          <option value="3">3. Gadget &amp; Teknologi</option>
-          <option value="4" selected>4. Fashion &amp; Apparel</option>
-          <option value="5">5. Parfum &amp; Luxury</option>
-          <option value="6">6. Software / SaaS</option>
-        </select>
-      </div>
-      <div>
-        <label class="field-label" for="prod-name">Nama Produk / Brand <span class="badge">Wajib</span></label>
-        <input id="prod-name" type="text" placeholder="Contoh: Yumna Hijab &amp; Gamis" />
-      </div>
-    </div>
-    <div>
-      <label class="field-label" for="prod-features">Fitur Utama Produk (opsional, pisah koma)</label>
-      <input id="prod-features" type="text" placeholder="Contoh: Bahan ceruty adem, cutting flowy elegan, anti kusut" />
-    </div>
-  </div>
 
-  <!-- 2. Pilihan Model -->
-  <div class="sec">
-    <p class="sec-title">2. Pilihan Model</p>
-    <div class="radio-group">
-      <label class="radio-item">
-        <input type="radio" name="modelMode" value="custom" checked />
+<main id="chatgpt-video-widget" class="widget-main">
+  <!-- Header -->
+  <header class="widget-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+        </svg>
+      </div>
+      <div style="min-width:0;">
+        <h1 class="header-title truncate">Media, Model &amp; Rasio Video</h1>
+        <p class="header-sub truncate">Upload aset produk &amp; model lalu pilih parameter storyboard</p>
+      </div>
+    </div>
+    <button type="button" id="reset-widget-btn" class="btn-reset" title="Reset semua pilihan">Reset</button>
+  </header>
+
+  <div class="widget-body">
+    <!-- 1. UPLOAD GAMBAR PRODUK & MODEL JADI SATU -->
+    <section aria-labelledby="upload-section-title">
+      <div class="sec-head">
+        <label id="upload-section-title" for="media-file-input" class="sec-label">1. Upload Gambar (Produk &amp; Model)</label>
+        <span id="file-count-badge" class="badge-count">0 file</span>
+      </div>
+
+      <div id="dropzone" role="button" tabindex="0" aria-label="Klik atau seret gambar produk dan model ke sini" class="dropzone">
+        <input type="file" id="media-file-input" accept="image/*" multiple class="hidden" />
+        <div class="dz-icon">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+        </div>
+        <p class="dz-title">Klik untuk pilih atau seret gambar ke sini</p>
+        <p class="dz-sub">Upload gambar Produk &amp; Model sekaligus • Klik label badge di kartu untuk ubah Produk / Model</p>
+      </div>
+
+      <div id="preview-grid" class="preview-grid hidden"></div>
+    </section>
+
+    <!-- 2. INFO PRODUK & PILIHAN MODEL -->
+    <section>
+      <div class="sec-head">
+        <h2 class="sec-label">2. Info Produk &amp; Pilihan Model</h2>
+        <span class="badge-accent" id="model-mode-label">Upload Foto Sendiri</span>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
         <div>
-          <strong>A. Upload foto model sendiri</strong>
-          <span class="radio-desc">Unggah foto wajah/penampilan model pilihan Anda di kotak IMAGE_A di bawah.</span>
+          <label class="field-label" for="prod-cat">Kategori Produk</label>
+          <select id="prod-cat">
+            <option value="1">1. Skincare &amp; Beauty</option>
+            <option value="2">2. Makanan &amp; Minuman / F&amp;B</option>
+            <option value="3">3. Gadget &amp; Teknologi</option>
+            <option value="4" selected>4. Fashion &amp; Apparel</option>
+            <option value="5">5. Parfum &amp; Luxury</option>
+            <option value="6">6. Software / SaaS</option>
+          </select>
         </div>
-      </label>
-      <label class="radio-item">
-        <input type="radio" name="modelMode" value="gallery" />
         <div>
-          <strong>B. AI Model Gallery (8 Model Resmi)</strong>
-          <span class="radio-desc">Pilih persona model AI yang tersedia tanpa perlu upload foto model.</span>
+          <label class="field-label" for="prod-name">Nama Produk / Brand <span class="req-dot">*</span></label>
+          <input id="prod-name" type="text" placeholder="Contoh: Yumna Hijab &amp; Gamis" />
         </div>
-      </label>
-      <label class="radio-item">
-        <input type="radio" name="modelMode" value="none" />
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <label class="field-label" for="prod-features">Fitur Utama Produk (opsional)</label>
+        <input id="prod-features" type="text" placeholder="Contoh: Bahan ceruty adem, cutting flowy elegan" />
+      </div>
+
+      <div class="mode-grid" role="radiogroup" aria-label="Pilihan model">
+        <button type="button" class="mode-btn active" data-mode="custom">
+          <span class="mode-title">A. Foto Model Sendiri</span>
+          <span class="mode-desc">Pakai foto berlabel Model di atas</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="gallery">
+          <span class="mode-title">B. AI Model Gallery</span>
+          <span class="mode-desc">Pilih dari 8 model resmi</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="none">
+          <span class="mode-title">C. Tanpa Model</span>
+          <span class="mode-desc">Fokus ke produk saja</span>
+        </button>
+      </div>
+
+      <div id="gallery-wrap" class="hidden" style="margin-top:10px;">
+        <label class="field-label" for="gallery-select">Pilih Model dari AI Model Gallery</label>
+        <select id="gallery-select"></select>
+      </div>
+    </section>
+
+    <!-- 3. PILIHAN RASIO VIDEO -->
+    <section aria-labelledby="ratio-section-title">
+      <div class="sec-head">
+        <h2 id="ratio-section-title" class="sec-label">3. Pilihan Rasio Video</h2>
+        <span id="selected-ratio-label" class="badge-accent">TikTok (9:16)</span>
+      </div>
+      <div id="ratio-grid" role="radiogroup" aria-label="Pilih rasio video" class="ratio-grid"></div>
+    </section>
+
+    <!-- 4. PENGATURAN PRODUKSI -->
+    <section>
+      <div class="sec-head">
+        <h2 class="sec-label">4. Gaya Visual, Durasi, Voiceover &amp; CTA</h2>
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
         <div>
-          <strong>C. Tanpa model</strong>
-          <span class="radio-desc">Iklan fokus pada produk saja tanpa presenter manusia.</span>
+          <label class="field-label" for="style-select">Gaya Visual (01–22)</label>
+          <select id="style-select"></select>
         </div>
-      </label>
-    </div>
-
-    <div id="gallery-wrap" class="hidden" style="margin-top:10px;">
-      <label class="field-label" for="gallery-select">Pilih Model dari AI Model Gallery</label>
-      <select id="gallery-select"></select>
-    </div>
+        <div>
+          <label class="field-label" for="cta-input">Teks CTA Panel 9</label>
+          <input id="cta-input" type="text" value="Pesan Sekarang" placeholder="Contoh: Beli Sekarang" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="field-label" for="dur-select">Durasi Video</label>
+          <select id="dur-select">
+            <option value="10s">10 detik</option>
+            <option value="15s" selected>15 detik</option>
+            <option value="30s">30 detik</option>
+            <option value="60s">60 detik</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="vo-select">Voiceover</label>
+          <select id="vo-select">
+            <option value="ID" selected>ID (Disarankan untuk iklan)</option>
+            <option value="EN">EN (English)</option>
+            <option value="NONE">NONE (Tanpa Voiceover)</option>
+          </select>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <!-- 3. 2 Kotak Upload Foto -->
-  <div class="sec">
-    <p class="sec-title">3. Upload Foto Referensi</p>
-
-    <div style="margin-bottom:12px;">
-      <label class="field-label">IMAGE_B — Foto Produk <span class="badge">Wajib</span></label>
-      <div id="dz-b" class="dropzone" tabindex="0">
-        <input id="file-b" type="file" accept="image/*" />
-        <div id="empty-b">
-          <strong>Klik atau tarik foto produk ke sini</strong>
-          <div class="radio-desc">JPG / PNG / WebP — foto asli produk (misal: gamis, botol serum, kemasan)</div>
-        </div>
-        <div id="prev-b" class="preview-wrap hidden">
-          <img id="img-b" class="preview-img" alt="Preview Foto Produk" />
-          <div class="preview-meta">
-            <div id="name-b" class="preview-name"></div>
-            <div id="stat-b" class="preview-status">Menyiapkan preview...</div>
-          </div>
-          <button type="button" id="clear-b" class="btn-clear">Hapus</button>
-        </div>
-      </div>
+  <!-- Footer -->
+  <footer class="widget-footer">
+    <div class="summary-wrap">
+      <span class="dot-accent"></span>
+      <span id="widget-summary" class="truncate">Siap digunakan • 0 gambar, TikTok (9:16), 15s</span>
     </div>
+    <button type="button" id="apply-widget-btn" class="btn-apply">
+      <span>Terapkan</span>
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+      </svg>
+    </button>
+  </footer>
+</main>
 
-    <div id="slot-a-wrap">
-      <label class="field-label">IMAGE_A — Foto Model <span class="badge">Wajib (Mode A)</span></label>
-      <div id="dz-a" class="dropzone" tabindex="0">
-        <input id="file-a" type="file" accept="image/*" />
-        <div id="empty-a">
-          <strong>Klik atau tarik foto model ke sini</strong>
-          <div class="radio-desc">Foto wajah/penampilan model manusia untuk dikunci konsistensinya</div>
-        </div>
-        <div id="prev-a" class="preview-wrap hidden">
-          <img id="img-a" class="preview-img" alt="Preview Foto Model" />
-          <div class="preview-meta">
-            <div id="name-a" class="preview-name"></div>
-            <div id="stat-a" class="preview-status">Menyiapkan preview...</div>
-          </div>
-          <button type="button" id="clear-a" class="btn-clear">Hapus</button>
-        </div>
-      </div>
-    </div>
+<!-- Toast -->
+<div id="toast-container" aria-live="polite" class="toast">
+  <div class="toast-inner">
+    <span class="dot-accent"></span>
+    <span id="toast-text">Pengaturan diterapkan</span>
   </div>
-
-  <!-- 4. Pengaturan Produksi Lengkap -->
-  <div class="sec">
-    <p class="sec-title">4. Pengaturan Storyboard</p>
-    <div class="grid-2" style="margin-bottom:8px;">
-      <div>
-        <label class="field-label" for="style-select">Gaya Visual (01–22)</label>
-        <select id="style-select"></select>
-      </div>
-      <div>
-        <label class="field-label" for="cta-input">Teks CTA Panel 9</label>
-        <input id="cta-input" type="text" value="Pesan Sekarang" placeholder="Contoh: Beli Sekarang" />
-      </div>
-    </div>
-    <div class="grid-2" style="grid-template-columns: repeat(3, 1fr);">
-      <div>
-        <label class="field-label" for="dur-select">Durasi</label>
-        <select id="dur-select">
-          <option value="10s">10 detik</option>
-          <option value="15s" selected>15 detik</option>
-          <option value="30s">30 detik</option>
-          <option value="60s">60 detik</option>
-        </select>
-      </div>
-      <div>
-        <label class="field-label" for="ratio-select">Rasio</label>
-        <select id="ratio-select">
-          <option value="9:16" selected>9:16 (Reels/TikTok)</option>
-          <option value="16:9">16:9 (YouTube)</option>
-          <option value="1:1">1:1 (Feed)</option>
-        </select>
-      </div>
-      <div>
-        <label class="field-label" for="vo-select">Voiceover</label>
-        <select id="vo-select">
-          <option value="ID" selected>ID (Disarankan)</option>
-          <option value="EN">EN (English)</option>
-          <option value="NONE">NONE (Tanpa VO)</option>
-        </select>
-      </div>
-    </div>
-  </div>
-
-  <button id="submit-btn" type="button" class="btn-submit">Kirim Data Produk &amp; Buat Storyboard</button>
-  <div id="status-msg" class="msg"></div>
 </div>
 
 <script>
-(function() {
+(function () {
   var MODELS = ${modelsJson};
   var STYLES = ${stylesJson};
 
+  var RATIO_OPTIONS = [
+    { id: 'tiktok', platform: 'TikTok', ratio: '9:16', desc: 'Vertikal Full', w: 14, h: 24 },
+    { id: 'reels', platform: 'IG Reels', ratio: '9:16', desc: 'Vertikal Full', w: 14, h: 24 },
+    { id: 'youtube', platform: 'YouTube', ratio: '16:9', desc: 'Lanskap HD', w: 24, h: 14 },
+    { id: 'shorts', platform: 'YT Shorts', ratio: '9:16', desc: 'Vertikal Pendek', w: 14, h: 24 },
+    { id: 'feed', platform: 'IG Feed', ratio: '4:5', desc: 'Potret', w: 16, h: 20 },
+    { id: 'square', platform: 'Square', ratio: '1:1', desc: 'Persegi', w: 18, h: 18 }
+  ];
+
+  var IMAGE_TAGS = ['Produk', 'Model', 'Referensi'];
+
+  var state = {
+    files: [],
+    selectedRatioId: 'tiktok',
+    modelMode: 'custom'
+  };
+
+  var dropzone = document.getElementById('dropzone');
+  var fileInput = document.getElementById('media-file-input');
+  var previewGrid = document.getElementById('preview-grid');
+  var fileCountBadge = document.getElementById('file-count-badge');
+  var ratioGrid = document.getElementById('ratio-grid');
+  var selectedRatioLabel = document.getElementById('selected-ratio-label');
+  var widgetSummary = document.getElementById('widget-summary');
+  var resetBtn = document.getElementById('reset-widget-btn');
+  var applyBtn = document.getElementById('apply-widget-btn');
+  var toastContainer = document.getElementById('toast-container');
+  var toastText = document.getElementById('toast-text');
   var gallerySelect = document.getElementById('gallery-select');
-  MODELS.forEach(function(m) {
+  var styleSelect = document.getElementById('style-select');
+  var durSelect = document.getElementById('dur-select');
+  var voSelect = document.getElementById('vo-select');
+  var prodCatEl = document.getElementById('prod-cat');
+  var prodNameEl = document.getElementById('prod-name');
+  var prodFeaturesEl = document.getElementById('prod-features');
+  var ctaInputEl = document.getElementById('cta-input');
+  var galleryWrap = document.getElementById('gallery-wrap');
+  var modelModeLabel = document.getElementById('model-mode-label');
+
+  MODELS.forEach(function (m) {
     var opt = document.createElement('option');
     opt.value = m.id;
     opt.textContent = m.label + ' (' + m.gender + ' — ' + m.bestFor + ')';
     gallerySelect.appendChild(opt);
   });
 
-  var styleSelect = document.getElementById('style-select');
-  STYLES.forEach(function(s) {
+  STYLES.forEach(function (s) {
     var opt = document.createElement('option');
     opt.value = s.id;
     opt.textContent = s.name;
     styleSelect.appendChild(opt);
   });
 
-  // Hydrate initial values from window.openai.toolOutput / toolInput if provided
   function hydrateFromHost() {
     var oa = window.openai || {};
     var out = oa.toolOutput || oa.structuredContent || {};
     var inp = oa.toolInput || {};
-    var brand = out.defaultProductName || inp.ideaTitle || inp.productOrTitle || '';
-    if (brand && !document.getElementById('prod-name').value) {
-      document.getElementById('prod-name').value = brand;
-    }
+    var brand = out.defaultProductName || inp.productName || inp.ideaTitle || inp.productOrTitle || '';
+    if (brand && !prodNameEl.value) prodNameEl.value = brand;
     var cat = out.defaultProductCategory || inp.productCategory || '';
-    if (cat && document.getElementById('prod-cat').querySelector('option[value="' + cat + '"]')) {
-      document.getElementById('prod-cat').value = cat;
-    }
+    if (cat && prodCatEl.querySelector('option[value="' + cat + '"]')) prodCatEl.value = cat;
   }
   hydrateFromHost();
   window.addEventListener('openai:set_globals', hydrateFromHost);
 
-  var uploads = {
-    B: { file: null, fileId: null, downloadUrl: null },
-    A: { file: null, fileId: null, downloadUrl: null }
-  };
-
-  function getModelMode() {
-    var checked = document.querySelector('input[name="modelMode"]:checked');
-    return checked ? checked.value : 'custom';
+  var toastTimer = null;
+  function showToast(message) {
+    toastText.textContent = message;
+    toastContainer.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastContainer.classList.remove('show');
+    }, 2600);
   }
 
-  function syncModelModeUI() {
-    var mode = getModelMode();
-    document.getElementById('gallery-wrap').classList.toggle('hidden', mode !== 'gallery');
-    document.getElementById('slot-a-wrap').classList.toggle('hidden', mode !== 'custom');
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   }
-  document.querySelectorAll('input[name="modelMode"]').forEach(function(r) {
-    r.addEventListener('change', syncModelModeUI);
-  });
-  syncModelModeUI();
 
-  async function uploadToChatGptHost(slot, file) {
-    var statEl = document.getElementById('stat-' + slot.toLowerCase());
+  async function uploadItemToHost(item) {
     if (window.openai && typeof window.openai.uploadFile === 'function') {
       try {
-        statEl.textContent = 'Mengunggah ke ChatGPT...';
-        var res = await window.openai.uploadFile(file, { library: true });
+        item.hostStatus = 'Mengunggah...';
+        renderPreviews();
+        var res = await window.openai.uploadFile(item.file, { library: true });
         if (res && res.fileId) {
-          uploads[slot].fileId = res.fileId;
+          item.fileId = res.fileId;
           if (typeof window.openai.getFileDownloadUrl === 'function') {
             try {
               var dl = await window.openai.getFileDownloadUrl({ fileId: res.fileId });
-              if (dl && dl.downloadUrl) uploads[slot].downloadUrl = dl.downloadUrl;
+              if (dl && dl.downloadUrl) item.downloadUrl = dl.downloadUrl;
             } catch (_) {}
           }
-          statEl.innerHTML = 'Siap dikirim <span class="badge ok">fileId: ' + res.fileId + '</span>';
+          item.hostStatus = 'fileId: ' + res.fileId;
+          renderPreviews();
           return;
         }
       } catch (err) {
-        statEl.textContent = 'Preview siap (upload host gagal: ' + (err && err.message ? err.message : 'error') + ')';
+        item.hostStatus = 'Preview siap (gagal unggah host)';
+        renderPreviews();
         return;
       }
     }
-    statEl.textContent = 'Preview lokal siap (window.openai.uploadFile tidak tersedia di preview ini)';
+    item.hostStatus = 'Preview siap';
+    renderPreviews();
   }
 
-  function bindDropzone(slot) {
-    var low = slot.toLowerCase();
-    var dz = document.getElementById('dz-' + low);
-    var input = document.getElementById('file-' + low);
-    var emptyEl = document.getElementById('empty-' + low);
-    var prevEl = document.getElementById('prev-' + low);
-    var imgEl = document.getElementById('img-' + low);
-    var nameEl = document.getElementById('name-' + low);
-    var clearBtn = document.getElementById('clear-' + low);
-
-    function handleFile(file) {
-      if (!file || !file.type.startsWith('image/')) return;
-      uploads[slot] = { file: file, fileId: null, downloadUrl: null };
-      nameEl.textContent = file.name + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)';
-      var reader = new FileReader();
-      reader.onload = function(ev) {
-        imgEl.src = ev.target.result;
-        emptyEl.classList.add('hidden');
-        prevEl.classList.remove('hidden');
-      };
-      reader.readAsDataURL(file);
-      void uploadToChatGptHost(slot, file);
-    }
-
-    dz.addEventListener('click', function(e) {
-      if (e.target === clearBtn) return;
-      input.click();
-    });
-    input.addEventListener('change', function() {
-      if (input.files && input.files[0]) handleFile(input.files[0]);
-    });
-    dz.addEventListener('dragover', function(e) { e.preventDefault(); dz.classList.add('drag'); });
-    dz.addEventListener('dragleave', function() { dz.classList.remove('drag'); });
-    dz.addEventListener('drop', function(e) {
-      e.preventDefault();
-      dz.classList.remove('drag');
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-        handleFile(e.dataTransfer.files[0]);
+  function handleFiles(fileList) {
+    try {
+      var validImages = Array.prototype.filter.call(fileList, function (f) {
+        return f.type && f.type.indexOf('image/') === 0;
+      });
+      if (validImages.length === 0) {
+        showToast('Hanya file gambar (PNG, JPG, WEBP) yang didukung.');
+        return;
       }
-    });
-    clearBtn.addEventListener('click', function(e) {
-      e.stopPropagation();
-      input.value = '';
-      uploads[slot] = { file: null, fileId: null, downloadUrl: null };
-      imgEl.src = '';
-      prevEl.classList.add('hidden');
-      emptyEl.classList.remove('hidden');
+      validImages.forEach(function (file) {
+        var url = URL.createObjectURL(file);
+        var defaultTagIndex = state.files.length % 2 === 0 ? 0 : 1;
+        var item = {
+          id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now() + Math.random()),
+          file: file,
+          url: url,
+          tagIndex: defaultTagIndex,
+          fileId: null,
+          downloadUrl: null,
+          hostStatus: 'Menyiapkan...'
+        };
+        state.files.push(item);
+        void uploadItemToHost(item);
+      });
+      renderPreviews();
+      updateSummary();
+      showToast(validImages.length + ' gambar ditambahkan.');
+    } catch (err) {
+      showToast('Terjadi kesalahan saat membaca file.');
+    }
+  }
+
+  function renderPreviews() {
+    previewGrid.innerHTML = '';
+    if (state.files.length === 0) {
+      previewGrid.classList.add('hidden');
+      fileCountBadge.textContent = '0 file';
+      return;
+    }
+    previewGrid.classList.remove('hidden');
+    fileCountBadge.textContent = state.files.length + ' file';
+
+    state.files.forEach(function (item) {
+      var card = document.createElement('div');
+      card.className = 'prev-card';
+      var currentTag = IMAGE_TAGS[item.tagIndex];
+      var tagClass = currentTag === 'Produk' ? 'tag-produk' : currentTag === 'Model' ? 'tag-model' : 'tag-referensi';
+
+      card.innerHTML =
+        '<div class="prev-img-wrap">' +
+          '<img src="' + item.url + '" alt="' + item.file.name.replace(/"/g, '&quot;') + '" />' +
+          '<button type="button" data-remove-id="' + item.id + '" aria-label="Hapus gambar" class="btn-remove">' +
+            '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>' +
+          '</button>' +
+          '<button type="button" data-tag-id="' + item.id + '" title="Klik untuk ganti label" class="btn-tag ' + tagClass + '">' + currentTag + '</button>' +
+        '</div>' +
+        '<div class="prev-meta">' +
+          '<p class="prev-name truncate"></p>' +
+          '<span class="prev-size">' + formatFileSize(item.file.size) + '</span>' +
+        '</div>' +
+        '<div class="prev-host truncate">' + (item.hostStatus || '') + '</div>';
+
+      card.querySelector('.prev-name').textContent = item.file.name;
+      previewGrid.appendChild(card);
     });
   }
 
-  bindDropzone('B');
-  bindDropzone('A');
+  function renderRatioOptions() {
+    ratioGrid.innerHTML = '';
+    RATIO_OPTIONS.forEach(function (opt) {
+      var isSelected = opt.id === state.selectedRatioId;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(isSelected));
+      btn.className = 'ratio-btn' + (isSelected ? ' active' : '');
 
-  function showMsg(text, isErr) {
-    var box = document.getElementById('status-msg');
-    box.textContent = text;
-    box.className = 'msg ' + (isErr ? 'err' : 'ok');
+      btn.innerHTML =
+        '<div class="ratio-icon-box">' +
+          '<span class="ratio-shape" style="width:' + opt.w + 'px;height:' + opt.h + 'px;"></span>' +
+        '</div>' +
+        '<div style="min-width:0;flex:1;">' +
+          '<span class="ratio-platform truncate">' + opt.platform + '</span>' +
+          '<span class="ratio-sub">' + opt.ratio + ' • ' + opt.desc + '</span>' +
+        '</div>';
+
+      btn.addEventListener('click', function () {
+        state.selectedRatioId = opt.id;
+        renderRatioOptions();
+        updateSummary();
+      });
+      ratioGrid.appendChild(btn);
+    });
   }
 
-  document.getElementById('submit-btn').addEventListener('click', async function() {
-    var btn = this;
-    var prodName = document.getElementById('prod-name').value.trim();
-    var prodCat = document.getElementById('prod-cat').value;
-    var prodFeatures = document.getElementById('prod-features').value.trim();
-    var mode = getModelMode();
-    var galleryId = gallerySelect.value;
-    var styleId = styleSelect.value;
-    var cta = document.getElementById('cta-input').value.trim() || 'Pesan Sekarang';
-    var dur = document.getElementById('dur-select').value;
-    var ratio = document.getElementById('ratio-select').value;
-    var vo = document.getElementById('vo-select').value;
+  function syncModelModeUI() {
+    document.querySelectorAll('.mode-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.mode === state.modelMode);
+    });
+    galleryWrap.classList.toggle('hidden', state.modelMode !== 'gallery');
+    modelModeLabel.textContent =
+      state.modelMode === 'custom'
+        ? 'Upload Foto Sendiri'
+        : state.modelMode === 'gallery'
+        ? 'AI Model Gallery'
+        : 'Tanpa Model';
+  }
 
+  document.querySelectorAll('.mode-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      state.modelMode = btn.dataset.mode;
+      syncModelModeUI();
+      updateSummary();
+    });
+  });
+
+  function updateSummary() {
+    var activeRatio = RATIO_OPTIONS.find(function (r) { return r.id === state.selectedRatioId; });
+    var ratioText = activeRatio ? activeRatio.platform + ' (' + activeRatio.ratio + ')' : '-';
+    selectedRatioLabel.textContent = ratioText;
+    widgetSummary.textContent = 'Siap digunakan • ' + state.files.length + ' gambar, ' + ratioText + ', ' + durSelect.value;
+  }
+
+  durSelect.addEventListener('change', updateSummary);
+
+  previewGrid.addEventListener('click', function (e) {
+    var removeBtn = e.target.closest('[data-remove-id]');
+    if (removeBtn) {
+      var idToRemove = removeBtn.dataset.removeId;
+      var target = state.files.find(function (f) { return f.id === idToRemove; });
+      if (target) URL.revokeObjectURL(target.url);
+      state.files = state.files.filter(function (f) { return f.id !== idToRemove; });
+      renderPreviews();
+      updateSummary();
+      return;
+    }
+    var tagBtn = e.target.closest('[data-tag-id]');
+    if (tagBtn) {
+      var idToTag = tagBtn.dataset.tagId;
+      var item = state.files.find(function (f) { return f.id === idToTag; });
+      if (item) {
+        item.tagIndex = (item.tagIndex + 1) % IMAGE_TAGS.length;
+        renderPreviews();
+      }
+    }
+  });
+
+  dropzone.addEventListener('click', function () { fileInput.click(); });
+  dropzone.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener('change', function (e) {
+    if (e.target.files && e.target.files.length > 0) {
+      handleFiles(e.target.files);
+      fileInput.value = '';
+    }
+  });
+
+  ['dragenter', 'dragover'].forEach(function (evt) {
+    dropzone.addEventListener(evt, function (e) {
+      e.preventDefault(); e.stopPropagation(); dropzone.classList.add('drag-active');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (evt) {
+    dropzone.addEventListener(evt, function (e) {
+      e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('drag-active');
+    });
+  });
+  dropzone.addEventListener('drop', function (e) {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFiles(e.dataTransfer.files);
+    }
+  });
+
+  resetBtn.addEventListener('click', function () {
+    state.files.forEach(function (f) { URL.revokeObjectURL(f.url); });
+    state.files = [];
+    state.selectedRatioId = 'tiktok';
+    state.modelMode = 'custom';
+    prodFeaturesEl.value = '';
+    ctaInputEl.value = 'Pesan Sekarang';
+    durSelect.value = '15s';
+    voSelect.value = 'ID';
+    syncModelModeUI();
+    renderPreviews();
+    renderRatioOptions();
+    updateSummary();
+    showToast('Widget berhasil di-reset.');
+  });
+
+  applyBtn.addEventListener('click', async function () {
+    var prodName = prodNameEl.value.trim();
     if (!prodName) {
-      showMsg('Isi Nama Produk / Brand terlebih dahulu.', true);
+      showToast('Isi Nama Produk / Brand terlebih dahulu.');
+      prodNameEl.focus();
       return;
     }
-    if (!uploads.B.file) {
-      showMsg('Foto Produk (IMAGE_B) wajib diunggah pada kotak upload di atas.', true);
-      return;
-    }
-    if (mode === 'custom' && !uploads.A.file) {
-      showMsg('Foto Model (IMAGE_A) wajib diunggah jika memilih opsi A (Upload foto model sendiri).', true);
+    var productImages = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Produk'; });
+    var modelImages = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Model'; });
+    var extraRefs = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Referensi'; });
+
+    if (state.files.length === 0 || (productImages.length === 0 && extraRefs.length === 0)) {
+      showToast('Unggah minimal 1 foto berlabel Produk terlebih dahulu.');
       return;
     }
 
-    btn.disabled = true;
-    showMsg('Mengirim data produk & referensi foto ke obrolan ChatGPT...', false);
+    if (state.modelMode === 'custom' && modelImages.length === 0) {
+      showToast('Anda memilih Foto Model Sendiri — unggah foto berlabel Model atau ganti ke AI Gallery / Tanpa Model.');
+      return;
+    }
 
-    // Ensure uploadFile completed if available
-    if (!uploads.B.fileId && uploads.B.file) await uploadToChatGptHost('B', uploads.B.file);
-    if (mode === 'custom' && !uploads.A.fileId && uploads.A.file) await uploadToChatGptHost('A', uploads.A.file);
+    applyBtn.disabled = true;
+    for (var i = 0; i < state.files.length; i++) {
+      if (!state.files[i].fileId) await uploadItemToHost(state.files[i]);
+    }
 
-    var selectedGalleryModel = MODELS.find(function(m) { return m.id === galleryId; });
+    var activeRatio = RATIO_OPTIONS.find(function (r) { return r.id === state.selectedRatioId; }) || RATIO_OPTIONS[0];
+    var detailPayload = {
+      productName: prodName,
+      productCategory: prodCatEl.value,
+      productFeatures: prodFeaturesEl.value.trim(),
+      modelMode: state.modelMode,
+      galleryModelId: state.modelMode === 'gallery' ? gallerySelect.value : null,
+      images: state.files.map(function (item) {
+        return {
+          name: item.file.name,
+          size: item.file.size,
+          type: item.file.type,
+          label: IMAGE_TAGS[item.tagIndex],
+          fileId: item.fileId,
+          downloadUrl: item.downloadUrl,
+          file: item.file
+        };
+      }),
+      ratio: activeRatio,
+      visualStyleId: styleSelect.value,
+      duration: durSelect.value,
+      voiceoverLanguage: voSelect.value,
+      ctaText: ctaInputEl.value.trim() || 'Pesan Sekarang'
+    };
+
+    window.dispatchEvent(new CustomEvent('chatgptWidgetSubmit', { detail: detailPayload }));
+
+    var primaryProduct = productImages.length ? productImages : extraRefs;
+    var productText = primaryProduct.map(function (f) {
+      return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : '') + (f.downloadUrl ? ' [url=' + f.downloadUrl + ']' : '');
+    }).join('; ');
+
     var modelLines = [];
-    if (mode === 'custom') {
+    if (state.modelMode === 'custom') {
+      var mText = modelImages.map(function (f) {
+        return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : '') + (f.downloadUrl ? ' [url=' + f.downloadUrl + ']' : '');
+      }).join('; ');
       modelLines.push('- Pilihan Model: Upload foto model sendiri (custom_upload, includeModel: true)');
-      modelLines.push('- IMAGE_A (Foto Model): file=' + uploads.A.file.name + (uploads.A.fileId ? ', fileId=' + uploads.A.fileId : '') + (uploads.A.downloadUrl ? ', url=' + uploads.A.downloadUrl : ''));
-    } else if (mode === 'gallery' && selectedGalleryModel) {
-      modelLines.push('- Pilihan Model: AI Model Gallery -> modelId=' + selectedGalleryModel.id + ' (' + selectedGalleryModel.label + '), includeModel: true');
-      modelLines.push('- imageARef: ' + selectedGalleryModel.appearanceAnchor);
+      modelLines.push('- IMAGE_A (Foto Model): ' + mText);
+    } else if (state.modelMode === 'gallery') {
+      var gm = MODELS.find(function (m) { return m.id === gallerySelect.value; });
+      modelLines.push('- Pilihan Model: AI Model Gallery -> modelId=' + gallerySelect.value + (gm ? ' (' + gm.label + ')' : '') + ', includeModel: true');
+      if (gm) modelLines.push('- imageARef: ' + gm.appearanceAnchor);
     } else {
       modelLines.push('- Pilihan Model: Tanpa model (includeModel: false, modelId: "none")');
     }
 
     var promptText = [
-      'Berikut data lengkap Iklan Produk dari formulir interaktif:',
-      '- Kategori Produk: ' + prodCat,
+      'Berikut parameter & aset upload Iklan Produk dari Widget ChatGPT:',
+      '- Kategori Produk: ' + prodCatEl.value,
       '- Nama Produk / Brand: ' + prodName,
-      prodFeatures ? '- Fitur Utama: ' + prodFeatures : null,
-      '- IMAGE_B (Foto Produk Wajib): file=' + uploads.B.file.name + (uploads.B.fileId ? ', fileId=' + uploads.B.fileId : '') + (uploads.B.downloadUrl ? ', url=' + uploads.B.downloadUrl : ''),
+      detailPayload.productFeatures ? '- Fitur Utama: ' + detailPayload.productFeatures : null,
+      '- IMAGE_B (Foto Produk Wajib): ' + productText,
+      extraRefs.length && productImages.length ? '- Referensi Tambahan: ' + extraRefs.map(function (f) { return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : ''); }).join('; ') : null,
       modelLines.join('\\n'),
-      '- Pengaturan Produksi: visualStyleId=' + styleId + ', duration=' + dur + ', aspectRatio=' + ratio + ', voiceoverLanguage=' + vo + ', ctaText="' + cta + '"',
+      '- Platform & Rasio: ' + activeRatio.platform + ' -> aspectRatio="' + activeRatio.ratio + '"',
+      '- Pengaturan Produksi: visualStyleId="' + detailPayload.visualStyleId + '", duration="' + detailPayload.duration + '", voiceoverLanguage="' + detailPayload.voiceoverLanguage + '", ctaText="' + detailPayload.ctaText + '"',
       '',
-      'INSTRUKSI UNTUK CHATGPT: Baca detail visual dari fileId IMAGE_B (dan IMAGE_A bila ada) tersebut secara teliti (warna, kemasan, label, model/outfit), lalu langsung panggil tool flowstoryboard_pro dengan projectType="ad", parameter produksi di atas, imageBRef berisi deskripsi lengkap IMAGE_B, serta modelId/imageARef/includeModel sesuai pilihan agar aturan OUTFIT_3_QUARTER_VIEW aktif di semua 9 panel.'
+      'INSTRUKSI UNTUK CHATGPT: Baca detail visual dari fileId IMAGE_B (dan IMAGE_A bila ada) tersebut secara teliti, lalu langsung panggil tool flowstoryboard_pro dengan projectType="ad", seluruh parameter produksi di atas (termasuk aspectRatio="' + activeRatio.ratio + '"), imageBRef berisi deskripsi lengkap IMAGE_B, serta modelId/imageARef/includeModel sesuai pilihan agar aturan OUTFIT_3_QUARTER_VIEW aktif di semua 9 panel.'
     ].filter(Boolean).join('\\n');
 
     if (window.openai && typeof window.openai.sendFollowUpMessage === 'function') {
       try {
         await window.openai.sendFollowUpMessage({ prompt: promptText, scrollToBottom: true });
-        showMsg('Data & foto berhasil dikirim ke ChatGPT! Memproses storyboard...', false);
+        showToast('Terkirim! ' + state.files.length + ' gambar • ' + activeRatio.platform + ' (' + activeRatio.ratio + ')');
       } catch (err) {
-        btn.disabled = false;
-        showMsg('Gagal mengirim pesan follow-up ke ChatGPT: ' + (err && err.message ? err.message : 'error'), true);
-        return;
+        showToast('Gagal kirim ke ChatGPT: ' + (err && err.message ? err.message : 'error'));
       }
     } else {
-      showMsg('Siap! (Di luar runtime ChatGPT widget, salin payload dari console atau jalankan di ChatGPT MCP.)', false);
+      showToast('Tersimpan: ' + state.files.length + ' gambar • ' + activeRatio.platform + ' (' + activeRatio.ratio + ')');
     }
-    btn.disabled = false;
+    applyBtn.disabled = false;
   });
+
+  syncModelModeUI();
+  renderRatioOptions();
+  updateSummary();
 })();
 </script>
 </body>

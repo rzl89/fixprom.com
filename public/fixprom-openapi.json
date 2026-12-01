@@ -179,8 +179,8 @@
                   "aspectRatio": {
                     "type": "string",
                     "default": "9:16",
-                    "enum": ["16:9", "9:16", "1:1"],
-                    "description": "Rasio aspek video: 9:16 (Vertical TikTok/Reels), 16:9 (Landscape YouTube), atau 1:1 (Square)"
+                    "enum": ["16:9", "9:16", "4:5", "1:1"],
+                    "description": "Rasio aspek video: 9:16 (Vertical TikTok/Reels/Shorts), 4:5 (IG Feed Potret), 16:9 (Landscape YouTube), atau 1:1 (Square)"
                   },
                   "voiceoverLanguage": {
                     "type": "string",

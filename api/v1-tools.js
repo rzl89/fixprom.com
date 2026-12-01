@@ -845,7 +845,7 @@ Target Durasi: ${duration}`;
             ? true
             : !SILENT_BY_DEFAULT_CATEGORIES.has(categoryId);
     const voLang = rawVoLang === 'EN' ? 'EN' : 'ID';
-    const validAspectRatio = ['16:9', '9:16', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
+    const validAspectRatio = ['16:9', '9:16', '4:5', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
 
     const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
     if (!openAiKey) {

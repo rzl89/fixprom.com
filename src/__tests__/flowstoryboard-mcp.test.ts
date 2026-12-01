@@ -317,7 +317,7 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
   });
 
   describe('6. ChatGPT MCP UI Widget (chatgpt-product-widget.mjs)', () => {
-    it('exposes official OpenAI Apps SDK resource metadata and valid HTML/JS widget', () => {
+    it('exposes official OpenAI Apps SDK resource metadata and valid dark-mode HTML/JS widget without external CDNs', () => {
       const meta = getProductAdToolMeta();
       expect(PRODUCT_AD_WIDGET_URI).toBe('ui://widget/product-ad-form.html');
       expect(PRODUCT_AD_WIDGET_MIME).toBe('text/html;profile=mcp-app');
@@ -325,12 +325,18 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(meta.ui.resourceUri).toBe(PRODUCT_AD_WIDGET_URI);
 
       const html = buildProductAdWidgetHtml([{ id: '01_cinematic_realistic', name: 'Ultra Photorealistic' }]);
-      expect(html).toContain('id="file-b"');
-      expect(html).toContain('id="file-a"');
+      expect(html).not.toContain('cdn.tailwindcss.com');
+      expect(html).not.toContain('fonts.googleapis.com');
+      expect(html).toContain('id="media-file-input"');
+      expect(html).toContain('id="ratio-grid"');
+      expect(html).toContain("ratio: '4:5'");
+      expect(html).toContain('chatgptWidgetSubmit');
       expect(html).toContain('window.openai.uploadFile');
       expect(html).toContain('window.openai.sendFollowUpMessage');
       expect(html).toContain('f_01');
       expect(html).toContain('m_03');
+
+      expect(spec.aspectRatios).toContain('4:5');
 
       const match = html.match(/<script>([\s\S]*?)<\/script>/);
       expect(match).toBeTruthy();
