@@ -408,6 +408,8 @@ const TOOLS = [
       properties: {
         categoryId: { type: 'string', description: 'ID kategori dari kategori resmi Fixprom (misal: time-travel, relatable-animated, educational-facts, howto-cooking, product-story, affiliate-marketing). Otomatis menentukan format iklan vs cerita sinematik.' },
         productCategory: { type: 'string', description: 'KHUSUS iklan produk: "1" (skincare), "2" (fnb), "3" (gadget), "4" (fashion), "5" (luxury), "6" (saas)' },
+        brandName: { type: 'string', description: 'Nama brand untuk Product Advertisement, terpisah dari productName' },
+        productName: { type: 'string', description: 'Nama produk untuk Product Advertisement, terpisah dari brandName' },
         referenceImageNotes: { type: 'string', description: 'Catatan detail visual dari foto produk atau model/avatar yang diunggah pengguna di chat' },
         includeModel: { type: 'boolean', description: 'KHUSUS iklan produk: true = sertakan model manusia (OUTFIT_3_QUARTER_VIEW), false = iklan produk saja tanpa model' },
         modelId: { type: 'string', description: 'ID model dari product_ad_list_models (f_01..f_05, m_01..m_03) atau "custom_upload" jika user mengunggah foto model sendiri, atau "none"' },
@@ -657,13 +659,12 @@ async function executeTool(toolName, args, auth) {
       `5. **Parfum & Luxury** — Parfum mewah, perhiasan, aksesori premium\n` +
       `6. **Software / SaaS** — Aplikasi produktivitas, fintech, platform digital\n\n` +
       `📸 **Catatan Foto:** Anda juga bisa **langsung mengunggah foto produk (\`IMAGE_B\`) dan/atau foto model (\`IMAGE_A\`)** di chat ini kapan saja.\n\n` +
-      `*(Panduan untuk Asisten: Ikuti alur 2-tahap ringkas:\\n` +
       `*(Panduan untuk Asisten — alur Product Ad wajib:\\n` +
       `TAHAP 1 (Kategori): User memilih salah satu dari 6 kategori di atas. Setelah kategori dipilih, jangan meminta data produk/model satu per satu.\\n` +
       `TAHAP 2 (SATU FORM / SATU PESAN TERPADU): Sebelum menampilkan form, panggil product_ad_list_models agar opsi galeri tersedia. Dalam satu form, kartu, atau pesan yang sama, kumpulkan: (1) Nama Brand — field terpisah dan wajib; (2) Nama Produk — field terpisah dan wajib; (3) Deskripsi Produk — opsional; (4) Pilihan Model: A Upload foto model sendiri, B pilih satu model dari AI Model Gallery, C Tanpa model; (5) SATU bagian Unggah Foto Referensi yang menampung IMAGE_B (foto produk, wajib) dan IMAGE_A (foto model, wajib hanya jika opsi A dipilih). Tampilkan pilihan model galeri di dalam form/pesan yang sama agar pengguna dapat memilih model tanpa langkah terpisah.\\n` +
       `ATURAN FOTO: Pengguna boleh melampirkan IMAGE_B dan IMAGE_A sekaligus dalam satu balasan. Jika foto sudah diunggah, gunakan dan petakan otomatis bila jelas; bila tidak jelas, minta konfirmasi label foto. Untuk opsi B, gunakan modelId dan appearanceAnchor dari galeri serta jangan meminta upload IMAGE_A. Untuk opsi C, set includeModel=false dan modelId=none; jangan meminta IMAGE_A.\\n` +
       `VALIDASI: Wajib ada Nama Brand, Nama Produk, dan IMAGE_B. Jika opsi A dipilih, IMAGE_A juga wajib. Jika opsi B dipilih, wajib ada modelId galeri yang dipilih. Jangan lanjut sebelum syarat pilihan pengguna lengkap. Jika ada data yang sudah tersedia di chat, jangan minta ulang. Jangan memecah form menjadi pertanyaan atau langkah upload terpisah.\\n` +
-      `SETELAH FORM DIKONFIRMASI: Baru tampilkan seluruh pengaturan produksi dalam satu pesan: gaya visual 01–22, durasi 10s / 15s / 30s / 60s, rasio 9:16 / 16:9 / 1:1, dan voiceover ID / EN / NONE. Setelah pengguna memilih, panggil flowstoryboard_pro dengan projectType: "ad", productCategory, ideaTitle berisi Nama Brand + Nama Produk, premise berisi deskripsi produk, includeModel, modelId, modelDescription, imageARef, dan imageBRef. Terapkan OUTFIT_3_QUARTER_VIEW jika model digunakan. Jika kuota gambar habis, tampilkan prompt lengkap saja.)*`;
+      `SETELAH FORM DIKONFIRMASI: Baru tampilkan seluruh pengaturan produksi dalam satu pesan: gaya visual 01–22, durasi 10s / 15s / 30s / 60s, rasio 9:16 / 16:9 / 1:1, dan voiceover ID / EN / NONE. Setelah pengguna memilih, panggil flowstoryboard_pro dengan projectType: "ad", productCategory, brandName berisi Nama Brand, productName dan ideaTitle berisi Nama Produk, premise berisi deskripsi produk, includeModel, modelId, modelDescription, imageARef, dan imageBRef. Terapkan OUTFIT_3_QUARTER_VIEW jika model digunakan. Jika kuota gambar habis, tampilkan prompt lengkap saja.)*`;
     return { content: [{ type: 'text', text: menu }] };
   }
 
