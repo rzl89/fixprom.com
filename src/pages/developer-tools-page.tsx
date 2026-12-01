@@ -439,7 +439,7 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
 
           <Step n={3} title='Klik "Hubungkan / Connect" → Login OAuth 2.1 Fixprom'>
             <p className="text-xs text-zinc-400">
-              Karena endpoint MCP mengembalikan tantangan <strong>OAuth 2.1 (HTTP 401)</strong>, jendela otorisasi Fixprom (<code className="bg-zinc-800 px-1 rounded text-zinc-200">/api/oauth/authorize</code>) muncul otomatis. Masukkan <strong>Email &amp; Kata Sandi Creator Pro Fixprom</strong> Anda (atau API Key <code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code>).
+              Karena endpoint MCP mengembalikan tantangan <strong>OAuth 2.1 (HTTP 401)</strong>, jendela otorisasi Fixprom (<code className="bg-zinc-800 px-1 rounded text-zinc-200">/api/oauth/authorize</code>) muncul otomatis. Masukkan <strong>fsb_ API Key</strong> dari bagian FlowStoryboard Pro di tab API Key Developer Tools.
             </p>
           </Step>
         </div>
@@ -463,10 +463,10 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           <CodeBlock code={MCP_URL} id="chatgpt-url" label="URL Server MCP" />
         </Step>
 
-        <Step n={2} title='Pilih Autentikasi: OAuth 2.1 atau Kunci API (Bearer fxp_...)'>
+        <Step n={2} title='Pilih Autentikasi: OAuth 2.1 atau Kunci API (Bearer fsb_...)'>
           <div className="text-xs text-zinc-400 space-y-2">
             <p>
-              Pilih <strong className="text-amber-400">OAuth</strong> untuk login akun Pro otomatis, atau <strong className="text-zinc-200">Kunci API (Bearer)</strong> lalu masukkan API Key <code className="text-amber-300 font-mono">fxp_...</code> dari tab <strong className="text-zinc-200">API Key</strong>.
+              Pilih <strong className="text-amber-400">OAuth</strong> untuk login akun Pro otomatis, atau <strong className="text-zinc-200">Kunci API (Bearer)</strong> lalu masukkan API Key <code className="text-amber-300 font-mono">fsb_...</code> dari tab <strong className="text-zinc-200">API Key</strong>.
             </p>
           </div>
         </Step>
@@ -481,7 +481,7 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           <div className="mt-3 p-3 rounded-lg bg-blue-950/30 border border-blue-500/20 text-[11px] text-blue-200 space-y-1">
             <p className="font-semibold text-blue-300">Solusi jika muncul "We couldn't confirm the connection":</p>
             <p>1. Buka <strong>Settings → Connected apps / Aplikasi Terhubung</strong> di ChatGPT.</p>
-            <p>2. Hapus / cabut draft plugin <em>Fixprom</em> yang gagal sebelumnya, lalu upload ulang <code className="bg-blue-900/50 px-1 rounded text-white">FlowStoryboard_Pro.zip</code> atau sambungkan kembali via OAuth 2.1 / Bearer <code className="bg-blue-900/50 px-1 rounded text-white">fxp_...</code>.</p>
+            <p>2. Hapus / cabut draft plugin <em>Fixprom</em> yang gagal sebelumnya, lalu upload ulang <code className="bg-blue-900/50 px-1 rounded text-white">FlowStoryboard_Pro.zip</code> atau sambungkan kembali via OAuth 2.1 / Bearer <code className="bg-blue-900/50 px-1 rounded text-white">fsb_...</code>.</p>
           </div>
         </Step>
       </div>
