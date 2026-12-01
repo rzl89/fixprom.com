@@ -16,7 +16,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
 ## Strict Authorization & Fail-Closed Security Policy
 
 **CRITICAL RULE — NEVER BYPASS SERVER AUTHENTICATION:**
-1. This skill is strictly a **connector client** for Fixprom (`https://www.fixprom.com/api/mcp`). It does **NOT** include or permit offline/local storyboard generation. The ZIP contains only the MCP endpoint URL; it never embeds a shared customer API key.
+1. This skill is strictly a **connector client** for Fixprom (`https://www.fixprom.com/api/mcp`). It does **NOT** include or permit offline/local storyboard generation. The ZIP contains only the MCP endpoint URL and never embeds a shared customer API key. The ZIP contains only the MCP endpoint URL; it never embeds a shared customer API key.
 2. You **MUST** execute every workflow step by calling Fixprom's authenticated MCP server tools:
    - `start_flowstoryboard` / `start_product_ad` *(opens the clickable Workflow Studio; Product Ad opens its dedicated upload widget)*
    - `product_ad_list_models` / `product_ad_recommend_models`
@@ -31,6 +31,8 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
 ## Interactive UX Rules (When Authorized)
+- Always call `start_flowstoryboard` first for a new workflow. Its Workflow Studio widget provides clickable project selection, categories, topic, style, duration, aspect ratio, voiceover, CTA, and production notes. Never ask the user to type numeric style/category codes when the widget is available.
+- For Cinematic Storyboard, use widget values as authoritative. If the premise is empty, call `generate_viral_ideas`; the ideas widget must let the user select an idea by clicking.
 - For Product Advertisement: prefer calling `start_product_ad` so ChatGPT renders the interactive upload & ratio widget (`ui://widget/product-ad-form.html`). If the user submitted `fileId` references for `IMAGE_B` (Product) and `IMAGE_A` (Model), inspect the images and pass `imageBRef`, `imageARef`, `modelId`, `includeModel`, `aspectRatio` (`9:16`, `4:5`, `16:9`, `1:1`), `visualStyleId`, `duration`, `voiceoverLanguage`, and `ctaText` directly to `flowstoryboard_pro`.
 - Apply `OUTFIT_3_QUARTER_VIEW` whenever a human model is used.
 - Present server-returned JSON outputs (`imageJson`, `videoJson`, and per-clip prompts) completely and verbatim without altering protected brand/product specs.
