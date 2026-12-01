@@ -21,10 +21,8 @@ import {
   sha256hex,
   PKCE_VERIFIER_RE,
 } from '../src/lib/flowstoryboard/crypto.mjs';
-import {
-  getSigningSecret,
-  recordApiKeyUse,
-} from '../src/lib/flowstoryboard/security.mjs';
+import { getSigningSecret } from '../src/lib/flowstoryboard/security.mjs';
+import { verifyDeveloperApiKey } from '../src/lib/flowstoryboard/developer-apikey.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -37,7 +35,6 @@ const RESOURCE = 'https://www.fixprom.com/api/mcp';
 const SIGNING_SECRET = getSigningSecret();
 
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
-const FSB_KEY_RE = /^fsb_[0-9a-f]{64}$/;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 const DEFAULT_ALLOWED_REDIRECTS = [
   'https://chatgpt.com/aip/plugin-*/oauth/callback',
@@ -94,110 +91,13 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-async function verifyApiKey(rawKey, req) {
-  if (!KEY_RE.test(rawKey)) return { error: 'Format API Key salah.' };
-  const hash = sha256hex(rawKey);
-
-  const { data: keyRow, error: keyErr } = await adminSupabase
-    .from('api_keys')
-    .select('id, user_id, key_prefix, is_active')
-    .eq('key_hash', hash)
-    .eq('is_active', true)
-    .maybeSingle();
-
-  if (keyErr || !keyRow) {
-    return { error: 'API Key tidak valid atau telah dicabut di dashboard.' };
-  }
-
-  const { data: profile } = await adminSupabase
-    .from('profiles')
-    .select('id, plan_tier, subscription_expires_at, credits_balance')
-    .eq('id', keyRow.user_id)
-    .maybeSingle();
-
-  const isPro = profile?.plan_tier === 'pro' &&
-    (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-  const hasCredits = (profile?.credits_balance || 0) > 0;
-
-  if (!isPro && !hasCredits) {
-    return { error: 'Kuota kredit habis atau status Creator Pro tidak aktif di Fixprom.' };
-  }
-
-  recordApiKeyUse(adminSupabase, keyRow);
-
-  return {
-    userId: keyRow.user_id,
-    keyId: String(keyRow.id),
-    keyPrefix: keyRow.key_prefix || null,
-    planTier: profile?.plan_tier || 'free',
-    isPro,
-    authMethod: 'apikey',
-  };
+async function verifyApiKey(rawKey) {
+  if (!KEY_RE.test(rawKey)) return { error: 'Format API Key Fixprom tidak valid.' };
+  const verified = await verifyDeveloperApiKey({ key: rawKey });
+  if (!verified.ok) return { error: verified.reason || 'API Key Fixprom tidak valid.' };
+  if (!verified.planActive) return { error: 'Akses FlowStoryboard Pro hanya tersedia selama langganan Creator Pro aktif.' };
+  return { userId: verified.userId, keyId: verified.keyId, keyPrefix: verified.keyPrefix, planTier: verified.planTier, isPro: true, authMethod: 'apikey' };
 }
-
-async function verifyFlowStoryboardKey(rawKey) {
-  if (!FSB_KEY_RE.test(rawKey)) return { error: 'Format fsb_ API Key tidak valid.' };
-  const { data: keyRow, error } = await adminSupabase.from('flowstoryboard_api_keys').select('id, user_id, key_prefix, is_active').eq('key_hash', sha256hex(rawKey)).eq('is_active', true).maybeSingle();
-  if (error || !keyRow) return { error: 'fsb_ API Key tidak valid atau telah dicabut.' };
-  const { data: profile } = await adminSupabase.from('profiles').select('plan_tier, subscription_expires_at').eq('id', keyRow.user_id).maybeSingle();
-  const isPro = profile?.plan_tier === 'pro' && (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-  if (!isPro) return { error: 'Langganan Creator Pro tidak aktif. Perpanjang langganan di Fixprom.' };
-  adminSupabase.from('flowstoryboard_api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {}, () => {});
-  return { userId: keyRow.user_id, keyId: String(keyRow.id), keyType: 'flowstoryboard', planTier: 'pro', isPro: true, authMethod: 'fsb_apikey' };
-}
-async function verifyEmailPasswordPro(email, password) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  const cleanPassword = String(password || '');
-  if (!cleanEmail || !cleanPassword) {
-    return { error: 'Email dan kata sandi Fixprom wajib diisi.' };
-  }
-
-  const userSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  const { data: signInData, error: signInErr } = await userSupabase.auth.signInWithPassword({
-    email: cleanEmail,
-    password: cleanPassword,
-  });
-
-  if (signInErr || !signInData?.user) {
-    return { error: 'Email atau kata sandi akun Fixprom salah.' };
-  }
-
-  const userId = signInData.user.id;
-  const { data: profile } = await adminSupabase
-    .from('profiles')
-    .select('id, plan_tier, subscription_expires_at, credits_balance')
-    .eq('id', userId)
-    .maybeSingle();
-
-  const isPro = profile?.plan_tier === 'pro' &&
-    (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-  const hasCredits = (profile?.credits_balance || 0) > 0;
-
-  if (!isPro) {
-    return { error: 'Akses ditolak: Akun Anda bukan Creator Pro aktif. Upgrade ke Creator Pro di fixprom.com/#/pricing untuk menggunakan plugin.' };
-  }
-  if (!hasCredits) {
-    return { error: 'Kredit AI akun Anda habis. Silakan top-up atau perpanjang Creator Pro di fixprom.com/#/pricing.' };
-  }
-
-  // Associate the active API key with OAuth tokens so revocation also invalidates the token.
-  const { data: activeKey } = await adminSupabase
-    .from('api_keys')
-    .select('id, user_id, is_active')
-    .eq('user_id', userId)
-    .eq('is_active', true)
-    .maybeSingle();
-
-
-  return {
-    userId,
-    keyId: activeKey ? String(activeKey.id) : null,
-    planTier: profile.plan_tier,
-    isPro: true,
-    authMethod: 'password',
-  };
-}
-
 function renderForm(params, error = '') {
   return `<!DOCTYPE html>
 <html lang="id">
@@ -475,31 +375,15 @@ export default async function handler(req, res) {
         }
       }
 
-      if (codePayload.kid && codePayload.key_type === 'flowstoryboard') {
-        const { data: keyRow } = await adminSupabase.from('flowstoryboard_api_keys')
-          .select('id, user_id, is_active').eq('id', codePayload.kid).eq('is_active', true).maybeSingle();
-        if (!keyRow || keyRow.user_id !== codePayload.sub) {
-          return res.status(400).json({ error: 'invalid_grant', error_description: 'fsb_ API Key telah dicabut.' });
-        }
-        const { data: profile } = await adminSupabase.from('profiles')
-          .select('plan_tier, subscription_expires_at').eq('id', codePayload.sub).maybeSingle();
-        const isPro = profile?.plan_tier === 'pro' && (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-        if (!isPro) return res.status(400).json({ error: 'invalid_grant', error_description: 'Langganan Creator Pro tidak aktif.' });
-      } else if (codePayload.kid) {
-        const { data: keyRow } = await adminSupabase.from('api_keys').select('id, user_id, is_active')
-          .eq('id', codePayload.kid).eq('is_active', true).maybeSingle();
-        if (!keyRow) return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di dashboard Fixprom.' });
-      } else {
-        const { data: profile } = await adminSupabase
-          .from('profiles')
-          .select('plan_tier, subscription_expires_at, credits_balance')
-          .eq('id', codePayload.sub)
-          .maybeSingle();
-        const isPro = profile?.plan_tier === 'pro' &&
-          (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-        if (!isPro || (profile?.credits_balance || 0) <= 0) {
-          return res.status(400).json({ error: 'invalid_grant', error_description: 'Status Creator Pro tidak aktif atau kredit habis.' });
-        }
+      if (!codePayload.kid) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'Token OAuth tidak terikat ke API Key Developer Tools.' });
+      }
+      const codeKey = await verifyDeveloperApiKey({ keyId: String(codePayload.kid) });
+      if (!codeKey.ok || codeKey.userId !== String(codePayload.sub)) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: codeKey.reason || 'API Key asal kode otorisasi tidak aktif.' });
+      }
+      if (!codeKey.planActive) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'Langganan Creator Pro tidak aktif atau telah berakhir.' });
       }
 
       const access_token = signJwt({
@@ -543,31 +427,15 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'invalid_grant', error_description: 'Refresh token tidak valid atau kedaluwarsa.' });
       }
 
-      if (refreshPayload.kid && refreshPayload.key_type === 'flowstoryboard') {
-        const { data: keyRow } = await adminSupabase.from('flowstoryboard_api_keys')
-          .select('id, user_id, is_active').eq('id', refreshPayload.kid).eq('is_active', true).maybeSingle();
-        if (!keyRow || keyRow.user_id !== refreshPayload.sub) {
-          return res.status(400).json({ error: 'invalid_grant', error_description: 'fsb_ API Key telah dicabut.' });
-        }
-        const { data: profile } = await adminSupabase.from('profiles')
-          .select('plan_tier, subscription_expires_at').eq('id', refreshPayload.sub).maybeSingle();
-        const isPro = profile?.plan_tier === 'pro' && (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-        if (!isPro) return res.status(400).json({ error: 'invalid_grant', error_description: 'Langganan Creator Pro tidak aktif.' });
-      } else if (refreshPayload.kid) {
-        const { data: keyRow } = await adminSupabase.from('api_keys').select('id, user_id, is_active')
-          .eq('id', refreshPayload.kid).eq('is_active', true).maybeSingle();
-        if (!keyRow) return res.status(400).json({ error: 'invalid_grant', error_description: 'API key telah dicabut di Fixprom.' });
-      } else {
-        const { data: profile } = await adminSupabase
-          .from('profiles')
-          .select('plan_tier, subscription_expires_at, credits_balance')
-          .eq('id', refreshPayload.sub)
-          .maybeSingle();
-        const isPro = profile?.plan_tier === 'pro' &&
-          (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-        if (!isPro || (profile?.credits_balance || 0) <= 0) {
-          return res.status(400).json({ error: 'invalid_grant', error_description: 'Status Creator Pro berakhir.' });
-        }
+      if (!refreshPayload.kid) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'Refresh token tidak terikat ke API Key Developer Tools.' });
+      }
+      const refreshKey = await verifyDeveloperApiKey({ keyId: String(refreshPayload.kid) });
+      if (!refreshKey.ok || refreshKey.userId !== String(refreshPayload.sub)) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: refreshKey.reason || 'API Key asal refresh token tidak aktif.' });
+      }
+      if (!refreshKey.planActive) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'Langganan Creator Pro tidak aktif atau telah berakhir.' });
       }
 
       const newAccessToken = signJwt({
