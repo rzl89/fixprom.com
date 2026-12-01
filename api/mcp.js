@@ -368,8 +368,10 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        productName: { type: 'string', description: 'Opsional nama produk/brand jika user sudah menyebutkannya di chat' },
-        productCategory: { type: 'string', description: 'Opsional kode kategori produk 1-6 jika sudah disebut user' },
+        brandName: { type: 'string', description: 'Nama brand jika sudah disebut pengguna' },
+        productName: { type: 'string', description: 'Nama produk jika sudah disebut pengguna' },
+        productCategory: { type: 'string', description: 'Kode kategori produk 1-6 jika sudah disebut user' },
+        modelMode: { type: 'string', enum: ['custom', 'gallery', 'none'], description: 'Mode model awal: upload foto sendiri, AI Model Gallery, atau tanpa model' },
       },
       required: [],
     },
@@ -644,8 +646,10 @@ async function executeTool(toolName, args, auth) {
     return {
       content: [{ type: 'text', text: menu }],
       structuredContent: {
+        defaultBrandName: args?.brandName || '',
         defaultProductName: args?.productName || args?.ideaTitle || '',
         defaultProductCategory: args?.productCategory || '',
+        defaultModelMode: args?.modelMode || 'custom',
         models: AI_MODEL_GALLERY.map((m) => ({ id: m.id, label: m.label, gender: m.gender })),
         styles: FLOWSTORYBOARD_STYLES.map((s) => ({ id: s.id, name: s.name })),
       },
