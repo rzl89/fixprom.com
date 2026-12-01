@@ -15,7 +15,6 @@ import {
   UserCircle2,
   HelpCircle,
   Terminal,
-  Sparkles,
 } from 'lucide-react';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -82,12 +81,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
       label: t('Developer Tools', 'Developer Tools'),
       icon: <Terminal className="w-4 h-4" />,
       badge: subscription.tier === 'pro' ? 'API' : 'PRO',
-    },
-    {
-      to: '/gemini-runner',
-      label: t('Gemini Bridge Runner', 'Gemini Bridge Runner'),
-      icon: <Sparkles className="w-4 h-4" />,
-      badge: 'SKILL.md',
     },
     {
       to: '/pricing',
