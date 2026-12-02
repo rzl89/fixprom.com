@@ -134,4 +134,34 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
 
     expect(fidelities).toEqual(['high', 'low']);
   });
+
+  it('sends both Image 1 (FACE) and Image 2 (Outfit) when gallery model portrait is provided or fetched', async () => {
+    const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
+    let capturedImageCount = 0;
+    let capturedPrompt = '';
+    const mockFetch = async (url, init) => {
+      if (String(url).includes('/previews/models/f_04.jpg')) {
+        return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
+      }
+      capturedImageCount = init.body.getAll('image[]').length;
+      capturedPrompt = init.body.get('prompt');
+      return new Response(
+        JSON.stringify({ data: [{ b64_json: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const res = await generateFashion3QuarterViewImage({
+      outfitImage: samplePng,
+      faceMode: 'gallery',
+      galleryModelId: 'f_04',
+      apiKey: 'sk-test-123',
+      fetchImpl: mockFetch,
+    });
+
+    expect(res.ok).toBe(true);
+    expect(capturedImageCount).toBe(2);
+    expect(capturedPrompt).toContain('Rania');
+    expect(capturedPrompt).toContain('Reference Image 1 (attached first)');
+  });
 });

@@ -72,6 +72,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
+import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
 
 const PIN_SALT = 'temporaforge_salt_v1';
 const PIN_HASH_KEY = 'temporaforge_admin_pin_hash_v2';
@@ -115,6 +116,7 @@ export const AdminPanelPage: React.FC = () => {
     savePricingConfig,
     fetchLlmConfig,
     saveLlmConfig,
+    fetchAiModelGalleryOverrides,
     fetchSupportConfig,
     saveSupportConfig,
     contactMessages,
@@ -141,7 +143,7 @@ export const AdminPanelPage: React.FC = () => {
   const [showPin, setShowPin] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'prompts' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'models' | 'prompts' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
   const [categoryFilterQuery, setCategoryFilterQuery] = useState('');
 
   // ── Support & Help State ────────────────────────────────────────────────────
@@ -393,6 +395,7 @@ export const AdminPanelPage: React.FC = () => {
       void fetchPaymentMethods();
       void fetchPromptEngineOverrides();
       void fetchLlmConfig();
+      void fetchAiModelGalleryOverrides();
       void fetchDuitkuConfig().then((cfg) => {
         if (cfg) setDuitkuForm(cfg);
       });
@@ -401,7 +404,7 @@ export const AdminPanelPage: React.FC = () => {
       });
       void fetchContactMessages();
     }
-  }, [isAuthenticated, fetchPaymentMethods, fetchPromptEngineOverrides, fetchLlmConfig, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
+  }, [isAuthenticated, fetchPaymentMethods, fetchPromptEngineOverrides, fetchLlmConfig, fetchAiModelGalleryOverrides, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
 
   // Keep localSettings in sync with store
   const prevSettingsRef = useRef(settings);
@@ -1182,6 +1185,14 @@ export const AdminPanelPage: React.FC = () => {
     },
     { id: 'subscriptions' as const, label: 'Kelola Langganan', icon: <UserCheck className="w-3.5 h-3.5" /> },
     { id: 'llm' as const, label: 'AI & Model LLM', icon: <Bot className="w-3.5 h-3.5" /> },
+    {
+      id: 'models' as const,
+      label: '8 AI Model Gallery',
+      icon: <ImageIcon className="w-3.5 h-3.5" />,
+      badge: Object.keys(settings.aiModelGalleryOverrides || {}).length > 0
+        ? `${Object.keys(settings.aiModelGalleryOverrides || {}).length} Custom`
+        : undefined,
+    },
     { id: 'prompts' as const, label: 'Prompt Engine 31 Kategori', icon: <Sparkles className="w-3.5 h-3.5" /> },
     {
       id: 'categories' as const,
@@ -1787,6 +1798,9 @@ export const AdminPanelPage: React.FC = () => {
             </BentoTile>
           </div>
         )}
+
+        {/* ══ TAB: 8 AI Model Gallery (Custom Face Upload & Metadata) ═══════ */}
+        {activeTab === 'models' && <AiModelGalleryEditor />}
 
         {/* ══ TAB: Prompt Engine 31 Kategori & 4 Engine Utama ════════════════ */}
         {activeTab === 'prompts' && <PromptEngineEditor />}

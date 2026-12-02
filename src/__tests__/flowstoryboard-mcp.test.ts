@@ -276,10 +276,24 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
   });
 
   describe('5. Product Ad Model Gallery & OUTFIT_3_QUARTER_VIEW (product-ad-models.mjs)', () => {
-    it('exposes 8 curated models and supports gender filtering', () => {
+    it('exposes 8 curated Indonesian models with gender labels, 2 hijab females, and preview portraits', async () => {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
       expect(AI_MODEL_GALLERY.length).toBe(8);
       expect(listProductAdModels('female').length).toBe(5);
       expect(listProductAdModels('male').length).toBe(3);
+
+      const hijabModels = AI_MODEL_GALLERY.filter((m) => m.hijab === true);
+      expect(hijabModels.length).toBe(2);
+      expect(hijabModels.every((m) => m.gender === 'Female')).toBe(true);
+
+      for (const m of AI_MODEL_GALLERY) {
+        expect(m.genderLabel).toBe(m.gender === 'Female' ? 'Wanita' : 'Pria');
+        expect(m.ethnicity).toContain('Indonesia');
+        expect(m.previewImage).toBe(`/previews/models/${m.id}.jpg`);
+        const diskPath = path.resolve(process.cwd(), 'public', m.previewImage.replace(/^\//, ''));
+        expect(fs.existsSync(diskPath)).toBe(true);
+      }
     });
 
     it('recommends top 3 models matching product category and brand vibe', () => {

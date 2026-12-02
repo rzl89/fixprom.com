@@ -16,6 +16,7 @@ import {
   Layers,
   Zap,
   Eye,
+  ZoomIn,
 } from 'lucide-react';
 import { BentoTile, Button, Badge, Textarea } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
@@ -24,7 +25,7 @@ import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl } from '@/lib/image-compress';
-import { AI_MODEL_GALLERY } from '@/lib/flowstoryboard/product-ad-models.mjs';
+import { AI_MODEL_GALLERY, type GalleryModelEntry } from '@/lib/flowstoryboard/product-ad-models.mjs';
 import {
   FASHION_3QV_CREDIT_COSTS,
   buildFashion3QuarterViewPrompt,
@@ -48,6 +49,8 @@ export const ToolsPage: React.FC = () => {
   const [activeTool, setActiveTool] = useState<ToolTabId>('fashion_3qv');
   const [faceMode, setFaceMode] = useState<'custom' | 'gallery'>('custom');
   const [galleryModelId, setGalleryModelId] = useState<string>(AI_MODEL_GALLERY[0]?.id || 'f_01');
+  const [galleryGenderFilter, setGalleryGenderFilter] = useState<'all' | 'Female' | 'Male'>('all');
+  const [zoomedGalleryModel, setZoomedGalleryModel] = useState<GalleryModelEntry | null>(null);
   const [faceImage, setFaceImage] = useState<{ name: string; dataUrl: string } | null>(null);
   const [outfitImage, setOutfitImage] = useState<{ name: string; dataUrl: string } | null>(null);
   const [quality, setQuality] = useState<'medium' | 'high'>('medium');
@@ -68,7 +71,7 @@ export const ToolsPage: React.FC = () => {
     faceMode,
     galleryModelId,
     outfitNotes,
-    hasFaceImage: faceMode === 'custom' ? Boolean(faceImage) : false,
+    hasFaceImage: faceMode === 'custom' ? Boolean(faceImage) : Boolean(galleryModelId),
   });
 
   // Creator Pro Exclusive Lock Screen
@@ -180,6 +183,27 @@ export const ToolsPage: React.FC = () => {
         throw new Error('Sesi login tidak ditemukan. Silakan login ulang.');
       }
 
+      let resolvedFaceDataUrl = faceMode === 'custom' ? faceImage?.dataUrl || '' : '';
+      if (faceMode === 'gallery') {
+        const activeGalleryModel = AI_MODEL_GALLERY.find((m) => m.id === galleryModelId);
+        if (activeGalleryModel?.previewImage) {
+          try {
+            const imgResp = await fetch(activeGalleryModel.previewImage);
+            if (imgResp.ok) {
+              const blob = await imgResp.blob();
+              resolvedFaceDataUrl = await new Promise<string>((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+                reader.onerror = () => resolve('');
+                reader.readAsDataURL(blob);
+              });
+            }
+          } catch {
+            // Backend will fallback to fetching portrait or appearanceAnchor
+          }
+        }
+      }
+
       const res = await fetch('/api/generate', {
         method: 'POST',
         headers: {
@@ -189,7 +213,7 @@ export const ToolsPage: React.FC = () => {
         body: JSON.stringify({
           action: 'fashion_outfit_3qv',
           payload: {
-            faceImage: faceMode === 'custom' ? faceImage?.dataUrl : '',
+            faceImage: resolvedFaceDataUrl,
             outfitImage: outfitImage.dataUrl,
             faceMode,
             galleryModelId: faceMode === 'gallery' ? galleryModelId : '',
@@ -397,22 +421,135 @@ export const ToolsPage: React.FC = () => {
                 </label>
               )
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
-                {AI_MODEL_GALLERY.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setGalleryModelId(m.id)}
-                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      galleryModelId === m.id
-                        ? 'bg-sky-500/15 border-sky-400/60 text-white'
-                        : 'bg-black/25 border-white/10 text-zinc-400 hover:border-white/25'
-                    }`}
-                  >
-                    <div className="text-xs font-semibold truncate">{m.label}</div>
-                    <div className="text-[10px] text-zinc-400 truncate mt-0.5">{m.ethnicity} • {m.ageRange} th</div>
-                  </button>
-                ))}
+              <div className="space-y-3">
+                {/* Gender Filter Pills */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      { id: 'all', label: `Semua (${AI_MODEL_GALLERY.length})` },
+                      { id: 'Female', label: `Wanita (${AI_MODEL_GALLERY.filter((m) => m.gender === 'Female').length} • 2 Hijab)` },
+                      { id: 'Male', label: `Pria (${AI_MODEL_GALLERY.filter((m) => m.gender === 'Male').length})` },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setGalleryGenderFilter(opt.id as 'all' | 'Female' | 'Male')}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                          galleryGenderFilter === opt.id
+                            ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                            : 'bg-black/30 border-white/10 text-zinc-400 hover:text-zinc-200 hover:border-white/20'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[10px] text-zinc-500">Wajah &amp; Postur Ideal Indonesia</span>
+                </div>
+
+                {/* Model Cards with Portrait Preview & Gender Badges */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                  {AI_MODEL_GALLERY.filter((m) => galleryGenderFilter === 'all' || m.gender === galleryGenderFilter).map((m) => {
+                    const isSelected = galleryModelId === m.id;
+                    const isFemale = m.gender === 'Female';
+                    return (
+                      <div
+                        key={m.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setGalleryModelId(m.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setGalleryModelId(m.id);
+                          }
+                        }}
+                        className={`group relative flex items-center gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-sky-500/15 border-sky-400/70 text-white shadow-sm shadow-sky-500/10'
+                            : 'bg-black/30 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-black/45'
+                        }`}
+                      >
+                        <div className="relative w-14 h-16 rounded-lg overflow-hidden border border-white/15 bg-zinc-900 shrink-0">
+                          <img
+                            src={m.previewImage}
+                            alt={`Preview ${m.label}`}
+                            loading="lazy"
+                            className="w-full h-full object-cover object-top"
+                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setZoomedGalleryModel(m);
+                            }}
+                            aria-label={`Perbesar foto ${m.label}`}
+                            title="Perbesar foto wajah model"
+                            className="absolute bottom-1 right-1 p-1 rounded-md bg-black/75 text-white/90 hover:bg-sky-500 hover:text-black transition-colors opacity-85 group-hover:opacity-100 cursor-pointer"
+                          >
+                            <ZoomIn className="w-3 h-3" />
+                          </button>
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${
+                                isFemale
+                                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                  : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                              }`}
+                            >
+                              {m.genderLabel || (isFemale ? 'Wanita' : 'Pria')}
+                            </span>
+                            {m.hijab && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                Berhijab
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs font-semibold truncate text-white">{m.label}</div>
+                          <div className="text-[10px] text-zinc-400 truncate">
+                            {m.ethnicity} • {m.ageRange} th
+                          </div>
+                          <div className="text-[10px] text-zinc-500 truncate">{m.bodyType}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Gallery Model Summary Bar */}
+                {(() => {
+                  const active = AI_MODEL_GALLERY.find((m) => m.id === galleryModelId) || AI_MODEL_GALLERY[0];
+                  if (!active) return null;
+                  return (
+                    <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-sky-950/30 border border-sky-500/30">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={active.previewImage}
+                          alt={active.label}
+                          className="w-9 h-9 rounded-lg object-cover object-top border border-sky-400/40 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold text-sky-200 truncate">
+                            Terpilih: {active.label} ({active.genderLabel}{active.hijab ? ' • Berhijab' : ''})
+                          </p>
+                          <p className="text-[10px] text-zinc-400 truncate">
+                            Potret wajah asli model dikirim sebagai Image 1 (FACE Lock) ke engine Fashion Studio
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setZoomedGalleryModel(active)}
+                        className="shrink-0 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-zinc-100 font-medium cursor-pointer"
+                      >
+                        Lihat Foto
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -607,6 +744,81 @@ export const ToolsPage: React.FC = () => {
           </div>
         )}
       </BentoTile>
+
+      {/* Zoomed Portrait Preview Modal for 8 AI Gallery */}
+      {zoomedGalleryModel && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => setZoomedGalleryModel(null)}
+        >
+          <div
+            className="max-w-md w-full rounded-2xl bg-[#14141d] border border-white/15 p-4 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                      zoomedGalleryModel.gender === 'Female'
+                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                        : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                    }`}
+                  >
+                    {zoomedGalleryModel.genderLabel || (zoomedGalleryModel.gender === 'Female' ? 'Wanita' : 'Pria')}
+                  </span>
+                  {zoomedGalleryModel.hijab && (
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      Berhijab
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-sm font-bold text-white">{zoomedGalleryModel.label}</h3>
+                <p className="text-[11px] text-zinc-400">
+                  {zoomedGalleryModel.ethnicity} • {zoomedGalleryModel.ageRange} th • {zoomedGalleryModel.bodyType}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoomedGalleryModel(null)}
+                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-400 hover:text-white cursor-pointer"
+                aria-label="Tutup preview"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl overflow-hidden border border-white/10 bg-zinc-900">
+              <img
+                src={zoomedGalleryModel.previewImage}
+                alt={`Preview wajah ${zoomedGalleryModel.label}`}
+                className="w-full max-h-[420px] object-cover object-top"
+              />
+            </div>
+
+            <div className="text-[11px] text-zinc-400 space-y-1 bg-black/30 p-3 rounded-xl border border-white/5">
+              <p><strong className="text-zinc-200">Ciri Wajah:</strong> {zoomedGalleryModel.facialFeatures}</p>
+              <p><strong className="text-zinc-200">Rambut / Hijab:</strong> {zoomedGalleryModel.hairStyle}</p>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setZoomedGalleryModel(null)}>
+                Tutup
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setGalleryModelId(zoomedGalleryModel.id);
+                  setZoomedGalleryModel(null);
+                }}
+              >
+                Pilih Model Ini
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

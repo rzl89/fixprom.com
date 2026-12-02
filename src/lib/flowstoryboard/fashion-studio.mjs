@@ -57,7 +57,14 @@ export function buildFashion3QuarterViewPrompt({
       : null;
 
   const imageMappingLines = [];
-  if (hasFaceImage && faceMode !== 'gallery') {
+  if (hasFaceImage && galleryModel && faceMode === 'gallery') {
+    imageMappingLines.push(
+      `• Reference Image 1 (attached first): Character FACE reference (${galleryModel.label} — ${galleryModel.appearanceAnchor}) — preserve 100% pixel-perfect facial features, skin tone, and hair/hijab from Reference Image 1.`
+    );
+    imageMappingLines.push(
+      '• Reference Image 2 (attached second): OUTFIT / DRESS reference — dress this exact character in the exact fashion outfit/garment (exact fabric, cut, pattern, details, and colors).'
+    );
+  } else if (hasFaceImage && faceMode !== 'gallery') {
     imageMappingLines.push(
       '• Reference Image 1 (attached first): Character FACE reference — preserve 100% pixel-perfect facial features, skin tone, and hair.'
     );
@@ -119,7 +126,27 @@ export async function generateFashion3QuarterViewImage({
     };
   }
 
-  const faceBlob = faceMode === 'custom' && faceImage ? parseImageDataUrlToBlob(faceImage) : null;
+  let faceBlob = faceImage ? parseImageDataUrlToBlob(faceImage) : null;
+  if (faceMode === 'gallery' && !faceBlob && galleryModelId) {
+    const galleryModel = AI_MODEL_GALLERY.find((m) => m.id === galleryModelId);
+    if (galleryModel?.previewImage) {
+      try {
+        const previewResp = await fetchImpl(`https://www.fixprom.com${galleryModel.previewImage}`);
+        if (previewResp.ok) {
+          const arrBuf = await previewResp.arrayBuffer();
+          if (arrBuf.byteLength > 0) {
+            faceBlob = {
+              blob: new Blob([arrBuf], { type: 'image/jpeg' }),
+              mimeType: 'image/jpeg',
+              ext: 'jpg',
+            };
+          }
+        }
+      } catch {
+        // Fallback smoothly to text appearanceAnchor if CDN fetch is unavailable
+      }
+    }
+  }
   if (faceMode === 'custom' && !faceBlob) {
     return {
       ok: false,

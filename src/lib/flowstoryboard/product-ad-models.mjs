@@ -1,128 +1,166 @@
 /**
  * Shared Product Advertisement Model Gallery & OUTFIT_3_QUARTER_VIEW Fusion Rules
- * Used by api/v1-tools.js and api/mcp.js.
+ * Used by api/v1-tools.js, api/mcp.js, api/generate.js, and ToolsPage.
  */
+
+export const AI_MODEL_GALLERY_SETTINGS_KEY = 'ai_model_gallery_overrides';
+
+export const AI_MODEL_UPLOAD_RULES = {
+  maxFileBytes: 2 * 1024 * 1024, // 2 MB raw file max
+  minWidth: 400,
+  minHeight: 400,
+  maxOutputDim: 768,
+  outputQuality: 0.88,
+  allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+};
+
+const MAX_OVERRIDE_DATAURL_LEN = 800_000;
+const GALLERY_CACHE_TTL_MS = 60_000;
 
 export const AI_MODEL_GALLERY = [
   {
     id: 'f_01',
-    label: 'Aira — Modern Urban Professional',
+    label: 'Aira — Modern Urban Indonesia',
     gender: 'Female',
+    genderLabel: 'Wanita',
+    hijab: false,
+    previewImage: '/previews/models/f_01.jpg',
     ageRange: '24–28',
-    skinTone: 'Medium warm (NC30)',
-    hairStyle: 'Shoulder-length black straight hair, side-parted',
-    facialFeatures: 'Almond-shaped eyes, defined cheekbones, natural lip tone, clean minimal makeup',
-    bodyType: 'Slender',
-    ethnicity: 'Southeast Asian',
+    skinTone: 'Sawo matang cerah (NC25–30)',
+    hairStyle: 'Rambut hitam lurus sebahu belah samping rapi',
+    facialFeatures: 'Wajah oval simetris cantik khas Indonesia modern, mata almond ekspresif, tulang pipi tegas, rahang proporsional, riasan clean minimal',
+    bodyType: 'Ramping & proporsional ideal (168 cm)',
+    ethnicity: 'Indonesia (Jawa / Jakarta Modern)',
     defaultStyle: '01_cinematic_realistic',
     bestFor: ['skincare', 'fashion', 'tech accessories', 'lifestyle'],
     appearanceAnchor:
-      'Aira — 24–28 yo female, medium warm skin NC30, shoulder-length black straight side-parted hair, almond-shaped eyes, defined cheekbones, natural lip tone, minimal makeup, slender build, Southeast Asian',
+      'Aira — 24–28 yo stunningly beautiful Indonesian woman (Javanese/Jakarta heritage), symmetrical oval face, almond expressive eyes, defined cheekbones, warm glowing NC25–30 skin, sleek shoulder-length straight black side-parted hair, clean minimal makeup, slender ideal model posture & proportions (168 cm)',
   },
   {
     id: 'f_02',
-    label: 'Sari — Natural Beauty Advocate',
+    label: 'Sari — Natural Beauty Indonesia',
     gender: 'Female',
+    genderLabel: 'Wanita',
+    hijab: false,
+    previewImage: '/previews/models/f_02.jpg',
     ageRange: '20–25',
-    skinTone: 'Deep warm (NC45)',
-    hairStyle: 'Long wavy black hair, center-parted',
-    facialFeatures: 'Full lips, wide expressive eyes, warm honey glow, fresh dewy no-makeup look',
-    bodyType: 'Athletic',
-    ethnicity: 'Indonesian / Javanese',
+    skinTone: 'Kuning langsat–sawo matang glowing (NC35)',
+    hairStyle: 'Rambut hitam panjang bergelombang belah tengah berkilau',
+    facialFeatures: 'Wajah Indonesia klasik simetris menawan, mata bulat ekspresif cerah, senyum hangat memikat, kulit dewy sehat bercahaya',
+    bodyType: 'Atletis ramping & proporsional ideal (167 cm)',
+    ethnicity: 'Indonesia (Jawa Klasik)',
     defaultStyle: '10_documentary_realism',
     bestFor: ['skincare', 'health supplements', 'sports apparel', 'F&B', 'natural', 'eco'],
     appearanceAnchor:
-      'Sari — 20–25 yo female, deep warm skin NC45, long wavy black center-parted hair, full lips, wide expressive eyes, warm honey dewy glow, athletic build, Indonesian / Javanese',
+      'Sari — 20–25 yo stunning Indonesian Javanese woman, symmetrical classic Indonesian facial beauty, warm radiant golden-tan NC35 dewy skin, long glossy wavy black center-parted hair, bright expressive eyes, warm captivating smile, fit athletic proportional ideal model build (167 cm)',
   },
   {
     id: 'f_03',
-    label: 'Mika — Gen-Z Creator',
+    label: 'Mika — Gen-Z Modern Indonesia',
     gender: 'Female',
-    ageRange: '18–22',
-    skinTone: 'Light olive (NC20)',
-    hairStyle: 'Short bob with wispy bangs, dark brown',
-    facialFeatures: 'Round face, cute button nose, glossy natural lip, effortless youthful energy',
-    bodyType: 'Petite',
-    ethnicity: 'East Asian / mixed',
+    genderLabel: 'Wanita',
+    hijab: false,
+    previewImage: '/previews/models/f_03.jpg',
+    ageRange: '19–23',
+    skinTone: 'Kuning langsat cerah merona (NC20)',
+    hairStyle: 'Rambut hitam panjang bergelombang lembut belah tengah',
+    facialFeatures: 'Wajah oval-heart cantik proporsional khas Indonesia modern, rahang tegas halus, riasan lembut alami',
+    bodyType: 'Semampai ramping & proporsional ideal (165 cm)',
+    ethnicity: 'Indonesia (Manado / Modern Nusantara)',
     defaultStyle: '15_ugc_handheld',
     bestFor: ['beauty products', 'fashion accessories', 'TikTok affiliate', 'gadgets', 'ugc'],
     appearanceAnchor:
-      'Mika — 18–22 yo female, light olive skin NC20, short dark-brown bob with wispy bangs, round face, button nose, glossy natural lip, petite build, East Asian / mixed',
+      'Mika — 19–23 yo very pretty young Indonesian woman (Manado / Modern Nusantara heritage), symmetrical oval-heart face, smooth clear jawline, glowing fair-warm NC20 skin, long dark-brown-black soft wavy center-parted hair, poised youthful expression, slender balanced ideal proportions (165 cm)',
   },
   {
     id: 'f_04',
-    label: 'Rania — Luxury Lifestyle Host',
+    label: 'Rania — Luxury Modest Hijab',
     gender: 'Female',
-    ageRange: '28–35',
-    skinTone: 'Medium cool (NC25)',
-    hairStyle: 'Elegant bun or sleek high ponytail, jet-black',
-    facialFeatures: 'High cheekbones, sculpted jaw, cool-toned matte skin, sophisticated minimal makeup',
-    bodyType: 'Tall, slim',
-    ethnicity: 'Middle Eastern / South Asian',
+    genderLabel: 'Wanita',
+    hijab: true,
+    previewImage: '/previews/models/f_04.jpg',
+    ageRange: '26–32',
+    skinTone: 'Putih gading hangat bersih (NC25)',
+    hairStyle: 'Berhijab — Pashmina/chiffon putih bersih rapi elegan',
+    facialFeatures: 'Wajah cantik anggun Indonesia, tulang pipi tegas, alis rapi simetris, rahang ideal, riasan editorial lembut berkelas',
+    bodyType: 'Tinggi semampai & postur ideal (170 cm)',
+    ethnicity: 'Indonesia (Minang / Indo-Arab)',
     defaultStyle: '18_dark_editorial_3d',
-    bestFor: ['luxury goods', 'fragrance', 'perfume', 'premium fashion', 'jewellery'],
+    bestFor: ['modest fashion', 'hijab', 'luxury goods', 'fragrance', 'perfume', 'premium fashion', 'jewellery'],
     appearanceAnchor:
-      'Rania — 28–35 yo female, medium cool skin NC25, jet-black sleek high ponytail or bun, high cheekbones, sculpted jaw, cool-toned matte skin, sophisticated minimal makeup, tall slim build, Middle Eastern / South Asian',
+      'Rania — 26–32 yo elegant gorgeous Indonesian modest fashion woman ALWAYS wearing a neatly draped clean white luxury chiffon hijab framing her symmetrical sculpted face, high cheekbones, defined eyebrows, calm poised gaze, clear NC25 skin, tall slender ideal model posture (170 cm)',
   },
   {
     id: 'f_05',
-    label: 'Dewi — Eco & Wellness Advocate',
+    label: 'Dewi — Modern Casual Hijab',
     gender: 'Female',
-    ageRange: '25–32',
-    skinTone: 'Warm golden (NC35)',
-    hairStyle: 'Loose braids or natural curls, dark brown',
-    facialFeatures: 'Freckles across nose bridge, natural radiant glow, warm earthy tones, eco-conscious energy',
-    bodyType: 'Curvy, natural',
-    ethnicity: 'Sundanese / mixed Indonesian',
+    genderLabel: 'Wanita',
+    hijab: true,
+    previewImage: '/previews/models/f_05.jpg',
+    ageRange: '23–28',
+    skinTone: 'Kuning langsat cerah merona (NC30)',
+    hairStyle: 'Berhijab — Hijab segi empat olive-sage rapi modern',
+    facialFeatures: 'Wajah cantik natural Sunda-Indonesia simetris, mata hitam berbinar ramah, kulit glowing sehat, senyum tulus menawan',
+    bodyType: 'Ramping & postur proporsional ideal (166 cm)',
+    ethnicity: 'Indonesia (Sunda / Jawa Barat)',
     defaultStyle: '10_documentary_realism',
-    bestFor: ['organic beauty', 'eco products', 'wellness supplements', 'herbal F&B', 'skincare'],
+    bestFor: ['hijab', 'muslimah', 'organic beauty', 'gamis', 'eco products', 'wellness', 'skincare'],
     appearanceAnchor:
-      'Dewi — 25–32 yo female, warm golden skin NC35, dark-brown loose braids or natural curls, freckles on nose bridge, natural radiant glow, curvy natural build, Sundanese / mixed Indonesian',
+      'Dewi — 23–28 yo radiant beautiful Indonesian Sundanese woman ALWAYS wearing a neat modern dark olive-green voile square hijab pinned cleanly under the chin, showcasing her bright symmetrical Indonesian face, sparkling dark eyes, soft natural rosy lips, warm radiant smile, glowing NC30 skin, slim proportional ideal build (166 cm)',
   },
   {
     id: 'm_01',
-    label: 'Raka — Confident Tech Professional',
+    label: 'Raka — Modern Athletic Indonesia',
     gender: 'Male',
+    genderLabel: 'Pria',
+    hijab: false,
+    previewImage: '/previews/models/m_01.jpg',
     ageRange: '25–30',
-    skinTone: 'Medium warm (NW30)',
-    hairStyle: 'Short textured undercut, black',
-    facialFeatures: 'Strong angular jaw, light stubble, sharp eyes, clean modern grooming',
-    bodyType: 'Athletic / lean',
-    ethnicity: 'Indonesian / Balinese',
+    skinTone: 'Sawo matang bersih (NW30)',
+    hairStyle: 'Rambut hitam pendek side-part rapi bersih',
+    facialFeatures: 'Wajah ganteng maskulin khas Indonesia modern, rahang tegas simetris, tulang pipi kuat, sorot mata tajam percaya diri, senyum hangat',
+    bodyType: 'Atletis bahu bidang & proporsional ideal (178 cm)',
+    ethnicity: 'Indonesia (Bali / Nusantara)',
     defaultStyle: '01_cinematic_realistic',
     bestFor: ['tech gadgets', 'grooming', 'menswear', 'fintech apps', 'saas'],
     appearanceAnchor:
-      'Raka — 25–30 yo male, medium warm skin NW30, short black textured undercut, strong angular jaw, light stubble, sharp eyes, clean grooming, athletic lean build, Indonesian / Balinese',
+      'Raka — 25–30 yo strikingly handsome Indonesian man (Balinese/Nusantara heritage), chiseled symmetrical jawline, strong cheekbones, sharp confident dark eyes, short clean neat black side-part hair, subtle clean mustache/grooming, warm calm smile, warm NW30 skin, lean athletic broad-shouldered ideal posture (178 cm)',
   },
   {
     id: 'm_02',
-    label: 'Faiz — Youthful Streetwear Creator',
+    label: 'Faiz — Youthful Streetwear Indonesia',
     gender: 'Male',
-    ageRange: '19–24',
-    skinTone: 'Deep warm (NW40)',
-    hairStyle: 'Medium curly fade, natural dark brown',
-    facialFeatures: 'Wide smile, full cheeks, high energy expression, street-ready energy',
-    bodyType: 'Slim casual',
-    ethnicity: 'Sundanese / Betawi',
+    genderLabel: 'Pria',
+    hijab: false,
+    previewImage: '/previews/models/m_02.jpg',
+    ageRange: '20–25',
+    skinTone: 'Sawo matang hangat (NW35)',
+    hairStyle: 'Rambut hitam ikal bertekstur rapi model modern crop',
+    facialFeatures: 'Wajah ganteng kharismatik anak muda Indonesia, hidung mancung proporsional, rahang bersih tegas, tatapan tajam memikat',
+    bodyType: 'Atletis ramping & postur ideal (176 cm)',
+    ethnicity: 'Indonesia (Sunda / Betawi)',
     defaultStyle: '15_ugc_handheld',
     bestFor: ['streetwear', 'fashion', 'sneakers', 'electronics', 'TikTok Shop affiliate'],
     appearanceAnchor:
-      'Faiz — 19–24 yo male, deep warm skin NW40, medium natural dark-brown curly fade, wide smile, full cheeks, high energy, slim casual build, Sundanese / Betawi',
+      'Faiz — 20–25 yo handsome charismatic young Indonesian man (Sundanese/Betawi heritage), symmetrical handsome face, clean defined jaw and proportional nose, sharp expressive dark eyes, textured dark-black wavy-curly crop hair, warm golden-tan NW35 skin, fit proportional lean ideal build (176 cm)',
   },
   {
     id: 'm_03',
-    label: 'Hendra — Premium Lifestyle',
+    label: 'Hendra — Executive Premium Indonesia',
     gender: 'Male',
-    ageRange: '30–38',
-    skinTone: 'Medium neutral (NW25)',
-    hairStyle: 'Short side-part, dark charcoal',
-    facialFeatures: 'Mature defined features, well-groomed beard, premium executive presence',
-    bodyType: 'Broad-shouldered, fit',
-    ethnicity: 'Indonesian / mixed',
+    genderLabel: 'Pria',
+    hijab: false,
+    previewImage: '/previews/models/m_03.jpg',
+    ageRange: '30–36',
+    skinTone: 'Kuning langsat bersih (NW25)',
+    hairStyle: 'Rambut hitam rapi model executive sleek comb-over',
+    facialFeatures: 'Wajah ganteng dewasa khas eksekutif Indonesia, tulang pipi tegas, rahang bersih simetris, senyum ramah berwibawa',
+    bodyType: 'Bahu bidang atletis & tinggi ideal (180 cm)',
+    ethnicity: 'Indonesia (Indo-Nusantara)',
     defaultStyle: '07_3d_product_commercial',
-    bestFor: ['luxury watches', 'perfume', 'premium skincare', 'property', 'financial services', 'saas'],
+    bestFor: ['luxury watches', 'perfume', 'menswear', 'premium skincare', 'property', 'financial services', 'saas'],
     appearanceAnchor:
-      'Hendra — 30–38 yo male, medium neutral skin NW25, short dark-charcoal side-part hair, defined mature features, well-groomed beard, premium executive presence, broad-shouldered fit build, Indonesian / mixed',
+      'Hendra — 30–36 yo distinguished handsome Indonesian executive man (Indo-Nusantara heritage), sculpted cheekbones, clean symmetrical masculine jawline, sleek classic neat black executive hair, poised confident warm smile, clear NW25 skin, tall broad-shouldered fit ideal athletic posture (180 cm)',
   },
 ];
 
@@ -168,13 +206,146 @@ PANEL APPLICATION RULES (9-PANEL STORYBOARD):
 2. Product / Outfit Lock (Image 2 / IMAGE_B): Exact match to color, cut, texture, label placement, and proportions across all panels.
 3. Three-Quarter Anchor First: Always produce KODE BLOK 0 (OUTFIT 3 QUARTER VIEW verbatim prompt with Image 1 & Image 2 mapping) before KODE BLOK 1 (9-Panel Image JSON) and KODE BLOK 2 (Video JSON).`;
 
+export function isValidGalleryPreviewImage(value) {
+  if (typeof value !== 'string') return false;
+  const v = value.trim();
+  if (!v) return false;
+  if (/^\/previews\/models\/[a-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(v)) return true;
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(v)) {
+    return v.length <= MAX_OVERRIDE_DATAURL_LEN;
+  }
+  try {
+    const parsed = new URL(v);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0|\[?::1\]?$)/.test(host)) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const BASE_MODEL_BY_ID = new Map(AI_MODEL_GALLERY.map((m) => [m.id, m]));
+
+function cleanTextField(val, maxLen = 280) {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  return trimmed ? trimmed.slice(0, maxLen) : undefined;
+}
+
+export function normalizeGalleryOverrides(raw = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [id, entry] of Object.entries(raw)) {
+    const base = BASE_MODEL_BY_ID.get(id);
+    if (!base || !entry || typeof entry !== 'object') continue;
+    const clean = {};
+
+    const label = cleanTextField(entry.label, 120);
+    if (label && label !== base.label) clean.label = label;
+
+    const gRaw = String(entry.gender || '').trim().toLowerCase();
+    if (gRaw === 'female' || gRaw === 'male') {
+      const normalizedGender = gRaw === 'female' ? 'Female' : 'Male';
+      if (normalizedGender !== base.gender) {
+        clean.gender = normalizedGender;
+        clean.genderLabel = normalizedGender === 'Female' ? 'Wanita' : 'Pria';
+      }
+    }
+
+    if (typeof entry.hijab === 'boolean' && entry.hijab !== base.hijab) {
+      clean.hijab = entry.hijab;
+    }
+
+    if (typeof entry.previewImage === 'string' && isValidGalleryPreviewImage(entry.previewImage)) {
+      const img = entry.previewImage.trim();
+      if (img !== base.previewImage) clean.previewImage = img;
+    }
+
+    for (const field of ['ageRange', 'skinTone', 'hairStyle', 'facialFeatures', 'bodyType', 'ethnicity', 'appearanceAnchor']) {
+      const val = cleanTextField(entry[field], field === 'appearanceAnchor' ? 600 : 220);
+      if (val && val !== base[field]) clean[field] = val;
+    }
+
+    if (Array.isArray(entry.bestFor)) {
+      const tags = entry.bestFor.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 12);
+      if (tags.length > 0 && tags.join('|') !== base.bestFor.join('|')) {
+        clean.bestFor = tags;
+      }
+    }
+
+    if (Object.keys(clean).length > 0) {
+      out[id] = clean;
+    }
+  }
+  return out;
+}
+
+export function mergeGalleryModels(overrides = {}) {
+  const cleanOverrides = normalizeGalleryOverrides(overrides);
+  return AI_MODEL_GALLERY.map((base) => {
+    const ov = cleanOverrides[base.id];
+    if (!ov) return { ...base, isOverridden: false };
+    const mergedGender = ov.gender || base.gender;
+    return {
+      ...base,
+      ...ov,
+      gender: mergedGender,
+      genderLabel: mergedGender === 'Female' ? 'Wanita' : 'Pria',
+      isOverridden: true,
+    };
+  });
+}
+
+let cachedGalleryOverrides = null;
+let cachedGalleryAt = 0;
+
+export function clearGalleryModelsCache() {
+  cachedGalleryOverrides = null;
+  cachedGalleryAt = 0;
+}
+
+export async function fetchGalleryOverrides(supabaseClient, { forceRefresh = false } = {}) {
+  if (!forceRefresh && cachedGalleryOverrides && Date.now() - cachedGalleryAt < GALLERY_CACHE_TTL_MS) {
+    return cachedGalleryOverrides;
+  }
+  if (!supabaseClient) {
+    return {};
+  }
+  try {
+    const { data, error } = await supabaseClient
+      .from('system_settings')
+      .select('value')
+      .eq('key', AI_MODEL_GALLERY_SETTINGS_KEY)
+      .maybeSingle();
+
+    if (!error && data && data.value && typeof data.value === 'object') {
+      const normalized = normalizeGalleryOverrides(data.value);
+      cachedGalleryOverrides = normalized;
+      cachedGalleryAt = Date.now();
+      return normalized;
+    }
+  } catch {
+    // Graceful fallback to static defaults
+  }
+  return cachedGalleryOverrides || {};
+}
+
+export async function fetchGalleryModels(supabaseClient, opts = {}) {
+  const overrides = await fetchGalleryOverrides(supabaseClient, opts);
+  return mergeGalleryModels(overrides);
+}
+
 /**
  * Filter gallery models by optional gender ("female" | "male").
  */
-export function listProductAdModels(gender) {
+export function listProductAdModels(gender, customModels = AI_MODEL_GALLERY) {
+  const list = Array.isArray(customModels) && customModels.length > 0 ? customModels : AI_MODEL_GALLERY;
   const g = String(gender || '').trim().toLowerCase();
-  if (!g || g === 'all' || g === 'any') return AI_MODEL_GALLERY;
-  return AI_MODEL_GALLERY.filter((m) => m.gender.toLowerCase() === g);
+  if (!g || g === 'all' || g === 'any') return list;
+  return list.filter((m) => m.gender.toLowerCase() === g);
 }
 
 /**
@@ -184,12 +355,13 @@ export function recommendProductAdModels({
   productCategory = '',
   brandVibe = '',
   genderPreference = '',
+  models = AI_MODEL_GALLERY,
 } = {}) {
   const catWords = String(productCategory).toLowerCase().split(/[\s,/_-]+/).filter(Boolean);
   const vibeWords = String(brandVibe).toLowerCase().split(/[\s,/_-]+/).filter(Boolean);
   const gPref = String(genderPreference).trim().toLowerCase();
 
-  const candidates = listProductAdModels(gPref === 'female' || gPref === 'male' ? gPref : '');
+  const candidates = listProductAdModels(gPref === 'female' || gPref === 'male' ? gPref : '', models);
 
   const scored = candidates.map((model) => {
     let score = 10;
@@ -240,7 +412,9 @@ export function buildProductAdDirective({
   productOrTitle = '',
   productKeyFeatures = [],
   ctaText = '',
+  models = AI_MODEL_GALLERY,
 } = {}) {
+  const modelList = Array.isArray(models) && models.length > 0 ? models : AI_MODEL_GALLERY;
   const normalizedModelId = String(modelId || '').trim();
   const isModelDisabled =
     includeModel === false ||
@@ -249,7 +423,7 @@ export function buildProductAdDirective({
 
   const galleryModel =
     !isModelDisabled && normalizedModelId && normalizedModelId !== 'custom_upload'
-      ? AI_MODEL_GALLERY.find((m) => m.id === normalizedModelId) || null
+      ? modelList.find((m) => m.id === normalizedModelId) || null
       : null;
 
   const hasExplicitAdMedia = Boolean(

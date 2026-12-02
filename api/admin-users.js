@@ -8,6 +8,11 @@
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { LLM_CONFIG_SETTINGS_KEY, normalizeLlmConfig } from '../src/lib/flowstoryboard/llm-config.mjs';
+import {
+  AI_MODEL_GALLERY_SETTINGS_KEY,
+  normalizeGalleryOverrides,
+  clearGalleryModelsCache,
+} from '../src/lib/flowstoryboard/product-ad-models.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -126,6 +131,7 @@ export default async function handler(req, res) {
         'save_pricing_config',
         'save_support_config',
         'save_llm_config',
+        'save_ai_model_gallery_overrides',
       ];
 
       if (settingsActions.includes(action)) {
@@ -200,6 +206,12 @@ export default async function handler(req, res) {
           case 'save_llm_config': {
             const normalized = normalizeLlmConfig(payload || {});
             await upsertSetting(LLM_CONFIG_SETTINGS_KEY, normalized);
+            break;
+          }
+          case 'save_ai_model_gallery_overrides': {
+            const normalized = normalizeGalleryOverrides(payload || {});
+            await upsertSetting(AI_MODEL_GALLERY_SETTINGS_KEY, normalized);
+            clearGalleryModelsCache();
             break;
           }
         }

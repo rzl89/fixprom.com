@@ -720,7 +720,14 @@ async function executeTool(toolName, args, auth) {
         defaultProductName: args?.productName || args?.ideaTitle || '',
         defaultProductCategory: args?.productCategory || '',
         defaultModelMode: args?.modelMode || 'custom',
-        models: AI_MODEL_GALLERY.map((m) => ({ id: m.id, label: m.label, gender: m.gender })),
+        models: AI_MODEL_GALLERY.map((m) => ({
+          id: m.id,
+          label: m.label,
+          gender: m.gender,
+          genderLabel: m.genderLabel,
+          hijab: Boolean(m.hijab),
+          previewImage: `https://www.fixprom.com${m.previewImage}`,
+        })),
         styles: FLOWSTORYBOARD_STYLES.map((s) => ({ id: s.id, name: s.name })),
       },
       _meta: getProductAdToolMeta(),
@@ -734,8 +741,10 @@ async function executeTool(toolName, args, auth) {
       .map(
         (m, i) =>
           `${i + 1}. **${m.label}** (\`id: "${m.id}"\`)\n` +
-          `   - **Profil:** ${m.gender}, ${m.ageRange} th, ${m.ethnicity}, kulit ${m.skinTone}\n` +
-          `   - **Rambut & Ciri:** ${m.hairStyle} — ${m.facialFeatures}\n` +
+          `   - **Gender:** ${m.genderLabel || m.gender}${m.hijab ? ' (Berhijab)' : ''}\n` +
+          `   - **Profil:** ${m.ageRange} th, ${m.ethnicity}, kulit ${m.skinTone}, postur ${m.bodyType}\n` +
+          `   - **Rambut/Hijab & Ciri:** ${m.hairStyle} — ${m.facialFeatures}\n` +
+          `   - **Preview:** https://www.fixprom.com${m.previewImage}\n` +
           `   - **Cocok untuk:** ${m.bestFor.join(', ')}`
       )
       .join('\n\n');
@@ -792,7 +801,14 @@ async function executeTool(toolName, args, auth) {
         view: 'main',
         categories,
         styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })),
-        models: AI_MODEL_GALLERY.map((m) => ({ id: m.id, label: m.label, gender: m.gender })),
+        models: AI_MODEL_GALLERY.map((m) => ({
+          id: m.id,
+          label: m.label,
+          gender: m.gender,
+          genderLabel: m.genderLabel,
+          hijab: Boolean(m.hijab),
+          previewImage: `https://www.fixprom.com${m.previewImage}`,
+        })),
       },
       _meta: getFlowStoryboardToolMeta('Membuka studio pilihan FlowStoryboard Pro...', 'Studio pilihan FlowStoryboard Pro siap'),
     };

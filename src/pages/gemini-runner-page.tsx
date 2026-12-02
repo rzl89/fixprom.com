@@ -103,9 +103,9 @@ description: FlowStoryboard-Pro Gemini Web Bridge Skill for Fixprom. Guides user
 2. **Product Advertisement WITHOUT Model** — Fokus showcase produk (\`includeModel: false\`).
 3. **Cinematic Storyboard (31 Kategori Viral)** — Film pendek, drama, edukasi, tutorial.
 
-### AI Model Gallery (8 Model Fixprom)
-- Wanita: \`f_01\` Aira (Urban Pro), \`f_02\` Sari (Natural Beauty), \`f_03\` Mika (Gen-Z UGC), \`f_04\` Rania (Luxury Host), \`f_05\` Dewi (Eco Wellness)
-- Pria: \`m_01\` Raka (Tech Pro), \`m_02\` Faiz (Streetwear), \`m_03\` Hendra (Premium Lifestyle)
+### AI Model Gallery (8 Model Ideal Indonesia)
+- Wanita (\`f_01..f_05\`): \`f_01\` Aira (Urban Modern), \`f_02\` Sari (Natural Jawa), \`f_03\` Mika (Gen-Z Modern), \`f_04\` Rania (Berhijab Luxury), \`f_05\` Dewi (Berhijab Natural)
+- Pria (\`m_01..m_03\`): \`m_01\` Raka (Atletis Modern), \`m_02\` Faiz (Streetwear Muda), \`m_03\` Hendra (Eksekutif Premium)
 
 ### Tahap 2 (1 Frame Ringkas Setelah Produk/Model atau Topik Terkunci)
 Tanyakan sekaligus:

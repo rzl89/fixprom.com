@@ -60,6 +60,11 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '') {
       id: m.id,
       label: m.label,
       gender: m.gender,
+      genderLabel: m.genderLabel || (m.gender === 'Female' ? 'Wanita' : 'Pria'),
+      hijab: Boolean(m.hijab),
+      ageRange: m.ageRange,
+      ethnicity: m.ethnicity,
+      previewImage: `https://www.fixprom.com${m.previewImage}`,
       bestFor: m.bestFor.join(', '),
       appearanceAnchor: m.appearanceAnchor,
     })),
@@ -133,6 +138,13 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '') {
     padding: 9px 10px; border-radius: 12px; border: 1px solid #383838;
     background: rgba(43, 43, 43, 0.7); color: #d4d4d8; text-align: left; cursor: pointer; transition: all 0.15s;
   }
+  .gallery-card { display: flex; align-items: center; gap: 10px; }
+  .gallery-avatar { width: 46px; height: 56px; border-radius: 9px; object-fit: cover; object-position: top; border: 1px solid #3f3f46; flex-shrink: 0; background: #18181b; }
+  .gallery-meta { min-width: 0; flex: 1; }
+  .gender-badge { display: inline-block; font-size: 9.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px; margin-right: 4px; margin-bottom: 3px; }
+  .gender-f { background: rgba(244, 63, 94, 0.18); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.35); }
+  .gender-m { background: rgba(14, 165, 233, 0.18); color: #7dd3fc; border: 1px solid rgba(14, 165, 233, 0.35); }
+  .hijab-badge { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
   .mode-btn:hover, .gallery-card:hover { background: #343434; }
   .mode-btn.active, .gallery-card.active { background: rgba(16, 163, 127, 0.15); border-color: #10a37f; color: #f4f4f5; }
   .mode-title { display: block; font-size: 12px; font-weight: 600; }
@@ -427,7 +439,19 @@ function initFixpromProductAdController(opts) {
       btn.type = 'button';
       btn.className = 'gallery-card' + (state.galleryModelId === m.id ? ' active' : '');
       btn.dataset.modelId = m.id;
-      btn.innerHTML = '<span class="mode-title">' + m.id + ' — ' + m.label + '</span><span class="mode-desc">' + m.bestFor + '</span>';
+      var genderText = m.genderLabel || (m.gender === 'Female' ? 'Wanita' : 'Pria');
+      var genderClass = m.gender === 'Female' ? 'gender-badge gender-f' : 'gender-badge gender-m';
+      var hijabHtml = m.hijab ? '<span class="gender-badge hijab-badge">Berhijab</span>' : '';
+      var imgHtml = m.previewImage
+        ? '<img class="gallery-avatar" src="' + m.previewImage + '" alt="' + m.label + '" />'
+        : '';
+      btn.innerHTML =
+        imgHtml +
+        '<div class="gallery-meta">' +
+          '<div><span class="' + genderClass + '">' + genderText + '</span>' + hijabHtml + '</div>' +
+          '<span class="mode-title">' + m.id + ' — ' + m.label + '</span>' +
+          '<span class="mode-desc">' + (m.ethnicity || '') + (m.ageRange ? ' • ' + m.ageRange + ' th' : '') + '</span>' +
+        '</div>';
       btn.addEventListener('click', function () {
         state.galleryModelId = m.id;
         renderGalleryCards();

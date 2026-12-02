@@ -12,6 +12,11 @@ import {
   normalizeLlmConfig,
   type VisionReasoningEffort,
 } from '@/lib/flowstoryboard/llm-config.mjs';
+import {
+  AI_MODEL_GALLERY_SETTINGS_KEY,
+  normalizeGalleryOverrides,
+  type GalleryModelOverrides,
+} from '@/lib/flowstoryboard/product-ad-models.mjs';
 
 export interface DynamicPaymentMethod {
   id: string;
@@ -72,6 +77,7 @@ export interface AdminSettings {
   openAiApiKey: string;
   systemPromptOverride: string;
   promptEngineOverrides?: PromptEngineOverrides;
+  aiModelGalleryOverrides?: GalleryModelOverrides;
 
   // BYOK Security Config
   byokEnabled: boolean;
@@ -155,6 +161,11 @@ interface AdminState {
     visionTemperature?: number;
     visionReasoningEffort?: VisionReasoningEffort;
   }) => Promise<void>;
+
+  // 8 AI Model Gallery Overrides Cloud Sync
+  fetchAiModelGalleryOverrides: () => Promise<GalleryModelOverrides>;
+  saveAiModelGalleryOverrides: (overrides: GalleryModelOverrides) => Promise<{ ok: boolean; error?: string }>;
+  resetAiModelGalleryOverrides: () => Promise<{ ok: boolean; error?: string }>;
 
   // Help & Support Config
   contactMessages: ContactMessage[];
@@ -368,6 +379,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   openAiApiKey: '',
   systemPromptOverride: '',
   promptEngineOverrides: { engines: {}, categories: {} },
+  aiModelGalleryOverrides: {},
 
   byokEnabled: true,
   byokEncryptionMode: 'client_aes_gcm',
@@ -1034,6 +1046,43 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     notifyAdminSync(LLM_CONFIG_SETTINGS_KEY);
   },
 
+  fetchAiModelGalleryOverrides: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', AI_MODEL_GALLERY_SETTINGS_KEY)
+        .maybeSingle();
+
+      if (!error && data && data.value && typeof data.value === 'object') {
+        const normalized = normalizeGalleryOverrides(data.value as Record<string, unknown>);
+        get().updateSettings({ aiModelGalleryOverrides: normalized });
+        return normalized;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch ai_model_gallery_overrides from Supabase', e);
+    }
+    return get().settings.aiModelGalleryOverrides || {};
+  },
+
+  saveAiModelGalleryOverrides: async (overrides) => {
+    const normalized = normalizeGalleryOverrides(overrides as Record<string, unknown>);
+    get().updateSettings({ aiModelGalleryOverrides: normalized });
+
+    const res = await adminApiPost('save_ai_model_gallery_overrides', normalized);
+    if (!res.ok) {
+      console.warn('Failed to persist ai_model_gallery_overrides:', res.error);
+      return { ok: false, error: res.error || 'Gagal menyimpan AI Model Gallery ke Supabase' };
+    }
+
+    notifyAdminSync(AI_MODEL_GALLERY_SETTINGS_KEY);
+    return { ok: true };
+  },
+
+  resetAiModelGalleryOverrides: async () => {
+    return get().saveAiModelGalleryOverrides({});
+  },
+
   // ─── Help & Support Config ───────────────────────────────────────────────────
   contactMessages: [],
 
@@ -1331,6 +1380,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     void get().fetchPromptEngineOverrides();
     void get().fetchPricingConfig();
     void get().fetchLlmConfig();
+    void get().fetchAiModelGalleryOverrides();
     void get().fetchSupportConfig();
     void get().fetchContactMessages();
     void get().fetchHiddenCategoryIds();
@@ -1353,6 +1403,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchPricingConfig();
         } else if (data.key === LLM_CONFIG_SETTINGS_KEY) {
           void get().fetchLlmConfig();
+        } else if (data.key === AI_MODEL_GALLERY_SETTINGS_KEY) {
+          void get().fetchAiModelGalleryOverrides();
         } else if (data.key === 'support_config') {
           void get().fetchSupportConfig();
         } else if (data.key === 'contact_messages') {
@@ -1368,6 +1420,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchPromptEngineOverrides();
           void get().fetchPricingConfig();
           void get().fetchLlmConfig();
+          void get().fetchAiModelGalleryOverrides();
           void get().fetchSupportConfig();
           void get().fetchContactMessages();
           void get().fetchHiddenCategoryIds();
@@ -1438,6 +1491,14 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             } else {
               void get().fetchLlmConfig();
             }
+          } else if (rec?.key === AI_MODEL_GALLERY_SETTINGS_KEY) {
+            if (rec.value && typeof rec.value === 'object') {
+              get().updateSettings({
+                aiModelGalleryOverrides: normalizeGalleryOverrides(rec.value as Record<string, unknown>),
+              });
+            } else {
+              void get().fetchAiModelGalleryOverrides();
+            }
           } else if (rec?.key === 'support_config') {
             if (rec.value) {
               get().updateSettings({ supportConfig: rec.value });
@@ -1465,6 +1526,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             void get().fetchPromptEngineOverrides();
             void get().fetchPricingConfig();
             void get().fetchLlmConfig();
+            void get().fetchAiModelGalleryOverrides();
             void get().fetchSupportConfig();
             void get().fetchHiddenCategoryIds();
             void get().fetchDeletedCategoryIds();

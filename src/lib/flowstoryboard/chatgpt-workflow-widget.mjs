@@ -39,6 +39,12 @@ export function buildFlowStoryboardWidgetHtml(initialCategories = [], styles = [
     AI_MODEL_GALLERY.map((m) => ({
       id: m.id,
       label: m.label,
+      gender: m.gender,
+      genderLabel: m.genderLabel || (m.gender === 'Female' ? 'Wanita' : 'Pria'),
+      hijab: Boolean(m.hijab),
+      ageRange: m.ageRange,
+      ethnicity: m.ethnicity,
+      previewImage: `https://www.fixprom.com${m.previewImage}`,
       bestFor: m.bestFor.join(', '),
       appearanceAnchor: m.appearanceAnchor,
     })),
@@ -321,9 +327,13 @@ ${SHARED_RESULT_CSS}
   CHAR_GALLERY_MODELS.forEach(function(m){
    var b=document.createElement('button');b.type='button';
    b.className='gallery-card'+(charState.galleryId===m.id?' active':'');
-   b.innerHTML='<span class="mode-title"></span><span class="mode-desc"></span>';
+   var genderText=m.genderLabel||(m.gender==='Female'?'Wanita':'Pria');
+   var genderClass=m.gender==='Female'?'gender-badge gender-f':'gender-badge gender-m';
+   var hijabBadge=m.hijab?'<span class="gender-badge hijab-badge">Berhijab</span>':'';
+   var imgTag=m.previewImage?'<img class="gallery-avatar" src="'+m.previewImage+'" alt="" />':'';
+   b.innerHTML=imgTag+'<div class="gallery-meta"><div><span class="'+genderClass+'">'+genderText+'</span>'+hijabBadge+'</div><span class="mode-title"></span><span class="mode-desc"></span></div>';
    b.querySelector('.mode-title').textContent=m.id+' — '+m.label;
-   b.querySelector('.mode-desc').textContent=m.bestFor;
+   b.querySelector('.mode-desc').textContent=(m.ethnicity||'')+(m.ageRange?' • '+m.ageRange+' th':'')+' • '+m.bestFor;
    b.addEventListener('click',function(){charState.galleryId=m.id;renderCharGallery();syncCharUploadUI();});
    wrap.appendChild(b);
   });
