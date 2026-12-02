@@ -32,6 +32,9 @@ describe('Product Packshot Studio v3 (packshot-studio.mjs)', () => {
       'flatlay',
       'detail_macro',
     ]);
+    for (const [id, preset] of Object.entries(PACKSHOT_PRESETS)) {
+      expect(preset.previewImage).toContain(`/previews/packshot/${id}.jpg`);
+    }
     expect(Object.keys(PACKSHOT_MATERIALS)).toHaveLength(10);
   });
 

@@ -16,6 +16,7 @@ import {
   Bookmark,
   Trash2,
   RefreshCw,
+  ZoomIn,
 } from 'lucide-react';
 import { BentoTile, Button, Badge, Input, Textarea } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
@@ -33,6 +34,7 @@ import {
   buildPackshotPrompt,
   buildPackshotTwoStagePrompts,
   buildPackshotQaPrompt,
+  type PackshotPreset,
   type PackshotStyleProfile,
   type PackshotQaEvaluation,
 } from '@/lib/flowstoryboard/packshot-studio.mjs';
@@ -114,6 +116,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
   const [showPromptPreview, setShowPromptPreview] = useState<boolean>(false);
   const [promptTab, setPromptTab] = useState<'single' | 'twostage' | 'qa'>('single');
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
+  const [zoomedPreset, setZoomedPreset] = useState<PackshotPreset | null>(null);
 
   useEffect(() => {
     try {
@@ -709,28 +712,67 @@ export const PackshotStudioWorkspace: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {Object.values(PACKSHOT_PRESETS).map((preset) => {
             const active = preset.id === presetId;
             return (
-              <button
+              <div
                 key={preset.id}
-                type="button"
+                role="button"
+                tabIndex={0}
                 onClick={() => setPresetId(preset.id)}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setPresetId(preset.id);
+                  }
+                }}
+                className={`group rounded-2xl border overflow-hidden text-left transition-all cursor-pointer flex flex-col ${
                   active
-                    ? 'bg-amber-500/12 border-amber-500/50 text-white shadow-lg shadow-amber-500/5'
+                    ? 'bg-amber-500/12 border-amber-500/60 text-white shadow-lg shadow-amber-500/10'
                     : 'bg-[#16161f] border-white/10 text-zinc-300 hover:border-white/25'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold">{preset.label}</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-amber-300">
+                <div className="relative h-36 sm:h-40 w-full bg-[#0c0c12] overflow-hidden border-b border-white/5">
+                  <img
+                    src={preset.previewImage}
+                    alt={`Preview preset ${preset.label}`}
+                    loading="lazy"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
+                  <span className="absolute top-2 right-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-amber-300">
                     {preset.aspect_ratio}
                   </span>
+                  {active && (
+                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-bold shadow">
+                      <Check className="w-3 h-3" />
+                      Dipilih
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setZoomedPreset(preset);
+                    }}
+                    className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-black/75 hover:bg-amber-500 text-zinc-200 hover:text-black border border-white/15 text-[10px] font-medium transition-colors cursor-pointer"
+                    title={`Perbesar preview ${preset.label}`}
+                    aria-label={`Perbesar preview ${preset.label}`}
+                  >
+                    <ZoomIn className="w-3 h-3" />
+                    <span>Preview</span>
+                  </button>
                 </div>
-                <p className="text-[11px] text-zinc-400 mt-1">{preset.subtitle}</p>
-              </button>
+
+                <div className="p-3 space-y-1 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-white">{preset.label}</span>
+                    <span className="text-[10px] text-zinc-400">{preset.camera_angle}</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 leading-snug">{preset.subtitle}</p>
+                </div>
+              </div>
             );
           })}
         </div>
@@ -1146,6 +1188,67 @@ export const PackshotStudioWorkspace: React.FC = () => {
               )}
             </div>
           )}
+        </div>
+      )}
+      {/* Preset Zoom Preview Modal */}
+      {zoomedPreset && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => setZoomedPreset(null)}
+        >
+          <div
+            className="max-w-lg w-full rounded-2xl bg-[#14141d] border border-white/15 p-4 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <Badge variant="amber">{zoomedPreset.aspect_ratio}</Badge>
+                  <span className="text-[11px] font-mono text-zinc-400">{zoomedPreset.lens}</span>
+                </div>
+                <h3 className="text-sm font-bold text-white">{zoomedPreset.label}</h3>
+                <p className="text-[11px] text-zinc-400">{zoomedPreset.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoomedPreset(null)}
+                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-400 hover:text-white cursor-pointer"
+                aria-label="Tutup preview preset"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl overflow-hidden border border-white/10 bg-[#0b0b10]">
+              <img
+                src={zoomedPreset.previewImage}
+                alt={`Contoh hasil preset ${zoomedPreset.label}`}
+                className="w-full max-h-[420px] object-contain mx-auto"
+              />
+            </div>
+
+            <div className="text-[11px] text-zinc-400 space-y-1 bg-black/30 p-3 rounded-xl border border-white/5">
+              <p><strong className="text-zinc-200">Sudut &amp; Isi Frame:</strong> {zoomedPreset.camera_angle} • {typeof zoomedPreset.fill_percent === 'number' ? `${zoomedPreset.fill_percent}% frame` : zoomedPreset.fill_percent}</p>
+              <p><strong className="text-zinc-200">Pencahayaan:</strong> {zoomedPreset.key_direction} ({zoomedPreset.fill_ratio})</p>
+              <p><strong className="text-zinc-200">Latar &amp; Permukaan:</strong> {zoomedPreset.background} — {zoomedPreset.surface}</p>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setZoomedPreset(null)}>
+                Tutup
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setPresetId(zoomedPreset.id);
+                  setZoomedPreset(null);
+                }}
+              >
+                Pilih Preset Ini
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </BentoTile>

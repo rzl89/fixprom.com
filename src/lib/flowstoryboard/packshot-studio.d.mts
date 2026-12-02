@@ -23,6 +23,7 @@ export interface PackshotPreset {
   id: string;
   label: string;
   subtitle: string;
+  previewImage: string;
   style: string;
   camera_angle: string;
   fill_percent: number | string;
