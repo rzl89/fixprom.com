@@ -10,7 +10,6 @@ import {
   DEFAULT_LLM_CONFIG,
   buildLlmSamplingParams,
   normalizeLlmConfig,
-  resolveImageEditFidelity,
 } from './llm-config.mjs';
 
 export const FASHION_3QV_CREDIT_COSTS = {
@@ -19,7 +18,6 @@ export const FASHION_3QV_CREDIT_COSTS = {
 };
 
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
-const IMAGE_GENERATION_TOOL_MODEL = 'gpt-image-1.5';
 const MAX_IMAGE_DATAURL_LEN = 2_500_000;
 const DEFAULT_TIMEOUT_MS = 55_000;
 
@@ -138,7 +136,7 @@ export async function generateFashion3QuarterViewImage({
   quality = 'medium',
   visionTemperature,
   llmConfig = DEFAULT_LLM_CONFIG,
-  inputFidelity = '',
+  inputFidelity: _inputFidelity = '',
   models = AI_MODEL_GALLERY,
   apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch,
@@ -205,9 +203,6 @@ export async function generateFashion3QuarterViewImage({
   });
   const activeModel = effectiveConfig.defaultModel || 'gpt-6.1-terra';
   const resolvedQuality = quality === 'high' ? 'high' : 'medium';
-  const resolvedFidelity = inputFidelity === 'high' || inputFidelity === 'low'
-    ? inputFidelity
-    : resolveImageEditFidelity(effectiveConfig.visionTemperature);
   const creditsCost = FASHION_3QV_CREDIT_COSTS[resolvedQuality];
   const promptUsed = buildFashion3QuarterViewPrompt({
     faceMode,
@@ -232,6 +227,8 @@ export async function generateFashion3QuarterViewImage({
     { type: 'input_image', image_url: outfitData.dataUrl, detail: 'high' },
   ];
 
+  // Omit deprecated `gpt-image-1.5` & legacy `input_fidelity` parameter so OpenAI's
+  // active Responses `image_generation` tool processes input images natively at high fidelity.
   const requestBody = {
     model: activeModel,
     ...samplingParams,
@@ -241,15 +238,14 @@ export async function generateFashion3QuarterViewImage({
         content: userContent,
       },
     ],
+    tool_choice: { type: 'image_generation' },
     tools: [
       {
         type: 'image_generation',
-        model: IMAGE_GENERATION_TOOL_MODEL,
         action: 'edit',
         size: '1536x1024',
         quality: resolvedQuality,
         output_format: 'png',
-        ...(resolvedFidelity ? { input_fidelity: resolvedFidelity } : {}),
       },
     ],
   };

@@ -60,6 +60,7 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
         model: body.model,
         reasoning: body.reasoning,
         temperature: body.temperature,
+        toolChoice: body.tool_choice,
         tool: body.tools?.[0],
         imageInputs: body.input?.[0]?.content?.filter((c) => c.type === 'input_image') || [],
       });
@@ -91,15 +92,16 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(seenCalls[0].model).toBe('gpt-6.1-terra');
     expect(seenCalls[0].reasoning).toEqual({ effort: 'none' });
     expect(seenCalls[0].temperature).toBe(0.15);
+    expect(seenCalls[0].toolChoice).toEqual({ type: 'image_generation' });
     expect(seenCalls[0].tool).toEqual({
       type: 'image_generation',
-      model: 'gpt-image-1.5',
       action: 'edit',
       size: '1536x1024',
       quality: 'medium',
       output_format: 'png',
-      input_fidelity: 'high',
     });
+    expect('model' in seenCalls[0].tool).toBe(false);
+    expect('input_fidelity' in seenCalls[0].tool).toBe(false);
     expect(seenCalls[0].imageInputs).toHaveLength(2);
     expect(res.ok).toBe(true);
     expect(res.imageDataUrl).toBe('data:image/png;base64,ZmFrZV9wbmdfcmVzdWx0');
@@ -123,12 +125,15 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(errRes.error).toBe('Model not available');
   });
 
-  it('maps visionTemperature to input_fidelity high (<=0.35) and low (>0.35)', async () => {
+  it('forwards visionTemperature when reasoning is none and omits unsupported input_fidelity', async () => {
     const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
-    const fidelities = [];
+    const captured = [];
     const mockFetch = async (_url, init) => {
       const body = JSON.parse(init.body);
-      fidelities.push(body.tools?.[0]?.input_fidelity);
+      captured.push({
+        temperature: body.temperature,
+        hasFidelity: 'input_fidelity' in (body.tools?.[0] || {}),
+      });
       return new Response(
         JSON.stringify({ output: [{ type: 'image_generation_call', result: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -153,7 +158,10 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
       fetchImpl: mockFetch,
     });
 
-    expect(fidelities).toEqual(['high', 'low']);
+    expect(captured).toEqual([
+      { temperature: 0.15, hasFidelity: false },
+      { temperature: 0.55, hasFidelity: false },
+    ]);
   });
 
   it('sends both Image 1 (FACE) and Image 2 (Outfit) when gallery model portrait is provided or fetched', async () => {
