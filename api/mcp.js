@@ -41,6 +41,9 @@ import {
   AI_MODEL_GALLERY,
   listProductAdModels,
   recommendProductAdModels,
+  buildProductAdDirective,
+  OUTFIT_3QV_VERBATIM_PROMPT,
+  buildOutfit3QuarterViewPrompt,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
   PRODUCT_AD_WIDGET_URI,
@@ -494,11 +497,41 @@ const TOOLS = [
     description: 'Alias helper internal Step 1A: Ambil daftar 22 gaya visual sinematik resmi Fixprom FlowStoryboard-Pro.',
     inputSchema: { type: 'object', properties: {} },
   },
+  // 13. Tool Deterministic Blueprint Compiler (ZERO LLM cost — untuk kuota LLM ChatGPT user)
+  {
+    name: 'flowstoryboard_prepare_blueprint',
+    description: 'Menyusun blueprint deterministik lengkap (Kode Blok 0 OUTFIT 3 QUARTER VIEW verbatim untuk Product Ad WITH Model, slot timeline 9 panel, jendela voiceover, negative prompt, dan template JSON) TANPA memanggil LLM server Fixprom, agar ChatGPT user dapat langsung menghasilkan Kode Blok 0, Kode Blok 1, dan Kode Blok 2 menggunakan kuota ChatGPT milik user sendiri.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectType: { type: 'string', enum: ['ad', 'cinematic'], default: 'cinematic' },
+        categoryId: { type: 'string' },
+        productCategory: { type: 'string' },
+        brandName: { type: 'string' },
+        productName: { type: 'string' },
+        productKeyFeatures: { type: 'array', items: { type: 'string' } },
+        includeModel: { type: 'boolean', default: true },
+        modelId: { type: 'string', default: 'custom_upload' },
+        imageARef: { type: 'string' },
+        imageBRef: { type: 'string' },
+        visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
+        duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '15s' },
+        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
+        voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
+        ctaText: { type: 'string' },
+      },
+    },
+  },
 ];
 
 // Attach the universal interactive UI to every user-facing choice/parameter tool,
-// and mark generator/helper tools widgetAccessible so widgets can call them directly via tools/call.
+// and mark deterministic/helper tools widgetAccessible so widgets can call them via tools/call.
 const WIDGET_CALLABLE_TOOLS = new Set([
+  'flowstoryboard_prepare_blueprint',
+  'flowstoryboard_get_workflow',
+  'flowstoryboard_get_templates',
+  'flowstoryboard_build_negative_prompts',
+  'flowstoryboard_build_timeline',
   'flowstoryboard_pro',
   'generate_storyboard',
   'flowstoryboard_validate',
@@ -804,13 +837,21 @@ async function executeTool(toolName, args, auth) {
     const appliedPanelDurations = Array.isArray(json.meta?.panelDurations)
       ? ` (${json.meta.panelDurations.join('s, ')}s)`
       : '';
+    const refSheet = fsb?.outfit3QuarterView || (args?.projectType === 'ad' && args?.includeModel !== false
+      ? buildOutfit3QuarterViewPrompt({ image1FaceRef: args?.imageARef, image2OutfitRef: args?.imageBRef })
+      : null);
+    const refSheetSection = refSheet
+      ? `### 🧩 KODE BLOK 0: ${refSheet.title} (Reference Sheet — Image 1 & Image 2 Fusion)\n` +
+        `- ${refSheet.image1FaceRef}\n- ${refSheet.image2OutfitRef}\n\`\`\`text\n${refSheet.prompt}\n\`\`\`\n\n`
+      : '';
     const assistantPromptRule =
-      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. WAJIB tampilkan **seluruh** KODE BLOK 1, KODE BLOK 2, Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat agar siap disalin. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
+      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. WAJIB tampilkan **seluruh** KODE BLOK 0 bila ada, KODE BLOK 1, KODE BLOK 2, Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat agar siap disalin. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
 
     return {
       content: [{
         type: 'text',
         text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration} | VO: ${appliedVo})\n\n` +
+          refSheetSection +
           `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(fsb?.imageJson || {}, null, 2)}\n\`\`\`\n\n` +
           `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
           `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${assistantPromptRule}`,
@@ -820,6 +861,7 @@ async function executeTool(toolName, args, auth) {
         projectTitle: sb.projectTitle || 'Storyboard',
         duration: appliedDuration,
         voiceoverLanguage: appliedVo,
+        outfit3QuarterViewPrompt: refSheet ? refSheet.prompt : '',
         imageJson: fsb?.imageJson || {},
         videoJson: fsb?.videoJson || {},
         clipPrompts: clipData.clipPrompts || [],
@@ -875,6 +917,59 @@ async function executeTool(toolName, args, auth) {
     const json = await r.json();
     const list = (json.data || []).map((c, i) => `${i + 1}. **${c.name}** (\`${c.id}\`) — *${c.desc || c.description || c.group}*`).join('\n');
     return { content: [{ type: 'text', text: `# 📋 Daftar Kategori Konten Viral Fixprom:\n\n${list}` }], structuredContent: { view: 'categories', categories: json.data || [], styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })) }, _meta: getFlowStoryboardToolMeta() };
+  }
+
+  // Tool 13: Deterministic Zero-Cost Blueprint Compiler
+  if (toolName === 'flowstoryboard_prepare_blueprint') {
+    const durKey = String(args?.duration || '15s').toLowerCase().trim();
+    const durations = DURATION_PRESETS[durKey] || DURATION_PRESETS['15s'];
+    const timeline = buildTimeline(durations);
+    const voLang = ['ID', 'EN', 'NONE'].includes(String(args?.voiceoverLanguage || '').toUpperCase())
+      ? String(args.voiceoverLanguage).toUpperCase()
+      : 'ID';
+    const rawStyleId = String(args?.visualStyleId || '01_cinematic_realistic');
+    const styleObj = FLOWSTORYBOARD_STYLES.find((s) => s.id === rawStyleId || rawStyleId.includes(s.id)) || FLOWSTORYBOARD_STYLES[0];
+    const styleCodeMatch = styleObj.id.match(/^(\d{2})_/);
+    const styleCode = styleCodeMatch && STYLE_CODES.includes(styleCodeMatch[1]) ? styleCodeMatch[1] : '01';
+    const negatives = composeNegativePrompts({
+      styleCode,
+      voiceoverLanguage: voLang === 'NONE' ? 'ID' : voLang,
+      includeVoiceover: voLang !== 'NONE',
+      categoryId: args?.categoryId || '',
+    });
+    const isAd = args?.projectType === 'ad' || Boolean(args?.productCategory);
+    const adDir = buildProductAdDirective({
+      isAd,
+      includeModel: args?.includeModel !== false,
+      modelId: args?.modelId || '',
+      imageARef: args?.imageARef || '',
+      imageBRef: args?.imageBRef || '',
+      productOrTitle: args?.productName || args?.brandName || '',
+      productKeyFeatures: args?.productKeyFeatures || [],
+      ctaText: args?.ctaText || '',
+    });
+
+    const blueprint = {
+      projectType: isAd ? 'ad' : 'cinematic',
+      aspectRatio: args?.aspectRatio || '9:16',
+      duration: `${timeline.total_seconds}s`,
+      timeline,
+      voiceoverLanguage: voLang,
+      visualStyle: styleObj,
+      negativePrompts: negatives,
+      outfit3QuarterView: adDir.outfit3QuarterView || null,
+      productAdDirective: adDir.directiveText || '',
+      ingredientsReferences: adDir.ingredientsReferences || [],
+      anchorHint: adDir.anchorHint || '',
+      templates: {
+        image_json: spec.templates.image_json,
+        video_json: spec.templates.video_json,
+      },
+    };
+    return {
+      content: [{ type: 'text', text: `\`\`\`json\n${JSON.stringify(blueprint, null, 2)}\n\`\`\`` }],
+      structuredContent: blueprint,
+    };
   }
 
   return { isError: true, content: [{ type: 'text', text: `Tool "${toolName}" tidak ditemukan.` }] };
@@ -991,10 +1086,9 @@ export default async function handler(req, res) {
         },
         instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized):
 - WIDGET-FIRST & ZERO-TYPING RULE: Always call \`start_flowstoryboard\` first for any new workflow (or \`start_product_ad\` directly for Product Ad) so the interactive click widget renders in chat.
-- SEAMLESS WIDGET EXECUTION: The FlowStoryboard Pro widget handles Product Ad upload, Idea generation, and 9-Panel JSON generation directly inside the widget via MCP \`tools/call\` + \`ui/update-model-context\`. NEVER tell the user "please re-send the command" or ask the user to type parameters back manually. If the user sends a follow-up selection or idea from a widget, immediately invoke the corresponding MCP tool (\`start_product_ad\`, \`generate_viral_ideas\`, or \`flowstoryboard_pro\`) instead of asking for confirmation.
-- If the host does not render HTML widgets, EVERY question in text MUST be a clickable numbered list (1., 2., 3., ...).
-- All generation, templates, styles, and category tools MUST be invoked through this authenticated MCP server.
-- If any tool returns an authentication/401/403/IP-mismatch error, STOP immediately and instruct the user to connect via OAuth 2.1 with an active Fixprom Creator Pro account. NEVER fabricate Fixprom storyboards locally.`,
+- CHATGPT USER-QUOTA GENERATION MODE: When the widget sends completed selections and uploaded \`fileId\`s (\`IMAGE_B\` product/outfit and \`IMAGE_A\` model), YOU (ChatGPT) MUST analyze the attached/library \`fileId\` images directly with your own Vision and generate the full output using your own ChatGPT model quota (do NOT tell the user to resend commands, and do NOT invoke server-side \`flowstoryboard_pro\` unless the user explicitly asks for Fixprom server generation).
+- DETERMINISTIC FIXPROM RULES & VERBATIM OUTFIT 3 QUARTER VIEW: Optionally call zero-cost \`flowstoryboard_prepare_blueprint\` (or \`flowstoryboard_build_timeline\`, \`flowstoryboard_build_negative_prompts\`, \`flowstoryboard_validate\`). For Product Ad WITH Model, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** verbatim (with \`Image 1 = FACE\` & \`Image 2 = OUTFIT/PRODUCT\`) before **KODE BLOK 1: Image JSON (9-Panel Grid)** and **KODE BLOK 2: Video JSON**.
+- If any text question is ever needed, ALWAYS format it as a clickable numbered list (1., 2., 3., ...). Never ask open-ended free-text questions.`,
       },
     });
   }

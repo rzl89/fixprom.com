@@ -464,13 +464,15 @@ ${SHARED_RESULT_CSS}
  $('submit').addEventListener('click',async function(){
   var btn=$('submit');
   if(state.menu==='ad_model'||state.menu==='ad_no_model'){
-   btn.disabled=true;btn.textContent='Memproses Iklan Produk...';
+   btn.disabled=true;btn.textContent='Mengirim ke ChatGPT...';
    try{
     var adRes=await adCtrl.submit();
     if(adRes&&adRes.mode==='direct_result'&&adRes.result) showStoryboardResult(adRes.result);
-    else if(adRes&&adRes.mode==='prompt_fallback') $('status').textContent='Pilihan dikirim ke ChatGPT.';
+    else if(adRes&&(adRes.mode==='prompt_sent'||adRes.mode==='prompt_fallback')){
+     $('status').textContent='Parameter & foto dikirim ke ChatGPT! ChatGPT sedang memproses KODE BLOK 0, 1 & 2 dengan kuota ChatGPT Anda.';
+    }
    }catch(err){
-    $('status').textContent=(err&&err.message)||'Gagal memproses iklan produk.';
+    $('status').textContent=(err&&err.message)||'Gagal mengirim iklan produk.';
    }
    btn.disabled=false;
    if($('workflow-result-view').classList.contains('hidden')) btn.textContent='Generate Iklan Produk 9-Panel';
@@ -479,7 +481,7 @@ ${SHARED_RESULT_CSS}
 
   if(state.view==='ideas'){
    if(!state.selectedIdea){$('status').textContent='Klik salah satu kartu ide terlebih dahulu.';return;}
-   btn.disabled=true;btn.textContent='Membuat Storyboard...';
+   btn.disabled=true;btn.textContent='Mengirim ke ChatGPT...';
    var cinArgs={
     projectType:'cinematic',
     categoryId:state.selectedIdea.category||$('category').value,
@@ -489,21 +491,29 @@ ${SHARED_RESULT_CSS}
     duration:state.duration,
     aspectRatio:state.ratio,
     voiceoverLanguage:state.voice,
-    ctaText:$('cta').value.trim()||state.cta,
-    characters:[].concat(state.moods).concat($('notes').value.trim()?[$('notes').value.trim()]:[]).join('; ')
+    ctaText:$('cta').value.trim()||state.cta
    };
+   var bpIdea=null;
    try{
-    $('status').textContent='Menyusun Image JSON & Video JSON 9-Panel...';
-    var res=await bridge.callTool('flowstoryboard_pro',cinArgs);
-    if(res&&res.data&&(res.data.imageJson||res.data.videoJson)){
-     showStoryboardResult(res.data);
-     await bridge.updateModelContext('Storyboard 9-Panel selesai untuk ide "'+(cinArgs.ideaTitle||cinArgs.categoryId)+'". Hasil sudah tampil di widget.',{view:'storyboard',projectTitle:res.data.projectTitle});
-     btn.disabled=false;return;
-    }
+    var bpR1=await bridge.callTool('flowstoryboard_prepare_blueprint',cinArgs);
+    if(bpR1&&bpR1.data) bpIdea=bpR1.data;
    }catch(_){}
+   var slots1=bpIdea&&bpIdea.timeline&&Array.isArray(bpIdea.timeline.slots)?bpIdea.timeline.slots.join(', '):state.duration;
+   var neg1=bpIdea&&bpIdea.negativePrompts?('Image negative: '+bpIdea.negativePrompts.image_negative_prompt+' | Video negative: '+bpIdea.negativePrompts.video_negative_prompt):'';
+   var ideaPrompt=[
+    'Ide dipilih dari widget FlowStoryboard Pro:',
+    '- Ide: '+JSON.stringify(state.selectedIdea),
+    '- Parameter: projectType="cinematic", visualStyleId="'+cinArgs.visualStyleId+'", duration="'+cinArgs.duration+'", aspectRatio="'+cinArgs.aspectRatio+'", voiceoverLanguage="'+cinArgs.voiceoverLanguage+'", ctaText="'+cinArgs.ctaText+'"',
+    '- Slot Timeline Fixprom: '+slots1,
+    neg1?'- Negative Prompts Fixprom: '+neg1:null,
+    '',
+    'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM CHATGPT USER — JANGAN PANGGIL TOOL GENERATOR SERVER):',
+    'Susun lengkap dalam chat: KODE BLOK 1 (Image JSON 9-Panel Grid 3x3), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Publishing Pack sesuai blueprint Fixprom di atas. Anda boleh memanggil flowstoryboard_validate (gratis) untuk validasi JSON.'
+   ].filter(Boolean).join('\\n');
    try{
-    await bridge.sendPrompt('Saya mengklik ide berikut: '+JSON.stringify(state.selectedIdea)+'. Panggil flowstoryboard_pro dengan argumen: '+JSON.stringify(cinArgs));
-    $('status').textContent='Ide dikirim ke ChatGPT.';
+    await bridge.updateModelContext(ideaPrompt,{view:'cinematic_idea_selected',cinArgs:cinArgs});
+    await bridge.sendPrompt(ideaPrompt);
+    $('status').textContent='Ide dikirim ke ChatGPT (memakai kuota ChatGPT Anda).';
    }catch(e2){$('status').textContent=(e2&&e2.message)||'Host tidak mendukung pengiriman otomatis.';}
    btn.disabled=false;btn.textContent='Generate Storyboard 9-Panel';
    return;
@@ -517,62 +527,56 @@ ${SHARED_RESULT_CSS}
   var catId=$('category').value;
   var catName=$('category').selectedOptions[0]?$('category').selectedOptions[0].textContent:'';
 
-  btn.disabled=true;
-  if(!finalPremise){
-   btn.textContent='Membuat Ide AI...';
-   $('status').textContent='Menghasilkan '+state.ideaCount+' ide viral untuk kategori '+catName+'...';
-   try{
-    var ideaRes=await bridge.callTool('generate_viral_ideas',{
-     category:catId,
-     topic:(catName||catId)+' — ide cerita realistis kehidupan sehari-hari ('+state.outputLanguage+')',
-     count:state.ideaCount,
-     duration:state.duration,
-     targetAudience:finalNotes||'Gen Z dan Milenial Indonesia'
-    });
-    if(ideaRes&&ideaRes.data&&Array.isArray(ideaRes.data.ideas)&&ideaRes.data.ideas.length){
-     state.ideas=ideaRes.data.ideas;
-     state.view='ideas';state.selectedIdea=null;
-     $('menu-section').classList.add('hidden');
-     $('cinematic-section').classList.add('hidden');
-     $('settings-section').classList.add('hidden');
-     $('ideas-section').classList.remove('hidden');
-     renderIdeas();
-     btn.textContent='Generate Storyboard 9-Panel';
-     $('status').textContent='Pilih 1 ide di atas lalu klik Generate Storyboard 9-Panel.';
-     await bridge.updateModelContext(state.ideas.length+' ide viral kategori '+catId+' siap dipilih di widget.',{view:'ideas',ideas:state.ideas});
-     bridge.notifySize();
-     btn.disabled=false;return;
-    }
-   }catch(_){}
-  } else {
-   btn.textContent='Membuat Storyboard...';
-   $('status').textContent='Menyusun Image JSON & Video JSON 9-Panel...';
-   var directArgs={
+  btn.disabled=true;btn.textContent='Menyiapkan Blueprint...';
+  var cinBp=null;
+  try{
+   var bpR2=await bridge.callTool('flowstoryboard_prepare_blueprint',{
     projectType:'cinematic',
     categoryId:catId,
-    ideaTitle:preset?preset.label:catName,
-    premise:finalPremise,
     visualStyleId:$('style').value,
     duration:state.duration,
     aspectRatio:state.ratio,
     voiceoverLanguage:state.voice,
-    ctaText:finalCta,
-    characters:finalNotes
-   };
-   try{
-    var sbRes=await bridge.callTool('flowstoryboard_pro',directArgs);
-    if(sbRes&&sbRes.data&&(sbRes.data.imageJson||sbRes.data.videoJson)){
-     showStoryboardResult(sbRes.data);
-     await bridge.updateModelContext('Storyboard 9-Panel selesai untuk '+catName+' ('+state.duration+'). Hasil sudah tampil di widget.',{view:'storyboard',projectTitle:sbRes.data.projectTitle});
-     btn.disabled=false;return;
-    }
-   }catch(_){}
+    ctaText:finalCta
+   });
+   if(bpR2&&bpR2.data) cinBp=bpR2.data;
+  }catch(_){}
+
+  var slots2=cinBp&&cinBp.timeline&&Array.isArray(cinBp.timeline.slots)?cinBp.timeline.slots.join(', '):state.duration;
+  var neg2=cinBp&&cinBp.negativePrompts?('Image negative: '+cinBp.negativePrompts.image_negative_prompt+' | Video negative: '+cinBp.negativePrompts.video_negative_prompt):'';
+
+  var cinPrompt='';
+  if(!finalPremise){
+   cinPrompt=[
+    'Berikut pilihan Cinematic Storyboard (Mode Ide AI Otomatis) dari widget FlowStoryboard Pro:',
+    '- Kategori: '+catName+' ('+catId+')',
+    '- Jumlah Ide: '+state.ideaCount+' ide realistis kehidupan nyata | Bahasa: '+state.outputLanguage,
+    '- Audiens & Mood: '+finalNotes,
+    '- Parameter Storyboard Tersimpan: visualStyleId="'+$('style').value+'", duration="'+state.duration+'", aspectRatio="'+state.ratio+'", voiceoverLanguage="'+state.voice+'", ctaText="'+finalCta+'"',
+    '- Slot Timeline Fixprom: '+slots2,
+    neg2?'- Negative Prompts Fixprom: '+neg2:null,
+    '',
+    'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM CHATGPT USER — ZERO-TYPING):',
+    'Buatkan '+state.ideaCount+' konsep ide cerita realistis dalam bahasa '+state.outputLanguage+' sebagai DAFTAR PILIHAN BERNOMOR (1., 2., 3., ...) beserta hook detik 0-3 dan premis singkat, lalu minta user cukup mengklik/memilih nomor 1-' + state.ideaCount + ' (DILARANG menyuruh user mengetik manual).'
+   ].filter(Boolean).join('\\n');
+  } else {
+   cinPrompt=[
+    'Berikut parameter lengkap Cinematic Storyboard dari widget FlowStoryboard Pro:',
+    '- Kategori: '+catName+' ('+catId+')',
+    '- Topik/Premis: '+finalPremise,
+    '- Audiens & Mood: '+finalNotes,
+    '- Bahasa Output: '+state.outputLanguage+' | Gaya Visual: '+$('style').value+' | Durasi: '+state.duration+' ('+slots2+') | Rasio: '+state.ratio+' | Voiceover: '+state.voice+' | CTA: '+finalCta,
+    neg2?'- Negative Prompts Fixprom: '+neg2:null,
+    '',
+    'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM CHATGPT USER — JANGAN PANGGIL TOOL GENERATOR SERVER):',
+    'Susun lengkap dalam 1 respons: KODE BLOK 1 (Image JSON 9-Panel Grid 3x3), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Publishing Pack sesuai blueprint Fixprom di atas. Anda boleh memanggil flowstoryboard_validate (gratis) untuk validasi JSON.'
+   ].filter(Boolean).join('\\n');
   }
 
-  var fallbackData={projectType:'cinematic',categoryId:catId,categoryName:catName,premise:finalPremise,ideaCount:state.ideaCount,outputLanguage:state.outputLanguage,visualStyleId:$('style').value,duration:state.duration,aspectRatio:state.ratio,voiceoverLanguage:state.voice,ctaText:finalCta,notes:finalNotes};
   try{
-   await bridge.sendPrompt('Saya memilih Cinematic Storyboard dari widget: '+JSON.stringify(fallbackData));
-   $('status').textContent='Pilihan dikirim ke ChatGPT.';
+   await bridge.updateModelContext(cinPrompt,{view:'cinematic_submitted',categoryId:catId,duration:state.duration,aspectRatio:state.ratio});
+   await bridge.sendPrompt(cinPrompt);
+   $('status').textContent='Pilihan dikirim ke ChatGPT (memakai kuota ChatGPT Anda).';
   }catch(e3){$('status').textContent=(e3&&e3.message)||'Host tidak mendukung pengiriman otomatis.';}
   btn.disabled=false;
   btn.textContent=!finalPremise?'Buat Ide AI Otomatis':'Generate Storyboard 9-Panel';

@@ -264,9 +264,43 @@ function initFixpromMcpBridge(appName, onData) {
     throw new Error('Host chat tidak mendukung pengiriman otomatis.');
   }
 
+  async function drawBitmapToCanvas(file, canvas, maxSide) {
+    if (!file || !canvas) return false;
+    try {
+      if (typeof createImageBitmap === 'function') {
+        var bmp = await createImageBitmap(file);
+        var bw = bmp.width || 240;
+        var bh = bmp.height || 240;
+        var scale = maxSide ? Math.min(1, maxSide / Math.max(bw, bh)) : 1;
+        canvas.width = Math.max(1, Math.round(bw * scale));
+        canvas.height = Math.max(1, Math.round(bh * scale));
+        var ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+          if (typeof bmp.close === 'function') bmp.close();
+          return true;
+        }
+        if (typeof bmp.close === 'function') bmp.close();
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function fileToDataUrl(file, maxSide) {
     maxSide = maxSide || 768;
-    return new Promise(function (resolve) {
+    return new Promise(async function (resolve) {
+      try {
+        if (typeof document !== 'undefined') {
+          var offscreen = document.createElement('canvas');
+          var drew = await drawBitmapToCanvas(file, offscreen, maxSide);
+          if (drew) {
+            try {
+              resolve(offscreen.toDataURL('image/jpeg', 0.8));
+              return;
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
       try {
         var reader = new FileReader();
         reader.onload = function (ev) {
@@ -325,7 +359,8 @@ function initFixpromMcpBridge(appName, onData) {
 
   function renderStoryboardResult(containerEl, sb, onBack) {
     if (!containerEl || !sb) return;
-    var activeTab = 'image';
+    var refStr = sb.outfit3QuarterViewPrompt || '';
+    var activeTab = refStr ? 'ref' : 'image';
     var imgStr = JSON.stringify(sb.imageJson || {}, null, 2);
     var vidStr = JSON.stringify(sb.videoJson || {}, null, 2);
     var clipStr = sb.copyAllVideoPrompts || (Array.isArray(sb.clipPrompts) ? sb.clipPrompts.map(function (c) {
@@ -363,6 +398,7 @@ function initFixpromMcpBridge(appName, onData) {
       var tabs = document.createElement('div');
       tabs.className = 'fsb-tabs';
       [
+        refStr ? { id: 'ref', label: '0. OUTFIT 3 QUARTER VIEW' } : null,
         { id: 'image', label: '1. Image JSON (9 Panel)' },
         { id: 'video', label: '2. Video JSON' },
         clipStr ? { id: 'clips', label: '3. Prompt Per Klip' } : null,
@@ -380,7 +416,7 @@ function initFixpromMcpBridge(appName, onData) {
 
       var pre = document.createElement('pre');
       pre.className = 'fsb-code-box';
-      var currentText = activeTab === 'image' ? imgStr : activeTab === 'video' ? vidStr : activeTab === 'clips' ? clipStr : pubStr;
+      var currentText = activeTab === 'ref' ? refStr : activeTab === 'image' ? imgStr : activeTab === 'video' ? vidStr : activeTab === 'clips' ? clipStr : pubStr;
       pre.textContent = currentText;
       panel.appendChild(pre);
 
@@ -443,6 +479,7 @@ function initFixpromMcpBridge(appName, onData) {
     updateModelContext: updateModelContext,
     sendPrompt: sendPrompt,
     fileToDataUrl: fileToDataUrl,
+    drawBitmapToCanvas: drawBitmapToCanvas,
     copyText: copyText,
     renderStoryboardResult: renderStoryboardResult,
     rpcSend: rpcSend,

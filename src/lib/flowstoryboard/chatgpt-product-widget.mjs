@@ -9,7 +9,7 @@
  * direct `tools/call` storyboard generator, and 1-click Copy Result Viewer with zero duplication.
  */
 
-import { AI_MODEL_GALLERY } from './product-ad-models.mjs';
+import { AI_MODEL_GALLERY, OUTFIT_3QV_VERBATIM_PROMPT } from './product-ad-models.mjs';
 import { buildMcpAppBridgeSnippet, SHARED_RESULT_CSS } from './mcp-app-bridge.mjs';
 
 export const PRODUCT_AD_WIDGET_URI = 'ui://widget/product-ad-form.html';
@@ -73,6 +73,7 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '') {
   ).replace(/<\//g, '<\\/');
 
   const idsJson = JSON.stringify(ids).replace(/<\//g, '<\\/');
+  const outfit3qvJson = JSON.stringify(OUTFIT_3QV_VERBATIM_PROMPT).replace(/<\//g, '<\\/');
 
   const css = `
   .ad-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -106,15 +107,16 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '') {
   @media (max-width: 480px) { .preview-grid { grid-template-columns: repeat(2, 1fr); } }
   .prev-card { border-radius: 14px; overflow: hidden; background: #2b2b2b; border: 1px solid #383838; display: flex; flex-direction: column; }
   .prev-img-wrap { position: relative; aspect-ratio: 1 / 1; width: 100%; background: #18181b; overflow: hidden; }
-  .prev-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .prev-img-wrap img { position: relative; z-index: 2; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .prev-canvas { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; }
   .btn-remove {
-    position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 999px;
+    position: absolute; top: 6px; right: 6px; z-index: 4; width: 26px; height: 26px; border-radius: 999px;
     background: rgba(0, 0, 0, 0.72); border: none; color: #e4e4e7;
     display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
   .btn-remove:hover { background: #ef4444; color: #ffffff; }
   .btn-tag {
-    position: absolute; bottom: 6px; left: 6px; padding: 2px 8px; font-size: 11px; font-weight: 600;
+    position: absolute; bottom: 6px; left: 6px; z-index: 4; padding: 2px 8px; font-size: 11px; font-weight: 600;
     border-radius: 8px; border: 1px solid transparent; cursor: pointer; backdrop-filter: blur(6px);
   }
   .tag-produk { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
@@ -293,6 +295,7 @@ function initFixpromProductAdController(opts) {
   var IDS = ${idsJson};
   var MODELS = ${modelsJson};
   var STYLES = ${stylesJson};
+  var VERBATIM_OUTFIT_3QV = ${outfit3qvJson};
   var $ad = function (k) { return document.getElementById(IDS[k]); };
 
   var CATEGORIES = [
@@ -535,9 +538,11 @@ function initFixpromProductAdController(opts) {
       card.className = 'prev-card';
       var currentTag = IMAGE_TAGS[item.tagIndex];
       var tagClass = currentTag === 'Produk' ? 'tag-produk' : currentTag === 'Model' ? 'tag-model' : 'tag-referensi';
+      var imgSrc = item.dataUrl || item.downloadUrl || '';
       card.innerHTML =
         '<div class="prev-img-wrap">' +
-          '<img src="' + item.url + '" alt="' + item.file.name.replace(/"/g, '&quot;') + '" />' +
+          '<canvas class="prev-canvas" data-canvas-id="' + item.id + '"></canvas>' +
+          (imgSrc ? '<img src="' + imgSrc + '" alt="' + item.file.name.replace(/"/g, '&quot;') + '" />' : '') +
           '<button type="button" data-remove-id="' + item.id + '" aria-label="Hapus gambar" class="btn-remove">' +
             '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>' +
           '</button>' +
@@ -546,6 +551,14 @@ function initFixpromProductAdController(opts) {
         '<div class="prev-meta"><p class="prev-name truncate"></p><span class="prev-size">' + formatFileSize(item.file.size) + '</span></div>' +
         '<div class="prev-host truncate">' + (item.hostStatus || '') + '</div>';
       card.querySelector('.prev-name').textContent = item.file.name;
+      var imgEl = card.querySelector('img');
+      if (imgEl) {
+        imgEl.addEventListener('error', function () { imgEl.style.display = 'none'; });
+      }
+      var canvasEl = card.querySelector('canvas');
+      if (canvasEl && bridge && typeof bridge.drawBitmapToCanvas === 'function') {
+        void bridge.drawBitmapToCanvas(item.file, canvasEl, 360);
+      }
       previewGrid.appendChild(card);
     });
     bridge.notifySize();
@@ -741,7 +754,7 @@ function initFixpromProductAdController(opts) {
     };
     window.dispatchEvent(new CustomEvent('chatgptWidgetSubmit', { detail: detailPayload }));
 
-    var toolArgs = {
+    var blueprintArgs = {
       projectType: 'ad',
       productCategory: state.categoryId,
       brandName: resolvedProductName || undefined,
@@ -749,12 +762,8 @@ function initFixpromProductAdController(opts) {
       productKeyFeatures: featuresArr,
       includeModel: state.modelMode !== 'none',
       modelId: state.modelMode === 'gallery' ? state.galleryModelId : state.modelMode === 'custom' ? 'custom_upload' : 'none',
-      imageARef: state.modelMode === 'gallery' && gm ? gm.appearanceAnchor : (primaryModel ? 'Uploaded custom model photo: ' + primaryModel.file.name : undefined),
-      imageBRef: 'Uploaded hero product photo (' + primaryProduct.file.name + ')' + (featuresArr.length ? ' featuring ' + featuresArr.join(', ') : ''),
-      imageBDataUrl: primaryProduct && primaryProduct.dataUrl ? primaryProduct.dataUrl : undefined,
-      imageBUrl: primaryProduct && primaryProduct.downloadUrl ? primaryProduct.downloadUrl : undefined,
-      imageADataUrl: state.modelMode === 'custom' && primaryModel && primaryModel.dataUrl ? primaryModel.dataUrl : undefined,
-      imageAUrl: state.modelMode === 'custom' && primaryModel && primaryModel.downloadUrl ? primaryModel.downloadUrl : undefined,
+      imageARef: state.modelMode === 'gallery' && gm ? gm.appearanceAnchor : (primaryModel ? 'Uploaded custom model photo: ' + primaryModel.file.name + (primaryModel.fileId ? ' (fileId=' + primaryModel.fileId + ')' : '') : undefined),
+      imageBRef: 'Uploaded hero product photo (' + primaryProduct.file.name + (primaryProduct.fileId ? ', fileId=' + primaryProduct.fileId : '') + ')' + (featuresArr.length ? ' featuring ' + featuresArr.join(', ') : ''),
       aspectRatio: activeRatio.ratio,
       visualStyleId: styleSelect.value,
       duration: state.duration,
@@ -762,31 +771,70 @@ function initFixpromProductAdController(opts) {
       ctaText: resolvedCta
     };
 
+    var bp = null;
     try {
-      notify('Menganalisis foto produk & menyusun 9-Panel JSON...');
-      var callRes = await bridge.callTool('flowstoryboard_pro', toolArgs);
-      var sbData = callRes && callRes.data;
-      if (sbData && (sbData.imageJson || sbData.videoJson)) {
-        await bridge.updateModelContext(
-          'Product Ad 9-Panel Storyboard sudah selesai dibuat (' + (sbData.projectTitle || 'Product Ad') + ', ' + activeRatio.platform + ' ' + activeRatio.ratio + ', ' + state.duration + '). Image JSON & Video JSON sudah tampil di widget untuk user.',
-          { view: 'storyboard', projectTitle: sbData.projectTitle, aspectRatio: activeRatio.ratio, duration: state.duration }
-        );
-        return { ok: true, mode: 'direct_result', result: sbData };
-      }
+      notify('Menyiapkan blueprint & aturan OUTFIT 3 QUARTER VIEW...');
+      var bpRes = await bridge.callTool('flowstoryboard_prepare_blueprint', blueprintArgs);
+      if (bpRes && bpRes.data && bpRes.data.timeline) bp = bpRes.data;
     } catch (_) {}
 
-    var promptText = [
-      'Berikut parameter & aset upload Iklan Produk dari Widget FlowStoryboard Pro:',
+    var timelineSlotsText = bp && bp.timeline && Array.isArray(bp.timeline.slots)
+      ? bp.timeline.slots.join(', ') + ' (total ' + bp.timeline.total_seconds + 's; VO windows: ' + (bp.timeline.voiceover_windows || []).join(', ') + ')'
+      : '9 panel proporsional untuk durasi ' + state.duration;
+    var styleNegText = bp && bp.negativePrompts ? ('Image negative: ' + bp.negativePrompts.image_negative_prompt + ' | Video negative: ' + bp.negativePrompts.video_negative_prompt) : '';
+    var prodFileDesc = productImages.concat(extraRefs).map(function (f) {
+      return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : '') + (f.downloadUrl ? ' [url=' + f.downloadUrl + ']' : '');
+    }).filter(Boolean).join('; ');
+    var modelFileDesc = state.modelMode === 'custom' && modelImages.length
+      ? modelImages.map(function (f) { return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : '') + (f.downloadUrl ? ' [url=' + f.downloadUrl + ']' : ''); }).join('; ')
+      : state.modelMode === 'gallery' && gm
+        ? 'AI Gallery Model ' + gm.id + ' (' + gm.label + '): ' + gm.appearanceAnchor
+        : 'Tanpa model (fokus pada produk)';
+
+    var kodeBlok0Spec = state.modelMode !== 'none'
+      ? [
+          '',
+          'WAJIB KODE BLOK 0 (OUTFIT 3 QUARTER VIEW — Reference Sheet Fusion):',
+          'Pertama, tampilkan KODE BLOK 0 berjudul "OUTFIT 3 QUARTER VIEW" dengan isi prompt PERSIS seperti teks berikut (ditambah pemetaan visual detail Image 1 = FACE dari IMAGE_A & Image 2 = OUTFIT/PRODUK dari IMAGE_B hasil analisis gambar di atas):',
+          '\\u0060\\u0060\\u0060text',
+          (bp && bp.outfit3QuarterView && bp.outfit3QuarterView.prompt) ? bp.outfit3QuarterView.prompt : VERBATIM_OUTFIT_3QV,
+          '\\u0060\\u0060\\u0060'
+        ].join('\\n')
+      : '';
+
+    var summaryContext = [
+      'Data & file upload Iklan Produk dari widget FlowStoryboard Pro:',
       '- Kategori Produk: ' + state.categoryId,
-      '- Produk: ' + (resolvedProductName || '[AUTO_READ_FROM_IMAGE_B]'),
-      '- Fitur: ' + featuresArr.join(', '),
-      '- Model: ' + (state.modelMode === 'gallery' ? state.galleryModelId : state.modelMode),
-      '- Rasio: ' + activeRatio.platform + ' (' + activeRatio.ratio + '), Durasi: ' + state.duration + ', VO: ' + state.voiceover,
-      '- CTA: ' + resolvedCta,
-      'Panggil flowstoryboard_pro dengan projectType="ad" untuk parameter di atas.'
-    ].join('\\n');
-    await bridge.sendPrompt(promptText);
-    return { ok: true, mode: 'prompt_fallback' };
+      '- Nama Produk / Brand: ' + (resolvedProductName || '[ANALISIS OTOMATIS DARI FOTO IMAGE_B]'),
+      '- Fitur Utama: ' + (featuresArr.join(', ') || '-'),
+      '- IMAGE_B (Image 2 — Foto Produk/Outfit Wajib): ' + prodFileDesc,
+      '- IMAGE_A (Image 1 — Referensi Model): ' + modelFileDesc,
+      '- Platform & Aspect Ratio: ' + activeRatio.platform + ' (' + activeRatio.ratio + ')',
+      '- Gaya Visual: ' + styleSelect.value + ' | Durasi & Timeline: ' + timelineSlotsText + ' | Voiceover: ' + state.voiceover + ' | CTA Panel 9: ' + resolvedCta,
+      styleNegText ? '- Negative Prompts Fixprom: ' + styleNegText : null,
+      kodeBlok0Spec || null,
+      '',
+      'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM & VISION CHATGPT USER — JANGAN PANGGIL ULANG TOOL GENERATOR SERVER):',
+      '1. Gunakan Vision ChatGPT Anda untuk menganalisis detail visual foto IMAGE_B (' + prodFileDesc + ')' + (state.modelMode === 'custom' ? ' dan IMAGE_A (' + modelFileDesc + ')' : '') + ' secara presisi.',
+      state.modelMode !== 'none'
+        ? '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 0: OUTFIT 3 QUARTER VIEW (tulis verbatim persis + rincian Image 1 FACE & Image 2 OUTFIT/DRESS), (b) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 konsisten mengacu OUTFIT 3 QUARTER VIEW), (c) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ' & voiceover ' + state.voiceover + ', serta (d) Prompt Video Per Klip + Publishing Pack.'
+        : '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 fokus produk IMAGE_B), (b) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ' & voiceover ' + state.voiceover + ', serta (c) Prompt Video Per Klip + Publishing Pack.',
+      '3. Anda boleh memanggil flowstoryboard_validate (gratis, tanpa biaya LLM server) untuk memvalidasi JSON akhir. Dilarang menyuruh user mengetik ulang perintah.'
+    ].filter(Boolean).join('\\n');
+
+    await bridge.updateModelContext(summaryContext, {
+      view: 'product_ad_ready',
+      productCategory: state.categoryId,
+      modelMode: state.modelMode,
+      aspectRatio: activeRatio.ratio,
+      duration: state.duration,
+      voiceoverLanguage: state.voiceover,
+      imageBFiles: productImages.concat(extraRefs).map(function (f) { return { name: f.file.name, fileId: f.fileId }; }),
+      imageAFiles: modelImages.map(function (f) { return { name: f.file.name, fileId: f.fileId }; }),
+    });
+
+    await bridge.sendPrompt(summaryContext);
+    return { ok: true, mode: 'prompt_sent' };
   }
 
   renderCategoryAndFeaturePills();
@@ -972,8 +1020,8 @@ export function buildProductAdWidgetHtml(styles = []) {
           bridge.notifySize();
         });
         showToast('Storyboard 9-Panel siap disalin!');
-      } else if (res && res.mode === 'prompt_fallback') {
-        showToast('Pilihan dikirim ke ChatGPT.');
+      } else if (res && (res.mode === 'prompt_sent' || res.mode === 'prompt_fallback')) {
+        showToast('Dikirim ke ChatGPT! ChatGPT sedang menganalisis foto & menyusun KODE BLOK 0, 1 & 2.');
       }
     } catch (err) {
       showToast('Gagal memproses: ' + (err && err.message ? err.message : 'error'));

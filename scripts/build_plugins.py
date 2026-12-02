@@ -30,13 +30,12 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
    - Ask the user to complete the Fixprom OAuth 2.1 authorization using their own active Creator Pro Developer Tools API Key `fxp_...` at `https://www.fixprom.com/#/developer-tools` (if forgotten or rejected, click **Rotasi Key Baru** in Developer Tools → API Key). Do not claim that an existing connection is newly authorized; cached OAuth tokens may be reused until revoked or expired.
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
-## Interactive UX Rules (When Authorized — Click-First / Zero-Typing)
-- **WIDGET-FIRST RULE:** Always call `start_flowstoryboard` first for a new workflow (or `start_product_ad` directly if the user mentions a product ad). Its interactive widgets render all options as clickable cards, chips, pills, and drag-and-drop upload boxes.
-- **ZERO-TYPING RULE:** NEVER ask open-ended questions requiring the user to type parameters, style/category codes, or manual lists. If a widget is unavailable in a host, EVERY fallback prompt MUST be a clickable numbered list (`1.`, `2.`, `3.`, ...).
-- For Cinematic Storyboard, use widget selections directly. If `premise` is empty or set to AI auto-generate, call `generate_viral_ideas` so the ideas widget displays clickable idea cards.
-- For Product Advertisement: call `start_product_ad` so ChatGPT renders `ui://widget/product-ad-form.html`. If `productName` is `[AUTO_READ_FROM_IMAGE_B]` or omitted, read the product name/brand visually from the uploaded `IMAGE_B` photo (`fileId`) — do NOT force the user to type it. Pass `imageBRef`, `imageARef`, `modelId`, `includeModel`, `aspectRatio` (`9:16`, `4:5`, `16:9`, `1:1`), `visualStyleId`, `duration`, `voiceoverLanguage`, and `ctaText` straight to `flowstoryboard_pro`.
-- Apply `OUTFIT_3_QUARTER_VIEW` whenever a human model is used.
-- Present server-returned JSON outputs (`imageJson`, `videoJson`, and per-clip prompts) completely and verbatim without altering protected brand/product specs.
+## Interactive UX Rules (When Authorized — Click-First / Zero-Typing / ChatGPT User-Quota)
+- **WIDGET-FIRST RULE:** Always call `start_flowstoryboard` first for a new workflow (or `start_product_ad` directly if the user mentions a product ad). Its unified interactive widget handles project selection, product/model `<canvas>` upload preview, 8-model AI gallery, aspect ratios, and cinematic parameters in clicks.
+- **ZERO-TYPING RULE:** NEVER ask open-ended questions requiring the user to type parameters, style/category codes, or manual lists, and NEVER tell the user to resend a command from the widget. If text choices are needed, ALWAYS format them as a clickable numbered list (`1.`, `2.`, `3.`, ...).
+- **USER-QUOTA VISION & GENERATION RULE:** When the widget sends completed selections and uploaded `fileId`s (`IMAGE_B` Product/Outfit and `IMAGE_A` Model Face), analyze the uploaded `fileId` images using YOUR OWN Vision and generate the output directly with your own ChatGPT quota using Fixprom's deterministic blueprint (`flowstoryboard_prepare_blueprint`, `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`).
+- **KODE BLOK 0 (VERBATIM `OUTFIT 3 QUARTER VIEW`):** For any Product Ad WITH Model, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** verbatim (`Image 1 = FACE reference`, `Image 2 = OUTFIT / DRESS reference`, single landscape image with Left profile / Center front / Right profile waist-up views on `#FFFFFF`, ARRI Alexa 65 35mm, 8K RAW) before **KODE BLOK 1: Image JSON (9-Panel Grid)** and **KODE BLOK 2: Video JSON**.
+- Present generated JSONs completely so they are ready to copy directly into Google Flow / Veo / Kling.
 """
 
 plugin_manifest = {

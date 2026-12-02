@@ -126,17 +126,47 @@ export const AI_MODEL_GALLERY = [
   },
 ];
 
-export const OUTFIT_3QV_SYSTEM_PROMPT = `REFERENCE IMAGE FUSION RULE (OUTFIT_3_QUARTER_VIEW v1.0):
-You are given two reference inputs:
-  • IMAGE_A = The character's FACE & appearance reference (uploaded model photo OR selected AI model gallery entry)
-  • IMAGE_B = The PRODUCT / OUTFIT reference (uploaded product photo — mandatory for Product Ad)
+export const OUTFIT_3QV_VERBATIM_PROMPT = `OUTFIT 3 QUARTER VIEW
+You are given two reference images:
+• Image 1 = The character's FACE reference
+• Image 2 = The OUTFIT / DRESS reference
+TASK: Generate a SINGLE LANDSCAPE-ORIENTED image containing three distinct medium close-up (waist-up) views of the exact same character placed side-by-side. 
+- LEFT SIDE: Left profile view of the character (facing left).
+- CENTER: Front-facing view of the character (looking directly at the camera).
+- RIGHT SIDE: Right profile view of the character (facing right).
+CRITICAL FACE & OUTFIT RULE: 
+- The face must be a 100% pixel-perfect match to Image 1 across ALL THREE views. No changes to facial features, bone structure, or skin tone.
+- The outfit must exactly match Image 2 across ALL THREE views.
+- All three views must look like the exact same person wearing the exact same clothes.
+DETAILS:
+- Framing: Each of the three views must be a medium close-up (waist-up shot, framed from head to stomach).
+- Background: PURE SOLID WHITE background (#FFFFFF) for the entire landscape image, no shadows, no dividing lines, no objects.
+- Lighting: Soft, even cinematic studio lighting illuminating all three views equally.
+CAMERA & QUALITY (CINEMATIC MASTERPIECE):
+- Camera: Shot on ARRI Alexa 65 with 35mm Prime Lens (to perfectly fit three views in a landscape frame)
+- Resolution: Exceeding 4K, native 8K RAW cinematic still
+- Quality: Ultra-High Definition, hyper-detailed, photorealistic masterpiece, flawless skin texture, sharp focus on all three faces, professional color grading.`;
 
-For EVERY storyboard panel where the model appears:
-1. Face Lock (IMAGE_A): The model's face must be a 100% pixel-perfect match to IMAGE_A — zero changes to facial bone structure, skin tone, eye shape, or key facial traits across all 9 panels.
-2. Product Lock (IMAGE_B): The product or outfit in the panel must exactly match IMAGE_B — same color, texture, shape, label placement, and proportions.
-3. Three-Quarter & Identity Continuity: The model holding, wearing, or interacting with the product must look like the exact same person in every panel (3/4 view angle when presenting outfit/product, natural pose continuity).
-4. Setting & Lighting Discipline: Clean, brand-appropriate studio or lifestyle setting with consistent lighting across panels.
-5. Quality Target: Shot on ARRI Alexa 65 equivalent clarity, 8K RAW cinematic still fidelity, sharp focus, authentic skin texture.`;
+export function buildOutfit3QuarterViewPrompt({ image1FaceRef = '', image2OutfitRef = '' } = {}) {
+  const faceNote = image1FaceRef ? `Image 1 (Character FACE / IMAGE_A): ${image1FaceRef}` : 'Image 1 (Character FACE / IMAGE_A): Gunakan foto model yang diunggah.';
+  const outfitNote = image2OutfitRef ? `Image 2 (PRODUCT / OUTFIT / IMAGE_B): ${image2OutfitRef}` : 'Image 2 (PRODUCT / OUTFIT / IMAGE_B): Gunakan foto produk/pakaian yang diunggah.';
+  return {
+    title: 'OUTFIT 3 QUARTER VIEW',
+    image1FaceRef: faceNote,
+    image2OutfitRef: outfitNote,
+    prompt: OUTFIT_3QV_VERBATIM_PROMPT,
+  };
+}
+
+export const OUTFIT_3QV_SYSTEM_PROMPT = `REFERENCE IMAGE FUSION RULE (OUTFIT_3_QUARTER_VIEW):
+${OUTFIT_3QV_VERBATIM_PROMPT}
+
+PANEL APPLICATION RULES (9-PANEL STORYBOARD):
+• IMAGE_A = Image 1 (The character's FACE & identity reference — uploaded model photo OR selected AI model gallery entry)
+• IMAGE_B = Image 2 (The PRODUCT / OUTFIT / DRESS reference — uploaded product photo, mandatory for Product Ad)
+1. Face Lock (Image 1 / IMAGE_A): 100% pixel-perfect match across all views and panels — zero changes to facial features, bone structure, or skin tone.
+2. Product / Outfit Lock (Image 2 / IMAGE_B): Exact match to color, cut, texture, label placement, and proportions across all panels.
+3. Three-Quarter Anchor First: Always produce KODE BLOK 0 (OUTFIT 3 QUARTER VIEW verbatim prompt with Image 1 & Image 2 mapping) before KODE BLOK 1 (9-Panel Image JSON) and KODE BLOK 2 (Video JSON).`;
 
 /**
  * Filter gallery models by optional gender ("female" | "male").
@@ -291,11 +321,19 @@ export function buildProductAdDirective({
     ? `${resolvedModelText} | Holding/wearing product: ${resolvedProductText || productOrTitle || 'IMAGE_B product'} | Face pixel-perfect to IMAGE_A, product pixel-perfect to IMAGE_B`
     : `Hero Product: ${resolvedProductText || productOrTitle || 'IMAGE_B product'} — exact packaging, color, label, and proportions`;
 
+  const outfit3QuarterView = useModel
+    ? buildOutfit3QuarterViewPrompt({
+        image1FaceRef: resolvedModelText,
+        image2OutfitRef: resolvedProductText,
+      })
+    : null;
+
   return {
     activeModel: galleryModel,
     useModel,
     directiveText: lines.join('\n\n'),
     ingredientsReferences,
     anchorHint,
+    outfit3QuarterView,
   };
 }

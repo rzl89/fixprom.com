@@ -1325,6 +1325,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           planSummary: parsed.plan_summary || {},
           imageJson,
           videoJson,
+          ...(productAdDir.outfit3QuarterView ? { outfit3QuarterView: productAdDir.outfit3QuarterView } : {}),
           clipPrompts: clipBundle.clipPrompts,
           copyAllVideoPrompts: clipBundle.copyAllVideoPrompts,
           ...(publishingPack ? { publishingPack } : {}),

@@ -9,6 +9,8 @@ import {
   listProductAdModels,
   recommendProductAdModels,
   buildProductAdDirective,
+  OUTFIT_3QV_VERBATIM_PROMPT,
+  buildOutfit3QuarterViewPrompt,
 } from '../lib/flowstoryboard/product-ad-models.mjs';
 import {
   PRODUCT_AD_WIDGET_URI,
@@ -392,7 +394,7 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(() => new Function(match[1])).not.toThrow();
     });
 
-    it('includes MCP Apps ui/initialize handshake and zero duplicate IDs in product-ad widget too', () => {
+    it('includes MCP Apps ui/initialize handshake, Canvas preview fallback, verbatim OUTFIT 3 QUARTER VIEW, and zero-LLM-quota blueprint execution', () => {
       const html = buildProductAdWidgetHtml([{ id: '01_cinematic_realistic', name: 'Ultra Photorealistic' }]);
       expect(html).toContain('ui/initialize');
       expect(html).toContain('ui/notifications/initialized');
@@ -400,10 +402,23 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('ui/notifications/tool-result');
       expect(html).toContain('tools/call');
       expect(html).toContain('ui/update-model-context');
+      expect(html).toContain('prev-canvas');
+      expect(html).toContain('drawBitmapToCanvas');
+      expect(html).toContain('createImageBitmap');
+      expect(html).toContain('flowstoryboard_prepare_blueprint');
+      expect(html).toContain('KODE BLOK 0 (OUTFIT 3 QUARTER VIEW');
+      expect(html).toContain('ARRI Alexa 65 with 35mm Prime Lens');
+      expect(html).not.toContain("callTool('flowstoryboard_pro'");
 
       const adDom = html.split('<script>')[0];
       const idMatches = [...adDom.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
       expect(new Set(idMatches).size).toBe(idMatches.length);
+
+      const sheet = buildOutfit3QuarterViewPrompt({ image1FaceRef: 'Face Ref', image2OutfitRef: 'Dress Ref' });
+      expect(sheet.prompt).toBe(OUTFIT_3QV_VERBATIM_PROMPT);
+      expect(sheet.prompt).toContain('• Image 1 = The character\'s FACE reference');
+      expect(sheet.prompt).toContain('• Image 2 = The OUTFIT / DRESS reference');
+      expect(sheet.prompt).toContain('PURE SOLID WHITE background (#FFFFFF)');
     });
 
     it('renders OAuth authorize HTML without uninterpolated template placeholders', () => {
