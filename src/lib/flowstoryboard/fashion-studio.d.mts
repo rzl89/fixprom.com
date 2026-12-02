@@ -1,3 +1,5 @@
+import type { GalleryModelEntry } from './product-ad-models.mjs';
+
 export const FASHION_3QV_CREDIT_COSTS: {
   medium: number;
   high: number;
@@ -14,6 +16,7 @@ export function buildFashion3QuarterViewPrompt(options?: {
   galleryModelId?: string;
   outfitNotes?: string;
   hasFaceImage?: boolean;
+  models?: GalleryModelEntry[];
 }): string;
 
 export function generateFashion3QuarterViewImage(options?: {
@@ -23,6 +26,9 @@ export function generateFashion3QuarterViewImage(options?: {
   galleryModelId?: string;
   outfitNotes?: string;
   quality?: 'medium' | 'high';
+  visionTemperature?: number;
+  inputFidelity?: 'high' | 'low' | '';
+  models?: GalleryModelEntry[];
   apiKey?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
