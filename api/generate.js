@@ -1476,30 +1476,43 @@ Respond ONLY with valid JSON in this exact shape:
       const resolvedQuality = quality === 'high' ? 'high' : 'medium';
       const requiredCredits = FASHION_3QV_CREDIT_COSTS[resolvedQuality];
 
-      const authedSupabase = createClient(
-        SUPABASE_URL,
-        process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY,
-        process.env.SUPABASE_SERVICE_ROLE_KEY
-          ? undefined
-          : { global: { headers: { Authorization: `Bearer ${bearerToken}` } } }
-      );
+      const userJwtSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        global: { headers: { Authorization: `Bearer ${bearerToken}` } },
+      });
+      const authedSupabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+        ? createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
+        : userJwtSupabase;
 
       const { data: profile, error: profErr } = await authedSupabase
         .from('profiles')
-        .select('plan_tier, subscription_expires_at, credits_balance, is_admin')
+        .select('id, plan_tier, subscription_status, subscription_expires_at, credits_balance')
         .eq('id', authData.user.id)
         .maybeSingle();
 
-      if (profErr || !profile) {
+      if (profErr) {
+        return res.status(500).json({
+          error: 'PROFILE_QUERY_ERROR',
+          message: `Gagal memeriksa profil akun (${profErr.message}).`,
+        });
+      }
+
+      let isAdmin = false;
+      try {
+        const { data: adminFlag } = await userJwtSupabase.rpc('is_admin');
+        isAdmin = Boolean(adminFlag);
+      } catch {
+        isAdmin = false;
+      }
+
+      if (!profile && !isAdmin) {
         return res.status(403).json({
           error: 'PROFILE_NOT_FOUND',
           message: 'Profil akun tidak ditemukan. Silakan login ulang.',
         });
       }
 
-      const isAdmin = Boolean(profile.is_admin);
       const isPro =
-        profile.plan_tier === 'pro' &&
+        profile?.plan_tier === 'pro' &&
         (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
 
       if (!isPro && !isAdmin) {
@@ -1509,12 +1522,13 @@ Respond ONLY with valid JSON in this exact shape:
         });
       }
 
-      if (!isAdmin && (profile.credits_balance ?? 0) < requiredCredits) {
+      const currentBalance = profile?.credits_balance ?? (isAdmin ? requiredCredits : 0);
+      if (!isAdmin && currentBalance < requiredCredits) {
         return res.status(402).json({
           error: 'INSUFFICIENT_CREDITS',
           message: `Saldo kredit tidak mencukupi. Dibutuhkan ${requiredCredits} Kredit untuk kualitas ${resolvedQuality}.`,
           requiredCredits,
-          currentBalance: profile.credits_balance ?? 0,
+          currentBalance,
         });
       }
 
@@ -1536,8 +1550,9 @@ Respond ONLY with valid JSON in this exact shape:
         });
       }
 
-      let newBalance = profile.credits_balance ?? 0;
-      if (!isAdmin) {
+      let newBalance = currentBalance;
+      let chargedCredits = 0;
+      if (profile && currentBalance >= requiredCredits) {
         const { data: deductRes, error: deductErr } = await authedSupabase.rpc('deduct_user_credits', {
           deduct_amount: requiredCredits,
           action_name: `fashion_outfit_3qv_${resolvedQuality}`,
@@ -1546,6 +1561,7 @@ Respond ONLY with valid JSON in this exact shape:
         });
         if (!deductErr && deductRes?.success) {
           newBalance = deductRes.balance;
+          chargedCredits = requiredCredits;
         }
       }
 
@@ -1555,7 +1571,7 @@ Respond ONLY with valid JSON in this exact shape:
         promptUsed: result.promptUsed,
         quality: result.quality,
         size: result.size,
-        creditsCost: isAdmin ? 0 : requiredCredits,
+        creditsCost: chargedCredits,
         newBalance,
       });
     }
