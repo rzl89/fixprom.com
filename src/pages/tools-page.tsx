@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Sparkles,
@@ -25,7 +25,11 @@ import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl } from '@/lib/image-compress';
-import { AI_MODEL_GALLERY, type GalleryModelEntry } from '@/lib/flowstoryboard/product-ad-models.mjs';
+import {
+  AI_MODEL_GALLERY,
+  mergeGalleryModels,
+  type GalleryModelEntry,
+} from '@/lib/flowstoryboard/product-ad-models.mjs';
 import {
   FASHION_3QV_CREDIT_COSTS,
   buildFashion3QuarterViewPrompt,
@@ -43,6 +47,17 @@ export const ToolsPage: React.FC = () => {
     syncCreditsBalance,
   } = useSubscriptionStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
+  const aiModelGalleryOverrides = useAdminStore((s) => s.settings.aiModelGalleryOverrides);
+  const fetchAiModelGalleryOverrides = useAdminStore((s) => s.fetchAiModelGalleryOverrides);
+  const galleryModels = useMemo(
+    () => mergeGalleryModels(aiModelGalleryOverrides),
+    [aiModelGalleryOverrides]
+  );
+
+  useEffect(() => {
+    void fetchAiModelGalleryOverrides();
+  }, [fetchAiModelGalleryOverrides]);
+
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
   const isPro = subscription.tier === 'pro';
 
@@ -72,6 +87,7 @@ export const ToolsPage: React.FC = () => {
     galleryModelId,
     outfitNotes,
     hasFaceImage: faceMode === 'custom' ? Boolean(faceImage) : Boolean(galleryModelId),
+    models: galleryModels,
   });
 
   // Creator Pro Exclusive Lock Screen
@@ -185,21 +201,25 @@ export const ToolsPage: React.FC = () => {
 
       let resolvedFaceDataUrl = faceMode === 'custom' ? faceImage?.dataUrl || '' : '';
       if (faceMode === 'gallery') {
-        const activeGalleryModel = AI_MODEL_GALLERY.find((m) => m.id === galleryModelId);
+        const activeGalleryModel = galleryModels.find((m) => m.id === galleryModelId);
         if (activeGalleryModel?.previewImage) {
-          try {
-            const imgResp = await fetch(activeGalleryModel.previewImage);
-            if (imgResp.ok) {
-              const blob = await imgResp.blob();
-              resolvedFaceDataUrl = await new Promise<string>((resolve) => {
-                const reader = new FileReader();
-                reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-                reader.onerror = () => resolve('');
-                reader.readAsDataURL(blob);
-              });
+          if (activeGalleryModel.previewImage.startsWith('data:image/')) {
+            resolvedFaceDataUrl = activeGalleryModel.previewImage;
+          } else {
+            try {
+              const imgResp = await fetch(activeGalleryModel.previewImage);
+              if (imgResp.ok) {
+                const blob = await imgResp.blob();
+                resolvedFaceDataUrl = await new Promise<string>((resolve) => {
+                  const reader = new FileReader();
+                  reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+                  reader.onerror = () => resolve('');
+                  reader.readAsDataURL(blob);
+                });
+              }
+            } catch {
+              // Backend will fallback to fetching portrait or appearanceAnchor
             }
-          } catch {
-            // Backend will fallback to fetching portrait or appearanceAnchor
           }
         }
       }
@@ -426,9 +446,12 @@ export const ToolsPage: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {[
-                      { id: 'all', label: `Semua (${AI_MODEL_GALLERY.length})` },
-                      { id: 'Female', label: `Wanita (${AI_MODEL_GALLERY.filter((m) => m.gender === 'Female').length} • 2 Hijab)` },
-                      { id: 'Male', label: `Pria (${AI_MODEL_GALLERY.filter((m) => m.gender === 'Male').length})` },
+                      { id: 'all', label: `Semua (${galleryModels.length})` },
+                      {
+                        id: 'Female',
+                        label: `Wanita (${galleryModels.filter((m) => m.gender === 'Female').length} • ${galleryModels.filter((m) => m.gender === 'Female' && m.hijab).length} Hijab)`,
+                      },
+                      { id: 'Male', label: `Pria (${galleryModels.filter((m) => m.gender === 'Male').length})` },
                     ].map((opt) => (
                       <button
                         key={opt.id}
@@ -449,7 +472,7 @@ export const ToolsPage: React.FC = () => {
 
                 {/* Model Cards with Portrait Preview & Gender Badges */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
-                  {AI_MODEL_GALLERY.filter((m) => galleryGenderFilter === 'all' || m.gender === galleryGenderFilter).map((m) => {
+                  {galleryModels.filter((m) => galleryGenderFilter === 'all' || m.gender === galleryGenderFilter).map((m) => {
                     const isSelected = galleryModelId === m.id;
                     const isFemale = m.gender === 'Female';
                     return (
@@ -521,7 +544,7 @@ export const ToolsPage: React.FC = () => {
 
                 {/* Selected Gallery Model Summary Bar */}
                 {(() => {
-                  const active = AI_MODEL_GALLERY.find((m) => m.id === galleryModelId) || AI_MODEL_GALLERY[0];
+                  const active = galleryModels.find((m) => m.id === galleryModelId) || galleryModels[0];
                   if (!active) return null;
                   return (
                     <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-sky-950/30 border border-sky-500/30">

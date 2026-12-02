@@ -6,6 +6,10 @@ import { validateStoryboard } from '../lib/flowstoryboard/validate.mjs';
 import { pkceS256, signJwt, verifyJwt, safeEqual } from '../lib/flowstoryboard/crypto.mjs';
 import {
   AI_MODEL_GALLERY,
+  AI_MODEL_UPLOAD_RULES,
+  isValidGalleryPreviewImage,
+  normalizeGalleryOverrides,
+  mergeGalleryModels,
   listProductAdModels,
   recommendProductAdModels,
   buildProductAdDirective,
@@ -336,6 +340,45 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(dir.activeModel).toBeNull();
       expect(dir.directiveText).toContain('PRODUCT-ONLY MODE');
       expect(dir.ingredientsReferences.length).toBe(1);
+    });
+
+    it('validates upload rules, sanitizes admin gallery overrides, and merges custom models cleanly', () => {
+      expect(AI_MODEL_UPLOAD_RULES.maxFileBytes).toBe(2 * 1024 * 1024);
+      expect(AI_MODEL_UPLOAD_RULES.minWidth).toBe(400);
+      expect(AI_MODEL_UPLOAD_RULES.minHeight).toBe(400);
+
+      expect(isValidGalleryPreviewImage('/previews/models/f_01.jpg')).toBe(true);
+      expect(isValidGalleryPreviewImage('data:image/jpeg;base64,/9j/4AAQ')).toBe(true);
+      expect(isValidGalleryPreviewImage('javascript:alert(1)')).toBe(false);
+      expect(isValidGalleryPreviewImage('https://127.0.0.1/evil.jpg')).toBe(false);
+
+      const clean = normalizeGalleryOverrides({
+        unknown_slot: { label: 'Hacked' },
+        f_01: {
+          label: 'Tiara — Modest Nusantara',
+          hijab: true,
+          gender: 'Female',
+          previewImage: 'data:image/jpeg;base64,/9j/4AAQ',
+        },
+        f_02: {
+          previewImage: 'http://insecure.local/x.png',
+        },
+      });
+      expect(clean.unknown_slot).toBeUndefined();
+      expect(clean.f_02).toBeUndefined();
+      expect(clean.f_01).toEqual({
+        label: 'Tiara — Modest Nusantara',
+        hijab: true,
+        previewImage: 'data:image/jpeg;base64,/9j/4AAQ',
+      });
+
+      const merged = mergeGalleryModels(clean);
+      const tiara = merged.find((m) => m.id === 'f_01');
+      expect(tiara.label).toBe('Tiara — Modest Nusantara');
+      expect(tiara.hijab).toBe(true);
+      expect(tiara.genderLabel).toBe('Wanita');
+      expect(tiara.isOverridden).toBe(true);
+      expect(merged.find((m) => m.id === 'm_01').isOverridden).toBe(false);
     });
   });
 

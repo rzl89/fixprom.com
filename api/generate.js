@@ -32,6 +32,9 @@ import {
   fetchLlmConfig,
   buildLlmSamplingParams,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
+import {
+  fetchGalleryModels,
+} from '../src/lib/flowstoryboard/product-ad-models.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -1552,6 +1555,7 @@ Respond ONLY with valid JSON in this exact shape:
       }
 
       const llmConfig = await getRequestLlmConfig();
+      const galleryModels = faceMode === 'gallery' ? await fetchGalleryModels(authedSupabase) : undefined;
       const result = await generateFashion3QuarterViewImage({
         faceImage,
         outfitImage,
@@ -1560,6 +1564,7 @@ Respond ONLY with valid JSON in this exact shape:
         outfitNotes,
         quality: resolvedQuality,
         visionTemperature: llmConfig.visionTemperature,
+        models: galleryModels,
         apiKey: apiKey.trim(),
       });
 

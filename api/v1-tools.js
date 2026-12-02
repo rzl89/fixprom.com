@@ -54,6 +54,7 @@ import {
   listProductAdModels,
   recommendProductAdModels,
   buildProductAdDirective,
+  fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
   enrichVisionAttachments,
@@ -529,7 +530,8 @@ export default async function handler(req, res) {
   // ── 2b. Tool: List Product Ad AI Models ───────────────────────────────────
   if (action === 'models' || action === 'list_models') {
     const gender = req.query.gender || req.body?.gender || '';
-    const models = listProductAdModels(gender);
+    const galleryModels = await fetchGalleryModels(supabase);
+    const models = listProductAdModels(gender, galleryModels);
     return res.status(200).json({
       success: true,
       data: models,
@@ -543,7 +545,8 @@ export default async function handler(req, res) {
     const productCategory = req.body?.productCategory || req.query.productCategory || '';
     const brandVibe = req.body?.brandVibe || req.query.brandVibe || '';
     const genderPreference = req.body?.genderPreference || req.query.genderPreference || '';
-    const recommended = recommendProductAdModels({ productCategory, brandVibe, genderPreference });
+    const galleryModels = await fetchGalleryModels(supabase);
+    const recommended = recommendProductAdModels({ productCategory, brandVibe, genderPreference, models: galleryModels });
     return res.status(200).json({
       success: true,
       data: recommended,
@@ -914,6 +917,7 @@ Target Durasi: ${duration}`;
       activePremise += ` [Referensi Visual Gambar/Avatar: ${effectiveReferenceImageNotes}]`;
     }
 
+    const galleryModels = await fetchGalleryModels(supabase);
     const productAdDir = buildProductAdDirective({
       isAd,
       includeModel,
@@ -926,6 +930,7 @@ Target Durasi: ${duration}`;
       productOrTitle: activeTitle,
       productKeyFeatures,
       ctaText,
+      models: galleryModels,
     });
     if (productAdDir.activeModel) {
       activePremise += ` [Model AI: ${productAdDir.activeModel.label}]`;

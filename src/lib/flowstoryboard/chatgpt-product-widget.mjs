@@ -706,6 +706,13 @@ function initFixpromProductAdController(opts) {
   function hydrate(data) {
     var out = (data && data.toolOutput) || {};
     var inp = (data && data.toolInput) || {};
+    if (Array.isArray(out.models) && out.models.length > 0) {
+      MODELS = out.models;
+      if (!MODELS.some(function (m) { return m.id === state.galleryModelId; })) {
+        state.galleryModelId = MODELS[0].id;
+      }
+      renderGalleryCards();
+    }
     var brand = out.defaultProductName || inp.productName || inp.ideaTitle || inp.productOrTitle || '';
     if (brand && !$ad('prodName').value) {
       $ad('prodName').value = brand;

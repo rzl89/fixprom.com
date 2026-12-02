@@ -50,10 +50,12 @@ export function buildFashion3QuarterViewPrompt({
   galleryModelId = '',
   outfitNotes = '',
   hasFaceImage = true,
+  models = AI_MODEL_GALLERY,
 } = {}) {
+  const modelList = Array.isArray(models) && models.length > 0 ? models : AI_MODEL_GALLERY;
   const galleryModel =
     faceMode === 'gallery' && galleryModelId
-      ? AI_MODEL_GALLERY.find((m) => m.id === galleryModelId) || null
+      ? modelList.find((m) => m.id === galleryModelId) || null
       : null;
 
   const imageMappingLines = [];
@@ -104,6 +106,7 @@ export async function generateFashion3QuarterViewImage({
   quality = 'medium',
   visionTemperature = DEFAULT_LLM_CONFIG.visionTemperature,
   inputFidelity = '',
+  models = AI_MODEL_GALLERY,
   apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -126,24 +129,32 @@ export async function generateFashion3QuarterViewImage({
     };
   }
 
+  const modelList = Array.isArray(models) && models.length > 0 ? models : AI_MODEL_GALLERY;
   let faceBlob = faceImage ? parseImageDataUrlToBlob(faceImage) : null;
   if (faceMode === 'gallery' && !faceBlob && galleryModelId) {
-    const galleryModel = AI_MODEL_GALLERY.find((m) => m.id === galleryModelId);
+    const galleryModel = modelList.find((m) => m.id === galleryModelId);
     if (galleryModel?.previewImage) {
-      try {
-        const previewResp = await fetchImpl(`https://www.fixprom.com${galleryModel.previewImage}`);
-        if (previewResp.ok) {
-          const arrBuf = await previewResp.arrayBuffer();
-          if (arrBuf.byteLength > 0) {
-            faceBlob = {
-              blob: new Blob([arrBuf], { type: 'image/jpeg' }),
-              mimeType: 'image/jpeg',
-              ext: 'jpg',
-            };
+      if (galleryModel.previewImage.startsWith('data:image/')) {
+        faceBlob = parseImageDataUrlToBlob(galleryModel.previewImage);
+      } else {
+        try {
+          const previewUrl = galleryModel.previewImage.startsWith('http')
+            ? galleryModel.previewImage
+            : `https://www.fixprom.com${galleryModel.previewImage}`;
+          const previewResp = await fetchImpl(previewUrl);
+          if (previewResp.ok) {
+            const arrBuf = await previewResp.arrayBuffer();
+            if (arrBuf.byteLength > 0) {
+              faceBlob = {
+                blob: new Blob([arrBuf], { type: 'image/jpeg' }),
+                mimeType: 'image/jpeg',
+                ext: 'jpg',
+              };
+            }
           }
+        } catch {
+          // Fallback smoothly to text appearanceAnchor if CDN fetch is unavailable
         }
-      } catch {
-        // Fallback smoothly to text appearanceAnchor if CDN fetch is unavailable
       }
     }
   }
@@ -166,6 +177,7 @@ export async function generateFashion3QuarterViewImage({
     galleryModelId,
     outfitNotes,
     hasFaceImage: Boolean(faceBlob),
+    models: modelList,
   });
 
   const buildMultipartForm = (modelId, fidelityValue) => {

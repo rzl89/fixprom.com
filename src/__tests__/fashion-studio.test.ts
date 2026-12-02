@@ -164,4 +164,42 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(capturedPrompt).toContain('Rania');
     expect(capturedPrompt).toContain('Reference Image 1 (attached first)');
   });
+
+  it('uses overridden gallery model data URL portrait and custom anchor when models array is passed', async () => {
+    const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
+    let capturedImageCount = 0;
+    let capturedPrompt = '';
+    const mockFetch = async (_url, init) => {
+      capturedImageCount = init.body.getAll('image[]').length;
+      capturedPrompt = init.body.get('prompt');
+      return new Response(
+        JSON.stringify({ data: [{ b64_json: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const res = await generateFashion3QuarterViewImage({
+      outfitImage: samplePng,
+      faceMode: 'gallery',
+      galleryModelId: 'f_01',
+      models: [
+        {
+          id: 'f_01',
+          label: 'Nadia — Custom Indonesian Hijab',
+          gender: 'Female',
+          genderLabel: 'Wanita',
+          hijab: true,
+          previewImage: samplePng,
+          appearanceAnchor: 'Nadia — custom Indonesian hijab face override',
+        },
+      ],
+      apiKey: 'sk-test-123',
+      fetchImpl: mockFetch,
+    });
+
+    expect(res.ok).toBe(true);
+    expect(capturedImageCount).toBe(2);
+    expect(capturedPrompt).toContain('Nadia — Custom Indonesian Hijab');
+    expect(capturedPrompt).toContain('custom Indonesian hijab face override');
+  });
 });

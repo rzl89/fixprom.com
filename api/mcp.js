@@ -38,12 +38,11 @@ import {
 import { validateStoryboard } from '../src/lib/flowstoryboard/validate.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
 import {
-  AI_MODEL_GALLERY,
   listProductAdModels,
   recommendProductAdModels,
   buildProductAdDirective,
-  OUTFIT_3QV_VERBATIM_PROMPT,
   buildOutfit3QuarterViewPrompt,
+  fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
   getCategoryMediaRule,
@@ -710,6 +709,7 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 6: Start Product Ad
   if (toolName === 'start_product_ad') {
+    const galleryModels = await fetchGalleryModels(adminSupabase);
     const menu = `# 🎬 FlowStoryboard-Pro — Form Iklan Produk (Dengan / Tanpa Model)\n\n` +
       `Formulir interaktif dengan **widget upload foto (\`IMAGE_B\` Produk & \`IMAGE_A\` Model), pilihan klik-saja tanpa mengetik (Kategori 1–6, Brand Auto/Preset, Fitur Produk, Model, Rasio, Durasi, Voiceover, dan CTA)** telah ditampilkan.\n\n` +
       `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user menekan tombol di widget dan jangan kirim pertanyaan teks tambahan. Jika host TIDAK merender widget HTML, DILARANG bertanya dengan pertanyaan terbuka yang menyuruh user mengetik — selalu berikan pilihan bernomor yang siap dipilih/klik, misalnya: Kategori Produk [1–6], Pilihan Model [A/B/C], serta preset Rasio/Durasi/VO/CTA. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\` lalu langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif.)*`;
@@ -720,13 +720,17 @@ async function executeTool(toolName, args, auth) {
         defaultProductName: args?.productName || args?.ideaTitle || '',
         defaultProductCategory: args?.productCategory || '',
         defaultModelMode: args?.modelMode || 'custom',
-        models: AI_MODEL_GALLERY.map((m) => ({
+        models: galleryModels.map((m) => ({
           id: m.id,
           label: m.label,
           gender: m.gender,
           genderLabel: m.genderLabel,
           hijab: Boolean(m.hijab),
-          previewImage: `https://www.fixprom.com${m.previewImage}`,
+          ageRange: m.ageRange,
+          ethnicity: m.ethnicity,
+          previewImage: m.previewImage.startsWith('/') ? `https://www.fixprom.com${m.previewImage}` : m.previewImage,
+          bestFor: Array.isArray(m.bestFor) ? m.bestFor.join(', ') : '',
+          appearanceAnchor: m.appearanceAnchor,
         })),
         styles: FLOWSTORYBOARD_STYLES.map((s) => ({ id: s.id, name: s.name })),
       },
@@ -736,7 +740,8 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 6b: List AI Models for Product Ad
   if (toolName === 'product_ad_list_models') {
-    const models = listProductAdModels(args?.gender);
+    const galleryModels = await fetchGalleryModels(adminSupabase);
+    const models = listProductAdModels(args?.gender, galleryModels);
     const formatted = models
       .map(
         (m, i) =>
@@ -744,7 +749,7 @@ async function executeTool(toolName, args, auth) {
           `   - **Gender:** ${m.genderLabel || m.gender}${m.hijab ? ' (Berhijab)' : ''}\n` +
           `   - **Profil:** ${m.ageRange} th, ${m.ethnicity}, kulit ${m.skinTone}, postur ${m.bodyType}\n` +
           `   - **Rambut/Hijab & Ciri:** ${m.hairStyle} — ${m.facialFeatures}\n` +
-          `   - **Preview:** https://www.fixprom.com${m.previewImage}\n` +
+          `   - **Preview:** ${m.previewImage.startsWith('/') ? `https://www.fixprom.com${m.previewImage}` : m.previewImage}\n` +
           `   - **Cocok untuk:** ${m.bestFor.join(', ')}`
       )
       .join('\n\n');
@@ -760,10 +765,12 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 6c: Recommend AI Models for Product Ad
   if (toolName === 'product_ad_recommend_models') {
+    const galleryModels = await fetchGalleryModels(adminSupabase);
     const recs = recommendProductAdModels({
       productCategory: args?.productCategory || '',
       brandVibe: args?.brandVibe || '',
       genderPreference: args?.genderPreference || '',
+      models: galleryModels,
     });
     const formatted = recs
       .map(
@@ -795,19 +802,24 @@ async function executeTool(toolName, args, auth) {
     } catch (error) {
       console.error('[FlowStoryboard] category preload failed:', error?.message || error);
     }
+    const galleryModels = await fetchGalleryModels(adminSupabase);
     return {
       content: [{ type: 'text', text: 'Widget Studio Interaktif FlowStoryboard Pro sudah aktif di atas. Semua pemilihan kategori, upload foto produk/model, AI ide, dan generate 9-panel JSON dijalankan langsung di dalam widget tanpa perlu mengetik ulang perintah.' }],
       structuredContent: {
         view: 'main',
         categories,
         styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })),
-        models: AI_MODEL_GALLERY.map((m) => ({
+        models: galleryModels.map((m) => ({
           id: m.id,
           label: m.label,
           gender: m.gender,
           genderLabel: m.genderLabel,
           hijab: Boolean(m.hijab),
-          previewImage: `https://www.fixprom.com${m.previewImage}`,
+          ageRange: m.ageRange,
+          ethnicity: m.ethnicity,
+          previewImage: m.previewImage.startsWith('/') ? `https://www.fixprom.com${m.previewImage}` : m.previewImage,
+          bestFor: Array.isArray(m.bestFor) ? m.bestFor.join(', ') : '',
+          appearanceAnchor: m.appearanceAnchor,
         })),
       },
       _meta: getFlowStoryboardToolMeta('Membuka studio pilihan FlowStoryboard Pro...', 'Studio pilihan FlowStoryboard Pro siap'),
@@ -975,6 +987,7 @@ async function executeTool(toolName, args, auth) {
     });
     const mediaRule = getCategoryMediaRule(args?.categoryId, args?.projectType);
     const isAd = mediaRule.mediaMode === 'commercial_ad' || Boolean(args?.productCategory);
+    const galleryModels = isAd ? await fetchGalleryModels(adminSupabase) : undefined;
     const adDir = buildProductAdDirective({
       isAd,
       includeModel: args?.includeModel !== false,
@@ -985,6 +998,7 @@ async function executeTool(toolName, args, auth) {
       productOrTitle: args?.productName || args?.brandName || '',
       productKeyFeatures: args?.productKeyFeatures || [],
       ctaText: args?.ctaText || '',
+      models: galleryModels,
     });
     const charAnchorDir = !isAd
       ? buildCharacterAnchorDirective({

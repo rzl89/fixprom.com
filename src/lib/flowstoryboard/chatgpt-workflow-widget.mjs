@@ -536,9 +536,16 @@ ${SHARED_RESULT_CSS}
   bridge.notifySize();
  });
 
- function hydrate(payload){
+  function hydrate(payload){
   var data=payload||(bridge?bridge.getData():{toolOutput:{}});
   var out=(data&&data.toolOutput)||{};
+  if(Array.isArray(out.models)&&out.models.length){
+   CHAR_GALLERY_MODELS=out.models;
+   if(!CHAR_GALLERY_MODELS.some(function(m){return m.id===charState.galleryId;})){
+    charState.galleryId=CHAR_GALLERY_MODELS[0].id;
+   }
+   renderCharGallery();
+  }
   if(Array.isArray(out.categories)&&out.categories.length) state.categories=out.categories;
   if(Array.isArray(out.styles)&&out.styles.length) state.styles=out.styles;
   else if(!state.styles.length) state.styles=DEFAULT_STYLES;
