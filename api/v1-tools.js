@@ -58,7 +58,7 @@ import {
 import {
   enrichVisionAttachments,
   isSafeVisionImageSource,
-} from '../src/lib/flowstoryboard/google-vision.mjs';
+} from '../src/lib/flowstoryboard/ai-vision.mjs';
 import {
   getCategoryMediaRule,
   buildCharacterAnchorDirective,
@@ -122,9 +122,9 @@ async function getHiddenCategoryIdsSet() {
   return new Set();
 }
 
-// FIX #9: Whitelist model OpenAI yang valid — hindari heuristic 'terra' yang terlalu luas
+// FIX #9: Whitelist model OpenAI yang valid — dukung gpt-6.1-terra untuk visual reasoning
 const OPENAI_MODEL_WHITELIST = {
-  'gpt-6.1-terra': 'gpt-4o',
+  'gpt-6.1-terra': 'gpt-6.1-terra',
   'gpt-6-luna': 'o3-mini',
   'gpt-4o': 'gpt-4o',
   'gpt-4o-mini': 'gpt-4o-mini',
@@ -133,8 +133,8 @@ const OPENAI_MODEL_WHITELIST = {
 };
 
 function resolveOpenAIModel(requestedModel) {
-  if (!requestedModel) return 'gpt-4o';
-  return OPENAI_MODEL_WHITELIST[requestedModel] || 'gpt-4o';
+  if (!requestedModel) return 'gpt-6.1-terra';
+  return OPENAI_MODEL_WHITELIST[requestedModel] || 'gpt-6.1-terra';
 }
 
 // ─── 22 Gaya Visual Bawaan Fixprom (Diperbarui Nov 2026) ──────────────────────
@@ -548,7 +548,7 @@ export default async function handler(req, res) {
     });
   }
 
-  // ── 2d. Tool: Analyze Reference Images via Google Cloud Vision API ─────────
+  // ── 2d. Tool: Analyze Reference Images via Fixprom AI Vision ──────────────
   if (action === 'analyze_vision_assets') {
     const auth = await authenticateUser(authHeader, req);
     if (!auth.ok) {
@@ -564,8 +564,10 @@ export default async function handler(req, res) {
       imageAUrl = '',
       categoryId = '',
       storyboardType = '',
+      customApiKey = '',
     } = req.body || {};
 
+    const openAiKey = customApiKey || process.env.OPENAI_API_KEY || '';
     const resolvedProductImg =
       [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedModelImg =
@@ -574,6 +576,7 @@ export default async function handler(req, res) {
     const vision = await enrichVisionAttachments({
       productImage: resolvedProductImg,
       modelImage: resolvedModelImg,
+      apiKey: openAiKey,
     });
 
     const creditsCharged =
@@ -582,7 +585,7 @@ export default async function handler(req, res) {
       const { error: creditErr } = await supabase.rpc('grant_user_credits', {
         target_user_id: auth.user.id,
         grant_amount: -creditsCharged,
-        reason: 'Analisis gambar Google Cloud Vision via MCP/API',
+        reason: 'Analisis gambar AI Vision via MCP/API',
       });
       if (creditErr) console.warn('[Fixprom] Credit deduction failed (vision):', creditErr.message);
     }
@@ -881,26 +884,22 @@ Target Durasi: ${duration}`;
         ? imageAUrl
         : '';
 
-    const visionEnrichment = await enrichVisionAttachments({
-      productImage: primaryProductImg,
-      modelImage: primaryModelImg,
-    });
-
     const effectiveReferenceImageNotes = [
       referenceImageNotes,
-      visionEnrichment.combinedNotes,
+      primaryProductImg ? 'IMAGE_B product photo attached for direct AI Vision inspection' : '',
+      primaryModelImg ? 'IMAGE_A model/character photo attached for direct AI Vision inspection' : '',
     ]
       .filter(Boolean)
       .join(' | ');
     const effectiveImageBRef = [
       imageBRef,
-      visionEnrichment.product?.ok ? `Cloud Vision (${visionEnrichment.product.summary})` : '',
+      primaryProductImg && !imageBRef ? 'Uploaded product photo (IMAGE_B — inspect exact label, logo, colors, and shape directly)' : '',
     ]
       .filter(Boolean)
       .join(' | ');
     const effectiveImageARef = [
       imageARef,
-      visionEnrichment.model?.ok ? `Cloud Vision (${visionEnrichment.model.summary})` : '',
+      primaryModelImg && !imageARef ? 'Uploaded model/character photo (IMAGE_A — inspect exact face, hair, and outfit directly)' : '',
     ]
       .filter(Boolean)
       .join(' | ');
@@ -1096,7 +1095,7 @@ Target Durasi: ${duration}`;
           categoryId,
           modelDescription,
           imageARef: effectiveImageARef,
-          visionNotes: visionEnrichment.model?.ok ? visionEnrichment.model.summary : visionEnrichment.combinedNotes,
+          visionNotes: effectiveReferenceImageNotes,
           characters,
         })
       : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
@@ -1247,37 +1246,56 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       visionAttachments.push({ label: 'IMAGE_A (Model Photo — Wajib dianalisis wajah, rambut, usia & penampilan konsisten)', url: primaryModelImg });
     }
 
-    const visionGroundingBlock = visionEnrichment.used
-      ? `\n\n[GOOGLE CLOUD VISION API ANALYSIS]:\n${visionEnrichment.combinedNotes}`
-      : '';
-
-    const finalUserContent = visionAttachments.length > 0
+    const hasVisionImages = visionAttachments.length > 0;
+    const finalUserContent = hasVisionImages
       ? [
           {
             type: 'text',
-            text: `${userPrompt}${visionGroundingBlock}\n\nATTACHED VISUAL REFERENCES (${visionAttachments.map((v) => v.label).join('; ')}):\nAnalyze the attached photo(s) visually and transcribe exact product/brand name, colors, packaging shape, label text, and model appearance verbatim into ingredients_references and all 9 panels.`,
+            text: `${userPrompt}\n\nATTACHED VISUAL REFERENCES (${visionAttachments.map((v) => v.label).join('; ')}):\nAnalyze the attached photo(s) visually and transcribe exact product/brand name, dominant hex colors, packaging shape, label text, and model appearance verbatim into ingredients_references and all 9 panels.`,
           },
           ...visionAttachments.map((v) => ({ type: 'image_url', image_url: { url: v.url, detail: 'high' } })),
         ]
-      : `${userPrompt}${visionGroundingBlock}`;
+      : userPrompt;
 
     try {
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${openAiKey}`,
-        },
-        body: JSON.stringify({
-          model: resolveOpenAIModel(model),
+      let activeStoryModel = resolveOpenAIModel(model);
+      const buildChatPayload = (targetModelId) => {
+        const isReasoningModel =
+          targetModelId.startsWith('gpt-6.') ||
+          targetModelId.startsWith('o1') ||
+          targetModelId.startsWith('o3') ||
+          targetModelId.startsWith('o4');
+        return {
+          model: targetModelId,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: finalUserContent },
           ],
           response_format: { type: 'json_object' },
-          temperature: 0.7,
-        }),
+          ...(isReasoningModel ? { reasoning_effort: 'medium' } : { temperature: 0.7 }),
+        };
+      };
+
+      let response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${openAiKey}`,
+        },
+        body: JSON.stringify(buildChatPayload(activeStoryModel)),
       });
+
+      if (!response.ok && (response.status === 400 || response.status === 404) && activeStoryModel !== 'gpt-4o') {
+        activeStoryModel = 'gpt-4o';
+        response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${openAiKey}`,
+          },
+          body: JSON.stringify(buildChatPayload(activeStoryModel)),
+        });
+      }
 
       const json = await response.json();
       if (!response.ok) {
@@ -1391,14 +1409,14 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         }
       );
 
-      // Deduct 2 credits (or 3 credits when Google Cloud Vision API was used) for Pro / trial user
-      const storyboardCreditCost = visionEnrichment.used ? 3 : 2;
+      // Deduct 2 credits (or 3 credits when AI Vision image input is attached) for Pro / trial user
+      const storyboardCreditCost = hasVisionImages ? 3 : 2;
       if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
         const { error: creditErr } = await supabase.rpc('grant_user_credits', {
           target_user_id: auth.user.id,
           grant_amount: -storyboardCreditCost,
-          reason: visionEnrichment.used
-            ? 'Penggunaan tool FlowStoryboard Pro + Google Vision via MCP/API'
+          reason: hasVisionImages
+            ? 'Penggunaan tool FlowStoryboard Pro + AI Vision via MCP/API'
             : 'Penggunaan tool FlowStoryboard Pro via MCP/API',
         });
         if (creditErr) console.warn('[Fixprom] Credit deduction failed (storyboard):', creditErr.message);
@@ -1445,7 +1463,8 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           targetModel,
           includeModel: productAdDir.useModel,
           modelId: productAdDir.activeModel?.id || modelId || (productAdDir.useModel ? 'custom_or_auto' : 'none'),
-          visionApiUsed: Boolean(visionEnrichment.used),
+          visionApiUsed: hasVisionImages,
+          tokenUsage: json.usage || null,
           creditsCharged: auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? storyboardCreditCost : 0,
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },

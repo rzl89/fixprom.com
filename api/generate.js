@@ -19,9 +19,8 @@ import {
   getCategoryNegativePrompt,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import {
-  enrichVisionAttachments,
   isSafeVisionImageSource,
-} from '../src/lib/flowstoryboard/google-vision.mjs';
+} from '../src/lib/flowstoryboard/ai-vision.mjs';
 import {
   buildCharacterAnchorDirective,
 } from '../src/lib/flowstoryboard/category-media-rules.mjs';
@@ -160,11 +159,13 @@ export default async function handler(req, res) {
       body: JSON.stringify(requestBody),
     });
 
-    // If requested model (e.g. gpt-6.1-terra) returns 404 or unsupported on this tier, fallback smoothly to gpt-4o-mini
-    if (!response.ok && (response.status === 404 || response.status === 400) && activeModel !== 'gpt-4o-mini') {
+    // If requested model (e.g. gpt-6.1-terra) returns 404 or unsupported on this tier, fallback smoothly to gpt-4o (for vision) or gpt-4o-mini
+    const hasImageParts = Array.isArray(messages) && messages.some((m) => Array.isArray(m?.content) && m.content.some((p) => p?.type === 'image_url'));
+    const fallbackModel = hasImageParts ? 'gpt-4o' : 'gpt-4o-mini';
+    if (!response.ok && (response.status === 404 || response.status === 400) && activeModel !== fallbackModel) {
       const errCheck = await response.clone().json().catch(() => ({}));
-      console.warn(`Model ${activeModel} error (${errCheck.error?.message}), falling back to gpt-4o-mini`);
-      activeModel = 'gpt-4o-mini';
+      console.warn(`Model ${activeModel} error (${errCheck.error?.message}), falling back to ${fallbackModel}`);
+      activeModel = fallbackModel;
       response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -990,32 +991,34 @@ Required Render Keywords: ${styleSpec.promptKeywords}
 - If the style is 3D/Pixar/Animation, NEVER output photorealistic live-action descriptions or 2D black-ink comic book outlines.
 - Strictly enforce EXACTLY 8 panels (2 columns x 4 rows) for Story/How-To/Kids playbooks — NEVER generate 12 panels or 2x6 grids.`;
 
-      // Enforce category-aware Vision reference image grounding
+      // Enforce category-aware Vision reference image grounding (single-pass multimodal call)
       const refImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
       const primaryProductImg = [payload?.productImage, isAdOrAffiliate ? refImgs[0] : '']
         .find((u) => isSafeVisionImageSource(u)) || '';
       const primaryModelImg = [payload?.modelImage, !isAdOrAffiliate ? refImgs[0] : refImgs[1]]
         .find((u) => isSafeVisionImageSource(u)) || '';
 
-      const visionEnrichment = await enrichVisionAttachments({
-        productImage: primaryProductImg,
-        modelImage: primaryModelImg,
-      });
-
+      const hasVisionImages = Boolean(primaryProductImg || primaryModelImg);
       const nonAdCharAnchor = !isAdOrAffiliate
         ? buildCharacterAnchorDirective({
             categoryId: ideaCatId,
-            visionNotes: visionEnrichment.model?.ok ? visionEnrichment.model.summary : visionEnrichment.combinedNotes,
+            visionNotes: primaryModelImg ? 'Inspect attached IMAGE_A character/presenter photo visually for exact face, hair, age, and outfit continuity.' : '',
             imageARef: primaryModelImg ? 'Uploaded custom character reference photo (IMAGE_A)' : '',
           })
         : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
 
-      const visionDirectives = [
-        visionEnrichment.used
-          ? `=== GOOGLE CLOUD VISION API ANALYSIS ===\n${visionEnrichment.combinedNotes}\nTranscribe detected brand names, packaging OCR text, logos, and hex colors accurately.`
-          : null,
-        nonAdCharAnchor.directiveText || null,
-      ]
+      const adImageVisionDirective =
+        isAdOrAffiliate && hasVisionImages
+          ? [
+              '=== AI VISION PRODUCT & MODEL GROUNDING ===',
+              primaryProductImg ? '- IMAGE_B (Product Photo attached): Transcribe exact brand name, packaging OCR text, logos, shape, material, and dominant hex colors verbatim.' : null,
+              primaryModelImg ? '- IMAGE_A (Model Photo attached): Preserve exact facial structure, skin tone, hairstyle, age, and styling across OUTFIT_3_QUARTER_VIEW and all panels.' : null,
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : null;
+
+      const visionDirectives = [adImageVisionDirective, nonAdCharAnchor.directiveText || null]
         .filter(Boolean)
         .join('\n\n');
 
@@ -1367,18 +1370,19 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
           ? [
               {
                 type: 'text',
-                text: `${userPrompt}${visionEnrichment.used ? `\n\n[GOOGLE CLOUD VISION API ANALYSIS]:\n${visionEnrichment.combinedNotes}` : ''}`,
+                text: `${userPrompt}\n\n[ATTACHED VISUAL REFERENCES]: Analyze the attached photo(s) directly via AI Vision and lock exact brand/label text, hex colors, packaging, and model appearance across all panels.`,
               },
               ...visionImageParts,
             ]
-          : `${userPrompt}${visionEnrichment.used ? `\n\n[GOOGLE CLOUD VISION API ANALYSIS]:\n${visionEnrichment.combinedNotes}` : ''}`;
+          : userPrompt;
 
       const { content, modelUsed, usage } = await callOpenAI(
         [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: finalStoryUserContent },
         ],
-        temperature
+        temperature,
+        visionImageParts.length > 0 && requestedModel === 'gpt-4o-mini' ? 'gpt-6.1-terra' : requestedModel
       );
 
       const parsed = JSON.parse(content);
@@ -1390,7 +1394,7 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
         package: parsed,
         modelUsed,
         usage,
-        visionApiUsed: Boolean(visionEnrichment.used),
+        visionApiUsed: hasVisionImages,
       });
     }
 

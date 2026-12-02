@@ -142,7 +142,7 @@ ${SHARED_RESULT_CSS}
         <div id="char-dropzone" role="button" tabindex="0" class="dropzone" style="padding:14px 12px">
           <input type="file" id="char-file-input" accept="image/*" class="hidden" />
           <p class="dz-title" style="font-size:12.5px">Klik atau seret foto model/karakter ke sini</p>
-          <p class="dz-sub">Dianalisis Google Cloud Vision API untuk mengunci wajah &amp; kostum di 9 panel</p>
+          <p class="dz-sub">Dianalisis AI Vision Fixprom untuk mengunci wajah &amp; kostum di 9 panel</p>
         </div>
         <div id="char-preview-wrap" class="hidden" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:#212121;border:1px solid #383838">
           <div style="display:flex;align-items:center;gap:10px;min-width:0">
@@ -344,7 +344,7 @@ ${SHARED_RESULT_CSS}
    :'Referensi Foto Model / Karakter Cerita (Opsional)';
   $('char-upload-hint').textContent=isHowTo
    ?'Mode Tutorial (Non-Iklan): Foto dipakai untuk Presenter/Hands Anchor Lock (tanpa OUTFIT 3 QUARTER VIEW & tanpa CTA produk).'
-   :'Mode Cerita/Edukasi (Non-Iklan): Foto dianalisis Google Cloud Vision untuk Character/Anchor Lock di 9 panel (tanpa OUTFIT 3 QUARTER VIEW & tanpa CTA produk).';
+   :'Mode Cerita/Edukasi (Non-Iklan): Foto dianalisis AI Vision untuk Character/Anchor Lock di 9 panel (tanpa OUTFIT 3 QUARTER VIEW & tanpa CTA produk).';
   $('char-mode-pills').querySelectorAll('button').forEach(function(b){
    b.setAttribute('aria-pressed',String(b.dataset.charMode===charState.mode));
   });
@@ -392,7 +392,7 @@ ${SHARED_RESULT_CSS}
     }
    }catch(_){}
   }
-  item.hostStatus=item.dataUrl?'Siap analisis Google Vision':'Preview siap';
+  item.hostStatus=item.dataUrl?'Siap analisis AI Vision':'Preview siap';
   syncCharUploadUI();
  }
 
@@ -698,7 +698,7 @@ ${SHARED_RESULT_CSS}
      '- Ide: '+JSON.stringify(state.selectedIdea),
      '- Parameter: projectType="cinematic", visualStyleId="'+cinArgs.visualStyleId+'", duration="'+cinArgs.duration+'", aspectRatio="'+cinArgs.aspectRatio+'", voiceoverLanguage="'+cinArgs.voiceoverLanguage+'", ctaText="'+cinArgs.ctaText+'"',
      charRef1.imageARef?'- Referensi Model/Karakter (IMAGE_A): '+charRef1.imageARef:null,
-     charRef1.visionNotes?'- Analisis Google Cloud Vision API: '+charRef1.visionNotes:null,
+     charRef1.visionNotes?'- Analisis AI Vision: '+charRef1.visionNotes:null,
      charLock1?'- Character Anchor Lock (Non-Iklan): '+charLock1:null,
      '- Slot Timeline Fixprom: '+slots1,
      neg1?'- Negative Prompts Fixprom: '+neg1:null,
@@ -754,7 +754,7 @@ ${SHARED_RESULT_CSS}
     '- Jumlah Ide: '+state.ideaCount+' ide realistis kehidupan nyata | Bahasa: '+state.outputLanguage,
     '- Audiens & Mood: '+finalNotes,
     charRef2.imageARef?'- Referensi Model/Karakter (IMAGE_A): '+charRef2.imageARef:null,
-    charRef2.visionNotes?'- Analisis Google Cloud Vision API: '+charRef2.visionNotes:null,
+    charRef2.visionNotes?'- Analisis AI Vision: '+charRef2.visionNotes:null,
     charLock2?'- Character Anchor Lock (Non-Iklan): '+charLock2:null,
     '- Parameter Storyboard Tersimpan: visualStyleId="'+$('style').value+'", duration="'+state.duration+'", aspectRatio="'+state.ratio+'", voiceoverLanguage="'+state.voice+'", ctaText="'+finalCta+'"',
     '- Slot Timeline Fixprom: '+slots2,
@@ -770,7 +770,7 @@ ${SHARED_RESULT_CSS}
     '- Topik/Premis: '+finalPremise,
     '- Audiens & Mood: '+finalNotes,
     charRef2.imageARef?'- Referensi Model/Karakter (IMAGE_A): '+charRef2.imageARef:null,
-    charRef2.visionNotes?'- Analisis Google Cloud Vision API: '+charRef2.visionNotes:null,
+    charRef2.visionNotes?'- Analisis AI Vision: '+charRef2.visionNotes:null,
     charLock2?'- Character Anchor Lock (Non-Iklan): '+charLock2:null,
     '- Bahasa Output: '+state.outputLanguage+' | Gaya Visual: '+$('style').value+' | Durasi: '+state.duration+' ('+slots2+') | Rasio: '+state.ratio+' | Voiceover: '+state.voice+' | CTA: '+finalCta,
     neg2?'- Negative Prompts Fixprom: '+neg2:null,

@@ -1425,7 +1425,7 @@ ${idea.localizationNotes}`;
             </div>
           )}
 
-          {/* Upload Referensi Visual Category-Aware (Google Cloud Vision API • +1 Kredit saat dipakai) */}
+          {/* Upload Referensi Visual Category-Aware (Fixprom AI Vision • +1 Kredit saat dipakai) */}
           {mediaRule.supportsUpload && (
             <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1435,7 +1435,7 @@ ${idea.localizationNotes}`;
                 </div>
                 <Badge variant={hasActiveVisionImages ? 'emerald' : 'zinc'}>
                   {hasActiveVisionImages
-                    ? 'Google Cloud Vision Aktif (+1 Kredit)'
+                    ? 'AI Vision Aktif (+1 Kredit)'
                     : mediaRule.usesOutfit3QuarterView
                     ? 'OUTFIT_3QV + Product Lock'
                     : 'Character / Anchor Lock'}
@@ -1677,7 +1677,7 @@ ${idea.localizationNotes}`;
                   Generate Ide: <strong>{ideaCount} Kredit</strong> • Susun Storyboard:{' '}
                   <strong>
                     {activeStoryboardCost} Kredit
-                    {hasActiveVisionImages ? ' (3 + 1 Google Vision)' : ''}
+                    {hasActiveVisionImages ? ' (3 + 1 AI Vision)' : ''}
                   </strong>{' '}
                   • Saldo: <strong>{subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)} Kredit</strong>
                 </span>

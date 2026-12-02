@@ -268,7 +268,7 @@ export function calculateActionCredits(
   const isExtended = inputWordCount > 1000;
   // Setiap 500 kata di atas 1000 kata dikenakan +1 kredit tambahan
   const extraCredits = isExtended ? Math.ceil((inputWordCount - 1000) / 500) : 0;
-  // Tambahan +1 kredit jika memakai analisis gambar Google Cloud Vision API
+  // Tambahan +1 kredit jika memakai analisis gambar AI Vision
   const visionCredits =
     options?.hasVisionImages && action !== 'vision_analyze' ? 1 : 0;
   const totalCost = baseCost + extraCredits + visionCredits;

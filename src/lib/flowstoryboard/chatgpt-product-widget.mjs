@@ -756,7 +756,7 @@ function initFixpromProductAdController(opts) {
 
     var visionNotes = '';
     try {
-      notify('Menganalisis foto produk & model via Google Cloud Vision API...');
+      notify('Menganalisis foto produk & model via AI Vision...');
       var visRes = await bridge.callTool('analyze_vision_assets', {
         productImage: (primaryProduct && (primaryProduct.dataUrl || primaryProduct.downloadUrl)) || '',
         modelImage: (primaryModel && (primaryModel.dataUrl || primaryModel.downloadUrl)) || '',
@@ -826,7 +826,7 @@ function initFixpromProductAdController(opts) {
       '- IMAGE_A (Image 1 — Referensi Model): ' + modelFileDesc,
       '- Platform & Aspect Ratio: ' + activeRatio.platform + ' (' + activeRatio.ratio + ')',
       '- Gaya Visual: ' + styleSelect.value + ' | Durasi & Timeline: ' + timelineSlotsText + ' | Voiceover: ' + state.voiceover + ' | CTA Panel 9: ' + resolvedCta,
-      visionNotes ? '- Analisis Google Cloud Vision API (OCR/Logo/Warna): ' + visionNotes : null,
+      visionNotes ? '- Analisis AI Vision (OCR/Logo/Warna): ' + visionNotes : null,
       styleNegText ? '- Negative Prompts Fixprom: ' + styleNegText : null,
       kodeBlok0Spec || null,
       '',

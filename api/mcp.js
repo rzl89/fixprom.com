@@ -523,14 +523,14 @@ const TOOLS = [
         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
         voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
         ctaText: { type: 'string' },
-        visionNotes: { type: 'string', description: 'Ringkasan hasil analisis Google Cloud Vision API untuk IMAGE_A/IMAGE_B.' },
+        visionNotes: { type: 'string', description: 'Ringkasan hasil analisis AI Vision untuk IMAGE_A/IMAGE_B.' },
       },
     },
   },
-  // 14. Tool Analisis Gambar Google Cloud Vision API (1 Kredit per pemanggilan)
+  // 14. Tool Analisis Gambar AI Vision Fixprom (1 Kredit per pemanggilan)
   {
     name: 'analyze_vision_assets',
-    description: 'Menganalisis gambar Produk (IMAGE_B) dan/atau Model/Karakter (IMAGE_A) menggunakan Google Cloud Vision API (OCR teks kemasan, logo brand, objek, label, dan warna dominan hex) untuk mengunci akurasi storyboard. Biaya: 1 Kredit per pemanggilan.',
+    description: 'Menganalisis gambar Produk (IMAGE_B) dan/atau Model/Karakter (IMAGE_A) menggunakan AI Vision Fixprom (OCR teks kemasan, logo brand, objek, warna dominan hex, dan detail karakter/outfit) untuk mengunci akurasi storyboard. Biaya: 1 Kredit per pemanggilan.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1003,7 +1003,7 @@ async function executeTool(toolName, args, auth) {
     };
   }
 
-  // Tool 14: Google Cloud Vision Image Analysis (1 Credit)
+  // Tool 14: Fixprom AI Vision Image Analysis (1 Credit)
   if (toolName === 'analyze_vision_assets') {
     const internalHeaders = createInternalMcpHeaders(auth.userId);
     if (!internalHeaders) {
@@ -1019,15 +1019,15 @@ async function executeTool(toolName, args, auth) {
     });
     const json = await r.json();
     if (!json.success) {
-      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal menganalisis gambar dengan Google Cloud Vision API.' }] };
+      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal menganalisis gambar dengan AI Vision.' }] };
     }
     return {
       content: [
         {
           type: 'text',
           text: json.vision?.used
-            ? `Analisis Google Cloud Vision API selesai (${json.creditsCharged || 0} kredit):\n${json.vision.combinedNotes}`
-            : 'Google Cloud Vision API tidak dijalankan (key belum diset atau tidak ada gambar valid).',
+            ? `Analisis AI Vision selesai (${json.creditsCharged || 0} kredit):\n${json.vision.combinedNotes}`
+            : `Analisis AI Vision tidak dijalankan (${json.vision?.reason || 'tidak ada gambar valid'}).`,
         },
       ],
       structuredContent: json,

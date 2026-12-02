@@ -70,7 +70,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       modelSlotLabel: 'Foto Model / Presenter (IMAGE_A — Opsional / Gallery / Tanpa Model)',
       productSlotLabel: 'Foto Produk / Kemasan / Outfit (IMAGE_B — Wajib)',
       helperText:
-        'Mode Iklan Produk: Google Cloud Vision membaca label, merek, teks kemasan & warna produk, lalu mengaktifkan OUTFIT_3_QUARTER_VIEW + Product Lock + CTA.',
+        'Mode Iklan Produk: AI Vision Fixprom membaca label, merek, teks kemasan & warna produk, lalu mengaktifkan OUTFIT_3_QUARTER_VIEW + Product Lock + CTA.',
     };
   }
 
@@ -121,7 +121,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
     modelSlotLabel: 'Foto Karakter / Pemeran Utama (IMAGE_A — Opsional)',
     productSlotLabel: '',
     helperText:
-      'Mode Cerita/Edukasi (Non-Iklan): Foto dianalisis Google Cloud Vision untuk mengunci Character & Wardrobe Anchor Lock di semua panel (tanpa OUTFIT_3_QUARTER_VIEW & tanpa CTA produk).',
+      'Mode Cerita/Edukasi (Non-Iklan): Foto dianalisis AI Vision Fixprom untuk mengunci Character & Wardrobe Anchor Lock di semua panel (tanpa OUTFIT_3_QUARTER_VIEW & tanpa CTA produk).',
   };
 }
 
