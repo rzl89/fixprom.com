@@ -259,9 +259,21 @@ export function GeminiRunnerPage() {
         },
         body: JSON.stringify(parsedSummary.data),
       });
-      const json = (await response.json()) as RunnerApiResponse;
-      if (!response.ok || !json.success) {
-        setErrorMsg(json.message || json.error || `Gagal mengeksekusi request (HTTP ${response.status}).`);
+      const rawText = await response.text();
+      let json: RunnerApiResponse | null = null;
+      try {
+        json = JSON.parse(rawText) as RunnerApiResponse;
+      } catch {
+        setErrorMsg('Verifikasi ke server Fixprom gagal sementara (respons bukan JSON). Pastikan mengakses lewat https://www.fixprom.com.');
+        return;
+      }
+      if (!response.ok || !json?.success) {
+        const msg = String(json?.message || json?.error || '');
+        if (/vercel authentication/i.test(msg)) {
+          setErrorMsg('Verifikasi ke server Fixprom gagal sementara, silakan coba lagi atau akses melalui domain produksi https://www.fixprom.com.');
+        } else {
+          setErrorMsg(msg || `API Key Fixprom salah, dicabut, atau request gagal (HTTP ${response.status}).`);
+        }
         return;
       }
       setResult(json);

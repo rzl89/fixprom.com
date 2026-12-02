@@ -1,21 +1,90 @@
 /**
  * FlowStoryboard authorization through the existing Fixprom Developer Tools API key.
- * Credential verification is delegated to /api/manage-apikey?action=verify_server.
- * This module does not create, rotate, or store API keys.
+ * Verifies directly against Supabase (api_keys + profiles) when SUPABASE_SERVICE_ROLE_KEY
+ * is available in the server runtime, avoiding self-HTTP calls to VERCEL_URL that can hit
+ * Vercel Deployment Protection. Falls back to the public production endpoint
+ * (FIXPROM_BASE_URL || https://www.fixprom.com) when delegating verification.
  */
+
+import { createClient } from '@supabase/supabase-js';
+import { createHash } from 'node:crypto';
 
 const API_KEY_RE = /^fxp_[0-9a-f]{64}$/;
 const KEY_ID_RE = /^[0-9a-zA-Z-]{8,64}$/;
+const DEFAULT_SUPABASE_URL = 'https://uoxoljiucezwdpqfnuga.supabase.co';
+
+const SERVER_TEMP_ERROR_MSG =
+  'Verifikasi ke server Fixprom gagal sementara, silakan coba lagi atau cek konfigurasi server.';
+const INVALID_KEY_MSG =
+  'API Key Fixprom salah atau sudah dicabut — buat key baru di Developer Tools → API Key.';
 
 function getVerifierUrl() {
-  const deploymentHost = String(process.env.VERCEL_URL || '')
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '');
-  const baseUrl = String(
-    process.env.FIXPROM_BASE_URL ||
-    (deploymentHost ? 'https://' + deploymentHost : 'https://www.fixprom.com')
-  ).replace(/\/+$/, '');
+  const baseUrl = String(process.env.FIXPROM_BASE_URL || 'https://www.fixprom.com').replace(/\/+$/, '');
   return baseUrl + '/api/manage-apikey?action=verify_server';
+}
+
+function hashKey(rawKey) {
+  return createHash('sha256').update(rawKey).digest('hex');
+}
+
+async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey }) {
+  const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL;
+  const adminSupabase = createClient(supabaseUrl, serviceRoleKey);
+
+  let query = adminSupabase
+    .from('api_keys')
+    .select('id, user_id, key_prefix, is_active')
+    .eq('is_active', true);
+
+  if (typeof key === 'string') {
+    query = query.eq('key_hash', hashKey(key));
+  } else {
+    query = query.eq('id', keyId);
+  }
+
+  const { data: row, error } = await query.maybeSingle();
+  if (error) {
+    console.warn('[Fixprom] Direct Supabase api_keys lookup error:', error.message);
+    return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
+  }
+  if (!row) {
+    return { ok: false, status: 401, reason: INVALID_KEY_MSG };
+  }
+
+  const { data: profile, error: profErr } = await adminSupabase
+    .from('profiles')
+    .select('plan_tier, subscription_expires_at, credits_balance')
+    .eq('id', row.user_id)
+    .maybeSingle();
+
+  if (profErr) {
+    console.warn('[Fixprom] Direct Supabase profiles lookup error:', profErr.message);
+    return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
+  }
+
+  const planActive =
+    profile?.plan_tier === 'pro' &&
+    (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+  const hasCredits = (profile?.credits_balance || 0) > 0;
+
+  if (typeof key === 'string') {
+    adminSupabase
+      .from('api_keys')
+      .update({ last_used_at: new Date().toISOString() })
+      .eq('id', row.id)
+      .then(() => {}, () => {});
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    userId: String(row.user_id),
+    keyId: String(row.id),
+    keyPrefix: row.key_prefix || null,
+    planTier: profile?.plan_tier || 'free',
+    planActive,
+    hasCredits,
+  };
 }
 
 /**
@@ -23,24 +92,34 @@ function getVerifierUrl() {
  * The internal server secret stays inside the server runtime.
  */
 export async function verifyDeveloperApiKey({ key, keyId } = {}) {
-  const serverSecret = String(process.env.MCP_VERIFY_SECRET || '');
-  if (serverSecret.length < 16) {
-    return { ok: false, status: 503, reason: 'Verifikasi API Key belum dikonfigurasi di server Fixprom.' };
-  }
-
   let payload;
   if (typeof key === 'string') {
     if (!API_KEY_RE.test(key)) {
-      return { ok: false, status: 401, reason: 'Format API Key Fixprom tidak valid.' };
+      return { ok: false, status: 401, reason: INVALID_KEY_MSG };
     }
     payload = { key };
   } else if (typeof keyId === 'string') {
     if (!KEY_ID_RE.test(keyId)) {
-      return { ok: false, status: 401, reason: 'Identitas API Key Fixprom tidak valid.' };
+      return { ok: false, status: 401, reason: INVALID_KEY_MSG };
     }
     payload = { key_id: keyId };
   } else {
     return { ok: false, status: 400, reason: 'API Key Developer Tools wajib disertakan.' };
+  }
+
+  const serviceRoleKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (serviceRoleKey.length >= 16) {
+    try {
+      return await verifyDirectViaSupabase({ key, keyId, serviceRoleKey });
+    } catch (err) {
+      console.warn('[Fixprom] Direct Supabase verification exception:', err?.message || err);
+      return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
+    }
+  }
+
+  const serverSecret = String(process.env.MCP_VERIFY_SECRET || '').trim();
+  if (serverSecret.length < 16) {
+    return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
   }
 
   let response;
@@ -53,27 +132,32 @@ export async function verifyDeveloperApiKey({ key, keyId } = {}) {
       },
       body: JSON.stringify(payload),
     });
-  } catch {
-    return { ok: false, status: 503, reason: 'Endpoint verifikasi API Key Fixprom tidak dapat dihubungi.' };
+  } catch (err) {
+    console.warn('[Fixprom] Verifier network error:', err?.message || err);
+    return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
   }
 
-  let result;
+  let rawText = '';
+  let result = null;
   try {
-    result = await response.json();
+    rawText = await response.text();
+    result = JSON.parse(rawText);
   } catch {
-    return { ok: false, status: 502, reason: 'Respons endpoint verifikasi API Key Fixprom tidak valid.' };
+    console.warn('[Fixprom] Non-JSON verifier response (HTTP ' + response.status + ')');
+    return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
   }
 
   if (!response.ok) {
-    return {
-      ok: false,
-      status: response.status >= 500 ? 503 : response.status,
-      reason: result?.message || 'Verifikasi API Key Fixprom gagal.',
-    };
+    const rawMsg = String(result?.message || result?.error || rawText || '');
+    console.warn('[Fixprom] Verifier HTTP error:', response.status, rawMsg.slice(0, 200));
+    if (response.status === 401 && result?.error === 'invalid_key') {
+      return { ok: false, status: 401, reason: INVALID_KEY_MSG };
+    }
+    return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
   }
 
   if (result?.valid !== true || !result?.user_id || !result?.key_id) {
-    return { ok: false, status: 401, reason: 'API Key Fixprom tidak valid, tidak aktif, atau telah dicabut.' };
+    return { ok: false, status: 401, reason: INVALID_KEY_MSG };
   }
 
   return {

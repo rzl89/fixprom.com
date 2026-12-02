@@ -227,7 +227,7 @@ export function renderForm(params, error = '') {
         style="width:100%;background:#09090c;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 14px;font-size:13px;color:#f4f4f5;outline:none;margin-bottom:12px;"
       >
       <p class="help">
-        Gunakan key yang sama dengan integrasi Developer Tools Anda. Lihat <a href="https://www.fixprom.com/#/developer-tools" target="_blank" rel="noopener noreferrer">Developer Tools Fixprom → API Key</a>.
+        Gunakan key aktif dari integrasi Developer Tools Anda. API Key hanya ditampilkan <strong>1× saat dibuat</strong> — jika lupa atau gagal verifikasi, buka <a href="https://www.fixprom.com/#/developer-tools" target="_blank" rel="noopener noreferrer">Developer Tools Fixprom → API Key</a> lalu klik <strong>Rotasi Key Baru</strong>.
       </p>
 
       <button type="submit">Verifikasi &amp; Izinkan Akses</button>
@@ -503,12 +503,16 @@ export default async function handler(req, res) {
       verified = await verifyApiKey(rawKey);
     } else {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).end(renderForm(formParams, 'Masukkan API Key fxp_ yang aktif dari Developer Tools → API Key Fixprom.'));
+      return res.status(200).end(renderForm(formParams, 'Format API Key salah. Salin API Key fxp_... lengkap (68 karakter) dari Developer Tools → API Key Fixprom.'));
     }
 
     if (!verified || verified.error) {
+      const safeError = String(verified?.error || '');
+      const cleanError = /vercel authentication/i.test(safeError)
+        ? 'Verifikasi ke server Fixprom gagal sementara, silakan coba lagi atau cek konfigurasi server.'
+        : safeError || 'API Key Fixprom salah atau sudah dicabut — buat key baru di Developer Tools → API Key.';
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).end(renderForm(formParams, verified?.error || 'Akun atau API Key tidak valid, kuota kredit habis, atau status Creator Pro tidak aktif.'));
+      return res.status(200).end(renderForm(formParams, cleanError));
     }
 
     // Generate signed 120-second authorization code

@@ -16,7 +16,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
 ## Strict Authorization & Fail-Closed Security Policy
 
 **CRITICAL RULE — NEVER BYPASS SERVER AUTHENTICATION:**
-1. This skill is strictly a **connector client** for Fixprom (`https://www.fixprom.com/api/mcp`). It does **NOT** include or permit offline/local storyboard generation. The ZIP contains only the MCP endpoint URL and never embeds a shared customer API key. The ZIP contains only the MCP endpoint URL; it never embeds a shared customer API key.
+1. This skill is strictly a **connector client** for Fixprom (`https://www.fixprom.com/api/mcp`). It does **NOT** include or permit offline/local storyboard generation. The ZIP contains only the MCP endpoint URL and never embeds a shared customer API key.
 2. You **MUST** execute every workflow step by calling Fixprom's authenticated MCP server tools:
    - `start_flowstoryboard` / `start_product_ad` *(opens the clickable Workflow Studio; Product Ad opens its dedicated upload widget)*
    - `product_ad_list_models` / `product_ad_recommend_models`
@@ -27,7 +27,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
 3. **If the MCP connector is unauthorized or returns HTTP 401/403 (`AUTH_REQUIRED`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`):**
    - **STOP IMMEDIATELY.**
-   - Ask the user to complete the Fixprom OAuth 2.1 authorization using their own active Creator Pro Developer Tools API Key `fxp_...` at `https://www.fixprom.com/#/developer-tools`. Do not claim that an existing connection is newly authorized; cached OAuth tokens may be reused until revoked or expired.
+   - Ask the user to complete the Fixprom OAuth 2.1 authorization using their own active Creator Pro Developer Tools API Key `fxp_...` at `https://www.fixprom.com/#/developer-tools` (if forgotten or rejected, click **Rotasi Key Baru** in Developer Tools → API Key). Do not claim that an existing connection is newly authorized; cached OAuth tokens may be reused until revoked or expired.
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
 ## Interactive UX Rules (When Authorized)
