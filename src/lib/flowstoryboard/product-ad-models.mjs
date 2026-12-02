@@ -24,7 +24,7 @@ export const AI_MODEL_GALLERY = [
     gender: 'Female',
     genderLabel: 'Wanita',
     hijab: false,
-    previewImage: '/previews/models/f_01.jpg',
+    previewImage: '/previews/models/f_01.jpg?v=20261202',
     ageRange: '24–28',
     skinTone: 'Kuning langsat cerah merona (NC20–25)',
     hairStyle: 'Rambut bob hitam rapi sebahu belah samping halus',
@@ -42,7 +42,7 @@ export const AI_MODEL_GALLERY = [
     gender: 'Female',
     genderLabel: 'Wanita',
     hijab: false,
-    previewImage: '/previews/models/f_02.jpg',
+    previewImage: '/previews/models/f_02.jpg?v=20261202',
     ageRange: '23–27',
     skinTone: 'Kuning langsat hangat glowing (NC25)',
     hairStyle: 'Rambut cokelat tua panjang bergelombang lembut belah samping',
@@ -60,7 +60,7 @@ export const AI_MODEL_GALLERY = [
     gender: 'Female',
     genderLabel: 'Wanita',
     hijab: false,
-    previewImage: '/previews/models/f_03.jpg',
+    previewImage: '/previews/models/f_03.jpg?v=20261202',
     ageRange: '21–26',
     skinTone: 'Putih gading hangat cerah (NC20)',
     hairStyle: 'Rambut pixie-bob cokelat hangat berponi tipis rapi',
@@ -78,7 +78,7 @@ export const AI_MODEL_GALLERY = [
     gender: 'Female',
     genderLabel: 'Wanita',
     hijab: true,
-    previewImage: '/previews/models/f_04.jpg',
+    previewImage: '/previews/models/f_04.jpg?v=20261202',
     ageRange: '25–30',
     skinTone: 'Kuning langsat bersih bercahaya (NC25)',
     hairStyle: 'Berhijab — Pashmina abu-abu slate rapi elegan menutupi leher',
@@ -96,7 +96,7 @@ export const AI_MODEL_GALLERY = [
     gender: 'Female',
     genderLabel: 'Wanita',
     hijab: true,
-    previewImage: '/previews/models/f_05.jpg',
+    previewImage: '/previews/models/f_05.jpg?v=20261202',
     ageRange: '23–28',
     skinTone: 'Kuning langsat hangat cerah (NC25–30)',
     hairStyle: 'Berhijab — Pashmina krem-champagne rapi elegan',
@@ -114,7 +114,7 @@ export const AI_MODEL_GALLERY = [
     gender: 'Female',
     genderLabel: 'Wanita',
     hijab: false,
-    previewImage: '/previews/models/f_06.jpg',
+    previewImage: '/previews/models/f_06.jpg?v=20261202',
     ageRange: '24–29',
     skinTone: 'Putih gading hangat bercahaya (NC20–25)',
     hairStyle: 'Rambut hitam panjang bergelombang lembut belah samping glamor',
@@ -132,7 +132,7 @@ export const AI_MODEL_GALLERY = [
     gender: 'Female',
     genderLabel: 'Wanita',
     hijab: false,
-    previewImage: '/previews/models/f_07.jpg',
+    previewImage: '/previews/models/f_07.jpg?v=20261202',
     ageRange: '22–27',
     skinTone: 'Kuning langsat cerah glowing (NC25)',
     hairStyle: 'Rambut cokelat tua panjang bergelombang lembut belah tengah',
@@ -150,7 +150,7 @@ export const AI_MODEL_GALLERY = [
     gender: 'Male',
     genderLabel: 'Pria',
     hijab: false,
-    previewImage: '/previews/models/m_01.jpg',
+    previewImage: '/previews/models/m_01.jpg?v=20261202',
     ageRange: '26–32',
     skinTone: 'Kuning langsat bersih (NW25)',
     hairStyle: 'Rambut hitam pendek sleek comma/side-part rapi maskulin',
@@ -168,7 +168,7 @@ export const AI_MODEL_GALLERY = [
     gender: 'Male',
     genderLabel: 'Pria',
     hijab: false,
-    previewImage: '/previews/models/m_02.jpg',
+    previewImage: '/previews/models/m_02.jpg?v=20261202',
     ageRange: '21–26',
     skinTone: 'Kuning langsat cerah hangat (NW20–25)',
     hairStyle: 'Rambut cokelat-hitam lembut belah tengah gaya modern natural',
@@ -228,7 +228,7 @@ export function isValidGalleryPreviewImage(value) {
   if (typeof value !== 'string') return false;
   const v = value.trim();
   if (!v) return false;
-  if (/^\/previews\/models\/[a-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(v)) return true;
+  if (/^\/previews\/models\/[a-z0-9_-]+\.(jpg|jpeg|png|webp)(\?[a-z0-9_=&-]+)?$/i.test(v)) return true;
   if (/^data:image\/(jpeg|jpg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(v)) {
     return v.length <= MAX_OVERRIDE_DATAURL_LEN;
   }

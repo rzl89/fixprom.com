@@ -294,8 +294,8 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       for (const m of AI_MODEL_GALLERY) {
         expect(m.genderLabel).toBe(m.gender === 'Female' ? 'Wanita' : 'Pria');
         expect(m.ethnicity).toContain('Indonesia');
-        expect(m.previewImage).toBe(`/previews/models/${m.id}.jpg`);
-        const diskPath = path.resolve(process.cwd(), 'public', m.previewImage.replace(/^\//, ''));
+        expect(m.previewImage.split('?')[0]).toBe(`/previews/models/${m.id}.jpg`);
+        const diskPath = path.resolve(process.cwd(), 'public', m.previewImage.split('?')[0].replace(/^\//, ''));
         expect(fs.existsSync(diskPath)).toBe(true);
       }
     });
