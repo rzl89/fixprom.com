@@ -30,10 +30,11 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
    - Ask the user to complete the Fixprom OAuth 2.1 authorization using their own active Creator Pro Developer Tools API Key `fxp_...` at `https://www.fixprom.com/#/developer-tools` (if forgotten or rejected, click **Rotasi Key Baru** in Developer Tools → API Key). Do not claim that an existing connection is newly authorized; cached OAuth tokens may be reused until revoked or expired.
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
-## Interactive UX Rules (When Authorized)
-- Always call `start_flowstoryboard` first for a new workflow. Its Workflow Studio widget provides clickable project selection, categories, topic, style, duration, aspect ratio, voiceover, CTA, and production notes. Never ask the user to type numeric style/category codes when the widget is available.
-- For Cinematic Storyboard, use widget values as authoritative. If the premise is empty, call `generate_viral_ideas`; the ideas widget must let the user select an idea by clicking.
-- For Product Advertisement: prefer calling `start_product_ad` so ChatGPT renders the interactive upload & ratio widget (`ui://widget/product-ad-form.html`). If the user submitted `fileId` references for `IMAGE_B` (Product) and `IMAGE_A` (Model), inspect the images and pass `imageBRef`, `imageARef`, `modelId`, `includeModel`, `aspectRatio` (`9:16`, `4:5`, `16:9`, `1:1`), `visualStyleId`, `duration`, `voiceoverLanguage`, and `ctaText` directly to `flowstoryboard_pro`.
+## Interactive UX Rules (When Authorized — Click-First / Zero-Typing)
+- **WIDGET-FIRST RULE:** Always call `start_flowstoryboard` first for a new workflow (or `start_product_ad` directly if the user mentions a product ad). Its interactive widgets render all options as clickable cards, chips, pills, and drag-and-drop upload boxes.
+- **ZERO-TYPING RULE:** NEVER ask open-ended questions requiring the user to type parameters, style/category codes, or manual lists. If a widget is unavailable in a host, EVERY fallback prompt MUST be a clickable numbered list (`1.`, `2.`, `3.`, ...).
+- For Cinematic Storyboard, use widget selections directly. If `premise` is empty or set to AI auto-generate, call `generate_viral_ideas` so the ideas widget displays clickable idea cards.
+- For Product Advertisement: call `start_product_ad` so ChatGPT renders `ui://widget/product-ad-form.html`. If `productName` is `[AUTO_READ_FROM_IMAGE_B]` or omitted, read the product name/brand visually from the uploaded `IMAGE_B` photo (`fileId`) — do NOT force the user to type it. Pass `imageBRef`, `imageARef`, `modelId`, `includeModel`, `aspectRatio` (`9:16`, `4:5`, `16:9`, `1:1`), `visualStyleId`, `duration`, `voiceoverLanguage`, and `ctaText` straight to `flowstoryboard_pro`.
 - Apply `OUTFIT_3_QUARTER_VIEW` whenever a human model is used.
 - Present server-returned JSON outputs (`imageJson`, `videoJson`, and per-clip prompts) completely and verbatim without altering protected brand/product specs.
 """

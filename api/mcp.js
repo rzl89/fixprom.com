@@ -641,8 +641,8 @@ async function executeTool(toolName, args, auth) {
   // Tool 6: Start Product Ad
   if (toolName === 'start_product_ad') {
     const menu = `# 🎬 FlowStoryboard-Pro — Form Iklan Produk (Dengan / Tanpa Model)\n\n` +
-      `Formulir interaktif dengan **widget upload foto (\`IMAGE_B\` Produk & \`IMAGE_A\` Model), pilihan rasio (9:16, 4:5, 16:9, 1:1), dan parameter produksi lengkap** telah ditampilkan.\n\n` +
-      `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user mengunggah foto, memilih model/rasio/parameter, dan menekan "Terapkan". Jika host tidak merender widget HTML, tampilkan opsi teks bernomor seperti biasa: Kategori Produk 1–6, Nama Produk, Foto Produk \`IMAGE_B\`, Pilihan Model [A] Upload sendiri / [B] AI Model Gallery / [C] Tanpa model, lalu 1 frame Pengaturan Produksi [Gaya Visual 01–22, Durasi 10s/15s/30s/60s, Rasio 9:16/4:5/16:9/1:1, Voiceover ID/EN/NONE, CTA]. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\` lalu langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif.)*`;
+      `Formulir interaktif dengan **widget upload foto (\`IMAGE_B\` Produk & \`IMAGE_A\` Model), pilihan klik-saja tanpa mengetik (Kategori 1–6, Brand Auto/Preset, Fitur Produk, Model, Rasio, Durasi, Voiceover, dan CTA)** telah ditampilkan.\n\n` +
+      `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user menekan tombol di widget dan jangan kirim pertanyaan teks tambahan. Jika host TIDAK merender widget HTML, DILARANG bertanya dengan pertanyaan terbuka yang menyuruh user mengetik — selalu berikan pilihan bernomor yang siap dipilih/klik, misalnya: Kategori Produk [1–6], Pilihan Model [A/B/C], serta preset Rasio/Durasi/VO/CTA. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\` lalu langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif.)*`;
     return {
       content: [{ type: 'text', text: menu }],
       structuredContent: {
@@ -698,7 +698,7 @@ async function executeTool(toolName, args, auth) {
       content: [
         {
           type: 'text',
-          text: `# ✨ Top 3 Rekomendasi Model untuk ${args?.productCategory || 'Produk Anda'}\n\n${formatted}\n\n*(Tanyakan ke user: pilih nomor 1–3 di atas, atau [4] Upload foto model sendiri, atau [5] Tanpa model.)*`,
+          text: `# ✨ Top 3 Rekomendasi Model untuk ${args?.productCategory || 'Produk Anda'}\n\n${formatted}\n\n*(Panduan untuk Asisten: Tanyakan ke user dalam format pilihan bernomor siap klik — DILARANG meminta input teks bebas: pilih [1]–[3] model di atas, atau [4] Upload foto model sendiri \`IMAGE_A\`, atau [5] Tanpa model.)*`,
         },
       ],
     };
@@ -951,8 +951,9 @@ export default async function handler(req, res) {
           homepage: BASE_URL,
         },
         instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized):
+- WIDGET-FIRST & ZERO-TYPING RULE: Always call \`start_flowstoryboard\` first for any new workflow (or \`start_product_ad\` directly for Product Ad) so the interactive click widget renders in chat.
+- NEVER ask open-ended questions requiring the user to type parameters, codes (01/ID), or free-form answers. If the host does not render a widget, EVERY question in text MUST be a clickable numbered list (1., 2., 3., ...).
 - All generation, templates, styles, and category tools MUST be invoked through this authenticated MCP server.
-- Present ONE clickable numbered question per turn (never ask users to type manual comma-separated codes).
 - If any tool returns an authentication/401/403/IP-mismatch error, STOP immediately and instruct the user to connect via OAuth 2.1 with an active Fixprom Creator Pro account. NEVER fabricate Fixprom storyboards locally.`,
       },
     });

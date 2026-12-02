@@ -3,9 +3,10 @@
  * Resource URI: ui://widget/product-ad-form.html
  * MIME Type: text/html;profile=mcp-app
  *
- * ChatGPT Dark Mode UI (#171717 / #212121 / #10a37f) with inline CSS (CSP-safe, zero CDN),
- * unified multi-file dropzone with clickable Produk/Model/Referensi tags, visual Ratio cards (incl. 4:5),
- * AI Model Gallery picker, full Fixprom parameters, and window.openai.uploadFile + sendFollowUpMessage.
+ * 100% click-first UX + ChatGPT Dark Mode UI (#171717 / #212121 / #10a37f) with inline CSS (zero CDN).
+ * Provides unified multi-file dropzone (Produk/Model/Referensi tags), clickable Product & Feature chips
+ * (with optional manual toggle), clickable 8 AI Model Gallery cards, visual Ratio cards (9:16, 4:5, 16:9, 1:1),
+ * clickable Duration/Voiceover/CTA pills, and window.openai.uploadFile + sendFollowUpMessage.
  */
 
 import { AI_MODEL_GALLERY } from './product-ad-models.mjs';
@@ -18,8 +19,8 @@ export function getProductAdToolMeta() {
     ui: { resourceUri: PRODUCT_AD_WIDGET_URI },
     'openai/outputTemplate': PRODUCT_AD_WIDGET_URI,
     'openai/widgetAccessible': true,
-    'openai/toolInvocation/invoking': 'Menyiapkan widget upload aset & parameter Iklan Produk...',
-    'openai/toolInvocation/invoked': 'Widget upload & parameter Iklan Produk siap',
+    'openai/toolInvocation/invoking': 'Menyiapkan widget upload aset & pilihan klik Iklan Produk...',
+    'openai/toolInvocation/invoked': 'Widget upload & pilihan klik Iklan Produk siap',
   };
 }
 
@@ -76,7 +77,7 @@ export function buildProductAdWidgetHtml(styles = []) {
   .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .widget-main {
     width: 100%;
-    max-width: 600px;
+    max-width: 640px;
     margin: 0 auto;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -117,11 +118,10 @@ export function buildProductAdWidgetHtml(styles = []) {
     border-radius: 12px;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.15s, color 0.15s;
   }
   .btn-reset:hover { background: var(--hover); color: var(--text); }
   .widget-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 22px; }
-  .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
   .sec-label {
     font-size: 11.5px;
     font-weight: 600;
@@ -141,12 +141,12 @@ export function buildProductAdWidgetHtml(styles = []) {
   }
   .badge-accent { font-size: 12px; font-weight: 500; color: var(--accent); }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  @media (max-width: 520px) {
-    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+  .field-label { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+  .toggle-link {
+    background: none; border: none; color: #fbbf24; font-size: 11.5px;
+    cursor: pointer; padding: 0; text-decoration: underline;
   }
-  .field-label { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-bottom: 5px; }
-  .req-dot { color: #34d399; font-weight: 700; }
   input[type="text"], select {
     width: 100%;
     padding: 9px 11px;
@@ -157,9 +157,28 @@ export function buildProductAdWidgetHtml(styles = []) {
     font-size: 12.5px;
     font-family: inherit;
     outline: none;
-    transition: border-color 0.15s;
   }
   input[type="text"]:focus, select:focus { border-color: var(--accent); }
+  /* Pills & Click Chips */
+  .pills { display: flex; flex-wrap: wrap; gap: 7px; }
+  .pill-btn {
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--elevated);
+    color: #e4e4e7;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .pill-btn:hover { background: var(--hover); border-color: #71717a; }
+  .pill-btn.active {
+    background: rgba(16, 163, 127, 0.18);
+    border-color: var(--accent);
+    color: #6ee7b7;
+    font-weight: 600;
+  }
   /* Dropzone */
   .dropzone {
     display: flex;
@@ -167,7 +186,7 @@ export function buildProductAdWidgetHtml(styles = []) {
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 22px 16px;
+    padding: 20px 16px;
     border-radius: 16px;
     border: 2px dashed rgba(82, 82, 91, 0.85);
     background: rgba(43, 43, 43, 0.6);
@@ -179,72 +198,28 @@ export function buildProductAdWidgetHtml(styles = []) {
     border-color: rgba(16, 163, 127, 0.85);
     background: rgba(16, 163, 127, 0.08);
   }
-  .dropzone:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
   .dz-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 10px;
-    color: #d4d4d8;
+    width: 42px; height: 42px; border-radius: 13px;
+    background: var(--surface); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 8px; color: #d4d4d8;
   }
-  .dropzone:hover .dz-icon { color: var(--accent); }
   .dz-title { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--text-soft); }
   .dz-sub { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
-  .preview-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    margin-top: 12px;
-  }
+  .preview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
   @media (max-width: 480px) { .preview-grid { grid-template-columns: repeat(2, 1fr); } }
-  .prev-card {
-    border-radius: 14px;
-    overflow: hidden;
-    background: var(--elevated);
-    border: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-  }
-  .prev-img-wrap {
-    position: relative;
-    aspect-ratio: 1 / 1;
-    width: 100%;
-    background: #18181b;
-    overflow: hidden;
-  }
+  .prev-card { border-radius: 14px; overflow: hidden; background: var(--elevated); border: 1px solid var(--border); display: flex; flex-direction: column; }
+  .prev-img-wrap { position: relative; aspect-ratio: 1 / 1; width: 100%; background: #18181b; overflow: hidden; }
   .prev-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .btn-remove {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    width: 26px;
-    height: 26px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.72);
-    border: none;
-    color: #e4e4e7;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
+    position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 999px;
+    background: rgba(0, 0, 0, 0.72); border: none; color: #e4e4e7;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
   .btn-remove:hover { background: #ef4444; color: #ffffff; }
   .btn-tag {
-    position: absolute;
-    bottom: 6px;
-    left: 6px;
-    padding: 2px 8px;
-    font-size: 11px;
-    font-weight: 600;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    cursor: pointer;
-    backdrop-filter: blur(6px);
+    position: absolute; bottom: 6px; left: 6px; padding: 2px 8px; font-size: 11px; font-weight: 600;
+    border-radius: 8px; border: 1px solid transparent; cursor: pointer; backdrop-filter: blur(6px);
   }
   .tag-produk { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
   .tag-model { background: rgba(14, 165, 233, 0.25); color: #7dd3fc; border-color: rgba(14, 165, 233, 0.4); }
@@ -253,24 +228,17 @@ export function buildProductAdWidgetHtml(styles = []) {
   .prev-name { font-size: 11px; color: var(--text-soft); margin: 0; }
   .prev-size { font-size: 10px; color: var(--subtle); flex-shrink: 0; }
   .prev-host { padding: 0 9px 7px; font-size: 10px; color: var(--muted); }
-  /* Model mode selector */
+  /* Model Mode & Gallery Cards */
   .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  @media (max-width: 500px) { .mode-grid { grid-template-columns: 1fr; } }
-  .mode-btn {
-    padding: 9px 10px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: rgba(43, 43, 43, 0.7);
-    color: #d4d4d8;
-    text-align: left;
-    cursor: pointer;
-    transition: all 0.15s;
+  .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+  @media (max-width: 500px) { .mode-grid, .gallery-grid { grid-template-columns: 1fr; } }
+  .mode-btn, .gallery-card {
+    padding: 9px 10px; border-radius: 12px; border: 1px solid var(--border);
+    background: rgba(43, 43, 43, 0.7); color: #d4d4d8; text-align: left; cursor: pointer; transition: all 0.15s;
   }
-  .mode-btn:hover { background: var(--hover); }
-  .mode-btn.active {
-    background: rgba(16, 163, 127, 0.15);
-    border-color: var(--accent);
-    color: var(--text);
+  .mode-btn:hover, .gallery-card:hover { background: var(--hover); }
+  .mode-btn.active, .gallery-card.active {
+    background: rgba(16, 163, 127, 0.15); border-color: var(--accent); color: var(--text);
   }
   .mode-title { display: block; font-size: 12px; font-weight: 600; }
   .mode-desc { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
@@ -278,97 +246,49 @@ export function buildProductAdWidgetHtml(styles = []) {
   .ratio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
   @media (max-width: 500px) { .ratio-grid { grid-template-columns: repeat(2, 1fr); } }
   .ratio-btn {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 11px;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    background: rgba(43, 43, 43, 0.7);
-    color: #d4d4d8;
-    text-align: left;
-    cursor: pointer;
-    transition: all 0.15s;
+    display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 14px;
+    border: 1px solid var(--border); background: rgba(43, 43, 43, 0.7); color: #d4d4d8;
+    text-align: left; cursor: pointer; transition: all 0.15s;
   }
   .ratio-btn:hover { background: var(--hover); border-color: #71717a; }
   .ratio-btn.active { background: rgba(16, 163, 127, 0.15); border-color: var(--accent); color: var(--text); }
   .ratio-icon-box {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+    width: 32px; height: 32px; border-radius: 10px; background: var(--surface);
+    border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
   .ratio-shape { display: block; border-radius: 3px; border: 2px solid #a1a1aa; }
   .ratio-btn.active .ratio-shape { border-color: var(--accent); background: rgba(16, 163, 127, 0.2); }
   .ratio-platform { display: block; font-size: 12.5px; font-weight: 600; }
   .ratio-sub { display: block; font-size: 11px; color: var(--muted); }
   .ratio-btn.active .ratio-sub { color: var(--accent); font-weight: 500; }
-  /* Footer */
+  /* Footer & Toast */
   .widget-footer {
-    padding: 14px 22px;
-    background: rgba(43, 43, 43, 0.5);
-    border-top: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
+    padding: 14px 22px; background: rgba(43, 43, 43, 0.5); border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   }
   .summary-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; flex: 1; }
   .dot-accent { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
   .btn-apply {
-    padding: 10px 20px;
-    border: none;
-    border-radius: 12px;
-    background: var(--accent);
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    transition: background 0.15s;
+    padding: 10px 20px; border: none; border-radius: 12px; background: var(--accent);
+    color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   }
   .btn-apply:hover { background: var(--accent-hover); }
   .btn-apply:disabled { opacity: 0.55; cursor: not-allowed; }
-  /* Toast */
   .toast {
-    position: fixed;
-    bottom: 18px;
-    left: 50%;
-    transform: translate(-50%, 8px);
-    z-index: 50;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s, transform 0.25s;
+    position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 8px); z-index: 50;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .toast-inner {
-    padding: 9px 15px;
-    border-radius: 12px;
-    background: #18181b;
-    border: 1px solid var(--border);
-    color: var(--text);
-    font-size: 12px;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    padding: 9px 15px; border-radius: 12px; background: #18181b; border: 1px solid var(--border);
+    color: var(--text); font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 8px;
   }
 </style>
 </head>
 <body>
 
 <main id="chatgpt-video-widget" class="widget-main">
-  <!-- Header -->
   <header class="widget-header">
     <div class="header-left">
       <div class="header-icon">
@@ -378,14 +298,14 @@ export function buildProductAdWidgetHtml(styles = []) {
       </div>
       <div style="min-width:0;">
         <h1 class="header-title truncate">Media, Model &amp; Rasio Video</h1>
-        <p class="header-sub truncate">Upload aset produk &amp; model lalu pilih parameter storyboard</p>
+        <p class="header-sub truncate">Upload aset lalu klik semua parameter — tanpa perlu mengetik</p>
       </div>
     </div>
-    <button type="button" id="reset-widget-btn" class="btn-reset" title="Reset semua pilihan">Reset</button>
+    <button type="button" id="reset-widget-btn" class="btn-reset">Reset</button>
   </header>
 
   <div class="widget-body">
-    <!-- 1. UPLOAD GAMBAR PRODUK & MODEL JADI SATU -->
+    <!-- 1. UPLOAD GAMBAR -->
     <section aria-labelledby="upload-section-title">
       <div class="sec-head">
         <label id="upload-section-title" for="media-file-input" class="sec-label">1. Upload Gambar (Produk &amp; Model)</label>
@@ -406,47 +326,41 @@ export function buildProductAdWidgetHtml(styles = []) {
       <div id="preview-grid" class="preview-grid hidden"></div>
     </section>
 
-    <!-- 2. INFO PRODUK & PILIHAN MODEL -->
+    <!-- 2. KATEGORI, NAMA PRODUK (KLIK), FITUR (KLIK) & PILIHAN MODEL (KLIK) -->
     <section>
       <div class="sec-head">
-        <h2 class="sec-label">2. Info Produk &amp; Pilihan Model</h2>
+        <h2 class="sec-label">2. Kategori, Produk &amp; Model (Cukup Klik)</h2>
         <span class="badge-accent" id="model-mode-label">Upload Foto Sendiri</span>
       </div>
 
-      <div class="grid-2" style="margin-bottom:10px;">
-        <div>
-          <label class="field-label" for="prod-cat">Kategori Produk</label>
-          <select id="prod-cat">
-            <option value="1">1. Skincare &amp; Beauty</option>
-            <option value="2">2. Makanan &amp; Minuman / F&amp;B</option>
-            <option value="3">3. Gadget &amp; Teknologi</option>
-            <option value="4" selected>4. Fashion &amp; Apparel</option>
-            <option value="5">5. Parfum &amp; Luxury</option>
-            <option value="6">6. Software / SaaS</option>
-          </select>
+      <div style="margin-bottom:12px;">
+        <span class="field-label">Kategori Produk</span>
+        <div class="pills" id="cat-pills"></div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <div class="sec-head" style="margin-bottom:6px;">
+          <span class="field-label" style="margin:0;">Identitas Produk / Brand</span>
+          <button type="button" class="toggle-link" id="toggle-manual-brand">+ Tulis nama brand manual (opsional)</button>
         </div>
-        <div>
-          <label class="field-label" for="prod-name">Nama Produk / Brand <span class="req-dot">*</span></label>
-          <input id="prod-name" type="text" placeholder="Contoh: Yumna Hijab &amp; Gamis" />
+        <div class="pills" id="brand-pills"></div>
+        <div id="manual-brand-wrap" class="hidden" style="margin-top:8px;">
+          <input id="prod-name" type="text" placeholder="Opsional: ketik nama produk/brand spesifik..." />
         </div>
       </div>
 
-      <div class="grid-2" style="margin-bottom:10px;">
-        <div>
-          <label class="field-label" for="brand-name">Nama Brand (opsional)</label>
-          <input id="brand-name" type="text" placeholder="Contoh: Yumna Gamis &amp; Hijab" />
+      <div style="margin-bottom:12px;">
+        <div class="sec-head" style="margin-bottom:6px;">
+          <span class="field-label" style="margin:0;">Fitur Utama Produk (Bisa pilih lebih dari 1)</span>
+          <button type="button" class="toggle-link" id="toggle-manual-features">+ Tulis fitur manual (opsional)</button>
         </div>
-        <div>
-          <label class="field-label" for="prod-name">Nama Produk <span class="req-dot">*</span></label>
-          <input id="prod-name" type="text" placeholder="Contoh: Gamis Dress Premium High Quality" />
+        <div class="pills" id="feature-pills"></div>
+        <div id="manual-features-wrap" class="hidden" style="margin-top:8px;">
+          <input id="prod-features" type="text" placeholder="Opsional: fitur tambahan..." />
         </div>
       </div>
 
-      <div style="margin-bottom:10px;">
-        <label class="field-label" for="prod-features">Fitur Utama Produk (opsional)</label>
-        <input id="prod-features" type="text" placeholder="Contoh: Bahan ceruty adem, cutting flowy elegan" />
-      </div>
-
+      <span class="field-label">Pilihan Model (IMAGE_A)</span>
       <div class="mode-grid" role="radiogroup" aria-label="Pilihan model">
         <button type="button" class="mode-btn active" data-mode="custom">
           <span class="mode-title">A. Foto Model Sendiri</span>
@@ -454,17 +368,17 @@ export function buildProductAdWidgetHtml(styles = []) {
         </button>
         <button type="button" class="mode-btn" data-mode="gallery">
           <span class="mode-title">B. AI Model Gallery</span>
-          <span class="mode-desc">Pilih dari 8 model resmi</span>
+          <span class="mode-desc">Klik dari 8 model resmi</span>
         </button>
         <button type="button" class="mode-btn" data-mode="none">
           <span class="mode-title">C. Tanpa Model</span>
-          <span class="mode-desc">Fokus ke produk saja</span>
+          <span class="mode-desc">Fokus produk saja</span>
         </button>
       </div>
 
       <div id="gallery-wrap" class="hidden" style="margin-top:10px;">
-        <label class="field-label" for="gallery-select">Pilih Model dari AI Model Gallery</label>
-        <select id="gallery-select"></select>
+        <span class="field-label">Klik Salah Satu Model AI Gallery</span>
+        <div id="gallery-cards" class="gallery-grid"></div>
       </div>
     </section>
 
@@ -477,44 +391,50 @@ export function buildProductAdWidgetHtml(styles = []) {
       <div id="ratio-grid" role="radiogroup" aria-label="Pilih rasio video" class="ratio-grid"></div>
     </section>
 
-    <!-- 4. PENGATURAN PRODUKSI -->
+    <!-- 4. PENGATURAN PRODUKSI (100% KLIK) -->
     <section>
       <div class="sec-head">
         <h2 class="sec-label">4. Gaya Visual, Durasi, Voiceover &amp; CTA</h2>
       </div>
-      <div class="grid-2" style="margin-bottom:10px;">
+
+      <div style="margin-bottom:12px;">
+        <label class="field-label" for="style-select">Gaya Visual (01–22)</label>
+        <select id="style-select"></select>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:12px;">
         <div>
-          <label class="field-label" for="style-select">Gaya Visual (01–22)</label>
-          <select id="style-select"></select>
+          <span class="field-label">Durasi Video</span>
+          <div class="pills" id="dur-pills">
+            <button type="button" class="pill-btn" data-dur="10s">10s</button>
+            <button type="button" class="pill-btn active" data-dur="15s">15s</button>
+            <button type="button" class="pill-btn" data-dur="30s">30s</button>
+            <button type="button" class="pill-btn" data-dur="60s">60s</button>
+          </div>
         </div>
         <div>
-          <label class="field-label" for="cta-input">Teks CTA Panel 9</label>
-          <input id="cta-input" type="text" value="Pesan Sekarang" placeholder="Contoh: Beli Sekarang" />
+          <span class="field-label">Voiceover</span>
+          <div class="pills" id="vo-pills">
+            <button type="button" class="pill-btn active" data-vo="ID">ID (Disarankan)</button>
+            <button type="button" class="pill-btn" data-vo="EN">EN</button>
+            <button type="button" class="pill-btn" data-vo="NONE">NONE</button>
+          </div>
         </div>
       </div>
-      <div class="grid-2">
-        <div>
-          <label class="field-label" for="dur-select">Durasi Video</label>
-          <select id="dur-select">
-            <option value="10s">10 detik</option>
-            <option value="15s" selected>15 detik</option>
-            <option value="30s">30 detik</option>
-            <option value="60s">60 detik</option>
-          </select>
+
+      <div>
+        <div class="sec-head" style="margin-bottom:6px;">
+          <span class="field-label" style="margin:0;">Teks CTA Panel 9</span>
+          <button type="button" class="toggle-link" id="toggle-manual-cta">+ Tulis CTA manual (opsional)</button>
         </div>
-        <div>
-          <label class="field-label" for="vo-select">Voiceover</label>
-          <select id="vo-select">
-            <option value="ID" selected>ID (Disarankan untuk iklan)</option>
-            <option value="EN">EN (English)</option>
-            <option value="NONE">NONE (Tanpa Voiceover)</option>
-          </select>
+        <div class="pills" id="cta-pills"></div>
+        <div id="manual-cta-wrap" class="hidden" style="margin-top:8px;">
+          <input id="cta-input" type="text" placeholder="Opsional: teks CTA kustom..." />
         </div>
       </div>
     </section>
   </div>
 
-  <!-- Footer -->
   <footer class="widget-footer">
     <div class="summary-wrap">
       <span class="dot-accent"></span>
@@ -529,7 +449,6 @@ export function buildProductAdWidgetHtml(styles = []) {
   </footer>
 </main>
 
-<!-- Toast -->
 <div id="toast-container" aria-live="polite" class="toast">
   <div class="toast-inner">
     <span class="dot-accent"></span>
@@ -541,6 +460,25 @@ export function buildProductAdWidgetHtml(styles = []) {
 (function () {
   var MODELS = ${modelsJson};
   var STYLES = ${stylesJson};
+
+  var CATEGORIES = [
+    { id: '1', label: '1. Skincare & Beauty', features: ['Mencerahkan & Glowing', 'Cepat Meresap', 'Melembapkan 24 Jam', 'BPOM & Aman Harian'] },
+    { id: '2', label: '2. F&B / Minuman', features: ['Rasa Autentik Creamy', 'Bahan Segar Pilihan', 'Kemasan Praktis', 'Cocok Temani Aktivitas'] },
+    { id: '3', label: '3. Gadget & Tech', features: ['Desain Ringkas & Elegan', 'Baterai Tahan Lama', 'Koneksi Cepat', 'Fitur Pintar Harian'] },
+    { id: '4', label: '4. Fashion & Apparel', features: ['Bahan Adem & Nyaman', 'Cutting Rapi Elegan', 'Anti Kusut', 'Jahitan Rapi Premium'] },
+    { id: '5', label: '5. Parfum & Luxury', features: ['Wangi Tahan 12 Jam', 'Aroma Mewah Berkelas', 'Botol Eksklusif', 'Cocok Acara Spesial'] },
+    { id: '6', label: '6. Software / SaaS', features: ['Otomatisasi 1 Klik', 'Hemat Waktu Kerja', 'Integrasi Mudah', 'Dashboard Real-Time'] }
+  ];
+
+  var BRAND_PRESETS = [
+    { id: 'auto_from_photo', label: 'Baca Otomatis dari Foto (IMAGE_B)' },
+    { id: 'skincare_hero', label: 'Serum Skincare Harian' },
+    { id: 'fashion_gamis', label: 'Gamis & Hijab Premium' },
+    { id: 'coffee_bottle', label: 'Kopi Botol Artisanal' },
+    { id: 'smart_gadget', label: 'Smartwatch / Gadget Modern' }
+  ];
+
+  var CTA_PRESETS = ['Pesan Sekarang', 'Cek Keranjang Kuning', 'Klaim Promo Hari Ini', 'Klik Link di Bio', 'Chat Admin Sekarang'];
 
   var RATIO_OPTIONS = [
     { id: 'tiktok', platform: 'TikTok', ratio: '9:16', desc: 'Vertikal Full', w: 14, h: 24 },
@@ -555,8 +493,15 @@ export function buildProductAdWidgetHtml(styles = []) {
 
   var state = {
     files: [],
+    categoryId: '4',
+    brandPreset: 'auto_from_photo',
+    selectedFeatures: ['Bahan Adem & Nyaman', 'Cutting Rapi Elegan'],
+    modelMode: 'custom',
+    galleryModelId: MODELS[0] ? MODELS[0].id : 'f_01',
     selectedRatioId: 'tiktok',
-    modelMode: 'custom'
+    duration: '15s',
+    voiceover: 'ID',
+    cta: 'Pesan Sekarang'
   };
 
   var dropzone = document.getElementById('dropzone');
@@ -570,24 +515,13 @@ export function buildProductAdWidgetHtml(styles = []) {
   var applyBtn = document.getElementById('apply-widget-btn');
   var toastContainer = document.getElementById('toast-container');
   var toastText = document.getElementById('toast-text');
-  var gallerySelect = document.getElementById('gallery-select');
   var styleSelect = document.getElementById('style-select');
-  var durSelect = document.getElementById('dur-select');
-  var voSelect = document.getElementById('vo-select');
-  var prodCatEl = document.getElementById('prod-cat');
   var prodNameEl = document.getElementById('prod-name');
-  var brandNameEl = document.getElementById('brand-name');
   var prodFeaturesEl = document.getElementById('prod-features');
   var ctaInputEl = document.getElementById('cta-input');
   var galleryWrap = document.getElementById('gallery-wrap');
+  var galleryCards = document.getElementById('gallery-cards');
   var modelModeLabel = document.getElementById('model-mode-label');
-
-  MODELS.forEach(function (m) {
-    var opt = document.createElement('option');
-    opt.value = m.id;
-    opt.textContent = m.label + ' (' + m.gender + ' — ' + m.bestFor + ')';
-    gallerySelect.appendChild(opt);
-  });
 
   STYLES.forEach(function (s) {
     var opt = document.createElement('option');
@@ -596,18 +530,138 @@ export function buildProductAdWidgetHtml(styles = []) {
     styleSelect.appendChild(opt);
   });
 
+  function renderCategoryAndFeaturePills() {
+    var cp = document.getElementById('cat-pills');
+    cp.innerHTML = '';
+    CATEGORIES.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill-btn' + (state.categoryId === c.id ? ' active' : '');
+      b.textContent = c.label;
+      b.addEventListener('click', function () {
+        state.categoryId = c.id;
+        state.selectedFeatures = c.features.slice(0, 2);
+        renderCategoryAndFeaturePills();
+      });
+      cp.appendChild(b);
+    });
+
+    var activeCat = CATEGORIES.find(function (c) { return c.id === state.categoryId; }) || CATEGORIES[0];
+    var fp = document.getElementById('feature-pills');
+    fp.innerHTML = '';
+    activeCat.features.forEach(function (feat) {
+      var isAct = state.selectedFeatures.indexOf(feat) !== -1;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill-btn' + (isAct ? ' active' : '');
+      b.textContent = feat;
+      b.addEventListener('click', function () {
+        var idx = state.selectedFeatures.indexOf(feat);
+        if (idx === -1) state.selectedFeatures.push(feat);
+        else state.selectedFeatures.splice(idx, 1);
+        renderCategoryAndFeaturePills();
+      });
+      fp.appendChild(b);
+    });
+  }
+
+  function renderBrandAndCtaPills() {
+    var bp = document.getElementById('brand-pills');
+    bp.innerHTML = '';
+    BRAND_PRESETS.forEach(function (br) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill-btn' + (state.brandPreset === br.id ? ' active' : '');
+      b.textContent = br.label;
+      b.addEventListener('click', function () {
+        state.brandPreset = br.id;
+        if (br.id === 'auto_from_photo') prodNameEl.value = '';
+        renderBrandAndCtaPills();
+      });
+      bp.appendChild(b);
+    });
+
+    var ctap = document.getElementById('cta-pills');
+    ctap.innerHTML = '';
+    CTA_PRESETS.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill-btn' + (state.cta === c ? ' active' : '');
+      b.textContent = c;
+      b.addEventListener('click', function () {
+        state.cta = c;
+        ctaInputEl.value = '';
+        renderBrandAndCtaPills();
+      });
+      ctap.appendChild(b);
+    });
+  }
+
+  function renderGalleryCards() {
+    galleryCards.innerHTML = '';
+    MODELS.forEach(function (m) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gallery-card' + (state.galleryModelId === m.id ? ' active' : '');
+      btn.innerHTML =
+        '<span class="mode-title">' + m.label + '</span>' +
+        '<span class="mode-desc">' + m.gender + ' • Cocok: ' + m.bestFor + '</span>';
+      btn.addEventListener('click', function () {
+        state.galleryModelId = m.id;
+        renderGalleryCards();
+      });
+      galleryCards.appendChild(btn);
+    });
+  }
+
+  document.getElementById('toggle-manual-brand').addEventListener('click', function () {
+    document.getElementById('manual-brand-wrap').classList.toggle('hidden');
+  });
+  document.getElementById('toggle-manual-features').addEventListener('click', function () {
+    document.getElementById('manual-features-wrap').classList.toggle('hidden');
+  });
+  document.getElementById('toggle-manual-cta').addEventListener('click', function () {
+    document.getElementById('manual-cta-wrap').classList.toggle('hidden');
+  });
+
+  document.getElementById('dur-pills').querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.duration = b.dataset.dur;
+      document.getElementById('dur-pills').querySelectorAll('button').forEach(function (x) {
+        x.classList.toggle('active', x === b);
+      });
+      updateSummary();
+    });
+  });
+
+  document.getElementById('vo-pills').querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.voiceover = b.dataset.vo;
+      document.getElementById('vo-pills').querySelectorAll('button').forEach(function (x) {
+        x.classList.toggle('active', x === b);
+      });
+    });
+  });
+
   function hydrateFromHost() {
     var oa = window.openai || {};
     var out = oa.toolOutput || oa.structuredContent || {};
     var inp = oa.toolInput || {};
-    var productName = out.defaultProductName || inp.productName || inp.ideaTitle || inp.productOrTitle || '';
-    if (productName && !prodNameEl.value) prodNameEl.value = productName;
-    var brandName = out.defaultBrandName || inp.brandName || '';
-    if (brandName && !brandNameEl.value) brandNameEl.value = brandName;
-    var initialModelMode = out.defaultModelMode || inp.modelMode || '';
-    if (['custom', 'gallery', 'none'].includes(initialModelMode)) state.modelMode = initialModelMode;
+    var brand = out.defaultProductName || inp.productName || inp.ideaTitle || inp.productOrTitle || '';
+    if (brand && !prodNameEl.value) {
+      prodNameEl.value = brand;
+      document.getElementById('manual-brand-wrap').classList.remove('hidden');
+    }
     var cat = out.defaultProductCategory || inp.productCategory || '';
-    if (cat && prodCatEl.querySelector('option[value="' + cat + '"]')) prodCatEl.value = cat;
+    if (cat && CATEGORIES.some(function (c) { return c.id === String(cat); })) {
+      state.categoryId = String(cat);
+      renderCategoryAndFeaturePills();
+    }
+    var modeArg = inp.modelMode || out.defaultModelMode || '';
+    if (modeArg && ['custom', 'gallery', 'none'].indexOf(modeArg) !== -1) {
+      state.modelMode = modeArg;
+      syncModelModeUI();
+    }
   }
   hydrateFromHost();
   window.addEventListener('openai:set_globals', hydrateFromHost);
@@ -776,10 +830,8 @@ export function buildProductAdWidgetHtml(styles = []) {
     var activeRatio = RATIO_OPTIONS.find(function (r) { return r.id === state.selectedRatioId; });
     var ratioText = activeRatio ? activeRatio.platform + ' (' + activeRatio.ratio + ')' : '-';
     selectedRatioLabel.textContent = ratioText;
-    widgetSummary.textContent = 'Siap digunakan • ' + state.files.length + ' gambar, ' + ratioText + ', ' + durSelect.value;
+    widgetSummary.textContent = 'Siap digunakan • ' + state.files.length + ' gambar, ' + ratioText + ', ' + state.duration;
   }
-
-  durSelect.addEventListener('change', updateSummary);
 
   previewGrid.addEventListener('click', function (e) {
     var removeBtn = e.target.closest('[data-remove-id]');
@@ -833,13 +885,19 @@ export function buildProductAdWidgetHtml(styles = []) {
   resetBtn.addEventListener('click', function () {
     state.files.forEach(function (f) { URL.revokeObjectURL(f.url); });
     state.files = [];
+    state.categoryId = '4';
+    state.brandPreset = 'auto_from_photo';
+    state.selectedFeatures = ['Bahan Adem & Nyaman', 'Cutting Rapi Elegan'];
     state.selectedRatioId = 'tiktok';
     state.modelMode = 'custom';
-    brandNameEl.value = '';
+    state.duration = '15s';
+    state.voiceover = 'ID';
+    state.cta = 'Pesan Sekarang';
+    prodNameEl.value = '';
     prodFeaturesEl.value = '';
-    ctaInputEl.value = 'Pesan Sekarang';
-    durSelect.value = '15s';
-    voSelect.value = 'ID';
+    ctaInputEl.value = '';
+    renderCategoryAndFeaturePills();
+    renderBrandAndCtaPills();
     syncModelModeUI();
     renderPreviews();
     renderRatioOptions();
@@ -848,23 +906,17 @@ export function buildProductAdWidgetHtml(styles = []) {
   });
 
   applyBtn.addEventListener('click', async function () {
-    var prodName = prodNameEl.value.trim();
-    if (!prodName) {
-      showToast('Isi Nama Produk / Brand terlebih dahulu.');
-      prodNameEl.focus();
-      return;
-    }
     var productImages = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Produk'; });
     var modelImages = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Model'; });
     var extraRefs = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Referensi'; });
 
-    if (productImages.length === 0) {
+    if (state.files.length === 0 || (productImages.length === 0 && extraRefs.length === 0)) {
       showToast('Unggah minimal 1 foto berlabel Produk terlebih dahulu.');
       return;
     }
 
     if (state.modelMode === 'custom' && modelImages.length === 0) {
-      showToast('Anda memilih Foto Model Sendiri — unggah foto berlabel Model atau ganti ke AI Gallery / Tanpa Model.');
+      showToast('Unggah foto berlabel Model atau klik B (AI Model Gallery) / C (Tanpa Model).');
       return;
     }
 
@@ -874,13 +926,18 @@ export function buildProductAdWidgetHtml(styles = []) {
     }
 
     var activeRatio = RATIO_OPTIONS.find(function (r) { return r.id === state.selectedRatioId; }) || RATIO_OPTIONS[0];
+    var brandPresetObj = BRAND_PRESETS.find(function (b) { return b.id === state.brandPreset; });
+    var resolvedProductName = prodNameEl.value.trim() ||
+      (state.brandPreset === 'auto_from_photo' ? '[AUTO_READ_FROM_IMAGE_B]' : (brandPresetObj ? brandPresetObj.label : '[AUTO_READ_FROM_IMAGE_B]'));
+    var resolvedFeatures = [].concat(state.selectedFeatures).concat(prodFeaturesEl.value.trim() ? [prodFeaturesEl.value.trim()] : []).join(', ');
+    var resolvedCta = ctaInputEl.value.trim() || state.cta;
+
     var detailPayload = {
-      brandName: brandNameEl.value.trim(),
-      productName: prodName,
-      productCategory: prodCatEl.value,
-      productFeatures: prodFeaturesEl.value.trim(),
+      productName: resolvedProductName,
+      productCategory: state.categoryId,
+      productFeatures: resolvedFeatures,
       modelMode: state.modelMode,
-      galleryModelId: state.modelMode === 'gallery' ? gallerySelect.value : null,
+      galleryModelId: state.modelMode === 'gallery' ? state.galleryModelId : null,
       images: state.files.map(function (item) {
         return {
           name: item.file.name,
@@ -894,9 +951,9 @@ export function buildProductAdWidgetHtml(styles = []) {
       }),
       ratio: activeRatio,
       visualStyleId: styleSelect.value,
-      duration: durSelect.value,
-      voiceoverLanguage: voSelect.value,
-      ctaText: ctaInputEl.value.trim() || 'Pesan Sekarang'
+      duration: state.duration,
+      voiceoverLanguage: state.voiceover,
+      ctaText: resolvedCta
     };
 
     window.dispatchEvent(new CustomEvent('chatgptWidgetSubmit', { detail: detailPayload }));
@@ -914,26 +971,25 @@ export function buildProductAdWidgetHtml(styles = []) {
       modelLines.push('- Pilihan Model: Upload foto model sendiri (custom_upload, includeModel: true)');
       modelLines.push('- IMAGE_A (Foto Model): ' + mText);
     } else if (state.modelMode === 'gallery') {
-      var gm = MODELS.find(function (m) { return m.id === gallerySelect.value; });
-      modelLines.push('- Pilihan Model: AI Model Gallery -> modelId=' + gallerySelect.value + (gm ? ' (' + gm.label + ')' : '') + ', includeModel: true');
+      var gm = MODELS.find(function (m) { return m.id === state.galleryModelId; });
+      modelLines.push('- Pilihan Model: AI Model Gallery -> modelId=' + state.galleryModelId + (gm ? ' (' + gm.label + ')' : '') + ', includeModel: true');
       if (gm) modelLines.push('- imageARef: ' + gm.appearanceAnchor);
     } else {
       modelLines.push('- Pilihan Model: Tanpa model (includeModel: false, modelId: "none")');
     }
 
     var promptText = [
-      'Berikut parameter & aset upload Iklan Produk dari Widget ChatGPT:',
-      '- Kategori Produk: ' + prodCatEl.value,
-      detailPayload.brandName ? '- Nama Brand: ' + detailPayload.brandName : null,
-      '- Nama Produk: ' + prodName,
-      detailPayload.productFeatures ? '- Fitur Utama: ' + detailPayload.productFeatures : null,
+      'Berikut parameter & aset upload Iklan Produk dari Widget ChatGPT (100% pilihan klik):',
+      '- Kategori Produk: ' + state.categoryId,
+      '- Nama Produk / Brand: ' + resolvedProductName,
+      resolvedFeatures ? '- Fitur Utama: ' + resolvedFeatures : null,
       '- IMAGE_B (Foto Produk Wajib): ' + productText,
       extraRefs.length && productImages.length ? '- Referensi Tambahan: ' + extraRefs.map(function (f) { return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : ''); }).join('; ') : null,
       modelLines.join('\\n'),
       '- Platform & Rasio: ' + activeRatio.platform + ' -> aspectRatio="' + activeRatio.ratio + '"',
       '- Pengaturan Produksi: visualStyleId="' + detailPayload.visualStyleId + '", duration="' + detailPayload.duration + '", voiceoverLanguage="' + detailPayload.voiceoverLanguage + '", ctaText="' + detailPayload.ctaText + '"',
       '',
-      'INSTRUKSI UNTUK CHATGPT: Baca detail visual dari fileId IMAGE_B (dan IMAGE_A bila ada) tersebut secara teliti, lalu langsung panggil tool flowstoryboard_pro dengan projectType="ad", seluruh parameter produksi di atas (termasuk aspectRatio="' + activeRatio.ratio + '"), imageBRef berisi deskripsi lengkap IMAGE_B, serta modelId/imageARef/includeModel sesuai pilihan agar aturan OUTFIT_3_QUARTER_VIEW aktif di semua 9 panel.'
+      'INSTRUKSI UNTUK CHATGPT: Baca detail visual dari fileId IMAGE_B (termasuk nama produk/brand bila [AUTO_READ_FROM_IMAGE_B]) dan IMAGE_A bila ada, lalu langsung panggil tool flowstoryboard_pro dengan projectType="ad", seluruh parameter produksi di atas, imageBRef berisi deskripsi lengkap IMAGE_B, serta modelId/imageARef/includeModel sesuai pilihan agar aturan OUTFIT_3_QUARTER_VIEW aktif di semua 9 panel. Jangan minta user mengetik ulang apa pun.'
     ].filter(Boolean).join('\\n');
 
     if (window.openai && typeof window.openai.sendFollowUpMessage === 'function') {
@@ -949,6 +1005,9 @@ export function buildProductAdWidgetHtml(styles = []) {
     applyBtn.disabled = false;
   });
 
+  renderCategoryAndFeaturePills();
+  renderBrandAndCtaPills();
+  renderGalleryCards();
   syncModelModeUI();
   renderRatioOptions();
   updateSummary();

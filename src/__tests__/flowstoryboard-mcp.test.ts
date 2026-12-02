@@ -16,6 +16,12 @@ import {
   getProductAdToolMeta,
   buildProductAdWidgetHtml,
 } from '../lib/flowstoryboard/chatgpt-product-widget.mjs';
+import {
+  FLOWSTORYBOARD_WIDGET_URI,
+  FLOWSTORYBOARD_WIDGET_MIME,
+  getFlowStoryboardToolMeta,
+  buildFlowStoryboardWidgetHtml,
+} from '../lib/flowstoryboard/chatgpt-workflow-widget.mjs';
 import { renderForm } from '../../api/oauth.js';
 
 describe('FlowStoryboard MCP Engine & Helpers', () => {
@@ -338,6 +344,35 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('m_03');
 
       expect(spec.aspectRatios).toContain('4:5');
+
+      const match = html.match(/<script>([\s\S]*?)<\/script>/);
+      expect(match).toBeTruthy();
+      expect(() => new Function(match[1])).not.toThrow();
+      expect(html).toContain('id="brand-pills"');
+      expect(html).toContain('id="feature-pills"');
+      expect(html).toContain('id="cta-pills"');
+    });
+
+    it('exposes click-first FlowStoryboard workflow widget without external CDNs and parses cleanly', () => {
+      const meta = getFlowStoryboardToolMeta();
+      expect(FLOWSTORYBOARD_WIDGET_URI).toBe('ui://widget/flowstoryboard-workflow.html');
+      expect(FLOWSTORYBOARD_WIDGET_MIME).toBe('text/html;profile=mcp-app');
+      expect(meta['openai/outputTemplate']).toBe(FLOWSTORYBOARD_WIDGET_URI);
+      expect(meta.ui.resourceUri).toBe(FLOWSTORYBOARD_WIDGET_URI);
+
+      const html = buildFlowStoryboardWidgetHtml(
+        [{ id: '01_edukasi', name: 'Edukasi', description: 'Konten edukatif' }],
+        [{ id: '01_cinematic_realistic', name: 'Ultra Photorealistic' }],
+      );
+      expect(html).not.toContain('cdn.tailwindcss.com');
+      expect(html).not.toContain('fonts.googleapis.com');
+      expect(html).toContain('id="topic-pills"');
+      expect(html).toContain('id="dur-pills"');
+      expect(html).toContain('id="ratio-pills"');
+      expect(html).toContain('id="vo-pills"');
+      expect(html).toContain('id="cta-pills"');
+      expect(html).toContain('id="mood-pills"');
+      expect(html).toContain('oa.sendFollowUpMessage');
 
       const match = html.match(/<script>([\s\S]*?)<\/script>/);
       expect(match).toBeTruthy();
