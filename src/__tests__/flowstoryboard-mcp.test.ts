@@ -16,6 +16,7 @@ import {
   getProductAdToolMeta,
   buildProductAdWidgetHtml,
 } from '../lib/flowstoryboard/chatgpt-product-widget.mjs';
+import { renderForm } from '../../api/oauth.js';
 
 describe('FlowStoryboard MCP Engine & Helpers', () => {
   describe('1. Timing Engine (timing.mjs)', () => {
@@ -341,6 +342,24 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       const match = html.match(/<script>([\s\S]*?)<\/script>/);
       expect(match).toBeTruthy();
       expect(() => new Function(match[1])).not.toThrow();
+    });
+
+    it('renders OAuth authorize HTML without uninterpolated template placeholders', () => {
+      const cleanHtml = renderForm({
+        client_id: 'cid_123',
+        redirect_uri: 'https://chatgpt.com/aip/plugin/oauth/callback',
+        state: 'st_abc',
+        code_challenge: 'cc_xyz',
+        code_challenge_method: 'S256',
+      });
+      expect(cleanHtml).not.toContain('${');
+      expect(cleanHtml).not.toContain('class="error"');
+      expect(cleanHtml).toContain('value="https://chatgpt.com/aip/plugin/oauth/callback"');
+
+      const errHtml = renderForm({ redirect_uri: 'https://chatgpt.com/cb' }, 'API Key tidak valid');
+      expect(errHtml).not.toContain('${');
+      expect(errHtml).toContain('class="error"');
+      expect(errHtml).toContain('API Key tidak valid');
     });
   });
 });

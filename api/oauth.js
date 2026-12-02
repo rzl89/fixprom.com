@@ -98,7 +98,7 @@ async function verifyApiKey(rawKey) {
   if (!verified.planActive) return { error: 'Akses FlowStoryboard Pro hanya tersedia selama langganan Creator Pro aktif.' };
   return { userId: verified.userId, keyId: verified.keyId, keyPrefix: verified.keyPrefix, planTier: verified.planTier, isPro: true, authMethod: 'apikey' };
 }
-function renderForm(params, error = '') {
+export function renderForm(params, error = '') {
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -204,14 +204,14 @@ function renderForm(params, error = '') {
       Masukkan API Key <strong>fxp_...</strong> yang sudah diterbitkan di <strong>Developer Tools → API Key</strong>. API Key dan status langganan Creator Pro akan diverifikasi melalui endpoint Developer Tools yang sama.
     </p>
 
-    \${error ? \`<div class="error">⚠ \${escapeHtml(error)}</div>\` : ''}
+    ${error ? `<div class="error">⚠ ${escapeHtml(error)}</div>` : ''}
 
     <form method="POST" action="/api/oauth/authorize" id="oauth-form">
-      <input type="hidden" name="client_id" value="\${escapeHtml(params.client_id || '')}">
-      <input type="hidden" name="redirect_uri" value="\${escapeHtml(params.redirect_uri || '')}">
-      <input type="hidden" name="state" value="\${escapeHtml(params.state || '')}">
-      <input type="hidden" name="code_challenge" value="\${escapeHtml(params.code_challenge || '')}">
-      <input type="hidden" name="code_challenge_method" value="\${escapeHtml(params.code_challenge_method || '')}">
+      <input type="hidden" name="client_id" value="${escapeHtml(params.client_id || '')}">
+      <input type="hidden" name="redirect_uri" value="${escapeHtml(params.redirect_uri || '')}">
+      <input type="hidden" name="state" value="${escapeHtml(params.state || '')}">
+      <input type="hidden" name="code_challenge" value="${escapeHtml(params.code_challenge || '')}">
+      <input type="hidden" name="code_challenge_method" value="${escapeHtml(params.code_challenge_method || '')}">
       <input type="hidden" name="auth_mode" value="apikey">
 
       <label for="api_key">Fixprom Developer API Key (Format: fxp_...)</label>
@@ -485,6 +485,13 @@ export default async function handler(req, res) {
     const redirectUri = String(body.redirect_uri || params.redirect_uri || '').trim();
     const stateParam = String(body.state || params.state || '').trim();
     const codeChallenge = String(body.code_challenge || params.code_challenge || '').trim();
+    const formParams = {
+      client_id: String(body.client_id || params.client_id || ''),
+      redirect_uri: redirectUri,
+      state: stateParam,
+      code_challenge: codeChallenge,
+      code_challenge_method: String(body.code_challenge_method || params.code_challenge_method || 'S256'),
+    };
 
     if (!isAllowedRedirect(redirectUri)) {
       res.statusCode = 400;
@@ -496,12 +503,12 @@ export default async function handler(req, res) {
       verified = await verifyApiKey(rawKey);
     } else {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).end(renderForm(params, 'Masukkan API Key fxp_ yang aktif dari Developer Tools → API Key Fixprom.'));
+      return res.status(200).end(renderForm(formParams, 'Masukkan API Key fxp_ yang aktif dari Developer Tools → API Key Fixprom.'));
     }
 
     if (!verified || verified.error) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).end(renderForm(params, verified?.error || 'Akun atau API Key tidak valid, kuota kredit habis, atau status Creator Pro tidak aktif.'));
+      return res.status(200).end(renderForm(formParams, verified?.error || 'Akun atau API Key tidak valid, kuota kredit habis, atau status Creator Pro tidak aktif.'));
     }
 
     // Generate signed 120-second authorization code
