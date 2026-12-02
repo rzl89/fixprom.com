@@ -6,6 +6,12 @@ import {
   stripLegacyEngineOverrides,
   type PromptEngineOverrides,
 } from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
+import {
+  LLM_CONFIG_SETTINGS_KEY,
+  DEFAULT_LLM_CONFIG,
+  normalizeLlmConfig,
+  type VisionReasoningEffort,
+} from '@/lib/flowstoryboard/llm-config.mjs';
 
 export interface DynamicPaymentMethod {
   id: string;
@@ -61,6 +67,8 @@ export interface AdminSettings {
   // LLM Config
   defaultModel: string;
   temperature: number;
+  visionTemperature: number;
+  visionReasoningEffort: VisionReasoningEffort;
   openAiApiKey: string;
   systemPromptOverride: string;
   promptEngineOverrides?: PromptEngineOverrides;
@@ -133,6 +141,20 @@ interface AdminState {
   // Dynamic Pricing Cloud Sync
   fetchPricingConfig: () => Promise<{ proPriceMonthly: number; proPriceYearly: number }>;
   savePricingConfig: (pricing: { proPriceMonthly: number; proPriceYearly: number }) => Promise<void>;
+
+  // LLM Config Cloud Sync
+  fetchLlmConfig: () => Promise<{
+    defaultModel: string;
+    temperature: number;
+    visionTemperature: number;
+    visionReasoningEffort: VisionReasoningEffort;
+  }>;
+  saveLlmConfig: (config: {
+    defaultModel?: string;
+    temperature?: number;
+    visionTemperature?: number;
+    visionReasoningEffort?: VisionReasoningEffort;
+  }) => Promise<void>;
 
   // Help & Support Config
   contactMessages: ContactMessage[];
@@ -339,8 +361,10 @@ export const DEFAULT_SUPPORT_CONFIG: SupportConfig = {
 
 // ─── Default Settings ────────────────────────────────────────────────────────
 export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
-  defaultModel: 'gpt-6.1-terra',
-  temperature: 0.9,
+  defaultModel: DEFAULT_LLM_CONFIG.defaultModel,
+  temperature: DEFAULT_LLM_CONFIG.temperature,
+  visionTemperature: DEFAULT_LLM_CONFIG.visionTemperature,
+  visionReasoningEffort: DEFAULT_LLM_CONFIG.visionReasoningEffort,
   openAiApiKey: '',
   systemPromptOverride: '',
   promptEngineOverrides: { engines: {}, categories: {} },
@@ -966,6 +990,50 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     notifyAdminSync('pricing_config');
   },
 
+  fetchLlmConfig: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', LLM_CONFIG_SETTINGS_KEY)
+        .maybeSingle();
+
+      if (!error && data && data.value && typeof data.value === 'object') {
+        const normalized = normalizeLlmConfig(data.value);
+        get().updateSettings(normalized);
+        return normalized;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch llm_config from Supabase', e);
+    }
+    const current = get().settings;
+    return normalizeLlmConfig({
+      defaultModel: current.defaultModel,
+      temperature: current.temperature,
+      visionTemperature: current.visionTemperature,
+      visionReasoningEffort: current.visionReasoningEffort,
+    });
+  },
+
+  saveLlmConfig: async (config) => {
+    const current = get().settings;
+    const normalized = normalizeLlmConfig({
+      defaultModel: config.defaultModel ?? current.defaultModel,
+      temperature: config.temperature ?? current.temperature,
+      visionTemperature: config.visionTemperature ?? current.visionTemperature,
+      visionReasoningEffort: config.visionReasoningEffort ?? current.visionReasoningEffort,
+    });
+
+    get().updateSettings(normalized);
+
+    const llmResult = await adminApiPost('save_llm_config', normalized);
+    if (!llmResult.ok) {
+      console.warn('Failed to persist llm_config:', llmResult.error);
+    }
+
+    notifyAdminSync(LLM_CONFIG_SETTINGS_KEY);
+  },
+
   // ─── Help & Support Config ───────────────────────────────────────────────────
   contactMessages: [],
 
@@ -1262,6 +1330,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     void get().fetchSystemPrompt();
     void get().fetchPromptEngineOverrides();
     void get().fetchPricingConfig();
+    void get().fetchLlmConfig();
     void get().fetchSupportConfig();
     void get().fetchContactMessages();
     void get().fetchHiddenCategoryIds();
@@ -1282,6 +1351,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchPromptEngineOverrides();
         } else if (data.key === 'pricing_config') {
           void get().fetchPricingConfig();
+        } else if (data.key === LLM_CONFIG_SETTINGS_KEY) {
+          void get().fetchLlmConfig();
         } else if (data.key === 'support_config') {
           void get().fetchSupportConfig();
         } else if (data.key === 'contact_messages') {
@@ -1296,6 +1367,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchSystemPrompt();
           void get().fetchPromptEngineOverrides();
           void get().fetchPricingConfig();
+          void get().fetchLlmConfig();
           void get().fetchSupportConfig();
           void get().fetchContactMessages();
           void get().fetchHiddenCategoryIds();
@@ -1360,6 +1432,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             } else {
               void get().fetchPricingConfig();
             }
+          } else if (rec?.key === LLM_CONFIG_SETTINGS_KEY) {
+            if (rec.value && typeof rec.value === 'object') {
+              get().updateSettings(normalizeLlmConfig(rec.value));
+            } else {
+              void get().fetchLlmConfig();
+            }
           } else if (rec?.key === 'support_config') {
             if (rec.value) {
               get().updateSettings({ supportConfig: rec.value });
@@ -1386,6 +1464,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             void get().fetchSystemPrompt();
             void get().fetchPromptEngineOverrides();
             void get().fetchPricingConfig();
+            void get().fetchLlmConfig();
             void get().fetchSupportConfig();
             void get().fetchHiddenCategoryIds();
             void get().fetchDeletedCategoryIds();

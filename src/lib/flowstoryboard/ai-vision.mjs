@@ -5,6 +5,12 @@
  * to minimize token overhead and latency.
  */
 
+import {
+  DEFAULT_LLM_CONFIG,
+  buildLlmSamplingParams,
+  normalizeLlmConfig,
+} from './llm-config.mjs';
+
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
 const OPENAI_CHAT_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
 const PRIMARY_VISION_MODEL = 'gpt-6.1-terra';
@@ -106,15 +112,23 @@ async function requestVisionAnalysis({
   apiKey,
   fetchImpl,
   timeoutMs,
+  llmConfig = DEFAULT_LLM_CONFIG,
 }) {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const normalizedConfig = normalizeLlmConfig(llmConfig);
+  const responsesSampling = buildLlmSamplingParams({
+    model: PRIMARY_VISION_MODEL,
+    hasVisionImages: true,
+    llmConfig: normalizedConfig,
+    apiSurface: 'responses',
+  });
 
   try {
     // 1. Primary: OpenAI Responses API with gpt-6.1-terra (detail: "high" caps patch budget at 2,500)
     const responsesBody = {
       model: PRIMARY_VISION_MODEL,
-      reasoning: { effort: 'low' },
+      ...responsesSampling,
       max_output_tokens: 550,
       text: { format: { type: 'json_object' } },
       input: [
@@ -164,7 +178,7 @@ async function requestVisionAnalysis({
     if (response.status === 400 || response.status === 404) {
       const chatBody = {
         model: FALLBACK_VISION_MODEL,
-        temperature: 0.2,
+        temperature: normalizedConfig.visionTemperature,
         max_tokens: 550,
         response_format: { type: 'json_object' },
         messages: [
@@ -238,6 +252,7 @@ export async function enrichVisionAttachments({
   apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  llmConfig = DEFAULT_LLM_CONFIG,
 } = {}) {
   const key = String(apiKey || '').trim();
   const hasProduct = isSafeVisionImageSource(productImage);
@@ -269,6 +284,7 @@ export async function enrichVisionAttachments({
     apiKey: key,
     fetchImpl,
     timeoutMs,
+    llmConfig,
   });
 
   if (!result.ok) {

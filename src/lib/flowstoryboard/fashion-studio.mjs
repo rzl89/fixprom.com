@@ -5,6 +5,7 @@
  */
 
 import { AI_MODEL_GALLERY, OUTFIT_3QV_VERBATIM_PROMPT } from './product-ad-models.mjs';
+import { DEFAULT_LLM_CONFIG, resolveImageEditFidelity } from './llm-config.mjs';
 
 export const FASHION_3QV_CREDIT_COSTS = {
   medium: 12,
@@ -94,6 +95,8 @@ export async function generateFashion3QuarterViewImage({
   galleryModelId = '',
   outfitNotes = '',
   quality = 'medium',
+  visionTemperature = DEFAULT_LLM_CONFIG.visionTemperature,
+  inputFidelity = '',
   apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -127,6 +130,9 @@ export async function generateFashion3QuarterViewImage({
   }
 
   const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+  const resolvedFidelity = inputFidelity === 'high' || inputFidelity === 'low'
+    ? inputFidelity
+    : resolveImageEditFidelity(visionTemperature);
   const creditsCost = FASHION_3QV_CREDIT_COSTS[resolvedQuality];
   const promptUsed = buildFashion3QuarterViewPrompt({
     faceMode,
@@ -135,7 +141,7 @@ export async function generateFashion3QuarterViewImage({
     hasFaceImage: Boolean(faceBlob),
   });
 
-  const buildMultipartForm = (modelId, includeFidelity) => {
+  const buildMultipartForm = (modelId, fidelityValue) => {
     const fd = new FormData();
     fd.append('model', modelId);
     if (faceBlob) {
@@ -146,8 +152,8 @@ export async function generateFashion3QuarterViewImage({
     fd.append('size', '1536x1024');
     fd.append('quality', resolvedQuality);
     fd.append('output_format', 'png');
-    if (includeFidelity) {
-      fd.append('input_fidelity', 'high');
+    if (fidelityValue) {
+      fd.append('input_fidelity', fidelityValue);
     }
     return fd;
   };
@@ -160,7 +166,7 @@ export async function generateFashion3QuarterViewImage({
       method: 'POST',
       headers: { Authorization: `Bearer ${key}` },
       ...(controller ? { signal: controller.signal } : {}),
-      body: buildMultipartForm(PRIMARY_IMAGE_MODEL, true),
+      body: buildMultipartForm(PRIMARY_IMAGE_MODEL, resolvedFidelity),
     });
 
     if (!response.ok && (response.status === 400 || response.status === 404)) {
@@ -168,7 +174,7 @@ export async function generateFashion3QuarterViewImage({
         method: 'POST',
         headers: { Authorization: `Bearer ${key}` },
         ...(controller ? { signal: controller.signal } : {}),
-        body: buildMultipartForm(FALLBACK_IMAGE_MODEL, false),
+        body: buildMultipartForm(FALLBACK_IMAGE_MODEL, ''),
       });
     }
 

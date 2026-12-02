@@ -69,7 +69,8 @@ describe('Fixprom AI Vision Helper (ai-vision.mjs)', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://api.openai.com/v1/responses');
     expect(calls[0].body.model).toBe('gpt-6.1-terra');
-    expect(calls[0].body.reasoning).toEqual({ effort: 'low' });
+    expect(calls[0].body.reasoning).toEqual({ effort: 'none' });
+    expect(calls[0].body.temperature).toBe(0.15);
     const imgParts = calls[0].body.input[1].content.filter((c) => c.type === 'input_image');
     expect(imgParts).toHaveLength(2);
     expect(imgParts[0].detail).toBe('high');
@@ -122,5 +123,39 @@ describe('Fixprom AI Vision Helper (ai-vision.mjs)', () => {
     ]);
     expect(enriched.used).toBe(true);
     expect(enriched.product?.logos).toEqual(['FixBrand']);
+  });
+
+  it('respects custom llmConfig visionTemperature and visionReasoningEffort overrides', async () => {
+    const calls = [];
+    const mockFetch = async (_url, init) => {
+      calls.push(JSON.parse(init.body));
+      return new Response(
+        JSON.stringify({
+          output_text: JSON.stringify({
+            product: { logos: ['BrandX'], ocrText: 'X', objects: ['Box'], colors: ['#000000'], details: 'Box' },
+          }),
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    await enrichVisionAttachments({
+      productImage: 'https://cdn.example.com/box.jpg',
+      apiKey: 'sk-test-123',
+      fetchImpl: mockFetch,
+      llmConfig: { visionTemperature: 0.05, visionReasoningEffort: 'none' },
+    });
+
+    await enrichVisionAttachments({
+      productImage: 'https://cdn.example.com/box.jpg',
+      apiKey: 'sk-test-123',
+      fetchImpl: mockFetch,
+      llmConfig: { visionTemperature: 0.25, visionReasoningEffort: 'low' },
+    });
+
+    expect(calls[0].reasoning).toEqual({ effort: 'none' });
+    expect(calls[0].temperature).toBe(0.05);
+    expect(calls[1].reasoning).toEqual({ effort: 'low' });
+    expect('temperature' in calls[1]).toBe(false);
   });
 });

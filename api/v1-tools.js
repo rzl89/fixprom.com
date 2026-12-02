@@ -63,6 +63,10 @@ import {
   getCategoryMediaRule,
   buildCharacterAnchorDirective,
 } from '../src/lib/flowstoryboard/category-media-rules.mjs';
+import {
+  fetchLlmConfig,
+  buildLlmSamplingParams,
+} from '../src/lib/flowstoryboard/llm-config.mjs';
 
 const DURATION_PRESETS = {
   '10s': [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.2],
@@ -573,10 +577,12 @@ export default async function handler(req, res) {
     const resolvedModelImg =
       [modelImage, imageADataUrl, imageAUrl].find((u) => isSafeVisionImageSource(u)) || '';
 
+    const llmConfig = await fetchLlmConfig(supabase);
     const vision = await enrichVisionAttachments({
       productImage: resolvedProductImg,
       modelImage: resolvedModelImg,
       apiKey: openAiKey,
+      llmConfig,
     });
 
     const creditsCharged =
@@ -1258,13 +1264,16 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       : userPrompt;
 
     try {
-      let activeStoryModel = resolveOpenAIModel(model);
+      const llmConfig = await fetchLlmConfig(supabase);
+      let activeStoryModel = resolveOpenAIModel(model || llmConfig.defaultModel);
       const buildChatPayload = (targetModelId) => {
-        const isReasoningModel =
-          targetModelId.startsWith('gpt-6.') ||
-          targetModelId.startsWith('o1') ||
-          targetModelId.startsWith('o3') ||
-          targetModelId.startsWith('o4');
+        const samplingParams = buildLlmSamplingParams({
+          model: targetModelId,
+          temperature: llmConfig.temperature ?? 0.7,
+          hasVisionImages,
+          llmConfig,
+          apiSurface: 'chat',
+        });
         return {
           model: targetModelId,
           messages: [
@@ -1272,7 +1281,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
             { role: 'user', content: finalUserContent },
           ],
           response_format: { type: 'json_object' },
-          ...(isReasoningModel ? { reasoning_effort: 'medium' } : { temperature: 0.7 }),
+          ...samplingParams,
         };
       };
 

@@ -102,4 +102,36 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(res.imageDataUrl).toBe('data:image/png;base64,ZmFrZV9wbmdfcmVzdWx0');
     expect(res.creditsCost).toBe(12);
   });
+
+  it('maps visionTemperature to input_fidelity high (<=0.35) and low (>0.35)', async () => {
+    const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
+    const fidelities = [];
+    const mockFetch = async (_url, init) => {
+      fidelities.push(init.body.get('input_fidelity'));
+      return new Response(
+        JSON.stringify({ data: [{ b64_json: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    await generateFashion3QuarterViewImage({
+      faceImage: samplePng,
+      outfitImage: samplePng,
+      faceMode: 'custom',
+      visionTemperature: 0.15,
+      apiKey: 'sk-test-123',
+      fetchImpl: mockFetch,
+    });
+
+    await generateFashion3QuarterViewImage({
+      faceImage: samplePng,
+      outfitImage: samplePng,
+      faceMode: 'custom',
+      visionTemperature: 0.55,
+      apiKey: 'sk-test-123',
+      fetchImpl: mockFetch,
+    });
+
+    expect(fidelities).toEqual(['high', 'low']);
+  });
 });

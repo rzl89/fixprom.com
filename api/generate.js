@@ -28,6 +28,10 @@ import {
   FASHION_3QV_CREDIT_COSTS,
   generateFashion3QuarterViewImage,
 } from '../src/lib/flowstoryboard/fashion-studio.mjs';
+import {
+  fetchLlmConfig,
+  buildLlmSamplingParams,
+} from '../src/lib/flowstoryboard/llm-config.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -123,36 +127,44 @@ export default async function handler(req, res) {
   const requestedModel = req.body?.payload?.model || process.env.OPENAI_MODEL || 'gpt-4o-mini';
   const { action, payload } = req.body || {};
 
+  let requestLlmConfig = null;
+  async function getRequestLlmConfig() {
+    if (!requestLlmConfig) {
+      const settingsSupabase = createClient(
+        SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
+      );
+      requestLlmConfig = await fetchLlmConfig(settingsSupabase);
+    }
+    return requestLlmConfig;
+  }
+
   /**
    * Helper function to call OpenAI with graceful model fallback
    */
-  async function callOpenAI(messages, temperature = 0.75, targetModel = requestedModel) {
-    let activeModel = targetModel;
+  async function callOpenAI(messages, temperature = 0.75, targetModel = requestedModel, options = {}) {
+    const llmConfig = await getRequestLlmConfig();
+    const hasImageParts =
+      typeof options.hasVisionImages === 'boolean'
+        ? options.hasVisionImages
+        : Array.isArray(messages) &&
+          messages.some((m) => Array.isArray(m?.content) && m.content.some((p) => p?.type === 'image_url'));
 
-    // Models that do NOT support the `temperature` parameter:
-    // - OpenAI o1/o3/o4 reasoning series
-    // - gpt-6.1-terra and gpt-6.x series (uses reasoning_effort instead)
-    // - Any model with 'luna' in the name
-    const isNoTemperatureModel =
-      activeModel.includes('luna') ||
-      activeModel.startsWith('o1') ||
-      activeModel.startsWith('o3') ||
-      activeModel.startsWith('o4') ||
-      activeModel.startsWith('gpt-6.');
+    let activeModel = targetModel;
+    const primarySampling = buildLlmSamplingParams({
+      model: activeModel,
+      temperature,
+      hasVisionImages: hasImageParts,
+      llmConfig,
+      apiSurface: 'chat',
+    });
 
     const requestBody = {
       model: activeModel,
       messages,
       response_format: { type: 'json_object' },
+      ...primarySampling,
     };
-
-    // Only attach temperature for models that support it.
-    // Reasoning models (gpt-6.1-terra, o1, o3, etc.) use reasoning_effort instead of temperature.
-    if (!isNoTemperatureModel) {
-      requestBody.temperature = temperature;
-    } else {
-      requestBody.reasoning_effort = 'medium';
-    }
 
     let response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -164,12 +176,18 @@ export default async function handler(req, res) {
     });
 
     // If requested model (e.g. gpt-6.1-terra) returns 404 or unsupported on this tier, fallback smoothly to gpt-4o (for vision) or gpt-4o-mini
-    const hasImageParts = Array.isArray(messages) && messages.some((m) => Array.isArray(m?.content) && m.content.some((p) => p?.type === 'image_url'));
     const fallbackModel = hasImageParts ? 'gpt-4o' : 'gpt-4o-mini';
     if (!response.ok && (response.status === 404 || response.status === 400) && activeModel !== fallbackModel) {
       const errCheck = await response.clone().json().catch(() => ({}));
       console.warn(`Model ${activeModel} error (${errCheck.error?.message}), falling back to ${fallbackModel}`);
       activeModel = fallbackModel;
+      const fallbackSampling = buildLlmSamplingParams({
+        model: activeModel,
+        temperature,
+        hasVisionImages: hasImageParts,
+        llmConfig,
+        apiSurface: 'chat',
+      });
       response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -179,8 +197,8 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           model: activeModel,
           messages,
-          temperature,
           response_format: { type: 'json_object' },
+          ...fallbackSampling,
         }),
       });
     }
@@ -1386,7 +1404,8 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
           { role: 'user', content: finalStoryUserContent },
         ],
         temperature,
-        visionImageParts.length > 0 && requestedModel === 'gpt-4o-mini' ? 'gpt-6.1-terra' : requestedModel
+        visionImageParts.length > 0 && requestedModel === 'gpt-4o-mini' ? 'gpt-6.1-terra' : requestedModel,
+        { hasVisionImages: visionImageParts.length > 0 }
       );
 
       const parsed = JSON.parse(content);
@@ -1532,6 +1551,7 @@ Respond ONLY with valid JSON in this exact shape:
         });
       }
 
+      const llmConfig = await getRequestLlmConfig();
       const result = await generateFashion3QuarterViewImage({
         faceImage,
         outfitImage,
@@ -1539,6 +1559,7 @@ Respond ONLY with valid JSON in this exact shape:
         galleryModelId,
         outfitNotes,
         quality: resolvedQuality,
+        visionTemperature: llmConfig.visionTemperature,
         apiKey: apiKey.trim(),
       });
 

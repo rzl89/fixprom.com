@@ -7,6 +7,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
+import { LLM_CONFIG_SETTINGS_KEY, normalizeLlmConfig } from '../src/lib/flowstoryboard/llm-config.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -124,6 +125,7 @@ export default async function handler(req, res) {
         'save_duitku_config',
         'save_pricing_config',
         'save_support_config',
+        'save_llm_config',
       ];
 
       if (settingsActions.includes(action)) {
@@ -193,6 +195,11 @@ export default async function handler(req, res) {
           }
           case 'save_support_config': {
             await upsertSetting('support_config', payload || {});
+            break;
+          }
+          case 'save_llm_config': {
+            const normalized = normalizeLlmConfig(payload || {});
+            await upsertSetting(LLM_CONFIG_SETTINGS_KEY, normalized);
             break;
           }
         }
