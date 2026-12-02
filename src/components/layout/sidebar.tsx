@@ -15,6 +15,7 @@ import {
   UserCircle2,
   HelpCircle,
   Terminal,
+  Sparkles,
 } from 'lucide-react';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -53,6 +54,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
       label: t('Content Idea Studio', 'Content Idea Studio'),
       icon: <Lightbulb className="w-4 h-4" />,
       badge: t(activeCategoryCount + ' Kategori', activeCategoryCount + ' Categories'),
+    },
+    {
+      to: '/tools',
+      label: t('AI Creative Tools', 'AI Creative Tools'),
+      icon: <Sparkles className="w-4 h-4" />,
+      badge: subscription.tier === 'pro' ? 'Fashion' : 'PRO',
     },
     {
       to: '/projects',

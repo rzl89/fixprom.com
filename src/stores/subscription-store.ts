@@ -245,7 +245,9 @@ export function calculateActionCredits(
     | 'generate_storyboard'
     | 'regenerate_storyboard'
     | 'regenerate_single_scene'
-    | 'vision_analyze',
+    | 'vision_analyze'
+    | 'fashion_3qv_medium'
+    | 'fashion_3qv_high',
   inputWordCount = 0,
   options?: { hasVisionImages?: boolean }
 ): {
@@ -262,6 +264,8 @@ export function calculateActionCredits(
     regenerate_storyboard: 3,
     regenerate_single_scene: 1,
     vision_analyze: 1,
+    fashion_3qv_medium: 12,
+    fashion_3qv_high: 32,
   };
 
   const baseCost = baseCosts[action] ?? 1;
@@ -315,6 +319,7 @@ interface SubscriptionState {
       isExtended?: boolean;
     }
   ) => Promise<{ success: boolean; balance: number; error?: string }>;
+  syncCreditsBalance: (newBalance: number, actionName?: string, creditsDeducted?: number) => void;
   hasSufficientCredits: (required: number) => boolean;
   activateUserSubscription: (
     emailOrUserId: string,
@@ -659,6 +664,32 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
       auditLogs: updatedLogs,
     });
     return { success: true, balance: newBal };
+  },
+
+  syncCreditsBalance: (newBalance: number, actionName?: string, creditsDeducted = 0) => {
+    if (!Number.isFinite(newBalance)) return;
+    const safeBal = Math.max(0, Math.round(newBalance));
+    const logEntry: TokenAuditLog | null = actionName
+      ? {
+          id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `log_${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          actionName,
+          creditsDeducted,
+          balanceAfter: safeBal,
+        }
+      : null;
+    const updatedLogs = logEntry ? [logEntry, ...(get().auditLogs || [])].slice(0, 100) : get().auditLogs;
+    set((state) => ({
+      subscription: { ...state.subscription, creditsBalance: safeBal },
+      auditLogs: updatedLogs,
+    }));
+    saveState({
+      subscription: get().subscription,
+      orders: get().orders,
+      storyboardGenerationsCount: get().storyboardGenerationsCount,
+      manualActivations: get().manualActivations,
+      auditLogs: updatedLogs,
+    });
   },
 
   hasSufficientCredits: (required: number) => {

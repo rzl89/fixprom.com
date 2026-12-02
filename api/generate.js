@@ -24,6 +24,10 @@ import {
 import {
   buildCharacterAnchorDirective,
 } from '../src/lib/flowstoryboard/category-media-rules.mjs';
+import {
+  FASHION_3QV_CREDIT_COSTS,
+  generateFashion3QuarterViewImage,
+} from '../src/lib/flowstoryboard/fashion-studio.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -1456,6 +1460,104 @@ Respond ONLY with valid JSON in this exact shape:
         parsed = { enhancedText: rawIdea, hookLine: '', viralScore: 50, hookScore: 50, retentionScore: 50, visualFitScore: 50, rationale: '', keyChanges: [] };
       }
       return res.status(200).json({ success: true, modelUsed, usage, ...parsed });
+    }
+
+    // ── fashion_outfit_3qv (Creator Pro Exclusive Image Fusion) ───────────────
+    if (action === 'fashion_outfit_3qv') {
+      const {
+        faceImage = '',
+        outfitImage = '',
+        faceMode = 'custom',
+        galleryModelId = '',
+        outfitNotes = '',
+        quality = 'medium',
+      } = payload || {};
+
+      const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+      const requiredCredits = FASHION_3QV_CREDIT_COSTS[resolvedQuality];
+
+      const authedSupabase = createClient(
+        SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY,
+        process.env.SUPABASE_SERVICE_ROLE_KEY
+          ? undefined
+          : { global: { headers: { Authorization: `Bearer ${bearerToken}` } } }
+      );
+
+      const { data: profile, error: profErr } = await authedSupabase
+        .from('profiles')
+        .select('plan_tier, subscription_expires_at, credits_balance, is_admin')
+        .eq('id', authData.user.id)
+        .maybeSingle();
+
+      if (profErr || !profile) {
+        return res.status(403).json({
+          error: 'PROFILE_NOT_FOUND',
+          message: 'Profil akun tidak ditemukan. Silakan login ulang.',
+        });
+      }
+
+      const isAdmin = Boolean(profile.is_admin);
+      const isPro =
+        profile.plan_tier === 'pro' &&
+        (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+
+      if (!isPro && !isAdmin) {
+        return res.status(403).json({
+          error: 'PRO_REQUIRED',
+          message: 'Fitur AI Creative Tools (Fashion Studio) khusus untuk akun Creator Pro.',
+        });
+      }
+
+      if (!isAdmin && (profile.credits_balance ?? 0) < requiredCredits) {
+        return res.status(402).json({
+          error: 'INSUFFICIENT_CREDITS',
+          message: `Saldo kredit tidak mencukupi. Dibutuhkan ${requiredCredits} Kredit untuk kualitas ${resolvedQuality}.`,
+          requiredCredits,
+          currentBalance: profile.credits_balance ?? 0,
+        });
+      }
+
+      const result = await generateFashion3QuarterViewImage({
+        faceImage,
+        outfitImage,
+        faceMode,
+        galleryModelId,
+        outfitNotes,
+        quality: resolvedQuality,
+        apiKey: apiKey.trim(),
+      });
+
+      if (!result.ok) {
+        return res.status(result.status || 500).json({
+          success: false,
+          error: result.reason || 'IMAGE_GENERATION_FAILED',
+          message: result.error || 'Gagal menggabungkan foto model & outfit.',
+        });
+      }
+
+      let newBalance = profile.credits_balance ?? 0;
+      if (!isAdmin) {
+        const { data: deductRes, error: deductErr } = await authedSupabase.rpc('deduct_user_credits', {
+          deduct_amount: requiredCredits,
+          action_name: `fashion_outfit_3qv_${resolvedQuality}`,
+          meta: { quality: resolvedQuality, size: result.size },
+          target_user_id: authData.user.id,
+        });
+        if (!deductErr && deductRes?.success) {
+          newBalance = deductRes.balance;
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        imageDataUrl: result.imageDataUrl,
+        promptUsed: result.promptUsed,
+        quality: result.quality,
+        size: result.size,
+        creditsCost: isAdmin ? 0 : requiredCredits,
+        newBalance,
+      });
     }
 
     return res.status(400).json({ error: 'INVALID_ACTION', message: `Unknown action: ${action}` });

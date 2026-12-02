@@ -23,6 +23,7 @@ import { TrendRadarPage } from '@/pages/trend-radar-page';
 import { ByokPage } from '@/pages/byok-page';
 import { ProjectsPage } from '@/pages/projects-page';
 import { SettingsPage } from '@/pages/settings-page';
+import { ToolsPage } from '@/pages/tools-page';
 
 // Admin
 import { AdminPanelPage } from '@/pages/admin-panel-page';
@@ -100,6 +101,7 @@ export function App() {
             }
           >
             <Route path="studio" element={<IdeaStudioPage />} />
+            <Route path="tools" element={<ToolsPage />} />
             <Route path="prompt-desk" element={<PromptDeskPage />} />
             <Route path="trends" element={<TrendRadarPage />} />
             <Route path="byok" element={<ByokPage />} />
