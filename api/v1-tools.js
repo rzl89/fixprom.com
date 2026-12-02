@@ -730,6 +730,10 @@ Target Durasi: ${duration}`;
       modelDescription = '',
       imageARef = '',
       imageBRef = '',
+      imageADataUrl = '',
+      imageAUrl = '',
+      imageBDataUrl = '',
+      imageBUrl = '',
       productKeyFeatures = [],
       ctaText = '',
       visualStyleId = '01_cinematic_realistic',
@@ -1131,6 +1135,32 @@ ${productAdDir.anchorHint ? `Anchor Hint (OUTFIT_3_QUARTER_VIEW): ${productAdDir
 ${characters ? `Characters / Identities: ${characters}` : ''}
 ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
+    const isValidVisionUrl = (u) =>
+      typeof u === 'string' &&
+      u.length > 0 &&
+      u.length < 1500000 &&
+      (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(u) || /^https:\/\/[^\s"'<>]+$/i.test(u));
+
+    const visionAttachments = [];
+    const primaryProductImg = isValidVisionUrl(imageBDataUrl) ? imageBDataUrl : isValidVisionUrl(imageBUrl) ? imageBUrl : '';
+    const primaryModelImg = isValidVisionUrl(imageADataUrl) ? imageADataUrl : isValidVisionUrl(imageAUrl) ? imageAUrl : '';
+    if (primaryProductImg) {
+      visionAttachments.push({ label: 'IMAGE_B (Product Photo — Wajib dianalisis detail bentuk, warna, label, brand & kemasan)', url: primaryProductImg });
+    }
+    if (primaryModelImg) {
+      visionAttachments.push({ label: 'IMAGE_A (Model Photo — Wajib dianalisis wajah, rambut, usia & penampilan konsisten)', url: primaryModelImg });
+    }
+
+    const finalUserContent = visionAttachments.length > 0
+      ? [
+          {
+            type: 'text',
+            text: `${userPrompt}\n\nATTACHED VISUAL REFERENCES (${visionAttachments.map((v) => v.label).join('; ')}):\nAnalyze the attached photo(s) visually and transcribe exact product/brand name, colors, packaging shape, label text, and model appearance verbatim into ingredients_references and all 9 panels.`,
+          },
+          ...visionAttachments.map((v) => ({ type: 'image_url', image_url: { url: v.url, detail: 'high' } })),
+        ]
+      : userPrompt;
+
     try {
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -1142,7 +1172,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           model: resolveOpenAIModel(model),
           messages: [
             { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
+            { role: 'user', content: finalUserContent },
           ],
           response_format: { type: 'json_object' },
           temperature: 0.7,

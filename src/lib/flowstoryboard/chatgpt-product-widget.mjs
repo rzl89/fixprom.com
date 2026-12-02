@@ -4,20 +4,20 @@
  * MIME Type: text/html;profile=mcp-app
  *
  * 100% click-first UX + ChatGPT Dark Mode UI (#171717 / #212121 / #10a37f) with inline CSS (zero CDN).
- * Provides unified multi-file dropzone (Produk/Model/Referensi tags), clickable Product & Feature chips
- * (with optional manual toggle), clickable 8 AI Model Gallery cards, visual Ratio cards (9:16, 4:5, 16:9, 1:1),
- * clickable Duration/Voiceover/CTA pills, and window.openai.uploadFile + sendFollowUpMessage.
+ * Exports reusable `getProductAdSharedAssets` so both standalone Product Ad and the unified
+ * FlowStoryboard Workflow Studio share one dropzone, Vision compressor, gallery, ratio cards,
+ * direct `tools/call` storyboard generator, and 1-click Copy Result Viewer with zero duplication.
  */
 
 import { AI_MODEL_GALLERY } from './product-ad-models.mjs';
-import { buildMcpAppBridgeSnippet } from './mcp-app-bridge.mjs';
+import { buildMcpAppBridgeSnippet, SHARED_RESULT_CSS } from './mcp-app-bridge.mjs';
 
 export const PRODUCT_AD_WIDGET_URI = 'ui://widget/product-ad-form.html';
 export const PRODUCT_AD_WIDGET_MIME = 'text/html;profile=mcp-app';
 
 export function getProductAdToolMeta() {
   return {
-    ui: { resourceUri: PRODUCT_AD_WIDGET_URI },
+    ui: { resourceUri: PRODUCT_AD_WIDGET_URI, visibility: ['model', 'app'] },
     'openai/outputTemplate': PRODUCT_AD_WIDGET_URI,
     'openai/widgetAccessible': true,
     'openai/toolInvocation/invoking': 'Menyiapkan widget upload aset & pilihan klik Iklan Produk...',
@@ -25,7 +25,36 @@ export function getProductAdToolMeta() {
   };
 }
 
-export function buildProductAdWidgetHtml(styles = []) {
+export function getProductAdSharedAssets(styles = [], idPrefix = '') {
+  const p = idPrefix;
+  const ids = {
+    mediaFileInput: 'media-file-input',
+    dropzone: 'dropzone',
+    previewGrid: 'preview-grid',
+    fileCountBadge: 'file-count-badge',
+    modelModeLabel: 'model-mode-label',
+    catPills: 'cat-pills',
+    brandPills: 'brand-pills',
+    toggleManualBrand: 'toggle-manual-brand',
+    manualBrandWrap: 'manual-brand-wrap',
+    prodName: 'prod-name',
+    featurePills: 'feature-pills',
+    toggleManualFeatures: 'toggle-manual-features',
+    manualFeaturesWrap: 'manual-features-wrap',
+    prodFeatures: 'prod-features',
+    galleryWrap: 'gallery-wrap',
+    galleryCards: 'gallery-cards',
+    ratioGrid: 'ratio-grid',
+    selectedRatioLabel: 'selected-ratio-label',
+    styleSelect: `${p}ad-style-select`,
+    durPills: `${p}dur-pills`,
+    voPills: `${p}vo-pills`,
+    ctaPills: `${p}cta-pills`,
+    toggleManualCta: `${p}toggle-manual-cta`,
+    manualCtaWrap: `${p}manual-cta-wrap`,
+    ctaInput: `${p}cta-input`,
+  };
+
   const modelsJson = JSON.stringify(
     AI_MODEL_GALLERY.map((m) => ({
       id: m.id,
@@ -43,173 +72,39 @@ export function buildProductAdWidgetHtml(styles = []) {
     })),
   ).replace(/<\//g, '<\\/');
 
-  return `<!DOCTYPE html>
-<html lang="id" class="dark">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>FlowStoryboard Pro — Media &amp; Parameter Iklan Produk</title>
-<style>
-  :root {
-    --bg: #171717;
-    --surface: #212121;
-    --elevated: #2b2b2b;
-    --hover: #343434;
-    --border: #383838;
-    --accent: #10a37f;
-    --accent-hover: #0e8f6f;
-    --text: #f4f4f5;
-    --text-soft: #e4e4e7;
-    --muted: #a1a1aa;
-    --subtle: #71717a;
+  const idsJson = JSON.stringify(ids).replace(/<\//g, '<\\/');
+
+  const css = `
+  .ad-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 520px) { .ad-grid-2 { grid-template-columns: 1fr; } }
+  .ad-sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
+  .ad-sec-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #d4d4d8; margin: 0; }
+  .ad-badge-count { font-size: 11px; font-weight: 500; padding: 2px 10px; border-radius: 999px; background: #2b2b2b; color: #a1a1aa; border: 1px solid #383838; }
+  .ad-badge-accent { font-size: 12px; font-weight: 500; color: #10a37f; }
+  .ad-field-label { display: block; font-size: 11.5px; font-weight: 500; color: #a1a1aa; margin-bottom: 6px; }
+  .ad-toggle-link { background: none; border: none; color: #fbbf24; font-size: 11.5px; cursor: pointer; padding: 0; text-decoration: underline; }
+  .ad-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+  .ad-pill-btn {
+    padding: 7px 11px; border-radius: 999px; border: 1px solid #383838; background: #2b2b2b;
+    color: #e4e4e7; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s;
   }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    padding: 16px;
-    background: var(--bg);
-    color: var(--text);
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 13px;
-    line-height: 1.45;
-    -webkit-font-smoothing: antialiased;
-  }
-  .hidden { display: none !important; }
-  .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .widget-main {
-    width: 100%;
-    max-width: 640px;
-    margin: 0 auto;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 24px;
-    overflow: hidden;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-  }
-  .widget-header {
-    padding: 16px 22px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .header-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 12px;
-    background: rgba(16, 163, 127, 0.15);
-    border: 1px solid rgba(16, 163, 127, 0.3);
-    color: var(--accent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .header-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
-  .header-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
-  .btn-reset {
-    padding: 6px 12px;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--muted);
-    background: var(--elevated);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .btn-reset:hover { background: var(--hover); color: var(--text); }
-  .widget-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 22px; }
-  .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
-  .sec-label {
-    font-size: 11.5px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #d4d4d8;
-    margin: 0;
-  }
-  .badge-count {
-    font-size: 11px;
-    font-weight: 500;
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: var(--elevated);
-    color: var(--muted);
-    border: 1px solid var(--border);
-  }
-  .badge-accent { font-size: 12px; font-weight: 500; color: var(--accent); }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
-  .field-label { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
-  .toggle-link {
-    background: none; border: none; color: #fbbf24; font-size: 11.5px;
-    cursor: pointer; padding: 0; text-decoration: underline;
-  }
-  input[type="text"], select {
-    width: 100%;
-    padding: 9px 11px;
-    background: var(--elevated);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    color: var(--text);
-    font-size: 12.5px;
-    font-family: inherit;
-    outline: none;
-  }
-  input[type="text"]:focus, select:focus { border-color: var(--accent); }
-  /* Pills & Click Chips */
-  .pills { display: flex; flex-wrap: wrap; gap: 7px; }
-  .pill-btn {
-    padding: 7px 11px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--elevated);
-    color: #e4e4e7;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .pill-btn:hover { background: var(--hover); border-color: #71717a; }
-  .pill-btn.active {
-    background: rgba(16, 163, 127, 0.18);
-    border-color: var(--accent);
-    color: #6ee7b7;
-    font-weight: 600;
-  }
-  /* Dropzone */
+  .ad-pill-btn:hover { background: #343434; border-color: #71717a; }
+  .ad-pill-btn.active { background: rgba(16, 163, 127, 0.18); border-color: #10a37f; color: #6ee7b7; font-weight: 600; }
   .dropzone {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 20px 16px;
-    border-radius: 16px;
-    border: 2px dashed rgba(82, 82, 91, 0.85);
-    background: rgba(43, 43, 43, 0.6);
-    cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
-    outline: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    padding: 20px 16px; border-radius: 16px; border: 2px dashed rgba(82, 82, 91, 0.85);
+    background: rgba(43, 43, 43, 0.6); cursor: pointer; transition: border-color 0.15s, background 0.15s; outline: none;
   }
-  .dropzone:hover, .dropzone.drag-active {
-    border-color: rgba(16, 163, 127, 0.85);
-    background: rgba(16, 163, 127, 0.08);
-  }
+  .dropzone:hover, .dropzone.drag-active { border-color: rgba(16, 163, 127, 0.85); background: rgba(16, 163, 127, 0.08); }
   .dz-icon {
-    width: 42px; height: 42px; border-radius: 13px;
-    background: var(--surface); border: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: center;
-    margin-bottom: 8px; color: #d4d4d8;
+    width: 42px; height: 42px; border-radius: 13px; background: #212121; border: 1px solid #383838;
+    display: flex; align-items: center; justify-content: center; margin-bottom: 8px; color: #d4d4d8;
   }
-  .dz-title { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--text-soft); }
-  .dz-sub { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
+  .dz-title { margin: 0; font-size: 13.5px; font-weight: 500; color: #e4e4e7; }
+  .dz-sub { margin: 4px 0 0; font-size: 11.5px; color: #a1a1aa; }
   .preview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
   @media (max-width: 480px) { .preview-grid { grid-template-columns: repeat(2, 1fr); } }
-  .prev-card { border-radius: 14px; overflow: hidden; background: var(--elevated); border: 1px solid var(--border); display: flex; flex-direction: column; }
+  .prev-card { border-radius: 14px; overflow: hidden; background: #2b2b2b; border: 1px solid #383838; display: flex; flex-direction: column; }
   .prev-img-wrap { position: relative; aspect-ratio: 1 / 1; width: 100%; background: #18181b; overflow: hidden; }
   .prev-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .btn-remove {
@@ -226,95 +121,53 @@ export function buildProductAdWidgetHtml(styles = []) {
   .tag-model { background: rgba(14, 165, 233, 0.25); color: #7dd3fc; border-color: rgba(14, 165, 233, 0.4); }
   .tag-referensi { background: rgba(245, 158, 11, 0.25); color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); }
   .prev-meta { padding: 7px 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .prev-name { font-size: 11px; color: var(--text-soft); margin: 0; }
-  .prev-size { font-size: 10px; color: var(--subtle); flex-shrink: 0; }
-  .prev-host { padding: 0 9px 7px; font-size: 10px; color: var(--muted); }
-  /* Model Mode & Gallery Cards */
+  .prev-name { font-size: 11px; color: #e4e4e7; margin: 0; }
+  .prev-size { font-size: 10px; color: #71717a; flex-shrink: 0; }
+  .prev-host { padding: 0 9px 7px; font-size: 10px; color: #a1a1aa; }
   .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
   @media (max-width: 500px) { .mode-grid, .gallery-grid { grid-template-columns: 1fr; } }
   .mode-btn, .gallery-card {
-    padding: 9px 10px; border-radius: 12px; border: 1px solid var(--border);
+    padding: 9px 10px; border-radius: 12px; border: 1px solid #383838;
     background: rgba(43, 43, 43, 0.7); color: #d4d4d8; text-align: left; cursor: pointer; transition: all 0.15s;
   }
-  .mode-btn:hover, .gallery-card:hover { background: var(--hover); }
-  .mode-btn.active, .gallery-card.active {
-    background: rgba(16, 163, 127, 0.15); border-color: var(--accent); color: var(--text);
-  }
+  .mode-btn:hover, .gallery-card:hover { background: #343434; }
+  .mode-btn.active, .gallery-card.active { background: rgba(16, 163, 127, 0.15); border-color: #10a37f; color: #f4f4f5; }
   .mode-title { display: block; font-size: 12px; font-weight: 600; }
-  .mode-desc { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
-  /* Ratio Cards */
+  .mode-desc { display: block; font-size: 10.5px; color: #a1a1aa; margin-top: 2px; }
   .ratio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
   @media (max-width: 500px) { .ratio-grid { grid-template-columns: repeat(2, 1fr); } }
   .ratio-btn {
     display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 14px;
-    border: 1px solid var(--border); background: rgba(43, 43, 43, 0.7); color: #d4d4d8;
+    border: 1px solid #383838; background: rgba(43, 43, 43, 0.7); color: #d4d4d8;
     text-align: left; cursor: pointer; transition: all 0.15s;
   }
-  .ratio-btn:hover { background: var(--hover); border-color: #71717a; }
-  .ratio-btn.active { background: rgba(16, 163, 127, 0.15); border-color: var(--accent); color: var(--text); }
-  .ratio-icon-box {
-    width: 32px; height: 32px; border-radius: 10px; background: var(--surface);
-    border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }
+  .ratio-btn:hover { background: #343434; border-color: #71717a; }
+  .ratio-btn.active { background: rgba(16, 163, 127, 0.15); border-color: #10a37f; color: #f4f4f5; }
+  .ratio-icon-box { width: 32px; height: 32px; border-radius: 10px; background: #212121; border: 1px solid #383838; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .ratio-shape { display: block; border-radius: 3px; border: 2px solid #a1a1aa; }
-  .ratio-btn.active .ratio-shape { border-color: var(--accent); background: rgba(16, 163, 127, 0.2); }
+  .ratio-btn.active .ratio-shape { border-color: #10a37f; background: rgba(16, 163, 127, 0.2); }
   .ratio-platform { display: block; font-size: 12.5px; font-weight: 600; }
-  .ratio-sub { display: block; font-size: 11px; color: var(--muted); }
-  .ratio-btn.active .ratio-sub { color: var(--accent); font-weight: 500; }
-  /* Footer & Toast */
-  .widget-footer {
-    padding: 14px 22px; background: rgba(43, 43, 43, 0.5); border-top: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  .ratio-sub { display: block; font-size: 11px; color: #a1a1aa; }
+  .ratio-btn.active .ratio-sub { color: #10a37f; font-weight: 500; }
+  .ad-section-stack { display: flex; flex-direction: column; gap: 20px; }
+  .ad-input {
+    width: 100%; padding: 9px 11px; background: #2b2b2b; border: 1px solid #383838;
+    border-radius: 12px; color: #f4f4f5; font-size: 12.5px; font-family: inherit; outline: none;
   }
-  .summary-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; flex: 1; }
-  .dot-accent { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
-  .btn-apply {
-    padding: 10px 20px; border: none; border-radius: 12px; background: var(--accent);
-    color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  }
-  .btn-apply:hover { background: var(--accent-hover); }
-  .btn-apply:disabled { opacity: 0.55; cursor: not-allowed; }
-  .toast {
-    position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 8px); z-index: 50;
-    opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
-  }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
-  .toast-inner {
-    padding: 9px 15px; border-radius: 12px; background: #18181b; border: 1px solid var(--border);
-    color: var(--text); font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 8px;
-  }
-</style>
-</head>
-<body>
+  .ad-input:focus { border-color: #10a37f; }
+  `;
 
-<main id="chatgpt-video-widget" class="widget-main">
-  <header class="widget-header">
-    <div class="header-left">
-      <div class="header-icon">
-        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
-        </svg>
-      </div>
-      <div style="min-width:0;">
-        <h1 class="header-title truncate">Media, Model &amp; Rasio Video</h1>
-        <p class="header-sub truncate">Upload aset lalu klik semua parameter — tanpa perlu mengetik</p>
-      </div>
-    </div>
-    <button type="button" id="reset-widget-btn" class="btn-reset">Reset</button>
-  </header>
-
-  <div class="widget-body">
-    <!-- 1. UPLOAD GAMBAR -->
+  const sectionsHtml = `
+  <div class="ad-section-stack">
     <section aria-labelledby="upload-section-title">
-      <div class="sec-head">
-        <label id="upload-section-title" for="media-file-input" class="sec-label">1. Upload Gambar (Produk &amp; Model)</label>
-        <span id="file-count-badge" class="badge-count">0 file</span>
+      <div class="ad-sec-head">
+        <label id="upload-section-title" for="${ids.mediaFileInput}" class="ad-sec-label">1. Upload Gambar (Produk &amp; Model)</label>
+        <span id="${ids.fileCountBadge}" class="ad-badge-count">0 file</span>
       </div>
 
-      <div id="dropzone" role="button" tabindex="0" aria-label="Klik atau seret gambar produk dan model ke sini" class="dropzone">
-        <input type="file" id="media-file-input" accept="image/*" multiple class="hidden" />
+      <div id="${ids.dropzone}" role="button" tabindex="0" aria-label="Klik atau seret gambar produk dan model ke sini" class="dropzone">
+        <input type="file" id="${ids.mediaFileInput}" accept="image/*" multiple class="hidden" />
         <div class="dz-icon">
           <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
@@ -324,144 +177,123 @@ export function buildProductAdWidgetHtml(styles = []) {
         <p class="dz-sub">Upload gambar Produk &amp; Model sekaligus • Klik label badge di kartu untuk ubah Produk / Model</p>
       </div>
 
-      <div id="preview-grid" class="preview-grid hidden"></div>
+      <div id="${ids.previewGrid}" class="preview-grid hidden"></div>
     </section>
 
-    <!-- 2. KATEGORI, NAMA PRODUK (KLIK), FITUR (KLIK) & PILIHAN MODEL (KLIK) -->
     <section>
-      <div class="sec-head">
-        <h2 class="sec-label">2. Kategori, Produk &amp; Model (Cukup Klik)</h2>
-        <span class="badge-accent" id="model-mode-label">Upload Foto Sendiri</span>
+      <div class="ad-sec-head">
+        <h2 class="ad-sec-label">2. Kategori, Produk &amp; Model (Cukup Klik)</h2>
+        <span class="ad-badge-accent" id="${ids.modelModeLabel}">Upload Foto Sendiri</span>
       </div>
 
       <div style="margin-bottom:12px;">
-        <span class="field-label">Kategori Produk</span>
-        <div class="pills" id="cat-pills"></div>
+        <span class="ad-field-label">Kategori Produk</span>
+        <div class="ad-pills" id="${ids.catPills}"></div>
       </div>
 
       <div style="margin-bottom:12px;">
-        <div class="sec-head" style="margin-bottom:6px;">
-          <span class="field-label" style="margin:0;">Identitas Produk / Brand</span>
-          <button type="button" class="toggle-link" id="toggle-manual-brand">+ Tulis nama brand manual (opsional)</button>
+        <div class="ad-sec-head" style="margin-bottom:6px;">
+          <span class="ad-field-label" style="margin:0;">Identitas Produk / Brand</span>
+          <button type="button" class="ad-toggle-link" id="${ids.toggleManualBrand}">+ Tulis nama brand manual (opsional)</button>
         </div>
-        <div class="pills" id="brand-pills"></div>
-        <div id="manual-brand-wrap" class="hidden" style="margin-top:8px;">
-          <input id="prod-name" type="text" placeholder="Opsional: ketik nama produk/brand spesifik..." />
+        <div class="ad-pills" id="${ids.brandPills}"></div>
+        <div id="${ids.manualBrandWrap}" class="hidden" style="margin-top:8px;">
+          <input id="${ids.prodName}" class="ad-input" type="text" placeholder="Opsional: ketik nama produk/brand spesifik..." />
         </div>
       </div>
 
       <div style="margin-bottom:12px;">
-        <div class="sec-head" style="margin-bottom:6px;">
-          <span class="field-label" style="margin:0;">Fitur Utama Produk (Bisa pilih lebih dari 1)</span>
-          <button type="button" class="toggle-link" id="toggle-manual-features">+ Tulis fitur manual (opsional)</button>
+        <div class="ad-sec-head" style="margin-bottom:6px;">
+          <span class="ad-field-label" style="margin:0;">Fitur Utama Produk (Bisa pilih lebih dari 1)</span>
+          <button type="button" class="ad-toggle-link" id="${ids.toggleManualFeatures}">+ Tulis fitur manual (opsional)</button>
         </div>
-        <div class="pills" id="feature-pills"></div>
-        <div id="manual-features-wrap" class="hidden" style="margin-top:8px;">
-          <input id="prod-features" type="text" placeholder="Opsional: fitur tambahan..." />
+        <div class="ad-pills" id="${ids.featurePills}"></div>
+        <div id="${ids.manualFeaturesWrap}" class="hidden" style="margin-top:8px;">
+          <input id="${ids.prodFeatures}" class="ad-input" type="text" placeholder="Opsional: fitur tambahan..." />
         </div>
       </div>
 
-      <span class="field-label">Pilihan Model (IMAGE_A)</span>
+      <span class="ad-field-label">Pilihan Model (IMAGE_A)</span>
       <div class="mode-grid" role="radiogroup" aria-label="Pilihan model">
-        <button type="button" class="mode-btn active" data-mode="custom">
+        <button type="button" class="mode-btn active" data-ad-mode="custom">
           <span class="mode-title">A. Foto Model Sendiri</span>
           <span class="mode-desc">Pakai foto berlabel Model di atas</span>
         </button>
-        <button type="button" class="mode-btn" data-mode="gallery">
+        <button type="button" class="mode-btn" data-ad-mode="gallery">
           <span class="mode-title">B. AI Model Gallery</span>
           <span class="mode-desc">Klik dari 8 model resmi</span>
         </button>
-        <button type="button" class="mode-btn" data-mode="none">
+        <button type="button" class="mode-btn" data-ad-mode="none">
           <span class="mode-title">C. Tanpa Model</span>
           <span class="mode-desc">Fokus produk saja</span>
         </button>
       </div>
 
-      <div id="gallery-wrap" class="hidden" style="margin-top:10px;">
-        <span class="field-label">Klik Salah Satu Model AI Gallery</span>
-        <div id="gallery-cards" class="gallery-grid"></div>
+      <div id="${ids.galleryWrap}" class="hidden" style="margin-top:10px;">
+        <span class="ad-field-label">Klik Salah Satu Model AI Gallery</span>
+        <div id="${ids.galleryCards}" class="gallery-grid"></div>
       </div>
     </section>
 
-    <!-- 3. PILIHAN RASIO VIDEO -->
     <section aria-labelledby="ratio-section-title">
-      <div class="sec-head">
-        <h2 id="ratio-section-title" class="sec-label">3. Pilihan Rasio Video</h2>
-        <span id="selected-ratio-label" class="badge-accent">TikTok (9:16)</span>
+      <div class="ad-sec-head">
+        <h2 id="ratio-section-title" class="ad-sec-label">3. Pilihan Rasio Video</h2>
+        <span id="${ids.selectedRatioLabel}" class="ad-badge-accent">TikTok (9:16)</span>
       </div>
-      <div id="ratio-grid" role="radiogroup" aria-label="Pilih rasio video" class="ratio-grid"></div>
+      <div id="${ids.ratioGrid}" role="radiogroup" aria-label="Pilih rasio video" class="ratio-grid"></div>
     </section>
 
-    <!-- 4. PENGATURAN PRODUKSI (100% KLIK) -->
     <section>
-      <div class="sec-head">
-        <h2 class="sec-label">4. Gaya Visual, Durasi, Voiceover &amp; CTA</h2>
+      <div class="ad-sec-head">
+        <h2 class="ad-sec-label">4. Gaya Visual, Durasi, Voiceover &amp; CTA</h2>
       </div>
 
       <div style="margin-bottom:12px;">
-        <label class="field-label" for="style-select">Gaya Visual (01–22)</label>
-        <select id="style-select"></select>
+        <label class="ad-field-label" for="${ids.styleSelect}">Gaya Visual (01–22)</label>
+        <select id="${ids.styleSelect}" class="ad-input"></select>
       </div>
 
-      <div class="grid-2" style="margin-bottom:12px;">
+      <div class="ad-grid-2" style="margin-bottom:12px;">
         <div>
-          <span class="field-label">Durasi Video</span>
-          <div class="pills" id="dur-pills">
-            <button type="button" class="pill-btn" data-dur="10s">10s</button>
-            <button type="button" class="pill-btn active" data-dur="15s">15s</button>
-            <button type="button" class="pill-btn" data-dur="30s">30s</button>
-            <button type="button" class="pill-btn" data-dur="60s">60s</button>
+          <span class="ad-field-label">Durasi Video</span>
+          <div class="ad-pills" id="${ids.durPills}">
+            <button type="button" class="ad-pill-btn" data-ad-dur="10s">10s</button>
+            <button type="button" class="ad-pill-btn active" data-ad-dur="15s">15s</button>
+            <button type="button" class="ad-pill-btn" data-ad-dur="30s">30s</button>
+            <button type="button" class="ad-pill-btn" data-ad-dur="60s">60s</button>
           </div>
         </div>
         <div>
-          <span class="field-label">Voiceover</span>
-          <div class="pills" id="vo-pills">
-            <button type="button" class="pill-btn active" data-vo="ID">ID (Disarankan)</button>
-            <button type="button" class="pill-btn" data-vo="EN">EN</button>
-            <button type="button" class="pill-btn" data-vo="NONE">NONE</button>
+          <span class="ad-field-label">Voiceover</span>
+          <div class="ad-pills" id="${ids.voPills}">
+            <button type="button" class="ad-pill-btn active" data-ad-vo="ID">ID (Disarankan)</button>
+            <button type="button" class="ad-pill-btn" data-ad-vo="EN">EN</button>
+            <button type="button" class="ad-pill-btn" data-ad-vo="NONE">NONE</button>
           </div>
         </div>
       </div>
 
       <div>
-        <div class="sec-head" style="margin-bottom:6px;">
-          <span class="field-label" style="margin:0;">Teks CTA Panel 9</span>
-          <button type="button" class="toggle-link" id="toggle-manual-cta">+ Tulis CTA manual (opsional)</button>
+        <div class="ad-sec-head" style="margin-bottom:6px;">
+          <span class="ad-field-label" style="margin:0;">Teks CTA Panel 9</span>
+          <button type="button" class="ad-toggle-link" id="${ids.toggleManualCta}">+ Tulis CTA manual (opsional)</button>
         </div>
-        <div class="pills" id="cta-pills"></div>
-        <div id="manual-cta-wrap" class="hidden" style="margin-top:8px;">
-          <input id="cta-input" type="text" placeholder="Opsional: teks CTA kustom..." />
+        <div class="ad-pills" id="${ids.ctaPills}"></div>
+        <div id="${ids.manualCtaWrap}" class="hidden" style="margin-top:8px;">
+          <input id="${ids.ctaInput}" class="ad-input" type="text" placeholder="Opsional: teks CTA kustom..." />
         </div>
       </div>
     </section>
   </div>
+  `;
 
-  <footer class="widget-footer">
-    <div class="summary-wrap">
-      <span class="dot-accent"></span>
-      <span id="widget-summary" class="truncate">Siap digunakan • 0 gambar, TikTok (9:16), 15s</span>
-    </div>
-    <button type="button" id="apply-widget-btn" class="btn-apply">
-      <span>Terapkan</span>
-      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-      </svg>
-    </button>
-  </footer>
-</main>
-
-<div id="toast-container" aria-live="polite" class="toast">
-  <div class="toast-inner">
-    <span class="dot-accent"></span>
-    <span id="toast-text">Pengaturan diterapkan</span>
-  </div>
-</div>
-
-<script>
-(function () {
-  ${buildMcpAppBridgeSnippet()}
+  const initFnJs = `
+function initFixpromProductAdController(opts) {
+  var bridge = opts.bridge;
+  var IDS = ${idsJson};
   var MODELS = ${modelsJson};
   var STYLES = ${stylesJson};
+  var $ad = function (k) { return document.getElementById(IDS[k]); };
 
   var CATEGORIES = [
     { id: '1', label: '1. Skincare & Beauty', features: ['Mencerahkan & Glowing', 'Cepat Meresap', 'Melembapkan 24 Jam', 'BPOM & Aman Harian'] },
@@ -506,26 +338,10 @@ export function buildProductAdWidgetHtml(styles = []) {
     cta: 'Pesan Sekarang'
   };
 
-  var dropzone = document.getElementById('dropzone');
-  var fileInput = document.getElementById('media-file-input');
-  var previewGrid = document.getElementById('preview-grid');
-  var fileCountBadge = document.getElementById('file-count-badge');
-  var ratioGrid = document.getElementById('ratio-grid');
-  var selectedRatioLabel = document.getElementById('selected-ratio-label');
-  var widgetSummary = document.getElementById('widget-summary');
-  var resetBtn = document.getElementById('reset-widget-btn');
-  var applyBtn = document.getElementById('apply-widget-btn');
-  var toastContainer = document.getElementById('toast-container');
-  var toastText = document.getElementById('toast-text');
-  var styleSelect = document.getElementById('style-select');
-  var prodNameEl = document.getElementById('prod-name');
-  var prodFeaturesEl = document.getElementById('prod-features');
-  var ctaInputEl = document.getElementById('cta-input');
-  var galleryWrap = document.getElementById('gallery-wrap');
-  var galleryCards = document.getElementById('gallery-cards');
-  var modelModeLabel = document.getElementById('model-mode-label');
+  var notify = function (m) { if (typeof opts.onToast === 'function') opts.onToast(m); };
 
-  STYLES.forEach(function (s) {
+  var styleSelect = $ad('styleSelect');
+  (STYLES.length ? STYLES : [{ id: '01_cinematic_realistic', name: '01 — Ultra Photorealistic Cinematic' }]).forEach(function (s) {
     var opt = document.createElement('option');
     opt.value = s.id;
     opt.textContent = s.name;
@@ -533,29 +349,30 @@ export function buildProductAdWidgetHtml(styles = []) {
   });
 
   function renderCategoryAndFeaturePills() {
-    var cp = document.getElementById('cat-pills');
-    cp.innerHTML = '';
+    var catWrap = $ad('catPills');
+    catWrap.innerHTML = '';
     CATEGORIES.forEach(function (c) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pill-btn' + (state.categoryId === c.id ? ' active' : '');
+      b.className = 'ad-pill-btn' + (state.categoryId === c.id ? ' active' : '');
       b.textContent = c.label;
       b.addEventListener('click', function () {
         state.categoryId = c.id;
         state.selectedFeatures = c.features.slice(0, 2);
         renderCategoryAndFeaturePills();
+        updateSummary();
       });
-      cp.appendChild(b);
+      catWrap.appendChild(b);
     });
 
-    var activeCat = CATEGORIES.find(function (c) { return c.id === state.categoryId; }) || CATEGORIES[0];
-    var fp = document.getElementById('feature-pills');
-    fp.innerHTML = '';
-    activeCat.features.forEach(function (feat) {
-      var isAct = state.selectedFeatures.indexOf(feat) !== -1;
+    var currentCat = CATEGORIES.find(function (c) { return c.id === state.categoryId; }) || CATEGORIES[0];
+    var featWrap = $ad('featurePills');
+    featWrap.innerHTML = '';
+    currentCat.features.forEach(function (feat) {
+      var active = state.selectedFeatures.indexOf(feat) !== -1;
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pill-btn' + (isAct ? ' active' : '');
+      b.className = 'ad-pill-btn' + (active ? ' active' : '');
       b.textContent = feat;
       b.addEventListener('click', function () {
         var idx = state.selectedFeatures.indexOf(feat);
@@ -563,51 +380,51 @@ export function buildProductAdWidgetHtml(styles = []) {
         else state.selectedFeatures.splice(idx, 1);
         renderCategoryAndFeaturePills();
       });
-      fp.appendChild(b);
+      featWrap.appendChild(b);
     });
   }
 
   function renderBrandAndCtaPills() {
-    var bp = document.getElementById('brand-pills');
+    var bp = $ad('brandPills');
     bp.innerHTML = '';
-    BRAND_PRESETS.forEach(function (br) {
+    BRAND_PRESETS.forEach(function (preset) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pill-btn' + (state.brandPreset === br.id ? ' active' : '');
-      b.textContent = br.label;
+      b.className = 'ad-pill-btn' + (state.brandPreset === preset.id ? ' active' : '');
+      b.textContent = preset.label;
       b.addEventListener('click', function () {
-        state.brandPreset = br.id;
-        if (br.id === 'auto_from_photo') prodNameEl.value = '';
+        state.brandPreset = preset.id;
+        $ad('prodName').value = '';
         renderBrandAndCtaPills();
       });
       bp.appendChild(b);
     });
 
-    var ctap = document.getElementById('cta-pills');
-    ctap.innerHTML = '';
+    var cp = $ad('ctaPills');
+    cp.innerHTML = '';
     CTA_PRESETS.forEach(function (c) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pill-btn' + (state.cta === c ? ' active' : '');
+      b.className = 'ad-pill-btn' + (state.cta === c ? ' active' : '');
       b.textContent = c;
       b.addEventListener('click', function () {
         state.cta = c;
-        ctaInputEl.value = '';
+        $ad('ctaInput').value = '';
         renderBrandAndCtaPills();
       });
-      ctap.appendChild(b);
+      cp.appendChild(b);
     });
   }
 
   function renderGalleryCards() {
+    var galleryCards = $ad('galleryCards');
     galleryCards.innerHTML = '';
     MODELS.forEach(function (m) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'gallery-card' + (state.galleryModelId === m.id ? ' active' : '');
-      btn.innerHTML =
-        '<span class="mode-title">' + m.label + '</span>' +
-        '<span class="mode-desc">' + m.gender + ' • Cocok: ' + m.bestFor + '</span>';
+      btn.dataset.modelId = m.id;
+      btn.innerHTML = '<span class="mode-title">' + m.id + ' — ' + m.label + '</span><span class="mode-desc">' + m.bestFor + '</span>';
       btn.addEventListener('click', function () {
         state.galleryModelId = m.id;
         renderGalleryCards();
@@ -616,69 +433,24 @@ export function buildProductAdWidgetHtml(styles = []) {
     });
   }
 
-  document.getElementById('toggle-manual-brand').addEventListener('click', function () {
-    document.getElementById('manual-brand-wrap').classList.toggle('hidden');
-  });
-  document.getElementById('toggle-manual-features').addEventListener('click', function () {
-    document.getElementById('manual-features-wrap').classList.toggle('hidden');
-  });
-  document.getElementById('toggle-manual-cta').addEventListener('click', function () {
-    document.getElementById('manual-cta-wrap').classList.toggle('hidden');
-  });
+  $ad('toggleManualBrand').addEventListener('click', function () { $ad('manualBrandWrap').classList.toggle('hidden'); bridge.notifySize(); });
+  $ad('toggleManualFeatures').addEventListener('click', function () { $ad('manualFeaturesWrap').classList.toggle('hidden'); bridge.notifySize(); });
+  $ad('toggleManualCta').addEventListener('click', function () { $ad('manualCtaWrap').classList.toggle('hidden'); bridge.notifySize(); });
 
-  document.getElementById('dur-pills').querySelectorAll('button').forEach(function (b) {
+  $ad('durPills').querySelectorAll('button').forEach(function (b) {
     b.addEventListener('click', function () {
-      state.duration = b.dataset.dur;
-      document.getElementById('dur-pills').querySelectorAll('button').forEach(function (x) {
-        x.classList.toggle('active', x === b);
-      });
+      state.duration = b.dataset.adDur;
+      $ad('durPills').querySelectorAll('button').forEach(function (x) { x.classList.toggle('active', x === b); });
       updateSummary();
     });
   });
 
-  document.getElementById('vo-pills').querySelectorAll('button').forEach(function (b) {
+  $ad('voPills').querySelectorAll('button').forEach(function (b) {
     b.addEventListener('click', function () {
-      state.voiceover = b.dataset.vo;
-      document.getElementById('vo-pills').querySelectorAll('button').forEach(function (x) {
-        x.classList.toggle('active', x === b);
-      });
+      state.voiceover = b.dataset.adVo;
+      $ad('voPills').querySelectorAll('button').forEach(function (x) { x.classList.toggle('active', x === b); });
     });
   });
-
-  var bridge = null;
-  function hydrateFromHost(payload) {
-    var data = payload || (bridge ? bridge.getData() : { toolInput: {}, toolOutput: {} });
-    var out = (data && data.toolOutput) || {};
-    var inp = (data && data.toolInput) || {};
-    var brand = out.defaultProductName || inp.productName || inp.ideaTitle || inp.productOrTitle || '';
-    if (brand && !prodNameEl.value) {
-      prodNameEl.value = brand;
-      document.getElementById('manual-brand-wrap').classList.remove('hidden');
-    }
-    var cat = out.defaultProductCategory || inp.productCategory || '';
-    if (cat && CATEGORIES.some(function (c) { return c.id === String(cat); })) {
-      state.categoryId = String(cat);
-      renderCategoryAndFeaturePills();
-    }
-    var modeArg = inp.modelMode || out.defaultModelMode || '';
-    if (modeArg && ['custom', 'gallery', 'none'].indexOf(modeArg) !== -1) {
-      state.modelMode = modeArg;
-      syncModelModeUI();
-    }
-    if (bridge) bridge.notifySize();
-  }
-  bridge = initFixpromMcpBridge('Fixprom FlowStoryboard Pro — Product Ad', hydrateFromHost);
-  hydrateFromHost(bridge.getData());
-
-  var toastTimer = null;
-  function showToast(message) {
-    toastText.textContent = message;
-    toastContainer.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      toastContainer.classList.remove('show');
-    }, 2600);
-  }
 
   function formatFileSize(bytes) {
     if (bytes < 1024) return bytes + ' B';
@@ -686,8 +458,11 @@ export function buildProductAdWidgetHtml(styles = []) {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   }
 
-  async function uploadItemToHost(item) {
-    if (window.openai && typeof window.openai.uploadFile === 'function') {
+  async function prepareItemMedia(item) {
+    if (!item.dataUrl && bridge && typeof bridge.fileToDataUrl === 'function') {
+      item.dataUrl = await bridge.fileToDataUrl(item.file, 768);
+    }
+    if (window.openai && typeof window.openai.uploadFile === 'function' && !item.fileId) {
       try {
         item.hostStatus = 'Mengunggah...';
         renderPreviews();
@@ -700,17 +475,13 @@ export function buildProductAdWidgetHtml(styles = []) {
               if (dl && dl.downloadUrl) item.downloadUrl = dl.downloadUrl;
             } catch (_) {}
           }
-          item.hostStatus = 'fileId: ' + res.fileId;
+          item.hostStatus = 'Siap • Vision + fileId';
           renderPreviews();
           return;
         }
-      } catch (err) {
-        item.hostStatus = 'Preview siap (gagal unggah host)';
-        renderPreviews();
-        return;
-      }
+      } catch (_) {}
     }
-    item.hostStatus = 'Preview siap';
+    item.hostStatus = item.dataUrl ? 'Siap analisis Vision' : 'Preview siap';
     renderPreviews();
   }
 
@@ -720,12 +491,12 @@ export function buildProductAdWidgetHtml(styles = []) {
         return f.type && f.type.indexOf('image/') === 0;
       });
       if (validImages.length === 0) {
-        showToast('Hanya file gambar (PNG, JPG, WEBP) yang didukung.');
+        notify('Hanya file gambar (PNG, JPG, WEBP) yang didukung.');
         return;
       }
       validImages.forEach(function (file) {
         var url = URL.createObjectURL(file);
-        var defaultTagIndex = state.files.length % 2 === 0 ? 0 : 1;
+        var defaultTagIndex = state.files.length === 0 ? 0 : (state.modelMode === 'custom' && !state.files.some(function (x) { return IMAGE_TAGS[x.tagIndex] === 'Model'; }) ? 1 : 0);
         var item = {
           id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now() + Math.random()),
           file: file,
@@ -733,35 +504,37 @@ export function buildProductAdWidgetHtml(styles = []) {
           tagIndex: defaultTagIndex,
           fileId: null,
           downloadUrl: null,
+          dataUrl: null,
           hostStatus: 'Menyiapkan...'
         };
         state.files.push(item);
-        void uploadItemToHost(item);
+        void prepareItemMedia(item);
       });
       renderPreviews();
       updateSummary();
-      showToast(validImages.length + ' gambar ditambahkan.');
-    } catch (err) {
-      showToast('Terjadi kesalahan saat membaca file.');
+      notify(validImages.length + ' gambar ditambahkan.');
+    } catch (_) {
+      notify('Terjadi kesalahan saat membaca file.');
     }
   }
 
   function renderPreviews() {
+    var previewGrid = $ad('previewGrid');
+    var fileCountBadge = $ad('fileCountBadge');
     previewGrid.innerHTML = '';
     if (state.files.length === 0) {
       previewGrid.classList.add('hidden');
       fileCountBadge.textContent = '0 file';
+      bridge.notifySize();
       return;
     }
     previewGrid.classList.remove('hidden');
     fileCountBadge.textContent = state.files.length + ' file';
-
     state.files.forEach(function (item) {
       var card = document.createElement('div');
       card.className = 'prev-card';
       var currentTag = IMAGE_TAGS[item.tagIndex];
       var tagClass = currentTag === 'Produk' ? 'tag-produk' : currentTag === 'Model' ? 'tag-model' : 'tag-referensi';
-
       card.innerHTML =
         '<div class="prev-img-wrap">' +
           '<img src="' + item.url + '" alt="' + item.file.name.replace(/"/g, '&quot;') + '" />' +
@@ -770,18 +543,16 @@ export function buildProductAdWidgetHtml(styles = []) {
           '</button>' +
           '<button type="button" data-tag-id="' + item.id + '" title="Klik untuk ganti label" class="btn-tag ' + tagClass + '">' + currentTag + '</button>' +
         '</div>' +
-        '<div class="prev-meta">' +
-          '<p class="prev-name truncate"></p>' +
-          '<span class="prev-size">' + formatFileSize(item.file.size) + '</span>' +
-        '</div>' +
+        '<div class="prev-meta"><p class="prev-name truncate"></p><span class="prev-size">' + formatFileSize(item.file.size) + '</span></div>' +
         '<div class="prev-host truncate">' + (item.hostStatus || '') + '</div>';
-
       card.querySelector('.prev-name').textContent = item.file.name;
       previewGrid.appendChild(card);
     });
+    bridge.notifySize();
   }
 
   function renderRatioOptions() {
+    var ratioGrid = $ad('ratioGrid');
     ratioGrid.innerHTML = '';
     RATIO_OPTIONS.forEach(function (opt) {
       var isSelected = opt.id === state.selectedRatioId;
@@ -790,16 +561,9 @@ export function buildProductAdWidgetHtml(styles = []) {
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', String(isSelected));
       btn.className = 'ratio-btn' + (isSelected ? ' active' : '');
-
       btn.innerHTML =
-        '<div class="ratio-icon-box">' +
-          '<span class="ratio-shape" style="width:' + opt.w + 'px;height:' + opt.h + 'px;"></span>' +
-        '</div>' +
-        '<div style="min-width:0;flex:1;">' +
-          '<span class="ratio-platform truncate">' + opt.platform + '</span>' +
-          '<span class="ratio-sub">' + opt.ratio + ' • ' + opt.desc + '</span>' +
-        '</div>';
-
+        '<div class="ratio-icon-box"><span class="ratio-shape" style="width:' + opt.w + 'px;height:' + opt.h + 'px;"></span></div>' +
+        '<div style="min-width:0;flex:1;"><span class="ratio-platform truncate">' + opt.platform + '</span><span class="ratio-sub">' + opt.ratio + ' • ' + opt.desc + '</span></div>';
       btn.addEventListener('click', function () {
         state.selectedRatioId = opt.id;
         renderRatioOptions();
@@ -810,21 +574,18 @@ export function buildProductAdWidgetHtml(styles = []) {
   }
 
   function syncModelModeUI() {
-    document.querySelectorAll('.mode-btn').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.mode === state.modelMode);
+    document.querySelectorAll('[data-ad-mode]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.adMode === state.modelMode);
     });
-    galleryWrap.classList.toggle('hidden', state.modelMode !== 'gallery');
-    modelModeLabel.textContent =
-      state.modelMode === 'custom'
-        ? 'Upload Foto Sendiri'
-        : state.modelMode === 'gallery'
-        ? 'AI Model Gallery'
-        : 'Tanpa Model';
+    $ad('galleryWrap').classList.toggle('hidden', state.modelMode !== 'gallery');
+    $ad('modelModeLabel').textContent =
+      state.modelMode === 'custom' ? 'Upload Foto Sendiri' : state.modelMode === 'gallery' ? 'AI Model Gallery' : 'Tanpa Model';
+    bridge.notifySize();
   }
 
-  document.querySelectorAll('.mode-btn').forEach(function (btn) {
+  document.querySelectorAll('[data-ad-mode]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      state.modelMode = btn.dataset.mode;
+      state.modelMode = btn.dataset.adMode;
       syncModelModeUI();
       updateSummary();
     });
@@ -833,10 +594,13 @@ export function buildProductAdWidgetHtml(styles = []) {
   function updateSummary() {
     var activeRatio = RATIO_OPTIONS.find(function (r) { return r.id === state.selectedRatioId; });
     var ratioText = activeRatio ? activeRatio.platform + ' (' + activeRatio.ratio + ')' : '-';
-    selectedRatioLabel.textContent = ratioText;
-    widgetSummary.textContent = 'Siap digunakan • ' + state.files.length + ' gambar, ' + ratioText + ', ' + state.duration;
+    $ad('selectedRatioLabel').textContent = ratioText;
+    if (typeof opts.onSummaryChange === 'function') {
+      opts.onSummaryChange('Siap digunakan • ' + state.files.length + ' gambar, ' + ratioText + ', ' + state.duration);
+    }
   }
 
+  var previewGrid = $ad('previewGrid');
   previewGrid.addEventListener('click', function (e) {
     var removeBtn = e.target.closest('[data-remove-id]');
     if (removeBtn) {
@@ -850,8 +614,7 @@ export function buildProductAdWidgetHtml(styles = []) {
     }
     var tagBtn = e.target.closest('[data-tag-id]');
     if (tagBtn) {
-      var idToTag = tagBtn.dataset.tagId;
-      var item = state.files.find(function (f) { return f.id === idToTag; });
+      var item = state.files.find(function (f) { return f.id === tagBtn.dataset.tagId; });
       if (item) {
         item.tagIndex = (item.tagIndex + 1) % IMAGE_TAGS.length;
         renderPreviews();
@@ -859,6 +622,8 @@ export function buildProductAdWidgetHtml(styles = []) {
     }
   });
 
+  var dropzone = $ad('dropzone');
+  var fileInput = $ad('mediaFileInput');
   dropzone.addEventListener('click', function () { fileInput.click(); });
   dropzone.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
@@ -869,24 +634,17 @@ export function buildProductAdWidgetHtml(styles = []) {
       fileInput.value = '';
     }
   });
-
   ['dragenter', 'dragover'].forEach(function (evt) {
-    dropzone.addEventListener(evt, function (e) {
-      e.preventDefault(); e.stopPropagation(); dropzone.classList.add('drag-active');
-    });
+    dropzone.addEventListener(evt, function (e) { e.preventDefault(); e.stopPropagation(); dropzone.classList.add('drag-active'); });
   });
   ['dragleave', 'drop'].forEach(function (evt) {
-    dropzone.addEventListener(evt, function (e) {
-      e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('drag-active');
-    });
+    dropzone.addEventListener(evt, function (e) { e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('drag-active'); });
   });
   dropzone.addEventListener('drop', function (e) {
-    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleFiles(e.dataTransfer.files);
-    }
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files);
   });
 
-  resetBtn.addEventListener('click', function () {
+  function reset() {
     state.files.forEach(function (f) { URL.revokeObjectURL(f.url); });
     state.files = [];
     state.categoryId = '4';
@@ -897,49 +655,71 @@ export function buildProductAdWidgetHtml(styles = []) {
     state.duration = '15s';
     state.voiceover = 'ID';
     state.cta = 'Pesan Sekarang';
-    prodNameEl.value = '';
-    prodFeaturesEl.value = '';
-    ctaInputEl.value = '';
+    $ad('prodName').value = '';
+    $ad('prodFeatures').value = '';
+    $ad('ctaInput').value = '';
     renderCategoryAndFeaturePills();
     renderBrandAndCtaPills();
     syncModelModeUI();
     renderPreviews();
     renderRatioOptions();
     updateSummary();
-    showToast('Widget berhasil di-reset.');
-  });
+  }
 
-  applyBtn.addEventListener('click', async function () {
+  function hydrate(data) {
+    var out = (data && data.toolOutput) || {};
+    var inp = (data && data.toolInput) || {};
+    var brand = out.defaultProductName || inp.productName || inp.ideaTitle || inp.productOrTitle || '';
+    if (brand && !$ad('prodName').value) {
+      $ad('prodName').value = brand;
+      $ad('manualBrandWrap').classList.remove('hidden');
+    }
+    var cat = out.defaultProductCategory || inp.productCategory || '';
+    if (cat && CATEGORIES.some(function (c) { return c.id === String(cat); })) {
+      state.categoryId = String(cat);
+      renderCategoryAndFeaturePills();
+    }
+    var modeArg = inp.modelMode || out.defaultModelMode || '';
+    if (modeArg && ['custom', 'gallery', 'none'].indexOf(modeArg) !== -1) {
+      state.modelMode = modeArg;
+      syncModelModeUI();
+    }
+  }
+
+  async function submit() {
     var productImages = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Produk'; });
     var modelImages = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Model'; });
     var extraRefs = state.files.filter(function (f) { return IMAGE_TAGS[f.tagIndex] === 'Referensi'; });
 
     if (state.files.length === 0 || (productImages.length === 0 && extraRefs.length === 0)) {
-      showToast('Unggah minimal 1 foto berlabel Produk terlebih dahulu.');
-      return;
+      notify('Unggah minimal 1 foto berlabel Produk terlebih dahulu.');
+      return { ok: false };
     }
-
     if (state.modelMode === 'custom' && modelImages.length === 0) {
-      showToast('Unggah foto berlabel Model atau klik B (AI Model Gallery) / C (Tanpa Model).');
-      return;
+      notify('Unggah foto berlabel Model atau klik B (AI Model Gallery) / C (Tanpa Model).');
+      return { ok: false };
     }
 
-    applyBtn.disabled = true;
     for (var i = 0; i < state.files.length; i++) {
-      if (!state.files[i].fileId) await uploadItemToHost(state.files[i]);
+      await prepareItemMedia(state.files[i]);
     }
 
     var activeRatio = RATIO_OPTIONS.find(function (r) { return r.id === state.selectedRatioId; }) || RATIO_OPTIONS[0];
     var brandPresetObj = BRAND_PRESETS.find(function (b) { return b.id === state.brandPreset; });
-    var resolvedProductName = prodNameEl.value.trim() ||
-      (state.brandPreset === 'auto_from_photo' ? '[AUTO_READ_FROM_IMAGE_B]' : (brandPresetObj ? brandPresetObj.label : '[AUTO_READ_FROM_IMAGE_B]'));
-    var resolvedFeatures = [].concat(state.selectedFeatures).concat(prodFeaturesEl.value.trim() ? [prodFeaturesEl.value.trim()] : []).join(', ');
-    var resolvedCta = ctaInputEl.value.trim() || state.cta;
+    var resolvedProductName = $ad('prodName').value.trim() ||
+      (state.brandPreset === 'auto_from_photo' ? '' : (brandPresetObj ? brandPresetObj.label : ''));
+    var featuresArr = [].concat(state.selectedFeatures);
+    if ($ad('prodFeatures').value.trim()) featuresArr.push($ad('prodFeatures').value.trim());
+    var resolvedCta = $ad('ctaInput').value.trim() || state.cta;
+
+    var primaryProduct = productImages[0] || extraRefs[0];
+    var primaryModel = modelImages[0] || null;
+    var gm = state.modelMode === 'gallery' ? MODELS.find(function (m) { return m.id === state.galleryModelId; }) : null;
 
     var detailPayload = {
-      productName: resolvedProductName,
+      productName: resolvedProductName || '[AUTO_READ_FROM_IMAGE_B]',
       productCategory: state.categoryId,
-      productFeatures: resolvedFeatures,
+      productFeatures: featuresArr.join(', '),
       modelMode: state.modelMode,
       galleryModelId: state.modelMode === 'gallery' ? state.galleryModelId : null,
       images: state.files.map(function (item) {
@@ -959,51 +739,55 @@ export function buildProductAdWidgetHtml(styles = []) {
       voiceoverLanguage: state.voiceover,
       ctaText: resolvedCta
     };
-
     window.dispatchEvent(new CustomEvent('chatgptWidgetSubmit', { detail: detailPayload }));
 
-    var primaryProduct = productImages.length ? productImages : extraRefs;
-    var productText = primaryProduct.map(function (f) {
-      return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : '') + (f.downloadUrl ? ' [url=' + f.downloadUrl + ']' : '');
-    }).join('; ');
-
-    var modelLines = [];
-    if (state.modelMode === 'custom') {
-      var mText = modelImages.map(function (f) {
-        return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : '') + (f.downloadUrl ? ' [url=' + f.downloadUrl + ']' : '');
-      }).join('; ');
-      modelLines.push('- Pilihan Model: Upload foto model sendiri (custom_upload, includeModel: true)');
-      modelLines.push('- IMAGE_A (Foto Model): ' + mText);
-    } else if (state.modelMode === 'gallery') {
-      var gm = MODELS.find(function (m) { return m.id === state.galleryModelId; });
-      modelLines.push('- Pilihan Model: AI Model Gallery -> modelId=' + state.galleryModelId + (gm ? ' (' + gm.label + ')' : '') + ', includeModel: true');
-      if (gm) modelLines.push('- imageARef: ' + gm.appearanceAnchor);
-    } else {
-      modelLines.push('- Pilihan Model: Tanpa model (includeModel: false, modelId: "none")');
-    }
-
-    var promptText = [
-      'Berikut parameter & aset upload Iklan Produk dari Widget ChatGPT (100% pilihan klik):',
-      '- Kategori Produk: ' + state.categoryId,
-      '- Nama Produk / Brand: ' + resolvedProductName,
-      resolvedFeatures ? '- Fitur Utama: ' + resolvedFeatures : null,
-      '- IMAGE_B (Foto Produk Wajib): ' + productText,
-      extraRefs.length && productImages.length ? '- Referensi Tambahan: ' + extraRefs.map(function (f) { return f.file.name + (f.fileId ? ' (fileId=' + f.fileId + ')' : ''); }).join('; ') : null,
-      modelLines.join('\\n'),
-      '- Platform & Rasio: ' + activeRatio.platform + ' -> aspectRatio="' + activeRatio.ratio + '"',
-      '- Pengaturan Produksi: visualStyleId="' + detailPayload.visualStyleId + '", duration="' + detailPayload.duration + '", voiceoverLanguage="' + detailPayload.voiceoverLanguage + '", ctaText="' + detailPayload.ctaText + '"',
-      '',
-      'INSTRUKSI UNTUK CHATGPT: Baca detail visual dari fileId IMAGE_B (termasuk nama produk/brand bila [AUTO_READ_FROM_IMAGE_B]) dan IMAGE_A bila ada, lalu langsung panggil tool flowstoryboard_pro dengan projectType="ad", seluruh parameter produksi di atas, imageBRef berisi deskripsi lengkap IMAGE_B, serta modelId/imageARef/includeModel sesuai pilihan agar aturan OUTFIT_3_QUARTER_VIEW aktif di semua 9 panel. Jangan minta user mengetik ulang apa pun.'
-    ].filter(Boolean).join('\\n');
+    var toolArgs = {
+      projectType: 'ad',
+      productCategory: state.categoryId,
+      brandName: resolvedProductName || undefined,
+      productName: resolvedProductName || undefined,
+      productKeyFeatures: featuresArr,
+      includeModel: state.modelMode !== 'none',
+      modelId: state.modelMode === 'gallery' ? state.galleryModelId : state.modelMode === 'custom' ? 'custom_upload' : 'none',
+      imageARef: state.modelMode === 'gallery' && gm ? gm.appearanceAnchor : (primaryModel ? 'Uploaded custom model photo: ' + primaryModel.file.name : undefined),
+      imageBRef: 'Uploaded hero product photo (' + primaryProduct.file.name + ')' + (featuresArr.length ? ' featuring ' + featuresArr.join(', ') : ''),
+      imageBDataUrl: primaryProduct && primaryProduct.dataUrl ? primaryProduct.dataUrl : undefined,
+      imageBUrl: primaryProduct && primaryProduct.downloadUrl ? primaryProduct.downloadUrl : undefined,
+      imageADataUrl: state.modelMode === 'custom' && primaryModel && primaryModel.dataUrl ? primaryModel.dataUrl : undefined,
+      imageAUrl: state.modelMode === 'custom' && primaryModel && primaryModel.downloadUrl ? primaryModel.downloadUrl : undefined,
+      aspectRatio: activeRatio.ratio,
+      visualStyleId: styleSelect.value,
+      duration: state.duration,
+      voiceoverLanguage: state.voiceover,
+      ctaText: resolvedCta
+    };
 
     try {
-      await bridge.sendPrompt(promptText);
-      showToast('Terkirim! ' + state.files.length + ' gambar • ' + activeRatio.platform + ' (' + activeRatio.ratio + ')');
-    } catch (err) {
-      showToast('Gagal kirim ke ChatGPT: ' + (err && err.message ? err.message : 'error'));
-    }
-    applyBtn.disabled = false;
-  });
+      notify('Menganalisis foto produk & menyusun 9-Panel JSON...');
+      var callRes = await bridge.callTool('flowstoryboard_pro', toolArgs);
+      var sbData = callRes && callRes.data;
+      if (sbData && (sbData.imageJson || sbData.videoJson)) {
+        await bridge.updateModelContext(
+          'Product Ad 9-Panel Storyboard sudah selesai dibuat (' + (sbData.projectTitle || 'Product Ad') + ', ' + activeRatio.platform + ' ' + activeRatio.ratio + ', ' + state.duration + '). Image JSON & Video JSON sudah tampil di widget untuk user.',
+          { view: 'storyboard', projectTitle: sbData.projectTitle, aspectRatio: activeRatio.ratio, duration: state.duration }
+        );
+        return { ok: true, mode: 'direct_result', result: sbData };
+      }
+    } catch (_) {}
+
+    var promptText = [
+      'Berikut parameter & aset upload Iklan Produk dari Widget FlowStoryboard Pro:',
+      '- Kategori Produk: ' + state.categoryId,
+      '- Produk: ' + (resolvedProductName || '[AUTO_READ_FROM_IMAGE_B]'),
+      '- Fitur: ' + featuresArr.join(', '),
+      '- Model: ' + (state.modelMode === 'gallery' ? state.galleryModelId : state.modelMode),
+      '- Rasio: ' + activeRatio.platform + ' (' + activeRatio.ratio + '), Durasi: ' + state.duration + ', VO: ' + state.voiceover,
+      '- CTA: ' + resolvedCta,
+      'Panggil flowstoryboard_pro dengan projectType="ad" untuk parameter di atas.'
+    ].join('\\n');
+    await bridge.sendPrompt(promptText);
+    return { ok: true, mode: 'prompt_fallback' };
+  }
 
   renderCategoryAndFeaturePills();
   renderBrandAndCtaPills();
@@ -1011,6 +795,192 @@ export function buildProductAdWidgetHtml(styles = []) {
   syncModelModeUI();
   renderRatioOptions();
   updateSummary();
+
+  return {
+    setModelMode: function (mode) {
+      if (['custom', 'gallery', 'none'].indexOf(mode) !== -1) {
+        state.modelMode = mode;
+        syncModelModeUI();
+        updateSummary();
+      }
+    },
+    reset: reset,
+    hydrate: hydrate,
+    submit: submit
+  };
+}
+  `.trim();
+
+  return { css, sectionsHtml, initFnJs };
+}
+
+export function buildProductAdWidgetHtml(styles = []) {
+  const { css, sectionsHtml, initFnJs } = getProductAdSharedAssets(styles, '');
+  return `<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FlowStoryboard Pro — Media &amp; Parameter Iklan Produk</title>
+<style>
+  :root {
+    --bg: #171717; --surface: #212121; --elevated: #2b2b2b; --hover: #343434;
+    --border: #383838; --accent: #10a37f; --accent-hover: #0e8f6f;
+    --text: #f4f4f5; --text-soft: #e4e4e7; --muted: #a1a1aa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+  }
+  .hidden { display: none !important; }
+  .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .widget-main {
+    width: 100%; max-width: 660px; margin: 0 auto; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 24px; overflow: hidden;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  }
+  .widget-header { padding: 16px 22px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .header-icon {
+    width: 36px; height: 36px; border-radius: 12px; background: rgba(16, 163, 127, 0.15);
+    border: 1px solid rgba(16, 163, 127, 0.3); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .header-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+  .header-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .btn-reset {
+    padding: 6px 12px; font-size: 12px; font-weight: 500; color: var(--muted); background: var(--elevated);
+    border: 1px solid var(--border); border-radius: 12px; cursor: pointer; flex-shrink: 0;
+  }
+  .btn-reset:hover { background: var(--hover); color: var(--text); }
+  .widget-body { padding: 20px 22px; }
+  .widget-footer {
+    padding: 14px 22px; background: rgba(43, 43, 43, 0.5); border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .summary-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; flex: 1; }
+  .dot-accent { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
+  .btn-apply {
+    padding: 10px 20px; border: none; border-radius: 12px; background: var(--accent);
+    color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+  }
+  .btn-apply:hover { background: var(--accent-hover); }
+  .btn-apply:disabled { opacity: 0.55; cursor: not-allowed; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 8px); z-index: 50; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast-inner { padding: 9px 15px; border-radius: 12px; background: #18181b; border: 1px solid var(--border); color: var(--text); font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  ${css}
+  ${SHARED_RESULT_CSS}
+</style>
+</head>
+<body>
+<main id="chatgpt-video-widget" class="widget-main">
+  <header class="widget-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+        </svg>
+      </div>
+      <div style="min-width:0;">
+        <h1 class="header-title truncate">Media, Model &amp; Rasio Video</h1>
+        <p class="header-sub truncate">Upload aset lalu klik semua parameter — generate langsung di widget</p>
+      </div>
+    </div>
+    <button type="button" id="reset-widget-btn" class="btn-reset">Reset</button>
+  </header>
+
+  <div id="ad-form-container" class="widget-body">
+    ${sectionsHtml}
+  </div>
+  <div id="ad-result-container" class="widget-body hidden"></div>
+
+  <footer id="ad-footer" class="widget-footer">
+    <div class="summary-wrap">
+      <span class="dot-accent"></span>
+      <span id="widget-summary" class="truncate">Siap digunakan • 0 gambar, TikTok (9:16), 15s</span>
+    </div>
+    <button type="button" id="apply-widget-btn" class="btn-apply">
+      <span>Generate Storyboard</span>
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+      </svg>
+    </button>
+  </footer>
+</main>
+
+<div id="toast-container" aria-live="polite" class="toast">
+  <div class="toast-inner"><span class="dot-accent"></span><span id="toast-text">Pengaturan diterapkan</span></div>
+</div>
+
+<script>
+(function () {
+  ${buildMcpAppBridgeSnippet()}
+  ${initFnJs}
+
+  var toastContainer = document.getElementById('toast-container');
+  var toastText = document.getElementById('toast-text');
+  var widgetSummary = document.getElementById('widget-summary');
+  var formWrap = document.getElementById('ad-form-container');
+  var resultWrap = document.getElementById('ad-result-container');
+  var footerWrap = document.getElementById('ad-footer');
+  var applyBtn = document.getElementById('apply-widget-btn');
+  var toastTimer = null;
+
+  function showToast(msg) {
+    toastText.textContent = msg;
+    toastContainer.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastContainer.classList.remove('show'); }, 2800);
+  }
+
+  var adCtrl = null;
+  var bridge = initFixpromMcpBridge('Fixprom FlowStoryboard Pro — Product Ad', function (data) {
+    if (adCtrl) adCtrl.hydrate(data);
+  });
+
+  adCtrl = initFixpromProductAdController({
+    bridge: bridge,
+    onToast: showToast,
+    onSummaryChange: function (txt) { widgetSummary.textContent = txt; }
+  });
+  adCtrl.hydrate(bridge.getData());
+
+  document.getElementById('reset-widget-btn').addEventListener('click', function () {
+    resultWrap.classList.add('hidden');
+    formWrap.classList.remove('hidden');
+    footerWrap.classList.remove('hidden');
+    adCtrl.reset();
+    showToast('Widget berhasil di-reset.');
+  });
+
+  applyBtn.addEventListener('click', async function () {
+    applyBtn.disabled = true;
+    var oldHtml = applyBtn.innerHTML;
+    applyBtn.textContent = 'Memproses...';
+    try {
+      var res = await adCtrl.submit();
+      if (res && res.mode === 'direct_result' && res.result) {
+        formWrap.classList.add('hidden');
+        footerWrap.classList.add('hidden');
+        resultWrap.classList.remove('hidden');
+        bridge.renderStoryboardResult(resultWrap, res.result, function () {
+          resultWrap.classList.add('hidden');
+          formWrap.classList.remove('hidden');
+          footerWrap.classList.remove('hidden');
+          bridge.notifySize();
+        });
+        showToast('Storyboard 9-Panel siap disalin!');
+      } else if (res && res.mode === 'prompt_fallback') {
+        showToast('Pilihan dikirim ke ChatGPT.');
+      }
+    } catch (err) {
+      showToast('Gagal memproses: ' + (err && err.message ? err.message : 'error'));
+    }
+    applyBtn.innerHTML = oldHtml;
+    applyBtn.disabled = false;
+  });
 })();
 </script>
 </body>

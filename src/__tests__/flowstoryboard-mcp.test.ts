@@ -372,23 +372,38 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('id="vo-pills"');
       expect(html).toContain('id="cta-pills"');
       expect(html).toContain('id="mood-pills"');
+      expect(html).toContain('id="product-ad-studio"');
+      expect(html).toContain('id="wf-cta-pills"');
       expect(html).toContain('window.openai.sendFollowUpMessage');
       expect(html).toContain('ui/initialize');
       expect(html).toContain('ui/notifications/initialized');
       expect(html).toContain('ui/message');
       expect(html).toContain('ui/notifications/size-changed');
+      expect(html).toContain('tools/call');
+      expect(html).toContain('ui/update-model-context');
+
+      // Ensure zero duplicate element IDs across unified Product Ad + Cinematic Studio DOM
+      const wfDom = html.split('<script>')[0];
+      const idMatches = [...wfDom.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+      expect(new Set(idMatches).size).toBe(idMatches.length);
 
       const match = html.match(/<script>([\s\S]*?)<\/script>/);
       expect(match).toBeTruthy();
       expect(() => new Function(match[1])).not.toThrow();
     });
 
-    it('includes MCP Apps ui/initialize handshake in product-ad widget too', () => {
+    it('includes MCP Apps ui/initialize handshake and zero duplicate IDs in product-ad widget too', () => {
       const html = buildProductAdWidgetHtml([{ id: '01_cinematic_realistic', name: 'Ultra Photorealistic' }]);
       expect(html).toContain('ui/initialize');
       expect(html).toContain('ui/notifications/initialized');
       expect(html).toContain('ui/message');
       expect(html).toContain('ui/notifications/tool-result');
+      expect(html).toContain('tools/call');
+      expect(html).toContain('ui/update-model-context');
+
+      const adDom = html.split('<script>')[0];
+      const idMatches = [...adDom.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+      expect(new Set(idMatches).size).toBe(idMatches.length);
     });
 
     it('renders OAuth authorize HTML without uninterpolated template placeholders', () => {

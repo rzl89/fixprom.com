@@ -1,11 +1,28 @@
 /**
  * Shared vanilla-JS MCP Apps (SEP-1865 / io.modelcontextprotocol/ui) + OpenAI Apps SDK bridge.
- * Fixes the 10-second "Waktu tunggu aplikasi ini habis / This app timed out" sandbox error in ChatGPT
- * by performing the required `ui/initialize` -> `ui/notifications/initialized` JSON-RPC handshake
- * over `window.parent.postMessage`, syncing `ui/notifications/tool-input` + `tool-result` with
- * `window.openai`, auto-reporting iframe height via `ui/notifications/size-changed`, and supporting
- * both `window.openai.sendFollowUpMessage` and `ui/message`.
+ * Handles:
+ * - Required `ui/initialize` -> `ui/notifications/initialized` iframe handshake
+ * - Bidirectional sync via `ui/notifications/tool-input`, `ui/notifications/tool-result`, `window.openai`
+ * - Direct server execution from inside widget via `tools/call` / `window.openai.callTool`
+ * - Silent ChatGPT model state sync via `ui/update-model-context` / `window.openai.setWidgetState`
+ * - Auto-resize via `ui/notifications/size-changed` + `ResizeObserver`
+ * - Shared Storyboard Result Renderer + 1-click Copy + lightweight `<canvas>` Vision image preparation
  */
+
+export const SHARED_RESULT_CSS = `
+.fsb-result-panel{border:1px solid #383838;border-radius:16px;background:#18181b;padding:14px;display:grid;gap:12px}
+.fsb-result-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.fsb-result-title{font-size:14px;font-weight:700;color:#6ee7b7;margin:0}
+.fsb-result-sub{font-size:11.5px;color:#a1a1aa;margin:2px 0 0}
+.fsb-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.fsb-tab{border:1px solid #383838;background:#262626;color:#e4e4e7;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:600;cursor:pointer}
+.fsb-tab[aria-selected=true]{border-color:#10a37f;background:rgba(16,163,127,.2);color:#6ee7b7}
+.fsb-code-box{background:#111113;border:1px solid #2e2e32;border-radius:12px;padding:10px 12px;max-height:260px;overflow:auto;font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#d4d4d8;white-space:pre-wrap;word-break:break-word;margin:0}
+.fsb-copy-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fsb-btn-copy{border:1px solid #10a37f;background:rgba(16,163,127,.16);color:#6ee7b7;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer}
+.fsb-btn-copy:hover{background:rgba(16,163,127,.26)}
+.fsb-sync-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;background:rgba(16,163,127,.14);border:1px solid rgba(16,163,127,.32);color:#6ee7b7;font-size:11px;font-weight:600}
+`;
 
 export function buildMcpAppBridgeSnippet() {
   return `
@@ -46,7 +63,7 @@ function initFixpromMcpBridge(appName, onData) {
           delete pending[id];
           reject(new Error('MCP UI host timeout for ' + method));
         }
-      }, timeoutMs || 5000);
+      }, timeoutMs || 8000);
       pending[id] = {
         resolve: function (res) { clearTimeout(timer); resolve(res); },
         reject: function (err) { clearTimeout(timer); reject(err); },
@@ -172,6 +189,64 @@ function initFixpromMcpBridge(appName, onData) {
     }).catch(function () {});
   }
 
+  function extractToolPayload(res) {
+    if (!res) return {};
+    if (res.isError) {
+      var errText = (res.content && res.content[0] && res.content[0].text) || res.message || 'Tool execution error';
+      throw new Error(errText);
+    }
+    if (res.structuredContent) return res.structuredContent;
+    if (typeof res.result === 'string') {
+      try {
+        var parsed = JSON.parse(res.result);
+        return parsed.structuredContent || parsed;
+      } catch (_) {
+        return { text: res.result };
+      }
+    }
+    if (res.result && typeof res.result === 'object') {
+      return res.result.structuredContent || res.result;
+    }
+    return res;
+  }
+
+  async function callTool(name, args) {
+    var errors = [];
+    if (inFrame) {
+      try {
+        var mcpRes = await rpcSend('tools/call', {
+          name: name,
+          arguments: args || {},
+        }, 90000);
+        return { raw: mcpRes, data: extractToolPayload(mcpRes) };
+      } catch (err) {
+        errors.push((err && err.message) || 'tools/call failed');
+      }
+    }
+    if (window.openai && typeof window.openai.callTool === 'function') {
+      try {
+        var oaRes = await window.openai.callTool(name, args || {});
+        return { raw: oaRes, data: extractToolPayload(oaRes) };
+      } catch (err2) {
+        errors.push((err2 && err2.message) || 'openai.callTool failed');
+      }
+    }
+    throw new Error(errors.join(' | ') || 'Host tidak mengizinkan eksekusi tool langsung.');
+  }
+
+  async function updateModelContext(summaryText, widgetStateObj) {
+    if (window.openai && typeof window.openai.setWidgetState === 'function' && widgetStateObj !== undefined) {
+      try { await window.openai.setWidgetState(widgetStateObj); } catch (_) {}
+    }
+    if (inFrame && summaryText) {
+      try {
+        await rpcSend('ui/update-model-context', {
+          content: [{ type: 'text', text: summaryText }],
+        }, 4000);
+      } catch (_) {}
+    }
+  }
+
   async function sendPrompt(promptText) {
     if (window.openai && typeof window.openai.sendFollowUpMessage === 'function') {
       try {
@@ -189,10 +264,187 @@ function initFixpromMcpBridge(appName, onData) {
     throw new Error('Host chat tidak mendukung pengiriman otomatis.');
   }
 
+  function fileToDataUrl(file, maxSide) {
+    maxSide = maxSide || 768;
+    return new Promise(function (resolve) {
+      try {
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          var src = ev && ev.target ? ev.target.result : '';
+          if (!src || typeof document === 'undefined') { resolve(src || ''); return; }
+          var img = new Image();
+          img.onload = function () {
+            try {
+              var w = img.naturalWidth || img.width;
+              var h = img.naturalHeight || img.height;
+              var scale = Math.min(1, maxSide / Math.max(w || 1, h || 1));
+              var canvas = document.createElement('canvas');
+              canvas.width = Math.max(1, Math.round(w * scale));
+              canvas.height = Math.max(1, Math.round(h * scale));
+              var ctx = canvas.getContext('2d');
+              if (ctx) {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/jpeg', 0.8));
+                return;
+              }
+            } catch (_) {}
+            resolve(src);
+          };
+          img.onerror = function () { resolve(src); };
+          img.src = src;
+        };
+        reader.onerror = function () { resolve(''); };
+        reader.readAsDataURL(file);
+      } catch (_) {
+        resolve('');
+      }
+    });
+  }
+
+  async function copyText(str) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(str);
+        return true;
+      } catch (_) {}
+    }
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = str;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function renderStoryboardResult(containerEl, sb, onBack) {
+    if (!containerEl || !sb) return;
+    var activeTab = 'image';
+    var imgStr = JSON.stringify(sb.imageJson || {}, null, 2);
+    var vidStr = JSON.stringify(sb.videoJson || {}, null, 2);
+    var clipStr = sb.copyAllVideoPrompts || (Array.isArray(sb.clipPrompts) ? sb.clipPrompts.map(function (c) {
+      return (c.sceneCode || '') + ' (' + (c.timeSlot || '') + '): ' + (c.videoPrompt || '');
+    }).join('\\n\\n') : '');
+    var pub = sb.publishingPack;
+    var pubStr = pub
+      ? ['Judul Viral: ' + (pub.viralTitle || ''), 'Hook 3 Detik: ' + (pub.hookOverlay3s || ''), 'Caption: ' + (pub.caption || ''), 'Hashtags: ' + ((pub.hashtags || []).join(' ')), 'Loop Cue: ' + (pub.loopCue || '')].join('\\n')
+      : '';
+
+    function draw() {
+      containerEl.innerHTML = '';
+      var panel = document.createElement('div');
+      panel.className = 'fsb-result-panel';
+
+      var head = document.createElement('div');
+      head.className = 'fsb-result-head';
+      var titleWrap = document.createElement('div');
+      var h = document.createElement('p');
+      h.className = 'fsb-result-title';
+      h.textContent = (sb.projectTitle || 'FlowStoryboard Pro') + ' (' + (sb.duration || '15s') + ' • VO: ' + (sb.voiceoverLanguage || 'ID') + ')';
+      var sub = document.createElement('p');
+      sub.className = 'fsb-result-sub';
+      sub.textContent = '9-Panel Storyboard siap disalin langsung ke Google Flow / Veo / Kling.';
+      titleWrap.appendChild(h);
+      titleWrap.appendChild(sub);
+
+      var badge = document.createElement('span');
+      badge.className = 'fsb-sync-badge';
+      badge.textContent = 'Tersinkron ke ChatGPT';
+      head.appendChild(titleWrap);
+      head.appendChild(badge);
+      panel.appendChild(head);
+
+      var tabs = document.createElement('div');
+      tabs.className = 'fsb-tabs';
+      [
+        { id: 'image', label: '1. Image JSON (9 Panel)' },
+        { id: 'video', label: '2. Video JSON' },
+        clipStr ? { id: 'clips', label: '3. Prompt Per Klip' } : null,
+        pubStr ? { id: 'pub', label: '4. Publishing Pack' } : null,
+      ].filter(Boolean).forEach(function (t) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'fsb-tab';
+        b.textContent = t.label;
+        b.setAttribute('aria-selected', String(activeTab === t.id));
+        b.addEventListener('click', function () { activeTab = t.id; draw(); });
+        tabs.appendChild(b);
+      });
+      panel.appendChild(tabs);
+
+      var pre = document.createElement('pre');
+      pre.className = 'fsb-code-box';
+      var currentText = activeTab === 'image' ? imgStr : activeTab === 'video' ? vidStr : activeTab === 'clips' ? clipStr : pubStr;
+      pre.textContent = currentText;
+      panel.appendChild(pre);
+
+      var actions = document.createElement('div');
+      actions.className = 'fsb-copy-row';
+
+      var btnCopyCurrent = document.createElement('button');
+      btnCopyCurrent.type = 'button';
+      btnCopyCurrent.className = 'fsb-btn-copy';
+      btnCopyCurrent.textContent = 'Salin Tab Aktif';
+      btnCopyCurrent.addEventListener('click', async function () {
+        var ok = await copyText(currentText);
+        btnCopyCurrent.textContent = ok ? 'Tersalin!' : 'Gagal salin';
+        setTimeout(function () { btnCopyCurrent.textContent = 'Salin Tab Aktif'; }, 1800);
+      });
+      actions.appendChild(btnCopyCurrent);
+
+      var btnCopyImg = document.createElement('button');
+      btnCopyImg.type = 'button';
+      btnCopyImg.className = 'fsb-tab';
+      btnCopyImg.textContent = 'Salin Image JSON';
+      btnCopyImg.addEventListener('click', async function () {
+        var ok = await copyText(imgStr);
+        btnCopyImg.textContent = ok ? 'Image JSON Tersalin!' : 'Gagal';
+        setTimeout(function () { btnCopyImg.textContent = 'Salin Image JSON'; }, 1800);
+      });
+      actions.appendChild(btnCopyImg);
+
+      var btnCopyVid = document.createElement('button');
+      btnCopyVid.type = 'button';
+      btnCopyVid.className = 'fsb-tab';
+      btnCopyVid.textContent = 'Salin Video JSON';
+      btnCopyVid.addEventListener('click', async function () {
+        var ok = await copyText(vidStr);
+        btnCopyVid.textContent = ok ? 'Video JSON Tersalin!' : 'Gagal';
+        setTimeout(function () { btnCopyVid.textContent = 'Salin Video JSON'; }, 1800);
+      });
+      actions.appendChild(btnCopyVid);
+
+      if (typeof onBack === 'function') {
+        var btnEdit = document.createElement('button');
+        btnEdit.type = 'button';
+        btnEdit.className = 'fsb-tab';
+        btnEdit.textContent = 'Ubah Parameter';
+        btnEdit.addEventListener('click', onBack);
+        actions.appendChild(btnEdit);
+      }
+
+      panel.appendChild(actions);
+      containerEl.appendChild(panel);
+      notifySize();
+    }
+    draw();
+  }
+
   return {
     getData: getMergedData,
     notifySize: notifySize,
+    callTool: callTool,
+    updateModelContext: updateModelContext,
     sendPrompt: sendPrompt,
+    fileToDataUrl: fileToDataUrl,
+    copyText: copyText,
+    renderStoryboardResult: renderStoryboardResult,
     rpcSend: rpcSend,
     isInitialized: function () { return state.initialized; },
   };

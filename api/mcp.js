@@ -434,6 +434,10 @@ const TOOLS = [
         modelDescription: { type: 'string', description: 'Deskripsi penampilan model kustom dari foto yang diunggah user' },
         imageARef: { type: 'string', description: 'Referensi IMAGE_A: deskripsi wajah/penampilan model yang diunggah atau dipilih dari galeri' },
         imageBRef: { type: 'string', description: 'Referensi IMAGE_B (WAJIB untuk Product Ad): deskripsi detail foto produk (warna, kemasan, label, tekstur, proporsi)' },
+        imageADataUrl: { type: 'string', description: 'Data URL (base64 JPEG/PNG) dari foto model kustom IMAGE_A untuk dianalisis server Vision' },
+        imageBDataUrl: { type: 'string', description: 'Data URL (base64 JPEG/PNG) dari foto produk IMAGE_B untuk dianalisis server Vision' },
+        imageAUrl: { type: 'string', description: 'URL download aman HTTPS dari foto model IMAGE_A' },
+        imageBUrl: { type: 'string', description: 'URL download aman HTTPS dari foto produk IMAGE_B' },
         productKeyFeatures: { type: 'array', items: { type: 'string' }, description: '2-3 fitur unggulan produk yang ditampilkan di panel 4-6' },
         ctaText: { type: 'string', description: 'Teks CTA pada panel 9 (misal: "Beli Sekarang", "Shop Now")' },
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
@@ -492,10 +496,23 @@ const TOOLS = [
   },
 ];
 
-// Attach the universal interactive UI to every user-facing choice/parameter tool.
+// Attach the universal interactive UI to every user-facing choice/parameter tool,
+// and mark generator/helper tools widgetAccessible so widgets can call them directly via tools/call.
+const WIDGET_CALLABLE_TOOLS = new Set([
+  'flowstoryboard_pro',
+  'generate_storyboard',
+  'flowstoryboard_validate',
+  'product_ad_list_models',
+  'product_ad_recommend_models',
+]);
 for (const tool of TOOLS) {
   if (['start_flowstoryboard', 'list_categories', 'get_categories', 'list_content_categories', 'get_flowstoryboard_styles', 'list_visual_styles', 'get_visual_styles', 'generate_viral_ideas'].includes(tool.name)) {
     tool._meta = getFlowStoryboardToolMeta();
+  } else if (WIDGET_CALLABLE_TOOLS.has(tool.name)) {
+    tool._meta = {
+      'openai/widgetAccessible': true,
+      ui: { visibility: ['model', 'app'] },
+    };
   }
 }
 
@@ -717,11 +734,12 @@ async function executeTool(toolName, args, auth) {
       console.error('[FlowStoryboard] category preload failed:', error?.message || error);
     }
     return {
-      content: [{ type: 'text', text: 'Pilih jenis proyek dan parameter produksi melalui widget FlowStoryboard Pro. Untuk iklan produk, widget akan membuka form upload khusus.' }],
+      content: [{ type: 'text', text: 'Widget Studio Interaktif FlowStoryboard Pro sudah aktif di atas. Semua pemilihan kategori, upload foto produk/model, AI ide, dan generate 9-panel JSON dijalankan langsung di dalam widget tanpa perlu mengetik ulang perintah.' }],
       structuredContent: {
         view: 'main',
         categories,
         styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })),
+        models: AI_MODEL_GALLERY.map((m) => ({ id: m.id, label: m.label, gender: m.gender })),
       },
       _meta: getFlowStoryboardToolMeta('Membuka studio pilihan FlowStoryboard Pro...', 'Studio pilihan FlowStoryboard Pro siap'),
     };
@@ -797,6 +815,17 @@ async function executeTool(toolName, args, auth) {
           `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
           `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${assistantPromptRule}`,
       }],
+      structuredContent: {
+        view: 'storyboard',
+        projectTitle: sb.projectTitle || 'Storyboard',
+        duration: appliedDuration,
+        voiceoverLanguage: appliedVo,
+        imageJson: fsb?.imageJson || {},
+        videoJson: fsb?.videoJson || {},
+        clipPrompts: clipData.clipPrompts || [],
+        copyAllVideoPrompts: clipData.copyAllVideoPrompts || '',
+        publishingPack: pubPack || null,
+      },
     };
   }
 
@@ -962,7 +991,8 @@ export default async function handler(req, res) {
         },
         instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized):
 - WIDGET-FIRST & ZERO-TYPING RULE: Always call \`start_flowstoryboard\` first for any new workflow (or \`start_product_ad\` directly for Product Ad) so the interactive click widget renders in chat.
-- NEVER ask open-ended questions requiring the user to type parameters, codes (01/ID), or free-form answers. If the host does not render a widget, EVERY question in text MUST be a clickable numbered list (1., 2., 3., ...).
+- SEAMLESS WIDGET EXECUTION: The FlowStoryboard Pro widget handles Product Ad upload, Idea generation, and 9-Panel JSON generation directly inside the widget via MCP \`tools/call\` + \`ui/update-model-context\`. NEVER tell the user "please re-send the command" or ask the user to type parameters back manually. If the user sends a follow-up selection or idea from a widget, immediately invoke the corresponding MCP tool (\`start_product_ad\`, \`generate_viral_ideas\`, or \`flowstoryboard_pro\`) instead of asking for confirmation.
+- If the host does not render HTML widgets, EVERY question in text MUST be a clickable numbered list (1., 2., 3., ...).
 - All generation, templates, styles, and category tools MUST be invoked through this authenticated MCP server.
 - If any tool returns an authentication/401/403/IP-mismatch error, STOP immediately and instruct the user to connect via OAuth 2.1 with an active Fixprom Creator Pro account. NEVER fabricate Fixprom storyboards locally.`,
       },
@@ -1016,7 +1046,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         jsonrpc: '2.0',
         id,
-        result: { contents: [{ uri: FLOWSTORYBOARD_WIDGET_URI, mimeType: FLOWSTORYBOARD_WIDGET_MIME, text: buildFlowStoryboardWidgetHtml(), _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } } }] },
+        result: { contents: [{ uri: FLOWSTORYBOARD_WIDGET_URI, mimeType: FLOWSTORYBOARD_WIDGET_MIME, text: buildFlowStoryboardWidgetHtml([], FLOWSTORYBOARD_STYLES), _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } } }] },
       });
     }
     if (uri !== PRODUCT_AD_WIDGET_URI) {

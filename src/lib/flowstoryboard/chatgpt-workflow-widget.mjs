@@ -1,19 +1,21 @@
 /**
- * Universal clickable workflow widget for FlowStoryboard Pro.
- * 100% click-first UX: presets & pill buttons for every parameter; manual text inputs are optional toggles.
- * Product media upload continues in the dedicated product-ad widget.
+ * Universal interactive Studio widget for FlowStoryboard Pro (100% click-first, zero-typing).
+ * Integrates Main Menu, Product Ad Studio (dropzone + Vision + AI Model Gallery + Ratio Cards),
+ * Cinematic Storyboard Studio (31 categories + topic presets + AI Idea Cards), and direct
+ * `tools/call` 9-Panel Storyboard Result Viewer with silent ChatGPT `ui/update-model-context` sync.
  */
-import { buildMcpAppBridgeSnippet } from './mcp-app-bridge.mjs';
+import { buildMcpAppBridgeSnippet, SHARED_RESULT_CSS } from './mcp-app-bridge.mjs';
+import { getProductAdSharedAssets } from './chatgpt-product-widget.mjs';
 
 export const FLOWSTORYBOARD_WIDGET_URI = 'ui://widget/flowstoryboard-workflow.html';
 export const FLOWSTORYBOARD_WIDGET_MIME = 'text/html;profile=mcp-app';
 
 export function getFlowStoryboardToolMeta(
-  invoking = 'Menyiapkan pilihan FlowStoryboard Pro...',
-  invoked = 'Pilihan FlowStoryboard Pro siap',
+  invoking = 'Menyiapkan studio pilihan FlowStoryboard Pro...',
+  invoked = 'Studio interaktif FlowStoryboard Pro siap',
 ) {
   return {
-    ui: { resourceUri: FLOWSTORYBOARD_WIDGET_URI },
+    ui: { resourceUri: FLOWSTORYBOARD_WIDGET_URI, visibility: ['model', 'app'] },
     'openai/outputTemplate': FLOWSTORYBOARD_WIDGET_URI,
     'openai/widgetAccessible': true,
     'openai/toolInvocation/invoking': invoking,
@@ -21,7 +23,10 @@ export function getFlowStoryboardToolMeta(
   };
 }
 
-export function buildFlowStoryboardWidgetHtml() {
+export function buildFlowStoryboardWidgetHtml(initialCategories = [], styles = []) {
+  const adAssets = getProductAdSharedAssets(styles, 'wf-');
+  const initCatsJson = JSON.stringify(Array.isArray(initialCategories) ? initialCategories : []).replace(/<\//g, '<\\/');
+
   return `<!doctype html>
 <html lang="id">
 <head>
@@ -54,37 +59,49 @@ label{display:grid;gap:6px;color:#d4d4d8;font-size:12px;font-weight:500}
 input,select,textarea{width:100%;border:1px solid var(--line);border-radius:11px;background:#151515;color:var(--text);padding:9px 11px;font:inherit}
 textarea{min-height:72px;resize:vertical}
 .toggle-link{background:none;border:0;color:var(--amber);font-size:11.5px;cursor:pointer;padding:0;text-align:left;text-decoration:underline}
-.hint{color:var(--muted);font-size:11.5px}
-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line);background:#1b1b1e}
+.hint{color:var(--muted);font-size:12px}
+footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line);background:#1b1b1e;flex-wrap:wrap}
 button.primary{background:var(--amber);color:#171717;border:0;border-radius:11px;padding:10px 18px;font-weight:700;cursor:pointer}
+button.primary:disabled{opacity:.55;cursor:not-allowed}
 button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:9px 13px;cursor:pointer}
 .hidden{display:none!important}
-.pill-note{font-size:11px;color:var(--muted)}
+.truncate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill-note{font-size:11.5px;color:var(--muted)}
 @media(max-width:560px){.grid,.choices{grid-template-columns:1fr}footer{align-items:stretch;flex-direction:column}footer button{width:100%}}
+${adAssets.css}
+${SHARED_RESULT_CSS}
 </style></head>
-<body><main>
+<body><main id="flowstoryboard-studio">
 <header>
   <div>
     <h1>⚡ FlowStoryboard Pro Studio</h1>
-    <p>Cukup klik pilihan — tanpa perlu mengetik manual.</p>
+    <p>Semua proses berjalan langsung di widget &amp; tersinkron dengan ChatGPT.</p>
   </div>
   <button class="secondary" id="reset" type="button">Reset</button>
 </header>
 
-<div class="content">
+<div class="content" id="studio-body">
   <!-- 1. MENU UTAMA -->
   <section class="section" id="menu-section">
     <h2>1. Pilih Jenis Proyek</h2>
     <div class="choices" id="menu-choices">
-      <button type="button" class="choice" data-menu="ad_model"><strong>Product Ad WITH Model</strong><small>Upload foto produk + foto/AI model (OUTFIT_3QV)</small></button>
-      <button type="button" class="choice" data-menu="ad_no_model"><strong>Product Ad WITHOUT Model</strong><small>Iklan fokus pada produk &amp; visual kemasan</small></button>
+      <button type="button" class="choice" data-menu="ad_model"><strong>Product Ad WITH Model</strong><small>Buka form upload foto produk + model (OUTFIT_3QV)</small></button>
+      <button type="button" class="choice" data-menu="ad_no_model"><strong>Product Ad WITHOUT Model</strong><small>Buka form upload foto produk &amp; visual kemasan</small></button>
       <button type="button" class="choice" data-menu="cinematic"><strong>Cinematic Storyboard</strong><small>Film pendek, drama, animasi &amp; 31 kategori viral</small></button>
     </div>
   </section>
 
-  <!-- IDE VIEW (saat generate_viral_ideas dipanggil) -->
+  <!-- 1B. PRODUCT AD STUDIO LANGSUNG DI DALAM WIDGET -->
+  <section class="section hidden" id="product-ad-studio">
+    ${adAssets.sectionsHtml}
+  </section>
+
+  <!-- IDE VIEW (hasil langsung dari generate_viral_ideas) -->
   <section class="section hidden" id="ideas-section">
-    <h2>Pilih Ide Viral yang Ingin Dijadikan Storyboard</h2>
+    <div class="sec-head">
+      <h2>Pilih Ide Viral yang Ingin Dijadikan Storyboard</h2>
+      <button type="button" class="toggle-link" id="back-to-cinematic">← Kembali ke parameter</button>
+    </div>
     <div class="choices" id="idea-choices"></div>
   </section>
 
@@ -100,7 +117,7 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
       </div>
       <div class="pills" id="topic-pills"></div>
       <div id="manual-premise-wrap" class="hidden" style="margin-top:8px">
-        <textarea id="premise" placeholder="Opsional: tulis ide cerita sendiri..."></textarea>
+        <textarea id="premise" placeholder="Opsional: tulis premis cerita sendiri..."></textarea>
       </div>
     </div>
 
@@ -114,23 +131,23 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
         </div>
       </div>
       <div>
-        <span style="display:block;font-size:12px;font-weight:500;color:#d4d4d8;margin-bottom:6px">Bahasa Ide</span>
+        <span style="display:block;font-size:12px;font-weight:500;color:#d4d4d8;margin-bottom:6px">Bahasa Output</span>
         <div class="pills" id="lang-pills">
-          <button type="button" class="pill-btn" data-lang="ID" aria-pressed="true">Indonesia</button>
-          <button type="button" class="pill-btn" data-lang="EN" aria-pressed="false">English</button>
+          <button type="button" class="pill-btn" data-lang="ID" aria-pressed="true">ID (Indonesia)</button>
+          <button type="button" class="pill-btn" data-lang="EN" aria-pressed="false">EN (English)</button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 3. PENGATURAN PRODUKSI (100% KLIK) -->
+  <!-- 3. PENGATURAN PRODUKSI KLIK (untuk Cinematic) -->
   <section class="section hidden" id="settings-section">
-    <h2>3. Pengaturan Produksi (Semua Klik)</h2>
+    <h2>3. Pengaturan Produksi (Cukup Klik)</h2>
     <label>Gaya Visual (01–22)<select id="style"></select></label>
 
     <div class="grid">
       <div>
-        <span style="display:block;font-size:12px;font-weight:500;color:#d4d4d8;margin-bottom:6px">Durasi Video</span>
+        <span style="display:block;font-size:12px;font-weight:500;color:#d4d4d8;margin-bottom:6px">Durasi</span>
         <div class="pills" id="dur-pills">
           <button type="button" class="pill-btn" data-dur="10s" aria-pressed="false">10s</button>
           <button type="button" class="pill-btn" data-dur="15s" aria-pressed="true">15s</button>
@@ -181,11 +198,14 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
     </div>
   </section>
 
+  <!-- HASIL STORYBOARD LANGSUNG DI DALAM WIDGET -->
+  <section class="section hidden" id="workflow-result-view"></section>
+
   <div class="hint" id="status">Klik salah satu jenis proyek di atas untuk memulai.</div>
 </div>
 
-<footer>
-  <span class="pill-note">Bebas ketik • Semua parameter tersedia dalam klik</span>
+<footer id="studio-footer">
+  <span class="pill-note" id="footer-note">Bebas ketik • Semua parameter tersedia dalam klik</span>
   <button class="primary" id="submit" type="button">Terapkan Pilihan</button>
 </footer>
 </main>
@@ -193,6 +213,7 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
 <script>
 (function(){
  ${buildMcpAppBridgeSnippet()}
+ ${adAssets.initFnJs}
  var $=function(id){return document.getElementById(id);};
  var TOPIC_PRESETS=[
   {id:'auto_ai',label:'Generate Ide AI Otomatis',premise:''},
@@ -230,10 +251,53 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
  ];
 
  var state={
-  menu:'',categories:[],styles:[],ideas:[],selectedIdea:null,view:'main',
+  menu:'',categories:${initCatsJson},styles:[],ideas:[],selectedIdea:null,view:'main',
   topicId:'auto_ai',ideaCount:3,outputLanguage:'ID',duration:'15s',ratio:'9:16',
   voice:'ID',cta:'Ikuti untuk info selanjutnya',moods:['Gen Z & Milenial Indonesia']
  };
+
+ var bridge=null;
+ var adCtrl=null;
+
+ function renderIdeas(){
+  var wrap=$('idea-choices');wrap.innerHTML='';
+  state.ideas.forEach(function(idea,i){
+   var b=document.createElement('button');b.className='choice';b.type='button';
+   b.innerHTML='<strong></strong><small></small>';
+   b.querySelector('strong').textContent=idea.title||('Ide '+(i+1));
+   b.querySelector('small').textContent=idea.hook||idea.premise||'';
+   b.setAttribute('aria-pressed',String(state.selectedIdea===idea));
+   b.addEventListener('click',function(){
+    state.selectedIdea=idea;
+    wrap.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});
+    $('submit').textContent='Generate Storyboard 9-Panel';
+    $('status').textContent='Ide dipilih: '+(idea.title||'Ide '+(i+1))+'. Klik tombol Generate di kanan bawah.';
+   });
+   wrap.appendChild(b);
+  });
+ }
+
+ function showStoryboardResult(sb){
+  $('menu-section').classList.add('hidden');
+  $('product-ad-studio').classList.add('hidden');
+  $('cinematic-section').classList.add('hidden');
+  $('settings-section').classList.add('hidden');
+  $('ideas-section').classList.add('hidden');
+  $('studio-footer').classList.add('hidden');
+  $('workflow-result-view').classList.remove('hidden');
+  bridge.renderStoryboardResult($('workflow-result-view'),sb,function(){
+   $('workflow-result-view').classList.add('hidden');
+   $('menu-section').classList.remove('hidden');
+   $('studio-footer').classList.remove('hidden');
+   if(state.menu==='ad_model'||state.menu==='ad_no_model') $('product-ad-studio').classList.remove('hidden');
+   else if(state.menu==='cinematic'){
+    $('cinematic-section').classList.remove('hidden');
+    $('settings-section').classList.remove('hidden');
+   }
+   bridge.notifySize();
+  });
+  $('status').textContent='Selesai! Storyboard 9-Panel sudah tampil dan tersinkron ke ChatGPT.';
+ }
 
  function renderPresetPills(){
   var tp=$('topic-pills');tp.innerHTML='';
@@ -244,6 +308,7 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
     state.topicId=p.id;
     if(p.premise && $('manual-premise-wrap').classList.contains('hidden')) $('premise').value=p.premise;
     else if(p.id==='auto_ai') $('premise').value='';
+    $('submit').textContent=p.id==='auto_ai'?'Buat Ide AI Otomatis':'Generate Storyboard 9-Panel';
     renderPresetPills();
    });
    tp.appendChild(b);
@@ -281,54 +346,52 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
    });
   });
  }
-
  bindSingleGroup('count-pills','count','ideaCount');
  bindSingleGroup('lang-pills','lang','outputLanguage');
  bindSingleGroup('dur-pills','dur','duration');
  bindSingleGroup('ratio-pills','ratio','ratio');
  bindSingleGroup('vo-pills','vo','voice');
 
- $('toggle-manual-premise').addEventListener('click',function(){
-  $('manual-premise-wrap').classList.toggle('hidden');
- });
- $('toggle-manual-cta').addEventListener('click',function(){
-  $('manual-cta-wrap').classList.toggle('hidden');
- });
- $('toggle-manual-notes').addEventListener('click',function(){
-  $('manual-notes-wrap').classList.toggle('hidden');
+ $('toggle-manual-premise').addEventListener('click',function(){$('manual-premise-wrap').classList.toggle('hidden');bridge.notifySize();});
+ $('toggle-manual-cta').addEventListener('click',function(){$('manual-cta-wrap').classList.toggle('hidden');bridge.notifySize();});
+ $('toggle-manual-notes').addEventListener('click',function(){$('manual-notes-wrap').classList.toggle('hidden');bridge.notifySize();});
+ $('back-to-cinematic').addEventListener('click',function(){
+  state.view='main';state.selectedIdea=null;
+  $('ideas-section').classList.add('hidden');
+  $('menu-section').classList.remove('hidden');
+  $('cinematic-section').classList.remove('hidden');
+  $('settings-section').classList.remove('hidden');
+  $('submit').textContent=state.topicId==='auto_ai'?'Buat Ide AI Otomatis':'Generate Storyboard 9-Panel';
+  bridge.notifySize();
  });
 
- var bridge=null;
  function hydrate(payload){
   var data=payload||(bridge?bridge.getData():{toolOutput:{}});
   var out=(data&&data.toolOutput)||{};
-  state.categories=Array.isArray(out.categories)?out.categories:state.categories;
-  state.styles=Array.isArray(out.styles)&&out.styles.length?out.styles:(state.styles.length?state.styles:DEFAULT_STYLES);
-  state.ideas=Array.isArray(out.ideas)?out.ideas:state.ideas;
+  if(Array.isArray(out.categories)&&out.categories.length) state.categories=out.categories;
+  if(Array.isArray(out.styles)&&out.styles.length) state.styles=out.styles;
+  else if(!state.styles.length) state.styles=DEFAULT_STYLES;
+  if(Array.isArray(out.ideas)&&out.ideas.length) state.ideas=out.ideas;
   state.view=out.view||state.view||'main';
+  if(adCtrl) adCtrl.hydrate(data);
 
-  if(state.view==='ideas' && state.ideas.length){
-   $('ideas-section').classList.remove('hidden');
-   $('menu-section').classList.add('hidden');
-   $('cinematic-section').classList.add('hidden');
-   $('settings-section').classList.add('hidden');
-   var wrap=$('idea-choices');wrap.innerHTML='';
-   state.ideas.forEach(function(idea,i){
-    var b=document.createElement('button');b.className='choice';b.type='button';
-    b.innerHTML='<strong></strong><small></small>';
-    b.querySelector('strong').textContent=idea.title||('Ide '+(i+1));
-    b.querySelector('small').textContent=idea.hook||idea.premise||'';
-    b.addEventListener('click',function(){
-     state.selectedIdea=idea;
-     wrap.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});
-    });
-    wrap.appendChild(b);
-   });
-   $('status').textContent='Klik salah satu ide di atas, lalu tekan Terapkan Pilihan.';
+  if(state.view==='storyboard'&&(out.imageJson||out.videoJson)){
+   showStoryboardResult(out);
+   return;
   }
 
-  var cat=$('category');
-  var prevCat=cat.value;
+  if(state.view==='ideas'&&state.ideas.length){
+   $('ideas-section').classList.remove('hidden');
+   $('menu-section').classList.add('hidden');
+   $('product-ad-studio').classList.add('hidden');
+   $('cinematic-section').classList.add('hidden');
+   $('settings-section').classList.add('hidden');
+   renderIdeas();
+   $('submit').textContent='Generate Storyboard 9-Panel';
+   $('status').textContent='Klik salah satu ide di atas, lalu klik Generate Storyboard 9-Panel.';
+  }
+
+  var cat=$('category'), prevCat=cat.value;
   cat.innerHTML='';
   var cats=state.categories.length?state.categories:[{id:'relatable-animated',name:'Relatable Animated',desc:'Cerita harian relatable'}];
   cats.forEach(function(c){
@@ -336,29 +399,43 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
    o.textContent=c.name+(c.group?' — '+c.group:'');
    cat.appendChild(o);
   });
-  if(prevCat && cats.some(function(c){return c.id===prevCat;})) cat.value=prevCat;
+  if(prevCat&&cats.some(function(c){return c.id===prevCat;})) cat.value=prevCat;
 
-  var st=$('style');
-  var prevSt=st.value;
+  var st=$('style'), prevSt=st.value;
   st.innerHTML='';
   state.styles.forEach(function(s){
    var o=document.createElement('option');o.value=s.id;o.textContent=s.name;st.appendChild(o);
   });
-  if(prevSt && state.styles.some(function(s){return s.id===prevSt;})) st.value=prevSt;
+  if(prevSt&&state.styles.some(function(s){return s.id===prevSt;})) st.value=prevSt;
   if(bridge) bridge.notifySize();
  }
 
  function choose(menu){
-  state.menu=menu;
-  document.querySelectorAll('[data-menu]').forEach(function(b){
-   b.setAttribute('aria-pressed',String(b.dataset.menu===menu));
-  });
-  var cin=menu==='cinematic';
-  $('cinematic-section').classList.toggle('hidden',!cin);
-  $('settings-section').classList.toggle('hidden',!cin);
-  $('status').textContent=cin
-   ? 'Semua parameter sudah berbentuk pilihan klik. Atur lalu tekan Terapkan Pilihan.'
-   : 'Tekan Terapkan Pilihan untuk membuka widget upload foto produk, model & rasio video.';
+  state.menu=menu;state.view='main';
+  document.querySelectorAll('[data-menu]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.menu===menu));});
+  $('workflow-result-view').classList.add('hidden');
+  $('ideas-section').classList.add('hidden');
+  $('studio-footer').classList.remove('hidden');
+
+  if(menu==='ad_model'||menu==='ad_no_model'){
+   var mMode=menu==='ad_model'?'custom':'none';
+   if(adCtrl) adCtrl.setModelMode(mMode);
+   $('product-ad-studio').classList.remove('hidden');
+   $('cinematic-section').classList.add('hidden');
+   $('settings-section').classList.add('hidden');
+   $('submit').textContent='Generate Iklan Produk 9-Panel';
+   $('status').textContent=menu==='ad_model'
+    ? 'Upload foto Produk & Model di atas lalu klik Generate Iklan Produk 9-Panel.'
+    : 'Upload foto Produk di atas lalu klik Generate Iklan Produk 9-Panel.';
+   if(bridge) void bridge.updateModelContext('User membuka form Product Advertisement ('+(menu==='ad_model'?'WITH Model':'WITHOUT Model')+') di dalam widget FlowStoryboard Pro.',{view:'product_ad',modelMode:mMode});
+  } else {
+   $('product-ad-studio').classList.add('hidden');
+   $('cinematic-section').classList.remove('hidden');
+   $('settings-section').classList.remove('hidden');
+   $('submit').textContent=state.topicId==='auto_ai'?'Buat Ide AI Otomatis':'Generate Storyboard 9-Panel';
+   $('status').textContent='Pilih kategori & parameter lalu klik tombol aksi di kanan bawah.';
+   if(bridge) void bridge.updateModelContext('User memilih Cinematic Storyboard di widget FlowStoryboard Pro.',{view:'cinematic'});
+  }
   if(bridge) bridge.notifySize();
  }
  document.querySelectorAll('[data-menu]').forEach(function(b){
@@ -366,66 +443,148 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
  });
 
  $('reset').addEventListener('click',function(){
-  state.menu='';state.selectedIdea=null;state.topicId='auto_ai';
+  state.menu='';state.selectedIdea=null;state.view='main';state.topicId='auto_ai';
   document.querySelectorAll('[data-menu]').forEach(function(b){b.setAttribute('aria-pressed','false');});
+  $('menu-section').classList.remove('hidden');
+  $('product-ad-studio').classList.add('hidden');
   $('cinematic-section').classList.add('hidden');
   $('settings-section').classList.add('hidden');
   $('ideas-section').classList.add('hidden');
+  $('workflow-result-view').classList.add('hidden');
+  $('studio-footer').classList.remove('hidden');
   $('premise').value='';$('notes').value='';$('cta').value='';
+  if(adCtrl) adCtrl.reset();
   renderPresetPills();
+  $('submit').textContent='Terapkan Pilihan';
+  $('footer-note').textContent='Bebas ketik • Semua parameter tersedia dalam klik';
   $('status').textContent='Klik salah satu jenis proyek di atas untuk memulai.';
   if(bridge) bridge.notifySize();
  });
 
  $('submit').addEventListener('click',async function(){
-  if(state.view==='ideas'){
-   if(!state.selectedIdea){$('status').textContent='Klik salah satu kartu ide terlebih dahulu.';return;}
-   var p='Saya mengklik ide berikut: '+JSON.stringify(state.selectedIdea)+'. Langsung panggil flowstoryboard_pro dengan ide ini dan parameter produksi yang sudah dipilih. Jangan tanya ketik manual.';
+  var btn=$('submit');
+  if(state.menu==='ad_model'||state.menu==='ad_no_model'){
+   btn.disabled=true;btn.textContent='Memproses Iklan Produk...';
    try{
-    await bridge.sendPrompt(p);
-    $('status').textContent='Ide dikirim ke ChatGPT.';
+    var adRes=await adCtrl.submit();
+    if(adRes&&adRes.mode==='direct_result'&&adRes.result) showStoryboardResult(adRes.result);
+    else if(adRes&&adRes.mode==='prompt_fallback') $('status').textContent='Pilihan dikirim ke ChatGPT.';
    }catch(err){
-    $('status').textContent=(err&&err.message)||'Host chat tidak mendukung pengiriman otomatis widget.';
+    $('status').textContent=(err&&err.message)||'Gagal memproses iklan produk.';
    }
+   btn.disabled=false;
+   if($('workflow-result-view').classList.contains('hidden')) btn.textContent='Generate Iklan Produk 9-Panel';
    return;
   }
-  if(!state.menu){$('status').textContent='Klik salah satu jenis proyek di atas terlebih dahulu.';return;}
-  var prompt='';
-  if(state.menu==='ad_model'){
-   prompt='Saya memilih Product Advertisement WITH Model. Panggil start_product_ad dengan argumen modelMode="custom" untuk membuka widget upload foto produk, model & pilihan rasio.';
-  } else if(state.menu==='ad_no_model'){
-   prompt='Saya memilih Product Advertisement WITHOUT Model. Panggil start_product_ad dengan argumen modelMode="none" untuk membuka widget upload foto produk & rasio.';
-  } else {
-   var preset=TOPIC_PRESETS.find(function(x){return x.id===state.topicId;});
-   var finalPremise=$('premise').value.trim()||(preset?preset.premise:'');
-   var finalCta=$('cta').value.trim()||state.cta;
-   var finalNotes=[].concat(state.moods).concat($('notes').value.trim()?[$('notes').value.trim()]:[]).join('; ');
-   var data={
+
+  if(state.view==='ideas'){
+   if(!state.selectedIdea){$('status').textContent='Klik salah satu kartu ide terlebih dahulu.';return;}
+   btn.disabled=true;btn.textContent='Membuat Storyboard...';
+   var cinArgs={
     projectType:'cinematic',
-    categoryId:$('category').value,
-    categoryName:$('category').selectedOptions[0]?$('category').selectedOptions[0].textContent:'',
+    categoryId:state.selectedIdea.category||$('category').value,
+    ideaTitle:state.selectedIdea.title||'',
+    premise:state.selectedIdea.premise||state.selectedIdea.hook||'',
+    visualStyleId:$('style').value,
+    duration:state.duration,
+    aspectRatio:state.ratio,
+    voiceoverLanguage:state.voice,
+    ctaText:$('cta').value.trim()||state.cta,
+    characters:[].concat(state.moods).concat($('notes').value.trim()?[$('notes').value.trim()]:[]).join('; ')
+   };
+   try{
+    $('status').textContent='Menyusun Image JSON & Video JSON 9-Panel...';
+    var res=await bridge.callTool('flowstoryboard_pro',cinArgs);
+    if(res&&res.data&&(res.data.imageJson||res.data.videoJson)){
+     showStoryboardResult(res.data);
+     await bridge.updateModelContext('Storyboard 9-Panel selesai untuk ide "'+(cinArgs.ideaTitle||cinArgs.categoryId)+'". Hasil sudah tampil di widget.',{view:'storyboard',projectTitle:res.data.projectTitle});
+     btn.disabled=false;return;
+    }
+   }catch(_){}
+   try{
+    await bridge.sendPrompt('Saya mengklik ide berikut: '+JSON.stringify(state.selectedIdea)+'. Panggil flowstoryboard_pro dengan argumen: '+JSON.stringify(cinArgs));
+    $('status').textContent='Ide dikirim ke ChatGPT.';
+   }catch(e2){$('status').textContent=(e2&&e2.message)||'Host tidak mendukung pengiriman otomatis.';}
+   btn.disabled=false;btn.textContent='Generate Storyboard 9-Panel';
+   return;
+  }
+
+  if(!state.menu){$('status').textContent='Klik salah satu jenis proyek di atas terlebih dahulu.';return;}
+  var preset=TOPIC_PRESETS.find(function(x){return x.id===state.topicId;});
+  var finalPremise=$('premise').value.trim()||(preset?preset.premise:'');
+  var finalCta=$('cta').value.trim()||state.cta;
+  var finalNotes=[].concat(state.moods).concat($('notes').value.trim()?[$('notes').value.trim()]:[]).join('; ');
+  var catId=$('category').value;
+  var catName=$('category').selectedOptions[0]?$('category').selectedOptions[0].textContent:'';
+
+  btn.disabled=true;
+  if(!finalPremise){
+   btn.textContent='Membuat Ide AI...';
+   $('status').textContent='Menghasilkan '+state.ideaCount+' ide viral untuk kategori '+catName+'...';
+   try{
+    var ideaRes=await bridge.callTool('generate_viral_ideas',{
+     category:catId,
+     topic:(catName||catId)+' — ide cerita realistis kehidupan sehari-hari ('+state.outputLanguage+')',
+     count:state.ideaCount,
+     duration:state.duration,
+     targetAudience:finalNotes||'Gen Z dan Milenial Indonesia'
+    });
+    if(ideaRes&&ideaRes.data&&Array.isArray(ideaRes.data.ideas)&&ideaRes.data.ideas.length){
+     state.ideas=ideaRes.data.ideas;
+     state.view='ideas';state.selectedIdea=null;
+     $('menu-section').classList.add('hidden');
+     $('cinematic-section').classList.add('hidden');
+     $('settings-section').classList.add('hidden');
+     $('ideas-section').classList.remove('hidden');
+     renderIdeas();
+     btn.textContent='Generate Storyboard 9-Panel';
+     $('status').textContent='Pilih 1 ide di atas lalu klik Generate Storyboard 9-Panel.';
+     await bridge.updateModelContext(state.ideas.length+' ide viral kategori '+catId+' siap dipilih di widget.',{view:'ideas',ideas:state.ideas});
+     bridge.notifySize();
+     btn.disabled=false;return;
+    }
+   }catch(_){}
+  } else {
+   btn.textContent='Membuat Storyboard...';
+   $('status').textContent='Menyusun Image JSON & Video JSON 9-Panel...';
+   var directArgs={
+    projectType:'cinematic',
+    categoryId:catId,
+    ideaTitle:preset?preset.label:catName,
     premise:finalPremise,
-    ideaCount:state.ideaCount,
-    outputLanguage:state.outputLanguage,
     visualStyleId:$('style').value,
     duration:state.duration,
     aspectRatio:state.ratio,
     voiceoverLanguage:state.voice,
     ctaText:finalCta,
-    notes:finalNotes
+    characters:finalNotes
    };
-   prompt='Saya memilih Cinematic Storyboard dari widget klik: '+JSON.stringify(data)+'. '+(!finalPremise?'Panggil generate_viral_ideas sebanyak ideaCount untuk kategori ini agar ide tampil sebagai kartu klik. ':'Langsung panggil flowstoryboard_pro dengan seluruh parameter di atas. ')+'Jangan minta saya mengetik apa pun.';
+   try{
+    var sbRes=await bridge.callTool('flowstoryboard_pro',directArgs);
+    if(sbRes&&sbRes.data&&(sbRes.data.imageJson||sbRes.data.videoJson)){
+     showStoryboardResult(sbRes.data);
+     await bridge.updateModelContext('Storyboard 9-Panel selesai untuk '+catName+' ('+state.duration+'). Hasil sudah tampil di widget.',{view:'storyboard',projectTitle:sbRes.data.projectTitle});
+     btn.disabled=false;return;
+    }
+   }catch(_){}
   }
+
+  var fallbackData={projectType:'cinematic',categoryId:catId,categoryName:catName,premise:finalPremise,ideaCount:state.ideaCount,outputLanguage:state.outputLanguage,visualStyleId:$('style').value,duration:state.duration,aspectRatio:state.ratio,voiceoverLanguage:state.voice,ctaText:finalCta,notes:finalNotes};
   try{
-   await bridge.sendPrompt(prompt);
+   await bridge.sendPrompt('Saya memilih Cinematic Storyboard dari widget: '+JSON.stringify(fallbackData));
    $('status').textContent='Pilihan dikirim ke ChatGPT.';
-  }catch(err){
-   $('status').textContent=(err&&err.message)||'Host chat tidak mendukung pengiriman otomatis widget.';
-  }
+  }catch(e3){$('status').textContent=(e3&&e3.message)||'Host tidak mendukung pengiriman otomatis.';}
+  btn.disabled=false;
+  btn.textContent=!finalPremise?'Buat Ide AI Otomatis':'Generate Storyboard 9-Panel';
  });
 
  renderPresetPills();
  bridge=initFixpromMcpBridge('Fixprom FlowStoryboard Pro Studio',hydrate);
+ adCtrl=initFixpromProductAdController({
+  bridge:bridge,
+  onToast:function(m){$('status').textContent=m;},
+  onSummaryChange:function(txt){if(state.menu==='ad_model'||state.menu==='ad_no_model') $('footer-note').textContent=txt;}
+ });
  hydrate(bridge.getData());
 })();
 </script></body></html>`;
