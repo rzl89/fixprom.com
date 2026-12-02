@@ -30,6 +30,7 @@ import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { generateContentIdeas, developStoryFromIdea, enhanceUserIdea } from '@/lib/ai-generator';
 import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
+import { getCategoryMediaRule } from '@/lib/flowstoryboard/category-media-rules.mjs';
 import type {
   ContentIdea,
   Platform,
@@ -54,7 +55,38 @@ import {
   Zap,
   ShieldCheck,
   Crown,
+  Upload,
+  X,
+  Image as ImageIcon,
 } from 'lucide-react';
+
+async function compressImageToDataUrl(file: File, maxDim = 768): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onerror = () => resolve(String(reader.result || ''));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result || ''));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 function buildManualIdea(params: {
   userPromptText: string;
@@ -202,6 +234,8 @@ export const IdeaStudioPage: React.FC = () => {
   const ideaMode = 'manual_input' as const;
   const [commercialStoryboardType, setCommercialStoryboardType] = useState<'clip' | 'ad'>('ad');
   const [productBrandName, setProductBrandName] = useState<string>('');
+  const [uploadedProductImage, setUploadedProductImage] = useState<{ name: string; dataUrl: string } | null>(null);
+  const [uploadedModelImage, setUploadedModelImage] = useState<{ name: string; dataUrl: string } | null>(null);
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => savedStudioPrefs?.defaultPlatform || 'tiktok');
   const [duration, setDuration] = useState<DurationRange>(() => savedStudioPrefs?.defaultDuration || '10s');
@@ -381,6 +415,11 @@ export const IdeaStudioPage: React.FC = () => {
     activeCategory.id === 'affiliate-marketing' ||
     activeCategory.id === 'product-story' ||
     (activeArchetype === 'commercial' && storyboardType === 'ad');
+  const mediaRule = getCategoryMediaRule(activeCategory.id, isAdOrAffiliateCategory ? 'ad' : 'clip');
+  const activeProductImgDataUrl = mediaRule.supportsProductUpload ? uploadedProductImage?.dataUrl : undefined;
+  const activeModelImgDataUrl = mediaRule.supportsModelUpload ? uploadedModelImage?.dataUrl : undefined;
+  const hasActiveVisionImages = Boolean(activeProductImgDataUrl || activeModelImgDataUrl);
+  const activeStoryboardCost = hasActiveVisionImages ? 4 : 3;
 
   const categoryGroups = [
     'all',
@@ -643,7 +682,9 @@ ${idea.localizationNotes}`;
 
   const handleDevelopIdea = async (idea: ContentIdea) => {
     const ideaWords = `${idea.title} ${idea.hook} ${idea.premise} ${idea.synopsis}`.split(/\s+/).filter(Boolean).length;
-    const creditCalculation = calculateActionCredits('generate_storyboard', ideaWords);
+    const creditCalculation = calculateActionCredits('generate_storyboard', ideaWords, {
+      hasVisionImages: hasActiveVisionImages,
+    });
     const storyboardCost = creditCalculation.totalCost;
 
     // Check Credits
@@ -697,6 +738,8 @@ ${idea.localizationNotes}`;
           globalGuidance: idea.globalGuidance || activeCategory.globalGuidance,
           includeVoiceoverInVideo: dialogLanguage !== 'none',
           dialogueMode: idea.dialogueMode || dialogueMode,
+          productImage: activeProductImgDataUrl,
+          modelImage: activeModelImgDataUrl,
         }
       );
 
@@ -768,7 +811,9 @@ ${idea.localizationNotes}`;
     }
 
     const inputWords = userPromptText.split(/\s+/).filter(Boolean).length;
-    const creditCalculation = calculateActionCredits('generate_storyboard', inputWords);
+    const creditCalculation = calculateActionCredits('generate_storyboard', inputWords, {
+      hasVisionImages: hasActiveVisionImages,
+    });
     const storyboardCost = creditCalculation.totalCost;
 
     if (!hasSufficientCredits(storyboardCost)) {
@@ -831,6 +876,8 @@ ${idea.localizationNotes}`;
           globalGuidance: activeCategory.globalGuidance,
           includeVoiceoverInVideo: dialogLanguage !== 'none',
           dialogueMode,
+          productImage: activeProductImgDataUrl,
+          modelImage: activeModelImgDataUrl,
         }
       );
 
@@ -1378,6 +1425,113 @@ ${idea.localizationNotes}`;
             </div>
           )}
 
+          {/* Upload Referensi Visual Category-Aware (Google Cloud Vision API • +1 Kredit saat dipakai) */}
+          {mediaRule.supportsUpload && (
+            <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="text-xs font-semibold text-zinc-200">{mediaRule.uploadTitle}</span>
+                </div>
+                <Badge variant={hasActiveVisionImages ? 'emerald' : 'zinc'}>
+                  {hasActiveVisionImages
+                    ? 'Google Cloud Vision Aktif (+1 Kredit)'
+                    : mediaRule.usesOutfit3QuarterView
+                    ? 'OUTFIT_3QV + Product Lock'
+                    : 'Character / Anchor Lock'}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-zinc-400">{mediaRule.helperText}</p>
+              <div className={`grid grid-cols-1 ${mediaRule.supportsProductUpload ? 'sm:grid-cols-2' : ''} gap-3`}>
+                {mediaRule.supportsProductUpload && (
+                  <div className="p-3 rounded-lg bg-[#14141c] border border-white/10 space-y-2">
+                    <div className="text-[11px] font-medium text-emerald-300">{mediaRule.productSlotLabel}</div>
+                    {uploadedProductImage ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img
+                            src={uploadedProductImage.dataUrl}
+                            alt="Preview produk"
+                            className="w-11 h-11 rounded-md object-cover border border-white/10 shrink-0"
+                          />
+                          <span className="text-xs text-zinc-200 truncate">{uploadedProductImage.name}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setUploadedProductImage(null)}
+                          className="p-1.5 rounded-md bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300"
+                          aria-label="Hapus foto produk"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-white/20 hover:border-emerald-400/60 text-xs text-zinc-300 cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Pilih Foto Produk</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!f) return;
+                            const dataUrl = await compressImageToDataUrl(f);
+                            setUploadedProductImage({ name: f.name, dataUrl });
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {mediaRule.supportsModelUpload && (
+                  <div className="p-3 rounded-lg bg-[#14141c] border border-white/10 space-y-2">
+                    <div className="text-[11px] font-medium text-sky-300">{mediaRule.modelSlotLabel}</div>
+                    {uploadedModelImage ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img
+                            src={uploadedModelImage.dataUrl}
+                            alt="Preview model"
+                            className="w-11 h-11 rounded-md object-cover border border-white/10 shrink-0"
+                          />
+                          <span className="text-xs text-zinc-200 truncate">{uploadedModelImage.name}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setUploadedModelImage(null)}
+                          className="p-1.5 rounded-md bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300"
+                          aria-label="Hapus foto model"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-white/20 hover:border-sky-400/60 text-xs text-zinc-300 cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5 text-sky-400" />
+                        <span>Pilih Foto Model / Karakter</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!f) return;
+                            const dataUrl = await compressImageToDataUrl(f);
+                            setUploadedModelImage({ name: f.name, dataUrl });
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
 
           {/* Kolom Ide / Topik (Opsional untuk Generate Ide AI, Wajib untuk Susun Storyboard Mandiri) */}
           <div className="pt-2 space-y-3">
@@ -1520,7 +1674,12 @@ ${idea.localizationNotes}`;
               <div className="inline-flex items-center gap-2 text-[11px] text-amber-300 font-mono bg-amber-500/10 px-3 py-1 rounded-lg border border-amber-500/20">
                 <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
                 <span>
-                  Generate Ide: <strong>{ideaCount} Kredit</strong> • Susun Storyboard: <strong>3 Kredit</strong> • Saldo: <strong>{subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)} Kredit</strong>
+                  Generate Ide: <strong>{ideaCount} Kredit</strong> • Susun Storyboard:{' '}
+                  <strong>
+                    {activeStoryboardCost} Kredit
+                    {hasActiveVisionImages ? ' (3 + 1 Google Vision)' : ''}
+                  </strong>{' '}
+                  • Saldo: <strong>{subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)} Kredit</strong>
                 </span>
               </div>
             </div>
@@ -1550,7 +1709,7 @@ ${idea.localizationNotes}`;
                 onClick={handleDevelopManualIdea}
                 className="w-full sm:w-auto font-bold shadow-lg shadow-amber-500/20"
               >
-                Langsung Susun Storyboard (3 Kredit)
+                Langsung Susun Storyboard ({activeStoryboardCost} Kredit)
               </Button>
             </div>
           </div>
@@ -1640,11 +1799,11 @@ ${idea.localizationNotes}`;
                       icon={<ArrowRight className="w-4 h-4 text-black" />}
                       onClick={() => handleDevelopIdea(idea)}
                       title={t(
-                        `Susun ${isAdOrAffiliateCategory ? '9 adegan commercial grid' : '8 adegan infographic storyboard'}, character bible, dan video prompt (-3 Kredit AI)`,
-                        `Generate ${isAdOrAffiliateCategory ? '9 commercial storyboard scenes' : '8 infographic storyboard scenes'}, character bible, and video prompt (-3 AI Credits)`
+                        `Susun ${isAdOrAffiliateCategory ? '9 adegan commercial grid' : '8 adegan infographic storyboard'}, character bible, dan video prompt (-${activeStoryboardCost} Kredit AI)`,
+                        `Generate ${isAdOrAffiliateCategory ? '9 commercial storyboard scenes' : '8 infographic storyboard scenes'}, character bible, and video prompt (-${activeStoryboardCost} AI Credits)`
                       )}
                     >
-                      {t('Kembangkan ke Storyboard (3 Kredit)', 'Develop to Storyboard (3 Credits)')}
+                      {t(`Kembangkan ke Storyboard (${activeStoryboardCost} Kredit)`, `Develop to Storyboard (${activeStoryboardCost} Credits)`)}
                     </Button>
                   </div>
                 </div>

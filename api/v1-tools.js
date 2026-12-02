@@ -55,6 +55,14 @@ import {
   recommendProductAdModels,
   buildProductAdDirective,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
+import {
+  enrichVisionAttachments,
+  isSafeVisionImageSource,
+} from '../src/lib/flowstoryboard/google-vision.mjs';
+import {
+  getCategoryMediaRule,
+  buildCharacterAnchorDirective,
+} from '../src/lib/flowstoryboard/category-media-rules.mjs';
 
 const DURATION_PRESETS = {
   '10s': [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.2],
@@ -540,6 +548,53 @@ export default async function handler(req, res) {
     });
   }
 
+  // ── 2d. Tool: Analyze Reference Images via Google Cloud Vision API ─────────
+  if (action === 'analyze_vision_assets') {
+    const auth = await authenticateUser(authHeader, req);
+    if (!auth.ok) {
+      return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
+    }
+
+    const {
+      productImage = '',
+      modelImage = '',
+      imageBDataUrl = '',
+      imageBUrl = '',
+      imageADataUrl = '',
+      imageAUrl = '',
+      categoryId = '',
+      storyboardType = '',
+    } = req.body || {};
+
+    const resolvedProductImg =
+      [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
+    const resolvedModelImg =
+      [modelImage, imageADataUrl, imageAUrl].find((u) => isSafeVisionImageSource(u)) || '';
+
+    const vision = await enrichVisionAttachments({
+      productImage: resolvedProductImg,
+      modelImage: resolvedModelImg,
+    });
+
+    const creditsCharged =
+      vision.used && auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? 1 : 0;
+    if (creditsCharged > 0) {
+      const { error: creditErr } = await supabase.rpc('grant_user_credits', {
+        target_user_id: auth.user.id,
+        grant_amount: -creditsCharged,
+        reason: 'Analisis gambar Google Cloud Vision via MCP/API',
+      });
+      if (creditErr) console.warn('[Fixprom] Credit deduction failed (vision):', creditErr.message);
+    }
+
+    return res.status(200).json({
+      success: true,
+      vision,
+      mediaRule: getCategoryMediaRule(categoryId, storyboardType),
+      creditsCharged,
+    });
+  }
+
   // ── 3. Tool: Generate Viral Ideas ─────────────────────────────────────────
   if (action === 'generate_ideas' || action === 'generate_viral_ideas') {
     const auth = await authenticateUser(authHeader, req);
@@ -815,8 +870,43 @@ Target Durasi: ${duration}`;
     let activePremise = premise || idea || catDefault.premise || cinematicDefaultPremise;
     if (brandName) activePremise += ` [Brand Name: ${brandName}]`;
     if (productName) activePremise += ` [Product Name: ${productName}]`;
-    if (referenceImageNotes) {
-      activePremise += ` [Referensi Visual Gambar/Avatar: ${referenceImageNotes}]`;
+    const primaryProductImg = isSafeVisionImageSource(imageBDataUrl)
+      ? imageBDataUrl
+      : isSafeVisionImageSource(imageBUrl)
+        ? imageBUrl
+        : '';
+    const primaryModelImg = isSafeVisionImageSource(imageADataUrl)
+      ? imageADataUrl
+      : isSafeVisionImageSource(imageAUrl)
+        ? imageAUrl
+        : '';
+
+    const visionEnrichment = await enrichVisionAttachments({
+      productImage: primaryProductImg,
+      modelImage: primaryModelImg,
+    });
+
+    const effectiveReferenceImageNotes = [
+      referenceImageNotes,
+      visionEnrichment.combinedNotes,
+    ]
+      .filter(Boolean)
+      .join(' | ');
+    const effectiveImageBRef = [
+      imageBRef,
+      visionEnrichment.product?.ok ? `Cloud Vision (${visionEnrichment.product.summary})` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+    const effectiveImageARef = [
+      imageARef,
+      visionEnrichment.model?.ok ? `Cloud Vision (${visionEnrichment.model.summary})` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    if (effectiveReferenceImageNotes) {
+      activePremise += ` [Referensi Visual Gambar/Avatar: ${effectiveReferenceImageNotes}]`;
     }
 
     const productAdDir = buildProductAdDirective({
@@ -824,9 +914,9 @@ Target Durasi: ${duration}`;
       includeModel,
       modelId,
       modelDescription,
-      imageARef,
-      imageBRef,
-      referenceImageNotes,
+      imageARef: effectiveImageARef,
+      imageBRef: effectiveImageBRef,
+      referenceImageNotes: effectiveReferenceImageNotes,
       characters,
       productOrTitle: activeTitle,
       productKeyFeatures,
@@ -835,8 +925,8 @@ Target Durasi: ${duration}`;
     if (productAdDir.activeModel) {
       activePremise += ` [Model AI: ${productAdDir.activeModel.label}]`;
     }
-    if (imageBRef) {
-      activePremise += ` [IMAGE_B Produk: ${imageBRef}]`;
+    if (effectiveImageBRef) {
+      activePremise += ` [IMAGE_B Produk: ${effectiveImageBRef}]`;
     }
 
     const rawVoLang = typeof voiceoverLanguage === 'string' ? voiceoverLanguage.trim().toUpperCase() : '';
@@ -1001,9 +1091,23 @@ Target Durasi: ${duration}`;
       .join('\n\n');
 
     const isPilotCategory = PILOT_VIRAL_CATEGORY_IDS.has(categoryId || '');
+    const characterAnchorDir = !isAd
+      ? buildCharacterAnchorDirective({
+          categoryId,
+          modelDescription,
+          imageARef: effectiveImageARef,
+          visionNotes: visionEnrichment.model?.ok ? visionEnrichment.model.summary : visionEnrichment.combinedNotes,
+          characters,
+        })
+      : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
+    const effectiveIngredientsRefs = productAdDir.ingredientsReferences.length > 0
+      ? productAdDir.ingredientsReferences
+      : characterAnchorDir.ingredientsReferences;
     const productAdDirectiveBlock = productAdDir.directiveText
       ? `\n\n=== PRODUCT AD MODEL & PRODUCT FUSION DIRECTIVE (OUTFIT_3_QUARTER_VIEW) ===\n${productAdDir.directiveText}\n`
-      : '';
+      : characterAnchorDir.directiveText
+        ? `\n\n=== NON-COMMERCIAL CHARACTER ANCHOR DIRECTIVE ===\n${characterAnchorDir.directiveText}\n`
+        : '';
     const adminStoryDirective = `${storyAdminBlock ? `\n\n=== CATEGORY & ENGINE PROMPT DIRECTIVES ===\n${storyAdminBlock}\n` : ''}${productAdDirectiveBlock}`;
     const pilotPublishingSchema = isPilotCategory
       ? `,\n  "publishing_pack": {\n    "viral_title": "string (CTR-optimized YouTube Shorts / TikTok title)",\n    "hook_overlay_3s": "string (max 8 words 3-second mobile overlay hook, NOT baked into panels)",\n    "caption": "string (1-2 engaging sentences)",\n    "hashtags": ["#Tag1", "#Tag2", "#Tag3"],\n    "loop_cue": "string (how final panel loops cleanly into panel 1)"\n  }`
@@ -1064,7 +1168,7 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
       "rule": "${onScreenTextRule}",
       "placements": ${onScreenTextPlacements}
     },
-    "ingredients_references": ${JSON.stringify(productAdDir.ingredientsReferences)},
+    "ingredients_references": ${JSON.stringify(effectiveIngredientsRefs)},
     "panels": [
       { "panel": 1, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
       { "panel": 2, "beat": "...", "shot_type": "...", "camera": "...", "description": "..." },
@@ -1084,7 +1188,7 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
     "style": "${selectedStyle.name}",
     "aspect_ratio": "${validAspectRatio}",
     "duration_seconds": ${totalDurationSeconds},
-    "ingredients_references": ${JSON.stringify(productAdDir.ingredientsReferences)},
+    "ingredients_references": ${JSON.stringify(effectiveIngredientsRefs)},
     "on_screen_text": {
       "rule": "same minimal placements as the image JSON",
       "placements": []
@@ -1131,19 +1235,11 @@ Idea / Premise: ${activePremise}
 Visual Style: ${selectedStyle.name} (${mergedPromptKeywords})
 Aspect Ratio: ${validAspectRatio}
 Voiceover Language: ${includeVo ? (voLang === 'ID' ? 'Bahasa Indonesia' : 'English') : 'NONE (Visual & SFX only — do NOT generate spoken voiceover)'}
-${productAdDir.anchorHint ? `Anchor Hint (OUTFIT_3_QUARTER_VIEW): ${productAdDir.anchorHint}` : ''}
+${productAdDir.anchorHint ? `Anchor Hint (OUTFIT_3_QUARTER_VIEW): ${productAdDir.anchorHint}` : characterAnchorDir.anchorHint ? `Character Anchor Hint (Non-Commercial): ${characterAnchorDir.anchorHint}` : ''}
 ${characters ? `Characters / Identities: ${characters}` : ''}
 ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
-    const isValidVisionUrl = (u) =>
-      typeof u === 'string' &&
-      u.length > 0 &&
-      u.length < 1500000 &&
-      (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(u) || /^https:\/\/[^\s"'<>]+$/i.test(u));
-
     const visionAttachments = [];
-    const primaryProductImg = isValidVisionUrl(imageBDataUrl) ? imageBDataUrl : isValidVisionUrl(imageBUrl) ? imageBUrl : '';
-    const primaryModelImg = isValidVisionUrl(imageADataUrl) ? imageADataUrl : isValidVisionUrl(imageAUrl) ? imageAUrl : '';
     if (primaryProductImg) {
       visionAttachments.push({ label: 'IMAGE_B (Product Photo — Wajib dianalisis detail bentuk, warna, label, brand & kemasan)', url: primaryProductImg });
     }
@@ -1151,15 +1247,19 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       visionAttachments.push({ label: 'IMAGE_A (Model Photo — Wajib dianalisis wajah, rambut, usia & penampilan konsisten)', url: primaryModelImg });
     }
 
+    const visionGroundingBlock = visionEnrichment.used
+      ? `\n\n[GOOGLE CLOUD VISION API ANALYSIS]:\n${visionEnrichment.combinedNotes}`
+      : '';
+
     const finalUserContent = visionAttachments.length > 0
       ? [
           {
             type: 'text',
-            text: `${userPrompt}\n\nATTACHED VISUAL REFERENCES (${visionAttachments.map((v) => v.label).join('; ')}):\nAnalyze the attached photo(s) visually and transcribe exact product/brand name, colors, packaging shape, label text, and model appearance verbatim into ingredients_references and all 9 panels.`,
+            text: `${userPrompt}${visionGroundingBlock}\n\nATTACHED VISUAL REFERENCES (${visionAttachments.map((v) => v.label).join('; ')}):\nAnalyze the attached photo(s) visually and transcribe exact product/brand name, colors, packaging shape, label text, and model appearance verbatim into ingredients_references and all 9 panels.`,
           },
           ...visionAttachments.map((v) => ({ type: 'image_url', image_url: { url: v.url, detail: 'high' } })),
         ]
-      : userPrompt;
+      : `${userPrompt}${visionGroundingBlock}`;
 
     try {
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -1195,12 +1295,12 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       // Format legacy panels compatibility for existing clients & enforce clean/silent VO policy + exact duration sync
       const imageJson = parsed.image_json || {};
       const videoJson = parsed.video_json || {};
-      if (productAdDir.ingredientsReferences.length > 0) {
+      if (effectiveIngredientsRefs.length > 0) {
         if (!Array.isArray(imageJson.ingredients_references) || imageJson.ingredients_references.length === 0) {
-          imageJson.ingredients_references = productAdDir.ingredientsReferences;
+          imageJson.ingredients_references = effectiveIngredientsRefs;
         }
         if (!Array.isArray(videoJson.ingredients_references) || videoJson.ingredients_references.length === 0) {
-          videoJson.ingredients_references = productAdDir.ingredientsReferences;
+          videoJson.ingredients_references = effectiveIngredientsRefs;
         }
       }
       videoJson.duration_seconds = totalDurationSeconds;
@@ -1291,12 +1391,15 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         }
       );
 
-      // Deduct 2 credits for Pro / trial user
+      // Deduct 2 credits (or 3 credits when Google Cloud Vision API was used) for Pro / trial user
+      const storyboardCreditCost = visionEnrichment.used ? 3 : 2;
       if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
         const { error: creditErr } = await supabase.rpc('grant_user_credits', {
           target_user_id: auth.user.id,
-          grant_amount: -2,
-          reason: 'Penggunaan tool FlowStoryboard Pro via MCP/API',
+          grant_amount: -storyboardCreditCost,
+          reason: visionEnrichment.used
+            ? 'Penggunaan tool FlowStoryboard Pro + Google Vision via MCP/API'
+            : 'Penggunaan tool FlowStoryboard Pro via MCP/API',
         });
         if (creditErr) console.warn('[Fixprom] Credit deduction failed (storyboard):', creditErr.message);
       }
@@ -1342,6 +1445,8 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           targetModel,
           includeModel: productAdDir.useModel,
           modelId: productAdDir.activeModel?.id || modelId || (productAdDir.useModel ? 'custom_or_auto' : 'none'),
+          visionApiUsed: Boolean(visionEnrichment.used),
+          creditsCharged: auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? storyboardCreditCost : 0,
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },
       });

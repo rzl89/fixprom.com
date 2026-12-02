@@ -46,6 +46,10 @@ import {
   buildOutfit3QuarterViewPrompt,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
+  getCategoryMediaRule,
+  buildCharacterAnchorDirective,
+} from '../src/lib/flowstoryboard/category-media-rules.mjs';
+import {
   PRODUCT_AD_WIDGET_URI,
   PRODUCT_AD_WIDGET_MIME,
   getProductAdToolMeta,
@@ -519,6 +523,21 @@ const TOOLS = [
         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
         voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
         ctaText: { type: 'string' },
+        visionNotes: { type: 'string', description: 'Ringkasan hasil analisis Google Cloud Vision API untuk IMAGE_A/IMAGE_B.' },
+      },
+    },
+  },
+  // 14. Tool Analisis Gambar Google Cloud Vision API (1 Kredit per pemanggilan)
+  {
+    name: 'analyze_vision_assets',
+    description: 'Menganalisis gambar Produk (IMAGE_B) dan/atau Model/Karakter (IMAGE_A) menggunakan Google Cloud Vision API (OCR teks kemasan, logo brand, objek, label, dan warna dominan hex) untuk mengunci akurasi storyboard. Biaya: 1 Kredit per pemanggilan.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        productImage: { type: 'string', description: 'Data URL base64 atau URL HTTPS foto produk (IMAGE_B)' },
+        modelImage: { type: 'string', description: 'Data URL base64 atau URL HTTPS foto model/karakter (IMAGE_A)' },
+        categoryId: { type: 'string', description: 'ID kategori konten (opsional)' },
+        storyboardType: { type: 'string', enum: ['ad', 'clip'], description: 'Tipe proyek opsional' },
       },
     },
   },
@@ -528,6 +547,7 @@ const TOOLS = [
 // and mark deterministic/helper tools widgetAccessible so widgets can call them via tools/call.
 const WIDGET_CALLABLE_TOOLS = new Set([
   'flowstoryboard_prepare_blueprint',
+  'analyze_vision_assets',
   'flowstoryboard_get_workflow',
   'flowstoryboard_get_templates',
   'flowstoryboard_build_negative_prompts',
@@ -937,30 +957,41 @@ async function executeTool(toolName, args, auth) {
       includeVoiceover: voLang !== 'NONE',
       categoryId: args?.categoryId || '',
     });
-    const isAd = args?.projectType === 'ad' || Boolean(args?.productCategory);
+    const mediaRule = getCategoryMediaRule(args?.categoryId, args?.projectType);
+    const isAd = mediaRule.mediaMode === 'commercial_ad' || Boolean(args?.productCategory);
     const adDir = buildProductAdDirective({
       isAd,
       includeModel: args?.includeModel !== false,
       modelId: args?.modelId || '',
       imageARef: args?.imageARef || '',
       imageBRef: args?.imageBRef || '',
+      referenceImageNotes: args?.visionNotes || '',
       productOrTitle: args?.productName || args?.brandName || '',
       productKeyFeatures: args?.productKeyFeatures || [],
       ctaText: args?.ctaText || '',
     });
+    const charAnchorDir = !isAd
+      ? buildCharacterAnchorDirective({
+          categoryId: args?.categoryId || '',
+          imageARef: args?.imageARef || '',
+          visionNotes: args?.visionNotes || '',
+        })
+      : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
 
     const blueprint = {
       projectType: isAd ? 'ad' : 'cinematic',
+      mediaRule,
       aspectRatio: args?.aspectRatio || '9:16',
       duration: `${timeline.total_seconds}s`,
       timeline,
       voiceoverLanguage: voLang,
       visualStyle: styleObj,
       negativePrompts: negatives,
-      outfit3QuarterView: adDir.outfit3QuarterView || null,
-      productAdDirective: adDir.directiveText || '',
-      ingredientsReferences: adDir.ingredientsReferences || [],
-      anchorHint: adDir.anchorHint || '',
+      outfit3QuarterView: isAd ? (adDir.outfit3QuarterView || null) : null,
+      productAdDirective: isAd ? (adDir.directiveText || '') : '',
+      characterAnchorDirective: charAnchorDir.directiveText || '',
+      ingredientsReferences: isAd ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []),
+      anchorHint: isAd ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || ''),
       templates: {
         image_json: spec.templates.image_json,
         video_json: spec.templates.video_json,
@@ -969,6 +1000,37 @@ async function executeTool(toolName, args, auth) {
     return {
       content: [{ type: 'text', text: `\`\`\`json\n${JSON.stringify(blueprint, null, 2)}\n\`\`\`` }],
       structuredContent: blueprint,
+    };
+  }
+
+  // Tool 14: Google Cloud Vision Image Analysis (1 Credit)
+  if (toolName === 'analyze_vision_assets') {
+    const internalHeaders = createInternalMcpHeaders(auth.userId);
+    if (!internalHeaders) {
+      return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
+    }
+    const r = await fetch(`${baseToolUrl}?action=analyze_vision_assets`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...internalHeaders,
+      },
+      body: JSON.stringify(args || {}),
+    });
+    const json = await r.json();
+    if (!json.success) {
+      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal menganalisis gambar dengan Google Cloud Vision API.' }] };
+    }
+    return {
+      content: [
+        {
+          type: 'text',
+          text: json.vision?.used
+            ? `Analisis Google Cloud Vision API selesai (${json.creditsCharged || 0} kredit):\n${json.vision.combinedNotes}`
+            : 'Google Cloud Vision API tidak dijalankan (key belum diset atau tidak ada gambar valid).',
+        },
+      ],
+      structuredContent: json,
     };
   }
 

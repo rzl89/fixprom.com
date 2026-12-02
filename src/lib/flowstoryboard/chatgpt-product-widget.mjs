@@ -754,6 +754,20 @@ function initFixpromProductAdController(opts) {
     };
     window.dispatchEvent(new CustomEvent('chatgptWidgetSubmit', { detail: detailPayload }));
 
+    var visionNotes = '';
+    try {
+      notify('Menganalisis foto produk & model via Google Cloud Vision API...');
+      var visRes = await bridge.callTool('analyze_vision_assets', {
+        productImage: (primaryProduct && (primaryProduct.dataUrl || primaryProduct.downloadUrl)) || '',
+        modelImage: (primaryModel && (primaryModel.dataUrl || primaryModel.downloadUrl)) || '',
+        categoryId: 'product-story',
+        storyboardType: 'ad',
+      });
+      if (visRes && visRes.data && visRes.data.vision && visRes.data.vision.used) {
+        visionNotes = visRes.data.vision.combinedNotes || '';
+      }
+    } catch (_) {}
+
     var blueprintArgs = {
       projectType: 'ad',
       productCategory: state.categoryId,
@@ -764,6 +778,7 @@ function initFixpromProductAdController(opts) {
       modelId: state.modelMode === 'gallery' ? state.galleryModelId : state.modelMode === 'custom' ? 'custom_upload' : 'none',
       imageARef: state.modelMode === 'gallery' && gm ? gm.appearanceAnchor : (primaryModel ? 'Uploaded custom model photo: ' + primaryModel.file.name + (primaryModel.fileId ? ' (fileId=' + primaryModel.fileId + ')' : '') : undefined),
       imageBRef: 'Uploaded hero product photo (' + primaryProduct.file.name + (primaryProduct.fileId ? ', fileId=' + primaryProduct.fileId : '') + ')' + (featuresArr.length ? ' featuring ' + featuresArr.join(', ') : ''),
+      visionNotes: visionNotes || undefined,
       aspectRatio: activeRatio.ratio,
       visualStyleId: styleSelect.value,
       duration: state.duration,
@@ -811,6 +826,7 @@ function initFixpromProductAdController(opts) {
       '- IMAGE_A (Image 1 — Referensi Model): ' + modelFileDesc,
       '- Platform & Aspect Ratio: ' + activeRatio.platform + ' (' + activeRatio.ratio + ')',
       '- Gaya Visual: ' + styleSelect.value + ' | Durasi & Timeline: ' + timelineSlotsText + ' | Voiceover: ' + state.voiceover + ' | CTA Panel 9: ' + resolvedCta,
+      visionNotes ? '- Analisis Google Cloud Vision API (OCR/Logo/Warna): ' + visionNotes : null,
       styleNegText ? '- Negative Prompts Fixprom: ' + styleNegText : null,
       kodeBlok0Spec || null,
       '',

@@ -18,6 +18,13 @@ import {
   DEFAULT_CATEGORY_PROMPTS,
   getCategoryNegativePrompt,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
+import {
+  enrichVisionAttachments,
+  isSafeVisionImageSource,
+} from '../src/lib/flowstoryboard/google-vision.mjs';
+import {
+  buildCharacterAnchorDirective,
+} from '../src/lib/flowstoryboard/category-media-rules.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -983,10 +990,39 @@ Required Render Keywords: ${styleSpec.promptKeywords}
 - If the style is 3D/Pixar/Animation, NEVER output photorealistic live-action descriptions or 2D black-ink comic book outlines.
 - Strictly enforce EXACTLY 8 panels (2 columns x 4 rows) for Story/How-To/Kids playbooks — NEVER generate 12 panels or 2x6 grids.`;
 
+      // Enforce category-aware Vision reference image grounding
+      const refImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
+      const primaryProductImg = [payload?.productImage, isAdOrAffiliate ? refImgs[0] : '']
+        .find((u) => isSafeVisionImageSource(u)) || '';
+      const primaryModelImg = [payload?.modelImage, !isAdOrAffiliate ? refImgs[0] : refImgs[1]]
+        .find((u) => isSafeVisionImageSource(u)) || '';
+
+      const visionEnrichment = await enrichVisionAttachments({
+        productImage: primaryProductImg,
+        modelImage: primaryModelImg,
+      });
+
+      const nonAdCharAnchor = !isAdOrAffiliate
+        ? buildCharacterAnchorDirective({
+            categoryId: ideaCatId,
+            visionNotes: visionEnrichment.model?.ok ? visionEnrichment.model.summary : visionEnrichment.combinedNotes,
+            imageARef: primaryModelImg ? 'Uploaded custom character reference photo (IMAGE_A)' : '',
+          })
+        : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
+
+      const visionDirectives = [
+        visionEnrichment.used
+          ? `=== GOOGLE CLOUD VISION API ANALYSIS ===\n${visionEnrichment.combinedNotes}\nTranscribe detected brand names, packaging OCR text, logos, and hex colors accurately.`
+          : null,
+        nonAdCharAnchor.directiveText || null,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
       // Choose prompt based on category
       const activeBasePrompt = isAdOrAffiliate
-        ? `${flowStoryboardAdPrompt}${storyOverrideDirective}\n${strictStyleDirective}`
-        : `${aiPlaybookPrompt}${storyOverrideDirective}\n${strictStyleDirective}`;
+        ? `${flowStoryboardAdPrompt}${storyOverrideDirective}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`
+        : `${aiPlaybookPrompt}${storyOverrideDirective}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`;
 
       const adJsonSchema = `{
   "planSummary": [
@@ -1321,10 +1357,26 @@ ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 Ensure every panel in imagePromptJson and every timeline shot in videoPromptJson strictly reflects the exact Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), Duration (${totalSec}s), and Target AI Model (${isAdOrAffiliate ? resolvedTargetModel : aiPlaybookEngine}).
 CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characters, setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — NEVER invent unrelated characters or change the core story!`;
 
+      const visionImageParts = [
+        primaryProductImg ? { type: 'image_url', image_url: { url: primaryProductImg, detail: 'high' } } : null,
+        primaryModelImg ? { type: 'image_url', image_url: { url: primaryModelImg, detail: 'high' } } : null,
+      ].filter(Boolean);
+
+      const finalStoryUserContent =
+        visionImageParts.length > 0
+          ? [
+              {
+                type: 'text',
+                text: `${userPrompt}${visionEnrichment.used ? `\n\n[GOOGLE CLOUD VISION API ANALYSIS]:\n${visionEnrichment.combinedNotes}` : ''}`,
+              },
+              ...visionImageParts,
+            ]
+          : `${userPrompt}${visionEnrichment.used ? `\n\n[GOOGLE CLOUD VISION API ANALYSIS]:\n${visionEnrichment.combinedNotes}` : ''}`;
+
       const { content, modelUsed, usage } = await callOpenAI(
         [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
+          { role: 'user', content: finalStoryUserContent },
         ],
         temperature
       );
@@ -1333,7 +1385,13 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
       if (parsed && typeof parsed === 'object') {
         delete parsed.publishingPack;
       }
-      return res.status(200).json({ success: true, package: parsed, modelUsed, usage });
+      return res.status(200).json({
+        success: true,
+        package: parsed,
+        modelUsed,
+        usage,
+        visionApiUsed: Boolean(visionEnrichment.used),
+      });
     }
 
     // ── enhance_idea ──────────────────────────────────────────────────────────

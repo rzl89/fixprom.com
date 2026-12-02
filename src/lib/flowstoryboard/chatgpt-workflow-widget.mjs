@@ -6,6 +6,12 @@
  */
 import { buildMcpAppBridgeSnippet, SHARED_RESULT_CSS } from './mcp-app-bridge.mjs';
 import { getProductAdSharedAssets } from './chatgpt-product-widget.mjs';
+import { AI_MODEL_GALLERY } from './product-ad-models.mjs';
+import {
+  COMMERCIAL_CATEGORY_IDS,
+  NON_MODEL_CATEGORY_IDS,
+  HOW_TO_PRESENTER_CATEGORY_IDS,
+} from './category-media-rules.mjs';
 
 export const FLOWSTORYBOARD_WIDGET_URI = 'ui://widget/flowstoryboard-workflow.html';
 export const FLOWSTORYBOARD_WIDGET_MIME = 'text/html;profile=mcp-app';
@@ -26,6 +32,17 @@ export function getFlowStoryboardToolMeta(
 export function buildFlowStoryboardWidgetHtml(initialCategories = [], styles = []) {
   const adAssets = getProductAdSharedAssets(styles, 'wf-');
   const initCatsJson = JSON.stringify(Array.isArray(initialCategories) ? initialCategories : []).replace(/<\//g, '<\\/');
+  const commercialCatsJson = JSON.stringify([...COMMERCIAL_CATEGORY_IDS]).replace(/<\//g, '<\\/');
+  const nonModelCatsJson = JSON.stringify([...NON_MODEL_CATEGORY_IDS]).replace(/<\//g, '<\\/');
+  const howToCatsJson = JSON.stringify([...HOW_TO_PRESENTER_CATEGORY_IDS]).replace(/<\//g, '<\\/');
+  const charGalleryJson = JSON.stringify(
+    AI_MODEL_GALLERY.map((m) => ({
+      id: m.id,
+      label: m.label,
+      bestFor: m.bestFor.join(', '),
+      appearanceAnchor: m.appearanceAnchor,
+    })),
+  ).replace(/<\//g, '<\\/');
 
   return `<!doctype html>
 <html lang="id">
@@ -109,6 +126,40 @@ ${SHARED_RESULT_CSS}
   <section class="section hidden" id="cinematic-section">
     <h2>2. Kategori Konten &amp; Topik (Cukup Klik)</h2>
     <label>Kategori Konten (31 Pilihan)<select id="category"></select></label>
+
+    <!-- Upload Referensi Model / Karakter Non-Iklan (otomatis tampil untuk kategori berkarakter manusia) -->
+    <div id="char-upload-section" class="hidden" style="padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(43,43,43,.45);display:grid;gap:10px">
+      <div class="sec-head">
+        <span id="char-upload-title" style="font-size:12px;font-weight:600;color:#e4e4e7">Referensi Model / Karakter Manusia (Opsional)</span>
+        <span id="char-upload-badge" class="ad-badge-count">Tanpa Foto</span>
+      </div>
+      <div class="pills" id="char-mode-pills">
+        <button type="button" class="pill-btn" data-char-mode="none" aria-pressed="true">Tanpa Foto (Dari Teks)</button>
+        <button type="button" class="pill-btn" data-char-mode="custom" aria-pressed="false">Upload Foto Sendiri</button>
+        <button type="button" class="pill-btn" data-char-mode="gallery" aria-pressed="false">AI Model Gallery</button>
+      </div>
+      <div id="char-dropzone-wrap" class="hidden">
+        <div id="char-dropzone" role="button" tabindex="0" class="dropzone" style="padding:14px 12px">
+          <input type="file" id="char-file-input" accept="image/*" class="hidden" />
+          <p class="dz-title" style="font-size:12.5px">Klik atau seret foto model/karakter ke sini</p>
+          <p class="dz-sub">Dianalisis Google Cloud Vision API untuk mengunci wajah &amp; kostum di 9 panel</p>
+        </div>
+        <div id="char-preview-wrap" class="hidden" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:#212121;border:1px solid #383838">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0">
+            <img id="char-preview-img" src="" alt="Preview karakter" style="width:48px;height:48px;object-fit:cover;border-radius:8px;flex-shrink:0" />
+            <div style="min-width:0">
+              <div id="char-preview-name" class="truncate" style="font-size:12px;font-weight:600;color:#f4f4f5"></div>
+              <div id="char-preview-status" style="font-size:11px;color:#6ee7b7"></div>
+            </div>
+          </div>
+          <button type="button" id="char-remove-btn" class="secondary" style="padding:6px 10px;font-size:11px">Hapus</button>
+        </div>
+      </div>
+      <div id="char-gallery-wrap" class="hidden">
+        <div id="char-gallery-cards" class="gallery-grid"></div>
+      </div>
+      <p id="char-upload-hint" class="hint" style="margin:0;font-size:11px">Mode Non-Iklan: Foto dipakai sebagai Character/Anchor Lock (tanpa OUTFIT 3 QUARTER VIEW &amp; tanpa CTA produk).</p>
+    </div>
 
     <div>
       <div class="sec-head" style="margin-bottom:6px">
@@ -258,6 +309,116 @@ ${SHARED_RESULT_CSS}
 
  var bridge=null;
  var adCtrl=null;
+ var COMMERCIAL_CATS=${commercialCatsJson};
+ var NON_MODEL_CATS=${nonModelCatsJson};
+ var HOWTO_CATS=${howToCatsJson};
+ var CHAR_GALLERY_MODELS=${charGalleryJson};
+ var charState={mode:'none',galleryId:CHAR_GALLERY_MODELS[0]?CHAR_GALLERY_MODELS[0].id:'f_01',item:null};
+
+ function renderCharGallery(){
+  var wrap=$('char-gallery-cards');if(!wrap)return;
+  wrap.innerHTML='';
+  CHAR_GALLERY_MODELS.forEach(function(m){
+   var b=document.createElement('button');b.type='button';
+   b.className='gallery-card'+(charState.galleryId===m.id?' active':'');
+   b.innerHTML='<span class="mode-title"></span><span class="mode-desc"></span>';
+   b.querySelector('.mode-title').textContent=m.id+' — '+m.label;
+   b.querySelector('.mode-desc').textContent=m.bestFor;
+   b.addEventListener('click',function(){charState.galleryId=m.id;renderCharGallery();syncCharUploadUI();});
+   wrap.appendChild(b);
+  });
+ }
+
+ function syncCharUploadUI(){
+  var catId=$('category')?$('category').value:'';
+  var sec=$('char-upload-section');if(!sec)return;
+  if(!catId||NON_MODEL_CATS.indexOf(catId)!==-1||COMMERCIAL_CATS.indexOf(catId)!==-1){
+   sec.classList.add('hidden');
+   if(bridge)bridge.notifySize();
+   return;
+  }
+  sec.classList.remove('hidden');
+  var isHowTo=HOWTO_CATS.indexOf(catId)!==-1||catId.indexOf('howto-')===0;
+  $('char-upload-title').textContent=isHowTo
+   ?'Referensi Foto Host / Tangan Instruktur (Opsional)'
+   :'Referensi Foto Model / Karakter Cerita (Opsional)';
+  $('char-upload-hint').textContent=isHowTo
+   ?'Mode Tutorial (Non-Iklan): Foto dipakai untuk Presenter/Hands Anchor Lock (tanpa OUTFIT 3 QUARTER VIEW & tanpa CTA produk).'
+   :'Mode Cerita/Edukasi (Non-Iklan): Foto dianalisis Google Cloud Vision untuk Character/Anchor Lock di 9 panel (tanpa OUTFIT 3 QUARTER VIEW & tanpa CTA produk).';
+  $('char-mode-pills').querySelectorAll('button').forEach(function(b){
+   b.setAttribute('aria-pressed',String(b.dataset.charMode===charState.mode));
+  });
+  $('char-dropzone-wrap').classList.toggle('hidden',charState.mode!=='custom');
+  $('char-gallery-wrap').classList.toggle('hidden',charState.mode!=='gallery');
+  if(charState.mode==='custom'&&charState.item){
+   $('char-preview-wrap').classList.remove('hidden');
+   $('char-preview-img').src=charState.item.dataUrl||charState.item.downloadUrl||charState.item.url||'';
+   $('char-preview-name').textContent=charState.item.file?charState.item.file.name:'Foto Karakter';
+   $('char-preview-status').textContent=charState.item.hostStatus||'Siap analisis Vision';
+   $('char-upload-badge').textContent='1 Foto Karakter';
+  } else if(charState.mode==='gallery'){
+   $('char-preview-wrap').classList.add('hidden');
+   $('char-upload-badge').textContent='Gallery: '+charState.galleryId;
+  } else {
+   $('char-preview-wrap').classList.add('hidden');
+   $('char-upload-badge').textContent='Tanpa Foto';
+  }
+  if(bridge)bridge.notifySize();
+ }
+
+ async function handleCharFile(file){
+  if(!file||!file.type||file.type.indexOf('image/')!==0){
+   $('status').textContent='Hanya file gambar (PNG, JPG, WEBP) yang didukung.';
+   return;
+  }
+  var item={file:file,url:URL.createObjectURL(file),dataUrl:null,fileId:null,downloadUrl:null,hostStatus:'Menyiapkan...'};
+  charState.mode='custom';charState.item=item;
+  syncCharUploadUI();
+  if(bridge&&typeof bridge.fileToDataUrl==='function'){
+   item.dataUrl=await bridge.fileToDataUrl(file,768);
+  }
+  if(window.openai&&typeof window.openai.uploadFile==='function'){
+   try{
+    item.hostStatus='Mengunggah...';syncCharUploadUI();
+    var res=await window.openai.uploadFile(file,{library:true});
+    if(res&&res.fileId){
+     item.fileId=res.fileId;
+     if(typeof window.openai.getFileDownloadUrl==='function'){
+      try{var dl=await window.openai.getFileDownloadUrl({fileId:res.fileId});if(dl&&dl.downloadUrl)item.downloadUrl=dl.downloadUrl;}catch(_){}
+     }
+     item.hostStatus='Siap • Vision + fileId';
+     syncCharUploadUI();
+     return;
+    }
+   }catch(_){}
+  }
+  item.hostStatus=item.dataUrl?'Siap analisis Google Vision':'Preview siap';
+  syncCharUploadUI();
+ }
+
+ $('char-mode-pills').querySelectorAll('button').forEach(function(b){
+  b.addEventListener('click',function(){charState.mode=b.dataset.charMode;syncCharUploadUI();});
+ });
+ $('char-dropzone').addEventListener('click',function(){$('char-file-input').click();});
+ $('char-dropzone').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();$('char-file-input').click();}});
+ $('char-file-input').addEventListener('change',function(e){if(e.target.files&&e.target.files[0]){void handleCharFile(e.target.files[0]);$('char-file-input').value='';}});
+ ['dragenter','dragover'].forEach(function(evt){$('char-dropzone').addEventListener(evt,function(e){e.preventDefault();e.stopPropagation();$('char-dropzone').classList.add('drag-active');});});
+ ['dragleave','drop'].forEach(function(evt){$('char-dropzone').addEventListener(evt,function(e){e.preventDefault();e.stopPropagation();$('char-dropzone').classList.remove('drag-active');});});
+ $('char-dropzone').addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0])void handleCharFile(e.dataTransfer.files[0]);});
+ $('char-remove-btn').addEventListener('click',function(){
+  if(charState.item&&charState.item.url)URL.revokeObjectURL(charState.item.url);
+  charState.item=null;syncCharUploadUI();
+ });
+ $('category').addEventListener('change',function(){
+  var selectedCat=$('category').value;
+  if(COMMERCIAL_CATS.indexOf(selectedCat)!==-1){
+   choose('ad_model');
+   $('status').textContent='Kategori iklan ('+selectedCat+') otomatis dialihkan ke studio upload Produk & Model (OUTFIT_3_QUARTER_VIEW).';
+   return;
+  }
+  syncCharUploadUI();
+ });
+ renderCharGallery();
 
  function renderIdeas(){
   var wrap=$('idea-choices');wrap.innerHTML='';
@@ -400,6 +561,7 @@ ${SHARED_RESULT_CSS}
    cat.appendChild(o);
   });
   if(prevCat&&cats.some(function(c){return c.id===prevCat;})) cat.value=prevCat;
+  syncCharUploadUI();
 
   var st=$('style'), prevSt=st.value;
   st.innerHTML='';
@@ -432,6 +594,7 @@ ${SHARED_RESULT_CSS}
    $('product-ad-studio').classList.add('hidden');
    $('cinematic-section').classList.remove('hidden');
    $('settings-section').classList.remove('hidden');
+   syncCharUploadUI();
    $('submit').textContent=state.topicId==='auto_ai'?'Buat Ide AI Otomatis':'Generate Storyboard 9-Panel';
    $('status').textContent='Pilih kategori & parameter lalu klik tombol aksi di kanan bawah.';
    if(bridge) void bridge.updateModelContext('User memilih Cinematic Storyboard di widget FlowStoryboard Pro.',{view:'cinematic'});
@@ -453,6 +616,9 @@ ${SHARED_RESULT_CSS}
   $('workflow-result-view').classList.add('hidden');
   $('studio-footer').classList.remove('hidden');
   $('premise').value='';$('notes').value='';$('cta').value='';
+  if(charState.item&&charState.item.url)URL.revokeObjectURL(charState.item.url);
+  charState={mode:'none',galleryId:CHAR_GALLERY_MODELS[0]?CHAR_GALLERY_MODELS[0].id:'f_01',item:null};
+  renderCharGallery();syncCharUploadUI();
   if(adCtrl) adCtrl.reset();
   renderPresetPills();
   $('submit').textContent='Terapkan Pilihan';
@@ -479,37 +645,67 @@ ${SHARED_RESULT_CSS}
    return;
   }
 
+  async function resolveCharVisionAndRef(catId){
+   if(NON_MODEL_CATS.indexOf(catId)!==-1||COMMERCIAL_CATS.indexOf(catId)!==-1) return {imageARef:'',modelId:'',visionNotes:''};
+   if(charState.mode==='gallery'){
+    var gm=CHAR_GALLERY_MODELS.find(function(m){return m.id===charState.galleryId;});
+    return gm?{imageARef:gm.appearanceAnchor,modelId:gm.id,visionNotes:''}:{imageARef:'',modelId:'',visionNotes:''};
+   }
+   if(charState.mode==='custom'&&charState.item){
+    var visNotes='';
+    var imgSrc=charState.item.dataUrl||charState.item.downloadUrl||'';
+    if(imgSrc){
+     try{
+      var vRes=await bridge.callTool('analyze_vision_assets',{modelImage:imgSrc,categoryId:catId,storyboardType:'clip'});
+      if(vRes&&vRes.data&&vRes.data.vision&&vRes.data.vision.used) visNotes=vRes.data.vision.combinedNotes||'';
+     }catch(_){}
+    }
+    var fileLabel='Uploaded character photo: '+(charState.item.file?charState.item.file.name:'model.jpg')+(charState.item.fileId?' (fileId='+charState.item.fileId+')':'');
+    return {imageARef:fileLabel,modelId:'custom_upload',visionNotes:visNotes};
+   }
+   return {imageARef:'',modelId:'',visionNotes:''};
+  }
+
   if(state.view==='ideas'){
-   if(!state.selectedIdea){$('status').textContent='Klik salah satu kartu ide terlebih dahulu.';return;}
-   btn.disabled=true;btn.textContent='Mengirim ke ChatGPT...';
-   var cinArgs={
-    projectType:'cinematic',
-    categoryId:state.selectedIdea.category||$('category').value,
-    ideaTitle:state.selectedIdea.title||'',
-    premise:state.selectedIdea.premise||state.selectedIdea.hook||'',
-    visualStyleId:$('style').value,
-    duration:state.duration,
-    aspectRatio:state.ratio,
-    voiceoverLanguage:state.voice,
-    ctaText:$('cta').value.trim()||state.cta
-   };
-   var bpIdea=null;
-   try{
-    var bpR1=await bridge.callTool('flowstoryboard_prepare_blueprint',cinArgs);
-    if(bpR1&&bpR1.data) bpIdea=bpR1.data;
-   }catch(_){}
-   var slots1=bpIdea&&bpIdea.timeline&&Array.isArray(bpIdea.timeline.slots)?bpIdea.timeline.slots.join(', '):state.duration;
-   var neg1=bpIdea&&bpIdea.negativePrompts?('Image negative: '+bpIdea.negativePrompts.image_negative_prompt+' | Video negative: '+bpIdea.negativePrompts.video_negative_prompt):'';
-   var ideaPrompt=[
-    'Ide dipilih dari widget FlowStoryboard Pro:',
-    '- Ide: '+JSON.stringify(state.selectedIdea),
-    '- Parameter: projectType="cinematic", visualStyleId="'+cinArgs.visualStyleId+'", duration="'+cinArgs.duration+'", aspectRatio="'+cinArgs.aspectRatio+'", voiceoverLanguage="'+cinArgs.voiceoverLanguage+'", ctaText="'+cinArgs.ctaText+'"',
-    '- Slot Timeline Fixprom: '+slots1,
-    neg1?'- Negative Prompts Fixprom: '+neg1:null,
-    '',
-    'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM CHATGPT USER — JANGAN PANGGIL TOOL GENERATOR SERVER):',
-    'Susun lengkap dalam chat: KODE BLOK 1 (Image JSON 9-Panel Grid 3x3), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Publishing Pack sesuai blueprint Fixprom di atas. Anda boleh memanggil flowstoryboard_validate (gratis) untuk validasi JSON.'
-   ].filter(Boolean).join('\\n');
+    if(!state.selectedIdea){$('status').textContent='Klik salah satu kartu ide terlebih dahulu.';return;}
+    btn.disabled=true;btn.textContent='Mengirim ke ChatGPT...';
+    var ideaCatId=state.selectedIdea.category||$('category').value;
+    var charRef1=await resolveCharVisionAndRef(ideaCatId);
+    var cinArgs={
+     projectType:'cinematic',
+     categoryId:ideaCatId,
+     ideaTitle:state.selectedIdea.title||'',
+     premise:state.selectedIdea.premise||state.selectedIdea.hook||'',
+     modelId:charRef1.modelId||undefined,
+     imageARef:charRef1.imageARef||undefined,
+     visionNotes:charRef1.visionNotes||undefined,
+     visualStyleId:$('style').value,
+     duration:state.duration,
+     aspectRatio:state.ratio,
+     voiceoverLanguage:state.voice,
+     ctaText:$('cta').value.trim()||state.cta
+    };
+    var bpIdea=null;
+    try{
+     var bpR1=await bridge.callTool('flowstoryboard_prepare_blueprint',cinArgs);
+     if(bpR1&&bpR1.data) bpIdea=bpR1.data;
+    }catch(_){}
+    var slots1=bpIdea&&bpIdea.timeline&&Array.isArray(bpIdea.timeline.slots)?bpIdea.timeline.slots.join(', '):state.duration;
+    var neg1=bpIdea&&bpIdea.negativePrompts?('Image negative: '+bpIdea.negativePrompts.image_negative_prompt+' | Video negative: '+bpIdea.negativePrompts.video_negative_prompt):'';
+    var charLock1=bpIdea&&bpIdea.characterAnchorDirective?bpIdea.characterAnchorDirective:'';
+    var ideaPrompt=[
+     'Ide dipilih dari widget FlowStoryboard Pro:',
+     '- Ide: '+JSON.stringify(state.selectedIdea),
+     '- Parameter: projectType="cinematic", visualStyleId="'+cinArgs.visualStyleId+'", duration="'+cinArgs.duration+'", aspectRatio="'+cinArgs.aspectRatio+'", voiceoverLanguage="'+cinArgs.voiceoverLanguage+'", ctaText="'+cinArgs.ctaText+'"',
+     charRef1.imageARef?'- Referensi Model/Karakter (IMAGE_A): '+charRef1.imageARef:null,
+     charRef1.visionNotes?'- Analisis Google Cloud Vision API: '+charRef1.visionNotes:null,
+     charLock1?'- Character Anchor Lock (Non-Iklan): '+charLock1:null,
+     '- Slot Timeline Fixprom: '+slots1,
+     neg1?'- Negative Prompts Fixprom: '+neg1:null,
+     '',
+     'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM CHATGPT USER — JANGAN PANGGIL TOOL GENERATOR SERVER):',
+     'Susun lengkap dalam chat: KODE BLOK 1 (Image JSON 9-Panel Grid 3x3), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Publishing Pack sesuai blueprint Fixprom di atas. Anda boleh memanggil flowstoryboard_validate (gratis) untuk validasi JSON.'
+    ].filter(Boolean).join('\\n');
    try{
     await bridge.updateModelContext(ideaPrompt,{view:'cinematic_idea_selected',cinArgs:cinArgs});
     await bridge.sendPrompt(ideaPrompt);
@@ -528,11 +724,15 @@ ${SHARED_RESULT_CSS}
   var catName=$('category').selectedOptions[0]?$('category').selectedOptions[0].textContent:'';
 
   btn.disabled=true;btn.textContent='Menyiapkan Blueprint...';
+  var charRef2=await resolveCharVisionAndRef(catId);
   var cinBp=null;
   try{
    var bpR2=await bridge.callTool('flowstoryboard_prepare_blueprint',{
     projectType:'cinematic',
     categoryId:catId,
+    modelId:charRef2.modelId||undefined,
+    imageARef:charRef2.imageARef||undefined,
+    visionNotes:charRef2.visionNotes||undefined,
     visualStyleId:$('style').value,
     duration:state.duration,
     aspectRatio:state.ratio,
@@ -544,6 +744,7 @@ ${SHARED_RESULT_CSS}
 
   var slots2=cinBp&&cinBp.timeline&&Array.isArray(cinBp.timeline.slots)?cinBp.timeline.slots.join(', '):state.duration;
   var neg2=cinBp&&cinBp.negativePrompts?('Image negative: '+cinBp.negativePrompts.image_negative_prompt+' | Video negative: '+cinBp.negativePrompts.video_negative_prompt):'';
+  var charLock2=cinBp&&cinBp.characterAnchorDirective?cinBp.characterAnchorDirective:'';
 
   var cinPrompt='';
   if(!finalPremise){
@@ -552,6 +753,9 @@ ${SHARED_RESULT_CSS}
     '- Kategori: '+catName+' ('+catId+')',
     '- Jumlah Ide: '+state.ideaCount+' ide realistis kehidupan nyata | Bahasa: '+state.outputLanguage,
     '- Audiens & Mood: '+finalNotes,
+    charRef2.imageARef?'- Referensi Model/Karakter (IMAGE_A): '+charRef2.imageARef:null,
+    charRef2.visionNotes?'- Analisis Google Cloud Vision API: '+charRef2.visionNotes:null,
+    charLock2?'- Character Anchor Lock (Non-Iklan): '+charLock2:null,
     '- Parameter Storyboard Tersimpan: visualStyleId="'+$('style').value+'", duration="'+state.duration+'", aspectRatio="'+state.ratio+'", voiceoverLanguage="'+state.voice+'", ctaText="'+finalCta+'"',
     '- Slot Timeline Fixprom: '+slots2,
     neg2?'- Negative Prompts Fixprom: '+neg2:null,
@@ -565,6 +769,9 @@ ${SHARED_RESULT_CSS}
     '- Kategori: '+catName+' ('+catId+')',
     '- Topik/Premis: '+finalPremise,
     '- Audiens & Mood: '+finalNotes,
+    charRef2.imageARef?'- Referensi Model/Karakter (IMAGE_A): '+charRef2.imageARef:null,
+    charRef2.visionNotes?'- Analisis Google Cloud Vision API: '+charRef2.visionNotes:null,
+    charLock2?'- Character Anchor Lock (Non-Iklan): '+charLock2:null,
     '- Bahasa Output: '+state.outputLanguage+' | Gaya Visual: '+$('style').value+' | Durasi: '+state.duration+' ('+slots2+') | Rasio: '+state.ratio+' | Voiceover: '+state.voice+' | CTA: '+finalCta,
     neg2?'- Negative Prompts Fixprom: '+neg2:null,
     '',

@@ -266,6 +266,8 @@ export interface DevelopStoryOptions {
   };
   includeVoiceoverInVideo?: boolean;
   dialogueMode?: DialogueMode;
+  productImage?: string;
+  modelImage?: string;
 }
 
 export interface IdeaGenerationConfig {

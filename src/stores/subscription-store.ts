@@ -240,11 +240,18 @@ export interface TokenAuditLog {
 }
 
 export function calculateActionCredits(
-  action: 'generate_ideas' | 'generate_storyboard' | 'regenerate_storyboard' | 'regenerate_single_scene',
-  inputWordCount = 0
+  action:
+    | 'generate_ideas'
+    | 'generate_storyboard'
+    | 'regenerate_storyboard'
+    | 'regenerate_single_scene'
+    | 'vision_analyze',
+  inputWordCount = 0,
+  options?: { hasVisionImages?: boolean }
 ): {
   baseCost: number;
   extraCredits: number;
+  visionCredits: number;
   totalCost: number;
   isExtended: boolean;
   wordCount: number;
@@ -254,17 +261,22 @@ export function calculateActionCredits(
     generate_storyboard: 3,
     regenerate_storyboard: 3,
     regenerate_single_scene: 1,
+    vision_analyze: 1,
   };
 
   const baseCost = baseCosts[action] ?? 1;
   const isExtended = inputWordCount > 1000;
   // Setiap 500 kata di atas 1000 kata dikenakan +1 kredit tambahan
   const extraCredits = isExtended ? Math.ceil((inputWordCount - 1000) / 500) : 0;
-  const totalCost = baseCost + extraCredits;
+  // Tambahan +1 kredit jika memakai analisis gambar Google Cloud Vision API
+  const visionCredits =
+    options?.hasVisionImages && action !== 'vision_analyze' ? 1 : 0;
+  const totalCost = baseCost + extraCredits + visionCredits;
 
   return {
     baseCost,
     extraCredits,
+    visionCredits,
     totalCost,
     isExtended,
     wordCount: inputWordCount,
