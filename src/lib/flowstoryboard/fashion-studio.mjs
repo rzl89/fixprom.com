@@ -11,67 +11,22 @@ import {
   buildLlmSamplingParams,
   normalizeLlmConfig,
 } from './llm-config.mjs';
+import {
+  arrayBufferToBase64,
+  callOpenAIResponsesImageTool,
+  extractSafeImageDataUrl,
+  parseImageDataUrlToBlob,
+} from './responses-image-client.mjs';
+
+export { parseImageDataUrlToBlob };
 
 export const FASHION_3QV_CREDIT_COSTS = {
   medium: 12,
   high: 32,
 };
 
-const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
-const MAX_IMAGE_DATAURL_LEN = 2_500_000;
-const DEFAULT_TIMEOUT_MS = 55_000;
-
-function extractSafeImageDataUrl(dataUrl) {
-  if (typeof dataUrl !== 'string') return null;
-  const trimmed = dataUrl.trim();
-  if (!trimmed || trimmed.length > MAX_IMAGE_DATAURL_LEN) return null;
-  const match = /^data:(image\/(png|jpeg|jpg|webp|gif));base64,([a-z0-9+/=\s]+)$/i.exec(trimmed);
-  if (!match) return null;
-  const mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
-  const cleanBase64 = match[3].replace(/\s+/g, '');
-  return {
-    dataUrl: `data:${mimeType};base64,${cleanBase64}`,
-    mimeType,
-    cleanBase64,
-  };
-}
-
-function arrayBufferToBase64(arrayBuffer) {
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(arrayBuffer).toString('base64');
-  }
-  const bytes = new Uint8Array(arrayBuffer);
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
-}
-
 /**
- * Parse a safe image base64 data URL into a Blob.
- */
-export function parseImageDataUrlToBlob(dataUrl) {
-  const parsed = extractSafeImageDataUrl(dataUrl);
-  if (!parsed) return null;
-
-  const { mimeType, cleanBase64 } = parsed;
-  const ext = mimeType.split('/')[1] === 'jpeg' ? 'jpg' : mimeType.split('/')[1];
-  const binaryStr = atob(cleanBase64);
-  const bytes = new Uint8Array(binaryStr.length);
-  for (let i = 0; i < binaryStr.length; i++) {
-    bytes[i] = binaryStr.charCodeAt(i);
-  }
-  return {
-    blob: new Blob([bytes], { type: mimeType }),
-    mimeType,
-    ext,
-  };
-}
-
-/**
- * Build the exact OUTFIT 3 QUARTER VIEW prompt with explicit Image 1 & Image 2 mapping.
+ * Build the verbatim OUTFIT 3 QUARTER VIEW prompt, adapting reference guidance to custom vs gallery anchor.
  */
 export function buildFashion3QuarterViewPrompt({
   faceMode = 'custom',
@@ -81,45 +36,21 @@ export function buildFashion3QuarterViewPrompt({
   models = AI_MODEL_GALLERY,
 } = {}) {
   const modelList = Array.isArray(models) && models.length > 0 ? models : AI_MODEL_GALLERY;
-  const galleryModel =
-    faceMode === 'gallery' && galleryModelId
-      ? modelList.find((m) => m.id === galleryModelId) || null
-      : null;
+  const galleryModel = modelList.find((m) => m.id === galleryModelId) || modelList[0];
 
-  const imageMappingLines = [];
-  if (hasFaceImage && galleryModel && faceMode === 'gallery') {
-    imageMappingLines.push(
-      `• Reference Image 1 (attached first): Character FACE reference (${galleryModel.label} — ${galleryModel.appearanceAnchor}) — preserve 100% pixel-perfect facial features, skin tone, and hair/hijab from Reference Image 1.`
-    );
-    imageMappingLines.push(
-      '• Reference Image 2 (attached second): OUTFIT / DRESS reference — dress this exact character in the exact fashion outfit/garment (exact fabric, cut, pattern, details, and colors).'
-    );
-  } else if (hasFaceImage && faceMode !== 'gallery') {
-    imageMappingLines.push(
-      '• Reference Image 1 (attached first): Character FACE reference — preserve 100% pixel-perfect facial features, skin tone, and hair.'
-    );
-    imageMappingLines.push(
-      '• Reference Image 2 (attached second): OUTFIT / DRESS reference — dress the character in this exact fashion outfit/garment (exact fabric, cut, pattern, buttons/details, and colors).'
-    );
-  } else if (galleryModel) {
-    imageMappingLines.push(
-      `• Character FACE Specification (Image 1 persona): ${galleryModel.appearanceAnchor}`
-    );
-    imageMappingLines.push(
-      '• Reference Image (attached): OUTFIT / DRESS reference — dress this exact character in the exact fashion outfit/garment shown in the uploaded photo.'
-    );
-  } else {
-    imageMappingLines.push(
-      '• Reference Image (attached): OUTFIT / DRESS reference — dress a realistic fashion studio model in this exact garment across all three views.'
-    );
-  }
+  const refBlock =
+    faceMode === 'gallery' && !hasFaceImage
+      ? `REFERENCE MAPPING:
+- Use this exact model identity as the FACE & APPEARANCE lock: ${galleryModel.appearanceAnchor}
+- Reference Image 1 (attached): OUTFIT / DRESS reference. Reproduce 100% faithfully: silhouette, fabric texture, seams, pleats, collar, buttons, patterns, embroidery, and true garment colors.`
+      : `REFERENCE MAPPING:
+- Reference Image 1 (attached first): Character FACE reference (${faceMode === 'gallery' ? `${galleryModel.label}${galleryModel.appearanceAnchor ? ` (${galleryModel.appearanceAnchor})` : ''}` : 'User custom uploaded model'}). Preserve 100% exact facial identity, skin tone, bone structure, hair/hijab silhouette, and expression.
+- Reference Image 2 (attached second): OUTFIT / DRESS reference. Reproduce 100% faithfully: silhouette, fabric texture, seams, pleats, collar, buttons, patterns, embroidery, and true garment colors.`;
 
-  const trimmedNotes = String(outfitNotes || '').trim();
-  const extraSection = trimmedNotes
-    ? `\nADDITIONAL FASHION STYLING NOTES:\n- ${trimmedNotes}`
-    : '';
+  const extra = String(outfitNotes || '').trim();
+  const extraBlock = extra ? `\n\nADDITIONAL STYLING & OUTFIT LOCK NOTES:\n${extra}` : '';
 
-  return `${OUTFIT_3QV_VERBATIM_PROMPT}\n\nREFERENCE MAPPING:\n${imageMappingLines.join('\n')}${extraSection}`;
+  return `${OUTFIT_3QV_VERBATIM_PROMPT}\n\n${refBlock}${extraBlock}`;
 }
 
 /**
@@ -140,16 +71,8 @@ export async function generateFashion3QuarterViewImage({
   models = AI_MODEL_GALLERY,
   apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
+  timeoutMs = 55_000,
 } = {}) {
-  const key = String(apiKey || '').trim();
-  if (!key) {
-    return { ok: false, status: 500, reason: 'OPENAI_API_KEY_MISSING', error: 'API Key server belum dikonfigurasi.' };
-  }
-  if (typeof fetchImpl !== 'function') {
-    return { ok: false, status: 500, reason: 'FETCH_UNAVAILABLE', error: 'Fetch client tidak tersedia.' };
-  }
-
   const outfitData = extractSafeImageDataUrl(outfitImage);
   if (!outfitData) {
     return {
@@ -167,7 +90,7 @@ export async function generateFashion3QuarterViewImage({
     if (galleryModel?.previewImage) {
       if (galleryModel.previewImage.startsWith('data:image/')) {
         faceDataUrl = extractSafeImageDataUrl(galleryModel.previewImage)?.dataUrl || '';
-      } else {
+      } else if (typeof fetchImpl === 'function') {
         try {
           const previewUrl = galleryModel.previewImage.startsWith('http')
             ? galleryModel.previewImage
@@ -176,8 +99,7 @@ export async function generateFashion3QuarterViewImage({
           if (previewResp.ok) {
             const arrBuf = await previewResp.arrayBuffer();
             if (arrBuf.byteLength > 0) {
-              const b64 = arrayBufferToBase64(arrBuf);
-              faceDataUrl = `data:image/jpeg;base64,${b64}`;
+              faceDataUrl = `data:image/jpeg;base64,${arrayBufferToBase64(arrBuf)}`;
             }
           }
         } catch {
@@ -219,97 +141,30 @@ export async function generateFashion3QuarterViewImage({
     apiSurface: 'responses',
   });
 
-  const userContent = [
-    { type: 'input_text', text: promptUsed },
-    ...(faceDataUrl
-      ? [{ type: 'input_image', image_url: faceDataUrl, detail: 'high' }]
-      : []),
-    { type: 'input_image', image_url: outfitData.dataUrl, detail: 'high' },
-  ];
-
-  // Omit deprecated `gpt-image-1.5` & legacy `input_fidelity` parameter so OpenAI's
-  // active Responses `image_generation` tool processes input images natively at high fidelity.
-  const requestBody = {
+  const apiRes = await callOpenAIResponsesImageTool({
     model: activeModel,
-    ...samplingParams,
-    input: [
-      {
-        role: 'user',
-        content: userContent,
-      },
-    ],
-    tool_choice: { type: 'image_generation' },
-    tools: [
-      {
-        type: 'image_generation',
-        action: 'edit',
-        size: '1536x1024',
-        quality: resolvedQuality,
-        output_format: 'png',
-      },
-    ],
-  };
+    samplingParams,
+    promptText: promptUsed,
+    imageDataUrls: [...(faceDataUrl ? [faceDataUrl] : []), outfitData.dataUrl],
+    size: '1536x1024',
+    quality: resolvedQuality,
+    action: 'edit',
+    outputFormat: 'png',
+    apiKey,
+    fetchImpl,
+    timeoutMs,
+  });
 
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-
-  try {
-    const response = await fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${key}`,
-      },
-      ...(controller ? { signal: controller.signal } : {}),
-      body: JSON.stringify(requestBody),
-    });
-
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      return {
-        ok: false,
-        status: response.status,
-        reason: `IMAGE_EDIT_HTTP_${response.status}`,
-        error: payload?.error?.message || `Gagal menghasilkan gambar (HTTP ${response.status}).`,
-      };
-    }
-
-    const outputItems = Array.isArray(payload?.output) ? payload.output : [];
-    const imageCall = outputItems.find(
-      (item) => item?.type === 'image_generation_call' && typeof item?.result === 'string' && item.result.trim().length > 0
-    );
-    const rawResult = imageCall?.result?.trim() || '';
-    const imageDataUrl = rawResult
-      ? (rawResult.startsWith('data:image/') || rawResult.startsWith('http')
-        ? rawResult
-        : `data:image/png;base64,${rawResult}`)
-      : '';
-
-    if (!imageDataUrl) {
-      return {
-        ok: false,
-        status: 502,
-        reason: 'EMPTY_IMAGE_RESULT',
-        error: 'Server gambar tidak mengembalikan output gambar.',
-      };
-    }
-
-    return {
-      ok: true,
-      imageDataUrl,
-      promptUsed,
-      quality: resolvedQuality,
-      size: '1536x1024',
-      creditsCost,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      status: err?.name === 'AbortError' ? 504 : 500,
-      reason: err?.name === 'AbortError' ? 'IMAGE_EDIT_TIMEOUT' : 'IMAGE_EDIT_NETWORK_ERROR',
-      error: err?.message || 'Terjadi gangguan jaringan saat memproses gambar.',
-    };
-  } finally {
-    if (timer) clearTimeout(timer);
+  if (!apiRes.ok) {
+    return apiRes;
   }
+
+  return {
+    ok: true,
+    imageDataUrl: apiRes.imageDataUrl,
+    promptUsed,
+    quality: resolvedQuality,
+    size: '1536x1024',
+    creditsCost,
+  };
 }

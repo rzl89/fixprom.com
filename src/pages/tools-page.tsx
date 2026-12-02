@@ -34,8 +34,9 @@ import {
   FASHION_3QV_CREDIT_COSTS,
   buildFashion3QuarterViewPrompt,
 } from '@/lib/flowstoryboard/fashion-studio.mjs';
+import { PackshotStudioWorkspace } from '@/components/tools/PackshotStudioWorkspace';
 
-type ToolTabId = 'fashion_3qv' | 'packshot_soon' | 'character_soon';
+type ToolTabId = 'fashion_3qv' | 'packshot_studio' | 'character_soon';
 
 export const ToolsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -120,8 +121,8 @@ export const ToolsPage: React.FC = () => {
           <div className="p-4 rounded-xl bg-black/40 border border-white/5 text-left space-y-2.5">
             {[
               'Fashion Studio — Outfit 3 Quarter View (Face + Dress Fusion)',
-              'Pilihan 9 AI Model Gallery (7 Wanita • 2 Berhijab • 2 Pria) atau Upload Wajah Sendiri',
-              'Resolusi Landscape 1536×1024 Siap Unduh (PNG)',
+              'Product Packshot Studio v3 (1–4 Sudut, 6 Preset Komersial & 10 Pencahayaan Material)',
+              'Vision QA Inspector + Brand Style Profile untuk Konsistensi Katalog',
               'Salin Prompt Lengkap Gratis (0 Kredit)',
             ].map((item) => (
               <div key={item} className="flex items-center gap-2 text-xs text-zinc-300">
@@ -325,18 +326,26 @@ export const ToolsPage: React.FC = () => {
           </p>
         </button>
 
-        <div className="p-4 rounded-2xl border border-white/5 bg-[#0e0e13]/70 opacity-70">
+        <button
+          type="button"
+          onClick={() => setActiveTool('packshot_studio')}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            activeTool === 'packshot_studio'
+              ? 'bg-amber-500/10 border-amber-500/50 shadow-lg shadow-amber-500/10'
+              : 'bg-[#111115] border-white/10 hover:border-white/20'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300">
               <Camera className="w-4 h-4" />
             </div>
-            <Badge variant="zinc">Segera Hadir</Badge>
+            <Badge variant="emerald">Aktif • v3</Badge>
           </div>
-          <h3 className="text-sm font-semibold text-zinc-300">Product Packshot Studio</h3>
-          <p className="text-xs text-zinc-500 mt-1">
-            Ganti latar foto produk kemasan dengan pencahayaan studio komersial otomatis.
+          <h3 className="text-sm font-bold text-white">Product Packshot Studio</h3>
+          <p className="text-xs text-zinc-400 mt-1">
+            Studio packshot produk 1–4 foto dengan 6 preset komersial, 10 lighting material &amp; Vision QA.
           </p>
-        </div>
+        </button>
 
         <div className="p-4 rounded-2xl border border-white/5 bg-[#0e0e13]/70 opacity-70">
           <div className="flex items-center justify-between gap-2 mb-2">
@@ -352,7 +361,10 @@ export const ToolsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Active Tool Workspace: Fashion Outfit 3-Quarter View */}
+      {activeTool === 'packshot_studio' ? (
+        <PackshotStudioWorkspace />
+      ) : (
+      /* Active Tool Workspace: Fashion Outfit 3-Quarter View */
       <BentoTile className="p-5 sm:p-6 bg-[#111115] border-white/10 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5">
           <div>
@@ -767,6 +779,7 @@ export const ToolsPage: React.FC = () => {
           </div>
         )}
       </BentoTile>
+      )}
 
       {/* Zoomed Portrait Preview Modal for 8 AI Gallery */}
       {zoomedGalleryModel && (

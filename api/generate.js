@@ -29,6 +29,11 @@ import {
   generateFashion3QuarterViewImage,
 } from '../src/lib/flowstoryboard/fashion-studio.mjs';
 import {
+  PACKSHOT_CREDIT_COSTS,
+  generatePackshotImage,
+  inspectPackshotWithVisionQa,
+} from '../src/lib/flowstoryboard/packshot-studio.mjs';
+import {
   fetchLlmConfig,
   buildLlmSamplingParams,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
@@ -1456,20 +1461,8 @@ Respond ONLY with valid JSON in this exact shape:
       return res.status(200).json({ success: true, modelUsed, usage, ...parsed });
     }
 
-    // ── fashion_outfit_3qv (Creator Pro Exclusive Image Fusion) ───────────────
-    if (action === 'fashion_outfit_3qv') {
-      const {
-        faceImage = '',
-        outfitImage = '',
-        faceMode = 'custom',
-        galleryModelId = '',
-        outfitNotes = '',
-        quality = 'medium',
-      } = payload || {};
-
-      const resolvedQuality = quality === 'high' ? 'high' : 'medium';
-      const requiredCredits = FASHION_3QV_CREDIT_COSTS[resolvedQuality];
-
+    // Shared Creator Pro authorization + credit deduction helpers for /tools actions
+    async function requireCreatorProCredits(requiredCredits, featureLabel = 'AI Creative Tools') {
       const userJwtSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         global: { headers: { Authorization: `Bearer ${bearerToken}` } },
       });
@@ -1484,10 +1477,11 @@ Respond ONLY with valid JSON in this exact shape:
         .maybeSingle();
 
       if (profErr) {
-        return res.status(500).json({
+        res.status(500).json({
           error: 'PROFILE_QUERY_ERROR',
           message: `Gagal memeriksa profil akun (${profErr.message}).`,
         });
+        return null;
       }
 
       let isAdmin = false;
@@ -1499,10 +1493,11 @@ Respond ONLY with valid JSON in this exact shape:
       }
 
       if (!profile && !isAdmin) {
-        return res.status(403).json({
+        res.status(403).json({
           error: 'PROFILE_NOT_FOUND',
           message: 'Profil akun tidak ditemukan. Silakan login ulang.',
         });
+        return null;
       }
 
       const isPro =
@@ -1510,24 +1505,63 @@ Respond ONLY with valid JSON in this exact shape:
         (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
 
       if (!isPro && !isAdmin) {
-        return res.status(403).json({
+        res.status(403).json({
           error: 'PRO_REQUIRED',
-          message: 'Fitur AI Creative Tools (Fashion Studio) khusus untuk akun Creator Pro.',
+          message: `Fitur AI Creative Tools (${featureLabel}) khusus untuk akun Creator Pro.`,
         });
+        return null;
       }
 
       const currentBalance = profile?.credits_balance ?? (isAdmin ? requiredCredits : 0);
       if (!isAdmin && currentBalance < requiredCredits) {
-        return res.status(402).json({
+        res.status(402).json({
           error: 'INSUFFICIENT_CREDITS',
-          message: `Saldo kredit tidak mencukupi. Dibutuhkan ${requiredCredits} Kredit untuk kualitas ${resolvedQuality}.`,
+          message: `Saldo kredit tidak mencukupi. Dibutuhkan ${requiredCredits} Kredit untuk ${featureLabel}.`,
           requiredCredits,
           currentBalance,
         });
+        return null;
       }
 
+      return { authedSupabase, profile, isAdmin, currentBalance };
+    }
+
+    async function chargeCreatorProCredits(authCtx, requiredCredits, actionName, meta = {}) {
+      let newBalance = authCtx.currentBalance;
+      let chargedCredits = 0;
+      if (authCtx.profile && authCtx.currentBalance >= requiredCredits) {
+        const { data: deductRes, error: deductErr } = await authCtx.authedSupabase.rpc('deduct_user_credits', {
+          deduct_amount: requiredCredits,
+          action_name: actionName,
+          meta,
+          target_user_id: authData.user.id,
+        });
+        if (!deductErr && deductRes?.success) {
+          newBalance = deductRes.balance;
+          chargedCredits = requiredCredits;
+        }
+      }
+      return { newBalance, chargedCredits };
+    }
+
+    // ── fashion_outfit_3qv (Creator Pro Exclusive Image Fusion) ───────────────
+    if (action === 'fashion_outfit_3qv') {
+      const {
+        faceImage = '',
+        outfitImage = '',
+        faceMode = 'custom',
+        galleryModelId = '',
+        outfitNotes = '',
+        quality = 'medium',
+      } = payload || {};
+
+      const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+      const requiredCredits = FASHION_3QV_CREDIT_COSTS[resolvedQuality];
+      const authCtx = await requireCreatorProCredits(requiredCredits, `Fashion Studio (${resolvedQuality})`);
+      if (!authCtx) return;
+
       const llmConfig = await getRequestLlmConfig();
-      const galleryModels = faceMode === 'gallery' ? await fetchGalleryModels(authedSupabase) : undefined;
+      const galleryModels = faceMode === 'gallery' ? await fetchGalleryModels(authCtx.authedSupabase) : undefined;
       const result = await generateFashion3QuarterViewImage({
         faceImage,
         outfitImage,
@@ -1549,20 +1583,12 @@ Respond ONLY with valid JSON in this exact shape:
         });
       }
 
-      let newBalance = currentBalance;
-      let chargedCredits = 0;
-      if (profile && currentBalance >= requiredCredits) {
-        const { data: deductRes, error: deductErr } = await authedSupabase.rpc('deduct_user_credits', {
-          deduct_amount: requiredCredits,
-          action_name: `fashion_outfit_3qv_${resolvedQuality}`,
-          meta: { quality: resolvedQuality, size: result.size },
-          target_user_id: authData.user.id,
-        });
-        if (!deductErr && deductRes?.success) {
-          newBalance = deductRes.balance;
-          chargedCredits = requiredCredits;
-        }
-      }
+      const { newBalance, chargedCredits } = await chargeCreatorProCredits(
+        authCtx,
+        requiredCredits,
+        `fashion_outfit_3qv_${resolvedQuality}`,
+        { quality: resolvedQuality, size: result.size }
+      );
 
       return res.status(200).json({
         success: true,
@@ -1570,6 +1596,126 @@ Respond ONLY with valid JSON in this exact shape:
         promptUsed: result.promptUsed,
         quality: result.quality,
         size: result.size,
+        creditsCost: chargedCredits,
+        newBalance,
+      });
+    }
+
+    // ── packshot_studio_generate (Creator Pro Product Packshot Studio v3) ────
+    if (action === 'packshot_studio_generate') {
+      const {
+        referenceImages = [],
+        productName = '',
+        productCategory = '',
+        materialId = 'matte_plastic',
+        dimensionsCm = {},
+        brandColorsHex = '',
+        regulatoryMarks = '',
+        presetId = 'marketplace_white',
+        overrides = {},
+        styleProfile = null,
+        fixHint = '',
+        quality = 'medium',
+      } = payload || {};
+
+      const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+      const requiredCredits = PACKSHOT_CREDIT_COSTS[resolvedQuality];
+      const authCtx = await requireCreatorProCredits(requiredCredits, `Product Packshot Studio (${resolvedQuality})`);
+      if (!authCtx) return;
+
+      const llmConfig = await getRequestLlmConfig();
+      const result = await generatePackshotImage({
+        referenceImages,
+        productName,
+        productCategory,
+        materialId,
+        dimensionsCm,
+        brandColorsHex,
+        regulatoryMarks,
+        presetId,
+        overrides,
+        styleProfile,
+        fixHint,
+        quality: resolvedQuality,
+        visionTemperature: llmConfig.visionTemperature,
+        llmConfig,
+        apiKey: apiKey.trim(),
+      });
+
+      if (!result.ok) {
+        return res.status(result.status || 500).json({
+          success: false,
+          error: result.reason || 'PACKSHOT_GENERATION_FAILED',
+          message: result.error || 'Gagal membuat foto Product Packshot Studio.',
+        });
+      }
+
+      const { newBalance, chargedCredits } = await chargeCreatorProCredits(
+        authCtx,
+        requiredCredits,
+        `packshot_${resolvedQuality}`,
+        { quality: resolvedQuality, size: result.size, presetId }
+      );
+
+      return res.status(200).json({
+        success: true,
+        imageDataUrl: result.imageDataUrl,
+        promptUsed: result.promptUsed,
+        quality: result.quality,
+        size: result.size,
+        aspectRatio: result.aspectRatio,
+        creditsCost: chargedCredits,
+        newBalance,
+      });
+    }
+
+    // ── packshot_studio_qa (Creator Pro Vision QA Inspector) ─────────────────
+    if (action === 'packshot_studio_qa') {
+      const {
+        referenceImages = [],
+        packshotImage = '',
+        presetId = 'marketplace_white',
+        overrides = {},
+        styleProfile = null,
+        brandColorsHex = '',
+      } = payload || {};
+
+      const requiredCredits = PACKSHOT_CREDIT_COSTS.qa;
+      const authCtx = await requireCreatorProCredits(requiredCredits, 'Vision QA Inspector');
+      if (!authCtx) return;
+
+      const llmConfig = await getRequestLlmConfig();
+      const result = await inspectPackshotWithVisionQa({
+        referenceImages,
+        packshotImage,
+        presetId,
+        overrides,
+        styleProfile,
+        brandColorsHex,
+        visionTemperature: llmConfig.visionTemperature,
+        llmConfig,
+        apiKey: apiKey.trim(),
+      });
+
+      if (!result.ok) {
+        return res.status(result.status || 500).json({
+          success: false,
+          error: result.reason || 'PACKSHOT_QA_FAILED',
+          message: result.error || 'Gagal menjalankan Vision QA Inspector.',
+        });
+      }
+
+      const { newBalance, chargedCredits } = await chargeCreatorProCredits(
+        authCtx,
+        requiredCredits,
+        'packshot_qa',
+        { presetId, overallScore: result.evaluation?.overallScore, passed: result.evaluation?.passed }
+      );
+
+      return res.status(200).json({
+        success: true,
+        qaPromptUsed: result.qaPromptUsed,
+        evaluation: result.evaluation,
         creditsCost: chargedCredits,
         newBalance,
       });

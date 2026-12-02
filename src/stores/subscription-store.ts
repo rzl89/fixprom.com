@@ -247,7 +247,10 @@ export function calculateActionCredits(
     | 'regenerate_single_scene'
     | 'vision_analyze'
     | 'fashion_3qv_medium'
-    | 'fashion_3qv_high',
+    | 'fashion_3qv_high'
+    | 'packshot_medium'
+    | 'packshot_high'
+    | 'packshot_qa',
   inputWordCount = 0,
   options?: { hasVisionImages?: boolean }
 ): {
@@ -266,6 +269,9 @@ export function calculateActionCredits(
     vision_analyze: 1,
     fashion_3qv_medium: 12,
     fashion_3qv_high: 32,
+    packshot_medium: 12,
+    packshot_high: 32,
+    packshot_qa: 4,
   };
 
   const baseCost = baseCosts[action] ?? 1;
