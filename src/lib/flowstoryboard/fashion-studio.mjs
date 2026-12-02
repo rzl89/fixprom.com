@@ -1,36 +1,66 @@
 /**
  * Fashion Studio — OUTFIT 3 QUARTER VIEW Image Fusion Engine
  * Combines Image 1 (Model Face / AI Gallery Anchor) + Image 2 (Outfit / Dress)
- * into a single landscape 3-view studio sheet (#FFFFFF background) via OpenAI Image Edit API.
+ * into a single landscape 3-view studio sheet (#FFFFFF background) via OpenAI Responses API (/v1/responses)
+ * driven by gpt-6.1-terra + image_generation tool.
  */
 
 import { AI_MODEL_GALLERY, OUTFIT_3QV_VERBATIM_PROMPT } from './product-ad-models.mjs';
-import { DEFAULT_LLM_CONFIG, resolveImageEditFidelity } from './llm-config.mjs';
+import {
+  DEFAULT_LLM_CONFIG,
+  buildLlmSamplingParams,
+  normalizeLlmConfig,
+  resolveImageEditFidelity,
+} from './llm-config.mjs';
 
 export const FASHION_3QV_CREDIT_COSTS = {
   medium: 12,
   high: 32,
 };
 
-const OPENAI_IMAGE_EDITS_ENDPOINT = 'https://api.openai.com/v1/images/edits';
-const PRIMARY_IMAGE_MODEL = 'gpt-image-1.5';
-const FALLBACK_IMAGE_MODEL = 'gpt-image-2.5-sunburst';
+const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
+const IMAGE_GENERATION_TOOL_MODEL = 'gpt-image-1.5';
 const MAX_IMAGE_DATAURL_LEN = 2_500_000;
 const DEFAULT_TIMEOUT_MS = 55_000;
 
-/**
- * Parse a safe image base64 data URL into a Blob for multipart upload.
- */
-export function parseImageDataUrlToBlob(dataUrl) {
+function extractSafeImageDataUrl(dataUrl) {
   if (typeof dataUrl !== 'string') return null;
   const trimmed = dataUrl.trim();
   if (!trimmed || trimmed.length > MAX_IMAGE_DATAURL_LEN) return null;
   const match = /^data:(image\/(png|jpeg|jpg|webp|gif));base64,([a-z0-9+/=\s]+)$/i.exec(trimmed);
   if (!match) return null;
-
   const mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+  const cleanBase64 = match[3].replace(/\s+/g, '');
+  return {
+    dataUrl: `data:${mimeType};base64,${cleanBase64}`,
+    mimeType,
+    cleanBase64,
+  };
+}
+
+function arrayBufferToBase64(arrayBuffer) {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(arrayBuffer).toString('base64');
+  }
+  const bytes = new Uint8Array(arrayBuffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Parse a safe image base64 data URL into a Blob.
+ */
+export function parseImageDataUrlToBlob(dataUrl) {
+  const parsed = extractSafeImageDataUrl(dataUrl);
+  if (!parsed) return null;
+
+  const { mimeType, cleanBase64 } = parsed;
   const ext = mimeType.split('/')[1] === 'jpeg' ? 'jpg' : mimeType.split('/')[1];
-  const binaryStr = atob(match[3].replace(/\s+/g, ''));
+  const binaryStr = atob(cleanBase64);
   const bytes = new Uint8Array(binaryStr.length);
   for (let i = 0; i < binaryStr.length; i++) {
     bytes[i] = binaryStr.charCodeAt(i);
@@ -95,7 +125,9 @@ export function buildFashion3QuarterViewPrompt({
 }
 
 /**
- * Call OpenAI Image Edit API (/v1/images/edits) to fuse Face + Outfit into a 1536x1024 landscape PNG.
+ * Call OpenAI Responses API (/v1/responses) with configured defaultModel (default: gpt-6.1-terra)
+ * and image_generation tool to fuse Face + Outfit into a 1536x1024 landscape PNG.
+ * Never falls back silently to unapproved models.
  */
 export async function generateFashion3QuarterViewImage({
   faceImage = '',
@@ -104,7 +136,8 @@ export async function generateFashion3QuarterViewImage({
   galleryModelId = '',
   outfitNotes = '',
   quality = 'medium',
-  visionTemperature = DEFAULT_LLM_CONFIG.visionTemperature,
+  visionTemperature,
+  llmConfig = DEFAULT_LLM_CONFIG,
   inputFidelity = '',
   models = AI_MODEL_GALLERY,
   apiKey = process.env.OPENAI_API_KEY || '',
@@ -119,8 +152,8 @@ export async function generateFashion3QuarterViewImage({
     return { ok: false, status: 500, reason: 'FETCH_UNAVAILABLE', error: 'Fetch client tidak tersedia.' };
   }
 
-  const outfitBlob = parseImageDataUrlToBlob(outfitImage);
-  if (!outfitBlob) {
+  const outfitData = extractSafeImageDataUrl(outfitImage);
+  if (!outfitData) {
     return {
       ok: false,
       status: 400,
@@ -130,12 +163,12 @@ export async function generateFashion3QuarterViewImage({
   }
 
   const modelList = Array.isArray(models) && models.length > 0 ? models : AI_MODEL_GALLERY;
-  let faceBlob = faceImage ? parseImageDataUrlToBlob(faceImage) : null;
-  if (faceMode === 'gallery' && !faceBlob && galleryModelId) {
+  let faceDataUrl = faceImage ? extractSafeImageDataUrl(faceImage)?.dataUrl || '' : '';
+  if (faceMode === 'gallery' && !faceDataUrl && galleryModelId) {
     const galleryModel = modelList.find((m) => m.id === galleryModelId);
     if (galleryModel?.previewImage) {
       if (galleryModel.previewImage.startsWith('data:image/')) {
-        faceBlob = parseImageDataUrlToBlob(galleryModel.previewImage);
+        faceDataUrl = extractSafeImageDataUrl(galleryModel.previewImage)?.dataUrl || '';
       } else {
         try {
           const previewUrl = galleryModel.previewImage.startsWith('http')
@@ -145,11 +178,8 @@ export async function generateFashion3QuarterViewImage({
           if (previewResp.ok) {
             const arrBuf = await previewResp.arrayBuffer();
             if (arrBuf.byteLength > 0) {
-              faceBlob = {
-                blob: new Blob([arrBuf], { type: 'image/jpeg' }),
-                mimeType: 'image/jpeg',
-                ext: 'jpg',
-              };
+              const b64 = arrayBufferToBase64(arrBuf);
+              faceDataUrl = `data:image/jpeg;base64,${b64}`;
             }
           }
         } catch {
@@ -158,7 +188,7 @@ export async function generateFashion3QuarterViewImage({
       }
     }
   }
-  if (faceMode === 'custom' && !faceBlob) {
+  if (faceMode === 'custom' && !faceDataUrl) {
     return {
       ok: false,
       status: 400,
@@ -167,55 +197,76 @@ export async function generateFashion3QuarterViewImage({
     };
   }
 
+  const effectiveConfig = normalizeLlmConfig({
+    ...(llmConfig || DEFAULT_LLM_CONFIG),
+    ...(typeof visionTemperature === 'number' && Number.isFinite(visionTemperature)
+      ? { visionTemperature }
+      : {}),
+  });
+  const activeModel = effectiveConfig.defaultModel || 'gpt-6.1-terra';
   const resolvedQuality = quality === 'high' ? 'high' : 'medium';
   const resolvedFidelity = inputFidelity === 'high' || inputFidelity === 'low'
     ? inputFidelity
-    : resolveImageEditFidelity(visionTemperature);
+    : resolveImageEditFidelity(effectiveConfig.visionTemperature);
   const creditsCost = FASHION_3QV_CREDIT_COSTS[resolvedQuality];
   const promptUsed = buildFashion3QuarterViewPrompt({
     faceMode,
     galleryModelId,
     outfitNotes,
-    hasFaceImage: Boolean(faceBlob),
+    hasFaceImage: Boolean(faceDataUrl),
     models: modelList,
   });
 
-  const buildMultipartForm = (modelId, fidelityValue) => {
-    const fd = new FormData();
-    fd.append('model', modelId);
-    if (faceBlob) {
-      fd.append('image[]', faceBlob.blob, `image1-face.${faceBlob.ext}`);
-    }
-    fd.append('image[]', outfitBlob.blob, `image2-outfit.${outfitBlob.ext}`);
-    fd.append('prompt', promptUsed);
-    fd.append('size', '1536x1024');
-    fd.append('quality', resolvedQuality);
-    fd.append('output_format', 'png');
-    if (fidelityValue) {
-      fd.append('input_fidelity', fidelityValue);
-    }
-    return fd;
+  const samplingParams = buildLlmSamplingParams({
+    model: activeModel,
+    hasVisionImages: true,
+    llmConfig: effectiveConfig,
+    apiSurface: 'responses',
+  });
+
+  const userContent = [
+    { type: 'input_text', text: promptUsed },
+    ...(faceDataUrl
+      ? [{ type: 'input_image', image_url: faceDataUrl, detail: 'high' }]
+      : []),
+    { type: 'input_image', image_url: outfitData.dataUrl, detail: 'high' },
+  ];
+
+  const requestBody = {
+    model: activeModel,
+    ...samplingParams,
+    input: [
+      {
+        role: 'user',
+        content: userContent,
+      },
+    ],
+    tools: [
+      {
+        type: 'image_generation',
+        model: IMAGE_GENERATION_TOOL_MODEL,
+        action: 'edit',
+        size: '1536x1024',
+        quality: resolvedQuality,
+        output_format: 'png',
+        ...(resolvedFidelity ? { input_fidelity: resolvedFidelity } : {}),
+      },
+    ],
   };
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    let response = await fetchImpl(OPENAI_IMAGE_EDITS_ENDPOINT, {
+    const response = await fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${key}` },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+      },
       ...(controller ? { signal: controller.signal } : {}),
-      body: buildMultipartForm(PRIMARY_IMAGE_MODEL, resolvedFidelity),
+      body: JSON.stringify(requestBody),
     });
-
-    if (!response.ok && (response.status === 400 || response.status === 404)) {
-      response = await fetchImpl(OPENAI_IMAGE_EDITS_ENDPOINT, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}` },
-        ...(controller ? { signal: controller.signal } : {}),
-        body: buildMultipartForm(FALLBACK_IMAGE_MODEL, ''),
-      });
-    }
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -227,9 +278,17 @@ export async function generateFashion3QuarterViewImage({
       };
     }
 
-    const b64 = payload?.data?.[0]?.b64_json;
-    const url = payload?.data?.[0]?.url;
-    const imageDataUrl = b64 ? `data:image/png;base64,${b64}` : url || '';
+    const outputItems = Array.isArray(payload?.output) ? payload.output : [];
+    const imageCall = outputItems.find(
+      (item) => item?.type === 'image_generation_call' && typeof item?.result === 'string' && item.result.trim().length > 0
+    );
+    const rawResult = imageCall?.result?.trim() || '';
+    const imageDataUrl = rawResult
+      ? (rawResult.startsWith('data:image/') || rawResult.startsWith('http')
+        ? rawResult
+        : `data:image/png;base64,${rawResult}`)
+      : '';
+
     if (!imageDataUrl) {
       return {
         ok: false,

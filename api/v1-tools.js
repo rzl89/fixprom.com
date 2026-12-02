@@ -127,19 +127,13 @@ async function getHiddenCategoryIdsSet() {
   return new Set();
 }
 
-// FIX #9: Whitelist model OpenAI yang valid — dukung gpt-6.1-terra untuk visual reasoning
-const OPENAI_MODEL_WHITELIST = {
-  'gpt-6.1-terra': 'gpt-6.1-terra',
-  'gpt-6-luna': 'o3-mini',
-  'gpt-4o': 'gpt-4o',
-  'gpt-4o-mini': 'gpt-4o-mini',
-  'o3-mini': 'o3-mini',
-  'o1-mini': 'o1-mini',
-};
-
-function resolveOpenAIModel(requestedModel) {
-  if (!requestedModel) return 'gpt-6.1-terra';
-  return OPENAI_MODEL_WHITELIST[requestedModel] || 'gpt-6.1-terra';
+// Model resolution: honors Admin Panel defaultModel (default: gpt-6.1-terra), zero silent downgrade
+function resolveOpenAIModel(adminDefaultModel) {
+  const trimmed = typeof adminDefaultModel === 'string' ? adminDefaultModel.trim() : '';
+  if (trimmed && /^[a-z0-9][a-z0-9._-]{1,63}$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return 'gpt-6.1-terra';
 }
 
 // ─── 22 Gaya Visual Bawaan Fixprom (Diperbarui Nov 2026) ──────────────────────
@@ -622,7 +616,6 @@ export default async function handler(req, res) {
       tone = 'satir-komedi',
       targetAudience = 'Gen Z dan Milenial Indonesia',
       duration = '60s',
-      model = 'gpt-4o-mini',
     } = req.body || {};
     const category = rawCategory || categoryId || 'relatable-animation';
 
@@ -708,6 +701,16 @@ Target Audiens: ${targetAudience}
 Target Durasi: ${duration}`;
 
     try {
+      const llmConfig = await fetchLlmConfig(supabase);
+      const activeIdeaModel = resolveOpenAIModel(llmConfig.defaultModel);
+      const ideaSampling = buildLlmSamplingParams({
+        model: activeIdeaModel,
+        temperature: llmConfig.temperature ?? 0.9,
+        hasVisionImages: false,
+        llmConfig,
+        apiSurface: 'chat',
+      });
+
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -715,13 +718,13 @@ Target Durasi: ${duration}`;
           Authorization: `Bearer ${openAiKey}`,
         },
         body: JSON.stringify({
-          model: resolveOpenAIModel(model), // FIX #9: whitelist eksplisit, bukan heuristic 'terra'
+          model: activeIdeaModel,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
           response_format: { type: 'json_object' },
-          temperature: 0.75,
+          ...ideaSampling,
         }),
       });
 
@@ -1270,7 +1273,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
     try {
       const llmConfig = await fetchLlmConfig(supabase);
-      let activeStoryModel = resolveOpenAIModel(model || llmConfig.defaultModel);
+      const activeStoryModel = resolveOpenAIModel(llmConfig.defaultModel);
       const buildChatPayload = (targetModelId) => {
         const samplingParams = buildLlmSamplingParams({
           model: targetModelId,
@@ -1290,7 +1293,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         };
       };
 
-      let response = await fetch('https://api.openai.com/v1/chat/completions', {
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1298,18 +1301,6 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         },
         body: JSON.stringify(buildChatPayload(activeStoryModel)),
       });
-
-      if (!response.ok && (response.status === 400 || response.status === 404) && activeStoryModel !== 'gpt-4o') {
-        activeStoryModel = 'gpt-4o';
-        response = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${openAiKey}`,
-          },
-          body: JSON.stringify(buildChatPayload(activeStoryModel)),
-        });
-      }
 
       const json = await response.json();
       if (!response.ok) {

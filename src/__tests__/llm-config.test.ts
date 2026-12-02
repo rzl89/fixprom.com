@@ -100,7 +100,34 @@ describe('Centralized LLM & Vision Config (llm-config.mjs)', () => {
     expect(lunaParams).toEqual({ reasoning_effort: 'medium' });
     expect('temperature' in lunaParams).toBe(false);
 
-    // Non-reasoning fallback model (gpt-4o) uses visionTemperature when vision images exist
+    // Text-only gpt-6.1-terra uses reasoning_effort: 'none' + temperature from Admin Panel
+    expect(
+      buildLlmSamplingParams({
+        model: 'gpt-6.1-terra',
+        temperature: 0.9,
+        hasVisionImages: false,
+        llmConfig: { defaultModel: 'gpt-6.1-terra', temperature: 0.9 },
+        apiSurface: 'chat',
+      })
+    ).toEqual({
+      reasoning_effort: 'none',
+      temperature: 0.9,
+    });
+
+    expect(
+      buildLlmSamplingParams({
+        model: 'gpt-6.1-terra',
+        temperature: 0.75,
+        hasVisionImages: false,
+        llmConfig: { defaultModel: 'gpt-6.1-terra', temperature: 0.8 },
+        apiSurface: 'responses',
+      })
+    ).toEqual({
+      reasoning: { effort: 'none' },
+      temperature: 0.75,
+    });
+
+    // Non-reasoning fallback model (if manually chosen) uses visionTemperature when vision images exist
     expect(
       buildLlmSamplingParams({
         model: 'gpt-4o',

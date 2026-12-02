@@ -82,33 +82,11 @@ describe('Fixprom AI Vision Helper (ai-vision.mjs)', () => {
     expect(enriched.combinedNotes).not.toContain('gpt-6.1-terra');
   });
 
-  it('falls back to gpt-4o Chat Completions if primary model returns 404', async () => {
+  it('never falls back silently to gpt-4o when primary model returns 404', async () => {
     const urls = [];
     const mockFetch = async (url) => {
       urls.push(url);
-      if (url.includes('/v1/responses')) {
-        return new Response(JSON.stringify({ error: { message: 'Model not found' } }), { status: 404 });
-      }
-      return new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  product: {
-                    logos: ['FixBrand'],
-                    ocrText: 'SERUM 30ML',
-                    colors: ['#F59E0B'],
-                    details: 'Amber glass dropper bottle',
-                  },
-                }),
-              },
-            },
-          ],
-          usage: { prompt_tokens: 900, completion_tokens: 80, total_tokens: 980 },
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
+      return new Response(JSON.stringify({ error: { message: 'Model not found' } }), { status: 404 });
     };
 
     const enriched = await enrichVisionAttachments({
@@ -117,12 +95,9 @@ describe('Fixprom AI Vision Helper (ai-vision.mjs)', () => {
       fetchImpl: mockFetch,
     });
 
-    expect(urls).toEqual([
-      'https://api.openai.com/v1/responses',
-      'https://api.openai.com/v1/chat/completions',
-    ]);
-    expect(enriched.used).toBe(true);
-    expect(enriched.product?.logos).toEqual(['FixBrand']);
+    expect(urls).toEqual(['https://api.openai.com/v1/responses']);
+    expect(enriched.used).toBe(false);
+    expect(enriched.reason).toBe('VISION_HTTP_404');
   });
 
   it('respects custom llmConfig visionTemperature and visionReasoningEffort overrides', async () => {

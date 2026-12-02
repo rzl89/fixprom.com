@@ -1,4 +1,5 @@
 import type { GalleryModelEntry } from './product-ad-models.mjs';
+import type { LlmConfig } from './llm-config.mjs';
 
 export const FASHION_3QV_CREDIT_COSTS: {
   medium: number;
@@ -27,6 +28,7 @@ export function generateFashion3QuarterViewImage(options?: {
   outfitNotes?: string;
   quality?: 'medium' | 'high';
   visionTemperature?: number;
+  llmConfig?: Partial<LlmConfig>;
   inputFidelity?: 'high' | 'low' | '';
   models?: GalleryModelEntry[];
   apiKey?: string;

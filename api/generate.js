@@ -123,11 +123,8 @@ export default async function handler(req, res) {
     });
   }
 
-  // Model default: gpt-4o-mini — fast, cost-efficient, ideal for idea generation.
-  // User can override via payload.model or OPENAI_MODEL env var.
-  // Reasoning models (gpt-6.1-terra, o1, o3, o4) are intentionally NOT default
-  // because they add 30–120s "thinking" latency per request with no quality gain for creative ideas.
-  const requestedModel = req.body?.payload?.model || process.env.OPENAI_MODEL || 'gpt-4o-mini';
+  // Model default: strictly follows Admin Panel llm_config.defaultModel (default: gpt-6.1-terra).
+  // Stale client overrides (e.g. gpt-4o-mini) are ignored and no silent fallback is permitted.
   const { action, payload } = req.body || {};
 
   let requestLlmConfig = null;
@@ -143,9 +140,9 @@ export default async function handler(req, res) {
   }
 
   /**
-   * Helper function to call OpenAI with graceful model fallback
+   * Helper function to call OpenAI using Admin Panel defaultModel (no silent fallback)
    */
-  async function callOpenAI(messages, temperature = 0.75, targetModel = requestedModel, options = {}) {
+  async function callOpenAI(messages, temperature = 0.75, _ignoredClientModel = '', options = {}) {
     const llmConfig = await getRequestLlmConfig();
     const hasImageParts =
       typeof options.hasVisionImages === 'boolean'
@@ -153,7 +150,7 @@ export default async function handler(req, res) {
         : Array.isArray(messages) &&
           messages.some((m) => Array.isArray(m?.content) && m.content.some((p) => p?.type === 'image_url'));
 
-    let activeModel = targetModel;
+    const activeModel = llmConfig.defaultModel || 'gpt-6.1-terra';
     const primarySampling = buildLlmSamplingParams({
       model: activeModel,
       temperature,
@@ -169,7 +166,7 @@ export default async function handler(req, res) {
       ...primarySampling,
     };
 
-    let response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -177,34 +174,6 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify(requestBody),
     });
-
-    // If requested model (e.g. gpt-6.1-terra) returns 404 or unsupported on this tier, fallback smoothly to gpt-4o (for vision) or gpt-4o-mini
-    const fallbackModel = hasImageParts ? 'gpt-4o' : 'gpt-4o-mini';
-    if (!response.ok && (response.status === 404 || response.status === 400) && activeModel !== fallbackModel) {
-      const errCheck = await response.clone().json().catch(() => ({}));
-      console.warn(`Model ${activeModel} error (${errCheck.error?.message}), falling back to ${fallbackModel}`);
-      activeModel = fallbackModel;
-      const fallbackSampling = buildLlmSamplingParams({
-        model: activeModel,
-        temperature,
-        hasVisionImages: hasImageParts,
-        llmConfig,
-        apiSurface: 'chat',
-      });
-      response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey.trim()}`,
-        },
-        body: JSON.stringify({
-          model: activeModel,
-          messages,
-          response_format: { type: 'json_object' },
-          ...fallbackSampling,
-        }),
-      });
-    }
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
@@ -862,8 +831,11 @@ Apply these vendor-specific syntax rules strictly in every scene's "videoPrompt"
 - If Universal (universal-neutral): Use standard cinematic structure: Shot Type, Angle, Camera Movement, Kinetic Action, Lighting, Atmosphere.
 Respond ONLY with valid JSON matching the schema provided.`;
 
+      const storyLlmConfig = await getRequestLlmConfig();
+      const activeStoryPromptModel = storyLlmConfig.defaultModel || 'gpt-6.1-terra';
+
       // Standard FlowStoryboard-Pro (Ad/Commercial 9-Panel) system prompt
-      const flowStoryboardAdPrompt = `You are "FlowStoryboard-Pro" powered by ${requestedModel}, a veteran commercial director and ad-film engineer with 10+ years of hands-on experience crafting high-conversion commercials and product ads.
+      const flowStoryboardAdPrompt = `You are "FlowStoryboard-Pro" powered by ${activeStoryPromptModel}, a veteran commercial director and ad-film engineer with 10+ years of hands-on experience crafting high-conversion commercials and product ads.
 Your job: convert ANY user idea into a complete production package containing:
 1. Character Bible and World Bible
 2. Exactly ${effectiveSceneCount} storyboard scenes (covering the full 9-panel commercial arc)
@@ -1407,7 +1379,7 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
           { role: 'user', content: finalStoryUserContent },
         ],
         temperature,
-        visionImageParts.length > 0 && requestedModel === 'gpt-4o-mini' ? 'gpt-6.1-terra' : requestedModel,
+        '',
         { hasVisionImages: visionImageParts.length > 0 }
       );
 
@@ -1564,6 +1536,7 @@ Respond ONLY with valid JSON in this exact shape:
         outfitNotes,
         quality: resolvedQuality,
         visionTemperature: llmConfig.visionTemperature,
+        llmConfig,
         models: galleryModels,
         apiKey: apiKey.trim(),
       });

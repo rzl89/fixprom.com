@@ -113,7 +113,7 @@ export async function generateContentIdeas(
         action: 'generate_ideas',
         customApiKey: admin?.openAiApiKey || undefined,
         payload: {
-          model: admin?.defaultModel && admin.defaultModel !== 'gpt-6.1-terra' ? admin.defaultModel : 'gpt-4o-mini',
+          model: admin?.defaultModel || 'gpt-6.1-terra',
           temperature: admin?.temperature || 0.9,
           categoryId: config.categoryId || category.id,
           subcategoryId: config.subcategoryId || subcat?.id,
@@ -966,7 +966,7 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
         action: 'enhance_idea',
         customApiKey: admin?.openAiApiKey || undefined,
         payload: {
-          model: admin?.defaultModel && admin.defaultModel !== 'gpt-6.1-terra' ? admin.defaultModel : 'gpt-4o-mini',
+          model: admin?.defaultModel || 'gpt-6.1-terra',
           rawIdea,
           categoryId,
           platform,

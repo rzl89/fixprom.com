@@ -50,25 +50,28 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(parseImageDataUrlToBlob('data:text/plain;base64,SGVsbG8=')).toBeNull();
   });
 
-  it('calls /v1/images/edits with multipart image[] and falls back cleanly on 404', async () => {
+  it('calls /v1/responses with gpt-6.1-terra and image_generation tool without silent fallback on 404', async () => {
     const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
-    const seenModels = [];
-    const mockFetch = async (_url, init) => {
-      const form = init.body;
-      const model = form.get('model');
-      seenModels.push({
-        model,
-        size: form.get('size'),
-        quality: form.get('quality'),
-        imagesCount: form.getAll('image[]').length,
-        hasFidelity: form.has('input_fidelity'),
+    const seenCalls = [];
+    const mockFetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      seenCalls.push({
+        url,
+        model: body.model,
+        reasoning: body.reasoning,
+        temperature: body.temperature,
+        tool: body.tools?.[0],
+        imageInputs: body.input?.[0]?.content?.filter((c) => c.type === 'input_image') || [],
       });
-      if (model === 'gpt-image-1.5') {
-        return new Response(JSON.stringify({ error: { message: 'Unsupported' } }), { status: 404 });
-      }
       return new Response(
         JSON.stringify({
-          data: [{ b64_json: 'ZmFrZV9wbmdfcmVzdWx0' }],
+          output: [
+            {
+              type: 'image_generation_call',
+              status: 'completed',
+              result: 'ZmFrZV9wbmdfcmVzdWx0',
+            },
+          ],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -83,33 +86,51 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
       fetchImpl: mockFetch,
     });
 
-    expect(seenModels).toHaveLength(2);
-    expect(seenModels[0]).toEqual({
+    expect(seenCalls).toHaveLength(1);
+    expect(seenCalls[0].url).toBe('https://api.openai.com/v1/responses');
+    expect(seenCalls[0].model).toBe('gpt-6.1-terra');
+    expect(seenCalls[0].reasoning).toEqual({ effort: 'none' });
+    expect(seenCalls[0].temperature).toBe(0.15);
+    expect(seenCalls[0].tool).toEqual({
+      type: 'image_generation',
       model: 'gpt-image-1.5',
+      action: 'edit',
       size: '1536x1024',
       quality: 'medium',
-      imagesCount: 2,
-      hasFidelity: true,
+      output_format: 'png',
+      input_fidelity: 'high',
     });
-    expect(seenModels[1]).toEqual({
-      model: 'gpt-image-2.5-sunburst',
-      size: '1536x1024',
-      quality: 'medium',
-      imagesCount: 2,
-      hasFidelity: false,
-    });
+    expect(seenCalls[0].imageInputs).toHaveLength(2);
     expect(res.ok).toBe(true);
     expect(res.imageDataUrl).toBe('data:image/png;base64,ZmFrZV9wbmdfcmVzdWx0');
     expect(res.creditsCost).toBe(12);
+
+    const errCalls = [];
+    const mock404Fetch = async (url) => {
+      errCalls.push(url);
+      return new Response(JSON.stringify({ error: { message: 'Model not available' } }), { status: 404 });
+    };
+    const errRes = await generateFashion3QuarterViewImage({
+      faceImage: samplePng,
+      outfitImage: samplePng,
+      faceMode: 'custom',
+      apiKey: 'sk-test-123',
+      fetchImpl: mock404Fetch,
+    });
+    expect(errCalls).toHaveLength(1);
+    expect(errRes.ok).toBe(false);
+    expect(errRes.status).toBe(404);
+    expect(errRes.error).toBe('Model not available');
   });
 
   it('maps visionTemperature to input_fidelity high (<=0.35) and low (>0.35)', async () => {
     const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
     const fidelities = [];
     const mockFetch = async (_url, init) => {
-      fidelities.push(init.body.get('input_fidelity'));
+      const body = JSON.parse(init.body);
+      fidelities.push(body.tools?.[0]?.input_fidelity);
       return new Response(
-        JSON.stringify({ data: [{ b64_json: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
+        JSON.stringify({ output: [{ type: 'image_generation_call', result: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     };
@@ -143,10 +164,12 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
       if (String(url).includes('/previews/models/f_04.jpg')) {
         return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
       }
-      capturedImageCount = init.body.getAll('image[]').length;
-      capturedPrompt = init.body.get('prompt');
+      const body = JSON.parse(init.body);
+      const parts = body.input?.[0]?.content || [];
+      capturedImageCount = parts.filter((p) => p.type === 'input_image').length;
+      capturedPrompt = parts.find((p) => p.type === 'input_text')?.text || '';
       return new Response(
-        JSON.stringify({ data: [{ b64_json: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
+        JSON.stringify({ output: [{ type: 'image_generation_call', result: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     };
@@ -170,10 +193,12 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     let capturedImageCount = 0;
     let capturedPrompt = '';
     const mockFetch = async (_url, init) => {
-      capturedImageCount = init.body.getAll('image[]').length;
-      capturedPrompt = init.body.get('prompt');
+      const body = JSON.parse(init.body);
+      const parts = body.input?.[0]?.content || [];
+      capturedImageCount = parts.filter((p) => p.type === 'input_image').length;
+      capturedPrompt = parts.find((p) => p.type === 'input_text')?.text || '';
       return new Response(
-        JSON.stringify({ data: [{ b64_json: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
+        JSON.stringify({ output: [{ type: 'image_generation_call', result: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     };

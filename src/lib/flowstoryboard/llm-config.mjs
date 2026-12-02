@@ -88,7 +88,10 @@ export function buildLlmSamplingParams({
       }
       return setEffort(effort);
     }
-    return setEffort('medium');
+    return {
+      ...setEffort('none'),
+      temperature: clampNumber(temperature, 0, 2, normalized.temperature),
+    };
   }
 
   const chosenTemp = hasVisionImages

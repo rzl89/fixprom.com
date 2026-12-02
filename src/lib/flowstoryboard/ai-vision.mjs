@@ -1,8 +1,7 @@
 /**
- * Fixprom AI Vision helper powered by OpenAI GPT-6.1 Terra (with automatic gpt-4o fallback).
- * Supports both OpenAI Responses API (/v1/responses) and Chat Completions (/v1/chat/completions).
+ * Fixprom AI Vision helper powered by OpenAI GPT-6.1 Terra (Responses API /v1/responses).
  * Enriches product (IMAGE_B) and model/character (IMAGE_A) images in a single batched call
- * to minimize token overhead and latency.
+ * without silent fallback to legacy models.
  */
 
 import {
@@ -12,9 +11,7 @@ import {
 } from './llm-config.mjs';
 
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
-const OPENAI_CHAT_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
 const PRIMARY_VISION_MODEL = 'gpt-6.1-terra';
-const FALLBACK_VISION_MODEL = 'gpt-4o';
 const DEFAULT_TIMEOUT_MS = 12000;
 const MAX_BASE64_LENGTH = 1500000;
 
@@ -103,7 +100,8 @@ function formatVisionSection(section) {
 }
 
 /**
- * Shared OpenAI caller supporting GPT-6.1 Terra (Responses API + Chat Completions fallback to gpt-4o).
+ * Shared OpenAI caller using configured defaultModel (default: gpt-6.1-terra) via /v1/responses.
+ * Never falls back silently to legacy models on error.
  */
 async function requestVisionAnalysis({
   systemPrompt,
@@ -117,17 +115,18 @@ async function requestVisionAnalysis({
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   const normalizedConfig = normalizeLlmConfig(llmConfig);
+  const visionModel = normalizedConfig.defaultModel || PRIMARY_VISION_MODEL;
   const responsesSampling = buildLlmSamplingParams({
-    model: PRIMARY_VISION_MODEL,
+    model: visionModel,
     hasVisionImages: true,
     llmConfig: normalizedConfig,
     apiSurface: 'responses',
   });
 
   try {
-    // 1. Primary: OpenAI Responses API with gpt-6.1-terra (detail: "high" caps patch budget at 2,500)
+    // OpenAI Responses API with gpt-6.1-terra (detail: "high" caps patch budget at 2,500)
     const responsesBody = {
-      model: PRIMARY_VISION_MODEL,
+      model: visionModel,
       ...responsesSampling,
       max_output_tokens: 550,
       text: { format: { type: 'json_object' } },
@@ -150,7 +149,7 @@ async function requestVisionAnalysis({
       ],
     };
 
-    let response = await fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
+    const response = await fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -170,57 +169,6 @@ async function requestVisionAnalysis({
           inputTokens: payload?.usage?.input_tokens || 0,
           outputTokens: payload?.usage?.output_tokens || 0,
           totalTokens: payload?.usage?.total_tokens || 0,
-        },
-      };
-    }
-
-    // 2. Fallback: Chat Completions with gpt-4o if primary model/endpoint returns 400/404
-    if (response.status === 400 || response.status === 404) {
-      const chatBody = {
-        model: FALLBACK_VISION_MODEL,
-        temperature: normalizedConfig.visionTemperature,
-        max_tokens: 550,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: userText },
-              ...images.map((img) => ({
-                type: 'image_url',
-                image_url: { url: img.url, detail: 'high' },
-              })),
-            ],
-          },
-        ],
-      };
-
-      response = await fetchImpl(OPENAI_CHAT_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        ...(controller ? { signal: controller.signal } : {}),
-        body: JSON.stringify(chatBody),
-      });
-
-      const chatPayload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        return {
-          ok: false,
-          reason: `VISION_HTTP_${response.status}`,
-          error: chatPayload?.error?.message || `HTTP ${response.status}`,
-        };
-      }
-      return {
-        ok: true,
-        rawText: chatPayload?.choices?.[0]?.message?.content || '',
-        usage: {
-          inputTokens: chatPayload?.usage?.prompt_tokens || 0,
-          outputTokens: chatPayload?.usage?.completion_tokens || 0,
-          totalTokens: chatPayload?.usage?.total_tokens || 0,
         },
       };
     }

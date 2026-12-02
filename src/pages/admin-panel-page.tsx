@@ -1735,7 +1735,7 @@ export const AdminPanelPage: React.FC = () => {
               <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-500/20 text-xs text-amber-300 flex items-start gap-2">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>
-                  Pada gpt-6.1-terra, parameter temperature hanya aktif saat reasoning_effort = &quot;none&quot; (mode default untuk upload gambar agar Vision Temperature 0.00–0.20 bekerja maksimal anti-halusinasi). Untuk Fashion Studio (/tools), Vision Temperature &le; 0.35 otomatis mengaktifkan input_fidelity=&quot;high&quot;. Model reasoning murni (gpt-6-luna, o1, o3) otomatis mengabaikan temperature.
+                  Default Model (gpt-6.1-terra) dipakai di seluruh generator teks, AI Vision, Fashion Studio (/tools), dan MCP tanpa fallback otomatis ke model lain. Pada gpt-6.1-terra, reasoning_effort default=&quot;none&quot; sehingga slider Temperature &amp; Vision Temperature aktif penuh; Vision Temperature &le; 0.35 otomatis mengaktifkan input_fidelity=&quot;high&quot;. Model reasoning murni (gpt-6-luna, o1, o3) mengabaikan temperature.
                 </span>
               </div>
 
