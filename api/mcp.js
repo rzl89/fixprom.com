@@ -391,7 +391,7 @@ const TOOLS = [
   // 6b. Tool Daftar Model Galeri Product Ad
   {
     name: 'product_ad_list_models',
-    description: 'Menampilkan daftar 8 model AI bawaan (wanita f_01-f_05 & pria m_01-m_03) untuk Product Advertisement WITH Model. Bisa difilter berdasarkan gender.',
+    description: 'Menampilkan daftar 9 model AI bawaan (wanita f_01-f_07 termasuk 2 berhijab, & pria m_01-m_02) untuk Product Advertisement WITH Model. Bisa difilter berdasarkan gender.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -436,7 +436,7 @@ const TOOLS = [
         productName: { type: 'string', description: 'Nama produk untuk Product Advertisement, terpisah dari brandName' },
         referenceImageNotes: { type: 'string', description: 'Catatan detail visual dari foto produk atau model/avatar yang diunggah pengguna di chat' },
         includeModel: { type: 'boolean', description: 'KHUSUS iklan produk: true = sertakan model manusia (OUTFIT_3_QUARTER_VIEW), false = iklan produk saja tanpa model' },
-        modelId: { type: 'string', description: 'ID model dari product_ad_list_models (f_01..f_05, m_01..m_03) atau "custom_upload" jika user mengunggah foto model sendiri, atau "none"' },
+        modelId: { type: 'string', description: 'ID model dari product_ad_list_models (f_01..f_07, m_01..m_02) atau "custom_upload" jika user mengunggah foto model sendiri, atau "none"' },
         modelDescription: { type: 'string', description: 'Deskripsi penampilan model kustom dari foto yang diunggah user' },
         imageARef: { type: 'string', description: 'Referensi IMAGE_A: deskripsi wajah/penampilan model yang diunggah atau dipilih dari galeri' },
         imageBRef: { type: 'string', description: 'Referensi IMAGE_B (WAJIB untuk Product Ad): deskripsi detail foto produk (warna, kemasan, label, tekstur, proporsi)' },

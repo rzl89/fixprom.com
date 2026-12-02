@@ -235,7 +235,7 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '') {
         </button>
         <button type="button" class="mode-btn" data-ad-mode="gallery">
           <span class="mode-title">B. AI Model Gallery</span>
-          <span class="mode-desc">Klik dari 8 model resmi</span>
+          <span class="mode-desc">Klik dari 9 model resmi</span>
         </button>
         <button type="button" class="mode-btn" data-ad-mode="none">
           <span class="mode-title">C. Tanpa Model</span>

@@ -24,6 +24,7 @@ import {
   resolveImageEditFidelity,
   type VisionReasoningEffort,
 } from '@/lib/flowstoryboard/llm-config.mjs';
+import { AI_MODEL_GALLERY } from '@/lib/flowstoryboard/product-ad-models.mjs';
 import {
   BentoTile,
   Button,
@@ -1187,7 +1188,7 @@ export const AdminPanelPage: React.FC = () => {
     { id: 'llm' as const, label: 'AI & Model LLM', icon: <Bot className="w-3.5 h-3.5" /> },
     {
       id: 'models' as const,
-      label: '8 AI Model Gallery',
+      label: `${AI_MODEL_GALLERY.length} AI Model Gallery`,
       icon: <ImageIcon className="w-3.5 h-3.5" />,
       badge: Object.keys(settings.aiModelGalleryOverrides || {}).length > 0
         ? `${Object.keys(settings.aiModelGalleryOverrides || {}).length} Custom`

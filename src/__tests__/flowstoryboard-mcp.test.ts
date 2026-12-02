@@ -280,12 +280,12 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
   });
 
   describe('5. Product Ad Model Gallery & OUTFIT_3_QUARTER_VIEW (product-ad-models.mjs)', () => {
-    it('exposes 8 curated Indonesian models with gender labels, 2 hijab females, and preview portraits', async () => {
+    it('exposes 9 curated Indonesian studio models with gender labels, 2 hijab females, and preview portraits', async () => {
       const fs = await import('node:fs');
       const path = await import('node:path');
-      expect(AI_MODEL_GALLERY.length).toBe(8);
-      expect(listProductAdModels('female').length).toBe(5);
-      expect(listProductAdModels('male').length).toBe(3);
+      expect(AI_MODEL_GALLERY.length).toBe(9);
+      expect(listProductAdModels('female').length).toBe(7);
+      expect(listProductAdModels('male').length).toBe(2);
 
       const hijabModels = AI_MODEL_GALLERY.filter((m) => m.hijab === true);
       expect(hijabModels.length).toBe(2);
@@ -400,7 +400,8 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('window.openai.uploadFile');
       expect(html).toContain('window.openai.sendFollowUpMessage');
       expect(html).toContain('f_01');
-      expect(html).toContain('m_03');
+      expect(html).toContain('f_07');
+      expect(html).toContain('m_02');
 
       expect(spec.aspectRatios).toContain('4:5');
 

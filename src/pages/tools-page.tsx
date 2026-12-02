@@ -120,7 +120,7 @@ export const ToolsPage: React.FC = () => {
           <div className="p-4 rounded-xl bg-black/40 border border-white/5 text-left space-y-2.5">
             {[
               'Fashion Studio — Outfit 3 Quarter View (Face + Dress Fusion)',
-              'Pilihan 8 AI Model Gallery atau Upload Wajah Sendiri',
+              'Pilihan 9 AI Model Gallery (7 Wanita • 2 Berhijab • 2 Pria) atau Upload Wajah Sendiri',
               'Resolusi Landscape 1536×1024 Siap Unduh (PNG)',
               'Salin Prompt Lengkap Gratis (0 Kredit)',
             ].map((item) => (
@@ -393,7 +393,7 @@ export const ToolsPage: React.FC = () => {
                     faceMode === 'gallery' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  8 AI Gallery
+                  {galleryModels.length} AI Gallery
                 </button>
               </div>
             </div>

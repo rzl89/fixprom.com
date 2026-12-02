@@ -99,13 +99,13 @@ description: FlowStoryboard-Pro Gemini Web Bridge Skill for Fixprom. Guides user
 
 ## Alur Interaktif (Satu Langkah Jelas Per Pesan)
 ### Menu Utama
-1. **Product Advertisement WITH Model *(Direkomendasikan)*** — Wajib \`IMAGE_B\` (produk) + pilih model (\`IMAGE_A\` upload sendiri / AI Model Gallery \`f_01..f_05\`, \`m_01..m_03\` / Tanpa model) dengan aturan \`OUTFIT_3_QUARTER_VIEW\`.
+1. **Product Advertisement WITH Model *(Direkomendasikan)*** — Wajib \`IMAGE_B\` (produk) + pilih model (\`IMAGE_A\` upload sendiri / AI Model Gallery \`f_01..f_07\`, \`m_01..m_02\` / Tanpa model) dengan aturan \`OUTFIT_3_QUARTER_VIEW\`.
 2. **Product Advertisement WITHOUT Model** — Fokus showcase produk (\`includeModel: false\`).
 3. **Cinematic Storyboard (31 Kategori Viral)** — Film pendek, drama, edukasi, tutorial.
 
-### AI Model Gallery (8 Model Ideal Indonesia)
-- Wanita (\`f_01..f_05\`): \`f_01\` Aira (Urban Modern), \`f_02\` Sari (Natural Jawa), \`f_03\` Mika (Gen-Z Modern), \`f_04\` Rania (Berhijab Luxury), \`f_05\` Dewi (Berhijab Natural)
-- Pria (\`m_01..m_03\`): \`m_01\` Raka (Atletis Modern), \`m_02\` Faiz (Streetwear Muda), \`m_03\` Hendra (Eksekutif Premium)
+### AI Model Gallery (9 Model Studio Indonesia)
+- Wanita (\`f_01..f_07\`): \`f_01\` Aira (Corporate Blazer), \`f_02\` Sari (Casual Utility), \`f_03\` Mika (Chic Trench), \`f_04\` Rania (Berhijab Executive), \`f_05\` Dewi (Berhijab Emerald), \`f_06\` Clara (Evening Satin), \`f_07\` Nadia (Cozy Knitwear)
+- Pria (\`m_01..m_02\`): \`m_01\` Raka (Executive Suit), \`m_02\` Faiz (Cozy Knitwear)
 
 ### Tahap 2 (1 Frame Ringkas Setelah Produk/Model atau Topik Terkunci)
 Tanyakan sekaligus:

@@ -103,7 +103,7 @@ export const AiModelGalleryEditor: React.FC = () => {
       }
       showToast({
         type: 'success',
-        title: '8 AI Model Gallery Tersimpan',
+        title: `${AI_MODEL_GALLERY.length} AI Model Gallery Tersimpan`,
         message: 'Foto wajah, gender, hijab & metadata model telah sinkron realtime ke /tools, backend AI & MCP.',
       });
     } catch (err) {
@@ -155,7 +155,7 @@ export const AiModelGalleryEditor: React.FC = () => {
       setUploadMeta('');
       showToast({
         type: 'info',
-        title: 'Semua 8 Model Direset ke Default',
+        title: `Semua ${AI_MODEL_GALLERY.length} Model Direset ke Default`,
         message: 'Seluruh slot kembali menggunakan aset potret default Fixprom.',
       });
     } catch (err) {
@@ -179,7 +179,7 @@ export const AiModelGalleryEditor: React.FC = () => {
           <div>
             <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-sky-400" />
-              <span>Manajemen Wajah 8 AI Model Gallery</span>
+              <span>Manajemen Wajah {AI_MODEL_GALLERY.length} AI Model Gallery</span>
               {overriddenCount > 0 && <Badge variant="amber">{overriddenCount} Slot Diedit</Badge>}
             </h3>
             <p className="text-xs text-zinc-400 mt-1">

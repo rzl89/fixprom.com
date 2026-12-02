@@ -536,7 +536,7 @@ export default async function handler(req, res) {
       success: true,
       data: models,
       total: models.length,
-      recommendation: 'Pilih `id` model (misal f_01..f_05, m_01..m_03) atau gunakan "custom_upload" + `imageARef` jika mengunggah foto model sendiri.',
+      recommendation: 'Pilih `id` model (misal f_01..f_07, m_01..m_02) atau gunakan "custom_upload" + `imageARef` jika mengunggah foto model sendiri.',
     });
   }
 
@@ -1498,7 +1498,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
     tools: [
       { name: 'list_categories', description: 'Ambil daftar 31 kategori konten viral realistis Fixprom sebagai dasar pembuatan storyboard' },
       { name: 'list_visual_styles', description: 'Ambil daftar 22 gaya visual sinematik Fixprom (Update Nov 2026)' },
-      { name: 'list_models', description: 'Ambil daftar 8 AI Model Gallery untuk Product Advertisement WITH Model' },
+      { name: 'list_models', description: 'Ambil daftar 9 AI Model Gallery untuk Product Advertisement WITH Model' },
       { name: 'recommend_models', description: 'Rekomendasikan 3 model AI terbaik berdasarkan kategori produk & brand vibe' },
       { name: 'generate_viral_ideas', description: 'Generate 1–5 konsep ide video viral realistis berbasis riset perilaku manusia beserta skor AI viralMetrics' },
       { name: 'generate_storyboard', description: 'Generate storyboard 9 panel lengkap dengan prompt image & video AI serta dukungan OUTFIT_3_QUARTER_VIEW' },
