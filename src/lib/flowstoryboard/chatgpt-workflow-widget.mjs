@@ -3,6 +3,8 @@
  * 100% click-first UX: presets & pill buttons for every parameter; manual text inputs are optional toggles.
  * Product media upload continues in the dedicated product-ad widget.
  */
+import { buildMcpAppBridgeSnippet } from './mcp-app-bridge.mjs';
+
 export const FLOWSTORYBOARD_WIDGET_URI = 'ui://widget/flowstoryboard-workflow.html';
 export const FLOWSTORYBOARD_WIDGET_MIME = 'text/html;profile=mcp-app';
 
@@ -190,6 +192,7 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
 
 <script>
 (function(){
+ ${buildMcpAppBridgeSnippet()}
  var $=function(id){return document.getElementById(id);};
  var TOPIC_PRESETS=[
   {id:'auto_ai',label:'Generate Ide AI Otomatis',premise:''},
@@ -295,12 +298,14 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
   $('manual-notes-wrap').classList.toggle('hidden');
  });
 
- function hydrate(){
-  var oa=window.openai||{}, out=oa.toolOutput||oa.structuredContent||{};
-  state.categories=Array.isArray(out.categories)?out.categories:[];
-  state.styles=Array.isArray(out.styles)&&out.styles.length?out.styles:DEFAULT_STYLES;
-  state.ideas=Array.isArray(out.ideas)?out.ideas:[];
-  state.view=out.view||'main';
+ var bridge=null;
+ function hydrate(payload){
+  var data=payload||(bridge?bridge.getData():{toolOutput:{}});
+  var out=(data&&data.toolOutput)||{};
+  state.categories=Array.isArray(out.categories)?out.categories:state.categories;
+  state.styles=Array.isArray(out.styles)&&out.styles.length?out.styles:(state.styles.length?state.styles:DEFAULT_STYLES);
+  state.ideas=Array.isArray(out.ideas)?out.ideas:state.ideas;
+  state.view=out.view||state.view||'main';
 
   if(state.view==='ideas' && state.ideas.length){
    $('ideas-section').classList.remove('hidden');
@@ -322,18 +327,25 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
    $('status').textContent='Klik salah satu ide di atas, lalu tekan Terapkan Pilihan.';
   }
 
-  var cat=$('category');cat.innerHTML='';
+  var cat=$('category');
+  var prevCat=cat.value;
+  cat.innerHTML='';
   var cats=state.categories.length?state.categories:[{id:'relatable-animated',name:'Relatable Animated',desc:'Cerita harian relatable'}];
   cats.forEach(function(c){
    var o=document.createElement('option');o.value=c.id;
    o.textContent=c.name+(c.group?' — '+c.group:'');
    cat.appendChild(o);
   });
+  if(prevCat && cats.some(function(c){return c.id===prevCat;})) cat.value=prevCat;
 
-  var st=$('style');st.innerHTML='';
+  var st=$('style');
+  var prevSt=st.value;
+  st.innerHTML='';
   state.styles.forEach(function(s){
    var o=document.createElement('option');o.value=s.id;o.textContent=s.name;st.appendChild(o);
   });
+  if(prevSt && state.styles.some(function(s){return s.id===prevSt;})) st.value=prevSt;
+  if(bridge) bridge.notifySize();
  }
 
  function choose(menu){
@@ -347,6 +359,7 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
   $('status').textContent=cin
    ? 'Semua parameter sudah berbentuk pilihan klik. Atur lalu tekan Terapkan Pilihan.'
    : 'Tekan Terapkan Pilihan untuk membuka widget upload foto produk, model & rasio video.';
+  if(bridge) bridge.notifySize();
  }
  document.querySelectorAll('[data-menu]').forEach(function(b){
   b.addEventListener('click',function(){choose(b.dataset.menu);});
@@ -361,14 +374,19 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
   $('premise').value='';$('notes').value='';$('cta').value='';
   renderPresetPills();
   $('status').textContent='Klik salah satu jenis proyek di atas untuk memulai.';
+  if(bridge) bridge.notifySize();
  });
 
  $('submit').addEventListener('click',async function(){
-  var oa=window.openai||{};
   if(state.view==='ideas'){
    if(!state.selectedIdea){$('status').textContent='Klik salah satu kartu ide terlebih dahulu.';return;}
    var p='Saya mengklik ide berikut: '+JSON.stringify(state.selectedIdea)+'. Langsung panggil flowstoryboard_pro dengan ide ini dan parameter produksi yang sudah dipilih. Jangan tanya ketik manual.';
-   if(typeof oa.sendFollowUpMessage==='function'){await oa.sendFollowUpMessage({prompt:p,scrollToBottom:true});$('status').textContent='Ide dikirim ke ChatGPT.';}
+   try{
+    await bridge.sendPrompt(p);
+    $('status').textContent='Ide dikirim ke ChatGPT.';
+   }catch(err){
+    $('status').textContent=(err&&err.message)||'Host chat tidak mendukung pengiriman otomatis widget.';
+   }
    return;
   }
   if(!state.menu){$('status').textContent='Klik salah satu jenis proyek di atas terlebih dahulu.';return;}
@@ -398,17 +416,17 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
    };
    prompt='Saya memilih Cinematic Storyboard dari widget klik: '+JSON.stringify(data)+'. '+(!finalPremise?'Panggil generate_viral_ideas sebanyak ideaCount untuk kategori ini agar ide tampil sebagai kartu klik. ':'Langsung panggil flowstoryboard_pro dengan seluruh parameter di atas. ')+'Jangan minta saya mengetik apa pun.';
   }
-  if(typeof oa.sendFollowUpMessage==='function'){
-   await oa.sendFollowUpMessage({prompt:prompt,scrollToBottom:true});
+  try{
+   await bridge.sendPrompt(prompt);
    $('status').textContent='Pilihan dikirim ke ChatGPT.';
-  } else {
-   $('status').textContent='Host chat tidak mendukung pengiriman otomatis widget.';
+  }catch(err){
+   $('status').textContent=(err&&err.message)||'Host chat tidak mendukung pengiriman otomatis widget.';
   }
  });
 
  renderPresetPills();
- hydrate();
- window.addEventListener('openai:set_globals',hydrate);
+ bridge=initFixpromMcpBridge('Fixprom FlowStoryboard Pro Studio',hydrate);
+ hydrate(bridge.getData());
 })();
 </script></body></html>`;
 }

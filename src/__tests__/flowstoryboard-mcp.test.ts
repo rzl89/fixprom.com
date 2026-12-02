@@ -372,11 +372,23 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('id="vo-pills"');
       expect(html).toContain('id="cta-pills"');
       expect(html).toContain('id="mood-pills"');
-      expect(html).toContain('oa.sendFollowUpMessage');
+      expect(html).toContain('window.openai.sendFollowUpMessage');
+      expect(html).toContain('ui/initialize');
+      expect(html).toContain('ui/notifications/initialized');
+      expect(html).toContain('ui/message');
+      expect(html).toContain('ui/notifications/size-changed');
 
       const match = html.match(/<script>([\s\S]*?)<\/script>/);
       expect(match).toBeTruthy();
       expect(() => new Function(match[1])).not.toThrow();
+    });
+
+    it('includes MCP Apps ui/initialize handshake in product-ad widget too', () => {
+      const html = buildProductAdWidgetHtml([{ id: '01_cinematic_realistic', name: 'Ultra Photorealistic' }]);
+      expect(html).toContain('ui/initialize');
+      expect(html).toContain('ui/notifications/initialized');
+      expect(html).toContain('ui/message');
+      expect(html).toContain('ui/notifications/tool-result');
     });
 
     it('renders OAuth authorize HTML without uninterpolated template placeholders', () => {

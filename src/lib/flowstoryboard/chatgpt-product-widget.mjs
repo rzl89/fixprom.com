@@ -10,6 +10,7 @@
  */
 
 import { AI_MODEL_GALLERY } from './product-ad-models.mjs';
+import { buildMcpAppBridgeSnippet } from './mcp-app-bridge.mjs';
 
 export const PRODUCT_AD_WIDGET_URI = 'ui://widget/product-ad-form.html';
 export const PRODUCT_AD_WIDGET_MIME = 'text/html;profile=mcp-app';
@@ -458,6 +459,7 @@ export function buildProductAdWidgetHtml(styles = []) {
 
 <script>
 (function () {
+  ${buildMcpAppBridgeSnippet()}
   var MODELS = ${modelsJson};
   var STYLES = ${stylesJson};
 
@@ -643,10 +645,11 @@ export function buildProductAdWidgetHtml(styles = []) {
     });
   });
 
-  function hydrateFromHost() {
-    var oa = window.openai || {};
-    var out = oa.toolOutput || oa.structuredContent || {};
-    var inp = oa.toolInput || {};
+  var bridge = null;
+  function hydrateFromHost(payload) {
+    var data = payload || (bridge ? bridge.getData() : { toolInput: {}, toolOutput: {} });
+    var out = (data && data.toolOutput) || {};
+    var inp = (data && data.toolInput) || {};
     var brand = out.defaultProductName || inp.productName || inp.ideaTitle || inp.productOrTitle || '';
     if (brand && !prodNameEl.value) {
       prodNameEl.value = brand;
@@ -662,9 +665,10 @@ export function buildProductAdWidgetHtml(styles = []) {
       state.modelMode = modeArg;
       syncModelModeUI();
     }
+    if (bridge) bridge.notifySize();
   }
-  hydrateFromHost();
-  window.addEventListener('openai:set_globals', hydrateFromHost);
+  bridge = initFixpromMcpBridge('Fixprom FlowStoryboard Pro — Product Ad', hydrateFromHost);
+  hydrateFromHost(bridge.getData());
 
   var toastTimer = null;
   function showToast(message) {
@@ -992,15 +996,11 @@ export function buildProductAdWidgetHtml(styles = []) {
       'INSTRUKSI UNTUK CHATGPT: Baca detail visual dari fileId IMAGE_B (termasuk nama produk/brand bila [AUTO_READ_FROM_IMAGE_B]) dan IMAGE_A bila ada, lalu langsung panggil tool flowstoryboard_pro dengan projectType="ad", seluruh parameter produksi di atas, imageBRef berisi deskripsi lengkap IMAGE_B, serta modelId/imageARef/includeModel sesuai pilihan agar aturan OUTFIT_3_QUARTER_VIEW aktif di semua 9 panel. Jangan minta user mengetik ulang apa pun.'
     ].filter(Boolean).join('\\n');
 
-    if (window.openai && typeof window.openai.sendFollowUpMessage === 'function') {
-      try {
-        await window.openai.sendFollowUpMessage({ prompt: promptText, scrollToBottom: true });
-        showToast('Terkirim! ' + state.files.length + ' gambar • ' + activeRatio.platform + ' (' + activeRatio.ratio + ')');
-      } catch (err) {
-        showToast('Gagal kirim ke ChatGPT: ' + (err && err.message ? err.message : 'error'));
-      }
-    } else {
-      showToast('Tersimpan: ' + state.files.length + ' gambar • ' + activeRatio.platform + ' (' + activeRatio.ratio + ')');
+    try {
+      await bridge.sendPrompt(promptText);
+      showToast('Terkirim! ' + state.files.length + ' gambar • ' + activeRatio.platform + ' (' + activeRatio.ratio + ')');
+    } catch (err) {
+      showToast('Gagal kirim ke ChatGPT: ' + (err && err.message ? err.message : 'error'));
     }
     applyBtn.disabled = false;
   });

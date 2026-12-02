@@ -708,7 +708,9 @@ async function executeTool(toolName, args, auth) {
   if (toolName === 'start_flowstoryboard') {
     let categories = [];
     try {
-      const categoryResponse = await fetch(`${baseToolUrl}?action=list_categories`);
+      const categoryResponse = await fetch(`${baseToolUrl}?action=list_categories`, {
+        signal: AbortSignal.timeout(2500),
+      });
       const categoryJson = await categoryResponse.json();
       categories = Array.isArray(categoryJson.data) ? categoryJson.data : [];
     } catch (error) {
@@ -943,7 +945,15 @@ export default async function handler(req, res) {
       id,
       result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
-        capabilities: { tools: {}, resources: {} },
+        capabilities: {
+          tools: {},
+          resources: {},
+          extensions: {
+            'io.modelcontextprotocol/ui': {
+              mimeTypes: [FLOWSTORYBOARD_WIDGET_MIME],
+            },
+          },
+        },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
           version: '2.3.0',
