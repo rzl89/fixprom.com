@@ -73,6 +73,27 @@ export function buildOutfit3QuarterViewPrompt(options?: {
   kodeBlok1PrecisionRules?: typeof KODE_BLOK_1_PRECISION_LOCK_RULE;
 };
 
+export function buildVisualStyleProductCalibration(options?: {
+  visualStyleId?: string;
+  visualStyleName?: string;
+  visualStyleDescription?: string;
+  visualStylePromptKeywords?: string;
+  visualStyleNegativePrompt?: string;
+  productCategory?: string;
+  productName?: string;
+  includeModel?: boolean;
+}): {
+  visualStyleId: string;
+  visualStyleName: string;
+  productType: 'wearable' | 'digital' | 'physical';
+  productCategory: string;
+  lightingAndMaterialMatch: string;
+  kodeBlok0Cue: string;
+  kodeBlok1Rule: string;
+  kodeBlok2MotionCue: string;
+  calibrationText: string;
+};
+
 export function isValidGalleryPreviewImage(value: string): boolean;
 export function normalizeGalleryOverrides(raw?: Record<string, unknown>): GalleryModelOverrides;
 export function mergeGalleryModels(overrides?: GalleryModelOverrides): GalleryModelEntry[];

@@ -929,6 +929,13 @@ Target Durasi: ${duration}`;
       activePremise += ` [Referensi Visual Gambar/Avatar: ${effectiveReferenceImageNotes}]`;
     }
 
+    // Resolve visual style (syncs full 3D CGI / Stylized Pixar / Stickman specs & negative prompts)
+    const selectedStyle =
+      VISUAL_STYLES.find((s) => s.id === visualStyleId || visualStyleId.includes(s.id)) ||
+      VISUAL_STYLES[0];
+    const resolvedSpec = resolveStyleSpec(selectedStyle?.id || visualStyleId);
+    const mergedPromptKeywords = resolvedSpec.promptKeywords || selectedStyle.promptKeywords;
+
     const galleryModels = await fetchGalleryModels(supabase);
     const productAdDir = buildProductAdDirective({
       isAd,
@@ -944,6 +951,11 @@ Target Durasi: ${duration}`;
       productCategory: productCategory || categoryId || '',
       productKeyFeatures,
       ctaText,
+      visualStyleId: selectedStyle.id,
+      visualStyleName: selectedStyle.name,
+      visualStyleDescription: selectedStyle.description,
+      visualStylePromptKeywords: mergedPromptKeywords,
+      visualStyleNegativePrompt: resolvedSpec.negativePrompt || '',
       models: galleryModels,
     });
     if (productAdDir.activeModel) {
@@ -973,13 +985,6 @@ Target Durasi: ${duration}`;
         message: 'Server Fixprom belum mengonfigurasi OpenAI API Key.',
       });
     }
-
-    // Resolve visual style (syncs full 3D CGI / Stylized Pixar / Stickman specs & negative prompts)
-    const selectedStyle =
-      VISUAL_STYLES.find((s) => s.id === visualStyleId || visualStyleId.includes(s.id)) ||
-      VISUAL_STYLES[0];
-    const resolvedSpec = resolveStyleSpec(selectedStyle?.id || visualStyleId);
-    const mergedPromptKeywords = resolvedSpec.promptKeywords || selectedStyle.promptKeywords;
 
     // Style-specific negative prompt mapping
     const styleNegativesMap = {
@@ -1189,7 +1194,8 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
       "environment": "..."${productAdDir.kodeBlok1PrecisionRules ? `,
       "pixel_exact_lock": ${JSON.stringify(productAdDir.kodeBlok1PrecisionRules.pixel_exact_lock)},
       "anti_obstruction_label_bpom_logo": ${JSON.stringify(productAdDir.kodeBlok1PrecisionRules.anti_obstruction_label_bpom_logo)},
-      "real_world_physical_scale": ${JSON.stringify(productAdDir.kodeBlok1PrecisionRules.real_world_physical_scale)}` : ''}
+      "real_world_physical_scale": ${JSON.stringify(productAdDir.kodeBlok1PrecisionRules.real_world_physical_scale)}${productAdDir.styleProductCalibration?.kodeBlok1Rule ? `,
+      "style_product_calibration": ${JSON.stringify(productAdDir.styleProductCalibration.kodeBlok1Rule)}` : ''}` : ''}
     },
     "on_screen_text": {
       "rule": "${onScreenTextRule}",
@@ -1342,6 +1348,13 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           real_world_physical_scale:
             imageJson.global_consistency?.real_world_physical_scale ||
             productAdDir.kodeBlok1PrecisionRules.real_world_physical_scale,
+          ...(productAdDir.styleProductCalibration?.kodeBlok1Rule
+            ? {
+                style_product_calibration:
+                  imageJson.global_consistency?.style_product_calibration ||
+                  productAdDir.styleProductCalibration.kodeBlok1Rule,
+              }
+            : {}),
         };
       }
       if (effectiveIngredientsRefs.length > 0) {

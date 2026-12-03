@@ -303,6 +303,84 @@ export function buildUniversal3QuarterViewPrompt({
   };
 }
 
+/**
+ * Calibrate any of the 22 official Visual Styles to the user's selected Product & Model mode
+ * so styling, lighting, and shader rules honor IMAGE_B accuracy, typography/BPOM, and physical scale.
+ */
+export function buildVisualStyleProductCalibration({
+  visualStyleId = '01_cinematic_realistic',
+  visualStyleName = '',
+  visualStyleDescription = '',
+  visualStylePromptKeywords = '',
+  visualStyleNegativePrompt = '',
+  productCategory = '',
+  productName = '',
+  includeModel = true,
+} = {}) {
+  const styleId = String(visualStyleId || '01_cinematic_realistic').trim();
+  const productType = classifyUniversalProductType(productCategory, productName, '');
+  const styleLabel = String(visualStyleName || styleId).trim();
+  const isStylizedOrAnimated =
+    /anime|ghibli|cartoon|claymation|stickman|pixar|spiderverse|paper_felt|motion_explainer|surreal|isometric/i.test(
+      styleId
+    );
+  const isDarkOrNeon = /neon|dark_editorial|noir/i.test(styleId);
+  const isVintageOrRaw = /vintage|y2k|ugc_handheld|documentary/i.test(styleId);
+
+  const productSpecificFidelity =
+    productType === 'wearable'
+      ? 'Preserve exact garment silhouette, fabric texture weave, collars/buttons/seams, hijab drape, and true Brand HEX colors from IMAGE_B across all scenes.'
+      : productType === 'digital'
+        ? 'Keep smartphone/tablet/laptop screen UI sharp, anti-glare, cleanly legible, and faithful to IMAGE_B screenshots without invented buttons or warped text.'
+        : 'Keep IMAGE_B packaging proportions, bottle/box geometry, cap/lid, Brand HEX colors, OCR label text, barcode, and BPOM/Halal/SNI marks 100% authentic and unobstructed.';
+
+  const styleApplicationRule = isStylizedOrAnimated
+    ? `Apply artistic treatment (${styleLabel}) strictly to environment atmosphere, color grading, and framing around the subject while translating or compositing the product & logo cleanly with recognizable exact branding, true brand colors, and legible front labels — never hallucinate fake logos or mutate packaging geometry.`
+    : isDarkOrNeon
+      ? `Calibrate lighting (${styleLabel}) using crisp separation rim-light and dedicated clean neutral key light onto the product face so IMAGE_B label typography and Brand HEX colors remain 100% accurate without color cast washing out the packaging.`
+      : isVintageOrRaw
+        ? `Apply authentic camera texture and color mood (${styleLabel}) uniformly while preserving clean focus on IMAGE_B product label, sharp OCR legibility, and natural un-warped skin/product proportions.`
+        : `Blend physical lighting, micro-reflections, depth of field, and color grading (${styleLabel}) natively to match product surface finish (glass, matte plastic, metal, or fabric) at realistic 1:1 studio fidelity.`;
+
+  const modelSyncRule = includeModel
+    ? 'Keep IMAGE_A model facial identity, skin tone, hair/hijab silhouette, and realistic interaction with IMAGE_B 100% consistent across KODE BLOK 0, KODE BLOK 1 (9 panels), and KODE BLOK 2 (video timeline).'
+    : 'Hero Product-Only Showcase (WITHOUT Model): Emphasize tactile surface textures, studio reflections, and macro framing of IMAGE_B cleanly matched to the selected visual style.';
+
+  const lightingAndMaterialMatch = [
+    visualStyleDescription ? `Style Aesthetics (${styleLabel}): ${visualStyleDescription}` : `Style: ${styleLabel}`,
+    visualStylePromptKeywords ? `Camera/Lighting Keywords: ${visualStylePromptKeywords}` : '',
+    `Product Fidelity (${productType.toUpperCase()}): ${productSpecificFidelity}`,
+    `Calibration Directive: ${styleApplicationRule}`,
+  ]
+    .filter(Boolean)
+    .join(' | ');
+
+  const calibrationText = [
+    `VISUAL STYLE × PRODUCT PRECISION CALIBRATION (${styleLabel} • ${(productCategory || productType).toUpperCase()}):`,
+    `- Active Product: ${productName || productCategory || 'IMAGE_B Hero Product'} (${productType.toUpperCase()})`,
+    visualStyleDescription ? `- Style Spec: ${visualStyleDescription}` : null,
+    visualStylePromptKeywords ? `- Camera & Lighting Tokens: ${visualStylePromptKeywords}` : null,
+    `- Material & Product Adaptation: ${productSpecificFidelity}`,
+    `- High-Accuracy Style Mapping: ${styleApplicationRule}`,
+    `- Subject & Continuity Rule: ${modelSyncRule}`,
+    visualStyleNegativePrompt ? `- Exclusions (Negative Prompt): ${visualStyleNegativePrompt}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    visualStyleId: styleId,
+    visualStyleName: styleLabel,
+    productType,
+    productCategory: String(productCategory || ''),
+    lightingAndMaterialMatch,
+    kodeBlok0Cue: `${styleLabel} calibrated cleanly for ${productName || productCategory || productType}: keep #FFFFFF studio layout clarity while aligning surface speculars & shadows to ${styleLabel}.`,
+    kodeBlok1Rule: `Calibrate every panel aesthetic to "${styleLabel}" without altering IMAGE_B packaging silhouette, exact Brand HEX colors, label OCR, or BPOM/Halal marks. ${styleApplicationRule}`,
+    kodeBlok2MotionCue: `Maintain "${styleLabel}" camera & lighting physics across all video motion clips with zero product morphing, zero label flicker, and consistent material reflections.`,
+    calibrationText,
+  };
+}
+
 export function buildOutfit3QuarterViewPrompt({
   image1FaceRef = '',
   image2OutfitRef = '',
@@ -545,6 +623,11 @@ export function buildProductAdDirective({
   productCategory = '',
   productKeyFeatures = [],
   ctaText = '',
+  visualStyleId = '01_cinematic_realistic',
+  visualStyleName = '',
+  visualStyleDescription = '',
+  visualStylePromptKeywords = '',
+  visualStyleNegativePrompt = '',
   models = AI_MODEL_GALLERY,
   enableUniversal3QV = false,
 } = {}) {
@@ -632,8 +715,19 @@ export function buildProductAdDirective({
   if (resolvedProductText) {
     lines.push(`ACTIVE PRODUCT REFERENCE (IMAGE_B — MANDATORY): ${resolvedProductText}`);
   }
+  const styleProductCalibration = buildVisualStyleProductCalibration({
+    visualStyleId,
+    visualStyleName,
+    visualStyleDescription,
+    visualStylePromptKeywords,
+    visualStyleNegativePrompt,
+    productCategory,
+    productName: productOrTitle,
+    includeModel: useModel,
+  });
+  lines.push(styleProductCalibration.calibrationText);
   lines.push(
-    `KODE BLOK 1 (IMAGE_JSON) PRECISION LOCK RULES:\n- ${KODE_BLOK_1_PRECISION_LOCK_RULE.pixel_exact_lock}\n- ${KODE_BLOK_1_PRECISION_LOCK_RULE.anti_obstruction_label_bpom_logo}\n- ${KODE_BLOK_1_PRECISION_LOCK_RULE.real_world_physical_scale}`
+    `KODE BLOK 1 (IMAGE_JSON) PRECISION LOCK RULES:\n- ${KODE_BLOK_1_PRECISION_LOCK_RULE.pixel_exact_lock}\n- ${KODE_BLOK_1_PRECISION_LOCK_RULE.anti_obstruction_label_bpom_logo}\n- ${KODE_BLOK_1_PRECISION_LOCK_RULE.real_world_physical_scale}\n- style_product_calibration: ${styleProductCalibration.kodeBlok1Rule}`
   );
   if (featuresList.length > 0) {
     lines.push(`PRODUCT KEY FEATURES TO HIGHLIGHT IN PANELS 4–6: ${featuresList.join(' | ')}`);
@@ -662,6 +756,7 @@ export function buildProductAdDirective({
     ingredientsReferences,
     anchorHint,
     outfit3QuarterView,
+    styleProductCalibration,
     kodeBlok1PrecisionRules: KODE_BLOK_1_PRECISION_LOCK_RULE,
   };
 }

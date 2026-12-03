@@ -31,9 +31,14 @@ import {
   type GalleryModelEntry,
 } from '@/lib/flowstoryboard/product-ad-models.mjs';
 import {
-  FASHION_3QV_CREDIT_COSTS,
+  STUDIO_3QV_CREDIT_COST,
   STUDIO_3QV_PRODUCT_CATEGORIES,
+  STUDIO_3QV_BACKGROUND_OPTIONS,
+  STUDIO_3QV_POSE_STYLES,
+  STUDIO_3QV_ASPECT_RATIOS,
+  resolveStudio3qvAspectRatio,
   buildFashion3QuarterViewPrompt,
+  type Studio3qvAspectRatioId,
 } from '@/lib/flowstoryboard/fashion-studio.mjs';
 import { PackshotStudioWorkspace } from '@/components/tools/PackshotStudioWorkspace';
 
@@ -72,7 +77,9 @@ export const ToolsPage: React.FC = () => {
   const [outfitImage, setOutfitImage] = useState<{ name: string; dataUrl: string } | null>(null);
   const [productCategory3qv, setProductCategory3qv] = useState<string>('wearable');
   const [productName3qv, setProductName3qv] = useState<string>('');
-  const [quality, setQuality] = useState<'medium' | 'high'>('medium');
+  const [backgroundId3qv, setBackgroundId3qv] = useState<string>('auto');
+  const [poseStyleId3qv, setPoseStyleId3qv] = useState<string>('auto');
+  const [aspectRatio3qv, setAspectRatio3qv] = useState<Studio3qvAspectRatioId>('wide');
   const [outfitNotes, setOutfitNotes] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [resultImageUrl, setResultImageUrl] = useState<string>('');
@@ -80,14 +87,16 @@ export const ToolsPage: React.FC = () => {
   const [showPromptPreview, setShowPromptPreview] = useState<boolean>(false);
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
 
-  const creditCalc = calculateActionCredits(
-    quality === 'high' ? 'fashion_3qv_high' : 'fashion_3qv_medium',
-    0
-  );
-  const creditCost = creditCalc.totalCost || FASHION_3QV_CREDIT_COSTS[quality];
+  const creditCalc = calculateActionCredits('fashion_3qv_medium', 0);
+  const creditCost = creditCalc.totalCost || STUDIO_3QV_CREDIT_COST;
 
   const activeCategoryMeta =
     STUDIO_3QV_PRODUCT_CATEGORIES.find((c) => c.id === productCategory3qv) || STUDIO_3QV_PRODUCT_CATEGORIES[0];
+  const activeRatioMeta = resolveStudio3qvAspectRatio(aspectRatio3qv);
+  const activeBackgroundMeta =
+    STUDIO_3QV_BACKGROUND_OPTIONS.find((b) => b.id === backgroundId3qv) || STUDIO_3QV_BACKGROUND_OPTIONS[0];
+  const activePoseMeta =
+    STUDIO_3QV_POSE_STYLES.find((p) => p.id === poseStyleId3qv) || STUDIO_3QV_POSE_STYLES[0];
 
   const livePromptText = buildFashion3QuarterViewPrompt({
     faceMode,
@@ -95,6 +104,9 @@ export const ToolsPage: React.FC = () => {
     outfitNotes,
     productCategory: productCategory3qv,
     productName: productName3qv,
+    backgroundId: backgroundId3qv,
+    poseStyleId: poseStyleId3qv,
+    aspectRatio: aspectRatio3qv,
     hasFaceImage: faceMode === 'custom' ? Boolean(faceImage) : Boolean(galleryModelId),
     models: galleryModels,
   });
@@ -195,7 +207,7 @@ export const ToolsPage: React.FC = () => {
       showToast({
         type: 'warning',
         title: 'Saldo Kredit Tidak Cukup',
-        message: `Dibutuhkan ${creditCost} Kredit untuk generate gambar kualitas ${quality === 'high' ? 'HD/High' : 'Medium'}.`,
+        message: `Dibutuhkan ${creditCost} Kredit untuk generate gambar rasio ${activeRatioMeta.label} (${activeRatioMeta.size}).`,
       });
       navigate('/pricing');
       return;
@@ -249,7 +261,9 @@ export const ToolsPage: React.FC = () => {
             outfitNotes: outfitNotes.trim(),
             productCategory: productCategory3qv,
             productName: productName3qv.trim(),
-            quality,
+            backgroundId: backgroundId3qv,
+            poseStyleId: poseStyleId3qv,
+            aspectRatio: aspectRatio3qv,
           },
         }),
       });
@@ -262,13 +276,13 @@ export const ToolsPage: React.FC = () => {
       setResultImageUrl(data.imageDataUrl);
       setResultPrompt(data.promptUsed || livePromptText);
       if (typeof data.newBalance === 'number') {
-        syncCreditsBalance(data.newBalance, `fashion_outfit_3qv_${quality}`, data.creditsCost ?? creditCost);
+        syncCreditsBalance(data.newBalance, 'fashion_outfit_3qv_medium', data.creditsCost ?? creditCost);
       }
 
       showToast({
         type: 'success',
         title: 'Gambar Product & Model 3-Quarter View Berhasil Dibuat!',
-        message: `Hasil landscape 1536×1024 siap diunduh (-${data.creditsCost ?? creditCost} Kredit).`,
+        message: `Hasil rasio ${activeRatioMeta.label} (${data.size || activeRatioMeta.size}) siap diunduh (-${data.creditsCost ?? creditCost} Kredit).`,
       });
     } catch (err: any) {
       showToast({
@@ -332,7 +346,7 @@ export const ToolsPage: React.FC = () => {
           </div>
           <h3 className="text-sm font-bold text-white">Product &amp; Model 3-Quarter View</h3>
           <p className="text-xs text-zinc-400 mt-1">
-            Gabungkan foto wajah (Image 1) + produk apa pun atau outfit (Image 2) jadi 1 gambar landscape 3 sudut (#FFFFFF).
+            Gabungkan foto wajah (Image 1) + produk apa pun atau outfit (Image 2) dalam 3 rasio (Wide, 16:9, 9:16) &amp; background adaptif.
           </p>
         </button>
 
@@ -383,10 +397,10 @@ export const ToolsPage: React.FC = () => {
               <span>Product &amp; Model Studio — 3 Quarter View</span>
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Adaptif untuk Fashion (dipakai), Skincare/F&amp;B/Gadget/Fisik (dipegang presisi label menghadap kamera), &amp; SaaS (layar) pada background #FFFFFF.
+              Adaptif untuk Fashion (dipakai), Skincare/F&amp;B/Gadget/Fisik (dipegang presisi label menghadap kamera), &amp; SaaS (layar) dengan background studio &amp; gaya model natural pilihanmu.
             </p>
           </div>
-          <Badge variant="amber">Landscape 1536×1024</Badge>
+          <Badge variant="amber">{activeRatioMeta.badge}</Badge>
         </div>
 
         {/* Universal Product Category & Name Selector */}
@@ -688,51 +702,102 @@ export const ToolsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Quality Selection + Optional Styling Notes */}
+        {/* Studio Environment & Model Pose Controls */}
+        <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-amber-300">
+              Pengaturan Background Studio &amp; Gaya Pose Model (Anti-Kaku &amp; Adaptif Produk)
+            </span>
+            <Badge variant="zinc">Menyesuaikan Kategori Produk</Badge>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="studio-3qv-background"
+                className="text-xs font-semibold text-zinc-200 block"
+              >
+                Background Studio
+              </label>
+              <select
+                id="studio-3qv-background"
+                value={backgroundId3qv}
+                onChange={(e) => setBackgroundId3qv(e.target.value)}
+                className="w-full rounded-xl bg-[#0e0e13] border border-white/15 px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500/60 cursor-pointer"
+              >
+                {STUDIO_3QV_BACKGROUND_OPTIONS.map((bg) => (
+                  <option key={bg.id} value={bg.id}>
+                    {bg.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-zinc-400">{activeBackgroundMeta.hint}</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="studio-3qv-pose-style"
+                className="text-xs font-semibold text-zinc-200 block"
+              >
+                Gaya Pose &amp; Ekspresi Model
+              </label>
+              <select
+                id="studio-3qv-pose-style"
+                value={poseStyleId3qv}
+                onChange={(e) => setPoseStyleId3qv(e.target.value)}
+                className="w-full rounded-xl bg-[#0e0e13] border border-white/15 px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500/60 cursor-pointer"
+              >
+                {STUDIO_3QV_POSE_STYLES.map((pose) => (
+                  <option key={pose.id} value={pose.id}>
+                    {pose.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-zinc-400">{activePoseMeta.hint}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Aspect Ratio Selection (Wide, 16:9, 9:16) + Optional Styling Notes */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-zinc-200 block">
-              Kualitas Hasil Gambar Landscape (1536×1024)
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setQuality('medium')}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
-                  quality === 'medium'
-                    ? 'bg-amber-500/15 border-amber-500/60 text-white'
-                    : 'bg-[#16161f] border-white/10 text-zinc-400 hover:border-white/25'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold">Standard (Medium)</span>
-                  <Badge variant="amber">12 Kredit</Badge>
-                </div>
-                <p className="text-[11px] text-zinc-400 mt-1">Cepat &amp; hemat kredit untuk preview katalog</p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setQuality('high')}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
-                  quality === 'high'
-                    ? 'bg-amber-500/15 border-amber-500/60 text-white'
-                    : 'bg-[#16161f] border-white/10 text-zinc-400 hover:border-white/25'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold">HD (High Detail)</span>
-                  <Badge variant="amber">32 Kredit</Badge>
-                </div>
-                <p className="text-[11px] text-zinc-400 mt-1">Tekstur kain, jahitan &amp; kulit paling tajam</p>
-              </button>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-zinc-200 block">
+                Rasio Foto Output
+              </label>
+              <Badge variant="amber">{creditCost} Kredit / Generate</Badge>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {STUDIO_3QV_ASPECT_RATIOS.map((ratio) => {
+                const selected = aspectRatio3qv === ratio.id;
+                return (
+                  <button
+                    key={ratio.id}
+                    type="button"
+                    onClick={() => setAspectRatio3qv(ratio.id)}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      selected
+                        ? 'bg-amber-500/15 border-amber-500/60 text-white shadow-sm shadow-amber-500/10'
+                        : 'bg-[#16161f] border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-xs font-bold">{ratio.label}</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/35 text-amber-300 border border-amber-500/25">
+                        {ratio.size}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 mt-1.5 leading-snug">{ratio.description}</p>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div>
             <Textarea
               label="Catatan Integrasi Produk & Styling (Opsional)"
-              rows={2}
+              rows={3}
               placeholder="Contoh: Pastikan label serum menghadap depan, skala botol proporsional di genggaman kanan, atau hijab senada warna krem..."
               value={outfitNotes}
               onChange={(e) => setOutfitNotes(e.target.value)}
@@ -797,10 +862,10 @@ export const ToolsPage: React.FC = () => {
               <div>
                 <h3 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
                   <Sparkles className="w-4 h-4" />
-                  <span>Hasil Studio — OUTFIT 3 QUARTER VIEW (Landscape 1536×1024)</span>
+                  <span>Hasil Studio — OUTFIT 3 QUARTER VIEW ({activeRatioMeta.label} • {activeRatioMeta.size})</span>
                 </h3>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Tiga sudut pandang (Kiri, Depan, Kanan) pada latar putih solid #FFFFFF.
+                  {activeRatioMeta.description} • Background: {activeBackgroundMeta.label}.
                 </p>
               </div>
               <Button
@@ -814,7 +879,15 @@ export const ToolsPage: React.FC = () => {
               </Button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-white/10 bg-white">
+            <div
+              className={`rounded-xl overflow-hidden border border-white/10 ${
+                backgroundId3qv === 'luxury_dark'
+                  ? 'bg-[#18181D]'
+                  : backgroundId3qv === 'pure_white'
+                    ? 'bg-white'
+                    : 'bg-[#14141d]'
+              }`}
+            >
               <img
                 src={resultImageUrl}
                 alt="Hasil penggabungan Product & Model 3-Quarter View"

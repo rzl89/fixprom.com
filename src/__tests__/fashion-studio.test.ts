@@ -2,7 +2,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   FASHION_3QV_CREDIT_COSTS,
+  STUDIO_3QV_CREDIT_COST,
   STUDIO_3QV_PRODUCT_CATEGORIES,
+  STUDIO_3QV_BACKGROUND_OPTIONS,
+  STUDIO_3QV_POSE_STYLES,
+  STUDIO_3QV_ASPECT_RATIOS,
+  resolveStudio3qvSize,
   parseImageDataUrlToBlob,
   buildFashion3QuarterViewPrompt,
   generateFashion3QuarterViewImage,
@@ -250,5 +255,62 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(capturedImageCount).toBe(2);
     expect(capturedPrompt).toContain('Nadia — Custom Indonesian Hijab');
     expect(capturedPrompt).toContain('custom Indonesian hijab face override');
+  });
+
+  it('supports 7 background presets, 5 anti-stiffness pose styles, and 3 aspect ratios (wide, 16:9, 9:16) at flat 12 credits', async () => {
+    expect(STUDIO_3QV_CREDIT_COST).toBe(12);
+    expect(STUDIO_3QV_BACKGROUND_OPTIONS).toHaveLength(7);
+    expect(STUDIO_3QV_POSE_STYLES).toHaveLength(5);
+    expect(STUDIO_3QV_ASPECT_RATIOS.map((r) => [r.id, r.size])).toEqual([
+      ['wide', '1536x1024'],
+      ['16:9', '1536x864'],
+      ['9:16', '864x1536'],
+    ]);
+    expect(resolveStudio3qvSize('16:9')).toBe('1536x864');
+    expect(resolveStudio3qvSize('9:16')).toBe('864x1536');
+    expect(resolveStudio3qvSize('wide')).toBe('1536x1024');
+
+    const prompt916 = buildFashion3QuarterViewPrompt({
+      faceMode: 'custom',
+      productCategory: 'fnb',
+      productName: 'Kopi Susu Gula Aren',
+      backgroundId: 'cafe_timber',
+      poseStyleId: 'candid_ugc',
+      aspectRatio: '9:16',
+    });
+    expect(prompt916).toContain('VERTICAL 9:16 (864x1536)');
+    expect(prompt916).toContain('TOP PANEL');
+    expect(prompt916).toContain('MIDDLE PANEL');
+    expect(prompt916).toContain('BOTTOM PANEL');
+    expect(prompt916).toContain('artisan cafe studio environment');
+    expect(prompt916).toContain('Strict Anti-Clone Rule');
+
+    const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
+    let capturedTool = null;
+    const mockFetch = async (_url, init) => {
+      const body = JSON.parse(init.body);
+      capturedTool = body.tools?.[0] || null;
+      return new Response(
+        JSON.stringify({ output: [{ type: 'image_generation_call', result: 'ZmFrZV9wbmdfcmVzdWx0' }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const res916 = await generateFashion3QuarterViewImage({
+      faceImage: samplePng,
+      outfitImage: samplePng,
+      aspectRatio: '9:16',
+      backgroundId: 'luxury_dark',
+      poseStyleId: 'editorial_confident',
+      quality: 'high',
+      apiKey: 'sk-test-123',
+      fetchImpl: mockFetch,
+    });
+    expect(res916.ok).toBe(true);
+    expect(res916.size).toBe('864x1536');
+    expect(res916.aspectRatio).toBe('9:16');
+    expect(res916.creditsCost).toBe(12);
+    expect(capturedTool?.size).toBe('864x1536');
+    expect(capturedTool?.quality).toBe('medium');
   });
 });

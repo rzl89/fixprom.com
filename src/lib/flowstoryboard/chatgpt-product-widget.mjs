@@ -29,7 +29,7 @@ export function getProductAdToolMeta() {
   };
 }
 
-export function getProductAdSharedAssets(styles = [], idPrefix = '', initialCategories = []) {
+export function getProductAdSharedAssets(styles = [], idPrefix = '', _initialCategories = []) {
   const p = idPrefix;
   const ids = {
     mediaFileInput: 'media-file-input',
@@ -38,7 +38,6 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', initialCate
     fileCountBadge: 'file-count-badge',
     modelModeLabel: 'model-mode-label',
     catPills: 'cat-pills',
-    dbCatSelect: `${p}db-cat-select`,
     brandPills: 'brand-pills',
     toggleManualBrand: 'toggle-manual-brand',
     manualBrandWrap: 'manual-brand-wrap',
@@ -52,6 +51,8 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', initialCate
     ratioGrid: 'ratio-grid',
     selectedRatioLabel: 'selected-ratio-label',
     styleSelect: `${p}ad-style-select`,
+    styleGrid: `${p}ad-style-grid`,
+    stylePreviewBox: `${p}ad-style-preview`,
     durPills: `${p}dur-pills`,
     voPills: `${p}vo-pills`,
     ctaPills: `${p}cta-pills`,
@@ -59,6 +60,43 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', initialCate
     manualCtaWrap: `${p}manual-cta-wrap`,
     ctaInput: `${p}cta-input`,
   };
+
+  const DEFAULT_22_VISUAL_STYLES = [
+    { id: '01_cinematic_realistic', name: '01 — Ultra Photorealistic Cinematic', description: 'Pencahayaan dramatis 35mm film look, tekstur kulit nyata, shallow depth of field, warna sinematik natural.', negative_prompt: 'no cartoon look, no illustration look, no plastic or over-smoothed skin, no CGI look' },
+    { id: '02_anime_ghibli', name: '02 — Studio Ghibli Anime', description: 'Ilustrasi indah bergaya anime klasik Ghibli, palet warna pastel hangat, latar lukisan tangan kaya detail.', negative_prompt: 'no photorealism, no 3D render look, no glossy plastic shading, no neon lighting' },
+    { id: '03_3d_animation', name: '03 — 3D Cartoon Animation', description: 'Animasi 3D modern berkualitas studio layar lebar (Pixar/Disney), karakter ekspresif, pencahayaan lembut.', negative_prompt: 'no photorealism, no flat 2D look, no uncanny realistic skin' },
+    { id: '04_2d_cartoon', name: '04 — 2D Cartoon (Flat Colors, Bold Outlines)', description: 'Kartun 2D klasik dengan garis tegas, warna flat solid cerah, visual bersih dan dinamis.', negative_prompt: 'no 3D rendering, no photorealism, no soft gradient shading' },
+    { id: '05_modern_anime', name: '05 — Modern Anime (Shonen Style)', description: 'Anime modern penuh energi, efek aksi dinamis, garis karakter tajam, pencahayaan kontras tinggi.', negative_prompt: 'no retro 80s anime, no western cartoon, no 3D CGI' },
+    { id: '06_claymation', name: '06 — Stop-Motion / Claymation', description: 'Tekstur lempung plastisin otentik, sidik jari mikro halus, pencahayaan studio meja miniatur.', negative_prompt: 'no smooth CGI, no live-action actors, no flat 2D' },
+    { id: '07_3d_product_commercial', name: '07 — Glossy 3D Commercial (Studio Look)', description: 'Render studio iklan 3D mewah, refleksi bersih tajam, partikel melayang mikro, lighting softbox studio.', negative_prompt: 'no amateur photography, no harsh direct flash, no dirty background' },
+    { id: '08_vintage_35mm', name: '08 — Vintage Retro 35mm Film', description: 'Grain film organik Kodak Portra 400, nuansa warna hangat retro 70/80-an, flare lensa alami.', negative_prompt: 'no digital sharp look, no modern CGI, no high-gloss studio lighting' },
+    { id: '09_neon_music_video', name: '09 — Neon Stylized Music-Video Look', description: 'Pencahayaan neon cyberpunk vibran, suasana malam dramatis, kontras magenta dan cyan mencolok.', negative_prompt: 'no dull muted colors, no flat daylight look, no washed-out neon' },
+    { id: '10_documentary_realism', name: '10 — Documentary Realism', description: 'Tampilan dokumenter otentik, pencahayaan alami tanpa polesan studio, kamera genggam stabil, realistis.', negative_prompt: 'no stylized color grading, no glamour lighting, no staged posing' },
+    { id: '11_stickman', name: '11 — Stickman Minimalist Animation (Viral Spec)', description: 'Karakter figur stik bergaris putih bersih di atas latar gelap dengan ekspresi cepat yang viral.', negative_prompt: 'no photorealism, no 3D render, no complex anatomical humans' },
+    { id: '12_stylized_pixar', name: '12 — Stylized Pixar / 3D Character', description: 'Karakter 3D CGI menggemaskan dengan mata ekspresif, pencahayaan volumetric hangat.', negative_prompt: 'no 2D comic art, no flat 2D illustration, no live-action photo' },
+    { id: '13_surreal_fantasy', name: '13 — Surreal / Fantasy Ethereal', description: 'Dunia fantasi magis dengan partikel bercahaya bioluminescent, warna pastel mimpi, atmosfer etereal.', negative_prompt: 'no mundane office lighting, no flat documentary realism' },
+    { id: '14_minimalist_faceless', name: '14 — Minimalist Faceless Aesthetic', description: 'Siluet elegan tanpa detail wajah rumit, palet warna monokrom atau earth-tone modern.', negative_prompt: 'no hyper-detailed facial close-ups, no cluttered neon backgrounds' },
+    { id: '15_ugc_handheld', name: '15 — UGC Smartphone Handheld (Raw TikTok Look)', description: 'Rekaman kamera smartphone alami tanpa lighting studio, tekstur kulit autentik untuk hook UGC.', negative_prompt: 'no studio softbox lighting, no airbrushed skin, no CGI look' },
+    { id: '16_spiderverse_halftone', name: '16 — Spider-Verse 2.5D Comic Halftone', description: 'Animasi 3D bergaya buku komik 2.5D dengan titik halftone Ben-Day dan garis tinta ekspresif.', negative_prompt: 'no photorealism, no smooth gradients without halftone' },
+    { id: '17_y2k_minidv', name: '17 — Y2K / MiniDV Camcorder Retro', description: 'Estetika kamera digital awal 2000-an dengan bloom sorotan sensor CCD dan nostalgia retro.', negative_prompt: 'no modern 4K razor sharpness, no HDR tone mapping' },
+    { id: '18_dark_editorial_3d', name: '18 — Dark Moody Editorial / 3D Glassmorphism', description: 'Visual tech & produk premium berlatar obsidian gelap dengan rim light cyan-indigo tajam.', negative_prompt: 'no bright daylight, no cluttered pastel background' },
+    { id: '19_isometric_diorama', name: '19 — Cozy Isometric / Tilt-Shift Diorama', description: 'Miniatur ruang isometrik hangat dengan efek tilt-shift bokeh dan lampu keemasan.', negative_prompt: 'no wide flat horizon, no gritty harsh shadows' },
+    { id: '20_paper_felt_craft', name: '20 — Paper Cutout / Felt Craft Stop-Motion', description: 'Kerajinan potongan kertas karton berlapis dan kain felt wol dengan bayangan studio nyata.', negative_prompt: 'no glossy metallic reflections, no photorealistic human skin' },
+    { id: '21_motion_explainer', name: '21 — Motion Graphic / Infographic Explainer', description: 'Animasi motion-graphics vektor 2D/2.5D modern dengan kartu data dan aksen kontras tinggi.', negative_prompt: 'no photorealistic human skin, no messy cluttered backgrounds' },
+    { id: '22_dark_noir_mystery', name: '22 — Dark Atmospheric Noir / Mystery', description: 'Sinematografi neo-noir penuh ketegangan dengan bayangan chiaroscuro dalam & pantulan dramatis.', negative_prompt: 'no bright pastel colors, no cheerful cartoon look' },
+  ];
+
+  const effectiveStyles =
+    Array.isArray(styles) && styles.length >= 22
+      ? styles.map((s, idx) => ({
+          id: s.id,
+          name: /^\d{2}/.test(String(s.name || ''))
+            ? s.name
+            : `${String(idx + 1).padStart(2, '0')} — ${s.name}`,
+          description: s.description || '',
+          negative_prompt: s.negative_prompt || '',
+        }))
+      : DEFAULT_22_VISUAL_STYLES;
 
   const modelsJson = JSON.stringify(
     AI_MODEL_GALLERY.map((m) => ({
@@ -75,19 +113,10 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', initialCate
     })),
   ).replace(/<\//g, '<\\/');
 
-  const stylesJson = JSON.stringify(
-    (styles || []).map((s) => ({
-      id: s.id,
-      name: s.name,
-    })),
-  ).replace(/<\//g, '<\\/');
-
+  const stylesJson = JSON.stringify(effectiveStyles).replace(/<\//g, '<\\/');
   const idsJson = JSON.stringify(ids).replace(/<\//g, '<\\/');
   const outfit3qvJson = JSON.stringify(OUTFIT_3QV_VERBATIM_PROMPT).replace(/<\//g, '<\\/');
   const precisionLockJson = JSON.stringify(KODE_BLOK_1_PRECISION_LOCK_RULE).replace(/<\//g, '<\\/');
-  const initDbCatsJson = JSON.stringify(
-    (initialCategories || []).map((c) => ({ id: c.id, name: c.name, group: c.group || '' }))
-  ).replace(/<\//g, '<\\/');
 
   const css = `
   .ad-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -179,6 +208,26 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', initialCate
     border-radius: 12px; color: #f4f4f5; font-size: 12.5px; font-family: inherit; outline: none;
   }
   .ad-input:focus { border-color: #10a37f; }
+  .ad-style-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+    max-height: 196px; overflow-y: auto; padding-right: 4px; margin-top: 8px;
+  }
+  @media (max-width: 520px) { .ad-style-grid { grid-template-columns: 1fr; } }
+  .ad-style-chip {
+    display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+    padding: 7px 9px; border-radius: 10px; border: 1px solid #383838;
+    background: rgba(39, 39, 42, 0.7); color: #d4d4d8; cursor: pointer; transition: all 0.15s;
+  }
+  .ad-style-chip:hover { background: #343434; border-color: #71717a; }
+  .ad-style-chip.active { background: rgba(16, 163, 127, 0.16); border-color: #10a37f; color: #f4f4f5; }
+  .ad-style-chip-title { font-size: 11.5px; font-weight: 600; line-height: 1.25; }
+  .ad-style-chip-desc { font-size: 10px; color: #a1a1aa; margin-top: 2px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ad-style-preview {
+    margin-top: 8px; padding: 9px 11px; border-radius: 11px;
+    background: rgba(16, 163, 127, 0.08); border: 1px solid rgba(16, 163, 127, 0.32);
+    font-size: 11px; color: #d4d4d8; line-height: 1.45;
+  }
+  .ad-style-preview strong { color: #6ee7b7; }
   `;
 
   const sectionsHtml = `
@@ -210,11 +259,8 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', initialCate
       </div>
 
       <div style="margin-bottom:12px;">
-        <span class="ad-field-label">Kategori Produk (Cepat) &amp; Semua Kategori Database</span>
+        <span class="ad-field-label">Kategori Produk Komersial (6 Pilihan Presisi)</span>
         <div class="ad-pills" id="${ids.catPills}"></div>
-        <div style="margin-top:8px;">
-          <select id="${ids.dbCatSelect}" class="ad-input" aria-label="Pilih dari seluruh kategori database Fixprom"></select>
-        </div>
       </div>
 
       <div style="margin-bottom:12px;">
@@ -275,8 +321,13 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', initialCate
       </div>
 
       <div style="margin-bottom:12px;">
-        <label class="ad-field-label" for="${ids.styleSelect}">Gaya Visual (01–22)</label>
-        <select id="${ids.styleSelect}" class="ad-input"></select>
+        <div class="ad-sec-head" style="margin-bottom:6px;">
+          <label class="ad-field-label" for="${ids.styleSelect}" style="margin:0;">22 Gaya Visual Resmi (Dikalibrasi Presisi Sesuai Produk)</label>
+          <span class="ad-badge-count">22 Gaya Visual</span>
+        </div>
+        <select id="${ids.styleSelect}" class="ad-input" aria-label="Pilih salah satu dari 22 Gaya Visual"></select>
+        <div id="${ids.styleGrid}" class="ad-style-grid" role="listbox" aria-label="Daftar 22 Gaya Visual"></div>
+        <div id="${ids.stylePreviewBox}" class="ad-style-preview"></div>
       </div>
 
       <div class="ad-grid-2" style="margin-bottom:12px;">
@@ -321,7 +372,6 @@ function initFixpromProductAdController(opts) {
   var STYLES = ${stylesJson};
   var VERBATIM_OUTFIT_3QV = ${outfit3qvJson};
   var PRECISION_LOCK = ${precisionLockJson};
-  var DB_CATEGORIES = ${initDbCatsJson};
   var $ad = function (k) { return document.getElementById(IDS[k]); };
 
   var CATEGORIES = [
@@ -372,6 +422,33 @@ function initFixpromProductAdController(opts) {
     ].join('\\n');
   }
 
+  function buildStyleProductCalibrationClient(styleObj, prodCatLabel, prodName, withModel) {
+    var sId = (styleObj && styleObj.id) ? String(styleObj.id) : '01_cinematic_realistic';
+    var sName = (styleObj && styleObj.name) ? String(styleObj.name) : sId;
+    var sDesc = (styleObj && styleObj.description) ? String(styleObj.description) : '';
+    var pType = classifyProductTypeClient(prodCatLabel, prodName);
+    var isStylized = /anime|ghibli|cartoon|claymation|stickman|pixar|spiderverse|paper_felt|motion_explainer|surreal|isometric/i.test(sId);
+    var isDarkOrNeon = /neon|dark_editorial|noir/i.test(sId);
+    var fidelityNote = pType === 'wearable'
+      ? 'Pertahankan potongan baju/hijab, tekstur kain, jahitan, kancing, dan warna HEX asli IMAGE_B secara presisi.'
+      : pType === 'digital'
+        ? 'Pastikan tampilan layar UI/aplikasi dari IMAGE_B bersih tanpa silau atau teks terdistorsi.'
+        : 'Pertahankan siluet kemasan/botol/kotak, tutup, warna brand HEX, logo, teks OCR, dan label BPOM/Halal/SNI dari IMAGE_B 100% akurat dan terbaca.';
+    var styleSyncNote = isStylized
+      ? 'Terapkan gaya visual "' + sName + '" secara penuh pada atmosfer, pencahayaan, dan lingkungan sambil menjaga identitas logo, bentuk kemasan, dan teks produk IMAGE_B tetap akurat.'
+      : isDarkOrNeon
+        ? 'Kalibrasikan pencahayaan "' + sName + '" dengan rim-light terpisah dan key-light netral khusus pada permukaan produk agar label & warna produk IMAGE_B tetap 100% akurat.'
+        : 'Selaraskan lighting, color grading, refleksi material, dan mood "' + sName + '" secara presisi dengan karakter material produk (' + (prodName || prodCatLabel) + ').';
+    return {
+      styleId: sId,
+      styleName: sName,
+      styleDescription: sDesc,
+      productType: pType,
+      summaryLine: sName + ' → ' + (prodName || prodCatLabel) + ': ' + fidelityNote + ' ' + styleSyncNote,
+      kodeBlokRule: 'Kalibrasi "' + sName + '" ke produk "' + (prodName || prodCatLabel) + '" (' + pType.toUpperCase() + ', ' + (withModel ? 'WITH MODEL' : 'WITHOUT MODEL') + '): ' + fidelityNote + ' ' + styleSyncNote
+    };
+  }
+
   var BRAND_PRESETS = [
     { id: 'auto_from_photo', label: 'Baca Otomatis dari Foto (IMAGE_B)' },
     { id: 'skincare_hero', label: 'Serum Skincare Harian' },
@@ -396,48 +473,75 @@ function initFixpromProductAdController(opts) {
   var state = {
     files: [],
     categoryId: '1',
-    dbCategoryId: '',
-    dbCategoryName: '',
     brandPreset: 'auto_from_photo',
     selectedFeatures: ['Mencerahkan & Glowing', 'Cepat Meresap'],
     modelMode: 'custom',
     galleryModelId: MODELS[0] ? MODELS[0].id : 'f_01',
     selectedRatioId: 'tiktok',
+    styleId: STYLES[0] ? STYLES[0].id : '01_cinematic_realistic',
     duration: '15s',
     voiceover: 'ID',
     cta: 'Pesan Sekarang'
   };
 
-  function renderDbCategories() {
-    var sel = $ad('dbCatSelect');
-    if (!sel) return;
-    var prev = state.dbCategoryId || '';
-    sel.innerHTML = '';
-    var defOpt = document.createElement('option');
-    defOpt.value = '';
-    defOpt.textContent = DB_CATEGORIES.length
-      ? '— Atau Pilih Kategori Database Aktif (' + DB_CATEGORIES.length + ' Kategori) —'
-      : '— Pilih Preset Cepat di Atas (atau Muat Kategori DB) —';
-    sel.appendChild(defOpt);
-    DB_CATEGORIES.forEach(function (c) {
-      var opt = document.createElement('option');
-      opt.value = c.id;
-      opt.textContent = c.name + (c.group ? ' — ' + c.group : '');
-      sel.appendChild(opt);
-    });
-    if (prev && DB_CATEGORIES.some(function (c) { return c.id === prev; })) {
-      sel.value = prev;
-    }
-  }
-
   var notify = function (m) { if (typeof opts.onToast === 'function') opts.onToast(m); };
 
   var styleSelect = $ad('styleSelect');
-  (STYLES.length ? STYLES : [{ id: '01_cinematic_realistic', name: '01 — Ultra Photorealistic Cinematic' }]).forEach(function (s) {
+  (STYLES.length ? STYLES : [{ id: '01_cinematic_realistic', name: '01 — Ultra Photorealistic Cinematic', description: '' }]).forEach(function (s) {
     var opt = document.createElement('option');
     opt.value = s.id;
     opt.textContent = s.name;
     styleSelect.appendChild(opt);
+  });
+  styleSelect.value = state.styleId;
+
+  function renderStylePickerAndCalibration() {
+    var styleGrid = $ad('styleGrid');
+    var previewBox = $ad('stylePreviewBox');
+    var activeStyle = STYLES.find(function (s) { return s.id === state.styleId; }) || STYLES[0];
+    var quickCatObj = CATEGORIES.find(function (c) { return c.id === state.categoryId; }) || CATEGORIES[0];
+    var prodInputEl = $ad('prodName');
+    var prodLabel = (prodInputEl && prodInputEl.value.trim()) ? prodInputEl.value.trim() : quickCatObj.label;
+
+    if (styleGrid) {
+      styleGrid.innerHTML = '';
+      STYLES.forEach(function (s) {
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'ad-style-chip' + (s.id === state.styleId ? ' active' : '');
+        chip.setAttribute('role', 'option');
+        chip.setAttribute('aria-selected', String(s.id === state.styleId));
+        var t = document.createElement('span');
+        t.className = 'ad-style-chip-title';
+        t.textContent = s.name;
+        var d = document.createElement('span');
+        d.className = 'ad-style-chip-desc';
+        d.textContent = s.description || 'Gaya visual sinematik terkalibrasi produk.';
+        chip.appendChild(t);
+        chip.appendChild(d);
+        chip.addEventListener('click', function () {
+          state.styleId = s.id;
+          styleSelect.value = s.id;
+          renderStylePickerAndCalibration();
+          updateSummary();
+        });
+        styleGrid.appendChild(chip);
+      });
+    }
+
+    if (previewBox && activeStyle) {
+      var cal = buildStyleProductCalibrationClient(activeStyle, quickCatObj.label, prodLabel, state.modelMode !== 'none');
+      previewBox.innerHTML =
+        '<div><strong>Gaya Terpilih:</strong> ' + activeStyle.name + '</div>' +
+        (activeStyle.description ? '<div style="color:#a1a1aa;margin-top:2px;">' + activeStyle.description + '</div>' : '') +
+        '<div style="color:#6ee7b7;margin-top:4px;"><strong>Kalibrasi Presisi ke Produk (' + quickCatObj.label + '):</strong> ' + cal.kodeBlokRule + '</div>';
+    }
+  }
+
+  styleSelect.addEventListener('change', function () {
+    state.styleId = styleSelect.value;
+    renderStylePickerAndCalibration();
+    updateSummary();
   });
 
   function renderCategoryAndFeaturePills() {
@@ -450,11 +554,9 @@ function initFixpromProductAdController(opts) {
       b.textContent = c.label;
       b.addEventListener('click', function () {
         state.categoryId = c.id;
-        state.dbCategoryId = '';
-        state.dbCategoryName = '';
-        if ($ad('dbCatSelect')) $ad('dbCatSelect').value = '';
         state.selectedFeatures = c.features.slice(0, 2);
         renderCategoryAndFeaturePills();
+        renderStylePickerAndCalibration();
         updateSummary();
       });
       catWrap.appendChild(b);
@@ -540,16 +642,8 @@ function initFixpromProductAdController(opts) {
     });
   }
 
-  if ($ad('dbCatSelect')) {
-    $ad('dbCatSelect').addEventListener('change', function () {
-      var val = $ad('dbCatSelect').value;
-      state.dbCategoryId = val || '';
-      var foundDb = DB_CATEGORIES.find(function (x) { return x.id === val; });
-      state.dbCategoryName = foundDb ? foundDb.name : '';
-      updateSummary();
-    });
-  }
   $ad('toggleManualBrand').addEventListener('click', function () { $ad('manualBrandWrap').classList.toggle('hidden'); bridge.notifySize(); });
+  $ad('prodName').addEventListener('input', function () { renderStylePickerAndCalibration(); });
   $ad('toggleManualFeatures').addEventListener('click', function () { $ad('manualFeaturesWrap').classList.toggle('hidden'); bridge.notifySize(); });
   $ad('toggleManualCta').addEventListener('click', function () { $ad('manualCtaWrap').classList.toggle('hidden'); bridge.notifySize(); });
 
@@ -777,6 +871,8 @@ function initFixpromProductAdController(opts) {
     state.brandPreset = 'auto_from_photo';
     state.selectedFeatures = ['Bahan Adem & Nyaman', 'Cutting Rapi Elegan'];
     state.selectedRatioId = 'tiktok';
+    state.styleId = STYLES[0] ? STYLES[0].id : '01_cinematic_realistic';
+    styleSelect.value = state.styleId;
     state.modelMode = 'custom';
     state.duration = '15s';
     state.voiceover = 'ID';
@@ -786,6 +882,7 @@ function initFixpromProductAdController(opts) {
     $ad('ctaInput').value = '';
     renderCategoryAndFeaturePills();
     renderBrandAndCtaPills();
+    renderStylePickerAndCalibration();
     syncModelModeUI();
     renderPreviews();
     renderRatioOptions();
@@ -795,10 +892,6 @@ function initFixpromProductAdController(opts) {
   function hydrate(data) {
     var out = (data && data.toolOutput) || {};
     var inp = (data && data.toolInput) || {};
-    if (Array.isArray(out.categories) && out.categories.length > 0) {
-      DB_CATEGORIES = out.categories;
-      renderDbCategories();
-    }
     if (Array.isArray(out.models) && out.models.length > 0) {
       MODELS = out.models;
       if (!MODELS.some(function (m) { return m.id === state.galleryModelId; })) {
@@ -815,17 +908,13 @@ function initFixpromProductAdController(opts) {
     if (cat && CATEGORIES.some(function (c) { return c.id === String(cat); })) {
       state.categoryId = String(cat);
       renderCategoryAndFeaturePills();
-    } else if (cat && DB_CATEGORIES.some(function (c) { return c.id === String(cat); })) {
-      state.dbCategoryId = String(cat);
-      var matchedDb = DB_CATEGORIES.find(function (c) { return c.id === String(cat); });
-      state.dbCategoryName = matchedDb ? matchedDb.name : String(cat);
-      renderDbCategories();
     }
     var modeArg = inp.modelMode || out.defaultModelMode || '';
     if (modeArg && ['custom', 'gallery', 'none'].indexOf(modeArg) !== -1) {
       state.modelMode = modeArg;
       syncModelModeUI();
     }
+    renderStylePickerAndCalibration();
   }
 
   async function submit() {
@@ -859,8 +948,10 @@ function initFixpromProductAdController(opts) {
     var gm = state.modelMode === 'gallery' ? MODELS.find(function (m) { return m.id === state.galleryModelId; }) : null;
 
     var quickCatObj = CATEGORIES.find(function (c) { return c.id === state.categoryId; });
-    var resolvedProductCategory = state.dbCategoryName || (quickCatObj ? quickCatObj.label : state.categoryId);
-    var resolvedBlueprintCatId = state.dbCategoryId || 'product-story';
+    var resolvedProductCategory = quickCatObj ? quickCatObj.label : state.categoryId;
+    var resolvedBlueprintCatId = 'product-story';
+    var selectedStyleObj = STYLES.find(function (s) { return s.id === (styleSelect.value || state.styleId); }) || STYLES[0];
+    var clientStyleCalibration = buildStyleProductCalibrationClient(selectedStyleObj, resolvedProductCategory, resolvedProductName, state.modelMode !== 'none');
 
     var detailPayload = {
       productName: resolvedProductName || '[AUTO_READ_FROM_IMAGE_B]',
@@ -956,24 +1047,31 @@ function initFixpromProductAdController(opts) {
         ].join('\\n')
       : '';
 
+    var styleCalibRuleText = (bp && bp.styleProductCalibration && bp.styleProductCalibration.kodeBlok1Rule)
+      ? bp.styleProductCalibration.kodeBlok1Rule
+      : clientStyleCalibration.kodeBlokRule;
+
     var kodeBlok1LockSpec = [
       '',
       'WAJIB KODE BLOK 1 (IMAGE JSON — ATURAN PRESISI LANGSUNG DI DALAM KODE BLOK 1):',
-      'Sertakan 3 field kunci berikut langsung di dalam global_consistency KODE BLOK 1 & terapkan di seluruh 9 panel:',
+      'Sertakan 4 field kunci berikut langsung di dalam global_consistency KODE BLOK 1 & terapkan di seluruh 9 panel:',
       '- pixel_exact_lock: ' + precisionRules.pixel_exact_lock,
       '- anti_obstruction_label_bpom_logo: ' + precisionRules.anti_obstruction_label_bpom_logo,
-      '- real_world_physical_scale: ' + precisionRules.real_world_physical_scale
+      '- real_world_physical_scale: ' + precisionRules.real_world_physical_scale,
+      '- style_product_calibration: ' + styleCalibRuleText
     ].join('\\n');
 
     var summaryContext = [
       'Data & file upload Iklan Produk dari widget FlowStoryboard Pro:',
-      '- Kategori Produk / DB: ' + resolvedProductCategory + (state.dbCategoryId ? ' [' + state.dbCategoryId + ']' : ''),
+      '- Mode Proyek: ' + (state.modelMode === 'none' ? 'Product Ad WITHOUT Model' : 'Product Ad WITH Model'),
+      '- Kategori Produk: ' + resolvedProductCategory,
       '- Nama Produk / Brand: ' + (resolvedProductName || '[ANALISIS OTOMATIS DARI FOTO IMAGE_B]'),
       '- Fitur Utama: ' + (featuresArr.join(', ') || '-'),
       '- IMAGE_B (Image 2 — Foto Produk Wajib): ' + prodFileDesc,
       '- IMAGE_A (Image 1 — Referensi Model): ' + modelFileDesc,
       '- Platform & Aspect Ratio: ' + activeRatio.platform + ' (' + activeRatio.ratio + ')',
-      '- Gaya Visual: ' + styleSelect.value + ' | Durasi & Timeline: ' + timelineSlotsText + ' | Voiceover: ' + state.voiceover + ' | CTA Panel 9: ' + resolvedCta,
+      '- Gaya Visual Dipilih: ' + selectedStyleObj.id + ' (' + selectedStyleObj.name + ') | Durasi & Timeline: ' + timelineSlotsText + ' | Voiceover: ' + state.voiceover + ' | CTA Panel 9: ' + resolvedCta,
+      '- Kalibrasi Gaya Visual × Produk (WAJIB PRESISI): ' + styleCalibRuleText,
       visionNotes ? '- Analisis AI Vision (OCR/Logo/Warna): ' + visionNotes : null,
       styleNegText ? '- Negative Prompts Fixprom: ' + styleNegText : null,
       kodeBlok0Spec || null,
@@ -982,8 +1080,8 @@ function initFixpromProductAdController(opts) {
       'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM & VISION CHATGPT USER — JANGAN PANGGIL ULANG TOOL GENERATOR SERVER):',
       '1. Gunakan Vision ChatGPT Anda untuk menganalisis detail visual foto IMAGE_B (' + prodFileDesc + ')' + (state.modelMode === 'custom' ? ' dan IMAGE_A (' + modelFileDesc + ')' : '') + ' secara presisi.',
       state.modelMode !== 'none'
-        ? '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 0: OUTFIT 3 QUARTER VIEW (tulis lengkap + rincian Image 1 FACE & Image 2 PRODUCT sesuai jenis produk), (b) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 yang WAJIB menyematkan pixel_exact_lock, anti_obstruction_label_bpom_logo, dan real_world_physical_scale di global_consistency), (c) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ' & voiceover ' + state.voiceover + ', serta (d) Prompt Video Per Klip + Publishing Pack.'
-        : '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 fokus produk IMAGE_B dengan pixel_exact_lock, anti_obstruction_label_bpom_logo, & real_world_physical_scale langsung di global_consistency), (b) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ' & voiceover ' + state.voiceover + ', serta (c) Prompt Video Per Klip + Publishing Pack.',
+        ? '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 0: OUTFIT 3 QUARTER VIEW (tulis lengkap + rincian Image 1 FACE & Image 2 PRODUCT sesuai jenis produk & kalibrasi gaya "' + selectedStyleObj.name + '"), (b) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 yang WAJIB menyematkan pixel_exact_lock, anti_obstruction_label_bpom_logo, real_world_physical_scale, dan style_product_calibration di global_consistency), (c) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ', voiceover ' + state.voiceover + ', serta gaya visual "' + selectedStyleObj.name + '" tanpa distorsi produk, serta (d) Prompt Video Per Klip + Publishing Pack.'
+        : '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 fokus produk IMAGE_B dengan pixel_exact_lock, anti_obstruction_label_bpom_logo, real_world_physical_scale, dan style_product_calibration untuk gaya "' + selectedStyleObj.name + '" langsung di global_consistency), (b) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ', voiceover ' + state.voiceover + ', dan gaya "' + selectedStyleObj.name + '", serta (c) Prompt Video Per Klip + Publishing Pack.',
       '3. Anda boleh memanggil flowstoryboard_validate (gratis, tanpa biaya LLM server) untuk memvalidasi JSON akhir. Dilarang menyuruh user mengetik ulang perintah.'
     ].filter(Boolean).join('\\n');
 
@@ -1003,8 +1101,8 @@ function initFixpromProductAdController(opts) {
   }
 
   renderCategoryAndFeaturePills();
-  renderDbCategories();
   renderBrandAndCtaPills();
+  renderStylePickerAndCalibration();
   renderGalleryCards();
   syncModelModeUI();
   renderRatioOptions();

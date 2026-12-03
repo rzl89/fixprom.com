@@ -711,20 +711,10 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 6: Start Product Ad
   if (toolName === 'start_product_ad') {
-    let categories = [];
-    try {
-      const categoryResponse = await fetch(`${baseToolUrl}?action=list_categories`, {
-        signal: AbortSignal.timeout(2500),
-      });
-      const categoryJson = await categoryResponse.json();
-      categories = Array.isArray(categoryJson.data) ? categoryJson.data : [];
-    } catch (error) {
-      console.error('[FlowStoryboard] start_product_ad category preload failed:', error?.message || error);
-    }
     const galleryModels = await fetchGalleryModels(adminSupabase);
-    const menu = `# 🎬 FlowStoryboard-Pro — Form Iklan Produk & Konten (Semua Kategori Database)\n\n` +
-      `Formulir interaktif dengan **widget upload foto (\`IMAGE_B\` Produk & \`IMAGE_A\` Model), pilihan seluruh kategori aktif database + preset produk, Model, Rasio, Durasi, Voiceover, dan CTA** telah ditampilkan.\n\n` +
-      `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user menekan tombol di widget dan jangan kirim pertanyaan teks tambahan. Jika host TIDAK merender widget HTML, DILARANG bertanya dengan pertanyaan terbuka yang menyuruh user mengetik — selalu berikan pilihan bernomor siap klik. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\`, aktifkan KODE BLOK 0 (\`OUTFIT 3 QUARTER VIEW\` adaptif sesuai jenis produk) serta sematkan Pixel-Exact Lock + Anti-Obstruction + Skala Fisik langsung di KODE BLOK 1.)*`;
+    const menu = `# 🎬 FlowStoryboard-Pro — Form Iklan Produk (${args?.modelMode === 'none' ? 'WITHOUT Model' : 'WITH Model'}) • 22 Gaya Visual Presisi\n\n` +
+      `Formulir interaktif dengan **widget upload foto (\`IMAGE_B\` Produk & \`IMAGE_A\` Model), 6 kategori komersial produk, 22 pilihan Gaya Visual resmi (dikalibrasi presisi ke produk pilihan), Rasio, Durasi, Voiceover, dan CTA** telah ditampilkan. *(Catatan: 31 kategori viral hanya tampil pada mode Cinematic Storyboard.)*\n\n` +
+      `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user menekan tombol di widget dan jangan kirim pertanyaan teks tambahan. Jika host TIDAK merender widget HTML, DILARANG bertanya dengan pertanyaan terbuka yang menyuruh user mengetik — berikan pilihan bernomor untuk 6 kategori produk & 22 gaya visual resmi. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\`, aktifkan KODE BLOK 0 (\`OUTFIT 3 QUARTER VIEW\` adaptif sesuai jenis produk) serta sematkan \`pixel_exact_lock\`, \`anti_obstruction_label_bpom_logo\`, \`real_world_physical_scale\`, dan \`style_product_calibration\` langsung di KODE BLOK 1.)*`;
     return {
       content: [{ type: 'text', text: menu }],
       structuredContent: {
@@ -732,7 +722,6 @@ async function executeTool(toolName, args, auth) {
         defaultProductName: args?.productName || args?.ideaTitle || '',
         defaultProductCategory: args?.productCategory || '',
         defaultModelMode: args?.modelMode || 'custom',
-        categories,
         models: galleryModels.map((m) => ({
           id: m.id,
           label: m.label,
@@ -745,7 +734,12 @@ async function executeTool(toolName, args, auth) {
           bestFor: Array.isArray(m.bestFor) ? m.bestFor.join(', ') : '',
           appearanceAnchor: m.appearanceAnchor,
         })),
-        styles: FLOWSTORYBOARD_STYLES.map((s) => ({ id: s.id, name: s.name })),
+        styles: FLOWSTORYBOARD_STYLES.map((s) => ({
+          id: s.id,
+          name: s.name,
+          description: s.description,
+          negative_prompt: s.negative_prompt,
+        })),
       },
       _meta: getProductAdToolMeta(),
     };
@@ -821,7 +815,12 @@ async function executeTool(toolName, args, auth) {
       structuredContent: {
         view: 'main',
         categories,
-        styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })),
+        styles: FLOWSTORYBOARD_STYLES.map((style) => ({
+          id: style.id,
+          name: style.name,
+          description: style.description,
+          negative_prompt: style.negative_prompt,
+        })),
         models: galleryModels.map((m) => ({
           id: m.id,
           label: m.label,
@@ -1030,6 +1029,10 @@ async function executeTool(toolName, args, auth) {
       productCategory: args?.productCategory || args?.categoryId || '',
       productKeyFeatures: args?.productKeyFeatures || [],
       ctaText: args?.ctaText || '',
+      visualStyleId: styleObj.id,
+      visualStyleName: styleObj.name,
+      visualStyleDescription: styleObj.description || '',
+      visualStyleNegativePrompt: styleObj.negative_prompt || '',
       models: galleryModels,
     });
     const charAnchorDir = !hasProductAndModel
@@ -1041,12 +1044,15 @@ async function executeTool(toolName, args, auth) {
       : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
 
     const imageJsonTemplate = structuredClone(spec.templates.image_json);
-    if (hasProductAndModel && imageJsonTemplate?.global_consistency) {
+    if ((isAd || hasProductAndModel) && imageJsonTemplate?.global_consistency) {
       imageJsonTemplate.global_consistency.pixel_exact_lock = KODE_BLOK_1_PRECISION_LOCK_RULE.pixel_exact_lock;
       imageJsonTemplate.global_consistency.anti_obstruction_label_bpom_logo =
         KODE_BLOK_1_PRECISION_LOCK_RULE.anti_obstruction_label_bpom_logo;
       imageJsonTemplate.global_consistency.real_world_physical_scale =
         KODE_BLOK_1_PRECISION_LOCK_RULE.real_world_physical_scale;
+      if (adDir.styleProductCalibration?.kodeBlok1Rule) {
+        imageJsonTemplate.global_consistency.style_product_calibration = adDir.styleProductCalibration.kodeBlok1Rule;
+      }
     }
 
     const blueprint = {
@@ -1059,8 +1065,9 @@ async function executeTool(toolName, args, auth) {
       visualStyle: styleObj,
       negativePrompts: negatives,
       outfit3QuarterView: hasProductAndModel ? (adDir.outfit3QuarterView || null) : null,
-      kodeBlok1PrecisionRules: hasProductAndModel ? (adDir.kodeBlok1PrecisionRules || KODE_BLOK_1_PRECISION_LOCK_RULE) : null,
-      productAdDirective: hasProductAndModel ? (adDir.directiveText || '') : '',
+      styleProductCalibration: (isAd || hasProductAndModel) ? (adDir.styleProductCalibration || null) : null,
+      kodeBlok1PrecisionRules: (isAd || hasProductAndModel) ? (adDir.kodeBlok1PrecisionRules || KODE_BLOK_1_PRECISION_LOCK_RULE) : null,
+      productAdDirective: (isAd || hasProductAndModel) ? (adDir.directiveText || '') : '',
       characterAnchorDirective: charAnchorDir.directiveText || '',
       ingredientsReferences: hasProductAndModel ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []),
       anchorHint: hasProductAndModel ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || ''),
@@ -1221,7 +1228,7 @@ export default async function handler(req, res) {
         instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized):
 - WIDGET-FIRST & ZERO-TYPING RULE: Always call \`start_flowstoryboard\` first for any new workflow (or \`start_product_ad\` directly for Product Ad) so the interactive click widget renders in chat.
 - CHATGPT USER-QUOTA GENERATION MODE: When the widget sends completed selections and uploaded \`fileId\`s (\`IMAGE_B\` product/outfit and \`IMAGE_A\` model), YOU (ChatGPT) MUST analyze the attached/library \`fileId\` images directly with your own Vision and generate the full output using your own ChatGPT model quota (do NOT tell the user to resend commands, and do NOT invoke server-side \`flowstoryboard_pro\` unless the user explicitly asks for Fixprom server generation).
-- DETERMINISTIC FIXPROM RULES & UNIVERSAL OUTFIT 3 QUARTER VIEW: Optionally call zero-cost \`flowstoryboard_prepare_blueprint\` (or \`flowstoryboard_build_timeline\`, \`flowstoryboard_build_negative_prompts\`, \`flowstoryboard_validate\`). For ANY database category when Model (\`IMAGE_A\`) + Product (\`IMAGE_B\`) are provided, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** tailored cleanly to the product type (worn if fashion/wearable; naturally held/showcased at realistic physical scale with front label unobstructed if skincare/F&B/gadget/physical; shown cleanly on screen if SaaS/digital) BEFORE **KODE BLOK 1: Image JSON (9-Panel Grid)**, and embed **pixel_exact_lock**, **anti_obstruction_label_bpom_logo**, and **real_world_physical_scale** directly inside KODE BLOK 1.
+- DETERMINISTIC FIXPROM RULES & UNIVERSAL OUTFIT 3 QUARTER VIEW: Optionally call zero-cost \`flowstoryboard_prepare_blueprint\` (or \`flowstoryboard_build_timeline\`, \`flowstoryboard_build_negative_prompts\`, \`flowstoryboard_validate\`). On \`Product Ad WITH Model\` and \`Product Ad WITHOUT Model\`, display ALL 22 Visual Styles (\`01\`–\`22\`) calibrated to the chosen commercial product (do NOT display the 31 Cinematic viral categories inside Product Ad modes). When Model (\`IMAGE_A\`) + Product (\`IMAGE_B\`) are provided, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** tailored cleanly to the product type BEFORE **KODE BLOK 1: Image JSON (9-Panel Grid)**, and embed **pixel_exact_lock**, **anti_obstruction_label_bpom_logo**, **real_world_physical_scale**, and **style_product_calibration** directly inside KODE BLOK 1 & maintain the calibrated Visual Style in KODE BLOK 2.
 - If any text question is ever needed, ALWAYS format it as a clickable numbered list (1., 2., 3., ...). Never ask open-ended free-text questions.`,
       },
     });

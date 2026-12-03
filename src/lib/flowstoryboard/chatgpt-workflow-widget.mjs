@@ -108,8 +108,8 @@ ${SHARED_RESULT_CSS}
   <section class="section" id="menu-section">
     <h2>1. Pilih Jenis Proyek</h2>
     <div class="choices" id="menu-choices">
-      <button type="button" class="choice" data-menu="ad_model"><strong>Product Ad WITH Model</strong><small>Buka form upload foto produk + model (OUTFIT_3QV • Semua Kategori)</small></button>
-      <button type="button" class="choice" data-menu="ad_no_model"><strong>Product Ad WITHOUT Model</strong><small>Buka form upload foto produk &amp; visual kemasan</small></button>
+      <button type="button" class="choice" data-menu="ad_model"><strong>Product Ad WITH Model</strong><small>Upload produk + model (OUTFIT_3QV • 22 Gaya Visual Presisi)</small></button>
+      <button type="button" class="choice" data-menu="ad_no_model"><strong>Product Ad WITHOUT Model</strong><small>Upload foto produk &amp; visual kemasan (22 Gaya Visual Presisi)</small></button>
       <button type="button" class="choice" data-menu="cinematic"><strong>Cinematic Storyboard</strong><small>Film pendek, drama, animasi &amp; 31 kategori viral</small></button>
     </div>
   </section>

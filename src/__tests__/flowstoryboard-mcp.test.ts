@@ -18,6 +18,7 @@ import {
   classifyUniversalProductType,
   buildUniversal3QuarterViewPrompt,
   buildOutfit3QuarterViewPrompt,
+  buildVisualStyleProductCalibration,
 } from '../lib/flowstoryboard/product-ad-models.mjs';
 import {
   PRODUCT_AD_WIDGET_URI,
@@ -497,10 +498,26 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('KODE BLOK 0 (OUTFIT 3 QUARTER VIEW');
       expect(html).toContain('WAJIB KODE BLOK 1');
       expect(html).toContain('pixel_exact_lock');
-      expect(html).toContain('db-cat-select');
+      expect(html).not.toContain('db-cat-select');
+      expect(html).toContain('22 Gaya Visual');
+      expect(html).toContain('ad-style-grid');
+      expect(html).toContain('22_dark_noir_mystery');
+      expect(html).toContain('style_product_calibration');
       expect(html).toContain('buildUniversalOutfit3qvClient');
       expect(html).toContain('ARRI Alexa 65 with 35mm Prime Lens');
       expect(html).not.toContain("callTool('flowstoryboard_pro'");
+
+      const calibration = buildVisualStyleProductCalibration({
+        visualStyleId: '09_neon_music_video',
+        visualStyleName: 'Neon Stylized Music-Video Look',
+        productCategory: '1. Skincare & Beauty',
+        productName: 'Serum Glow 30ml',
+        includeModel: false,
+      });
+      expect(calibration.productType).toBe('physical');
+      expect(calibration.kodeBlok1Rule).toContain('Neon Stylized Music-Video Look');
+      expect(calibration.calibrationText).toContain('WITHOUT Model');
+      expect(calibration.calibrationText).toContain('BPOM');
 
       const adDom = html.split('<script>')[0];
       const idMatches = [...adDom.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);

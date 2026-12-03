@@ -1554,14 +1554,16 @@ Respond ONLY with valid JSON in this exact shape:
         outfitNotes = '',
         productCategory = '',
         productName = '',
-        quality = 'medium',
+        backgroundId = 'auto',
+        poseStyleId = 'auto',
+        aspectRatio = 'wide',
       } = payload || {};
 
-      const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+      const resolvedQuality = 'medium';
       const requiredCredits = FASHION_3QV_CREDIT_COSTS[resolvedQuality];
       const authCtx = await requireCreatorProCredits(
         requiredCredits,
-        `Product & Model 3-Quarter View Studio (${resolvedQuality})`
+        `Product & Model 3-Quarter View Studio (${aspectRatio})`
       );
       if (!authCtx) return;
 
@@ -1575,6 +1577,9 @@ Respond ONLY with valid JSON in this exact shape:
         outfitNotes,
         productCategory,
         productName,
+        backgroundId,
+        poseStyleId,
+        aspectRatio,
         quality: resolvedQuality,
         visionTemperature: llmConfig.visionTemperature,
         llmConfig,
@@ -1586,7 +1591,7 @@ Respond ONLY with valid JSON in this exact shape:
         return res.status(result.status || 500).json({
           success: false,
           error: result.reason || 'IMAGE_GENERATION_FAILED',
-          message: result.error || 'Gagal menggabungkan foto model & outfit.',
+          message: result.error || 'Gagal menggabungkan foto model & produk.',
         });
       }
 
@@ -1594,7 +1599,13 @@ Respond ONLY with valid JSON in this exact shape:
         authCtx,
         requiredCredits,
         `fashion_outfit_3qv_${resolvedQuality}`,
-        { quality: resolvedQuality, size: result.size }
+        {
+          quality: resolvedQuality,
+          aspectRatio: result.aspectRatio,
+          size: result.size,
+          backgroundId,
+          poseStyleId,
+        }
       );
 
       return res.status(200).json({
@@ -1602,6 +1613,7 @@ Respond ONLY with valid JSON in this exact shape:
         imageDataUrl: result.imageDataUrl,
         promptUsed: result.promptUsed,
         quality: result.quality,
+        aspectRatio: result.aspectRatio,
         size: result.size,
         creditsCost: chargedCredits,
         newBalance,
