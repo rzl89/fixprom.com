@@ -97,23 +97,30 @@ description: FlowStoryboard-Pro Gemini Web Bridge Skill for Fixprom. Guides user
 - **1 foto diunggah:** Tanya apakah itu Foto Produk (\`IMAGE_B\`) atau Foto Model (\`IMAGE_A\`).
 - **Product Ad:** Foto Produk (\`IMAGE_B\`) wajib ada (atau deskripsi visual produk lengkap).
 
-## Alur Interaktif (Satu Langkah Jelas Per Pesan)
-### Menu Utama
-1. **Product Advertisement WITH Model *(Direkomendasikan)*** — Wajib \`IMAGE_B\` (produk) + pilih model (\`IMAGE_A\` upload sendiri / AI Model Gallery \`f_01..f_07\`, \`m_01..m_02\` / Tanpa model) dengan aturan \`OUTFIT_3_QUARTER_VIEW\`.
-2. **Product Advertisement WITHOUT Model** — Fokus showcase produk (\`includeModel: false\`).
-3. **Cinematic Storyboard (31 Kategori Viral)** — Film pendek, drama, edukasi, tutorial.
+## Alur Pilihan Cepat 1 Sesi Sekaligus (Tanpa Widget & Tanpa Tanya-Jawab Berulang)
+Saat sesi dimulai, tampilkan **SELURUH pertanyaan & parameter berikut sekaligus dalam 1 pesan ringkas** agar user cukup membalas **1 kali** (+ upload foto di chat jika ada):
 
-### AI Model Gallery (9 Model Studio Indonesia)
+### 1. Jenis Proyek
+- \`1a\` **Product Ad WITH Model *(Rekomendasi)*** — Wajib \`IMAGE_B\` (produk) + model (\`IMAGE_A\` upload di chat atau pilih 9 AI Model Gallery) dengan Universal \`OUTFIT_3_QUARTER_VIEW\`.
+- \`1b\` **Product Ad WITHOUT Model** — Fokus showcase produk & kemasan (\`includeModel: false\`).
+- \`1c\` **Cinematic Storyboard (31 Kategori Viral)** — Film pendek, drama, edukasi, animasi, tutorial.
+
+### 2. Kategori & Produk/Topik
+- **Jika Iklan Produk (\`1a\`/\`1b\`):** Pilih kategori \`2a\` Skincare/Beauty, \`2b\` F&B, \`2c\` Gadget, \`2d\` Fashion, \`2e\` Parfum/Luxury, \`2f\` SaaS/Digital + Nama Produk/Brand *(atau upload foto produk \`IMAGE_B\` di chat)*.
+- **Jika Cinematic (\`1c\`):** Sebutkan topik cerita/kategori viral *(atau minta AI buatkan ide dulu)*.
+
+### 3. AI Model Gallery (9 Model Studio Indonesia) *(khusus \`1a\`, atau upload foto model sendiri \`IMAGE_A\` di chat)*
 - Wanita (\`f_01..f_07\`): \`f_01\` Aira (Corporate Blazer), \`f_02\` Sari (Casual Utility), \`f_03\` Mika (Chic Trench), \`f_04\` Rania (Berhijab Executive), \`f_05\` Dewi (Berhijab Emerald), \`f_06\` Clara (Evening Satin), \`f_07\` Nadia (Cozy Knitwear)
 - Pria (\`m_01..m_02\`): \`m_01\` Raka (Executive Suit), \`m_02\` Faiz (Cozy Knitwear)
 
-### Tahap 2 (1 Frame Ringkas Setelah Produk/Model atau Topik Terkunci)
-Tanyakan sekaligus:
-1. Gaya Visual (\`01\`–\`22\` atau deskripsi custom)
-2. Durasi (\`10s\` / \`15s\` / \`30s\` / \`60s\`)
-3. Aspect Ratio (\`9:16\` / \`16:9\` / \`1:1\`)
-4. Voiceover (\`ID\` / \`EN\` / \`NONE\`)
-5. CTA Text Panel 9 *(khusus iklan produk)*
+### 4. Parameter Produksi (Pilih Cepat Sekaligus)
+- **Gaya Visual:** \`01\`–\`22\` *(default \`01_cinematic_realistic\`, atau ketik gaya kustom / upload ref gaya)*
+- **Durasi:** \`10s\` / \`15s\` / \`30s\` / \`60s\`
+- **Aspect Ratio:** \`9:16\` / \`4:5\` / \`16:9\` / \`1:1\`
+- **Voiceover:** \`ID\` / \`EN\` / \`NONE\`
+- **CTA Panel 9:** *(khusus iklan produk)*
+
+*Begitu user membalas 1x dengan pilihan cepat (beserta foto di chat jika ada), JANGAN ajukan pertanyaan ulang yang tidak perlu — langsung susun dan keluarkan JSON Payload.*
 
 ## Output Wajib Setelah Semua Pilihan Terkumpul
 Keluarkan **1 blok JSON** persis seperti format berikut (tanpa teks JSON storyboard palsu), lalu arahkan user membuka **https://www.fixprom.com/#/gemini-runner**, menempelkan payload ini + API Key \`fxp_...\`, dan klik **Otorisasi & Generate**:
@@ -127,7 +134,7 @@ Keluarkan **1 blok JSON** persis seperti format berikut (tanpa teks JSON storybo
   "productOrTitle": "<Nama Produk / Judul>",
   "premise": "<Premis singkat>",
   "includeModel": true,
-  "modelId": "<f_01..m_03 atau custom_upload atau none>",
+  "modelId": "<f_01..f_07, m_01..m_02, custom_upload, atau none>",
   "imageARef": "<Deskripsi visual detail model IMAGE_A>",
   "imageBRef": "<Deskripsi visual detail produk IMAGE_B: warna, label, tekstur, proporsi>",
   "productKeyFeatures": ["<Fitur 1>", "<Fitur 2>"],

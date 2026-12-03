@@ -5,9 +5,8 @@
  * Endpoint: https://www.fixprom.com/api/mcp
  * Compatible with:
  *   - ChatGPT Custom MCP / Developer Plugins (URL: https://www.fixprom.com/api/mcp)
- *   - Claude Desktop (via UI Connectors or mcp-remote bridge)
- *   - Cursor (~/.cursor/mcp.json url field)
- *   - Windsurf (~/.codeium/windsurf/mcp_config.json serverUrl field)
+ *   - Claude Chat / Claude Desktop (via UI Connectors or mcp-remote bridge)
+ *   - Gemini (MCP clients & Gemini Bridge Runner via https://www.fixprom.com/#/gemini-runner)
  *
  * Auth (RFC 6750 Bearer):
  *   - Bearer fxp_<64-hex> (API key Fixprom Pro)
@@ -26,7 +25,6 @@ import {
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
 import { verifyDeveloperApiKey } from '../src/lib/flowstoryboard/developer-apikey.mjs';
-import { FLOWSTORYBOARD_WIDGET_URI, FLOWSTORYBOARD_WIDGET_MIME, getFlowStoryboardToolMeta, buildFlowStoryboardWidgetHtml } from '../src/lib/flowstoryboard/chatgpt-workflow-widget.mjs';
 import { buildPerClipVideoPrompts } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
   spec,
@@ -50,12 +48,6 @@ import {
   getCategoryMediaRule,
   buildCharacterAnchorDirective,
 } from '../src/lib/flowstoryboard/category-media-rules.mjs';
-import {
-  PRODUCT_AD_WIDGET_URI,
-  PRODUCT_AD_WIDGET_MIME,
-  getProductAdToolMeta,
-  buildProductAdWidgetHtml,
-} from '../src/lib/flowstoryboard/chatgpt-product-widget.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -212,8 +204,8 @@ const DURATION_PRESETS = {
 
 const SECTION_INDEX = {
   overview: 'Peran, batas teks-saja, aturan bahasa',
-  intake_step1_questions: 'Tahap 1: Alur klik satu per satu (Q1 gaya visual, auto-deteksi jenis proyek Q2, Q3 bahasa voiceover)',
-  intake_step2_path_inputs: 'Tahap 2: input spesifik jalur (iklan atau klip sinematik berbasis opsi klik)',
+  intake_step1_questions: 'Pilihan Cepat 1 Sesi: sajikan semua pertanyaan & parameter sekaligus dalam 1 pesan bernomor tanpa widget HTML',
+  intake_step2_path_inputs: 'Proses Cepat 1 Sesi: ringkasan opsi cepat (Gaya Visual, Durasi, Rasio, Voiceover, CTA) & auto-eksekusi',
   path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (1–5 ide per ronde)',
   path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi seluruh kategori ide viral realistis)',
   reference_images: 'Penanganan gambar referensi dan anchor_description',
@@ -369,10 +361,10 @@ const TOOLS = [
       required: ['image_json', 'video_json'],
     },
   },
-  // 6. Tool Menu Interaktif Product Advertisement
+  // 6. Tool Menu Pilihan Cepat 1 Sesi Product Advertisement
   {
     name: 'start_product_ad',
-    description: 'Panduan interaktif Product Advertisement WITH Model / WITHOUT Model: mewajibkan foto produk (IMAGE_B), menawarkan 3 pilihan model (Upload foto model sendiri IMAGE_A / Pilih dari AI Model Gallery / Tanpa model), menerapkan aturan OUTFIT_3_QUARTER_VIEW, serta durasi 10s-60s dan voiceover ID/EN/NONE.',
+    description: 'Menampilkan seluruh pertanyaan & parameter Product Advertisement WITH/WITHOUT Model sekaligus dalam 1 pesan pilihan cepat (6 kategori produk, upload foto produk IMAGE_B & model IMAGE_A di chat atau 9 AI Model Gallery, 22 gaya visual, durasi 10s-60s, rasio, voiceover ID/EN/NONE, dan CTA) dengan Universal OUTFIT_3_QUARTER_VIEW + KODE BLOK 1 Precision Lock.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -383,7 +375,6 @@ const TOOLS = [
       },
       required: [],
     },
-    _meta: getProductAdToolMeta(),
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -415,10 +406,10 @@ const TOOLS = [
       required: ['productCategory'],
     },
   },
-  // 7. Tool Menu Awal FlowStoryboard
+  // 7. Tool Menu Awal FlowStoryboard (1-Session Quick-Pick)
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai panduan interaktif Fixprom & FlowStoryboard-Pro dengan pilihan Product Advertisement (WITH/WITHOUT Model + upload foto produk & model) dan Cinematic Storyboard (31 kategori ide viral realistis).',
+    description: 'Mulai sesi pilihan cepat FlowStoryboard-Pro dalam 1 pesan sekaligus (tanpa widget): pilih Product Advertisement (WITH/WITHOUT Model + upload foto produk & model di chat) atau Cinematic Storyboard (31 kategori viral), plus 22 Gaya Visual, Durasi, Rasio, Voiceover, dan CTA.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -543,32 +534,6 @@ const TOOLS = [
     },
   },
 ];
-
-// Attach the universal interactive UI to every user-facing choice/parameter tool,
-// and mark deterministic/helper tools widgetAccessible so widgets can call them via tools/call.
-const WIDGET_CALLABLE_TOOLS = new Set([
-  'flowstoryboard_prepare_blueprint',
-  'analyze_vision_assets',
-  'flowstoryboard_get_workflow',
-  'flowstoryboard_get_templates',
-  'flowstoryboard_build_negative_prompts',
-  'flowstoryboard_build_timeline',
-  'flowstoryboard_pro',
-  'generate_storyboard',
-  'flowstoryboard_validate',
-  'product_ad_list_models',
-  'product_ad_recommend_models',
-]);
-for (const tool of TOOLS) {
-  if (['start_flowstoryboard', 'list_categories', 'get_categories', 'list_content_categories', 'get_flowstoryboard_styles', 'list_visual_styles', 'get_visual_styles', 'generate_viral_ideas'].includes(tool.name)) {
-    tool._meta = getFlowStoryboardToolMeta();
-  } else if (WIDGET_CALLABLE_TOOLS.has(tool.name)) {
-    tool._meta = {
-      'openai/widgetAccessible': true,
-      ui: { visibility: ['model', 'app'] },
-    };
-  }
-}
 
 // ─── Autentikasi Ketat MCP ───────────────────────────────────────────────────
 async function authenticateMcpRequest(authHeader, req) {
@@ -709,12 +674,37 @@ async function executeTool(toolName, args, auth) {
     return { content: [{ type: 'text', text: `### 🔍 Laporan Validasi FlowStoryboard-Pro:\n\n\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`\n\n*${r.disclaimer || 'Validasi struktur prompt dan konsistensi internal selesai.'}*` }] };
   }
 
-  // Tool 6: Start Product Ad
+  // Tool 6: Start Product Ad (1-Session Quick-Pick, No Widget)
   if (toolName === 'start_product_ad') {
     const galleryModels = await fetchGalleryModels(adminSupabase);
-    const menu = `# 🎬 FlowStoryboard-Pro — Form Iklan Produk (${args?.modelMode === 'none' ? 'WITHOUT Model' : 'WITH Model'}) • 22 Gaya Visual Presisi\n\n` +
-      `Formulir interaktif dengan **widget upload foto (\`IMAGE_B\` Produk & \`IMAGE_A\` Model), 6 kategori komersial produk, 22 pilihan Gaya Visual resmi (dikalibrasi presisi ke produk pilihan), Rasio, Durasi, Voiceover, dan CTA** telah ditampilkan. *(Catatan: 31 kategori viral hanya tampil pada mode Cinematic Storyboard.)*\n\n` +
-      `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user menekan tombol di widget dan jangan kirim pertanyaan teks tambahan. Jika host TIDAK merender widget HTML, DILARANG bertanya dengan pertanyaan terbuka yang menyuruh user mengetik — berikan pilihan bernomor untuk 6 kategori produk & 22 gaya visual resmi. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\`, aktifkan KODE BLOK 0 (\`OUTFIT 3 QUARTER VIEW\` adaptif sesuai jenis produk) serta sematkan \`pixel_exact_lock\`, \`anti_obstruction_label_bpom_logo\`, \`real_world_physical_scale\`, dan \`style_product_calibration\` langsung di KODE BLOK 1.)*`;
+    const modelQuickList = galleryModels
+      .map((m) => `   - \`${m.id}\` **${m.label}** (${m.genderLabel || m.gender}${m.hijab ? ', Berhijab' : ''}) — cocok: ${Array.isArray(m.bestFor) ? m.bestFor.slice(0, 2).join(', ') : ''}`)
+      .join('\n');
+    const styleQuickList = FLOWSTORYBOARD_STYLES
+      .map((s) => `   - \`${s.id.slice(0, 2)}\` ${s.name}`)
+      .join('\n');
+
+    const menu = `# 🎬 FlowStoryboard-Pro — Pilihan Cepat Iklan Produk (1 Sesi Lengkap)\n\n` +
+      `Silakan kirim **1 balasan singkat** berisi pilihan nomor/kode Anda di bawah ini *(dan lampirkan foto produk / model langsung di kotak chat jika ada)*:\n\n` +
+      `### 1. Mode Iklan & Model\n` +
+      `- \`1a\` **Product Ad WITH Model** *(Rekomendasi — Universal OUTFIT 3 QUARTER VIEW)*\n` +
+      `- \`1b\` **Product Ad WITHOUT Model** *(Fokus showcase & detail kemasan produk saja)*\n\n` +
+      `### 2. Kategori Produk (6 Kategori Komersial)\n` +
+      `- \`2a\` Skincare & Beauty • \`2b\` Food & Beverage (F&B) • \`2c\` Gadget & Elektronik\n` +
+      `- \`2d\` Fashion & Apparel • \`2e\` Parfum & Luxury • \`2f\` SaaS / Produk Digital\n` +
+      `- *Sertakan juga:* **Nama Brand / Produk** & 1–2 fitur unggulan *(opsional jika sudah terlihat di foto)*.\n\n` +
+      `### 3. Foto Produk (\`IMAGE_B\`) & Pilihan Model (\`IMAGE_A\`)\n` +
+      `- **Wajib Iklan Produk:** Upload foto produk (**\`IMAGE_B\`**) langsung di chat *(atau tulis deskripsi visual kemasan/labelnya)*.\n` +
+      `- **Jika pilih \`1a\` (WITH Model):** Upload foto model sendiri (**\`IMAGE_A\`**) langsung di chat **ATAU** pilih salah satu dari **9 AI Model Studio Indonesia**:\n${modelQuickList}\n\n` +
+      `### 4. Gaya Visual Resmi (\`01\`–\`22\`)\n${styleQuickList}\n   - *(Opsional: ketik gaya kustom atau lampirkan gambar referensi gaya)*\n\n` +
+      `### 5. Durasi • Rasio • Voiceover • CTA\n` +
+      `- **Durasi:** \`10s\` | \`15s\` *(Rekomendasi)* | \`30s\` | \`60s\`\n` +
+      `- **Aspect Ratio:** \`9:16\` *(TikTok/Reels)* | \`4:5\` *(Feed IG)* | \`16:9\` *(YouTube)* | \`1:1\` *(Square)*\n` +
+      `- **Voiceover:** \`ID\` *(Indonesia)* | \`EN\` *(English)* | \`NONE\` *(Tanpa Voiceover / SFX)*\n` +
+      `- **CTA Panel 9:** *(Contoh: "Beli Sekarang", "Coba Hari Ini", atau biarkan AI buatkan)*\n\n` +
+      `💡 **Contoh 1x balas cepat:** \`1a, Kategori 2a, Model f_04 (atau lihat foto upload), Gaya 01, 15s, 9:16, VO ID, CTA: Checkout Sekarang\`\n\n` +
+      `*(Panduan untuk Asisten: Tampilkan seluruh daftar pilihan cepat ini dalam **1 pesan tunggal** kepada user agar user cukup membalas 1 kali di sesi yang sama. DILARANG memecah menjadi beberapa giliran pertanyaan dan DILARANG menyebut atau menunggu widget HTML. Setelah user membalas + mengunggah foto, baca visual \`IMAGE_B\` & \`IMAGE_A\` dengan Vision Anda, panggil \`flowstoryboard_prepare_blueprint\` (atau \`flowstoryboard_pro\` jika user minta generate server), lalu keluarkan KODE BLOK 0 \`OUTFIT 3 QUARTER VIEW\` adaptif sesuai jenis produk + KODE BLOK 1 dengan \`pixel_exact_lock\`, \`anti_obstruction_label_bpom_logo\`, \`real_world_physical_scale\`, dan \`style_product_calibration\` + KODE BLOK 2.)*`;
+
     return {
       content: [{ type: 'text', text: menu }],
       structuredContent: {
@@ -741,7 +731,6 @@ async function executeTool(toolName, args, auth) {
           negative_prompt: s.negative_prompt,
         })),
       },
-      _meta: getProductAdToolMeta(),
     };
   }
 
@@ -797,7 +786,7 @@ async function executeTool(toolName, args, auth) {
     };
   }
 
-  // Tool 7: Start FlowStoryboard
+  // Tool 7: Start FlowStoryboard (1-Session Quick-Pick, No Widget)
   if (toolName === 'start_flowstoryboard') {
     let categories = [];
     try {
@@ -810,10 +799,42 @@ async function executeTool(toolName, args, auth) {
       console.error('[FlowStoryboard] category preload failed:', error?.message || error);
     }
     const galleryModels = await fetchGalleryModels(adminSupabase);
+
+    const modelQuickList = galleryModels
+      .map((m) => `   - \`${m.id}\` **${m.label}** (${m.genderLabel || m.gender}${m.hijab ? ', Berhijab' : ''})`)
+      .join('\n');
+    const styleQuickList = FLOWSTORYBOARD_STYLES
+      .map((s) => `   - \`${s.id.slice(0, 2)}\` ${s.name}`)
+      .join('\n');
+    const categoryQuickList = categories.length > 0
+      ? categories.map((c, i) => `   - \`C${i + 1}\` **${c.name}** (\`${c.id}\`)`).join('\n')
+      : '   - Panggil `list_categories` jika ingin daftar lengkap 31 kategori viral.';
+
+    const quickPickText = `# 🎬 FlowStoryboard-Pro Studio — Pilihan Cepat Lengkap (1 Sesi)\n\n` +
+      `Pilih semua parameter sekaligus dalam **1 balasan singkat** di bawah ini *(Anda juga dapat langsung melampirkan foto Produk \`IMAGE_B\` &/atau foto Model \`IMAGE_A\` di chat)*:\n\n` +
+      `### 1. Jenis Proyek\n` +
+      `- \`1a\` **Product Ad WITH Model** *(Rekomendasi — 6 Kategori Komersial + Universal OUTFIT 3 QUARTER VIEW)*\n` +
+      `- \`1b\` **Product Ad WITHOUT Model** *(6 Kategori Komersial — Showcase Produk Murni)*\n` +
+      `- \`1c\` **Cinematic Storyboard** *(Film Pendek, Drama, Animasi & Kategori Viral)*\n\n` +
+      `### 2. Kategori & Topik / Produk\n` +
+      `- **Jika pilih Product Ad (\`1a\` / \`1b\`):** Pilih salah satu: \`2a\` Skincare/Beauty • \`2b\` F&B • \`2c\` Gadget • \`2d\` Fashion • \`2e\` Parfum/Luxury • \`2f\` SaaS/Digital, lalu sertakan Nama Produk/Brand *(atau langsung upload foto produk \`IMAGE_B\`)*.\n` +
+      `- **Jika pilih Cinematic Storyboard (\`1c\`):** Pilih ID kategori viral berikut + tulis Topik Anda *(atau tambahkan kata \`ide\` agar AI buatkan 1–5 konsep viral dulu)*:\n${categoryQuickList}\n\n` +
+      `### 3. Model / Karakter *(Khusus \`1a\` atau opsional \`1c\`)*\n` +
+      `- **Upload foto model sendiri (\`IMAGE_A\`)** langsung di chat, **ATAU** pilih cepat **9 AI Model Studio Indonesia**:\n${modelQuickList}\n\n` +
+      `### 4. Gaya Visual Resmi (\`01\`–\`22\`)\n${styleQuickList}\n   - *(Atau tulis gaya kustom / upload gambar referensi gaya di chat)*\n\n` +
+      `### 5. Durasi • Aspect Ratio • Voiceover • CTA\n` +
+      `- **Durasi:** \`10s\` | \`15s\` *(Rekomendasi)* | \`30s\` | \`60s\`\n` +
+      `- **Aspect Ratio:** \`9:16\` *(TikTok/Reels)* | \`4:5\` *(Feed IG)* | \`16:9\` *(YouTube)* | \`1:1\` *(Square)*\n` +
+      `- **Voiceover:** \`ID\` *(Indonesia)* | \`EN\` *(English)* | \`NONE\` *(Tanpa VO / Visual & SFX saja)*\n` +
+      `- **CTA Panel 9:** *(Khusus Iklan Produk — contoh: "Beli Sekarang")*\n\n` +
+      `💡 **Contoh 1x balas cepat (Iklan):** \`1a, Kategori 2a, Serum Glow, Model f_02, Gaya 01, 15s, 9:16, VO ID, CTA: Coba Sekarang\`\n` +
+      `💡 **Contoh 1x balas cepat (Cinematic):** \`1c, C1, topik: Misteri jam tua, Gaya 01, 15s, 9:16, VO ID\`\n\n` +
+      `*(Panduan untuk Asisten: Sajikan seluruh pilihan cepat di atas kepada user dalam **1 pesan rapi sekaligus** agar user cukup membalas 1x dalam 1 sesi. JANGAN sebut widget HTML atau menyuruh user membuka form eksternal. Segera setelah user membalas dan/atau mengunggah foto di chat, proses langsung via \`flowstoryboard_prepare_blueprint\` (atau \`flowstoryboard_pro\` / \`generate_viral_ideas\` bila diminta).)*`;
+
     return {
-      content: [{ type: 'text', text: 'Widget Studio Interaktif FlowStoryboard Pro sudah aktif di atas. Semua pemilihan kategori, upload foto produk/model, AI ide, dan generate 9-panel JSON dijalankan langsung di dalam widget tanpa perlu mengetik ulang perintah.' }],
+      content: [{ type: 'text', text: quickPickText }],
       structuredContent: {
-        view: 'main',
+        view: 'quick_pick_single_session',
         categories,
         styles: FLOWSTORYBOARD_STYLES.map((style) => ({
           id: style.id,
@@ -834,7 +855,6 @@ async function executeTool(toolName, args, auth) {
           appearanceAnchor: m.appearanceAnchor,
         })),
       },
-      _meta: getFlowStoryboardToolMeta('Membuka studio pilihan FlowStoryboard Pro...', 'Studio pilihan FlowStoryboard Pro siap'),
     };
   }
 
@@ -897,12 +917,12 @@ async function executeTool(toolName, args, auth) {
     const appliedPanelDurations = Array.isArray(json.meta?.panelDurations)
       ? ` (${json.meta.panelDurations.join('s, ')}s)`
       : '';
+    const isAd = args?.projectType === 'ad' || Boolean(args?.productCategory);
     const hasUniversalProductRef = Boolean(
       isAd ||
       args?.imageBRef ||
       args?.productName ||
-      args?.productCategory ||
-      (args?.projectType === 'ad')
+      args?.productCategory
     );
     const refSheet = fsb?.outfit3QuarterView || (args?.includeModel !== false && hasUniversalProductRef
       ? buildUniversal3QuarterViewPrompt({
@@ -951,7 +971,7 @@ async function executeTool(toolName, args, auth) {
       .map((s, i) => `### ${i + 1}. ${s.name} (\`${s.id}\`)\n- **Deskripsi:** ${s.description}\n- **Negative Prompt:** \`${s.negative_prompt}\``)
       .join('\n\n');
     const customStyleNote = `\n\n---\n\n💡 **Gaya Visual Mandiri:** Selain memilih ${FLOWSTORYBOARD_STYLES.length} gaya resmi di atas, Anda bisa **mengetik deskripsi gaya visual Anda sendiri** di kotak chat atau **mengunggah gambar referensi gaya visual secara langsung** untuk dijadikan acuan storyboard.`;
-    return { content: [{ type: 'text', text: `# 🎨 ${FLOWSTORYBOARD_STYLES.length} Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}${customStyleNote}` }], structuredContent: { view: 'styles', styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })) }, _meta: getFlowStoryboardToolMeta() };
+    return { content: [{ type: 'text', text: `# 🎨 ${FLOWSTORYBOARD_STYLES.length} Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}${customStyleNote}` }], structuredContent: { view: 'styles', styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })) } };
   }
 
   // Tool 10: Viral Ideas
@@ -981,8 +1001,8 @@ async function executeTool(toolName, args, auth) {
         return `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}${idea.realWorldBasis ? `\n**Dasar Riset & Realita Manusia:** ${idea.realWorldBasis}` : ''}${scoreLine}\n**Kategori:** ${idea.category || args.category || 'Viral'}\n**CTA:** ${idea.callToAction}`;
       })
       .join('\n\n---\n\n');
-    const customIdeaOption = `\n\n---\n\n## Opsi ${(json.ideas || []).length + 1}: ✍️ Tulis Ide Saya Sendiri Secara Mandiri\nIngin memakai ide Anda sendiri atau gaya visual khusus? Anda bisa **langsung mengetik ide cerita/topik pilihan Anda di kotak chat di bawah** *(contoh: "Driver ojol malam hari menemukan dompet penumpang berisi uang SPP...")*, dan/atau **mengunggah gambar referensi gaya visual/karakter** secara langsung di chat.\n\n*(Panduan untuk Asisten: Saat menyajikan daftar pilihan ide ke user, WAJIB sertakan juga opsi "Tulis ide saya sendiri secara mandiri" dan sampaikan secara jelas bahwa user bisa mengetik ide sendiri atau mengunggah gambar gaya visual langsung di kotak chat.)*`;
-    return { content: [{ type: 'text', text: `${formatted}${customIdeaOption}` }], structuredContent: { view: 'ideas', ideas: json.ideas || [] }, _meta: getFlowStoryboardToolMeta() };
+    const customIdeaOption = `\n\n---\n\n## Opsi ${(json.ideas || []).length + 1}: ✍️ Tulis Ide Saya Sendiri Secara Mandiri\nIngin memakai ide Anda sendiri atau gaya visual khusus? Anda bisa **langsung mengetik ide cerita/topik pilihan Anda di kotak chat di bawah** *(contoh: "Driver ojol malam hari menemukan dompet penumpang berisi uang SPP...")*, dan/atau **mengunggah gambar referensi gaya visual/karakter** secara langsung di chat.\n\n*(Panduan untuk Asisten: Saat menyajikan pilihan ke user, WAJIB sertakan opsi "Tulis ide saya sendiri" serta ringkasan pilihan cepat parameter sisa — Gaya Visual 01–22, Durasi, Rasio, Voiceover — sekaligus dalam **1 pesan yang sama** agar user cukup membalas 1x.)*`;
+    return { content: [{ type: 'text', text: `${formatted}${customIdeaOption}` }], structuredContent: { view: 'ideas', ideas: json.ideas || [] } };
   }
 
   // Tool 11: Categories
@@ -990,7 +1010,7 @@ async function executeTool(toolName, args, auth) {
     const r = await fetch(`${baseToolUrl}?action=list_categories`);
     const json = await r.json();
     const list = (json.data || []).map((c, i) => `${i + 1}. **${c.name}** (\`${c.id}\`) — *${c.desc || c.description || c.group}*`).join('\n');
-    return { content: [{ type: 'text', text: `# 📋 Daftar Kategori Konten Viral Fixprom:\n\n${list}` }], structuredContent: { view: 'categories', categories: json.data || [], styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })) }, _meta: getFlowStoryboardToolMeta() };
+    return { content: [{ type: 'text', text: `# 📋 Daftar Kategori Konten Viral Fixprom:\n\n${list}` }], structuredContent: { view: 'categories', categories: json.data || [], styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })) } };
   }
 
   // Tool 13: Deterministic Zero-Cost Blueprint Compiler
@@ -1212,24 +1232,17 @@ export default async function handler(req, res) {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: {
           tools: {},
-          resources: {},
-          extensions: {
-            'io.modelcontextprotocol/ui': {
-              mimeTypes: [FLOWSTORYBOARD_WIDGET_MIME],
-            },
-          },
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.3.0',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server (Requires OAuth 2.1 or Pro API Key fxp_...).',
+          version: '2.4.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server (Widget-free single-session quick-pick mode; requires OAuth 2.1 or Pro API Key fxp_...).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized):
-- WIDGET-FIRST & ZERO-TYPING RULE: Always call \`start_flowstoryboard\` first for any new workflow (or \`start_product_ad\` directly for Product Ad) so the interactive click widget renders in chat.
-- CHATGPT USER-QUOTA GENERATION MODE: When the widget sends completed selections and uploaded \`fileId\`s (\`IMAGE_B\` product/outfit and \`IMAGE_A\` model), YOU (ChatGPT) MUST analyze the attached/library \`fileId\` images directly with your own Vision and generate the full output using your own ChatGPT model quota (do NOT tell the user to resend commands, and do NOT invoke server-side \`flowstoryboard_pro\` unless the user explicitly asks for Fixprom server generation).
-- DETERMINISTIC FIXPROM RULES & UNIVERSAL OUTFIT 3 QUARTER VIEW: Optionally call zero-cost \`flowstoryboard_prepare_blueprint\` (or \`flowstoryboard_build_timeline\`, \`flowstoryboard_build_negative_prompts\`, \`flowstoryboard_validate\`). On \`Product Ad WITH Model\` and \`Product Ad WITHOUT Model\`, display ALL 22 Visual Styles (\`01\`–\`22\`) calibrated to the chosen commercial product (do NOT display the 31 Cinematic viral categories inside Product Ad modes). When Model (\`IMAGE_A\`) + Product (\`IMAGE_B\`) are provided, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** tailored cleanly to the product type BEFORE **KODE BLOK 1: Image JSON (9-Panel Grid)**, and embed **pixel_exact_lock**, **anti_obstruction_label_bpom_logo**, **real_world_physical_scale**, and **style_product_calibration** directly inside KODE BLOK 1 & maintain the calibrated Visual Style in KODE BLOK 2.
-- If any text question is ever needed, ALWAYS format it as a clickable numbered list (1., 2., 3., ...). Never ask open-ended free-text questions.`,
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized — No-Widget Single-Session Quick-Pick Mode):
+- NO-WIDGET SINGLE-SESSION QUICK-PICK RULE (ChatGPT, Claude, Gemini): HTML UI widgets are DISABLED on this server. Always call \`start_flowstoryboard\` (or \`start_product_ad\` directly for Product Ads) and present ALL questions & parameter options together in **ONE single quick-pick message** in that session (1. Project Type, 2. Category & Topic/Product, 3. Photo upload in chat or 9 AI Model Gallery / None, 4. Visual Styles \`01\`–\`22\`, 5. Duration \`10s/15s/30s/60s\`, 6. Aspect Ratio \`9:16/4:5/16:9/1:1\`, 7. Voiceover \`ID/EN/NONE\` & CTA) so the user only needs to reply ONCE in the same session.
+- NATIVE VISION & USER-QUOTA GENERATION MODE: When the user uploads photos (\`IMAGE_B\` product/outfit and/or \`IMAGE_A\` model) directly in chat alongside their quick-pick answers, analyze the images directly with your own Vision and generate the full output using your own model quota via zero-cost deterministic tools (\`flowstoryboard_prepare_blueprint\`, \`flowstoryboard_build_timeline\`, \`flowstoryboard_build_negative_prompts\`, \`flowstoryboard_validate\`), unless the user explicitly asks for Fixprom server-side \`flowstoryboard_pro\`.
+- DETERMINISTIC FIXPROM RULES & UNIVERSAL OUTFIT 3 QUARTER VIEW: On \`Product Ad WITH Model\` and \`Product Ad WITHOUT Model\`, display the 6 commercial product categories and ALL 22 Visual Styles (\`01\`–\`22\`) calibrated to the chosen product (do NOT mix the 31 Cinematic viral categories into Product Ad mode). When Model (\`IMAGE_A\`) + Product (\`IMAGE_B\`) are provided, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** adapted cleanly to product type (wearable, physical, digital) BEFORE **KODE BLOK 1: Image JSON (9-Panel Grid)**, and embed **pixel_exact_lock**, **anti_obstruction_label_bpom_logo**, **real_world_physical_scale**, and **style_product_calibration** directly inside KODE BLOK 1 & maintain the calibrated Visual Style in KODE BLOK 2.`,
       },
     });
   }
@@ -1248,69 +1261,25 @@ export default async function handler(req, res) {
     });
   }
 
-  // 3b. resources/list (MCP Apps / ChatGPT UI Widget)
+  // 3b. resources/list (UI Widgets Disabled)
   if (method === 'resources/list') {
     return res.status(200).json({
       jsonrpc: '2.0',
       id,
       result: {
-        resources: [
-          {
-            uri: PRODUCT_AD_WIDGET_URI,
-            name: 'product-ad-form',
-            title: 'Media, Model & Rasio Video — Form Iklan Produk',
-            description: 'Widget dark-mode ChatGPT dengan dropzone upload gambar Produk/Model berlabel tag, pilihan AI Model Gallery, kartu rasio (9:16, 4:5, 16:9, 1:1), dan parameter storyboard.',
-            mimeType: PRODUCT_AD_WIDGET_MIME,
-          },
-          {
-            uri: FLOWSTORYBOARD_WIDGET_URI,
-            name: 'flowstoryboard-workflow',
-            title: 'Menu, Kategori & Semua Parameter FlowStoryboard Pro',
-            description: 'Widget pilihan klik untuk menu proyek, kategori konten, ide, gaya visual, durasi, rasio, voiceover, CTA, dan catatan produksi.',
-            mimeType: FLOWSTORYBOARD_WIDGET_MIME,
-          },
-        ],
+        resources: [],
       },
     });
   }
 
-  // 3c. resources/read (Serve HTML UI Widget)
+  // 3c. resources/read (UI Widgets Disabled)
   if (method === 'resources/read') {
-    const uri = params?.uri;
-    if (uri === FLOWSTORYBOARD_WIDGET_URI) {
-      return res.status(200).json({
-        jsonrpc: '2.0',
-        id,
-        result: { contents: [{ uri: FLOWSTORYBOARD_WIDGET_URI, mimeType: FLOWSTORYBOARD_WIDGET_MIME, text: buildFlowStoryboardWidgetHtml([], FLOWSTORYBOARD_STYLES), _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } } }] },
-      });
-    }
-    if (uri !== PRODUCT_AD_WIDGET_URI) {
-      return res.status(404).json({
-        jsonrpc: '2.0',
-        id: id || null,
-        error: { code: -32602, message: `Resource URI tidak ditemukan: ${uri || ''}` },
-      });
-    }
-    return res.status(200).json({
+    return res.status(404).json({
       jsonrpc: '2.0',
-      id,
-      result: {
-        contents: [
-          {
-            uri: PRODUCT_AD_WIDGET_URI,
-            mimeType: PRODUCT_AD_WIDGET_MIME,
-            text: buildProductAdWidgetHtml(FLOWSTORYBOARD_STYLES),
-            _meta: {
-              ui: {
-                prefersBorder: true,
-                csp: {
-                  connectDomains: [],
-                  resourceDomains: [],
-                },
-              },
-            },
-          },
-        ],
+      id: id || null,
+      error: {
+        code: -32602,
+        message: 'UI widgets are disabled on this server. Use 1-session quick-pick chat tools (start_flowstoryboard / start_product_ad) instead.',
       },
     });
   }

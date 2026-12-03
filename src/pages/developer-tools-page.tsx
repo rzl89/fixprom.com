@@ -13,7 +13,6 @@ import {
   ExternalLink,
   Download,
   ChevronRight,
-  Code2,
   Cpu,
   Plug,
   Info,
@@ -36,13 +35,13 @@ interface ApiKeyState {
   isPro: boolean;
 }
 
-type TabId = 'apikey' | 'chatgpt' | 'claude' | 'cursor' | 'api';
+type TabId = 'apikey' | 'chatgpt' | 'claude' | 'gemini' | 'api';
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'apikey', label: 'API Key', icon: <Key className="w-4 h-4" /> },
   { id: 'chatgpt', label: 'ChatGPT', icon: <Cpu className="w-4 h-4" /> },
   { id: 'claude', label: 'Claude Chat / Desktop', icon: <Terminal className="w-4 h-4" /> },
-  { id: 'cursor', label: 'Cursor / Windsurf', icon: <Code2 className="w-4 h-4" /> },
+  { id: 'gemini', label: 'Gemini', icon: <Sparkles className="w-4 h-4" /> },
   { id: 'api', label: 'Direct API', icon: <Plug className="w-4 h-4" /> },
 ];
 
@@ -188,7 +187,7 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
         <div className="space-y-1.5">
           <p className="text-base font-semibold text-zinc-100">Developer Tools — Khusus Pro</p>
           <p className="text-sm text-zinc-400 max-w-xs">
-            Generate API key, sambungkan Fixprom ke ChatGPT, Claude, Cursor, Windsurf, atau akses langsung via REST API. Semua fitur tersedia di paket Pro.
+            Generate API key, sambungkan Fixprom ke ChatGPT, Claude, Gemini, atau akses langsung via REST API. Semua fitur tersedia di paket Pro.
           </p>
         </div>
         <NavLink
@@ -383,11 +382,12 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           </div>
         </Step>
 
-        <Step n={3} title='Mulai gunakan widget upload & storyboard di chat'>
+        <Step n={3} title='Mulai gunakan pilihan cepat 1 sesi & upload foto di chat'>
           <p className="text-xs text-zinc-400">
             Ketik di ChatGPT:{' '}
             <em className="text-zinc-200">"Buatkan iklan produk dengan upload foto produk dan model"</em>
-            {' '}— ChatGPT akan memanggil <code className="bg-zinc-800 px-1 rounded text-amber-300">start_product_ad</code> dan menampilkan widget upload foto + pilihan rasio langsung di dalam obrolan.
+            {' '}— ChatGPT akan memanggil <code className="bg-zinc-800 px-1 rounded text-amber-300">start_product_ad</code> atau{' '}
+            <code className="bg-zinc-800 px-1 rounded text-amber-300">start_flowstoryboard</code> dan menampilkan semua pilihan cepat parameter sekaligus dalam 1 pesan (tanpa widget), sehingga Anda cukup balas 1 kali sambil melampirkan foto di chat.
           </p>
 
           <div className="mt-3 p-3 rounded-lg bg-blue-950/30 border border-blue-500/20 text-[11px] text-blue-200 space-y-1">
@@ -525,34 +525,12 @@ function ClaudeTab() {
   );
 }
 
-// ─── Tab: Cursor / Windsurf ───────────────────────────────────────────────────
-function CursorTab() {
-  const cursorGlobal = `{
+// ─── Tab: Gemini (Web / Gem & Gemini CLI MCP) ────────────────────────────────
+function GeminiTab() {
+  const geminiMcpConfig = `{
   "mcpServers": {
     "fixprom": {
-      "url": "${MCP_URL}",
-      "headers": {
-        "Authorization": "Bearer fxp_<API_KEY_ANDA>"
-      }
-    }
-  }
-}`;
-
-  const cursorEnv = `{
-  "mcpServers": {
-    "fixprom": {
-      "url": "${MCP_URL}",
-      "headers": {
-        "Authorization": "Bearer \${env:FIXPROM_API_KEY}"
-      }
-    }
-  }
-}`;
-
-  const windsurfConfig = `{
-  "mcpServers": {
-    "fixprom": {
-      "serverUrl": "${MCP_URL}",
+      "httpUrl": "${MCP_URL}",
       "headers": {
         "Authorization": "Bearer fxp_<API_KEY_ANDA>"
       }
@@ -561,76 +539,89 @@ function CursorTab() {
 }`;
 
   return (
-    <div className="space-y-10">
-      {/* Cursor */}
+    <div className="space-y-8">
+      <InfoBox type="info">
+        Gemini mendukung dua cara penggunaan Fixprom FlowStoryboard Pro: <strong>(A) Gemini Web / Gem + Gemini Bridge Runner</strong>{' '}
+        (menggunakan instruksi pilihan cepat 1 sesi tanpa widget, ideal untuk upload foto produk &amp; model langsung di Gemini Chat) atau{' '}
+        <strong>(B) Gemini CLI / MCP Client</strong> yang terhubung langsung ke <code className="bg-blue-900/40 px-1 rounded">{MCP_URL}</code>.
+      </InfoBox>
+
+      {/* Cara A — Gemini Web / Gem + Bridge Runner */}
       <div>
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-5 h-5 rounded bg-zinc-700 flex items-center justify-center">
-            <Code2 className="w-3 h-3 text-zinc-300" />
-          </div>
-          <p className="text-xs font-bold text-zinc-200 uppercase tracking-wider">Cursor</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+            Cara A — Gemini Web / Gemini Gem (Pilihan Cepat 1 Sesi)
+          </p>
+          <NavLink
+            to="/gemini-runner"
+            className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors shadow"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Buka Gemini Bridge Runner
+          </NavLink>
         </div>
+
         <div className="space-y-6">
-          <Step n={1} title="Buka atau buat file ~/.cursor/mcp.json (global untuk semua project)">
-            <CodeBlock code={cursorGlobal} id="cursor-global" label="~/.cursor/mcp.json" />
-            <InfoBox type="info">
-              Untuk menjaga API key tidak masuk Git, gunakan environment variable:
-            </InfoBox>
-            <CodeBlock code={cursorEnv} id="cursor-env" label="Versi dengan env variable (aman di Git)" />
-            <p className="text-xs text-zinc-500 mt-1">
-              Lalu set di terminal: <code className="bg-zinc-800 px-1 rounded text-zinc-200">export FIXPROM_API_KEY=fxp_...</code>
+          <Step n={1} title="Unduh atau salin SKILL.md dari Gemini Bridge Runner">
+            <p className="text-xs text-zinc-400">
+              Buka halaman <strong className="text-zinc-200">Gemini Bridge Runner</strong> lalu salin atau unduh{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code>. Pasang sebagai instruksi{' '}
+              <strong className="text-zinc-200">Gemini Gem</strong> atau tempel di pesan pembuka chat Gemini Anda.
             </p>
           </Step>
 
-          <Step n={2} title="Simpan file → Restart Cursor">
+          <Step n={2} title="Pilih semua parameter cepat sekaligus + unggah foto di chat Gemini">
             <p className="text-xs text-zinc-400">
-              Buka panel <strong className="text-zinc-200">Customize → MCPs</strong> di Cursor untuk verifikasi koneksi.
-              Jika gagal, cek <strong>Output Panel → MCP Logs</strong>.
+              Gemini akan menyajikan daftar pilihan cepat dalam <strong>1 pesan sesi</strong> (Jenis Proyek, Kategori, Model Gallery{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">f_01..m_02</code> / upload foto model &amp; produk, Gaya Visual{' '}
+              <code className="bg-zinc-800 px-1 rounded text-zinc-200">01–22</code>, Durasi, Rasio, Voiceover, dan CTA). Balas 1 kali sambil lampirkan foto produk/model di chat.
             </p>
           </Step>
 
-          <Step n={3} title="Gunakan di Cursor Chat">
+          <Step n={3} title="Tempel JSON Payload ke Gemini Bridge Runner untuk otorisasi API Key">
             <p className="text-xs text-zinc-400">
-              Ketik di Cursor Agent: <em className="text-zinc-200">"Gunakan Fixprom untuk buatkan 3 ide konten niche tech review"</em>
+              Salin blok JSON Payload yang diberikan Gemini, tempel ke{' '}
+              <NavLink to="/gemini-runner" className="text-amber-400 hover:text-amber-300 underline">
+                /gemini-runner
+              </NavLink>{' '}
+              beserta API Key <code className="bg-zinc-800 px-1 rounded text-amber-300">fxp_...</code> Anda untuk menghasilkan{' '}
+              <strong>KODE BLOK 0 (OUTFIT 3 QUARTER VIEW)</strong>, <strong>KODE BLOK 1</strong>, dan <strong>KODE BLOK 2</strong>.
             </p>
           </Step>
         </div>
       </div>
 
-      {/* Windsurf */}
+      {/* Cara B — Gemini CLI / MCP HTTP */}
       <div className="border-t border-white/5 pt-6">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-5 h-5 rounded bg-zinc-700 flex items-center justify-center">
-            <Code2 className="w-3 h-3 text-zinc-300" />
-          </div>
-          <p className="text-xs font-bold text-zinc-200 uppercase tracking-wider">Windsurf</p>
-        </div>
+        <p className="text-xs font-bold text-zinc-300 uppercase tracking-wider mb-4">
+          Cara B — Gemini CLI / Klien MCP HTTP Langsung
+        </p>
+
         <div className="space-y-6">
-          <Step n={1} title="Buka MCP config file Windsurf">
-            <div className="text-xs text-zinc-400 space-y-1 mb-2">
-              <p>• <strong className="text-zinc-200">macOS/Linux:</strong> <code className="bg-zinc-800 px-1 rounded">~/.codeium/windsurf/mcp_config.json</code></p>
-              <p>• <strong className="text-zinc-200">Windows:</strong> <code className="bg-zinc-800 px-1 rounded">%APPDATA%\codeium\windsurf\mcp_config.json</code></p>
-            </div>
-            <InfoBox type="info">
-              Cara cepat: Di Windsurf, klik ikon <strong>hammer/tools</strong> di toolbar Cascade → titik tiga <strong>(...)</strong> → <strong>Open MCP config file</strong>.
-            </InfoBox>
-          </Step>
-
-          <Step n={2} title="Tambahkan konfigurasi Fixprom (pakai serverUrl, bukan url)">
-            <CodeBlock code={windsurfConfig} id="windsurf-cfg" label="mcp_config.json — perhatikan: pakai serverUrl (bukan url)" />
+          <Step n={1} title="Buka file konfigurasi MCP Gemini (~/.gemini/settings.json)">
+            <CodeBlock code={geminiMcpConfig} id="gemini-mcp-cfg" label="~/.gemini/settings.json" />
             <InfoBox type="warn">
-              Windsurf menggunakan field <code className="bg-amber-900/40 px-1 rounded">serverUrl</code> (bukan <code className="bg-amber-900/40 px-1 rounded">url</code>).
-              Ini berbeda dengan Cursor — pastikan nama field-nya tepat.
+              Ganti <code className="bg-amber-900/40 px-1 rounded">fxp_{'<API_KEY_ANDA>'}</code> dengan API Key Pro aktif Anda dari tab <strong className="text-zinc-200">API Key</strong>.
             </InfoBox>
           </Step>
 
-          <Step n={3} title="Simpan → Refresh Cascade panel">
+          <Step n={2} title="Mulai chat & panggil pilihan cepat 1 sesi">
             <p className="text-xs text-zinc-400">
-              Klik <strong className="text-zinc-200">Refresh</strong> di panel Cascade atau restart Windsurf.
-              Fixprom tools akan muncul di daftar tools Cascade.
+              Jalankan perintah di Gemini CLI:{' '}
+              <em className="text-zinc-200">"Gunakan Fixprom start_flowstoryboard dan tampilkan pilihan cepat parameter"</em> — seluruh opsi ditampilkan dalam 1 pesan tanpa widget HTML.
             </p>
           </Step>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4 pt-2">
+        <a
+          href={`${MCP_URL}?health=1`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
+        >
+          <ExternalLink className="w-3.5 h-3.5" /> Verifikasi endpoint MCP
+        </a>
       </div>
     </div>
   );
@@ -768,8 +759,8 @@ export function DeveloperToolsPage() {
           </div>
           <p className="text-xs text-zinc-400 ml-11">
             {t(
-              'Sambungkan Fixprom ke ChatGPT, Claude Chat/Desktop, Cursor, Windsurf, atau akses langsung via API.',
-              'Connect Fixprom to ChatGPT, Claude Chat/Desktop, Cursor, Windsurf, or direct API access.',
+              'Sambungkan Fixprom ke ChatGPT, Claude Chat/Desktop, Gemini, atau akses langsung via API.',
+              'Connect Fixprom to ChatGPT, Claude Chat/Desktop, Gemini, or direct API access.',
             )}
           </p>
           <p className="text-[10px] text-zinc-600 ml-11 mt-0.5">
@@ -812,7 +803,7 @@ export function DeveloperToolsPage() {
         {activeTab === 'apikey' && <ApiKeyTab isPro={isPro} />}
         {activeTab === 'chatgpt' && <ChatGptTab isPro={isPro} />}
         {activeTab === 'claude' && <ClaudeTab />}
-        {activeTab === 'cursor' && <CursorTab />}
+        {activeTab === 'gemini' && <GeminiTab />}
         {activeTab === 'api' && <DirectApiTab isPro={isPro} />}
       </div>
     </div>

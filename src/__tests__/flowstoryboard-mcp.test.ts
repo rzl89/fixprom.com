@@ -269,11 +269,12 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(() => verifyJwt(tampered, secret, 'access')).toThrow(/token_signature/);
     });
 
-    it('enforces single-question clickable flow and no comma-code prompt in spec.json', () => {
+    it('enforces widget-free single-session batched quick-pick flow in spec.json', () => {
       const q1 = spec.sections.intake_step1_questions;
-      expect(q1).toContain('ONE clear question at a time');
+      expect(q1).toContain('HTML UI widgets are disabled');
+      expect(q1).toContain('ONE single quick-pick message');
       expect(q1).toContain('AUTO-DETECT Project Type');
-      expect(q1).toContain('NEVER ask the user to type comma-separated codes');
+      expect(spec.sections.intake_step2_path_inputs).toContain('flowstoryboard_prepare_blueprint');
     });
 
     it('performs timing-safe string comparison', () => {
@@ -546,6 +547,38 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(errHtml).not.toContain('${');
       expect(errHtml).toContain('class="error"');
       expect(errHtml).toContain('API Key tidak valid');
+    });
+  });
+
+  describe('7. Widget-Free MCP Server & Single-Session Quick-Pick (api/mcp.js & developer-tools-page.tsx)', () => {
+    it('disables MCP HTML UI widgets across api/mcp.js and preserves Universal OUTFIT 3 QUARTER VIEW + Gemini tab', async () => {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const mcpSource = fs.readFileSync(path.resolve(process.cwd(), 'api/mcp.js'), 'utf-8');
+      const devToolsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/developer-tools-page.tsx'), 'utf-8');
+      const geminiRunnerSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/gemini-runner-page.tsx'), 'utf-8');
+
+      // Widgets disabled on MCP Server (archive files remain intact in src/lib/flowstoryboard/)
+      expect(mcpSource).not.toContain('getProductAdToolMeta');
+      expect(mcpSource).not.toContain('getFlowStoryboardToolMeta');
+      expect(mcpSource).not.toContain('io.modelcontextprotocol/ui');
+      expect(mcpSource).not.toContain('openai/widgetAccessible');
+      expect(mcpSource).not.toContain('WIDGET_CALLABLE_TOOLS');
+      expect(mcpSource).toContain('HTML UI widgets are DISABLED on this server');
+      expect(mcpSource).toContain('ONE single quick-pick message');
+      expect(mcpSource).toContain('pixel_exact_lock');
+      expect(mcpSource).toContain('anti_obstruction_label_bpom_logo');
+      expect(mcpSource).toContain('buildUniversal3QuarterViewPrompt');
+      expect(mcpSource).not.toMatch(/Cursor|Windsurf/);
+
+      // Developer Tools page removed Cursor/Windsurf and exposes Gemini guide
+      expect(devToolsSource).not.toMatch(/Cursor|Windsurf|CursorTab/);
+      expect(devToolsSource).toContain("id: 'gemini'");
+      expect(devToolsSource).toContain('GeminiTab');
+      expect(devToolsSource).not.toContain('widget upload & storyboard');
+
+      // Gemini Runner SKILL.md uses 1-session batched quick-pick
+      expect(geminiRunnerSource).toContain('Alur Pilihan Cepat 1 Sesi Sekaligus');
     });
   });
 });
