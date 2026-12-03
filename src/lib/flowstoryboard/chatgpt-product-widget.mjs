@@ -9,7 +9,11 @@
  * direct `tools/call` storyboard generator, and 1-click Copy Result Viewer with zero duplication.
  */
 
-import { AI_MODEL_GALLERY, OUTFIT_3QV_VERBATIM_PROMPT } from './product-ad-models.mjs';
+import {
+  AI_MODEL_GALLERY,
+  KODE_BLOK_1_PRECISION_LOCK_RULE,
+  OUTFIT_3QV_VERBATIM_PROMPT,
+} from './product-ad-models.mjs';
 import { buildMcpAppBridgeSnippet, SHARED_RESULT_CSS } from './mcp-app-bridge.mjs';
 
 export const PRODUCT_AD_WIDGET_URI = 'ui://widget/product-ad-form.html';
@@ -25,7 +29,7 @@ export function getProductAdToolMeta() {
   };
 }
 
-export function getProductAdSharedAssets(styles = [], idPrefix = '') {
+export function getProductAdSharedAssets(styles = [], idPrefix = '', initialCategories = []) {
   const p = idPrefix;
   const ids = {
     mediaFileInput: 'media-file-input',
@@ -34,6 +38,7 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '') {
     fileCountBadge: 'file-count-badge',
     modelModeLabel: 'model-mode-label',
     catPills: 'cat-pills',
+    dbCatSelect: `${p}db-cat-select`,
     brandPills: 'brand-pills',
     toggleManualBrand: 'toggle-manual-brand',
     manualBrandWrap: 'manual-brand-wrap',
@@ -79,6 +84,10 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '') {
 
   const idsJson = JSON.stringify(ids).replace(/<\//g, '<\\/');
   const outfit3qvJson = JSON.stringify(OUTFIT_3QV_VERBATIM_PROMPT).replace(/<\//g, '<\\/');
+  const precisionLockJson = JSON.stringify(KODE_BLOK_1_PRECISION_LOCK_RULE).replace(/<\//g, '<\\/');
+  const initDbCatsJson = JSON.stringify(
+    (initialCategories || []).map((c) => ({ id: c.id, name: c.name, group: c.group || '' }))
+  ).replace(/<\//g, '<\\/');
 
   const css = `
   .ad-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -201,8 +210,11 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '') {
       </div>
 
       <div style="margin-bottom:12px;">
-        <span class="ad-field-label">Kategori Produk</span>
+        <span class="ad-field-label">Kategori Produk (Cepat) &amp; Semua Kategori Database</span>
         <div class="ad-pills" id="${ids.catPills}"></div>
+        <div style="margin-top:8px;">
+          <select id="${ids.dbCatSelect}" class="ad-input" aria-label="Pilih dari seluruh kategori database Fixprom"></select>
+        </div>
       </div>
 
       <div style="margin-bottom:12px;">
@@ -308,6 +320,8 @@ function initFixpromProductAdController(opts) {
   var MODELS = ${modelsJson};
   var STYLES = ${stylesJson};
   var VERBATIM_OUTFIT_3QV = ${outfit3qvJson};
+  var PRECISION_LOCK = ${precisionLockJson};
+  var DB_CATEGORIES = ${initDbCatsJson};
   var $ad = function (k) { return document.getElementById(IDS[k]); };
 
   var CATEGORIES = [
@@ -318,6 +332,45 @@ function initFixpromProductAdController(opts) {
     { id: '5', label: '5. Parfum & Luxury', features: ['Wangi Tahan 12 Jam', 'Aroma Mewah Berkelas', 'Botol Eksklusif', 'Cocok Acara Spesial'] },
     { id: '6', label: '6. Software / SaaS', features: ['Otomatisasi 1 Klik', 'Hemat Waktu Kerja', 'Integrasi Mudah', 'Dashboard Real-Time'] }
   ];
+
+  function classifyProductTypeClient(catText, prodName) {
+    var txt = String(catText || '') + ' ' + String(prodName || '');
+    if (/fashion|apparel|pakaian|baju|dress|gamis|hijab|kerudung|pashmina|tunik|kemeja|jaket|hoodie|blazer|sweater|knitwear|kaos|celana|rok|sepatu|sandal|kacamata|jam tangan|jewelry|perhiasan|outfit|busana|outerwear|tas/i.test(txt)) {
+      return 'wearable';
+    }
+    if (/saas|software|aplikasi|app|website|web app|dashboard|ebook|platform|digital|fintech|plugin|kursus|course|ai tool/i.test(txt)) {
+      return 'digital';
+    }
+    return 'physical';
+  }
+
+  function buildUniversalOutfit3qvClient(catText, prodName) {
+    var pType = classifyProductTypeClient(catText, prodName);
+    if (pType === 'wearable') {
+      return VERBATIM_OUTFIT_3QV;
+    }
+    var modeRule = pType === 'digital'
+      ? '- PRODUCT MODE (DIGITAL / SOFTWARE / SAAS): The model wears clean neutral studio attire matching Image 1 and holds/presents a smartphone, tablet, or laptop displaying the EXACT UI screen from Image 2 clearly toward camera across ALL THREE views (no invented screens).'
+      : '- PRODUCT MODE (PHYSICAL / NON-FASHION UNIVERSAL PRODUCT): Keep Image 1 character in clean neutral studio attire while naturally holding, cradling, or showcasing the EXACT Image 2 product near chest/shoulder height across ALL THREE views, with primary front label/logo cleanly facing camera, fingers never obscuring logo/text/BPOM/Halal/SNI marks, and accurate 1:1 real-world physical scale.';
+    return [
+      'OUTFIT 3 QUARTER VIEW',
+      'You are given two reference images:',
+      '• Image 1 = The character FACE & IDENTITY reference',
+      '• Image 2 = The PRODUCT reference (' + pType.toUpperCase() + ')',
+      'TASK: Generate a SINGLE LANDSCAPE-ORIENTED image containing three distinct medium close-up (waist-up) views of the exact same character integrated cleanly with the exact Image 2 product placed side-by-side.',
+      '- LEFT SIDE: Left profile / 3/4 view of the character + Image 2 product cleanly visible.',
+      '- CENTER: Front-facing view of the character looking directly at camera + Image 2 product cleanly visible.',
+      '- RIGHT SIDE: Right profile / 3/4 view of the character + Image 2 product cleanly visible.',
+      'CRITICAL FACE, PRODUCT & INTEGRATION RULES:',
+      '- Face Lock: 100% pixel-exact match to Image 1 across ALL THREE views (no changes to facial features, skin tone, or hair/hijab).',
+      '- Product Lock: Reproduce Image 2 silhouette, packaging, cap/lid, Brand HEX colors, logo, OCR text, barcode, and regulatory marks pixel-identically.',
+      modeRule,
+      'DETAILS:',
+      '- Framing: Each view is medium close-up (waist-up, head to stomach).',
+      '- Background: PURE SOLID WHITE background (#FFFFFF) with no dividing lines or extra clutter.',
+      'CAMERA & QUALITY (CINEMATIC MASTERPIECE): Shot on ARRI Alexa 65 with 35mm Prime Lens, 8K RAW photographic precision.'
+    ].join('\\n');
+  }
 
   var BRAND_PRESETS = [
     { id: 'auto_from_photo', label: 'Baca Otomatis dari Foto (IMAGE_B)' },
@@ -342,9 +395,11 @@ function initFixpromProductAdController(opts) {
 
   var state = {
     files: [],
-    categoryId: '4',
+    categoryId: '1',
+    dbCategoryId: '',
+    dbCategoryName: '',
     brandPreset: 'auto_from_photo',
-    selectedFeatures: ['Bahan Adem & Nyaman', 'Cutting Rapi Elegan'],
+    selectedFeatures: ['Mencerahkan & Glowing', 'Cepat Meresap'],
     modelMode: 'custom',
     galleryModelId: MODELS[0] ? MODELS[0].id : 'f_01',
     selectedRatioId: 'tiktok',
@@ -352,6 +407,28 @@ function initFixpromProductAdController(opts) {
     voiceover: 'ID',
     cta: 'Pesan Sekarang'
   };
+
+  function renderDbCategories() {
+    var sel = $ad('dbCatSelect');
+    if (!sel) return;
+    var prev = state.dbCategoryId || '';
+    sel.innerHTML = '';
+    var defOpt = document.createElement('option');
+    defOpt.value = '';
+    defOpt.textContent = DB_CATEGORIES.length
+      ? '— Atau Pilih Kategori Database Aktif (' + DB_CATEGORIES.length + ' Kategori) —'
+      : '— Pilih Preset Cepat di Atas (atau Muat Kategori DB) —';
+    sel.appendChild(defOpt);
+    DB_CATEGORIES.forEach(function (c) {
+      var opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.name + (c.group ? ' — ' + c.group : '');
+      sel.appendChild(opt);
+    });
+    if (prev && DB_CATEGORIES.some(function (c) { return c.id === prev; })) {
+      sel.value = prev;
+    }
+  }
 
   var notify = function (m) { if (typeof opts.onToast === 'function') opts.onToast(m); };
 
@@ -373,6 +450,9 @@ function initFixpromProductAdController(opts) {
       b.textContent = c.label;
       b.addEventListener('click', function () {
         state.categoryId = c.id;
+        state.dbCategoryId = '';
+        state.dbCategoryName = '';
+        if ($ad('dbCatSelect')) $ad('dbCatSelect').value = '';
         state.selectedFeatures = c.features.slice(0, 2);
         renderCategoryAndFeaturePills();
         updateSummary();
@@ -460,6 +540,15 @@ function initFixpromProductAdController(opts) {
     });
   }
 
+  if ($ad('dbCatSelect')) {
+    $ad('dbCatSelect').addEventListener('change', function () {
+      var val = $ad('dbCatSelect').value;
+      state.dbCategoryId = val || '';
+      var foundDb = DB_CATEGORIES.find(function (x) { return x.id === val; });
+      state.dbCategoryName = foundDb ? foundDb.name : '';
+      updateSummary();
+    });
+  }
   $ad('toggleManualBrand').addEventListener('click', function () { $ad('manualBrandWrap').classList.toggle('hidden'); bridge.notifySize(); });
   $ad('toggleManualFeatures').addEventListener('click', function () { $ad('manualFeaturesWrap').classList.toggle('hidden'); bridge.notifySize(); });
   $ad('toggleManualCta').addEventListener('click', function () { $ad('manualCtaWrap').classList.toggle('hidden'); bridge.notifySize(); });
@@ -706,6 +795,10 @@ function initFixpromProductAdController(opts) {
   function hydrate(data) {
     var out = (data && data.toolOutput) || {};
     var inp = (data && data.toolInput) || {};
+    if (Array.isArray(out.categories) && out.categories.length > 0) {
+      DB_CATEGORIES = out.categories;
+      renderDbCategories();
+    }
     if (Array.isArray(out.models) && out.models.length > 0) {
       MODELS = out.models;
       if (!MODELS.some(function (m) { return m.id === state.galleryModelId; })) {
@@ -722,6 +815,11 @@ function initFixpromProductAdController(opts) {
     if (cat && CATEGORIES.some(function (c) { return c.id === String(cat); })) {
       state.categoryId = String(cat);
       renderCategoryAndFeaturePills();
+    } else if (cat && DB_CATEGORIES.some(function (c) { return c.id === String(cat); })) {
+      state.dbCategoryId = String(cat);
+      var matchedDb = DB_CATEGORIES.find(function (c) { return c.id === String(cat); });
+      state.dbCategoryName = matchedDb ? matchedDb.name : String(cat);
+      renderDbCategories();
     }
     var modeArg = inp.modelMode || out.defaultModelMode || '';
     if (modeArg && ['custom', 'gallery', 'none'].indexOf(modeArg) !== -1) {
@@ -760,9 +858,14 @@ function initFixpromProductAdController(opts) {
     var primaryModel = modelImages[0] || null;
     var gm = state.modelMode === 'gallery' ? MODELS.find(function (m) { return m.id === state.galleryModelId; }) : null;
 
+    var quickCatObj = CATEGORIES.find(function (c) { return c.id === state.categoryId; });
+    var resolvedProductCategory = state.dbCategoryName || (quickCatObj ? quickCatObj.label : state.categoryId);
+    var resolvedBlueprintCatId = state.dbCategoryId || 'product-story';
+
     var detailPayload = {
       productName: resolvedProductName || '[AUTO_READ_FROM_IMAGE_B]',
-      productCategory: state.categoryId,
+      productCategory: resolvedProductCategory,
+      categoryId: resolvedBlueprintCatId,
       productFeatures: featuresArr.join(', '),
       modelMode: state.modelMode,
       galleryModelId: state.modelMode === 'gallery' ? state.galleryModelId : null,
@@ -791,7 +894,7 @@ function initFixpromProductAdController(opts) {
       var visRes = await bridge.callTool('analyze_vision_assets', {
         productImage: (primaryProduct && (primaryProduct.dataUrl || primaryProduct.downloadUrl)) || '',
         modelImage: (primaryModel && (primaryModel.dataUrl || primaryModel.downloadUrl)) || '',
-        categoryId: 'product-story',
+        categoryId: resolvedBlueprintCatId,
         storyboardType: 'ad',
       });
       if (visRes && visRes.data && visRes.data.vision && visRes.data.vision.used) {
@@ -801,7 +904,8 @@ function initFixpromProductAdController(opts) {
 
     var blueprintArgs = {
       projectType: 'ad',
-      productCategory: state.categoryId,
+      categoryId: resolvedBlueprintCatId,
+      productCategory: resolvedProductCategory,
       brandName: resolvedProductName || undefined,
       productName: resolvedProductName || undefined,
       productKeyFeatures: featuresArr,
@@ -837,35 +941,49 @@ function initFixpromProductAdController(opts) {
         ? 'AI Gallery Model ' + gm.id + ' (' + gm.label + '): ' + gm.appearanceAnchor
         : 'Tanpa model (fokus pada produk)';
 
+    var fallbackOutfitPrompt = buildUniversalOutfit3qvClient(resolvedProductCategory, resolvedProductName);
+    var activeOutfitPrompt = (bp && bp.outfit3QuarterView && bp.outfit3QuarterView.prompt) ? bp.outfit3QuarterView.prompt : fallbackOutfitPrompt;
+    var precisionRules = (bp && bp.kodeBlok1PrecisionRules) ? bp.kodeBlok1PrecisionRules : PRECISION_LOCK;
+
     var kodeBlok0Spec = state.modelMode !== 'none'
       ? [
           '',
-          'WAJIB KODE BLOK 0 (OUTFIT 3 QUARTER VIEW — Reference Sheet Fusion):',
-          'Pertama, tampilkan KODE BLOK 0 berjudul "OUTFIT 3 QUARTER VIEW" dengan isi prompt PERSIS seperti teks berikut (ditambah pemetaan visual detail Image 1 = FACE dari IMAGE_A & Image 2 = OUTFIT/PRODUK dari IMAGE_B hasil analisis gambar di atas):',
+          'WAJIB KODE BLOK 0 (OUTFIT 3 QUARTER VIEW — Universal Model + Product Fusion):',
+          'Pertama, tampilkan KODE BLOK 0 berjudul "OUTFIT 3 QUARTER VIEW" dengan isi prompt seperti berikut (adaptif sesuai kategori produk + rincian visual Image 1 FACE dari IMAGE_A & Image 2 PRODUCT dari IMAGE_B hasil analisis gambar di atas):',
           '\\u0060\\u0060\\u0060text',
-          (bp && bp.outfit3QuarterView && bp.outfit3QuarterView.prompt) ? bp.outfit3QuarterView.prompt : VERBATIM_OUTFIT_3QV,
+          activeOutfitPrompt,
           '\\u0060\\u0060\\u0060'
         ].join('\\n')
       : '';
 
+    var kodeBlok1LockSpec = [
+      '',
+      'WAJIB KODE BLOK 1 (IMAGE JSON — ATURAN PRESISI LANGSUNG DI DALAM KODE BLOK 1):',
+      'Sertakan 3 field kunci berikut langsung di dalam global_consistency KODE BLOK 1 & terapkan di seluruh 9 panel:',
+      '- pixel_exact_lock: ' + precisionRules.pixel_exact_lock,
+      '- anti_obstruction_label_bpom_logo: ' + precisionRules.anti_obstruction_label_bpom_logo,
+      '- real_world_physical_scale: ' + precisionRules.real_world_physical_scale
+    ].join('\\n');
+
     var summaryContext = [
       'Data & file upload Iklan Produk dari widget FlowStoryboard Pro:',
-      '- Kategori Produk: ' + state.categoryId,
+      '- Kategori Produk / DB: ' + resolvedProductCategory + (state.dbCategoryId ? ' [' + state.dbCategoryId + ']' : ''),
       '- Nama Produk / Brand: ' + (resolvedProductName || '[ANALISIS OTOMATIS DARI FOTO IMAGE_B]'),
       '- Fitur Utama: ' + (featuresArr.join(', ') || '-'),
-      '- IMAGE_B (Image 2 — Foto Produk/Outfit Wajib): ' + prodFileDesc,
+      '- IMAGE_B (Image 2 — Foto Produk Wajib): ' + prodFileDesc,
       '- IMAGE_A (Image 1 — Referensi Model): ' + modelFileDesc,
       '- Platform & Aspect Ratio: ' + activeRatio.platform + ' (' + activeRatio.ratio + ')',
       '- Gaya Visual: ' + styleSelect.value + ' | Durasi & Timeline: ' + timelineSlotsText + ' | Voiceover: ' + state.voiceover + ' | CTA Panel 9: ' + resolvedCta,
       visionNotes ? '- Analisis AI Vision (OCR/Logo/Warna): ' + visionNotes : null,
       styleNegText ? '- Negative Prompts Fixprom: ' + styleNegText : null,
       kodeBlok0Spec || null,
+      kodeBlok1LockSpec,
       '',
       'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM & VISION CHATGPT USER — JANGAN PANGGIL ULANG TOOL GENERATOR SERVER):',
       '1. Gunakan Vision ChatGPT Anda untuk menganalisis detail visual foto IMAGE_B (' + prodFileDesc + ')' + (state.modelMode === 'custom' ? ' dan IMAGE_A (' + modelFileDesc + ')' : '') + ' secara presisi.',
       state.modelMode !== 'none'
-        ? '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 0: OUTFIT 3 QUARTER VIEW (tulis verbatim persis + rincian Image 1 FACE & Image 2 OUTFIT/DRESS), (b) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 konsisten mengacu OUTFIT 3 QUARTER VIEW), (c) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ' & voiceover ' + state.voiceover + ', serta (d) Prompt Video Per Klip + Publishing Pack.'
-        : '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 fokus produk IMAGE_B), (b) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ' & voiceover ' + state.voiceover + ', serta (c) Prompt Video Per Klip + Publishing Pack.',
+        ? '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 0: OUTFIT 3 QUARTER VIEW (tulis lengkap + rincian Image 1 FACE & Image 2 PRODUCT sesuai jenis produk), (b) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 yang WAJIB menyematkan pixel_exact_lock, anti_obstruction_label_bpom_logo, dan real_world_physical_scale di global_consistency), (c) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ' & voiceover ' + state.voiceover + ', serta (d) Prompt Video Per Klip + Publishing Pack.'
+        : '2. Hasilkan lengkap dalam 1 respons chat: (a) KODE BLOK 1: Image JSON (9-Panel Grid 3x3 fokus produk IMAGE_B dengan pixel_exact_lock, anti_obstruction_label_bpom_logo, & real_world_physical_scale langsung di global_consistency), (b) KODE BLOK 2: Video JSON sesuai timeline ' + state.duration + ' & voiceover ' + state.voiceover + ', serta (c) Prompt Video Per Klip + Publishing Pack.',
       '3. Anda boleh memanggil flowstoryboard_validate (gratis, tanpa biaya LLM server) untuk memvalidasi JSON akhir. Dilarang menyuruh user mengetik ulang perintah.'
     ].filter(Boolean).join('\\n');
 
@@ -885,6 +1003,7 @@ function initFixpromProductAdController(opts) {
   }
 
   renderCategoryAndFeaturePills();
+  renderDbCategories();
   renderBrandAndCtaPills();
   renderGalleryCards();
   syncModelModeUI();
@@ -909,8 +1028,8 @@ function initFixpromProductAdController(opts) {
   return { css, sectionsHtml, initFnJs };
 }
 
-export function buildProductAdWidgetHtml(styles = []) {
-  const { css, sectionsHtml, initFnJs } = getProductAdSharedAssets(styles, '');
+export function buildProductAdWidgetHtml(styles = [], initialCategories = []) {
+  const { css, sectionsHtml, initFnJs } = getProductAdSharedAssets(styles, '', initialCategories);
   return `<!DOCTYPE html>
 <html lang="id" class="dark">
 <head>

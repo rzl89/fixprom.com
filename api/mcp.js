@@ -42,6 +42,8 @@ import {
   recommendProductAdModels,
   buildProductAdDirective,
   buildOutfit3QuarterViewPrompt,
+  buildUniversal3QuarterViewPrompt,
+  KODE_BLOK_1_PRECISION_LOCK_RULE,
   fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
@@ -709,10 +711,20 @@ async function executeTool(toolName, args, auth) {
 
   // Tool 6: Start Product Ad
   if (toolName === 'start_product_ad') {
+    let categories = [];
+    try {
+      const categoryResponse = await fetch(`${baseToolUrl}?action=list_categories`, {
+        signal: AbortSignal.timeout(2500),
+      });
+      const categoryJson = await categoryResponse.json();
+      categories = Array.isArray(categoryJson.data) ? categoryJson.data : [];
+    } catch (error) {
+      console.error('[FlowStoryboard] start_product_ad category preload failed:', error?.message || error);
+    }
     const galleryModels = await fetchGalleryModels(adminSupabase);
-    const menu = `# 🎬 FlowStoryboard-Pro — Form Iklan Produk (Dengan / Tanpa Model)\n\n` +
-      `Formulir interaktif dengan **widget upload foto (\`IMAGE_B\` Produk & \`IMAGE_A\` Model), pilihan klik-saja tanpa mengetik (Kategori 1–6, Brand Auto/Preset, Fitur Produk, Model, Rasio, Durasi, Voiceover, dan CTA)** telah ditampilkan.\n\n` +
-      `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user menekan tombol di widget dan jangan kirim pertanyaan teks tambahan. Jika host TIDAK merender widget HTML, DILARANG bertanya dengan pertanyaan terbuka yang menyuruh user mengetik — selalu berikan pilihan bernomor yang siap dipilih/klik, misalnya: Kategori Produk [1–6], Pilihan Model [A/B/C], serta preset Rasio/Durasi/VO/CTA. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\` lalu langsung panggil \`flowstoryboard_pro\` dengan \`projectType: "ad"\` agar aturan \`OUTFIT_3_QUARTER_VIEW\` aktif.)*`;
+    const menu = `# 🎬 FlowStoryboard-Pro — Form Iklan Produk & Konten (Semua Kategori Database)\n\n` +
+      `Formulir interaktif dengan **widget upload foto (\`IMAGE_B\` Produk & \`IMAGE_A\` Model), pilihan seluruh kategori aktif database + preset produk, Model, Rasio, Durasi, Voiceover, dan CTA** telah ditampilkan.\n\n` +
+      `*(Panduan untuk Asisten: Jika host mendukung MCP UI Widget, tunggu user menekan tombol di widget dan jangan kirim pertanyaan teks tambahan. Jika host TIDAK merender widget HTML, DILARANG bertanya dengan pertanyaan terbuka yang menyuruh user mengetik — selalu berikan pilihan bernomor siap klik. Setelah user mengirim data & \`fileId\` foto, baca visual \`IMAGE_B\` & \`IMAGE_A\`, aktifkan KODE BLOK 0 (\`OUTFIT 3 QUARTER VIEW\` adaptif sesuai jenis produk) serta sematkan Pixel-Exact Lock + Anti-Obstruction + Skala Fisik langsung di KODE BLOK 1.)*`;
     return {
       content: [{ type: 'text', text: menu }],
       structuredContent: {
@@ -720,6 +732,7 @@ async function executeTool(toolName, args, auth) {
         defaultProductName: args?.productName || args?.ideaTitle || '',
         defaultProductCategory: args?.productCategory || '',
         defaultModelMode: args?.modelMode || 'custom',
+        categories,
         models: galleryModels.map((m) => ({
           id: m.id,
           label: m.label,
@@ -885,15 +898,29 @@ async function executeTool(toolName, args, auth) {
     const appliedPanelDurations = Array.isArray(json.meta?.panelDurations)
       ? ` (${json.meta.panelDurations.join('s, ')}s)`
       : '';
-    const refSheet = fsb?.outfit3QuarterView || (args?.projectType === 'ad' && args?.includeModel !== false
-      ? buildOutfit3QuarterViewPrompt({ image1FaceRef: args?.imageARef, image2OutfitRef: args?.imageBRef })
-      : null);
+    const hasUniversalProductRef = Boolean(
+      isAd ||
+      args?.imageBRef ||
+      args?.productName ||
+      args?.productCategory ||
+      (args?.projectType === 'ad')
+    );
+    const refSheet = fsb?.outfit3QuarterView || (args?.includeModel !== false && hasUniversalProductRef
+      ? buildUniversal3QuarterViewPrompt({
+          image1FaceRef: args?.imageARef,
+          image2OutfitRef: args?.imageBRef,
+          productCategory: args?.productCategory || args?.categoryId || '',
+          productName: args?.productName || args?.brandName || '',
+        })
+      : args?.projectType === 'ad' && args?.includeModel !== false
+        ? buildOutfit3QuarterViewPrompt({ image1FaceRef: args?.imageARef, image2OutfitRef: args?.imageBRef })
+        : null);
     const refSheetSection = refSheet
       ? `### 🧩 KODE BLOK 0: ${refSheet.title} (Reference Sheet — Image 1 & Image 2 Fusion)\n` +
         `- ${refSheet.image1FaceRef}\n- ${refSheet.image2OutfitRef}\n\`\`\`text\n${refSheet.prompt}\n\`\`\`\n\n`
       : '';
     const assistantPromptRule =
-      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. WAJIB tampilkan **seluruh** KODE BLOK 0 bila ada, KODE BLOK 1, KODE BLOK 2, Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat agar siap disalin. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
+      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. WAJIB tampilkan **seluruh** KODE BLOK 0 bila ada, KODE BLOK 1 (yang wajib mempertahankan \`pixel_exact_lock\`, \`anti_obstruction_label_bpom_logo\`, dan \`real_world_physical_scale\` di \`global_consistency\`), KODE BLOK 2, Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat agar siap disalin. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
 
     return {
       content: [{
@@ -987,26 +1014,40 @@ async function executeTool(toolName, args, auth) {
     });
     const mediaRule = getCategoryMediaRule(args?.categoryId, args?.projectType);
     const isAd = mediaRule.mediaMode === 'commercial_ad' || Boolean(args?.productCategory);
-    const galleryModels = isAd ? await fetchGalleryModels(adminSupabase) : undefined;
+    const hasProductAndModel = Boolean(
+      args?.includeModel !== false && (isAd || args?.imageBRef || args?.productName || args?.productCategory)
+    );
+    const galleryModels = (isAd || hasProductAndModel) ? await fetchGalleryModels(adminSupabase) : undefined;
     const adDir = buildProductAdDirective({
       isAd,
+      enableUniversal3QV: hasProductAndModel,
       includeModel: args?.includeModel !== false,
       modelId: args?.modelId || '',
       imageARef: args?.imageARef || '',
       imageBRef: args?.imageBRef || '',
       referenceImageNotes: args?.visionNotes || '',
-      productOrTitle: args?.productName || args?.brandName || '',
+      productOrTitle: args?.productName || args?.brandName || args?.ideaTitle || '',
+      productCategory: args?.productCategory || args?.categoryId || '',
       productKeyFeatures: args?.productKeyFeatures || [],
       ctaText: args?.ctaText || '',
       models: galleryModels,
     });
-    const charAnchorDir = !isAd
+    const charAnchorDir = !hasProductAndModel
       ? buildCharacterAnchorDirective({
           categoryId: args?.categoryId || '',
           imageARef: args?.imageARef || '',
           visionNotes: args?.visionNotes || '',
         })
       : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
+
+    const imageJsonTemplate = structuredClone(spec.templates.image_json);
+    if (hasProductAndModel && imageJsonTemplate?.global_consistency) {
+      imageJsonTemplate.global_consistency.pixel_exact_lock = KODE_BLOK_1_PRECISION_LOCK_RULE.pixel_exact_lock;
+      imageJsonTemplate.global_consistency.anti_obstruction_label_bpom_logo =
+        KODE_BLOK_1_PRECISION_LOCK_RULE.anti_obstruction_label_bpom_logo;
+      imageJsonTemplate.global_consistency.real_world_physical_scale =
+        KODE_BLOK_1_PRECISION_LOCK_RULE.real_world_physical_scale;
+    }
 
     const blueprint = {
       projectType: isAd ? 'ad' : 'cinematic',
@@ -1017,13 +1058,14 @@ async function executeTool(toolName, args, auth) {
       voiceoverLanguage: voLang,
       visualStyle: styleObj,
       negativePrompts: negatives,
-      outfit3QuarterView: isAd ? (adDir.outfit3QuarterView || null) : null,
-      productAdDirective: isAd ? (adDir.directiveText || '') : '',
+      outfit3QuarterView: hasProductAndModel ? (adDir.outfit3QuarterView || null) : null,
+      kodeBlok1PrecisionRules: hasProductAndModel ? (adDir.kodeBlok1PrecisionRules || KODE_BLOK_1_PRECISION_LOCK_RULE) : null,
+      productAdDirective: hasProductAndModel ? (adDir.directiveText || '') : '',
       characterAnchorDirective: charAnchorDir.directiveText || '',
-      ingredientsReferences: isAd ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []),
-      anchorHint: isAd ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || ''),
+      ingredientsReferences: hasProductAndModel ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []),
+      anchorHint: hasProductAndModel ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || ''),
       templates: {
-        image_json: spec.templates.image_json,
+        image_json: imageJsonTemplate,
         video_json: spec.templates.video_json,
       },
     };
@@ -1179,7 +1221,7 @@ export default async function handler(req, res) {
         instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized):
 - WIDGET-FIRST & ZERO-TYPING RULE: Always call \`start_flowstoryboard\` first for any new workflow (or \`start_product_ad\` directly for Product Ad) so the interactive click widget renders in chat.
 - CHATGPT USER-QUOTA GENERATION MODE: When the widget sends completed selections and uploaded \`fileId\`s (\`IMAGE_B\` product/outfit and \`IMAGE_A\` model), YOU (ChatGPT) MUST analyze the attached/library \`fileId\` images directly with your own Vision and generate the full output using your own ChatGPT model quota (do NOT tell the user to resend commands, and do NOT invoke server-side \`flowstoryboard_pro\` unless the user explicitly asks for Fixprom server generation).
-- DETERMINISTIC FIXPROM RULES & VERBATIM OUTFIT 3 QUARTER VIEW: Optionally call zero-cost \`flowstoryboard_prepare_blueprint\` (or \`flowstoryboard_build_timeline\`, \`flowstoryboard_build_negative_prompts\`, \`flowstoryboard_validate\`). For Product Ad WITH Model, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** verbatim (with \`Image 1 = FACE\` & \`Image 2 = OUTFIT/PRODUCT\`) before **KODE BLOK 1: Image JSON (9-Panel Grid)** and **KODE BLOK 2: Video JSON**.
+- DETERMINISTIC FIXPROM RULES & UNIVERSAL OUTFIT 3 QUARTER VIEW: Optionally call zero-cost \`flowstoryboard_prepare_blueprint\` (or \`flowstoryboard_build_timeline\`, \`flowstoryboard_build_negative_prompts\`, \`flowstoryboard_validate\`). For ANY database category when Model (\`IMAGE_A\`) + Product (\`IMAGE_B\`) are provided, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** tailored cleanly to the product type (worn if fashion/wearable; naturally held/showcased at realistic physical scale with front label unobstructed if skincare/F&B/gadget/physical; shown cleanly on screen if SaaS/digital) BEFORE **KODE BLOK 1: Image JSON (9-Panel Grid)**, and embed **pixel_exact_lock**, **anti_obstruction_label_bpom_logo**, and **real_world_physical_scale** directly inside KODE BLOK 1.
 - If any text question is ever needed, ALWAYS format it as a clickable numbered list (1., 2., 3., ...). Never ask open-ended free-text questions.`,
       },
     });

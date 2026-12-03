@@ -1,11 +1,16 @@
 /**
- * Fashion Studio — OUTFIT 3 QUARTER VIEW Image Fusion Engine
- * Combines Image 1 (Model Face / AI Gallery Anchor) + Image 2 (Outfit / Dress)
+ * Product & Model Studio — Universal 3 QUARTER VIEW Image Fusion Engine
+ * Combines Image 1 (Model Face / AI Gallery Anchor) + Image 2 (Any Product or Outfit/Apparel)
  * into a single landscape 3-view studio sheet (#FFFFFF background) via OpenAI Responses API (/v1/responses)
  * driven by gpt-6.1-terra + image_generation tool.
  */
 
-import { AI_MODEL_GALLERY, OUTFIT_3QV_VERBATIM_PROMPT } from './product-ad-models.mjs';
+import {
+  AI_MODEL_GALLERY,
+  OUTFIT_3QV_VERBATIM_PROMPT,
+  KODE_BLOK_1_PRECISION_LOCK_RULE,
+  buildUniversal3QuarterViewPrompt,
+} from './product-ad-models.mjs';
 import {
   DEFAULT_LLM_CONFIG,
   buildLlmSamplingParams,
@@ -25,38 +30,75 @@ export const FASHION_3QV_CREDIT_COSTS = {
   high: 32,
 };
 
+export const STUDIO_3QV_PRODUCT_CATEGORIES = [
+  { id: 'wearable', label: 'Fashion & Busana (Wearable)', badge: 'Baju / Hijab / Aksesoris Pakai' },
+  { id: 'skincare', label: 'Skincare, Parfum & Kosmetik', badge: 'Dipegang • Label & BPOM Jelas' },
+  { id: 'fnb', label: 'Makanan & Minuman (F&B)', badge: 'Dipegang • Kemasan & Halal Jelas' },
+  { id: 'gadget', label: 'Gadget & Elektronik', badge: 'Dipegang / Demo Presisi' },
+  { id: 'physical', label: 'Produk Fisik Lainnya', badge: 'Universal • Skala Fisik 1:1' },
+  { id: 'digital', label: 'Aplikasi / Software / SaaS', badge: 'Tampil Utuh di Layar HP/Laptop' },
+];
+
 /**
- * Build the verbatim OUTFIT 3 QUARTER VIEW prompt, adapting reference guidance to custom vs gallery anchor.
+ * Build the universal OUTFIT 3 QUARTER VIEW prompt, adapting reference interaction to wearable vs physical vs digital products.
  */
 export function buildFashion3QuarterViewPrompt({
   faceMode = 'custom',
   galleryModelId = '',
   outfitNotes = '',
+  productCategory = '',
+  productName = '',
   hasFaceImage = true,
   models = AI_MODEL_GALLERY,
 } = {}) {
   const modelList = Array.isArray(models) && models.length > 0 ? models : AI_MODEL_GALLERY;
   const galleryModel = modelList.find((m) => m.id === galleryModelId) || modelList[0];
+  const catTrimmed = String(productCategory || '').trim().toLowerCase();
+  const isWearableDefault = !catTrimmed || catTrimmed === 'wearable';
+
+  const productLabel = productName?.trim()
+    ? `PRODUCT / OUTFIT "${productName.trim()}" (${isWearableDefault ? 'Wearable/Outfit' : productCategory})`
+    : isWearableDefault
+      ? 'OUTFIT / DRESS reference'
+      : `PRODUCT reference (${productCategory})`;
 
   const refBlock =
     faceMode === 'gallery' && !hasFaceImage
       ? `REFERENCE MAPPING:
 - Use this exact model identity as the FACE & APPEARANCE lock: ${galleryModel.appearanceAnchor}
-- Reference Image 1 (attached): OUTFIT / DRESS reference. Reproduce 100% faithfully: silhouette, fabric texture, seams, pleats, collar, buttons, patterns, embroidery, and true garment colors.`
+- Reference Image 1 (attached): ${productLabel}. Reproduce 100% faithfully: shape, silhouette, packaging/texture, seams, logos, exact Brand HEX colors, OCR text, and regulatory marks.`
       : `REFERENCE MAPPING:
 - Reference Image 1 (attached first): Character FACE reference (${faceMode === 'gallery' ? `${galleryModel.label}${galleryModel.appearanceAnchor ? ` (${galleryModel.appearanceAnchor})` : ''}` : 'User custom uploaded model'}). Preserve 100% exact facial identity, skin tone, bone structure, hair/hijab silhouette, and expression.
-- Reference Image 2 (attached second): OUTFIT / DRESS reference. Reproduce 100% faithfully: silhouette, fabric texture, seams, pleats, collar, buttons, patterns, embroidery, and true garment colors.`;
+- Reference Image 2 (attached second): ${productLabel}. Reproduce 100% faithfully: silhouette, structure, texture, logos, label typography, regulatory marks (BPOM/Halal/SNI/barcode), and true colors.`;
 
   const extra = String(outfitNotes || '').trim();
-  const extraBlock = extra ? `\n\nADDITIONAL STYLING & OUTFIT LOCK NOTES:\n${extra}` : '';
+  const extraBlock = extra ? `\n\nADDITIONAL STYLING & PRODUCT INTEGRATION NOTES:\n${extra}` : '';
 
-  return `${OUTFIT_3QV_VERBATIM_PROMPT}\n\n${refBlock}${extraBlock}`;
+  if (isWearableDefault) {
+    return `${OUTFIT_3QV_VERBATIM_PROMPT}\n\n${refBlock}${extraBlock}`;
+  }
+
+  const universal = buildUniversal3QuarterViewPrompt({
+    image1FaceRef: faceMode === 'gallery' ? galleryModel.label : 'Uploaded custom model photo',
+    image2OutfitRef: productName?.trim() || productCategory,
+    productCategory,
+    productName,
+    stylingNotes: outfitNotes,
+  });
+
+  const precisionFooter = [
+    'PRECISION INTEGRATION LOCK:',
+    `- ${KODE_BLOK_1_PRECISION_LOCK_RULE.pixel_exact_lock}`,
+    `- ${KODE_BLOK_1_PRECISION_LOCK_RULE.anti_obstruction_label_bpom_logo}`,
+    `- ${KODE_BLOK_1_PRECISION_LOCK_RULE.real_world_physical_scale}`,
+  ].join('\n');
+
+  return `${universal.prompt}\n\n${refBlock}\n\n${precisionFooter}${extraBlock}`;
 }
 
 /**
  * Call OpenAI Responses API (/v1/responses) with configured defaultModel (default: gpt-6.1-terra)
- * and image_generation tool to fuse Face + Outfit into a 1536x1024 landscape PNG.
- * Never falls back silently to unapproved models.
+ * and image_generation tool to fuse Model Face + Any Product/Outfit into a 1536x1024 landscape PNG.
  */
 export async function generateFashion3QuarterViewImage({
   faceImage = '',
@@ -64,6 +106,8 @@ export async function generateFashion3QuarterViewImage({
   faceMode = 'custom',
   galleryModelId = '',
   outfitNotes = '',
+  productCategory = '',
+  productName = '',
   quality = 'medium',
   visionTemperature,
   llmConfig = DEFAULT_LLM_CONFIG,
@@ -79,7 +123,7 @@ export async function generateFashion3QuarterViewImage({
       ok: false,
       status: 400,
       reason: 'INVALID_OUTFIT_IMAGE',
-      error: 'Foto Outfit / Produk Fashion (Image 2) wajib berupa gambar PNG, JPG, atau WEBP yang valid.',
+      error: 'Foto Produk / Outfit (Image 2) wajib berupa gambar PNG, JPG, atau WEBP yang valid.',
     };
   }
 
@@ -130,6 +174,8 @@ export async function generateFashion3QuarterViewImage({
     faceMode,
     galleryModelId,
     outfitNotes,
+    productCategory,
+    productName,
     hasFaceImage: Boolean(faceDataUrl),
     models: modelList,
   });

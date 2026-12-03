@@ -203,7 +203,121 @@ CAMERA & QUALITY (CINEMATIC MASTERPIECE):
 - Resolution: Exceeding 4K, native 8K RAW cinematic still
 - Quality: Ultra-High Definition, hyper-detailed, photorealistic masterpiece, flawless skin texture, sharp focus on all three faces, professional color grading.`;
 
-export function buildOutfit3QuarterViewPrompt({ image1FaceRef = '', image2OutfitRef = '' } = {}) {
+export const KODE_BLOK_1_PRECISION_LOCK_RULE = {
+  pixel_exact_lock:
+    '100% Pixel-Exact Identity & Product Lock: Keep IMAGE_A model face, skin tone, hair/hijab silhouette, and build identical across all 9 panels; keep IMAGE_B product silhouette, cap/lid, packaging geometry, material finish, exact Brand HEX colors, OCR text, and logo identical to the uploaded image without alteration or hallucination.',
+  anti_obstruction_label_bpom_logo:
+    'Anti-Obstruction Label/BPOM/Logo Lock: Keep every brand logo, label typography, barcode, ingredient panel, and regulatory mark (BPOM, Halal, SNI) 100% visible, uncropped, unblurred, and never obscured by fingers, hands, props, or overlays.',
+  real_world_physical_scale:
+    'Real-World Physical Scale & Harmony: Match IMAGE_B physical size ratio naturally to IMAGE_A hands, face, and upper torso with realistic grip or wearing contact, unified studio light direction, soft contact shadows, and seamless color-temperature harmony.',
+};
+
+/**
+ * Classify any database category, product label, or hint into 'wearable' | 'digital' | 'physical'.
+ */
+export function classifyUniversalProductType(productCategory = '', productName = '', extraHint = '') {
+  const combined = `${String(productCategory || '')} ${String(productName || '')} ${String(extraHint || '')}`.toLowerCase();
+  if (
+    /\b(fashion|apparel|pakaian|baju|dress|gamis|hijab|kerudung|pashmina|tunik|kemeja|jaket|hoodie|blazer|sweater|knitwear|kaos|celana|rok|sepatu|sandal|kacamata|jam tangan|jewelry|perhiasan|outfit|busana|outerwear|tas)\b/i.test(
+      combined
+    )
+  ) {
+    return 'wearable';
+  }
+  if (
+    /\b(saas|software|aplikasi|app|website|web app|dashboard|ebook|platform|digital|fintech|plugin|kursus|course|ai tool)\b/i.test(
+      combined
+    )
+  ) {
+    return 'digital';
+  }
+  return 'physical';
+}
+
+/**
+ * Build adaptive OUTFIT 3 QUARTER VIEW prompt for ANY product category (Wearable Fashion, Physical Products, or Digital/SaaS).
+ */
+export function buildUniversal3QuarterViewPrompt({
+  image1FaceRef = '',
+  image2OutfitRef = '',
+  productCategory = '',
+  productName = '',
+  stylingNotes = '',
+} = {}) {
+  const productType = classifyUniversalProductType(productCategory, productName, `${image2OutfitRef} ${stylingNotes}`);
+  const modeGuidance =
+    productType === 'wearable'
+      ? [
+          '- PRODUCT MODE (WEARABLE / FASHION): The model MUST wear/style the exact garment, hijab, or wearable item from Image 2 naturally on the body across ALL THREE views.',
+          '- Fabric texture, seams, pleats, collar, buttons, patterns, embroidery, and exact garment colors must match Image 2 100% across Left, Center, and Right views.',
+        ]
+      : productType === 'digital'
+        ? [
+            '- PRODUCT MODE (DIGITAL / SOFTWARE / SAAS): The model wears clean neutral studio attire (matching Image 1) and naturally holds/presents a sleek smartphone or laptop/tablet near chest level displaying the EXACT app/screen visual from Image 2 toward the camera across ALL THREE views.',
+            '- Screen UI, icons, charts, and brand colors must stay crisp and true to Image 2 without invented UI or blurred gibberish text.',
+          ]
+        : [
+            '- PRODUCT MODE (PHYSICAL / NON-FASHION UNIVERSAL PRODUCT): Keep the model in clean neutral studio attire (or Image 1 own outfit) while naturally holding, cradling, or showcasing the EXACT physical product from Image 2 near chest/shoulder height across ALL THREE views.',
+            '- Keep the product primary front label/logo cleanly facing camera, fingers resting gently on edges/base WITHOUT obscuring any brand logo, label typography, barcode, or BPOM/Halal/SNI marks.',
+            '- Maintain 100% accurate real-world physical scale (height/width proportion) relative to the model hands and upper torso, realistic grip shadows, and exact packaging silhouette/material/HEX colors from Image 2.',
+          ];
+
+  const prompt = [
+    'OUTFIT 3 QUARTER VIEW',
+    'You are given two reference images:',
+    "• Image 1 = The character's FACE & IDENTITY reference",
+    `• Image 2 = The PRODUCT / OUTFIT reference (${productType.toUpperCase()})`,
+    'TASK: Generate a SINGLE LANDSCAPE-ORIENTED image containing three distinct medium close-up (waist-up) views of the exact same character integrated cleanly with the exact Image 2 product placed side-by-side.',
+    '- LEFT SIDE: Left profile / 3/4 view of the character + Image 2 product clearly visible.',
+    '- CENTER: Front-facing view of the character looking directly at camera + Image 2 product clearly visible.',
+    '- RIGHT SIDE: Right profile / 3/4 view of the character + Image 2 product clearly visible.',
+    'CRITICAL FACE, PRODUCT & INTEGRATION RULES:',
+    '- Face & Identity Lock: 100% pixel-exact match to Image 1 across ALL THREE views (zero changes to facial features, skin tone, hair/hijab, or bone structure).',
+    '- Product Identity Lock: Reproduce Image 2 silhouette, cap/lid, packaging structure, finish, brand colors HEX, logos, OCR text, and regulatory marks (BPOM, Halal, SNI, barcode) pixel-identically.',
+    ...modeGuidance,
+    '- Seamless Lighting & Physics: Unified studio light direction, realistic contact shadows between fingers/body and product, matched color temperature.',
+    'DETAILS:',
+    '- Framing: Each of the three views must be a medium close-up (waist-up shot, framed from head to stomach).',
+    '- Background: PURE SOLID WHITE background (#FFFFFF) for the entire landscape image, no shadows on backdrop, no dividing lines, no extra objects.',
+    '- Lighting: Soft, even cinematic studio lighting illuminating all three views equally without glare covering the label.',
+    'CAMERA & QUALITY (CINEMATIC MASTERPIECE):',
+    '- Camera: Shot on ARRI Alexa 65 with 35mm Prime Lens (to perfectly fit three views in a landscape frame)',
+    '- Resolution: Exceeding 4K, native 8K RAW cinematic still',
+    '- Quality: Ultra-High Definition, hyper-detailed, photorealistic masterpiece, flawless skin texture, sharp focus on all three faces and the product label, professional color grading.',
+  ].join('\n');
+
+  const faceNote = image1FaceRef
+    ? `Image 1 (Character FACE / IMAGE_A): ${image1FaceRef}`
+    : 'Image 1 (Character FACE / IMAGE_A): Gunakan foto model yang diunggah.';
+  const outfitNote = image2OutfitRef
+    ? `Image 2 (PRODUCT / OUTFIT / IMAGE_B): ${image2OutfitRef}`
+    : 'Image 2 (PRODUCT / OUTFIT / IMAGE_B): Gunakan foto produk yang diunggah.';
+
+  return {
+    title: 'OUTFIT 3 QUARTER VIEW',
+    productType,
+    image1FaceRef: faceNote,
+    image2OutfitRef: outfitNote,
+    prompt,
+    kodeBlok1PrecisionRules: KODE_BLOK_1_PRECISION_LOCK_RULE,
+  };
+}
+
+export function buildOutfit3QuarterViewPrompt({
+  image1FaceRef = '',
+  image2OutfitRef = '',
+  productCategory = '',
+  productName = '',
+  universal = false,
+} = {}) {
+  if (universal || productCategory || productName) {
+    return buildUniversal3QuarterViewPrompt({
+      image1FaceRef,
+      image2OutfitRef,
+      productCategory,
+      productName,
+    });
+  }
   const faceNote = image1FaceRef ? `Image 1 (Character FACE / IMAGE_A): ${image1FaceRef}` : 'Image 1 (Character FACE / IMAGE_A): Gunakan foto model yang diunggah.';
   const outfitNote = image2OutfitRef ? `Image 2 (PRODUCT / OUTFIT / IMAGE_B): ${image2OutfitRef}` : 'Image 2 (PRODUCT / OUTFIT / IMAGE_B): Gunakan foto produk/pakaian yang diunggah.';
   return {
@@ -428,9 +542,11 @@ export function buildProductAdDirective({
   referenceImageNotes = '',
   characters = '',
   productOrTitle = '',
+  productCategory = '',
   productKeyFeatures = [],
   ctaText = '',
   models = AI_MODEL_GALLERY,
+  enableUniversal3QV = false,
 } = {}) {
   const modelList = Array.isArray(models) && models.length > 0 ? models : AI_MODEL_GALLERY;
   const normalizedModelId = String(modelId || '').trim();
@@ -444,17 +560,20 @@ export function buildProductAdDirective({
       ? modelList.find((m) => m.id === normalizedModelId) || null
       : null;
 
-  const hasExplicitAdMedia = Boolean(
-    galleryModel || imageARef || imageBRef || modelDescription || normalizedModelId || includeModel !== undefined
+  const hasExplicitProductRef = Boolean(imageBRef || referenceImageNotes);
+  const hasExplicitModelRef = Boolean(galleryModel || imageARef || modelDescription);
+  const shouldActivateUniversal = Boolean(
+    isAd || enableUniversal3QV || hasExplicitProductRef || (hasExplicitModelRef && productOrTitle)
   );
 
-  if (!isAd && !hasExplicitAdMedia) {
+  if (!shouldActivateUniversal && !hasExplicitModelRef && includeModel === undefined) {
     return {
       activeModel: null,
       useModel: true,
       directiveText: '',
       ingredientsReferences: [],
       anchorHint: '',
+      kodeBlok1PrecisionRules: null,
     };
   }
 
@@ -492,9 +611,20 @@ export function buildProductAdDirective({
     });
   }
 
+  const outfit3QuarterView = useModel
+    ? buildUniversal3QuarterViewPrompt({
+        image1FaceRef: resolvedModelText,
+        image2OutfitRef: resolvedProductText,
+        productCategory,
+        productName: productOrTitle,
+      })
+    : null;
+
   const lines = [];
   if (useModel) {
-    lines.push(OUTFIT_3QV_SYSTEM_PROMPT);
+    lines.push(
+      `REFERENCE IMAGE FUSION RULE (OUTFIT_3_QUARTER_VIEW — UNIVERSAL PRODUCT TYPE: ${(outfit3QuarterView?.productType || 'physical').toUpperCase()}):\n${outfit3QuarterView.prompt}`
+    );
     lines.push(`ACTIVE MODEL REFERENCE (IMAGE_A): ${resolvedModelText}`);
   } else {
     lines.push('PRODUCT-ONLY MODE (NO HUMAN PRESENTER): Focus 100% on hero product cinematography, macro texture, and environment.');
@@ -502,6 +632,9 @@ export function buildProductAdDirective({
   if (resolvedProductText) {
     lines.push(`ACTIVE PRODUCT REFERENCE (IMAGE_B — MANDATORY): ${resolvedProductText}`);
   }
+  lines.push(
+    `KODE BLOK 1 (IMAGE_JSON) PRECISION LOCK RULES:\n- ${KODE_BLOK_1_PRECISION_LOCK_RULE.pixel_exact_lock}\n- ${KODE_BLOK_1_PRECISION_LOCK_RULE.anti_obstruction_label_bpom_logo}\n- ${KODE_BLOK_1_PRECISION_LOCK_RULE.real_world_physical_scale}`
+  );
   if (featuresList.length > 0) {
     lines.push(`PRODUCT KEY FEATURES TO HIGHLIGHT IN PANELS 4–6: ${featuresList.join(' | ')}`);
   }
@@ -509,23 +642,26 @@ export function buildProductAdDirective({
     lines.push(`PANEL 9 CTA TEXT: "${ctaText}"`);
   }
 
-  const anchorHint = useModel
-    ? `${resolvedModelText} | Holding/wearing product: ${resolvedProductText || productOrTitle || 'IMAGE_B product'} | Face pixel-perfect to IMAGE_A, product pixel-perfect to IMAGE_B`
-    : `Hero Product: ${resolvedProductText || productOrTitle || 'IMAGE_B product'} — exact packaging, color, label, and proportions`;
+  const productType = outfit3QuarterView?.productType || classifyUniversalProductType(productCategory, productOrTitle, resolvedProductText);
+  const interactionVerb =
+    productType === 'wearable'
+      ? 'Wearing/styling'
+      : productType === 'digital'
+        ? 'Displaying UI screen of'
+        : 'Naturally holding/using at realistic scale';
 
-  const outfit3QuarterView = useModel
-    ? buildOutfit3QuarterViewPrompt({
-        image1FaceRef: resolvedModelText,
-        image2OutfitRef: resolvedProductText,
-      })
-    : null;
+  const anchorHint = useModel
+    ? `${resolvedModelText} | ${interactionVerb}: ${resolvedProductText || productOrTitle || 'IMAGE_B product'} | Face pixel-perfect to IMAGE_A, product/label/BPOM/scale pixel-perfect to IMAGE_B without finger obstruction`
+    : `Hero Product: ${resolvedProductText || productOrTitle || 'IMAGE_B product'} — exact packaging, color, label, BPOM marks, and proportions`;
 
   return {
     activeModel: galleryModel,
     useModel,
+    productType,
     directiveText: lines.join('\n\n'),
     ingredientsReferences,
     anchorHint,
     outfit3QuarterView,
+    kodeBlok1PrecisionRules: KODE_BLOK_1_PRECISION_LOCK_RULE,
   };
 }

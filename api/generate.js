@@ -1544,7 +1544,7 @@ Respond ONLY with valid JSON in this exact shape:
       return { newBalance, chargedCredits };
     }
 
-    // ── fashion_outfit_3qv (Creator Pro Exclusive Image Fusion) ───────────────
+    // ── fashion_outfit_3qv (Creator Pro Product & Model 3-Quarter View Studio) ─
     if (action === 'fashion_outfit_3qv') {
       const {
         faceImage = '',
@@ -1552,12 +1552,17 @@ Respond ONLY with valid JSON in this exact shape:
         faceMode = 'custom',
         galleryModelId = '',
         outfitNotes = '',
+        productCategory = '',
+        productName = '',
         quality = 'medium',
       } = payload || {};
 
       const resolvedQuality = quality === 'high' ? 'high' : 'medium';
       const requiredCredits = FASHION_3QV_CREDIT_COSTS[resolvedQuality];
-      const authCtx = await requireCreatorProCredits(requiredCredits, `Fashion Studio (${resolvedQuality})`);
+      const authCtx = await requireCreatorProCredits(
+        requiredCredits,
+        `Product & Model 3-Quarter View Studio (${resolvedQuality})`
+      );
       if (!authCtx) return;
 
       const llmConfig = await getRequestLlmConfig();
@@ -1568,6 +1573,8 @@ Respond ONLY with valid JSON in this exact shape:
         faceMode,
         galleryModelId,
         outfitNotes,
+        productCategory,
+        productName,
         quality: resolvedQuality,
         visionTemperature: llmConfig.visionTemperature,
         llmConfig,

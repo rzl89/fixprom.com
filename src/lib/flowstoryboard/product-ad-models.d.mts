@@ -31,6 +31,47 @@ export const AI_MODEL_UPLOAD_RULES: {
 
 export const AI_MODEL_GALLERY: GalleryModelEntry[];
 export const OUTFIT_3QV_VERBATIM_PROMPT: string;
+export const KODE_BLOK_1_PRECISION_LOCK_RULE: {
+  pixel_exact_lock: string;
+  anti_obstruction_label_bpom_logo: string;
+  real_world_physical_scale: string;
+};
+
+export function classifyUniversalProductType(
+  productCategory?: string,
+  productName?: string,
+  extraHint?: string
+): 'wearable' | 'digital' | 'physical';
+
+export function buildUniversal3QuarterViewPrompt(options?: {
+  image1FaceRef?: string;
+  image2OutfitRef?: string;
+  productCategory?: string;
+  productName?: string;
+  stylingNotes?: string;
+}): {
+  title: string;
+  productType: 'wearable' | 'digital' | 'physical';
+  image1FaceRef: string;
+  image2OutfitRef: string;
+  prompt: string;
+  kodeBlok1PrecisionRules: typeof KODE_BLOK_1_PRECISION_LOCK_RULE;
+};
+
+export function buildOutfit3QuarterViewPrompt(options?: {
+  image1FaceRef?: string;
+  image2OutfitRef?: string;
+  productCategory?: string;
+  productName?: string;
+  universal?: boolean;
+}): {
+  title: string;
+  productType?: 'wearable' | 'digital' | 'physical';
+  image1FaceRef: string;
+  image2OutfitRef: string;
+  prompt: string;
+  kodeBlok1PrecisionRules?: typeof KODE_BLOK_1_PRECISION_LOCK_RULE;
+};
 
 export function isValidGalleryPreviewImage(value: string): boolean;
 export function normalizeGalleryOverrides(raw?: Record<string, unknown>): GalleryModelOverrides;

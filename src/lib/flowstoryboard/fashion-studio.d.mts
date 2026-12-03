@@ -6,6 +6,12 @@ export const FASHION_3QV_CREDIT_COSTS: {
   high: number;
 };
 
+export const STUDIO_3QV_PRODUCT_CATEGORIES: Array<{
+  id: string;
+  label: string;
+  badge: string;
+}>;
+
 export function parseImageDataUrlToBlob(dataUrl: string): {
   blob: Blob;
   mimeType: string;
@@ -16,6 +22,8 @@ export function buildFashion3QuarterViewPrompt(options?: {
   faceMode?: 'custom' | 'gallery';
   galleryModelId?: string;
   outfitNotes?: string;
+  productCategory?: string;
+  productName?: string;
   hasFaceImage?: boolean;
   models?: GalleryModelEntry[];
 }): string;
@@ -26,6 +34,8 @@ export function generateFashion3QuarterViewImage(options?: {
   faceMode?: 'custom' | 'gallery';
   galleryModelId?: string;
   outfitNotes?: string;
+  productCategory?: string;
+  productName?: string;
   quality?: 'medium' | 'high';
   visionTemperature?: number;
   llmConfig?: Partial<LlmConfig>;

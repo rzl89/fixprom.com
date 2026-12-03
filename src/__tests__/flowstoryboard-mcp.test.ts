@@ -14,6 +14,9 @@ import {
   recommendProductAdModels,
   buildProductAdDirective,
   OUTFIT_3QV_VERBATIM_PROMPT,
+  KODE_BLOK_1_PRECISION_LOCK_RULE,
+  classifyUniversalProductType,
+  buildUniversal3QuarterViewPrompt,
   buildOutfit3QuarterViewPrompt,
 } from '../lib/flowstoryboard/product-ad-models.mjs';
 import {
@@ -326,7 +329,34 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(dir.directiveText).toContain('OUTFIT_3_QUARTER_VIEW');
       expect(dir.directiveText).toContain('IMAGE_A');
       expect(dir.directiveText).toContain('IMAGE_B');
+      expect(dir.kodeBlok1PrecisionRules).toEqual(KODE_BLOK_1_PRECISION_LOCK_RULE);
       expect(dir.ingredientsReferences.length).toBe(2);
+
+      // Universal 3QV applies to non-commercial DB categories when Model + Product exist
+      expect(classifyUniversalProductType('Skincare', 'Serum 30ml')).toBe('physical');
+      expect(classifyUniversalProductType('Fashion & Apparel', 'Gamis Silk')).toBe('wearable');
+      expect(classifyUniversalProductType('Software / SaaS', 'Dashboard App')).toBe('digital');
+
+      const dbCatDir = buildProductAdDirective({
+        isAd: false,
+        enableUniversal3QV: true,
+        includeModel: true,
+        modelId: 'f_04',
+        imageBRef: 'Botol Saus Sambal Nusantara 350ml',
+        productCategory: 'Memasak & Resep Viral',
+        productOrTitle: 'Sambal Nusantara',
+      });
+      expect(dbCatDir.productType).toBe('physical');
+      expect(dbCatDir.outfit3QuarterView?.prompt).toContain('PHYSICAL / NON-FASHION UNIVERSAL PRODUCT');
+      expect(dbCatDir.outfit3QuarterView?.prompt).toContain('BPOM/Halal/SNI');
+      expect(dbCatDir.kodeBlok1PrecisionRules?.pixel_exact_lock).toBeTruthy();
+
+      const universalSaas = buildUniversal3QuarterViewPrompt({
+        productCategory: 'Software / SaaS',
+        productName: 'Fixprom Studio',
+      });
+      expect(universalSaas.productType).toBe('digital');
+      expect(universalSaas.prompt).toContain('DIGITAL / SOFTWARE / SAAS');
     });
 
     it('supports product-only mode without human model', () => {
@@ -465,6 +495,10 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('createImageBitmap');
       expect(html).toContain('flowstoryboard_prepare_blueprint');
       expect(html).toContain('KODE BLOK 0 (OUTFIT 3 QUARTER VIEW');
+      expect(html).toContain('WAJIB KODE BLOK 1');
+      expect(html).toContain('pixel_exact_lock');
+      expect(html).toContain('db-cat-select');
+      expect(html).toContain('buildUniversalOutfit3qvClient');
       expect(html).toContain('ARRI Alexa 65 with 35mm Prime Lens');
       expect(html).not.toContain("callTool('flowstoryboard_pro'");
 

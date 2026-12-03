@@ -30,7 +30,7 @@ export function getFlowStoryboardToolMeta(
 }
 
 export function buildFlowStoryboardWidgetHtml(initialCategories = [], styles = []) {
-  const adAssets = getProductAdSharedAssets(styles, 'wf-');
+  const adAssets = getProductAdSharedAssets(styles, 'wf-', initialCategories);
   const initCatsJson = JSON.stringify(Array.isArray(initialCategories) ? initialCategories : []).replace(/<\//g, '<\\/');
   const commercialCatsJson = JSON.stringify([...COMMERCIAL_CATEGORY_IDS]).replace(/<\//g, '<\\/');
   const nonModelCatsJson = JSON.stringify([...NON_MODEL_CATEGORY_IDS]).replace(/<\//g, '<\\/');
@@ -108,7 +108,7 @@ ${SHARED_RESULT_CSS}
   <section class="section" id="menu-section">
     <h2>1. Pilih Jenis Proyek</h2>
     <div class="choices" id="menu-choices">
-      <button type="button" class="choice" data-menu="ad_model"><strong>Product Ad WITH Model</strong><small>Buka form upload foto produk + model (OUTFIT_3QV)</small></button>
+      <button type="button" class="choice" data-menu="ad_model"><strong>Product Ad WITH Model</strong><small>Buka form upload foto produk + model (OUTFIT_3QV • Semua Kategori)</small></button>
       <button type="button" class="choice" data-menu="ad_no_model"><strong>Product Ad WITHOUT Model</strong><small>Buka form upload foto produk &amp; visual kemasan</small></button>
       <button type="button" class="choice" data-menu="cinematic"><strong>Cinematic Storyboard</strong><small>Film pendek, drama, animasi &amp; 31 kategori viral</small></button>
     </div>
@@ -164,7 +164,24 @@ ${SHARED_RESULT_CSS}
       <div id="char-gallery-wrap" class="hidden">
         <div id="char-gallery-cards" class="gallery-grid"></div>
       </div>
-      <p id="char-upload-hint" class="hint" style="margin:0;font-size:11px">Mode Non-Iklan: Foto dipakai sebagai Character/Anchor Lock (tanpa OUTFIT 3 QUARTER VIEW &amp; tanpa CTA produk).</p>
+      <div id="char-prod-wrap" style="padding-top:8px;border-top:1px dashed rgba(255,255,255,0.1);display:grid;gap:8px">
+        <div class="sec-head" style="margin:0">
+          <span style="font-size:11.5px;font-weight:600;color:#6ee7b7">Opsional: Foto Produk / Objek Utama (IMAGE_B)</span>
+          <button type="button" id="char-prod-pick-btn" class="toggle-link" style="font-size:11px">+ Upload Produk (Aktifkan OUTFIT 3QV)</button>
+          <input type="file" id="char-prod-input" accept="image/*" class="hidden" />
+        </div>
+        <div id="char-prod-preview" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:#212121;border:1px solid #383838">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0">
+            <img id="char-prod-img" src="" alt="Preview produk" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0" />
+            <div style="min-width:0">
+              <div id="char-prod-name" class="truncate" style="font-size:12px;font-weight:600;color:#f4f4f5"></div>
+              <div id="char-prod-status" style="font-size:11px;color:#6ee7b7"></div>
+            </div>
+          </div>
+          <button type="button" id="char-prod-remove-btn" class="secondary" style="padding:6px 10px;font-size:11px">Hapus</button>
+        </div>
+      </div>
+      <p id="char-upload-hint" class="hint" style="margin:0;font-size:11px">Jika hanya foto Model/Karakter: Character Lock. Jika sertakan foto Produk (IMAGE_B) + Model (IMAGE_A): otomatis mengaktifkan KODE BLOK 0 (OUTFIT 3 QUARTER VIEW Universal) &amp; KODE BLOK 1 Precision Lock.</p>
     </div>
 
     <div>
@@ -319,7 +336,7 @@ ${SHARED_RESULT_CSS}
  var NON_MODEL_CATS=${nonModelCatsJson};
  var HOWTO_CATS=${howToCatsJson};
  var CHAR_GALLERY_MODELS=${charGalleryJson};
- var charState={mode:'none',galleryId:CHAR_GALLERY_MODELS[0]?CHAR_GALLERY_MODELS[0].id:'f_01',item:null};
+ var charState={mode:'none',galleryId:CHAR_GALLERY_MODELS[0]?CHAR_GALLERY_MODELS[0].id:'f_01',item:null,prodItem:null};
 
  function renderCharGallery(){
   var wrap=$('char-gallery-cards');if(!wrap)return;
@@ -352,9 +369,11 @@ ${SHARED_RESULT_CSS}
   $('char-upload-title').textContent=isHowTo
    ?'Referensi Foto Host / Tangan Instruktur (Opsional)'
    :'Referensi Foto Model / Karakter Cerita (Opsional)';
-  $('char-upload-hint').textContent=isHowTo
-   ?'Mode Tutorial (Non-Iklan): Foto dipakai untuk Presenter/Hands Anchor Lock (tanpa OUTFIT 3 QUARTER VIEW & tanpa CTA produk).'
-   :'Mode Cerita/Edukasi (Non-Iklan): Foto dianalisis AI Vision untuk Character/Anchor Lock di 9 panel (tanpa OUTFIT 3 QUARTER VIEW & tanpa CTA produk).';
+  $('char-upload-hint').textContent=charState.prodItem&&charState.mode!=='none'
+   ?'Produk (IMAGE_B) + Model (IMAGE_A) aktif: OUTFIT 3 QUARTER VIEW Universal & KODE BLOK 1 Precision Lock diterapkan otomatis untuk kategori ini.'
+   :isHowTo
+    ?'Mode Tutorial: Tambahkan opsional foto Produk (IMAGE_B) di atas untuk mengaktifkan OUTFIT 3 QUARTER VIEW + Precision Lock.'
+    :'Mode Cerita/Edukasi: Tambahkan opsional foto Produk (IMAGE_B) di atas agar menyatu presisi dengan Model lewat OUTFIT 3 QUARTER VIEW.';
   $('char-mode-pills').querySelectorAll('button').forEach(function(b){
    b.setAttribute('aria-pressed',String(b.dataset.charMode===charState.mode));
   });
@@ -365,24 +384,33 @@ ${SHARED_RESULT_CSS}
    $('char-preview-img').src=charState.item.dataUrl||charState.item.downloadUrl||charState.item.url||'';
    $('char-preview-name').textContent=charState.item.file?charState.item.file.name:'Foto Karakter';
    $('char-preview-status').textContent=charState.item.hostStatus||'Siap analisis Vision';
-   $('char-upload-badge').textContent='1 Foto Karakter';
+   $('char-upload-badge').textContent='1 Foto Karakter'+(charState.prodItem?' + Produk':'');
   } else if(charState.mode==='gallery'){
    $('char-preview-wrap').classList.add('hidden');
-   $('char-upload-badge').textContent='Gallery: '+charState.galleryId;
+   $('char-upload-badge').textContent='Gallery: '+charState.galleryId+(charState.prodItem?' + Produk':'');
   } else {
    $('char-preview-wrap').classList.add('hidden');
-   $('char-upload-badge').textContent='Tanpa Foto';
+   $('char-upload-badge').textContent=charState.prodItem?'1 Foto Produk':'Tanpa Foto';
+  }
+  if(charState.prodItem){
+   $('char-prod-preview').classList.remove('hidden');
+   $('char-prod-img').src=charState.prodItem.dataUrl||charState.prodItem.downloadUrl||charState.prodItem.url||'';
+   $('char-prod-name').textContent=charState.prodItem.file?charState.prodItem.file.name:'Foto Produk';
+   $('char-prod-status').textContent=charState.prodItem.hostStatus||'Siap IMAGE_B Lock';
+  } else {
+   $('char-prod-preview').classList.add('hidden');
   }
   if(bridge)bridge.notifySize();
  }
 
- async function handleCharFile(file){
+ async function uploadWidgetMediaFile(file,stateKey,fallbackName){
   if(!file||!file.type||file.type.indexOf('image/')!==0){
    $('status').textContent='Hanya file gambar (PNG, JPG, WEBP) yang didukung.';
    return;
   }
   var item={file:file,url:URL.createObjectURL(file),dataUrl:null,fileId:null,downloadUrl:null,hostStatus:'Menyiapkan...'};
-  charState.mode='custom';charState.item=item;
+  if(stateKey==='item') charState.mode='custom';
+  charState[stateKey]=item;
   syncCharUploadUI();
   if(bridge&&typeof bridge.fileToDataUrl==='function'){
    item.dataUrl=await bridge.fileToDataUrl(file,768);
@@ -402,7 +430,7 @@ ${SHARED_RESULT_CSS}
     }
    }catch(_){}
   }
-  item.hostStatus=item.dataUrl?'Siap analisis AI Vision':'Preview siap';
+  item.hostStatus=item.dataUrl?'Siap analisis AI Vision':(fallbackName||'Preview siap');
   syncCharUploadUI();
  }
 
@@ -411,13 +439,19 @@ ${SHARED_RESULT_CSS}
  });
  $('char-dropzone').addEventListener('click',function(){$('char-file-input').click();});
  $('char-dropzone').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();$('char-file-input').click();}});
- $('char-file-input').addEventListener('change',function(e){if(e.target.files&&e.target.files[0]){void handleCharFile(e.target.files[0]);$('char-file-input').value='';}});
+ $('char-file-input').addEventListener('change',function(e){if(e.target.files&&e.target.files[0]){void uploadWidgetMediaFile(e.target.files[0],'item','Foto Karakter');$('char-file-input').value='';}});
  ['dragenter','dragover'].forEach(function(evt){$('char-dropzone').addEventListener(evt,function(e){e.preventDefault();e.stopPropagation();$('char-dropzone').classList.add('drag-active');});});
  ['dragleave','drop'].forEach(function(evt){$('char-dropzone').addEventListener(evt,function(e){e.preventDefault();e.stopPropagation();$('char-dropzone').classList.remove('drag-active');});});
- $('char-dropzone').addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0])void handleCharFile(e.dataTransfer.files[0]);});
+ $('char-dropzone').addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0])void uploadWidgetMediaFile(e.dataTransfer.files[0],'item','Foto Karakter');});
  $('char-remove-btn').addEventListener('click',function(){
   if(charState.item&&charState.item.url)URL.revokeObjectURL(charState.item.url);
   charState.item=null;syncCharUploadUI();
+ });
+ if($('char-prod-pick-btn')) $('char-prod-pick-btn').addEventListener('click',function(){$('char-prod-input').click();});
+ if($('char-prod-input')) $('char-prod-input').addEventListener('change',function(e){if(e.target.files&&e.target.files[0]){void uploadWidgetMediaFile(e.target.files[0],'prodItem','Foto Produk');$('char-prod-input').value='';}});
+ if($('char-prod-remove-btn')) $('char-prod-remove-btn').addEventListener('click',function(){
+  if(charState.prodItem&&charState.prodItem.url)URL.revokeObjectURL(charState.prodItem.url);
+  charState.prodItem=null;syncCharUploadUI();
  });
  $('category').addEventListener('change',function(){
   var selectedCat=$('category').value;
@@ -663,24 +697,40 @@ ${SHARED_RESULT_CSS}
   }
 
   async function resolveCharVisionAndRef(catId){
-   if(NON_MODEL_CATS.indexOf(catId)!==-1||COMMERCIAL_CATS.indexOf(catId)!==-1) return {imageARef:'',modelId:'',visionNotes:''};
-   if(charState.mode==='gallery'){
-    var gm=CHAR_GALLERY_MODELS.find(function(m){return m.id===charState.galleryId;});
-    return gm?{imageARef:gm.appearanceAnchor,modelId:gm.id,visionNotes:''}:{imageARef:'',modelId:'',visionNotes:''};
+   if(NON_MODEL_CATS.indexOf(catId)!==-1||COMMERCIAL_CATS.indexOf(catId)!==-1) return {imageARef:'',imageBRef:'',modelId:'',visionNotes:''};
+   var out={imageARef:'',imageBRef:'',modelId:'',visionNotes:''};
+   var gm=charState.mode==='gallery'?CHAR_GALLERY_MODELS.find(function(m){return m.id===charState.galleryId;}):null;
+   if(gm){out.imageARef=gm.appearanceAnchor;out.modelId=gm.id;}
+   else if(charState.mode==='custom'&&charState.item){
+    out.imageARef='Uploaded character photo: '+(charState.item.file?charState.item.file.name:'model.jpg')+(charState.item.fileId?' (fileId='+charState.item.fileId+')':'');
+    out.modelId='custom_upload';
    }
-   if(charState.mode==='custom'&&charState.item){
-    var visNotes='';
-    var imgSrc=charState.item.dataUrl||charState.item.downloadUrl||'';
-    if(imgSrc){
-     try{
-      var vRes=await bridge.callTool('analyze_vision_assets',{modelImage:imgSrc,categoryId:catId,storyboardType:'clip'});
-      if(vRes&&vRes.data&&vRes.data.vision&&vRes.data.vision.used) visNotes=vRes.data.vision.combinedNotes||'';
-     }catch(_){}
-    }
-    var fileLabel='Uploaded character photo: '+(charState.item.file?charState.item.file.name:'model.jpg')+(charState.item.fileId?' (fileId='+charState.item.fileId+')':'');
-    return {imageARef:fileLabel,modelId:'custom_upload',visionNotes:visNotes};
+   if(charState.prodItem){
+    out.imageBRef='Uploaded product photo: '+(charState.prodItem.file?charState.prodItem.file.name:'product.jpg')+(charState.prodItem.fileId?' (fileId='+charState.prodItem.fileId+')':'');
    }
-   return {imageARef:'',modelId:'',visionNotes:''};
+   var mSrc=charState.mode==='custom'&&charState.item?(charState.item.dataUrl||charState.item.downloadUrl||''):'';
+   var pSrc=charState.prodItem?(charState.prodItem.dataUrl||charState.prodItem.downloadUrl||''):'';
+   if(mSrc||pSrc){
+    try{
+     var vRes=await bridge.callTool('analyze_vision_assets',{modelImage:mSrc,productImage:pSrc,categoryId:catId,storyboardType:pSrc?'ad':'clip'});
+     if(vRes&&vRes.data&&vRes.data.vision&&vRes.data.vision.used) out.visionNotes=vRes.data.vision.combinedNotes||'';
+    }catch(_){}
+   }
+   return out;
+  }
+
+  function buildUniversalFusionLines(bp,charRef){
+   if(!bp) return [];
+   var lines=[];
+   if(bp.outfit3QuarterView&&bp.outfit3QuarterView.prompt){
+    lines.push('WAJIB KODE BLOK 0 (OUTFIT 3 QUARTER VIEW Universal):\\n\\u0060\\u0060\\u0060text\\n'+bp.outfit3QuarterView.prompt+'\\n\\u0060\\u0060\\u0060');
+   }
+   if(bp.kodeBlok1PrecisionRules){
+    lines.push('WAJIB KODE BLOK 1 (Sertakan di image_json.global_consistency): pixel_exact_lock='+bp.kodeBlok1PrecisionRules.pixel_exact_lock+' | anti_obstruction_label_bpom_logo='+bp.kodeBlok1PrecisionRules.anti_obstruction_label_bpom_logo+' | real_world_physical_scale='+bp.kodeBlok1PrecisionRules.real_world_physical_scale);
+   } else if(!charRef.imageBRef&&bp.characterAnchorDirective){
+    lines.push('- Character Anchor Lock (Non-Iklan): '+bp.characterAnchorDirective);
+   }
+   return lines;
   }
 
   if(state.view==='ideas'){
@@ -689,12 +739,14 @@ ${SHARED_RESULT_CSS}
     var ideaCatId=state.selectedIdea.category||$('category').value;
     var charRef1=await resolveCharVisionAndRef(ideaCatId);
     var cinArgs={
-     projectType:'cinematic',
+     projectType:charRef1.imageBRef?'ad':'cinematic',
      categoryId:ideaCatId,
+     productCategory:charRef1.imageBRef?($('category').selectedOptions[0]?$('category').selectedOptions[0].textContent:ideaCatId):undefined,
      ideaTitle:state.selectedIdea.title||'',
      premise:state.selectedIdea.premise||state.selectedIdea.hook||'',
      modelId:charRef1.modelId||undefined,
      imageARef:charRef1.imageARef||undefined,
+     imageBRef:charRef1.imageBRef||undefined,
      visionNotes:charRef1.visionNotes||undefined,
      visualStyleId:$('style').value,
      duration:state.duration,
@@ -709,19 +761,20 @@ ${SHARED_RESULT_CSS}
     }catch(_){}
     var slots1=bpIdea&&bpIdea.timeline&&Array.isArray(bpIdea.timeline.slots)?bpIdea.timeline.slots.join(', '):state.duration;
     var neg1=bpIdea&&bpIdea.negativePrompts?('Image negative: '+bpIdea.negativePrompts.image_negative_prompt+' | Video negative: '+bpIdea.negativePrompts.video_negative_prompt):'';
-    var charLock1=bpIdea&&bpIdea.characterAnchorDirective?bpIdea.characterAnchorDirective:'';
+    var fusion1=buildUniversalFusionLines(bpIdea,charRef1);
     var ideaPrompt=[
      'Ide dipilih dari widget FlowStoryboard Pro:',
      '- Ide: '+JSON.stringify(state.selectedIdea),
-     '- Parameter: projectType="cinematic", visualStyleId="'+cinArgs.visualStyleId+'", duration="'+cinArgs.duration+'", aspectRatio="'+cinArgs.aspectRatio+'", voiceoverLanguage="'+cinArgs.voiceoverLanguage+'", ctaText="'+cinArgs.ctaText+'"',
+     '- Parameter: projectType="'+cinArgs.projectType+'", visualStyleId="'+cinArgs.visualStyleId+'", duration="'+cinArgs.duration+'", aspectRatio="'+cinArgs.aspectRatio+'", voiceoverLanguage="'+cinArgs.voiceoverLanguage+'", ctaText="'+cinArgs.ctaText+'"',
      charRef1.imageARef?'- Referensi Model/Karakter (IMAGE_A): '+charRef1.imageARef:null,
+     charRef1.imageBRef?'- Referensi Produk (IMAGE_B): '+charRef1.imageBRef:null,
      charRef1.visionNotes?'- Analisis AI Vision: '+charRef1.visionNotes:null,
-     charLock1?'- Character Anchor Lock (Non-Iklan): '+charLock1:null,
+     fusion1.length?fusion1.join('\\n'):null,
      '- Slot Timeline Fixprom: '+slots1,
      neg1?'- Negative Prompts Fixprom: '+neg1:null,
      '',
      'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM CHATGPT USER — JANGAN PANGGIL TOOL GENERATOR SERVER):',
-     'Susun lengkap dalam chat: KODE BLOK 1 (Image JSON 9-Panel Grid 3x3), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Publishing Pack sesuai blueprint Fixprom di atas. Anda boleh memanggil flowstoryboard_validate (gratis) untuk validasi JSON.'
+     'Susun lengkap dalam chat: '+(bpIdea&&bpIdea.outfit3QuarterView?'KODE BLOK 0 (OUTFIT 3 QUARTER VIEW Universal), ':'')+'KODE BLOK 1 (Image JSON 9-Panel Grid 3x3), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Publishing Pack sesuai blueprint Fixprom di atas. Anda boleh memanggil flowstoryboard_validate (gratis) untuk validasi JSON.'
     ].filter(Boolean).join('\\n');
    try{
     await bridge.updateModelContext(ideaPrompt,{view:'cinematic_idea_selected',cinArgs:cinArgs});
@@ -745,10 +798,12 @@ ${SHARED_RESULT_CSS}
   var cinBp=null;
   try{
    var bpR2=await bridge.callTool('flowstoryboard_prepare_blueprint',{
-    projectType:'cinematic',
+    projectType:charRef2.imageBRef?'ad':'cinematic',
     categoryId:catId,
+    productCategory:charRef2.imageBRef?catName:undefined,
     modelId:charRef2.modelId||undefined,
     imageARef:charRef2.imageARef||undefined,
+    imageBRef:charRef2.imageBRef||undefined,
     visionNotes:charRef2.visionNotes||undefined,
     visualStyleId:$('style').value,
     duration:state.duration,
@@ -761,7 +816,7 @@ ${SHARED_RESULT_CSS}
 
   var slots2=cinBp&&cinBp.timeline&&Array.isArray(cinBp.timeline.slots)?cinBp.timeline.slots.join(', '):state.duration;
   var neg2=cinBp&&cinBp.negativePrompts?('Image negative: '+cinBp.negativePrompts.image_negative_prompt+' | Video negative: '+cinBp.negativePrompts.video_negative_prompt):'';
-  var charLock2=cinBp&&cinBp.characterAnchorDirective?cinBp.characterAnchorDirective:'';
+  var fusion2=buildUniversalFusionLines(cinBp,charRef2);
 
   var cinPrompt='';
   if(!finalPremise){
@@ -771,8 +826,9 @@ ${SHARED_RESULT_CSS}
     '- Jumlah Ide: '+state.ideaCount+' ide realistis kehidupan nyata | Bahasa: '+state.outputLanguage,
     '- Audiens & Mood: '+finalNotes,
     charRef2.imageARef?'- Referensi Model/Karakter (IMAGE_A): '+charRef2.imageARef:null,
+    charRef2.imageBRef?'- Referensi Produk (IMAGE_B): '+charRef2.imageBRef:null,
     charRef2.visionNotes?'- Analisis AI Vision: '+charRef2.visionNotes:null,
-    charLock2?'- Character Anchor Lock (Non-Iklan): '+charLock2:null,
+    fusion2.length?fusion2.join('\\n'):null,
     '- Parameter Storyboard Tersimpan: visualStyleId="'+$('style').value+'", duration="'+state.duration+'", aspectRatio="'+state.ratio+'", voiceoverLanguage="'+state.voice+'", ctaText="'+finalCta+'"',
     '- Slot Timeline Fixprom: '+slots2,
     neg2?'- Negative Prompts Fixprom: '+neg2:null,
@@ -787,13 +843,14 @@ ${SHARED_RESULT_CSS}
     '- Topik/Premis: '+finalPremise,
     '- Audiens & Mood: '+finalNotes,
     charRef2.imageARef?'- Referensi Model/Karakter (IMAGE_A): '+charRef2.imageARef:null,
+    charRef2.imageBRef?'- Referensi Produk (IMAGE_B): '+charRef2.imageBRef:null,
     charRef2.visionNotes?'- Analisis AI Vision: '+charRef2.visionNotes:null,
-    charLock2?'- Character Anchor Lock (Non-Iklan): '+charLock2:null,
+    fusion2.length?fusion2.join('\\n'):null,
     '- Bahasa Output: '+state.outputLanguage+' | Gaya Visual: '+$('style').value+' | Durasi: '+state.duration+' ('+slots2+') | Rasio: '+state.ratio+' | Voiceover: '+state.voice+' | CTA: '+finalCta,
     neg2?'- Negative Prompts Fixprom: '+neg2:null,
     '',
     'INSTRUKSI EKSEKUSI (PAKAI KUOTA LLM CHATGPT USER — JANGAN PANGGIL TOOL GENERATOR SERVER):',
-    'Susun lengkap dalam 1 respons: KODE BLOK 1 (Image JSON 9-Panel Grid 3x3), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Publishing Pack sesuai blueprint Fixprom di atas. Anda boleh memanggil flowstoryboard_validate (gratis) untuk validasi JSON.'
+    'Susun lengkap dalam 1 respons: '+(cinBp&&cinBp.outfit3QuarterView?'KODE BLOK 0 (OUTFIT 3 QUARTER VIEW Universal), ':'')+'KODE BLOK 1 (Image JSON 9-Panel Grid 3x3), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Publishing Pack sesuai blueprint Fixprom di atas. Anda boleh memanggil flowstoryboard_validate (gratis) untuk validasi JSON.'
    ].filter(Boolean).join('\\n');
   }
 

@@ -896,6 +896,15 @@ Target Durasi: ${duration}`;
         ? imageAUrl
         : '';
 
+    const hasUniversalProductFusion = Boolean(
+      isAd ||
+      primaryProductImg ||
+      imageBRef ||
+      productName ||
+      productOrTitle ||
+      productCategory
+    );
+
     const effectiveReferenceImageNotes = [
       referenceImageNotes,
       primaryProductImg ? 'IMAGE_B product photo attached for direct AI Vision inspection' : '',
@@ -923,6 +932,7 @@ Target Durasi: ${duration}`;
     const galleryModels = await fetchGalleryModels(supabase);
     const productAdDir = buildProductAdDirective({
       isAd,
+      enableUniversal3QV: hasUniversalProductFusion && includeModel !== false,
       includeModel,
       modelId,
       modelDescription,
@@ -931,6 +941,7 @@ Target Durasi: ${duration}`;
       referenceImageNotes: effectiveReferenceImageNotes,
       characters,
       productOrTitle: activeTitle,
+      productCategory: productCategory || categoryId || '',
       productKeyFeatures,
       ctaText,
       models: galleryModels,
@@ -1175,7 +1186,10 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
       "anchor_description": "...",
       "color_palette": "...",
       "lighting": "...",
-      "environment": "..."
+      "environment": "..."${productAdDir.kodeBlok1PrecisionRules ? `,
+      "pixel_exact_lock": ${JSON.stringify(productAdDir.kodeBlok1PrecisionRules.pixel_exact_lock)},
+      "anti_obstruction_label_bpom_logo": ${JSON.stringify(productAdDir.kodeBlok1PrecisionRules.anti_obstruction_label_bpom_logo)},
+      "real_world_physical_scale": ${JSON.stringify(productAdDir.kodeBlok1PrecisionRules.real_world_physical_scale)}` : ''}
     },
     "on_screen_text": {
       "rule": "${onScreenTextRule}",
@@ -1318,6 +1332,18 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       // Format legacy panels compatibility for existing clients & enforce clean/silent VO policy + exact duration sync
       const imageJson = parsed.image_json || {};
       const videoJson = parsed.video_json || {};
+      if (productAdDir.kodeBlok1PrecisionRules) {
+        imageJson.global_consistency = {
+          ...(imageJson.global_consistency && typeof imageJson.global_consistency === 'object' ? imageJson.global_consistency : {}),
+          pixel_exact_lock: imageJson.global_consistency?.pixel_exact_lock || productAdDir.kodeBlok1PrecisionRules.pixel_exact_lock,
+          anti_obstruction_label_bpom_logo:
+            imageJson.global_consistency?.anti_obstruction_label_bpom_logo ||
+            productAdDir.kodeBlok1PrecisionRules.anti_obstruction_label_bpom_logo,
+          real_world_physical_scale:
+            imageJson.global_consistency?.real_world_physical_scale ||
+            productAdDir.kodeBlok1PrecisionRules.real_world_physical_scale,
+        };
+      }
       if (effectiveIngredientsRefs.length > 0) {
         if (!Array.isArray(imageJson.ingredients_references) || imageJson.ingredients_references.length === 0) {
           imageJson.ingredients_references = effectiveIngredientsRefs;
