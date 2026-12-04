@@ -1002,7 +1002,7 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.4.0',
+          version: '2.5.0',
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server (click-first Project Wizard; requires OAuth 2.1 or Pro API Key fxp_...).',
           homepage: BASE_URL,
         },
