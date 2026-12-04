@@ -66,6 +66,10 @@
       "destination": "/api/admin-users"
     },
     {
+      "source": "/api/byok",
+      "destination": "/api/manage-apikey?scope=byok"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

@@ -1,0 +1,1226 @@
+import crypto from 'node:crypto';
+import {
+  BYOK_PROVIDERS,
+  getByokProviderSpec,
+  isUrlAllowlistedForProvider,
+} from './byok-providers.mjs';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function base64UrlEncode(input) {
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(String(input), 'utf8');
+  return buf.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+/**
+ * Generates official Kling Open Platform JWT (HS256) from Access Key (AK) & Secret Key (SK).
+ */
+export function signKlingJwt(accessKey, secretKey, nowSec = Math.floor(Date.now() / 1000)) {
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const payload = {
+    iss: String(accessKey || '').trim(),
+    exp: nowSec + 1800,
+    nbf: nowSec - 5,
+  };
+  const signingInput = `${base64UrlEncode(JSON.stringify(header))}.${base64UrlEncode(JSON.stringify(payload))}`;
+  const sig = crypto
+    .createHmac('sha256', String(secretKey || '').trim())
+    .update(signingInput)
+    .digest();
+  return `${signingInput}.${base64UrlEncode(sig)}`;
+}
+
+/**
+ * Generates official Tencent Cloud API v3 TC3-HMAC-SHA256 authorization headers.
+ */
+export function buildTencentTc3Headers({
+  secretId,
+  secretKey,
+  service = 'hunyuan',
+  host = 'hunyuan.tencentcloudapi.com',
+  action = 'SubmitHunyuanToVideoJob',
+  version = '2023-09-01',
+  region = 'ap-singapore',
+  payloadJson = '{}',
+  timestampSec = Math.floor(Date.now() / 1000),
+}) {
+  const date = new Date(timestampSec * 1000).toISOString().slice(0, 10);
+  const contentType = 'application/json; charset=utf-8';
+  const hashedPayload = crypto.createHash('sha256').update(payloadJson, 'utf8').digest('hex');
+  const canonicalHeaders = `content-type:${contentType}\nhost:${host}\nx-tc-action:${action.toLowerCase()}\n`;
+  const signedHeaders = 'content-type;host;x-tc-action';
+  const canonicalRequest = ['POST', '/', '', canonicalHeaders, signedHeaders, hashedPayload].join('\n');
+
+  const credentialScope = `${date}/${service}/tc3_request`;
+  const hashedCanonical = crypto.createHash('sha256').update(canonicalRequest, 'utf8').digest('hex');
+  const stringToSign = ['TC3-HMAC-SHA256', String(timestampSec), credentialScope, hashedCanonical].join('\n');
+
+  const hmac = (key, msg) => crypto.createHmac('sha256', key).update(msg, 'utf8').digest();
+  const kDate = hmac(`TC3${String(secretKey || '').trim()}`, date);
+  const kService = hmac(kDate, service);
+  const kSigning = hmac(kService, 'tc3_request');
+  const signature = crypto.createHmac('sha256', kSigning).update(stringToSign, 'utf8').digest('hex');
+
+  const authorization =
+    `TC3-HMAC-SHA256 Credential=${String(secretId || '').trim()}/${credentialScope}, ` +
+    `SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  return {
+    Authorization: authorization,
+    'Content-Type': contentType,
+    Host: host,
+    'X-TC-Action': action,
+    'X-TC-Version': version,
+    'X-TC-Timestamp': String(timestampSec),
+    'X-TC-Region': region,
+  };
+}
+
+/**
+ * Resolves the 32-byte Master Key for AES-256-GCM Envelope Encryption.
+ * Priority: KMS_MASTER_KEY -> derived key from OAUTH_SIGNING_SECRET / SUPABASE_SERVICE_ROLE_KEY.
+ */
+export function resolveVaultMasterKey(env = process.env) {
+  const explicitKms = String(env.KMS_MASTER_KEY || '').trim();
+  if (explicitKms.length >= 32) {
+    return {
+      configured: true,
+      mode: 'kms_master_key',
+      keyBuffer: crypto.scryptSync(explicitKms, 'fixprom_kms_master_v1', 32),
+    };
+  }
+  const serverSecret = String(
+    env.OAUTH_SIGNING_SECRET || env.MCP_VERIFY_SECRET || env.SUPABASE_SERVICE_ROLE_KEY || ''
+  ).trim();
+  if (serverSecret.length >= 24) {
+    return {
+      configured: true,
+      mode: 'managed_server_secret',
+      keyBuffer: crypto.scryptSync(serverSecret, 'fixprom_envelope_vault_v1', 32),
+    };
+  }
+  return { configured: false, mode: 'unconfigured', keyBuffer: null };
+}
+
+export function maskCredentialValue(secretPayload = {}) {
+  const primary = String(
+    secretPayload.apiKey ||
+      secretPayload.secretKey ||
+      secretPayload.accessKey ||
+      secretPayload.secretId ||
+      ''
+  ).trim();
+  if (!primary) return '****';
+  const tail = primary.length > 4 ? primary.slice(-4) : primary;
+  const prefix =
+    secretPayload.accessKey
+      ? `AK:${String(secretPayload.accessKey).slice(0, 4)}…`
+      : secretPayload.secretId
+        ? `AKID…`
+        : primary.length > 8
+          ? `${primary.slice(0, 4)}…`
+          : '';
+  return `${prefix}••••${tail}`;
+}
+
+export function encryptEnvelopePayload(secretObject, env = process.env) {
+  const kms = resolveVaultMasterKey(env);
+  if (!kms.configured || !kms.keyBuffer) {
+    throw new Error('ENVELOPE_KMS_UNCONFIGURED');
+  }
+
+  const plaintext = JSON.stringify(secretObject);
+  const dataKey = crypto.randomBytes(32);
+  const dataIv = crypto.randomBytes(12);
+  const dataCipher = crypto.createCipheriv('aes-256-gcm', dataKey, dataIv);
+  const encryptedData = Buffer.concat([dataCipher.update(plaintext, 'utf8'), dataCipher.final()]);
+  const authTag = dataCipher.getAuthTag();
+
+  const kekIv = crypto.randomBytes(12);
+  const kekCipher = crypto.createCipheriv('aes-256-gcm', kms.keyBuffer, kekIv);
+  const wrappedKey = Buffer.concat([kekCipher.update(dataKey), kekCipher.final()]);
+  const kekTag = kekCipher.getAuthTag();
+  const encryptedDataKey = Buffer.concat([kekIv, kekTag, wrappedKey]);
+
+  return {
+    masked_suffix: maskCredentialValue(secretObject),
+    iv: dataIv.toString('hex'),
+    auth_tag: authTag.toString('hex'),
+    encrypted_data: encryptedData.toString('hex'),
+    encrypted_data_key: encryptedDataKey.toString('hex'),
+  };
+}
+
+export function decryptEnvelopePayload(row, env = process.env) {
+  const kms = resolveVaultMasterKey(env);
+  if (!kms.configured || !kms.keyBuffer) {
+    throw new Error('ENVELOPE_KMS_UNCONFIGURED');
+  }
+
+  const wrappedBuf = Buffer.from(row.encrypted_data_key, 'hex');
+  const kekIv = wrappedBuf.subarray(0, 12);
+  const kekTag = wrappedBuf.subarray(12, 28);
+  const wrappedKey = wrappedBuf.subarray(28);
+
+  const kekDecipher = crypto.createDecipheriv('aes-256-gcm', kms.keyBuffer, kekIv);
+  kekDecipher.setAuthTag(kekTag);
+  const dataKey = Buffer.concat([kekDecipher.update(wrappedKey), kekDecipher.final()]);
+
+  const dataDecipher = crypto.createDecipheriv(
+    'aes-256-gcm',
+    dataKey,
+    Buffer.from(row.iv, 'hex')
+  );
+  dataDecipher.setAuthTag(Buffer.from(row.auth_tag, 'hex'));
+  const plainBuf = Buffer.concat([
+    dataDecipher.update(Buffer.from(row.encrypted_data, 'hex')),
+    dataDecipher.final(),
+  ]);
+
+  return JSON.parse(plainBuf.toString('utf8'));
+}
+
+async function safeFetchAllowlisted(providerId, url, init = {}, fetchImpl = globalThis.fetch) {
+  if (!isUrlAllowlistedForProvider(providerId, url)) {
+    throw new Error(`SSRF_BLOCKED: Endpoint ${url} tidak terdaftar pada allowlist resmi ${providerId}.`);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 14_000);
+  try {
+    return await fetchImpl(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function validateProviderFields(spec, credentials = {}) {
+  if (!spec) return { ok: false, message: 'Provider video tidak dikenal.' };
+  const cleaned = {};
+  for (const field of spec.fields) {
+    const val = String(credentials[field.key] || '').trim();
+    if (!field.optional && !val) {
+      return { ok: false, message: `Kolom "${field.label}" wajib diisi.` };
+    }
+    if (val.length > 512) {
+      return { ok: false, message: `Kolom "${field.label}" melebihi batas panjang karakter.` };
+    }
+    cleaned[field.key] = val;
+  }
+  return { ok: true, cleaned };
+}
+
+/**
+ * Performs live upstream authentication handshake according to Dec 2026 official docs.
+ */
+export async function verifyByokProviderHandshake(
+  providerId,
+  creds,
+  fetchImpl = globalThis.fetch
+) {
+  const spec = getByokProviderSpec(providerId);
+  if (!spec) return { ok: false, status: 400, message: 'Provider tidak dikenal.' };
+
+  try {
+    if (spec.id === 'google_veo') {
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-preview';
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'GET',
+        headers: { 'x-goog-api-key': creds.apiKey },
+      }, fetchImpl);
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        return { ok: false, status: 401, message: 'Gemini API Key ditolak oleh Google AI Studio (HTTP ' + res.status + ').' };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'kling') {
+      const jwt = signKlingJwt(creds.accessKey, creds.secretKey);
+      const url = 'https://api.klingai.com/v1/videos/text2video?pageNum=1&pageSize=1';
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${jwt}` },
+      }, fetchImpl);
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 401 || res.status === 403 || body?.code === 1000 || body?.code === 1001 || body?.code === 1002) {
+        return {
+          ok: false,
+          status: 401,
+          message: body?.message || 'Access Key / Secret Key Kling AI tidak valid (JWT ditolak).',
+        };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'runway') {
+      const url = 'https://api.dev.runwayml.com/v1/organization';
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${creds.apiKey}`,
+          'X-Runway-Version': '2024-11-06',
+        },
+      }, fetchImpl);
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, status: 401, message: 'Runway API Key tidak valid atau belum memiliki akses organisasi.' };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'seedance') {
+      const url = 'https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks?page_size=1';
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${creds.apiKey}` },
+      }, fetchImpl);
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, status: 401, message: 'BytePlus ModelArk API Key ditolak (HTTP ' + res.status + ').' };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'luma') {
+      const url = 'https://api.lumalabs.ai/dream-machine/v1/generations?limit=1';
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${creds.apiKey}`, Accept: 'application/json' },
+      }, fetchImpl);
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, status: 401, message: 'Luma Dream Machine API Key tidak valid.' };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'wan') {
+      const url = 'https://dashscope-intl.aliyuncs.com/api/v1/models';
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${creds.apiKey}` },
+      }, fetchImpl);
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, status: 401, message: 'Alibaba DashScope API Key ditolak. Pastikan menggunakan key Model Studio (Intl/Singapore).' };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'minimax') {
+      const url = 'https://api.minimax.io/v1/query/video_generation?task_id=fixprom_handshake_probe';
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${creds.apiKey}` },
+      }, fetchImpl);
+      const body = await res.json().catch(() => ({}));
+      const errCode = body?.base_resp?.status_code;
+      if (res.status === 401 || res.status === 403 || errCode === 1004 || errCode === 2049) {
+        return {
+          ok: false,
+          status: 401,
+          message: body?.base_resp?.status_msg || 'MiniMax API Key (api.minimax.io) tidak valid.',
+        };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'openai') {
+      const url = 'https://api.openai.com/v1/models';
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${creds.apiKey}` },
+      }, fetchImpl);
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, status: 401, message: 'OpenAI API Key tidak valid atau telah dicabut.' };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'pika') {
+      const isFalKey = creds.apiKey.includes(':');
+      const url = isFalKey
+        ? 'https://queue.fal.run/fal-ai/pika/v2.2/text-to-video/requests/00000000-0000-0000-0000-000000000000/status'
+        : 'https://api.dev.pika.art/v1/media/jobs/00000000-0000-0000-0000-000000000000';
+      const headers = isFalKey
+        ? { Authorization: `Key ${creds.apiKey}` }
+        : { 'X-API-Key': creds.apiKey };
+      const res = await safeFetchAllowlisted(spec.id, url, { method: 'GET', headers }, fetchImpl);
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, status: 401, message: 'Kredensial Pika / fal.ai ditolak (HTTP ' + res.status + ').' };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'pixverse') {
+      const url = 'https://app-api.pixverse.ai/openapi/v2/video/result/0';
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'GET',
+        headers: {
+          'API-KEY': creds.apiKey,
+          'Ai-trace-id': crypto.randomUUID(),
+        },
+      }, fetchImpl);
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 401 || res.status === 403 || body?.ErrCode === 10002 || body?.ErrCode === 40001) {
+        return { ok: false, status: 401, message: body?.ErrMsg || 'PixVerse OpenAPI Key tidak valid.' };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    if (spec.id === 'tencent_hunyuan') {
+      const url = 'https://hunyuan.tencentcloudapi.com/';
+      const payloadJson = JSON.stringify({ JobId: 'fixprom-handshake-probe' });
+      const headers = buildTencentTc3Headers({
+        secretId: creds.secretId,
+        secretKey: creds.secretKey,
+        service: 'hunyuan',
+        host: 'hunyuan.tencentcloudapi.com',
+        action: 'QueryHunyuanToVideoJob',
+        version: '2023-09-01',
+        payloadJson,
+      });
+      const res = await safeFetchAllowlisted(
+        spec.id,
+        url,
+        { method: 'POST', headers, body: payloadJson },
+        fetchImpl
+      );
+      const body = await res.json().catch(() => ({}));
+      const errCode = String(body?.Response?.Error?.Code || '');
+      if (errCode.startsWith('AuthFailure')) {
+        return {
+          ok: false,
+          status: 401,
+          message: body?.Response?.Error?.Message || 'SecretId / SecretKey Tencent Cloud tidak valid (TC3-HMAC AuthFailure).',
+        };
+      }
+      return { ok: true, verifiedEndpoint: url };
+    }
+
+    return { ok: true, verifiedEndpoint: spec.allowedOrigins[0] };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      message: `Gagal menghubungi endpoint resmi ${spec.name}: ${err.message || 'Timeout jaringan'}`,
+    };
+  }
+}
+
+/**
+ * Dispatches an asynchronous video generation job to the official upstream vendor endpoint.
+ */
+export async function dispatchByokVideoJob({
+  providerId,
+  creds,
+  prompt,
+  aspectRatio = '9:16',
+  durationSec = 8,
+  fetchImpl = globalThis.fetch,
+}) {
+  const spec = getByokProviderSpec(providerId);
+  if (!spec) throw new Error('Provider BYOK tidak ditemukan.');
+  const cleanPrompt = String(prompt || '').trim();
+  if (!cleanPrompt) throw new Error('Prompt video tidak boleh kosong.');
+  const normRatio = ['16:9', '9:16', '1:1'].includes(aspectRatio) ? aspectRatio : '9:16';
+
+  if (spec.id === 'google_veo') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${spec.defaultRemoteModel}:predictLongRunning`;
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': creds.apiKey,
+        },
+        body: JSON.stringify({
+          instances: [{ prompt: cleanPrompt }],
+          parameters: {
+            sampleCount: 1,
+            aspectRatio: normRatio === '1:1' ? '16:9' : normRatio,
+            durationSeconds: durationSec >= 8 ? 8 : 5,
+          },
+        }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.name) {
+      throw new Error(data?.error?.message || `Google Veo 3.1 menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(data.name), status: 'submitted' };
+  }
+
+  if (spec.id === 'kling') {
+    const jwt = signKlingJwt(creds.accessKey, creds.secretKey);
+    const url = 'https://api.klingai.com/v1/videos/text2video';
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${jwt}`,
+        },
+        body: JSON.stringify({
+          model_name: spec.defaultRemoteModel,
+          prompt: cleanPrompt,
+          aspect_ratio: normRatio,
+          duration: durationSec >= 10 ? '10' : '5',
+        }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    const taskId = data?.data?.task_id;
+    if (!res.ok || !taskId) {
+      throw new Error(data?.message || `Kling API menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(taskId), status: 'submitted' };
+  }
+
+  if (spec.id === 'runway') {
+    const url = 'https://api.dev.runwayml.com/v1/text_to_video';
+    const runwayRatio = normRatio === '9:16' ? '720:1280' : normRatio === '1:1' ? '960:960' : '1280:720';
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creds.apiKey}`,
+          'X-Runway-Version': '2024-11-06',
+        },
+        body: JSON.stringify({
+          model: spec.defaultRemoteModel,
+          promptText: cleanPrompt.slice(0, 1000),
+          ratio: runwayRatio,
+          duration: durationSec >= 10 ? 10 : 5,
+        }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.id) {
+      throw new Error(data?.error || data?.message || `Runway API menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(data.id), status: 'submitted' };
+  }
+
+  if (spec.id === 'seedance') {
+    const url = 'https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks';
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creds.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: creds.endpointId || spec.defaultRemoteModel,
+          content: [{ type: 'text', text: `${cleanPrompt} --ratio ${normRatio}` }],
+        }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.id) {
+      throw new Error(data?.error?.message || `BytePlus Seedance menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(data.id), status: 'submitted' };
+  }
+
+  if (spec.id === 'luma') {
+    const url = 'https://api.lumalabs.ai/dream-machine/v1/generations';
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${creds.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: spec.defaultRemoteModel,
+          prompt: cleanPrompt,
+          aspect_ratio: normRatio,
+        }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.id) {
+      throw new Error(data?.detail || `Luma API menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(data.id), status: 'submitted' };
+  }
+
+  if (spec.id === 'wan') {
+    const url = 'https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis';
+    const size = normRatio === '9:16' ? '720*1280' : normRatio === '1:1' ? '960*960' : '1280*720';
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creds.apiKey}`,
+          'X-DashScope-Async': 'enable',
+        },
+        body: JSON.stringify({
+          model: spec.defaultRemoteModel,
+          input: { prompt: cleanPrompt },
+          parameters: { size, duration: 5, prompt_extend: true },
+        }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    const taskId = data?.output?.task_id;
+    if (!res.ok || !taskId) {
+      throw new Error(data?.message || `Alibaba DashScope Wan menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(taskId), status: 'submitted' };
+  }
+
+  if (spec.id === 'minimax') {
+    const url = 'https://api.minimax.io/v1/video_generation';
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creds.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: spec.defaultRemoteModel,
+          prompt: cleanPrompt,
+          duration: 6,
+          resolution: '1080P',
+        }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    const taskId = data?.task_id;
+    if (!res.ok || !taskId) {
+      throw new Error(data?.base_resp?.status_msg || `MiniMax Hailuo menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(taskId), status: 'submitted' };
+  }
+
+  if (spec.id === 'openai') {
+    const url = 'https://api.openai.com/v1/videos';
+    const size = normRatio === '9:16' ? '720x1280' : '1280x720';
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creds.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: spec.defaultRemoteModel,
+          prompt: cleanPrompt,
+          size,
+          seconds: durationSec >= 10 ? '12' : '8',
+        }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.id) {
+      throw new Error(data?.error?.message || `OpenAI Video API menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(data.id), status: 'submitted' };
+  }
+
+  if (spec.id === 'pika') {
+    const isFal = creds.apiKey.includes(':');
+    const url = isFal
+      ? 'https://queue.fal.run/fal-ai/pika/v2.2/text-to-video'
+      : 'https://api.dev.pika.art/v1/media/pika/text-to-video';
+    const headers = isFal
+      ? { 'Content-Type': 'application/json', Authorization: `Key ${creds.apiKey}` }
+      : { 'Content-Type': 'application/json', 'X-API-Key': creds.apiKey };
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ prompt: cleanPrompt, aspect_ratio: normRatio, resolution: '1080p', duration: 5 }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    const jobId = data?.request_id || data?.job_id || data?.id;
+    if (!res.ok || !jobId) {
+      throw new Error(data?.detail || data?.message || `Pika API menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(jobId), status: 'submitted' };
+  }
+
+  if (spec.id === 'pixverse') {
+    const url = 'https://app-api.pixverse.ai/openapi/v2/video/text/generate';
+    const res = await safeFetchAllowlisted(
+      spec.id,
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'API-KEY': creds.apiKey,
+          'Ai-trace-id': crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          prompt: cleanPrompt,
+          aspect_ratio: normRatio,
+          duration: 5,
+          model: spec.defaultRemoteModel,
+          quality: '1080p',
+        }),
+      },
+      fetchImpl
+    );
+    const data = await res.json().catch(() => ({}));
+    const videoId = data?.Resp?.video_id;
+    if (!res.ok || !videoId) {
+      throw new Error(data?.ErrMsg || `PixVerse API menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(videoId), status: 'submitted' };
+  }
+
+  if (spec.id === 'tencent_hunyuan') {
+    const url = 'https://hunyuan.tencentcloudapi.com/';
+    const payloadJson = JSON.stringify({ Prompt: cleanPrompt });
+    const headers = buildTencentTc3Headers({
+      secretId: creds.secretId,
+      secretKey: creds.secretKey,
+      service: 'hunyuan',
+      host: 'hunyuan.tencentcloudapi.com',
+      action: 'SubmitHunyuanToVideoJob',
+      version: '2023-09-01',
+      payloadJson,
+    });
+    const res = await safeFetchAllowlisted(spec.id, url, { method: 'POST', headers, body: payloadJson }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    const jobId = data?.Response?.JobId;
+    if (!res.ok || !jobId) {
+      throw new Error(data?.Response?.Error?.Message || `Tencent Hunyuan menolak request (HTTP ${res.status}).`);
+    }
+    return { providerJobId: String(jobId), status: 'submitted' };
+  }
+
+  throw new Error(`Dispatch belum didukung untuk ${spec.name}.`);
+}
+
+/**
+ * Polls an asynchronous video generation job at the official upstream vendor endpoint.
+ */
+export async function pollByokVideoJob({
+  providerId,
+  creds,
+  providerJobId,
+  fetchImpl = globalThis.fetch,
+}) {
+  const spec = getByokProviderSpec(providerId);
+  if (!spec || !providerJobId) throw new Error('Data job tidak lengkap.');
+
+  if (spec.id === 'google_veo') {
+    const cleanOp = String(providerJobId).replace(/^\/+/, '');
+    const url = `https://generativelanguage.googleapis.com/v1beta/${cleanOp}`;
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'GET',
+      headers: { 'x-goog-api-key': creds.apiKey },
+    }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    if (data?.error) return { status: 'failed', error: data.error.message };
+    if (data?.done) {
+      const uri =
+        data?.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri ||
+        data?.response?.videos?.[0]?.uri ||
+        '';
+      return { status: uri ? 'succeeded' : 'failed', outputUrl: uri || undefined };
+    }
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'kling') {
+    const jwt = signKlingJwt(creds.accessKey, creds.secretKey);
+    const url = `https://api.klingai.com/v1/videos/text2video/${encodeURIComponent(providerJobId)}`;
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${jwt}` },
+    }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    const st = data?.data?.task_status;
+    if (st === 'succeed') {
+      return { status: 'succeeded', outputUrl: data?.data?.task_result?.videos?.[0]?.url };
+    }
+    if (st === 'failed') {
+      return { status: 'failed', error: data?.data?.task_status_msg || 'Kling task failed.' };
+    }
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'runway') {
+    const url = `https://api.dev.runwayml.com/v1/tasks/${encodeURIComponent(providerJobId)}`;
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${creds.apiKey}`,
+        'X-Runway-Version': '2024-11-06',
+      },
+    }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    if (data?.status === 'SUCCEEDED') return { status: 'succeeded', outputUrl: data?.output?.[0] };
+    if (data?.status === 'FAILED' || data?.status === 'CANCELLED') {
+      return { status: 'failed', error: data?.failure || 'Runway task failed.' };
+    }
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'seedance') {
+    const url = `https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks/${encodeURIComponent(providerJobId)}`;
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${creds.apiKey}` },
+    }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    if (data?.status === 'succeeded') return { status: 'succeeded', outputUrl: data?.content?.video_url };
+    if (data?.status === 'failed' || data?.status === 'cancelled') {
+      return { status: 'failed', error: data?.error?.message || 'Seedance task failed.' };
+    }
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'luma') {
+    const url = `https://api.lumalabs.ai/dream-machine/v1/generations/${encodeURIComponent(providerJobId)}`;
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${creds.apiKey}`, Accept: 'application/json' },
+    }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    if (data?.state === 'completed') return { status: 'succeeded', outputUrl: data?.assets?.video };
+    if (data?.state === 'failed') return { status: 'failed', error: data?.failure_reason || 'Luma task failed.' };
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'wan') {
+    const url = `https://dashscope-intl.aliyuncs.com/api/v1/tasks/${encodeURIComponent(providerJobId)}`;
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${creds.apiKey}` },
+    }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    const st = data?.output?.task_status;
+    if (st === 'SUCCEEDED') return { status: 'succeeded', outputUrl: data?.output?.video_url };
+    if (st === 'FAILED' || st === 'CANCELED') return { status: 'failed', error: data?.output?.message || 'Wan task failed.' };
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'minimax') {
+    const url = `https://api.minimax.io/v1/query/video_generation?task_id=${encodeURIComponent(providerJobId)}`;
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${creds.apiKey}` },
+    }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    if (data?.status === 'Success') {
+      const fileId = data?.file_id;
+      if (fileId) {
+        const fileRes = await safeFetchAllowlisted(
+          spec.id,
+          `https://api.minimax.io/v1/files/retrieve?file_id=${encodeURIComponent(fileId)}`,
+          { method: 'GET', headers: { Authorization: `Bearer ${creds.apiKey}` } },
+          fetchImpl
+        );
+        const fileJson = await fileRes.json().catch(() => ({}));
+        return { status: 'succeeded', outputUrl: fileJson?.file?.download_url };
+      }
+      return { status: 'succeeded' };
+    }
+    if (data?.status === 'Fail') return { status: 'failed', error: 'MiniMax task failed.' };
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'openai') {
+    const url = `https://api.openai.com/v1/videos/${encodeURIComponent(providerJobId)}`;
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${creds.apiKey}` },
+    }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    if (data?.status === 'completed') {
+      return {
+        status: 'succeeded',
+        outputUrl: data?.output_url || `https://api.openai.com/v1/videos/${encodeURIComponent(providerJobId)}/content`,
+      };
+    }
+    if (data?.status === 'failed') return { status: 'failed', error: data?.error?.message || 'OpenAI Sora job failed.' };
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'pika') {
+    const isFal = creds.apiKey.includes(':');
+    const url = isFal
+      ? `https://queue.fal.run/fal-ai/pika/v2.2/text-to-video/requests/${encodeURIComponent(providerJobId)}/status`
+      : `https://api.dev.pika.art/v1/media/jobs/${encodeURIComponent(providerJobId)}`;
+    const headers = isFal
+      ? { Authorization: `Key ${creds.apiKey}` }
+      : { 'X-API-Key': creds.apiKey };
+    const res = await safeFetchAllowlisted(spec.id, url, { method: 'GET', headers }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    if (data?.status === 'COMPLETED' || data?.status === 'finished') {
+      return { status: 'succeeded', outputUrl: data?.response_url || data?.video?.url };
+    }
+    if (data?.status === 'FAILED' || data?.status === 'failed') {
+      return { status: 'failed', error: 'Pika task failed.' };
+    }
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'pixverse') {
+    const url = `https://app-api.pixverse.ai/openapi/v2/video/result/${encodeURIComponent(providerJobId)}`;
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'GET',
+      headers: { 'API-KEY': creds.apiKey, 'Ai-trace-id': crypto.randomUUID() },
+    }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    const st = data?.Resp?.status;
+    if (st === 1) return { status: 'succeeded', outputUrl: data?.Resp?.url };
+    if (st === 7 || st === 8) return { status: 'failed', error: 'PixVerse task failed.' };
+    return { status: 'processing' };
+  }
+
+  if (spec.id === 'tencent_hunyuan') {
+    const url = 'https://hunyuan.tencentcloudapi.com/';
+    const payloadJson = JSON.stringify({ JobId: providerJobId });
+    const headers = buildTencentTc3Headers({
+      secretId: creds.secretId,
+      secretKey: creds.secretKey,
+      service: 'hunyuan',
+      host: 'hunyuan.tencentcloudapi.com',
+      action: 'QueryHunyuanToVideoJob',
+      version: '2023-09-01',
+      payloadJson,
+    });
+    const res = await safeFetchAllowlisted(spec.id, url, { method: 'POST', headers, body: payloadJson }, fetchImpl);
+    const data = await res.json().catch(() => ({}));
+    const st = data?.Response?.Status;
+    if (st === 'DONE') return { status: 'succeeded', outputUrl: data?.Response?.ResultVideoUrl };
+    if (st === 'FAIL') return { status: 'failed', error: data?.Response?.ErrorMessage || 'Hunyuan job failed.' };
+    return { status: 'processing' };
+  }
+
+  return { status: 'processing' };
+}
+
+export async function handleByokRequest(req, res, { adminSupabase, sessionUser, isPro }) {
+  const kms = resolveVaultMasterKey();
+  const byokAction = String(req.query?.byokAction || req.body?.byokAction || 'status');
+
+  // 1. List Vault Status + Saved Masked Credentials + Recent Jobs
+  if (req.method === 'GET' || byokAction === 'status') {
+    const { data: rows } = await adminSupabase
+      .from('provider_credentials')
+      .select('id, provider, masked_suffix, created_at, last_used_at')
+      .eq('user_id', sessionUser.id);
+
+    const { data: jobRows } = await adminSupabase
+      .from('video_generation_jobs')
+      .select('id, project_id, scene_number, model_id, status, provider_job_id, output_url, error_message, created_at, updated_at')
+      .eq('user_id', sessionUser.id)
+      .order('created_at', { ascending: false })
+      .limit(20);
+
+    const savedMap = new Map((rows || []).map((r) => [r.provider, r]));
+    const providers = BYOK_PROVIDERS.map((spec) => {
+      const row = savedMap.get(spec.id);
+      return {
+        id: spec.credId,
+        providerId: spec.id,
+        modelId: spec.modelId,
+        provider: spec.name,
+        vendor: spec.vendor,
+        maskedKey: row ? row.masked_suffix : 'Belum dikonfigurasi',
+        status: row ? 'active' : 'unconfigured',
+        createdAt: row?.created_at || new Date().toISOString(),
+        lastUsedAt: row?.last_used_at || undefined,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      kmsConfigured: kms.configured,
+      kmsMode: kms.mode,
+      providers,
+      jobs: (jobRows || []).map((j) => ({
+        id: j.id,
+        projectId: j.project_id,
+        sceneNumber: j.scene_number,
+        modelId: j.model_id,
+        providerJobId: j.provider_job_id || undefined,
+        status: j.status,
+        outputUrl: j.output_url || undefined,
+        error: j.error_message || undefined,
+        createdAt: j.created_at,
+        updatedAt: j.updated_at,
+      })),
+    });
+  }
+
+  if (!isPro) {
+    return res.status(403).json({
+      success: false,
+      error: 'PRO_REQUIRED',
+      message: 'Fitur BYOK Video Connectors khusus pengguna aktif Creator Pro.',
+    });
+  }
+
+  if (!kms.configured) {
+    return res.status(503).json({
+      success: false,
+      error: 'KMS_UNCONFIGURED',
+      message: 'Master Key Vault KMS belum terkonfigurasi di environment server.',
+    });
+  }
+
+  // 2. Save & Verify Encrypted Provider Credential
+  if (byokAction === 'save_credential') {
+    const { providerId, credentials } = req.body || {};
+    const spec = getByokProviderSpec(providerId);
+    const fieldCheck = validateProviderFields(spec, credentials);
+    if (!fieldCheck.ok) {
+      return res.status(400).json({ success: false, message: fieldCheck.message });
+    }
+
+    const handshake = await verifyByokProviderHandshake(spec.id, fieldCheck.cleaned);
+    if (!handshake.ok) {
+      return res.status(handshake.status || 400).json({
+        success: false,
+        error: 'HANDSHAKE_FAILED',
+        message: handshake.message,
+      });
+    }
+
+    const encrypted = encryptEnvelopePayload(fieldCheck.cleaned);
+    const { error: upsertErr } = await adminSupabase
+      .from('provider_credentials')
+      .upsert(
+        {
+          user_id: sessionUser.id,
+          provider: spec.id,
+          masked_suffix: encrypted.masked_suffix,
+          iv: encrypted.iv,
+          auth_tag: encrypted.auth_tag,
+          encrypted_data: encrypted.encrypted_data,
+          encrypted_data_key: encrypted.encrypted_data_key,
+          last_used_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id,provider' }
+      );
+
+    if (upsertErr) {
+      return res.status(500).json({
+        success: false,
+        error: 'VAULT_DB_ERROR',
+        message: 'Gagal menyimpan kredensial terenkripsi ke Vault Supabase.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      providerId: spec.id,
+      maskedKey: encrypted.masked_suffix,
+      verifiedEndpoint: handshake.verifiedEndpoint,
+      message: `${spec.name} berhasil diverifikasi & dienkripsi (AES-256-GCM Envelope Vault).`,
+    });
+  }
+
+  // 3. Remove One Credential
+  if (byokAction === 'remove_credential') {
+    const spec = getByokProviderSpec(req.body?.providerId || '');
+    if (!spec) return res.status(400).json({ success: false, message: 'Provider tidak dikenal.' });
+
+    await adminSupabase
+      .from('provider_credentials')
+      .delete()
+      .eq('user_id', sessionUser.id)
+      .eq('provider', spec.id);
+
+    return res.status(200).json({ success: true, providerId: spec.id });
+  }
+
+  // 4. Purge All User Credentials
+  if (byokAction === 'purge_all') {
+    await adminSupabase
+      .from('provider_credentials')
+      .delete()
+      .eq('user_id', sessionUser.id);
+
+    return res.status(200).json({ success: true });
+  }
+
+  // 5. Submit Asynchronous Video Generation Job
+  if (byokAction === 'submit_job') {
+    const {
+      providerId,
+      modelId,
+      projectId = '',
+      sceneNumber = 1,
+      prompt = '',
+      aspectRatio = '9:16',
+      durationSec = 8,
+    } = req.body || {};
+
+    const spec = getByokProviderSpec(providerId || modelId);
+    if (!spec) {
+      return res.status(400).json({
+        success: false,
+        message: 'Pilih target model video AI spesifik (bukan Universal Neutral) untuk mengirim job BYOK.',
+      });
+    }
+
+    const { data: credRow } = await adminSupabase
+      .from('provider_credentials')
+      .select('*')
+      .eq('user_id', sessionUser.id)
+      .eq('provider', spec.id)
+      .maybeSingle();
+
+    if (!credRow) {
+      return res.status(400).json({
+        success: false,
+        error: 'CREDENTIAL_NOT_CONNECTED',
+        message: `Kunci API untuk ${spec.name} belum dihubungkan di halaman BYOK Video Connect.`,
+      });
+    }
+
+    let decryptedCreds = null;
+    try {
+      decryptedCreds = decryptEnvelopePayload(credRow);
+      const dispatched = await dispatchByokVideoJob({
+        providerId: spec.id,
+        creds: decryptedCreds,
+        prompt,
+        aspectRatio,
+        durationSec,
+      });
+
+      await adminSupabase
+        .from('provider_credentials')
+        .update({ last_used_at: new Date().toISOString() })
+        .eq('id', credRow.id);
+
+      let persistedJobId = `ephemeral_${Date.now()}`;
+      if (UUID_RE.test(String(projectId))) {
+        const { data: inserted } = await adminSupabase
+          .from('video_generation_jobs')
+          .insert({
+            user_id: sessionUser.id,
+            project_id: projectId,
+            scene_number: Number(sceneNumber) || 1,
+            model_id: spec.modelId,
+            status: 'submitted',
+            provider_job_id: dispatched.providerJobId,
+          })
+          .select('id')
+          .maybeSingle();
+        if (inserted?.id) persistedJobId = inserted.id;
+      }
+
+      return res.status(200).json({
+        success: true,
+        job: {
+          id: persistedJobId,
+          projectId,
+          sceneNumber: Number(sceneNumber) || 1,
+          modelId: spec.modelId,
+          providerId: spec.id,
+          providerJobId: dispatched.providerJobId,
+          status: 'submitted',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      });
+    } catch (err) {
+      return res.status(502).json({
+        success: false,
+        error: 'UPSTREAM_DISPATCH_ERROR',
+        message: err.message || 'Gagal mengirim job video ke provider.',
+      });
+    } finally {
+      decryptedCreds = null;
+    }
+  }
+
+  // 6. Poll Asynchronous Video Generation Job
+  if (byokAction === 'poll_job') {
+    const { jobId = '', providerId = '', modelId = '', providerJobId = '' } = req.body || {};
+    const spec = getByokProviderSpec(providerId || modelId);
+    if (!spec || !providerJobId) {
+      return res.status(400).json({ success: false, message: 'Parameter job tidak lengkap.' });
+    }
+
+    const { data: credRow } = await adminSupabase
+      .from('provider_credentials')
+      .select('*')
+      .eq('user_id', sessionUser.id)
+      .eq('provider', spec.id)
+      .maybeSingle();
+
+    if (!credRow) {
+      return res.status(404).json({ success: false, message: 'Kredensial provider tidak ditemukan.' });
+    }
+
+    let decryptedCreds = null;
+    try {
+      decryptedCreds = decryptEnvelopePayload(credRow);
+      const polled = await pollByokVideoJob({
+        providerId: spec.id,
+        creds: decryptedCreds,
+        providerJobId,
+      });
+
+      if (UUID_RE.test(String(jobId))) {
+        await adminSupabase
+          .from('video_generation_jobs')
+          .update({
+            status: polled.status,
+            output_url: polled.outputUrl || null,
+            error_message: polled.error || null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', jobId)
+          .eq('user_id', sessionUser.id);
+      }
+
+      return res.status(200).json({
+        success: true,
+        status: polled.status,
+        outputUrl: polled.outputUrl || null,
+        error: polled.error || null,
+      });
+    } catch (err) {
+      return res.status(502).json({
+        success: false,
+        message: err.message || 'Gagal memeriksa status job video.',
+      });
+    } finally {
+      decryptedCreds = null;
+    }
+  }
+
+  return res.status(400).json({ success: false, error: 'UNKNOWN_BYOK_ACTION' });
+}

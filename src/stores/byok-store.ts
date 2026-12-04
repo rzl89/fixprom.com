@@ -1,15 +1,37 @@
 import { create } from 'zustand';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { BYOK_PROVIDERS, getByokProviderSpec } from '@/lib/byok-providers.mjs';
 import type { ProviderCredential, VideoGenerationJob, VideoJobStatus } from '@/types';
 
 interface ByokState {
   isKmsConfigured: boolean;
+  kmsMode: string;
+  isLoadingVault: boolean;
   credentials: ProviderCredential[];
   jobs: VideoGenerationJob[];
   isSubmitting: boolean;
 
   // Actions
   setKmsConfigured: (status: boolean) => void;
-  addCredential: (provider: string, maskedKey: string, encryptedSecret?: string) => void;
+  fetchVaultStatus: () => Promise<void>;
+  saveServerCredential: (
+    providerId: string,
+    fieldValues: Record<string, string>
+  ) => Promise<{ ok: boolean; message: string; verifiedEndpoint?: string }>;
+  removeServerCredential: (providerIdOrName: string) => Promise<{ ok: boolean; message?: string }>;
+  purgeAllServerCredentials: () => Promise<{ ok: boolean }>;
+  dispatchVideoSceneJob: (params: {
+    projectId: string;
+    sceneNumber: number;
+    modelId: string;
+    prompt: string;
+    aspectRatio?: string;
+    durationSec?: number;
+  }) => Promise<{ ok: boolean; job?: VideoGenerationJob; message?: string }>;
+  pollVideoJob: (job: VideoGenerationJob) => Promise<{ status: VideoJobStatus; outputUrl?: string; error?: string }>;
+
+  // Legacy-compatible state helpers (never write secrets to browser storage)
+  addCredential: (provider: string, maskedKey: string) => void;
   removeCredential: (provider: string) => void;
   purgeAllCredentials: () => void;
   createJob: (projectId: string, sceneNumber: number, modelId: string) => VideoGenerationJob;
@@ -17,177 +39,261 @@ interface ByokState {
   clearCompletedJobs: () => void;
 }
 
-const STORAGE_KEY = 'temporaforge_byok_credentials_v1';
-const SESSION_VAULT_PREFIX = 'tf_vault_ephemeral_';
+const LEGACY_STORAGE_KEYS = ['temporaforge_byok_credentials_v1'];
+const LEGACY_SESSION_PREFIX = 'tf_vault_ephemeral_';
 
-const DEFAULT_PROVIDERS: ProviderCredential[] = [
-  {
-    id: 'cred-veo',
-    provider: 'Google Veo 3 (Vertex AI)',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'cred-kling',
-    provider: 'Kling 2.1 Pro (Kuaishou)',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'cred-runway',
-    provider: 'Runway Gen-4 Turbo',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'cred-luma',
-    provider: 'Luma Ray 2 Flash (Dream Machine)',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'cred-minimax',
-    provider: 'MiniMax Video-01-Live (Hailuo)',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'cred-sora',
-    provider: 'OpenAI Sora Turbo',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'cred-pika',
-    provider: 'Pika 2.2 (Pikaffects)',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'cred-pixverse',
-    provider: 'PixVerse V4 Pro',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'cred-wan',
-    provider: 'Wan 2.1 Video (Alibaba)',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'cred-hunyuan',
-    provider: 'Hunyuan Video Turbo (Tencent)',
-    maskedKey: 'Belum dikonfigurasi',
-    status: 'unconfigured',
-    createdAt: new Date().toISOString(),
-  },
-];
-
-function loadSavedCredentials(): ProviderCredential[] {
+/**
+ * Purges any legacy Base64/ephemeral secrets that older builds might have placed in Web Storage.
+ */
+function scrubLegacyBrowserSecrets() {
+  if (typeof window === 'undefined') return;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PROVIDERS;
-    const parsed = JSON.parse(raw);
-    return DEFAULT_PROVIDERS.map((def) => {
-      const match = parsed.find((p: ProviderCredential) => p.id === def.id || p.provider === def.provider);
-      return match || def;
-    });
+    for (const k of LEGACY_STORAGE_KEYS) {
+      localStorage.removeItem(k);
+    }
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(LEGACY_SESSION_PREFIX)) {
+        sessionStorage.removeItem(key);
+      }
+    }
   } catch {
-    return DEFAULT_PROVIDERS;
+    // ignore storage access errors
   }
 }
 
+scrubLegacyBrowserSecrets();
+
+export const DEFAULT_BYOK_CREDENTIALS: ProviderCredential[] = BYOK_PROVIDERS.map((spec) => ({
+  id: spec.credId,
+  providerId: spec.id,
+  modelId: spec.modelId,
+  provider: spec.name,
+  maskedKey: 'Belum dikonfigurasi',
+  status: 'unconfigured',
+  createdAt: new Date().toISOString(),
+}));
+
+async function getUserBearerHeader(): Promise<Record<string, string> | null> {
+  if (!isSupabaseConfigured()) return null;
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.access_token) return null;
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${session.access_token}`,
+  };
+}
+
 export const useByokStore = create<ByokState>((set, get) => ({
-  // Active security vault is configured with Client-side AES-GCM envelope protection
-  isKmsConfigured: true,
-  credentials: loadSavedCredentials(),
+  isKmsConfigured: false,
+  kmsMode: 'checking',
+  isLoadingVault: false,
+  credentials: DEFAULT_BYOK_CREDENTIALS,
   jobs: [],
   isSubmitting: false,
 
   setKmsConfigured: (status) => set({ isKmsConfigured: status }),
 
-  addCredential: (provider, maskedKey, encryptedSecret) => {
-    // 1. Store ephemeral encrypted secret in sessionStorage (isolated, cleared on tab close)
-    if (encryptedSecret) {
-      try {
-        sessionStorage.setItem(`${SESSION_VAULT_PREFIX}${provider}`, encryptedSecret);
-      } catch (e) {
-        console.error('Session vault write failed', e);
+  fetchVaultStatus: async () => {
+    scrubLegacyBrowserSecrets();
+    const headers = await getUserBearerHeader();
+    if (!headers) {
+      set({ isKmsConfigured: false, kmsMode: 'unauthenticated' });
+      return;
+    }
+    set({ isLoadingVault: true });
+    try {
+      const res = await fetch('/api/byok?scope=byok&byokAction=status', {
+        method: 'GET',
+        headers,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        set({
+          isKmsConfigured: Boolean(data.kmsConfigured),
+          kmsMode: String(data.kmsMode || 'managed_server_secret'),
+          credentials: Array.isArray(data.providers) ? data.providers : DEFAULT_BYOK_CREDENTIALS,
+          jobs: Array.isArray(data.jobs) ? data.jobs : get().jobs,
+        });
+      } else {
+        set({ isKmsConfigured: false, kmsMode: 'unavailable' });
       }
+    } catch {
+      set({ isKmsConfigured: false, kmsMode: 'offline' });
+    } finally {
+      set({ isLoadingVault: false });
+    }
+  },
+
+  saveServerCredential: async (providerId, fieldValues) => {
+    const headers = await getUserBearerHeader();
+    if (!headers) {
+      return { ok: false, message: 'Sesi login tidak ditemukan. Silakan login ulang.' };
+    }
+    const res = await fetch('/api/byok', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        scope: 'byok',
+        byokAction: 'save_credential',
+        providerId,
+        credentials: fieldValues,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      return {
+        ok: false,
+        message: data?.message || 'Gagal memverifikasi atau mengenkripsi kredensial ke server.',
+      };
     }
 
-    // 2. Update visible credentials with ONLY the masked representation
     const next = get().credentials.map((c) =>
-      c.provider.toLowerCase().includes(provider.toLowerCase())
+      c.providerId === data.providerId
         ? {
-          ...c,
-          maskedKey,
-          status: 'active' as const,
-          lastUsedAt: new Date().toISOString(),
-        }
+            ...c,
+            maskedKey: String(data.maskedKey || '••••'),
+            status: 'active' as const,
+            lastUsedAt: new Date().toISOString(),
+          }
         : c
     );
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch (e) {
-      console.error('Credential storage sync error', e);
-    }
-
     set({ credentials: next });
+    return {
+      ok: true,
+      message: data.message || 'Kredensial terverifikasi & dienkripsi di Vault.',
+      verifiedEndpoint: data.verifiedEndpoint,
+    };
+  },
+
+  removeServerCredential: async (providerIdOrName) => {
+    const spec = getByokProviderSpec(providerIdOrName);
+    if (!spec) return { ok: false, message: 'Provider tidak dikenal.' };
+    const headers = await getUserBearerHeader();
+    if (!headers) return { ok: false, message: 'Sesi login berakhir.' };
+
+    const res = await fetch('/api/byok', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        scope: 'byok',
+        byokAction: 'remove_credential',
+        providerId: spec.id,
+      }),
+    });
+    if (!res.ok) return { ok: false, message: 'Gagal mencabut kredensial dari Vault.' };
+
+    set({
+      credentials: get().credentials.map((c) =>
+        c.providerId === spec.id
+          ? { ...c, maskedKey: 'Belum dikonfigurasi', status: 'unconfigured', lastUsedAt: undefined }
+          : c
+      ),
+    });
+    return { ok: true };
+  },
+
+  purgeAllServerCredentials: async () => {
+    scrubLegacyBrowserSecrets();
+    const headers = await getUserBearerHeader();
+    if (headers) {
+      await fetch('/api/byok', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ scope: 'byok', byokAction: 'purge_all' }),
+      }).catch(() => {});
+    }
+    set({ credentials: DEFAULT_BYOK_CREDENTIALS });
+    return { ok: true };
+  },
+
+  dispatchVideoSceneJob: async ({
+    projectId,
+    sceneNumber,
+    modelId,
+    prompt,
+    aspectRatio = '9:16',
+    durationSec = 8,
+  }) => {
+    const headers = await getUserBearerHeader();
+    if (!headers) return { ok: false, message: 'Sesi login tidak ditemukan.' };
+
+    set({ isSubmitting: true });
+    try {
+      const res = await fetch('/api/byok', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          scope: 'byok',
+          byokAction: 'submit_job',
+          projectId,
+          sceneNumber,
+          modelId,
+          prompt,
+          aspectRatio,
+          durationSec,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success || !data?.job) {
+        return {
+          ok: false,
+          message: data?.message || 'Gagal mengirim job video ke provider.',
+        };
+      }
+      const newJob = data.job as VideoGenerationJob;
+      set({ jobs: [newJob, ...get().jobs] });
+      return { ok: true, job: newJob };
+    } catch (err: any) {
+      return { ok: false, message: err?.message || 'Kesalahan jaringan saat dispatch video.' };
+    } finally {
+      set({ isSubmitting: false });
+    }
+  },
+
+  pollVideoJob: async (job) => {
+    const headers = await getUserBearerHeader();
+    if (!headers || !job.providerJobId) {
+      return { status: job.status };
+    }
+    const res = await fetch('/api/byok', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        scope: 'byok',
+        byokAction: 'poll_job',
+        jobId: job.id,
+        providerId: job.providerId,
+        modelId: job.modelId,
+        providerJobId: job.providerJobId,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.success && data?.status) {
+      get().updateJobStatus(job.id, data.status, data.outputUrl || undefined, data.error || undefined);
+      return { status: data.status, outputUrl: data.outputUrl || undefined, error: data.error || undefined };
+    }
+    return { status: job.status };
+  },
+
+  addCredential: (provider, maskedKey) => {
+    const spec = getByokProviderSpec(provider);
+    set({
+      credentials: get().credentials.map((c) =>
+        (spec && c.providerId === spec.id) || c.provider.toLowerCase().includes(provider.toLowerCase())
+          ? { ...c, maskedKey, status: 'active', lastUsedAt: new Date().toISOString() }
+          : c
+      ),
+    });
   },
 
   removeCredential: (provider) => {
-    // 1. Purge from session memory
-    try {
-      sessionStorage.removeItem(`${SESSION_VAULT_PREFIX}${provider}`);
-    } catch (e) {
-      console.error(e);
-    }
-
-    // 2. Reset status
-    const next = get().credentials.map((c) =>
-      c.provider.toLowerCase().includes(provider.toLowerCase())
-        ? {
-          ...c,
-          maskedKey: 'Belum dikonfigurasi',
-          status: 'unconfigured' as const,
-          lastUsedAt: undefined,
-        }
-        : c
-    );
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch (e) {
-      console.error(e);
-    }
-
-    set({ credentials: next });
+    void get().removeServerCredential(provider);
   },
 
   purgeAllCredentials: () => {
-    try {
-      Object.keys(sessionStorage).forEach((key) => {
-        if (key.startsWith(SESSION_VAULT_PREFIX)) {
-          sessionStorage.removeItem(key);
-        }
-      });
-      localStorage.removeItem(STORAGE_KEY);
-    } catch (e) {
-      console.error(e);
-    }
-    set({ credentials: DEFAULT_PROVIDERS });
+    void get().purgeAllServerCredentials();
   },
 
   createJob: (projectId, sceneNumber, modelId) => {
@@ -200,30 +306,31 @@ export const useByokStore = create<ByokState>((set, get) => ({
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-
     set({ jobs: [newJob, ...get().jobs] });
     return newJob;
   },
 
   updateJobStatus: (jobId, status, outputUrl, error) => {
-    const nextJobs = get().jobs.map((j) =>
-      j.id === jobId
-        ? {
-          ...j,
-          status,
-          outputUrl: outputUrl || j.outputUrl,
-          error: error || j.error,
-          updatedAt: new Date().toISOString(),
-        }
-        : j
-    );
-    set({ jobs: nextJobs });
+    set({
+      jobs: get().jobs.map((j) =>
+        j.id === jobId
+          ? {
+              ...j,
+              status,
+              outputUrl: outputUrl || j.outputUrl,
+              error: error || j.error,
+              updatedAt: new Date().toISOString(),
+            }
+          : j
+      ),
+    });
   },
 
   clearCompletedJobs: () => {
-    const active = get().jobs.filter(
-      (j) => j.status === 'queued' || j.status === 'submitted' || j.status === 'processing'
-    );
-    set({ jobs: active });
+    set({
+      jobs: get().jobs.filter(
+        (j) => j.status === 'queued' || j.status === 'submitted' || j.status === 'processing'
+      ),
+    });
   },
 }));

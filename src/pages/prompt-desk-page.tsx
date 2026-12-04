@@ -3,6 +3,7 @@ import { useNavigate, NavLink } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useByokStore } from '@/stores/byok-store';
 import { developStoryFromIdea } from '@/lib/ai-generator';
 import {
   BentoTile,
@@ -157,6 +158,7 @@ export const PromptDeskPage: React.FC = () => {
     deductCredits,
     incrementStoryboardCount,
   } = useSubscriptionStore();
+  const { isSubmitting: isDispatchingByok, dispatchVideoSceneJob } = useByokStore();
 
   const [activeModelId, setActiveModelId] = useState<string>(
     currentProject?.targetModel || 'universal-neutral'
@@ -1639,19 +1641,53 @@ export const PromptDeskPage: React.FC = () => {
 
                 {/* Video Prompt */}
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
                       <Film className="w-3.5 h-3.5" />
                       <span>🎥 Prompt Video (Salin ke {activeModel.displayName})</span>
                     </label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={<Copy className="w-3 h-3" />}
-                      onClick={() => handleCopyText(currentScene.videoPrompt, `Prompt Video Adegan ${currentScene.sceneNumber}`)}
-                    >
-                      Copy
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      {subscription.tier === 'pro' && activeModel.modelId !== 'universal-neutral' && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={isDispatchingByok}
+                          icon={<Zap className="w-3 h-3 text-amber-400" />}
+                          onClick={async () => {
+                            const res = await dispatchVideoSceneJob({
+                              projectId: currentProject?.id || '',
+                              sceneNumber: currentScene.sceneNumber,
+                              modelId: activeModel.modelId,
+                              prompt: currentScene.videoPrompt,
+                              aspectRatio: '9:16',
+                            });
+                            if (res.ok) {
+                              showToast({
+                                type: 'success',
+                                title: 'Job Video Terkirim via BYOK!',
+                                message: `Adegan #${currentScene.sceneNumber} dikirim ke ${activeModel.displayName}. Pantau statusnya di halaman BYOK Video Connect.`,
+                              });
+                            } else {
+                              showToast({
+                                type: 'warning',
+                                title: 'BYOK Belum Terhubung / Gagal',
+                                message: res.message || 'Hubungkan kunci API di menu BYOK Video Connect terlebih dahulu.',
+                              });
+                            }
+                          }}
+                        >
+                          Dispatch BYOK
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Copy className="w-3 h-3" />}
+                        onClick={() => handleCopyText(currentScene.videoPrompt, `Prompt Video Adegan ${currentScene.sceneNumber}`)}
+                      >
+                        Copy
+                      </Button>
+                    </div>
                   </div>
                   <textarea
                     className="w-full rounded-xl bg-[#0c0c10] border border-white/10 p-3 font-mono text-xs text-zinc-200 leading-relaxed focus:outline-none focus:border-emerald-500"

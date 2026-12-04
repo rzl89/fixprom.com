@@ -2,7 +2,7 @@ import type { ModelCapability } from '@/types';
 
 /**
  * ============================================================================
- * MODEL CAPABILITY CATALOG — UPDATED NOVEMBER 2026
+ * MODEL CAPABILITY CATALOG — UPDATED DECEMBER 2026
  * ============================================================================
  *
  * Rules:
@@ -45,8 +45,8 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global / Google Flow & Vertex AI'],
     commercialUse: true,
-    documentationUrl: 'https://deepmind.google/technologies/veo/',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://ai.google.dev/gemini-api/docs/video',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
   {
@@ -63,8 +63,8 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global via API'],
     commercialUse: true,
-    documentationUrl: 'https://klingai.com/docs',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://app.klingai.com/global/dev/document-api',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
   {
@@ -81,8 +81,8 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global'],
     commercialUse: true,
-    documentationUrl: 'https://docs.runwayml.com/',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://docs.dev.runwayml.com/',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
   {
@@ -99,8 +99,8 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global via BytePlus / Volcengine API'],
     commercialUse: true,
-    documentationUrl: 'https://seed.bytedance.com/en/seedance',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://docs.byteplus.com/en/docs/ModelArk',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
   {
@@ -117,8 +117,8 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global'],
     commercialUse: true,
-    documentationUrl: 'https://lumalabs.ai/dream-machine/api',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://docs.lumalabs.ai/docs/welcome',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
   {
@@ -135,8 +135,8 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global / Open Weights + Alibaba Cloud API'],
     commercialUse: true,
-    documentationUrl: 'https://github.com/Wan-Video/Wan2.2',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://www.alibabacloud.com/help/en/model-studio/text-to-video-api-reference',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
   {
@@ -153,8 +153,8 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global'],
     commercialUse: true,
-    documentationUrl: 'https://www.minimax.io/video',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://platform.minimax.io/docs/api-reference/video-generation-t2v',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
   {
@@ -171,8 +171,8 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global'],
     commercialUse: true,
-    documentationUrl: 'https://pika.art/api',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://fal.ai/models/fal-ai/pika/v2.2/text-to-video/api',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
   {
@@ -189,8 +189,8 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global'],
     commercialUse: true,
-    documentationUrl: 'https://pixverse.ai/api',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://docs.platform.pixverse.ai/',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
   {
@@ -207,8 +207,26 @@ export const MODEL_CAPABILITIES: ModelCapability[] = [
     endpointAvailable: true,
     regions: ['Global / Open Source + Tencent Cloud API'],
     commercialUse: true,
-    documentationUrl: 'https://github.com/Tencent/HunyuanVideo',
-    lastVerifiedAt: '2026-11-25T00:00:00Z',
+    documentationUrl: 'https://www.tencentcloud.com/document/product/1284',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
+    verificationStatus: 'verified',
+  },
+  {
+    modelId: 'openai-sora-2',
+    provider: 'OpenAI',
+    displayName: 'OpenAI Sora 2 (Official Video API /v1/videos)',
+    supportedDurations: ['4s', '8s', '12s'],
+    aspectRatios: ['16:9 (1280x720)', '9:16 (720x1280)'],
+    resolutions: ['720p', '1080p'],
+    audioMode: 'Native synchronized ambient & Foley audio',
+    dialogueLipSync: true,
+    inputTypes: ['text-to-video', 'image-to-video', 'video-remix'],
+    maxReferences: 2,
+    endpointAvailable: true,
+    regions: ['Global via api.openai.com/v1/videos'],
+    commercialUse: true,
+    documentationUrl: 'https://platform.openai.com/docs/guides/video-generation',
+    lastVerifiedAt: '2026-12-04T00:00:00Z',
     verificationStatus: 'verified',
   },
 ];
@@ -226,6 +244,8 @@ const LEGACY_MODEL_ALIASES: Record<string, string> = {
   'wan-2-1': 'wan-2-2',
   'minimax-hailuo': 'minimax-hailuo-2-3',
   'minimax-video-01-live': 'minimax-hailuo-2-3',
+  'openai-sora': 'openai-sora-2',
+  'openai-sora-turbo': 'openai-sora-2',
   'pika-2-0': 'pika-2-2',
   'pixverse-v3': 'pixverse-v4',
   'tencent-hunyuan': 'hunyuan-turbo',
@@ -239,27 +259,6 @@ export function getModelCapability(modelId: string): ModelCapability {
   if (aliasId) {
     const aliased = MODEL_CAPABILITIES.find((m) => m.modelId === aliasId);
     if (aliased) return aliased;
-  }
-
-  if (modelId === 'openai-sora' || modelId === 'openai-sora-turbo') {
-    return {
-      modelId,
-      provider: 'OpenAI (Archived)',
-      displayName: 'OpenAI Sora (Legacy / Diarsipkan)',
-      supportedDurations: ['5s', '10s'],
-      aspectRatios: ['16:9', '9:16', '1:1'],
-      resolutions: ['1080p'],
-      audioMode: 'Legacy format',
-      dialogueLipSync: 'unknown',
-      inputTypes: ['text-to-video'],
-      maxReferences: 2,
-      endpointAvailable: false,
-      regions: ['Discontinued'],
-      commercialUse: 'unknown',
-      documentationUrl: 'https://platform.openai.com/docs/guides/video',
-      lastVerifiedAt: '2026-11-25T00:00:00Z',
-      verificationStatus: 'needs_verification',
-    };
   }
 
   // Unknown fallback

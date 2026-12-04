@@ -231,26 +231,28 @@ export const SettingsPage: React.FC = () => {
               <span>Format Prompt Otomatis Fixprom untuk Model Ini:</span>
             </span>
             <p className="text-zinc-300 text-[11px] leading-relaxed">
-              {(activeModelId === 'kling-1-5' || activeModelId === 'kling-2-1') &&
-                'Prompt video akan otomatis diawali dengan format tag pergerakan kamera [Camera: <movement>] dan parameter multi-angle referensi karakter/wajah.'}
-              {(activeModelId === 'google-veo-2' || activeModelId === 'google-veo-3') &&
-                'Prompt visual dioptimalkan untuk tekstur optik fotorealistik 4K, contact sheet 9-panel dengan gutter putih bersih, dan sinkronisasi audio native.'}
-              {(activeModelId === 'runway-gen3-alpha' || activeModelId === 'runway-gen4-turbo') &&
-                'Prompt video dioptimalkan untuk motion vectors kontinu, fluid camera paths, continuous dynamic vectors, dan transisi mulus.'}
-              {(activeModelId === 'luma-dream-machine' || activeModelId === 'luma-ray2-flash') &&
-                'Prompt video diformat dengan dynamic camera motion controls dan instruksi pencahayaan volumetrik yang koheren.'}
-              {(activeModelId === 'minimax-hailuo' || activeModelId === 'minimax-video-01-live') &&
-                'Prompt visual difokuskan pada detail ekspresi mikro wajah manusia, subjek hidup, dan pergerakan sinematik natural.'}
-              {(activeModelId === 'openai-sora' || activeModelId === 'openai-sora-turbo') &&
-                'Prompt video mencakup instruksi fisika spasial 3D dunia nyata, kontinuitas objek multi-frame, dan sound design layer Foley.'}
-              {(activeModelId === 'pika-2-0' || activeModelId === 'pika-2-2') &&
-                'Prompt video dioptimalkan untuk timing dinamis, efek kamera terfokus -camera -motion -fps, dan Pikaffects.'}
-              {(activeModelId === 'pixverse-v3' || activeModelId === 'pixverse-v4') &&
-                'Prompt visual disesuaikan untuk konsistensi karakter multi-scene, 4K UHD, dan referensi gaya visual.'}
-              {(activeModelId === 'tencent-hunyuan' || activeModelId === 'hunyuan-turbo') &&
-                'Prompt video disusun secara deskriptif mendalam dengan struktur narasi visual kaya detail temporal.'}
-              {activeModelId === 'wan-2-1' &&
-                'Prompt video dioptimalkan untuk Alibaba Wan 2.1 dengan master cinematography, konsistensi visual tinggi, dan text-to-audio format.'}
+              {(activeModelId === 'kling-3-0' || activeModelId === 'kling-1-5' || activeModelId === 'kling-2-1') &&
+                'Prompt video dioptimalkan untuk Kling 3.0 Omni dengan tag pergerakan kamera [Camera: <movement>], referensi elemen multi-sudut, dan lip-sync multi-speaker.'}
+              {(activeModelId === 'google-veo-3-1' || activeModelId === 'google-veo-2' || activeModelId === 'google-veo-3') &&
+                'Prompt visual dioptimalkan untuk Google Veo 3.1 (:predictLongRunning) dengan tekstur optik 4K, contact sheet 9-panel bergaris putih bersih, dan sinkronisasi dialog/SFX native.'}
+              {(activeModelId === 'runway-gen4-5' || activeModelId === 'runway-gen3-alpha' || activeModelId === 'runway-gen4-turbo') &&
+                'Prompt video diformat sesuai Runway Gen-4.5 (X-Runway-Version: 2024-11-06) untuk fluid camera paths, multi-reference consistency, dan transisi sinematik mulus.'}
+              {activeModelId === 'seedance-2-5' &&
+                'Prompt video dioptimalkan untuk ByteDance Seedance 2.5 (BytePlus ModelArk) dengan kontinuitas multi-scene, multi-reference stack hingga 6 aset, dan audio karakter selaras.'}
+              {(activeModelId === 'luma-ray3-2' || activeModelId === 'luma-dream-machine' || activeModelId === 'luma-ray2-flash') &&
+                'Prompt video diformat untuk Luma Ray 3.2 (Dream Machine API) dengan kontrol gerak kamera presisi, keyframe anchoring, dan pencahayaan volumetrik koheren.'}
+              {(activeModelId === 'minimax-hailuo-2-3' || activeModelId === 'minimax-hailuo' || activeModelId === 'minimax-video-01-live') &&
+                'Prompt visual difokuskan untuk MiniMax Hailuo 2.3 (api.minimax.io) dengan detail ekspresi mikro wajah manusia, konsistensi subjek, dan pergerakan natural.'}
+              {(activeModelId === 'openai-sora-2' || activeModelId === 'openai-sora' || activeModelId === 'openai-sora-turbo') &&
+                'Prompt video disesuaikan dengan OpenAI Sora 2 (/v1/videos: 4s/8s/12s) mencakup fisika spasial 3D dunia nyata, input_reference frame pertama, dan layer suara Foley.'}
+              {(activeModelId === 'pika-2-2' || activeModelId === 'pika-2-0') &&
+                'Prompt video dioptimalkan untuk Pika 2.2 dengan timing dinamis, kontrol kamera terfokus, Pikaffects, dan sinkronisasi suara.'}
+              {(activeModelId === 'pixverse-v4' || activeModelId === 'pixverse-v3') &&
+                'Prompt visual disesuaikan untuk PixVerse V4.5 Pro (OpenAPI v2) dengan character-lock multi-scene, resolusi hingga 4K, dan referensi gaya.'}
+              {(activeModelId === 'hunyuan-turbo' || activeModelId === 'tencent-hunyuan') &&
+                'Prompt video disusun secara deskriptif mendalam untuk Tencent Hunyuan Video Turbo dengan narasi visual kaya detail temporal.'}
+              {(activeModelId === 'wan-2-2' || activeModelId === 'wan-2-1') &&
+                'Prompt video dioptimalkan untuk Alibaba Wan 2.2 (DashScope Async Studio) dengan sinematografi master dan sinkronisasi text-to-audio native.'}
               {activeModelId === 'universal-neutral' &&
                 'Prompt disusun dengan bahasa sinematografi universal berstandar studio (Shot, Angle, Movement, Lighting, Color Palette) yang dapat digunakan pada generator AI video manapun.'}
             </p>

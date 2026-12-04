@@ -614,6 +614,8 @@ export interface TrendObservation {
 
 export interface ProviderCredential {
   id: string;
+  providerId?: string;
+  modelId?: string;
   provider: string;
   maskedKey: string;
   status: 'active' | 'inactive' | 'unconfigured';
@@ -639,6 +641,7 @@ export interface VideoGenerationJob {
   projectId: string;
   sceneNumber: number;
   modelId: string;
+  providerId?: string;
   status: VideoJobStatus;
   providerJobId?: string;
   outputUrl?: string;

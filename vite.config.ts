@@ -56,7 +56,9 @@ function apiDevPlugin(): Plugin {
         }
 
         const urlPath = req.url.split('?')[0];
-        const routeName = urlPath.replace('/api/', '');
+        let routeName = urlPath.replace('/api/', '');
+        if (routeName === 'admin-settings') routeName = 'admin-users';
+        if (routeName === 'byok') routeName = 'manage-apikey';
         const filePath = path.resolve(import.meta.dirname, `./api/${routeName}.js`);
 
         try {
@@ -82,7 +84,12 @@ function apiDevPlugin(): Plugin {
             }
           }
 
-          const enhancedReq = Object.assign(req, { body });
+          const parsedUrl = new URL(req.url, 'http://localhost');
+          const query: Record<string, string> = Object.fromEntries(parsedUrl.searchParams.entries());
+          if (urlPath === '/api/byok' && !query.scope) {
+            query.scope = 'byok';
+          }
+          const enhancedReq = Object.assign(req, { body, query });
 
           const enhancedRes = Object.assign(res, {
             status(code: number) {

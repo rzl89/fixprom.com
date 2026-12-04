@@ -11,6 +11,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
+import { handleByokRequest } from '../src/lib/byok-server-engine.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -123,8 +124,15 @@ export default async function handler(req, res) {
     .eq('id', sessionUser.id)
     .maybeSingle();
 
-  const isPro = profile?.plan_tier === 'pro' &&
+  const isPro =
+    (profile?.plan_tier === 'pro' || profile?.plan_tier === 'studio') &&
     (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+
+  // ── BYOK ENVELOPE VAULT & VIDEO DISPATCH SUB-ROUTER ───────────────────────
+  const scope = req.query?.scope || req.body?.scope || '';
+  if (scope === 'byok' || String(req.url || '').startsWith('/api/byok')) {
+    return handleByokRequest(req, res, { adminSupabase, sessionUser, isPro });
+  }
 
   // ── GET: Ambil key aktif ──────────────────────────────────────────────────
   if (req.method === 'GET' || action === 'get') {

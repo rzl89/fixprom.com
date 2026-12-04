@@ -1,0 +1,291 @@
+/**
+ * Official December 2026 AI Video Provider Specifications & SSRF Allowlist.
+ * Shared across Server Vault, API Handshake/Dispatch, and Frontend UI metadata.
+ */
+export const BYOK_PROVIDERS = [
+  {
+    id: 'google_veo',
+    credId: 'cred-veo',
+    modelId: 'google-veo-3-1',
+    name: 'Google Veo 3.1 (Gemini API)',
+    vendor: 'Google DeepMind',
+    authType: 'single_key',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'Gemini API Key (Google AI Studio)',
+        placeholder: 'AIzaSy...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'x-goog-api-key + :predictLongRunning (v1beta)',
+    docsUrl: 'https://ai.google.dev/gemini-api/docs/video',
+    allowedOrigins: [
+      'https://generativelanguage.googleapis.com/',
+      'https://us-central1-aiplatform.googleapis.com/',
+      'https://vertexai.googleapis.com/',
+    ],
+    defaultRemoteModel: 'veo-3.1-generate-preview',
+  },
+  {
+    id: 'kling',
+    credId: 'cred-kling',
+    modelId: 'kling-3-0',
+    name: 'Kling 3.0 Omni (Kuaishou Open Platform)',
+    vendor: 'Kuaishou Technology',
+    authType: 'ak_sk_jwt',
+    fields: [
+      {
+        key: 'accessKey',
+        label: 'Kling Access Key (AK)',
+        placeholder: 'Masukkan Access Key dari klingai.com/dev...',
+        secret: false,
+      },
+      {
+        key: 'secretKey',
+        label: 'Kling Secret Key (SK)',
+        placeholder: 'Masukkan Secret Key untuk signing JWT HS256...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'JWT HS256 Signed (iss=AK, exp=+30m) → Authorization: Bearer',
+    docsUrl: 'https://app.klingai.com/global/dev/document-api',
+    allowedOrigins: ['https://api.klingai.com/v1/'],
+    defaultRemoteModel: 'kling-v2-1-master',
+  },
+  {
+    id: 'runway',
+    credId: 'cred-runway',
+    modelId: 'runway-gen4-5',
+    name: 'Runway Gen-4.5 / Gen-4 Turbo',
+    vendor: 'RunwayML',
+    authType: 'bearer_versioned',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'Runway Organization API Key',
+        placeholder: 'key_...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'Authorization: Bearer + X-Runway-Version: 2024-11-06',
+    docsUrl: 'https://docs.dev.runwayml.com/',
+    allowedOrigins: ['https://api.dev.runwayml.com/v1/'],
+    defaultRemoteModel: 'gen4_turbo',
+  },
+  {
+    id: 'seedance',
+    credId: 'cred-seedance',
+    modelId: 'seedance-2-5',
+    name: 'ByteDance Seedance 2.5 (BytePlus ModelArk)',
+    vendor: 'ByteDance / BytePlus',
+    authType: 'bearer_with_endpoint',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'BytePlus ModelArk API Key',
+        placeholder: 'ARK API Key (UUID / Bearer)...',
+        secret: true,
+      },
+      {
+        key: 'endpointId',
+        label: 'Model / Endpoint ID (Opsional)',
+        placeholder: 'seedance-1-0-pro-250528 atau ep-...',
+        secret: false,
+        optional: true,
+      },
+    ],
+    headerSummary: 'Authorization: Bearer → /api/v3/contents/generations/tasks',
+    docsUrl: 'https://docs.byteplus.com/en/docs/ModelArk',
+    allowedOrigins: [
+      'https://ark.ap-southeast.bytepluses.com/api/v3/',
+      'https://ark.cn-beijing.volces.com/api/v3/',
+    ],
+    defaultRemoteModel: 'seedance-1-0-pro-250528',
+  },
+  {
+    id: 'luma',
+    credId: 'cred-luma',
+    modelId: 'luma-ray3-2',
+    name: 'Luma Ray 3.2 / Ray 2 (Dream Machine)',
+    vendor: 'Luma AI',
+    authType: 'single_key',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'Luma Dream Machine API Key',
+        placeholder: 'luma-...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'Authorization: Bearer → /dream-machine/v1/generations',
+    docsUrl: 'https://docs.lumalabs.ai/docs/welcome',
+    allowedOrigins: ['https://api.lumalabs.ai/dream-machine/v1/'],
+    defaultRemoteModel: 'ray-2',
+  },
+  {
+    id: 'wan',
+    credId: 'cred-wan',
+    modelId: 'wan-2-2',
+    name: 'Alibaba Wan 2.2 / 2.6 (DashScope Studio)',
+    vendor: 'Alibaba Cloud',
+    authType: 'dashscope_async',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'Alibaba DashScope API Key (Singapore/Intl)',
+        placeholder: 'sk-...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'Authorization: Bearer + X-DashScope-Async: enable',
+    docsUrl: 'https://www.alibabacloud.com/help/en/model-studio/text-to-video-api-reference',
+    allowedOrigins: [
+      'https://dashscope-intl.aliyuncs.com/api/v1/',
+      'https://dashscope.aliyuncs.com/api/v1/',
+    ],
+    defaultRemoteModel: 'wan2.2-t2v-plus',
+  },
+  {
+    id: 'minimax',
+    credId: 'cred-minimax',
+    modelId: 'minimax-hailuo-2-3',
+    name: 'MiniMax Hailuo 2.3 (Global API)',
+    vendor: 'MiniMax AI',
+    authType: 'single_key',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'MiniMax Global API Key (api.minimax.io)',
+        placeholder: 'eyJ... / sk-...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'Authorization: Bearer → api.minimax.io/v1/video_generation',
+    docsUrl: 'https://platform.minimax.io/docs/api-reference/video-generation-t2v',
+    allowedOrigins: ['https://api.minimax.io/v1/'],
+    defaultRemoteModel: 'MiniMax-Hailuo-02',
+  },
+  {
+    id: 'openai',
+    credId: 'cred-sora',
+    modelId: 'openai-sora-2',
+    name: 'OpenAI Sora 2 (Official Video API)',
+    vendor: 'OpenAI',
+    authType: 'single_key',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'OpenAI API Key',
+        placeholder: 'sk-proj-...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'Authorization: Bearer → POST /v1/videos (model: sora-2)',
+    docsUrl: 'https://platform.openai.com/docs/guides/video-generation',
+    allowedOrigins: ['https://api.openai.com/v1/'],
+    defaultRemoteModel: 'sora-2',
+  },
+  {
+    id: 'pika',
+    credId: 'cred-pika',
+    modelId: 'pika-2-2',
+    name: 'Pika 2.2 (Pika API Club / fal.ai)',
+    vendor: 'Pika Labs',
+    authType: 'pika_or_fal',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'Pika API Key atau fal.ai Key (key_id:secret)',
+        placeholder: 'pika_... atau fal key_id:key_secret',
+        secret: true,
+      },
+    ],
+    headerSummary: 'X-API-Key (api.dev.pika.art) atau Key (queue.fal.run)',
+    docsUrl: 'https://fal.ai/models/fal-ai/pika/v2.2/text-to-video/api',
+    allowedOrigins: [
+      'https://api.dev.pika.art/v1/',
+      'https://queue.fal.run/fal-ai/pika/',
+    ],
+    defaultRemoteModel: 'fal-ai/pika/v2.2/text-to-video',
+  },
+  {
+    id: 'pixverse',
+    credId: 'cred-pixverse',
+    modelId: 'pixverse-v4',
+    name: 'PixVerse V4.5 Pro (OpenAPI v2)',
+    vendor: 'PixVerse AI',
+    authType: 'pixverse_headers',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'PixVerse OpenAPI Key',
+        placeholder: 'pv-...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'API-KEY + Ai-trace-id (UUID) → app-api.pixverse.ai/openapi/v2',
+    docsUrl: 'https://docs.platform.pixverse.ai/',
+    allowedOrigins: ['https://app-api.pixverse.ai/openapi/v2/'],
+    defaultRemoteModel: 'v4.5',
+  },
+  {
+    id: 'tencent_hunyuan',
+    credId: 'cred-hunyuan',
+    modelId: 'hunyuan-turbo',
+    name: 'Tencent Hunyuan Video Turbo (TC3-HMAC)',
+    vendor: 'Tencent Cloud',
+    authType: 'tc3_hmac',
+    fields: [
+      {
+        key: 'secretId',
+        label: 'Tencent Cloud SecretId (AKID...)',
+        placeholder: 'AKID...',
+        secret: false,
+      },
+      {
+        key: 'secretKey',
+        label: 'Tencent Cloud SecretKey',
+        placeholder: 'Masukkan SecretKey untuk TC3-HMAC-SHA256...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'TC3-HMAC-SHA256 Signed + X-TC-Action / X-TC-Version',
+    docsUrl: 'https://www.tencentcloud.com/document/product/1284',
+    allowedOrigins: [
+      'https://hunyuan.tencentcloudapi.com/',
+      'https://vclm.tencentcloudapi.com/',
+    ],
+    defaultRemoteModel: 'hunyuan-video',
+  },
+];
+
+export const ALLOWED_PROVIDER_ORIGINS_MAP = Object.fromEntries(
+  BYOK_PROVIDERS.map((p) => [p.id, p.allowedOrigins])
+);
+
+export function getByokProviderSpec(idOrModelOrName = '') {
+  const needle = String(idOrModelOrName || '').trim().toLowerCase();
+  if (!needle) return null;
+  return (
+    BYOK_PROVIDERS.find(
+      (p) =>
+        p.id.toLowerCase() === needle ||
+        p.credId.toLowerCase() === needle ||
+        p.modelId.toLowerCase() === needle ||
+        p.name.toLowerCase() === needle
+    ) ||
+    BYOK_PROVIDERS.find(
+      (p) =>
+        needle.includes(p.id.toLowerCase()) ||
+        p.name.toLowerCase().includes(needle)
+    ) ||
+    null
+  );
+}
+
+export function isUrlAllowlistedForProvider(providerId, targetUrl) {
+  const spec = getByokProviderSpec(providerId);
+  if (!spec || typeof targetUrl !== 'string') return false;
+  return spec.allowedOrigins.some((origin) => targetUrl.startsWith(origin));
+}
