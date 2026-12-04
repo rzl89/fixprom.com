@@ -68,8 +68,6 @@ ${buildMcpAppBridgeSnippet()}
   var bridge = initFixpromMcpBridge('FlowStoryboard Pro Project Wizard', function(){});
   var project = '';
   var includeModel = true;
-  var productPhoto = false;
-  var modelPhoto = false;
   var selectedDuration = '15s';
   var selectedAspectRatio = '9:16';
   var ideas = [];
@@ -177,41 +175,17 @@ ${buildMcpAppBridgeSnippet()}
     root.innerHTML='';
     heading('Iklan Produk','Apakah iklan ingin menampilkan model manusia?');
     var grid=el('div','choices');
-    grid.appendChild(card('Dengan model manusia','AI menentukan karakter yang sesuai. Tidak ada galeri model atau pemilihan model.',function(){includeModel=true;showAdPhotoChoice();},true));
-    grid.appendChild(card('Tanpa model manusia','Fokus pada produk, detail, kemasan, dan suasana komersial.',function(){includeModel=false;showAdPhotoChoice();}));
+    grid.appendChild(card('Dengan model manusia','AI menentukan karakter yang sesuai. Referensi model yang sudah tersedia di chat akan dipakai otomatis.',function(){includeModel=true;confirmAd();},true));
+    grid.appendChild(card('Tanpa model manusia','Fokus pada produk, detail, kemasan, dan suasana komersial.',function(){includeModel=false;confirmAd();}));
     root.appendChild(grid);
     addBack();
     bridge.updateModelContext('Pengguna memilih Proyek Produk Iklan. Langkah berikutnya hanya pilihan apakah iklan memakai model manusia atau tidak.',{view:'ad_model_choice'});
     bridge.notifySize();
   }
-  function showAdPhotoChoice(){
-    root.innerHTML='';
-    heading('Referensi produk','Lampirkan foto produk di chat sebelum memilih tombol pertama. AI akan membaca detail produk secara otomatis.');
-    var grid=el('div','choices');
-    grid.appendChild(card('Foto produk sudah dilampirkan','Gunakan gambar produk yang tersedia pada percakapan ini.',function(){productPhoto=true;showAdModelPhotoChoice();},true));
-    grid.appendChild(card('Buat konsep iklan otomatis','Tidak memakai foto produk. AI akan membuat konsep produk visual yang sesuai konteks.',function(){productPhoto=false;showAdModelPhotoChoice();}));
-    root.appendChild(grid);
-    addBack();
-    bridge.notifySize();
-  }
-  function showAdModelPhotoChoice(){
-    if(!includeModel){modelPhoto=false;confirmAd();return;}
-    root.innerHTML='';
-    heading('Referensi model','Apakah Anda ingin memakai foto model sendiri? Pilihan model AI akan ditentukan otomatis, tanpa galeri.');
-    var grid=el('div','choices');
-    grid.appendChild(card('Gunakan foto model terlampir','Pakai wajah dan identitas visual dari foto yang sudah dilampirkan di chat.',function(){modelPhoto=true;confirmAd();},true));
-    grid.appendChild(card('AI buat model otomatis','AI memilih karakter yang paling sesuai dengan iklan.',function(){modelPhoto=false;confirmAd();}));
-    root.appendChild(grid);
-    addBack();
-    bridge.notifySize();
-  }
   function confirmAd(){
-    var summary='Jenis: Produk Iklan • Model: '+(includeModel?'Dengan model':'Tanpa model')+
-      ' • Foto produk: '+(productPhoto?'Terlampir':'Konsep otomatis')+
-      (includeModel?' • Referensi model: '+(modelPhoto?'Foto terlampir':'Dibuat AI'):'');
-    showProductionChoices(summary,sendAd,function(){
-      if(includeModel)showAdModelPhotoChoice();else showAdPhotoChoice();
-    });
+    var summary='Jenis: Produk Iklan • Model: '+(includeModel?'Dengan model manusia':'Tanpa model manusia')+
+      ' • Referensi visual: dideteksi otomatis dari lampiran percakapan yang tersedia';
+    showProductionChoices(summary,sendAd,showAdModelChoice);
   }
   async function sendAd(){
     setBusy(true,'Menyiapkan instruksi storyboard iklan...');
@@ -227,20 +201,19 @@ ${buildMcpAppBridgeSnippet()}
       'Buatkan proyek PRODUCT ADVERTISEMENT untuk Fixprom FlowStoryboard Pro.',
       'Gunakan kuota model AI percakapan ini untuk menyusun hasil; jangan meminta parameter manual tambahan.',
       'Pilihan pengguna: '+(includeModel?'IKLAN DENGAN MODEL MANUSIA':'IKLAN TANPA MODEL MANUSIA')+'.',
-      'Foto produk tersedia pada lampiran percakapan: '+(productPhoto?'YA':'TIDAK; buat konsep produk secara otomatis berdasarkan konteks percakapan')+'.',
-      includeModel?'Foto model sendiri tersedia pada lampiran percakapan: '+(modelPhoto?'YA; gunakan foto itu sebagai identitas visual model':'TIDAK; tentukan model yang sesuai secara otomatis, tanpa galeri model')+'.':'',
-      'Periksa seluruh lampiran gambar menggunakan native Vision. Identifikasi jenis produk otomatis dari foto/konteks; jangan meminta nama brand, nama produk, fitur, kategori, atau CTA sebagai kolom manual.',
+      'AUTO REFERENCE DETECTION — TANPA LANGKAH UPLOAD / KONFIRMASI: periksa otomatis seluruh gambar yang sudah tersedia sebagai lampiran percakapan ini dengan native Vision. Jangan menanyakan apakah foto produk/model dilampirkan, jangan meminta pengguna mengunggah foto, dan jangan menampilkan instruksi upload sebagai langkah wizard.',
+      'Jika gambar produk tersedia, petakan sebagai IMAGE_B / REF_PRODUCT_01 dan pertahankan bentuk fisik, kemasan, logo, label, warna, material, proporsi, serta tulisan asli yang benar-benar terlihat. Jika foto model tersedia dan includeModel=true, petakan sebagai IMAGE_A / REF_MODEL_01 dan pertahankan identitas wajah, rambut, warna kulit, proporsi tubuh, dan outfit yang terlihat. Untuk fashion, IMAGE_A adalah identitas wajah/model dan IMAGE_B adalah outfit/produk; aktifkan OUTFIT 3 QUARTER VIEW jika relevan.',
+      'Jika tidak ada foto referensi di percakapan, lanjutkan tanpa bertanya: buat konsep visual produk/model original yang konsisten, nyatakan secara eksplisit bahwa konsep tersebut dibuat AI dan bukan representasi produk asli pengguna. Jangan mengarang klaim, logo, komposisi, label, atau spesifikasi seolah-olah berasal dari referensi.',
+      'Identifikasi jenis produk otomatis dari gambar/konteks; jangan meminta nama brand, nama produk, fitur, kategori, atau CTA sebagai kolom manual.',
       'Jika produk fashion/apparel dan memakai model, aktifkan OUTFIT 3 QUARTER VIEW dan sematkan REF_OUTFIT_3QV_01 di Image JSON. Untuk productCategory, gunakan kode MCP 1 skincare, 2 F&B, 3 gadget, 4 fashion, 5 luxury, atau 6 SaaS sesuai hasil analisis.',
       'Parameter dasar yang dipilih lewat tombol widget untuk flowstoryboard_prepare_blueprint: '+JSON.stringify(mcpParameters)+'.',
       'Panggil flowstoryboard_prepare_blueprint dengan parameter tersebut setelah kategori produk dan referensi visual dikenali; tambahkan productCategory, imageARef/imageBRef, serta visionNotes jika tersedia. Jangan mengubah duration atau aspectRatio dari pilihan pengguna.',
-      'Hasil akhir wajib lengkap: ringkasan konsep, Image JSON 9-panel, Video JSON dengan sembilan slot waktu dari blueprint, prompt video per klip, negative prompts, self-validation report, dan panduan penggunaan. Pastikan detail produk dan label tidak direka jika gambar referensi tidak cukup jelas.'
+      'Hasil akhir wajib lengkap: ringkasan konsep; Code Block 1 master Image JSON 9-panel; sembilan JSON gambar mandiri IMAGE_PANEL_01 sampai IMAGE_PANEL_09, masing-masing untuk generate still satu per satu; Code Block 2 master Video JSON; sembilan JSON image-to-video mandiri VIDEO_PANEL_01 sampai VIDEO_PANEL_09, satu untuk setiap still; prompt video per klip; strict negative prompts; self-validation report; dan panduan penggunaan. Setiap JSON panel harus memakai anchor_description yang sama persis, reference ID yang relevan, serta deskripsi dan slot waktu panelnya sendiri. Durasi setiap VIDEO_PANEL harus sama dengan durasi slot panel terkait dari blueprint; jangan mengulang voiceover master pada semua klip, distribusikan hanya baris voiceover yang memang jatuh pada slot panel tersebut. Panduan penggunaan wajib menjelaskan: salin JSON panel terkait ke Gemini, Google Flow, atau ChatGPT sambil melampirkan kembali foto produk dan foto model asli pada permintaan generate tersebut. Nama REF_/IMAGE_A/IMAGE_B hanya ID teks, bukan file gambar tertanam. Untuk image-to-video, gunakan hasil still panel yang sesuai sebagai source image dan tempel JSON VIDEO_PANEL dengan nomor yang sama. Jika menggunakan generator berbeda atau sesi baru, lampirkan ulang foto referensi asli. Pastikan detail produk, logo, tulisan kemasan, dan identitas model tidak direka jika gambar referensi tidak cukup jelas. Negative prompt memperkecil drift, tetapi tidak menjamin kecocokan piksel sempurna.'
     ].filter(Boolean).join('\\n');
     try{
       await bridge.updateModelContext(prompt,{
         view:'ad_generation',
         includeModel:includeModel,
-        productPhotoAttached:productPhoto,
-        modelPhotoAttached:modelPhoto,
         duration:selectedDuration,
         aspectRatio:selectedAspectRatio,
         mcpParameters:mcpParameters
