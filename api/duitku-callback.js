@@ -291,7 +291,7 @@ export default async function handler(req, res) {
 
       if (isTopUp100 || isTopUp300) {
         const topUpCredits = isTopUp300 ? 300 : 100;
-        const expectedMin = isTopUp300 ? 50000 : 20000;
+        const expectedMin = isTopUp300 ? 65000 : 25000;
         if (paidAmount < expectedMin) {
           return res.status(400).send('TopUp Amount Mismatch');
         }
@@ -354,6 +354,27 @@ export default async function handler(req, res) {
 
         const activateData = await activateRes.json().catch(() => null);
         alreadyActivated = Boolean(activateRes.ok && activateData && activateData.success !== false);
+        const isStudioInvoice = String(merchantOrderId).startsWith('FIXPROM-STUDIO-');
+        if (alreadyActivated && isStudioInvoice && orderData?.user_id) {
+          const studioCredits = orderData?.billing_cycle === 'yearly' ? 12000 : 1000;
+          await fetch(
+            `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(orderData.user_id)}`,
+            {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                apikey: SUPABASE_KEY,
+                Authorization: `Bearer ${SUPABASE_KEY}`,
+              },
+              body: JSON.stringify({
+                plan_tier: 'studio',
+                credits_balance: studioCredits,
+                monthly_credits_allowance: 1000,
+                updated_at: new Date().toISOString(),
+              }),
+            }
+          ).catch(() => {});
+        }
         if (!alreadyActivated) {
           console.error('Supabase activate_subscription_from_payment failed in Duitku callback:', activateRes.status, activateData);
         } else {

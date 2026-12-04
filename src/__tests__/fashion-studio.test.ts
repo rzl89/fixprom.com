@@ -15,12 +15,12 @@ import {
 import { calculateActionCredits } from '../stores/subscription-store';
 
 describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => {
-  it('defines exact credit costs (12 Medium, 32 High) matching calculateActionCredits', () => {
-    expect(FASHION_3QV_CREDIT_COSTS.medium).toBe(12);
-    expect(FASHION_3QV_CREDIT_COSTS.high).toBe(32);
+  it('defines exact credit costs (15 Medium, 40 High) matching calculateActionCredits', () => {
+    expect(FASHION_3QV_CREDIT_COSTS.medium).toBe(15);
+    expect(FASHION_3QV_CREDIT_COSTS.high).toBe(40);
 
-    expect(calculateActionCredits('fashion_3qv_medium').totalCost).toBe(12);
-    expect(calculateActionCredits('fashion_3qv_high').totalCost).toBe(32);
+    expect(calculateActionCredits('fashion_3qv_medium').totalCost).toBe(15);
+    expect(calculateActionCredits('fashion_3qv_high').totalCost).toBe(40);
   });
 
   it('builds verbatim OUTFIT 3 QUARTER VIEW prompt for custom face and gallery model modes', () => {
@@ -125,7 +125,7 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(seenCalls[0].imageInputs).toHaveLength(2);
     expect(res.ok).toBe(true);
     expect(res.imageDataUrl).toBe('data:image/png;base64,ZmFrZV9wbmdfcmVzdWx0');
-    expect(res.creditsCost).toBe(12);
+    expect(res.creditsCost).toBe(15);
 
     const errCalls = [];
     const mock404Fetch = async (url) => {
@@ -256,8 +256,8 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(capturedPrompt).toContain('custom Indonesian hijab face override');
   });
 
-  it('supports 7 background presets, 5 anti-stiffness pose styles, and 3 aspect ratios (wide, 16:9, 9:16) at flat 12 credits', async () => {
-    expect(STUDIO_3QV_CREDIT_COST).toBe(12);
+  it('supports 7 background presets, 5 anti-stiffness pose styles, and 3 aspect ratios (wide, 16:9, 9:16) at flat 15 credits', async () => {
+    expect(STUDIO_3QV_CREDIT_COST).toBe(15);
     expect(STUDIO_3QV_BACKGROUND_OPTIONS).toHaveLength(7);
     expect(STUDIO_3QV_POSE_STYLES).toHaveLength(5);
     expect(STUDIO_3QV_ASPECT_RATIOS.map((r) => [r.id, r.size])).toEqual([
@@ -308,7 +308,7 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(res916.ok).toBe(true);
     expect(res916.size).toBe('864x1536');
     expect(res916.aspectRatio).toBe('9:16');
-    expect(res916.creditsCost).toBe(12);
+    expect(res916.creditsCost).toBe(15);
     expect(capturedTool?.size).toBe('864x1536');
     expect(capturedTool?.quality).toBe('medium');
   });

@@ -25,7 +25,7 @@ import {
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useProjectStore } from '@/stores/project-store';
-import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscription-store';
+import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { generateContentIdeas, developStoryFromIdea, enhanceUserIdea } from '@/lib/ai-generator';
@@ -169,7 +169,9 @@ export const IdeaStudioPage: React.FC = () => {
     hasSufficientCredits,
     deductCredits,
   } = useSubscriptionStore();
-  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
+  const isPaid = isPaidTier(subscription.tier);
+  const tierDisplayName = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
   const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds);
@@ -589,11 +591,16 @@ ${idea.localizationNotes}`;
     if (!hasSufficientCredits(ideaCreditsCost)) {
       showToast({
         type: 'warning',
-        title: t('Pemberitahuan Kuota Akun', 'Account Quota Notice'),
-        message: t(
-          'Halo! Kuota Free Trial untuk perangkat atau jaringan internet ini sebelumnya telah digunakan. Silakan upgrade ke Creator Pro untuk menggunakan seluruh fitur studio kreatif tanpa batas.',
-          'Hello! The Free Trial quota for this device or network was previously claimed. Please upgrade to Creator Pro to unlock and use all studio features.'
-        ),
+        title: t('Saldo Kredit Tidak Mencukupi', 'Insufficient Credits'),
+        message: isPaid
+          ? t(
+              'Saldo kredit Anda tidak mencukupi untuk aksi ini. Silakan Top-Up kredit tambahan untuk melanjutkan.',
+              'Not enough credits for this action. Please top up your credit balance to continue.'
+            )
+          : t(
+              'Kuota kredit Free Trial Anda telah habis. Tingkatkan ke Creator Pro atau Studio Business untuk melanjutkan.',
+              'Your Free Trial credits are exhausted. Upgrade to Creator Pro or Studio Business to continue.'
+            ),
       });
       navigate('/pricing');
       return;
@@ -664,11 +671,16 @@ ${idea.localizationNotes}`;
     if (!hasSufficientCredits(storyboardCost)) {
       showToast({
         type: 'warning',
-        title: t('Pemberitahuan Kuota Akun', 'Account Quota Notice'),
-        message: t(
-          'Halo! Kuota Free Trial untuk perangkat atau jaringan internet ini sebelumnya telah digunakan. Silakan upgrade ke Creator Pro untuk menggunakan seluruh fitur studio kreatif tanpa batas.',
-          'Hello! The Free Trial quota for this device or network was previously claimed. Please upgrade to Creator Pro to unlock and use all studio features.'
-        ),
+        title: t('Saldo Kredit Tidak Mencukupi', 'Insufficient Credits'),
+        message: isPaid
+          ? t(
+              'Saldo kredit Anda tidak mencukupi untuk menyusun storyboard ini. Silakan Top-Up kredit tambahan.',
+              'Not enough credits to develop this storyboard. Please top up your credit balance.'
+            )
+          : t(
+              'Kuota kredit Free Trial Anda telah habis. Tingkatkan ke Creator Pro atau Studio Business untuk menyusun storyboard penuh.',
+              'Your Free Trial credits are exhausted. Upgrade to Creator Pro or Studio Business to continue.'
+            ),
       });
       navigate('/pricing');
       return;
@@ -792,11 +804,16 @@ ${idea.localizationNotes}`;
     if (!hasSufficientCredits(storyboardCost)) {
       showToast({
         type: 'warning',
-        title: t('Pemberitahuan Kuota Akun', 'Account Quota Notice'),
-        message: t(
-          'Halo! Kuota Free Trial untuk perangkat atau jaringan internet ini sebelumnya telah digunakan. Silakan upgrade ke Creator Pro untuk menggunakan seluruh fitur studio kreatif tanpa batas.',
-          'Hello! The Free Trial quota for this device or network was previously claimed. Please upgrade to Creator Pro to unlock and use all studio features.'
-        ),
+        title: t('Saldo Kredit Tidak Mencukupi', 'Insufficient Credits'),
+        message: isPaid
+          ? t(
+              'Saldo kredit Anda tidak mencukupi untuk menyusun storyboard ini. Silakan Top-Up kredit tambahan.',
+              'Not enough credits to develop this storyboard. Please top up your credit balance.'
+            )
+          : t(
+              'Kuota kredit Free Trial Anda telah habis. Tingkatkan ke Creator Pro atau Studio Business untuk menyusun storyboard penuh.',
+              'Your Free Trial credits are exhausted. Upgrade to Creator Pro or Studio Business to continue.'
+            ),
       });
       navigate('/pricing');
       return;
@@ -924,7 +941,7 @@ ${idea.localizationNotes}`;
           >
             <Zap className="w-4 h-4 fill-amber-400 text-amber-400" />
             <span>
-              {t('Saldo:', 'Balance:')} {subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)}{' '}
+              {t('Saldo:', 'Balance:')} {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}{' '}
               {t('Kredit', 'Credits')}
             </span>
           </NavLink>
@@ -942,7 +959,7 @@ ${idea.localizationNotes}`;
         </div>
       </div>
 
-      {/* Polite Account Quota Notice Banner for secondary / exhausted trial accounts */}
+      {/* Clean Upgrade Notice Banner when Free Trial is exhausted */}
       {subscription.tier === 'free' && (subscription.status === 'expired' || (subscription.creditsBalance ?? 0) <= 0) && (
         <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 backdrop-blur-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -951,22 +968,22 @@ ${idea.localizationNotes}`;
             </div>
             <div className="space-y-1">
               <h4 className="text-sm font-semibold text-white">
-                {t('Pemberitahuan Kuota Free Trial', 'Free Trial Notice')}
+                {t('Kuota Free Trial Telah Habis', 'Free Trial Quota Reached')}
               </h4>
               <p className="text-xs text-zinc-300 leading-relaxed max-w-2xl">
                 {t(
-                  'Halo! Kuota Free Trial untuk perangkat atau jaringan internet ini sebelumnya telah digunakan oleh akun pertama Anda. Agar dapat mulai mengeksplorasi dan menggunakan seluruh fitur studio kreatif tanpa batas, silakan upgrade akun Anda ke Creator Pro.',
-                  'Hello! The Free Trial quota for this device or internet network was previously claimed by your primary account. To start exploring and generating creative content without limits, please upgrade your account to Creator Pro.'
+                  'Tingkatkan paket ke Creator Pro atau Studio Business untuk membuka seluruh kategori konten, studio gambar AI, dan kuota kredit bulanan penuh.',
+                  'Upgrade to Creator Pro or Studio Business to unlock all content categories, AI image studios, and full monthly credits.'
                 )}
               </p>
             </div>
           </div>
           <NavLink
             to="/pricing"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black text-xs font-semibold shrink-0 transition-all shadow-md shadow-amber-500/20"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-linear-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black text-xs font-semibold shrink-0 transition-all shadow-md shadow-amber-500/20"
           >
             <Crown className="w-3.5 h-3.5" />
-            {t('Upgrade ke Creator Pro', 'Upgrade to Creator Pro')}
+            {t('Lihat Paket Langganan', 'View Plans')}
           </NavLink>
         </div>
       )}
@@ -983,7 +1000,7 @@ ${idea.localizationNotes}`;
                   {t('Kategori', 'Categories')})
                 </span>
               </h3>
-              {subscription.tier !== 'pro' ? (
+              {!isPaid ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] font-medium text-amber-300">
                   <Zap className="w-3 h-3 text-amber-400 fill-amber-400" />
                   Free Trial: 3 Kategori Aktif • Saldo: {subscription.creditsBalance ?? 20} Kredit
@@ -991,14 +1008,14 @@ ${idea.localizationNotes}`;
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-medium text-emerald-300">
                   <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                  Creator Pro: {activeCategoryCount} Kategori Aktif • Saldo: {subscription.creditsBalance ?? 350} Kredit
+                  {tierDisplayName}: {activeCategoryCount} Kategori Aktif • Saldo: {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit
                 </span>
               )}
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
-              {subscription.tier === 'pro'
-                ? 'Seluruh ' + activeCategoryCount + ' kategori terbuka dengan creative framework dan hook style spesifik.'
-                : 'Free Trial membuka 3 kategori unggulan. Upgrade ke Creator Pro untuk membuka seluruh ' + activeCategoryCount + ' kategori.'}
+              {isPaid
+                ? 'Seluruh ' + activeCategoryCount + ' kategori terbuka dengan alur cerita dan gaya hook spesifik.'
+                : 'Free Trial membuka 3 kategori unggulan. Upgrade ke Creator Pro atau Studio Business untuk membuka seluruh ' + activeCategoryCount + ' kategori.'}
             </p>
           </div>
 
@@ -1032,12 +1049,12 @@ ${idea.localizationNotes}`;
         </div>
 
         {/* Pro Banner for Free Trial Users */}
-        {subscription.tier !== 'pro' && (
+        {!isPaid && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs">
             <div className="flex items-center gap-2 text-zinc-300">
               <Lock className="w-4 h-4 text-amber-400 shrink-0" />
               <span>
-                <strong className="text-amber-300">Fitur ini eksklusif Creator Pro — {proPriceLabel}.</strong> Akses seluruh {activeCategoryCount} kategori konten, kuota storyboard tanpa batas, dan BYOK video generation.
+                <strong className="text-amber-300">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, AI Creative Tools, dan konektor BYOK video.
               </span>
             </div>
             <Button
@@ -1046,7 +1063,7 @@ ${idea.localizationNotes}`;
               onClick={() => navigate('/pricing')}
               className="shrink-0"
             >
-              Upgrade Creator Pro
+              Lihat Paket
             </Button>
           </div>
         )}
@@ -1652,7 +1669,7 @@ ${idea.localizationNotes}`;
                     {activeStoryboardCost} Kredit
                     {hasActiveVisionImages ? ' (3 + 1 AI Vision)' : ''}
                   </strong>{' '}
-                  • Saldo: <strong>{subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)} Kredit</strong>
+                  • Saldo: <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
                 </span>
               </div>
             </div>

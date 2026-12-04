@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { BentoTile, Button, Badge, Input, Textarea } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
-import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscription-store';
+import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { supabase } from '@/lib/supabase';
@@ -54,7 +54,7 @@ export const ToolsPage: React.FC = () => {
     hasSufficientCredits,
     syncCreditsBalance,
   } = useSubscriptionStore();
-  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const aiModelGalleryOverrides = useAdminStore((s) => s.settings.aiModelGalleryOverrides);
   const fetchAiModelGalleryOverrides = useAdminStore((s) => s.fetchAiModelGalleryOverrides);
   const galleryModels = useMemo(
@@ -67,7 +67,8 @@ export const ToolsPage: React.FC = () => {
   }, [fetchAiModelGalleryOverrides]);
 
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
-  const isPro = subscription.tier === 'pro';
+  const isPro = isPaidTier(subscription.tier);
+  const tierLabel = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
 
   const [activeTool, setActiveTool] = useState<ToolTabId>('fashion_3qv');
   const [faceMode, setFaceMode] = useState<'custom' | 'gallery'>('custom');
@@ -313,21 +314,21 @@ export const ToolsPage: React.FC = () => {
         <div className="space-y-1.5 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>AI Creative Tools Hub — Creator Pro</span>
+            <span>AI Creative Tools Hub — {tierLabel}</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             Kumpulan Studio Tools Spesialis Visual
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400">
             {t(
-              'Pusat studio visual Creator Pro: Outfit 3 Quarter View khusus fashion, Product Packshot Studio v3 multi-sudut, dan 80 AI Image Tools spesialis per kategori.',
-              'Creator Pro visual hub: Fashion Outfit 3 Quarter View, multi-angle Product Packshot Studio v3, and 80 specialized AI Image Tools by category.'
+              'Pusat studio visual Fixprom: Outfit 3 Quarter View khusus fashion, Product Packshot Studio multi-sudut, dan 80 AI Image Tools spesialis per kategori.',
+              'Fixprom visual hub: Fashion Outfit 3 Quarter View, multi-angle Product Packshot Studio, and 80 specialized AI Image Tools by category.'
             )}
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs font-mono text-amber-300 shrink-0">
           <Zap className="w-4 h-4 fill-amber-400 text-amber-400" />
-          <span>Saldo: <strong>{subscription.creditsBalance ?? 350} Kredit</strong></span>
+          <span>Saldo: <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong></span>
         </div>
       </div>
 
@@ -437,7 +438,7 @@ export const ToolsPage: React.FC = () => {
         <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span className="text-xs font-semibold text-amber-300">
-              Kategori Khusus Fashion &amp; Busana (OUTFIT 3 QUARTER VIEW)
+              Detail Produk Fashion &amp; Busana
             </span>
             <Badge variant="zinc">{activeCategoryMeta.badge}</Badge>
           </div>
@@ -491,7 +492,7 @@ export const ToolsPage: React.FC = () => {
                     />
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-zinc-100 truncate">{faceImage.name}</p>
-                      <p className="text-[11px] text-sky-400">Image 1 (FACE Lock Siap)</p>
+                      <p className="text-[11px] text-sky-400">Foto Wajah Siap</p>
                     </div>
                   </div>
                   <button
@@ -641,7 +642,7 @@ export const ToolsPage: React.FC = () => {
                             Terpilih: {active.label} ({active.genderLabel}{active.hijab ? ' • Berhijab' : ''})
                           </p>
                           <p className="text-[10px] text-zinc-400 truncate">
-                            Potret wajah asli model dikirim sebagai Image 1 (FACE Lock) ke engine Fashion Studio
+                            Siap digunakan sebagai referensi wajah model utama
                           </p>
                         </div>
                       </div>
@@ -679,7 +680,7 @@ export const ToolsPage: React.FC = () => {
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-zinc-100 truncate">{outfitImage.name}</p>
-                    <p className="text-[11px] text-emerald-400">Image 2 (Outfit Lock Siap)</p>
+                    <p className="text-[11px] text-emerald-400">Foto Outfit Siap</p>
                   </div>
                 </div>
                 <button
@@ -717,7 +718,7 @@ export const ToolsPage: React.FC = () => {
         <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span className="text-xs font-semibold text-amber-300">
-              Pengaturan Background Studio &amp; Gaya Pose Model (Anti-Kaku &amp; Adaptif Produk)
+              Pengaturan Background Studio &amp; Gaya Pose Model
             </span>
             <Badge variant="zinc">Menyesuaikan Kategori Produk</Badge>
           </div>

@@ -24,11 +24,11 @@ import {
 export { parseImageDataUrlToBlob };
 
 export const FASHION_3QV_CREDIT_COSTS = {
-  medium: 12,
-  high: 32,
+  medium: 15,
+  high: 40,
 };
 
-export const STUDIO_3QV_CREDIT_COST = 12;
+export const STUDIO_3QV_CREDIT_COST = 15;
 
 export const STUDIO_3QV_PRODUCT_CATEGORIES = [
   { id: 'wearable', label: 'Fashion & Busana (Outfit / Dress)', badge: 'Baju / Hijab / Busana' },

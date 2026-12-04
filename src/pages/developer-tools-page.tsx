@@ -111,7 +111,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 // ─── Tab: API Key Generator ───────────────────────────────────────────────────
 function ApiKeyTab({ isPro }: { isPro: boolean }) {
   const { user } = useAuthStore();
-  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
   const [state, setState] = useState<ApiKeyState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -207,8 +207,7 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
         <h3 className="text-sm font-semibold text-zinc-100 mb-1">API Key Anda</h3>
         <p className="text-xs text-zinc-400">
           Format: <code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code> —
-          gunakan sebagai <code className="bg-zinc-800 px-1 rounded text-zinc-200">Authorization: Bearer {'<key>'}</code> di semua integrasi.
-          Fixprom hanya menyimpan hash SHA-256, bukan raw key.
+          gunakan sebagai <code className="bg-zinc-800 px-1 rounded text-zinc-200">Authorization: Bearer {'<key>'}</code> di semua integrasi eksternal Anda.
         </p>
       </div>
 
@@ -312,17 +311,15 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
   return (
     <div className="space-y-8">
       <InfoBox type="info">
-        <strong>FlowStoryboard_Pro.zip</strong> kini sudah menyertakan manifest <code className="bg-blue-900/40 px-1 rounded">.codex-plugin/plugin.json</code>,{' '}
-        <code className="bg-blue-900/40 px-1 rounded">.mcp.json</code> (<code className="bg-blue-900/40 px-1 rounded">{MCP_URL}</code>), dan{' '}
-        <code className="bg-blue-900/40 px-1 rounded">skills/flowstoryboard-pro/SKILL.md</code>. Saat di-upload ke ChatGPT, server MCP terdeteksi otomatis dan langsung memunculkan autentikasi <strong>OAuth 2.1</strong>.
-        {!isPro && <span className="ml-1 text-amber-300 font-medium">— Membutuhkan akun Creator Pro aktif.</span>}
+        Unduh paket <strong>FlowStoryboard_Pro.zip</strong> dan unggah langsung ke menu Plugin ChatGPT untuk terhubung otomatis ke akun Fixprom Anda.
+        {!isPro && <span className="ml-1 text-amber-300 font-medium">— Membutuhkan paket Creator Pro atau Studio Business aktif.</span>}
       </InfoBox>
 
-      {/* Cara 1 — Upload Plugin ZIP (Otomatis OAuth 2.1) */}
+      {/* Cara 1 — Upload Plugin ZIP */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-            Cara 1 — Upload Plugin ZIP (Otomatis Muncul Login OAuth 2.1)
+            Cara 1 — Upload Plugin ZIP (Disarankan)
           </p>
           <a
             href="/FlowStoryboard_Pro.zip"
@@ -336,21 +333,19 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
         <div className="space-y-6">
           <Step n={1} title="Unduh paket plugin FlowStoryboard_Pro.zip">
             <p className="text-xs text-zinc-400">
-              Paket khusus ChatGPT ini berisi <code className="bg-zinc-800 px-1 rounded text-zinc-200">.codex-plugin/plugin.json</code>,{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.mcp.json</code>, dan <code className="bg-zinc-800 px-1 rounded text-zinc-200">skills/flowstoryboard-pro/SKILL.md</code> (bebas file platform lain).
+              Klik tombol unduh di atas untuk menyimpan paket plugin resmi Fixprom khusus ChatGPT.
             </p>
           </Step>
 
           <Step n={2} title='Buka chatgpt.com → menu "Plugin" → "Upload plugin"'>
             <p className="text-xs text-zinc-400">
-              Unggah file <code className="bg-zinc-800 px-1 rounded text-zinc-200">FlowStoryboard_Pro.zip</code>. ChatGPT otomatis membaca{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">.mcp.json</code> ke endpoint <code className="bg-zinc-800 px-1 rounded text-zinc-200">{MCP_URL}</code>.
+              Unggah file <code className="bg-zinc-800 px-1 rounded text-zinc-200">FlowStoryboard_Pro.zip</code> tanpa perlu mengekstraknya terlebih dahulu.
             </p>
           </Step>
 
-          <Step n={3} title='Klik "Hubungkan / Connect" → Login OAuth 2.1 Fixprom'>
+          <Step n={3} title='Klik "Hubungkan / Connect" dan masukkan API Key fxp_...'>
             <p className="text-xs text-zinc-400">
-              Karena endpoint MCP mengembalikan tantangan <strong>OAuth 2.1 (HTTP 401)</strong>, jendela otorisasi Fixprom (<code className="bg-zinc-800 px-1 rounded text-zinc-200">/api/oauth/authorize</code>) muncul otomatis. Masukkan <strong>API Key fxp_</strong> yang sudah diterbitkan pada tab API Key Developer Tools.
+              Saat jendela koneksi Fixprom terbuka, masukkan <strong>API Key fxp_...</strong> yang telah Anda buat di tab <strong>API Key</strong>.
             </p>
           </Step>
         </div>
@@ -506,20 +501,10 @@ function ClaudeTab() {
       </div>
 
       <InfoBox type="info">
-        <strong>Claude Chat (Web) — Upload Plugin &amp; OAuth 2.1 Wajib:</strong> Buka{' '}
+        <strong>Claude Chat (Web):</strong> Buka{' '}
         <strong>claude.ai → Settings → Capabilities / Connectors</strong>, unggah{' '}
-        <code className="bg-blue-900/40 px-1 rounded">FlowStoryboard_Pro-Claude.zip</code> (berisi{' '}
-        <code className="bg-blue-900/40 px-1 rounded">.claude-plugin/plugin.json</code>,{' '}
-        <code className="bg-blue-900/40 px-1 rounded">.mcp.json</code> OAuth discovery, dan thin-client{' '}
-        <code className="bg-blue-900/40 px-1 rounded">SKILL.md</code> v2.1).
-      </InfoBox>
-
-      <InfoBox type="warn">
-        <strong>Wajib Autentikasi OAuth 2.1 (Mode "Tanpa masuk" Ditolak):</strong> Server MCP Fixprom merespons
-        HTTP 401 OAuth Challenge pada seluruh probe awal, sehingga Claude otomatis meminta login{' '}
-        <strong>OAuth 2.1</strong> (<code className="bg-amber-900/40 px-1 rounded">/api/oauth/authorize</code>).
-        Pengguna harus masuk dengan <strong>Email &amp; Kata Sandi akun Creator Pro</strong> atau{' '}
-        <code className="bg-amber-900/40 px-1 rounded">API Key (fxp_...)</code> yang terkunci ke IP perangkat.
+        <code className="bg-blue-900/40 px-1 rounded">FlowStoryboard_Pro-Claude.zip</code>, lalu masuk dengan akun Fixprom atau{' '}
+        <code className="bg-blue-900/40 px-1 rounded">API Key (fxp_...)</code> saat diminta menghubungkan akun.
       </InfoBox>
     </div>
   );

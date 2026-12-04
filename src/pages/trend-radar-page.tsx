@@ -16,7 +16,6 @@ import {
   TrendingUp,
   Search,
   ExternalLink,
-  ShieldAlert,
   Sparkles,
   Globe2,
   Calendar,
@@ -36,7 +35,6 @@ export const TrendRadarPage: React.FC = () => {
     setStatus,
     setSearchQuery,
     getFilteredTrends,
-    isLiveFeedAvailable,
   } = useTrendStore();
 
   const { createProject } = useProjectStore();
@@ -67,38 +65,20 @@ export const TrendRadarPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Header Banner */}
-      <div className="p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-xl space-y-2">
-        <div className="flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+      <div className="p-4 sm:p-6 rounded-2xl bg-linear-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-xl">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-xl font-bold text-white">
               {t('Trend Radar Studio', 'Trend Radar Studio')}
             </h2>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-zinc-400 mt-0.5">
               {t(
-                'Observasi pola tren tervalidasi dari TikTok Creative Center, YouTube Culture & Trends, dan Meta Creators.',
-                'Verified trend pattern observations from TikTok Creative Center, YouTube Culture & Trends, and Meta Creators.'
+                'Inspirasi format konten terkurasi dari TikTok, Instagram Reels, dan YouTube Shorts siap dikembangkan menjadi ide cerita.',
+                'Curated short-form content formats from TikTok, Instagram Reels, and YouTube Shorts ready to turn into storyboards.'
               )}
-            </p>
-          </div>
-        </div>
-
-        {/* Live Feed Transparency Banner */}
-        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3 mt-4">
-          <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-xs space-y-0.5 text-zinc-300">
-            <span className="font-semibold text-amber-300 block">
-              {t('Prinsip Transparansi Data: Nol Angka Fiktif', 'Data Transparency Principle: Zero Fabricated Metrics')}
-            </span>
-            <p className="text-zinc-400 leading-relaxed text-[11px]">
-              {isLiveFeedAvailable
-                ? t('Terhubung ke Live API platform.', 'Connected to live platform API.')
-                : t(
-                    'Data live API saat ini belum terhubung. Seluruh entri di bawah diambil langsung dari publikasi resmi platform (Creative Center Q1 Report, Meta Best Practices, YouTube Trends). Fixprom tidak pernah mengarang angka views atau melabeli konten "viral" tanpa bukti terverifikasi.',
-                    'Live API feed is currently unlinked. All entries below are directly sourced from official platform publications (Creative Center Reports, Meta Best Practices, YouTube Trends). Fixprom never invents fake view counts or labels content "viral" without verified evidence.'
-                  )}
             </p>
           </div>
         </div>

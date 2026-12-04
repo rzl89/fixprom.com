@@ -245,9 +245,16 @@ export default async function handler(req, res) {
             break;
           }
           case 'save_pricing_config': {
-            const proPriceMonthly = Number(payload?.proPriceMonthly) || 59000;
-            const proPriceYearly = Number(payload?.proPriceYearly) || 499000;
-            await upsertSetting('pricing_config', { proPriceMonthly, proPriceYearly });
+            const proPriceMonthly = Number(payload?.proPriceMonthly) || 69000;
+            const proPriceYearly = Number(payload?.proPriceYearly) || 599000;
+            const studioPriceMonthly = Number(payload?.studioPriceMonthly) || 149000;
+            const studioPriceYearly = Number(payload?.studioPriceYearly) || 1290000;
+            await upsertSetting('pricing_config', {
+              proPriceMonthly,
+              proPriceYearly,
+              studioPriceMonthly,
+              studioPriceYearly,
+            });
             break;
           }
           case 'save_support_config': {
@@ -276,19 +283,21 @@ export default async function handler(req, res) {
           return res.status(400).json({ success: false, error: 'Email pengguna wajib diisi.' });
         }
 
+        const resolvedTier = planTier === 'studio' ? 'studio' : 'pro';
+        const baseMonthlyCredits = resolvedTier === 'studio' ? 1000 : 350;
         let daysToAdd = 30;
-        let creditsToAssign = 350;
+        let creditsToAssign = baseMonthlyCredits;
 
         if (customDays && Number(customDays) > 0) {
           daysToAdd = Number(customDays);
-          creditsToAssign = Math.max(350, Math.round(Number(customDays) * 11.6));
+          creditsToAssign = Math.max(baseMonthlyCredits, Math.round(Number(customDays) * (baseMonthlyCredits / 30)));
         } else if (durationMonths === 12 || durationMonths === '12' || durationMonths === 'yearly') {
           daysToAdd = 365;
-          creditsToAssign = 4200;
+          creditsToAssign = baseMonthlyCredits * 12;
         } else {
           const months = Math.max(1, Number(durationMonths || 1));
           daysToAdd = 30 * months;
-          creditsToAssign = 350 * months;
+          creditsToAssign = baseMonthlyCredits * months;
         }
 
         const expiresAt = new Date(Date.now() + daysToAdd * 24 * 60 * 60 * 1000).toISOString();
@@ -296,7 +305,7 @@ export default async function handler(req, res) {
         // 1. Invoke RPC admin_activate_subscription_by_email
         const { data: rpcData, error: rpcError } = await supabase.rpc('admin_activate_subscription_by_email', {
           target_email: cleanEmail,
-          new_tier: planTier,
+          new_tier: resolvedTier,
           expires_at: expiresAt,
         });
 
@@ -313,13 +322,14 @@ export default async function handler(req, res) {
           });
         }
 
-        // 2. Adjust credits if yearly or multi-month
-        if (creditsToAssign > 350 && rpcData?.user_id) {
+        // 2. Ensure exact tier & credits (including Studio Business 1.000 credits/mo)
+        if ((resolvedTier === 'studio' || creditsToAssign > 350) && rpcData?.user_id) {
           await supabase
             .from('profiles')
             .update({
+              plan_tier: resolvedTier,
               credits_balance: creditsToAssign,
-              monthly_credits_allowance: creditsToAssign,
+              monthly_credits_allowance: baseMonthlyCredits,
               updated_at: new Date().toISOString(),
             })
             .eq('id', rpcData.user_id);
@@ -327,7 +337,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json({
           success: true,
-          message: `Paket Pro (${daysToAdd} hari) berhasil diaktifkan untuk ${cleanEmail}. Kuota ${creditsToAssign} kredit telah dialokasikan.`,
+          message: `Paket ${resolvedTier === 'studio' ? 'Studio Business' : 'Creator Pro'} (${daysToAdd} hari) berhasil diaktifkan untuk ${cleanEmail}. Kuota ${creditsToAssign} kredit telah dialokasikan.`,
           data: {
             ...rpcData,
             credits_balance: creditsToAssign,

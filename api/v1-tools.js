@@ -348,7 +348,7 @@ async function authenticateUser(authHeader, req) {
     if (dbError || !userProfile) {
       return { ok: false, status: 404, error: 'USER_NOT_FOUND', message: 'Akun pengguna MCP tidak ditemukan.' };
     }
-    const isPro = userProfile.plan_tier === 'pro' &&
+    const isPro = (userProfile.plan_tier === 'pro' || userProfile.plan_tier === 'studio') &&
       (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
     const hasCredits = (userProfile.credits_balance || 0) > 0;
     if (!isPro && !hasCredits) {
@@ -458,7 +458,7 @@ async function authenticateUser(authHeader, req) {
     }
 
     if (userProfile) {
-      const isPro = userProfile.plan_tier === 'pro' &&
+      const isPro = (userProfile.plan_tier === 'pro' || userProfile.plan_tier === 'studio') &&
         (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
       const hasCredits = (userProfile.credits_balance || 0) > 0;
 

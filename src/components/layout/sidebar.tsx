@@ -17,7 +17,7 @@ import {
   Terminal,
   Sparkles,
 } from 'lucide-react';
-import { useSubscriptionStore } from '@/stores/subscription-store';
+import { useSubscriptionStore, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
@@ -34,7 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
   const { user, profile, signOut } = useAuthStore();
   const { t } = useLanguageStore();
   const remainingHours = getRemainingTrialHours();
-  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
@@ -75,30 +75,32 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
       to: '/tools',
       label: t('AI Creative Tools', 'AI Creative Tools'),
       icon: <Sparkles className="w-4 h-4" />,
-      badge: subscription.tier === 'pro' ? 'Studio' : 'PRO',
+      badge: isPaidTier(subscription.tier) ? 'Studio' : 'PRO',
     },
     {
       to: '/byok',
       label: t('BYOK Video Connect', 'BYOK Video Connect'),
       icon: <KeyRound className="w-4 h-4" />,
-      badge: subscription.tier === 'pro' ? 'Secure' : 'PRO',
+      badge: isPaidTier(subscription.tier) ? 'Connect' : 'PRO',
     },
     {
       to: '/developer-tools',
       label: t('Developer Tools', 'Developer Tools'),
       icon: <Terminal className="w-4 h-4" />,
-      badge: subscription.tier === 'pro' ? 'API' : 'PRO',
+      badge: isPaidTier(subscription.tier) ? 'API' : 'PRO',
     },
     {
       to: '/pricing',
       label: t('Langganan & Paket', 'Plans & Pricing'),
       icon: <CreditCard className="w-4 h-4" />,
       badge:
-        subscription.tier === 'pro'
-          ? 'Pro'
-          : remainingHours > 0
-            ? `${t('Trial', 'Trial')} ${remainingHours}j`
-            : t('Habis', 'Expired'),
+        subscription.tier === 'studio'
+          ? 'Business'
+          : subscription.tier === 'pro'
+            ? 'Pro'
+            : remainingHours > 0
+              ? `${t('Trial', 'Trial')} ${remainingHours}j`
+              : t('Habis', 'Expired'),
     },
     {
       to: '/settings',
@@ -225,15 +227,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
       {/* Footer Info Box */}
       {!collapsed && (
         <div className="p-4 border-t border-white/5 space-y-2">
-          {subscription.tier === 'pro' ? (
+          {isPaidTier(subscription.tier) ? (
             <div className="p-3 rounded-xl bg-emerald-950/20 border border-emerald-500/20 space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-emerald-400">
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  <span>CREATOR PRO</span>
+                  <span>{subscription.tier === 'studio' ? 'STUDIO BUSINESS' : 'CREATOR PRO'}</span>
                 </span>
                 <span className="text-[10px] font-mono bg-emerald-500/20 px-2 py-0.5 rounded-full text-emerald-300 font-bold">
-                  ⚡ {subscription.creditsBalance ?? 350} {t('Kredit', 'Credits')}
+                  ⚡ {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} {t('Kredit', 'Credits')}
                 </span>
               </div>
               <p className="text-[11px] text-zinc-400">

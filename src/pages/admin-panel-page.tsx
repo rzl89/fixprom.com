@@ -380,8 +380,10 @@ export const AdminPanelPage: React.FC = () => {
     if (cleanSettings.proPriceMonthly || cleanSettings.proPriceYearly) {
       try {
         await savePricingConfig({
-          proPriceMonthly: Number(cleanSettings.proPriceMonthly) || 59000,
-          proPriceYearly: Number(cleanSettings.proPriceYearly) || 499000,
+          proPriceMonthly: Number(cleanSettings.proPriceMonthly) || 69000,
+          proPriceYearly: Number(cleanSettings.proPriceYearly) || 599000,
+          studioPriceMonthly: Number(cleanSettings.studioPriceMonthly) || 149000,
+          studioPriceYearly: Number(cleanSettings.studioPriceYearly) || 1290000,
         });
       } catch (e) {
         console.warn('Failed cloud sync for pricing config', e);
@@ -1058,12 +1060,13 @@ export const AdminPanelPage: React.FC = () => {
   const filteredUsers = cloudUsers.filter((u) => {
     const q = cloudSearchQuery.trim().toLowerCase();
     const matchQuery = !q || u.email.toLowerCase().includes(q) || u.id.toLowerCase().includes(q);
+    const isPaidUser = u.plan_tier === 'pro' || u.plan_tier === 'studio';
     const matchTier =
       userFilterTier === 'all'
         ? true
         : userFilterTier === 'pro'
-        ? u.plan_tier === 'pro'
-        : u.plan_tier !== 'pro';
+        ? isPaidUser
+        : !isPaidUser;
     return matchQuery && matchTier;
   });
 
@@ -1302,11 +1305,11 @@ export const AdminPanelPage: React.FC = () => {
 
               <div className="p-4 rounded-xl border border-white/5 bg-[#111115] space-y-1 shadow-lg">
                 <div className="flex items-center justify-between text-zinc-400">
-                  <span className="text-xs">Creator Pro</span>
+                  <span className="text-xs">Pro &amp; Studio</span>
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 </div>
                 <div className="text-2xl font-mono font-bold text-emerald-400">
-                  {cloudUsers.filter((u) => u.plan_tier === 'pro').length}
+                  {cloudUsers.filter((u) => u.plan_tier === 'pro' || u.plan_tier === 'studio').length}
                 </div>
                 <p className="text-[11px] text-zinc-500">Langganan aktif</p>
               </div>
@@ -1317,7 +1320,7 @@ export const AdminPanelPage: React.FC = () => {
                   <Clock className="w-4 h-4 text-zinc-400" />
                 </div>
                 <div className="text-2xl font-mono font-bold text-zinc-300">
-                  {cloudUsers.filter((u) => u.plan_tier !== 'pro').length}
+                  {cloudUsers.filter((u) => u.plan_tier !== 'pro' && u.plan_tier !== 'studio').length}
                 </div>
                 <p className="text-[11px] text-zinc-500">Trial / expired</p>
               </div>
@@ -1401,7 +1404,7 @@ export const AdminPanelPage: React.FC = () => {
                         : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
-                    Pro ({cloudUsers.filter((u) => u.plan_tier === 'pro').length})
+                    Pro/Studio ({cloudUsers.filter((u) => u.plan_tier === 'pro' || u.plan_tier === 'studio').length})
                   </button>
                   <button
                     onClick={() => setUserFilterTier('free')}
@@ -1411,7 +1414,7 @@ export const AdminPanelPage: React.FC = () => {
                         : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
-                    Free ({cloudUsers.filter((u) => u.plan_tier !== 'pro').length})
+                    Free ({cloudUsers.filter((u) => u.plan_tier !== 'pro' && u.plan_tier !== 'studio').length})
                   </button>
                 </div>
               </div>
@@ -1430,7 +1433,8 @@ export const AdminPanelPage: React.FC = () => {
               ) : (
                 <div className="space-y-3">
                   {filteredUsers.map((u) => {
-                    const isPro = u.plan_tier === 'pro';
+                    const isStudio = u.plan_tier === 'studio';
+                    const isPro = u.plan_tier === 'pro' || isStudio;
                     const initial = (u.email || 'U')[0].toUpperCase();
                     return (
                       <div
@@ -1458,8 +1462,12 @@ export const AdminPanelPage: React.FC = () => {
                                 <span className="font-semibold text-zinc-100 font-mono text-sm">
                                   {u.email}
                                 </span>
-                                <Badge variant={isPro ? 'emerald' : 'zinc'}>
-                                  {isPro ? (
+                                <Badge variant={isStudio ? 'amber' : isPro ? 'emerald' : 'zinc'}>
+                                  {isStudio ? (
+                                    <span className="flex items-center gap-1">
+                                      <ShieldCheck className="w-3 h-3" /> STUDIO BUSINESS
+                                    </span>
+                                  ) : isPro ? (
                                     <span className="flex items-center gap-1">
                                       <ShieldCheck className="w-3 h-3" /> CREATOR PRO
                                     </span>
@@ -2370,7 +2378,8 @@ export const AdminPanelPage: React.FC = () => {
               ) : (
                 <div className="space-y-3">
                   {cloudUsers.map((u) => {
-                    const isPro = u.plan_tier === 'pro';
+                    const isStudio = u.plan_tier === 'studio';
+                    const isPro = u.plan_tier === 'pro' || isStudio;
                     return (
                       <div
                         key={u.id}
@@ -2380,8 +2389,8 @@ export const AdminPanelPage: React.FC = () => {
                           <div className="space-y-1">
                             <div className="flex items-center gap-2">
                               <p className="font-semibold text-zinc-200 font-mono">{u.email}</p>
-                              <Badge variant={isPro ? 'emerald' : 'zinc'}>
-                                {isPro ? 'CREATOR PRO' : 'FREE / TRIAL'}
+                              <Badge variant={isStudio ? 'amber' : isPro ? 'emerald' : 'zinc'}>
+                                {isStudio ? 'STUDIO BUSINESS' : isPro ? 'CREATOR PRO' : 'FREE / TRIAL'}
                               </Badge>
                             </div>
                             <p className="text-[11px] text-zinc-500 font-mono">ID: {u.id}</p>
@@ -3805,7 +3814,7 @@ export const AdminPanelPage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 {[
                   { label: 'Model Aktif', value: settings.defaultModel, color: 'text-amber-400' },
-                  { label: 'Status Langganan', value: subscription.tier === 'pro' ? 'Creator Pro' : remainingHours > 0 ? `Trial (${remainingHours}j)` : 'Expired', color: subscription.tier === 'pro' ? 'text-emerald-400' : 'text-amber-400' },
+                  { label: 'Status Langganan', value: subscription.tier === 'studio' ? 'Studio Business' : subscription.tier === 'pro' ? 'Creator Pro' : remainingHours > 0 ? `Trial (${remainingHours}j)` : 'Expired', color: subscription.tier === 'studio' || subscription.tier === 'pro' ? 'text-emerald-400' : 'text-amber-400' },
                   { label: 'Total Proyek', value: `${projects.length} proyek`, color: 'text-zinc-200' },
                   { label: 'BYOK Status', value: settings.byokEnabled ? 'Aktif' : 'Nonaktif', color: settings.byokEnabled ? 'text-emerald-400' : 'text-red-400' },
                   { label: 'Enkripsi Mode', value: settings.byokEncryptionMode, color: 'text-blue-400' },

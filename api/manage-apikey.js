@@ -92,7 +92,7 @@ export default async function handler(req, res) {
       .eq('id', row.user_id)
       .maybeSingle();
 
-    const planActive = profile?.plan_tier === 'pro' &&
+    const planActive = (profile?.plan_tier === 'pro' || profile?.plan_tier === 'studio') &&
       (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
 
     if (typeof key === 'string') {

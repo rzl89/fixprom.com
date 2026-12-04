@@ -109,29 +109,15 @@ export const SettingsPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Primary Clarification Banner — Fixprom Video Prompt Preparation vs Studio Image Tools */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-[#16161f] to-amber-500/5 border border-amber-500/25 shadow-xl space-y-2">
-        <div className="flex items-center gap-2.5 text-amber-400 font-semibold text-sm">
-          <Info className="w-4 h-4 shrink-0" />
-          <span>
-            {t(
-              'Fixprom adalah AI Video Storyboard Studio + AI Creative Image Tools',
-              'Fixprom is an AI Video Storyboard Studio + AI Creative Image Tools'
-            )}
-          </span>
-        </div>
-        <p className="text-xs text-zinc-300 leading-relaxed">
+      {/* Concise Note */}
+      <div className="px-4 py-3 rounded-xl bg-amber-500/8 border border-amber-500/20 flex items-center gap-2.5 text-xs text-zinc-300">
+        <Info className="w-4 h-4 text-amber-400 shrink-0" />
+        <span>
           {t(
-            'Penting untuk dipahami: Halaman ini mengatur format naskah & JSON prompt untuk generator VIDEO eksternal — Fixprom tidak me-render file video secara langsung, sedangkan pembuatan gambar referensi studio & komersial (Outfit 3 Quarter View, Packshot Studio, dan 80 AI Image Tools) tersedia langsung di menu AI Creative Tools.',
-            'Important note: This page configures prompt & JSON syntax for external VIDEO generators — Fixprom does not directly render video files, while studio reference & commercial image generation (Outfit 3 Quarter View, Packshot Studio, and 80 AI Image Tools) is available directly inside AI Creative Tools.'
+            'Pengaturan di bawah menyesuaikan format prompt naskah & kamera otomatis sesuai platform video AI yang Anda gunakan.',
+            'Settings below tailor camera syntax, aspect ratios, and storyboard prompts to your preferred AI video platform.'
           )}
-        </p>
-        <p className="text-xs text-zinc-400 leading-relaxed">
-          {t(
-            'Pemilihan model AI video di bawah menyelaraskan struktur storyboard, 9-panel image grid, sintaks kamera, dan video prompt sesuai dokumentasi vendor pilihan Anda (Google Flow / Veo, Kling, Runway, Sora, Luma, dll.), sehingga siap langsung disalin (copy-paste) atau dihubungkan lewat BYOK Video Connect.',
-            'Selecting a target AI video model below aligns storyboard structure, 9-panel image grids, camera syntax, and video prompts to vendor documentation (Google Flow / Veo, Kling, Runway, Sora, Luma, etc.), ready to copy-paste or trigger via BYOK Video Connect.'
-          )}
-        </p>
+        </span>
       </div>
 
       {/* Target Model Selector & Capability Inspector */}

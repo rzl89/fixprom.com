@@ -333,8 +333,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 <h2 className="mt-2 text-xl sm:text-2xl font-bold text-white">AI Image Tools</h2>
                 <p className="mt-2 text-sm text-zinc-400">
                   {t(
-                    '80 tools spesialis gambar AI yang tertata berdasarkan kategori & fungsi — mulai dari fotografi kunci identitas, karakter 3D, iklan produk, kuliner, poster, hingga UI & grafis. Mesin system prompt bekerja dalam Bahasa Inggris untuk akurasi visual tertinggi.',
-                    '80 specialized AI image generation tools organized by category & function — spanning identity-locked photography, 3D characters, product ads, culinary visuals, posters, and UI/graphics powered by precision English system prompts.'
+                    '80 tools spesialis gambar AI berdasarkan kategori & fungsi — fotografi potret, karakter 3D, iklan produk, kuliner, poster, hingga UI & grafis.',
+                    '80 specialized AI image tools organized by category & function — portrait photography, 3D characters, product ads, culinary visuals, posters, and UI/graphics.'
                   )}
                 </p>
               </div>
@@ -616,9 +616,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         ? t('Image-to-Image (Wajib Foto)', 'Image-to-Image')
                         : t('Text-to-Image (Dari Teks)', 'Text-to-Image')}
                     </span>
-                    <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[10px] font-mono text-amber-200">
-                      English Precision Engine
-                    </span>
                   </div>
                 </div>
 
@@ -715,8 +712,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     </label>
                     <span className="text-[10px] text-zinc-500">
                       {t(
-                        'Boleh ditulis Bahasa Indonesia atau Inggris — system prompt tetap dikompilasi dalam Bahasa Inggris presisi.',
-                        'Write in Indonesian or English — compiled with our English precision system prompt.'
+                        'Dapat ditulis dalam Bahasa Indonesia maupun Inggris.',
+                        'Write in Indonesian or English.'
                       )}
                     </span>
                   </div>
@@ -766,8 +763,18 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       onChange={(event) => setQuality(event.target.value as Quality)}
                       className="w-full rounded-xl border border-white/10 bg-[#17171e] px-3 py-2.5 text-sm text-white outline-none cursor-pointer"
                     >
-                      <option value="medium">{t('Standard · 12 Kredit', 'Medium · 12 credits')}</option>
-                      <option value="high">{t('Ultra HD · 32 Kredit', 'High · 32 credits')}</option>
+                      <option value="medium">
+                        {t(
+                          `Standard · ${creditCostFor('medium')} Kredit`,
+                          `Standard · ${creditCostFor('medium')} credits`
+                        )}
+                      </option>
+                      <option value="high">
+                        {t(
+                          `Ultra HD · ${creditCostFor('high')} Kredit`,
+                          `Ultra HD · ${creditCostFor('high')} credits`
+                        )}
+                      </option>
                     </select>
                   </label>
                   <div className="flex flex-col justify-end rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
@@ -784,12 +791,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   <div className="text-[11px] text-zinc-500">
                     {selectedTool.inputMode === 'image_required'
                       ? t(
-                          'Foto referensi Anda hanya diproses untuk permintaan ini dan tidak disimpan permanen di server.',
-                          'Your reference images are used only for this generation request and are not saved to Fixprom Storage.'
+                          'Foto referensi diproses secara privat hanya untuk sesi pembuatan gambar ini.',
+                          'Reference images are processed privately for this generation only.'
                         )
                       : t(
-                          'Mode Teks-ke-Gambar aktif dengan kompilator System Prompt Bahasa Inggris Fixprom.',
-                          'Text-to-image mode powered by the English Fixprom Universal Image Generation Engine.'
+                          'Siap merender visual sesuai rasio & kualitas pilihan Anda.',
+                          'Ready to render in your selected ratio and quality.'
                         )}
                   </div>
                   <button
@@ -870,7 +877,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
               )}
 
               <div className="rounded-xl border border-white/5 bg-field p-3 text-[10px] leading-relaxed text-zinc-500">
-                {t('Referensi kurasi:', 'Curated template credit:')}{' '}
+                {t('Inspirasi template:', 'Template credit:')}{' '}
                 <a
                   href={selectedTool.source.url}
                   target="_blank"
@@ -879,7 +886,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 >
                   {selectedTool.source.author}
                 </a>
-                {' · '}CC BY 4.0 · Fixprom Universal Image Generation Engine (English System Prompt).
+                {' · '}CC BY 4.0
               </div>
             </>
           );

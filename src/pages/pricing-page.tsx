@@ -34,8 +34,10 @@ import {
   PRICING_PLANS,
   TOPUP_PACKAGES,
   getPaymentAccounts,
+  isPaidTier,
+  defaultCreditsForTier,
 } from '@/stores/subscription-store';
-import type { BillingCycle, PlanTier, PaymentMethodType, SubscriptionOrder } from '@/types';
+import type { BillingCycle, PlanTier, PaymentMethodType, SubscriptionOrder, TopUpPackage } from '@/types';
 
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -58,7 +60,12 @@ export const PricingPage: React.FC = () => {
     syncSubscriptionWithProfile,
   } = useSubscriptionStore();
 
-  const { proPriceMonthly = 59000, proPriceYearly = 499000 } = useAdminStore((s) => s.settings);
+  const {
+    proPriceMonthly = 69000,
+    proPriceYearly = 599000,
+    studioPriceMonthly = 149000,
+    studioPriceYearly = 1290000,
+  } = useAdminStore((s) => s.settings);
   // Reactive selector — re-renders this component whenever admin deletes/adds a payment method
   const customPaymentMethods = useAdminStore((s) => s.settings.customPaymentMethods);
 
@@ -66,6 +73,8 @@ export const PricingPage: React.FC = () => {
   const monthlyEquivalent = Math.round(proPriceYearly / 12);
   const yearlySavings = (proPriceMonthly * 12) - proPriceYearly;
   const discountPct = Math.max(1, Math.round((yearlySavings / (proPriceMonthly * 12)) * 100));
+  const studioMonthlyEquivalent = Math.round(studioPriceYearly / 12);
+  const studioYearlySavings = (studioPriceMonthly * 12) - studioPriceYearly;
 
   const supportConfig = useAdminStore((s) => s.settings.supportConfig);
   const settingsWA = useAdminStore((s) => s.settings.adminWhatsApp);
@@ -83,6 +92,7 @@ export const PricingPage: React.FC = () => {
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodType>('qris');
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<SubscriptionOrder | null>(activeOrder);
+  const [selectedTopUp, setSelectedTopUp] = useState<TopUpPackage | null>(null);
 
   // Duitku Checkout State
   const [checkoutMode, setCheckoutMode] = useState<'duitku' | 'manual'>(isDuitkuEnabled ? 'duitku' : 'manual');
@@ -221,11 +231,35 @@ export const PricingPage: React.FC = () => {
 
   const remainingHours = getRemainingTrialHours();
   const isTrialActive = subscription.status === 'trial' && remainingHours > 0;
-  const isPaidActive = subscription.status === 'active' && subscription.tier === 'pro';
+  const isPaidActive = subscription.status === 'active' && isPaidTier(subscription.tier);
 
   const handleSelectPlan = (tier: PlanTier) => {
+    setSelectedTopUp(null);
     const order = createOrder(tier, billingCycle, effectivePayment);
     setCurrentOrder(order);
+    setDuitkuError(null);
+    if (isDuitkuEnabled) {
+      setCheckoutMode('duitku');
+    }
+    setIsCheckoutOpen(true);
+  };
+
+  const handleSelectTopUp = (pkg: TopUpPackage) => {
+    setSelectedTopUp(pkg);
+    const uniqueCode = Math.floor(Math.random() * 899) + 100;
+    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const randomId = Math.random().toString(36).substring(2, 6).toUpperCase();
+    setCurrentOrder({
+      invoiceNumber: `TF-TOPUP-${dateStr}-${randomId}`,
+      planTier: subscription.tier === 'studio' ? 'studio' : 'pro',
+      billingCycle: 'monthly',
+      amount: pkg.price,
+      uniqueCode,
+      totalAmount: pkg.price + uniqueCode,
+      paymentMethod: effectivePayment,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    });
     setDuitkuError(null);
     if (isDuitkuEnabled) {
       setCheckoutMode('duitku');
@@ -255,7 +289,16 @@ export const PricingPage: React.FC = () => {
       return;
     }
 
-    const price = billingCycle === 'yearly' ? proPriceYearly : proPriceMonthly;
+    const activeTier = currentOrder?.planTier === 'studio' ? 'studio' : 'pro';
+    const price = selectedTopUp
+      ? selectedTopUp.price
+      : activeTier === 'studio'
+        ? billingCycle === 'yearly'
+          ? studioPriceYearly
+          : studioPriceMonthly
+        : billingCycle === 'yearly'
+          ? proPriceYearly
+          : proPriceMonthly;
     setIsProcessingDuitku(true);
 
     try {
@@ -263,8 +306,9 @@ export const PricingPage: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          planTier: 'pro',
+          planTier: activeTier,
           billingCycle,
+          topUpPackageId: selectedTopUp?.id || '',
           amount: price,
           userEmail: customerEmail.trim().toLowerCase(),
           userName: customerName.trim() || 'Pelanggan Fixprom',
@@ -384,15 +428,15 @@ export const PricingPage: React.FC = () => {
       <div className="text-center max-w-3xl mx-auto space-y-3">
         <Badge variant="amber" className="px-3 py-1 bg-amber-500/10">
           <Sparkles className="w-3.5 h-3.5 mr-1 text-amber-400 inline" />
-          {t('Monetisasi & Langganan Kreator', 'Creator Plans & Pricing')}
+          {t('Pilihan Paket & Kredit Studio', 'Studio Plans & Credits')}
         </Badge>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-          {t('Investasi Terjangkau untuk Konten Video AI Berkualitas', 'Affordable Investment for High-Retention AI Video Content')}
+          {t('Pilih Paket Sesuai Kebutuhan Produksi Anda', 'Choose the Right Plan for Your Production Needs')}
         </h1>
         <p className="text-gray-400 text-sm sm:text-base">
           {t(
-            `Mulai dengan Free Trial 24 Jam untuk mencoba 3 kategori unggulan dan storyboard studio. Lanjutkan dengan langganan terjangkau mulai dari Rp ${proPriceMonthly.toLocaleString('id-ID')} / bulan tanpa kartu kredit rumit — bayar via QRIS, BCA, Mandiri, atau E-Wallet.`,
-            `Start with a 24-hour Free Trial to explore 3 featured categories and the storyboard studio. Continue with plans starting at Rp ${proPriceMonthly.toLocaleString('id-ID')} / month with instant QRIS, BCA, and Mandiri activation.`
+            `Mulai gratis 24 jam, lanjutkan dengan Creator Pro untuk produksi konten harian, atau Studio Business untuk kebutuhan katalog brand & agensi. Pembayaran instan via QRIS, Virtual Account, & E-Wallet.`,
+            `Start with a 24-hour Free Trial, upgrade to Creator Pro for daily content, or choose Studio Business for brand catalogs & agencies. Instant QRIS & bank payments.`
           )}
         </p>
 
@@ -402,7 +446,10 @@ export const PricingPage: React.FC = () => {
             <div className="inline-flex items-center gap-2 bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 px-4 py-2 rounded-full text-xs sm:text-sm font-medium">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               <span>
-                {t('Paket Anda:', 'Your Plan:')} <strong>{subscription.tier.toUpperCase()}</strong> ({t('Aktif', 'Active')}) • {t('Saldo:', 'Balance:')} <strong>{subscription.creditsBalance ?? 350} {t('Kredit AI', 'AI Credits')}</strong>
+                {t('Paket Aktif:', 'Active Plan:')}{' '}
+                <strong>{subscription.tier === 'studio' ? 'STUDIO BUSINESS' : 'CREATOR PRO'}</strong> •{' '}
+                {t('Saldo:', 'Balance:')}{' '}
+                <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} {t('Kredit AI', 'AI Credits')}</strong>
               </span>
             </div>
           ) : isTrialActive ? (
@@ -450,48 +497,43 @@ export const PricingPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Pricing Cards Grid - Clean 2-Tier Model */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto items-stretch">
+      {/* Pricing Cards Grid - Clean 3-Tier SaaS Model */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 max-w-6xl mx-auto items-stretch">
         {/* Tier 1: Free Trial */}
-        <BentoTile className="flex flex-col justify-between border-white/10 bg-card/60 backdrop-blur-sm p-6 sm:p-8">
+        <BentoTile className="flex flex-col justify-between border-white/10 bg-card/60 backdrop-blur-sm p-6 sm:p-7">
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs uppercase font-bold text-gray-400 tracking-wider">
                 {t('Tahap Coba', 'Free Exploration')}
               </span>
-              <Badge variant="zinc">
-                {t('1 Hari Penuh', 'Full 24 Hours')}
-              </Badge>
+              <Badge variant="zinc">{t('24 Jam', '24 Hours')}</Badge>
             </div>
             <h3 className="text-xl font-bold text-white mb-2">
-              {t(PRICING_PLANS.trial.name, 'Free Trial (1 Day)')}
+              {t(PRICING_PLANS.trial.name, 'Free Trial (24 Hours)')}
             </h3>
             <p className="text-xs text-gray-400 mb-6">
               {t(
                 PRICING_PLANS.trial.description,
-                'Trial access for 3 selected categories with 20 AI credits allocation.'
+                '24-hour trial access to test script ideas and multi-scene storyboards.'
               )}
             </p>
             <div className="mb-6">
               <span className="text-3xl font-extrabold text-white">Rp 0</span>
-              <span className="text-gray-400 text-xs ml-1">
-                {t('/ 24 jam pertama', '/ first 24 hours')}
-              </span>
+              <span className="text-gray-400 text-xs ml-1">{t('/ 24 jam', '/ 24 hours')}</span>
             </div>
 
             <div className="space-y-3 pt-4 border-t border-white/10 mb-6">
               <p className="text-xs font-semibold text-gray-300 uppercase tracking-wider">
-                {t('Fitur Eksplorasi:', 'Included Trial Features:')}
+                {t('Termasuk:', 'Included:')}
               </p>
               {PRICING_PLANS.trial.features.map((f, i) => {
                 const enFeatures = [
-                  '20 AI Credits allocation (~4 complete video storyboards)',
-                  '3 Featured Content Categories (Time Travel, Stickman, POV)',
-                  '1-3s Viral hook & story beats generator',
-                  'Prompt Compiler Preview (Universal, Kling, Veo 2, Runway)',
+                  '20 AI Credits (~5 script idea & storyboard packs)',
+                  '3 Featured Categories (Time Travel, Stickman, POV)',
+                  '1–3s Viral hook & story beats generator',
+                  'Multi-vendor AI Video Prompt Compiler preview',
                   'Character & World Bible Story Studio',
-                  'Active for 24 hours from initial signup',
-                  'BYOK Connector & 28 other categories exclusive to Creator Pro',
+                  'Active for 24 hours from signup',
                 ];
                 return (
                   <div key={i} className="flex items-start gap-2 text-xs text-gray-300">
@@ -510,17 +552,17 @@ export const PricingPage: React.FC = () => {
             className="w-full text-xs border-white/10"
           >
             {isPaidActive
-              ? t('Paket Pro Aktif', 'Pro Plan Active')
+              ? t('Paket Berbayar Aktif', 'Paid Plan Active')
               : isTrialActive
-              ? t('Buka Studio Sekarang (Trial Aktif)', 'Open Studio Now (Trial Active)')
-              : t('Trial Kedaluwarsa', 'Trial Expired')}
+                ? t('Buka Studio (Trial Aktif)', 'Open Studio (Trial Active)')
+                : t('Trial Berakhir', 'Trial Ended')}
           </Button>
         </BentoTile>
 
         {/* Tier 2: Creator Pro (POPULAR) */}
-        <BentoTile className="flex flex-col justify-between border-amber-500/50 bg-gradient-to-b from-card to-amber-950/20 relative shadow-2xl shadow-amber-500/10 ring-1 ring-amber-500/30 p-6 sm:p-8">
+        <BentoTile className="flex flex-col justify-between border-amber-500/50 bg-linear-to-b from-card to-amber-950/20 relative shadow-2xl shadow-amber-500/10 ring-1 ring-amber-500/30 p-6 sm:p-7">
           <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-            <span className="bg-gradient-to-r from-amber-500 to-amber-600 text-black text-[11px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider shadow-lg flex items-center gap-1">
+            <span className="bg-linear-to-r from-amber-500 to-amber-600 text-black text-[11px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider shadow-lg flex items-center gap-1 whitespace-nowrap">
               <Zap className="w-3 h-3 fill-black" />
               {t('Paling Populer', 'Most Popular')}
             </span>
@@ -529,19 +571,15 @@ export const PricingPage: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-4 mt-2">
               <span className="text-xs uppercase font-bold text-amber-400 tracking-wider">
-                {t('Akses Penuh', 'Full Access')}
+                {t('Kreator Aktif', 'Daily Creators')}
               </span>
-              <Badge variant="amber">
-                Creator Pro
-              </Badge>
+              <Badge variant="amber">Creator Pro</Badge>
             </div>
-            <h3 className="text-2xl font-bold text-white mb-2">
-              {t(PRICING_PLANS.pro.name, 'Creator Pro (Full Access)')}
-            </h3>
+            <h3 className="text-2xl font-bold text-white mb-2">Creator Pro</h3>
             <p className="text-xs text-gray-400 mb-6">
               {t(
                 PRICING_PLANS.pro.description,
-                'Affordable subscription for high-volume video creators with zero limits.'
+                'Ideal for daily short-form creators producing on TikTok, Reels & Shorts.'
               )}
             </p>
 
@@ -562,13 +600,10 @@ export const PricingPage: React.FC = () => {
                   <p className="text-[11px] text-emerald-400 mt-1 font-medium">
                     {yearlySavings > 0
                       ? t(
-                          `Setara ~Rp ${monthlyEquivalent.toLocaleString('id-ID')} / bulan (Hemat Rp ${yearlySavings.toLocaleString('id-ID')})`,
-                          `Equivalent to ~Rp ${monthlyEquivalent.toLocaleString('id-ID')} / month (Save Rp ${yearlySavings.toLocaleString('id-ID')})`
+                          `Setara ~Rp ${monthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${yearlySavings.toLocaleString('id-ID')})`,
+                          `~Rp ${monthlyEquivalent.toLocaleString('id-ID')}/mo (Save Rp ${yearlySavings.toLocaleString('id-ID')})`
                         )
-                      : t(
-                          `Setara ~Rp ${monthlyEquivalent.toLocaleString('id-ID')} / bulan`,
-                          `Equivalent to ~Rp ${monthlyEquivalent.toLocaleString('id-ID')} / month`
-                        )}
+                      : `~Rp ${monthlyEquivalent.toLocaleString('id-ID')}/bln`}
                   </p>
                 </div>
               )}
@@ -576,20 +611,17 @@ export const PricingPage: React.FC = () => {
 
             <div className="space-y-3 pt-4 border-t border-white/10 mb-6">
               <p className="text-xs font-semibold text-amber-300 uppercase tracking-wider">
-                {t('Semua Fitur Termasuk:', 'All Pro Features Included:')}
+                {t('Semua Fitur Kreator:', 'Creator Features:')}
               </p>
               {PRICING_PLANS.pro.features.map((f, i) => {
                 const enProFeatures = [
-                  '350 AI Credits / month (~87 full idea + storyboard packs)',
-                  'All ' + activeCategoryCount + ' Content Categories Unlocked',
-                  'Top-Up credit boosters available anytime from Rp 20,000',
-                  'API Key & MCP Server Access (Connect Plugin directly to ChatGPT & Claude)',
-                  'AES-256-GCM Encrypted BYOK Vault to store personal AI Video API Keys',
-                  'Complete Story Studio with Character & World Bible + Continuity Anchors',
-                  'Clean Prompt JSON & TXT Export without watermarks',
-                  'Nov 2026 Video Prompt Compiler (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2)',
-                  'Trend Radar Studio (Curated Format Database for TikTok, Reels & Shorts)',
-                  'Priority creator support via WhatsApp & Email',
+                  '350 AI Credits / month (~87 storyboards or ~23 studio images)',
+                  `All ${activeCategoryCount} Content Categories Unlocked`,
+                  'AI Creative Tools (Outfit 3 Quarter View, Packshot Studio v3 & 80 AI Image Tools)',
+                  'MCP Plugin Integration for ChatGPT, Claude & Gemini',
+                  'BYOK Video AI Connectors (11 Verified Vendors)',
+                  'Complete Story Studio + Clean JSON & Markdown Export',
+                  'Trend Radar Studio & anytime Credit Top-Ups',
                 ];
                 return (
                   <div key={i} className="flex items-start gap-2 text-xs text-gray-200">
@@ -603,17 +635,89 @@ export const PricingPage: React.FC = () => {
 
           <Button
             onClick={() => handleSelectPlan('pro')}
-            className="w-full py-3 text-sm font-bold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black shadow-lg shadow-amber-500/20"
+            className="w-full py-3 text-sm font-bold bg-linear-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black shadow-lg shadow-amber-500/20"
           >
             {billingCycle === 'yearly'
-              ? t(
-                  `Pilih Paket Creator Pro (Rp ${Math.round(proPriceYearly / 1000)}rb/thn)`,
-                  `Select Creator Pro (Rp ${Math.round(proPriceYearly / 1000)}k/yr)`
-                )
-              : t(
-                  `Pilih Paket Creator Pro (Rp ${Math.round(proPriceMonthly / 1000)}rb/bln)`,
-                  `Select Creator Pro (Rp ${Math.round(proPriceMonthly / 1000)}k/mo)`
-                )}
+              ? t(`Pilih Creator Pro (Rp ${Math.round(proPriceYearly / 1000)}rb/thn)`, `Select Creator Pro (Rp ${Math.round(proPriceYearly / 1000)}k/yr)`)
+              : t(`Pilih Creator Pro (Rp ${Math.round(proPriceMonthly / 1000)}rb/bln)`, `Select Creator Pro (Rp ${Math.round(proPriceMonthly / 1000)}k/mo)`)}
+            <ArrowRight className="w-4 h-4 ml-1.5" />
+          </Button>
+        </BentoTile>
+
+        {/* Tier 3: Studio Business (BRAND & AGENCY) */}
+        <BentoTile className="flex flex-col justify-between border-emerald-500/35 bg-linear-to-b from-card to-emerald-950/15 p-6 sm:p-7">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-xs uppercase font-bold text-emerald-400 tracking-wider">
+                {t('Brand & Agensi', 'Brands & Agencies')}
+              </span>
+              <Badge variant="emerald">1.000 Kredit</Badge>
+            </div>
+            <h3 className="text-2xl font-bold text-white mb-2">Studio Business</h3>
+            <p className="text-xs text-gray-400 mb-6">
+              {t(
+                PRICING_PLANS.studio.description,
+                'Built for e-commerce brands, product catalogs, and high-volume creative teams.'
+              )}
+            </p>
+
+            <div className="mb-6">
+              {billingCycle === 'monthly' ? (
+                <div>
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">
+                    Rp {studioPriceMonthly.toLocaleString('id-ID')}
+                  </span>
+                  <span className="text-gray-400 text-xs ml-1">{t('/ bulan', '/ month')}</span>
+                </div>
+              ) : (
+                <div>
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">
+                    Rp {studioPriceYearly.toLocaleString('id-ID')}
+                  </span>
+                  <span className="text-gray-400 text-xs ml-1">{t('/ tahun', '/ year')}</span>
+                  <p className="text-[11px] text-emerald-400 mt-1 font-medium">
+                    {studioYearlySavings > 0
+                      ? t(
+                          `Setara ~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${studioYearlySavings.toLocaleString('id-ID')})`,
+                          `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/mo (Save Rp ${studioYearlySavings.toLocaleString('id-ID')})`
+                        )
+                      : `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln`}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 pt-4 border-t border-white/10 mb-6">
+              <p className="text-xs font-semibold text-emerald-300 uppercase tracking-wider">
+                {t('Kapasitas Penuh Bisnis:', 'Business Scale Features:')}
+              </p>
+              {PRICING_PLANS.studio.features.map((f, i) => {
+                const enStudioFeatures = [
+                  '1,000 AI Credits / month (~250 storyboards or ~66 studio images)',
+                  'Everything in Creator Pro with nearly 3× monthly production quota',
+                  'Full Commercial Catalog Suite: Outfit 3QV, Packshot v3 + Vision QA & 80 AI Image Tools',
+                  'Brand Style Profiles for consistent catalog colors & studio lighting',
+                  'Full API Key & MCP Server access (ChatGPT, Claude, Gemini & REST API)',
+                  'BYOK 11 Video AI Engines & priority support',
+                ];
+                return (
+                  <div key={i} className="flex items-start gap-2 text-xs text-gray-200">
+                    <Check className="w-3.5 h-3.5 text-emerald-400 mt-0.5 shrink-0" />
+                    <span>{language === 'en' ? enStudioFeatures[i] || f : f}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <Button
+            variant="emerald"
+            onClick={() => handleSelectPlan('studio')}
+            className="w-full py-3 text-sm font-bold"
+          >
+            {billingCycle === 'yearly'
+              ? t(`Pilih Studio Business (Rp ${(studioPriceYearly / 1000000).toFixed(2)}jt/thn)`, `Select Studio Business`)
+              : t(`Pilih Studio Business (Rp ${Math.round(studioPriceMonthly / 1000)}rb/bln)`, `Select Studio Business`)}
             <ArrowRight className="w-4 h-4 ml-1.5" />
           </Button>
         </BentoTile>
@@ -685,47 +789,34 @@ export const PricingPage: React.FC = () => {
               </div>
 
               <div className="pt-4 mt-2 border-t border-white/5">
-                {isWhatsAppEnabled && cleanAdminWA ? (
-                  <a
-                    href={`https://wa.me/${cleanAdminWA}?text=${encodeURIComponent(
-                      `Halo Admin Fixprom, saya ingin membeli ${pkg.name} seharga Rp ${pkg.price.toLocaleString(
-                        'id-ID'
-                      )} untuk akun saya. Mohon petunjuk pembayarannya.`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-white/5 hover:bg-amber-500 hover:text-black border border-white/10 hover:border-amber-500 transition-all text-zinc-200"
-                  >
-                    <MessageCircle className="w-4 h-4 text-emerald-400" />
-                    {t(`Beli ${pkg.name} via WhatsApp`, `Purchase ${pkg.name} via WhatsApp`)}
-                  </a>
-                ) : (
-                  <a
-                    href={`mailto:support@fixprom.com?subject=Pembelian%20${encodeURIComponent(pkg.name)}&body=${encodeURIComponent(
-                      `Halo Admin Fixprom,\n\nSaya ingin membeli ${pkg.name} seharga Rp ${pkg.price.toLocaleString('id-ID')} untuk akun saya.\n\nMohon info petunjuk pembayarannya. Terima kasih!`
-                    )}`}
-                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-white/5 hover:bg-amber-500 hover:text-black border border-white/10 hover:border-amber-500 transition-all text-zinc-200"
-                  >
-                    <Mail className="w-4 h-4 text-amber-400" />
-                    {t(`Beli ${pkg.name} via Email`, `Purchase ${pkg.name} via Email`)}
-                  </a>
-                )}
+                <Button
+                  variant={pkg.popular ? 'primary' : 'secondary'}
+                  size="md"
+                  onClick={() => handleSelectTopUp(pkg)}
+                  className="w-full text-xs font-bold"
+                >
+                  <Zap className="w-3.5 h-3.5 mr-1.5" />
+                  {t(
+                    `Checkout Instan ${pkg.name} (Rp ${Math.round(pkg.price / 1000)}rb)`,
+                    `Instant Checkout ${pkg.credits} Credits (Rp ${Math.round(pkg.price / 1000)}k)`
+                  )}
+                </Button>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Security & Payment Trust Guarantee */}
+      {/* Payment & Support Highlights */}
       <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4 pt-6">
         <div className="bg-field/60 border border-white/5 rounded-xl p-4 flex items-center gap-3">
           <ShieldCheck className="w-8 h-8 text-amber-400 shrink-0" />
           <div>
-            <h4 className="text-xs font-bold text-white">{t('Keamanan Kredensial', 'Credential Security')}</h4>
+            <h4 className="text-xs font-bold text-white">{t('Transaksi Terverifikasi', 'Verified Checkout')}</h4>
             <p className="text-[11px] text-gray-400">
               {t(
-                'Semua data dan kunci terlindungi enkripsi AES-256 client-side.',
-                'All API keys and sensitive credentials protected by client-side AES-256 encryption.'
+                'Pembayaran terhubung resmi dan saldo kredit masuk otomatis setelah lunas.',
+                'Official payment gateway with automatic credit & plan activation.'
               )}
             </p>
           </div>
@@ -834,13 +925,16 @@ export const PricingPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Plan Summary */}
+                {/* Plan / TopUp Summary */}
                 <div className="bg-field border border-white/10 rounded-xl p-4 space-y-2.5">
                   <div className="flex justify-between items-center text-xs text-gray-400 pb-2 border-b border-white/5">
-                    <span>{t('Paket Langganan:', 'Subscription Plan:')}</span>
+                    <span>{selectedTopUp ? t('Paket Top-Up:', 'Top-Up Pack:') : t('Paket Langganan:', 'Subscription Plan:')}</span>
                     <span className="font-semibold text-white">
-                      {PRICING_PLANS.pro.name} (
-                      {billingCycle === 'yearly' ? t('1 Tahun', '1 Year') : t('1 Bulan', '1 Month')})
+                      {selectedTopUp
+                        ? selectedTopUp.name
+                        : `${currentOrder.planTier === 'studio' ? PRICING_PLANS.studio.name : PRICING_PLANS.pro.name} (${
+                            billingCycle === 'yearly' ? t('1 Tahun', '1 Year') : t('1 Bulan', '1 Month')
+                          })`}
                     </span>
                   </div>
 
@@ -848,9 +942,15 @@ export const PricingPage: React.FC = () => {
                     <span className="text-white">{t('Total Pembayaran:', 'Total Amount:')}</span>
                     <span className="text-amber-400 text-lg font-mono">
                       Rp{' '}
-                      {(billingCycle === 'yearly'
-                        ? proPriceYearly
-                        : proPriceMonthly
+                      {(selectedTopUp
+                        ? selectedTopUp.price
+                        : currentOrder.planTier === 'studio'
+                          ? billingCycle === 'yearly'
+                            ? studioPriceYearly
+                            : studioPriceMonthly
+                          : billingCycle === 'yearly'
+                            ? proPriceYearly
+                            : proPriceMonthly
                       ).toLocaleString('id-ID')}
                     </span>
                   </div>
@@ -931,10 +1031,13 @@ export const PricingPage: React.FC = () => {
                     <span className="font-mono text-white font-semibold">{currentOrder.invoiceNumber}</span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-gray-300">{t('Paket Dipilih:', 'Selected Plan:')}</span>
+                    <span className="text-gray-300">{t('Item Dipilih:', 'Selected Item:')}</span>
                     <span className="text-white font-semibold">
-                      {PRICING_PLANS.pro.name} (
-                      {currentOrder.billingCycle === 'yearly' ? t('1 Tahun', '1 Year') : t('1 Bulan', '1 Month')})
+                      {selectedTopUp
+                        ? selectedTopUp.name
+                        : `${currentOrder.planTier === 'studio' ? PRICING_PLANS.studio.name : PRICING_PLANS.pro.name} (${
+                            currentOrder.billingCycle === 'yearly' ? t('1 Tahun', '1 Year') : t('1 Bulan', '1 Month')
+                          })`}
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-xs">

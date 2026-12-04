@@ -39,9 +39,9 @@ describe('Nano Banana Prompt Studio — catalog contracts', () => {
   });
 
   it('keeps the agreed image-generation credit costs in sync with the shared calculator', () => {
-    expect(NANO_BANANA_CREDIT_COSTS).toEqual({ medium: 12, high: 32 });
-    expect(calculateActionCredits('nano_banana_medium').totalCost).toBe(12);
-    expect(calculateActionCredits('nano_banana_high').totalCost).toBe(32);
+    expect(NANO_BANANA_CREDIT_COSTS).toEqual({ medium: 15, high: 40 });
+    expect(calculateActionCredits('nano_banana_medium').totalCost).toBe(15);
+    expect(calculateActionCredits('nano_banana_high').totalCost).toBe(40);
   });
 });
 
@@ -101,7 +101,7 @@ describe('Nano Banana Prompt Studio — validation and generation', () => {
     expect(calls[0].body.tools[0].action).toBe('generate');
     expect(calls[0].body.input[0].content.filter((part) => part.type === 'input_image')).toHaveLength(0);
     expect(result.ok).toBe(true);
-    expect(result.creditsCost).toBe(12);
+    expect(result.creditsCost).toBe(15);
     expect(result.aspectRatio).toBe('9:16');
   });
 
@@ -128,6 +128,6 @@ describe('Nano Banana Prompt Studio — validation and generation', () => {
     expect(calls[0].body.tools[0].action).toBe('edit');
     expect(calls[0].body.input[0].content.filter((part) => part.type === 'input_image')).toHaveLength(1);
     expect(result.ok).toBe(true);
-    expect(result.creditsCost).toBe(32);
+    expect(result.creditsCost).toBe(40);
   });
 });

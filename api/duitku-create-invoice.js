@@ -7,11 +7,13 @@
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 import crypto from 'crypto';
 
-const DEFAULT_PRO_MONTHLY = 59000;
-const DEFAULT_PRO_YEARLY = 499000;
+const DEFAULT_PRO_MONTHLY = 69000;
+const DEFAULT_PRO_YEARLY = 599000;
+const DEFAULT_STUDIO_MONTHLY = 149000;
+const DEFAULT_STUDIO_YEARLY = 1290000;
 const OFFICIAL_TOPUP_PRICES = Object.freeze({
-  topup_100: { price: 20000, credits: 100, title: 'Fixprom Booster Mini (100 Kredit AI)' },
-  topup_300: { price: 50000, credits: 300, title: 'Fixprom Booster Pro (300 Kredit AI)' },
+  topup_100: { price: 25000, credits: 100, title: 'Fixprom Booster Mini (100 Kredit AI)' },
+  topup_300: { price: 65000, credits: 300, title: 'Fixprom Booster Pro (300 Kredit AI)' },
 });
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
@@ -55,13 +57,20 @@ async function fetchPricingConfig() {
         return {
           proPriceMonthly: Number(rows[0].value.proPriceMonthly) || DEFAULT_PRO_MONTHLY,
           proPriceYearly: Number(rows[0].value.proPriceYearly) || DEFAULT_PRO_YEARLY,
+          studioPriceMonthly: Number(rows[0].value.studioPriceMonthly) || DEFAULT_STUDIO_MONTHLY,
+          studioPriceYearly: Number(rows[0].value.studioPriceYearly) || DEFAULT_STUDIO_YEARLY,
         };
       }
     }
   } catch (err) {
     console.warn('Failed to fetch pricing_config from Supabase:', err);
   }
-  return { proPriceMonthly: DEFAULT_PRO_MONTHLY, proPriceYearly: DEFAULT_PRO_YEARLY };
+  return {
+    proPriceMonthly: DEFAULT_PRO_MONTHLY,
+    proPriceYearly: DEFAULT_PRO_YEARLY,
+    studioPriceMonthly: DEFAULT_STUDIO_MONTHLY,
+    studioPriceYearly: DEFAULT_STUDIO_YEARLY,
+  };
 }
 
 export default async function handler(req, res) {
@@ -108,11 +117,16 @@ export default async function handler(req, res) {
         ? planTier
         : '';
     const pricingConfig = await fetchPricingConfig();
+    const isStudioPlan = planTier === 'studio';
     const officialAmount = activeTopUpKey
       ? OFFICIAL_TOPUP_PRICES[activeTopUpKey].price
-      : billingCycle === 'yearly'
-        ? pricingConfig.proPriceYearly
-        : pricingConfig.proPriceMonthly;
+      : isStudioPlan
+        ? billingCycle === 'yearly'
+          ? pricingConfig.studioPriceYearly
+          : pricingConfig.studioPriceMonthly
+        : billingCycle === 'yearly'
+          ? pricingConfig.proPriceYearly
+          : pricingConfig.proPriceMonthly;
 
     if (amount !== undefined && amount !== null && Math.round(Number(amount)) !== officialAmount) {
       return res.status(400).json({
@@ -170,12 +184,14 @@ export default async function handler(req, res) {
         ? 'https://api-prod.duitku.com/api/merchant/createInvoice'
         : 'https://api-sandbox.duitku.com/api/merchant/createInvoice';
 
-    // Unique Merchant Order ID (encodes TOPUP package when purchasing add-on credits)
+    // Unique Merchant Order ID (encodes TOPUP or STUDIO tier)
     const orderPrefix = activeTopUpKey === 'topup_100'
       ? 'FIXPROM-TOPUP100'
       : activeTopUpKey === 'topup_300'
         ? 'FIXPROM-TOPUP300'
-        : 'FIXPROM';
+        : isStudioPlan
+          ? 'FIXPROM-STUDIO'
+          : 'FIXPROM';
     const merchantOrderId = `${orderPrefix}-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     // 1. Record pending order in Supabase
@@ -211,7 +227,9 @@ export default async function handler(req, res) {
     const durationLabel = billingCycle === 'yearly' ? '1 Tahun' : '1 Bulan';
     const productTitle = activeTopUpKey
       ? OFFICIAL_TOPUP_PRICES[activeTopUpKey].title
-      : `Fixprom Creator Pro (${durationLabel})`;
+      : isStudioPlan
+        ? `Fixprom Studio Business (${durationLabel})`
+        : `Fixprom Creator Pro (${durationLabel})`;
 
     const callbackUrl = 'https://www.fixprom.com/api/duitku-callback';
     const returnUrl = `https://www.fixprom.com/api/duitku-return?status=duitku_return&orderId=${merchantOrderId}`;

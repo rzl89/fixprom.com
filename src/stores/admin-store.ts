@@ -88,6 +88,8 @@ export interface AdminSettings {
   trialDurationHours: number;
   proPriceMonthly: number;
   proPriceYearly: number;
+  studioPriceMonthly?: number;
+  studioPriceYearly?: number;
   adminWhatsApp: string;
   bcaNumber: string;
   bcaHolder: string;
@@ -145,8 +147,18 @@ interface AdminState {
   resetPromptEngineOverrides: () => Promise<void>;
 
   // Dynamic Pricing Cloud Sync
-  fetchPricingConfig: () => Promise<{ proPriceMonthly: number; proPriceYearly: number }>;
-  savePricingConfig: (pricing: { proPriceMonthly: number; proPriceYearly: number }) => Promise<void>;
+  fetchPricingConfig: () => Promise<{
+    proPriceMonthly: number;
+    proPriceYearly: number;
+    studioPriceMonthly: number;
+    studioPriceYearly: number;
+  }>;
+  savePricingConfig: (pricing: {
+    proPriceMonthly: number;
+    proPriceYearly: number;
+    studioPriceMonthly?: number;
+    studioPriceYearly?: number;
+  }) => Promise<void>;
 
   // LLM Config Cloud Sync
   fetchLlmConfig: () => Promise<{
@@ -386,8 +398,10 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   allowedProviders: ['Google Veo', 'Kling 1.5 Pro', 'Runway Gen-3', 'Luma Dream Machine'],
 
   trialDurationHours: 24,
-  proPriceMonthly: 59000,
-  proPriceYearly: 499000,
+  proPriceMonthly: 69000,
+  proPriceYearly: 599000,
+  studioPriceMonthly: 149000,
+  studioPriceYearly: 1290000,
   adminWhatsApp: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '',
   bcaNumber: (import.meta.env.VITE_PAYMENT_BCA_NO as string) || '8290-8812-9901',
   bcaHolder: (import.meta.env.VITE_PAYMENT_BCA_HOLDER as string) || 'FIXPROM OFFICIAL',
@@ -989,28 +1003,44 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         .maybeSingle();
 
       if (!error && data && data.value) {
-        const val = data.value as { proPriceMonthly?: number; proPriceYearly?: number };
-        const proPriceMonthly = Number(val.proPriceMonthly) || 59000;
-        const proPriceYearly = Number(val.proPriceYearly) || 499000;
-        get().updateSettings({ proPriceMonthly, proPriceYearly });
-        return { proPriceMonthly, proPriceYearly };
+        const val = data.value as {
+          proPriceMonthly?: number;
+          proPriceYearly?: number;
+          studioPriceMonthly?: number;
+          studioPriceYearly?: number;
+        };
+        const proPriceMonthly = Number(val.proPriceMonthly) || 69000;
+        const proPriceYearly = Number(val.proPriceYearly) || 599000;
+        const studioPriceMonthly = Number(val.studioPriceMonthly) || 149000;
+        const studioPriceYearly = Number(val.studioPriceYearly) || 1290000;
+        get().updateSettings({ proPriceMonthly, proPriceYearly, studioPriceMonthly, studioPriceYearly });
+        return { proPriceMonthly, proPriceYearly, studioPriceMonthly, studioPriceYearly };
       }
     } catch (e) {
       console.warn('Failed to fetch pricing_config from Supabase', e);
     }
     return {
-      proPriceMonthly: get().settings.proPriceMonthly || 59000,
-      proPriceYearly: get().settings.proPriceYearly || 499000,
+      proPriceMonthly: get().settings.proPriceMonthly || 69000,
+      proPriceYearly: get().settings.proPriceYearly || 599000,
+      studioPriceMonthly: get().settings.studioPriceMonthly || 149000,
+      studioPriceYearly: get().settings.studioPriceYearly || 1290000,
     };
   },
 
   savePricingConfig: async (pricing) => {
-    const proPriceMonthly = Number(pricing.proPriceMonthly) || 59000;
-    const proPriceYearly = Number(pricing.proPriceYearly) || 499000;
+    const proPriceMonthly = Number(pricing.proPriceMonthly) || 69000;
+    const proPriceYearly = Number(pricing.proPriceYearly) || 599000;
+    const studioPriceMonthly = Number(pricing.studioPriceMonthly) || get().settings.studioPriceMonthly || 149000;
+    const studioPriceYearly = Number(pricing.studioPriceYearly) || get().settings.studioPriceYearly || 1290000;
 
-    get().updateSettings({ proPriceMonthly, proPriceYearly });
+    get().updateSettings({ proPriceMonthly, proPriceYearly, studioPriceMonthly, studioPriceYearly });
 
-    const pricingResult = await adminApiPost('save_pricing_config', { proPriceMonthly, proPriceYearly });
+    const pricingResult = await adminApiPost('save_pricing_config', {
+      proPriceMonthly,
+      proPriceYearly,
+      studioPriceMonthly,
+      studioPriceYearly,
+    });
     if (!pricingResult.ok) {
       console.warn('Failed to persist pricing_config:', pricingResult.error);
     }
@@ -1493,10 +1523,17 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             }
           } else if (rec?.key === 'pricing_config') {
             if (rec.value) {
-              const val = rec.value as { proPriceMonthly?: number; proPriceYearly?: number };
+              const val = rec.value as {
+                proPriceMonthly?: number;
+                proPriceYearly?: number;
+                studioPriceMonthly?: number;
+                studioPriceYearly?: number;
+              };
               get().updateSettings({
-                proPriceMonthly: Number(val.proPriceMonthly) || 59000,
-                proPriceYearly: Number(val.proPriceYearly) || 499000,
+                proPriceMonthly: Number(val.proPriceMonthly) || 69000,
+                proPriceYearly: Number(val.proPriceYearly) || 599000,
+                studioPriceMonthly: Number(val.studioPriceMonthly) || 149000,
+                studioPriceYearly: Number(val.studioPriceYearly) || 1290000,
               });
             } else {
               void get().fetchPricingConfig();

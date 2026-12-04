@@ -244,7 +244,7 @@ export default async function handler(req, res) {
       }
 
       const isPro =
-        profile?.plan_tier === 'pro' &&
+        (profile?.plan_tier === 'pro' || profile?.plan_tier === 'studio') &&
         (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
 
       if (requireProOnly && !isPro && !isAdmin) {

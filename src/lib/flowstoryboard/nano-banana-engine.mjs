@@ -10,7 +10,7 @@ import {
 } from './responses-image-client.mjs';
 import { buildNanoBananaPrompt } from '../nano-banana/prompt-compiler.mjs';
 
-export const NANO_BANANA_CREDIT_COSTS = Object.freeze({ medium: 12, high: 32 });
+export const NANO_BANANA_CREDIT_COSTS = Object.freeze({ medium: 15, high: 40 });
 export const NANO_BANANA_MAX_IMAGE_DATA_URL_LENGTH = 2_500_000;
 export const NANO_BANANA_MAX_TOTAL_IMAGE_DATA_URL_LENGTH = 3_000_000;
 

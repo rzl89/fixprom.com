@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useSubscriptionStore, PRICING_PLANS, calculateActionCredits } from '@/stores/subscription-store';
+import { useSubscriptionStore, PRICING_PLANS, TOPUP_PACKAGES, calculateActionCredits, isPaidTier } from '@/stores/subscription-store';
 
 describe('Fixprom â€” Subscription & Monetization System', () => {
   beforeEach(() => {
@@ -30,7 +30,7 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
 
     expect(order.invoiceNumber).toMatch(/^TF-INV-\d{8}-[A-Z0-9]{4}$/);
     expect(order.amount).toBe(PRICING_PLANS.pro.monthlyPrice);
-    expect(order.amount).toBe(59000);
+    expect(order.amount).toBe(69000);
     expect(order.uniqueCode).toBeGreaterThanOrEqual(100);
     expect(order.uniqueCode).toBeLessThanOrEqual(999);
     expect(order.totalAmount).toBe(order.amount + order.uniqueCode);
@@ -39,7 +39,18 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
 
     const yearlyOrder = store.createOrder('pro', 'yearly', 'qris');
     expect(yearlyOrder.amount).toBe(PRICING_PLANS.pro.yearlyPrice);
-    expect(yearlyOrder.amount).toBe(499000);
+    expect(yearlyOrder.amount).toBe(599000);
+
+    const studioMonthly = store.createOrder('studio', 'monthly', 'qris');
+    expect(studioMonthly.amount).toBe(PRICING_PLANS.studio.monthlyPrice);
+    expect(studioMonthly.amount).toBe(149000);
+
+    const studioYearly = store.createOrder('studio', 'yearly', 'bca');
+    expect(studioYearly.amount).toBe(PRICING_PLANS.studio.yearlyPrice);
+    expect(studioYearly.amount).toBe(1290000);
+
+    expect(TOPUP_PACKAGES.find((p) => p.id === 'topup_100')?.price).toBe(25000);
+    expect(TOPUP_PACKAGES.find((p) => p.id === 'topup_300')?.price).toBe(65000);
   });
 
   it('generates a pre-formatted WhatsApp confirmation link with invoice and transfer details', () => {
@@ -75,12 +86,21 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
 
     // Upgraded to Pro gives full access to all categories, unlimited storyboards, and BYOK
     store.manualUpgradeTier('pro');
+    expect(isPaidTier('pro')).toBe(true);
     expect(store.isFeatureAccessible('basic')).toBe(true);
     expect(store.isFeatureAccessible('pro')).toBe(true);
     expect(store.isFeatureAccessible('byok')).toBe(true);
     expect(store.isByokAccessible()).toBe(true);
     expect(store.isCategoryAccessible('microdrama')).toBe(true);
     expect(store.canGenerateStoryboard()).toBe(true);
+
+    // Studio Business tier also unlocks full Pro + Studio capabilities with 1000 default credits
+    store.manualUpgradeTier('studio');
+    expect(isPaidTier('studio')).toBe(true);
+    expect(useSubscriptionStore.getState().subscription.creditsBalance).toBe(1000);
+    expect(store.isFeatureAccessible('pro')).toBe(true);
+    expect(store.isFeatureAccessible('byok')).toBe(true);
+    expect(store.isCategoryAccessible('microdrama')).toBe(true);
 
     // Expired trial without active subscription restricts access
     useSubscriptionStore.setState({

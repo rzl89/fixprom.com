@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
-import { useSubscriptionStore } from '@/stores/subscription-store';
+import { useSubscriptionStore, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useByokStore } from '@/stores/byok-store';
 import { developStoryFromIdea } from '@/lib/ai-generator';
@@ -805,7 +805,7 @@ export const PromptDeskPage: React.FC = () => {
             title="Klik untuk melihat kuota kredit atau Top-Up"
           >
             <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-            <span>Saldo: {subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)} Kredit</span>
+            <span>Saldo: {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</span>
           </NavLink>
 
           {/* Regenerate Storyboard Button */}
@@ -1647,7 +1647,7 @@ export const PromptDeskPage: React.FC = () => {
                       <span>🎥 Prompt Video (Salin ke {activeModel.displayName})</span>
                     </label>
                     <div className="flex items-center gap-1.5">
-                      {subscription.tier === 'pro' && activeModel.modelId !== 'universal-neutral' && (
+                      {isPaidTier(subscription.tier) && activeModel.modelId !== 'universal-neutral' && (
                         <Button
                           variant="secondary"
                           size="sm"

@@ -19,8 +19,8 @@ import {
 } from './responses-image-client.mjs';
 
 export const PACKSHOT_CREDIT_COSTS = {
-  medium: 12,
-  high: 32,
+  medium: 15,
+  high: 40,
   qa: 4,
 };
 

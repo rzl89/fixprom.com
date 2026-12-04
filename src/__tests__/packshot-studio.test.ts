@@ -19,9 +19,9 @@ const SAMPLE_PNG =
 
 describe('Product Packshot Studio v3 (packshot-studio.mjs)', () => {
   it('defines exact credit costs matching calculateActionCredits and exposes 6 presets & 10 materials', () => {
-    expect(PACKSHOT_CREDIT_COSTS).toEqual({ medium: 12, high: 32, qa: 4 });
-    expect(calculateActionCredits('packshot_medium').totalCost).toBe(12);
-    expect(calculateActionCredits('packshot_high').totalCost).toBe(32);
+    expect(PACKSHOT_CREDIT_COSTS).toEqual({ medium: 15, high: 40, qa: 4 });
+    expect(calculateActionCredits('packshot_medium').totalCost).toBe(15);
+    expect(calculateActionCredits('packshot_high').totalCost).toBe(40);
     expect(calculateActionCredits('packshot_qa').totalCost).toBe(4);
 
     expect(Object.keys(PACKSHOT_PRESETS)).toEqual([
@@ -182,7 +182,7 @@ describe('Product Packshot Studio v3 (packshot-studio.mjs)', () => {
     expect(seen[0].body.input[0].content.filter((c) => c.type === 'input_image')).toHaveLength(2);
     expect(res.ok).toBe(true);
     expect(res.size).toBe('1536x1024');
-    expect(res.creditsCost).toBe(32);
+    expect(res.creditsCost).toBe(40);
     expect(res.imageDataUrl).toBe('data:image/png;base64,cGFja3Nob3RfcG5n');
   });
 

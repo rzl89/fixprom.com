@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useByokStore } from '@/stores/byok-store';
-import { useSubscriptionStore } from '@/stores/subscription-store';
+import { useSubscriptionStore, isPaidTier } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { BYOK_PROVIDERS, getByokProviderSpec, type ByokProviderSpec } from '@/lib/byok-providers.mjs';
@@ -30,13 +30,12 @@ export const ByokPage: React.FC = () => {
   const { showToast } = useToast();
   const { subscription } = useSubscriptionStore();
   const { t } = useLanguageStore();
-  const isPro = subscription.tier === 'pro';
-  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
+  const isPro = isPaidTier(subscription.tier);
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
 
   const {
     isKmsConfigured,
-    kmsMode,
     isLoadingVault,
     credentials,
     jobs,
@@ -79,8 +78,8 @@ export const ByokPage: React.FC = () => {
             </p>
             <p className="text-xs text-zinc-400 leading-relaxed pt-1">
               {t(
-                'Hubungkan kredensial API Anda sendiri ke 11 engine AI Video resmi sesuai spesifikasi dokumentasi Desember 2026 (Google Veo 3.1, Kling 3.0 Omni JWT, Runway Gen-4.5, ByteDance Seedance 2.5, Luma Ray 3.2, Alibaba Wan 2.2 DashScope, MiniMax Hailuo 2.3, OpenAI Sora 2, Pika 2.2, PixVerse V4.5, Tencent Hunyuan TC3). Terenkripsi server-side dengan AES-256-GCM Envelope Vault.',
-                'Connect your personal API keys to 11 verified Dec 2026 AI video engines with server-side AES-256-GCM Envelope Encryption.'
+                'Hubungkan kunci API pribadi Anda ke 11 model AI Video populer (Google Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2, Hailuo 2.3, OpenAI Sora 2, Pika 2.2, PixVerse V4.5, dan Hunyuan Video) tanpa biaya kredit tambahan dari Fixprom.',
+                'Connect your personal API keys to 11 leading AI video models with zero Fixprom credit surcharge.'
               )}
             </p>
           </div>
@@ -177,8 +176,8 @@ export const ByokPage: React.FC = () => {
     if (res.ok) {
       showToast({
         type: 'info',
-        title: t('Kredensial Dicabut', 'Credential Revoked'),
-        message: `${displayName} telah dihapus permanen dari tabel Vault server.`,
+        title: t('Koneksi Diputus', 'Connection Removed'),
+        message: `Kunci API ${displayName} telah dihapus.`,
       });
     } else {
       showToast({
@@ -230,10 +229,10 @@ export const ByokPage: React.FC = () => {
             </div>
             <div>
               <h2 className="text-xl font-bold text-white">
-                BYOK (Bring Your Own Key) Video Connectors — Standar Des 2026
+                BYOK (Bring Your Own Key) Video Connectors
               </h2>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Integrasi langsung ke 11 engine AI Video resmi (Google Veo 3.1, Kling 3.0 Omni JWT, Runway Gen-4.5, Seedance 2.5 ModelArk, Luma Ray 3.2, Wan 2.2 DashScope, MiniMax Hailuo 2.3, OpenAI Sora 2, Pika 2.2, PixVerse V4.5, Tencent Hunyuan TC3) menggunakan kredensial API milik Anda sendiri.
+                Integrasikan akun API pribadi Anda ke 11 engine AI Video resmi untuk mengirim adegan storyboard langsung ke vendor pilihan Anda.
               </p>
             </div>
           </div>
@@ -243,20 +242,20 @@ export const ByokPage: React.FC = () => {
             icon={<RefreshCw className={`w-3.5 h-3.5 ${isLoadingVault ? 'animate-spin' : ''}`} />}
             onClick={() => void fetchVaultStatus()}
           >
-            Sinkronkan Vault
+            Muat Ulang Status
           </Button>
         </div>
 
-        {/* Security & Commercial Policy Notice */}
+        {/* Clean User Benefit Notice */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-2">
           <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             <div className="text-xs space-y-0.5 text-zinc-300">
               <span className="font-semibold text-emerald-300 block">
-                Nol Biaya Kredit Video Fixprom
+                0 Kredit Fixprom untuk Render Video
               </span>
               <p className="text-zinc-400 leading-relaxed text-[11px]">
-                Biaya render video ditagihkan langsung oleh vendor resmi ke akun API Anda sendiri (0 pemotongan kredit Fixprom). Setiap koneksi divalidasi lewat *live handshake* resmi vendor.
+                Biaya pembuatan video ditagihkan langsung oleh penyedia model ke akun API Anda sendiri tanpa markup dari Fixprom.
               </p>
             </div>
           </div>
@@ -265,61 +264,28 @@ export const ByokPage: React.FC = () => {
             <Lock className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
             <div className="text-xs space-y-0.5 text-zinc-300">
               <span className="font-semibold text-blue-300 block">
-                Server-Side Envelope Encryption (AES-256-GCM + Supabase RLS Deny)
+                Penyimpanan Kredensial Terenkripsi
               </span>
               <p className="text-zinc-400 leading-relaxed text-[11px]">
-                Kredensial tidak pernah disimpan di `localStorage` atau `sessionStorage` browser. Kunci dienkripsi di backend dengan Data Key 256-bit unik per record di tabel `provider_credentials` yang dikunci kebijakan RLS `USING (false)`.
+                Kunci API Anda diverifikasi langsung ke layanan resmi penyedia dan dapat dicabut kapan saja dalam satu klik.
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Real Server KMS Security Status Indicator */}
-      <div
-        className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${
-          isKmsConfigured
-            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-            : 'bg-zinc-900/90 border-white/10 text-zinc-300'
-        }`}
-      >
-        <div className="flex items-center gap-3">
-          {isKmsConfigured ? (
-            <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
-          ) : (
-            <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0" />
-          )}
-          <div className="text-xs">
-            <div className="font-semibold text-zinc-100">
-              Status Vault KMS Backend:{' '}
-              <span
-                className={isKmsConfigured ? 'text-emerald-400 font-mono' : 'text-amber-400 font-mono'}
-              >
-                {isLoadingVault
-                  ? 'MEMERIKSA VAULT SERVER...'
-                  : isKmsConfigured
-                    ? `ACTIVE (${kmsMode === 'kms_master_key' ? 'DEDICATED KMS_MASTER_KEY' : 'MANAGED SERVER ENVELOPE KEY'})`
-                    : 'BELUM TERKONFIGURASI / OFFLINE'}
-              </span>
-            </div>
-            <p className="text-zinc-400 text-[11px] mt-0.5">
-              {isKmsConfigured
-                ? 'Backend Envelope Vault terhubung ke Supabase (`provider_credentials`) dengan proteksi SSRF allowlist resmi Desember 2026.'
-                : 'Pastikan server API berjalan dan variabel secret backend (`KMS_MASTER_KEY` / `SUPABASE_SERVICE_ROLE_KEY`) aktif.'}
-            </p>
-          </div>
+      {!isKmsConfigured && !isLoadingVault && (
+        <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 flex items-center gap-3 text-xs text-amber-200">
+          <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0" />
+          <span>Layanan penyimpanan kunci sedang tidak aktif di lingkungan ini. Silakan coba beberapa saat lagi.</span>
         </div>
-
-        <Badge variant={isKmsConfigured ? 'emerald' : 'zinc'}>
-          {isKmsConfigured ? 'Vault Verified' : 'Standby'}
-        </Badge>
-      </div>
+      )}
 
       {/* Video Provider Connectors Grid */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-zinc-200">
-            Katalog Konektor Video AI Resmi ({BYOK_PROVIDERS.length} Vendor Terverifikasi Des 2026)
+            Katalog Konektor Video AI ({BYOK_PROVIDERS.length} Penyedia Resmi)
           </h3>
           <Button
             variant="ghost"
@@ -329,8 +295,8 @@ export const ByokPage: React.FC = () => {
               await purgeAllServerCredentials();
               showToast({
                 type: 'info',
-                title: 'Seluruh Kunci Dicabut',
-                message: 'Semua kredensial BYOK Anda telah dihapus permanen dari Vault server.',
+                title: 'Seluruh Kunci Dihapus',
+                message: 'Semua koneksi API video Anda telah diputus.',
               });
             }}
           >
@@ -362,29 +328,20 @@ export const ByokPage: React.FC = () => {
 
                   <div className="p-3 rounded-lg bg-black/40 border border-white/5 space-y-1 text-xs">
                     <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                      <span>Masked Vault Credential:</span>
+                      <span>Kunci API:</span>
                       <a
                         href={spec.docsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300"
                       >
-                        <span>Docs Resmi</span>
+                        <span>Panduan API</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
                     <div className="font-mono text-zinc-200 text-xs">
-                      {isConfigured ? cred?.maskedKey : 'Belum dikonfigurasi'}
+                      {isConfigured ? cred?.maskedKey : 'Belum terhubung'}
                     </div>
-                  </div>
-
-                  <div className="space-y-1 text-[11px] text-zinc-400">
-                    <div className="font-mono text-[10px] text-amber-300/90 truncate">
-                      Protokol: {spec.headerSummary}
-                    </div>
-                    <p className="leading-relaxed text-zinc-500 truncate">
-                      Allowlist: {spec.allowedOrigins[0]}
-                    </p>
                   </div>
                 </div>
 
@@ -397,14 +354,14 @@ export const ByokPage: React.FC = () => {
                         icon={<Trash2 className="w-3.5 h-3.5" />}
                         onClick={() => void handleRevoke(spec.id, spec.name)}
                       >
-                        Putus / Revoke
+                        Putuskan
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleOpenConnect(spec.id)}
                       >
-                        Rotasi Key
+                        Ganti Kunci
                       </Button>
                     </div>
                   ) : (
@@ -419,8 +376,8 @@ export const ByokPage: React.FC = () => {
                     </Button>
                   )}
 
-                  <span className="text-[10px] text-zinc-500 font-mono">
-                    AES-256-GCM
+                  <span className="text-[11px] text-zinc-500">
+                    {isConfigured ? 'Aktif' : 'Siap dihubungkan'}
                   </span>
                 </div>
               </BentoTile>
@@ -433,9 +390,9 @@ export const ByokPage: React.FC = () => {
       <div className="space-y-3 pt-4">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-zinc-200">
-            Video Generation Job Queue ({jobs.length} Jobs)
+            Riwayat Antrean Render Video ({jobs.length})
           </h3>
-          <span className="text-xs text-zinc-500 font-mono">Asynchronous LRO / Task Polling</span>
+          <span className="text-xs text-zinc-500">Pembaruan status otomatis</span>
         </div>
 
         <BentoTile className="p-4 bg-card border-white/10">
@@ -514,8 +471,8 @@ export const ByokPage: React.FC = () => {
       <Modal
         isOpen={connectModalOpen}
         onClose={() => setConnectModalOpen(false)}
-        title={`Hubungkan: ${activeSpec?.name || ''}`}
-        subtitle="Verifikasi handshake resmi Desember 2026 + Enkripsi Server AES-256-GCM"
+        title={`Hubungkan ${activeSpec?.name || ''}`}
+        subtitle="Masukkan kunci API resmi dari dashboard penyedia model Anda"
       >
         {activeSpec && (
           <div className="space-y-4">
@@ -529,33 +486,22 @@ export const ByokPage: React.FC = () => {
                 onChange={(e) =>
                   setFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }))
                 }
-                helperText={
-                  field.secret
-                    ? 'Dikirim via TLS langsung ke Vault server — tidak pernah disimpan di browser.'
-                    : undefined
-                }
               />
             ))}
 
-            <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-zinc-300 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-blue-300">
-                  Spesifikasi Handshake Resmi
-                </span>
-                <a
-                  href={activeSpec.docsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-amber-300 hover:underline"
-                >
-                  <span>Buka Dokumentasi</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-              <p className="text-[11px] text-zinc-400 font-mono">{activeSpec.headerSummary}</p>
-              <p className="text-[11px] text-zinc-400">
-                Server akan memvalidasi kredensial ke <code className="text-zinc-200">{activeSpec.allowedOrigins[0]}</code> sebelum menyimpan ciphertext ke Vault.
-              </p>
+            <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-zinc-300 flex items-center justify-between gap-2">
+              <span className="text-zinc-300">
+                Belum memiliki kunci API {activeSpec.vendor}?
+              </span>
+              <a
+                href={activeSpec.docsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 hover:underline shrink-0"
+              >
+                <span>Buka Dokumentasi Resmi</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -572,7 +518,7 @@ export const ByokPage: React.FC = () => {
                 loading={isTesting}
                 onClick={() => void handleSaveCredential()}
               >
-                Verifikasi & Enkripsi ke Vault
+                Verifikasi & Simpan
               </Button>
             </div>
           </div>

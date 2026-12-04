@@ -35,7 +35,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { fetchPricingConfig, fetchHiddenCategoryIds, fetchDeletedCategoryIds } = useAdminStore();
-  const { proPriceMonthly = 59000, proPriceYearly = 499000, categoryVisibility = {}, categoryDeleteRules, deletedCategoryIds: legacyDeletedIds = [] } = useAdminStore((s) => s.settings);
+  const {
+    proPriceMonthly = 69000,
+    proPriceYearly = 599000,
+    studioPriceMonthly = 149000,
+    categoryVisibility = {},
+    categoryDeleteRules,
+    deletedCategoryIds: legacyDeletedIds = [],
+  } = useAdminStore((s) => s.settings);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
 
@@ -296,7 +303,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
         <div className="max-w-4xl mx-auto text-center space-y-6 relative">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            <span>{t('Context Engine & Multi-Model Video Prompt Compiler', 'Context Engine & Multi-Model Video Prompt Compiler')}</span>
+            <span>{t('Studio Ide Viral, Foto Produk AI & Storyboard Video', 'Viral Ideas, AI Product Studio & Video Storyboards')}</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.15]">
@@ -308,8 +315,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
           <p className="text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
             {t(
-              'Buat ide konten viral TikTok, Reels & YouTube Shorts, iklan produk, hingga storyboard 9 panel dengan ' + activeCategoryCount + ' kategori dan 22 gaya visual. Terintegrasi MCP ChatGPT, Claude & Cursor untuk Google Veo, Kling, Sora, dan Runway.',
-              'Create viral TikTok, Reels & YouTube Shorts ideas, product ads, and consistent 9-panel storyboards across ' + activeCategoryCount + ' categories and 22 visual styles. Connected via MCP to ChatGPT, Claude & Cursor for Google Veo, Kling, Sora, and Runway.'
+              'Susun ide konten TikTok, Reels & Shorts, foto katalog produk & fashion studio, hingga storyboard 9 panel dengan ' + activeCategoryCount + ' kategori dan 22 gaya visual. Terhubung ke ChatGPT, Claude & Gemini untuk Google Veo, Kling, Sora, dan Runway.',
+              'Create TikTok, Reels & Shorts ideas, studio product & fashion visuals, and 9-panel storyboards across ' + activeCategoryCount + ' categories and 22 visual styles. Connected to ChatGPT, Claude & Gemini for Google Veo, Kling, Sora, and Runway.'
             )}
           </p>
 
@@ -757,12 +764,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <div className="space-y-2.5 text-xs text-zinc-300 pt-2 border-t border-white/5">
                 {[
-                  t('350 Kredit AI / bulan (~87 paket ide + storyboard lengkap)', '350 AI Credits / month (~87 full idea + storyboard packs)'),
+                  t('350 Kredit AI / bulan (~87 storyboard atau ~23 gambar studio)', '350 AI Credits / month (~87 storyboards or ~23 studio images)'),
                   t('Semua ' + activeCategoryCount + ' Kategori Konten Terbuka Penuh', 'All ' + activeCategoryCount + ' Short-Form Categories Unlocked'),
-                  t('Akses API Key, MCP Server & Skill (ChatGPT, Claude, Cursor)', 'API Key, MCP Server & Skill access (ChatGPT, Claude, Cursor)'),
-                  t('Opsi Top-Up Booster mulai Rp 20.000 (tidak hangus)', 'Booster top-up packs available (credits never expire)'),
-                  t('Konektor BYOK Vault Terenkripsi (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)', 'Encrypted BYOK Vault (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5)'),
-                  t('Format ekspor JSON & TXT semua vendor AI Video Nov 2026', 'Full JSON & TXT export for all Nov 2026 AI video vendors'),
+                  t('AI Creative Tools (Outfit 3QV, Packshot Studio v3 & 80 AI Image Tools)', 'AI Creative Tools (Outfit 3QV, Packshot Studio v3 & 80 AI Image Tools)'),
+                  t('Integrasi Plugin MCP ke ChatGPT, Claude & Gemini', 'MCP Plugin Integration for ChatGPT, Claude & Gemini'),
+                  t('Konektor BYOK 11 Engine Video AI & Top-Up Kredit kapan saja', 'BYOK 11 Video AI Connectors & anytime Credit Top-Ups'),
+                  t('Ekspor bersih JSON & Markdown siap produksi', 'Clean production-ready JSON & Markdown export'),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -782,43 +789,39 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </Button>
           </div>
 
-          {/* Plan 3: Creator Yearly */}
-          <div className="p-6 rounded-2xl bg-[#111115] border border-white/10 space-y-6 flex flex-col justify-between">
+          {/* Plan 3: Studio Business */}
+          <div className="p-6 rounded-2xl bg-[#111115] border border-emerald-500/30 space-y-6 flex flex-col justify-between">
             <div className="space-y-4">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono font-bold text-zinc-400 uppercase tracking-wider">
-                    {t(`Tahunan (Hemat ${discountPct}%)`, `Yearly Pass (Save ${discountPct}%)`)}
+                  <span className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider">
+                    Studio Business
                   </span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    {yearlySavings > 0
-                      ? t(`Hemat Rp ${Math.round(yearlySavings / 1000)}rb`, `Save ~${discountPct}%`)
-                      : t(`Hemat ${discountPct}%`, `Save ~${discountPct}%`)}
+                    1.000 {t('Kredit', 'Credits')}
                   </span>
                 </div>
                 <div className="mt-2 flex items-baseline gap-1">
                   <span className="text-3xl font-extrabold text-white">
-                    Rp {proPriceYearly.toLocaleString('id-ID')}
+                    Rp {studioPriceMonthly.toLocaleString('id-ID')}
                   </span>
-                  <span className="text-xs text-zinc-500">/ {t('tahun', 'year')}</span>
+                  <span className="text-xs text-zinc-500">/ {t('bulan', 'month')}</span>
                 </div>
                 <p className="text-xs text-zinc-400 mt-2">
                   {t(
-                    'Solusi hemat bagi studio kreatif dan produser video independen.',
-                    'Best value for creative agencies and independent video production teams.'
+                    'Untuk brand UMKM, toko online katalog besar, dan tim agensi kreatif.',
+                    'For e-commerce brands, large product catalogs, and creative agencies.'
                   )}
                 </p>
               </div>
 
               <div className="space-y-2.5 text-xs text-zinc-300 pt-2 border-t border-white/5">
                 {[
-                  t('Semua fitur Creator Pro selama 1 tahun penuh', 'All Creator Pro features for a full calendar year'),
-                  t(
-                    `Hemat ${discountPct}% (Setara ~Rp ${monthlyEquivalent.toLocaleString('id-ID')} / bulan)`,
-                    `Save ${discountPct}% (~Rp ${monthlyEquivalent.toLocaleString('id-ID')} effective monthly rate)`
-                  ),
-                  t('Prioritas update prompt model video baru', 'Priority updates for newly released AI video models'),
-                  t('Garansi aktivasi instan via QRIS, BCA, Mandiri', 'Instant activation via QRIS, BCA, and Mandiri'),
+                  t('1.000 Kredit AI / bulan (~250 storyboard atau ~66 gambar studio)', '1,000 AI Credits / month (~250 storyboards or ~66 studio images)'),
+                  t('Seluruh fitur Creator Pro dengan kuota produksi hampir 3× lipat', 'Everything in Creator Pro with nearly 3× monthly quota'),
+                  t('Brand Style Profiles untuk konsistensi warna & lighting katalog', 'Brand Style Profiles for consistent catalog lighting & colors'),
+                  t('Akses penuh API Key, MCP Server & dukungan prioritas', 'Full API Key, MCP Server access & priority support'),
+                  t(`Tersedia opsi tahunan hemat ${discountPct}% di halaman Paket`, `Save up to ${discountPct}% with annual billing on Pricing page`),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -834,7 +837,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               onClick={() => navigate('/pricing')}
               className="w-full"
             >
-              {t('Pilih Paket Tahunan', 'Choose Yearly Pass')}
+              {t('Pilih Studio Business', 'Choose Studio Business')}
             </Button>
           </div>
         </div>

@@ -171,39 +171,60 @@ export const FREE_TRIAL_ALLOWED_CATEGORY_IDS = [
 
 export const FREE_TRIAL_MAX_STORYBOARD_GENERATIONS = 3;
 
+export function isPaidTier(tier?: string | null): boolean {
+  return tier === 'pro' || tier === 'studio';
+}
+
+export function defaultCreditsForTier(tier?: string | null): number {
+  if (tier === 'studio') return 1000;
+  if (tier === 'pro') return 350;
+  return 20;
+}
+
 export const PRICING_PLANS = {
   trial: {
-    name: 'Free Trial (1 Hari)',
+    name: 'Free Trial (24 Jam)',
     monthlyPrice: 0,
     yearlyPrice: 0,
-    description: 'Akses uji coba untuk 3 kategori pilihan dengan alokasi 20 kredit AI.',
+    description: 'Akses uji coba 24 jam untuk mengeksplorasi kualitas ide & storyboard naskah.',
     features: [
-      'Alokasi 20 Kredit AI untuk eksplorasi awal (~5 paket ide & storyboard)',
+      'Alokasi 20 Kredit AI (~5 paket ide & storyboard naskah)',
       '3 Kategori Konten Unggulan (Time Travel, Stickman, POV)',
-      'Generator ide hook 1-3 detik & story beats (maks 3 ide/aksi)',
-      'Preview Prompt Compiler (Universal, Veo 3.1, Kling 3.0, Runway Gen-4.5)',
+      'Generator ide hook 1–3 detik & story beats',
+      'Preview Prompt Compiler multi-vendor AI Video',
       'Character & World Bible Story Studio',
-      'Masa aktif 24 jam sejak pertama dibuka',
-      'Konektor BYOK, MCP ChatGPT/Claude & 28 Kategori lainnya khusus Creator Pro',
+      'Masa aktif 24 jam sejak pendaftaran',
     ],
   },
   pro: {
-    name: 'Creator Pro (Akses Penuh)',
-    monthlyPrice: 59000,
-    yearlyPrice: 499000, // ~41.583/bulan (hemat ~30%)
+    name: 'Creator Pro',
+    monthlyPrice: 69000,
+    yearlyPrice: 599000,
     popular: true,
-    description: 'Langganan lengkap untuk kreator video pendek & brand dengan akses penuh seluruh studio AI.',
+    description: 'Pilihan utama kreator harian untuk produksi konten TikTok, Reels & YouTube Shorts.',
     features: [
-      '350 Kredit AI / bulan (~87 paket ide + storyboard lengkap)',
-      'Semua Kategori Konten Terbuka Penuh (Full Access)',
-      'AI Creative Tools Studio (Outfit 3 Quarter View, Product Packshot Studio v3 + Vision QA, & 80 AI Image Tools)',
-      'Opsi Top-Up Kredit tambahan kapan saja mulai Rp 20.000',
-      'Akses API Key & Server MCP (Integrasi ChatGPT, Claude, & Gemini)',
-      'Konektor BYOK Vault Terenkripsi AES-256-GCM untuk simpan API Key AI Video',
-      'Story Studio lengkap dengan Character & World Bible + Continuity Anchors',
-      'Ekspor Prompt JSON & TXT tanpa watermark',
-      'Compiler Video Prompt Nov 2026 (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2)',
-      'Trend Radar Studio (Database Format Tren Terkurasi TikTok, Reels & Shorts)',
+      '350 Kredit AI / bulan (~87 storyboard atau ~23 gambar studio)',
+      'Semua Kategori Konten Terbuka Penuh',
+      'AI Creative Tools (Outfit 3 Quarter View, Packshot Studio v3 & 80 AI Image Tools)',
+      'Integrasi Plugin MCP ke ChatGPT, Claude & Gemini',
+      'Konektor BYOK Video AI (11 Vendor Resmi Des 2026)',
+      'Story Studio lengkap + Ekspor JSON & Markdown bersih',
+      'Trend Radar Studio & opsi Top-Up Kredit kapan saja',
+    ],
+  },
+  studio: {
+    name: 'Studio Business',
+    monthlyPrice: 149000,
+    yearlyPrice: 1290000,
+    popular: false,
+    description: 'Dirancang untuk brand UMKM, katalog toko online, dan tim agensi berkapasitas tinggi.',
+    features: [
+      '1.000 Kredit AI / bulan (~250 storyboard atau ~66 gambar studio)',
+      'Seluruh fitur Creator Pro + kapasitas produksi hampir 3× lipat',
+      'Akses penuh Katalog Fashion 3QV, Product Packshot Studio + Vision QA & 80 AI Image Tools',
+      'Brand Style Profiles untuk konsistensi warna & pencahayaan katalog brand',
+      'Akses penuh API Key & MCP Server (ChatGPT, Claude, Gemini & REST API)',
+      'Konektor BYOK 11 Engine Video AI & dukungan prioritas',
     ],
   },
 };
@@ -213,16 +234,16 @@ export const TOPUP_PACKAGES: TopUpPackage[] = [
     id: 'topup_100',
     name: 'Booster Mini (100 Kredit)',
     credits: 100,
-    price: 20000,
-    description: 'Cukup untuk ~20 produksi video lengkap atau 100 ide naskah.',
+    price: 25000,
+    description: 'Cukup untuk ~25 storyboard lengkap atau ~6 gambar studio.',
   },
   {
     id: 'topup_300',
     name: 'Booster Pro (300 Kredit)',
     credits: 300,
-    price: 50000,
+    price: 65000,
     popular: true,
-    description: 'Paket hemat untuk kreator aktif. Cukup untuk ~60 video lengkap.',
+    description: 'Lebih hemat untuk tambahan produksi ~75 storyboard atau ~20 gambar studio.',
   },
 ];
 
@@ -271,13 +292,13 @@ export function calculateActionCredits(
     regenerate_storyboard: 3,
     regenerate_single_scene: 1,
     vision_analyze: 1,
-    fashion_3qv_medium: 12,
-    fashion_3qv_high: 32,
-    packshot_medium: 12,
-    packshot_high: 32,
+    fashion_3qv_medium: 15,
+    fashion_3qv_high: 40,
+    packshot_medium: 15,
+    packshot_high: 40,
     packshot_qa: 4,
-    nano_banana_medium: 12,
-    nano_banana_high: 32,
+    nano_banana_medium: 15,
+    nano_banana_high: 40,
   };
 
   const baseCost = baseCosts[action] ?? 1;
@@ -453,15 +474,26 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   },
 
   createOrder: (planTier, billingCycle, paymentMethod) => {
-    let basePrice =
-      billingCycle === 'yearly'
+    const isStudio = planTier === 'studio';
+    let basePrice = isStudio
+      ? billingCycle === 'yearly'
+        ? PRICING_PLANS.studio.yearlyPrice
+        : PRICING_PLANS.studio.monthlyPrice
+      : billingCycle === 'yearly'
         ? PRICING_PLANS.pro.yearlyPrice
         : PRICING_PLANS.pro.monthlyPrice;
 
     try {
       const admin = useAdminStore.getState().settings;
       if (admin) {
-        basePrice = billingCycle === 'yearly' ? admin.proPriceYearly : admin.proPriceMonthly;
+        if (isStudio) {
+          basePrice =
+            billingCycle === 'yearly'
+              ? admin.studioPriceYearly || PRICING_PLANS.studio.yearlyPrice
+              : admin.studioPriceMonthly || PRICING_PLANS.studio.monthlyPrice;
+        } else {
+          basePrice = billingCycle === 'yearly' ? admin.proPriceYearly : admin.proPriceMonthly;
+        }
       }
     } catch {
       // fallback to static pricing
@@ -519,7 +551,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
       cleanWA = '62' + cleanWA;
     }
 
-    const planName = PRICING_PLANS.pro.name;
+    const planName = order.planTier === 'studio' ? PRICING_PLANS.studio.name : PRICING_PLANS.pro.name;
     const cycle = order.billingCycle === 'yearly' ? 'Tahunan (1 Tahun)' : 'Bulanan (1 Bulan)';
     const accounts = getPaymentAccounts();
     const bank = accounts.find((a) => a.id === order.paymentMethod)?.name || order.paymentMethod.toUpperCase();
@@ -548,6 +580,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
       trialStartedAt: get().subscription.trialStartedAt,
       trialEndsAt: get().subscription.trialEndsAt,
       expiresAt: expiresAt || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      creditsBalance: defaultCreditsForTier(tier),
     };
     set({
       subscription: updatedSub,
@@ -562,7 +595,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
 
   getRemainingTrialHours: () => {
     const { trialEndsAt, tier } = get().subscription;
-    if (tier === 'pro') return 9999;
+    if (isPaidTier(tier)) return 9999;
     const remainingMs = new Date(trialEndsAt).getTime() - Date.now();
     if (remainingMs <= 0) return 0;
     return Math.max(0, Math.ceil(remainingMs / (1000 * 60 * 60)));
@@ -570,7 +603,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
 
   isFeatureAccessible: (feature) => {
     const { tier, trialEndsAt } = get().subscription;
-    if (tier === 'pro') return true;
+    if (isPaidTier(tier)) return true;
     // BYOK is locked for free trial
     if (feature === 'byok') return false;
     // Trial check: 24 jam akses dasar
@@ -590,18 +623,18 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
 
   canGenerateStoryboard: () => {
     const { tier } = get().subscription;
-    if (tier === 'pro') return true;
+    if (isPaidTier(tier)) return true;
     return get().storyboardGenerationsCount < FREE_TRIAL_MAX_STORYBOARD_GENERATIONS;
   },
 
   isCategoryAccessible: (categoryId: string) => {
     const { tier } = get().subscription;
-    if (tier === 'pro') return true;
+    if (isPaidTier(tier)) return true;
     return (FREE_TRIAL_ALLOWED_CATEGORY_IDS as readonly string[]).includes(categoryId);
   },
 
   isByokAccessible: () => {
-    return get().subscription.tier === 'pro';
+    return isPaidTier(get().subscription.tier);
   },
 
   deductCredits: async (
@@ -628,7 +661,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
       return { success: true, balance: syncedBal };
     }
 
-    const currentBal = get().subscription.creditsBalance ?? (get().subscription.tier === 'pro' ? 350 : 20);
+    const currentBal = get().subscription.creditsBalance ?? defaultCreditsForTier(get().subscription.tier);
     if (currentBal < amount) {
       return { success: false, balance: currentBal, error: 'INSUFFICIENT_CREDITS' };
     }
@@ -723,7 +756,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
   },
 
   hasSufficientCredits: (required: number) => {
-    const bal = get().subscription.creditsBalance ?? (get().subscription.tier === 'pro' ? 350 : 20);
+    const bal = get().subscription.creditsBalance ?? defaultCreditsForTier(get().subscription.tier);
     return bal >= required;
   },
 
@@ -781,7 +814,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
         trialStartedAt: get().subscription.trialStartedAt,
         trialEndsAt: get().subscription.trialEndsAt,
         expiresAt,
-        creditsBalance: planTier === 'pro' ? 350 : 20,
+        creditsBalance: defaultCreditsForTier(planTier),
       };
       set({ subscription: updatedSub, activeOrder: null });
       saveState({
@@ -849,7 +882,8 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
       }
     }
 
-    const tierName = planTier === 'pro' ? 'Creator Pro' : planTier.toUpperCase();
+    const tierName =
+      planTier === 'studio' ? 'Studio Business' : planTier === 'pro' ? 'Creator Pro' : planTier.toUpperCase();
     return {
       success: true,
       message: `Paket ${tierName} berhasil diaktifkan untuk ${trimmedTarget} hingga ${new Date(expiresAt).toLocaleDateString('id-ID')}.`,
@@ -880,7 +914,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
       // ignore
     }
 
-    if (affectsCurrent || get().subscription.tier === 'pro') {
+    if (affectsCurrent || isPaidTier(get().subscription.tier)) {
       const reverted: UserSubscription = {
         tier: 'free',
         status: 'expired',
@@ -935,16 +969,17 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
 
       if (!error && profile) {
         if (
-          profile.plan_tier === 'pro' &&
+          isPaidTier(profile.plan_tier) &&
           profile.subscription_status === 'active' &&
           profile.subscription_expires_at &&
           new Date(profile.subscription_expires_at).getTime() > Date.now()
         ) {
+          const resolvedTier = profile.plan_tier === 'studio' ? 'studio' : 'pro';
           const activeSub: UserSubscription = {
-            tier: 'pro',
+            tier: resolvedTier,
             status: 'active',
             expiresAt: profile.subscription_expires_at,
-            creditsBalance: profile.credits_balance ?? 350,
+            creditsBalance: profile.credits_balance ?? defaultCreditsForTier(resolvedTier),
             trialStartedAt: get().subscription.trialStartedAt || new Date().toISOString(),
             trialEndsAt: get().subscription.trialEndsAt || new Date().toISOString(),
           };
