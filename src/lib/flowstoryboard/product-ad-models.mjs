@@ -222,10 +222,10 @@ export function buildOutfit3QuarterViewPrompt({
 } = {}) {
   const faceNote = image1FaceRef
     ? `Image 1 (The character's FACE reference / IMAGE_A): ${image1FaceRef}`
-    : "Image 1 (The character's FACE reference / IMAGE_A): Gunakan foto model yang diunggah.";
+    : "Image 1 (The character's FACE reference / IMAGE_A): No model photo supplied; generate one consistent original model identity automatically.";
   const outfitNote = image2OutfitRef
     ? `Image 2 (The OUTFIT / DRESS reference / IMAGE_B): ${image2OutfitRef}`
-    : 'Image 2 (The OUTFIT / DRESS reference / IMAGE_B): Gunakan foto outfit/pakaian yang diunggah.';
+    : 'Image 2 (The OUTFIT / DRESS reference / IMAGE_B): No outfit/product photo supplied; create a consistent original outfit concept from the ad brief. No upload is required.';
   return {
     title: 'OUTFIT 3 QUARTER VIEW',
     image1FaceRef: faceNote,
@@ -238,8 +238,8 @@ export const OUTFIT_3QV_SYSTEM_PROMPT = `REFERENCE IMAGE FUSION RULE (OUTFIT_3_Q
 ${OUTFIT_3QV_VERBATIM_PROMPT}
 
 PANEL APPLICATION RULES (9-PANEL STORYBOARD):
-• IMAGE_A = Image 1 (The character's FACE & identity reference — uploaded model photo OR selected AI model gallery entry)
-• IMAGE_B = Image 2 (The PRODUCT / OUTFIT / DRESS reference — uploaded product photo, mandatory for Product Ad)
+• IMAGE_A = Image 1 (The character's FACE & identity reference — an attached model photo when available; otherwise an automatically generated consistent model)
+• IMAGE_B = Image 2 (The PRODUCT / OUTFIT / DRESS reference — an attached product/outfit photo when available; otherwise an AI-created concept; neither photo is mandatory)
 1. Face Lock (Image 1 / IMAGE_A): 100% pixel-perfect match across all views and panels — zero changes to facial features, bone structure, or skin tone.
 2. Product / Outfit Lock (Image 2 / IMAGE_B): Exact match to color, cut, texture, label placement, and proportions across all panels.
 3. Three-Quarter Anchor First: Always produce KODE BLOK 0 (OUTFIT 3 QUARTER VIEW verbatim prompt with Image 1 & Image 2 mapping) before KODE BLOK 1 (9-Panel Image JSON) and KODE BLOK 2 (Video JSON).`;
@@ -495,10 +495,11 @@ export function buildProductAdDirective({
       ? `AI Gallery Model [${galleryModel.id}]: ${galleryModel.appearanceAnchor}`
       : imageARef || modelDescription || characters || 'AI-generated human model, automatically cast to suit the product and brand; maintain the same facial identity, body proportions, and styling across all nine panels (no user-selected gallery model)';
 
+  const hasSourceProductReference = Boolean(imageBRef || referenceImageNotes);
   const resolvedProductText =
     imageBRef ||
     referenceImageNotes ||
-    (productOrTitle ? `Product "${productOrTitle}" (IMAGE_B reference — exact packaging, color, label & shape)` : '');
+    (productOrTitle ? `Product "${productOrTitle}" (AI-created visual concept; no user product photo supplied)` : '');
 
   const isFashionAd = Boolean(isAd && isFashionProductCategory(productCategory, productOrTitle, resolvedProductText));
 
@@ -542,7 +543,7 @@ export function buildProductAdDirective({
       used_in_panels: [1, 2, 3, 5, 6, 7, 8],
     });
   }
-  if (resolvedProductText) {
+  if (resolvedProductText && hasSourceProductReference) {
     ingredientsReferences.push({
       id: 'REF_PRODUCT_01 (IMAGE_B)',
       description: resolvedProductText,
@@ -567,7 +568,9 @@ export function buildProductAdDirective({
     lines.push('PRODUCT-ONLY MODE (NO HUMAN PRESENTER): Focus 100% on hero product cinematography, macro texture, and environment.');
   }
   if (resolvedProductText) {
-    lines.push(`ACTIVE PRODUCT REFERENCE (IMAGE_B — MANDATORY): ${resolvedProductText}`);
+    lines.push(hasSourceProductReference
+      ? `ACTIVE PRODUCT REFERENCE (IMAGE_B — SOURCE ATTACHMENT DETECTED): ${resolvedProductText}`
+      : `AI-CREATED PRODUCT CONCEPT (NO SOURCE IMAGE — DO NOT CLAIM THIS IS THE USER'S ACTUAL PRODUCT): ${resolvedProductText}`);
   }
   if (featuresList.length > 0) {
     lines.push(`PRODUCT KEY FEATURES TO HIGHLIGHT IN PANELS 4–6: ${featuresList.join(' | ')}`);
