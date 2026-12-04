@@ -3,17 +3,11 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
   ArrowRight,
-  ShieldCheck,
   CheckCircle2,
   Copy,
   Layers,
-  Zap,
-  Film,
   Camera,
   Compass,
-  Sliders,
-  TrendingUp,
-  CreditCard,
   Check,
   Eye,
   UserCircle2,
@@ -34,11 +28,13 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { fetchPricingConfig, fetchHiddenCategoryIds, fetchDeletedCategoryIds } = useAdminStore();
+  const { fetchPricingConfig, fetchHiddenCategoryIds, fetchDeletedCategoryIds, syncAllRemoteSettings } = useAdminStore();
   const {
     proPriceMonthly = 69000,
     proPriceYearly = 599000,
     studioPriceMonthly = 149000,
+    studioPriceYearly = 1290000,
+    trialDurationHours = 24,
     categoryVisibility = {},
     categoryDeleteRules,
     deletedCategoryIds: legacyDeletedIds = [],
@@ -47,18 +43,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
 
   // Dynamic pricing calculations
-  const monthlyEquivalent = Math.round(proPriceYearly / 12);
+  const proMonthlyEquivalent = Math.round(proPriceYearly / 12);
   const yearlySavings = (proPriceMonthly * 12) - proPriceYearly;
   const discountPct = Math.max(1, Math.round((yearlySavings / (proPriceMonthly * 12)) * 100));
+  const studioMonthlyEquivalent = Math.round(studioPriceYearly / 12);
+  const studioYearlySavings = (studioPriceMonthly * 12) - studioPriceYearly;
   const { language, setLanguage, t } = useLanguageStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
 
-  // Sync pricing & hidden categories config on mount
+  // Sync pricing & category config on mount
   useEffect(() => {
-    void fetchPricingConfig();
-    void fetchHiddenCategoryIds();
-    void fetchDeletedCategoryIds();
-  }, [fetchPricingConfig, fetchHiddenCategoryIds, fetchDeletedCategoryIds]);
+    void syncAllRemoteSettings();
+  }, [syncAllRemoteSettings, fetchPricingConfig, fetchHiddenCategoryIds, fetchDeletedCategoryIds]);
 
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
@@ -90,13 +87,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       audio: 'Ambient cafe background audio, distant acoustic guitar (post-dub dialogue: "Tunggu, kamu lihat itu?")',
     },
     generic: {
-      model: t('AI Prompt Biasa (Generic Slop)', 'Generic AI Prompt (Slop)'),
-      camera: t('Tidak terdefinisi (kamera acak)', 'Undefined (random camera angle)'),
+      model: t('Prompt AI Biasa (Generik)', 'Generic AI Prompt'),
+      camera: t('Tidak terdefinisi (sudut kamera acak)', 'Undefined (random camera angle)'),
       lighting: 'Hyperrealistic, 8k, octane render, unreal engine 5, masterpiece, glowing light',
       subject:
         'A handsome Indonesian man in futuristic Jakarta street, highly detailed face, walking, trending on artstation, cinematic beauty, dramatic atmosphere.',
       negative: 'bad quality, worst quality',
-      audio: t('Tidak ada arahan audio atau lip-sync.', 'No audio or lip-sync direction.'),
+      audio: t('Tidak ada arahan audio atau dialog.', 'No audio or dialogue direction.'),
     },
   };
 
@@ -345,28 +342,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
           {/* Social proof metric chips */}
           <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto text-left">
-            <div className="p-3.5 rounded-xl bg-[#111115] border border-white/5">
+            <div className="p-3.5 rounded-xl bg-card border border-white/5">
               <div className="text-xl font-bold font-mono text-amber-400">{activeCategoryCount}</div>
               <div className="text-[11px] text-zinc-400 mt-0.5">
-                {t('Kategori Konten Pendek', 'Short-Form Categories')}
+                {t('Kategori Konten Video', 'Short-Form Categories')}
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-[#111115] border border-white/5">
-              <div className="text-xl font-bold font-mono text-amber-400">6+ Model</div>
+            <div className="p-3.5 rounded-xl bg-card border border-white/5">
+              <div className="text-xl font-bold font-mono text-amber-400">80+ Tools</div>
               <div className="text-[11px] text-zinc-400 mt-0.5">
-                {t('Compiler Spesifik Vendor', 'Model-Specific Compilers')}
+                {t('Studio Foto Produk, Fashion & AI', 'Product, Fashion & AI Image Studios')}
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-[#111115] border border-white/5">
-              <div className="text-xl font-bold font-mono text-emerald-400">AES-256</div>
+            <div className="p-3.5 rounded-xl bg-card border border-white/5">
+              <div className="text-xl font-bold font-mono text-emerald-400">11 Engine</div>
               <div className="text-[11px] text-zinc-400 mt-0.5">
-                {t('Keamanan Vault BYOK', 'Client Vault Security')}
+                {t('Veo 3.1, Sora 2, Kling & Runway', 'Veo 3.1, Sora 2, Kling & Runway')}
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-[#111115] border border-white/5">
-              <div className="text-xl font-bold font-mono text-amber-400">0% Fake</div>
+            <div className="p-3.5 rounded-xl bg-card border border-white/5">
+              <div className="text-xl font-bold font-mono text-amber-400">MCP Resmi</div>
               <div className="text-[11px] text-zinc-400 mt-0.5">
-                {t('Nol Angka Tren Palsu', 'Zero Fake Trend Metrics')}
+                {t('Terhubung ChatGPT, Claude & Gemini', 'ChatGPT, Claude & Gemini Ready')}
               </div>
             </div>
           </div>
@@ -410,13 +407,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                     : 'text-zinc-500 hover:text-zinc-300'
                 }`}
               >
-                {t('Prompt AI Biasa (Slop Klise)', 'Generic AI Prompt (Slop)')}
+                {t('Prompt AI Biasa (Generik)', 'Generic AI Prompt')}
               </button>
             </div>
           </div>
 
           {/* Prompt card */}
-          <div className="rounded-2xl bg-[#111115] border border-white/10 p-4 sm:p-6 space-y-5 shadow-2xl relative">
+          <div className="rounded-2xl bg-card border border-white/10 p-4 sm:p-6 space-y-5 shadow-2xl relative">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/5">
               <div className="flex flex-wrap items-center gap-2">
                 <span
@@ -453,7 +450,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <div>
                 <span className="text-zinc-500 block uppercase tracking-wider text-[10px] mb-1">
-                  {t('Prompt Video (Subject & Kinematika Fisik)', 'Video Prompt (Subject & Physical Kinematics)')}
+                  {t('Prompt Video (Aksi Subjek & Detail Visual)', 'Video Prompt (Subject Action & Visual Detail)')}
                 </span>
                 <p className="p-3 rounded-lg bg-black/40 border border-white/5 text-amber-200/90 leading-relaxed">
                   {samplePrompt[activeTab].subject}
@@ -463,7 +460,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <span className="text-zinc-500 block uppercase tracking-wider text-[10px] mb-1">
-                    {t('Negative Prompt (Anti-Slop Filter)', 'Negative Prompt (Anti-Slop Filter)')}
+                    {t('Negative Prompt (Kontrol Kualitas Visual)', 'Negative Prompt (Visual Quality Guard)')}
                   </span>
                   <p className="p-2.5 rounded-lg bg-black/40 border border-white/5 text-red-300/80 text-[11px]">
                     {samplePrompt[activeTab].negative}
@@ -498,19 +495,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-          {/* Tile 1: Context Engine */}
-          <div className="md:col-span-7 p-6 rounded-2xl bg-[#111115] border border-white/10 space-y-4">
+          {/* Tile 1: Contextual Storytelling */}
+          <div className="md:col-span-7 p-6 rounded-2xl bg-card border border-white/10 space-y-4">
             <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
               <Compass className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-bold text-white">
-                {t('Context Engine & Narasi Autentik', 'Context Engine & Narrative Grounding')}
+                {t('Gaya Bahasa & Latar Cerita Natural', 'Natural Cultural & Narrative Grounding')}
               </h3>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                 {t(
-                  'Menghilangkan stereotip malas pada AI. Dialog dapat dipilih dalam Bahasa Indonesia santai, Jawa, Sunda, atau Inggris. Latar cerita dirancang natural tanpa memaksakan klise visual.',
-                  'Eliminate generic AI cliches. Configure natural cultural dialog, grounded character personas, and believable environments without forced stereotypes.'
+                  'Susun naskah dan dialog yang terasa hidup — mulai dari Bahasa Indonesia kasual, Jawa, Sunda, hingga Inggris dengan latar lokasi dan suasana yang relevan bagi audiens.',
+                  'Craft natural scripts and dialogue in Indonesian, regional nuances, or English with relatable settings tailored to your audience.'
                 )}
               </p>
             </div>
@@ -521,60 +518,60 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
 
           {/* Tile 2: Vendor Model Compiler */}
-          <div className="md:col-span-5 p-6 rounded-2xl bg-[#111115] border border-white/10 space-y-4">
+          <div className="md:col-span-5 p-6 rounded-2xl bg-card border border-white/10 space-y-4">
             <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
               <Camera className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-bold text-white">
-                {t('Multi-Model Syntax Compiler', 'Multi-Model Syntax Compiler')}
+                {t('Kompilator Prompt 11 Engine Video AI', '11-Engine Video Prompt Compiler')}
               </h3>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                 {t(
-                  'Tiap generator video punya format berbeda. Fixprom mengonversi storyboard Anda ke format perintah kamera Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Hailuo, hingga Luma secara otomatis.',
-                  'Every generative video engine interprets instructions uniquely. Fixprom compiles your storyboard into exact syntax for Google Veo 3.1, Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Hailuo, and Luma.'
+                  'Setiap model AI video memiliki struktur instruksi berbeda. Fixprom menyusun ulang storyboard Anda ke format kamera Google Veo 3.1, OpenAI Sora 2, Kling 3.0, Runway Gen-4.5, Seedance 2.5, hingga Luma.',
+                  'Every AI video model reads instructions differently. Fixprom compiles your storyboard into camera-ready syntax for Google Veo 3.1, OpenAI Sora 2, Kling 3.0, Runway Gen-4.5, Seedance 2.5, and Luma.'
                 )}
               </p>
             </div>
           </div>
 
           {/* Tile 3: Consistency Bibles */}
-          <div className="md:col-span-5 p-6 rounded-2xl bg-[#111115] border border-white/10 space-y-4">
+          <div className="md:col-span-5 p-6 rounded-2xl bg-card border border-white/10 space-y-4">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
               <Layers className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-bold text-white">
-                {t('Character & World Bible Consistency', 'Character & World Continuity')}
+                {t('Konsistensi Karakter & Properti Antar-Adegan', 'Scene-to-Scene Character Continuity')}
               </h3>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                 {t(
-                  'Karakter mengunci 3 anchor fisik kanonis (warna pakaian, jam tangan, gaya rambut) agar bentuk wajah dan pakaian tidak bermutasi saat berganti adegan di AI video.',
-                  'Enforces 3 canonical continuity anchors (outfit, hair, color temperature) preventing character drift across sequential video beats.'
+                  'Menjaga detail wajah, busana, aksesori, dan pencahayaan tetap seragam dari panel pertama hingga penutup agar hasil video berkesinambungan.',
+                  'Locks facial identity, wardrobe details, props, and lighting across all storyboard panels so sequential shots stay consistent.'
                 )}
               </p>
             </div>
           </div>
 
-          {/* Tile 4: BYOK Security */}
-          <div className="md:col-span-7 p-6 rounded-2xl bg-[#111115] border border-white/10 space-y-4">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-              <ShieldCheck className="w-5 h-5" />
+          {/* Tile 4: AI Creative Tools & Product Catalog Studio */}
+          <div className="md:col-span-7 p-6 rounded-2xl bg-card border border-white/10 space-y-4">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+              <Sparkles className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-bold text-white">
-                {t('Client-side BYOK Security (AES-256-GCM)', 'Client-Side BYOK Security (AES-256-GCM)')}
+                {t('AI Creative Tools: Fashion 3QV, Packshot & 80 Tools Visual', 'AI Creative Tools: Fashion 3QV, Packshot & 80 Image Tools')}
               </h3>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                 {t(
-                  'Gunakan API key AI milik Anda sendiri. Kredensial dienkripsi di peramban Anda melalui Web Crypto API. Server kami menerapkan zero-knowledge architecture: key Anda tidak pernah singgah di database kami.',
-                  'Bring your own AI provider keys. Credentials are encrypted client-side using AES-256-GCM via the Web Cryptography API. Zero-knowledge architecture guarantees keys never touch Fixprom databases.'
+                  'Bukan sekadar teks — gabungkan foto wajah model & busana menjadi lembar katalog 3 sudut (Outfit 3 Quarter View), buat foto produk komersial dengan Vision QA, atau pilih dari 80 AI Image Tools spesialis.',
+                  'Combine model portraits and garments into 3-angle studio sheets, render multi-angle commercial packshots with Vision QA, or launch 80 specialized AI image tools.'
                 )}
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs font-mono text-emerald-400">
               <CheckCircle2 className="w-4 h-4" />
-              <span>{t('Zero-knowledge client vault & ephemeral purge', 'Zero-knowledge client vault & ephemeral purge')}</span>
+              <span>{t('Siap dipakai untuk katalog UMKM, afiliasi & agensi kreatif', 'Built for e-commerce catalogs, affiliates & creative teams')}</span>
             </div>
           </div>
         </div>
@@ -678,22 +675,53 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       </section>
 
       {/* Pricing Section */}
-      <section id="harga" className="px-4 sm:px-6 py-14 sm:py-20 max-w-6xl mx-auto space-y-10 sm:space-y-12">
-        <div className="text-center space-y-2">
+      <section id="harga" className="px-4 sm:px-6 py-14 sm:py-20 max-w-6xl mx-auto space-y-8 sm:space-y-10">
+        <div className="text-center space-y-3">
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             {t('Pilihan Paket & Langganan', 'Flexible Plans & Pricing')}
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto">
             {t(
-              'Mulai gratis dengan 20 kredit AI trial. Tingkatkan kapan saja untuk akses penuh ke ' + activeCategoryCount + ' kategori dan BYOK direct connector.',
-              'Start free with 20 AI trial credits. Upgrade anytime for unrestricted access to all ' + activeCategoryCount + ' categories and BYOK connectors.'
+              `Mulai gratis ${trialDurationHours} jam dengan 20 kredit AI. Tingkatkan ke Creator Pro untuk konten harian atau Studio Business untuk kebutuhan brand & agensi.`,
+              `Start with a ${trialDurationHours}-hour Free Trial and 20 AI credits. Upgrade to Creator Pro for daily content or Studio Business for brands & agencies.`
             )}
           </p>
+
+          {/* Monthly / Yearly Toggle */}
+          <div className="pt-2 flex items-center justify-center">
+            <div className="bg-field p-1 rounded-xl border border-white/10 inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setBillingCycle('monthly')}
+                className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer ${
+                  billingCycle === 'monthly'
+                    ? 'bg-amber-500 text-black font-semibold shadow-md'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                {t('Bulanan', 'Monthly')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingCycle('yearly')}
+                className={`px-4 py-2 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                  billingCycle === 'yearly'
+                    ? 'bg-amber-500 text-black font-semibold shadow-md'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <span>{t('Tahunan', 'Yearly')}</span>
+                <span className="bg-emerald-500 text-black text-[10px] font-bold px-1.5 py-0.5 rounded-full uppercase">
+                  {t(`Hemat ${discountPct}%`, `Save ${discountPct}%`)}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Plan 1: Free Trial */}
-          <div className="p-6 rounded-2xl bg-[#111115] border border-white/10 space-y-6 flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-card border border-white/10 space-y-6 flex flex-col justify-between">
             <div className="space-y-4">
               <div>
                 <span className="text-xs font-mono font-bold text-zinc-400 uppercase tracking-wider">
@@ -701,21 +729,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 </span>
                 <div className="mt-2 flex items-baseline gap-1">
                   <span className="text-3xl font-extrabold text-white">Rp 0</span>
-                  <span className="text-xs text-zinc-500">/ 24 {t('jam', 'hours')}</span>
+                  <span className="text-xs text-zinc-500">/ {trialDurationHours} {t('jam', 'hours')}</span>
                 </div>
                 <p className="text-xs text-zinc-400 mt-2">
                   {t(
-                    'Cocok untuk menguji kualitas prompt dan melihat perbandingan format video AI.',
-                    'Perfect for testing prompt compilation quality and previewing model-specific outputs.'
+                    'Cocok untuk mencoba langsung kualitas ide naskah dan penyusunan storyboard multi-adegan.',
+                    'Ideal for testing script ideas and multi-scene storyboard compilation firsthand.'
                   )}
                 </p>
               </div>
 
               <div className="space-y-2.5 text-xs text-zinc-400 pt-2 border-t border-white/5">
                 {[
-                  t('Alokasi 20 Kredit AI untuk eksplorasi awal', '20 AI Credits allocated for trial exploration'),
+                  t('Alokasi 20 Kredit AI (~5 paket ide & storyboard naskah)', '20 AI Credits (~5 script idea & storyboard packs)'),
                   t('3 Kategori Konten Unggulan (Time Travel, Stickman, POV)', '3 Featured Categories (Time Travel, Stickman, POV)'),
-                  t('Generator ide hook 1-3 detik & story beats', '1-3s Hook & narrative beat generator'),
+                  t('Generator ide hook 1–3 detik & story beats', '1–3s Hook & narrative beat generator'),
                   t('Akses Prompt Production Desk & Story Studio', 'Access to Prompt Production Desk & Story Studio'),
                   t('Ekspor storyboard Markdown & JSON', 'Export storyboard in Markdown & JSON'),
                 ].map((feat, i) => (
@@ -730,17 +758,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             <Button
               variant="ghost"
               size="md"
-              onClick={() => navigate('/studio')}
+              onClick={() => navigate(user ? '/studio' : '/signup')}
               className="w-full"
             >
-              {t('Mulai Trial Sekarang', 'Start Free Trial')}
+              {t('Mulai Trial Gratis', 'Start Free Trial')}
             </Button>
           </div>
 
           {/* Plan 2: Creator Pro (Featured) */}
-          <div className="p-6 rounded-2xl bg-gradient-to-b from-[#18181f] to-[#111115] border-2 border-amber-500/40 space-y-6 flex flex-col justify-between relative shadow-xl shadow-amber-500/5">
+          <div className="p-6 rounded-2xl bg-linear-to-b from-[#18181f] to-card border-2 border-amber-500/40 space-y-6 flex flex-col justify-between relative shadow-xl shadow-amber-500/5">
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-bold uppercase tracking-wider">
-              {t('Pilihan Kreator', 'Creator Choice')}
+              {t('Paling Populer', 'Most Popular')}
             </div>
 
             <div className="space-y-4">
@@ -748,12 +776,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 <span className="text-xs font-mono font-bold text-amber-400 uppercase tracking-wider">
                   Creator Pro
                 </span>
-                <div className="mt-2 flex items-baseline gap-1">
-                  <span className="text-3xl font-extrabold text-white">
-                    Rp {proPriceMonthly.toLocaleString('id-ID')}
-                  </span>
-                  <span className="text-xs text-zinc-400">/ {t('bulan', 'month')}</span>
-                </div>
+                {billingCycle === 'monthly' ? (
+                  <div className="mt-2 flex items-baseline gap-1">
+                    <span className="text-3xl font-extrabold text-white">
+                      Rp {proPriceMonthly.toLocaleString('id-ID')}
+                    </span>
+                    <span className="text-xs text-zinc-400">/ {t('bulan', 'month')}</span>
+                  </div>
+                ) : (
+                  <div className="mt-2">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-3xl font-extrabold text-white">
+                        Rp {proPriceYearly.toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-xs text-zinc-400">/ {t('tahun', 'year')}</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-400 mt-1 font-medium">
+                      {t(
+                        `Setara ~Rp ${proMonthlyEquivalent.toLocaleString('id-ID')}/bln`,
+                        `~Rp ${proMonthlyEquivalent.toLocaleString('id-ID')}/mo`
+                      )}
+                    </p>
+                  </div>
+                )}
                 <p className="text-xs text-zinc-400 mt-2">
                   {t(
                     'Untuk konten kreator harian yang memproduksi video di TikTok, Reels, & Shorts.',
@@ -764,12 +809,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <div className="space-y-2.5 text-xs text-zinc-300 pt-2 border-t border-white/5">
                 {[
-                  t('350 Kredit AI / bulan (~87 storyboard atau ~23 gambar studio)', '350 AI Credits / month (~87 storyboards or ~23 studio images)'),
+                  t('350 Kredit AI / bulan (hingga ~115 storyboard atau ~23 foto studio)', '350 AI Credits / month (up to ~115 storyboards or ~23 studio images)'),
                   t('Semua ' + activeCategoryCount + ' Kategori Konten Terbuka Penuh', 'All ' + activeCategoryCount + ' Short-Form Categories Unlocked'),
-                  t('AI Creative Tools (Outfit 3QV, Packshot Studio v3 & 80 AI Image Tools)', 'AI Creative Tools (Outfit 3QV, Packshot Studio v3 & 80 AI Image Tools)'),
-                  t('Integrasi Plugin MCP ke ChatGPT, Claude & Gemini', 'MCP Plugin Integration for ChatGPT, Claude & Gemini'),
+                  t('AI Creative Tools (Outfit 3QV, Packshot Studio & 80 AI Image Tools)', 'AI Creative Tools (Outfit 3QV, Packshot Studio & 80 AI Image Tools)'),
+                  t('1 Brand Style Profile tersimpan di Packshot Studio', '1 Saved Brand Style Profile in Packshot Studio'),
+                  t('Integrasi Plugin MCP ke ChatGPT, Claude & Gemini + API Key', 'MCP Plugin Integration for ChatGPT, Claude & Gemini + API Key'),
                   t('Konektor BYOK 11 Engine Video AI & Top-Up Kredit kapan saja', 'BYOK 11 Video AI Connectors & anytime Credit Top-Ups'),
-                  t('Ekspor bersih JSON & Markdown siap produksi', 'Clean production-ready JSON & Markdown export'),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -790,7 +835,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
 
           {/* Plan 3: Studio Business */}
-          <div className="p-6 rounded-2xl bg-[#111115] border border-emerald-500/30 space-y-6 flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-card border border-emerald-500/35 space-y-6 flex flex-col justify-between">
             <div className="space-y-4">
               <div>
                 <div className="flex items-center justify-between">
@@ -801,12 +846,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                     1.000 {t('Kredit', 'Credits')}
                   </span>
                 </div>
-                <div className="mt-2 flex items-baseline gap-1">
-                  <span className="text-3xl font-extrabold text-white">
-                    Rp {studioPriceMonthly.toLocaleString('id-ID')}
-                  </span>
-                  <span className="text-xs text-zinc-500">/ {t('bulan', 'month')}</span>
-                </div>
+                {billingCycle === 'monthly' ? (
+                  <div className="mt-2 flex items-baseline gap-1">
+                    <span className="text-3xl font-extrabold text-white">
+                      Rp {studioPriceMonthly.toLocaleString('id-ID')}
+                    </span>
+                    <span className="text-xs text-zinc-500">/ {t('bulan', 'month')}</span>
+                  </div>
+                ) : (
+                  <div className="mt-2">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-3xl font-extrabold text-white">
+                        Rp {studioPriceYearly.toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-xs text-zinc-500">/ {t('tahun', 'year')}</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-400 mt-1 font-medium">
+                      {studioYearlySavings > 0
+                        ? t(
+                            `Setara ~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${studioYearlySavings.toLocaleString('id-ID')})`,
+                            `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/mo (Save Rp ${studioYearlySavings.toLocaleString('id-ID')})`
+                          )
+                        : `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln`}
+                    </p>
+                  </div>
+                )}
                 <p className="text-xs text-zinc-400 mt-2">
                   {t(
                     'Untuk brand UMKM, toko online katalog besar, dan tim agensi kreatif.',
@@ -817,11 +881,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <div className="space-y-2.5 text-xs text-zinc-300 pt-2 border-t border-white/5">
                 {[
-                  t('1.000 Kredit AI / bulan (~250 storyboard atau ~66 gambar studio)', '1,000 AI Credits / month (~250 storyboards or ~66 studio images)'),
-                  t('Seluruh fitur Creator Pro dengan kuota produksi hampir 3× lipat', 'Everything in Creator Pro with nearly 3× monthly quota'),
-                  t('Brand Style Profiles untuk konsistensi warna & lighting katalog', 'Brand Style Profiles for consistent catalog lighting & colors'),
-                  t('Akses penuh API Key, MCP Server & dukungan prioritas', 'Full API Key, MCP Server access & priority support'),
-                  t(`Tersedia opsi tahunan hemat ${discountPct}% di halaman Paket`, `Save up to ${discountPct}% with annual billing on Pricing page`),
+                  t('1.000 Kredit AI / bulan (hingga ~330 storyboard atau ~66 foto studio)', '1,000 AI Credits / month (up to ~330 storyboards or ~66 studio images)'),
+                  t('Seluruh fitur Creator Pro + lebih hemat ~25% biaya per kredit', 'Everything in Creator Pro + ~25% lower cost per credit'),
+                  t('Multi-Brand Style Profile tanpa batas untuk katalog & agensi', 'Unlimited Multi-Brand Style Profiles for catalogs & agencies'),
+                  t('Akses penuh API Key, MCP Server & REST API eksternal', 'Full API Key, MCP Server & REST API access'),
+                  t('Jalur Dukungan Prioritas Studio Business di Pusat Bantuan', 'Dedicated Studio Business Priority Support Queue'),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -832,10 +896,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </div>
 
             <Button
-              variant="secondary"
+              variant="emerald"
               size="md"
               onClick={() => navigate('/pricing')}
-              className="w-full"
+              className="w-full font-bold"
             >
               {t('Pilih Studio Business', 'Choose Studio Business')}
             </Button>

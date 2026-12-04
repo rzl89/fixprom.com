@@ -186,13 +186,13 @@ export const PRICING_PLANS = {
     name: 'Free Trial (24 Jam)',
     monthlyPrice: 0,
     yearlyPrice: 0,
-    description: 'Akses uji coba 24 jam untuk mengeksplorasi kualitas ide & storyboard naskah.',
+    description: 'Akses uji coba untuk mengeksplorasi kualitas ide & storyboard naskah secara langsung.',
     features: [
       'Alokasi 20 Kredit AI (~5 paket ide & storyboard naskah)',
       '3 Kategori Konten Unggulan (Time Travel, Stickman, POV)',
       'Generator ide hook 1–3 detik & story beats',
-      'Preview Prompt Compiler multi-vendor AI Video',
-      'Character & World Bible Story Studio',
+      'Akses Prompt Production Desk & Story Studio',
+      'Ekspor Storyboard JSON & Markdown',
       'Masa aktif 24 jam sejak pendaftaran',
     ],
   },
@@ -203,12 +203,12 @@ export const PRICING_PLANS = {
     popular: true,
     description: 'Pilihan utama kreator harian untuk produksi konten TikTok, Reels & YouTube Shorts.',
     features: [
-      '350 Kredit AI / bulan (~87 storyboard atau ~23 gambar studio)',
+      '350 Kredit AI / bulan (hingga ~115 storyboard atau ~23 foto studio)',
       'Semua Kategori Konten Terbuka Penuh',
-      'AI Creative Tools (Outfit 3 Quarter View, Packshot Studio v3 & 80 AI Image Tools)',
-      'Integrasi Plugin MCP ke ChatGPT, Claude & Gemini',
-      'Konektor BYOK Video AI (11 Vendor Resmi Des 2026)',
-      'Story Studio lengkap + Ekspor JSON & Markdown bersih',
+      'AI Creative Tools (Outfit 3 Quarter View, Packshot Studio & 80 AI Image Tools)',
+      '1 Brand Style Profile Tersimpan di Packshot Studio',
+      'Integrasi Plugin MCP ke ChatGPT, Claude & Gemini + API Key',
+      'Konektor BYOK 11 Engine Video AI & Ekspor JSON/Markdown',
       'Trend Radar Studio & opsi Top-Up Kredit kapan saja',
     ],
   },
@@ -219,12 +219,12 @@ export const PRICING_PLANS = {
     popular: false,
     description: 'Dirancang untuk brand UMKM, katalog toko online, dan tim agensi berkapasitas tinggi.',
     features: [
-      '1.000 Kredit AI / bulan (~250 storyboard atau ~66 gambar studio)',
-      'Seluruh fitur Creator Pro + kapasitas produksi hampir 3× lipat',
-      'Akses penuh Katalog Fashion 3QV, Product Packshot Studio + Vision QA & 80 AI Image Tools',
-      'Brand Style Profiles untuk konsistensi warna & pencahayaan katalog brand',
+      '1.000 Kredit AI / bulan (hingga ~330 storyboard atau ~66 foto studio)',
+      'Seluruh fitur Creator Pro + lebih hemat ~25% per kredit',
+      'Multi-Brand Style Profile tanpa batas untuk katalog multi-produk & klien',
+      'Akses penuh Katalog Fashion 3QV, Packshot + Vision QA & 80 AI Image Tools',
       'Akses penuh API Key & MCP Server (ChatGPT, Claude, Gemini & REST API)',
-      'Konektor BYOK 11 Engine Video AI & dukungan prioritas',
+      'Jalur Dukungan Prioritas Studio Business di Pusat Bantuan',
     ],
   },
 };
@@ -235,7 +235,7 @@ export const TOPUP_PACKAGES: TopUpPackage[] = [
     name: 'Booster Mini (100 Kredit)',
     credits: 100,
     price: 25000,
-    description: 'Cukup untuk ~25 storyboard lengkap atau ~6 gambar studio.',
+    description: 'Cukup untuk hingga ~33 storyboard lengkap atau ~6 foto studio.',
   },
   {
     id: 'topup_300',
@@ -243,7 +243,7 @@ export const TOPUP_PACKAGES: TopUpPackage[] = [
     credits: 300,
     price: 65000,
     popular: true,
-    description: 'Lebih hemat untuk tambahan produksi ~75 storyboard atau ~20 gambar studio.',
+    description: 'Lebih hemat untuk tambahan produksi hingga ~100 storyboard atau ~20 foto studio.',
   },
 ];
 
@@ -457,11 +457,17 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
     const current = get().subscription;
     if (!current.trialStartedAt) {
       const now = Date.now();
+      let trialHours = 24;
+      try {
+        trialHours = Math.max(1, Number(useAdminStore.getState().settings.trialDurationHours) || 24);
+      } catch {
+        // fallback to 24h
+      }
       const newSub: UserSubscription = {
         tier: 'free',
         status: 'trial',
         trialStartedAt: new Date(now).toISOString(),
-        trialEndsAt: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
+        trialEndsAt: new Date(now + trialHours * 60 * 60 * 1000).toISOString(),
         creditsBalance: 20,
       };
       set({ subscription: newSub });
@@ -603,10 +609,11 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
 
   isFeatureAccessible: (feature) => {
     const { tier, trialEndsAt } = get().subscription;
+    if (feature === 'byok') {
+      const byokEnabled = useAdminStore.getState().settings.byokEnabled !== false;
+      return byokEnabled && isPaidTier(tier);
+    }
     if (isPaidTier(tier)) return true;
-    // BYOK is locked for free trial
-    if (feature === 'byok') return false;
-    // Trial check: 24 jam akses dasar
     const isTrialActive = new Date(trialEndsAt).getTime() > Date.now();
     return isTrialActive;
   },
@@ -622,9 +629,11 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
   },
 
   canGenerateStoryboard: () => {
-    const { tier } = get().subscription;
+    const { tier, status, trialEndsAt } = get().subscription;
     if (isPaidTier(tier)) return true;
-    return get().storyboardGenerationsCount < FREE_TRIAL_MAX_STORYBOARD_GENERATIONS;
+    if (status === 'expired') return false;
+    const isTrialActive = new Date(trialEndsAt).getTime() > Date.now();
+    return isTrialActive && get().hasSufficientCredits(3);
   },
 
   isCategoryAccessible: (categoryId: string) => {
@@ -634,7 +643,8 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
   },
 
   isByokAccessible: () => {
-    return isPaidTier(get().subscription.tier);
+    const byokEnabled = useAdminStore.getState().settings.byokEnabled !== false;
+    return byokEnabled && isPaidTier(get().subscription.tier);
   },
 
   deductCredits: async (

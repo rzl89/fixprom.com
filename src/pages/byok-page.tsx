@@ -31,6 +31,7 @@ export const ByokPage: React.FC = () => {
   const { subscription } = useSubscriptionStore();
   const { t } = useLanguageStore();
   const isPro = isPaidTier(subscription.tier);
+  const byokEnabled = useAdminStore((s) => s.settings.byokEnabled !== false);
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
 
@@ -53,10 +54,29 @@ export const ByokPage: React.FC = () => {
   const [pollingJobId, setPollingJobId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isPro) {
+    if (isPro && byokEnabled) {
       void fetchVaultStatus();
     }
-  }, [isPro, fetchVaultStatus]);
+  }, [isPro, byokEnabled, fetchVaultStatus]);
+
+  if (!byokEnabled) {
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center animate-fade-in p-4">
+        <div className="max-w-md w-full text-center space-y-4 p-6 rounded-3xl bg-[#0e0e13] border border-white/10 shadow-2xl">
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-7 h-7 text-amber-400" />
+          </div>
+          <h2 className="text-xl font-bold text-white">Konektor BYOK Sedang Pemeliharaan</h2>
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            Layanan integrasi langsung BYOK sedang dinonaktifkan sementara oleh Administrator. Anda tetap dapat menyalin seluruh prompt video dari Prompt Production Desk kapan saja.
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/prompt-desk')}>
+            Kembali ke Prompt Production Desk
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (!isPro) {
     return (

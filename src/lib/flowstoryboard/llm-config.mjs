@@ -102,7 +102,7 @@ export function buildLlmSamplingParams({
 
 let cachedLlmConfig = null;
 let cachedAtMs = 0;
-const CACHE_TTL_MS = 15_000;
+const CACHE_TTL_MS = 3_000;
 
 export function clearLlmConfigCache() {
   cachedLlmConfig = null;

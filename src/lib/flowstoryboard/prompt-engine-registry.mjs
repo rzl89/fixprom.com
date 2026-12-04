@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Fixprom — Centralized Prompt Engine & 31-Category Override Registry
  *
  * Single source of truth shared between:
@@ -292,7 +292,7 @@ let cachedOverrides = null;
 let cachedAtMs = 0;
 let cachedGlobalPrompt = null;
 let cachedGlobalPromptAtMs = 0;
-const OVERRIDE_CACHE_TTL_MS = 15_000;
+const OVERRIDE_CACHE_TTL_MS = 3_000;
 
 export function clearPromptEngineCache() {
   cachedOverrides = null;

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useSubscriptionStore, PRICING_PLANS, TOPUP_PACKAGES, calculateActionCredits, isPaidTier } from '@/stores/subscription-store';
+import { useAdminStore } from '@/stores/admin-store';
 
 describe('Fixprom â€” Subscription & Monetization System', () => {
   beforeEach(() => {
@@ -77,11 +78,27 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     expect(store.isCategoryAccessible('pov-experience')).toBe(true);
     expect(store.isCategoryAccessible('microdrama')).toBe(false);
 
-    // Storyboard quota check (3 max in trial)
+    // Storyboard quota check in Free Trial follows active 20 AI Credits (no artificial 3-storyboard cap)
+    useSubscriptionStore.setState({
+      subscription: {
+        ...useSubscriptionStore.getState().subscription,
+        creditsBalance: 20,
+      },
+    });
     expect(store.canGenerateStoryboard()).toBe(true);
     store.incrementStoryboardCount(); // 1
     store.incrementStoryboardCount(); // 2
     store.incrementStoryboardCount(); // 3
+    store.incrementStoryboardCount(); // 4 — still allowed while credits >= 3
+    expect(store.canGenerateStoryboard()).toBe(true);
+
+    // Exhausted trial credits (< 3 credits) blocks storyboard generation cleanly
+    useSubscriptionStore.setState({
+      subscription: {
+        ...useSubscriptionStore.getState().subscription,
+        creditsBalance: 2,
+      },
+    });
     expect(store.canGenerateStoryboard()).toBe(false);
 
     // Upgraded to Pro gives full access to all categories, unlimited storyboards, and BYOK
@@ -93,6 +110,13 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     expect(store.isByokAccessible()).toBe(true);
     expect(store.isCategoryAccessible('microdrama')).toBe(true);
     expect(store.canGenerateStoryboard()).toBe(true);
+
+    // Admin global BYOK toggle immediately controls BYOK accessibility across the app
+    useAdminStore.getState().updateSettings({ byokEnabled: false });
+    expect(store.isByokAccessible()).toBe(false);
+    expect(store.isFeatureAccessible('byok')).toBe(false);
+    useAdminStore.getState().updateSettings({ byokEnabled: true });
+    expect(store.isByokAccessible()).toBe(true);
 
     // Studio Business tier also unlocks full Pro + Studio capabilities with 1000 default credits
     store.manualUpgradeTier('studio');

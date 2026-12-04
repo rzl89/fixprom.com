@@ -4,7 +4,7 @@ import { Sidebar } from './sidebar';
 import { UserProfileMenu } from './user-profile-menu';
 import { Menu, X, Sparkles, Zap } from 'lucide-react';
 import { useProjectStore } from '@/stores/project-store';
-import { useSubscriptionStore } from '@/stores/subscription-store';
+import { useSubscriptionStore, defaultCreditsForTier, isPaidTier } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 
 export const AppLayout: React.FC = () => {
@@ -81,15 +81,20 @@ export const AppLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            {/* Credit Balance Badge */}
+            {/* Credit Balance & Tier Badge */}
             <NavLink
               to="/pricing"
               className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-xs font-semibold text-amber-300 transition-colors shadow-sm"
-              title={t('Sisa Kredit AI Anda — Klik untuk Isi Ulang', 'Your AI Credits Balance — Click to Top Up')}
+              title={t('Sisa Kredit AI Anda — Klik untuk Isi Ulang atau Lihat Paket', 'Your AI Credits Balance — Click to Top Up or View Plans')}
             >
+              {isPaidTier(subscription.tier) && (
+                <span className="hidden md:inline-block px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wide mr-0.5">
+                  {subscription.tier === 'studio' ? 'Studio' : 'Pro'}
+                </span>
+              )}
               <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
               <span>
-                {subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20)}
+                {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}
                 <span className="hidden sm:inline"> {t('Kredit', 'Credits')}</span>
               </span>
             </NavLink>

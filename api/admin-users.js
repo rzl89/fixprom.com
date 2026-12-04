@@ -8,7 +8,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
-import { LLM_CONFIG_SETTINGS_KEY, normalizeLlmConfig } from '../src/lib/flowstoryboard/llm-config.mjs';
+import {
+  LLM_CONFIG_SETTINGS_KEY,
+  normalizeLlmConfig,
+  clearLlmConfigCache,
+} from '../src/lib/flowstoryboard/llm-config.mjs';
+import { clearPromptEngineCache } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
 import {
   AI_MODEL_GALLERY_SETTINGS_KEY,
   normalizeGalleryOverrides,
@@ -112,6 +117,48 @@ export default async function handler(req, res) {
       }
     }
 
+    if (action === 'get_public_settings') {
+      try {
+        const publicKeys = [
+          'pricing_config',
+          'byok_config',
+          'payment_accounts',
+          'duitku_config',
+          'support_config',
+          'hidden_categories',
+          'deleted_categories',
+          'system_prompt_override',
+          'prompt_engine_overrides',
+          LLM_CONFIG_SETTINGS_KEY,
+          AI_MODEL_GALLERY_SETTINGS_KEY,
+        ];
+        const { data, error } = await supabase
+          .from('system_settings')
+          .select('key, value, updated_at')
+          .in('key', publicKeys);
+        if (error) return res.status(500).json({ ok: false, error: error.message });
+
+        const map = {};
+        for (const row of data || []) {
+          if (!row?.key) continue;
+          if (row.key === 'duitku_config') {
+            const d = row.value || {};
+            map.duitku_public = {
+              isEnabled: typeof d.isEnabled === 'boolean' ? d.isEnabled : true,
+              environment: d.environment === 'production' ? 'production' : 'sandbox',
+              expiryPeriod: Number(d.expiryPeriod) || 1440,
+            };
+          } else {
+            map[row.key] = row.value;
+          }
+        }
+        res.setHeader('Cache-Control', 'no-store, max-age=0');
+        return res.status(200).json({ ok: true, settings: map });
+      } catch (err) {
+        return res.status(500).json({ ok: false, error: err.message });
+      }
+    }
+
     const adminAuth = await verifyAdminRequest(req);
     if (!adminAuth.ok) {
       return res.status(401).json({
@@ -183,6 +230,7 @@ export default async function handler(req, res) {
         'save_payment_methods',
         'save_duitku_config',
         'save_pricing_config',
+        'save_byok_config',
         'save_support_config',
         'save_llm_config',
         'save_ai_model_gallery_overrides',
@@ -225,6 +273,7 @@ export default async function handler(req, res) {
           case 'save_system_prompt': {
             const prompt = typeof payload?.prompt === 'string' ? payload.prompt : '';
             await upsertSetting('system_prompt_override', { prompt });
+            clearPromptEngineCache();
             break;
           }
           case 'save_prompt_engine_overrides': {
@@ -233,6 +282,7 @@ export default async function handler(req, res) {
               categories: payload?.categories || {},
             };
             await upsertSetting('prompt_engine_overrides', overrides);
+            clearPromptEngineCache();
             break;
           }
           case 'save_payment_methods': {
@@ -249,12 +299,22 @@ export default async function handler(req, res) {
             const proPriceYearly = Number(payload?.proPriceYearly) || 599000;
             const studioPriceMonthly = Number(payload?.studioPriceMonthly) || 149000;
             const studioPriceYearly = Number(payload?.studioPriceYearly) || 1290000;
+            const trialDurationHours = Math.max(1, Number(payload?.trialDurationHours) || 24);
+            const adminWhatsApp =
+              typeof payload?.adminWhatsApp === 'string' ? payload.adminWhatsApp.trim() : '';
             await upsertSetting('pricing_config', {
               proPriceMonthly,
               proPriceYearly,
               studioPriceMonthly,
               studioPriceYearly,
+              trialDurationHours,
+              adminWhatsApp,
             });
+            break;
+          }
+          case 'save_byok_config': {
+            const byokEnabled = payload?.byokEnabled !== false;
+            await upsertSetting('byok_config', { byokEnabled });
             break;
           }
           case 'save_support_config': {
@@ -264,6 +324,7 @@ export default async function handler(req, res) {
           case 'save_llm_config': {
             const normalized = normalizeLlmConfig(payload || {});
             await upsertSetting(LLM_CONFIG_SETTINGS_KEY, normalized);
+            clearLlmConfigCache();
             break;
           }
           case 'save_ai_model_gallery_overrides': {

@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
 import { useLanguageStore } from '@/stores/language-store';
-import { CONTENT_CATEGORIES, CONTEXT_PRESETS, getLocalizedCategories } from '@/context-engine';
+import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
+import { getCategoryById, CONTEXT_PRESETS, getLocalizedCategories } from '@/context-engine';
 import {
   BentoTile,
   Button,
@@ -28,6 +29,13 @@ export const ProjectsPage: React.FC = () => {
   const { language, t } = useLanguageStore();
   const { projects, currentProject, createProject, setCurrentProject, deleteProject } =
     useProjectStore();
+  const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
+  const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
+  const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
+  const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
+  const availableCategories = getLocalizedCategories(language).filter(
+    (c) => !deletedCategoryIds.includes(c.id) && !categoryVisibility[c.id]?.studio
+  );
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
@@ -148,11 +156,15 @@ export const ProjectsPage: React.FC = () => {
                   <h3 className="text-base font-bold text-white line-clamp-1">{proj.name}</h3>
 
                   <div className="flex items-center gap-2 flex-wrap text-xs">
-                    <Badge variant="blue">{proj.categoryId}</Badge>
-                    <Badge variant="emerald">{proj.contextProfile.preset}</Badge>
+                    <Badge variant="blue">
+                      {getCategoryById(proj.categoryId)?.name || proj.categoryId}
+                    </Badge>
+                    <Badge variant="emerald">
+                      {CONTEXT_PRESETS[proj.contextProfile.preset]?.name || proj.contextProfile.preset}
+                    </Badge>
                     <span className="text-zinc-400 text-xs flex items-center gap-1 font-mono">
                       <Film className="w-3 h-3 text-amber-400" />
-                      {proj.scenes?.length || 0} scenes
+                      {proj.scenes?.length || 0} {t('adegan', 'scenes')}
                     </span>
                   </div>
 
@@ -195,12 +207,12 @@ export const ProjectsPage: React.FC = () => {
       <Modal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        title="Buat Proyek Storyboard Baru"
-        subtitle="Inisialisasi ruang kerja adegan dan context engine"
+        title={t('Buat Proyek Storyboard Baru', 'Create New Storyboard Project')}
+        subtitle={t('Siapkan ruang kerja naskah dan adegan video Anda', 'Set up your script and video scene workspace')}
       >
         <div className="space-y-4">
           <Input
-            label="Nama Proyek"
+            label={t('Nama Proyek', 'Project Name')}
             placeholder="Contoh: Seri Waktu Nusantara Ep 1"
             value={newProjectName}
             onChange={(e) => setNewProjectName(e.target.value)}
@@ -210,14 +222,14 @@ export const ProjectsPage: React.FC = () => {
             label={t('Kategori Konten Utama', 'Primary Content Category')}
             value={newCategoryId}
             onChange={(e) => setNewCategoryId(e.target.value)}
-            options={getLocalizedCategories(language).map((c) => ({
+            options={availableCategories.map((c) => ({
               value: c.id,
               label: `${c.name} (${c.group})`,
             }))}
           />
 
           <Select
-            label="Context Engine Preset"
+            label={t('Gaya Bahasa & Latar Cerita', 'Narrative Context Style')}
             value={newPreset}
             onChange={(e) => setNewPreset(e.target.value as ContextProfilePreset)}
             options={Object.keys(CONTEXT_PRESETS).map((key) => ({

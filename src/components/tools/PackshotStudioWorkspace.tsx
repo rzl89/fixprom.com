@@ -73,7 +73,8 @@ function loadSavedStyleProfiles(): PackshotStyleProfile[] {
 export const PackshotStudioWorkspace: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { hasSufficientCredits, syncCreditsBalance } = useSubscriptionStore();
+  const { subscription, hasSufficientCredits, syncCreditsBalance } = useSubscriptionStore();
+  const isStudioTier = subscription.tier === 'studio';
 
   const [refImages, setRefImages] = useState<UploadedRefItem[]>([]);
   const [productName, setProductName] = useState<string>('');
@@ -273,6 +274,15 @@ export const PackshotStudioWorkspace: React.FC = () => {
   const handleSaveStyleProfile = () => {
     const name = newProfileName.trim() || profileDraft.name || 'Brand Profile';
     if (newProfileName.trim()) {
+      if (!isStudioTier && styleProfiles.length >= 1) {
+        showToast({
+          type: 'warning',
+          title: 'Multi-Brand Style Profile — Studio Business',
+          message:
+            'Paket Creator Pro mencakup 1 Brand Style Profile aktif (kosongkan kolom nama baru untuk meng-update profil Anda). Upgrade ke Studio Business untuk menyimpan banyak profil brand & klien tanpa batas.',
+        });
+        return;
+      }
       const newEntry: PackshotStyleProfile = {
         ...profileDraft,
         id: `brand-${Date.now().toString(36)}`,
@@ -809,7 +819,12 @@ export const PackshotStudioWorkspace: React.FC = () => {
                   <span>Aktifkan Brand Style Profile (seragamkan pencahayaan &amp; latar seluruh katalog)</span>
                 </label>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge variant={isStudioTier ? 'emerald' : 'amber'}>
+                    {isStudioTier
+                      ? `Studio Business • ${styleProfiles.length} Profil Tersimpan`
+                      : 'Creator Pro • 1 Profil Brand'}
+                  </Badge>
                   <select
                     value={selectedProfileId}
                     onChange={(e) => {
@@ -864,8 +879,16 @@ export const PackshotStudioWorkspace: React.FC = () => {
                   onChange={(e) => setProfileDraft((d) => ({ ...d, lens: e.target.value }))}
                 />
                 <Input
-                  label="Simpan Sebagai Profil Baru (opsional)"
-                  placeholder="Nama brand baru..."
+                  label={
+                    isStudioTier
+                      ? 'Simpan Sebagai Profil Brand Baru (Multi-Brand)'
+                      : 'Tambah Profil Baru (Khusus Studio Business)'
+                  }
+                  placeholder={
+                    isStudioTier
+                      ? 'Contoh: Klien Skincare B...'
+                      : 'Kosongkan untuk update profil aktif...'
+                  }
                   value={newProfileName}
                   onChange={(e) => setNewProfileName(e.target.value)}
                 />

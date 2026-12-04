@@ -919,17 +919,20 @@ ${idea.localizationNotes}`;
   return (
     <div className="space-y-8 animate-fade-in pb-12">
       {/* Top Hero Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl bg-gradient-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-2xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl bg-linear-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-2xl">
         <div className="space-y-1.5 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>AI Content Idea Studio — {activeCategoryCount} Creative Frameworks</span>
+            <span>{t(`Dashboard Studio Fixprom • ${activeCategoryCount} Kategori Aktif`, `Fixprom Studio Dashboard • ${activeCategoryCount} Active Categories`)}</span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-white">
-            {t('Eksplorasi Ide Konten & Narasi Video Pendek', 'Short-Form Content Ideas & Storytelling Studio')}
+            {t('Pusat Produksi Ide, Katalog Produk & Storyboard Video AI', 'AI Content Ideas, Product Catalog & Storyboard Hub')}
           </h2>
           <p className="text-xs text-zinc-400 leading-relaxed">
-            {t('Pilih dari ' + activeCategoryCount + ' kategori dengan creative logic spesifik, kunci konteks Indonesia natural tanpa stereotip, dan kembangkan ide menjadi storyboard adegan siap prompt.', 'Select from ' + activeCategoryCount + ' specialized categories, ground narrative context naturally, and develop ideas into multi-scene storyboards.')}
+            {t(
+              `Pilih dari ${activeCategoryCount} kategori konten video pendek, rancang storyboard multi-adegan siap produksi, atau buka studio visual untuk foto fashion, packshot produk, dan 80 AI Image Tools.`,
+              `Choose from ${activeCategoryCount} short-form categories, compile multi-scene storyboards, or launch dedicated studios for fashion, product packshots, and 80 AI Image Tools.`
+            )}
           </p>
         </div>
 
@@ -954,9 +957,90 @@ ${idea.localizationNotes}`;
               el?.scrollIntoView({ behavior: 'smooth' });
             }}
           >
-            {t('Mulai Buat Ide', 'Generate Ideas')}
+            {t('Mulai Buat Storyboard', 'Create Storyboard')}
           </Button>
         </div>
+      </div>
+
+      {/* Quick Studio Launcher Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <button
+          type="button"
+          onClick={() => {
+            document.getElementById('idea-generator-form')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+          className="p-4 rounded-2xl bg-card border border-amber-500/30 hover:border-amber-400/60 text-left transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">
+              {t(`${activeCategoryCount} Kategori`, `${activeCategoryCount} Categories`)}
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-amber-400 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <h4 className="text-sm font-bold text-white group-hover:text-amber-200">
+            {t('Storyboard Video AI', 'AI Video Storyboard')}
+          </h4>
+          <p className="text-[11px] text-zinc-400 mt-1">
+            {t('Susun ide hook & 8–9 panel adegan siap render (~3–4 Kredit)', 'Build hooks & 8–9 scene panels ready for render (~3–4 Credits)')}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/tools?tab=fashion_3qv')}
+          className="p-4 rounded-2xl bg-card border border-white/10 hover:border-sky-400/50 text-left transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/25">
+              {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-sky-300 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <h4 className="text-sm font-bold text-white group-hover:text-sky-200">
+            Outfit 3 Quarter View
+          </h4>
+          <p className="text-[11px] text-zinc-400 mt-1">
+            {t('Gabungkan wajah model & busana menjadi katalog 3 sudut (15 Kredit)', 'Combine model face & outfit into a 3-angle sheet (15 Credits)')}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/tools?tab=packshot_studio')}
+          className="p-4 rounded-2xl bg-card border border-white/10 hover:border-emerald-400/50 text-left transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+              {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-emerald-300 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <h4 className="text-sm font-bold text-white group-hover:text-emerald-200">
+            Product Packshot Studio
+          </h4>
+          <p className="text-[11px] text-zinc-400 mt-1">
+            {t('Foto katalog produk komersial 6 preset + Vision QA (15–40 Kredit)', 'Commercial product photos with 6 presets + Vision QA (15–40 Credits)')}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/tools?tab=nano_banana_studio')}
+          className="p-4 rounded-2xl bg-card border border-white/10 hover:border-amber-400/50 text-left transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">
+              80 Tools
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-amber-300 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <h4 className="text-sm font-bold text-white group-hover:text-amber-200">
+            AI Image Tools
+          </h4>
+          <p className="text-[11px] text-zinc-400 mt-1">
+            {t('80 tools spesialis fotografi, 3D, kuliner, poster & UI (15–40 Kredit)', '80 specialized photo, 3D, culinary, poster & UI tools (15–40 Credits)')}
+          </p>
+        </button>
       </div>
 
       {/* Clean Upgrade Notice Banner when Free Trial is exhausted */}

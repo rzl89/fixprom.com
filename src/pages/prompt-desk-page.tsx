@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
+import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useByokStore } from '@/stores/byok-store';
 import { developStoryFromIdea } from '@/lib/ai-generator';
@@ -159,6 +160,7 @@ export const PromptDeskPage: React.FC = () => {
     incrementStoryboardCount,
   } = useSubscriptionStore();
   const { isSubmitting: isDispatchingByok, dispatchVideoSceneJob } = useByokStore();
+  const byokEnabled = useAdminStore((s) => s.settings.byokEnabled !== false);
 
   const [activeModelId, setActiveModelId] = useState<string>(
     currentProject?.targetModel || 'universal-neutral'
@@ -1647,7 +1649,7 @@ export const PromptDeskPage: React.FC = () => {
                       <span>🎥 Prompt Video (Salin ke {activeModel.displayName})</span>
                     </label>
                     <div className="flex items-center gap-1.5">
-                      {isPaidTier(subscription.tier) && activeModel.modelId !== 'universal-neutral' && (
+                      {byokEnabled && isPaidTier(subscription.tier) && activeModel.modelId !== 'universal-neutral' && (
                         <Button
                           variant="secondary"
                           size="sm"

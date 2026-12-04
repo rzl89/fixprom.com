@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Mail,
@@ -25,6 +25,7 @@ import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { useAdminStore } from '@/stores/admin-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { supabase } from '@/lib/supabase';
 import type { SupportFaqItem } from '@/types';
@@ -42,7 +43,14 @@ export const HelpPage: React.FC = () => {
   const { showToast } = useToast();
   const { t } = useLanguageStore();
   const { user } = useAuthStore();
+  const subscription = useSubscriptionStore((s) => s.subscription);
+  const isStudioPriority = subscription.tier === 'studio' && subscription.status === 'active';
+  const fetchSupportConfig = useAdminStore((s) => s.fetchSupportConfig);
   const supportConfig = useAdminStore((s) => s.settings.supportConfig);
+
+  useEffect(() => {
+    void fetchSupportConfig();
+  }, [fetchSupportConfig]);
 
   // Contact Info
   const emailAddress = supportConfig?.email || 'support@fixprom.com';
@@ -123,6 +131,12 @@ export const HelpPage: React.FC = () => {
     const shortRandom = Math.floor(1000 + Math.random() * 9000);
     const ticketCode = `FIX-${new Date().getFullYear()}${shortRandom}`;
 
+    const cleanSubj = formSubject.trim();
+    const taggedSubject =
+      isStudioPriority && !cleanSubj.startsWith('[PRIORITAS STUDIO BUSINESS]')
+        ? `[PRIORITAS STUDIO BUSINESS] ${cleanSubj}`
+        : cleanSubj;
+
     try {
       const { data, error } = await supabase
         .from('contact_messages')
@@ -131,7 +145,7 @@ export const HelpPage: React.FC = () => {
           email: formEmail.trim().toLowerCase(),
           phone: formPhone.trim() || null,
           category: formCategory,
-          subject: formSubject.trim(),
+          subject: taggedSubject,
           message: formMessage.trim(),
           status: 'new',
         })
@@ -509,6 +523,18 @@ export const HelpPage: React.FC = () => {
                   Isi formulir di bawah ini dengan lengkap. Pesan Anda akan langsung dicatat ke sistem tiket dan dibalas oleh staf kami.
                 </p>
               </div>
+
+              {isStudioPriority && (
+                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3 text-xs text-emerald-200">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <div>
+                    <p className="font-bold text-emerald-300">Jalur Prioritas Studio Business Aktif</p>
+                    <p className="text-[11px] text-zinc-300 mt-0.5">
+                      Tiket bantuan Anda otomatis disematkan penanda prioritas utama di antrean tim dukungan kami.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <form onSubmit={handleSubmitForm} className="space-y-4 pt-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

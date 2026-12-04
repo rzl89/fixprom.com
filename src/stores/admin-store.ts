@@ -146,19 +146,28 @@ interface AdminState {
   savePromptEngineOverrides: (overrides: PromptEngineOverrides) => Promise<void>;
   resetPromptEngineOverrides: () => Promise<void>;
 
-  // Dynamic Pricing Cloud Sync
+  // Dynamic Pricing & Platform Config Cloud Sync
   fetchPricingConfig: () => Promise<{
     proPriceMonthly: number;
     proPriceYearly: number;
     studioPriceMonthly: number;
     studioPriceYearly: number;
+    trialDurationHours: number;
+    adminWhatsApp: string;
   }>;
   savePricingConfig: (pricing: {
     proPriceMonthly: number;
     proPriceYearly: number;
     studioPriceMonthly?: number;
     studioPriceYearly?: number;
+    trialDurationHours?: number;
+    adminWhatsApp?: string;
   }) => Promise<void>;
+
+  // Global BYOK Availability Cloud Sync
+  fetchByokConfig: () => Promise<{ byokEnabled: boolean }>;
+  saveByokConfig: (config: { byokEnabled: boolean }) => Promise<void>;
+  syncAllRemoteSettings: () => Promise<void>;
 
   // LLM Config Cloud Sync
   fetchLlmConfig: () => Promise<{
@@ -331,40 +340,40 @@ export const DEFAULT_SUPPORT_FAQS: SupportFaqItem[] = [
   },
   {
     id: 'faq-4',
-    question: 'Berapa lama masa aktif Free Trial dan apa batasannya?',
-    answer: 'Free Trial aktif selama 24 jam penuh sejak pendaftaran pertama, dengan alokasi 20 Kredit AI untuk mencoba 3 kategori unggulan (Time Travel, Stickman, POV) dan ekspor naskah. Setelah 24 jam, Anda dapat upgrade ke Creator Pro untuk akses seluruh 31 kategori.',
+    question: 'Berapa lama masa aktif Free Trial dan apa saja yang didapat?',
+    answer: 'Free Trial aktif selama 24 jam sejak pendaftaran pertama dengan alokasi 20 Kredit AI untuk mencoba 3 kategori unggulan (Time Travel, Stickman, POV), menyusun storyboard naskah, dan mengekspor prompt. Untuk membuka seluruh kategori konten, AI Creative Tools, dan BYOK Video Connectors, Anda dapat upgrade ke Creator Pro atau Studio Business.',
     category: 'Langganan & Kredit',
     isActive: true,
     order: 4,
   },
   {
     id: 'faq-5',
-    question: 'Metode pembayaran apa saja yang diterima untuk paket Creator Pro?',
-    answer: 'Kami menerima pembayaran instan via QRIS (semua e-wallet seperti GoPay, OVO, DANA, ShopeePay serta mobile banking seluruh bank), Transfer Bank BCA, Bank Mandiri, dan DANA Bisnis. Aktivasi dikonfirmasi dengan cepat melalui WhatsApp admin.',
+    question: 'Metode pembayaran apa saja yang diterima untuk Creator Pro, Studio Business & Top-Up?',
+    answer: 'Anda dapat melakukan pembayaran otomatis instan melalui gateway Duitku (QRIS semua bank & e-wallet seperti GoPay, OVO, DANA, ShopeePay, serta Virtual Account bank nasional) maupun transfer manual BCA, Mandiri, dan QRIS resmi Fixprom. Setelah pembayaran terverifikasi, paket dan kredit langsung aktif otomatis di akun Anda.',
     category: 'Langganan & Kredit',
     isActive: true,
     order: 5,
   },
   {
     id: 'faq-6',
-    question: 'Apa itu fitur BYOK (Bring Your Own Key)?',
-    answer: 'BYOK memungkinkan Anda memasukkan API key provider video AI milik Anda sendiri (misal OpenAI Sora, Kling API, atau Runway). Kunci API disimpan terenkripsi dengan AES-GCM langsung di browser perangkat Anda tanpa melewati server pihak ketiga.',
+    question: 'Apa itu fitur BYOK (Bring Your Own Key) Video Connectors?',
+    answer: 'BYOK memungkinkan Anda menghubungkan kunci API resmi milik Anda sendiri ke 11 penyedia AI Video (Google Veo 3.1, OpenAI Sora 2, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2, Hailuo 2.3, Pika 2.2, PixVerse V4.5, dan Hunyuan Video). Biaya render video ditagihkan langsung oleh penyedia ke akun API Anda tanpa pemotongan kredit Fixprom, dan kunci disimpan terenkripsi dengan aman serta dapat diputus kapan saja.',
     category: 'Teknis',
     isActive: true,
     order: 6,
   },
   {
     id: 'faq-7',
-    question: 'Apakah sisa kuota Top-Up Booster bisa hangus?',
-    answer: 'Tidak. Kredit tambahan (Top-Up Booster) yang Anda beli tidak memiliki masa kedaluwarsa (lifetime) dan akan terus tersimpan di akun Anda hingga dipakai.',
+    question: 'Apa perbedaan paket Creator Pro dan Studio Business?',
+    answer: 'Creator Pro (350 Kredit/bulan) dirancang untuk kreator konten harian dan sudah mencakup seluruh kategori konten, Outfit 3 Quarter View, Packshot Studio (1 Brand Style Profile), 80 AI Image Tools, MCP Plugin, dan BYOK Video. Studio Business (1.000 Kredit/bulan) dirancang untuk brand & agensi dengan harga per kredit ~25% lebih hemat, penyimpanan Multi-Brand Style Profile tanpa batas untuk konsistensi katalog banyak produk/klien, serta jalur dukungan prioritas di Pusat Bantuan.',
     category: 'Langganan & Kredit',
     isActive: true,
     order: 7,
   },
   {
     id: 'faq-8',
-    question: 'Bagaimana cara meminta bantuan atau melaporkan kendala teknis?',
-    answer: 'Anda dapat mengirim formulir pesan di halaman Kontak & Bantuan ini, mengirim email langsung ke support@fixprom.com, atau menghubungi customer service via WhatsApp resmi Fixprom (+62 852-1797-5733). Tim kami membalas setiap pesan dalam waktu kurang dari 24 jam.',
+    question: 'Apakah sisa kuota Top-Up Booster bisa hangus & bagaimana cara menghubungi tim bantuan?',
+    answer: 'Kredit Top-Up Booster tidak memiliki masa kedaluwarsa dan tetap tersimpan di akun Anda. Jika membutuhkan bantuan, kirimkan tiket melalui formulir di halaman Bantuan & Kontak atau email ke support@fixprom.com. Pelanggan Studio Business mendapatkan penanda tiket prioritas otomatis di antrean dukungan kami.',
     category: 'Umum',
     isActive: true,
     order: 8,
@@ -1008,13 +1017,34 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           proPriceYearly?: number;
           studioPriceMonthly?: number;
           studioPriceYearly?: number;
+          trialDurationHours?: number;
+          adminWhatsApp?: string;
         };
         const proPriceMonthly = Number(val.proPriceMonthly) || 69000;
         const proPriceYearly = Number(val.proPriceYearly) || 599000;
         const studioPriceMonthly = Number(val.studioPriceMonthly) || 149000;
         const studioPriceYearly = Number(val.studioPriceYearly) || 1290000;
-        get().updateSettings({ proPriceMonthly, proPriceYearly, studioPriceMonthly, studioPriceYearly });
-        return { proPriceMonthly, proPriceYearly, studioPriceMonthly, studioPriceYearly };
+        const trialDurationHours = Math.max(1, Number(val.trialDurationHours) || 24);
+        const adminWhatsApp =
+          typeof val.adminWhatsApp === 'string'
+            ? val.adminWhatsApp
+            : get().settings.adminWhatsApp || '';
+        get().updateSettings({
+          proPriceMonthly,
+          proPriceYearly,
+          studioPriceMonthly,
+          studioPriceYearly,
+          trialDurationHours,
+          adminWhatsApp,
+        });
+        return {
+          proPriceMonthly,
+          proPriceYearly,
+          studioPriceMonthly,
+          studioPriceYearly,
+          trialDurationHours,
+          adminWhatsApp,
+        };
       }
     } catch (e) {
       console.warn('Failed to fetch pricing_config from Supabase', e);
@@ -1024,6 +1054,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       proPriceYearly: get().settings.proPriceYearly || 599000,
       studioPriceMonthly: get().settings.studioPriceMonthly || 149000,
       studioPriceYearly: get().settings.studioPriceYearly || 1290000,
+      trialDurationHours: get().settings.trialDurationHours || 24,
+      adminWhatsApp: get().settings.adminWhatsApp || '',
     };
   },
 
@@ -1032,20 +1064,165 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     const proPriceYearly = Number(pricing.proPriceYearly) || 599000;
     const studioPriceMonthly = Number(pricing.studioPriceMonthly) || get().settings.studioPriceMonthly || 149000;
     const studioPriceYearly = Number(pricing.studioPriceYearly) || get().settings.studioPriceYearly || 1290000;
+    const trialDurationHours = Math.max(
+      1,
+      Number(pricing.trialDurationHours ?? get().settings.trialDurationHours) || 24
+    );
+    const adminWhatsApp =
+      pricing.adminWhatsApp !== undefined
+        ? pricing.adminWhatsApp.trim()
+        : (get().settings.adminWhatsApp || '').trim();
 
-    get().updateSettings({ proPriceMonthly, proPriceYearly, studioPriceMonthly, studioPriceYearly });
+    get().updateSettings({
+      proPriceMonthly,
+      proPriceYearly,
+      studioPriceMonthly,
+      studioPriceYearly,
+      trialDurationHours,
+      adminWhatsApp,
+    });
 
     const pricingResult = await adminApiPost('save_pricing_config', {
       proPriceMonthly,
       proPriceYearly,
       studioPriceMonthly,
       studioPriceYearly,
+      trialDurationHours,
+      adminWhatsApp,
     });
     if (!pricingResult.ok) {
       console.warn('Failed to persist pricing_config:', pricingResult.error);
     }
 
     notifyAdminSync('pricing_config');
+  },
+
+  fetchByokConfig: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'byok_config')
+        .maybeSingle();
+
+      if (!error && data?.value && typeof data.value === 'object') {
+        const byokEnabled = (data.value as { byokEnabled?: boolean }).byokEnabled !== false;
+        get().updateSettings({ byokEnabled });
+        return { byokEnabled };
+      }
+    } catch (e) {
+      console.warn('Failed to fetch byok_config from Supabase', e);
+    }
+    return { byokEnabled: get().settings.byokEnabled !== false };
+  },
+
+  saveByokConfig: async ({ byokEnabled }) => {
+    const cleanEnabled = Boolean(byokEnabled);
+    get().updateSettings({ byokEnabled: cleanEnabled });
+
+    const res = await adminApiPost('save_byok_config', { byokEnabled: cleanEnabled });
+    if (!res.ok) {
+      console.warn('Failed to persist byok_config:', res.error);
+    }
+
+    notifyAdminSync('byok_config');
+  },
+
+  syncAllRemoteSettings: async () => {
+    // Fast single-roundtrip public settings sync via serverless endpoint (uses Service Role Key on backend)
+    if (typeof window !== 'undefined' && typeof fetch === 'function') {
+      try {
+        const res = await fetch(`/api/admin-users?action=get_public_settings&_t=${Date.now()}`, {
+          cache: 'no-store',
+        });
+        if (res.ok) {
+          const json = (await res.json()) as { ok?: boolean; settings?: Record<string, any> };
+          if (json?.ok && json.settings && typeof json.settings === 'object') {
+            const map = json.settings;
+            const partial: Partial<AdminSettings> = {};
+
+            if (Array.isArray(map.payment_accounts) && map.payment_accounts.length > 0) {
+              partial.customPaymentMethods = map.payment_accounts as DynamicPaymentMethod[];
+            }
+            if (map.duitku_public && typeof map.duitku_public === 'object') {
+              partial.duitkuConfig = {
+                ...(get().settings.duitkuConfig || DEFAULT_DUITKU_CONFIG),
+                ...map.duitku_public,
+              };
+            }
+            if (map.system_prompt_override && typeof map.system_prompt_override.prompt === 'string') {
+              partial.systemPromptOverride = map.system_prompt_override.prompt;
+            }
+            if (map[PROMPT_ENGINE_SETTINGS_KEY] && typeof map[PROMPT_ENGINE_SETTINGS_KEY] === 'object') {
+              partial.promptEngineOverrides = stripLegacyEngineOverrides(map[PROMPT_ENGINE_SETTINGS_KEY]).cleaned;
+            }
+            if (map.pricing_config && typeof map.pricing_config === 'object') {
+              const p = map.pricing_config;
+              partial.proPriceMonthly = Number(p.proPriceMonthly) || 69000;
+              partial.proPriceYearly = Number(p.proPriceYearly) || 599000;
+              partial.studioPriceMonthly = Number(p.studioPriceMonthly) || 149000;
+              partial.studioPriceYearly = Number(p.studioPriceYearly) || 1290000;
+              partial.trialDurationHours = Math.max(1, Number(p.trialDurationHours) || 24);
+              if (typeof p.adminWhatsApp === 'string') {
+                partial.adminWhatsApp = p.adminWhatsApp;
+              }
+            }
+            if (map.byok_config && typeof map.byok_config === 'object') {
+              partial.byokEnabled = map.byok_config.byokEnabled !== false;
+            }
+            if (map[LLM_CONFIG_SETTINGS_KEY] && typeof map[LLM_CONFIG_SETTINGS_KEY] === 'object') {
+              Object.assign(partial, normalizeLlmConfig(map[LLM_CONFIG_SETTINGS_KEY]));
+            }
+            if (map[AI_MODEL_GALLERY_SETTINGS_KEY] && typeof map[AI_MODEL_GALLERY_SETTINGS_KEY] === 'object') {
+              partial.aiModelGalleryOverrides = normalizeGalleryOverrides(
+                map[AI_MODEL_GALLERY_SETTINGS_KEY] as Record<string, unknown>
+              );
+            }
+            if (map.support_config && typeof map.support_config === 'object') {
+              partial.supportConfig = {
+                ...DEFAULT_SUPPORT_CONFIG,
+                ...map.support_config,
+                faqs:
+                  Array.isArray(map.support_config.faqs) && map.support_config.faqs.length > 0
+                    ? map.support_config.faqs
+                    : DEFAULT_SUPPORT_CONFIG.faqs,
+              };
+            }
+            if (map.hidden_categories !== undefined) {
+              const { rules, hiddenIds } = parseCategoryVisibilityValue(map.hidden_categories);
+              partial.categoryVisibility = rules;
+              partial.hiddenCategoryIds = hiddenIds;
+            }
+            if (map.deleted_categories !== undefined) {
+              const { rules, webDeletedIds } = parseCategoryDeleteValue(map.deleted_categories);
+              partial.categoryDeleteRules = rules;
+              partial.deletedCategoryIds = webDeletedIds;
+            }
+
+            if (Object.keys(partial).length > 0) {
+              get().updateSettings(partial);
+            }
+            return;
+          }
+        }
+      } catch {
+        // Fallback to direct Supabase reads below (e.g. local Vite-only or unit tests)
+      }
+    }
+
+    await Promise.allSettled([
+      get().fetchPaymentMethods(),
+      get().fetchDuitkuConfig(),
+      get().fetchSystemPrompt(),
+      get().fetchPromptEngineOverrides(),
+      get().fetchPricingConfig(),
+      get().fetchByokConfig(),
+      get().fetchLlmConfig(),
+      get().fetchAiModelGalleryOverrides(),
+      get().fetchSupportConfig(),
+      get().fetchHiddenCategoryIds(),
+      get().fetchDeletedCategoryIds(),
+    ]);
   },
 
   fetchLlmConfig: async () => {
@@ -1419,20 +1596,25 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   initRealtimeSync: () => {
-    // 1. Initial fetch from remote Supabase
-    void get().fetchPaymentMethods();
-    void get().fetchDuitkuConfig();
-    void get().fetchSystemPrompt();
-    void get().fetchPromptEngineOverrides();
-    void get().fetchPricingConfig();
-    void get().fetchLlmConfig();
-    void get().fetchAiModelGalleryOverrides();
-    void get().fetchSupportConfig();
+    // 1. Initial sync from remote Supabase / public settings API
+    void get().syncAllRemoteSettings();
     void get().fetchContactMessages();
-    void get().fetchHiddenCategoryIds();
-    void get().fetchDeletedCategoryIds();
 
-    // 2. Multi-tab BroadcastChannel listener
+    // 2. Auto-resync on tab focus / visibilitychange (throttled every 5 seconds)
+    let lastFocusSyncAt = Date.now();
+    const handleFocusOrVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastFocusSyncAt < 5_000) return;
+      lastFocusSyncAt = now;
+      void get().syncAllRemoteSettings();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleFocusOrVisibility);
+      document.addEventListener('visibilitychange', handleFocusOrVisibility);
+    }
+
+    // 3. Multi-tab BroadcastChannel listener
     const bc = getBroadcastChannel();
     const handleBroadcast = (event: MessageEvent) => {
       const data = event.data;
@@ -1447,6 +1629,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchPromptEngineOverrides();
         } else if (data.key === 'pricing_config') {
           void get().fetchPricingConfig();
+        } else if (data.key === 'byok_config') {
+          void get().fetchByokConfig();
         } else if (data.key === LLM_CONFIG_SETTINGS_KEY) {
           void get().fetchLlmConfig();
         } else if (data.key === AI_MODEL_GALLERY_SETTINGS_KEY) {
@@ -1460,17 +1644,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         } else if (data.key === 'deleted_categories') {
           void get().fetchDeletedCategoryIds();
         } else {
-          void get().fetchPaymentMethods();
-          void get().fetchDuitkuConfig();
-          void get().fetchSystemPrompt();
-          void get().fetchPromptEngineOverrides();
-          void get().fetchPricingConfig();
-          void get().fetchLlmConfig();
-          void get().fetchAiModelGalleryOverrides();
-          void get().fetchSupportConfig();
-          void get().fetchContactMessages();
-          void get().fetchHiddenCategoryIds();
-          void get().fetchDeletedCategoryIds();
+          void get().syncAllRemoteSettings();
         }
       }
     };
@@ -1478,7 +1652,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       bc.addEventListener('message', handleBroadcast);
     }
 
-    // 3. Supabase Realtime postgres_changes subscription (system_settings)
+    // 4. Supabase Realtime postgres_changes subscription (system_settings)
     const channel = supabase
       .channel('system_settings_realtime')
       .on(
@@ -1528,15 +1702,28 @@ export const useAdminStore = create<AdminState>((set, get) => ({
                 proPriceYearly?: number;
                 studioPriceMonthly?: number;
                 studioPriceYearly?: number;
+                trialDurationHours?: number;
+                adminWhatsApp?: string;
               };
               get().updateSettings({
                 proPriceMonthly: Number(val.proPriceMonthly) || 69000,
                 proPriceYearly: Number(val.proPriceYearly) || 599000,
                 studioPriceMonthly: Number(val.studioPriceMonthly) || 149000,
                 studioPriceYearly: Number(val.studioPriceYearly) || 1290000,
+                trialDurationHours: Math.max(1, Number(val.trialDurationHours) || 24),
+                adminWhatsApp:
+                  typeof val.adminWhatsApp === 'string'
+                    ? val.adminWhatsApp
+                    : get().settings.adminWhatsApp || '',
               });
             } else {
               void get().fetchPricingConfig();
+            }
+          } else if (rec?.key === 'byok_config') {
+            if (rec.value && typeof rec.value === 'object') {
+              get().updateSettings({ byokEnabled: rec.value.byokEnabled !== false });
+            } else {
+              void get().fetchByokConfig();
             }
           } else if (rec?.key === LLM_CONFIG_SETTINGS_KEY) {
             if (rec.value && typeof rec.value === 'object') {
@@ -1573,22 +1760,13 @@ export const useAdminStore = create<AdminState>((set, get) => ({
               void get().fetchDeletedCategoryIds();
             }
           } else {
-            void get().fetchPaymentMethods();
-            void get().fetchDuitkuConfig();
-            void get().fetchSystemPrompt();
-            void get().fetchPromptEngineOverrides();
-            void get().fetchPricingConfig();
-            void get().fetchLlmConfig();
-            void get().fetchAiModelGalleryOverrides();
-            void get().fetchSupportConfig();
-            void get().fetchHiddenCategoryIds();
-            void get().fetchDeletedCategoryIds();
+            void get().syncAllRemoteSettings();
           }
         }
       )
       .subscribe();
 
-    // 4. Supabase Realtime postgres_changes subscription (contact_messages)
+    // 5. Supabase Realtime postgres_changes subscription (contact_messages)
     const contactChannel = supabase
       .channel('contact_messages_realtime')
       .on(
@@ -1605,6 +1783,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       .subscribe();
 
     return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleFocusOrVisibility);
+        document.removeEventListener('visibilitychange', handleFocusOrVisibility);
+      }
       if (bc) {
         bc.removeEventListener('message', handleBroadcast);
       }

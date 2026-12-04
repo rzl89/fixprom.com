@@ -65,6 +65,7 @@ export const PricingPage: React.FC = () => {
     proPriceYearly = 599000,
     studioPriceMonthly = 149000,
     studioPriceYearly = 1290000,
+    trialDurationHours = 24,
   } = useAdminStore((s) => s.settings);
   // Reactive selector — re-renders this component whenever admin deletes/adds a payment method
   const customPaymentMethods = useAdminStore((s) => s.settings.customPaymentMethods);
@@ -506,42 +507,39 @@ export const PricingPage: React.FC = () => {
               <span className="text-xs uppercase font-bold text-gray-400 tracking-wider">
                 {t('Tahap Coba', 'Free Exploration')}
               </span>
-              <Badge variant="zinc">{t('24 Jam', '24 Hours')}</Badge>
+              <Badge variant="zinc">{t(`${trialDurationHours} Jam`, `${trialDurationHours} Hours`)}</Badge>
             </div>
             <h3 className="text-xl font-bold text-white mb-2">
-              {t(PRICING_PLANS.trial.name, 'Free Trial (24 Hours)')}
+              {t(`Free Trial (${trialDurationHours} Jam)`, `Free Trial (${trialDurationHours} Hours)`)}
             </h3>
             <p className="text-xs text-gray-400 mb-6">
               {t(
                 PRICING_PLANS.trial.description,
-                '24-hour trial access to test script ideas and multi-scene storyboards.'
+                'Trial access to explore script ideas and multi-scene storyboards.'
               )}
             </p>
             <div className="mb-6">
               <span className="text-3xl font-extrabold text-white">Rp 0</span>
-              <span className="text-gray-400 text-xs ml-1">{t('/ 24 jam', '/ 24 hours')}</span>
+              <span className="text-gray-400 text-xs ml-1">{t(`/ ${trialDurationHours} jam`, `/ ${trialDurationHours} hours`)}</span>
             </div>
 
             <div className="space-y-3 pt-4 border-t border-white/10 mb-6">
               <p className="text-xs font-semibold text-gray-300 uppercase tracking-wider">
                 {t('Termasuk:', 'Included:')}
               </p>
-              {PRICING_PLANS.trial.features.map((f, i) => {
-                const enFeatures = [
-                  '20 AI Credits (~5 script idea & storyboard packs)',
-                  '3 Featured Categories (Time Travel, Stickman, POV)',
-                  '1–3s Viral hook & story beats generator',
-                  'Multi-vendor AI Video Prompt Compiler preview',
-                  'Character & World Bible Story Studio',
-                  'Active for 24 hours from signup',
-                ];
-                return (
-                  <div key={i} className="flex items-start gap-2 text-xs text-gray-300">
-                    <Check className="w-3.5 h-3.5 text-gray-400 mt-0.5 shrink-0" />
-                    <span>{language === 'en' ? enFeatures[i] || f : f}</span>
-                  </div>
-                );
-              })}
+              {[
+                t('Alokasi 20 Kredit AI (~5 paket ide & storyboard naskah)', '20 AI Credits (~5 script idea & storyboard packs)'),
+                t('3 Kategori Konten Unggulan (Time Travel, Stickman, POV)', '3 Featured Categories (Time Travel, Stickman, POV)'),
+                t('Generator ide hook 1–3 detik & story beats', '1–3s Viral hook & story beats generator'),
+                t('Akses Prompt Production Desk & Story Studio', 'Access to Prompt Production Desk & Story Studio'),
+                t('Ekspor Storyboard JSON & Markdown', 'Storyboard JSON & Markdown export'),
+                t(`Masa aktif ${trialDurationHours} jam sejak pendaftaran`, `Active for ${trialDurationHours} hours from signup`),
+              ].map((feat, i) => (
+                <div key={i} className="flex items-start gap-2 text-xs text-gray-300">
+                  <Check className="w-3.5 h-3.5 text-gray-400 mt-0.5 shrink-0" />
+                  <span>{feat}</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -613,23 +611,41 @@ export const PricingPage: React.FC = () => {
               <p className="text-xs font-semibold text-amber-300 uppercase tracking-wider">
                 {t('Semua Fitur Kreator:', 'Creator Features:')}
               </p>
-              {PRICING_PLANS.pro.features.map((f, i) => {
-                const enProFeatures = [
-                  '350 AI Credits / month (~87 storyboards or ~23 studio images)',
-                  `All ${activeCategoryCount} Content Categories Unlocked`,
-                  'AI Creative Tools (Outfit 3 Quarter View, Packshot Studio v3 & 80 AI Image Tools)',
-                  'MCP Plugin Integration for ChatGPT, Claude & Gemini',
-                  'BYOK Video AI Connectors (11 Verified Vendors)',
-                  'Complete Story Studio + Clean JSON & Markdown Export',
-                  'Trend Radar Studio & anytime Credit Top-Ups',
-                ];
-                return (
-                  <div key={i} className="flex items-start gap-2 text-xs text-gray-200">
-                    <Check className="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0" />
-                    <span>{language === 'en' ? enProFeatures[i] || f : f}</span>
-                  </div>
-                );
-              })}
+              {[
+                t(
+                  '350 Kredit AI / bulan (hingga ~115 storyboard atau ~23 foto studio)',
+                  '350 AI Credits / month (up to ~115 storyboards or ~23 studio images)'
+                ),
+                t(
+                  `Semua ${activeCategoryCount} Kategori Konten Terbuka Penuh`,
+                  `All ${activeCategoryCount} Content Categories Unlocked`
+                ),
+                t(
+                  'AI Creative Tools (Outfit 3 Quarter View, Packshot Studio & 80 AI Image Tools)',
+                  'AI Creative Tools (Outfit 3 Quarter View, Packshot Studio & 80 AI Image Tools)'
+                ),
+                t(
+                  '1 Brand Style Profile Tersimpan di Packshot Studio',
+                  '1 Saved Brand Style Profile in Packshot Studio'
+                ),
+                t(
+                  'Integrasi Plugin MCP ke ChatGPT, Claude & Gemini + API Key',
+                  'MCP Plugin Integration for ChatGPT, Claude & Gemini + API Key'
+                ),
+                t(
+                  'Konektor BYOK 11 Engine Video AI & Ekspor JSON/Markdown',
+                  'BYOK 11 Video AI Connectors & JSON/Markdown Export'
+                ),
+                t(
+                  'Trend Radar Studio & opsi Top-Up Kredit kapan saja',
+                  'Trend Radar Studio & anytime Credit Top-Ups'
+                ),
+              ].map((feat, i) => (
+                <div key={i} className="flex items-start gap-2 text-xs text-gray-200">
+                  <Check className="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0" />
+                  <span>{feat}</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -691,22 +707,37 @@ export const PricingPage: React.FC = () => {
               <p className="text-xs font-semibold text-emerald-300 uppercase tracking-wider">
                 {t('Kapasitas Penuh Bisnis:', 'Business Scale Features:')}
               </p>
-              {PRICING_PLANS.studio.features.map((f, i) => {
-                const enStudioFeatures = [
-                  '1,000 AI Credits / month (~250 storyboards or ~66 studio images)',
-                  'Everything in Creator Pro with nearly 3× monthly production quota',
-                  'Full Commercial Catalog Suite: Outfit 3QV, Packshot v3 + Vision QA & 80 AI Image Tools',
-                  'Brand Style Profiles for consistent catalog colors & studio lighting',
-                  'Full API Key & MCP Server access (ChatGPT, Claude, Gemini & REST API)',
-                  'BYOK 11 Video AI Engines & priority support',
-                ];
-                return (
-                  <div key={i} className="flex items-start gap-2 text-xs text-gray-200">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 mt-0.5 shrink-0" />
-                    <span>{language === 'en' ? enStudioFeatures[i] || f : f}</span>
-                  </div>
-                );
-              })}
+              {[
+                t(
+                  '1.000 Kredit AI / bulan (hingga ~330 storyboard atau ~66 foto studio)',
+                  '1,000 AI Credits / month (up to ~330 storyboards or ~66 studio images)'
+                ),
+                t(
+                  'Seluruh fitur Creator Pro + lebih hemat ~25% biaya per kredit',
+                  'Everything in Creator Pro + ~25% lower cost per credit'
+                ),
+                t(
+                  'Multi-Brand Style Profile tanpa batas untuk katalog multi-produk & klien',
+                  'Unlimited Multi-Brand Style Profiles for multi-product & agency catalogs'
+                ),
+                t(
+                  'Akses penuh Katalog Fashion 3QV, Packshot + Vision QA & 80 AI Image Tools',
+                  'Full Commercial Catalog Suite: Fashion 3QV, Packshot + Vision QA & 80 Tools'
+                ),
+                t(
+                  'Akses penuh API Key & MCP Server (ChatGPT, Claude, Gemini & REST API)',
+                  'Full API Key & MCP Server access (ChatGPT, Claude, Gemini & REST API)'
+                ),
+                t(
+                  'Jalur Dukungan Prioritas Studio Business di Pusat Bantuan',
+                  'Dedicated Studio Business Priority Support Queue'
+                ),
+              ].map((feat, i) => (
+                <div key={i} className="flex items-start gap-2 text-xs text-gray-200">
+                  <Check className="w-3.5 h-3.5 text-emerald-400 mt-0.5 shrink-0" />
+                  <span>{feat}</span>
+                </div>
+              ))}
             </div>
           </div>
 

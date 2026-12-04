@@ -115,7 +115,10 @@ export const AdminPanelPage: React.FC = () => {
     fetchDuitkuConfig,
     saveDuitkuConfig,
     fetchPromptEngineOverrides,
+    fetchPricingConfig,
     savePricingConfig,
+    fetchByokConfig,
+    saveByokConfig,
     fetchLlmConfig,
     saveLlmConfig,
     fetchAiModelGalleryOverrides,
@@ -230,6 +233,7 @@ export const AdminPanelPage: React.FC = () => {
   const [cloudSearchQuery, setCloudSearchQuery] = useState('');
   const [userFilterTier, setUserFilterTier] = useState<'all' | 'pro' | 'free'>('all');
   const [selectedUserForPro, setSelectedUserForPro] = useState<{ id: string; email: string } | null>(null);
+  const [proActivationTier, setProActivationTier] = useState<'pro' | 'studio'>('pro');
   const [proActivationDuration, setProActivationDuration] = useState<'1m' | '1y'>('1m');
   const [isActivatingPro, setIsActivatingPro] = useState(false);
   const [manualModalOpen, setManualModalOpen] = useState(false);
@@ -376,27 +380,32 @@ export const AdminPanelPage: React.FC = () => {
       console.warn('Failed cloud sync for llm_config', e);
     }
 
-    // Persist dynamic pricing to Supabase cloud sync & broadcast to all clients
-    if (cleanSettings.proPriceMonthly || cleanSettings.proPriceYearly) {
-      try {
-        await savePricingConfig({
-          proPriceMonthly: Number(cleanSettings.proPriceMonthly) || 69000,
-          proPriceYearly: Number(cleanSettings.proPriceYearly) || 599000,
-          studioPriceMonthly: Number(cleanSettings.studioPriceMonthly) || 149000,
-          studioPriceYearly: Number(cleanSettings.studioPriceYearly) || 1290000,
-        });
-      } catch (e) {
-        console.warn('Failed cloud sync for pricing config', e);
-      }
+    // Persist dynamic pricing, trial hours, WhatsApp contact & global BYOK toggle to Supabase cloud sync
+    try {
+      await savePricingConfig({
+        proPriceMonthly: Number(cleanSettings.proPriceMonthly) || 69000,
+        proPriceYearly: Number(cleanSettings.proPriceYearly) || 599000,
+        studioPriceMonthly: Number(cleanSettings.studioPriceMonthly) || 149000,
+        studioPriceYearly: Number(cleanSettings.studioPriceYearly) || 1290000,
+        trialDurationHours: Math.max(1, Number(cleanSettings.trialDurationHours) || 24),
+        adminWhatsApp: (cleanSettings.adminWhatsApp || '').trim(),
+      });
+      await saveByokConfig({
+        byokEnabled: cleanSettings.byokEnabled !== false,
+      });
+    } catch (e) {
+      console.warn('Failed cloud sync for pricing/byok config', e);
     }
 
-    showToast({ type: 'success', title: 'Pengaturan Disimpan', message: 'Semua perubahan konfigurasi Model LLM & Harga telah disimpan ke cloud dan tersinkronisasi realtime.' });
+    showToast({ type: 'success', title: 'Pengaturan Disimpan ke Cloud', message: 'Semua perubahan Model LLM, Harga Pro/Studio, Durasi Trial & Status BYOK telah tersinkronisasi realtime ke seluruh web.' });
   };
 
   // Sync payment methods, Duitku config & prompt engine overrides from Supabase on mount
   useEffect(() => {
     if (isAuthenticated) {
       void fetchPaymentMethods();
+      void fetchPricingConfig();
+      void fetchByokConfig();
       void fetchPromptEngineOverrides();
       void fetchLlmConfig();
       void fetchAiModelGalleryOverrides();
@@ -408,7 +417,7 @@ export const AdminPanelPage: React.FC = () => {
       });
       void fetchContactMessages();
     }
-  }, [isAuthenticated, fetchPaymentMethods, fetchPromptEngineOverrides, fetchLlmConfig, fetchAiModelGalleryOverrides, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
+  }, [isAuthenticated, fetchPaymentMethods, fetchPricingConfig, fetchByokConfig, fetchPromptEngineOverrides, fetchLlmConfig, fetchAiModelGalleryOverrides, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
 
   // Keep localSettings in sync with store
   const prevSettingsRef = useRef(settings);
@@ -874,11 +883,13 @@ export const AdminPanelPage: React.FC = () => {
 
   const handleQuickActivatePro = async (
     email: string,
-    duration: '1m' | '1y'
+    duration: '1m' | '1y',
+    tier: 'pro' | 'studio' = 'pro'
   ) => {
     setIsActivatingPro(true);
     try {
       const days = duration === '1y' ? 365 : 30;
+      const tierLabel = tier === 'studio' ? 'Studio Business' : 'Creator Pro';
 
       const res = await fetch('/api/admin-users', {
         method: 'POST',
@@ -886,7 +897,7 @@ export const AdminPanelPage: React.FC = () => {
         body: JSON.stringify({
           action: 'activate_pro',
           email,
-          planTier: 'pro',
+          planTier: tier,
           customDays: days,
         }),
       });
@@ -895,7 +906,7 @@ export const AdminPanelPage: React.FC = () => {
       if (!res.ok || !json.success) {
         showToast({
           type: 'error',
-          title: 'Gagal Aktivasi Pro',
+          title: `Gagal Aktivasi ${tierLabel}`,
           message: json.message || json.error || 'Terjadi kendala saat aktivasi.',
         });
         return;
@@ -903,8 +914,8 @@ export const AdminPanelPage: React.FC = () => {
 
       showToast({
         type: 'success',
-        title: 'Paket Pro Berhasil Aktif',
-        message: json.message || `Paket Pro berhasil diaktifkan untuk ${email}.`,
+        title: `Paket ${tierLabel} Berhasil Aktif`,
+        message: json.message || `Paket ${tierLabel} berhasil diaktifkan untuk ${email}.`,
       });
 
       setSelectedUserForPro(null);
@@ -1548,19 +1559,20 @@ export const AdminPanelPage: React.FC = () => {
                               +Custom...
                             </Button>
 
-                            {/* Pro Action Buttons */}
+                            {/* Pro / Studio Action Buttons */}
                             {!isPro ? (
                               <Button
                                 size="sm"
                                 variant="primary"
                                 onClick={() => {
                                   setSelectedUserForPro({ id: u.id, email: u.email });
+                                  setProActivationTier('pro');
                                   setProActivationDuration('1m');
                                 }}
                                 className="text-xs text-black font-semibold shadow-md shadow-amber-500/20"
                               >
                                 <Zap className="w-3.5 h-3.5 mr-1 fill-black" />
-                                Aktifkan Pro
+                                Aktifkan Paket
                               </Button>
                             ) : (
                               <>
@@ -1569,11 +1581,12 @@ export const AdminPanelPage: React.FC = () => {
                                   variant="secondary"
                                   onClick={() => {
                                     setSelectedUserForPro({ id: u.id, email: u.email });
+                                    setProActivationTier(isStudio ? 'studio' : 'pro');
                                     setProActivationDuration('1m');
                                   }}
                                   className="text-xs text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10"
                                 >
-                                  Perpanjang Pro
+                                  Ubah / Perpanjang
                                 </Button>
                                 <Button
                                   size="sm"
@@ -2166,7 +2179,8 @@ export const AdminPanelPage: React.FC = () => {
                   value={targetTier}
                   onChange={(e) => setTargetTier(e.target.value as PlanTier)}
                   options={[
-                    { value: 'pro', label: 'Creator Pro (Full Access)' },
+                    { value: 'pro', label: 'Creator Pro (350 Kredit / bulan)' },
+                    { value: 'studio', label: 'Studio Business (1.000 Kredit / bulan)' },
                   ]}
                 />
               </div>
@@ -2528,9 +2542,9 @@ export const AdminPanelPage: React.FC = () => {
               {/* Security info */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {[
-                  { icon: <ShieldCheck className="w-4 h-4 text-emerald-400" />, title: 'AES-256-GCM', desc: 'Enkripsi end-to-end client-side' },
-                  { icon: <Radio className="w-4 h-4 text-blue-400" />, title: 'Zero-Knowledge', desc: 'Server tidak pernah melihat key' },
-                  { icon: <Clock className="w-4 h-4 text-amber-400" />, title: 'Session Vault', desc: 'Key hilang saat browser ditutup' },
+                  { icon: <ShieldCheck className="w-4 h-4 text-emerald-400" />, title: 'AES-256-GCM Envelope', desc: 'Enkripsi Data Key unik per record di server' },
+                  { icon: <Radio className="w-4 h-4 text-blue-400" />, title: 'Zero Browser Storage', desc: 'Kunci tidak pernah disimpan di browser user' },
+                  { icon: <Clock className="w-4 h-4 text-amber-400" />, title: 'Global Toggle Realtime', desc: 'Aktif/nonaktif langsung ke halaman BYOK user' },
                 ].map((item, i) => (
                   <div key={i} className="p-3 rounded-xl bg-black/30 border border-white/5 flex items-start gap-2.5">
                     {item.icon}
@@ -2598,9 +2612,9 @@ export const AdminPanelPage: React.FC = () => {
                 <h3 className="text-sm font-semibold text-zinc-200">Konfigurasi Harga & Kontak WhatsApp Admin</h3>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <Input
-                  label="Harga Pro Monthly (Rp)"
+                  label="Creator Pro Bulanan (Rp)"
                   type="number"
                   value={String(localSettings.proPriceMonthly)}
                   onChange={(e) =>
@@ -2608,7 +2622,7 @@ export const AdminPanelPage: React.FC = () => {
                   }
                 />
                 <Input
-                  label="Harga Pro Yearly (Rp)"
+                  label="Creator Pro Tahunan (Rp)"
                   type="number"
                   value={String(localSettings.proPriceYearly)}
                   onChange={(e) =>
@@ -2616,7 +2630,23 @@ export const AdminPanelPage: React.FC = () => {
                   }
                 />
                 <Input
-                  label="Durasi Trial (jam)"
+                  label="Studio Business Bulanan (Rp)"
+                  type="number"
+                  value={String(localSettings.studioPriceMonthly ?? 149000)}
+                  onChange={(e) =>
+                    setLocalSettings({ ...localSettings, studioPriceMonthly: parseInt(e.target.value) || 0 })
+                  }
+                />
+                <Input
+                  label="Studio Business Tahunan (Rp)"
+                  type="number"
+                  value={String(localSettings.studioPriceYearly ?? 1290000)}
+                  onChange={(e) =>
+                    setLocalSettings({ ...localSettings, studioPriceYearly: parseInt(e.target.value) || 0 })
+                  }
+                />
+                <Input
+                  label="Durasi Free Trial (jam)"
                   type="number"
                   value={String(localSettings.trialDurationHours)}
                   onChange={(e) =>
@@ -3534,17 +3564,35 @@ export const AdminPanelPage: React.FC = () => {
                       </p>
                     </div>
                   ) : (
-                    contactMessages.map((msg) => (
+                    [...contactMessages]
+                      .sort((a, b) => {
+                        const aPrio = a.subject?.includes('[PRIORITAS STUDIO BUSINESS]') ? 1 : 0;
+                        const bPrio = b.subject?.includes('[PRIORITAS STUDIO BUSINESS]') ? 1 : 0;
+                        if (a.status === 'new' && b.status === 'new' && aPrio !== bPrio) {
+                          return bPrio - aPrio;
+                        }
+                        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+                      })
+                      .map((msg) => {
+                        const isPriority = Boolean(msg.subject?.includes('[PRIORITAS STUDIO BUSINESS]'));
+                        return (
                       <div
                         key={msg.id}
                         className={`p-4 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
-                          msg.status === 'new'
+                          isPriority && msg.status === 'new'
+                            ? 'bg-emerald-950/25 border-emerald-500/50 shadow-md shadow-emerald-500/5'
+                            : msg.status === 'new'
                             ? 'bg-[#141420] border-amber-500/40 shadow-sm'
                             : 'bg-[#101016] border-white/5'
                         }`}
                       >
                         <div className="space-y-1.5 flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
+                            {isPriority && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                ⚡ Prioritas Studio Business
+                              </span>
+                            )}
                             <span
                               className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
                                 msg.status === 'new'
@@ -3601,7 +3649,8 @@ export const AdminPanelPage: React.FC = () => {
                           </button>
                         </div>
                       </div>
-                    ))
+                        );
+                      })
                   )}
                 </div>
               </div>
@@ -3937,23 +3986,43 @@ export const AdminPanelPage: React.FC = () => {
           </div>
         )}
 
-        {/* Modal: Aktivasi Pro untuk Pengguna Terpilih */}
+        {/* Modal: Aktivasi Paket untuk Pengguna Terpilih */}
         <Modal
           isOpen={!!selectedUserForPro}
           onClose={() => setSelectedUserForPro(null)}
-          title="Aktivasi Paket Creator Pro"
+          title="Aktivasi Paket Langganan"
           subtitle={`Target Akun: ${selectedUserForPro?.email || ''}`}
           maxWidth="md"
         >
           <div className="space-y-5 text-xs text-zinc-300">
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 space-y-1">
-              <p className="font-semibold flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-amber-400" />
-                Aktivasi Manual Administrator
-              </p>
-              <p className="text-[11px] text-amber-200/80">
-                Mengaktifkan akun ini akan memberikan status Pro langsung di Supabase Cloud, memperbarui masa kedaluwarsa, dan mengalokasikan kuota kredit AI.
-              </p>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-zinc-300">Pilih Tier Paket</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setProActivationTier('pro')}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    proActivationTier === 'pro'
+                      ? 'bg-amber-500/15 border-amber-500/50 text-white ring-1 ring-amber-500/30'
+                      : 'bg-black/40 border-white/5 text-zinc-400 hover:border-white/20'
+                  }`}
+                >
+                  <p className="font-semibold text-xs text-zinc-100">Creator Pro</p>
+                  <p className="text-[11px] text-amber-400 font-mono mt-0.5">350 Kredit / bln</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProActivationTier('studio')}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    proActivationTier === 'studio'
+                      ? 'bg-emerald-500/15 border-emerald-500/50 text-white ring-1 ring-emerald-500/30'
+                      : 'bg-black/40 border-white/5 text-zinc-400 hover:border-white/20'
+                  }`}
+                >
+                  <p className="font-semibold text-xs text-zinc-100">Studio Business</p>
+                  <p className="text-[11px] text-emerald-400 font-mono mt-0.5">1.000 Kredit / bln</p>
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -3969,8 +4038,10 @@ export const AdminPanelPage: React.FC = () => {
                   }`}
                 >
                   <p className="font-semibold text-xs text-zinc-100">1 Bulan (30 Hari)</p>
-                  <p className="text-[11px] text-amber-400 font-mono mt-0.5">+350 Kredit AI</p>
-                  <p className="text-[10px] text-zinc-500 mt-1">Paket Standar Bulanan</p>
+                  <p className="text-[11px] text-amber-400 font-mono mt-0.5">
+                    +{proActivationTier === 'studio' ? '1.000' : '350'} Kredit AI
+                  </p>
+                  <p className="text-[10px] text-zinc-500 mt-1">Paket Bulanan</p>
                 </button>
 
                 <button
@@ -3983,8 +4054,10 @@ export const AdminPanelPage: React.FC = () => {
                   }`}
                 >
                   <p className="font-semibold text-xs text-zinc-100">1 Tahun (365 Hari)</p>
-                  <p className="text-[11px] text-emerald-400 font-mono mt-0.5">+4.200 Kredit AI</p>
-                  <p className="text-[10px] text-zinc-500 mt-1">Paket Tahunan Hemat</p>
+                  <p className="text-[11px] text-emerald-400 font-mono mt-0.5">
+                    +{proActivationTier === 'studio' ? '12.000' : '4.200'} Kredit AI
+                  </p>
+                  <p className="text-[10px] text-zinc-500 mt-1">Paket Tahunan</p>
                 </button>
               </div>
             </div>
@@ -4005,25 +4078,26 @@ export const AdminPanelPage: React.FC = () => {
                   if (selectedUserForPro?.email) {
                     void handleQuickActivatePro(
                       selectedUserForPro.email,
-                      proActivationDuration
+                      proActivationDuration,
+                      proActivationTier
                     );
                   }
                 }}
                 loading={isActivatingPro}
                 className="text-black font-semibold"
               >
-                Konfirmasi & Aktifkan Pro
+                Konfirmasi & Aktifkan {proActivationTier === 'studio' ? 'Studio Business' : 'Creator Pro'}
               </Button>
             </div>
           </div>
         </Modal>
 
-        {/* Modal: Aktivasi Pro Bebas Input Email */}
+        {/* Modal: Aktivasi Manual Bebas Input Email */}
         <Modal
           isOpen={manualModalOpen}
           onClose={() => setManualModalOpen(false)}
-          title="Aktivasi Pro Manual (Input Email)"
-          subtitle="Masukkan email pengguna terdaftar untuk memberikan akses Creator Pro secara langsung."
+          title="Aktivasi Paket Manual (Input Email)"
+          subtitle="Masukkan email pengguna terdaftar untuk mengaktifkan Creator Pro atau Studio Business."
           maxWidth="md"
         >
           <div className="space-y-4 text-xs text-zinc-300">
@@ -4042,6 +4116,36 @@ export const AdminPanelPage: React.FC = () => {
             </div>
 
             <div className="space-y-2">
+              <label className="text-xs font-semibold text-zinc-200">Pilih Tier Paket</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setProActivationTier('pro')}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    proActivationTier === 'pro'
+                      ? 'bg-amber-500/15 border-amber-500/50 text-white ring-1 ring-amber-500/30'
+                      : 'bg-black/40 border-white/5 text-zinc-400 hover:border-white/20'
+                  }`}
+                >
+                  <p className="font-semibold text-xs text-zinc-100">Creator Pro</p>
+                  <p className="text-[11px] text-amber-400 font-mono mt-0.5">350 Kredit / bln</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProActivationTier('studio')}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    proActivationTier === 'studio'
+                      ? 'bg-emerald-500/15 border-emerald-500/50 text-white ring-1 ring-emerald-500/30'
+                      : 'bg-black/40 border-white/5 text-zinc-400 hover:border-white/20'
+                  }`}
+                >
+                  <p className="font-semibold text-xs text-zinc-100">Studio Business</p>
+                  <p className="text-[11px] text-emerald-400 font-mono mt-0.5">1.000 Kredit / bln</p>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
               <label className="text-xs font-semibold text-zinc-200">Durasi Paket</label>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -4054,7 +4158,9 @@ export const AdminPanelPage: React.FC = () => {
                   }`}
                 >
                   <p className="font-semibold text-xs text-zinc-100">1 Bulan (30 Hari)</p>
-                  <p className="text-[11px] text-amber-400 font-mono mt-0.5">+350 Kredit</p>
+                  <p className="text-[11px] text-amber-400 font-mono mt-0.5">
+                    +{proActivationTier === 'studio' ? '1.000' : '350'} Kredit
+                  </p>
                 </button>
 
                 <button
@@ -4067,7 +4173,9 @@ export const AdminPanelPage: React.FC = () => {
                   }`}
                 >
                   <p className="font-semibold text-xs text-zinc-100">1 Tahun (365 Hari)</p>
-                  <p className="text-[11px] text-emerald-400 font-mono mt-0.5">+4.200 Kredit</p>
+                  <p className="text-[11px] text-emerald-400 font-mono mt-0.5">
+                    +{proActivationTier === 'studio' ? '12.000' : '4.200'} Kredit
+                  </p>
                 </button>
               </div>
             </div>
@@ -4089,7 +4197,7 @@ export const AdminPanelPage: React.FC = () => {
                     showToast({ type: 'warning', title: 'Input Email Kosong', message: 'Ketik alamat email user terlebih dahulu.' });
                     return;
                   }
-                  void handleQuickActivatePro(manualEmailInput.trim(), proActivationDuration);
+                  void handleQuickActivatePro(manualEmailInput.trim(), proActivationDuration, proActivationTier);
                 }}
                 loading={isActivatingPro}
                 disabled={!manualEmailInput.trim()}

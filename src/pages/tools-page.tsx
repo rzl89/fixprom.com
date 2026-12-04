@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Sparkles,
   Lock,
@@ -47,6 +47,7 @@ type ToolTabId = 'fashion_3qv' | 'packshot_studio' | 'nano_banana_studio' | 'cha
 
 export const ToolsPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { showToast } = useToast();
   const { t } = useLanguageStore();
   const {
@@ -70,7 +71,22 @@ export const ToolsPage: React.FC = () => {
   const isPro = isPaidTier(subscription.tier);
   const tierLabel = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
 
-  const [activeTool, setActiveTool] = useState<ToolTabId>('fashion_3qv');
+  const [activeTool, setActiveTool] = useState<ToolTabId>(() => {
+    const params = new URLSearchParams(location.search);
+    const tab = params.get('tab');
+    if (tab === 'packshot_studio' || tab === 'nano_banana_studio' || tab === 'fashion_3qv') {
+      return tab;
+    }
+    return 'fashion_3qv';
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tab = params.get('tab');
+    if (tab === 'packshot_studio' || tab === 'nano_banana_studio' || tab === 'fashion_3qv') {
+      setActiveTool(tab);
+    }
+  }, [location.search]);
   const [faceMode, setFaceMode] = useState<'custom' | 'gallery'>('custom');
   const [galleryModelId, setGalleryModelId] = useState<string>(AI_MODEL_GALLERY[0]?.id || 'f_01');
   const [galleryGenderFilter, setGalleryGenderFilter] = useState<'all' | 'Female' | 'Male'>('all');
