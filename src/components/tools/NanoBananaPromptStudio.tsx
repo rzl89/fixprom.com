@@ -214,9 +214,9 @@ export const NanoBananaPromptStudio: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
               <div className="max-w-2xl">
                 <div className="inline-flex items-center gap-2 text-amber-300 text-xs font-semibold tracking-wide uppercase">
-                  <WandSparkles className="w-4 h-4" /> Universal Image Generation Studio
+                  <WandSparkles className="w-4 h-4" /> FIXPROM · AI IMAGE TOOLKIT
                 </div>
-                <h2 className="mt-2 text-xl sm:text-2xl font-bold text-white">Nano Banana Prompt Studio</h2>
+                <h2 className="mt-2 text-xl sm:text-2xl font-bold text-white">AI Image Toolkit</h2>
                 <p className="mt-2 text-sm text-zinc-400">
                   Explore 80 curated image-generation tools. Choose a reference-image workflow or create a new visual from text, then generate directly with Fixprom AI.
                 </p>
