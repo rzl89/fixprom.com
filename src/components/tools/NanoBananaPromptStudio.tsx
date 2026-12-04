@@ -324,7 +324,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
       {!selectedTool ? (
         <>
           {/* Hero Header */}
-          <div className="rounded-2xl border border-amber-500/20 bg-gradient-to-br from-[#1b1711] via-[#111115] to-[#111115] p-5 sm:p-6">
+          <div className="rounded-2xl border border-amber-500/20 bg-linear-to-br from-[#1b1711] via-card to-card p-5 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
               <div className="max-w-2xl">
                 <div className="inline-flex items-center gap-2 text-amber-300 text-xs font-semibold tracking-wide uppercase">
@@ -385,7 +385,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     className={`group relative overflow-hidden rounded-2xl border text-left transition-all cursor-pointer ${
                       isSelected
                         ? 'border-amber-400/70 bg-amber-500/10 shadow-lg shadow-amber-500/10'
-                        : 'border-white/10 bg-[#111115] hover:border-amber-500/40 hover:bg-[#15151c]'
+                        : 'border-white/10 bg-card hover:border-amber-500/40 hover:bg-[#15151c]'
                     }`}
                   >
                     <div className="relative h-36 w-full overflow-hidden bg-zinc-900">
@@ -395,7 +395,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#111115] via-black/35 to-transparent" />
+                      <div className="absolute inset-0 bg-linear-to-t from-card via-black/35 to-transparent" />
                       <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/70 px-2.5 py-1 text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
                         <span>{meta.symbol}</span>
                         <span>{lang === 'id' ? meta.badgeId : meta.badgeEn}</span>
@@ -435,13 +435,13 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   'Cari berdasarkan fungsi, kategori, atau nama dari 80 AI Image Tools...',
                   'Search by function, category, or name across 80 AI Image Tools...'
                 )}
-                className="w-full rounded-xl border border-white/10 bg-[#111115] py-3 pl-10 pr-3 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-amber-500/50"
+                className="w-full rounded-xl border border-white/10 bg-card py-3 pl-10 pr-3 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-amber-500/50"
               />
             </div>
             <select
               value={inputMode}
               onChange={(event) => setInputMode(event.target.value as InputMode)}
-              className="rounded-xl border border-white/10 bg-[#111115] px-3 py-3 text-sm text-zinc-200 outline-none focus:border-amber-500/50 cursor-pointer"
+              className="rounded-xl border border-white/10 bg-card px-3 py-3 text-sm text-zinc-200 outline-none focus:border-amber-500/50 cursor-pointer"
             >
               <option value="all">{t('Semua Jenis Input (80)', 'All input types (80)')}</option>
               <option value="image_required">
@@ -462,7 +462,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 'whitespace-nowrap rounded-full border px-3 py-2 text-xs transition-colors cursor-pointer ' +
                 (category === 'All'
                   ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
-                  : 'border-white/10 bg-[#111115] text-zinc-400 hover:border-white/20 hover:text-white')
+                  : 'border-white/10 bg-card text-zinc-400 hover:border-white/20 hover:text-white')
               }
             >
               {t('Semua Kategori (80)', 'All Categories (80)')}
@@ -478,7 +478,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     'whitespace-nowrap rounded-full border px-3 py-2 text-xs transition-colors cursor-pointer ' +
                     (category === item
                       ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
-                      : 'border-white/10 bg-[#111115] text-zinc-400 hover:border-white/20 hover:text-white')
+                      : 'border-white/10 bg-card text-zinc-400 hover:border-white/20 hover:text-white')
                   }
                 >
                   {meta.symbol} {lang === 'id' ? meta.labelId : meta.labelEn} ({categoryCounts[item] || 0})
@@ -498,7 +498,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   key={tool.id}
                   type="button"
                   onClick={() => selectTool(tool)}
-                  className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#111115] text-left transition-all hover:border-amber-500/40 hover:bg-[#17171d] cursor-pointer"
+                  className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-card text-left transition-all hover:border-amber-500/40 hover:bg-[#17171d] cursor-pointer"
                 >
                   <div>
                     <div className="relative aspect-video w-full overflow-hidden border-b border-white/5 bg-zinc-900">
@@ -513,7 +513,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         }}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#111115] via-black/25 to-transparent" />
+                      <div className="absolute inset-0 bg-linear-to-t from-card via-black/25 to-transparent" />
                       <span
                         className={
                           'absolute top-2.5 right-2.5 rounded-full border px-2.5 py-0.5 text-[10px] font-medium backdrop-blur-sm ' +
@@ -580,7 +580,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 {t('Kembali ke 80 AI Image Tools', 'Back to all 80 AI Image Tools')}
               </button>
 
-              <div className="rounded-2xl border border-white/10 bg-[#111115] p-4 sm:p-6 space-y-5">
+              <div className="rounded-2xl border border-white/10 bg-card p-4 sm:p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/5 pb-4">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                     <img
@@ -816,7 +816,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
               </div>
 
               {resultImage && (
-                <div className="rounded-2xl border border-emerald-500/25 bg-[#111115] p-4 sm:p-5 space-y-4">
+                <div className="rounded-2xl border border-emerald-500/25 bg-card p-4 sm:p-5 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
@@ -848,7 +848,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     <img
                       src={resultImage}
                       alt={'Generated ' + display.title}
-                      className="mx-auto max-h-[720px] w-full object-contain"
+                      className="mx-auto max-h-180 w-full object-contain"
                     />
                   </div>
                   <div className="rounded-xl border border-white/5 bg-black/20">
@@ -869,7 +869,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 </div>
               )}
 
-              <div className="rounded-xl border border-white/5 bg-[#0c0c10] p-3 text-[10px] leading-relaxed text-zinc-500">
+              <div className="rounded-xl border border-white/5 bg-field p-3 text-[10px] leading-relaxed text-zinc-500">
                 {t('Referensi kurasi:', 'Curated template credit:')}{' '}
                 <a
                   href={selectedTool.source.url}
