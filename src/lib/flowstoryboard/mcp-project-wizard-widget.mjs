@@ -159,7 +159,7 @@ ${buildMcpAppBridgeSnippet()}
     root.querySelectorAll('button').forEach(function(b){b.disabled=value;});
   }
   function showHome(){
-    project='';ideas=[];busy=false;
+    project='';ideas=[];busy=false;selectedDuration='15s';selectedAspectRatio='9:16';
     root.innerHTML='';
     heading('Pilih jenis proyek','Apa yang ingin Anda buat sekarang?');
     var grid=el('div','choices');
