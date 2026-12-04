@@ -393,7 +393,6 @@ const TOOLS = [
         productName: { type: 'string', description: 'Nama produk untuk Product Advertisement, terpisah dari brandName' },
         referenceImageNotes: { type: 'string', description: 'Catatan detail visual dari foto produk atau model/avatar yang diunggah pengguna di chat' },
         includeModel: { type: 'boolean', description: 'KHUSUS iklan produk: true = sertakan model manusia (OUTFIT_3_QUARTER_VIEW), false = iklan produk saja tanpa model' },
-        modelId: { type: 'string', description: 'ID model dari product_ad_list_models (f_01..f_07, m_01..m_02) atau "custom_upload" jika user mengunggah foto model sendiri, atau "none"' },
         modelDescription: { type: 'string', description: 'Deskripsi penampilan model kustom dari foto yang diunggah user' },
         imageARef: { type: 'string', description: 'Referensi IMAGE_A: deskripsi wajah/penampilan model yang diunggah atau dipilih dari galeri' },
         imageBRef: { type: 'string', description: 'Referensi IMAGE_B (WAJIB untuk Product Ad): deskripsi detail foto produk (warna, kemasan, label, tekstur, proporsi)' },
@@ -422,40 +421,12 @@ const TOOLS = [
       },
     },
   },
-  // 9. Tool Katalog Gaya Visual (Helper Internal Step 1A)
-  {
-    name: 'get_flowstoryboard_styles',
-    description: 'Helper internal Step 1A: Ambil 22 gaya visual sinematik resmi FlowStoryboard-Pro untuk ditampilkan sebagai pilihan klik saat menyusun storyboard (BUKAN menu utama terpisah).',
-    inputSchema: { type: 'object', properties: {} },
-  },
   // 10. Tool Ide Konten Viral (Integrasi Menu 2)
   {
     name: 'generate_viral_ideas',
-    description: 'Dipanggil di dalam Menu 2 (Cinematic Storyboard): Generate 1–5 konsep ide video pendek viral berbasis riset perilaku manusia nyata & realita kehidupan sehari-hari dari kategori Fixprom (dilarang membuat ide fiksi ilmiah/fantasi mustahil seperti dunia tanpa gravitasi kecuali diminta). User juga dapat memasukkan topik/ide kustom secara mandiri lewat parameter topic.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        topic: { type: 'string', description: 'Topik kehidupan nyata, fenomena sosial, atau ide kustom yang ditulis mandiri oleh user' },
-        category: { type: 'string', default: 'relatable-animated', description: 'ID kategori dari kategori resmi Fixprom' },
-        count: { type: 'number', default: 3, description: 'Jumlah ide (1-5)' },
-        tone: { type: 'string', default: 'edukatif-santai' },
-        targetAudience: { type: 'string', default: 'Gen Z dan Milenial Indonesia' },
-        duration: { type: 'string', default: '30s' },
-      },
-      required: ['topic'],
-    },
-  },
-  // 11. Tool List Kategori
-  {
-    name: 'list_categories',
-    description: 'Ambil daftar kategori konten viral Fixprom berbasis realita kehidupan & tren sosial sebagai dasar pembuatan storyboard di Menu 2.',
-    inputSchema: { type: 'object', properties: {} },
-  },
-  // 12. Tool List Visual Styles (Alias Helper Internal Step 1A)
-  {
-    name: 'list_visual_styles',
-    description: 'Alias helper internal Step 1A: Ambil daftar 22 gaya visual sinematik resmi Fixprom FlowStoryboard-Pro.',
-    inputSchema: { type: 'object', properties: {} },
+    description: 'Helper internal untuk menyiapkan tiga ide Cinematic Storyboard secara otomatis. Topik, kategori, gaya, dan jumlah ide ditentukan sistem; pengguna memilih ide melalui tombol pada widget.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    _meta: { 'openai/widgetAccessible': true },
   },
   // 13. Tool Deterministic Blueprint Compiler (ZERO LLM cost — untuk kuota LLM ChatGPT user)
   {
@@ -471,7 +442,6 @@ const TOOLS = [
         productName: { type: 'string' },
         productKeyFeatures: { type: 'array', items: { type: 'string' } },
         includeModel: { type: 'boolean', default: true },
-        modelId: { type: 'string', default: 'custom_upload' },
         imageARef: { type: 'string' },
         imageBRef: { type: 'string' },
         visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
@@ -778,13 +748,21 @@ async function executeTool(toolName, args, auth) {
     if (!internalHeaders) {
       return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
     }
+    const ideaArgs = {
+      topic: 'Pilih sendiri ide video pendek paling menarik, relevan, dan realistis untuk audiens Indonesia. Variasikan tema kehidupan sehari-hari, fenomena sosial, dan pengalaman manusia.',
+      category: 'relatable-animated',
+      count: 3,
+      tone: 'edukatif-santai',
+      targetAudience: 'Gen Z dan Milenial Indonesia',
+      duration: '15s',
+    };
     const r = await fetch(`${baseToolUrl}?action=generate_viral_ideas`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...internalHeaders,
       },
-      body: JSON.stringify(args),
+      body: JSON.stringify(ideaArgs),
     });
     const json = await r.json();
     if (!json.success) {
@@ -796,11 +774,10 @@ async function executeTool(toolName, args, auth) {
         const scoreLine = vm
           ? `\n**Analisis Skor AI:** Viral ${vm.viralScore ?? '-'}% • Hook ${vm.hookScore ?? '-'}% • Retensi ${vm.retentionScore ?? '-'}% • Visual Fit ${vm.visualFitScore ?? '-'}%`
           : '';
-        return `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}${idea.realWorldBasis ? `\n**Dasar Riset & Realita Manusia:** ${idea.realWorldBasis}` : ''}${scoreLine}\n**Kategori:** ${idea.category || args.category || 'Viral'}\n**CTA:** ${idea.callToAction}`;
+        return `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}${idea.realWorldBasis ? `\n**Dasar Riset & Realita Manusia:** ${idea.realWorldBasis}` : ''}${scoreLine}\n**Kategori:** ${idea.category || ideaArgs.category || 'Viral'}\n**CTA:** ${idea.callToAction}`;
       })
       .join('\n\n---\n\n');
-    const customIdeaOption = `\n\n---\n\n## Opsi ${(json.ideas || []).length + 1}: ✍️ Tulis Ide Saya Sendiri Secara Mandiri\nIngin memakai ide Anda sendiri atau gaya visual khusus? Anda bisa **langsung mengetik ide cerita/topik pilihan Anda di kotak chat di bawah** *(contoh: "Driver ojol malam hari menemukan dompet penumpang berisi uang SPP...")*, dan/atau **mengunggah gambar referensi gaya visual/karakter** secara langsung di chat.\n\n*(Panduan untuk Asisten: Saat menyajikan pilihan ke user, WAJIB sertakan opsi "Tulis ide saya sendiri" serta ringkasan pilihan cepat parameter sisa — Gaya Visual 01–22, Durasi, Rasio, Voiceover — sekaligus dalam **1 pesan yang sama** agar user cukup membalas 1x.)*`;
-    return { content: [{ type: 'text', text: `${formatted}${customIdeaOption}` }], structuredContent: { view: 'ideas', ideas: json.ideas || [] } };
+    return { content: [{ type: 'text', text: formatted }], structuredContent: { view: 'ideas', ideas: json.ideas || [] } };
   }
 
   // Tool 11: Categories
