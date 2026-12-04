@@ -41,8 +41,9 @@ import {
   type Studio3qvAspectRatioId,
 } from '@/lib/flowstoryboard/fashion-studio.mjs';
 import { PackshotStudioWorkspace } from '@/components/tools/PackshotStudioWorkspace';
+import { NanoBananaPromptStudio } from '@/components/tools/NanoBananaPromptStudio';
 
-type ToolTabId = 'fashion_3qv' | 'packshot_studio' | 'character_soon';
+type ToolTabId = 'fashion_3qv' | 'packshot_studio' | 'nano_banana_studio' | 'character_soon';
 
 export const ToolsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -328,7 +329,7 @@ export const ToolsPage: React.FC = () => {
       </div>
 
       {/* Tool Selector Grid (Modular Tools Hub) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         <button
           type="button"
           onClick={() => setActiveTool('fashion_3qv')}
@@ -371,6 +372,27 @@ export const ToolsPage: React.FC = () => {
           </p>
         </button>
 
+        <button
+          type="button"
+          onClick={() => setActiveTool('nano_banana_studio')}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            activeTool === 'nano_banana_studio'
+              ? 'bg-amber-500/10 border-amber-500/50 shadow-lg shadow-amber-500/10'
+              : 'bg-[#111115] border-white/10 hover:border-white/20'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <Badge variant="amber">80 Tools</Badge>
+          </div>
+          <h3 className="text-sm font-bold text-white">AI Image Toolkit</h3>
+          <p className="text-xs text-zinc-400 mt-1">
+            30 image-reference tools + 50 text-to-image tools, with direct AI generation.
+          </p>
+        </button>
+
         <div className="p-4 rounded-2xl border border-white/5 bg-[#0e0e13]/70 opacity-70">
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400">
@@ -385,7 +407,9 @@ export const ToolsPage: React.FC = () => {
         </div>
       </div>
 
-      {activeTool === 'packshot_studio' ? (
+      {activeTool === 'nano_banana_studio' ? (
+        <NanoBananaPromptStudio />
+      ) : activeTool === 'packshot_studio' ? (
         <PackshotStudioWorkspace />
       ) : (
       /* Active Tool Workspace: Product & Model 3-Quarter View Studio */

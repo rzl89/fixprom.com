@@ -250,7 +250,9 @@ export function calculateActionCredits(
     | 'fashion_3qv_high'
     | 'packshot_medium'
     | 'packshot_high'
-    | 'packshot_qa',
+    | 'packshot_qa'
+    | 'nano_banana_medium'
+    | 'nano_banana_high',
   inputWordCount = 0,
   options?: { hasVisionImages?: boolean }
 ): {
@@ -272,6 +274,8 @@ export function calculateActionCredits(
     packshot_medium: 12,
     packshot_high: 32,
     packshot_qa: 4,
+    nano_banana_medium: 12,
+    nano_banana_high: 32,
   };
 
   const baseCost = baseCosts[action] ?? 1;
