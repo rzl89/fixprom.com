@@ -1108,8 +1108,10 @@ export function applyDurationToProject(
     ? { ...project.selectedIdea, estimatedDuration: newDuration }
     : undefined;
 
-  const rawImageJson =
-    project.masterStoryboardImagePrompt && Array.isArray(project.masterStoryboardImagePrompt.panels)
+  const rawImageJson: StoryboardImagePromptJSON =
+    typeof project.masterStoryboardImagePrompt === 'object' &&
+    project.masterStoryboardImagePrompt &&
+    Array.isArray(project.masterStoryboardImagePrompt.panels)
       ? project.masterStoryboardImagePrompt
       : generateStoryboardImageJson({
           ...project,
@@ -1122,14 +1124,16 @@ export function applyDurationToProject(
     panelCount === 8
       ? {
           ...rawImageJson,
-          panels: rawImageJson.panels.map((p, idx) => ({
+          panels: rawImageJson.panels.map((p: StoryboardPanelItem, idx: number) => ({
             ...p,
             time_hint: `${(spec.panelSeconds[idx] ?? totalSec / 8).toFixed(1)}s`,
           })),
         }
       : rawImageJson;
-  const baseVideoJson =
-    project.masterStoryboardVideoPrompt && Array.isArray(project.masterStoryboardVideoPrompt.timeline)
+  const baseVideoJson: StoryboardVideoPromptJSON =
+    typeof project.masterStoryboardVideoPrompt === 'object' &&
+    project.masterStoryboardVideoPrompt &&
+    Array.isArray(project.masterStoryboardVideoPrompt.timeline)
       ? project.masterStoryboardVideoPrompt
       : generateStoryboardVideoJson(
           {

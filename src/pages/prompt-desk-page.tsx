@@ -496,7 +496,9 @@ export const PromptDeskPage: React.FC = () => {
       ending: currentProject?.scenes[currentProject.scenes.length - 1]?.summary || 'Payoff akhir cerita.',
       estimatedDuration:
         currentProject?.selectedIdea?.estimatedDuration ||
-        (currentProject?.masterStoryboardVideoPrompt?.duration_seconds
+        (typeof currentProject?.masterStoryboardVideoPrompt === 'object' &&
+        currentProject.masterStoryboardVideoPrompt &&
+        currentProject.masterStoryboardVideoPrompt.duration_seconds
           ? (formatDurationPreset(currentProject.masterStoryboardVideoPrompt.duration_seconds) as DurationRange)
           : isAd
           ? '10s'

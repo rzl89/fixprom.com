@@ -46,6 +46,7 @@ import {
 } from '@/lib/prompt-compiler';
 import {
   parseDurationSeconds,
+  formatDurationPreset,
   synchronizeVideoJsonDuration,
   synchronizePlanSummaryDuration,
 } from '@/lib/flowstoryboard/video-duration.mjs';
@@ -399,7 +400,7 @@ export async function developStoryFromIdea(
   const effectiveDurationSeconds = parseDurationSeconds(effectiveDuration, isAdOrAffiliate ? 10 : 15);
   const ideaWithEffectiveDuration: ContentIdea = {
     ...idea,
-    estimatedDuration: effectiveDuration,
+    estimatedDuration: formatDurationPreset(effectiveDurationSeconds) as DurationRange,
   };
   const includeVoiceoverInVideo = shouldIncludeVoiceoverInVideo({
     categoryId: idea.categoryId,

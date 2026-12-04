@@ -15,7 +15,12 @@ import {
   applyVoiceoverModeToVideoJson,
 } from '@/lib/prompt-compiler';
 import { CONTEXT_PRESETS } from '@/context-engine';
-import type { Project, Scene, DurationRange } from '@/types';
+import type {
+  Project,
+  Scene,
+  DurationRange,
+  StoryboardVideoPromptJSON,
+} from '@/types';
 
 function createMockScenes(count: number): Scene[] {
   return Array.from({ length: count }, (_, idx) => ({
@@ -54,6 +59,7 @@ function createMockProject(categoryId: string, sceneCount: number, duration: Dur
   const now = new Date().toISOString();
   return {
     id: 'proj_test',
+    userId: 'user_test',
     name: 'Uji Durasi Video 30 Detik',
     categoryId,
     contextProfile: {
@@ -84,9 +90,10 @@ function createMockProject(categoryId: string, sceneCount: number, duration: Dur
     characters: [
       {
         id: 'char_1',
+        projectId: 'proj_test',
         name: 'Raka',
         role: 'protagonist',
-        ageRange: '25-30',
+        age: 27,
         gender: 'male',
         appearance: 'Rambut hitam rapi, wajah ekspresif ramah',
         clothing: 'Jaket denim biru tua di atas kaos putih polos',
@@ -96,18 +103,19 @@ function createMockProject(categoryId: string, sceneCount: number, duration: Dur
     ],
     worldBible: {
       id: 'world_1',
+      projectId: 'proj_test',
       name: 'Studio Modern',
       environmentType: 'urban',
-      timePeriod: '2026',
       description: 'Ruang kreatif hangat dengan cahaya sore alami',
-      culturalElements: [],
-      architectureNotes: 'Minimalis tropis',
       weather: 'Cerah',
       timeOfDay: 'Golden Hour',
+      props: ['Kamera klasik'],
+      rules: ['Cahaya alami hangat'],
       colorPalette: ['warm amber', 'deep navy', 'clean ivory'],
       moodAndTone: 'Cinematic warm',
     },
     scenes: createMockScenes(sceneCount),
+    status: 'draft',
     createdAt: now,
     updatedAt: now,
   };
@@ -173,8 +181,9 @@ describe('Universal Video Duration Engine & CODE BLOCK 2 Accuracy', () => {
 
     // Switching visual style (e.g. to new 2026 macro_asmr_culinary) must preserve 30s duration!
     const stylePatch = applyVisualStyleToProject(project30s, 'macro_asmr_culinary');
-    expect(stylePatch.masterStoryboardVideoPrompt?.duration_seconds).toBe(30);
-    expect(stylePatch.masterStoryboardVideoPrompt?.timeline[7].time).toBe('26.2s-30.0s');
+    const styleVideo = stylePatch.masterStoryboardVideoPrompt as StoryboardVideoPromptJSON;
+    expect(styleVideo.duration_seconds).toBe(30);
+    expect(styleVideo.timeline[7].time).toBe('26.2s-30.0s');
     expect(stylePatch.storyboardValidationReport?.timingTotal10s).toBe(true);
   });
 
@@ -229,9 +238,10 @@ describe('Universal Video Duration Engine & CODE BLOCK 2 Accuracy', () => {
       storyboardPlanSummary: ['Timeline & Audio: Exactly 10.0s total runtime'],
     };
     const patch60 = applyDurationToProject(projectWithStale, '60s');
+    const patchedVideo60 = patch60.masterStoryboardVideoPrompt as StoryboardVideoPromptJSON;
     expect(patch60.selectedIdea?.estimatedDuration).toBe('60s');
-    expect(patch60.masterStoryboardVideoPrompt?.duration_seconds).toBe(60);
-    expect(patch60.masterStoryboardVideoPrompt?.timeline[8].time.endsWith('-60.0s')).toBe(true);
+    expect(patchedVideo60.duration_seconds).toBe(60);
+    expect(patchedVideo60.timeline[8].time.endsWith('-60.0s')).toBe(true);
     expect(patch60.storyboardPlanSummary?.[0]).toContain('60.0s total runtime');
     expect(patch60.storyboardValidationReport?.timingTotal10s).toBe(true);
   });
