@@ -163,3 +163,37 @@ declare module '@/lib/flowstoryboard/prompt-engine-registry.mjs' {
   export function fetchGlobalSystemPromptOverride(supabaseClient: unknown): Promise<string | null>;
   export function fetchActiveTrendRadarForPromptEngine(supabaseClient: unknown): Promise<Record<string, unknown> | null>;
 }
+
+declare module '@/lib/flowstoryboard/visual-styles-registry.mjs' {
+  export interface VisualStyleRegistryEntry {
+    code: string;
+    id: string;
+    mcpId: string;
+    label: string;
+    name: string;
+    category: 'Cinematic' | 'Animation' | 'Artistic' | 'Commercial' | 'Stylized';
+    description: string;
+    promptKeywords: string;
+    negativePrompt: string;
+    mcpNegativePrompt: string;
+    sampleImageUrl: string;
+  }
+
+  export interface FlowStoryboardStyleEntry {
+    code: string;
+    id: string;
+    shortId: string;
+    name: string;
+    numberedName: string;
+    category: 'Cinematic' | 'Animation' | 'Artistic' | 'Commercial' | 'Stylized';
+    description: string;
+    promptKeywords: string;
+    negative_prompt: string;
+    negativePrompt: string;
+    sampleImageUrl: string;
+  }
+
+  export const VISUAL_STYLES_REGISTRY: VisualStyleRegistryEntry[];
+  export const FLOWSTORYBOARD_STYLES_REGISTRY: FlowStoryboardStyleEntry[];
+  export function findVisualStyleEntry(idOrCode?: string): VisualStyleRegistryEntry;
+}

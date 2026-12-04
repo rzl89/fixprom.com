@@ -14,6 +14,7 @@ import {
   OUTFIT_3QV_VERBATIM_PROMPT,
 } from './product-ad-models.mjs';
 import { buildMcpAppBridgeSnippet, SHARED_RESULT_CSS } from './mcp-app-bridge.mjs';
+import { FLOWSTORYBOARD_STYLES_REGISTRY } from './visual-styles-registry.mjs';
 
 const KODE_BLOK_1_PRECISION_LOCK_RULE = {
   pixel_exact_lock: '100% Pixel-Exact Identity & Product Lock',
@@ -66,33 +67,15 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', _initialCat
     ctaInput: `${p}cta-input`,
   };
 
-  const DEFAULT_22_VISUAL_STYLES = [
-    { id: '01_cinematic_realistic', name: '01 — Ultra Photorealistic Cinematic', description: 'Pencahayaan dramatis 35mm film look, tekstur kulit nyata, shallow depth of field, warna sinematik natural.', negative_prompt: 'no cartoon look, no illustration look, no plastic or over-smoothed skin, no CGI look' },
-    { id: '02_anime_ghibli', name: '02 — Studio Ghibli Anime', description: 'Ilustrasi indah bergaya anime klasik Ghibli, palet warna pastel hangat, latar lukisan tangan kaya detail.', negative_prompt: 'no photorealism, no 3D render look, no glossy plastic shading, no neon lighting' },
-    { id: '03_3d_animation', name: '03 — 3D Cartoon Animation', description: 'Animasi 3D modern berkualitas studio layar lebar (Pixar/Disney), karakter ekspresif, pencahayaan lembut.', negative_prompt: 'no photorealism, no flat 2D look, no uncanny realistic skin' },
-    { id: '04_2d_cartoon', name: '04 — 2D Cartoon (Flat Colors, Bold Outlines)', description: 'Kartun 2D klasik dengan garis tegas, warna flat solid cerah, visual bersih dan dinamis.', negative_prompt: 'no 3D rendering, no photorealism, no soft gradient shading' },
-    { id: '05_modern_anime', name: '05 — Modern Anime (Shonen Style)', description: 'Anime modern penuh energi, efek aksi dinamis, garis karakter tajam, pencahayaan kontras tinggi.', negative_prompt: 'no retro 80s anime, no western cartoon, no 3D CGI' },
-    { id: '06_claymation', name: '06 — Stop-Motion / Claymation', description: 'Tekstur lempung plastisin otentik, sidik jari mikro halus, pencahayaan studio meja miniatur.', negative_prompt: 'no smooth CGI, no live-action actors, no flat 2D' },
-    { id: '07_3d_product_commercial', name: '07 — Glossy 3D Commercial (Studio Look)', description: 'Render studio iklan 3D mewah, refleksi bersih tajam, partikel melayang mikro, lighting softbox studio.', negative_prompt: 'no amateur photography, no harsh direct flash, no dirty background' },
-    { id: '08_vintage_35mm', name: '08 — Vintage Retro 35mm Film', description: 'Grain film organik Kodak Portra 400, nuansa warna hangat retro 70/80-an, flare lensa alami.', negative_prompt: 'no digital sharp look, no modern CGI, no high-gloss studio lighting' },
-    { id: '09_neon_music_video', name: '09 — Neon Stylized Music-Video Look', description: 'Pencahayaan neon cyberpunk vibran, suasana malam dramatis, kontras magenta dan cyan mencolok.', negative_prompt: 'no dull muted colors, no flat daylight look, no washed-out neon' },
-    { id: '10_documentary_realism', name: '10 — Documentary Realism', description: 'Tampilan dokumenter otentik, pencahayaan alami tanpa polesan studio, kamera genggam stabil, realistis.', negative_prompt: 'no stylized color grading, no glamour lighting, no staged posing' },
-    { id: '11_stickman', name: '11 — Stickman Minimalist Animation (Viral Spec)', description: 'Karakter figur stik bergaris putih bersih di atas latar gelap dengan ekspresi cepat yang viral.', negative_prompt: 'no photorealism, no 3D render, no complex anatomical humans' },
-    { id: '12_stylized_pixar', name: '12 — Stylized Pixar / 3D Character', description: 'Karakter 3D CGI menggemaskan dengan mata ekspresif, pencahayaan volumetric hangat.', negative_prompt: 'no 2D comic art, no flat 2D illustration, no live-action photo' },
-    { id: '13_surreal_fantasy', name: '13 — Surreal / Fantasy Ethereal', description: 'Dunia fantasi magis dengan partikel bercahaya bioluminescent, warna pastel mimpi, atmosfer etereal.', negative_prompt: 'no mundane office lighting, no flat documentary realism' },
-    { id: '14_minimalist_faceless', name: '14 — Minimalist Faceless Aesthetic', description: 'Siluet elegan tanpa detail wajah rumit, palet warna monokrom atau earth-tone modern.', negative_prompt: 'no hyper-detailed facial close-ups, no cluttered neon backgrounds' },
-    { id: '15_ugc_handheld', name: '15 — UGC Smartphone Handheld (Raw TikTok Look)', description: 'Rekaman kamera smartphone alami tanpa lighting studio, tekstur kulit autentik untuk hook UGC.', negative_prompt: 'no studio softbox lighting, no airbrushed skin, no CGI look' },
-    { id: '16_spiderverse_halftone', name: '16 — Spider-Verse 2.5D Comic Halftone', description: 'Animasi 3D bergaya buku komik 2.5D dengan titik halftone Ben-Day dan garis tinta ekspresif.', negative_prompt: 'no photorealism, no smooth gradients without halftone' },
-    { id: '17_y2k_minidv', name: '17 — Y2K / MiniDV Camcorder Retro', description: 'Estetika kamera digital awal 2000-an dengan bloom sorotan sensor CCD dan nostalgia retro.', negative_prompt: 'no modern 4K razor sharpness, no HDR tone mapping' },
-    { id: '18_dark_editorial_3d', name: '18 — Dark Moody Editorial / 3D Glassmorphism', description: 'Visual tech & produk premium berlatar obsidian gelap dengan rim light cyan-indigo tajam.', negative_prompt: 'no bright daylight, no cluttered pastel background' },
-    { id: '19_isometric_diorama', name: '19 — Cozy Isometric / Tilt-Shift Diorama', description: 'Miniatur ruang isometrik hangat dengan efek tilt-shift bokeh dan lampu keemasan.', negative_prompt: 'no wide flat horizon, no gritty harsh shadows' },
-    { id: '20_paper_felt_craft', name: '20 — Paper Cutout / Felt Craft Stop-Motion', description: 'Kerajinan potongan kertas karton berlapis dan kain felt wol dengan bayangan studio nyata.', negative_prompt: 'no glossy metallic reflections, no photorealistic human skin' },
-    { id: '21_motion_explainer', name: '21 — Motion Graphic / Infographic Explainer', description: 'Animasi motion-graphics vektor 2D/2.5D modern dengan kartu data dan aksen kontras tinggi.', negative_prompt: 'no photorealistic human skin, no messy cluttered backgrounds' },
-    { id: '22_dark_noir_mystery', name: '22 — Dark Atmospheric Noir / Mystery', description: 'Sinematografi neo-noir penuh ketegangan dengan bayangan chiaroscuro dalam & pantulan dramatis.', negative_prompt: 'no bright pastel colors, no cheerful cartoon look' },
-  ];
+  const DEFAULT_VISUAL_STYLES = FLOWSTORYBOARD_STYLES_REGISTRY.map((s) => ({
+    id: s.id,
+    name: s.numberedName,
+    description: s.description,
+    negative_prompt: s.negative_prompt,
+  }));
 
   const effectiveStyles =
-    Array.isArray(styles) && styles.length >= 22
+    Array.isArray(styles) && styles.length > 0
       ? styles.map((s, idx) => ({
           id: s.id,
           name: /^\d{2}/.test(String(s.name || ''))
@@ -101,7 +84,7 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', _initialCat
           description: s.description || '',
           negative_prompt: s.negative_prompt || '',
         }))
-      : DEFAULT_22_VISUAL_STYLES;
+      : DEFAULT_VISUAL_STYLES;
 
   const modelsJson = JSON.stringify(
     AI_MODEL_GALLERY.map((m) => ({
@@ -327,11 +310,11 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', _initialCat
 
       <div style="margin-bottom:12px;">
         <div class="ad-sec-head" style="margin-bottom:6px;">
-          <label class="ad-field-label" for="${ids.styleSelect}" style="margin:0;">22 Gaya Visual Resmi (Dikalibrasi Presisi Sesuai Produk)</label>
-          <span class="ad-badge-count">22 Gaya Visual</span>
+          <label class="ad-field-label" for="${ids.styleSelect}" style="margin:0;">${effectiveStyles.length} Gaya Visual Resmi (Dikalibrasi Presisi Sesuai Produk)</label>
+          <span class="ad-badge-count">${effectiveStyles.length} Gaya Visual</span>
         </div>
-        <select id="${ids.styleSelect}" class="ad-input" aria-label="Pilih salah satu dari 22 Gaya Visual"></select>
-        <div id="${ids.styleGrid}" class="ad-style-grid" role="listbox" aria-label="Daftar 22 Gaya Visual"></div>
+        <select id="${ids.styleSelect}" class="ad-input" aria-label="Pilih salah satu dari ${effectiveStyles.length} Gaya Visual"></select>
+        <div id="${ids.styleGrid}" class="ad-style-grid" role="listbox" aria-label="Daftar ${effectiveStyles.length} Gaya Visual"></div>
         <div id="${ids.stylePreviewBox}" class="ad-style-preview"></div>
       </div>
 

@@ -47,6 +47,7 @@ import {
   getCategoryMediaRule,
   buildCharacterAnchorDirective,
 } from '../src/lib/flowstoryboard/category-media-rules.mjs';
+import { FLOWSTORYBOARD_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -57,141 +58,13 @@ const SIGNING_SECRET = getSigningSecret();
 const adminSupabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
 
-// ─── 22 Gaya Visual Sinematik Resmi FlowStoryboard-Pro ────────────────────────
-const FLOWSTORYBOARD_STYLES = [
-  {
-    id: '01_cinematic_realistic',
-    name: 'Ultra Photorealistic Cinematic',
-    description: 'Pencahayaan dramatis 35mm film look, tekstur kulit nyata, shallow depth of field, warna sinematik natural.',
-    negative_prompt: 'no cartoon look, no illustration look, no plastic or over-smoothed skin, no CGI look, no oversaturated colors',
-  },
-  {
-    id: '02_anime_ghibli',
-    name: 'Studio Ghibli Anime',
-    description: 'Ilustrasi indah bergaya anime klasik Ghibli, palet warna pastel hangat, latar lukisan tangan kaya detail.',
-    negative_prompt: 'no photorealism, no 3D render look, no glossy plastic shading, no neon lighting, no harsh digital gradients, no western comic style',
-  },
-  {
-    id: '03_3d_animation',
-    name: '3D Cartoon Animation',
-    description: 'Animasi 3D modern berkualitas studio layar lebar (Pixar/Disney), karakter ekspresif, pencahayaan lembut.',
-    negative_prompt: 'no photorealism, no flat 2D look, no uncanny realistic skin, no anime shading, no gritty textures',
-  },
-  {
-    id: '04_2d_cartoon',
-    name: '2D Cartoon (Flat Colors, Bold Outlines)',
-    description: 'Kartun 2D klasik dengan garis tegas, warna flat solid cerah, visual bersih dan dinamis.',
-    negative_prompt: 'no 3D rendering, no photorealism, no soft gradient shading, no realistic textures, no inconsistent outline thickness',
-  },
-  {
-    id: '05_modern_anime',
-    name: 'Modern Anime (Shonen Style)',
-    description: 'Anime modern penuh energi, efek aksi dinamis, garis karakter tajam, pencahayaan kontras tinggi.',
-    negative_prompt: 'no retro 80s anime, no western cartoon, no 3D CGI, no dull colors, no monochrome, no rough sketches',
-  },
-  {
-    id: '06_claymation',
-    name: 'Stop-Motion / Claymation',
-    description: 'Tekstur lempung plastisin otentik, sidik jari mikro halus, pencahayaan studio meja miniatur.',
-    negative_prompt: 'no smooth CGI, no live-action actors, no flat 2D, no vector art, no digital airbrush',
-  },
-  {
-    id: '07_3d_product_commercial',
-    name: 'Glossy 3D Commercial (Studio Look)',
-    description: 'Render studio iklan 3D mewah, refleksi bersih tajam, partikel melayang mikro, lighting softbox studio.',
-    negative_prompt: 'no amateur photography, no harsh direct flash, no dirty background, no cartoon elements, no washed-out colors',
-  },
-  {
-    id: '08_vintage_35mm',
-    name: 'Vintage Retro 35mm Film',
-    description: 'Grain film organik Kodak Portra 400, nuansa warna hangat retro 70/80-an, flare lensa alami.',
-    negative_prompt: 'no digital sharp look, no modern CGI, no high-gloss studio lighting, no oversaturated digital colors',
-  },
-  {
-    id: '09_neon_music_video',
-    name: 'Neon Stylized Music-Video Look',
-    description: 'Pencahayaan neon cyberpunk vibran, suasana malam dramatis, kontras magenta dan cyan mencolok.',
-    negative_prompt: 'no dull muted colors, no flat daylight look, no documentary realism, no washed-out neon, no unlit scenes',
-  },
-  {
-    id: '10_documentary_realism',
-    name: 'Documentary Realism',
-    description: 'Tampilan dokumenter otentik, pencahayaan alami tanpa polesan studio, kamera genggam (handheld) stabil, realistis.',
-    negative_prompt: 'no stylized color grading, no glamour lighting, no staged posing, no fantasy or neon elements, no overly polished look',
-  },
-  {
-    id: '11_stickman',
-    name: 'Stickman Minimalist Animation (Viral Spec)',
-    description: 'Karakter figur stik sederhana bergaris putih bersih di atas latar gelap, efek coretan kartun lucu, dan ekspresi cepat yang viral di medsos.',
-    negative_prompt: 'no photorealism, no 3D render, no complex anatomical humans, no cluttered photographic background',
-  },
-  {
-    id: '12_stylized_pixar',
-    name: 'Stylized Pixar / 3D Character',
-    description: 'Desain karakter 3D CGI gaya Pixar/Disney menggemaskan, mata ekspresif besar dengan catchlight alami, bulu/rambut 3D lembut, dan pencahayaan volumetric hangat.',
-    negative_prompt: 'no 2D comic art, no flat 2D illustration, no heavy black ink outlines, no live-action photo, no real human photorealism',
-  },
-  {
-    id: '13_surreal_fantasy',
-    name: 'Surreal / Fantasy Ethereal',
-    description: 'Dunia fantasi magis dengan partikel bercahaya (bioluminescent), pulau melayang, warna pastel mimpi, dan atmosfer magis tak terbatas.',
-    negative_prompt: 'no mundane office lighting, no flat documentary realism, no gritty street noise, no harsh corporate stock photo look',
-  },
-  {
-    id: '14_minimalist_faceless',
-    name: 'Minimalist Faceless Aesthetic',
-    description: 'Siluet elegan tanpa detail wajah yang rumit, palet warna monokrom atau tanah (earth-tone), memberi kesan misterius dan modern.',
-    negative_prompt: 'no hyper-detailed facial close-ups, no cluttered neon backgrounds, no slapstick cartoon look, no noisy colors',
-  },
-  {
-    id: '15_ugc_handheld',
-    name: 'UGC Smartphone Handheld (Raw TikTok Look)',
-    description: 'Rekaman kamera smartphone alami tanpa lighting studio, tekstur kulit autentik, cocok untuk hook UGC & testimoni.',
-    negative_prompt: 'no studio softbox lighting, no airbrushed skin, no cinematic color grading, no tripod perfection, no CGI look',
-  },
-  {
-    id: '16_spiderverse_halftone',
-    name: 'Spider-Verse 2.5D Comic Halftone',
-    description: 'Animasi 3D bergaya buku komik 2.5D dengan titik halftone Ben-Day, garis tinta ekspresif, dan chromatic aberration tipis.',
-    negative_prompt: 'no photorealism, no smooth gradients without halftone, no muted flat lighting, no generic 3D corporate look',
-  },
-  {
-    id: '17_y2k_minidv',
-    name: 'Y2K / MiniDV Camcorder Retro',
-    description: 'Estetika kamera digital awal 2000-an, bloom sorotan sensor CCD, dan nuansa nostalgia jalanan malam.',
-    negative_prompt: 'no modern 4K razor sharpness, no HDR tone mapping, no clean studio lighting, no modern flat vector look',
-  },
-  {
-    id: '18_dark_editorial_3d',
-    name: 'Dark Moody Editorial / 3D Glassmorphism',
-    description: 'Visual tech & SaaS premium berlatar obsidian gelap dengan kaca frosted transparan dan rim light cyan-indigo tajam.',
-    negative_prompt: 'no bright daylight, no cluttered pastel background, no hand-drawn sketch look, no noisy film grain',
-  },
-  {
-    id: '19_isometric_diorama',
-    name: 'Cozy Isometric / Tilt-Shift Diorama',
-    description: 'Miniatur ruang isometrik hangat dengan efek tilt-shift bokeh dan lampu meja keemasan untuk edukasi & storytelling.',
-    negative_prompt: 'no wide flat horizon, no gritty harsh shadows, no photorealistic human close-ups, no dark horror lighting',
-  },
-  {
-    id: '20_paper_felt_craft',
-    name: 'Paper Cutout / Felt Craft Stop-Motion',
-    description: 'Ilustrasi kerajinan tangan dari potongan kertas karton berlapis dan kain felt wol lembut dengan bayangan studio nyata.',
-    negative_prompt: 'no glossy metallic reflections, no photorealistic human skin, no digital neon glow, no smooth plastic CGI',
-  },
-  {
-    id: '21_motion_explainer',
-    name: 'Motion Graphic / Infographic Explainer',
-    description: 'Animasi motion-graphics vektor 2D/2.5D modern dengan kartu data isometrik dan aksen kontras tinggi untuk edukasi & bisnis.',
-    negative_prompt: 'no photorealistic human skin, no messy cluttered backgrounds, no film grain, no handheld camera shake',
-  },
-  {
-    id: '22_dark_noir_mystery',
-    name: 'Dark Atmospheric Noir / Mystery',
-    description: 'Sinematografi neo-noir penuh ketegangan dengan kabut malam, bayangan chiaroscuro dalam, dan pantulan jalan basah.',
-    negative_prompt: 'no bright pastel colors, no cheerful cartoon look, no flat daylight studio lighting, no comedic doodles',
-  },
-];
+// ─── 26 Gaya Visual Sinematik Resmi FlowStoryboard-Pro (Single Source of Truth) ─
+const FLOWSTORYBOARD_STYLES = FLOWSTORYBOARD_STYLES_REGISTRY.map((s) => ({
+  id: s.id,
+  name: s.name,
+  description: s.description,
+  negative_prompt: s.negative_prompt,
+}));
 
 // Presets durasi terbobot (Weighted Dynamic Timing)
 const DURATION_PRESETS = {
@@ -494,7 +367,7 @@ const TOOLS = [
   // 12. Tool List Visual Styles (Alias)
   {
     name: 'list_visual_styles',
-    description: 'Alias helper: Ambil daftar 22 gaya visual sinematik resmi Fixprom FlowStoryboard-Pro.',
+    description: `Alias helper: Ambil daftar ${FLOWSTORYBOARD_STYLES.length} gaya visual sinematik resmi Fixprom FlowStoryboard-Pro.`,
     inputSchema: { type: 'object', properties: {} },
   },
   // 13. Tool Deterministic Blueprint Compiler (ZERO LLM cost — untuk kuota LLM ChatGPT user)

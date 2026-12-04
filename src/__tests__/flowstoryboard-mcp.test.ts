@@ -74,14 +74,18 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
   });
 
   describe('2. Negative Prompts Composer & Spec (spec.mjs)', () => {
-    it('contains all 22 official visual styles (01-22)', () => {
-      expect(Object.keys(spec.styles).length).toBe(22);
+    it('contains all 26 official visual styles (01-26)', () => {
+      expect(Object.keys(spec.styles).length).toBe(26);
       expect(spec.styles['01'].label).toBe('Ultra photorealistic cinematic');
       expect(spec.styles['07'].label).toBe('Glossy 3D product commercial');
       expect(spec.styles['10'].label).toBe('Documentary realism');
       expect(spec.styles['11'].label).toContain('Stickman');
       expect(spec.styles['15'].label).toContain('UGC');
       expect(spec.styles['22'].label.toLowerCase()).toContain('noir');
+      expect(spec.styles['23'].label.toLowerCase()).toContain('macro');
+      expect(spec.styles['24'].label.toLowerCase()).toContain('quiet luxury');
+      expect(spec.styles['25'].label.toLowerCase()).toContain('imax');
+      expect(spec.styles['26'].label.toLowerCase()).toContain('webtoon');
     });
 
     it('composes negative prompts with language specific exclusions', () => {
@@ -516,9 +520,10 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('WAJIB KODE BLOK 1');
       expect(html).toContain('pixel_exact_lock');
       expect(html).not.toContain('db-cat-select');
-      expect(html).toContain('22 Gaya Visual');
+      expect(html).toContain('26 Gaya Visual');
       expect(html).toContain('ad-style-grid');
       expect(html).toContain('22_dark_noir_mystery');
+      expect(html).toContain('26_korean_webtoon');
       expect(html).toContain('style_product_calibration');
       expect(html).toContain('buildUniversalOutfit3qvClient');
       expect(html).toContain('ARRI Alexa 65 with 35mm Prime Lens');
