@@ -551,7 +551,7 @@ async function executeTool(toolName, args, auth) {
     }
     if (section === 'custom_durations') {
       const ext = `## EKSTENSI MCP: Durasi Panel dan Voiceover Terbobot\n\n` +
-        `Standar SKILL.md: 10.0s (8x1.1s + 1.2s).\n` +
+        `Widget FlowStoryboard Pro menyediakan preset 10s, 15s, 30s, dan 60s; default widget adalah 15s.\n` +
         `Preset durasi yang didukung:\n` +
         `- 10s: Panel 1-2 (1.0s), Panel 3-7 (1.2s), Panel 8-9 (1.0s)\n` +
         `- 15s: Panel 1-2 (1.5s), Panel 3-7 (1.8s), Panel 8-9 (1.5s)\n` +
