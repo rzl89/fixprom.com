@@ -40,6 +40,10 @@ import {
 import {
   fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
+import {
+  NANO_BANANA_CREDIT_COSTS,
+  generateNanoBananaImage,
+} from '../src/lib/flowstoryboard/nano-banana-engine.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -1737,6 +1741,82 @@ Respond ONLY with valid JSON in this exact shape:
         evaluation: result.evaluation,
         creditsCost: chargedCredits,
         newBalance,
+      });
+    }
+
+    // ── nano_banana_generate (Creator Pro Universal Image Generation Studio) ──
+    if (action === 'nano_banana_generate') {
+      const {
+        toolId = '',
+        userBrief = '',
+        referenceImages = [],
+        quality = 'medium',
+        aspectRatio = '4:5',
+      } = payload || {};
+
+      const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+      const requiredCredits = NANO_BANANA_CREDIT_COSTS[resolvedQuality];
+      const authCtx = await requireCreatorProCredits(
+        requiredCredits,
+        `Nano Banana Prompt Studio — ${String(toolId).slice(0, 80)} (${resolvedQuality})`
+      );
+      if (!authCtx) return;
+
+      const llmConfig = await getRequestLlmConfig();
+      const result = await generateNanoBananaImage({
+        toolId,
+        userBrief,
+        referenceImages,
+        quality: resolvedQuality,
+        aspectRatio,
+        llmConfig,
+        apiKey: apiKey.trim(),
+      });
+
+      if (!result.ok) {
+        return res.status(result.status || 500).json({
+          success: false,
+          error: result.reason || 'NANO_BANANA_GENERATION_FAILED',
+          message: result.error || 'Gagal menghasilkan gambar Nano Banana.',
+        });
+      }
+
+      const { newBalance, chargedCredits } = await chargeCreatorProCredits(
+        authCtx,
+        requiredCredits,
+        `nano_banana_${resolvedQuality}`,
+        {
+          toolId: result.toolId,
+          inputMode: result.inputMode,
+          quality: resolvedQuality,
+          aspectRatio: result.aspectRatio,
+          size: result.size,
+          referenceImageCount: Array.isArray(referenceImages) ? referenceImages.length : 0,
+        }
+      );
+
+      // Never return a billable image unless the credit deduction was confirmed.
+      // Admin accounts without a profile remain exempt, matching existing tool access rules.
+      if (!authCtx.isAdmin && chargedCredits !== requiredCredits) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit tidak dapat dikonfirmasi. Gambar tidak diberikan; periksa saldo sebelum mencoba kembali.',
+          requiredCredits,
+          currentBalance: newBalance,
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        imageDataUrl: result.imageDataUrl,
+        promptUsed: result.promptUsed,
+        quality: result.quality,
+        aspectRatio: result.aspectRatio,
+        size: result.size,
+        creditsCost: chargedCredits,
+        newBalance,
+        toolId: result.toolId,
       });
     }
 
