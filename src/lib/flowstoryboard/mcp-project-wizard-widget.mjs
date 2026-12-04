@@ -201,14 +201,7 @@ ${buildMcpAppBridgeSnippet()}
     bridge.notifySize();
     setBusy(true,'AI sedang memilih ide cerita...');
     try{
-      var result=await bridge.callTool('generate_viral_ideas',{
-        topic:'Pilih sendiri ide video pendek paling menarik, relevan, dan realistis untuk audiens Indonesia. Variasikan tema kehidupan, fenomena sosial, dan pengalaman manusia; jangan minta topik dari pengguna.',
-        category:'relatable-animated',
-        count:3,
-        tone:'edukatif-santai',
-        targetAudience:'Gen Z dan Milenial Indonesia',
-        duration:'15s'
-      });
+      var result=await bridge.callTool('generate_viral_ideas',{});
       ideas=result&&result.data&&Array.isArray(result.data.ideas)?result.data.ideas:[];
       if(!ideas.length)throw new Error('AI belum menghasilkan ide. Silakan coba kembali.');
       renderIdeas();
