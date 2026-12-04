@@ -387,7 +387,7 @@ export const ToolsPage: React.FC = () => {
             </div>
             <Badge variant="amber">80 Tools</Badge>
           </div>
-          <h3 className="text-sm font-bold text-white">Nano Banana Prompt Studio</h3>
+          <h3 className="text-sm font-bold text-white">AI Image Toolkit</h3>
           <p className="text-xs text-zinc-400 mt-1">
             30 image-reference tools + 50 text-to-image tools, with direct AI generation.
           </p>
