@@ -843,7 +843,9 @@ async function executeTool(toolName, args, auth) {
         })
       : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
 
+    const selectedAspectRatio = args?.aspectRatio || '9:16';
     const imageJsonTemplate = structuredClone(spec.templates.image_json);
+    imageJsonTemplate.aspect_ratio = selectedAspectRatio;
     if (isAd && Array.isArray(adDir.ingredientsReferences) && adDir.ingredientsReferences.length > 0) {
       imageJsonTemplate.ingredients_references = adDir.ingredientsReferences;
     }
@@ -851,10 +853,39 @@ async function executeTool(toolName, args, auth) {
       imageJsonTemplate.global_consistency.anchor_description = adDir.anchorHint;
     }
 
+    // Keep the JSON templates synchronized with this blueprint's weighted
+    // timeline and ratio so an alternative selection never receives stale
+    // defaults (for example 15s / 9:16).
+    const videoJsonTemplate = structuredClone(spec.templates.video_json);
+    videoJsonTemplate.aspect_ratio = selectedAspectRatio;
+    videoJsonTemplate.duration_seconds = timeline.total_seconds;
+    videoJsonTemplate.task =
+      `image-to-video, single continuous ${timeline.total_seconds}-second video built from the 9-panel storyboard grid; panels become sequential scenes`;
+
+    if (Array.isArray(videoJsonTemplate.timeline) && Array.isArray(timeline.slots)) {
+      videoJsonTemplate.timeline = videoJsonTemplate.timeline.map((panel, index) => ({
+        ...panel,
+        time: timeline.slots[index] || panel.time,
+      }));
+    }
+
+    const voiceoverTemplate = videoJsonTemplate.audio_design?.voiceover;
+    if (Array.isArray(voiceoverTemplate?.lines) && Array.isArray(timeline.voiceover_windows)) {
+      voiceoverTemplate.lines = voiceoverTemplate.lines.map((line, index) => ({
+        ...line,
+        time: timeline.voiceover_windows[index] || line.time,
+      }));
+    }
+    if (voiceoverTemplate) {
+      const approximateSpeechSeconds = Math.round(timeline.total_seconds * 0.44 * 10) / 10;
+      voiceoverTemplate.coverage_rule =
+        `LIGHT background narration — voiceover covers approximately half the selected ${timeline.total_seconds}-second runtime (about ${approximateSpeechSeconds} seconds of speech). Use only the supplied voiceover windows; music + SFX carry the remaining time. Never use wall-to-wall talking.`;
+    }
+
     const blueprint = {
       projectType: isAd ? 'ad' : 'cinematic',
       mediaRule,
-      aspectRatio: args?.aspectRatio || '9:16',
+      aspectRatio: selectedAspectRatio,
       duration: `${timeline.total_seconds}s`,
       timeline,
       voiceoverLanguage: voLang,
@@ -867,7 +898,7 @@ async function executeTool(toolName, args, auth) {
       anchorHint: isAd ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || ''),
       templates: {
         image_json: imageJsonTemplate,
-        video_json: spec.templates.video_json,
+        video_json: videoJsonTemplate,
       },
     };
     return {
