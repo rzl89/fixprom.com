@@ -14,7 +14,7 @@ function syncToolPreviewsManifest(rootDir: string) {
     const ext = path.extname(file).toLowerCase();
     if (!allowed.has(ext)) continue;
     const base = file.slice(0, -ext.length).trim();
-    const id = base.replace(/^#?\d+[-_.\s]+/, '').toLowerCase();
+    const id = base.replace(/^(?:#\d+|0\d|\d{2,})[-_.\s]+/, '').toLowerCase();
     if (id) map[id] = `/previews/ai-image-tools/tools/${file}`;
   }
   const nextJson = JSON.stringify(map, null, 2) + '\n';

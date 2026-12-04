@@ -21,6 +21,7 @@ import {
 import { BentoTile, Button, Badge, Input, Textarea } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
+import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { supabase } from '@/lib/supabase';
@@ -55,6 +56,7 @@ export const ToolsPage: React.FC = () => {
     hasSufficientCredits,
     syncCreditsBalance,
   } = useSubscriptionStore();
+  const { returnContext, completeToolToStudio, clearReturnContext } = useStudioBridgeStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const aiModelGalleryOverrides = useAdminStore((s) => s.settings.aiModelGalleryOverrides);
   const fetchAiModelGalleryOverrides = useAdminStore((s) => s.fetchAiModelGalleryOverrides);
@@ -83,10 +85,14 @@ export const ToolsPage: React.FC = () => {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const tab = params.get('tab');
-    if (tab === 'packshot_studio' || tab === 'nano_banana_studio' || tab === 'fashion_3qv') {
+    const toolParam = params.get('tool');
+    if (toolParam) {
+      setActiveTool('nano_banana_studio');
+    } else if (tab === 'packshot_studio' || tab === 'nano_banana_studio' || tab === 'fashion_3qv') {
       setActiveTool(tab);
     }
   }, [location.search]);
+
   const [faceMode, setFaceMode] = useState<'custom' | 'gallery'>('custom');
   const [galleryModelId, setGalleryModelId] = useState<string>(AI_MODEL_GALLERY[0]?.id || 'f_01');
   const [galleryGenderFilter, setGalleryGenderFilter] = useState<'all' | 'Female' | 'Male'>('all');
@@ -94,7 +100,13 @@ export const ToolsPage: React.FC = () => {
   const [faceImage, setFaceImage] = useState<{ name: string; dataUrl: string } | null>(null);
   const [outfitImage, setOutfitImage] = useState<{ name: string; dataUrl: string } | null>(null);
   const [productCategory3qv] = useState<string>('wearable');
-  const [productName3qv, setProductName3qv] = useState<string>('');
+  const [productName3qv, setProductName3qv] = useState<string>(() => returnContext?.productBrandName || '');
+
+  useEffect(() => {
+    if (returnContext?.productBrandName && !productName3qv) {
+      setProductName3qv(returnContext.productBrandName);
+    }
+  }, [returnContext, productName3qv]);
   const [backgroundId3qv, setBackgroundId3qv] = useState<string>('auto');
   const [poseStyleId3qv, setPoseStyleId3qv] = useState<string>('auto');
   const [aspectRatio3qv, setAspectRatio3qv] = useState<Studio3qvAspectRatioId>('wide');
@@ -347,6 +359,35 @@ export const ToolsPage: React.FC = () => {
           <span>Saldo: <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong></span>
         </div>
       </div>
+
+      {/* Active 2-Way Storyboard Bridge Context Banner */}
+      {returnContext && (
+        <div className="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5 text-zinc-200">
+            <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-emerald-300">
+                Terhubung ke Kategori: {returnContext.categoryName}
+              </span>
+              <p className="text-[11px] text-zinc-300 mt-0.5">
+                Setelah gambar selesai dirender, klik tombol <strong>Gunakan ke Storyboard</strong> agar hasilnya otomatis terpasang ke slot referensi tanpa perlu download-upload ulang.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const backTo = returnContext.source === 'prompt-desk' ? '/prompt-desk' : '/studio';
+              clearReturnContext();
+              navigate(backTo);
+            }}
+            className="shrink-0 text-zinc-300"
+          >
+            Kembali ke {returnContext.source === 'prompt-desk' ? 'Prompt Desk' : 'Studio'}
+          </Button>
+        </div>
+      )}
 
       {/* Tool Selector Grid (Modular Tools Hub) */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -896,15 +937,39 @@ export const ToolsPage: React.FC = () => {
                   {activeRatioMeta.description} • Background: {activeBackgroundMeta.label}.
                 </p>
               </div>
-              <Button
-                variant="primary"
-                size="md"
-                icon={<Download className="w-4 h-4 text-black" />}
-                onClick={handleDownloadResult}
-                className="font-bold"
-              >
-                Download PNG
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="emerald"
+                  size="md"
+                  icon={<ArrowRight className="w-4 h-4" />}
+                  onClick={() => {
+                    completeToolToStudio({
+                      dataUrl: resultImageUrl,
+                      fileName: `outfit-3qv-${Date.now()}.png`,
+                      categoryId: returnContext?.categoryId || 'product-story',
+                      targetSlot: 'product',
+                      toolTitle: 'Outfit 3 Quarter View',
+                      isFashion3qv: true,
+                      promptUsed: resultPrompt || livePromptText,
+                    });
+                    navigate('/studio');
+                  }}
+                  className="font-bold"
+                >
+                  {returnContext
+                    ? `Gunakan ke Storyboard (${returnContext.categoryName})`
+                    : 'Gunakan ke Storyboard Iklan Fashion'}
+                </Button>
+                <Button
+                  variant="primary"
+                  size="md"
+                  icon={<Download className="w-4 h-4 text-black" />}
+                  onClick={handleDownloadResult}
+                  className="font-bold"
+                >
+                  Download PNG
+                </Button>
+              </div>
             </div>
 
             <div

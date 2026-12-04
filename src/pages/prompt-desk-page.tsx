@@ -5,6 +5,8 @@ import { useSubscriptionStore, isPaidTier, defaultCreditsForTier } from '@/store
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useByokStore } from '@/stores/byok-store';
+import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
+import { getCategoryToolRecommendations } from '@/lib/category-tool-recommendations';
 import { developStoryFromIdea } from '@/lib/ai-generator';
 import {
   BentoTile,
@@ -160,6 +162,7 @@ export const PromptDeskPage: React.FC = () => {
     incrementStoryboardCount,
   } = useSubscriptionStore();
   const { isSubmitting: isDispatchingByok, dispatchVideoSceneJob } = useByokStore();
+  const { startToolFromStudio } = useStudioBridgeStore();
   const byokEnabled = useAdminStore((s) => s.settings.byokEnabled !== false);
 
   const [activeModelId, setActiveModelId] = useState<string>(
@@ -840,6 +843,42 @@ export const PromptDeskPage: React.FC = () => {
             title="Salin seluruh teks prompt video ke clipboard"
           >
             Salin Semua Video
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Sparkles className="w-3.5 h-3.5 text-amber-300" />}
+            onClick={() => {
+              const catId = currentProject?.categoryId || 'microdrama';
+              const catName = getCategoryById(catId)?.name || 'Storyboard';
+              const bundle = getCategoryToolRecommendations(catId, 'id');
+              const picked =
+                bundle.tools.find((item) => item.targetSlot === 'cover') || bundle.tools[0];
+              const briefSummary = [
+                currentProject?.name,
+                currentProject?.selectedIdea?.hook,
+                currentProject?.selectedIdea?.premise,
+              ]
+                .filter(Boolean)
+                .join(' — ')
+                .slice(0, 600);
+              startToolFromStudio({
+                source: 'prompt-desk',
+                categoryId: catId,
+                categoryName: catName,
+                targetSlot: picked?.targetSlot || 'cover',
+                brief: briefSummary,
+                productBrandName: currentProject?.selectedIdea?.productBrandName || '',
+              });
+              const targetUrl = picked?.toolId
+                ? `/tools?tab=${picked.studioTab}&tool=${encodeURIComponent(picked.toolId)}`
+                : '/tools?tab=nano_banana_studio';
+              navigate(targetUrl);
+            }}
+            title="Buat gambar cover, poster episode, atau aset visual sesuai kategori storyboard ini"
+            className="border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 font-medium shadow-sm"
+          >
+            🖼️ Buat Cover / Visual AI
           </Button>
           <Button
             variant="secondary"

@@ -14,12 +14,18 @@ import {
   LogIn,
   Menu,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { CONTENT_CATEGORIES, getLocalizedCategories } from '@/context-engine';
+import {
+  LANDING_SHOWCASE_ITEMS,
+  type LandingShowcaseItem,
+} from '@/lib/category-tool-recommendations';
 
 interface LandingPageProps {
   scrollToSection?: string;
@@ -51,6 +57,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const { language, setLanguage, t } = useLanguageStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [showcaseFilter, setShowcaseFilter] = useState<'all' | LandingShowcaseItem['group']>('all');
+  const [zoomedShowcase, setZoomedShowcase] = useState<LandingShowcaseItem | null>(null);
+
+  const filteredShowcaseItems =
+    showcaseFilter === 'all'
+      ? LANDING_SHOWCASE_ITEMS
+      : LANDING_SHOWCASE_ITEMS.filter((item) => item.group === showcaseFilter);
+
+  const handleOpenShowcaseTool = (item: LandingShowcaseItem) => {
+    const query = item.toolId
+      ? `/tools?tab=${item.studioTab}&tool=${encodeURIComponent(item.toolId)}`
+      : `/tools?tab=${item.studioTab}`;
+    navigate(user ? query : '/signup');
+  };
 
   // Sync pricing & category config on mount
   useEffect(() => {
@@ -127,6 +147,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </NavLink>
 
           <nav className="hidden md:flex items-center gap-6 text-xs text-zinc-400">
+            <button
+              type="button"
+              onClick={() => scrollTo('galeri-visual')}
+              className="text-amber-300 hover:text-amber-200 font-semibold transition-colors cursor-pointer"
+            >
+              {t('Galeri 80+ Tools', '80+ Visual Tools')}
+            </button>
             <button
               type="button"
               onClick={() => scrollTo('demo')}
@@ -248,6 +275,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           <div className="md:hidden mt-3 pt-3 border-t border-white/10 space-y-2 animate-fade-in">
             <button
               type="button"
+              onClick={() => scrollTo('galeri-visual')}
+              className="w-full text-left px-3 py-2 rounded-lg text-xs text-amber-300 font-semibold hover:bg-white/5 transition-colors"
+            >
+              {t('Galeri 80+ Tools Visual', '80+ Visual Tools Gallery')}
+            </button>
+            <button
+              type="button"
               onClick={() => scrollTo('demo')}
               className="w-full text-left px-3 py-2 rounded-lg text-xs text-zinc-300 hover:bg-white/5 transition-colors"
             >
@@ -332,12 +366,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
             <button
               type="button"
-              onClick={() => scrollTo('demo')}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-semibold border border-white/10 transition-colors cursor-pointer"
+              onClick={() => scrollTo('galeri-visual')}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-semibold border border-amber-500/30 transition-colors cursor-pointer"
             >
               <Eye className="w-4 h-4 text-amber-400" />
-              {t('Lihat Perbandingan Prompt', 'View Prompt Comparison')}
+              {t('Lihat Hasil 80+ AI Visual Tools', 'Explore 80+ AI Visual Outputs')}
             </button>
+          </div>
+
+          {/* Above-the-Fold Hero Visual Strip (4 Real Studio Outputs) */}
+          <div className="pt-6 max-w-5xl mx-auto">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-left">
+              {LANDING_SHOWCASE_ITEMS.slice(0, 4).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setZoomedShowcase(item)}
+                  className="group relative rounded-2xl overflow-hidden border border-white/15 bg-card shadow-xl shadow-black/40 hover:border-amber-400/60 transition-all text-left cursor-pointer"
+                >
+                  <div className="relative aspect-video w-full overflow-hidden bg-zinc-900">
+                    <img
+                      src={item.imageUrl}
+                      alt={language === 'en' ? item.titleEn : item.titleId}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/25 to-transparent" />
+                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-semibold bg-black/75 text-amber-300 border border-amber-500/30 backdrop-blur-xs">
+                      {language === 'en' ? item.badgeEn : item.badgeId}
+                    </span>
+                    <span className="absolute top-2 right-2 p-1 rounded-lg bg-black/70 text-zinc-200 opacity-80 group-hover:opacity-100 group-hover:bg-amber-500 group-hover:text-black transition-all">
+                      <ZoomIn className="w-3 h-3" />
+                    </span>
+                    <div className="absolute bottom-2 left-2.5 right-2.5">
+                      <p className="text-[11px] sm:text-xs font-bold text-white line-clamp-1 group-hover:text-amber-200">
+                        {language === 'en' ? item.titleEn : item.titleId}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Social proof metric chips */}
@@ -366,6 +434,130 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 {t('Terhubung ChatGPT, Claude & Gemini', 'ChatGPT, Claude & Gemini Ready')}
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Real Output Showcase Section: 80 AI Image Tools, Outfit 3QV & Packshot Studio */}
+      <section id="galeri-visual" className="px-4 sm:px-6 py-14 sm:py-20 bg-[#09090d] border-t border-white/5">
+        <div className="max-w-6xl mx-auto space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <span>{t('Hasil Render Nyata Studio Fixprom', 'Real Fixprom Studio Outputs')}</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                {t(
+                  '80+ AI Image Tools, Outfit 3 Quarter View & Packshot Studio',
+                  '80+ AI Image Tools, Outfit 3 Quarter View & Packshot Studio'
+                )}
+              </h2>
+              <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                {t(
+                  'Siapkan seluruh kebutuhan visual dalam satu ekosistem — mulai dari lembar katalog pakaian 3 sudut, foto packshot produk komersial, transfer wajah ke karakter 3D, kuliner Nusantara, hingga infografis sains yang terhubung langsung ke 31 kategori storyboard.',
+                  'Produce every visual asset in one studio — from 3-angle fashion sheets, commercial product packshots, and photo-to-3D character transfers to culinary visuals and 3D infographics integrated directly into 31 storyboard categories.'
+                )}
+              </p>
+            </div>
+
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => navigate(user ? '/tools' : '/signup')}
+              icon={<ArrowRight className="w-3.5 h-3.5 text-black" />}
+              className="shrink-0"
+            >
+              {t('Jelajahi Semua 82 Tools', 'Explore All 82 Tools')}
+            </Button>
+          </div>
+
+          {/* Category Filter Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            {[
+              { id: 'all' as const, labelId: 'Semua Unggulan (12)', labelEn: 'Featured All (12)' },
+              { id: 'catalog' as const, labelId: 'Katalog Produk & Packshot', labelEn: 'Product & Packshot' },
+              { id: 'fashion' as const, labelId: 'Fashion & Kunci Wajah', labelEn: 'Fashion & Face Lock' },
+              { id: 'character3d' as const, labelId: 'Karakter 3D & Dunia', labelEn: '3D Characters & Worlds' },
+              { id: 'culinary' as const, labelId: 'Kuliner & F&B', labelEn: 'Food & Culinary' },
+              { id: 'poster_ui' as const, labelId: 'Poster, Sains & Infografis', labelEn: 'Poster, Science & UI' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setShowcaseFilter(tab.id)}
+                className={`px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition-all cursor-pointer ${
+                  showcaseFilter === tab.id
+                    ? 'bg-amber-500 text-black border-amber-400 shadow-md shadow-amber-500/20'
+                    : 'bg-card text-zinc-300 border-white/10 hover:border-amber-500/40 hover:text-white'
+                }`}
+              >
+                {language === 'en' ? tab.labelEn : tab.labelId}
+              </button>
+            ))}
+          </div>
+
+          {/* Visual Cards Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredShowcaseItems.map((item) => (
+              <div
+                key={item.id}
+                className="group rounded-2xl overflow-hidden bg-card border border-white/10 hover:border-amber-500/45 transition-all flex flex-col justify-between shadow-lg shadow-black/30"
+              >
+                <div>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setZoomedShowcase(item)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setZoomedShowcase(item);
+                      }
+                    }}
+                    className="relative aspect-video w-full overflow-hidden bg-zinc-900 border-b border-white/5 cursor-pointer"
+                  >
+                    <img
+                      src={item.imageUrl}
+                      alt={language === 'en' ? item.titleEn : item.titleId}
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-linear-to-t from-card via-black/20 to-transparent" />
+                    <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-black/75 text-amber-300 border border-white/15 backdrop-blur-xs">
+                      {language === 'en' ? item.badgeEn : item.badgeId}
+                    </span>
+                    <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/75 text-[10px] font-medium text-zinc-200 border border-white/15 group-hover:bg-amber-500 group-hover:text-black group-hover:border-amber-400 transition-colors">
+                      <ZoomIn className="w-3 h-3" />
+                      <span>{t('Perbesar', 'Zoom')}</span>
+                    </span>
+                  </div>
+
+                  <div className="p-4 space-y-1.5">
+                    <h3 className="text-sm font-bold text-white group-hover:text-amber-200 transition-colors">
+                      {language === 'en' ? item.titleEn : item.titleId}
+                    </h3>
+                    <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
+                      {language === 'en' ? item.descEn : item.descId}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="px-4 py-3 border-t border-white/5 flex items-center justify-between text-xs">
+                  <span className="text-[11px] text-zinc-500">
+                    {language === 'en' ? item.groupLabelEn : item.groupLabelId}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenShowcaseTool(item)}
+                    className="inline-flex items-center gap-1 font-semibold text-amber-400 hover:text-amber-300 cursor-pointer"
+                  >
+                    <span>{t('Gunakan Tool Ini', 'Try This Tool')}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -965,6 +1157,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
         </div>
       </footer>
+      {/* Lightbox Preview Modal for Landing Showcase */}
+      <Modal
+        isOpen={Boolean(zoomedShowcase)}
+        onClose={() => setZoomedShowcase(null)}
+        title={zoomedShowcase ? (language === 'en' ? zoomedShowcase.titleEn : zoomedShowcase.titleId) : ''}
+        subtitle={zoomedShowcase ? (language === 'en' ? zoomedShowcase.badgeEn : zoomedShowcase.badgeId) : ''}
+        maxWidth="lg"
+      >
+        {zoomedShowcase && (
+          <div className="space-y-4">
+            <div className="rounded-xl overflow-hidden border border-white/10 bg-black/50">
+              <img
+                src={zoomedShowcase.imageUrl}
+                alt={language === 'en' ? zoomedShowcase.titleEn : zoomedShowcase.titleId}
+                className="w-full max-h-[65vh] object-contain mx-auto"
+              />
+            </div>
+            <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+              {language === 'en' ? zoomedShowcase.descEn : zoomedShowcase.descId}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <Button variant="ghost" size="sm" onClick={() => setZoomedShowcase(null)}>
+                {t('Tutup', 'Close')}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<ArrowRight className="w-3.5 h-3.5 text-black" />}
+                onClick={() => {
+                  const target = zoomedShowcase;
+                  setZoomedShowcase(null);
+                  handleOpenShowcaseTool(target);
+                }}
+              >
+                {user ? t('Buka Tool di Studio', 'Open Tool in Studio') : t('Coba Sekarang di Studio', 'Try Now in Studio')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

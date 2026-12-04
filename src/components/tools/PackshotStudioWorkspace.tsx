@@ -17,10 +17,12 @@ import {
   Trash2,
   RefreshCw,
   ZoomIn,
+  ArrowRight,
 } from 'lucide-react';
 import { BentoTile, Button, Badge, Input, Textarea } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscription-store';
+import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl, compressDataUrlForMaxDim } from '@/lib/image-compress';
 import {
@@ -74,6 +76,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { subscription, hasSufficientCredits, syncCreditsBalance } = useSubscriptionStore();
+  const { returnContext, completeToolToStudio } = useStudioBridgeStore();
   const isStudioTier = subscription.tier === 'studio';
 
   const [refImages, setRefImages] = useState<UploadedRefItem[]>([]);
@@ -118,6 +121,12 @@ export const PackshotStudioWorkspace: React.FC = () => {
   const [promptTab, setPromptTab] = useState<'single' | 'twostage' | 'qa'>('single');
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
   const [zoomedPreset, setZoomedPreset] = useState<PackshotPreset | null>(null);
+
+  useEffect(() => {
+    if (returnContext?.productBrandName && !productName) {
+      setProductName(returnContext.productBrandName);
+    }
+  }, [returnContext, productName]);
 
   useEffect(() => {
     try {
@@ -1079,6 +1088,28 @@ export const PackshotStudioWorkspace: React.FC = () => {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="emerald"
+                size="md"
+                icon={<ArrowRight className="w-4 h-4" />}
+                onClick={() => {
+                  completeToolToStudio({
+                    dataUrl: resultImageUrl,
+                    fileName: `packshot-${presetId}-${Date.now()}.png`,
+                    categoryId: returnContext?.categoryId || 'product-story',
+                    targetSlot: 'product',
+                    toolTitle: `Packshot Studio (${activePreset.label})`,
+                    isFashion3qv: false,
+                    promptUsed: resultPrompt || liveMainPrompt,
+                  });
+                  navigate('/studio');
+                }}
+                className="font-bold"
+              >
+                {returnContext
+                  ? `Gunakan ke Storyboard (${returnContext.categoryName})`
+                  : 'Gunakan ke Storyboard Iklan Produk'}
+              </Button>
               <Button
                 variant="secondary"
                 size="md"

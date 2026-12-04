@@ -26,11 +26,16 @@ import {
 import { useToast } from '@/components/ui/toast';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
+import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { generateContentIdeas, developStoryFromIdea, enhanceUserIdea } from '@/lib/ai-generator';
 import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
 import { getCategoryMediaRule } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import {
+  getCategoryToolRecommendations,
+  type RecommendedStudioTool,
+} from '@/lib/category-tool-recommendations';
 import { compressImageToDataUrl } from '@/lib/image-compress';
 import type {
   ContentIdea,
@@ -211,6 +216,9 @@ export const IdeaStudioPage: React.FC = () => {
   const [productBrandName, setProductBrandName] = useState<string>('');
   const [uploadedProductImage, setUploadedProductImage] = useState<{ name: string; dataUrl: string } | null>(null);
   const [uploadedModelImage, setUploadedModelImage] = useState<{ name: string; dataUrl: string } | null>(null);
+  const [bridgedToolBadge, setBridgedToolBadge] = useState<{ toolTitle: string; isFashion3qv?: boolean } | null>(null);
+  const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
+  const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => savedStudioPrefs?.defaultPlatform || 'tiktok');
   const [duration, setDuration] = useState<DurationRange>(() => savedStudioPrefs?.defaultDuration || '10s');
@@ -916,6 +924,67 @@ ${idea.localizationNotes}`;
     }
   };
 
+  // Consume 1-click transferred image from Outfit 3QV, Packshot Studio, or 80 AI Image Tools
+  useEffect(() => {
+    const asset = consumeTransferredAsset();
+    if (!asset) return;
+
+    const targetCat = getCategoryById(asset.categoryId);
+    if (targetCat && isCategoryAccessible(targetCat.id)) {
+      setSelectedCategoryId(targetCat.id);
+      setSelectedSubcatId(targetCat.subcategories[0]?.id || '');
+    }
+    if (asset.categoryId === 'product-story' || asset.categoryId === 'affiliate-marketing') {
+      setCommercialStoryboardType('ad');
+    }
+
+    const rule = getCategoryMediaRule(asset.categoryId, 'ad');
+    if (asset.targetSlot === 'product' && rule.supportsProductUpload) {
+      setUploadedProductImage({ name: asset.fileName, dataUrl: asset.dataUrl });
+      setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: asset.isFashion3qv });
+    } else if (rule.supportsModelUpload) {
+      setUploadedModelImage({ name: asset.fileName, dataUrl: asset.dataUrl });
+      setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: false });
+    } else {
+      setTransferredCoverAsset({
+        name: asset.fileName,
+        dataUrl: asset.dataUrl,
+        toolTitle: asset.toolTitle,
+      });
+    }
+
+    showToast({
+      type: 'success',
+      title: t('Gambar Berhasil Dipasang ke Storyboard!', 'Image Attached to Storyboard!'),
+      message: `${asset.toolTitle} siap digunakan pada kategori ${targetCat?.name || asset.categoryId}.`,
+    });
+
+    setTimeout(() => {
+      document.getElementById('idea-generator-form')?.scrollIntoView({ behavior: 'smooth' });
+    }, 120);
+  }, [consumeTransferredAsset, isCategoryAccessible, showToast, t]);
+
+  const categoryToolBundle = useMemo(
+    () => getCategoryToolRecommendations(selectedCategoryId, language),
+    [selectedCategoryId, language]
+  );
+
+  const handleLaunchCategoryTool = (tool: RecommendedStudioTool) => {
+    startToolFromStudio({
+      source: 'studio',
+      categoryId: activeCategory.id,
+      categoryName: activeCategory.name,
+      targetSlot: tool.targetSlot,
+      brief: additionalTheme.trim(),
+      productBrandName: productBrandName.trim(),
+      isFashion3qv: Boolean(tool.isFashion3qv),
+    });
+    const url = tool.toolId
+      ? `/tools?tab=${tool.studioTab}&tool=${encodeURIComponent(tool.toolId)}`
+      : `/tools?tab=${tool.studioTab}`;
+    navigate(url);
+  };
+
   return (
     <div className="space-y-8 animate-fade-in pb-12">
       {/* Top Hero Banner */}
@@ -1265,8 +1334,8 @@ ${idea.localizationNotes}`;
         </div>
       </section>
 
-      {/* 2. Active Category Creative Logic Inspector */}
-      <BentoTile className="p-5 border-amber-500/20 bg-gradient-to-b from-[#14141c] to-[#0e0e12]">
+      {/* 2. Active Category Creative Logic Inspector + Smart AI Visual Tools Integration */}
+      <BentoTile className="p-5 border-amber-500/20 bg-linear-to-b from-[#14141c] to-[#0e0e12] space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/5">
           <div className="flex items-start gap-4">
             {activeCategory.thumbnailUrl && (
@@ -1277,7 +1346,7 @@ ${idea.localizationNotes}`;
               />
             )}
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="text-base font-bold text-amber-400">{activeCategory.name}</h4>
                 <Badge variant="amber">{activeCategory.group}</Badge>
               </div>
@@ -1287,6 +1356,116 @@ ${idea.localizationNotes}`;
           <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono shrink-0">
             <Clock className="w-3.5 h-3.5 text-amber-400" />
             <span>Durasi rekomendasi: {activeCategory.suggestedDuration.join(', ')}</span>
+          </div>
+        </div>
+
+        {/* Category-Specific AI Visual Tools Assistant */}
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <div>
+              <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <span>{categoryToolBundle.headline}</span>
+              </div>
+              <p className="text-[11px] text-zinc-400 mt-0.5">{categoryToolBundle.subheadline}</p>
+            </div>
+            <Badge variant="emerald">
+              {t('1-Klik Masuk Storyboard', '1-Click to Storyboard')}
+            </Badge>
+          </div>
+
+          {/* Explicit Fashion (Outfit 3QV) vs Non-Fashion (Packshot Studio) Split for Commercial Categories */}
+          {categoryToolBundle.isCommercial && categoryToolBundle.fashionPrimary && categoryToolBundle.nonFashionPrimary && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+              {[categoryToolBundle.fashionPrimary, categoryToolBundle.nonFashionPrimary].map((primary) => {
+                const isFashion = primary.commercialTrack === 'fashion';
+                return (
+                  <button
+                    key={primary.key}
+                    type="button"
+                    onClick={() => handleLaunchCategoryTool(primary)}
+                    className={`group flex flex-col sm:flex-row items-stretch gap-3.5 p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                      isFashion
+                        ? 'bg-amber-500/8 border-amber-500/35 hover:border-amber-400/70'
+                        : 'bg-emerald-500/8 border-emerald-500/35 hover:border-emerald-400/70'
+                    }`}
+                  >
+                    <div className="relative w-full sm:w-32 h-28 sm:h-auto rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shrink-0">
+                      <img
+                        src={primary.previewUrl}
+                        alt={primary.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                    <div className="flex-1 flex flex-col justify-between space-y-2">
+                      <div>
+                        <span
+                          className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                            isFashion
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
+                          {primary.badge}
+                        </span>
+                        <h5 className="text-sm font-bold text-white mt-1.5 group-hover:text-amber-200">
+                          {primary.title}
+                        </h5>
+                        <p className="text-[11px] text-zinc-300 mt-1 leading-relaxed">
+                          {primary.reason}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between pt-1 text-[11px]">
+                        <span className="font-mono text-zinc-400">{primary.creditLabel}</span>
+                        <span
+                          className={`inline-flex items-center gap-1 font-bold ${
+                            isFashion ? 'text-amber-300' : 'text-emerald-300'
+                          }`}
+                        >
+                          <span>{isFashion ? t('Siapkan Aset Fashion', 'Prepare Fashion Sheet') : t('Siapkan Packshot Produk', 'Prepare Product Packshot')}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Supporting / Category-Specific 80 AI Image Tools */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {categoryToolBundle.tools.map((tool) => (
+              <button
+                key={tool.key}
+                type="button"
+                onClick={() => handleLaunchCategoryTool(tool)}
+                className="group flex items-start gap-3 p-3 rounded-xl bg-black/35 border border-white/10 hover:border-amber-500/45 text-left transition-all cursor-pointer"
+              >
+                <img
+                  src={tool.previewUrl}
+                  alt={tool.title}
+                  loading="lazy"
+                  onError={(e) => {
+                    if (e.currentTarget.src !== window.location.origin + tool.fallbackPreviewUrl) {
+                      e.currentTarget.src = tool.fallbackPreviewUrl;
+                    }
+                  }}
+                  className="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0 group-hover:scale-105 transition-transform"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <span className="inline-block text-[9.5px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded truncate max-w-full">
+                    {tool.badge}
+                  </span>
+                  <h5 className="text-xs font-bold text-white truncate group-hover:text-amber-200">
+                    {tool.title}
+                  </h5>
+                  <p className="text-[10.5px] text-zinc-400 line-clamp-2 leading-snug">
+                    {tool.reason}
+                  </p>
+                </div>
+              </button>
+            ))}
           </div>
         </div>
       </BentoTile>
@@ -1503,9 +1682,15 @@ ${idea.localizationNotes}`;
           {mediaRule.supportsUpload && (
             <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span className="text-xs font-semibold text-zinc-200">{mediaRule.uploadTitle}</span>
+                  {bridgedToolBadge && hasActiveVisionImages && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      ✨ Terhubung dari {bridgedToolBadge.toolTitle}
+                      {bridgedToolBadge.isFashion3qv ? ' (Siap OUTFIT 3QV → CODE BLOCK 1)' : ''}
+                    </span>
+                  )}
                 </div>
                 <Badge variant={hasActiveVisionImages ? 'emerald' : 'zinc'}>
                   {hasActiveVisionImages
@@ -1606,6 +1791,34 @@ ${idea.localizationNotes}`;
             </div>
           )}
 
+
+          {transferredCoverAsset && (
+            <div className="p-3.5 rounded-xl bg-emerald-950/25 border border-emerald-500/30 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={transferredCoverAsset.dataUrl}
+                  alt={transferredCoverAsset.toolTitle}
+                  className="w-14 h-14 rounded-lg object-cover border border-emerald-500/30 shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-emerald-300 truncate">
+                    Visual Konsep Tersimpan: {transferredCoverAsset.toolTitle}
+                  </p>
+                  <p className="text-[11px] text-zinc-400 truncate">
+                    Siap digunakan sebagai thumbnail / gambar referensi proyek Anda.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTransferredCoverAsset(null)}
+                className="p-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300 shrink-0"
+                aria-label="Hapus gambar konsep"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
           {/* Kolom Ide / Topik (Opsional untuk Generate Ide AI, Wajib untuk Susun Storyboard Mandiri) */}
           <div className="pt-2 space-y-3">

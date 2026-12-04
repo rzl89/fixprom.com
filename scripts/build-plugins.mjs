@@ -22,7 +22,7 @@ function syncAiImageToolPreviewsManifest() {
       const ext = extname(file).toLowerCase();
       if (!allowedExts.has(ext)) continue;
       const base = file.slice(0, -ext.length).trim();
-      const normalizedId = base.replace(/^#?\d+[-_.\s]+/, '').toLowerCase();
+      const normalizedId = base.replace(/^(?:#\d+|0\d|\d{2,})[-_.\s]+/, '').toLowerCase();
       if (normalizedId) {
         map[normalizedId] = `/previews/ai-image-tools/tools/${file}`;
       }

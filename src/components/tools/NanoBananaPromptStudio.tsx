@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   ChevronRight,
   Copy,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/toast';
 import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscription-store';
+import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl } from '@/lib/image-compress';
 import { useLanguageStore } from '@/stores/language-store';
@@ -57,22 +59,45 @@ const creditCostFor = (quality: Quality) =>
 
 export const NanoBananaPromptStudio: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { showToast } = useToast();
   const { language: lang, t } = useLanguageStore();
   const { hasSufficientCredits, syncCreditsBalance } = useSubscriptionStore();
+  const { returnContext, completeToolToStudio } = useStudioBridgeStore();
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [inputMode, setInputMode] = useState<InputMode>('all');
-  const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
-  const [userBrief, setUserBrief] = useState('');
+  const [selectedToolId, setSelectedToolId] = useState<string | null>(() => {
+    const params = new URLSearchParams(location.search);
+    const wanted = params.get('tool');
+    if (wanted && tools.some((item) => item.id === wanted)) {
+      return wanted;
+    }
+    return null;
+  });
+  const [userBrief, setUserBrief] = useState(() => returnContext?.brief || '');
   const [uploaded, setUploaded] = useState<Record<string, UploadedReference>>({});
   const [quality, setQuality] = useState<Quality>('medium');
-  const [aspectRatio, setAspectRatio] = useState<AspectRatio>('4:5');
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>('9:16');
   const [isGenerating, setIsGenerating] = useState(false);
   const [resultImage, setResultImage] = useState('');
   const [resultPrompt, setResultPrompt] = useState('');
   const [showPrompt, setShowPrompt] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const wanted = params.get('tool');
+    if (wanted && tools.some((item) => item.id === wanted)) {
+      setSelectedToolId(wanted);
+    }
+  }, [location.search]);
+
+  useEffect(() => {
+    if (returnContext?.brief && !userBrief) {
+      setUserBrief(returnContext.brief);
+    }
+  }, [returnContext, userBrief]);
 
   const selectedTool = tools.find((tool) => tool.id === selectedToolId) || null;
   const creditCost = creditCostFor(quality);
@@ -835,6 +860,42 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const inferredSlot =
+                            returnContext?.targetSlot ||
+                            (selectedTool.category === 'Product & Brand' ? 'product' : 'model');
+                          completeToolToStudio({
+                            dataUrl: resultImage,
+                            fileName: `${selectedTool.id}-${Date.now()}.png`,
+                            categoryId:
+                              returnContext?.categoryId ||
+                              (selectedTool.category === 'Product & Brand'
+                                ? 'product-story'
+                                : selectedTool.category === 'Food & Drink'
+                                  ? 'howto-cooking'
+                                  : 'microdrama'),
+                            targetSlot: inferredSlot,
+                            toolTitle: display.title,
+                            isFashion3qv: false,
+                            promptUsed: resultPrompt,
+                          });
+                          navigate('/studio');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-black hover:bg-amber-400 cursor-pointer"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>
+                          {returnContext
+                            ? t(
+                                `Gunakan ke Storyboard (${returnContext.categoryName})`,
+                                `Use in Storyboard (${returnContext.categoryName})`
+                              )
+                            : t('Gunakan ke Storyboard Studio', 'Use in Storyboard Studio')}
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => void handleCopyPrompt()}
