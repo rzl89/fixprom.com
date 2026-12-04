@@ -36,7 +36,7 @@ h2{margin:0;font-size:15px;line-height:1.35}
 .choice:hover{border-color:var(--accent);background:#30271a}
 .choice strong{font-size:13px}
 .choice small{color:var(--muted);font-size:11.5px;line-height:1.4}
-.choice.primary{border-color:rgba(245,158,11,.5);background:#2b2419}
+.choice.primary,.choice[aria-pressed="true"]{border-color:rgba(245,158,11,.75);background:#302719;box-shadow:inset 0 0 0 1px rgba(245,158,11,.3)}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 .action{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 13px;border-radius:11px;font-size:12.5px;font-weight:650;cursor:pointer}
 .action:hover{border-color:var(--accent)}
@@ -70,6 +70,8 @@ ${buildMcpAppBridgeSnippet()}
   var includeModel = true;
   var productPhoto = false;
   var modelPhoto = false;
+  var selectedDuration = '15s';
+  var selectedAspectRatio = '9:16';
   var ideas = [];
   var busy = false;
 
@@ -97,6 +99,58 @@ ${buildMcpAppBridgeSnippet()}
   function heading(title,desc){
     root.appendChild(el('h2','',title));
     if(desc)root.appendChild(el('p','lead',desc));
+  }
+  function optionCard(title,desc,isSelected,onSelect){
+    var b=el('button','choice'+(isSelected?' primary':''));
+    b.type='button';
+    b.setAttribute('aria-pressed',String(Boolean(isSelected)));
+    b.appendChild(el('strong','',title));
+    b.appendChild(el('small','',desc));
+    b.addEventListener('click',function(){if(!busy)onSelect();});
+    return b;
+  }
+  function showProductionChoices(summary,onContinue,onBack){
+    function render(){
+      root.innerHTML='';
+      heading('Durasi & rasio output','Pilih melalui tombol. Default produksi adalah 15 detik dan rasio 9:16.');
+      root.appendChild(el('div','note',summary));
+      root.appendChild(el('h2','','DURASI VIDEO'));
+      var durations=el('div','choices');
+      [
+        {value:'10s',title:'10 detik',desc:'Iklan atau cerita singkat'},
+        {value:'15s',title:'15 detik',desc:'Default • seimbang untuk short-form'},
+        {value:'30s',title:'30 detik',desc:'Ruang cerita lebih panjang'},
+        {value:'60s',title:'60 detik',desc:'Cerita lengkap dengan detail'}
+      ].forEach(function(item){
+        durations.appendChild(optionCard(item.title,item.desc,selectedDuration===item.value,function(){
+          selectedDuration=item.value;render();
+        }));
+      });
+      root.appendChild(durations);
+      root.appendChild(el('h2','','RASIO VIDEO & IMAGE JSON'));
+      var ratios=el('div','choices');
+      [
+        {value:'16:9',title:'16:9 Landscape',desc:'YouTube dan layar lebar'},
+        {value:'9:16',title:'9:16 Portrait',desc:'Default • TikTok, Reels, Shorts'},
+        {value:'1:1',title:'1:1 Square',desc:'Feed persegi'}
+      ].forEach(function(item){
+        ratios.appendChild(optionCard(item.title,item.desc,selectedAspectRatio===item.value,function(){
+          selectedAspectRatio=item.value;render();
+        }));
+      });
+      root.appendChild(ratios);
+      root.appendChild(el('div','note','Pengaturan otomatis lainnya: Ultra Photorealistic Cinematic (01_cinematic_realistic) • Voiceover Bahasa Indonesia (ID). Tidak ada pengaturan lanjutan atau kolom teks.'));
+      var actions=el('div','actions');
+      actions.appendChild(button('Lanjutkan',onContinue,'primary'));
+      actions.appendChild(button('Kembali',onBack));
+      root.appendChild(actions);
+      bridge.updateModelContext(
+        'Parameter produksi FlowStoryboard Pro: duration='+selectedDuration+', aspectRatio='+selectedAspectRatio+', visualStyleId=01_cinematic_realistic, voiceoverLanguage=ID.',
+        {view:'production_options',projectType:project,duration:selectedDuration,aspectRatio:selectedAspectRatio,visualStyleId:'01_cinematic_realistic',voiceoverLanguage:'ID'}
+      );
+      bridge.notifySize();
+    }
+    render();
   }
   function setBusy(value,message){
     busy=value;
@@ -151,39 +205,46 @@ ${buildMcpAppBridgeSnippet()}
     addBack();
     bridge.notifySize();
   }
-  async function confirmAd(){
-    root.innerHTML='';
-    heading('Siap membuat iklan','Pilihan proyek sudah lengkap. Parameter teknis akan diatur otomatis.');
-    var summary=el('div','note',
-      'Jenis: Produk Iklan • Model: '+(includeModel?'Dengan model':'Tanpa model')+
+  function confirmAd(){
+    var summary='Jenis: Produk Iklan • Model: '+(includeModel?'Dengan model':'Tanpa model')+
       ' • Foto produk: '+(productPhoto?'Terlampir':'Konsep otomatis')+
-      (includeModel?' • Referensi model: '+(modelPhoto?'Foto terlampir':'Dibuat AI'):''));
-    root.appendChild(summary);
-    var status=el('p','status','');
-    status.id='wizard-status';root.appendChild(status);
-    var actions=el('div','actions');
-    actions.appendChild(button('Buat Storyboard Iklan',sendAd,'primary'));
-    actions.appendChild(button('Kembali',showAdPhotoChoice));
-    root.appendChild(actions);
-    addBack();
-    bridge.updateModelContext('Pilihan Iklan Produk: includeModel='+includeModel+', productPhotoAttached='+productPhoto+', modelPhotoAttached='+modelPhoto+'. Jangan meminta input parameter tambahan; gunakan default produksi.',{view:'ad_ready',includeModel:includeModel,productPhoto:productPhoto,modelPhoto:modelPhoto});
-    bridge.notifySize();
+      (includeModel?' • Referensi model: '+(modelPhoto?'Foto terlampir':'Dibuat AI'):'');
+    showProductionChoices(summary,sendAd,function(){
+      if(includeModel)showAdModelPhotoChoice();else showAdPhotoChoice();
+    });
   }
   async function sendAd(){
     setBusy(true,'Menyiapkan instruksi storyboard iklan...');
+    var mcpParameters={
+      projectType:'ad',
+      includeModel:includeModel,
+      visualStyleId:'01_cinematic_realistic',
+      duration:selectedDuration,
+      aspectRatio:selectedAspectRatio,
+      voiceoverLanguage:'ID'
+    };
     var prompt=[
       'Buatkan proyek PRODUCT ADVERTISEMENT untuk Fixprom FlowStoryboard Pro.',
-      'Gunakan kuota model AI percakapan ini untuk menyusun hasil; jangan meminta parameter tambahan.',
+      'Gunakan kuota model AI percakapan ini untuk menyusun hasil; jangan meminta parameter manual tambahan.',
       'Pilihan pengguna: '+(includeModel?'IKLAN DENGAN MODEL MANUSIA':'IKLAN TANPA MODEL MANUSIA')+'.',
       'Foto produk tersedia pada lampiran percakapan: '+(productPhoto?'YA':'TIDAK; buat konsep produk secara otomatis berdasarkan konteks percakapan')+'.',
       includeModel?'Foto model sendiri tersedia pada lampiran percakapan: '+(modelPhoto?'YA; gunakan foto itu sebagai identitas visual model':'TIDAK; tentukan model yang sesuai secara otomatis, tanpa galeri model')+'.':'',
-      'Periksa seluruh lampiran gambar yang tersedia di percakapan. Identifikasi jenis produk secara otomatis dari gambar/konteks. Jika produk fashion/apparel dan memakai model, aktifkan OUTFIT 3 QUARTER VIEW dan sematkan referensi REF_OUTFIT_3QV_01 ke Image JSON.',
-      'Gunakan default teknis otomatis: gaya ultra-photorealistic cinematic (01_cinematic_realistic), durasi 15 detik, rasio 9:16, voiceover Bahasa Indonesia, CTA dibuat otomatis.',
-      'Gunakan tool flowstoryboard_prepare_blueprint dengan projectType="ad", includeModel='+String(includeModel)+', duration="15s", visualStyleId="01_cinematic_realistic", aspectRatio="9:16", voiceoverLanguage="ID". Infer productCategory dari lampiran; gunakan kode 4 khusus fashion/apparel, dan kode kategori yang sesuai untuk jenis produk lain. Jangan menampilkan menu kategori atau galeri model kepada pengguna.',
-      'Hasil akhir wajib lengkap: ringkasan konsep, Image JSON 9-panel, Video JSON, prompt video per klip, negative prompts, dan panduan penggunaan. Pastikan detail produk dan label tidak direka jika gambar referensi tidak cukup jelas.'
+      'Periksa seluruh lampiran gambar menggunakan native Vision. Identifikasi jenis produk otomatis dari foto/konteks; jangan meminta nama brand, nama produk, fitur, kategori, atau CTA sebagai kolom manual.',
+      'Jika produk fashion/apparel dan memakai model, aktifkan OUTFIT 3 QUARTER VIEW dan sematkan REF_OUTFIT_3QV_01 di Image JSON. Untuk productCategory, gunakan kode MCP 1 skincare, 2 F&B, 3 gadget, 4 fashion, 5 luxury, atau 6 SaaS sesuai hasil analisis.',
+      'Parameter dasar yang dipilih lewat tombol widget untuk flowstoryboard_prepare_blueprint: '+JSON.stringify(mcpParameters)+'.',
+      'Panggil flowstoryboard_prepare_blueprint dengan parameter tersebut setelah kategori produk dan referensi visual dikenali; tambahkan productCategory, imageARef/imageBRef, serta visionNotes jika tersedia. Jangan mengubah duration atau aspectRatio dari pilihan pengguna.',
+      'Hasil akhir wajib lengkap: ringkasan konsep, Image JSON 9-panel, Video JSON dengan sembilan slot waktu dari blueprint, prompt video per klip, negative prompts, self-validation report, dan panduan penggunaan. Pastikan detail produk dan label tidak direka jika gambar referensi tidak cukup jelas.'
     ].filter(Boolean).join('\\n');
     try{
-      await bridge.updateModelContext(prompt,{view:'ad_generation',includeModel:includeModel,productPhotoAttached:productPhoto,modelPhotoAttached:modelPhoto});
+      await bridge.updateModelContext(prompt,{
+        view:'ad_generation',
+        includeModel:includeModel,
+        productPhotoAttached:productPhoto,
+        modelPhotoAttached:modelPhoto,
+        duration:selectedDuration,
+        aspectRatio:selectedAspectRatio,
+        mcpParameters:mcpParameters
+      });
       await bridge.sendPrompt(prompt);
       setBusy(false,'Instruksi sudah dikirim ke ChatGPT untuk dibuatkan storyboard.');
     }catch(err){
@@ -202,7 +263,7 @@ ${buildMcpAppBridgeSnippet()}
     setBusy(true,'AI sedang memilih ide cerita...');
     try{
       var result=await bridge.callTool('generate_viral_ideas',{});
-      ideas=result&&result.data&&Array.isArray(result.data.ideas)?result.data.ideas:[];
+      ideas=result&&result.data&&Array.isArray(result.data.ideas)?result.data.ideas.slice(0,3):[];
       if(!ideas.length)throw new Error('AI belum menghasilkan ide. Silakan coba kembali.');
       renderIdeas();
     }catch(err){
@@ -231,30 +292,39 @@ ${buildMcpAppBridgeSnippet()}
     bridge.updateModelContext('AI telah menyiapkan '+ideas.length+' ide Cinematic Storyboard. Pengguna akan memilih satu ide melalui tombol.',{view:'cinematic_ideas',ideas:ideas});
     bridge.notifySize();
   }
-  async function confirmCinematic(idea,index){
-    root.innerHTML='';
-    heading('Siap membuat Cinematic Storyboard','AI akan mengembangkan ide yang dipilih menjadi storyboard 9 panel.');
-    root.appendChild(el('div','note',(idea.title||('Ide '+(index+1)))+' • '+(idea.hook||idea.premise||'')));
-    var status=el('p','status','');
-    status.id='wizard-status';root.appendChild(status);
-    var actions=el('div','actions');
-    actions.appendChild(button('Buat Cinematic Storyboard',function(){sendCinematic(idea,index);},'primary'));
-    actions.appendChild(button('Pilih ide lain',renderIdeas));
-    root.appendChild(actions);
-    addBack();
-    bridge.notifySize();
+  function confirmCinematic(idea,index){
+    var summary='Cinematic Storyboard • Ide dipilih: '+(idea.title||('Ide '+(index+1)))+
+      ' • '+(idea.hook||idea.premise||'');
+    showProductionChoices(summary,function(){sendCinematic(idea,index);},renderIdeas);
   }
   async function sendCinematic(idea,index){
     setBusy(true,'Menyiapkan instruksi storyboard...');
+    var categoryId=idea.category||'relatable-animated';
+    var mcpParameters={
+      projectType:'cinematic',
+      categoryId:categoryId,
+      visualStyleId:'01_cinematic_realistic',
+      duration:selectedDuration,
+      aspectRatio:selectedAspectRatio,
+      voiceoverLanguage:'ID'
+    };
     var prompt=[
       'Buatkan CINEMATIC STORYBOARD melalui Fixprom FlowStoryboard Pro.',
-      'Ide pilihan pengguna: '+JSON.stringify({title:idea.title||('Ide '+(index+1)),hook:idea.hook||'',premise:idea.premise||'',realWorldBasis:idea.realWorldBasis||'',category:idea.category||'relatable-animated'}),
+      'Ide pilihan pengguna: '+JSON.stringify({title:idea.title||('Ide '+(index+1)),hook:idea.hook||'',premise:idea.premise||'',realWorldBasis:idea.realWorldBasis||'',category:categoryId}),
       'Jangan menanyakan kategori, topik, parameter teknis, atau input teks tambahan. Kategori ditentukan otomatis berdasarkan ide terpilih.',
-      'Gunakan kuota model AI percakapan ini. Gunakan flowstoryboard_prepare_blueprint untuk menyusun blueprint deterministik dengan projectType="cinematic", categoryId sesuai ide, visualStyleId="01_cinematic_realistic", duration="15s", aspectRatio="9:16", voiceoverLanguage="ID".',
-      'Hasil akhir wajib lengkap: ringkasan cerita, hook, Image JSON 9-panel, Video JSON, prompt video per klip, negative prompts, dan panduan penggunaan. Buat narasi Bahasa Indonesia yang alami, hook langsung masuk konflik, dan pertahankan konsistensi karakter/lokasi di seluruh panel.'
+      'Parameter dasar yang dipilih lewat tombol widget untuk flowstoryboard_prepare_blueprint: '+JSON.stringify(mcpParameters)+'.',
+      'Panggil flowstoryboard_prepare_blueprint dengan parameter tersebut dan gunakan slot timeline serta negative prompts dari blueprint sebagai acuan. Jangan mengubah duration atau aspectRatio dari pilihan pengguna.',
+      'Gunakan kuota model AI percakapan ini. Hasil akhir wajib lengkap: ringkasan cerita, hook, Image JSON 9-panel, Video JSON dengan sembilan slot waktu dari blueprint, prompt video per klip, negative prompts, self-validation report, dan panduan penggunaan.',
+      'Buat narasi Bahasa Indonesia yang alami, hook langsung masuk konflik, dan pertahankan konsistensi karakter/lokasi di seluruh panel.'
     ].join('\\n');
     try{
-      await bridge.updateModelContext(prompt,{view:'cinematic_generation',selectedIdea:idea});
+      await bridge.updateModelContext(prompt,{
+        view:'cinematic_generation',
+        selectedIdea:idea,
+        duration:selectedDuration,
+        aspectRatio:selectedAspectRatio,
+        mcpParameters:mcpParameters
+      });
       await bridge.sendPrompt(prompt);
       setBusy(false,'Instruksi sudah dikirim ke ChatGPT untuk dibuatkan storyboard.');
     }catch(err){
