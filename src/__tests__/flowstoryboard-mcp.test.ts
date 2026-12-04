@@ -30,6 +30,12 @@ import {
   buildFlowStoryboardWidgetHtml,
 } from '../lib/flowstoryboard/chatgpt-workflow-widget.mjs';
 import { renderForm } from '../../api/oauth.js';
+import {
+  MCP_PROJECT_WIZARD_URI,
+  MCP_PROJECT_WIZARD_MIME,
+  getMcpProjectWizardToolMeta,
+  buildMcpProjectWizardHtml,
+} from '../lib/flowstoryboard/mcp-project-wizard-widget.mjs';
 
 describe('FlowStoryboard MCP Engine & Helpers', () => {
   describe('1. Timing Engine (timing.mjs)', () => {
@@ -266,12 +272,16 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(() => verifyJwt(tampered, secret, 'access')).toThrow(/token_signature/);
     });
 
-    it('enforces widget-free single-session batched quick-pick flow in spec.json', () => {
+    it('enforces the click-first two-project flow and automated defaults in spec.json', () => {
       const q1 = spec.sections.intake_step1_questions;
-      expect(q1).toContain('HTML UI widgets are disabled');
-      expect(q1).toContain('ONE single quick-pick message');
-      expect(q1).toContain('AUTO-DETECT Project Type');
+      expect(q1).toContain('Click-First Project Wizard');
+      expect(q1).toContain('Proyek Produk Iklan');
+      expect(q1).toContain('Cinematic Storyboard');
+      expect(q1).toContain('clickable');
+      expect(q1).toContain('Never ask the user to pick a named AI model');
+      expect(q1).not.toContain('ONE single quick-pick message');
       expect(spec.sections.intake_step2_path_inputs).toContain('flowstoryboard_prepare_blueprint');
+      expect(spec.sections.intake_step2_path_inputs).toContain('Automated Production Defaults');
     });
 
     it('performs timing-safe string comparison', () => {
@@ -541,38 +551,67 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
     });
   });
 
-  describe('7. Widget-Free MCP Server & Single-Session Quick-Pick (api/mcp.js & developer-tools-page.tsx)', () => {
-    it('disables MCP HTML UI widgets across api/mcp.js and preserves Universal OUTFIT 3 QUARTER VIEW + Gemini tab', async () => {
+  describe('7. Click-First MCP Project Wizard', () => {
+    it('exposes a widget resource with exactly two initial project buttons and no parameter forms', () => {
+      const meta = getMcpProjectWizardToolMeta();
+      expect(MCP_PROJECT_WIZARD_URI).toBe('ui://widget/flowstoryboard-project-wizard.html');
+      expect(MCP_PROJECT_WIZARD_MIME).toBe('text/html;profile=mcp-app');
+      expect(meta['openai/outputTemplate']).toBe(MCP_PROJECT_WIZARD_URI);
+      expect(meta.ui.resourceUri).toBe(MCP_PROJECT_WIZARD_URI);
+      expect(meta['openai/widgetAccessible']).toBe(true);
+
+      const html = buildMcpProjectWizardHtml();
+      expect(html).not.toContain('cdn.tailwindcss.com');
+      expect(html).not.toContain('fonts.googleapis.com');
+      expect(html).toContain("card('Proyek Produk Iklan'");
+      expect(html).toContain("card('Cinematic Storyboard'");
+      expect(html).toContain("card('Dengan model manusia'");
+      expect(html).toContain("card('Tanpa model manusia'");
+      expect(html).toContain("bridge.callTool('generate_viral_ideas',{})");
+      expect(html).not.toContain('product_ad_list_models');
+      expect(html).not.toContain('product_ad_recommend_models');
+      expect(html).not.toContain('AI Model Gallery');
+      expect(html).not.toContain('f_01');
+      expect(html).not.toMatch(/<input\b|<select\b|<textarea\b/i);
+      expect(html).toContain('OUTFIT 3 QUARTER VIEW');
+      expect(html).toContain('flowstoryboard_prepare_blueprint');
+      expect(html).toContain('window.openai.sendFollowUpMessage');
+
+      const body = html.split('<script>')[0];
+      const ids = [...body.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+      expect(new Set(ids).size).toBe(ids.length);
+      const script = html.match(/<script>([\s\S]*?)<\/script>/);
+      expect(script).toBeTruthy();
+      expect(() => new Function(script[1])).not.toThrow();
+    });
+
+    it('wires only the two-project menu, restores MCP resource reads, and removes legacy model/category menu tools', async () => {
       const fs = await import('node:fs');
       const path = await import('node:path');
       const mcpSource = fs.readFileSync(path.resolve(process.cwd(), 'api/mcp.js'), 'utf-8');
       const devToolsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/developer-tools-page.tsx'), 'utf-8');
       const geminiRunnerSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/gemini-runner-page.tsx'), 'utf-8');
 
-      // Widgets disabled on MCP Server (archive files remain intact in src/lib/flowstoryboard/)
-      expect(mcpSource).not.toContain('getProductAdToolMeta');
-      expect(mcpSource).not.toContain('getFlowStoryboardToolMeta');
-      expect(mcpSource).not.toContain('io.modelcontextprotocol/ui');
-      expect(mcpSource).not.toContain('openai/widgetAccessible');
-      expect(mcpSource).not.toContain('WIDGET_CALLABLE_TOOLS');
-      expect(mcpSource).toContain('HTML UI widgets are DISABLED on this server');
-      expect(mcpSource).toContain('ONE single quick-pick message');
-      expect(mcpSource).toContain('isFashionProductCategory');
+      expect(mcpSource).toContain("name: 'start_flowstoryboard'");
+      expect(mcpSource).toContain('_meta: getMcpProjectWizardToolMeta()');
+      expect(mcpSource).toContain("if (method === 'resources/list')");
+      expect(mcpSource).toContain("if (method === 'resources/read')");
+      expect(mcpSource).toContain('buildMcpProjectWizardHtml()');
+      expect(mcpSource).not.toContain("name: 'start_product_ad'");
+      expect(mcpSource).not.toContain("name: 'product_ad_list_models'");
+      expect(mcpSource).not.toContain("name: 'product_ad_recommend_models'");
+      expect(mcpSource).not.toContain("name: 'list_categories'");
+      expect(mcpSource).not.toContain("name: 'get_flowstoryboard_styles'");
+      expect(mcpSource).not.toContain("name: 'list_visual_styles'");
+      expect(mcpSource).not.toContain('ONE single quick-pick message');
+      expect(mcpSource).not.toContain('HTML UI widgets are DISABLED on this server');
       expect(mcpSource).toContain('REF_OUTFIT_3QV_01');
-      expect(mcpSource).not.toContain('buildUniversal3QuarterViewPrompt');
-      expect(mcpSource).not.toContain('pixel_exact_lock');
-      expect(mcpSource).not.toContain('anti_obstruction_label_bpom_logo');
-      expect(mcpSource).not.toContain('### 🧩 KODE BLOK 0:');
-      expect(mcpSource).toContain('Do NOT output a separate');
+      expect(mcpSource).toContain('clickable buttons/cards');
       expect(mcpSource).not.toMatch(/Cursor|Windsurf/);
 
-      // Developer Tools page removed Cursor/Windsurf and exposes Gemini guide
       expect(devToolsSource).not.toMatch(/Cursor|Windsurf|CursorTab/);
       expect(devToolsSource).toContain("id: 'gemini'");
       expect(devToolsSource).toContain('GeminiTab');
-      expect(devToolsSource).not.toContain('widget upload & storyboard');
-
-      // Gemini Runner SKILL.md uses 1-session batched quick-pick
       expect(geminiRunnerSource).toContain('Alur Pilihan Cepat 1 Sesi Sekaligus');
     });
   });

@@ -493,7 +493,7 @@ export function buildProductAdDirective({
     ? 'NO HUMAN MODEL (Product-only commercial showcase — hands optional only if strictly required for interaction)'
     : galleryModel
       ? `AI Gallery Model [${galleryModel.id}]: ${galleryModel.appearanceAnchor}`
-      : imageARef || modelDescription || characters || 'User-uploaded custom model photo (IMAGE_A — maintain exact face & build continuity)';
+      : imageARef || modelDescription || characters || 'AI-generated human model, automatically cast to suit the product and brand; maintain the same facial identity, body proportions, and styling across all nine panels (no user-selected gallery model)';
 
   const resolvedProductText =
     imageBRef ||
