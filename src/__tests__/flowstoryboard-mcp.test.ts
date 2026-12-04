@@ -576,7 +576,7 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       const body = html.split('<script>')[0];
       const ids = [...body.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
       expect(new Set(ids).size).toBe(ids.length);
-      const script = html.match(/<script>([\s\\S]*?)<\/script>/);
+      const script = html.match(/<script>([\s\S]*?)<\/script>/);
       expect(script).toBeTruthy();
       expect(() => new Function(script[1])).not.toThrow();
     });
