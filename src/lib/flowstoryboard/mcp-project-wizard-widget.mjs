@@ -181,7 +181,7 @@ ${buildMcpAppBridgeSnippet()}
       'Gunakan default teknis otomatis: gaya ultra-photorealistic cinematic (01_cinematic_realistic), durasi 15 detik, rasio 9:16, voiceover Bahasa Indonesia, CTA dibuat otomatis.',
       'Gunakan tool flowstoryboard_prepare_blueprint dengan projectType="ad", includeModel='+String(includeModel)+', duration="15s", visualStyleId="01_cinematic_realistic", aspectRatio="9:16", voiceoverLanguage="ID". Infer productCategory dari lampiran; gunakan kode 4 khusus fashion/apparel, dan kode kategori yang sesuai untuk jenis produk lain. Jangan menampilkan menu kategori atau galeri model kepada pengguna.',
       'Hasil akhir wajib lengkap: ringkasan konsep, Image JSON 9-panel, Video JSON, prompt video per klip, negative prompts, dan panduan penggunaan. Pastikan detail produk dan label tidak direka jika gambar referensi tidak cukup jelas.'
-    ].filter(Boolean).join('\n');
+    ].filter(Boolean).join('\\n');
     try{
       await bridge.updateModelContext(prompt,{view:'ad_generation',includeModel:includeModel,productPhotoAttached:productPhoto,modelPhotoAttached:modelPhoto});
       await bridge.sendPrompt(prompt);
@@ -252,7 +252,7 @@ ${buildMcpAppBridgeSnippet()}
       'Jangan menanyakan kategori, topik, parameter teknis, atau input teks tambahan. Kategori ditentukan otomatis berdasarkan ide terpilih.',
       'Gunakan kuota model AI percakapan ini. Gunakan flowstoryboard_prepare_blueprint untuk menyusun blueprint deterministik dengan projectType="cinematic", categoryId sesuai ide, visualStyleId="01_cinematic_realistic", duration="15s", aspectRatio="9:16", voiceoverLanguage="ID".',
       'Hasil akhir wajib lengkap: ringkasan cerita, hook, Image JSON 9-panel, Video JSON, prompt video per klip, negative prompts, dan panduan penggunaan. Buat narasi Bahasa Indonesia yang alami, hook langsung masuk konflik, dan pertahankan konsistensi karakter/lokasi di seluruh panel.'
-    ].join('\n');
+    ].join('\\n');
     try{
       await bridge.updateModelContext(prompt,{view:'cinematic_generation',selectedIdea:idea});
       await bridge.sendPrompt(prompt);
