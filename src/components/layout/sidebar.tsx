@@ -34,7 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
   const { user, profile, signOut } = useAuthStore();
   const { t } = useLanguageStore();
   const remainingHours = getRemainingTrialHours();
-  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
@@ -50,16 +50,21 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
 
   const navItems = [
     {
+      to: '/trends',
+      label: t('Trend Radar', 'Trend Radar'),
+      icon: <TrendingUp className="w-4 h-4" />,
+      badge: 'Live',
+    },
+    {
       to: '/studio',
       label: t('Content Idea Studio', 'Content Idea Studio'),
       icon: <Lightbulb className="w-4 h-4" />,
       badge: t(activeCategoryCount + ' Kategori', activeCategoryCount + ' Categories'),
     },
     {
-      to: '/tools',
-      label: t('AI Creative Tools', 'AI Creative Tools'),
-      icon: <Sparkles className="w-4 h-4" />,
-      badge: subscription.tier === 'pro' ? 'Fashion' : 'PRO',
+      to: '/prompt-desk',
+      label: t('Prompt Production Desk', 'Prompt Production Desk'),
+      icon: <Wand2 className="w-4 h-4" />,
     },
     {
       to: '/projects',
@@ -67,15 +72,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
       icon: <FolderKanban className="w-4 h-4" />,
     },
     {
-      to: '/trends',
-      label: t('Trend Radar', 'Trend Radar'),
-      icon: <TrendingUp className="w-4 h-4" />,
-      badge: 'Live',
-    },
-    {
-      to: '/prompt-desk',
-      label: t('Prompt Production Desk', 'Prompt Production Desk'),
-      icon: <Wand2 className="w-4 h-4" />,
+      to: '/tools',
+      label: t('AI Creative Tools', 'AI Creative Tools'),
+      icon: <Sparkles className="w-4 h-4" />,
+      badge: subscription.tier === 'pro' ? 'Studio' : 'PRO',
     },
     {
       to: '/byok',

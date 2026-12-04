@@ -1452,8 +1452,8 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         }
       );
 
-      // Deduct 2 credits (or 3 credits when AI Vision image input is attached) for Pro / trial user
-      const storyboardCreditCost = hasVisionImages ? 3 : 2;
+      // Deduct 3 credits (or 4 credits when AI Vision image input is attached), matching Web Studio pricing
+      const storyboardCreditCost = hasVisionImages ? 4 : 3;
       if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
         const { error: creditErr } = await supabase.rpc('grant_user_credits', {
           target_user_id: auth.user.id,

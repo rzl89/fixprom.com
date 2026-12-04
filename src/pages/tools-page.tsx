@@ -54,7 +54,7 @@ export const ToolsPage: React.FC = () => {
     hasSufficientCredits,
     syncCreditsBalance,
   } = useSubscriptionStore();
-  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
   const aiModelGalleryOverrides = useAdminStore((s) => s.settings.aiModelGalleryOverrides);
   const fetchAiModelGalleryOverrides = useAdminStore((s) => s.fetchAiModelGalleryOverrides);
   const galleryModels = useMemo(
@@ -142,8 +142,8 @@ export const ToolsPage: React.FC = () => {
           <div className="p-4 rounded-xl bg-black/40 border border-white/5 text-left space-y-2.5">
             {[
               'Outfit 3 Quarter View Studio (Khusus Fashion & Busana)',
-              'Product Packshot Studio v3 (1–4 Sudut, 6 Preset Komersial & 10 Pencahayaan Material)',
-              'Vision QA Inspector + Brand Style Profile untuk Konsistensi Katalog',
+              'Product Packshot Studio v3 (1–4 Sudut, 6 Preset Komersial & Vision QA)',
+              'AI Image Tools — 80 Tools Spesialis (Fotografi, 3D, Produk, Kuliner, Poster & UI)',
               'Salin Prompt Lengkap Gratis (0 Kredit)',
             ].map((item) => (
               <div key={item} className="flex items-center gap-2 text-xs text-zinc-300">
@@ -319,7 +319,10 @@ export const ToolsPage: React.FC = () => {
             Kumpulan Studio Tools Spesialis Visual
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400">
-            Gabungkan foto wajah model &amp; produk fashion menjadi gambar referensi studio presisi untuk katalog maupun bahan produksi video AI.
+            {t(
+              'Pusat studio visual Creator Pro: Outfit 3 Quarter View khusus fashion, Product Packshot Studio v3 multi-sudut, dan 80 AI Image Tools spesialis per kategori.',
+              'Creator Pro visual hub: Fashion Outfit 3 Quarter View, multi-angle Product Packshot Studio v3, and 80 specialized AI Image Tools by category.'
+            )}
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs font-mono text-amber-300 shrink-0">
@@ -387,9 +390,12 @@ export const ToolsPage: React.FC = () => {
             </div>
             <Badge variant="amber">80 Tools</Badge>
           </div>
-          <h3 className="text-sm font-bold text-white">AI Image Toolkit</h3>
+          <h3 className="text-sm font-bold text-white">AI Image Tools</h3>
           <p className="text-xs text-zinc-400 mt-1">
-            30 image-reference tools + 50 text-to-image tools, with direct AI generation.
+            {t(
+              '80 tools spesialis (Fotografi, 3D, Produk, Kuliner, Poster & UI) dengan preview visual per kategori.',
+              '80 specialized tools (Photo, 3D, Product, Food, Poster & UI) with visual previews per category.'
+            )}
           </p>
         </button>
 

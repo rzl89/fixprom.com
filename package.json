@@ -12,7 +12,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "preview": "vite preview",
-    "prebuild": "python3 scripts/build_plugins.py"
+    "prebuild": "node scripts/build-plugins.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

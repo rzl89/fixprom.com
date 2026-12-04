@@ -53,6 +53,7 @@ import {
 import { getCategoryNegativePrompt } from '@/lib/flowstoryboard/category-defaults.mjs';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useSubscriptionStore } from '@/stores/subscription-store';
 import { saveIdeasToSupabase, fetchRecentIdeasFromSupabase, supabase } from '@/lib/supabase';
 import {
   getDiverseAngles,
@@ -168,6 +169,10 @@ export async function generateContentIdeas(
       throw new Error(
         data?.message || 'Server AI tidak mengembalikan ide konten. Silakan coba lagi.'
       );
+    }
+
+    if (typeof window !== 'undefined' && typeof data.newBalance === 'number') {
+      useSubscriptionStore.getState().syncCreditsBalance(data.newBalance, 'generate_ideas', data.creditsCost ?? 1);
     }
 
     if (data.success && rawList.length > 0) {
@@ -436,6 +441,9 @@ export async function developStoryFromIdea(
     if (res.ok) {
       const data = await res.json();
       if (data.success && data.package) {
+        if (typeof window !== 'undefined' && typeof data.newBalance === 'number') {
+          useSubscriptionStore.getState().syncCreditsBalance(data.newBalance, 'develop_story', data.creditsCost ?? 3);
+        }
         const pkg = data.package;
         // Support both pkg.characters (array) and legacy pkg.character (single object)
         const rawChars = Array.isArray(pkg.characters) && pkg.characters.length > 0
@@ -982,8 +990,12 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
       return fallback;
     }
 
-    const data = (await res.json()) as EnhanceIdeaResult & { success?: boolean };
+    const data = (await res.json()) as EnhanceIdeaResult & { success?: boolean; newBalance?: number; creditsCost?: number };
     if (!data.enhancedText) return fallback;
+
+    if (typeof window !== 'undefined' && typeof data.newBalance === 'number') {
+      useSubscriptionStore.getState().syncCreditsBalance(data.newBalance, 'enhance_idea', data.creditsCost ?? 1);
+    }
 
     return {
       enhancedText: data.enhancedText,

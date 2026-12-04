@@ -22,7 +22,7 @@ function cleanText(value, maxLength = 4000) {
 
 export function buildNanoBananaPrompt({ tool, userBrief = '', aspectRatio = '4:5', referenceImages = [] } = {}) {
   if (!tool || typeof tool.promptTemplate !== 'string') {
-    throw new Error('Nano Banana tool configuration is missing.');
+    throw new Error('AI Image Tools configuration is missing.');
   }
   const brief = cleanText(userBrief);
   const ratio = ['1:1', '16:9', '4:5', '9:16'].includes(aspectRatio) ? aspectRatio : '4:5';

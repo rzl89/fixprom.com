@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { supabase } from '@/lib/supabase';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { SupportConfig, SupportFaqItem, ContactMessage } from '@/types';
 import {
   PROMPT_ENGINE_SETTINGS_KEY,
@@ -386,8 +386,8 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   allowedProviders: ['Google Veo', 'Kling 1.5 Pro', 'Runway Gen-3', 'Luma Dream Machine'],
 
   trialDurationHours: 24,
-  proPriceMonthly: 39900,
-  proPriceYearly: 359000,
+  proPriceMonthly: 59000,
+  proPriceYearly: 499000,
   adminWhatsApp: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '',
   bcaNumber: (import.meta.env.VITE_PAYMENT_BCA_NO as string) || '8290-8812-9901',
   bcaHolder: (import.meta.env.VITE_PAYMENT_BCA_HOLDER as string) || 'FIXPROM OFFICIAL',
@@ -622,25 +622,41 @@ function notifyAdminSync(key: string) {
   }
 }
 
+export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  try {
+    const rawPin = sessionStorage.getItem('fixprom_admin_raw_pin') || '';
+    if (rawPin) headers['x-admin-pin'] = rawPin;
+  } catch {
+    // ignore sessionStorage error
+  }
+  try {
+    if (isSupabaseConfigured()) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+    }
+  } catch {
+    // ignore session error
+  }
+  return headers;
+}
+
 // ─── Backend admin-settings API (bypasses RLS with Service Role Key) ──────────
 async function adminApiPost(
   action: string,
   payload: unknown
 ): Promise<{ ok: boolean; error?: string }> {
-  // We need the current admin PIN to authenticate the request.
-  // The PIN is NOT stored in plain text — we reconstruct it only from the hash
-  // verification in login(). Instead, we store it temporarily in sessionStorage
-  // so the backend can verify it. This is safe because:
-  // 1. Only accessible to same-origin JS
-  // 2. Cleared on tab close / logout
   const rawPin = (() => {
     try { return sessionStorage.getItem('fixprom_admin_raw_pin') || ''; } catch { return ''; }
   })();
 
   try {
+    const headers = await getAdminAuthHeaders();
     const res = await fetch('/api/admin-users', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ action, pin: rawPin, payload }),
     });
     const json = await res.json() as { ok: boolean; error?: string };
@@ -974,8 +990,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
       if (!error && data && data.value) {
         const val = data.value as { proPriceMonthly?: number; proPriceYearly?: number };
-        const proPriceMonthly = Number(val.proPriceMonthly) || 39900;
-        const proPriceYearly = Number(val.proPriceYearly) || 359000;
+        const proPriceMonthly = Number(val.proPriceMonthly) || 59000;
+        const proPriceYearly = Number(val.proPriceYearly) || 499000;
         get().updateSettings({ proPriceMonthly, proPriceYearly });
         return { proPriceMonthly, proPriceYearly };
       }
@@ -983,14 +999,14 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       console.warn('Failed to fetch pricing_config from Supabase', e);
     }
     return {
-      proPriceMonthly: get().settings.proPriceMonthly || 39900,
-      proPriceYearly: get().settings.proPriceYearly || 359000,
+      proPriceMonthly: get().settings.proPriceMonthly || 59000,
+      proPriceYearly: get().settings.proPriceYearly || 499000,
     };
   },
 
   savePricingConfig: async (pricing) => {
-    const proPriceMonthly = Number(pricing.proPriceMonthly) || 39900;
-    const proPriceYearly = Number(pricing.proPriceYearly) || 359000;
+    const proPriceMonthly = Number(pricing.proPriceMonthly) || 59000;
+    const proPriceYearly = Number(pricing.proPriceYearly) || 499000;
 
     get().updateSettings({ proPriceMonthly, proPriceYearly });
 
@@ -1479,8 +1495,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             if (rec.value) {
               const val = rec.value as { proPriceMonthly?: number; proPriceYearly?: number };
               get().updateSettings({
-                proPriceMonthly: Number(val.proPriceMonthly) || 39900,
-                proPriceYearly: Number(val.proPriceYearly) || 359000,
+                proPriceMonthly: Number(val.proPriceMonthly) || 59000,
+                proPriceYearly: Number(val.proPriceYearly) || 499000,
               });
             } else {
               void get().fetchPricingConfig();

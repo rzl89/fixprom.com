@@ -330,6 +330,116 @@
         "no washed-out neon",
         "no unlit scenes"
       ]
+    },
+    "11": {
+      "label": "Stickman minimalist animation",
+      "negatives": [
+        "no photorealism",
+        "no 3D render",
+        "no complex anatomical humans",
+        "no cluttered photographic background"
+      ]
+    },
+    "12": {
+      "label": "Stylized Pixar / 3D character",
+      "negatives": [
+        "no 2D comic art",
+        "no flat 2D illustration",
+        "no heavy black ink outlines",
+        "no live-action photo",
+        "no real human photorealism"
+      ]
+    },
+    "13": {
+      "label": "Surreal / fantasy ethereal",
+      "negatives": [
+        "no mundane office lighting",
+        "no flat documentary realism",
+        "no gritty street noise",
+        "no harsh corporate stock photo look"
+      ]
+    },
+    "14": {
+      "label": "Minimalist faceless aesthetic",
+      "negatives": [
+        "no hyper-detailed facial close-ups",
+        "no cluttered neon backgrounds",
+        "no slapstick cartoon look",
+        "no noisy colors"
+      ]
+    },
+    "15": {
+      "label": "UGC smartphone handheld",
+      "negatives": [
+        "no studio softbox lighting",
+        "no airbrushed skin",
+        "no cinematic color grading",
+        "no tripod perfection",
+        "no CGI look"
+      ]
+    },
+    "16": {
+      "label": "Spider-Verse 2.5D comic halftone",
+      "negatives": [
+        "no photorealism",
+        "no smooth gradients without halftone",
+        "no muted flat lighting",
+        "no generic 3D corporate look"
+      ]
+    },
+    "17": {
+      "label": "Y2K / MiniDV camcorder retro",
+      "negatives": [
+        "no modern 4K razor sharpness",
+        "no HDR tone mapping",
+        "no clean studio lighting",
+        "no modern flat vector look"
+      ]
+    },
+    "18": {
+      "label": "Dark moody editorial / 3D glassmorphism",
+      "negatives": [
+        "no bright daylight",
+        "no cluttered pastel background",
+        "no hand-drawn sketch look",
+        "no noisy film grain"
+      ]
+    },
+    "19": {
+      "label": "Cozy isometric / tilt-shift diorama",
+      "negatives": [
+        "no wide flat horizon",
+        "no gritty harsh shadows",
+        "no photorealistic human close-ups",
+        "no dark horror lighting"
+      ]
+    },
+    "20": {
+      "label": "Paper cutout / felt craft stop-motion",
+      "negatives": [
+        "no glossy metallic reflections",
+        "no photorealistic human skin",
+        "no digital neon glow",
+        "no smooth plastic CGI"
+      ]
+    },
+    "21": {
+      "label": "Motion graphic / infographic explainer",
+      "negatives": [
+        "no photorealistic human skin",
+        "no messy cluttered backgrounds",
+        "no film grain",
+        "no handheld camera shake"
+      ]
+    },
+    "22": {
+      "label": "Dark atmospheric noir / mystery",
+      "negatives": [
+        "no bright pastel colors",
+        "no cheerful cartoon look",
+        "no flat daylight studio lighting",
+        "no comedic doodles"
+      ]
     }
   },
   "languageNegatives": {

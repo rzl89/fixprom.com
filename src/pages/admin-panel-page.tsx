@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   useAdminStore,
+  getAdminAuthHeaders,
   DEFAULT_ADMIN_SETTINGS,
   DEFAULT_PAYMENT_ACCOUNTS,
   DEFAULT_DUITKU_CONFIG,
@@ -879,7 +880,7 @@ export const AdminPanelPage: React.FC = () => {
 
       const res = await fetch('/api/admin-users', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAdminAuthHeaders(),
         body: JSON.stringify({
           action: 'activate_pro',
           email,
@@ -922,7 +923,7 @@ export const AdminPanelPage: React.FC = () => {
     try {
       const res = await fetch('/api/admin-users', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAdminAuthHeaders(),
         body: JSON.stringify({
           action: 'deactivate',
           email,
@@ -962,7 +963,7 @@ export const AdminPanelPage: React.FC = () => {
     try {
       const res = await fetch('/api/admin-users', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAdminAuthHeaders(),
         body: JSON.stringify({
           action: 'delete_user',
           userId,
@@ -999,7 +1000,7 @@ export const AdminPanelPage: React.FC = () => {
       try {
         const res = await fetch('/api/admin-users', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: await getAdminAuthHeaders(),
           body: JSON.stringify({
             action: 'grant_credits',
             userId,
