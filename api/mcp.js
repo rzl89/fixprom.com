@@ -207,8 +207,8 @@ const DURATION_PRESETS = {
 
 const SECTION_INDEX = {
   overview: 'Peran, batas teks-saja, aturan bahasa',
-  intake_step1_questions: 'Pilihan Cepat 1 Sesi: sajikan semua pertanyaan & parameter sekaligus dalam 1 pesan bernomor tanpa widget HTML',
-  intake_step2_path_inputs: 'Proses Cepat 1 Sesi: ringkasan opsi cepat (Gaya Visual, Durasi, Rasio, Voiceover, CTA) & auto-eksekusi',
+  intake_step1_questions: 'Wizard interaktif: pilih salah satu dari dua proyek — Produk Iklan atau Cinematic Storyboard — melalui tombol',
+  intake_step2_path_inputs: 'Alur klik bertahap dengan default produksi otomatis; tidak meminta parameter atau input teks manual',
   path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (1–5 ide per ronde)',
   path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi seluruh kategori ide viral realistis)',
   reference_images: 'Penanganan gambar referensi dan anchor_description',
