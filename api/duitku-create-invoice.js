@@ -4,7 +4,15 @@
  * Documentation source: Context 7 (/websites/duitku_api_id)
  */
 
+import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 import crypto from 'crypto';
+
+const DEFAULT_PRO_MONTHLY = 59000;
+const DEFAULT_PRO_YEARLY = 499000;
+const OFFICIAL_TOPUP_PRICES = Object.freeze({
+  topup_100: { price: 20000, credits: 100, title: 'Fixprom Booster Mini (100 Kredit AI)' },
+  topup_300: { price: 50000, credits: 300, title: 'Fixprom Booster Pro (300 Kredit AI)' },
+});
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -33,14 +41,37 @@ async function fetchDuitkuConfig() {
   return null;
 }
 
+async function fetchPricingConfig() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/system_settings?key=eq.pricing_config&select=value`, {
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+      },
+    });
+    if (res.ok) {
+      const rows = await res.json();
+      if (rows && rows.length > 0 && rows[0].value) {
+        return {
+          proPriceMonthly: Number(rows[0].value.proPriceMonthly) || DEFAULT_PRO_MONTHLY,
+          proPriceYearly: Number(rows[0].value.proPriceYearly) || DEFAULT_PRO_YEARLY,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to fetch pricing_config from Supabase:', err);
+  }
+  return { proPriceMonthly: DEFAULT_PRO_MONTHLY, proPriceYearly: DEFAULT_PRO_YEARLY };
+}
+
 export default async function handler(req, res) {
-  // CORS
+  // Restricted CORS
   res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  applyRestrictedCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
+    'Authorization, X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
   );
 
   if (req.method === 'OPTIONS') {
@@ -55,7 +86,8 @@ export default async function handler(req, res) {
     const {
       planTier = 'pro',
       billingCycle = 'monthly',
-      amount = 59000,
+      topUpPackageId = '',
+      amount,
       userEmail,
       userName = 'Pelanggan Fixprom',
       userId,
@@ -69,13 +101,27 @@ export default async function handler(req, res) {
       });
     }
 
-    const parsedAmount = Math.round(Number(amount));
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+    // Server-side official pricing enforcement (never trust client-supplied amount)
+    const activeTopUpKey = OFFICIAL_TOPUP_PRICES[topUpPackageId]
+      ? topUpPackageId
+      : OFFICIAL_TOPUP_PRICES[planTier]
+        ? planTier
+        : '';
+    const pricingConfig = await fetchPricingConfig();
+    const officialAmount = activeTopUpKey
+      ? OFFICIAL_TOPUP_PRICES[activeTopUpKey].price
+      : billingCycle === 'yearly'
+        ? pricingConfig.proPriceYearly
+        : pricingConfig.proPriceMonthly;
+
+    if (amount !== undefined && amount !== null && Math.round(Number(amount)) !== officialAmount) {
       return res.status(400).json({
         success: false,
-        message: 'Nominal pembayaran tidak valid.',
+        error: 'INVALID_AMOUNT',
+        message: `Nominal pembayaran tidak sesuai dengan harga resmi server (Rp ${officialAmount.toLocaleString('id-ID')}). Silakan muat ulang halaman.`,
       });
     }
+    const parsedAmount = officialAmount;
 
     // Load configuration
     const config = (await fetchDuitkuConfig()) || {};
@@ -124,8 +170,13 @@ export default async function handler(req, res) {
         ? 'https://api-prod.duitku.com/api/merchant/createInvoice'
         : 'https://api-sandbox.duitku.com/api/merchant/createInvoice';
 
-    // Unique Merchant Order ID
-    const merchantOrderId = `FIXPROM-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    // Unique Merchant Order ID (encodes TOPUP package when purchasing add-on credits)
+    const orderPrefix = activeTopUpKey === 'topup_100'
+      ? 'FIXPROM-TOPUP100'
+      : activeTopUpKey === 'topup_300'
+        ? 'FIXPROM-TOPUP300'
+        : 'FIXPROM';
+    const merchantOrderId = `${orderPrefix}-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     // 1. Record pending order in Supabase
     try {
@@ -158,7 +209,9 @@ export default async function handler(req, res) {
     const signature = crypto.createHash('sha256').update(stringToSign).digest('hex');
 
     const durationLabel = billingCycle === 'yearly' ? '1 Tahun' : '1 Bulan';
-    const productTitle = `Fixprom Creator Pro (${durationLabel})`;
+    const productTitle = activeTopUpKey
+      ? OFFICIAL_TOPUP_PRICES[activeTopUpKey].title
+      : `Fixprom Creator Pro (${durationLabel})`;
 
     const callbackUrl = 'https://www.fixprom.com/api/duitku-callback';
     const returnUrl = `https://www.fixprom.com/api/duitku-return?status=duitku_return&orderId=${merchantOrderId}`;

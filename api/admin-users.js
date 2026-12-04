@@ -6,7 +6,8 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 import { LLM_CONFIG_SETTINGS_KEY, normalizeLlmConfig } from '../src/lib/flowstoryboard/llm-config.mjs';
 import {
   AI_MODEL_GALLERY_SETTINGS_KEY,
@@ -35,8 +36,42 @@ function hashPin(pin) {
 
 function verifyPin(pin) {
   if (!pin || typeof pin !== 'string') return false;
-  const expected = process.env.ADMIN_PIN_HASH || DEFAULT_PIN_HASH;
-  return hashPin(pin.trim()) === expected;
+  const expected = String(process.env.ADMIN_PIN_HASH || DEFAULT_PIN_HASH).trim().toLowerCase();
+  const actual = hashPin(pin.trim()).toLowerCase();
+  const bufA = Buffer.from(actual, 'utf8');
+  const bufB = Buffer.from(expected, 'utf8');
+  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+}
+
+async function verifyAdminRequest(req) {
+  const candidatePin =
+    req.headers?.['x-admin-pin'] ||
+    req.body?.pin ||
+    req.query?.pin ||
+    '';
+  if (candidatePin && verifyPin(String(candidatePin))) {
+    return { ok: true, method: 'pin' };
+  }
+
+  const bearerToken = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  if (bearerToken) {
+    try {
+      const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        global: { headers: { Authorization: `Bearer ${bearerToken}` } },
+      });
+      const { data: authData, error: authErr } = await userClient.auth.getUser(bearerToken);
+      if (!authErr && authData?.user) {
+        const { data: isAdminFlag, error: rpcErr } = await userClient.rpc('is_admin');
+        if (!rpcErr && Boolean(isAdminFlag)) {
+          return { ok: true, method: 'jwt_admin', userId: authData.user.id };
+        }
+      }
+    } catch {
+      // ignore invalid bearer token
+    }
+  }
+
+  return { ok: false };
 }
 
 async function upsertSetting(key, value) {
@@ -47,8 +82,8 @@ async function upsertSetting(key, value) {
 }
 
 export default async function handler(req, res) {
-  // CORS
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  // Restricted CORS to Fixprom first-party & Vercel previews
+  applyRestrictedCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-pin');
 
@@ -75,6 +110,15 @@ export default async function handler(req, res) {
       } catch (err) {
         return res.status(500).json({ ok: false, error: err.message });
       }
+    }
+
+    const adminAuth = await verifyAdminRequest(req);
+    if (!adminAuth.ok) {
+      return res.status(401).json({
+        success: false,
+        error: 'ADMIN_AUTH_REQUIRED',
+        message: 'Akses ditolak. Diperlukan PIN Admin atau sesi akun Administrator.',
+      });
     }
 
     try {
@@ -120,7 +164,17 @@ export default async function handler(req, res) {
         payload,
       } = body;
 
-      // ── Settings actions (RLS bypass with PIN check) ───────────────────────
+      const adminAuth = await verifyAdminRequest(req);
+      if (!adminAuth.ok) {
+        return res.status(401).json({
+          ok: false,
+          success: false,
+          error: 'ADMIN_AUTH_REQUIRED',
+          message: 'PIN Admin tidak valid atau sesi Administrator tidak terautentikasi.',
+        });
+      }
+
+      // ── Settings actions (RLS bypass with Admin check) ─────────────────────
       const settingsActions = [
         'save_category_visibility',
         'save_deleted_categories',
@@ -135,9 +189,6 @@ export default async function handler(req, res) {
       ];
 
       if (settingsActions.includes(action)) {
-        if (!verifyPin(pin)) {
-          return res.status(401).json({ ok: false, error: 'PIN tidak valid.' });
-        }
 
         switch (action) {
           case 'save_category_visibility': {
@@ -194,8 +245,8 @@ export default async function handler(req, res) {
             break;
           }
           case 'save_pricing_config': {
-            const proPriceMonthly = Number(payload?.proPriceMonthly) || 39900;
-            const proPriceYearly = Number(payload?.proPriceYearly) || 359000;
+            const proPriceMonthly = Number(payload?.proPriceMonthly) || 59000;
+            const proPriceYearly = Number(payload?.proPriceYearly) || 499000;
             await upsertSetting('pricing_config', { proPriceMonthly, proPriceYearly });
             break;
           }

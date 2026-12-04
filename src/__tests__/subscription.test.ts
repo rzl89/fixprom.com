@@ -30,12 +30,16 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
 
     expect(order.invoiceNumber).toMatch(/^TF-INV-\d{8}-[A-Z0-9]{4}$/);
     expect(order.amount).toBe(PRICING_PLANS.pro.monthlyPrice);
-    expect(order.amount).toBe(39900);
+    expect(order.amount).toBe(59000);
     expect(order.uniqueCode).toBeGreaterThanOrEqual(100);
     expect(order.uniqueCode).toBeLessThanOrEqual(999);
     expect(order.totalAmount).toBe(order.amount + order.uniqueCode);
     expect(order.paymentMethod).toBe('bca');
     expect(order.status).toBe('pending');
+
+    const yearlyOrder = store.createOrder('pro', 'yearly', 'qris');
+    expect(yearlyOrder.amount).toBe(PRICING_PLANS.pro.yearlyPrice);
+    expect(yearlyOrder.amount).toBe(499000);
   });
 
   it('generates a pre-formatted WhatsApp confirmation link with invoice and transfer details', () => {
@@ -135,6 +139,10 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     const normalIdeas = calculateActionCredits('generate_ideas', 50);
     expect(normalIdeas.totalCost).toBe(1);
     expect(normalIdeas.isExtended).toBe(false);
+
+    const enhanceIdea = calculateActionCredits('enhance_idea', 50);
+    expect(enhanceIdea.totalCost).toBe(1);
+    expect(enhanceIdea.isExtended).toBe(false);
 
     const normalStoryboard = calculateActionCredits('generate_storyboard', 200);
     expect(normalStoryboard.totalCost).toBe(3);

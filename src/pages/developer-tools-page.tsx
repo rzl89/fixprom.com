@@ -111,7 +111,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 // ─── Tab: API Key Generator ───────────────────────────────────────────────────
 function ApiKeyTab({ isPro }: { isPro: boolean }) {
   const { user } = useAuthStore();
-  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 39900);
+  const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 59000);
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
   const [state, setState] = useState<ApiKeyState | null>(null);
   const [loading, setLoading] = useState(true);

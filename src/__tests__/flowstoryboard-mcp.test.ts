@@ -74,11 +74,14 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
   });
 
   describe('2. Negative Prompts Composer & Spec (spec.mjs)', () => {
-    it('contains all 10 official cinematic styles', () => {
-      expect(Object.keys(spec.styles).length).toBe(10);
+    it('contains all 22 official visual styles (01-22)', () => {
+      expect(Object.keys(spec.styles).length).toBe(22);
       expect(spec.styles['01'].label).toBe('Ultra photorealistic cinematic');
       expect(spec.styles['07'].label).toBe('Glossy 3D product commercial');
       expect(spec.styles['10'].label).toBe('Documentary realism');
+      expect(spec.styles['11'].label).toContain('Stickman');
+      expect(spec.styles['15'].label).toContain('UGC');
+      expect(spec.styles['22'].label.toLowerCase()).toContain('noir');
     });
 
     it('composes negative prompts with language specific exclusions', () => {
@@ -585,7 +588,7 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(() => new Function(script[1])).not.toThrow();
     });
 
-    it('wires only the two-project menu, restores MCP resource reads, and removes legacy model/category menu tools', async () => {
+    it('enforces widget-free 1-session quick-pick mode, 22 styles, 4:5 ratio, and Fashion-only CODE BLOCK 1 OUTFIT 3QV in api/mcp.js', async () => {
       const fs = await import('node:fs');
       const path = await import('node:path');
       const mcpSource = fs.readFileSync(path.resolve(process.cwd(), 'api/mcp.js'), 'utf-8');
@@ -593,20 +596,18 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       const geminiRunnerSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/gemini-runner-page.tsx'), 'utf-8');
 
       expect(mcpSource).toContain("name: 'start_flowstoryboard'");
-      expect(mcpSource).toContain('_meta: getMcpProjectWizardToolMeta()');
-      expect(mcpSource).toContain("if (method === 'resources/list')");
-      expect(mcpSource).toContain("if (method === 'resources/read')");
-      expect(mcpSource).toContain('buildMcpProjectWizardHtml()');
-      expect(mcpSource).not.toContain("name: 'start_product_ad'");
-      expect(mcpSource).not.toContain("name: 'product_ad_list_models'");
-      expect(mcpSource).not.toContain("name: 'product_ad_recommend_models'");
-      expect(mcpSource).not.toContain("name: 'list_categories'");
-      expect(mcpSource).not.toContain("name: 'get_flowstoryboard_styles'");
-      expect(mcpSource).not.toContain("name: 'list_visual_styles'");
-      expect(mcpSource).not.toContain('ONE single quick-pick message');
-      expect(mcpSource).not.toContain('HTML UI widgets are DISABLED on this server');
+      expect(mcpSource).toContain("name: 'start_product_ad'");
+      expect(mcpSource).toContain("name: 'product_ad_list_models'");
+      expect(mcpSource).toContain("name: 'product_ad_recommend_models'");
+      expect(mcpSource).toContain("name: 'list_categories'");
+      expect(mcpSource).toContain("name: 'get_flowstoryboard_styles'");
+      expect(mcpSource).toContain("name: 'list_visual_styles'");
+      expect(mcpSource).not.toContain('_meta: getMcpProjectWizardToolMeta()');
+      expect(mcpSource).not.toContain('buildMcpProjectWizardHtml()');
+      expect(mcpSource).toContain('ONE single quick-pick message');
+      expect(mcpSource).toContain('HTML UI widgets are DISABLED on this server');
       expect(mcpSource).toContain('REF_OUTFIT_3QV_01');
-      expect(mcpSource).toContain('clickable buttons/cards');
+      expect(mcpSource).toContain("'4:5'");
       expect(mcpSource).not.toMatch(/Cursor|Windsurf/);
 
       expect(devToolsSource).not.toMatch(/Cursor|Windsurf|CursorTab/);

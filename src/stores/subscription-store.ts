@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { PlanTier, BillingCycle, PaymentMethodType, SubscriptionOrder, UserSubscription, TopUpPackage } from '@/types';
-import { useAdminStore } from './admin-store';
+import { useAdminStore, getAdminAuthHeaders } from './admin-store';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
 export interface ManualActivationRecord {
@@ -189,21 +189,21 @@ export const PRICING_PLANS = {
   },
   pro: {
     name: 'Creator Pro (Akses Penuh)',
-    monthlyPrice: 39900,
-    yearlyPrice: 359000, // ~29.900/bulan (hemat ~25%)
+    monthlyPrice: 59000,
+    yearlyPrice: 499000, // ~41.583/bulan (hemat ~30%)
     popular: true,
-    description: 'Langganan terjangkau untuk kreator video pendek dengan akses penuh semua fitur studio.',
+    description: 'Langganan lengkap untuk kreator video pendek & brand dengan akses penuh seluruh studio AI.',
     features: [
       '350 Kredit AI / bulan (~87 paket ide + storyboard lengkap)',
       'Semua Kategori Konten Terbuka Penuh (Full Access)',
+      'AI Creative Tools Studio (Outfit 3 Quarter View, Product Packshot Studio v3 + Vision QA, & 80 AI Image Tools)',
       'Opsi Top-Up Kredit tambahan kapan saja mulai Rp 20.000',
-      'Akses API Key & Server MCP (Koneksi Plugin langsung ke ChatGPT & Claude)',
+      'Akses API Key & Server MCP (Integrasi ChatGPT, Claude, & Gemini)',
       'Konektor BYOK Vault Terenkripsi AES-256-GCM untuk simpan API Key AI Video',
       'Story Studio lengkap dengan Character & World Bible + Continuity Anchors',
       'Ekspor Prompt JSON & TXT tanpa watermark',
       'Compiler Video Prompt Nov 2026 (Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2)',
       'Trend Radar Studio (Database Format Tren Terkurasi TikTok, Reels & Shorts)',
-      'Konfirmasi cepat & CS prioritas via WhatsApp & Email Support',
     ],
   },
 };
@@ -242,6 +242,7 @@ export interface TokenAuditLog {
 export function calculateActionCredits(
   action:
     | 'generate_ideas'
+    | 'enhance_idea'
     | 'generate_storyboard'
     | 'regenerate_storyboard'
     | 'regenerate_single_scene'
@@ -265,6 +266,7 @@ export function calculateActionCredits(
 } {
   const baseCosts: Record<string, number> = {
     generate_ideas: 1,
+    enhance_idea: 1,
     generate_storyboard: 3,
     regenerate_storyboard: 3,
     regenerate_single_scene: 1,
@@ -418,6 +420,8 @@ function saveState(state: {
 }
 
 const initial = loadInitialState();
+
+let lastServerSyncedAction: { actionName: string; timestamp: number; balance: number } | null = null;
 
 export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   subscription: initial.subscription,
@@ -611,6 +615,19 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
       isExtended?: boolean;
     }
   ) => {
+    // Prevent double-deduction when the backend (/api/generate) already deducted & synced credits for this action
+    if (
+      lastServerSyncedAction &&
+      Date.now() - lastServerSyncedAction.timestamp < 8000 &&
+      (lastServerSyncedAction.actionName === actionName ||
+        (lastServerSyncedAction.actionName === 'develop_story' &&
+          (actionName === 'generate_storyboard' || actionName === 'regenerate_storyboard' || actionName === 'regenerate_single_scene')))
+    ) {
+      const syncedBal = lastServerSyncedAction.balance;
+      lastServerSyncedAction = null;
+      return { success: true, balance: syncedBal };
+    }
+
     const currentBal = get().subscription.creditsBalance ?? (get().subscription.tier === 'pro' ? 350 : 20);
     if (currentBal < amount) {
       return { success: false, balance: currentBal, error: 'INSUFFICIENT_CREDITS' };
@@ -679,6 +696,9 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
   syncCreditsBalance: (newBalance: number, actionName?: string, creditsDeducted = 0) => {
     if (!Number.isFinite(newBalance)) return;
     const safeBal = Math.max(0, Math.round(newBalance));
+    if (actionName) {
+      lastServerSyncedAction = { actionName, timestamp: Date.now(), balance: safeBal };
+    }
     const logEntry: TokenAuditLog | null = actionName
       ? {
           id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `log_${Date.now()}`,
@@ -784,7 +804,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
     try {
       const apiRes = await fetch('/api/admin-users', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAdminAuthHeaders(),
         body: JSON.stringify({
           action: 'activate_pro',
           email: trimmedTarget,
@@ -1008,7 +1028,9 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
   listUserProfilesFromSupabase: async (searchQuery = '') => {
     // 1. Try serverless admin API first (uses SUPABASE_SERVICE_ROLE_KEY)
     try {
-      const res = await fetch(`/api/admin-users?search=${encodeURIComponent(searchQuery)}&limit=100`);
+      const res = await fetch(`/api/admin-users?search=${encodeURIComponent(searchQuery)}&limit=100`, {
+        headers: await getAdminAuthHeaders(),
+      });
       if (res.ok) {
         const json = await res.json();
         if (json.success && Array.isArray(json.users)) {

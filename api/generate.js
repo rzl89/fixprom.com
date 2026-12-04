@@ -202,6 +202,110 @@ export default async function handler(req, res) {
   }
 
   try {
+    // Shared credit authorization & atomic deduction helpers for all billable actions
+    const isUsingUserByokKey = Boolean(req.body?.customApiKey && String(req.body.customApiKey).trim().length > 10);
+
+    async function requireAccountCredits(requiredCredits, featureLabel = 'Fixprom AI', requireProOnly = false) {
+      const userJwtSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        global: { headers: { Authorization: `Bearer ${bearerToken}` } },
+      });
+      const authedSupabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+        ? createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
+        : userJwtSupabase;
+
+      const { data: profile, error: profErr } = await authedSupabase
+        .from('profiles')
+        .select('id, plan_tier, subscription_status, subscription_expires_at, credits_balance, created_at')
+        .eq('id', authData.user.id)
+        .maybeSingle();
+
+      if (profErr) {
+        res.status(500).json({
+          error: 'PROFILE_QUERY_ERROR',
+          message: `Gagal memeriksa profil akun (${profErr.message}).`,
+        });
+        return null;
+      }
+
+      let isAdmin = false;
+      try {
+        const { data: adminFlag } = await userJwtSupabase.rpc('is_admin');
+        isAdmin = Boolean(adminFlag);
+      } catch {
+        isAdmin = false;
+      }
+
+      if (!profile && !isAdmin) {
+        res.status(403).json({
+          error: 'PROFILE_NOT_FOUND',
+          message: 'Profil akun tidak ditemukan. Silakan login ulang.',
+        });
+        return null;
+      }
+
+      const isPro =
+        profile?.plan_tier === 'pro' &&
+        (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+
+      if (requireProOnly && !isPro && !isAdmin) {
+        res.status(403).json({
+          error: 'PRO_REQUIRED',
+          message: `Fitur ${featureLabel} khusus untuk akun Creator Pro.`,
+        });
+        return null;
+      }
+
+      if (!isUsingUserByokKey && !isAdmin) {
+        const currentBalance = profile?.credits_balance ?? 0;
+        if (currentBalance < requiredCredits) {
+          res.status(402).json({
+            error: 'INSUFFICIENT_CREDITS',
+            message: `Saldo kredit tidak mencukupi. Dibutuhkan ${requiredCredits} Kredit untuk ${featureLabel}.`,
+            requiredCredits,
+            currentBalance,
+          });
+          return null;
+        }
+      }
+
+      return {
+        authedSupabase,
+        profile,
+        isAdmin,
+        isPro,
+        currentBalance: profile?.credits_balance ?? (isAdmin ? requiredCredits : 0),
+      };
+    }
+
+    async function chargeAccountCredits(authCtx, requiredCredits, actionName, meta = {}) {
+      if (!authCtx || isUsingUserByokKey) {
+        return { newBalance: authCtx?.currentBalance, chargedCredits: 0 };
+      }
+      let newBalance = authCtx.currentBalance;
+      let chargedCredits = 0;
+      if (authCtx.profile && authCtx.currentBalance >= requiredCredits) {
+        const { data: deductRes, error: deductErr } = await authCtx.authedSupabase.rpc('deduct_user_credits', {
+          deduct_amount: requiredCredits,
+          action_name: actionName,
+          meta,
+          target_user_id: authData.user.id,
+        });
+        if (!deductErr && deductRes?.success) {
+          newBalance = deductRes.balance;
+          chargedCredits = requiredCredits;
+        }
+      }
+      return { newBalance, chargedCredits };
+    }
+
+    async function requireCreatorProCredits(requiredCredits, featureLabel = 'AI Creative Tools') {
+      return requireAccountCredits(requiredCredits, `AI Creative Tools (${featureLabel})`, true);
+    }
+
+    async function chargeCreatorProCredits(authCtx, requiredCredits, actionName, meta = {}) {
+      return chargeAccountCredits(authCtx, requiredCredits, actionName, meta);
+    }
+
     if (action === 'test_connection') {
       const result = await callOpenAI(
         [
@@ -276,6 +380,12 @@ export default async function handler(req, res) {
       const count = Math.min(Math.max(Number(rawCount) || defaultIdeaCount, 1), maxIdeaCount);
       const effectiveTopic = (additionalTheme || topic || '').trim();
       const isProductAd = storyboardType === 'ad';
+
+      const inputWordCount = String(effectiveTopic || '').trim().split(/\s+/).filter(Boolean).length;
+      const extraIdeaCredits = inputWordCount > 1000 ? Math.ceil((inputWordCount - 1000) / 500) : 0;
+      const requiredIdeaCredits = 1 + extraIdeaCredits;
+      const ideaAuthCtx = await requireAccountCredits(requiredIdeaCredits, 'Generate Content Ideas', false);
+      if (!ideaAuthCtx) return;
 
       const ARCHETYPE_MAP = {
         // Commercial (2)
@@ -666,7 +776,20 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
       }
 
       const finalList = filteredList.length > 0 ? filteredList : list;
-      return res.status(200).json({ success: true, ideas: finalList, modelUsed, usage });
+      const { newBalance: ideaNewBalance, chargedCredits: ideaCharged } = await chargeAccountCredits(
+        ideaAuthCtx,
+        requiredIdeaCredits,
+        'generate_ideas',
+        { count: finalList.length, wordCount: inputWordCount }
+      );
+      return res.status(200).json({
+        success: true,
+        ideas: finalList,
+        modelUsed,
+        usage,
+        creditsCost: ideaCharged,
+        ...(typeof ideaNewBalance === 'number' ? { newBalance: ideaNewBalance } : {}),
+      });
     }
 
     if (action === 'develop_story') {
@@ -1382,6 +1505,10 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
             ]
           : userPrompt;
 
+      const requiredStoryCredits = 3 + (visionImageParts.length > 0 ? 1 : 0);
+      const storyAuthCtx = await requireAccountCredits(requiredStoryCredits, 'Generate Storyboard', false);
+      if (!storyAuthCtx) return;
+
       const { content, modelUsed, usage } = await callOpenAI(
         [
           { role: 'system', content: systemPrompt },
@@ -1396,12 +1523,20 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
       if (parsed && typeof parsed === 'object') {
         delete parsed.publishingPack;
       }
+      const { newBalance: storyNewBalance, chargedCredits: storyCharged } = await chargeAccountCredits(
+        storyAuthCtx,
+        requiredStoryCredits,
+        'develop_story',
+        { hasVisionImages, targetSceneCount }
+      );
       return res.status(200).json({
         success: true,
         package: parsed,
         modelUsed,
         usage,
         visionApiUsed: hasVisionImages,
+        creditsCost: storyCharged,
+        ...(typeof storyNewBalance === 'number' ? { newBalance: storyNewBalance } : {}),
       });
     }
 
@@ -1419,6 +1554,11 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
       if (!rawIdea.trim()) {
         return res.status(400).json({ error: 'MISSING_RAW_IDEA', message: 'rawIdea is required' });
       }
+
+      const rawIdeaWords = rawIdea.trim().split(/\s+/).filter(Boolean).length;
+      const requiredEnhanceCredits = 1 + (rawIdeaWords > 1000 ? Math.ceil((rawIdeaWords - 1000) / 500) : 0);
+      const enhanceAuthCtx = await requireAccountCredits(requiredEnhanceCredits, 'Enhance Idea', false);
+      if (!enhanceAuthCtx) return;
 
       const systemPrompt = `You are a world-class viral content strategist and storyteller for short-form video (TikTok, Reels, YouTube Shorts).
 Your job: take a raw user idea and return a significantly enhanced, more viral version.
@@ -1462,93 +1602,23 @@ Respond ONLY with valid JSON in this exact shape:
       } catch {
         parsed = { enhancedText: rawIdea, hookLine: '', viralScore: 50, hookScore: 50, retentionScore: 50, visualFitScore: 50, rationale: '', keyChanges: [] };
       }
-      return res.status(200).json({ success: true, modelUsed, usage, ...parsed });
-    }
-
-    // Shared Creator Pro authorization + credit deduction helpers for /tools actions
-    async function requireCreatorProCredits(requiredCredits, featureLabel = 'AI Creative Tools') {
-      const userJwtSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        global: { headers: { Authorization: `Bearer ${bearerToken}` } },
+      const { newBalance: enhanceNewBalance, chargedCredits: enhanceCharged } = await chargeAccountCredits(
+        enhanceAuthCtx,
+        requiredEnhanceCredits,
+        'enhance_idea',
+        { wordCount: rawIdeaWords }
+      );
+      return res.status(200).json({
+        success: true,
+        modelUsed,
+        usage,
+        creditsCost: enhanceCharged,
+        ...(typeof enhanceNewBalance === 'number' ? { newBalance: enhanceNewBalance } : {}),
+        ...parsed,
       });
-      const authedSupabase = process.env.SUPABASE_SERVICE_ROLE_KEY
-        ? createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
-        : userJwtSupabase;
-
-      const { data: profile, error: profErr } = await authedSupabase
-        .from('profiles')
-        .select('id, plan_tier, subscription_status, subscription_expires_at, credits_balance')
-        .eq('id', authData.user.id)
-        .maybeSingle();
-
-      if (profErr) {
-        res.status(500).json({
-          error: 'PROFILE_QUERY_ERROR',
-          message: `Gagal memeriksa profil akun (${profErr.message}).`,
-        });
-        return null;
-      }
-
-      let isAdmin = false;
-      try {
-        const { data: adminFlag } = await userJwtSupabase.rpc('is_admin');
-        isAdmin = Boolean(adminFlag);
-      } catch {
-        isAdmin = false;
-      }
-
-      if (!profile && !isAdmin) {
-        res.status(403).json({
-          error: 'PROFILE_NOT_FOUND',
-          message: 'Profil akun tidak ditemukan. Silakan login ulang.',
-        });
-        return null;
-      }
-
-      const isPro =
-        profile?.plan_tier === 'pro' &&
-        (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
-
-      if (!isPro && !isAdmin) {
-        res.status(403).json({
-          error: 'PRO_REQUIRED',
-          message: `Fitur AI Creative Tools (${featureLabel}) khusus untuk akun Creator Pro.`,
-        });
-        return null;
-      }
-
-      const currentBalance = profile?.credits_balance ?? (isAdmin ? requiredCredits : 0);
-      if (!isAdmin && currentBalance < requiredCredits) {
-        res.status(402).json({
-          error: 'INSUFFICIENT_CREDITS',
-          message: `Saldo kredit tidak mencukupi. Dibutuhkan ${requiredCredits} Kredit untuk ${featureLabel}.`,
-          requiredCredits,
-          currentBalance,
-        });
-        return null;
-      }
-
-      return { authedSupabase, profile, isAdmin, currentBalance };
     }
 
-    async function chargeCreatorProCredits(authCtx, requiredCredits, actionName, meta = {}) {
-      let newBalance = authCtx.currentBalance;
-      let chargedCredits = 0;
-      if (authCtx.profile && authCtx.currentBalance >= requiredCredits) {
-        const { data: deductRes, error: deductErr } = await authCtx.authedSupabase.rpc('deduct_user_credits', {
-          deduct_amount: requiredCredits,
-          action_name: actionName,
-          meta,
-          target_user_id: authData.user.id,
-        });
-        if (!deductErr && deductRes?.success) {
-          newBalance = deductRes.balance;
-          chargedCredits = requiredCredits;
-        }
-      }
-      return { newBalance, chargedCredits };
-    }
-
-    // ── fashion_outfit_3qv (Creator Pro Product & Model 3-Quarter View Studio) ─
+    // ── fashion_outfit_3qv (Creator Pro Outfit 3 Quarter View Studio) ─
     if (action === 'fashion_outfit_3qv') {
       const {
         faceImage = '',
@@ -1611,6 +1681,16 @@ Respond ONLY with valid JSON in this exact shape:
           poseStyleId,
         }
       );
+
+      if (!authCtx.isAdmin && !isUsingUserByokKey && chargedCredits !== requiredCredits) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit tidak dapat dikonfirmasi. Gambar tidak diberikan; periksa saldo sebelum mencoba kembali.',
+          requiredCredits,
+          currentBalance: newBalance,
+        });
+      }
 
       return res.status(200).json({
         success: true,
@@ -1680,6 +1760,16 @@ Respond ONLY with valid JSON in this exact shape:
         { quality: resolvedQuality, size: result.size, presetId }
       );
 
+      if (!authCtx.isAdmin && !isUsingUserByokKey && chargedCredits !== requiredCredits) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit tidak dapat dikonfirmasi. Gambar tidak diberikan; periksa saldo sebelum mencoba kembali.',
+          requiredCredits,
+          currentBalance: newBalance,
+        });
+      }
+
       return res.status(200).json({
         success: true,
         imageDataUrl: result.imageDataUrl,
@@ -1735,6 +1825,16 @@ Respond ONLY with valid JSON in this exact shape:
         { presetId, overallScore: result.evaluation?.overallScore, passed: result.evaluation?.passed }
       );
 
+      if (!authCtx.isAdmin && !isUsingUserByokKey && chargedCredits !== requiredCredits) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit tidak dapat dikonfirmasi. Hasil QA tidak diberikan; periksa saldo sebelum mencoba kembali.',
+          requiredCredits,
+          currentBalance: newBalance,
+        });
+      }
+
       return res.status(200).json({
         success: true,
         qaPromptUsed: result.qaPromptUsed,
@@ -1744,7 +1844,7 @@ Respond ONLY with valid JSON in this exact shape:
       });
     }
 
-    // ── nano_banana_generate (Creator Pro Universal Image Generation Studio) ──
+    // ── nano_banana_generate (Creator Pro AI Image Tools Studio) ────────────
     if (action === 'nano_banana_generate') {
       const {
         toolId = '',
@@ -1758,7 +1858,7 @@ Respond ONLY with valid JSON in this exact shape:
       const requiredCredits = NANO_BANANA_CREDIT_COSTS[resolvedQuality];
       const authCtx = await requireCreatorProCredits(
         requiredCredits,
-        `Nano Banana Prompt Studio — ${String(toolId).slice(0, 80)} (${resolvedQuality})`
+        `AI Image Tools — ${String(toolId).slice(0, 80)} (${resolvedQuality})`
       );
       if (!authCtx) return;
 
@@ -1776,8 +1876,8 @@ Respond ONLY with valid JSON in this exact shape:
       if (!result.ok) {
         return res.status(result.status || 500).json({
           success: false,
-          error: result.reason || 'NANO_BANANA_GENERATION_FAILED',
-          message: result.error || 'Gagal menghasilkan gambar Nano Banana.',
+          error: result.reason || 'AI_IMAGE_TOOL_GENERATION_FAILED',
+          message: result.error || 'Gagal menghasilkan gambar AI Image Tools.',
         });
       }
 

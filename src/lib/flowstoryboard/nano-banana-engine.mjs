@@ -23,7 +23,7 @@ export function getNanoBananaTool(toolId) {
 }
 
 export function validateNanoBananaInput({ tool, userBrief = '', referenceImages = [] } = {}) {
-  if (!tool) return { ok: false, status: 404, reason: 'UNKNOWN_TOOL', error: 'Tool Nano Banana tidak ditemukan.' };
+  if (!tool) return { ok: false, status: 404, reason: 'UNKNOWN_TOOL', error: 'Tool AI Image Tools tidak ditemukan.' };
   if (typeof userBrief !== 'string' || userBrief.length > 4000) {
     return { ok: false, status: 400, reason: 'INVALID_USER_BRIEF', error: 'Instruksi tambahan terlalu panjang atau tidak valid (maksimal 4.000 karakter).' };
   }

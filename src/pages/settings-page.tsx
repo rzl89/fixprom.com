@@ -109,17 +109,28 @@ export const SettingsPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Primary Clarification Banner — Fixprom is Prompt Preparation Studio, not a renderer */}
+      {/* Primary Clarification Banner — Fixprom Video Prompt Preparation vs Studio Image Tools */}
       <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-[#16161f] to-amber-500/5 border border-amber-500/25 shadow-xl space-y-2">
         <div className="flex items-center gap-2.5 text-amber-400 font-semibold text-sm">
           <Info className="w-4 h-4 shrink-0" />
-          <span>Fixprom adalah AI Storyboard & Prompt Preparation Studio</span>
+          <span>
+            {t(
+              'Fixprom adalah AI Video Storyboard Studio + AI Creative Image Tools',
+              'Fixprom is an AI Video Storyboard Studio + AI Creative Image Tools'
+            )}
+          </span>
         </div>
         <p className="text-xs text-zinc-300 leading-relaxed">
-          <strong>Penting untuk dipahami:</strong> Fixprom <u>bukanlah</u> layanan untuk me-render atau men-generate file video/gambar secara langsung. Kami tidak memungut biaya langganan API video yang mahal.
+          {t(
+            'Penting untuk dipahami: Halaman ini mengatur format naskah & JSON prompt untuk generator VIDEO eksternal — Fixprom tidak me-render file video secara langsung, sedangkan pembuatan gambar referensi studio & komersial (Outfit 3 Quarter View, Packshot Studio, dan 80 AI Image Tools) tersedia langsung di menu AI Creative Tools.',
+            'Important note: This page configures prompt & JSON syntax for external VIDEO generators — Fixprom does not directly render video files, while studio reference & commercial image generation (Outfit 3 Quarter View, Packshot Studio, and 80 AI Image Tools) is available directly inside AI Creative Tools.'
+          )}
         </p>
         <p className="text-xs text-zinc-400 leading-relaxed">
-          Pemilihan model AI di bawah diperuntukkan bagi Anda yang ingin langsung mendapatkan prompt naskah presisi tanpa perlu repot login atau mempelajari sintaks teknis masing-masing model secara manual. Fixprom menyusun struktur storyboard, 9-panel image grid, dan video prompt 10 detik yang sudah disesuaikan dengan dokumentasi vendor, sehingga Anda tinggal menyalin (<em>copy-paste</em>) ke generator AI video yang Anda miliki.
+          {t(
+            'Pemilihan model AI video di bawah menyelaraskan struktur storyboard, 9-panel image grid, sintaks kamera, dan video prompt sesuai dokumentasi vendor pilihan Anda (Google Flow / Veo, Kling, Runway, Sora, Luma, dll.), sehingga siap langsung disalin (copy-paste) atau dihubungkan lewat BYOK Video Connect.',
+            'Selecting a target AI video model below aligns storyboard structure, 9-panel image grids, camera syntax, and video prompts to vendor documentation (Google Flow / Veo, Kling, Runway, Sora, Luma, etc.), ready to copy-paste or trigger via BYOK Video Connect.'
+          )}
         </p>
       </div>
 

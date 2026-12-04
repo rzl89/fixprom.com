@@ -193,4 +193,48 @@ describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth'
     expect(overridden.disableBuiltinDirective).toBe(true);
     expect(overridden.isCustomized).toBe(true);
   });
+
+  it('enforces admin authentication in api/admin-users.js and server-side price validation in Duitku endpoints', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    const adminUsersSrc = fs.readFileSync(path.resolve(process.cwd(), 'api/admin-users.js'), 'utf-8');
+    expect(adminUsersSrc).toContain('async function verifyAdminRequest');
+    expect(adminUsersSrc).toContain('timingSafeEqual');
+    expect(adminUsersSrc).toContain("rpc('is_admin')");
+    expect(adminUsersSrc).toContain('verifyAdminRequest(req)');
+
+    const duitkuCreateSrc = fs.readFileSync(path.resolve(process.cwd(), 'api/duitku-create-invoice.js'), 'utf-8');
+    expect(duitkuCreateSrc).toContain('OFFICIAL_TOPUP_PRICES');
+    expect(duitkuCreateSrc).toContain("error: 'INVALID_AMOUNT'");
+    expect(duitkuCreateSrc).toContain('const parsedAmount = officialAmount;');
+
+    const duitkuCallbackSrc = fs.readFileSync(path.resolve(process.cwd(), 'api/duitku-callback.js'), 'utf-8');
+    expect(duitkuCallbackSrc).toContain('paidAmount < Math.round(Number(orderData.total_amount))');
+    expect(duitkuCallbackSrc).toContain('FIXPROM-TOPUP300-');
+    expect(duitkuCallbackSrc).toContain('/rest/v1/rpc/grant_user_credits');
+  });
+
+  it('provides category preview images on disk and functional bilingual metadata for all 80 AI Image Tools', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { NANO_BANANA_CATEGORIES, NANO_BANANA_TOOLS } = await import('../data/nano-banana-tools.mjs');
+    const { AI_IMAGE_CATEGORY_META, AI_IMAGE_TOOL_META } = await import('../data/ai-image-tools-meta');
+    const { NANO_BANANA_UNIVERSAL_SYSTEM_PROMPT } = await import('../lib/nano-banana/prompt-compiler.mjs');
+
+    expect(NANO_BANANA_UNIVERSAL_SYSTEM_PROMPT).toContain('You are Fixprom Universal Image Generation Engine');
+    for (const cat of NANO_BANANA_CATEGORIES) {
+      const meta = AI_IMAGE_CATEGORY_META[cat];
+      expect(meta).toBeTruthy();
+      const diskPath = path.resolve(process.cwd(), 'public', meta.previewImage.replace(/^\//, ''));
+      expect(fs.existsSync(diskPath)).toBe(true);
+    }
+
+    expect(Object.keys(AI_IMAGE_TOOL_META).length).toBe(80);
+    for (const tool of NANO_BANANA_TOOLS) {
+      expect(AI_IMAGE_TOOL_META[tool.id]).toBeTruthy();
+      expect(AI_IMAGE_TOOL_META[tool.id].titleId.length).toBeGreaterThan(5);
+      expect(AI_IMAGE_TOOL_META[tool.id].titleEn.length).toBeGreaterThan(5);
+    }
+  });
 });

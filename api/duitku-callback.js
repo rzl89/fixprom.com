@@ -252,34 +252,13 @@ export default async function handler(req, res) {
 
     // If payment successful (resultCode '00')
     if (resultCode === '00') {
-      const activateRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/activate_subscription_from_payment`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`,
-        },
-        body: JSON.stringify({
-          p_invoice_number: merchantOrderId,
-          p_duitku_reference: reference || null,
-          p_amount: Math.round(Number(amount)),
-          p_payment_code: paymentCode || 'duitku',
-        }),
-      });
+      const paidAmount = Math.round(Number(amount));
 
-      const activateData = await activateRes.json().catch(() => null);
-      const alreadyActivated = Boolean(activateRes.ok && activateData && activateData.success !== false);
-      if (!alreadyActivated) {
-        console.error('Supabase activate_subscription_from_payment failed in Duitku callback:', activateRes.status, activateData);
-      } else {
-        console.info('Subscription activated via Duitku callback:', activateData);
-      }
-
-      // Fetch order details for admin notification
+      // Pre-fetch recorded order details to validate amount & user identity
       let orderData = null;
       try {
         const orderRes = await fetch(
-          `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}&select=invoice_number,user_email,billing_cycle,total_amount,payment_method`,
+          `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}&select=invoice_number,user_id,user_email,billing_cycle,total_amount,payment_method,status`,
           {
             headers: {
               apikey: SUPABASE_KEY,
@@ -294,7 +273,92 @@ export default async function handler(req, res) {
           }
         }
       } catch (errFetchOrder) {
-        console.warn('Could not fetch order details for WA notification:', errFetchOrder);
+        console.warn('Could not pre-fetch order details:', errFetchOrder);
+      }
+
+      if (orderData?.total_amount && paidAmount < Math.round(Number(orderData.total_amount))) {
+        console.error('Duitku callback paid amount below recorded order total:', {
+          merchantOrderId,
+          paidAmount,
+          expectedAmount: orderData.total_amount,
+        });
+        return res.status(400).send('Amount Mismatch');
+      }
+
+      const isTopUp100 = String(merchantOrderId).startsWith('FIXPROM-TOPUP100-');
+      const isTopUp300 = String(merchantOrderId).startsWith('FIXPROM-TOPUP300-');
+      let alreadyActivated = false;
+
+      if (isTopUp100 || isTopUp300) {
+        const topUpCredits = isTopUp300 ? 300 : 100;
+        const expectedMin = isTopUp300 ? 50000 : 20000;
+        if (paidAmount < expectedMin) {
+          return res.status(400).send('TopUp Amount Mismatch');
+        }
+        let targetUserId = orderData?.user_id || null;
+        if (!targetUserId && orderData?.user_email) {
+          const profRes = await fetch(
+            `${SUPABASE_URL}/rest/v1/profiles?email=eq.${encodeURIComponent(orderData.user_email)}&select=id`,
+            { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+          );
+          if (profRes.ok) {
+            const profRows = await profRes.json();
+            if (profRows?.[0]?.id) targetUserId = profRows[0].id;
+          }
+        }
+        if (targetUserId && orderData?.status !== 'paid') {
+          const grantRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/grant_user_credits`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+            },
+            body: JSON.stringify({
+              target_user_id: targetUserId,
+              grant_amount: topUpCredits,
+              reason: `Duitku Top-Up ${merchantOrderId} (+${topUpCredits} kredit)`,
+            }),
+          });
+          alreadyActivated = grantRes.ok;
+          await fetch(
+            `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}`,
+            {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                apikey: SUPABASE_KEY,
+                Authorization: `Bearer ${SUPABASE_KEY}`,
+              },
+              body: JSON.stringify({ status: 'paid', duitku_reference: reference || null }),
+            }
+          ).catch(() => {});
+        } else if (orderData?.status === 'paid') {
+          alreadyActivated = true;
+        }
+      } else {
+        const activateRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/activate_subscription_from_payment`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+          },
+          body: JSON.stringify({
+            p_invoice_number: merchantOrderId,
+            p_duitku_reference: reference || null,
+            p_amount: paidAmount,
+            p_payment_code: paymentCode || 'duitku',
+          }),
+        });
+
+        const activateData = await activateRes.json().catch(() => null);
+        alreadyActivated = Boolean(activateRes.ok && activateData && activateData.success !== false);
+        if (!alreadyActivated) {
+          console.error('Supabase activate_subscription_from_payment failed in Duitku callback:', activateRes.status, activateData);
+        } else {
+          console.info('Subscription activated via Duitku callback:', activateData);
+        }
       }
 
       // Send automated WhatsApp notification to admin (085217975733) via n8n/Evolution API
