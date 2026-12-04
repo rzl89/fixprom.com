@@ -1,3 +1,5 @@
+import aiImageToolPreviewsJson from './ai-image-tools-previews.json';
+
 export interface AiImageCategoryMeta {
   id: string;
   previewImage: string;
@@ -17,7 +19,10 @@ export interface AiImageToolDisplayMeta {
   titleEn: string;
   descId: string;
   descEn: string;
+  previewImage?: string;
 }
+
+const AI_IMAGE_TOOL_PREVIEWS_MAP = aiImageToolPreviewsJson as Record<string, string>;
 
 export const AI_IMAGE_CATEGORY_META: Record<string, AiImageCategoryMeta> = {
   Photography: {
@@ -813,5 +818,18 @@ export function getAiImageToolDisplay(
     functionBadge: lang === 'id' ? meta.functionId : meta.functionEn,
     title: lang === 'id' ? meta.titleId : meta.titleEn,
     description: lang === 'id' ? meta.descId : meta.descEn,
+  };
+}
+
+export function getAiImageToolPreview(
+  toolId: string,
+  category: string
+): { url: string; fallbackUrl: string; isCustomToolPreview: boolean } {
+  const catMeta = getAiImageCategoryMeta(category);
+  const customUrl = AI_IMAGE_TOOL_PREVIEWS_MAP[toolId] || AI_IMAGE_TOOL_META[toolId]?.previewImage || '';
+  return {
+    url: customUrl || catMeta.previewImage,
+    fallbackUrl: catMeta.previewImage,
+    isCustomToolPreview: Boolean(customUrl),
   };
 }

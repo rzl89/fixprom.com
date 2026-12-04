@@ -219,7 +219,7 @@ describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth'
     const fs = await import('node:fs');
     const path = await import('node:path');
     const { NANO_BANANA_CATEGORIES, NANO_BANANA_TOOLS } = await import('../data/nano-banana-tools.mjs');
-    const { AI_IMAGE_CATEGORY_META, AI_IMAGE_TOOL_META } = await import('../data/ai-image-tools-meta');
+    const { AI_IMAGE_CATEGORY_META, AI_IMAGE_TOOL_META, getAiImageToolPreview } = await import('../data/ai-image-tools-meta');
     const { NANO_BANANA_UNIVERSAL_SYSTEM_PROMPT } = await import('../lib/nano-banana/prompt-compiler.mjs');
 
     expect(NANO_BANANA_UNIVERSAL_SYSTEM_PROMPT).toContain('You are Fixprom Universal Image Generation Engine');
@@ -230,11 +230,18 @@ describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth'
       expect(fs.existsSync(diskPath)).toBe(true);
     }
 
+    const guidePath = path.resolve(process.cwd(), 'docs/AI_IMAGE_TOOLS_80_PREVIEW_GUIDE.md');
+    expect(fs.existsSync(guidePath)).toBe(true);
+    const guideContent = fs.readFileSync(guidePath, 'utf-8');
+
     expect(Object.keys(AI_IMAGE_TOOL_META).length).toBe(80);
     for (const tool of NANO_BANANA_TOOLS) {
       expect(AI_IMAGE_TOOL_META[tool.id]).toBeTruthy();
       expect(AI_IMAGE_TOOL_META[tool.id].titleId.length).toBeGreaterThan(5);
       expect(AI_IMAGE_TOOL_META[tool.id].titleEn.length).toBeGreaterThan(5);
+      expect(guideContent).toContain(`${tool.id}.jpg`);
+      const preview = getAiImageToolPreview(tool.id, tool.category);
+      expect(preview.url).toContain('/previews/ai-image-tools/');
     }
   });
 });

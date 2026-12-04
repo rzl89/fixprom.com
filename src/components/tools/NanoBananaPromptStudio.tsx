@@ -26,6 +26,7 @@ import {
   AI_IMAGE_SLOT_TRANSLATIONS,
   getAiImageCategoryMeta,
   getAiImageToolDisplay,
+  getAiImageToolPreview,
 } from '@/data/ai-image-tools-meta';
 
 type InputMode = 'all' | 'image_required' | 'text_only';
@@ -487,10 +488,11 @@ export const NanoBananaPromptStudio: React.FC = () => {
           </div>
 
           {/* Tool Catalog Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredTools.map((tool) => {
               const catMeta = getAiImageCategoryMeta(tool.category);
               const display = getAiImageToolDisplay(tool, lang);
+              const preview = getAiImageToolPreview(tool.id, tool.category);
               return (
                 <button
                   key={tool.id}
@@ -499,30 +501,36 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#111115] text-left transition-all hover:border-amber-500/40 hover:bg-[#17171d] cursor-pointer"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2 border-b border-white/5 bg-black/25 px-4 py-2.5">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <img
-                          src={catMeta.previewImage}
-                          alt={lang === 'id' ? catMeta.labelId : catMeta.labelEn}
-                          loading="lazy"
-                          className="h-9 w-9 shrink-0 rounded-lg border border-white/15 object-cover"
-                        />
-                        <span className="truncate text-[11px] font-semibold text-amber-300">
-                          {display.functionBadge}
-                        </span>
-                      </div>
+                    <div className="relative aspect-video w-full overflow-hidden border-b border-white/5 bg-zinc-900">
+                      <img
+                        src={preview.url}
+                        alt={display.title}
+                        loading="lazy"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== window.location.origin + preview.fallbackUrl) {
+                            e.currentTarget.src = preview.fallbackUrl;
+                          }
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#111115] via-black/25 to-transparent" />
                       <span
                         className={
-                          'shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ' +
+                          'absolute top-2.5 right-2.5 rounded-full border px-2.5 py-0.5 text-[10px] font-medium backdrop-blur-sm ' +
                           (tool.inputMode === 'image_required'
-                            ? 'border-sky-500/30 bg-sky-500/10 text-sky-300'
-                            : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300')
+                            ? 'border-sky-400/40 bg-black/75 text-sky-300'
+                            : 'border-emerald-400/40 bg-black/75 text-emerald-300')
                         }
                       >
                         {tool.inputMode === 'image_required'
                           ? t('Foto Referensi', 'Image Input')
                           : t('Teks Saja', 'Text Only')}
                       </span>
+                      <div className="absolute bottom-2 left-3 right-3 flex items-center gap-1.5">
+                        <span className="truncate rounded-md border border-white/10 bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
+                          {display.functionBadge}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="p-4">
@@ -559,8 +567,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
         </>
       ) : (
         (() => {
-          const catMeta = getAiImageCategoryMeta(selectedTool.category);
           const display = getAiImageToolDisplay(selectedTool, lang);
+          const preview = getAiImageToolPreview(selectedTool.id, selectedTool.category);
           return (
             <>
               <button
@@ -574,11 +582,16 @@ export const NanoBananaPromptStudio: React.FC = () => {
 
               <div className="rounded-2xl border border-white/10 bg-[#111115] p-4 sm:p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/5 pb-4">
-                  <div className="flex items-start gap-3.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                     <img
-                      src={catMeta.previewImage}
-                      alt={lang === 'id' ? catMeta.labelId : catMeta.labelEn}
-                      className="h-16 w-16 shrink-0 rounded-xl border border-amber-500/30 object-cover"
+                      src={preview.url}
+                      alt={display.title}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== window.location.origin + preview.fallbackUrl) {
+                          e.currentTarget.src = preview.fallbackUrl;
+                        }
+                      }}
+                      className="aspect-video w-full sm:w-40 shrink-0 rounded-xl border border-amber-500/30 object-cover"
                     />
                     <div>
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">

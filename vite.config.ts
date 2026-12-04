@@ -1,7 +1,50 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import fs from 'fs';
 import path from 'path';
+
+function syncToolPreviewsManifest(rootDir: string) {
+  const toolsDir = path.resolve(rootDir, 'public/previews/ai-image-tools/tools');
+  const manifestPath = path.resolve(rootDir, 'src/data/ai-image-tools-previews.json');
+  fs.mkdirSync(toolsDir, { recursive: true });
+  const allowed = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+  const map: Record<string, string> = {};
+  for (const file of fs.readdirSync(toolsDir).sort()) {
+    const ext = path.extname(file).toLowerCase();
+    if (!allowed.has(ext)) continue;
+    const base = file.slice(0, -ext.length).trim();
+    const id = base.replace(/^#?\d+[-_.\s]+/, '').toLowerCase();
+    if (id) map[id] = `/previews/ai-image-tools/tools/${file}`;
+  }
+  const nextJson = JSON.stringify(map, null, 2) + '\n';
+  const prevJson = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : '';
+  if (prevJson !== nextJson) {
+    fs.writeFileSync(manifestPath, nextJson, 'utf8');
+  }
+}
+
+function aiImageToolPreviewsPlugin(): Plugin {
+  const rootDir = import.meta.dirname;
+  return {
+    name: 'ai-image-tool-previews-sync',
+    buildStart() {
+      syncToolPreviewsManifest(rootDir);
+    },
+    configureServer(server) {
+      syncToolPreviewsManifest(rootDir);
+      const toolsDir = path.resolve(rootDir, 'public/previews/ai-image-tools/tools');
+      server.watcher.add(toolsDir);
+      const resync = (changedPath: string) => {
+        if (changedPath.includes(path.join('previews', 'ai-image-tools', 'tools'))) {
+          syncToolPreviewsManifest(rootDir);
+        }
+      };
+      server.watcher.on('add', resync);
+      server.watcher.on('unlink', resync);
+    },
+  };
+}
 
 function apiDevPlugin(): Plugin {
   return {
@@ -76,7 +119,7 @@ function apiDevPlugin(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), apiDevPlugin()],
+  plugins: [react(), tailwindcss(), aiImageToolPreviewsPlugin(), apiDevPlugin()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

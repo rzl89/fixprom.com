@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 
@@ -8,6 +8,34 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const PUBLIC = resolve(ROOT, 'public');
 const PY_SCRIPT = resolve(__dirname, 'build_plugins.py');
+
+function syncAiImageToolPreviewsManifest() {
+  const toolsDir = resolve(PUBLIC, 'previews', 'ai-image-tools', 'tools');
+  const manifestPath = resolve(ROOT, 'src', 'data', 'ai-image-tools-previews.json');
+  mkdirSync(toolsDir, { recursive: true });
+
+  const allowedExts = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+  const map = {};
+  if (existsSync(toolsDir)) {
+    const files = readdirSync(toolsDir).sort();
+    for (const file of files) {
+      const ext = extname(file).toLowerCase();
+      if (!allowedExts.has(ext)) continue;
+      const base = file.slice(0, -ext.length).trim();
+      const normalizedId = base.replace(/^#?\d+[-_.\s]+/, '').toLowerCase();
+      if (normalizedId) {
+        map[normalizedId] = `/previews/ai-image-tools/tools/${file}`;
+      }
+    }
+  }
+
+  const nextJson = JSON.stringify(map, null, 2) + '\n';
+  const prevJson = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
+  if (prevJson !== nextJson) {
+    writeFileSync(manifestPath, nextJson, 'utf8');
+  }
+  console.log(`[prebuild] Synced AI Image Tools preview manifest (${Object.keys(map).length}/80 custom tool previews found)`);
+}
 
 function tryPythonBuild() {
   const candidates = [
@@ -187,6 +215,7 @@ function buildWithNodeFallback() {
   console.log(`[prebuild] Wrote FlowStoryboard_Pro.zip via Node fallback (${zipBuf.length} bytes)`);
 }
 
+syncAiImageToolPreviewsManifest();
 if (!tryPythonBuild()) {
   buildWithNodeFallback();
 }
