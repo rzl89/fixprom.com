@@ -19,6 +19,13 @@ import {
   normalizeGalleryOverrides,
   clearGalleryModelsCache,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
+import {
+  TREND_RADAR_SETTINGS_KEY,
+  SEED_EVERGREEN_TRENDS,
+  normalizeTrendRadarConfig,
+  isTrendRadarDueForWeeklyRefresh,
+  curateWeeklyTrendsWithAi,
+} from '../src/lib/flowstoryboard/trend-radar-curator.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -44,6 +51,16 @@ function verifyPin(pin) {
   const expected = String(process.env.ADMIN_PIN_HASH || DEFAULT_PIN_HASH).trim().toLowerCase();
   const actual = hashPin(pin.trim()).toLowerCase();
   const bufA = Buffer.from(actual, 'utf8');
+  const bufB = Buffer.from(expected, 'utf8');
+  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+}
+
+function isAuthorizedVercelCron(req) {
+  const cronSecret = String(process.env.CRON_SECRET || '').trim();
+  if (!cronSecret) return false;
+  const authHeader = String(req.headers?.authorization || '').trim();
+  const expected = `Bearer ${cronSecret}`;
+  const bufA = Buffer.from(authHeader, 'utf8');
   const bufB = Buffer.from(expected, 'utf8');
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
 }
@@ -131,6 +148,7 @@ export default async function handler(req, res) {
           'prompt_engine_overrides',
           LLM_CONFIG_SETTINGS_KEY,
           AI_MODEL_GALLERY_SETTINGS_KEY,
+          TREND_RADAR_SETTINGS_KEY,
         ];
         const { data, error } = await supabase
           .from('system_settings')
@@ -155,6 +173,94 @@ export default async function handler(req, res) {
         res.setHeader('Cache-Control', 'no-store, max-age=0');
         return res.status(200).json({ ok: true, settings: map });
       } catch (err) {
+        return res.status(500).json({ ok: false, error: err.message });
+      }
+    }
+
+    if (action === 'cron_refresh_trends') {
+      try {
+        const { data: settingsRows } = await supabase
+          .from('system_settings')
+          .select('key, value')
+          .in('key', [TREND_RADAR_SETTINGS_KEY, LLM_CONFIG_SETTINGS_KEY]);
+
+        const trendRow = (settingsRows || []).find((r) => r.key === TREND_RADAR_SETTINGS_KEY);
+        const llmRow = (settingsRows || []).find((r) => r.key === LLM_CONFIG_SETTINGS_KEY);
+
+        const currentConfig = normalizeTrendRadarConfig(
+          trendRow?.value || {},
+          SEED_EVERGREEN_TRENDS
+        );
+
+        if (currentConfig.autoRefreshEnabled === false) {
+          return res.status(200).json({
+            ok: true,
+            skipped: true,
+            reason: 'auto_refresh_disabled',
+            config: currentConfig,
+          });
+        }
+
+        const isCron = isAuthorizedVercelCron(req);
+        const isAdmin = (await verifyAdminRequest(req)).ok;
+        const isDue = isTrendRadarDueForWeeklyRefresh(currentConfig);
+
+        if (!isCron && !isAdmin && !isDue) {
+          return res.status(200).json({
+            ok: true,
+            skipped: true,
+            reason: 'not_due_yet',
+            config: currentConfig,
+          });
+        }
+
+        const apiKey = process.env.OPENAI_API_KEY || '';
+        if (!apiKey) {
+          return res.status(200).json({
+            ok: false,
+            skipped: true,
+            reason: 'missing_openai_api_key',
+            config: currentConfig,
+          });
+        }
+
+        const nowIso = new Date().toISOString();
+        await upsertSetting(TREND_RADAR_SETTINGS_KEY, {
+          ...currentConfig,
+          lastRefreshAttemptAt: nowIso,
+        });
+
+        const preferredModel = normalizeLlmConfig(llmRow?.value || {}).defaultModel;
+        const aiResult = await curateWeeklyTrendsWithAi({
+          apiKey,
+          existingItems: currentConfig.items,
+          preferredModel,
+        });
+
+        const updatedConfig = normalizeTrendRadarConfig(
+          {
+            ...currentConfig,
+            items: aiResult.items,
+            lastAutoRefreshedAt: aiResult.refreshedAt,
+            lastRefreshAttemptAt: aiResult.refreshedAt,
+            lastRefreshSource: aiResult.source,
+            weekLabelId: aiResult.weekLabelId,
+            weekLabelEn: aiResult.weekLabelEn,
+          },
+          SEED_EVERGREEN_TRENDS
+        );
+
+        await upsertSetting(TREND_RADAR_SETTINGS_KEY, updatedConfig);
+
+        return res.status(200).json({
+          ok: true,
+          skipped: false,
+          source: aiResult.source,
+          addedOrUpdatedCount: aiResult.addedOrUpdatedCount,
+          config: updatedConfig,
+        });
+      } catch (err) {
+        console.error('[admin-users API] cron_refresh_trends error:', err);
         return res.status(500).json({ ok: false, error: err.message });
       }
     }
@@ -234,6 +340,8 @@ export default async function handler(req, res) {
         'save_support_config',
         'save_llm_config',
         'save_ai_model_gallery_overrides',
+        'save_trend_radar_config',
+        'refresh_trend_radar_now',
       ];
 
       if (settingsActions.includes(action)) {
@@ -332,6 +440,77 @@ export default async function handler(req, res) {
             await upsertSetting(AI_MODEL_GALLERY_SETTINGS_KEY, normalized);
             clearGalleryModelsCache();
             break;
+          }
+          case 'save_trend_radar_config': {
+            const nowIso = new Date().toISOString();
+            const isReset = Boolean(payload?.resetToDefault);
+            const normalized = normalizeTrendRadarConfig(
+              {
+                ...(payload || {}),
+                lastManualSavedAt: isReset ? null : nowIso,
+                lastRefreshSource: isReset ? 'default' : (payload?.lastRefreshSource || 'admin_manual'),
+              },
+              SEED_EVERGREEN_TRENDS
+            );
+            await upsertSetting(TREND_RADAR_SETTINGS_KEY, normalized);
+            return res.status(200).json({ ok: true, success: true, config: normalized });
+          }
+          case 'refresh_trend_radar_now': {
+            const apiKey = process.env.OPENAI_API_KEY || '';
+            if (!apiKey) {
+              return res.status(400).json({
+                ok: false,
+                success: false,
+                error: 'OPENAI_API_KEY belum dikonfigurasi pada environment server.',
+              });
+            }
+
+            const { data: settingsRows } = await supabase
+              .from('system_settings')
+              .select('key, value')
+              .in('key', [TREND_RADAR_SETTINGS_KEY, LLM_CONFIG_SETTINGS_KEY]);
+
+            const trendRow = (settingsRows || []).find((r) => r.key === TREND_RADAR_SETTINGS_KEY);
+            const llmRow = (settingsRows || []).find((r) => r.key === LLM_CONFIG_SETTINGS_KEY);
+
+            const baseConfig = normalizeTrendRadarConfig(
+              {
+                ...(trendRow?.value || {}),
+                ...(payload || {}),
+              },
+              SEED_EVERGREEN_TRENDS
+            );
+
+            const preferredModel = normalizeLlmConfig(llmRow?.value || {}).defaultModel;
+            const aiResult = await curateWeeklyTrendsWithAi({
+              apiKey,
+              existingItems: Array.isArray(payload?.items) && payload.items.length > 0
+                ? payload.items
+                : baseConfig.items,
+              preferredModel,
+            });
+
+            const updatedConfig = normalizeTrendRadarConfig(
+              {
+                ...baseConfig,
+                items: aiResult.items,
+                lastAutoRefreshedAt: aiResult.refreshedAt,
+                lastRefreshAttemptAt: aiResult.refreshedAt,
+                lastRefreshSource: aiResult.source,
+                weekLabelId: aiResult.weekLabelId,
+                weekLabelEn: aiResult.weekLabelEn,
+              },
+              SEED_EVERGREEN_TRENDS
+            );
+
+            await upsertSetting(TREND_RADAR_SETTINGS_KEY, updatedConfig);
+            return res.status(200).json({
+              ok: true,
+              success: true,
+              source: aiResult.source,
+              addedOrUpdatedCount: aiResult.addedOrUpdatedCount,
+              config: updatedConfig,
+            });
           }
         }
         return res.status(200).json({ ok: true, success: true });

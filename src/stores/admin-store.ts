@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import type { SupportConfig, SupportFaqItem, ContactMessage } from '@/types';
+import type { SupportConfig, SupportFaqItem, ContactMessage, TrendRadarConfig, TrendRefreshSource } from '@/types';
 import {
   PROMPT_ENGINE_SETTINGS_KEY,
   stripLegacyEngineOverrides,
@@ -17,6 +17,15 @@ import {
   normalizeGalleryOverrides,
   type GalleryModelOverrides,
 } from '@/lib/flowstoryboard/product-ad-models.mjs';
+import {
+  TREND_RADAR_SETTINGS_KEY,
+  normalizeTrendRadarConfig,
+} from '@/lib/flowstoryboard/trend-radar-curator.mjs';
+import {
+  useTrendStore,
+  VERIFIED_TREND_OBSERVATIONS,
+  DEFAULT_TREND_RADAR_CONFIG,
+} from '@/stores/trend-store';
 
 export interface DynamicPaymentMethod {
   id: string;
@@ -106,6 +115,7 @@ export interface AdminSettings {
   categoryVisibility?: Record<string, CategoryVisibilityTargets>;
   deletedCategoryIds?: string[];
   categoryDeleteRules?: Record<string, CategoryDeleteTargets>;
+  trendRadarConfig?: TrendRadarConfig;
 }
 
 interface AdminState {
@@ -187,6 +197,22 @@ interface AdminState {
   fetchAiModelGalleryOverrides: () => Promise<GalleryModelOverrides>;
   saveAiModelGalleryOverrides: (overrides: GalleryModelOverrides) => Promise<{ ok: boolean; error?: string }>;
   resetAiModelGalleryOverrides: () => Promise<{ ok: boolean; error?: string }>;
+
+  // Trend Radar Cloud Sync & Weekly AI Auto-Refresh
+  fetchTrendRadarConfig: () => Promise<TrendRadarConfig>;
+  saveTrendRadarConfig: (
+    config: Partial<TrendRadarConfig> & { resetToDefault?: boolean }
+  ) => Promise<{ ok: boolean; error?: string; config?: TrendRadarConfig }>;
+  refreshTrendRadarNow: (
+    currentConfig?: Partial<TrendRadarConfig>
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    source?: TrendRefreshSource;
+    addedOrUpdatedCount?: number;
+    config?: TrendRadarConfig;
+  }>;
+  resetTrendRadarToDefault: () => Promise<{ ok: boolean; error?: string; config?: TrendRadarConfig }>;
 
   // Help & Support Config
   contactMessages: ContactMessage[];
@@ -427,6 +453,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   categoryVisibility: {},
   deletedCategoryIds: [],
   categoryDeleteRules: {},
+  trendRadarConfig: DEFAULT_TREND_RADAR_CONFIG,
 };
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
@@ -670,7 +697,7 @@ export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
 async function adminApiPost(
   action: string,
   payload: unknown
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; [key: string]: any }> {
   const rawPin = (() => {
     try { return sessionStorage.getItem('fixprom_admin_raw_pin') || ''; } catch { return ''; }
   })();
@@ -682,7 +709,7 @@ async function adminApiPost(
       headers,
       body: JSON.stringify({ action, pin: rawPin, payload }),
     });
-    const json = await res.json() as { ok: boolean; error?: string };
+    const json = await res.json() as { ok: boolean; error?: string; [key: string]: any };
     return json;
   } catch (e: any) {
     return { ok: false, error: e?.message || 'Network error calling admin API' };
@@ -1198,10 +1225,17 @@ export const useAdminStore = create<AdminState>((set, get) => ({
               partial.categoryDeleteRules = rules;
               partial.deletedCategoryIds = webDeletedIds;
             }
+            if (map[TREND_RADAR_SETTINGS_KEY] && typeof map[TREND_RADAR_SETTINGS_KEY] === 'object') {
+              const syncedTrends = useTrendStore
+                .getState()
+                .applyTrendRadarConfig(map[TREND_RADAR_SETTINGS_KEY] as Partial<TrendRadarConfig>);
+              partial.trendRadarConfig = syncedTrends;
+            }
 
             if (Object.keys(partial).length > 0) {
               get().updateSettings(partial);
             }
+            void useTrendStore.getState().triggerBackgroundAutoRefreshIfDue();
             return;
           }
         }
@@ -1219,6 +1253,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       get().fetchByokConfig(),
       get().fetchLlmConfig(),
       get().fetchAiModelGalleryOverrides(),
+      get().fetchTrendRadarConfig(),
       get().fetchSupportConfig(),
       get().fetchHiddenCategoryIds(),
       get().fetchDeletedCategoryIds(),
@@ -1304,6 +1339,106 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   resetAiModelGalleryOverrides: async () => {
     return get().saveAiModelGalleryOverrides({});
+  },
+
+  fetchTrendRadarConfig: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', TREND_RADAR_SETTINGS_KEY)
+        .maybeSingle();
+
+      if (!error && data?.value && typeof data.value === 'object') {
+        const synced = useTrendStore
+          .getState()
+          .applyTrendRadarConfig(data.value as Partial<TrendRadarConfig>);
+        get().updateSettings({ trendRadarConfig: synced });
+        void useTrendStore.getState().triggerBackgroundAutoRefreshIfDue();
+        return synced;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch trend_radar_config from Supabase', e);
+    }
+    return useTrendStore.getState().config;
+  },
+
+  saveTrendRadarConfig: async (config) => {
+    const current = useTrendStore.getState().config;
+    const isReset = Boolean(config.resetToDefault);
+    const mergedRaw: Partial<TrendRadarConfig> = isReset
+      ? {
+          autoRefreshEnabled: config.autoRefreshEnabled ?? true,
+          refreshIntervalDays: config.refreshIntervalDays ?? 7,
+          lastAutoRefreshedAt: null,
+          lastManualSavedAt: null,
+          lastRefreshSource: 'default',
+          items: VERIFIED_TREND_OBSERVATIONS,
+        }
+      : {
+          ...current,
+          ...config,
+          lastManualSavedAt: new Date().toISOString(),
+          lastRefreshSource: config.lastRefreshSource || 'admin_manual',
+        };
+
+    const normalized = useTrendStore.getState().applyTrendRadarConfig(mergedRaw);
+    get().updateSettings({ trendRadarConfig: normalized });
+
+    const res = await adminApiPost('save_trend_radar_config', {
+      ...normalized,
+      resetToDefault: isReset,
+    });
+    if (!res.ok) {
+      console.warn('Failed to persist trend_radar_config:', res.error);
+      return { ok: false, error: res.error || 'Gagal menyimpan Trend Radar ke Supabase' };
+    }
+
+    const authoritative = res.config
+      ? useTrendStore.getState().applyTrendRadarConfig(res.config as Partial<TrendRadarConfig>)
+      : normalized;
+    get().updateSettings({ trendRadarConfig: authoritative });
+    notifyAdminSync(TREND_RADAR_SETTINGS_KEY);
+    return { ok: true, config: authoritative };
+  },
+
+  refreshTrendRadarNow: async (currentConfig) => {
+    const activeConfig = currentConfig
+      ? normalizeTrendRadarConfig(
+          { ...useTrendStore.getState().config, ...currentConfig },
+          VERIFIED_TREND_OBSERVATIONS
+        )
+      : useTrendStore.getState().config;
+
+    const res = await adminApiPost('refresh_trend_radar_now', activeConfig);
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: res.error || 'Gagal memperbarui Trend Radar via AI Web Search.',
+      };
+    }
+
+    const updated = useTrendStore
+      .getState()
+      .applyTrendRadarConfig((res.config || activeConfig) as Partial<TrendRadarConfig>);
+    get().updateSettings({ trendRadarConfig: updated });
+    notifyAdminSync(TREND_RADAR_SETTINGS_KEY);
+
+    return {
+      ok: true,
+      source: res.source as TrendRefreshSource | undefined,
+      addedOrUpdatedCount: Number(res.addedOrUpdatedCount) || 0,
+      config: updated,
+    };
+  },
+
+  resetTrendRadarToDefault: async () => {
+    return get().saveTrendRadarConfig({
+      resetToDefault: true,
+      autoRefreshEnabled: true,
+      refreshIntervalDays: 7,
+      items: VERIFIED_TREND_OBSERVATIONS,
+    });
   },
 
   // ─── Help & Support Config ───────────────────────────────────────────────────
@@ -1635,6 +1770,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchLlmConfig();
         } else if (data.key === AI_MODEL_GALLERY_SETTINGS_KEY) {
           void get().fetchAiModelGalleryOverrides();
+        } else if (data.key === TREND_RADAR_SETTINGS_KEY) {
+          void get().fetchTrendRadarConfig();
         } else if (data.key === 'support_config') {
           void get().fetchSupportConfig();
         } else if (data.key === 'contact_messages') {
@@ -1738,6 +1875,15 @@ export const useAdminStore = create<AdminState>((set, get) => ({
               });
             } else {
               void get().fetchAiModelGalleryOverrides();
+            }
+          } else if (rec?.key === TREND_RADAR_SETTINGS_KEY) {
+            if (rec.value && typeof rec.value === 'object') {
+              const synced = useTrendStore
+                .getState()
+                .applyTrendRadarConfig(rec.value as Partial<TrendRadarConfig>);
+              get().updateSettings({ trendRadarConfig: synced });
+            } else {
+              void get().fetchTrendRadarConfig();
             }
           } else if (rec?.key === 'support_config') {
             if (rec.value) {

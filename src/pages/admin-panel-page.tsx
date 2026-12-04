@@ -72,9 +72,11 @@ import {
   MessageCircle,
   Sparkles,
   Image as ImageIcon,
+  TrendingUp,
 } from 'lucide-react';
 import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
 import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
+import { TrendRadarAdminEditor } from '@/components/admin/TrendRadarAdminEditor';
 
 const PIN_SALT = 'temporaforge_salt_v1';
 const PIN_HASH_KEY = 'temporaforge_admin_pin_hash_v2';
@@ -148,7 +150,7 @@ export const AdminPanelPage: React.FC = () => {
   const [showPin, setShowPin] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'models' | 'prompts' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'models' | 'prompts' | 'trends' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
   const [categoryFilterQuery, setCategoryFilterQuery] = useState('');
 
   // ── Support & Help State ────────────────────────────────────────────────────
@@ -1211,6 +1213,12 @@ export const AdminPanelPage: React.FC = () => {
     },
     { id: 'prompts' as const, label: 'Prompt Engine 31 Kategori', icon: <Sparkles className="w-3.5 h-3.5" /> },
     {
+      id: 'trends' as const,
+      label: 'Trend Radar',
+      icon: <TrendingUp className="w-3.5 h-3.5" />,
+      badge: settings.trendRadarConfig?.autoRefreshEnabled !== false ? 'Mingguan' : 'Manual',
+    },
+    {
       id: 'categories' as const,
       label: 'Manajemen Kategori',
       icon: <Eye className="w-3.5 h-3.5" />,
@@ -1827,6 +1835,9 @@ export const AdminPanelPage: React.FC = () => {
 
         {/* ══ TAB: Prompt Engine 31 Kategori & 4 Engine Utama ════════════════ */}
         {activeTab === 'prompts' && <PromptEngineEditor />}
+
+        {/* ══ TAB: Trend Radar & Auto-Update Mingguan ════════════════════════ */}
+        {activeTab === 'trends' && <TrendRadarAdminEditor />}
 
         {/* ══ TAB: Manajemen Kategori (Hide / Maintenance per Target) ═════ */}
         {activeTab === 'categories' && (() => {

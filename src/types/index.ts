@@ -606,6 +606,22 @@ export interface TrendObservation {
   evidenceEn?: string;
   status: 'verified_trend' | 'trend_inspired' | 'evergreen' | 'unverified';
   categoryRelevance: string[];
+  pinned?: boolean;
+  isManual?: boolean;
+}
+
+export type TrendRefreshSource = 'default' | 'ai_web_search' | 'ai_llm_fallback' | 'admin_manual';
+
+export interface TrendRadarConfig {
+  autoRefreshEnabled: boolean;
+  refreshIntervalDays: number;
+  lastAutoRefreshedAt: string | null;
+  lastManualSavedAt: string | null;
+  lastRefreshAttemptAt?: string | null;
+  lastRefreshSource: TrendRefreshSource;
+  weekLabelId: string;
+  weekLabelEn: string;
+  items: TrendObservation[];
 }
 
 // ---------------------------------------------------------------------------

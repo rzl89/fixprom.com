@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTrendStore } from '@/stores/trend-store';
 import { useProjectStore } from '@/stores/project-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { getCategoryById } from '@/context-engine';
+import { computeWeekLabels } from '@/lib/flowstoryboard/trend-radar-curator.mjs';
 import {
   BentoTile,
   Button,
@@ -20,14 +21,37 @@ import {
   Globe2,
   Calendar,
   FileText,
+  RefreshCw,
 } from 'lucide-react';
-import type { Platform } from '@/types';
+import type { Platform, TrendObservation } from '@/types';
+
+function formatDynamicTrendFreshness(item: TrendObservation, language: 'id' | 'en'): string {
+  if (item.status === 'evergreen') {
+    return language === 'en' ? 'Evergreen Format' : 'Format Abadi';
+  }
+  const parsedMs = Date.parse(item.observedAt);
+  if (Number.isNaN(parsedMs)) {
+    return language === 'en' ? 'Updated This Week' : 'Minggu Ini';
+  }
+  const diffDays = Math.max(0, Math.floor((Date.now() - parsedMs) / 86_400_000));
+  if (diffDays === 0) {
+    return language === 'en' ? 'Observed Today' : 'Hari Ini';
+  }
+  if (diffDays <= 2) {
+    return language === 'en' ? `${diffDays}d ago` : `${diffDays} hari lalu`;
+  }
+  if (diffDays <= 7) {
+    return language === 'en' ? 'This Week' : 'Minggu Ini';
+  }
+  return language === 'en' ? 'Active Weekly Pick' : 'Kurasi Aktif';
+}
 
 export const TrendRadarPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { language, t } = useLanguageStore();
   const {
+    config,
     selectedPlatform,
     selectedStatus,
     searchQuery,
@@ -35,12 +59,27 @@ export const TrendRadarPage: React.FC = () => {
     setStatus,
     setSearchQuery,
     getFilteredTrends,
+    triggerBackgroundAutoRefreshIfDue,
   } = useTrendStore();
 
   const { createProject } = useProjectStore();
   const trends = getFilteredTrends();
 
-  const handleCreateFromTrend = (trend: any) => {
+  useEffect(() => {
+    void triggerBackgroundAutoRefreshIfDue();
+  }, [triggerBackgroundAutoRefreshIfDue]);
+
+  const activePeriodLabel = useMemo(() => {
+    const liveLabels = computeWeekLabels(new Date());
+    if (config.lastRefreshSource === 'admin_manual') {
+      return language === 'en'
+        ? config.weekLabelEn || liveLabels.weekLabelEn
+        : config.weekLabelId || liveLabels.weekLabelId;
+    }
+    return language === 'en' ? liveLabels.weekLabelEn : liveLabels.weekLabelId;
+  }, [config.lastRefreshSource, config.weekLabelEn, config.weekLabelId, language]);
+
+  const handleCreateFromTrend = (trend: TrendObservation) => {
     const targetCat = trend.categoryRelevance[0] || 'pov-experience';
     const trendTitle = language === 'en' ? (trend.titleEn || trend.title) : trend.title;
     createProject(`Trend: ${trendTitle}`, targetCat, 'indonesia_natural');
@@ -66,26 +105,46 @@ export const TrendRadarPage: React.FC = () => {
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Header Banner */}
       <div className="p-4 sm:p-6 rounded-2xl bg-linear-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            <TrendingUp className="w-5 h-5" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-white">
+                {t('Trend Radar Studio', 'Trend Radar Studio')}
+              </h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                {t(
+                  'Inspirasi format konten terkurasi dari TikTok, Instagram Reels, dan YouTube Shorts siap dikembangkan menjadi ide cerita.',
+                  'Curated short-form content formats from TikTok, Instagram Reels, and YouTube Shorts ready to turn into storyboards.'
+                )}
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-white">
-              {t('Trend Radar Studio', 'Trend Radar Studio')}
-            </h2>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              {t(
-                'Inspirasi format konten terkurasi dari TikTok, Instagram Reels, dan YouTube Shorts siap dikembangkan menjadi ide cerita.',
-                'Curated short-form content formats from TikTok, Instagram Reels, and YouTube Shorts ready to turn into storyboards.'
-              )}
-            </p>
+
+          <div className="flex items-center gap-2 self-start md:self-center">
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <RefreshCw className="w-3 h-3 text-emerald-400" />
+              <span>
+                {config.autoRefreshEnabled
+                  ? t(
+                      `Update Mingguan Aktif • ${activePeriodLabel}`,
+                      `Weekly Auto-Update • ${activePeriodLabel}`
+                    )
+                  : t(
+                      `Kurasi Studio • ${activePeriodLabel}`,
+                      `Studio Curated • ${activePeriodLabel}`
+                    )}
+              </span>
+            </span>
           </div>
         </div>
       </div>
 
       {/* Filters & Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-xl bg-[#111115] border border-white/10">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-xl bg-card border border-white/10">
         <div className="flex items-center gap-3 flex-wrap flex-1">
           <div className="w-full md:w-64">
             <Input
@@ -137,15 +196,16 @@ export const TrendRadarPage: React.FC = () => {
           const displayEvidence = language === 'en' ? (item.evidenceEn || item.evidence) : item.evidence;
           const displayFormat = language === 'en' ? (item.formatEn || item.format) : item.format;
           const displayRegion = language === 'en' ? (item.regionEn || item.region) : item.region;
+          const freshnessLabel = formatDynamicTrendFreshness(item, language);
 
           return (
             <BentoTile
               key={item.id}
-              className="p-5 border-white/10 hover:border-amber-500/30 flex flex-col justify-between space-y-4 bg-[#111115]"
+              className="p-5 border-white/10 hover:border-amber-500/30 flex flex-col justify-between space-y-4 bg-card"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <Badge
                       variant={
                         item.status === 'verified_trend'
@@ -181,6 +241,12 @@ export const TrendRadarPage: React.FC = () => {
                         ? 'Instagram Reels'
                         : 'Multi-Platform'}
                     </span>
+
+                    {item.pinned && (
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/25 font-medium">
+                        {t('Pilihan Editor', "Editor's Pick")}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-mono">
@@ -201,11 +267,11 @@ export const TrendRadarPage: React.FC = () => {
                   <div className="flex items-center justify-between text-zinc-400 text-[10px]">
                     <span className="font-semibold text-amber-300 flex items-center gap-1">
                       <FileText className="w-3 h-3" />
-                      {t('Bukti & Sumber Observasi', 'Observation Evidence & Source')}
+                      {t('Bukti & Pola Retensi', 'Retention Pattern & Evidence')}
                     </span>
-                    <span className="flex items-center gap-1">
+                    <span className="flex items-center gap-1 text-emerald-300/90 font-medium">
                       <Calendar className="w-3 h-3" />
-                      {new Date(item.observedAt).toLocaleDateString(language === 'en' ? 'en-US' : 'id-ID')}
+                      {freshnessLabel}
                     </span>
                   </div>
                   <p className="text-zinc-300 text-[11px] leading-relaxed">
@@ -218,7 +284,7 @@ export const TrendRadarPage: React.FC = () => {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-[10px] text-blue-400 hover:text-blue-300 underline"
                     >
-                      <span>{t('Buka Laporan Resmi Vendor', 'Open Official Vendor Report')}</span>
+                      <span>{t('Buka Referensi Platform', 'Open Platform Reference')}</span>
                       <ExternalLink className="w-2.5 h-2.5" />
                     </a>
                   </div>
