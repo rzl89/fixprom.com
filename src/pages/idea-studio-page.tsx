@@ -1557,6 +1557,37 @@ ${idea.localizationNotes}`;
                         </button>
                       )}
                     </div>
+                    {styleRecommendation.alternatives && styleRecommendation.alternatives.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                        <span className="text-[10px] text-zinc-500">
+                          {t('Alternatif cocok:', 'Matched alternatives:')}
+                        </span>
+                        {styleRecommendation.alternatives.map((altId) => {
+                          const altStyle = getVisualStyleById(altId);
+                          const isAltActive = visualStyle === altId;
+                          const shortLabel = altStyle.name.replace(/^\d+\s*—\s*/, '');
+                          return (
+                            <button
+                              key={altId}
+                              type="button"
+                              onClick={() => handleVisualStyleChange(altId)}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] border transition cursor-pointer ${
+                                isAltActive
+                                  ? 'bg-amber-500/20 text-amber-200 border-amber-500/50 font-semibold'
+                                  : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-amber-500/35 hover:text-white'
+                              }`}
+                            >
+                              <img
+                                src={altStyle.sampleImageUrl}
+                                alt={shortLabel}
+                                className="w-3.5 h-3.5 rounded-xs object-cover shrink-0"
+                              />
+                              <span className="truncate max-w-[140px]">{shortLabel}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })()}
@@ -2177,6 +2208,9 @@ ${idea.localizationNotes}`;
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[70vh] overflow-y-auto p-1 pr-2">
           {VISUAL_STYLES.map((style) => {
             const isSelected = visualStyle === style.id;
+            const isCategoryCurated =
+              style.id === styleRecommendation.styleId ||
+              styleRecommendation.alternatives?.includes(style.id as VisualStyle);
             return (
               <div
                 key={style.id}
@@ -2200,6 +2234,11 @@ ${idea.localizationNotes}`;
                     <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[9px] font-mono font-medium bg-black/80 text-amber-300 border border-white/10">
                       {style.category}
                     </span>
+                    {isCategoryCurated && (
+                      <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[9px] font-semibold bg-emerald-500/90 text-black">
+                        {style.id === styleRecommendation.styleId ? '⭐ Terbaik' : '✓ Cocok'}
+                      </span>
+                    )}
                     {isSelected && (
                       <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-amber-500 text-black">
                         <Check className="w-3 h-3 stroke-[3]" />

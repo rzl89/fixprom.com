@@ -53,6 +53,7 @@ import {
   sanitizeVoiceoverLine,
   getCategoryNegativePrompt,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
+import { VISUAL_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
 import {
   listProductAdModels,
@@ -140,163 +141,15 @@ function resolveOpenAIModel(adminDefaultModel) {
   return 'gpt-6.1-terra';
 }
 
-// ─── 22 Gaya Visual Bawaan Fixprom (Diperbarui Nov 2026) ──────────────────────
-const VISUAL_STYLES = [
-  {
-    id: 'cinematic_realistic',
-    name: '01 — Ultra Photorealistic Cinematic',
-    category: 'Cinematic',
-    description: 'Pencahayaan sinematik dramatis 35mm, kedalaman ruang dangkal (bokeh), tekstur kulit realistis dengan pori natural, dan grading film layar lebar.',
-    promptKeywords: '35mm anamorphic lens, shallow depth of field, natural skin pores and micro-texture, motivated practical lighting, subtle halation, organic film grain, cinema-grade color grading',
-  },
-  {
-    id: 'anime_ghibli',
-    name: '02 — Studio Ghibli Anime',
-    category: 'Animation',
-    description: 'Palet cat air lembut, langit biru berawan tebal, dedaunan hijau subur, dan kehangatan ilustrasi tangan bernuansa nostalgia.',
-    promptKeywords: 'Studio Ghibli hand-painted gouache and watercolor background, lush foliage, dappled warm sunlight, expressive cel animation, nostalgic atmospheric depth',
-  },
-  {
-    id: '3d_animation',
-    name: '03 — 3D Cartoon Animation',
-    category: 'Animation',
-    description: 'Karakter 3D animasi modern berstandar fitur animasi 2026, ekspresi wajah dinamis, pencahayaan global illumination lembut, dan material bertekstur halus.',
-    promptKeywords: 'Modern feature-film 3D animation render, physically based subsurface scattering, soft global illumination, expressive squash-and-stretch character design, rich fabric and hair micro-detail',
-  },
-  {
-    id: '2d_cartoon',
-    name: '04 — 2D Cartoon (Flat colors, bold outlines)',
-    category: 'Animation',
-    description: 'Garis luar tegas tebal, bidang warna solid tanpa gradasi berlebihan, gaya komik modern dan animasi vektor kontemporer.',
-    promptKeywords: '2D crisp vector cartoon illustration, consistent bold ink outlines, flat cel color blocking, clean modern graphic storytelling, minimal hard-edge shading',
-  },
-  {
-    id: 'anime',
-    name: '05 — Modern Anime (Shonen style)',
-    category: 'Animation',
-    description: 'Gaya animasi Jepang modern bertempo cepat, kontras bayangan cel-shaded tajam, aksen aura energi, dan sudut kamera dinamis.',
-    promptKeywords: 'Modern high-budget shonen anime key visual, sharp two-tone cel shading, dynamic foreshortened action angle, clean sakuga line art, volumetric light streaks, high-contrast saturation',
-  },
-  {
-    id: 'claymation',
-    name: '06 — Stop-motion / Claymation',
-    category: 'Stylized',
-    description: 'Tekstur lilin lempung (clay) nyata dengan bekas sidik jari halus, pencahayaan studio fisik miniatur, dan nuansa animasi stop-motion klasik.',
-    promptKeywords: 'Tactile plasticine claymation stop-motion, visible hand-sculpted thumbprints, practical miniature tabletop set, soft studio Fresnel lighting, shallow macro depth of field',
-  },
-  {
-    id: '3d_product_commercial',
-    name: '07 — Glossy 3D Product Commercial',
-    category: 'Commercial',
-    description: 'Visual komersial iklan premium, pencahayaan softbox studio reflektif, podium marmer/akrilik, cipratan cairan atau partikel mewah.',
-    promptKeywords: 'High-end commercial product cinematography, crisp specular softbox reflections, physical caustic glass and liquid simulation, travertine or brushed metal podium, controlled rim lighting',
-  },
-  {
-    id: 'vintage_35mm',
-    name: '08 — Vintage Retro 35mm Film',
-    category: 'Cinematic',
-    description: 'Grain film organik khas Kodak Portra, saturasi hangat retro tahun 70/80-an, flare lensa alami, dan nuansa rekaman kamera analog.',
-    promptKeywords: 'Authentic 35mm Kodak Portra 400 analog film stock, organic silver-halide grain, warm amber midtones, natural lens halation, subtle light leak, unpolished retro framing',
-  },
-  {
-    id: 'neon_music_video',
-    name: '09 — Neon Stylized Music-Video Look',
-    category: 'Stylized',
-    description: 'Pencahayaan neon kontras tinggi (cyan, magenta, amber), asap kabut panggung, pantulan basah, dan atmosfer video klip modern.',
-    promptKeywords: 'Stylized music-video cinematography, anamorphic cyan and magenta neon rim light, atmospheric haze and volumetric beams, wet reflective pavement, high-contrast nocturnal mood',
-  },
-  {
-    id: 'documentary_realism',
-    name: '10 — Documentary Realism',
-    category: 'Cinematic',
-    description: 'Cahaya alami apa adanya tanpa tata rias berlebih, komposisi kamera jurnalisme lapangan, tekstur asli tanpa filter buatan.',
-    promptKeywords: 'Observational documentary realism, unscripted natural daylight, candid handheld 35mm photojournalism framing, unretouched textures, authentic environmental ambience',
-  },
-  {
-    id: 'stickman',
-    name: '11 — Stickman Minimalist Animation',
-    category: 'Stylized',
-    description: 'Karakter figur stik sederhana bergaris putih bersih di atas latar gelap, efek coretan kartun lucu, dan ekspresi cepat viral.',
-    promptKeywords: 'Minimalist clean white stickman figure on matte charcoal background, expressive hand-drawn doodle motion accents, high-contrast explainer visual, punchy short-form pacing',
-  },
-  {
-    id: 'stylized',
-    name: '12 — Stylized Pixar / 3D Character',
-    category: 'Animation',
-    description: 'Desain karakter 3D proporsional menggemaskan, mata ekspresif besar, rambut bertekstur lembut, dan pencahayaan hangat.',
-    promptKeywords: 'Stylized whimsical 3D character design, expressive eyes with natural catchlights, soft groom hair shaders, warm golden-hour rim lighting, emotional storytelling appeal',
-  },
-  {
-    id: 'surreal_fantasy',
-    name: '13 — Surreal / Fantasy Ethereal',
-    category: 'Artistic',
-    description: 'Dunia fantasi magis dengan partikel bercahaya bioluminescent, pulau melayang, warna pastel mimpi, dan atmosfer magis.',
-    promptKeywords: 'Ethereal surreal fantasy world, subtle bioluminescent mist, impossible floating architecture, iridescent pastel volumetric light, dreamlike fine-art cinematography',
-  },
-  {
-    id: 'minimalist_faceless',
-    name: '14 — Minimalist Faceless Aesthetic',
-    category: 'Stylized',
-    description: 'Siluet elegan tanpa detail wajah yang rumit, palet warna earth-tone, memberi kesan misterius dan modern.',
-    promptKeywords: 'Minimalist faceless human silhouette, curated warm earth-tone palette, architectural negative space, soft diffused window shadows, editorial calm',
-  },
-  {
-    id: 'ugc_handheld',
-    name: '15 — UGC Smartphone Handheld (Raw TikTok Look)',
-    category: 'Cinematic',
-    description: 'Gaya rekaman kamera smartphone alami tanpa lighting studio: fokus autentik, gerakan tangan organik, cocok untuk hook UGC & testimoni.',
-    promptKeywords: 'Raw handheld smartphone camera aesthetic, natural window daylight, authentic unretouched skin texture, subtle micro-handheld framing, candid vertical creator POV, zero studio gloss',
-  },
-  {
-    id: 'spiderverse_halftone',
-    name: '16 — Spider-Verse 2.5D Comic Halftone',
-    category: 'Animation',
-    description: 'Animasi 3D bergaya buku komik 2.5D dengan titik halftone Ben-Day, garis tinta ekspresif, chromatic aberration tipis, dan pencahayaan urban neon.',
-    promptKeywords: '2.5D stylized comic-book animation, visible Ben-Day halftone dot shading, expressive ink hatching, subtle RGB chromatic aberration, stepped-frame graphic energy, bold shadow shapes',
-  },
-  {
-    id: 'y2k_minidv',
-    name: '17 — Y2K / MiniDV Camcorder Retro',
-    category: 'Stylized',
-    description: 'Estetika kamera digital awal 2000-an (MiniDV / digicam flash): bloom sorotan sensor CCD, tekstur scanline tipis, dan nostalgia jalanan malam.',
-    promptKeywords: 'Early-2000s MiniDV camcorder and digicam flash aesthetic, CCD sensor highlight bloom, subtle vertical light smear, cool cyan-silver street night tones, authentic Y2K lo-fi nostalgia',
-  },
-  {
-    id: 'dark_editorial_3d',
-    name: '18 — Dark Moody Editorial / 3D Glassmorphism',
-    category: 'Commercial',
-    description: 'Visual tech & SaaS premium berlatar obsidian gelap dengan kaca frosted transparan, refraksi cahaya volumetrik, dan rim light cyan-indigo tajam.',
-    promptKeywords: 'Dark moody editorial 3D motion design, frosted translucent glassmorphism layers, matte obsidian backdrop, crisp volumetric cyan-indigo rim lighting, sleek architectural minimalism',
-  },
-  {
-    id: 'isometric_diorama',
-    name: '19 — Cozy Isometric / Tilt-Shift Diorama',
-    category: 'Animation',
-    description: 'Miniatur ruang isometrik hangat dengan efek tilt-shift bokeh, lampu meja keemasan, dan permukaan kayu/lempung matte.',
-    promptKeywords: 'Cozy isometric cutaway miniature diorama, tilt-shift macro lens bokeh, warm golden practical lamp glow, tactile matte wood and clay materials, inviting storytelling atmosphere',
-  },
-  {
-    id: 'paper_felt_craft',
-    name: '20 — Paper Cutout / Felt Craft Stop-Motion',
-    category: 'Artistic',
-    description: 'Ilustrasi kerajinan tangan dari potongan kertas karton berlapis dan kain felt wol lembut dengan bayangan studio nyata.',
-    promptKeywords: 'Layered handcrafted cardstock paper cutout and wool felt stop-motion, visible paper edge thickness, soft felt fiber texture, gentle overhead studio softbox shadows, tactile storybook charm',
-  },
-  {
-    id: 'motion_explainer',
-    name: '21 — Motion Graphic / Infographic Explainer',
-    category: 'Commercial',
-    description: 'Animasi motion-graphics vektor 2D/2.5D modern dengan kartu data isometrik, kurva halus, dan aksen warna kontras tinggi.',
-    promptKeywords: 'Clean 2.5D vector motion-graphics explainer, dark slate-navy canvas, crisp isometric data cards, glowing emerald and amber geometric accents, smooth minimalist UI iconography, Kurzgesagt-inspired clarity',
-  },
-  {
-    id: 'dark_noir_mystery',
-    name: '22 — Dark Atmospheric Noir / Mystery',
-    category: 'Cinematic',
-    description: 'Sinematografi neo-noir penuh ketegangan dengan kabut malam, bayangan chiaroscuro dalam, dan pantulan jalan basah.',
-    promptKeywords: 'Atmospheric neo-noir thriller cinematography, dramatic single-source streetlight through swirling mist, deep chiaroscuro shadows, rain-slicked cobblestones, cool steel-blue and subtle amber contrast',
-  },
-];
+// ─── 26 Gaya Visual Resmi Fixprom (Single Source of Truth — Desember 2026) ────
+const VISUAL_STYLES = VISUAL_STYLES_REGISTRY.map((s) => ({
+  id: s.id,
+  name: s.name,
+  category: s.category,
+  description: s.description,
+  promptKeywords: s.promptKeywords,
+  negativePrompt: s.negativePrompt,
+}));
 
 // ─── 31 Kategori Konten Resmi Fixprom (Sinkron dengan Context Engine) ─────────
 const CONTENT_CATEGORIES = [

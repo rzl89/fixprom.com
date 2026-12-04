@@ -440,6 +440,42 @@
         "no flat daylight studio lighting",
         "no comedic doodles"
       ]
+    },
+    "23": {
+      "label": "Macro ASMR & culinary tactile realism",
+      "negatives": [
+        "no artificial plastic CGI look",
+        "no cartoon look",
+        "no blurry out-of-focus subject",
+        "no dull grey flat lighting"
+      ]
+    },
+    "24": {
+      "label": "Quiet luxury editorial lifestyle",
+      "negatives": [
+        "no garish neon colors",
+        "no cluttered discount-banner aesthetics",
+        "no cartoon look",
+        "no harsh direct flash"
+      ]
+    },
+    "25": {
+      "label": "Hyper-realistic historical / IMAX 65mm",
+      "negatives": [
+        "no anachronistic modern props",
+        "no cartoon look",
+        "no anime cel shading",
+        "no cheap green-screen look"
+      ]
+    },
+    "26": {
+      "label": "Korean webtoon / clean manhwa",
+      "negatives": [
+        "no photorealism",
+        "no 3D CGI render",
+        "no western caricature cartoon",
+        "no speech bubbles or text overlays"
+      ]
     }
   },
   "languageNegatives": {

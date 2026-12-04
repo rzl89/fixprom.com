@@ -41,7 +41,11 @@ export type VisualStyle =
   | 'isometric_diorama'
   | 'paper_felt_craft'
   | 'motion_explainer'
-  | 'dark_noir_mystery';
+  | 'dark_noir_mystery'
+  | 'macro_asmr_culinary'
+  | 'quiet_luxury_editorial'
+  | 'imax_epic_historical'
+  | 'korean_webtoon';
 
 export type ContextProfilePreset =
   | 'indonesia_natural'
