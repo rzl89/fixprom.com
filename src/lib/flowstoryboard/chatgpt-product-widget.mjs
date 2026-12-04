@@ -11,10 +11,15 @@
 
 import {
   AI_MODEL_GALLERY,
-  KODE_BLOK_1_PRECISION_LOCK_RULE,
   OUTFIT_3QV_VERBATIM_PROMPT,
 } from './product-ad-models.mjs';
 import { buildMcpAppBridgeSnippet, SHARED_RESULT_CSS } from './mcp-app-bridge.mjs';
+
+const KODE_BLOK_1_PRECISION_LOCK_RULE = {
+  pixel_exact_lock: '100% Pixel-Exact Identity & Product Lock',
+  anti_obstruction_label_bpom_logo: 'Anti-Obstruction Label/BPOM/Logo Lock',
+  real_world_physical_scale: 'Real-World Physical Scale & Harmony',
+};
 
 export const PRODUCT_AD_WIDGET_URI = 'ui://widget/product-ad-form.html';
 export const PRODUCT_AD_WIDGET_MIME = 'text/html;profile=mcp-app';

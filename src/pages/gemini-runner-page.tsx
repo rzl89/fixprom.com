@@ -101,7 +101,7 @@ description: FlowStoryboard-Pro Gemini Web Bridge Skill for Fixprom. Guides user
 Saat sesi dimulai, tampilkan **SELURUH pertanyaan & parameter berikut sekaligus dalam 1 pesan ringkas** agar user cukup membalas **1 kali** (+ upload foto di chat jika ada):
 
 ### 1. Jenis Proyek
-- \`1a\` **Product Ad WITH Model *(Rekomendasi)*** — Wajib \`IMAGE_B\` (produk) + model (\`IMAGE_A\` upload di chat atau pilih 9 AI Model Gallery) dengan Universal \`OUTFIT_3_QUARTER_VIEW\`.
+- \`1a\` **Product Ad WITH Model *(Rekomendasi)*** — Wajib \`IMAGE_B\` (produk) + model (\`IMAGE_A\` upload di chat atau pilih 9 AI Model Gallery). Khusus kategori **Fashion**, referensi \`OUTFIT 3 QUARTER VIEW\` otomatis masuk ke CODE BLOCK 1.
 - \`1b\` **Product Ad WITHOUT Model** — Fokus showcase produk & kemasan (\`includeModel: false\`).
 - \`1c\` **Cinematic Storyboard (31 Kategori Viral)** — Film pendek, drama, edukasi, animasi, tutorial.
 

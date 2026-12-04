@@ -939,7 +939,6 @@ Target Durasi: ${duration}`;
     const galleryModels = await fetchGalleryModels(supabase);
     const productAdDir = buildProductAdDirective({
       isAd,
-      enableUniversal3QV: hasUniversalProductFusion && includeModel !== false,
       includeModel,
       modelId,
       modelDescription,
@@ -1133,7 +1132,7 @@ Target Durasi: ${duration}`;
       ? productAdDir.ingredientsReferences
       : characterAnchorDir.ingredientsReferences;
     const productAdDirectiveBlock = productAdDir.directiveText
-      ? `\n\n=== PRODUCT AD MODEL & PRODUCT FUSION DIRECTIVE (OUTFIT_3_QUARTER_VIEW) ===\n${productAdDir.directiveText}\n`
+      ? `\n\n=== PRODUCT AD MODEL & PRODUCT REFERENCE DIRECTIVE ===\n${productAdDir.directiveText}\n`
       : characterAnchorDir.directiveText
         ? `\n\n=== NON-COMMERCIAL CHARACTER ANCHOR DIRECTIVE ===\n${characterAnchorDir.directiveText}\n`
         : '';
@@ -1268,7 +1267,7 @@ Idea / Premise: ${activePremise}
 Visual Style: ${selectedStyle.name} (${mergedPromptKeywords})
 Aspect Ratio: ${validAspectRatio}
 Voiceover Language: ${includeVo ? (voLang === 'ID' ? 'Bahasa Indonesia' : 'English') : 'NONE (Visual & SFX only — do NOT generate spoken voiceover)'}
-${productAdDir.anchorHint ? `Anchor Hint (OUTFIT_3_QUARTER_VIEW): ${productAdDir.anchorHint}` : characterAnchorDir.anchorHint ? `Character Anchor Hint (Non-Commercial): ${characterAnchorDir.anchorHint}` : ''}
+${productAdDir.anchorHint ? `Product Ad Anchor Hint: ${productAdDir.anchorHint}` : characterAnchorDir.anchorHint ? `Character Anchor Hint (Non-Commercial): ${characterAnchorDir.anchorHint}` : ''}
 ${characters ? `Characters / Identities: ${characters}` : ''}
 ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 

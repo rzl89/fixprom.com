@@ -43,20 +43,19 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(galleryPrompt).toContain('Aira');
     expect(galleryPrompt).toContain('OUTFIT / DRESS reference');
 
-    // Non-fashion / universal product categories supported by Product & Model 3-Quarter View Studio
-    expect(STUDIO_3QV_PRODUCT_CATEGORIES.map((c) => c.id)).toContain('skincare');
-    const skincarePrompt = buildFashion3QuarterViewPrompt({
+    // Web Studio is strictly Fashion / Apparel OUTFIT 3 QUARTER VIEW (no non-fashion universal categories)
+    expect(STUDIO_3QV_PRODUCT_CATEGORIES.map((c) => c.id)).toEqual(['wearable']);
+    const fashionPrompt = buildFashion3QuarterViewPrompt({
       faceMode: 'custom',
       hasFaceImage: true,
-      productCategory: 'skincare',
-      productName: 'Glow Serum 30ml',
-      outfitNotes: 'Hold serum near chest, keep BPOM label crisp',
+      productName: 'Gamis Silk Emerald',
+      outfitNotes: 'Keep satin sheen natural',
     });
-    expect(skincarePrompt).toContain('OUTFIT 3 QUARTER VIEW');
-    expect(skincarePrompt).toContain('PHYSICAL / NON-FASHION UNIVERSAL PRODUCT');
-    expect(skincarePrompt).toContain('PRECISION INTEGRATION LOCK');
-    expect(skincarePrompt).toContain('Glow Serum 30ml');
-    expect(skincarePrompt).toContain('Hold serum near chest, keep BPOM label crisp');
+    expect(fashionPrompt).toContain('OUTFIT 3 QUARTER VIEW');
+    expect(fashionPrompt).toContain('OUTFIT / DRESS "Gamis Silk Emerald"');
+    expect(fashionPrompt).toContain('Keep satin sheen natural');
+    expect(fashionPrompt).not.toContain('PHYSICAL / NON-FASHION UNIVERSAL PRODUCT');
+    expect(fashionPrompt).not.toContain('PRECISION INTEGRATION LOCK');
   });
 
   it('parses valid base64 data URLs and rejects invalid image inputs', () => {

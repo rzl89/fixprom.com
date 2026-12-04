@@ -40,8 +40,7 @@ import {
   recommendProductAdModels,
   buildProductAdDirective,
   buildOutfit3QuarterViewPrompt,
-  buildUniversal3QuarterViewPrompt,
-  KODE_BLOK_1_PRECISION_LOCK_RULE,
+  isFashionProductCategory,
   fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
@@ -364,7 +363,7 @@ const TOOLS = [
   // 6. Tool Menu Pilihan Cepat 1 Sesi Product Advertisement
   {
     name: 'start_product_ad',
-    description: 'Menampilkan seluruh pertanyaan & parameter Product Advertisement WITH/WITHOUT Model sekaligus dalam 1 pesan pilihan cepat (6 kategori produk, upload foto produk IMAGE_B & model IMAGE_A di chat atau 9 AI Model Gallery, 22 gaya visual, durasi 10s-60s, rasio, voiceover ID/EN/NONE, dan CTA) dengan Universal OUTFIT_3_QUARTER_VIEW + KODE BLOK 1 Precision Lock.',
+    description: 'Menampilkan seluruh pertanyaan & parameter Product Advertisement WITH/WITHOUT Model sekaligus dalam 1 pesan pilihan cepat (6 kategori produk, upload foto produk IMAGE_B & model IMAGE_A di chat atau 9 AI Model Gallery, 22 gaya visual, durasi 10s-60s, rasio, voiceover ID/EN/NONE, dan CTA). Khusus kategori Fashion WITH Model, referensi OUTFIT 3 QUARTER VIEW otomatis dimasukkan ke CODE BLOCK 1.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -419,7 +418,7 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    description: 'FlowStoryboard-Pro Master Engine. WAJIB: selalu kirim voiceoverLanguage (ID/EN/NONE). Untuk Product Advertisement dengan model, kirimkan modelId / imageARef / imageBRef agar aturan fusion OUTFIT_3_QUARTER_VIEW aktif di semua 9 panel.',
+    description: 'FlowStoryboard-Pro Master Engine. WAJIB: selalu kirim voiceoverLanguage (ID/EN/NONE). Khusus Product Advertisement kategori Fashion dengan model, kirimkan productCategory="4", modelId / imageARef / imageBRef agar referensi OUTFIT 3 QUARTER VIEW otomatis dimasukkan ke CODE BLOCK 1.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -496,7 +495,7 @@ const TOOLS = [
   // 13. Tool Deterministic Blueprint Compiler (ZERO LLM cost — untuk kuota LLM ChatGPT user)
   {
     name: 'flowstoryboard_prepare_blueprint',
-    description: 'Menyusun blueprint deterministik lengkap (Kode Blok 0 OUTFIT 3 QUARTER VIEW verbatim untuk Product Ad WITH Model, slot timeline 9 panel, jendela voiceover, negative prompt, dan template JSON) TANPA memanggil LLM server Fixprom, agar ChatGPT user dapat langsung menghasilkan Kode Blok 0, Kode Blok 1, dan Kode Blok 2 menggunakan kuota ChatGPT milik user sendiri.',
+    description: 'Menyusun blueprint deterministik lengkap (referensi OUTFIT 3 QUARTER VIEW untuk Fashion Product Ad WITH Model yang langsung dimasukkan ke CODE BLOCK 1, slot timeline 9 panel, jendela voiceover, negative prompt, dan template JSON) TANPA memanggil LLM server Fixprom.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -687,7 +686,7 @@ async function executeTool(toolName, args, auth) {
     const menu = `# 🎬 FlowStoryboard-Pro — Pilihan Cepat Iklan Produk (1 Sesi Lengkap)\n\n` +
       `Silakan kirim **1 balasan singkat** berisi pilihan nomor/kode Anda di bawah ini *(dan lampirkan foto produk / model langsung di kotak chat jika ada)*:\n\n` +
       `### 1. Mode Iklan & Model\n` +
-      `- \`1a\` **Product Ad WITH Model** *(Rekomendasi — Universal OUTFIT 3 QUARTER VIEW)*\n` +
+      `- \`1a\` **Product Ad WITH Model** *(Rekomendasi — untuk Fashion otomatis pakai referensi OUTFIT 3 QUARTER VIEW di CODE BLOCK 1)*\n` +
       `- \`1b\` **Product Ad WITHOUT Model** *(Fokus showcase & detail kemasan produk saja)*\n\n` +
       `### 2. Kategori Produk (6 Kategori Komersial)\n` +
       `- \`2a\` Skincare & Beauty • \`2b\` Food & Beverage (F&B) • \`2c\` Gadget & Elektronik\n` +
@@ -703,7 +702,7 @@ async function executeTool(toolName, args, auth) {
       `- **Voiceover:** \`ID\` *(Indonesia)* | \`EN\` *(English)* | \`NONE\` *(Tanpa Voiceover / SFX)*\n` +
       `- **CTA Panel 9:** *(Contoh: "Beli Sekarang", "Coba Hari Ini", atau biarkan AI buatkan)*\n\n` +
       `💡 **Contoh 1x balas cepat:** \`1a, Kategori 2a, Model f_04 (atau lihat foto upload), Gaya 01, 15s, 9:16, VO ID, CTA: Checkout Sekarang\`\n\n` +
-      `*(Panduan untuk Asisten: Tampilkan seluruh daftar pilihan cepat ini dalam **1 pesan tunggal** kepada user agar user cukup membalas 1 kali di sesi yang sama. DILARANG memecah menjadi beberapa giliran pertanyaan dan DILARANG menyebut atau menunggu widget HTML. Setelah user membalas + mengunggah foto, baca visual \`IMAGE_B\` & \`IMAGE_A\` dengan Vision Anda, panggil \`flowstoryboard_prepare_blueprint\` (atau \`flowstoryboard_pro\` jika user minta generate server), lalu keluarkan KODE BLOK 0 \`OUTFIT 3 QUARTER VIEW\` adaptif sesuai jenis produk + KODE BLOK 1 dengan \`pixel_exact_lock\`, \`anti_obstruction_label_bpom_logo\`, \`real_world_physical_scale\`, dan \`style_product_calibration\` + KODE BLOK 2.)*`;
+      `*(Panduan untuk Asisten: Tampilkan seluruh daftar pilihan cepat ini dalam **1 pesan tunggal** kepada user agar user cukup membalas 1 kali di sesi yang sama. DILARANG memecah menjadi beberapa giliran pertanyaan dan DILARANG menyebut atau menunggu widget HTML. Setelah user membalas + mengunggah foto, baca visual \`IMAGE_B\` & \`IMAGE_A\` dengan Vision Anda, panggil \`flowstoryboard_prepare_blueprint\` (atau \`flowstoryboard_pro\` jika user minta generate server), lalu keluarkan KODE BLOK 1 (Image JSON) & KODE BLOK 2 (Video JSON). Khusus kategori Fashion WITH Model, jangan buat KODE BLOK 0 terpisah — masukkan langsung referensi OUTFIT 3 QUARTER VIEW ke dalam \`ingredients_references\`, \`global_consistency.anchor_description\`, dan deskripsi 9 panel di KODE BLOK 1.)*`;
 
     return {
       content: [{ type: 'text', text: menu }],
@@ -813,7 +812,7 @@ async function executeTool(toolName, args, auth) {
     const quickPickText = `# 🎬 FlowStoryboard-Pro Studio — Pilihan Cepat Lengkap (1 Sesi)\n\n` +
       `Pilih semua parameter sekaligus dalam **1 balasan singkat** di bawah ini *(Anda juga dapat langsung melampirkan foto Produk \`IMAGE_B\` &/atau foto Model \`IMAGE_A\` di chat)*:\n\n` +
       `### 1. Jenis Proyek\n` +
-      `- \`1a\` **Product Ad WITH Model** *(Rekomendasi — 6 Kategori Komersial + Universal OUTFIT 3 QUARTER VIEW)*\n` +
+      `- \`1a\` **Product Ad WITH Model** *(6 Kategori Komersial — khusus Fashion otomatis pakai OUTFIT 3 QUARTER VIEW di CODE BLOCK 1)*\n` +
       `- \`1b\` **Product Ad WITHOUT Model** *(6 Kategori Komersial — Showcase Produk Murni)*\n` +
       `- \`1c\` **Cinematic Storyboard** *(Film Pendek, Drama, Animasi & Kategori Viral)*\n\n` +
       `### 2. Kategori & Topik / Produk\n` +
@@ -918,35 +917,42 @@ async function executeTool(toolName, args, auth) {
       ? ` (${json.meta.panelDurations.join('s, ')}s)`
       : '';
     const isAd = args?.projectType === 'ad' || Boolean(args?.productCategory);
-    const hasUniversalProductRef = Boolean(
-      isAd ||
-      args?.imageBRef ||
-      args?.productName ||
-      args?.productCategory
+    const isFashionAdWithModel = Boolean(
+      isAd &&
+      args?.includeModel !== false &&
+      isFashionProductCategory(args?.productCategory || args?.categoryId || '', args?.productName || args?.brandName || args?.ideaTitle || '', args?.imageBRef || '')
     );
-    const refSheet = fsb?.outfit3QuarterView || (args?.includeModel !== false && hasUniversalProductRef
-      ? buildUniversal3QuarterViewPrompt({
-          image1FaceRef: args?.imageARef,
-          image2OutfitRef: args?.imageBRef,
-          productCategory: args?.productCategory || args?.categoryId || '',
-          productName: args?.productName || args?.brandName || '',
-        })
-      : args?.projectType === 'ad' && args?.includeModel !== false
-        ? buildOutfit3QuarterViewPrompt({ image1FaceRef: args?.imageARef, image2OutfitRef: args?.imageBRef })
-        : null);
-    const refSheetSection = refSheet
-      ? `### 🧩 KODE BLOK 0: ${refSheet.title} (Reference Sheet — Image 1 & Image 2 Fusion)\n` +
-        `- ${refSheet.image1FaceRef}\n- ${refSheet.image2OutfitRef}\n\`\`\`text\n${refSheet.prompt}\n\`\`\`\n\n`
-      : '';
+    const refSheet = isFashionAdWithModel
+      ? (fsb?.outfit3QuarterView || buildOutfit3QuarterViewPrompt({ image1FaceRef: args?.imageARef, image2OutfitRef: args?.imageBRef }))
+      : null;
+
+    // Ensure Fashion Product Ad embeds the OUTFIT 3 QUARTER VIEW reference directly into CODE BLOCK 1 (imageJson)
+    const finalImageJson = structuredClone(fsb?.imageJson || {});
+    if (isFashionAdWithModel && refSheet) {
+      const existingRefs = Array.isArray(finalImageJson.ingredients_references)
+        ? finalImageJson.ingredients_references
+        : [];
+      const has3qvRef = existingRefs.some((r) => String(r?.id || '').includes('REF_OUTFIT_3QV'));
+      if (!has3qvRef) {
+        finalImageJson.ingredients_references = [
+          {
+            id: 'REF_OUTFIT_3QV_01',
+            description: `OUTFIT 3 QUARTER VIEW studio reference (Left profile, Center front, Right profile on #FFFFFF) fusing ${refSheet.image1FaceRef} with ${refSheet.image2OutfitRef}`,
+            used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          },
+          ...existingRefs,
+        ];
+      }
+    }
+
     const assistantPromptRule =
-      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. WAJIB tampilkan **seluruh** KODE BLOK 0 bila ada, KODE BLOK 1 (yang wajib mempertahankan \`pixel_exact_lock\`, \`anti_obstruction_label_bpom_logo\`, dan \`real_world_physical_scale\` di \`global_consistency\`), KODE BLOK 2, Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat agar siap disalin. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
+      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. WAJIB tampilkan **seluruh** KODE BLOK 1 (Image JSON — yang sudah menyematkan referensi OUTFIT 3 QUARTER VIEW untuk produk fashion), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat tanpa KODE BLOK 0 terpisah. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
 
     return {
       content: [{
         type: 'text',
         text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration} | VO: ${appliedVo})\n\n` +
-          refSheetSection +
-          `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(fsb?.imageJson || {}, null, 2)}\n\`\`\`\n\n` +
+          `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(finalImageJson, null, 2)}\n\`\`\`\n\n` +
           `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
           `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${assistantPromptRule}`,
       }],
@@ -956,7 +962,7 @@ async function executeTool(toolName, args, auth) {
         duration: appliedDuration,
         voiceoverLanguage: appliedVo,
         outfit3QuarterViewPrompt: refSheet ? refSheet.prompt : '',
-        imageJson: fsb?.imageJson || {},
+        imageJson: finalImageJson,
         videoJson: fsb?.videoJson || {},
         clipPrompts: clipData.clipPrompts || [],
         copyAllVideoPrompts: clipData.copyAllVideoPrompts || '',
@@ -1033,13 +1039,14 @@ async function executeTool(toolName, args, auth) {
     });
     const mediaRule = getCategoryMediaRule(args?.categoryId, args?.projectType);
     const isAd = mediaRule.mediaMode === 'commercial_ad' || Boolean(args?.productCategory);
-    const hasProductAndModel = Boolean(
-      args?.includeModel !== false && (isAd || args?.imageBRef || args?.productName || args?.productCategory)
+    const isFashionAd = Boolean(
+      isAd &&
+      args?.includeModel !== false &&
+      isFashionProductCategory(args?.productCategory || args?.categoryId || '', args?.productName || args?.brandName || args?.ideaTitle || '', args?.imageBRef || '')
     );
-    const galleryModels = (isAd || hasProductAndModel) ? await fetchGalleryModels(adminSupabase) : undefined;
+    const galleryModels = isAd ? await fetchGalleryModels(adminSupabase) : undefined;
     const adDir = buildProductAdDirective({
       isAd,
-      enableUniversal3QV: hasProductAndModel,
       includeModel: args?.includeModel !== false,
       modelId: args?.modelId || '',
       imageARef: args?.imageARef || '',
@@ -1049,13 +1056,9 @@ async function executeTool(toolName, args, auth) {
       productCategory: args?.productCategory || args?.categoryId || '',
       productKeyFeatures: args?.productKeyFeatures || [],
       ctaText: args?.ctaText || '',
-      visualStyleId: styleObj.id,
-      visualStyleName: styleObj.name,
-      visualStyleDescription: styleObj.description || '',
-      visualStyleNegativePrompt: styleObj.negative_prompt || '',
       models: galleryModels,
     });
-    const charAnchorDir = !hasProductAndModel
+    const charAnchorDir = !isAd
       ? buildCharacterAnchorDirective({
           categoryId: args?.categoryId || '',
           imageARef: args?.imageARef || '',
@@ -1064,15 +1067,11 @@ async function executeTool(toolName, args, auth) {
       : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
 
     const imageJsonTemplate = structuredClone(spec.templates.image_json);
-    if ((isAd || hasProductAndModel) && imageJsonTemplate?.global_consistency) {
-      imageJsonTemplate.global_consistency.pixel_exact_lock = KODE_BLOK_1_PRECISION_LOCK_RULE.pixel_exact_lock;
-      imageJsonTemplate.global_consistency.anti_obstruction_label_bpom_logo =
-        KODE_BLOK_1_PRECISION_LOCK_RULE.anti_obstruction_label_bpom_logo;
-      imageJsonTemplate.global_consistency.real_world_physical_scale =
-        KODE_BLOK_1_PRECISION_LOCK_RULE.real_world_physical_scale;
-      if (adDir.styleProductCalibration?.kodeBlok1Rule) {
-        imageJsonTemplate.global_consistency.style_product_calibration = adDir.styleProductCalibration.kodeBlok1Rule;
-      }
+    if (isAd && Array.isArray(adDir.ingredientsReferences) && adDir.ingredientsReferences.length > 0) {
+      imageJsonTemplate.ingredients_references = adDir.ingredientsReferences;
+    }
+    if (isFashionAd && adDir.anchorHint && imageJsonTemplate?.global_consistency) {
+      imageJsonTemplate.global_consistency.anchor_description = adDir.anchorHint;
     }
 
     const blueprint = {
@@ -1084,13 +1083,11 @@ async function executeTool(toolName, args, auth) {
       voiceoverLanguage: voLang,
       visualStyle: styleObj,
       negativePrompts: negatives,
-      outfit3QuarterView: hasProductAndModel ? (adDir.outfit3QuarterView || null) : null,
-      styleProductCalibration: (isAd || hasProductAndModel) ? (adDir.styleProductCalibration || null) : null,
-      kodeBlok1PrecisionRules: (isAd || hasProductAndModel) ? (adDir.kodeBlok1PrecisionRules || KODE_BLOK_1_PRECISION_LOCK_RULE) : null,
-      productAdDirective: (isAd || hasProductAndModel) ? (adDir.directiveText || '') : '',
+      outfit3QuarterView: isFashionAd ? (adDir.outfit3QuarterView || null) : null,
+      productAdDirective: isAd ? (adDir.directiveText || '') : '',
       characterAnchorDirective: charAnchorDir.directiveText || '',
-      ingredientsReferences: hasProductAndModel ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []),
-      anchorHint: hasProductAndModel ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || ''),
+      ingredientsReferences: isAd ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []),
+      anchorHint: isAd ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || ''),
       templates: {
         image_json: imageJsonTemplate,
         video_json: spec.templates.video_json,
@@ -1242,7 +1239,7 @@ export default async function handler(req, res) {
         instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized — No-Widget Single-Session Quick-Pick Mode):
 - NO-WIDGET SINGLE-SESSION QUICK-PICK RULE (ChatGPT, Claude, Gemini): HTML UI widgets are DISABLED on this server. Always call \`start_flowstoryboard\` (or \`start_product_ad\` directly for Product Ads) and present ALL questions & parameter options together in **ONE single quick-pick message** in that session (1. Project Type, 2. Category & Topic/Product, 3. Photo upload in chat or 9 AI Model Gallery / None, 4. Visual Styles \`01\`–\`22\`, 5. Duration \`10s/15s/30s/60s\`, 6. Aspect Ratio \`9:16/4:5/16:9/1:1\`, 7. Voiceover \`ID/EN/NONE\` & CTA) so the user only needs to reply ONCE in the same session.
 - NATIVE VISION & USER-QUOTA GENERATION MODE: When the user uploads photos (\`IMAGE_B\` product/outfit and/or \`IMAGE_A\` model) directly in chat alongside their quick-pick answers, analyze the images directly with your own Vision and generate the full output using your own model quota via zero-cost deterministic tools (\`flowstoryboard_prepare_blueprint\`, \`flowstoryboard_build_timeline\`, \`flowstoryboard_build_negative_prompts\`, \`flowstoryboard_validate\`), unless the user explicitly asks for Fixprom server-side \`flowstoryboard_pro\`.
-- DETERMINISTIC FIXPROM RULES & UNIVERSAL OUTFIT 3 QUARTER VIEW: On \`Product Ad WITH Model\` and \`Product Ad WITHOUT Model\`, display the 6 commercial product categories and ALL 22 Visual Styles (\`01\`–\`22\`) calibrated to the chosen product (do NOT mix the 31 Cinematic viral categories into Product Ad mode). When Model (\`IMAGE_A\`) + Product (\`IMAGE_B\`) are provided, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** adapted cleanly to product type (wearable, physical, digital) BEFORE **KODE BLOK 1: Image JSON (9-Panel Grid)**, and embed **pixel_exact_lock**, **anti_obstruction_label_bpom_logo**, **real_world_physical_scale**, and **style_product_calibration** directly inside KODE BLOK 1 & maintain the calibrated Visual Style in KODE BLOK 2.`,
+- DETERMINISTIC FIXPROM RULES & FASHION OUTFIT 3 QUARTER VIEW: On \`Product Ad WITH Model\` and \`Product Ad WITHOUT Model\`, display the 6 commercial product categories and ALL 22 Visual Styles (\`01\`–\`22\`) (do NOT mix the 31 Cinematic viral categories into Product Ad mode). Reserve \`OUTFIT 3 QUARTER VIEW\` STRICTLY for **Fashion Product Ads WITH Model** (\`productCategory === "4"\` / fashion apparel). Do NOT output a separate \`KODE BLOK 0\`; automatically embed the \`OUTFIT 3 QUARTER VIEW\` reference (\`REF_OUTFIT_3QV_01\` from Image 1 FACE + Image 2 OUTFIT/DRESS) directly inside **CODE BLOCK 1 (Image JSON)** (\`ingredients_references\`, \`global_consistency.anchor_description\`, and all 9 \`panels[].description\`) so the 9-panel storyboard is generated directly from that OUTFIT 3 QUARTER VIEW reference.`,
       },
     });
   }

@@ -14,11 +14,8 @@ import {
   recommendProductAdModels,
   buildProductAdDirective,
   OUTFIT_3QV_VERBATIM_PROMPT,
-  KODE_BLOK_1_PRECISION_LOCK_RULE,
-  classifyUniversalProductType,
-  buildUniversal3QuarterViewPrompt,
+  isFashionProductCategory,
   buildOutfit3QuarterViewPrompt,
-  buildVisualStyleProductCalibration,
 } from '../lib/flowstoryboard/product-ad-models.mjs';
 import {
   PRODUCT_AD_WIDGET_URI,
@@ -316,49 +313,55 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(recs[0].matchScore).toBeGreaterThan(20);
     });
 
-    it('builds OUTFIT_3_QUARTER_VIEW fusion directive when model + product are supplied', () => {
-      const dir = buildProductAdDirective({
+    it('activates OUTFIT 3 QUARTER VIEW exclusively for Fashion Product Ads WITH Model and embeds REF_OUTFIT_3QV_01 into CODE BLOCK 1', () => {
+      // Fashion Product Ad WITH Model -> activates OUTFIT 3 QUARTER VIEW + embeds directly into CODE BLOCK 1
+      expect(isFashionProductCategory('4', 'Gamis Silk')).toBe(true);
+      expect(isFashionProductCategory('1', 'MatchaGlow Serum')).toBe(false);
+
+      const fashionDir = buildProductAdDirective({
+        isAd: true,
+        includeModel: true,
+        modelId: 'f_04',
+        productCategory: '4',
+        imageBRef: 'Emerald green silk dress with pearl buttons',
+        productKeyFeatures: ['Breathable silk', 'Tailored waist'],
+        ctaText: 'Beli Sekarang',
+        productOrTitle: 'Gamis Silk Emerald',
+      });
+      expect(fashionDir.useModel).toBe(true);
+      expect(fashionDir.isFashionAd).toBe(true);
+      expect(fashionDir.outfit3QuarterView?.prompt).toBe(OUTFIT_3QV_VERBATIM_PROMPT);
+      expect(fashionDir.directiveText).toContain('DO NOT OUTPUT A SEPARATE CODE BLOCK 0');
+      expect(fashionDir.ingredientsReferences.some((r) => r.id === 'REF_OUTFIT_3QV_01')).toBe(true);
+
+      // Non-fashion Product Ad (Skincare) -> NO OUTFIT 3 QUARTER VIEW
+      const skincareDir = buildProductAdDirective({
         isAd: true,
         includeModel: true,
         modelId: 'f_02',
+        productCategory: '1',
         imageBRef: 'Frosted glass green tea serum bottle 30ml with gold dropper',
         productKeyFeatures: ['Niacinamide 10%', 'Instant glow'],
         ctaText: 'Beli Sekarang',
         productOrTitle: 'MatchaGlow Serum',
       });
-      expect(dir.useModel).toBe(true);
-      expect(dir.activeModel?.id).toBe('f_02');
-      expect(dir.directiveText).toContain('OUTFIT_3_QUARTER_VIEW');
-      expect(dir.directiveText).toContain('IMAGE_A');
-      expect(dir.directiveText).toContain('IMAGE_B');
-      expect(dir.kodeBlok1PrecisionRules).toEqual(KODE_BLOK_1_PRECISION_LOCK_RULE);
-      expect(dir.ingredientsReferences.length).toBe(2);
+      expect(skincareDir.useModel).toBe(true);
+      expect(skincareDir.isFashionAd).toBe(false);
+      expect(skincareDir.outfit3QuarterView).toBeNull();
+      expect(skincareDir.ingredientsReferences.some((r) => r.id === 'REF_OUTFIT_3QV_01')).toBe(false);
+      expect(skincareDir.ingredientsReferences.length).toBe(2);
 
-      // Universal 3QV applies to non-commercial DB categories when Model + Product exist
-      expect(classifyUniversalProductType('Skincare', 'Serum 30ml')).toBe('physical');
-      expect(classifyUniversalProductType('Fashion & Apparel', 'Gamis Silk')).toBe('wearable');
-      expect(classifyUniversalProductType('Software / SaaS', 'Dashboard App')).toBe('digital');
-
+      // Non-commercial DB category -> NO OUTFIT 3 QUARTER VIEW
       const dbCatDir = buildProductAdDirective({
         isAd: false,
-        enableUniversal3QV: true,
         includeModel: true,
         modelId: 'f_04',
         imageBRef: 'Botol Saus Sambal Nusantara 350ml',
         productCategory: 'Memasak & Resep Viral',
         productOrTitle: 'Sambal Nusantara',
       });
-      expect(dbCatDir.productType).toBe('physical');
-      expect(dbCatDir.outfit3QuarterView?.prompt).toContain('PHYSICAL / NON-FASHION UNIVERSAL PRODUCT');
-      expect(dbCatDir.outfit3QuarterView?.prompt).toContain('BPOM/Halal/SNI');
-      expect(dbCatDir.kodeBlok1PrecisionRules?.pixel_exact_lock).toBeTruthy();
-
-      const universalSaas = buildUniversal3QuarterViewPrompt({
-        productCategory: 'Software / SaaS',
-        productName: 'Fixprom Studio',
-      });
-      expect(universalSaas.productType).toBe('digital');
-      expect(universalSaas.prompt).toContain('DIGITAL / SOFTWARE / SAAS');
+      expect(dbCatDir.isFashionAd).toBe(false);
+      expect(dbCatDir.outfit3QuarterView).toBeNull();
     });
 
     it('supports product-only mode without human model', () => {
@@ -508,18 +511,6 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('ARRI Alexa 65 with 35mm Prime Lens');
       expect(html).not.toContain("callTool('flowstoryboard_pro'");
 
-      const calibration = buildVisualStyleProductCalibration({
-        visualStyleId: '09_neon_music_video',
-        visualStyleName: 'Neon Stylized Music-Video Look',
-        productCategory: '1. Skincare & Beauty',
-        productName: 'Serum Glow 30ml',
-        includeModel: false,
-      });
-      expect(calibration.productType).toBe('physical');
-      expect(calibration.kodeBlok1Rule).toContain('Neon Stylized Music-Video Look');
-      expect(calibration.calibrationText).toContain('WITHOUT Model');
-      expect(calibration.calibrationText).toContain('BPOM');
-
       const adDom = html.split('<script>')[0];
       const idMatches = [...adDom.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
       expect(new Set(idMatches).size).toBe(idMatches.length);
@@ -566,9 +557,13 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(mcpSource).not.toContain('WIDGET_CALLABLE_TOOLS');
       expect(mcpSource).toContain('HTML UI widgets are DISABLED on this server');
       expect(mcpSource).toContain('ONE single quick-pick message');
-      expect(mcpSource).toContain('pixel_exact_lock');
-      expect(mcpSource).toContain('anti_obstruction_label_bpom_logo');
-      expect(mcpSource).toContain('buildUniversal3QuarterViewPrompt');
+      expect(mcpSource).toContain('isFashionProductCategory');
+      expect(mcpSource).toContain('REF_OUTFIT_3QV_01');
+      expect(mcpSource).not.toContain('buildUniversal3QuarterViewPrompt');
+      expect(mcpSource).not.toContain('pixel_exact_lock');
+      expect(mcpSource).not.toContain('anti_obstruction_label_bpom_logo');
+      expect(mcpSource).not.toContain('### 🧩 KODE BLOK 0:');
+      expect(mcpSource).toContain('Do NOT output a separate');
       expect(mcpSource).not.toMatch(/Cursor|Windsurf/);
 
       // Developer Tools page removed Cursor/Windsurf and exposes Gemini guide

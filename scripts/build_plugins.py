@@ -8,7 +8,7 @@ PUBLIC = ROOT / "public"
 # Zero-Leak Thin MCP Client SKILL.md (for ChatGPT Plugin ZIP)
 THIN_SKILL_MD = """---
 name: flowstoryboard-pro
-description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) for 1-session quick-pick chat intake (no widgets), Aspect Ratios (9:16, 4:5, 16:9, 1:1), 9-model AI Gallery, universal OUTFIT_3_QUARTER_VIEW, 31 viral categories, 22 visual styles, and 9-panel storyboards.
+description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) for 1-session quick-pick chat intake (no widgets), Aspect Ratios (9:16, 4:5, 16:9, 1:1), 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW embedded in CODE BLOCK 1, 31 viral categories, 22 visual styles, and 9-panel storyboards.
 ---
 
 # FlowStoryboard-Pro (Authenticated Fixprom MCP Plugin)
@@ -23,7 +23,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
    - `list_categories`
    - `list_visual_styles`
    - `generate_viral_ideas` *(1-5 ideas per batch)*
-   - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(9-panel storyboard + Universal OUTFIT_3_QUARTER_VIEW when IMAGE_A/IMAGE_B provided)*
+   - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(9-panel storyboard + Fashion-only OUTFIT 3 QUARTER VIEW embedded directly in CODE BLOCK 1)*
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
 3. **If the MCP connector is unauthorized or returns HTTP 401/403 (`AUTH_REQUIRED`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`):**
    - **STOP IMMEDIATELY.**
@@ -34,16 +34,15 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
 - **ONE-SESSION QUICK-PICK RULE (NO HTML WIDGET):** HTML widgets are disabled. Always call `start_flowstoryboard` first for a new workflow (or `start_product_ad` directly if the user mentions a product ad) and present ALL questions & parameter options together in **ONE single quick-pick chat message** (`1.` Project Type, `2.` Category & Product/Topic, `3.` Photo Upload `IMAGE_B`/`IMAGE_A` in chat or 9 AI Model Gallery or None, `4.` 22 Visual Styles `01`–`22`, `5.` Duration `10s/15s/30s/60s`, Aspect Ratio `9:16/4:5/16:9/1:1`, Voiceover `ID/EN/NONE`, & CTA). In `Product Ad WITH Model` and `Product Ad WITHOUT Model`, present ONLY the 6 commercial product categories + ALL 22 official Visual Styles (`01`–`22`) calibrated to the product (do NOT mix the 31 Cinematic categories into Product Ad modes).
 - **SINGLE-REPLY RULE:** Do NOT split intake questions into multiple back-and-forth turns or tell the user to wait for a widget. Format options as clean quick-pick codes/numbers so the user can upload photos directly in chat and reply ONCE in the same session.
 - **NATIVE VISION & USER-QUOTA GENERATION RULE:** When the user sends quick-pick selections alongside uploaded chat images (`IMAGE_B` Product/Outfit and/or `IMAGE_A` Model Face), analyze the uploaded images directly using YOUR OWN Vision and generate the output using your own model quota via Fixprom's deterministic blueprint tools (`flowstoryboard_prepare_blueprint`, `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`), or call `flowstoryboard_pro` only if server generation is requested.
-- **KODE BLOK 0 (UNIVERSAL `OUTFIT 3 QUARTER VIEW` WITH/WITHOUT MODEL CALIBRATION):** When Model (`IMAGE_A`) + Product (`IMAGE_B`) are provided, ALWAYS output **KODE BLOK 0: OUTFIT 3 QUARTER VIEW** first, adapting naturally to product type (worn naturally if fashion/wearable; held/demonstrated clearly near chest level at true 1:1 physical scale with unobstructed front label/BPOM/Halal/logo if skincare, F&B, gadget, or physical product; shown cleanly on smartphone/laptop screen if digital/SaaS) on `#FFFFFF`, ARRI Alexa 65 35mm, 8K RAW.
-- **KODE BLOK 1 & 2 PRECISION + VISUAL STYLE CALIBRATION:** Always embed `pixel_exact_lock`, `anti_obstruction_label_bpom_logo`, `real_world_physical_scale`, and `style_product_calibration` directly inside **KODE BLOK 1 (`image_json.global_consistency`)** and maintain the chosen Visual Style (`01`–`22`) calibrated to the product geometry/label in **KODE BLOK 2 (`video_json`)** with zero hallucinated packaging or unreadable OCR.
-- Present generated JSONs completely so they are ready to copy directly into Google Flow / Veo / Kling.
+- **FASHION-ONLY `OUTFIT 3 QUARTER VIEW` EMBEDDED IN CODE BLOCK 1:** Reserve `OUTFIT 3 QUARTER VIEW` strictly for **Fashion Product Ads WITH Model** (`productCategory === "4"` / fashion apparel) — NEVER apply it to the 31 Cinematic categories or non-fashion ads (skincare, F&B, gadget, SaaS). Do NOT output a separate `KODE BLOK 0`; automatically embed the `OUTFIT 3 QUARTER VIEW` reference (`REF_OUTFIT_3QV_01` from Image 1 FACE + Image 2 OUTFIT/DRESS on `#FFFFFF`, ARRI Alexa 65 35mm, 8K RAW) directly into **CODE BLOCK 1 (`image_json.ingredients_references`, `global_consistency.anchor_description`, and all 9 `panels[].description`)**.
+- Present generated JSONs completely (`CODE BLOCK 1` Image JSON and `CODE BLOCK 2` Video JSON) so they are ready to copy directly into Google Flow / Veo / Kling.
 """
 
 plugin_manifest = {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "flowstoryboard-pro",
     "version": "2.4.0",
-    "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin (Widget-free 1-session quick-pick, 31 viral categories, 22 visual styles, 9-model AI Gallery, Universal OUTFIT_3_QUARTER_VIEW). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
+    "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin (Widget-free 1-session quick-pick, 31 viral categories, 22 visual styles, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
     "author": {
         "name": "Fixprom Creative Engine",
         "url": "https://www.fixprom.com"
@@ -59,7 +58,7 @@ plugin_manifest = {
     "interface": {
         "displayName": "FlowStoryboard Pro",
         "shortDescription": "1-session quick-pick workflow + photo upload in chat + 9-panel storyboard",
-        "longDescription": "Authenticated Fixprom MCP plugin for ChatGPT, Claude, and Gemini with 1-session quick-pick project menu, all parameters in one message, direct chat photo upload (IMAGE_A/IMAGE_B), 9-model AI Gallery, Universal OUTFIT 3 QUARTER VIEW, and 9-panel image & video JSON prompts.",
+        "longDescription": "Authenticated Fixprom MCP plugin for ChatGPT, Claude, and Gemini with 1-session quick-pick project menu, all parameters in one message, direct chat photo upload (IMAGE_A/IMAGE_B), 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW embedded in CODE BLOCK 1, and 9-panel image & video JSON prompts.",
         "developerName": "Fixprom Creative Engine",
         "category": "Productivity",
         "capabilities": ["Interactive", "Read", "Write"],

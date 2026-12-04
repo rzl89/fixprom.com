@@ -75,7 +75,7 @@ export const ToolsPage: React.FC = () => {
   const [zoomedGalleryModel, setZoomedGalleryModel] = useState<GalleryModelEntry | null>(null);
   const [faceImage, setFaceImage] = useState<{ name: string; dataUrl: string } | null>(null);
   const [outfitImage, setOutfitImage] = useState<{ name: string; dataUrl: string } | null>(null);
-  const [productCategory3qv, setProductCategory3qv] = useState<string>('wearable');
+  const [productCategory3qv] = useState<string>('wearable');
   const [productName3qv, setProductName3qv] = useState<string>('');
   const [backgroundId3qv, setBackgroundId3qv] = useState<string>('auto');
   const [poseStyleId3qv, setPoseStyleId3qv] = useState<string>('auto');
@@ -132,15 +132,15 @@ export const ToolsPage: React.FC = () => {
             </p>
             <p className="text-xs text-zinc-400 leading-relaxed pt-1">
               {t(
-                'Gabungkan foto wajah model & foto produk apa pun (Skincare, F&B, Gadget, Fashion, Luxury, SaaS) menjadi 1 lembar studio landscape 3 sudut pandang (Kiri, Depan, Kanan) berlatar putih bersih #FFFFFF siap pakai untuk katalog dan iklan video AI.',
-                'Combine a model face photo and any product or outfit photo into a clean 3-angle landscape studio sheet (Left, Front, Right) on pure solid white #FFFFFF background.'
+                'Gabungkan foto wajah model & foto outfit / dress fashion menjadi 1 lembar studio 3 sudut pandang (Kiri, Depan, Kanan) siap pakai untuk katalog dan iklan video AI.',
+                'Combine a model face photo and a fashion outfit / dress photo into a clean 3-angle studio sheet (Left, Front, Right).'
               )}
             </p>
           </div>
 
           <div className="p-4 rounded-xl bg-black/40 border border-white/5 text-left space-y-2.5">
             {[
-              'Product & Model 3-Quarter View Studio (Universal: Fashion, Skincare, F&B, Gadget & SaaS)',
+              'Outfit 3 Quarter View Studio (Khusus Fashion & Busana)',
               'Product Packshot Studio v3 (1–4 Sudut, 6 Preset Komersial & 10 Pencahayaan Material)',
               'Vision QA Inspector + Brand Style Profile untuk Konsistensi Katalog',
               'Salin Prompt Lengkap Gratis (0 Kredit)',
@@ -190,8 +190,8 @@ export const ToolsPage: React.FC = () => {
     if (!outfitImage) {
       showToast({
         type: 'warning',
-        title: 'Foto Produk / Outfit Wajib Diunggah',
-        message: 'Silakan unggah foto produk / kemasan / outfit (Image 2) terlebih dahulu.',
+        title: 'Foto Outfit / Dress Wajib Diunggah',
+        message: 'Silakan unggah foto outfit / busana fashion (Image 2) terlebih dahulu.',
       });
       return;
     }
@@ -344,9 +344,9 @@ export const ToolsPage: React.FC = () => {
             </div>
             <Badge variant="emerald">Aktif</Badge>
           </div>
-          <h3 className="text-sm font-bold text-white">Product &amp; Model 3-Quarter View</h3>
+          <h3 className="text-sm font-bold text-white">Outfit 3 Quarter View</h3>
           <p className="text-xs text-zinc-400 mt-1">
-            Gabungkan foto wajah (Image 1) + produk apa pun atau outfit (Image 2) dalam 3 rasio (Wide, 16:9, 9:16) &amp; background adaptif.
+            Gabungkan foto wajah (Image 1) + outfit / dress fashion (Image 2) dalam 3 rasio (Wide, 16:9, 9:16) &amp; background studio.
           </p>
         </button>
 
@@ -394,45 +394,26 @@ export const ToolsPage: React.FC = () => {
           <div>
             <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
               <Package className="w-5 h-5 text-amber-400" />
-              <span>Product &amp; Model Studio — 3 Quarter View</span>
+              <span>Fashion Studio — Outfit 3 Quarter View</span>
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Adaptif untuk Fashion (dipakai), Skincare/F&amp;B/Gadget/Fisik (dipegang presisi label menghadap kamera), &amp; SaaS (layar) dengan background studio &amp; gaya model natural pilihanmu.
+              Khusus iklan &amp; katalog fashion: gabungkan wajah model (Image 1) + outfit / dress (Image 2) dalam 3 sudut pandang (Kiri, Depan, Kanan) dengan background &amp; gaya model natural.
             </p>
           </div>
           <Badge variant="amber">{activeRatioMeta.badge}</Badge>
         </div>
 
-        {/* Universal Product Category & Name Selector */}
+        {/* Optional Fashion Outfit Name */}
         <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span className="text-xs font-semibold text-amber-300">
-              Jenis / Kategori Produk (Penyesuaian Otomatis Interaksi Model + Produk)
+              Kategori Khusus Fashion &amp; Busana (OUTFIT 3 QUARTER VIEW)
             </span>
             <Badge variant="zinc">{activeCategoryMeta.badge}</Badge>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            {STUDIO_3QV_PRODUCT_CATEGORIES.map((cat) => {
-              const selected = productCategory3qv === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setProductCategory3qv(cat.id)}
-                  className={`px-2.5 py-2 rounded-xl border text-left text-[11px] font-medium transition-all cursor-pointer ${
-                    selected
-                      ? 'bg-amber-500/15 border-amber-500/60 text-amber-200'
-                      : 'bg-black/25 border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
           <Input
-            label="Nama Produk / Brand (Opsional — untuk membantu penguncian identitas)"
-            placeholder="Contoh: Serum Vitamin C 30ml / Gamis Silk Satin / Smartwatch Pro"
+            label="Nama Outfit / Produk Fashion (Opsional)"
+            placeholder="Contoh: Gamis Silk Satin Cream / Blazer Linen / Kebaya Modern"
             value={productName3qv}
             onChange={(e) => setProductName3qv(e.target.value)}
           />
@@ -648,14 +629,14 @@ export const ToolsPage: React.FC = () => {
             )}
           </div>
 
-          {/* Slot 2: Image 2 — Product / Outfit Reference */}
+          {/* Slot 2: Image 2 — Outfit / Dress Reference */}
           <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
                 <Package className="w-4 h-4" />
-                <span>Image 2 — Referensi Produk / Outfit (Wajib)</span>
+                <span>Image 2 — Referensi Outfit / Dress (Wajib)</span>
               </span>
-              <Badge variant="emerald">{activeCategoryMeta.label}</Badge>
+              <Badge variant="emerald">Fashion / Busana</Badge>
             </div>
 
             {outfitImage ? (
@@ -663,19 +644,19 @@ export const ToolsPage: React.FC = () => {
                 <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={outfitImage.dataUrl}
-                    alt="Preview produk atau outfit"
+                    alt="Preview outfit atau busana"
                     className="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-zinc-100 truncate">{outfitImage.name}</p>
-                    <p className="text-[11px] text-emerald-400">Image 2 (Product / Outfit Lock Siap)</p>
+                    <p className="text-[11px] text-emerald-400">Image 2 (Outfit Lock Siap)</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOutfitImage(null)}
                   className="p-2 rounded-lg bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300"
-                  aria-label="Hapus foto produk"
+                  aria-label="Hapus foto outfit"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -683,8 +664,8 @@ export const ToolsPage: React.FC = () => {
             ) : (
               <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-white/15 hover:border-emerald-400/60 bg-black/20 text-center cursor-pointer transition-colors">
                 <Upload className="w-6 h-6 text-emerald-400" />
-                <span className="text-xs font-medium text-zinc-200">Klik untuk pilih Foto Produk / Kemasan / Outfit</span>
-                <span className="text-[11px] text-zinc-500">Foto produk jelas &amp; tajam agar label, BPOM, logo &amp; detail terkunci akurat</span>
+                <span className="text-xs font-medium text-zinc-200">Klik untuk pilih Foto Outfit / Dress</span>
+                <span className="text-[11px] text-zinc-500">Foto baju, gamis, hijab, atau setelan fashion</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -796,9 +777,9 @@ export const ToolsPage: React.FC = () => {
 
           <div>
             <Textarea
-              label="Catatan Integrasi Produk & Styling (Opsional)"
+              label="Catatan Styling Fashion (Opsional)"
               rows={3}
-              placeholder="Contoh: Pastikan label serum menghadap depan, skala botol proporsional di genggaman kanan, atau hijab senada warna krem..."
+              placeholder="Contoh: Pastikan hijab pashmina senada warna krem, detail kancing mutiara tetap terlihat, bahan satin jatuh natural..."
               value={outfitNotes}
               onChange={(e) => setOutfitNotes(e.target.value)}
             />
