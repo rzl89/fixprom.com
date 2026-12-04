@@ -1,4 +1,5 @@
 import type { ContentCategory } from '@/types';
+import { DEFAULT_CATEGORY_PROMPTS } from '@/lib/flowstoryboard/category-defaults.mjs';
 
 /**
  * Fixprom — Full 21-Category Content Catalog
@@ -7,7 +8,7 @@ import type { ContentCategory } from '@/types';
  * visual guidance, and (where relevant) Indonesia-specific context.
  */
 
-export const CONTENT_CATEGORIES: ContentCategory[] = [
+const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
   // ─────────────────────────────────────────────────────────────
   //  GROUP 1 — Storytelling & Entertainment
   // ─────────────────────────────────────────────────────────────
@@ -2087,6 +2088,19 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
   },
 
 ];
+
+export const CONTENT_CATEGORIES: ContentCategory[] = RAW_CONTENT_CATEGORIES.map((cat) => {
+  const v3 = DEFAULT_CATEGORY_PROMPTS[cat.id];
+  if (!v3) return cat;
+  return {
+    ...cat,
+    creativeFramework: v3.creativeFramework || cat.creativeFramework,
+    hookStyle: v3.hookStyle || cat.hookStyle,
+    visualGuidance: v3.visualGuidance || cat.visualGuidance,
+    globalGuidance: v3.globalGuidance || cat.globalGuidance,
+    customDirective: v3.customDirective || cat.customDirective,
+  };
+});
 
 
 // ─────────────────────────────────────────────────────────────

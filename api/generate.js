@@ -13,6 +13,10 @@ import {
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
   fetchPromptEngineOverrides,
+  VIRAL_ENGAGEMENT_RUBRIC_V3,
+  resolveEffectiveEnginePrompts,
+  buildLiveTrendDirectiveForCategory,
+  fetchActiveTrendRadarForPromptEngine,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
 import {
   DEFAULT_CATEGORY_PROMPTS,
@@ -441,32 +445,44 @@ export default async function handler(req, res) {
               .join('\n')}\n`
           : '';
 
-      const promptOverrides = await fetchPromptEngineOverrides(
-        createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY)
+      const adminSbForEngine = createClient(
+        SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
       );
+      const [promptOverrides, activeTrendRadar] = await Promise.all([
+        fetchPromptEngineOverrides(adminSbForEngine),
+        fetchActiveTrendRadarForPromptEngine(adminSbForEngine),
+      ]);
       const catOverride = promptOverrides?.categories?.[categoryId] || {};
       const catDefault = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
-      const engOverride = promptOverrides?.engines?.[contentArchetype] || {};
+      const effectiveEngine = resolveEffectiveEnginePrompts(contentArchetype, promptOverrides);
+      const { directiveBlock: liveTrendDirective, matchedTrends } =
+        buildLiveTrendDirectiveForCategory(
+          activeTrendRadar,
+          categoryId,
+          payload?.trendApproach || 'trend_first'
+        );
+
       const effFramework =
         typeof catOverride.creativeFramework === 'string'
           ? catOverride.creativeFramework
-          : creativeFramework || catDefault.creativeFramework || '';
+          : catDefault.creativeFramework || creativeFramework || '';
       const effHookStyle =
         typeof catOverride.hookStyle === 'string'
           ? catOverride.hookStyle
-          : hookStyle || catDefault.hookStyle || '';
+          : catDefault.hookStyle || hookStyle || '';
       const effGlobalGuidance =
         typeof catOverride.globalGuidance === 'string'
           ? catOverride.globalGuidance
-          : globalGuidance || catDefault.globalGuidance || '';
+          : catDefault.globalGuidance || globalGuidance || '';
       const effVisualGuidance =
         typeof catOverride.visualGuidance === 'string'
           ? catOverride.visualGuidance
-          : visualGuidance || catDefault.visualGuidance || '';
+          : catDefault.visualGuidance || visualGuidance || '';
       const effCustomDirective =
         typeof catOverride.customDirective === 'string'
           ? catOverride.customDirective.trim()
-          : (customDirective || catDefault.customDirective || '').trim();
+          : (catDefault.customDirective || customDirective || '').trim();
 
       // Build foundational creative directives block from category data (always injected)
       const foundationalBlock = [
@@ -670,10 +686,8 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 (Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea based on hook strength, beat retention, and visual/platform fit.)`;
       }
 
-      const engineIdeasOverrideBlock = engOverride.ideasPrompt
-        ? `\n\n=== ADMIN ENGINE OVERRIDE (${contentArchetype}) ===\n${engOverride.ideasPrompt}\n`
-        : '';
-      const systemPrompt = `${engineIdeasOverrideBlock}\n\n${archetypeSystemPrompt}`.trim();
+      const coreEngineIdeasBlock = `\n=== CORE ENGINE v3.0 (${contentArchetype.toUpperCase()}) ===\n${effectiveEngine.ideasPrompt}\n`;
+      const systemPrompt = `${coreEngineIdeasBlock}\n${VIRAL_ENGAGEMENT_RUBRIC_V3}${liveTrendDirective}\n\n${archetypeSystemPrompt}`.trim();
 
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -782,12 +796,17 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         'generate_ideas',
         { count: finalList.length, wordCount: inputWordCount }
       );
+      const topMatchedTrend = matchedTrends?.[0]
+        ? `${matchedTrends[0].title} (${matchedTrends[0].platform === 'tiktok' ? 'TikTok' : matchedTrends[0].platform === 'youtube_shorts' ? 'YouTube Shorts' : matchedTrends[0].platform === 'instagram_reels' ? 'Instagram Reels' : 'Multi-Platform'})`
+        : null;
+
       return res.status(200).json({
         success: true,
         ideas: finalList,
         modelUsed,
         usage,
         creditsCost: ideaCharged,
+        ...(topMatchedTrend ? { matchedTrendSummary: topMatchedTrend } : {}),
         ...(typeof ideaNewBalance === 'number' ? { newBalance: ideaNewBalance } : {}),
       });
     }
@@ -1081,12 +1100,23 @@ ${archetypePanelsDirective}
      "Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence."
 8. ${storyOutputLangInstruction}${dialogueModeDirective}`;
 
-      const promptOverridesStory = await fetchPromptEngineOverrides(
-        createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY)
+      const adminSbForStory = createClient(
+        SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
       );
+      const [promptOverridesStory, activeStoryTrendRadar] = await Promise.all([
+        fetchPromptEngineOverrides(adminSbForStory),
+        fetchActiveTrendRadarForPromptEngine(adminSbForStory),
+      ]);
       const catOverrideStory = promptOverridesStory?.categories?.[ideaCatId] || {};
-      const engOverrideStory = promptOverridesStory?.engines?.[storyArchetype] || {};
+      const effectiveStoryEngine = resolveEffectiveEnginePrompts(storyArchetype, promptOverridesStory);
+      const { directiveBlock: storyLiveTrendBlock } = buildLiveTrendDirectiveForCategory(
+        activeStoryTrendRadar,
+        ideaCatId,
+        'balanced'
+      );
       const storyOverrideBlock = [
+        `CORE STORYBOARD ENGINE v3.0 (${storyArchetype}):\n${effectiveStoryEngine.storyboardPrompt}`,
         typeof catOverrideStory.creativeFramework === 'string' && catOverrideStory.creativeFramework
           ? `CREATIVE FRAMEWORK OVERRIDE:\n${catOverrideStory.creativeFramework}`
           : null,
@@ -1102,14 +1132,12 @@ ${archetypePanelsDirective}
         typeof catOverrideStory.customDirective === 'string' && catOverrideStory.customDirective.trim()
           ? `ADMIN CUSTOM CATEGORY DIRECTIVE:\n${catOverrideStory.customDirective.trim()}`
           : null,
-        typeof engOverrideStory.storyboardPrompt === 'string' && engOverrideStory.storyboardPrompt.trim()
-          ? `ADMIN ENGINE STORYBOARD OVERRIDE (${storyArchetype}):\n${engOverrideStory.storyboardPrompt.trim()}`
-          : null,
+        storyLiveTrendBlock ? storyLiveTrendBlock.trim() : null,
       ]
         .filter(Boolean)
         .join('\n\n');
       const storyOverrideDirective = storyOverrideBlock
-        ? `\n\n=== ADMIN PROMPT ENGINE OVERRIDES ===\n${storyOverrideBlock}\n`
+        ? `\n\n=== PROMPT ENGINE v3.0 & LIVE TREND DIRECTIVES ===\n${storyOverrideBlock}\n`
         : '';
 
       const strictStyleDirective = `

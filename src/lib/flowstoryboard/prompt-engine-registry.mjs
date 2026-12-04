@@ -1,12 +1,13 @@
 /**
- * Fixprom — Centralized Prompt Engine & 31-Category Override Registry
+ * Fixprom — Centralized Prompt Engine v3.0 & 31-Category Override Registry
  *
  * Single source of truth shared between:
- *  - Admin Dashboard UI (inspect, edit, add/remove instructions, reset to defaults)
+ *  - Admin Dashboard UI (inspect, edit, AI-optimize per category, reset to defaults)
  *  - Web App AI Gateway (/api/generate)
  *  - Public API & MCP (/api/v1-tools & /api/mcp)
  *
  * Overrides are persisted in Supabase `system_settings` under `key = 'prompt_engine_overrides'`.
+ * Live weekly social trend signals are read from `key = 'trend_radar_config'`.
  */
 
 import {
@@ -15,6 +16,7 @@ import {
   KIDS_ANIMATION_VIRAL_BLUEPRINT,
   STICKMAN_VIRAL_BLUEPRINT,
 } from './kids-animation-prompt.mjs';
+import { TREND_RADAR_SETTINGS_KEY } from './trend-radar-curator.mjs';
 
 export const PROMPT_ENGINE_SETTINGS_KEY = 'prompt_engine_overrides';
 
@@ -56,158 +58,144 @@ export const CATEGORY_ARCHETYPE_MAP = {
   'food-imagination': 'storytelling',
 };
 
+/**
+ * Strict, non-inflated 2026 Short-Form Social Algorithm Scoring Rubric
+ * Used across Idea Studio & MCP so `viralMetrics` provides genuine editorial differentiation.
+ */
+export const VIRAL_ENGAGEMENT_RUBRIC_V3 = `=== 2026 SHORT-FORM ALGORITHM & ENGAGEMENT RUBRIC (MANDATORY) ===
+Every generated concept MUST engineer ALL 4 modern retention & distribution signals:
+1. 0-3s SCROLL-STOP HOOK GAP: Immediate visual action/contrast + cognitive curiosity gap in the opening 3 seconds (no slow intros, greetings, or generic rhetorical questions).
+2. 8-12s MID-VIDEO RE-HOOK (PATTERN INTERRUPT): A concrete surprise, reversal, secret technique, or stakes escalation in the middle beat to prevent mid-video swipe-away.
+3. SHARE / SAVE / DEBATE TRIGGER:
+   - Commercial -> Visual objection-killer proof before CTA.
+   - How-To & Educational -> Bookmark/Save utility (concrete actionable steps or mind-shifting takeaway).
+   - Storytelling, Relatable, Microdrama, Comedy -> DM-Share ("send this to someone who...") or balanced two-sided comment debate.
+4. SEAMLESS LOOP / COMPLETION PAYOFF: Final panel resolves the opening hook cleanly and, wherever natural, bridges visually or verbally back to Panel 1 to boost >100% rewatch completion.
+
+STRICT VIRAL METRICS CALIBRATION (DO NOT CLUSTER ALL SCORES AT 85-88):
+Differentiate scores honestly across the batch (realistic spread 70–96):
+- hookScore (0-100): Thumb-stop power in 0-3s under the Mute Test + clarity of curiosity gap.
+- retentionScore (0-100): Strength of cause-and-effect escalation, 8-12s mid-video re-hook, and loop/payoff completion.
+- visualFitScore (0-100): 9:16 mobile screen clarity, single clean motion per shot, and AI video generator renderability.
+- viralScore (0-100): Overall shareability (DM-Share), saveability (Bookmark), and comment velocity potential.`;
+
 export const ENGINE_ARCHETYPE_DEFAULTS = {
   commercial: {
     id: 'commercial',
-    name: 'Engine 1 — Commercial / Ads (v2.1 • 9-Panel Grid)',
+    name: 'Engine 1 — Commercial / Ads (v3.0 • High-Conversion 9-Panel Grid)',
     shortName: 'Commercial / Ads',
-    badge: '9-Panel Commercial Grid',
+    badge: '9-Panel Conversion Engine v3.0',
     description:
-      'Digunakan oleh 2 kategori komersial (product-story, affiliate-marketing). Menghasilkan konsep & 9-panel ad arc v2.1 untuk TikTok/Reels/Shorts.',
-    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v2.1 — GENERATE CONTENT IDEAS (Commercial Ads Track): a Viral Content Research Analyst, Direct-Response Ad Director, and Commercial Creative Planner.
-Mission: Generate original, high-converting short-form commercial concepts (9:16, TikTok/Shorts/Reels) grounded in proven >1M-view creative mechanisms without copying references.
+      'Digunakan oleh 2 kategori komersial (product-story, affiliate-marketing). Menggabungkan Content-First Scroll-Stop Hook, Objection-Killer Proof, dan 9-Panel Conversion Arc 2026.',
+    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v3.0 — HIGH-CONVERSION COMMERCIAL & UGC STRATEGIST (TikTok Shop, Instagram Reels, YouTube Shorts).
+Mission: Generate original, high-converting 9:16 commercial & affiliate concepts engineered around 2026 short-form buyer psychology: Content-First Thumb-Stop (0-3s) -> Relatable Friction -> Organic Product Reveal -> Tactile Mechanism Demo -> Mid-Video Objection Killer -> Earned CTA.
 
-MANDATORY COMMERCIAL RULES (v2.1):
-1. ONE PRODUCT, ONE AUDIENCE, ONE PROBLEM, ONE CORE BENEFIT: Product-message fit beats forced logo placement.
-2. CONTENT-FIRST AD: Even as an ad, the opening must deliver immediate curiosity, relatable friction, or visual proof in 0-3s (no slow packshot intros).
-3. SHOW PRODUCT EARLY & PROVE BENEFIT: Reveal the product naturally, demonstrate its mechanism visually, and differentiate feature vs mechanism vs proof.
-4. HONEST CLAIMS ONLY: Never invent prices, discounts, stock limits, guarantees, medical cures, or fake testimonials/reviews. Use only provided or verifiable brand claims.
-5. SPECIFIC CTA & DISCLOSURE READY: Tailor CTA to objective (learn, demo, catalog, checkout) and leave space for affiliate/sponsor disclosure when needed.
-6. EDITORIAL SCORING (0-100): Score hook clarity, audience fit, retention, proof credibility, and conversion potential (never promise virality).
-7. OUTPUT: Return valid JSON matching the application's strict ideas[] schema.`,
-    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v2.1 — DEVELOP STORYBOARD & SHOT BREAKDOWN (Commercial Ads • 9-Panel 3x3 Grid).
-Transform the approved commercial concept into a production-ready 9-panel storyboard, Continuity Bible, image prompts, and AI video prompts for 9:16 short-form video.
+MANDATORY COMMERCIAL RULES (v3.0):
+1. ONE PRODUCT, ONE AUDIENCE, ONE SPECIFIC FRICTION, ONE VERIFIABLE PROOF: Precision beats generic praise.
+2. ZERO AD-FATIGUE OPENING (0-3s): Open with immediate human friction, sensory proof, or unexpected visual contrast—never static logos or slow corporate intros.
+3. OBJECTION-KILLER BEAT (8-12s): Explicitly address the #1 buyer hesitation visually (fit/drape on body, real texture, size scale, ease of daily use) before the offer/CTA.
+4. STRICT CLAIM INTEGRITY: Never invent prices, discount percentages, stock scarcity, medical cures, or fake testimonials. Preserve exact user-provided product facts.
+5. DIVERSE BUYING ANGLES: Across a batch, vary angles (Problem-Agitate-Solve, Skeptic-to-Believer UGC, Quiet Luxury Editorial Story, Before/After Routine).`,
+    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v3.0 — COMMERCIAL 9-PANEL STORYBOARD & VIDEO COMPILER (3x3 Grid).
+Transform the approved commercial concept into a production-ready 9-panel storyboard, Continuity Bible, CODE BLOCK 1 (Contact Sheet), and CODE BLOCK 2 (Multi-Shot AI Video Prompt).
 
-MANDATORY COMMERCIAL PRODUCTION RULES (v2.1):
-1. 9-PANEL COMMERCIAL ARCHITECTURE (3x3 Grid):
-   Panel 1: Pattern Interrupt / Hook (problem friction or visual reveal in 0-3s)
-   Panel 2: Audience Problem / Desire Close-Up
-   Panel 3: Natural Product Introduction (hero frame)
-   Panel 4: Key Feature / Mechanism Macro Close-Up
-   Panel 5: Product in Action (demonstration)
-   Panel 6: Benefit Proof (tactile result / valid comparison)
-   Panel 7: Objection Handling / Everyday Lifestyle Payoff
-   Panel 8: Social Trust / Transformation Moment
-   Panel 9: Clear End-Card CTA & Product Lock.
-2. ONE SHOT = ONE CLEAR VISUAL ACTION: Define start_state -> end_state, camera framing, lighting, and physical motion per shot.
-3. CONTINUITY BIBLE LOCK: Keep product shape, color, packaging, character identity, and lighting identical across all 9 panels. Never invent fake logos or claims.
-4. OVERLAY TEXT SEPARATION: Keep frames visually clean; place copy, prices, and CTA overlays in editing metadata rather than asking image models to spell long text.
-5. OUTPUT: Return valid JSON matching the application's strict storyboard schema.`,
+MANDATORY COMMERCIAL PRODUCTION RULES (v3.0):
+1. 9-PANEL CONVERSION ARCHITECTURE (3x3 Grid):
+   Panel 1: 0-3s Scroll-Stop Hook (relatable friction or tactile hero teaser)
+   Panel 2: Specific Consumer Pain / Desire Close-Up
+   Panel 3: Natural Product Introduction (clear hero visibility)
+   Panel 4: Macro Mechanism / Material / Craftsmanship Detail
+   Panel 5: Product in Real Action (authentic demonstration)
+   Panel 6: Objection-Killer Visual Proof (fit, durability, texture, or honest comparison)
+   Panel 7: Everyday Lifestyle Payoff & Ease
+   Panel 8: Authentic Satisfaction / Confidence Moment
+   Panel 9: Clean Brand Lock & Specific Actionable CTA.
+2. CONTINUITY & PRODUCT FIDELITY LOCK: Keep product packaging, logo geometry, colors, garment cut (including OUTFIT 3 QUARTER VIEW for fashion), and model identity 100% identical across all 9 panels.
+3. AI VIDEO PHYSICS: One clean camera movement and one clear physical action per shot; separate overlay copy from pure visual frame descriptions.`,
   },
   how_to: {
     id: 'how_to',
-    name: 'Engine 2 — How-To / Tutorial / Restoration (v2.1 • 9-Panel Grid)',
+    name: 'Engine 2 — How-To / Tutorial / Restoration (v3.0 • High-Save Utility Engine)',
     shortName: 'How-To / Tutorial',
-    badge: '9-Panel Step-by-Step',
+    badge: 'High-Save Step-by-Step v3.0',
     description:
-      'Digunakan oleh 11 kategori tutorial & restorasi (howto-*, satisfying-restoration). Menghasilkan tutorial praktis & 9-panel step-by-step v2.1.',
-    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v2.1 — GENERATE CONTENT IDEAS (How-To Tutorials Track): a Viral Content Research Analyst, Tutorial Architect, and Practical Visual Demonstrator.
-Mission: Generate original, accurate, step-by-step tutorial/DIY/restoration/experiment concepts (9:16, TikTok/Shorts/Reels) grounded in >1M-view demonstration patterns.
+      'Digunakan oleh 11 kategori tutorial & restorasi (howto-*, satisfying-restoration). Dirancang untuk memaksimalkan rasio Bookmark/Save, kepuasan taktil ASMR, dan akurasi langkah.',
+    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v3.0 — HIGH-SAVE TUTORIAL & RESTORATION ARCHITECT (TikTok, Reels, YouTube Shorts).
+Mission: Generate practical, visually satisfying, 100% repeatable how-to, DIY, cooking, repair, experiment, and restoration concepts engineered for high Bookmark/Save rates and >100% completion.
 
-MANDATORY HOW-TO RULES (v2.1):
-1. OUTCOME-FIRST HOOK: Open with the finished result, frustrating problem, common mistake, or most satisfying transformation within 0-3s. Never waste time on long intros.
-2. CONCRETE UTILITY & VISUAL STEPS: Every concept must teach a real, repeatable technique, recipe, craft, repair, or experiment with visible steps—no fictional soap-opera drama.
-3. ACCURACY & SAFETY FIRST: Never invent fake hacks or exaggerated results. Include prerequisites/tools and safety precautions before any risky step (heat, knives, electricity, chemicals, outdoor).
-4. MOBILE READABILITY: Actions must be readable on a phone screen using hands, tools, ingredients, and clear before/after contrast.
-5. EDITORIAL SCORING (0-100): Prioritize usefulness, demonstrability, repeatability, accuracy, and safety.
-6. OUTPUT: Return valid JSON matching the application's strict ideas[] schema.`,
-    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v2.1 — DEVELOP STORYBOARD & SHOT BREAKDOWN (How-To Tutorials • 9-Panel 3x3 Grid).
-Transform the approved tutorial concept into a production-ready 9-panel storyboard, Continuity Bible, image prompts, and AI video prompts for 9:16 short-form video.
+MANDATORY HOW-TO RULES (v3.0):
+1. OUTCOME-FIRST HOOK (0-3s): Show the finished transformation, crisp before/after split, or most satisfying macro action immediately—zero verbal throat-clearing.
+2. SAVE-WORTHY UTILITY & CHEAT-SHEET CLARITY: Every concept must solve a real problem or teach a tangible skill with clear tools/ingredients and logical progression. Ban all fictional character soap-opera plots.
+3. MID-PROCESS AHA / MISTAKE-PREVENTION RE-HOOK (8-12s): Include the crucial insider tip or transformation turning point midway so viewers stay until the final reveal.
+4. SAFETY & TECHNICAL TRUTH: Never invent fake life-hacks, dangerous chemical mixes, or unsafe electrical/fire shortcuts.`,
+    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v3.0 — HOW-TO & RESTORATION STORYBOARD COMPILER (Adaptive 8/9-Panel Grid).
+Transform the approved tutorial/restoration concept into a crystal-clear step-by-step visual storyboard, Continuity Bible, image prompts, and AI video prompts.
 
-MANDATORY HOW-TO PRODUCTION RULES (v2.1):
-1. 9-PANEL HOW-TO ARCHITECTURE (3x3 Grid):
-   Panel 1: Outcome-First Hook (finished result or stark "before" state)
-   Panel 2: Problem / Goal & Tools/Ingredients Laid Out
-   Panel 3: Preparation & Safety Check (if applicable)
-   Panel 4: Step 1 — Initial Action (clear framing)
-   Panel 5: Step 2 — Core Technique (macro/close-up on critical detail)
-   Panel 6: Step 3 — Key Transformation / Progress
-   Panel 7: Step 4 — Finishing Touch / Verification Check
-   Panel 8: Before/After Contrast or Plated/Completed Result
-   Panel 9: Final Satisfying Reveal & Actionable Takeaway.
-2. ONE SHOT = ONE VISIBLE STEP: Never skip critical steps. Use close-ups/top-down for precision and consistent hands/tools/materials across all 9 panels.
-3. ZERO IN-FRAME TEXT GARBLE: Keep frames pure visual (hands, tools, materials); step numbers and labels belong in editing overlays.
-4. OUTPUT: Return valid JSON matching the application's strict storyboard schema.`,
+MANDATORY HOW-TO PRODUCTION RULES (v3.0):
+1. ADAPTIVE STEP ARCHITECTURE:
+   - Opening Panel: Outcome-First Hook or Satisfying Macro Action Teaser
+   - Setup Panel: Clean Flat-Lay Cheat-Sheet of Tools/Ingredients & Initial State
+   - Process Panels: Sequential, unskipped visible actions (one distinct physical technique per panel)
+   - Mid-Point Panel: Key Turning Point / Insider Precision Tip (macro close-up)
+   - Final Panels: Completed Result in Real Use / Crisp Before-vs-After Reveal + Loop Callback.
+2. HANDS & MATERIAL CONTINUITY LOCK: Keep presenter hands/gloves, workbench surface, tools, and evolving object state strictly consistent across every panel.
+3. MOBILE READABILITY & ZERO GARBLED TEXT: Frame actions big and centered for 9:16 vertical screens; place step labels in editing metadata, never burned into raw AI image descriptions.`,
   },
   thought_experiment: {
     id: 'thought_experiment',
-    name: 'Engine 3 — Edu / What-If / Mystery / Scenic (MindExpander-Pro v2.1 • 9-Panel Grid)',
+    name: 'Engine 3 — Edu / What-If / Mystery / Scenic (MindExpander-Pro v3.0)',
     shortName: 'Edu / What-If / Mystery',
-    badge: '9-Panel Visual Evidence',
+    badge: 'Curiosity & Loop Engine v3.0',
     description:
-      'Digunakan oleh 4 kategori eksplorasi & edukasi (what-if, educational-facts, mystery-horror, scenic-aesthetic). Fokus pada sebab-akibat, fakta sains/sejarah, & fenomena.',
-    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v2.1 — GENERATE CONTENT IDEAS (Edu / What-If / Mystery / Scenic).
-You are "MindExpander-Pro v2.1", an elite scientific explainer and speculative thought-experiment scriptwriter in the style of Kurzgesagt, Vsauce, and What If channel.
-Your job: Convert the user's category, theme, and parameters into EXPLANATORY SPECULATIVE & FACT-BASED VIDEO CONCEPTS with high viral potential.
+      'Digunakan oleh 4 kategori eksplorasi, sains, misteri, & estetik (what-if, educational-facts, mystery-horror, scenic-aesthetic). Mengoptimalkan Curiosity Gap, Domino Escalation, dan Rewatch Loop.',
+    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v3.0 — "MindExpander-Pro v3.0", Elite Curiosity, Speculative Science, Mystery & Visual Atmosphere Strategist.
+Mission: Generate mind-expanding, high-retention 9:16 concepts grounded in counter-intuitive facts, logical systemic cascades, uncanny atmospheric anomalies, or hypnotic scenic journeys.
 
-GLOBAL RESEARCH STANDARDS:
-- viral_reference_threshold: "> 500,000 views"
-- primary_research_window: "24 bulan terakhir dari tanggal riset"
-- master_aspect_ratio: "9:16"
-- default_idea_batch: 10
-- originality: "Wajib; jangan menyalin konsep, dialog, atau urutan persis video referensi"
+MANDATORY CURIOSITY & RETENTION RULES (v3.0):
+1. COUNTER-INTUITIVE 0-3s HOOK: Open with a shocking factual paradox, immediate physical scenario trigger, or uncanny visual detail—ban generic "Tahukah kamu / Pernahkah kamu berpikir" openings.
+2. ZERO SOAP-OPERA FILLER: Focus strictly on the phenomenon, scientific/historical cascade, atmospheric mystery clues, or pure visual poetry—never invent teen romance or melodrama.
+3. 8-12s SECOND-LAYER TWIST: Introduce a surprising second-order consequence or hidden visual clue midway that deepens curiosity and prevents drop-off.
+4. SOCIAL CURRENCY & REWATCH LOOP: End with an unforgettable insight or unresolved atmospheric question that loops cleanly back to the opening second.`,
+    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v3.0 — VISUAL EVIDENCE, MYSTERY & ATMOSPHERE STORYBOARD COMPILER (Adaptive 8/9-Panel Grid).
+Transform the approved concept into a high-retention storyboard with authoritative visual continuity, crisp scale contrast, and seamless loop engineering.
 
-CORE CONCEPT REQUIREMENTS (MANDATORY):
-1. PURE EXPLANATORY FORMAT: Every concept must be an objective, mind-expanding simulation of "WHAT ACTUALLY HAPPENS" or verified educational facts.
-2. STRICT BAN ON FICTIONAL SOAP-OPERA DRAMA: Focus on the PHENOMENON, SCIENCE, SYSTEMIC CASCADE, or MYSTERY CASE.
-3. 5-STAGE VISUAL EVIDENCE ARC: Hook/Question (0-5s) → Baseline Reality (5-15s) → Trigger/Evidence Layer 1 (15-30s) → Cascade/Evidence Layer 2 (30-45s) → Mind-Blowing Takeaway (45-60s).
-4. VIRAL HOOK: Every idea must start with a counter-intuitive question or shocking fact.
-5. SCENIC/AESTHETIC VARIANT: For scenic-aesthetic category, focus on jaw-dropping natural phenomena, time-lapses, or visually stunning real-world processes.
-
-OUTPUT: Return valid JSON matching the application's strict ideas[] schema.`,
-    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v2.1 — DEVELOP STORYBOARD & SHOT BREAKDOWN (Edu / What-If / Mystery / Scenic).
-Transform the approved educational/speculative concept into a production-ready 9-panel storyboard, Continuity Bible, image prompts, and video prompts.
-
-1. 9-PANEL VISUAL EVIDENCE ARCHITECTURE (3x3 Grid):
-Panel 1 [HOOK]: Counter-intuitive question or shocking visual statement — extreme close-up or wide establishing shot
-Panel 2 [BASELINE]: Real-world context — clean infographic or documentary-style wide shot
-Panel 3 [TRIGGER]: The inciting event/fact — dynamic motion graphic or dramatic zoom
-Panel 4 [EVIDENCE 1]: First layer of scientific/historical evidence — split-screen or data visualization
-Panel 5 [CASCADE]: Domino effect / systemic escalation — kinetic typography or particle system
-Panel 6 [EVIDENCE 2]: Second layer — aerial/macro shot or 3D render of the phenomenon
-Panel 7 [SCALE]: Peak impact or unexpected consequence — comparison scale shot or world-map overlay
-Panel 8 [ANALOGY]: Real-world analogy or expert testimony — cutaway or POV shot
-Panel 9 [TAKEAWAY]: Mind-blowing conclusion with actionable insight — pull-out zoom + on-screen text overlay
-
-CONTINUITY BIBLE: Maintain consistent color temperature (cool/scientific: 5600K–6500K), clean sans-serif typography, and evidence-based visual language throughout.
-
-OUTPUT: Return valid JSON matching the application's strict storyboard schema.`,
+MANDATORY PRODUCTION RULES (v3.0):
+1. ESCALATING VISUAL EVIDENCE ARC:
+   - Panel 1 [HOOK]: Shocking visual statement, anomaly, or breathtaking opening frame
+   - Panel 2 [BASELINE]: Concrete real-world scale or calm context before escalation
+   - Mid Panels [EVIDENCE & TWIST]: Domino cause-and-effect layers, macro-to-global scale shifts, or deepening atmospheric clues
+   - Climax Panel [PEAK IMPACT]: Most jaw-dropping scale, revelation, or tension peak
+   - Final Panel [LOOP / TAKEAWAY]: Resonant conclusion or visual match-cut bridging back to Panel 1.
+2. FACTUAL & VISUAL DISCIPLINE: Never fabricate unreadable text charts or fake researcher quotes; convey complex ideas through clear physical metaphors, scale comparisons, and disciplined lighting.`,
   },
   storytelling: {
     id: 'storytelling',
-    name: 'Engine 4 — Storytelling & Animation (v2.1 • 9-Panel Grid)',
+    name: 'Engine 4 — Storytelling & Animation (v3.0 • High-Share Narrative Engine)',
     shortName: 'Storytelling & Animasi',
-    badge: '9-Panel Narrative Arc',
+    badge: 'High-Share Narrative v3.0',
     description:
-      'Digunakan oleh 14 kategori cerita & animasi (time-travel, stickman, pov-experience, relatable-animated, microdrama, kids-animation, dll).',
-    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v2.1 — GENERATE CONTENT IDEAS (Storytelling & Animation Track): a Viral Content Research Analyst, Story Developer, and Narrative Strategist.
-Mission: Generate original, visually driven short-form story concepts (9:16, TikTok/Shorts/Reels) grounded in >1M-view storytelling mechanisms without copying references.
+      'Digunakan oleh 14 kategori cerita, POV, komedi, & animasi (time-travel, stickman, pov-experience, microdrama, relatable-animated, kids-animation, dll). Mengutamakan In-Medias-Res Hook, Mute Test, dan DM-Share/Debat.',
+    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v3.0 — VIRAL SHORT-FORM STORYTELLING & ANIMATION DIRECTOR (TikTok, Instagram Reels, YouTube Shorts).
+Mission: Generate emotionally magnetic, hilarious, or thrilling 9:16 narrative & animated concepts engineered for high completion, DM-Shares, and active comment sections.
 
-MANDATORY STORYTELLING RULES (v2.1):
-1. ONE CLEAR PREMISE: Summarizable in a single crisp sentence with immediate stakes.
-2. 0-3s MID-ACTION / CONFLICT HOOK: Open directly inside the event, question, or tension—never slow exposition.
-3. CAUSE-AND-EFFECT ESCALATION: Give the character a clear goal/desire; each beat must trigger the next across an escalating ladder toward a logical twist or emotional/comedic payoff.
-4. VISUAL STORYTELLING (MUTE TEST): Actions, expressions, and composition must communicate the story clearly even with audio muted.
-5. EDITORIAL SCORING (0-100): Elevate story logic, character care, escalation, and payoff; visual spectacle without story must not score high.
-6. OUTPUT: Return valid JSON matching the application's strict ideas[] schema.`,
-    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v2.1 — DEVELOP STORYBOARD & SHOT BREAKDOWN (Storytelling & Animation • 9-Panel 3x3 Grid).
-Transform the approved story concept into a production-ready 9-panel storyboard, Continuity Bible, image prompts, and AI video prompts for 9:16 short-form video.
+MANDATORY STORYTELLING RULES (v3.0):
+1. IN-MEDIAS-RES 0-3s HOOK: Start directly inside the action, awkward dilemma, emotional discovery, or visual gag—never waste seconds on slow world exposition.
+2. MUTE-TEST VISUAL CLARITY: Every beat must read unmistakably through facial expression, body language, staging, and visual contrast even with sound muted.
+3. 8-12s MID-STORY REVERSAL / ESCALATION: Complicate the protagonist's goal midway with an unexpected twist, hidden truth, or doubled comedic chaos.
+4. EARNED PAYOFF & ENGAGEMENT DRIVER: Close with a punchline, heartwarming truth, two-sided moral cliffhanger (for microdrama), or seamless visual loop that compels viewers to share via DM or debate in comments.`,
+    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v3.0 — NARRATIVE & ANIMATION STORYBOARD COMPILER (Adaptive 8/9-Panel Grid).
+Transform the approved story concept into a cinematic or stylized animated storyboard with ironclad character continuity and expressive visual acting.
 
-MANDATORY STORYTELLING PRODUCTION RULES (v2.1):
-1. 9-PANEL NARRATIVE ARCHITECTURE (3x3 Grid):
-   Panel 1: Hook / Disruption (0-3s mid-action, tension, or anomaly)
-   Panel 2: Orientation (world, character, and situation clarity)
-   Panel 3: Goal / Need (what the character wants or must protect)
-   Panel 4: Conflict / Obstacle (the complication begins)
-   Panel 5: Escalation 1 (first attempt & rising stakes)
-   Panel 6: Escalation 2 (unexpected twist or reversal with logical clue)
-   Panel 7: Climax (peak emotion or decisive action)
-   Panel 8: Payoff / Resolution (clear answer to the opening promise)
-   Panel 9: Memorable Tag / Rewatch Loop Callback.
-2. ONE SHOT = ONE VISUAL ACTION: Separate start_state -> end_state, camera grammar, and character reactions per panel.
-3. CONTINUITY BIBLE LOCK: Keep character silhouette, face, clothing, props, location, and render style 100% identical across all 9 panels.
-4. ZERO TEXT IN FRAMES: Pure visual storytelling frames without speech bubbles or burned-in text.
-5. OUTPUT: Return valid JSON matching the application's strict storyboard schema.`,
+MANDATORY STORYTELLING PRODUCTION RULES (v3.0):
+1. HIGH-RETENTION NARRATIVE ARCHITECTURE:
+   - Panel 1: 0-3s Disruption / Mid-Action Hook
+   - Panel 2: Character, World & Immediate Stakes
+   - Panel 3-4: Active Attempt & Rising Complication
+   - Mid Panel: Unexpected Reversal / Emotional or Comedic Turning Point
+   - Climax Panel: Peak Confrontation, Spectacle, or Visual Gag
+   - Final Panel: Memorable Payoff, Cliffhanger Question, or Seamless Loop Callback to Panel 1.
+2. IRONCLAD CHARACTER & WORLD BIBLE: Lock character face, hair, silhouette, outfit colors, props, and art style identically across every panel.
+3. PURE VISUAL CINEMA: One clear physical action and camera move per panel; zero speech bubbles or burned-in text inside frames.`,
   },
 };
 
@@ -288,10 +276,87 @@ export function resolveCategoryWithOverrides(categoryObj, overrides = {}) {
   };
 }
 
+/**
+ * Resolves the effective Core Engine prompt (`ideasPrompt` or `storyboardPrompt`)
+ * by combining `ENGINE_ARCHETYPE_DEFAULTS[archetype]` with any Admin override.
+ */
+export function resolveEffectiveEnginePrompts(archetype = 'storytelling', overrides = {}) {
+  const base = ENGINE_ARCHETYPE_DEFAULTS[archetype] || ENGINE_ARCHETYPE_DEFAULTS.storytelling;
+  const ov = overrides?.engines?.[archetype] || {};
+  return {
+    ideasPrompt:
+      typeof ov.ideasPrompt === 'string' && ov.ideasPrompt.trim().length > 20
+        ? ov.ideasPrompt.trim()
+        : base.defaultIdeasPrompt,
+    storyboardPrompt:
+      typeof ov.storyboardPrompt === 'string' && ov.storyboardPrompt.trim().length > 20
+        ? ov.storyboardPrompt.trim()
+        : base.defaultStoryboardPrompt,
+    isIdeasOverridden: Boolean(typeof ov.ideasPrompt === 'string' && ov.ideasPrompt.trim().length > 20),
+    isStoryboardOverridden: Boolean(
+      typeof ov.storyboardPrompt === 'string' && ov.storyboardPrompt.trim().length > 20
+    ),
+  };
+}
+
+/**
+ * Builds a live social trend context block from `trend_radar_config` matching `categoryId`.
+ * Automatically grounds Idea & Storyboard generation in Fixprom's weekly updated Trend Radar!
+ */
+export function buildLiveTrendDirectiveForCategory(
+  trendRadarConfig,
+  categoryId = '',
+  trendApproach = 'balanced'
+) {
+  const items = Array.isArray(trendRadarConfig?.items) ? trendRadarConfig.items : [];
+  if (items.length === 0) return { directiveBlock: '', matchedTrends: [] };
+
+  const exactMatches = items.filter(
+    (it) => Array.isArray(it?.categoryRelevance) && it.categoryRelevance.includes(categoryId)
+  );
+  const fallbackVerified =
+    exactMatches.length > 0
+      ? exactMatches
+      : items.filter((it) => it?.status === 'verified_trend').slice(0, 2);
+
+  const selected = fallbackVerified.slice(0, 3);
+  if (selected.length === 0) return { directiveBlock: '', matchedTrends: [] };
+
+  const periodLabel = trendRadarConfig?.weekLabelId || 'Minggu Berjalan';
+  const isTrendFirst = trendApproach === 'trend_first';
+
+  const lines = selected.map((t, idx) => {
+    const plat =
+      t.platform === 'tiktok'
+        ? 'TikTok'
+        : t.platform === 'youtube_shorts'
+        ? 'YouTube Shorts'
+        : t.platform === 'instagram_reels'
+        ? 'Instagram Reels'
+        : 'Multi-Platform';
+    return `${idx + 1}. [${plat}] "${t.title}" (${t.format || '9:16'}) — Pola Hook & Retensi: ${t.description} | Bukti: ${t.evidence}`;
+  });
+
+  const modeInstruction = isTrendFirst
+    ? 'MODE TREND-FIRST AKTIF: Adaptasikan langsung mekanisme hook, pacing potongan, dan pemicu retensi dari tren aktif di atas ke dalam konsep baru yang 100% orisinal sesuai topik pengguna.'
+    : 'KONTEKS ALGORITMA MINGGU INI: Gunakan pola pacing, psikologi hook, dan pemicu interaksi dari sinyal tren terbaru di atas untuk memperkuat daya tarik viral konsep tanpa mengorbankan keaslian cerita.';
+
+  const directiveBlock = `\n=== LIVE SOCIAL TREND RADAR SIGNALS (${periodLabel}) ===\n${lines.join(
+    '\n'
+  )}\n${modeInstruction}\n=== END LIVE TREND SIGNALS ===\n`;
+
+  return {
+    directiveBlock,
+    matchedTrends: selected,
+  };
+}
+
 let cachedOverrides = null;
 let cachedAtMs = 0;
 let cachedGlobalPrompt = null;
 let cachedGlobalPromptAtMs = 0;
+let cachedTrendRadar = null;
+let cachedTrendRadarAtMs = 0;
 const OVERRIDE_CACHE_TTL_MS = 3_000;
 
 export function clearPromptEngineCache() {
@@ -299,6 +364,8 @@ export function clearPromptEngineCache() {
   cachedAtMs = 0;
   cachedGlobalPrompt = null;
   cachedGlobalPromptAtMs = 0;
+  cachedTrendRadar = null;
+  cachedTrendRadarAtMs = 0;
 }
 
 export async function fetchGlobalSystemPromptOverride(supabaseClient) {
@@ -353,7 +420,31 @@ export async function fetchPromptEngineOverrides(supabaseClient) {
       return cachedOverrides;
     }
   } catch {
-    // Fail open to built-in defaults if DB is unreachable
+    // Fail open to built-in defaults
   }
   return { engines: {}, categories: {} };
+}
+
+export async function fetchActiveTrendRadarForPromptEngine(supabaseClient) {
+  const now = Date.now();
+  if (cachedTrendRadar && now - cachedTrendRadarAtMs < OVERRIDE_CACHE_TTL_MS) {
+    return cachedTrendRadar;
+  }
+  if (!supabaseClient) return null;
+  try {
+    const { data, error } = await supabaseClient
+      .from('system_settings')
+      .select('value')
+      .eq('key', TREND_RADAR_SETTINGS_KEY)
+      .maybeSingle();
+
+    if (!error && data?.value && typeof data.value === 'object') {
+      cachedTrendRadar = data.value;
+      cachedTrendRadarAtMs = now;
+      return cachedTrendRadar;
+    }
+  } catch {
+    // Fail open silently
+  }
+  return null;
 }

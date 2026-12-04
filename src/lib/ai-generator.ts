@@ -44,6 +44,7 @@ import {
   sanitizeVoiceoverLine,
   applyVoiceoverModeToVideoJson,
 } from '@/lib/prompt-compiler';
+import { useTrendStore } from '@/stores/trend-store';
 import { getCategoryById } from '@/context-engine';
 import { getVisualStyleById, getStyleNegativePrompt } from '@/lib/visual-styles-catalog';
 import {
@@ -176,6 +177,16 @@ export async function generateContentIdeas(
     }
 
     if (data.success && rawList.length > 0) {
+        const localTrendMatch = useTrendStore
+          .getState()
+          .trends.find((t) => Array.isArray(t.categoryRelevance) && t.categoryRelevance.includes(category.id));
+        const resolvedTrendEvidence =
+          typeof data.matchedTrendSummary === 'string' && data.matchedTrendSummary.trim()
+            ? `Sinyal Tren Aktif: ${data.matchedTrendSummary.trim()}`
+            : localTrendMatch
+            ? `Sinyal Tren Aktif: ${localTrendMatch.title}`
+            : 'Format hook tervalidasi dari pola retensi & shareability tinggi 2026.';
+
         const candidateIdeas: ContentIdea[] = rawList.map((raw: any, idx: number): ContentIdea => ({
           id: `idea_ai_${Date.now()}_${idx + 1}_${Math.random().toString(36).substring(2, 6)}`,
           title: raw.title || `${category.name} #${idx + 1}`,
@@ -206,7 +217,7 @@ export async function generateContentIdeas(
               ? category.globalGuidanceEn || category.globalGuidance
               : category.globalGuidance),
           trendEvidence: config.trendApproach === 'trend_first'
-            ? 'Format hook tervalidasi dari pola retensi tinggi short-form.'
+            ? resolvedTrendEvidence
             : undefined,
           categoryId: category.id,
           subcategoryId: subcat?.id,

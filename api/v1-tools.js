@@ -42,6 +42,10 @@ import {
 import {
   fetchPromptEngineOverrides,
   getArchetypeForCategory,
+  VIRAL_ENGAGEMENT_RUBRIC_V3,
+  resolveEffectiveEnginePrompts,
+  buildLiveTrendDirectiveForCategory,
+  fetchActiveTrendRadarForPromptEngine,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
 import {
   DEFAULT_CATEGORY_PROMPTS,
@@ -645,24 +649,33 @@ export default async function handler(req, res) {
     const baseIdeaPrompt = `You are Fixprom AI Creative Engine — a viral short-form video strategist grounded in real-world human behavior, social research, and high-retention storytelling for TikTok, Instagram Reels, and YouTube Shorts.
 
 CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
-- REALISM MANDATE: Every single concept MUST be grounded in real human life, real-world social/economic/psychological phenomena, verified trends, or everyday human dilemmas that actually happen in reality.
-- STRICTLY FORBIDDEN unless explicitly requested by the user: Impossible sci-fi/fantasy premises (e.g., "Dunia Tanpa Gravitasi", superpowers, alien invasions, magical portals, talking inanimate objects). Even for categories like "what-if" or "time-travel", keep the scenario anchored in realistic human choices, historical/social realities, or plausible real-world situations.
-- RESEARCH-BACKED VIRALITY: Base each idea on real viral triggers observed in human behavior (e.g., social friction, unspoken workplace/family truths, financial trade-offs, nostalgia, cognitive bias, practical problem-solving).
-- Hook (0-3 detik) MUST START MID-ACTION or MID-CONFLICT with concrete real-world details. No rhetorical questions ("Pernahkah kamu...").
+- CATEGORY-TRUE AUTHENTICITY: Strictly obey the selected category's v3.0 Creative Framework, Hook Style, Visual Guidance, Global Guidance, and Custom Directive. Anchor realistic categories in authentic human psychology, and fully embrace stylized/imaginative worlds for animation, mythology, miniature/giant, or speculative what-if categories without forcing unrelated soap-opera drama.
+- RESEARCH-BACKED VIRALITY: Base each idea on proven 2026 viral triggers (0-3s curiosity gap, 8-12s mid-video re-hook, DM-share social currency, bookmark-save utility, or balanced two-sided comment debate).
+- Hook (0-3 detik) MUST START MID-ACTION, MID-TENSION, or OUTCOME-FIRST with concrete visual details. No generic greetings or slow intros.
 - Return output strictly as a JSON object with a key "ideas" containing an array of ${safeCount} distinct concepts.`;
 
-    const promptOverrides = await fetchPromptEngineOverrides(supabase);
+    const [promptOverrides, activeTrendRadar] = await Promise.all([
+      fetchPromptEngineOverrides(supabase),
+      fetchActiveTrendRadarForPromptEngine(supabase),
+    ]);
     const ideaArchetype = getArchetypeForCategory(category);
     const ideaCatOv = promptOverrides?.categories?.[category] || {};
     const ideaCatDef = DEFAULT_CATEGORY_PROMPTS[category] || {};
-    const ideaEngOv = promptOverrides?.engines?.[ideaArchetype] || {};
+    const effectiveIdeaEngine = resolveEffectiveEnginePrompts(ideaArchetype, promptOverrides);
+    const { directiveBlock: mcpTrendDirective } = buildLiveTrendDirectiveForCategory(
+      activeTrendRadar,
+      category,
+      'trend_first'
+    );
     const effIdeaFramework = ideaCatOv.creativeFramework || ideaCatDef.creativeFramework;
     const effIdeaHook = ideaCatOv.hookStyle || ideaCatDef.hookStyle;
     const effIdeaVisual = ideaCatOv.visualGuidance || ideaCatDef.visualGuidance;
     const effIdeaGlobal = ideaCatOv.globalGuidance || ideaCatDef.globalGuidance;
     const effIdeaCustom = ideaCatOv.customDirective || ideaCatDef.customDirective;
     const ideaAdminBlock = [
-      ideaEngOv.ideasPrompt ? `ADMIN ENGINE OVERRIDE (${ideaArchetype}):\n${ideaEngOv.ideasPrompt}` : null,
+      `CORE ENGINE v3.0 (${ideaArchetype}):\n${effectiveIdeaEngine.ideasPrompt}`,
+      VIRAL_ENGAGEMENT_RUBRIC_V3,
+      mcpTrendDirective ? mcpTrendDirective.trim() : null,
       effIdeaFramework ? `CREATIVE FRAMEWORK:\n${effIdeaFramework}` : null,
       effIdeaHook ? `HOOK STYLE:\n${effIdeaHook}` : null,
       effIdeaVisual ? `VISUAL GUIDANCE:\n${effIdeaVisual}` : null,
@@ -1096,19 +1109,26 @@ Target Durasi: ${duration}`;
       ]`
       : `[]`;
 
-    const storyOverrides = await fetchPromptEngineOverrides(supabase);
+    const [storyOverrides, storyTrendRadar] = await Promise.all([
+      fetchPromptEngineOverrides(supabase),
+      fetchActiveTrendRadarForPromptEngine(supabase),
+    ]);
     const storyCatOv = storyOverrides?.categories?.[categoryId || ''] || {};
     const storyCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId || ''] || {};
-    const storyEngOv = storyOverrides?.engines?.[storyArchetype] || {};
+    const effectiveMcpStoryEngine = resolveEffectiveEnginePrompts(storyArchetype, storyOverrides);
+    const { directiveBlock: mcpStoryTrendBlock } = buildLiveTrendDirectiveForCategory(
+      storyTrendRadar,
+      categoryId || '',
+      'balanced'
+    );
     const effStoryFramework = storyCatOv.creativeFramework || storyCatDef.creativeFramework;
     const effStoryHook = storyCatOv.hookStyle || storyCatDef.hookStyle;
     const effStoryVisual = storyCatOv.visualGuidance || storyCatDef.visualGuidance;
     const effStoryGlobal = storyCatOv.globalGuidance || storyCatDef.globalGuidance;
     const effStoryCustom = storyCatOv.customDirective || storyCatDef.customDirective;
     const storyAdminBlock = [
-      storyEngOv.storyboardPrompt
-        ? `ADMIN ENGINE STORYBOARD OVERRIDE (${storyArchetype}):\n${storyEngOv.storyboardPrompt}`
-        : null,
+      `CORE STORYBOARD ENGINE v3.0 (${storyArchetype}):\n${effectiveMcpStoryEngine.storyboardPrompt}`,
+      mcpStoryTrendBlock ? mcpStoryTrendBlock.trim() : null,
       effStoryFramework ? `CREATIVE FRAMEWORK:\n${effStoryFramework}` : null,
       effStoryHook ? `HOOK STYLE:\n${effStoryHook}` : null,
       effStoryVisual ? `VISUAL GUIDANCE:\n${effStoryVisual}` : null,

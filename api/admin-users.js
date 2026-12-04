@@ -11,9 +11,16 @@ import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 import {
   LLM_CONFIG_SETTINGS_KEY,
   normalizeLlmConfig,
+  buildLlmSamplingParams,
   clearLlmConfigCache,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
-import { clearPromptEngineCache } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
+import {
+  PROMPT_ENGINE_SETTINGS_KEY,
+  getArchetypeForCategory,
+  buildLiveTrendDirectiveForCategory,
+  clearPromptEngineCache,
+} from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
+import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import {
   AI_MODEL_GALLERY_SETTINGS_KEY,
   normalizeGalleryOverrides,
@@ -342,6 +349,7 @@ export default async function handler(req, res) {
         'save_ai_model_gallery_overrides',
         'save_trend_radar_config',
         'refresh_trend_radar_now',
+        'optimize_category_prompt_ai',
       ];
 
       if (settingsActions.includes(action)) {
@@ -510,6 +518,191 @@ export default async function handler(req, res) {
               source: aiResult.source,
               addedOrUpdatedCount: aiResult.addedOrUpdatedCount,
               config: updatedConfig,
+            });
+          }
+          case 'optimize_category_prompt_ai': {
+            const apiKey = process.env.OPENAI_API_KEY || '';
+            if (!apiKey) {
+              return res.status(400).json({
+                ok: false,
+                success: false,
+                error: 'OPENAI_API_KEY belum dikonfigurasi pada environment server.',
+              });
+            }
+
+            const categoryId = String(payload?.categoryId || '').trim();
+            const categoryName = String(payload?.categoryName || categoryId).trim();
+            const baseCat = DEFAULT_CATEGORY_PROMPTS[categoryId];
+            if (!categoryId || !baseCat) {
+              return res.status(400).json({
+                ok: false,
+                success: false,
+                error: `Kategori '${categoryId}' tidak ditemukan pada matriks 31 kategori.`,
+              });
+            }
+
+            const { data: settingsRows } = await supabase
+              .from('system_settings')
+              .select('key, value')
+              .in('key', [PROMPT_ENGINE_SETTINGS_KEY, TREND_RADAR_SETTINGS_KEY, LLM_CONFIG_SETTINGS_KEY]);
+
+            const promptRow = (settingsRows || []).find((r) => r.key === PROMPT_ENGINE_SETTINGS_KEY);
+            const trendRow = (settingsRows || []).find((r) => r.key === TREND_RADAR_SETTINGS_KEY);
+            const llmRow = (settingsRows || []).find((r) => r.key === LLM_CONFIG_SETTINGS_KEY);
+
+            const currentOverrides = {
+              engines:
+                promptRow?.value?.engines && typeof promptRow.value.engines === 'object'
+                  ? promptRow.value.engines
+                  : {},
+              categories:
+                promptRow?.value?.categories && typeof promptRow.value.categories === 'object'
+                  ? promptRow.value.categories
+                  : {},
+            };
+
+            const trendConfig = normalizeTrendRadarConfig(
+              trendRow?.value || {},
+              SEED_EVERGREEN_TRENDS
+            );
+            const { directiveBlock: liveTrendContext, matchedTrends } =
+              buildLiveTrendDirectiveForCategory(trendConfig, categoryId, 'trend_first');
+            const archetype = getArchetypeForCategory(categoryId);
+            const currentFields = {
+              creativeFramework:
+                payload?.currentFields?.creativeFramework ||
+                currentOverrides.categories?.[categoryId]?.creativeFramework ||
+                baseCat.creativeFramework,
+              hookStyle:
+                payload?.currentFields?.hookStyle ||
+                currentOverrides.categories?.[categoryId]?.hookStyle ||
+                baseCat.hookStyle,
+              visualGuidance:
+                payload?.currentFields?.visualGuidance ||
+                currentOverrides.categories?.[categoryId]?.visualGuidance ||
+                baseCat.visualGuidance,
+              globalGuidance:
+                payload?.currentFields?.globalGuidance ||
+                currentOverrides.categories?.[categoryId]?.globalGuidance ||
+                baseCat.globalGuidance,
+              customDirective:
+                payload?.currentFields?.customDirective ||
+                currentOverrides.categories?.[categoryId]?.customDirective ||
+                baseCat.customDirective,
+            };
+
+            const llmCfg = normalizeLlmConfig(llmRow?.value || {});
+            const candidateModels = [llmCfg.defaultModel || 'gpt-6.1-terra', 'gpt-4.1', 'gpt-4o-mini'];
+
+            const optimizerSystem = `Anda adalah Principal Short-Form Viral Prompt Architect untuk Fixprom (Desember 2026).
+Tugas Anda: Mempertajam 5 kolom direktif kategori "${categoryName}" (ID: "${categoryId}", Engine: "${archetype}") agar menghasilkan ide & prompt storyboard video vertikal (TikTok, Instagram Reels, YouTube Shorts) dengan potensi retensi, re-watch loop, share, dan save tertinggi.
+
+WAJIB PERTAHANKAN & TINGKATKAN:
+1. Gunakan struktur adaptif 8/9 panel (jangan mengunci angka kaku "panel 9" pada kategori non-iklan agar selaras dengan grid 8-panel maupun 9-panel).
+2. Tanamkan 0-3s Scroll-Stop Curiosity/Sensory Gap pada "hookStyle".
+3. Tanamkan 8-12s Mid-Video Pattern Interrupt / Re-Hook pada "creativeFramework".
+4. Pertajam fisika kamera AI Video (Veo 3.1, Sora 2, Kling 3.0, Runway Gen-4.5) pada "visualGuidance".
+5. Pertahankan seluruh aturan keamanan, budaya, dan larangan negatif yang sudah ada di kategori ini, lalu selaraskan dengan sinyal tren minggu berjalan di bawah.
+${liveTrendContext}
+
+Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam dan padat:
+{
+  "creativeFramework": "...",
+  "hookStyle": "...",
+  "visualGuidance": "...",
+  "globalGuidance": "...",
+  "customDirective": "..."
+}`;
+
+            const optimizerUser = `Direktif saat ini untuk kategori "${categoryName}" (${categoryId}):\n${JSON.stringify(
+              currentFields,
+              null,
+              2
+            )}\n\nOptimalkan kelima kolom tersebut sekarang berdasarkan sinyal tren terbaru & algoritma engagement 2026.`;
+
+            let optimized = null;
+            let lastErr = '';
+
+            for (const m of candidateModels) {
+              try {
+                const sampling = buildLlmSamplingParams({
+                  model: m,
+                  temperature: 0.7,
+                  hasVisionImages: false,
+                  llmConfig: llmCfg,
+                  apiSurface: 'chat',
+                });
+                const r = await fetch('https://api.openai.com/v1/chat/completions', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${apiKey.trim()}`,
+                  },
+                  body: JSON.stringify({
+                    model: m,
+                    response_format: { type: 'json_object' },
+                    messages: [
+                      { role: 'system', content: optimizerSystem },
+                      { role: 'user', content: optimizerUser },
+                    ],
+                    ...sampling,
+                  }),
+                });
+                if (!r.ok) {
+                  lastErr = `HTTP ${r.status}`;
+                  continue;
+                }
+                const j = await r.json();
+                const parsed = JSON.parse(j?.choices?.[0]?.message?.content || '{}');
+                if (
+                  typeof parsed.creativeFramework === 'string' &&
+                  parsed.creativeFramework.trim().length > 30 &&
+                  typeof parsed.hookStyle === 'string' &&
+                  parsed.hookStyle.trim().length > 20
+                ) {
+                  optimized = {
+                    creativeFramework: parsed.creativeFramework.trim(),
+                    hookStyle: parsed.hookStyle.trim(),
+                    visualGuidance: String(parsed.visualGuidance || currentFields.visualGuidance).trim(),
+                    globalGuidance: String(parsed.globalGuidance || currentFields.globalGuidance).trim(),
+                    customDirective: String(parsed.customDirective || currentFields.customDirective).trim(),
+                  };
+                  break;
+                }
+              } catch (e) {
+                lastErr = e?.message || 'Optimizer error';
+              }
+            }
+
+            if (!optimized) {
+              return res.status(500).json({
+                ok: false,
+                success: false,
+                error: `Gagal mengoptimalkan prompt kategori via AI (${lastErr}).`,
+              });
+            }
+
+            const nextOverrides = {
+              engines: currentOverrides.engines,
+              categories: {
+                ...currentOverrides.categories,
+                [categoryId]: {
+                  ...(currentOverrides.categories?.[categoryId] || {}),
+                  ...optimized,
+                },
+              },
+            };
+
+            await upsertSetting(PROMPT_ENGINE_SETTINGS_KEY, nextOverrides);
+            clearPromptEngineCache();
+
+            return res.status(200).json({
+              ok: true,
+              success: true,
+              categoryId,
+              matchedTrendsCount: matchedTrends.length,
+              optimizedCategory: optimized,
+              overrides: nextOverrides,
             });
           }
         }

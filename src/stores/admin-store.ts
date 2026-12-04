@@ -155,6 +155,17 @@ interface AdminState {
   fetchPromptEngineOverrides: () => Promise<PromptEngineOverrides>;
   savePromptEngineOverrides: (overrides: PromptEngineOverrides) => Promise<void>;
   resetPromptEngineOverrides: () => Promise<void>;
+  optimizeCategoryPromptWithAi: (params: {
+    categoryId: string;
+    categoryName: string;
+    currentFields?: Record<string, string>;
+  }) => Promise<{
+    ok: boolean;
+    error?: string;
+    matchedTrendsCount?: number;
+    optimizedCategory?: Record<string, string>;
+    overrides?: PromptEngineOverrides;
+  }>;
 
   // Dynamic Pricing & Platform Config Cloud Sync
   fetchPricingConfig: () => Promise<{
@@ -1028,6 +1039,32 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   resetPromptEngineOverrides: async () => {
     const empty: PromptEngineOverrides = { engines: {}, categories: {} };
     await get().savePromptEngineOverrides(empty);
+  },
+
+  optimizeCategoryPromptWithAi: async ({ categoryId, categoryName, currentFields }) => {
+    const res = await adminApiPost('optimize_category_prompt_ai', {
+      categoryId,
+      categoryName,
+      currentFields,
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: res.error || 'Gagal mengoptimasi prompt kategori dengan AI.',
+      };
+    }
+    const nextOverrides: PromptEngineOverrides = {
+      engines: res.overrides?.engines || get().settings.promptEngineOverrides?.engines || {},
+      categories: res.overrides?.categories || get().settings.promptEngineOverrides?.categories || {},
+    };
+    get().updateSettings({ promptEngineOverrides: nextOverrides });
+    notifyAdminSync(PROMPT_ENGINE_SETTINGS_KEY);
+    return {
+      ok: true,
+      matchedTrendsCount: Number(res.matchedTrendsCount) || 0,
+      optimizedCategory: res.optimizedCategory,
+      overrides: nextOverrides,
+    };
   },
 
   fetchPricingConfig: async () => {

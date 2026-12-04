@@ -134,10 +134,32 @@ declare module '@/lib/flowstoryboard/prompt-engine-registry.mjs' {
 
   export function clearPromptEngineCache(): void;
 
+  export const VIRAL_ENGAGEMENT_RUBRIC_V3: string;
+
+  export function resolveEffectiveEnginePrompts(
+    archetype?: string,
+    overrides?: Partial<PromptEngineOverrides>
+  ): {
+    ideasPrompt: string;
+    storyboardPrompt: string;
+    isIdeasOverridden: boolean;
+    isStoryboardOverridden: boolean;
+  };
+
+  export function buildLiveTrendDirectiveForCategory(
+    trendRadarConfig: unknown,
+    categoryId?: string,
+    trendApproach?: string
+  ): {
+    directiveBlock: string;
+    matchedTrends: Array<Record<string, unknown>>;
+  };
+
   export function stripLegacyEngineOverrides(overrides?: Partial<PromptEngineOverrides>): {
     cleaned: PromptEngineOverrides;
     changed: boolean;
   };
   export function fetchPromptEngineOverrides(supabaseClient: unknown): Promise<PromptEngineOverrides>;
   export function fetchGlobalSystemPromptOverride(supabaseClient: unknown): Promise<string | null>;
+  export function fetchActiveTrendRadarForPromptEngine(supabaseClient: unknown): Promise<Record<string, unknown> | null>;
 }

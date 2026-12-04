@@ -500,12 +500,17 @@ Do NOT include markdown fences or commentary outside JSON.`;
       const timeoutId = setTimeout(() => controller.abort(), 45_000);
 
       if (attempt.toolType) {
+        const isGpt6 = String(attempt.model || '').startsWith('gpt-6.');
         const body = {
           model: attempt.model,
+          ...(isGpt6 ? { reasoning: { effort: 'low' } } : {}),
+          instructions: systemInstruction,
           tools: [{ type: attempt.toolType }],
           input: [
-            { role: 'system', content: systemInstruction },
-            { role: 'user', content: userPrompt },
+            {
+              role: 'user',
+              content: [{ type: 'input_text', text: userPrompt }],
+            },
           ],
         };
 

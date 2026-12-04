@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import { useAdminStore } from '@/stores/admin-store';
+import { useTrendStore } from '@/stores/trend-store';
 import {
   ENGINE_ARCHETYPE_DEFAULTS,
   getArchetypeForCategory,
@@ -22,6 +23,7 @@ import {
   EyeOff,
   Trash2,
   Sparkles,
+  TrendingUp,
 } from 'lucide-react';
 
 type SubMode = 'categories' | 'engines';
@@ -34,7 +36,9 @@ export const PromptEngineEditor: React.FC = () => {
     fetchPromptEngineOverrides,
     savePromptEngineOverrides,
     resetPromptEngineOverrides,
+    optimizeCategoryPromptWithAi,
   } = useAdminStore();
+  const { trends } = useTrendStore();
 
   const [subMode, setSubMode] = useState<SubMode>('categories');
   const [searchQuery, setSearchQuery] = useState('');
@@ -50,6 +54,7 @@ export const PromptEngineEditor: React.FC = () => {
     () => settings.promptEngineOverrides || { engines: {}, categories: {} }
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [isOptimizingAi, setIsOptimizingAi] = useState(false);
   const [showDefaultPreview, setShowDefaultPreview] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -85,6 +90,13 @@ export const PromptEngineEditor: React.FC = () => {
 
   const activeArchetype = getArchetypeForCategory(activeCategoryRaw?.id);
   const activeEngineMeta = ENGINE_ARCHETYPE_DEFAULTS[activeArchetype];
+  const activeCategoryLinkedTrends = useMemo(
+    () =>
+      trends.filter(
+        (t) => Array.isArray(t.categoryRelevance) && t.categoryRelevance.includes(activeCategoryRaw?.id || '')
+      ),
+    [trends, activeCategoryRaw?.id]
+  );
 
   const customizedCategoriesCount = Object.keys(draftOverrides.categories || {}).length;
   const customizedEnginesCount = Object.keys(draftOverrides.engines || {}).length;
@@ -228,6 +240,42 @@ export const PromptEngineEditor: React.FC = () => {
     void navigator.clipboard.writeText(text);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 1500);
+  };
+
+  const handleOptimizeSelectedCategory = async () => {
+    if (!activeCategoryRaw || !activeCategoryResolved) return;
+    setIsOptimizingAi(true);
+    try {
+      const res = await optimizeCategoryPromptWithAi({
+        categoryId: activeCategoryRaw.id,
+        categoryName: activeCategoryRaw.name,
+        currentFields: {
+          creativeFramework: activeCategoryResolved.creativeFramework,
+          hookStyle: activeCategoryResolved.hookStyle,
+          visualGuidance: activeCategoryResolved.visualGuidance,
+          globalGuidance: activeCategoryResolved.globalGuidance || '',
+          customDirective: activeCategoryResolved.customDirective || '',
+        },
+      });
+      if (res.ok && res.overrides) {
+        setDraftOverrides(res.overrides);
+        showToast({
+          type: 'success',
+          title: `Prompt "${activeCategoryRaw.name}" Dioptimasi AI`,
+          message: `5 kolom direktif dipertajam dengan sinyal ${
+            res.matchedTrendsCount || activeCategoryLinkedTrends.length
+          } tren minggu ini & langsung disinkronkan secara Realtime.`,
+        });
+      } else {
+        showToast({
+          type: 'error',
+          title: 'Gagal Optimasi AI',
+          message: res.error || 'Pastikan OPENAI_API_KEY aktif di server.',
+        });
+      }
+    } finally {
+      setIsOptimizingAi(false);
+    }
   };
 
   const handleExportMarkdown = () => {
@@ -465,11 +513,28 @@ export const PromptEngineEditor: React.FC = () => {
                   {activeCategoryResolved.isCustomized && (
                     <Badge variant="emerald">Override Aktif</Badge>
                   )}
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                    <TrendingUp className="w-3 h-3" />
+                    <span>
+                      {activeCategoryLinkedTrends.length > 0
+                        ? `${activeCategoryLinkedTrends.length} Tren Mingguan Terhubung`
+                        : 'Sinyal Tren Global Aktif'}
+                    </span>
+                  </span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1">{activeCategoryRaw.description}</p>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={isOptimizingAi}
+                  icon={<Sparkles className="w-3.5 h-3.5 text-black" />}
+                  onClick={handleOptimizeSelectedCategory}
+                >
+                  {isOptimizingAi ? 'Mengoptimasi...' : 'Optimasi AI + Tren Minggu Ini'}
+                </Button>
                 <Button
                   variant="secondary"
                   size="sm"
