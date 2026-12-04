@@ -73,6 +73,8 @@ import {
   Sparkles,
   Image as ImageIcon,
   TrendingUp,
+  Menu,
+  X,
 } from 'lucide-react';
 import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
 import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
@@ -151,6 +153,7 @@ export const AdminPanelPage: React.FC = () => {
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'models' | 'prompts' | 'trends' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [categoryFilterQuery, setCategoryFilterQuery] = useState('');
 
   // ── Support & Help State ────────────────────────────────────────────────────
@@ -1194,117 +1197,279 @@ export const AdminPanelPage: React.FC = () => {
   // ═══════════════════════════════════════════════════════════════════════════
   const unreadTicketsCount = (contactMessages || []).filter((m) => m.status === 'new').length;
 
-  const tabs = [
-    {
-      id: 'users' as const,
-      label: 'Daftar Pengguna',
-      icon: <Users className="w-3.5 h-3.5" />,
-      badge: cloudUsers.length > 0 ? `${cloudUsers.length} User` : undefined,
-    },
-    { id: 'subscriptions' as const, label: 'Kelola Langganan', icon: <UserCheck className="w-3.5 h-3.5" /> },
-    { id: 'llm' as const, label: 'AI & Model LLM', icon: <Bot className="w-3.5 h-3.5" /> },
-    {
-      id: 'models' as const,
-      label: `${AI_MODEL_GALLERY.length} AI Model Gallery`,
-      icon: <ImageIcon className="w-3.5 h-3.5" />,
-      badge: Object.keys(settings.aiModelGalleryOverrides || {}).length > 0
-        ? `${Object.keys(settings.aiModelGalleryOverrides || {}).length} Custom`
-        : undefined,
-    },
-    { id: 'prompts' as const, label: 'Prompt Engine 31 Kategori', icon: <Sparkles className="w-3.5 h-3.5" /> },
-    {
-      id: 'trends' as const,
-      label: 'Trend Radar',
-      icon: <TrendingUp className="w-3.5 h-3.5" />,
-      badge: settings.trendRadarConfig?.autoRefreshEnabled !== false ? 'Mingguan' : 'Manual',
-    },
-    {
-      id: 'categories' as const,
-      label: 'Manajemen Kategori',
-      icon: <Eye className="w-3.5 h-3.5" />,
-      badge: (settings.hiddenCategoryIds?.length || 0) > 0 ? `${settings.hiddenCategoryIds?.length} Hidden` : undefined,
-    },
-    { id: 'payment' as const, label: 'Pembayaran', icon: <CreditCard className="w-3.5 h-3.5" /> },
-    {
-      id: 'support' as const,
-      label: 'Kontak & Bantuan',
-      icon: <Headphones className="w-3.5 h-3.5" />,
-      badge: unreadTicketsCount > 0 ? `${unreadTicketsCount} Baru` : undefined,
-    },
-    { id: 'byok' as const, label: 'BYOK Security', icon: <KeyRound className="w-3.5 h-3.5" /> },
-    { id: 'system' as const, label: 'Sistem', icon: <Layers className="w-3.5 h-3.5" /> },
-  ] as const;
+  type AdminTabId =
+    | 'users'
+    | 'subscriptions'
+    | 'llm'
+    | 'models'
+    | 'prompts'
+    | 'trends'
+    | 'categories'
+    | 'payment'
+    | 'support'
+    | 'byok'
+    | 'system';
 
-  return (
-    <div className="min-h-screen bg-[#06060a] text-zinc-100" onClick={handleActivity}>
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-50 bg-[#0b0b0e]/95 backdrop-blur border-b border-white/5 px-6 py-3">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-500/20">
-              <Shield className="w-4 h-4 text-black" />
-            </div>
-            <div>
-              <h1 className="text-sm font-bold text-white leading-none">Admin Panel</h1>
-              <p className="text-[11px] text-zinc-500">Fixprom Master Control</p>
-            </div>
-            <Badge variant="amber">MASTER</Badge>
-            {authUser?.email?.toLowerCase() === 'afrizalfirdaus277@gmail.com' ? (
-              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                Admin Cloud Aktif
-              </span>
-            ) : (
-              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                <AlertTriangle className="w-3 h-3 text-amber-400" />
-                Login afrizalfirdaus277@gmail.com untuk sinkronisasi
-              </span>
-            )}
+  const sidebarGroups: Array<{
+    section: string;
+    items: Array<{
+      id: AdminTabId;
+      label: string;
+      icon: React.ReactNode;
+      badge?: string;
+    }>;
+  }> = [
+    {
+      section: 'PENGGUNA & AKSES',
+      items: [
+        {
+          id: 'users' as const,
+          label: 'Daftar Pengguna',
+          icon: <Users className="w-4 h-4 shrink-0" />,
+          badge: cloudUsers.length > 0 ? `${cloudUsers.length} User` : undefined,
+        },
+        {
+          id: 'subscriptions' as const,
+          label: 'Kelola Langganan',
+          icon: <UserCheck className="w-4 h-4 shrink-0" />,
+        },
+      ],
+    },
+    {
+      section: 'ENGINE AI & KONTEN',
+      items: [
+        {
+          id: 'llm' as const,
+          label: 'AI & Model LLM',
+          icon: <Bot className="w-4 h-4 shrink-0" />,
+        },
+        {
+          id: 'models' as const,
+          label: `${AI_MODEL_GALLERY.length} AI Model Gallery`,
+          icon: <ImageIcon className="w-4 h-4 shrink-0" />,
+          badge:
+            Object.keys(settings.aiModelGalleryOverrides || {}).length > 0
+              ? `${Object.keys(settings.aiModelGalleryOverrides || {}).length} Custom`
+              : undefined,
+        },
+        {
+          id: 'prompts' as const,
+          label: 'Prompt Engine 31 Kategori',
+          icon: <Sparkles className="w-4 h-4 shrink-0" />,
+        },
+        {
+          id: 'trends' as const,
+          label: 'Trend Radar',
+          icon: <TrendingUp className="w-4 h-4 shrink-0" />,
+          badge: settings.trendRadarConfig?.autoRefreshEnabled !== false ? 'Mingguan' : 'Manual',
+        },
+        {
+          id: 'categories' as const,
+          label: 'Manajemen Kategori',
+          icon: <Eye className="w-4 h-4 shrink-0" />,
+          badge:
+            (settings.hiddenCategoryIds?.length || 0) > 0
+              ? `${settings.hiddenCategoryIds?.length} Hidden`
+              : undefined,
+        },
+      ],
+    },
+    {
+      section: 'BISNIS & SISTEM',
+      items: [
+        {
+          id: 'payment' as const,
+          label: 'Pembayaran',
+          icon: <CreditCard className="w-4 h-4 shrink-0" />,
+        },
+        {
+          id: 'support' as const,
+          label: 'Kontak & Bantuan',
+          icon: <Headphones className="w-4 h-4 shrink-0" />,
+          badge: unreadTicketsCount > 0 ? `${unreadTicketsCount} Baru` : undefined,
+        },
+        {
+          id: 'byok' as const,
+          label: 'BYOK Security',
+          icon: <KeyRound className="w-4 h-4 shrink-0" />,
+        },
+        {
+          id: 'system' as const,
+          label: 'Sistem',
+          icon: <Layers className="w-4 h-4 shrink-0" />,
+        },
+      ],
+    },
+  ];
+
+  const allTabs = sidebarGroups.flatMap((g) => g.items);
+  const activeTabMeta = allTabs.find((t) => t.id === activeTab) || allTabs[0];
+
+  const renderSidebarNav = () => (
+    <div className="flex flex-col h-full">
+      {/* Brand Header */}
+      <div className="px-4 py-4 border-b border-white/5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-linear-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+            <Shield className="w-4 h-4 text-black" />
           </div>
-
-          <div className="flex items-center gap-4">
-            {/* Session timer */}
-            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <Clock className="w-3.5 h-3.5" />
-              <span>Sesi: <span className={`font-mono font-semibold ${sessionLeft < 300 ? 'text-red-400' : 'text-emerald-400'}`}>{formatTime(sessionLeft)}</span></span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm font-bold text-white truncate">Admin Panel</h1>
+              <Badge variant="amber">MASTER</Badge>
             </div>
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors border border-white/5"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Logout
-            </button>
+            <p className="text-[11px] text-zinc-500 truncate">Fixprom Master Control</p>
           </div>
         </div>
-      </header>
-
-      {/* ── Tabs ─────────────────────────────────────────────────────────── */}
-      <div className="bg-[#0b0b0e] border-b border-white/5 px-6">
-        <div className="max-w-6xl mx-auto flex gap-1 overflow-x-auto">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-3 text-xs font-medium border-b-2 transition-all whitespace-nowrap ${activeTab === tab.id
-                  ? 'border-amber-500 text-amber-300'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-300'
-                }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-              {'badge' in tab && tab.badge && (
-                <span className="bg-amber-500 text-black text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          onClick={() => setMobileSidebarOpen(false)}
+          className="lg:hidden p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5"
+          aria-label="Tutup menu"
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
 
-      {/* ── Content ──────────────────────────────────────────────────────── */}
-      <main className="max-w-6xl mx-auto px-6 py-8 space-y-6">
+      {/* Grouped Navigation Items */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {sidebarGroups.map((group) => (
+          <div key={group.section} className="space-y-1">
+            <p className="px-3 text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
+              {group.section}
+            </p>
+            {group.items.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setMobileSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className={isActive ? 'text-amber-400' : 'text-zinc-500'}>
+                      {tab.icon}
+                    </span>
+                    <span className="truncate">{tab.label}</span>
+                  </span>
+                  {tab.badge && (
+                    <span
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                        isActive
+                          ? 'bg-amber-500 text-black'
+                          : 'bg-white/10 text-zinc-200 border border-white/10'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      {/* Sidebar Footer: Cloud Status, Session Timer & Logout */}
+      <div className="p-3.5 border-t border-white/5 space-y-2.5 bg-[#09090d]">
+        <div className="px-2.5 py-2 rounded-lg bg-black/40 border border-white/5 space-y-1.5">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Cloud Sync Aktif
+            </span>
+            <span className="inline-flex items-center gap-1 text-zinc-400 font-mono">
+              <Clock className="w-3 h-3" />
+              <span className={sessionLeft < 300 ? 'text-red-400 font-semibold' : 'text-emerald-400 font-semibold'}>
+                {formatTime(sessionLeft)}
+              </span>
+            </span>
+          </div>
+          {authUser?.email && (
+            <p className="text-[10px] text-zinc-500 font-mono truncate">{authUser.email}</p>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full flex items-center justify-center gap-2 text-xs font-medium px-3 py-2 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 transition-colors border border-white/5 cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Logout Admin</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#06060a] text-zinc-100 flex" onClick={handleActivity}>
+      {/* ── Desktop Sticky Left Sidebar ──────────────────────────────────── */}
+      <aside className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col bg-[#0b0b0e] border-r border-white/5 sticky top-0 h-screen">
+        {renderSidebarNav()}
+      </aside>
+
+      {/* ── Mobile Slide-Over Sidebar Drawer ─────────────────────────────── */}
+      {mobileSidebarOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-[#0b0b0e] border-r border-white/10 h-full shadow-2xl">
+            {renderSidebarNav()}
+          </aside>
+        </div>
+      )}
+
+      {/* ── Right Workspace Area ─────────────────────────────────────────── */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Clean Contextual Top Bar (No Horizontal Menu Tabs) */}
+        <header className="sticky top-0 z-30 bg-[#0b0b0e]/95 backdrop-blur border-b border-white/5 px-4 sm:px-8 py-3.5">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                className="lg:hidden p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-200 border border-white/10"
+                aria-label="Buka menu navigasi Admin"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-2 text-xs text-zinc-500 min-w-0">
+                <span className="hidden sm:inline">Master Control</span>
+                <ChevronRight className="w-3.5 h-3.5 hidden sm:inline text-zinc-600" />
+                <span className="text-sm font-bold text-white truncate flex items-center gap-2">
+                  <span className="text-amber-400">{activeTabMeta.icon}</span>
+                  <span>{activeTabMeta.label}</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <a
+                href="#/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 border border-white/10 transition-colors"
+              >
+                <span>Lihat Web</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </div>
+        </header>
+
+        {/* ── Content ──────────────────────────────────────────────────────── */}
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
 
         {/* ══ TAB: Daftar Pengguna & Aktivasi Pro ══════════════════════════ */}
         {activeTab === 'users' && (
@@ -4324,7 +4489,8 @@ export const AdminPanelPage: React.FC = () => {
             );
           })()}
         </Modal>
-      </main>
+        </main>
+      </div>
     </div>
   );
 };
