@@ -563,21 +563,20 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain("card('Cinematic Storyboard'");
       expect(html).toContain("card('Dengan model manusia'");
       expect(html).toContain("card('Tanpa model manusia'");
-      expect(html).toContain("bridge.callTool('generate_viral_ideas',{ })") === false;
       expect(html).toContain("bridge.callTool('generate_viral_ideas',{})");
       expect(html).not.toContain('product_ad_list_models');
       expect(html).not.toContain('product_ad_recommend_models');
       expect(html).not.toContain('AI Model Gallery');
       expect(html).not.toContain('f_01');
-      expect(html).not.toMatch(/<input\\b|<select\\b|<textarea\\b/i);
+      expect(html).not.toMatch(/<input\b|<select\b|<textarea\b/i);
       expect(html).toContain('OUTFIT 3 QUARTER VIEW');
       expect(html).toContain('flowstoryboard_prepare_blueprint');
       expect(html).toContain('window.openai.sendFollowUpMessage');
 
       const body = html.split('<script>')[0];
-      const ids = [...body.matchAll(/\\bid="([^"]+)"/g)].map((m) => m[1]);
+      const ids = [...body.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
       expect(new Set(ids).size).toBe(ids.length);
-      const script = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+      const script = html.match(/<script>([\s\\S]*?)<\/script>/);
       expect(script).toBeTruthy();
       expect(() => new Function(script[1])).not.toThrow();
     });
