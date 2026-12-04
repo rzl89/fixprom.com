@@ -394,10 +394,10 @@ const TOOLS = [
         referenceImageNotes: { type: 'string', description: 'Catatan detail visual dari foto produk atau model/avatar yang diunggah pengguna di chat' },
         includeModel: { type: 'boolean', description: 'KHUSUS iklan produk: true = sertakan model manusia (OUTFIT_3_QUARTER_VIEW), false = iklan produk saja tanpa model' },
         modelDescription: { type: 'string', description: 'Deskripsi penampilan model kustom dari foto yang diunggah user' },
-        imageARef: { type: 'string', description: 'Referensi IMAGE_A: deskripsi wajah/penampilan model yang diunggah atau dipilih dari galeri' },
-        imageBRef: { type: 'string', description: 'Referensi IMAGE_B (WAJIB untuk Product Ad): deskripsi detail foto produk (warna, kemasan, label, tekstur, proporsi)' },
-        imageADataUrl: { type: 'string', description: 'Data URL (base64 JPEG/PNG) dari foto model kustom IMAGE_A untuk dianalisis server Vision' },
-        imageBDataUrl: { type: 'string', description: 'Data URL (base64 JPEG/PNG) dari foto produk IMAGE_B untuk dianalisis server Vision' },
+        imageARef: { type: 'string', description: 'Opsional: deskripsi IMAGE_A jika foto model sudah tersedia pada lampiran percakapan; tidak perlu meminta upload.' },
+        imageBRef: { type: 'string', description: 'Opsional: deskripsi IMAGE_B jika foto produk/outfit sudah tersedia pada lampiran percakapan; tidak wajib untuk Product Ad.' },
+        imageADataUrl: { type: 'string', description: 'Opsional: data URL foto model IMAGE_A yang telah tersedia; jangan meminta upload tambahan.' },
+        imageBDataUrl: { type: 'string', description: 'Opsional: data URL foto produk IMAGE_B yang telah tersedia; jangan meminta upload tambahan.' },
         imageAUrl: { type: 'string', description: 'URL download aman HTTPS dari foto model IMAGE_A' },
         imageBUrl: { type: 'string', description: 'URL download aman HTTPS dari foto produk IMAGE_B' },
         productKeyFeatures: { type: 'array', items: { type: 'string' }, description: '2-3 fitur unggulan produk yang ditampilkan di panel 4-6' },
@@ -716,7 +716,7 @@ async function executeTool(toolName, args, auth) {
     }
 
     const assistantPromptRule =
-      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. WAJIB tampilkan **seluruh** KODE BLOK 1 (Image JSON — yang sudah menyematkan referensi OUTFIT 3 QUARTER VIEW untuk produk fashion), KODE BLOK 2 (Video JSON), Prompt Video Per Klip, dan Copy All Video Generation Prompts secara lengkap apa adanya di chat tanpa KODE BLOK 0 terpisah. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
+      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. Untuk Product Ads, tampilkan seluruh master KODE BLOK 1 (Image JSON grid 3×3), sembilan JSON gambar mandiri IMAGE_PANEL_01–09, master KODE BLOK 2 (Video JSON), dan sembilan JSON IMAGE-TO-VIDEO mandiri VIDEO_PANEL_01–09 yang dipasangkan sesuai nomor panel; sertakan prompt video per klip, strict negative prompts, dan panduan penggunaan lengkap. Semua JSON harus lengkap dan valid, bukan ringkasan. Jangan tampilkan KODE BLOK 0 terpisah. Referensi foto produk/model bersifat opsional dan dideteksi otomatis dari lampiran yang sudah tersedia; jangan meminta upload atau konfirmasi tambahan. Instruksikan pengguna menyalin setiap JSON panel ke Gemini, Google Flow, atau ChatGPT bersama lampiran asli produk/model; REF_ IDs adalah label teks, bukan file gambar. Untuk I2V, gunakan still panel bernomor sama sebagai source image. Jika foto tidak tersedia, labeli subjek sebagai konsep AI, bukan produk asli pengguna. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, tampilkan prompt lengkap untuk generator eksternal. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
 
     return {
       content: [{
@@ -808,7 +808,7 @@ async function executeTool(toolName, args, auth) {
     const styleObj = FLOWSTORYBOARD_STYLES.find((s) => s.id === rawStyleId || rawStyleId.includes(s.id)) || FLOWSTORYBOARD_STYLES[0];
     const styleCodeMatch = styleObj.id.match(/^(\d{2})_/);
     const styleCode = styleCodeMatch && STYLE_CODES.includes(styleCodeMatch[1]) ? styleCodeMatch[1] : '01';
-    const negatives = composeNegativePrompts({
+    let negatives = composeNegativePrompts({
       styleCode,
       voiceoverLanguage: voLang === 'NONE' ? 'ID' : voLang,
       includeVoiceover: voLang !== 'NONE',
@@ -816,6 +816,49 @@ async function executeTool(toolName, args, auth) {
     });
     const mediaRule = getCategoryMediaRule(args?.categoryId, args?.projectType);
     const isAd = mediaRule.mediaMode === 'commercial_ad' || Boolean(args?.productCategory);
+    if (isAd) {
+      const productAdImageLock = [
+        'no product redesign', 'no substitute product', 'no altered product silhouette', 'no changed packaging geometry',
+        'no changed package dimensions', 'no changed cap', 'no changed pump', 'no changed nozzle', 'no material changes',
+        'no finish changes', 'no color shifts', 'no label redesign', 'no altered logo', 'no altered label placement',
+        'no fabricated brand name', 'no misspelled brand name', 'no fabricated product claims', 'no invented ingredient list',
+        'no gibberish packaging text', 'no missing packaging components', 'no duplicated products', 'no additional products',
+        'no incorrect proportions', 'no warped packaging', 'no blurry product label', 'no reflections obscuring critical product details',
+        'no cropped primary product', 'no plastic skin', 'no cartoon look', 'no illustration look', 'no CGI look',
+        'no watermark', 'no unintended text overlays'
+      ];
+      const productAdVideoLock = [
+        'no product morphing', 'no packaging deformation', 'no label flickering', 'no logo morphing', 'no changing brand name',
+        'no changing product color', 'no product duplication', 'no disappearing product components', 'no inconsistent product proportions',
+        'no camera movement obscuring product label', 'no extreme camera rotation', 'no lighting flicker', 'no unwanted scene changes',
+        'no unwanted objects', 'no watermark', 'no unintended text overlays'
+      ];
+      const modelReferenceLock = args?.includeModel === false ? [] : [
+        'no model identity drift', 'no face morphing', 'no facial feature changes', 'no hairstyle changes', 'no skin tone changes',
+        'no outfit substitution', 'no outfit redesign', 'no accessory substitution', 'no body proportion changes', 'no extra fingers',
+        'no deformed hands', 'no extra limbs', 'no duplicated person', 'no face blur', 'no unnatural body movement'
+      ];
+      const imageTextException = 'no added, fabricated, garbled, misspelled, or unintended overlay text; when a source product image is provided, preserve its original printed words, logo, symbols, label layout, and legal marks exactly as visible';
+      const videoTextException = 'no newly generated text artifacts, no label or logo flicker; when a source product image is provided, preserve the original printed words, logo, symbols, and label layout exactly as visible';
+      const imageBase = String(negatives.image_negative_prompt || '').replace(
+        'no text other than the specified on_screen_text placements', imageTextException
+      );
+      const videoBase = String(negatives.video_negative_prompt || '').replace(
+        'no text artifacts beyond specified on_screen_text', videoTextException
+      );
+      const fullImageLock = [...productAdImageLock, ...modelReferenceLock];
+      const fullVideoLock = [...productAdVideoLock, ...modelReferenceLock];
+      negatives = {
+        ...negatives,
+        image_negative_prompt: [imageBase, ...fullImageLock].filter(Boolean).join(', '),
+        video_negative_prompt: [videoBase, ...fullVideoLock].filter(Boolean).join(', '),
+        product_ad_reference_lock: {
+          image: fullImageLock,
+          video: fullVideoLock,
+          package_text_rule: 'Preserve exact original visible packaging text/logo from source images; reject fabricated, misspelled, or garbled additions. The text exception is for source-printed packaging only, not new overlay copy.'
+        }
+      };
+    }
     const isFashionAd = Boolean(
       isAd &&
       args?.includeModel !== false &&
@@ -1048,9 +1091,10 @@ export default async function handler(req, res) {
         instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized — Click-First Project Wizard):
 - The start_flowstoryboard tool opens the interactive Project Wizard UI. The FIRST SCREEN MUST contain exactly two project choices: “Proyek Produk Iklan” and “Cinematic Storyboard”.
 - All follow-up questions MUST be displayed as clickable buttons/cards inside the widget. Never show text fields or manual parameter forms. After the project-specific choices or cinematic idea selection, show click-only duration presets (10s, 15s, 30s, 60s; default 15s) and aspect ratios (16:9, 9:16, 1:1; default 9:16). Keep style 01_cinematic_realistic and voiceover ID automatic; do not add an advanced-settings section.
-- PRODUCT AD FLOW: ask only whether the ad should include a human model. The model must be generated/selected automatically; never show an AI Model Gallery or ask the user to choose a named model. Let the user confirm whether product/model reference images are attached in the conversation. Infer product type from the attached image/context. If it is fashion/apparel with a model, automatically use OUTFIT 3 QUARTER VIEW and embed REF_OUTFIT_3QV_01 in Image JSON.
+- PRODUCT AD FLOW: ask only whether the ad should include a human model. The model must be generated/selected automatically; never show an AI Model Gallery or ask the user to choose a named model. Detect any product/model reference images already attached to the conversation automatically with native Vision. Do not ask whether photos are attached, do not request uploads, and do not show photo-upload confirmation steps. If a source product image exists map it to IMAGE_B; if a source model image exists map it to IMAGE_A. For fashion/apparel with a model, use IMAGE_A for face identity and IMAGE_B for the outfit when available; automatically use OUTFIT 3 QUARTER VIEW and embed REF_OUTFIT_3QV_01 in Image JSON. With no source images, continue using a clearly labeled AI-generated concept.
 - CINEMATIC FLOW: automatically create a small set of relevant story ideas using generate_viral_ideas, then show each idea as a clickable card. Do not ask for category or topic input.
 - Use the duration and aspect-ratio values selected by button; default them to 15s and 9:16. Keep style 01_cinematic_realistic and voiceover ID (Bahasa Indonesia) automatic, and generate the Product Ads CTA automatically.
+- PRODUCT AD OUTPUT: in addition to master Code Block 1 (3×3 grid) and master Code Block 2 (continuous video), generate nine complete standalone Image JSON blocks IMAGE_PANEL_01–09 and nine complete standalone Image-to-Video JSON blocks VIDEO_PANEL_01–09. Match each still and I2V block by panel number, use exact per-panel blueprint durations, and do not repeat master voiceover on every clip. Explain that users must attach the original product/model photos again in the same request when generating in Gemini, Google Flow, or ChatGPT; REF_/IMAGE_A/IMAGE_B names are identifiers only, not embedded image files. For I2V, use the generated matching still as source image. If photos are absent, label the subject as an AI-created concept, not the user's real product.
 - Use flowstoryboard_prepare_blueprint as the deterministic production helper. By default, prepare output using the user's ChatGPT model quota; do not run the server-side generator unless the user explicitly requests it.
 - When the user provides reference images, use native vision to preserve the exact product, packaging, identity, and outfit. Do not invent unreadable logos, labels, or product claims.
 - Preserve OAuth 2.1 / Creator Pro authorization and all existing storyboard validation rules.`,
