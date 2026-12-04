@@ -367,7 +367,7 @@ const TOOLS = [
   // 6. Interactive Project Wizard — exactly two initial choices
   {
     name: 'start_flowstoryboard',
-    description: 'Membuka Project Wizard interaktif FlowStoryboard Pro. Layar pertama hanya memiliki dua tombol: Proyek Produk Iklan dan Cinematic Storyboard. Semua pertanyaan lanjutan memakai tombol; kategori/topik ditentukan atau dibuat otomatis AI, tanpa pemilihan model AI dan tanpa pengisian parameter manual.',
+    description: 'Membuka Project Wizard interaktif FlowStoryboard Pro. Layar pertama hanya memiliki dua tombol: Proyek Produk Iklan dan Cinematic Storyboard. Semua langkah memakai tombol; durasi 10s/15s/30s/60s dan rasio 16:9/9:16/1:1 dapat dipilih setelah pilihan proyek/ide, sedangkan parameter lainnya otomatis tanpa kolom teks atau galeri model.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -405,9 +405,9 @@ const TOOLS = [
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
         premise: { type: 'string', description: 'Ide atau skrip premis cerita realistis' },
         projectType: { type: 'string', enum: ['ad', 'cinematic'], default: 'cinematic', description: '"ad" HANYA untuk Menu 1 Product Ad atau kategori product-story/affiliate-marketing. Wajib "cinematic" untuk kategori Visual, Storytelling, Education, Social, dan How-To.' },
-        duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '10s', description: 'Durasi total video pilihan user ("10s", "15s", "30s", "60s"). Server otomatis menyesuaikan duration_seconds, timeline 9 panel, jendela voiceover, dan prompt per klip.' },
+        duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '15s', description: 'Preset durasi yang dipilih melalui widget (10s, 15s, 30s, 60s); default 15s. Server menyesuaikan duration_seconds, seluruh slot timeline 9 panel, jendela voiceover, dan prompt per klip.' },
         visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
-        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
+        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '1:1'], default: '9:16' },
         voiceoverLanguage: {
           type: 'string',
           enum: ['ID', 'EN', 'NONE'],
@@ -446,7 +446,7 @@ const TOOLS = [
         imageBRef: { type: 'string' },
         visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
         duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '15s' },
-        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
+        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '1:1'], default: '9:16' },
         voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
         ctaText: { type: 'string' },
         visionNotes: { type: 'string', description: 'Ringkasan hasil analisis AI Vision untuk IMAGE_A/IMAGE_B.' },
@@ -529,6 +529,14 @@ async function authenticateMcpRequest(authHeader, req) {
 // ─── Eksekusi Tools ──────────────────────────────────────────────────────────
 async function executeTool(toolName, args, auth) {
   const baseToolUrl = `${BASE_URL}/api/v1-tools`;
+  const allowedStoryboardRatios = ['16:9', '9:16', '1:1'];
+  if (
+    ['flowstoryboard_pro', 'generate_storyboard', 'flowstoryboard_prepare_blueprint'].includes(toolName) &&
+    args?.aspectRatio !== undefined &&
+    !allowedStoryboardRatios.includes(String(args.aspectRatio))
+  ) {
+    return { isError: true, content: [{ type: 'text', text: 'Rasio tidak didukung untuk Image JSON. Pilih salah satu: 16:9, 9:16, atau 1:1.' }] };
+  }
 
   // Tool 1: Workflow
   if (toolName === 'flowstoryboard_get_workflow') {
@@ -1008,10 +1016,10 @@ export default async function handler(req, res) {
         },
         instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized — Click-First Project Wizard):
 - The start_flowstoryboard tool opens the interactive Project Wizard UI. The FIRST SCREEN MUST contain exactly two project choices: “Proyek Produk Iklan” and “Cinematic Storyboard”.
-- All follow-up questions MUST be displayed as clickable buttons/cards inside the widget. Do not ask the user to type category, topic, model names, visual style, duration, aspect ratio, voiceover, CTA, or other production parameters.
+- All follow-up questions MUST be displayed as clickable buttons/cards inside the widget. Never show text fields or manual parameter forms. After the project-specific choices or cinematic idea selection, show click-only duration presets (10s, 15s, 30s, 60s; default 15s) and aspect ratios (16:9, 9:16, 1:1; default 9:16). Keep style 01_cinematic_realistic and voiceover ID automatic; do not add an advanced-settings section.
 - PRODUCT AD FLOW: ask only whether the ad should include a human model. The model must be generated/selected automatically; never show an AI Model Gallery or ask the user to choose a named model. Let the user confirm whether product/model reference images are attached in the conversation. Infer product type from the attached image/context. If it is fashion/apparel with a model, automatically use OUTFIT 3 QUARTER VIEW and embed REF_OUTFIT_3QV_01 in Image JSON.
 - CINEMATIC FLOW: automatically create a small set of relevant story ideas using generate_viral_ideas, then show each idea as a clickable card. Do not ask for category or topic input.
-- Use production defaults unless a feature requires otherwise: style 01_cinematic_realistic, duration 15s, aspect ratio 9:16, voiceover ID (Bahasa Indonesia), and AI-generated CTA for product advertisements.
+- Use the duration and aspect-ratio values selected by button; default them to 15s and 9:16. Keep style 01_cinematic_realistic and voiceover ID (Bahasa Indonesia) automatic, and generate the Product Ads CTA automatically.
 - Use flowstoryboard_prepare_blueprint as the deterministic production helper. By default, prepare output using the user's ChatGPT model quota; do not run the server-side generator unless the user explicitly requests it.
 - When the user provides reference images, use native vision to preserve the exact product, packaging, identity, and outfit. Do not invent unreadable logos, labels, or product claims.
 - Preserve OAuth 2.1 / Creator Pro authorization and all existing storyboard validation rules.`,
