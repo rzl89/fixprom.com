@@ -1021,7 +1021,7 @@ Target Durasi: ${duration}`;
 
 Your task is to convert the user's idea into two production-ready, synchronized prompts:
 1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9).
-2. "video_json": A synchronized 10-second image-to-video sequence transforming the 9 panels into sequential timeline scenes.
+2. "video_json": A synchronized ${totalDurationSeconds}-second image-to-video sequence transforming the 9 panels into sequential timeline scenes.
 
 CRITICAL FLOWSTORYBOARD-PRO RULES:
 1. Exact Anchor Consistency & Story Fidelity: Define ONE exact canonical "anchor_description" string detailing visual identity (all characters if multiple characters appear in the idea, colors, materials, distinctive marks, wardrobe, silhouette). NEVER invent unrelated characters or alter the user's core plot/characters/ending. You MUST reuse this exact anchor string verbatim in all 9 image panel descriptions and all 9 video timeline actions.

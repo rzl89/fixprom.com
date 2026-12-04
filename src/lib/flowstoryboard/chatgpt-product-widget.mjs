@@ -75,7 +75,7 @@ export function getProductAdSharedAssets(styles = [], idPrefix = '', _initialCat
   }));
 
   const effectiveStyles =
-    Array.isArray(styles) && styles.length > 0
+    Array.isArray(styles) && styles.length >= DEFAULT_VISUAL_STYLES.length
       ? styles.map((s, idx) => ({
           id: s.id,
           name: /^\d{2}/.test(String(s.name || ''))

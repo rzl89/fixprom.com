@@ -134,7 +134,14 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
     const camera = [p.shot_type, t.camera_move || p.camera].filter(Boolean).join(', ');
     let audioCue = t.audio || 'Natural synchronized ASMR SFX and dialogue/narration';
     if (voEnabled && !/\bVO\b/i.test(audioCue)) {
-      const matchedVo = i === 1 ? voLines[0]?.line : i === 6 ? voLines[1]?.line : '';
+      const matchedVo =
+        voLines.length >= count
+          ? voLines[i]?.line
+          : i === 1
+          ? voLines[0]?.line
+          : i === 6
+          ? voLines[1]?.line
+          : '';
       if (matchedVo) {
         audioCue = `${audioCue} | VO (${isIndonesianVo ? 'Bahasa Indonesia' : voLangLabel || 'Spoken'}): "${matchedVo}"`;
       }

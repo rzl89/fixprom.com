@@ -4,6 +4,7 @@ import type {
   CharacterBible,
   WorldBible,
   VisualStyle,
+  DurationRange,
   StoryboardImagePromptJSON,
   StoryboardVideoPromptJSON,
   StoryboardValidationReport,
@@ -17,6 +18,12 @@ import {
   SILENT_BY_DEFAULT_CATEGORIES,
   sanitizeVoiceoverLine,
 } from '@/lib/flowstoryboard/category-defaults.mjs';
+import {
+  parseDurationSeconds,
+  buildPanelTimelineSpec,
+  synchronizeVideoJsonDuration,
+  synchronizePlanSummaryDuration,
+} from '@/lib/flowstoryboard/video-duration.mjs';
 
 export { SILENT_BY_DEFAULT_CATEGORIES, sanitizeVoiceoverLine };
 
@@ -539,6 +546,8 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     project.categoryId === 'satisfying-restoration';
   const active8Beats = isHowToCategory ? DEFAULT_8_PLAYBOOK_BEATS : DEFAULT_8_STORY_BEATS;
   const includeVo = shouldIncludeVoiceoverInVideo(project);
+  const playbookDurationSec = parseDurationSeconds(project.selectedIdea?.estimatedDuration, 15);
+  const playbookTimelineSpec = buildPanelTimelineSpec(playbookDurationSec, 8);
   const panels: StoryboardPanelItem[] = [];
 
   for (let i = 1; i <= 8; i++) {
@@ -552,7 +561,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     const emotion = sceneSource?.emotion || defaultBeat.emotion;
     const keyObj = sceneSource?.keyObject || (sceneSource?.props?.[0] || 'Story Object');
     const rawVo = sceneSource?.voiceoverLine || sceneSource?.dialogue || (isHowToCategory ? 'Learn the smart method.' : (sceneSource?.summary || ''));
-    const vo = includeVo ? sanitizeVoiceoverLine(rawVo, 10) : '';
+    const vo = includeVo ? sanitizeVoiceoverLine(rawVo, playbookTimelineSpec.perPanelWordLimit) : '';
 
     panels.push({
       panel: i,
@@ -562,7 +571,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
       description: `[Panel ${i}: ${beatName}] Render Style: ${styleSpec.promptKeywords}. ${shotType}. ${actionDesc}. Subject: ${charAnchor}. Key prop: ${keyObj}. Setting: ${envDesc}. Note: pure visual frame without text labels or comic outlines.`,
       action: actionDesc,
       reaction: sceneSource?.reaction || 'Natural expressive focus',
-      time_hint: project.selectedIdea?.estimatedDuration === '15s' ? '1.8s' : '1.2s',
+      time_hint: `${(playbookTimelineSpec.panelSeconds[i - 1] ?? 1.9).toFixed(1)}s`,
       key_object: keyObj,
       emotion: emotion,
       voiceover: vo,
@@ -628,7 +637,6 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
   const categoryNegative = getCategoryNegativePrompt(project.categoryId);
   const cleanStyle = `${styleSpec.name} — ${styleSpec.promptKeywords}`;
   const noSuffix = [styleNegative, categoryNegative].filter(Boolean).join(', ');
-  const _is15s = project.selectedIdea?.estimatedDuration === '15s';
 
   if (isPlaybook) {
     const s = project.scenes || [];
@@ -667,13 +675,14 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
 export function generateStoryboardVideoJson(
   project: Project,
   imageJson?: StoryboardImagePromptJSON,
-  options?: { includeVoiceover?: boolean }
+  options?: { includeVoiceover?: boolean; durationOverride?: DurationRange | number }
 ): StoryboardVideoPromptJSON {
   const imgData = imageJson || generateStoryboardImageJson(project);
   const charAnchor = imgData.global_consistency.anchor_description;
   const style = imgData.style;
   const aspectRatio = imgData.aspect_ratio;
   const isPlaybook = imgData.grid_layout?.total_panels === 8;
+  const panelCount = isPlaybook ? 8 : 9;
   const categoryNegative = getCategoryNegativePrompt(project.categoryId);
   const includeVo =
     typeof options?.includeVoiceover === 'boolean'
@@ -681,19 +690,25 @@ export function generateStoryboardVideoJson(
       : shouldIncludeVoiceoverInVideo(project);
   const silentNegClause = includeVo ? '' : ', no voiceover, no spoken narration, no talking, no speech';
 
-  const is15s = project.selectedIdea?.estimatedDuration === '15s';
-  const durationSec = isPlaybook ? (is15s ? 15 : 10) : 10;
-  const targetEngine = isPlaybook ? (is15s ? 'Seedance' : 'Omni Flesh') : 'universal-neutral';
+  const durationSec = parseDurationSeconds(
+    options?.durationOverride ?? project.selectedIdea?.estimatedDuration,
+    isPlaybook ? 15 : 10
+  );
+  const timelineSpec = buildPanelTimelineSpec(durationSec, panelCount);
+  const targetEngine =
+    project.targetModel && project.targetModel !== 'universal-neutral'
+      ? project.targetModel
+      : isPlaybook
+      ? durationSec === 15
+        ? 'Seedance'
+        : 'Omni Flesh'
+      : 'universal-neutral';
 
   const hookWords = imgData.on_screen_text.placements[0]?.text || '';
   const endcardWords = imgData.on_screen_text.placements[2]?.text || `${project.name} — Official Clip`;
 
   if (isPlaybook) {
-    // 8-shot timeline for AI Playbook
-    const timeSlots8 = is15s
-      ? ['0.0s-1.8s', '1.8s-3.7s', '3.7s-5.6s', '5.6s-7.5s', '7.5s-9.4s', '9.4s-11.3s', '11.3s-13.1s', '13.1s-15.0s']
-      : ['0.0s-1.2s', '1.2s-2.5s', '2.5s-3.7s', '3.7s-5.0s', '5.0s-6.2s', '6.2s-7.5s', '7.5s-8.7s', '8.7s-10.0s'];
-
+    const timeSlots8 = timelineSpec.slots;
     const timeline: StoryboardTimelineEntry[] = [];
     const voLines: Array<{ time: string; line: string }> = [];
 
@@ -707,7 +722,7 @@ export function generateStoryboardVideoJson(
         sceneSource?.dialogue ||
         sceneSource?.summary ||
         '';
-      const voSentence = includeVo ? sanitizeVoiceoverLine(rawVo, 10) : '';
+      const voSentence = includeVo ? sanitizeVoiceoverLine(rawVo, timelineSpec.perPanelWordLimit) : '';
 
       timeline.push({
         frame_ref: `panel ${i + 1}`,
@@ -747,10 +762,10 @@ export function generateStoryboardVideoJson(
         sfx_layers: 'Crisp Foley: footsteps, kinetic impacts, environment ambience',
         voiceover: includeVo
           ? {
-              coverage_rule: 'Short natural narration lines (4 to 10 words per panel), strictly aligned with story plot without panel/timestamp labels.',
+              coverage_rule: `Short natural narration lines (up to ${timelineSpec.perPanelWordLimit} words per panel across ${durationSec}s), strictly aligned with story plot without panel/timestamp labels.`,
               voice_match_rule: 'voice matches the canonical character identity throughout',
               lines: voLines,
-              total_word_limit: '40-80 words total across the whole video',
+              total_word_limit: timelineSpec.playbookWordBudgetLabel,
             }
           : {
               coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
@@ -765,18 +780,8 @@ export function generateStoryboardVideoJson(
     };
   }
 
-  // Standard 9-panel commercial / ad timeline
-  const timeSlots = [
-    '0.0s-1.1s',
-    '1.1s-2.2s',
-    '2.2s-3.3s',
-    '3.3s-4.4s',
-    '4.4s-5.5s',
-    '5.5s-6.6s',
-    '6.6s-7.7s',
-    '7.7s-8.8s',
-    '8.8s-10.0s',
-  ];
+  // Standard 9-panel commercial / ad timeline (supports 5s, 10s, 15s, 30s, 60s, 90s, 120s dynamically)
+  const timeSlots = timelineSpec.slots;
 
   const cameraMoves = [
     'slow push-in',
@@ -810,24 +815,24 @@ export function generateStoryboardVideoJson(
   }
 
   const voLine1 = includeVo
-    ? sanitizeVoiceoverLine(project.scenes?.[1]?.voiceoverLine || project.scenes?.[1]?.dialogue || 'A mystery awaits in every shadow.', 7)
+    ? sanitizeVoiceoverLine(project.scenes?.[1]?.voiceoverLine || project.scenes?.[1]?.dialogue || 'A mystery awaits in every shadow.', timelineSpec.perPanelWordLimit)
     : '';
   const voLine2 = includeVo
-    ? sanitizeVoiceoverLine(project.scenes?.[6]?.voiceoverLine || project.scenes?.[6]?.dialogue || 'Nothing will ever be the same.', 7)
+    ? sanitizeVoiceoverLine(project.scenes?.[6]?.voiceoverLine || project.scenes?.[6]?.dialogue || 'Nothing will ever be the same.', timelineSpec.perPanelWordLimit)
     : '';
 
   return {
-    task: 'image-to-video, single continuous 10-second video built from the 9-panel storyboard grid, panels become sequential scenes',
+    task: `image-to-video, single continuous ${durationSec}-second video built from the 9-panel storyboard grid, panels become sequential scenes`,
     source_image: 'the generated 9-panel storyboard grid',
     style,
     aspect_ratio: aspectRatio,
-    duration_seconds: 10,
+    duration_seconds: durationSec,
     ingredients_references: ['REF_CHARACTER_01'],
     on_screen_text: {
       rule: "same minimal placements as the image JSON; each text animates in only during its panel's time slot with a soft fade/slide, then disappears",
       placements: [
-        ...(hookWords ? [{ appears_at: '0.0s-1.1s', text: hookWords, animation: 'soft fade-in, hold, fade-out' }] : []),
-        { appears_at: '8.8s-10.0s', text: endcardWords, animation: 'clean end-card reveal' },
+        ...(hookWords ? [{ appears_at: timelineSpec.hookWindow, text: hookWords, animation: 'soft fade-in, hold, fade-out' }] : []),
+        { appears_at: timelineSpec.endWindow, text: endcardWords, animation: 'clean end-card reveal' },
       ],
     },
     timeline,
@@ -836,13 +841,13 @@ export function generateStoryboardVideoJson(
       sfx_layers: 'Subtle atmospheric ambience, footsteps on concrete, gentle wind and riser swells',
       voiceover: includeVo
         ? {
-            coverage_rule: 'LIGHT background narration — voiceover covers only ~50% of the runtime (about 5 seconds of speech out of 10). Music + SFX carry the remaining half. Never wall-to-wall talking.',
+            coverage_rule: `LIGHT background narration — voiceover covers only ~50% of the runtime (about ${Math.round(durationSec * 0.5)} seconds of speech out of ${durationSec}). Music + SFX carry the remaining half. Never wall-to-wall talking.`,
             voice_match_rule: 'voice MUST match the on-screen character from ingredients: male character → male voice | female character → female voice | child → child voice | no character on screen → brand-appropriate voice',
             lines: [
-              ...(voLine1 ? [{ time: '1.1s-3.3s', line: voLine1 }] : []),
-              ...(voLine2 ? [{ time: '6.6s-8.8s', line: voLine2 }] : []),
+              ...(voLine1 ? [{ time: timelineSpec.commercialVoWindows[0], line: voLine1 }] : []),
+              ...(voLine2 ? [{ time: timelineSpec.commercialVoWindows[1], line: voLine2 }] : []),
             ],
-            total_word_limit: 'maximum 15 spoken words across the whole video',
+            total_word_limit: `maximum ${timelineSpec.commercialMaxWords} spoken words across the whole video`,
           }
         : {
             coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
@@ -907,7 +912,12 @@ export function applyVoiceoverModeToVideoJson(
     };
   }
 
-  // Re-enable VO using sanitized scene dialogue/voiceoverLine/summary
+  // Re-enable VO using sanitized scene dialogue/voiceoverLine/summary scaled to active duration
+  const durationSec = parseDurationSeconds(
+    videoJson.duration_seconds ?? project.selectedIdea?.estimatedDuration,
+    isPlaybook ? 15 : 10
+  );
+  const spec = buildPanelTimelineSpec(durationSec, isPlaybook ? 8 : 9);
   const rebuiltLines: Array<{ time: string; line: string }> = [];
   const updatedTimeline = (videoJson.timeline || []).map((t, idx) => {
     const scene = project.scenes?.[idx];
@@ -919,7 +929,10 @@ export function applyVoiceoverModeToVideoJson(
       scene?.narration ||
       scene?.summary ||
       '';
-    const cleanLine = sanitizeVoiceoverLine(rawLine, isPlaybook ? 10 : 7);
+    const cleanLine = sanitizeVoiceoverLine(
+      rawLine,
+      isPlaybook ? spec.perPanelWordLimit : Math.max(7, Math.floor(spec.commercialMaxWords / 2))
+    );
     if (cleanLine) {
       rebuiltLines.push({ time: t.time, line: cleanLine });
     }
@@ -927,11 +940,23 @@ export function applyVoiceoverModeToVideoJson(
       .replace(/\|\s*VO\s*:.*$/i, '')
       .replace(/\(no spoken voiceover\)/i, '')
       .trim();
+    const shouldAttachVoOnPanel = isPlaybook || idx === 1 || idx === 6;
     return {
       ...t,
-      audio: cleanLine ? `${cleanSfx} | VO: "${cleanLine}"` : cleanSfx,
+      audio: shouldAttachVoOnPanel && cleanLine ? `${cleanSfx} | VO: "${cleanLine}"` : cleanSfx,
     };
   });
+
+  const commercialLines =
+    rebuiltLines.length >= 2
+      ? [
+          { time: spec.commercialVoWindows[0], line: rebuiltLines[1]?.line || rebuiltLines[0].line },
+          {
+            time: spec.commercialVoWindows[1],
+            line: rebuiltLines[Math.min(6, rebuiltLines.length - 1)]?.line || rebuiltLines[rebuiltLines.length - 1].line,
+          },
+        ]
+      : rebuiltLines.slice(0, 2);
 
   return {
     ...videoJson,
@@ -946,11 +971,13 @@ export function applyVoiceoverModeToVideoJson(
       ...videoJson.audio_design,
       voiceover: {
         coverage_rule: isPlaybook
-          ? 'Short natural narration lines (4 to 10 words per panel), strictly aligned with story plot.'
-          : 'LIGHT background narration (~50% runtime coverage)',
+          ? `Short natural narration lines (up to ${spec.perPanelWordLimit} words per panel across ${durationSec}s), strictly aligned with story plot.`
+          : `LIGHT background narration (~50% runtime coverage across ${durationSec}s)`,
         voice_match_rule: 'voice matches the canonical character identity throughout',
-        lines: isPlaybook ? rebuiltLines : rebuiltLines.slice(0, 2),
-        total_word_limit: isPlaybook ? '40-80 words total across the whole video' : 'maximum 15 spoken words',
+        lines: isPlaybook ? rebuiltLines : commercialLines,
+        total_word_limit: isPlaybook
+          ? spec.playbookWordBudgetLabel
+          : `maximum ${spec.commercialMaxWords} spoken words across the ${durationSec}s video`,
       },
     },
     negative_prompt: baseNegative.join(', '),
@@ -963,10 +990,13 @@ export function validateStoryboardPackage(
 ): StoryboardValidationReport {
   const isPlaybook = imageJson.grid_layout?.total_panels === 8;
 
-  // 1. Timing: check if duration_seconds is valid (10s or 15s) and last timeline ends matching duration
-  const lastSlot = videoJson.timeline[videoJson.timeline.length - 1]?.time || '';
+  // 1. Timing: check if duration_seconds (5..180s) matches the closing timestamp of the last timeline slot
+  const durSec = Number(videoJson.duration_seconds) || 0;
+  const lastSlot = videoJson.timeline?.[videoJson.timeline.length - 1]?.time || '';
   const timingTotal10s =
-    videoJson.duration_seconds === 10 || videoJson.duration_seconds === 15 || lastSlot.includes('10.0s') || lastSlot.includes('15.0s');
+    durSec >= 5 &&
+    durSec <= 180 &&
+    lastSlot.endsWith(`-${durSec.toFixed(1)}s`);
 
   // 2. Anchor consistency: exact match between imageJson.global_consistency and videoJson.consistency_lock
   const anchorConsistent =
@@ -986,13 +1016,16 @@ export function validateStoryboardPackage(
   const onScreenTextRuleCompliant =
     (imageJson.on_screen_text?.placements?.length || 0) <= 3;
 
-  // 6. Voiceover rule compliance
+  // 6. Voiceover rule compliance (scales proportionally with duration)
   const voWords = (videoJson.audio_design?.voiceover?.lines || [])
     .map((l) => l.line)
     .join(' ')
     .split(/\s+/)
     .filter(Boolean).length;
-  const voiceoverRuleCompliant = isPlaybook ? (voWords <= 100) : (voWords <= 25);
+  const maxAllowedWords = isPlaybook
+    ? Math.max(100, durSec * 4)
+    : Math.max(25, Math.round(durSec * 2.5));
+  const voiceoverRuleCompliant = voWords <= maxAllowedWords;
 
   return {
     timingTotal10s,
@@ -1058,6 +1091,63 @@ export function applyVisualStyleToProject(
     scenes: updatedScenes,
     masterStoryboardImagePrompt: nextImageJson,
     masterStoryboardVideoPrompt: nextVideoJson,
+    storyboardValidationReport: nextValidationReport,
+  };
+}
+
+/**
+ * Pure helper to immediately apply a new video DurationRange across a project's
+ * selectedIdea, CODE BLOCK 2 (masterStoryboardVideoPrompt), planSummary, and validationReport (0-credit instant update).
+ */
+export function applyDurationToProject(
+  project: Project,
+  newDuration: DurationRange
+): Partial<Project> {
+  const totalSec = parseDurationSeconds(newDuration, 15);
+  const updatedSelectedIdea = project.selectedIdea
+    ? { ...project.selectedIdea, estimatedDuration: newDuration }
+    : undefined;
+
+  const rawImageJson =
+    project.masterStoryboardImagePrompt && Array.isArray(project.masterStoryboardImagePrompt.panels)
+      ? project.masterStoryboardImagePrompt
+      : generateStoryboardImageJson({
+          ...project,
+          ...(updatedSelectedIdea ? { selectedIdea: updatedSelectedIdea } : {}),
+        });
+
+  const panelCount = rawImageJson.grid_layout?.total_panels === 8 ? 8 : 9;
+  const spec = buildPanelTimelineSpec(totalSec, panelCount);
+  const nextImageJson: StoryboardImagePromptJSON =
+    panelCount === 8
+      ? {
+          ...rawImageJson,
+          panels: rawImageJson.panels.map((p, idx) => ({
+            ...p,
+            time_hint: `${(spec.panelSeconds[idx] ?? totalSec / 8).toFixed(1)}s`,
+          })),
+        }
+      : rawImageJson;
+  const baseVideoJson =
+    project.masterStoryboardVideoPrompt && Array.isArray(project.masterStoryboardVideoPrompt.timeline)
+      ? project.masterStoryboardVideoPrompt
+      : generateStoryboardVideoJson(
+          {
+            ...project,
+            ...(updatedSelectedIdea ? { selectedIdea: updatedSelectedIdea } : {}),
+          },
+          nextImageJson
+        );
+
+  const syncedVideoJson = synchronizeVideoJsonDuration(baseVideoJson, totalSec, panelCount);
+  const syncedSummary = synchronizePlanSummaryDuration(project.storyboardPlanSummary, totalSec);
+  const nextValidationReport = validateStoryboardPackage(nextImageJson, syncedVideoJson);
+
+  return {
+    ...(updatedSelectedIdea ? { selectedIdea: updatedSelectedIdea } : {}),
+    masterStoryboardImagePrompt: nextImageJson,
+    masterStoryboardVideoPrompt: syncedVideoJson,
+    ...(syncedSummary ? { storyboardPlanSummary: syncedSummary } : {}),
     storyboardValidationReport: nextValidationReport,
   };
 }

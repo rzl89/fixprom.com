@@ -48,6 +48,12 @@ import {
   NANO_BANANA_CREDIT_COSTS,
   generateNanoBananaImage,
 } from '../src/lib/flowstoryboard/nano-banana-engine.mjs';
+import {
+  parseDurationSeconds,
+  buildPanelTimelineSpec,
+  synchronizeVideoJsonDuration,
+  synchronizePlanSummaryDuration,
+} from '../src/lib/flowstoryboard/video-duration.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -944,14 +950,14 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         targetAspectRatio = payload.aspectRatio;
       }
 
-      // Duration resolution
-      const durationRaw = String(payload?.duration || idea?.estimatedDuration || '10s').toLowerCase();
-      const is15s = durationRaw.includes('15');
-      const is5s = durationRaw.includes('5s') || durationRaw === '5';
-      const is30s = durationRaw.includes('30');
-      const is60s = durationRaw.includes('60');
-      const is90s = durationRaw.includes('90');
-      const totalSec = is15s ? 15 : is5s ? 5 : is30s ? 30 : is60s ? 60 : is90s ? 90 : 10;
+      // Duration resolution (supports 5s, 10s, 15s, 30s, 60s, 90s, 1-3min, and ranges cleanly)
+      const totalSec = parseDurationSeconds(
+        payload?.duration || idea?.estimatedDuration,
+        isAdOrAffiliate ? 10 : 15
+      );
+      const is15s = totalSec === 15;
+      const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
+      const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount);
 
       // Visual Style & Target Model resolution (full render keywords + style & category negative prompts)
       const styleSpec = resolveStyleSpec(payload?.visualStyle || idea?.visualStyle || 'cinematic_realistic');
@@ -991,7 +997,7 @@ Your job: convert ANY user idea into a complete production package containing:
 1. Character Bible and World Bible
 2. Exactly ${effectiveSceneCount} storyboard scenes (covering the full 9-panel commercial arc)
 3. CODE BLOCK 1 — 9-panel storyboard grid IMAGE JSON prompt
-4. CODE BLOCK 2 — 10-second continuous VIDEO JSON prompt
+4. CODE BLOCK 2 — ${totalSec}-second continuous VIDEO JSON prompt
 5. Plan Summary (3-5 bullets) and Self-Validation Report.
 ${storyFoundationalDirective}
 CRITICAL RULES (FOLLOW STRICTLY):
@@ -1001,9 +1007,9 @@ CRITICAL RULES (FOLLOW STRICTLY):
    - This exact same anchor string must be repeated in every panel description of imagePromptJson and in consistency_lock of videoPromptJson.
 3. ON-SCREEN TEXT = MINIMAL AND PREMIUM:
    - Maximum 3 placements across all 9 panels (optional hook at Panel 1, 1-3 feature/spec callouts at Panel 5, Brand/Title Tagline at Panel 9). Short 3-6 words each.
-4. TIMELINE AND VOICEOVER:
-   - Panels 1-8 each exactly 1.1s, panel 9 exactly 1.2s -> total 10.0 seconds.
-   - Voiceover: Light background narration (~50% runtime coverage, max 15 words total across video in 2 short lines). Voice gender/age matches character.
+4. TIMELINE AND VOICEOVER (EXACTLY ${totalSec}.0 SECONDS TOTAL):
+   - Total duration_seconds MUST be ${totalSec}. Use these exact 9 sequential panel time slots: ${timelineSpec.slots.join(', ')}.
+   - Voiceover: Light background narration (~50% runtime coverage across windows ${timelineSpec.commercialVoWindows[0]} and ${timelineSpec.commercialVoWindows[1]}, max ${timelineSpec.commercialMaxWords} words total across video). Voice gender/age matches character.
 5. VENDOR ALIGNMENT (${targetModel}):
    - If Kling: prefix video prompt with [Camera: <movement>] and multi-angle tags.
    - If Veo 2 / Google Flow: focus on optical realism, clean 9-panel contact sheet layout, and 4K textures.
@@ -1094,7 +1100,7 @@ ${archetypePanelsDirective}
      ? `- Exactly 8 natural spoken lines (one per panel), 4 to 10 words each, strictly aligned with the selected story idea & plot. ${storyArchetype === 'thought_experiment' ? 'Educational, factual, thought-provoking — Kurzgesagt narrator tone.' : 'Natural, story-faithful, easy to understand.'} ALL voiceover / narration lines MUST be in ${languageInstruction}. STRICTLY FORBIDDEN to use English if languageInstruction is not English.
    - CRITICAL: NEVER include panel numbers ("Panel 1", "Panel 1-2"), timestamps ("detik 0-2", "0.0s-1.2s"), or beat labels ("Hook:", "Klimaks:") inside voiceoverLine, dialogue, or audio_design.voiceover.lines!`
      : `- VOICEOVER DISABLED: Set "voiceoverLine": "", "dialogue": "", "audio_design.voiceover.lines": [], and keep "timeline[].audio" strictly SFX & music only (NO "VO:" spoken lines).`}
-   - Multi-shot sequence based exactly on the 8 storyboard panels representing ${totalSec} seconds.
+   - Multi-shot sequence based exactly on the 8 storyboard panels representing ${totalSec} seconds (use these exact 8 sequential panel time slots: ${timelineSpec.slots.join(', ')}).
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field.
    - MUST strictly end with this exact sentence:
      "Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence."
@@ -1286,14 +1292,14 @@ Required Render Keywords: ${styleSpec.promptKeywords}
     "on_screen_text": {
       "rule": "same minimal placements as the image JSON; each text animates in only during its panel time slot",
       "placements": [
-        { "appears_at": "0.0s-1.1s", "text": "hook text", "animation": "soft fade-in, hold, fade-out" },
-        { "appears_at": "${totalSec > 2 ? (totalSec - 1.2).toFixed(1) : 0}s-${totalSec}.0s", "text": "Title — Tagline", "animation": "clean end-card reveal" }
+        { "appears_at": "${timelineSpec.hookWindow}", "text": "hook text", "animation": "soft fade-in, hold, fade-out" },
+        { "appears_at": "${timelineSpec.endWindow}", "text": "Title — Tagline", "animation": "clean end-card reveal" }
       ]
     },
     "timeline": [
       {
         "frame_ref": "panel 1",
-        "time": "0.0s-1.1s",
+        "time": "${timelineSpec.slots[0]}",
         "action": "string",
         "camera_move": "string",
         "motion_intensity": "low | medium | high",
@@ -1305,13 +1311,13 @@ Required Render Keywords: ${styleSpec.promptKeywords}
       "music_mood": "string",
       "sfx_layers": "string",
       "voiceover": {
-        "coverage_rule": "LIGHT background narration — voiceover covers only ~50% of the runtime (about 5 seconds of speech out of 10). Music + SFX carry the remaining half. Never wall-to-wall talking.",
+        "coverage_rule": "LIGHT background narration — voiceover covers only ~50% of the runtime (about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}). Music + SFX carry the remaining half. Never wall-to-wall talking.",
         "voice_match_rule": "voice MUST match the on-screen character",
         "lines": [
-          { "time": "1.1s-3.3s", "line": "short line 1 (max 6-8 words)" },
-          { "time": "6.6s-8.8s", "line": "short line 2 (max 6-8 words)" }
+          { "time": "${timelineSpec.commercialVoWindows[0]}", "line": "short line 1" },
+          { "time": "${timelineSpec.commercialVoWindows[1]}", "line": "short line 2" }
         ],
-        "total_word_limit": "maximum 15 spoken words across the whole video"
+        "total_word_limit": "maximum ${timelineSpec.commercialMaxWords} spoken words across the ${totalSec}s video"
       }
     },
     "consistency_lock": "repeat the EXACT anchor_description",
@@ -1448,7 +1454,7 @@ Required Render Keywords: ${styleSpec.promptKeywords}
     "timeline": [
       {
         "frame_ref": "panel 1",
-        "time": "0.0s-1.0s",
+        "time": "${timelineSpec.slots[0]}",
         "action": "string",
         "camera_move": "string",
         "motion_intensity": "string",
@@ -1460,12 +1466,12 @@ Required Render Keywords: ${styleSpec.promptKeywords}
       "music_mood": "string",
       "sfx_layers": "string",
       "voiceover": {
-        "coverage_rule": "8 lines of 5-12 words matching each panel",
+        "coverage_rule": "8 lines matching each panel across ${totalSec} seconds (${timelineSpec.slots.join(', ')})",
         "voice_match_rule": "voice matches character",
         "lines": [
-          { "time": "0.0s-1.0s", "line": "short narration line" }
+          { "time": "${timelineSpec.slots[0]}", "line": "short narration line" }
         ],
-        "total_word_limit": "60-80 words total"
+        "total_word_limit": "${timelineSpec.playbookWordBudgetLabel}"
       }
     },
     "consistency_lock": "repeat the EXACT anchor_description",
@@ -1550,6 +1556,16 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
       const parsed = JSON.parse(content);
       if (parsed && typeof parsed === 'object') {
         delete parsed.publishingPack;
+        if (parsed.videoPromptJson && typeof parsed.videoPromptJson === 'object') {
+          parsed.videoPromptJson = synchronizeVideoJsonDuration(
+            parsed.videoPromptJson,
+            totalSec,
+            expectedPanelCount
+          );
+        }
+        if (Array.isArray(parsed.planSummary)) {
+          parsed.planSummary = synchronizePlanSummaryDuration(parsed.planSummary, totalSec);
+        }
       }
       const { newBalance: storyNewBalance, chargedCredits: storyCharged } = await chargeAccountCredits(
         storyAuthCtx,

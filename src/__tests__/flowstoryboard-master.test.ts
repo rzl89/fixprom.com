@@ -40,7 +40,7 @@ describe('FlowStoryboard-Pro Universal Master Prompt Suite', () => {
       storyBeats: ['Hook anomali', 'Aktivasi HUD', 'Navigasi visual', 'Puncak pengungkapan data'],
       conflict: 'Waktu menipis untuk mengungkap petunjuk tersembunyi.',
       ending: 'Data terenkripsi berhasil disinkronisasi.',
-      estimatedDuration: '30-60s',
+      estimatedDuration: '10s',
       visualStyle: 'cinematic_realistic',
       suggestedLocation: 'Modern lab interior with ambient lighting',
       localizationNotes: 'Konteks natural profesional tanpa stereotip.',

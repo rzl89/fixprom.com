@@ -44,6 +44,11 @@ import {
   sanitizeVoiceoverLine,
   applyVoiceoverModeToVideoJson,
 } from '@/lib/prompt-compiler';
+import {
+  parseDurationSeconds,
+  synchronizeVideoJsonDuration,
+  synchronizePlanSummaryDuration,
+} from '@/lib/flowstoryboard/video-duration.mjs';
 import { useTrendStore } from '@/stores/trend-store';
 import { getCategoryById } from '@/context-engine';
 import { getVisualStyleById, getStyleNegativePrompt } from '@/lib/visual-styles-catalog';
@@ -390,6 +395,12 @@ export async function developStoryFromIdea(
   const isKidsAnimationCategory = idea.categoryId === 'kids-animation';
   const defaultSceneCount = isAdOrAffiliate ? 9 : 8;
   const effectiveCount = targetSceneCount && targetSceneCount >= 4 ? targetSceneCount : defaultSceneCount;
+  const effectiveDuration = options?.duration || idea.estimatedDuration || (isAdOrAffiliate ? '15s' : '15s');
+  const effectiveDurationSeconds = parseDurationSeconds(effectiveDuration, isAdOrAffiliate ? 10 : 15);
+  const ideaWithEffectiveDuration: ContentIdea = {
+    ...idea,
+    estimatedDuration: effectiveDuration,
+  };
   const includeVoiceoverInVideo = shouldIncludeVoiceoverInVideo({
     categoryId: idea.categoryId,
     contextProfile: { dialogLanguage: dialogLanguage as any } as any,
@@ -577,7 +588,7 @@ export async function developStoryFromIdea(
             },
             preset: 'indonesia_natural',
           },
-          selectedIdea: idea,
+          selectedIdea: ideaWithEffectiveDuration,
           characters: parsedCharacters,
           worldBible,
           scenes,
@@ -596,23 +607,33 @@ export async function developStoryFromIdea(
             ? pkg.videoPromptJson
             : generateStoryboardVideoJson(mockProject, imagePromptJson, { includeVoiceover: includeVoiceoverInVideo });
 
-        const videoPromptJson: StoryboardVideoPromptJSON = applyVoiceoverModeToVideoJson(
+        const voSyncedVideoJson: StoryboardVideoPromptJSON = applyVoiceoverModeToVideoJson(
           rawVideoPromptJson,
           mockProject,
           includeVoiceoverInVideo
         );
 
-        const validationReport: StoryboardValidationReport =
-          pkg.validationReport || validateStoryboardPackage(imagePromptJson, videoPromptJson);
+        const panelCountForSync = imagePromptJson.grid_layout?.total_panels === 8 ? 8 : 9;
+        const videoPromptJson: StoryboardVideoPromptJSON = synchronizeVideoJsonDuration(
+          voSyncedVideoJson,
+          effectiveDurationSeconds,
+          panelCountForSync
+        );
 
-        const planSummary: string[] = Array.isArray(pkg.planSummary)
+        const validationReport: StoryboardValidationReport = validateStoryboardPackage(
+          imagePromptJson,
+          videoPromptJson
+        );
+
+        const rawPlanSummary: string[] = Array.isArray(pkg.planSummary)
           ? pkg.planSummary
           : [
-              `Visual Style: ${idea.visualStyle.replace(/_/g, ' ')} | Aspect Ratio: 16:9`,
-              `Narrative Arc: 9-Panel cinematic contact sheet with high-retention hook`,
+              `Visual Style: ${idea.visualStyle.replace(/_/g, ' ')} | Aspect Ratio: ${imagePromptJson.aspect_ratio || '9:16'}`,
+              `Narrative Arc: ${panelCountForSync}-Panel cinematic contact sheet with high-retention hook`,
               `Typography: Minimal premium typography (max 3 placements)`,
-              `Audio & VO: 10.0s total runtime, ~50% VO coverage (max 15 words total)`,
+              `Audio & VO: ${effectiveDurationSeconds}.0s total runtime, ~50% VO coverage`,
             ];
+        const planSummary = synchronizePlanSummaryDuration(rawPlanSummary, effectiveDurationSeconds);
 
         const publishingPack: PublishingPack | undefined = PILOT_VIRAL_CATEGORY_IDS.has(idea.categoryId)
           ? pkg.publishingPack && pkg.publishingPack.viralTitle
@@ -910,7 +931,7 @@ export async function developStoryFromIdea(
       },
       preset: 'indonesia_natural',
     },
-    selectedIdea: idea,
+    selectedIdea: ideaWithEffectiveDuration,
     characters,
     worldBible,
     scenes,
@@ -921,7 +942,11 @@ export async function developStoryFromIdea(
   };
 
   const imagePromptJson = generateStoryboardImageJson(fallbackProject);
-  const videoPromptJson = generateStoryboardVideoJson(fallbackProject, imagePromptJson);
+  const videoPromptJson = synchronizeVideoJsonDuration(
+    generateStoryboardVideoJson(fallbackProject, imagePromptJson),
+    effectiveDurationSeconds,
+    imagePromptJson.grid_layout?.total_panels === 8 ? 8 : 9
+  );
   const validationReport = validateStoryboardPackage(imagePromptJson, videoPromptJson);
 
   return {
@@ -931,10 +956,10 @@ export async function developStoryFromIdea(
     imagePromptJson,
     videoPromptJson,
     planSummary: [
-      `Visual Style: ${idea.visualStyle.replace(/_/g, ' ')} | Aspect Ratio: 16:9`,
-      `Narrative Arc: 9-Panel cinematic contact sheet with high-retention hook`,
+      `Visual Style: ${idea.visualStyle.replace(/_/g, ' ')} | Aspect Ratio: ${imagePromptJson.aspect_ratio || '9:16'}`,
+      `Narrative Arc: ${imagePromptJson.grid_layout?.total_panels || 8}-Panel cinematic contact sheet with high-retention hook`,
       `Typography: Minimal premium typography (max 3 placements)`,
-      `Audio & VO: 10.0s total runtime, ~50% VO coverage (max 15 words total)`,
+      `Audio & VO: ${effectiveDurationSeconds}.0s total runtime, synchronized per-panel timeline`,
     ],
     validationReport,
     publishingPack: buildPublishingPackFallback(idea, scenes, dialogLanguage),

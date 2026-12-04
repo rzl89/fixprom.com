@@ -34,9 +34,18 @@ import {
   shouldIncludeVoiceoverInVideo,
   applyVoiceoverModeToVideoJson,
   applyVisualStyleToProject,
+  applyDurationToProject,
 } from '@/lib/prompt-compiler';
+import {
+  parseDurationSeconds,
+  formatDurationPreset,
+  buildPanelTimelineSpec,
+  synchronizeVideoJsonDuration,
+  synchronizePlanSummaryDuration,
+} from '@/lib/flowstoryboard/video-duration.mjs';
 import type {
   ContentIdea,
+  DurationRange,
   Scene,
   VisualStyle,
   StoryboardImagePromptJSON,
@@ -62,7 +71,18 @@ import {
   CheckCircle2,
   Grid,
   Mic,
+  Clock,
 } from 'lucide-react';
+
+const DURATION_OPTIONS: Array<{ value: DurationRange; label: string }> = [
+  { value: '5s', label: '5 Detik (Micro Bump / Loop)' },
+  { value: '10s', label: '10 Detik (Fast Ad / Hook)' },
+  { value: '15s', label: '15 Detik (Shorts / Reels Fast)' },
+  { value: '30s', label: '30 Detik (Story / Produk Optimal)' },
+  { value: '60s', label: '60 Detik (1 Menit Penuh)' },
+  { value: '90s', label: '90 Detik (Deep Narrative)' },
+  { value: '1-3min', label: '1–3 Menit (120s Mini-Doc)' },
+];
 
 const FRAMING_OPTIONS = [
   { value: 'Extreme Close-Up', label: 'Extreme Close-Up (Detail Mata/Objek)' },
@@ -247,6 +267,23 @@ export const PromptDeskPage: React.FC = () => {
       type: 'success',
       title: 'Gaya Visual Diperbarui (0 Kredit)',
       message: `Seluruh prompt & storyboard langsung disinkronkan ke "${styleInfo.name}".`,
+    });
+  };
+
+  const handleDurationChange = (nextDuration: DurationRange) => {
+    if (!currentProject) return;
+    const patch = applyDurationToProject(currentProject, nextDuration);
+    useProjectStore.getState().updateCurrentProject(patch);
+    try {
+      const raw = localStorage.getItem('fixprom_user_studio_prefs');
+      const current = raw ? JSON.parse(raw) : {};
+      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultDuration: nextDuration }));
+    } catch {}
+    const totalSec = parseDurationSeconds(nextDuration, 15);
+    showToast({
+      type: 'success',
+      title: `Durasi Video Diperbarui ke ${totalSec} Detik (0 Kredit)`,
+      message: `Timeline CODE BLOCK 2, voiceover window, dan validasi otomatis disinkronkan ke ${totalSec}.0 detik.`,
     });
   };
 
@@ -457,7 +494,13 @@ export const PromptDeskPage: React.FC = () => {
       storyBeats: currentProject?.scenes.map((s) => s.beatTitle) || ['Beat 1', 'Beat 2', 'Beat 3', 'Beat 4'],
       conflict: 'Eskalasi ketegangan dan dilema utama dalam cerita.',
       ending: currentProject?.scenes[currentProject.scenes.length - 1]?.summary || 'Payoff akhir cerita.',
-      estimatedDuration: isAd ? '10s' : '15s',
+      estimatedDuration:
+        currentProject?.selectedIdea?.estimatedDuration ||
+        (currentProject?.masterStoryboardVideoPrompt?.duration_seconds
+          ? (formatDurationPreset(currentProject.masterStoryboardVideoPrompt.duration_seconds) as DurationRange)
+          : isAd
+          ? '10s'
+          : '15s'),
       visualStyle: currentProject?.contextProfile?.visualStyle || 'cinematic_realistic',
       platform: currentProject?.platform,
       targetModel: activeModelId,
@@ -646,7 +689,7 @@ export const PromptDeskPage: React.FC = () => {
     }
   };
 
-  const masterImageJson: StoryboardImagePromptJSON = currentProject
+  const rawMasterImageJson: StoryboardImagePromptJSON = currentProject
     ? (typeof currentProject.masterStoryboardImagePrompt === 'object' &&
        currentProject.masterStoryboardImagePrompt &&
        (currentProject.masterStoryboardImagePrompt as any).panels?.length
@@ -654,7 +697,27 @@ export const PromptDeskPage: React.FC = () => {
         : generateStoryboardImageJson(currentProject))
     : ({} as any);
 
-  const masterVideoJson: StoryboardVideoPromptJSON = currentProject
+  // Detect format: Playbook (8-panel infographic) vs Commercial (9-panel grid)
+  const panelCount: number = (rawMasterImageJson as any)?.grid_layout?.total_panels ?? (rawMasterImageJson as any)?.panels?.length ?? 9;
+  const isPlaybookFormat = panelCount === 8 || !!(rawMasterImageJson as any)?.header;
+  const expectedDurationSec: number = currentProject?.selectedIdea?.estimatedDuration
+    ? parseDurationSeconds(currentProject.selectedIdea.estimatedDuration, isPlaybookFormat ? 15 : 10)
+    : Number((currentProject?.masterStoryboardVideoPrompt as any)?.duration_seconds) || (isPlaybookFormat ? 15 : 10);
+  const activeDurationPreset = (formatDurationPreset(expectedDurationSec) || (isPlaybookFormat ? '15s' : '10s')) as DurationRange;
+  const timelineSpec = buildPanelTimelineSpec(expectedDurationSec, panelCount);
+
+  const masterImageJson: StoryboardImagePromptJSON =
+    currentProject && isPlaybookFormat && Array.isArray(rawMasterImageJson.panels)
+      ? {
+          ...rawMasterImageJson,
+          panels: rawMasterImageJson.panels.map((p: any, idx: number) => ({
+            ...p,
+            time_hint: `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / 8).toFixed(1)}s`,
+          })),
+        }
+      : rawMasterImageJson;
+
+  const rawMasterVideoJson: StoryboardVideoPromptJSON = currentProject
     ? (typeof currentProject.masterStoryboardVideoPrompt === 'object' &&
        currentProject.masterStoryboardVideoPrompt &&
        (currentProject.masterStoryboardVideoPrompt as any).timeline?.length
@@ -662,14 +725,35 @@ export const PromptDeskPage: React.FC = () => {
         : generateStoryboardVideoJson(currentProject, masterImageJson))
     : ({} as any);
 
-  const validationReport: StoryboardValidationReport =
-    currentProject?.storyboardValidationReport ||
-    (currentProject ? validateStoryboardPackage(masterImageJson, masterVideoJson) : ({} as any));
+  const storedVideoSec = Number((rawMasterVideoJson as any)?.duration_seconds) || 0;
+  const storedLastSlot = (rawMasterVideoJson as any)?.timeline?.[(rawMasterVideoJson as any)?.timeline?.length - 1]?.time || '';
+  const needsDurationHeal =
+    Boolean(currentProject) &&
+    Array.isArray((rawMasterVideoJson as any)?.timeline) &&
+    (storedVideoSec !== expectedDurationSec || !storedLastSlot.endsWith(`-${expectedDurationSec.toFixed(1)}s`));
 
-  // Detect format: Playbook (8-panel infographic) vs Commercial (9-panel grid)
-  const panelCount: number = (masterImageJson as any)?.grid_layout?.total_panels ?? (masterImageJson as any)?.panels?.length ?? 9;
-  const isPlaybookFormat = panelCount === 8 || !!(masterImageJson as any)?.header;
-  const videoDuration: number = (masterVideoJson as any)?.duration_seconds ?? 10;
+  const masterVideoJson: StoryboardVideoPromptJSON =
+    needsDurationHeal
+      ? (synchronizeVideoJsonDuration(rawMasterVideoJson, expectedDurationSec, panelCount) as StoryboardVideoPromptJSON)
+      : rawMasterVideoJson;
+
+  // Auto-persist healed duration to project store so previously saved 30s projects stuck at 10s are permanently repaired
+  useEffect(() => {
+    if (currentProject && needsDurationHeal) {
+      const patch = applyDurationToProject(currentProject, activeDurationPreset);
+      useProjectStore.getState().updateCurrentProject(patch);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentProject?.id, expectedDurationSec, needsDurationHeal]);
+
+  const validationReport: StoryboardValidationReport =
+    currentProject && !needsDurationHeal && currentProject.storyboardValidationReport
+      ? currentProject.storyboardValidationReport
+      : currentProject
+      ? validateStoryboardPackage(masterImageJson, masterVideoJson)
+      : ({} as any);
+
+  const videoDuration: number = Number((masterVideoJson as any)?.duration_seconds) || expectedDurationSec;
   const targetModelName: string = (masterVideoJson as any)?.model_target || (isPlaybookFormat ? 'Omni Flesh' : 'Google Flow (Omni Flash)');
   const includeVoiceoverInVideo = currentProject ? shouldIncludeVoiceoverInVideo(currentProject) : false;
 
@@ -703,7 +787,10 @@ export const PromptDeskPage: React.FC = () => {
     });
   };
 
-  const planSummary = currentProject?.storyboardPlanSummary || [
+  const rawPlanSummary = currentProject?.storyboardPlanSummary
+    ? synchronizePlanSummaryDuration(currentProject.storyboardPlanSummary, videoDuration)
+    : null;
+  const planSummary = rawPlanSummary || [
     `Style: ${masterImageJson.style || 'Cinematic'} | Aspect Ratio: ${masterImageJson.aspect_ratio || '16:9'}`,
     isPlaybookFormat
       ? `Narrative arc: 8-panel infographic storyboard poster (AI Playbook vertical sequence)`
@@ -712,8 +799,8 @@ export const PromptDeskPage: React.FC = () => {
       ? 'Header metadata: VIDEO TITLE • TOTAL TIME • Keywords • Legend Icons per panel'
       : 'On-screen typography: Minimal premium rule (max 3 placements, <= 6 words each)',
     isPlaybookFormat
-      ? `Timeline & Audio: ${videoDuration}s total runtime, 8 VO lines (5–12 words each)`
-      : 'Timeline & Audio: Exactly 10.0s total runtime, ~50% VO coverage (max 15 words)',
+      ? `Timeline & Audio: ${videoDuration}.0s total runtime, 8 VO lines (${timelineSpec.playbookWordBudgetLabel})`
+      : `Timeline & Audio: Exactly ${videoDuration}.0s total runtime, ~50% VO coverage (max ${timelineSpec.commercialMaxWords} words)`,
   ];
 
   const handleCopyCodeBlock = async (block: 'block1' | 'block2', jsonContent: any) => {
@@ -730,7 +817,7 @@ export const PromptDeskPage: React.FC = () => {
             : '9-panel storyboard image grid JSON siap ditempel ke AI image generator.'
           : isPlaybookFormat
             ? `${videoDuration}-second Playbook video JSON siap digunakan di ${(masterVideoJson as any)?.model_target || 'AI video generator'}.`
-            : '10-second video JSON siap digunakan di Google Flow (Omni Flash) atau video AI.',
+            : `${videoDuration}-second video JSON siap digunakan di Google Flow (Omni Flash) atau video AI.`,
       });
       setTimeout(() => setCopiedBlock(null), 2500);
     } catch {
@@ -928,37 +1015,45 @@ export const PromptDeskPage: React.FC = () => {
 
       {/* Model & Visual Style Selector Bar */}
       <BentoTile className="p-4 bg-[#14141c] border-white/10 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
-            <span className="text-xs font-semibold text-zinc-300 shrink-0">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-end">
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold text-zinc-300 block">
               Target Generator AI Video:
             </span>
-            <div className="w-full sm:w-72">
-              <Select
-                value={activeModelId}
-                onChange={(e) => handleModelChange(e.target.value)}
-                options={MODEL_CAPABILITIES.map((m) => ({
-                  value: m.modelId,
-                  label: m.displayName,
-                }))}
-              />
-            </div>
+            <Select
+              value={activeModelId}
+              onChange={(e) => handleModelChange(e.target.value)}
+              options={MODEL_CAPABILITIES.map((m) => ({
+                value: m.modelId,
+                label: m.displayName,
+              }))}
+            />
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 lg:justify-end">
-            <span className="text-xs font-semibold text-zinc-300 shrink-0">
-              Gaya Visual:
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold text-zinc-300 block">
+              Gaya Visual (0 Kredit):
             </span>
-            <div className="w-full sm:w-80">
-              <Select
-                value={activeVisualStyle}
-                onChange={(e) => handleVisualStyleChange(e.target.value as VisualStyle)}
-                options={VISUAL_STYLES.map((v) => ({
-                  value: v.id,
-                  label: v.name,
-                }))}
-              />
-            </div>
+            <Select
+              value={activeVisualStyle}
+              onChange={(e) => handleVisualStyleChange(e.target.value as VisualStyle)}
+              options={VISUAL_STYLES.map((v) => ({
+                value: v.id,
+                label: v.name,
+              }))}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-emerald-400" />
+              Durasi Video CODE BLOCK 2 (0 Kredit):
+            </span>
+            <Select
+              value={activeDurationPreset}
+              onChange={(e) => handleDurationChange(e.target.value as DurationRange)}
+              options={DURATION_OPTIONS}
+            />
           </div>
         </div>
 
@@ -1265,13 +1360,13 @@ export const PromptDeskPage: React.FC = () => {
                 <h3 className="text-base font-bold text-white">
                   {isPlaybookFormat
                     ? `${videoDuration}-Second AI Playbook Video JSON Prompt`
-                    : '10-Second Continuous Video JSON Prompt'}
+                    : `${videoDuration}-Second Continuous Video JSON Prompt`}
                 </h3>
                 </div>
                 <p className="text-xs text-zinc-400 mt-1">
                   {isPlaybookFormat
-                    ? `Prompt Image-to-Video presisi ${videoDuration} detik dengan 8 timeline shots, transisi mulus, narasi 8 baris VO, dan audio rule untuk ${(masterVideoJson as any)?.model_target || 'AI video generator'}.`
-                    : 'Prompt Image-to-Video presisi 10 detik dengan timeline per panel (1–8: 1.1s, 9: 1.2s), transisi mulus, dan audio/VO rule untuk Google Flow (Omni Flash).'}
+                    ? `Prompt Image-to-Video presisi ${videoDuration} detik dengan 8 timeline shots (${timelineSpec.sliceSummaryLabel}), transisi mulus, narasi VO proporsional, dan audio rule untuk ${(masterVideoJson as any)?.model_target || 'AI video generator'}.`
+                    : `Prompt Image-to-Video presisi ${videoDuration} detik dengan timeline per panel (${timelineSpec.sliceSummaryLabel}), transisi mulus, dan audio/VO rule untuk Google Flow (Omni Flash).`}
                 </p>
               </div>
 
@@ -1345,14 +1440,10 @@ export const PromptDeskPage: React.FC = () => {
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span className="font-semibold text-zinc-300">
-                  {isPlaybookFormat
-                    ? `Timeline Sequencer (Total ${videoDuration}.0 Detik):`
-                    : 'Timeline Sequencer (Total 10.0 Detik):'}
+                  {`Timeline Sequencer (Total ${videoDuration}.0 Detik):`}
                 </span>
                 <span className="font-mono text-emerald-400">
-                  {isPlaybookFormat
-                    ? `8 Shots • ${videoDuration}s AI Playbook Sequence`
-                    : '9 Slices • Panels 1-8 (1.1s) + Panel 9 (1.2s)'}
+                  {timelineSpec.sliceSummaryLabel}
                 </span>
               </div>
 
@@ -1842,9 +1933,7 @@ export const PromptDeskPage: React.FC = () => {
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between p-2.5 rounded-lg bg-black/40 border border-white/5">
                   <span className="text-zinc-300">
-                    {isPlaybookFormat
-                      ? `Durasi total video tepat ${videoDuration}s (8 shots berurutan):`
-                      : 'Durasi total video tepat 10.0s (1.1s x 8 + 1.2s):'}
+                    {`Durasi total video tepat ${videoDuration}.0s (${timelineSpec.sliceSummaryLabel}):`}
                   </span>
                   {validationReport.timingTotal10s !== false ? (
                     <span className="text-emerald-400 font-bold flex items-center gap-1">
@@ -1916,8 +2005,8 @@ export const PromptDeskPage: React.FC = () => {
                 <div className="flex items-center justify-between p-2.5 rounded-lg bg-black/40 border border-white/5">
                   <span className="text-zinc-300">
                     {isPlaybookFormat
-                      ? 'Voiceover 8 baris (5–12 kata per panel, 60–80 kata total):'
-                      : 'Voiceover light (~50% durasi, ≤ 15 kata total):'}
+                      ? `Voiceover 8 baris (≤ ${timelineSpec.perPanelWordLimit} kata/panel, proporsional ${videoDuration}s):`
+                      : `Voiceover light (~50% durasi ${videoDuration}s, ≤ ${timelineSpec.commercialMaxWords} kata total):`}
                   </span>
                   {validationReport.voiceoverRuleCompliant !== false ? (
                     <span className="text-emerald-400 font-bold flex items-center gap-1">
@@ -1982,7 +2071,7 @@ export const PromptDeskPage: React.FC = () => {
                     </strong>
                     {isPlaybookFormat
                       ? `Atur durasi video = ${videoDuration} detik. Salin dan tempelkan CODE BLOCK 2 ke prompt input video generator. Klik Generate untuk merangkai video ${videoDuration} detik naratif!`
-                      : 'Atur panjang video = 10 detik. Salin dan tempelkan CODE BLOCK 2. Klik Generate dan saksikan video 10 detik terangkai utuh!'}
+                      : `Atur panjang video = ${videoDuration} detik. Salin dan tempelkan CODE BLOCK 2. Klik Generate dan saksikan video ${videoDuration} detik terangkai utuh!`}
                   </div>
                 </div>
 
