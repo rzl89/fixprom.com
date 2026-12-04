@@ -66,11 +66,11 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       supportsModelUpload: true,
       usesOutfit3QuarterView: true,
       allowProductCta: true,
-      uploadTitle: 'Upload Foto Produk (IMAGE_B) & Model (IMAGE_A)',
-      modelSlotLabel: 'Foto Model / Presenter (IMAGE_A — Opsional / Gallery / Tanpa Model)',
-      productSlotLabel: 'Foto Produk / Kemasan / Outfit (IMAGE_B — Wajib)',
+      uploadTitle: 'Referensi Visual Produk & Model (Opsional)',
+      modelSlotLabel: 'Referensi Model (IMAGE_A — Opsional; terdeteksi otomatis dari lampiran percakapan)',
+      productSlotLabel: 'Referensi Produk / Kemasan / Outfit (IMAGE_B — Opsional; terdeteksi otomatis dari lampiran percakapan)',
       helperText:
-        'Mode Iklan Produk: AI Vision Fixprom membaca label, merek, teks kemasan & warna produk, lalu mengaktifkan OUTFIT_3_QUARTER_VIEW + Product Lock + CTA.',
+        'Mode Iklan Produk: referensi visual tidak wajib dan tidak memerlukan langkah upload/konfirmasi khusus. Jika gambar sudah tersedia pada percakapan, AI Vision mengunci identitas model, produk, kemasan, logo, label, warna, dan proporsi; jika tidak ada, AI membuat konsep visual baru yang dinyatakan sebagai konsep.',
     };
   }
 
