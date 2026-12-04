@@ -272,12 +272,16 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(() => verifyJwt(tampered, secret, 'access')).toThrow(/token_signature/);
     });
 
-    it('enforces widget-free single-session batched quick-pick flow in spec.json', () => {
+    it('enforces the click-first two-project flow and automated defaults in spec.json', () => {
       const q1 = spec.sections.intake_step1_questions;
-      expect(q1).toContain('HTML UI widgets are disabled');
-      expect(q1).toContain('ONE single quick-pick message');
-      expect(q1).toContain('AUTO-DETECT Project Type');
+      expect(q1).toContain('Click-First Project Wizard');
+      expect(q1).toContain('Proyek Produk Iklan');
+      expect(q1).toContain('Cinematic Storyboard');
+      expect(q1).toContain('clickable');
+      expect(q1).toContain('Never ask the user to pick a named AI model');
+      expect(q1).not.toContain('ONE single quick-pick message');
       expect(spec.sections.intake_step2_path_inputs).toContain('flowstoryboard_prepare_blueprint');
+      expect(spec.sections.intake_step2_path_inputs).toContain('Automated Production Defaults');
     });
 
     it('performs timing-safe string comparison', () => {
