@@ -83,6 +83,10 @@ import {
   X,
   UserCheck,
   Image as ImageIcon,
+  VolumeX,
+  MapPin,
+  Lightbulb,
+  Ban,
 } from 'lucide-react';
 
 const DURATION_OPTIONS: Array<{ value: DurationRange; label: string }> = [
@@ -974,7 +978,7 @@ export const PromptDeskPage: React.FC = () => {
           </div>
           <NavLink
             to="/pricing"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black text-xs font-semibold shrink-0 transition-all shadow-md shadow-amber-500/20"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E59A23] hover:bg-[#EEAA36] text-[#111110] text-xs font-semibold shrink-0 transition-colors"
           >
             <Crown className="w-3.5 h-3.5" />
             Upgrade ke Creator Pro
@@ -1002,10 +1006,10 @@ export const PromptDeskPage: React.FC = () => {
                 }
               >
                 {qc.overallStatus === 'PASS'
-                  ? 'Naskah Siap ✅'
+                  ? 'Naskah Siap'
                   : qc.overallStatus === 'REVIEW'
-                  ? 'Ada Saran Naskah 💡'
-                  : 'Perlu Perbaikan ⚠️'}
+                  ? 'Ada Saran Naskah'
+                  : 'Perlu Perbaikan'}
               </Badge>
             )}
           </div>
@@ -1090,9 +1094,9 @@ export const PromptDeskPage: React.FC = () => {
               navigate(targetUrl);
             }}
             title="Buat gambar cover, poster episode, atau aset visual sesuai kategori storyboard ini"
-            className="border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 font-medium shadow-sm"
+            className="border-[#E59A23]/35 bg-[#E59A23]/10 text-[#F2B249] hover:bg-[#E59A23]/20 font-medium"
           >
-            🖼️ Buat Cover / Visual AI
+            Buat Cover / Visual AI
           </Button>
           <Button
             variant="secondary"
@@ -1100,9 +1104,9 @@ export const PromptDeskPage: React.FC = () => {
             icon={<Mic className="w-3.5 h-3.5 text-purple-300" />}
             onClick={() => setVoiceoverModalOpen(true)}
             title="Buka naskah narasi dan panduan dubbing TTS untuk CapCut / TikTok / ElevenLabs"
-            className="border-purple-500/50 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20 font-medium shadow-sm"
+            className="border-purple-500/40 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20 font-medium"
           >
-            🎙️ Naskah Voiceover TTS
+            Naskah Voiceover TTS
           </Button>
           <Button
             variant="emerald"
@@ -1232,12 +1236,12 @@ export const PromptDeskPage: React.FC = () => {
                 {activeModelRefImg && deskMediaRule.supportsLockModeToggle && (
                   <Badge variant={activeReferenceLockMode === 'face_only_adaptive' ? 'amber' : 'blue'}>
                     {activeReferenceLockMode === 'face_only_adaptive'
-                      ? '🎭 Wajah Terkunci • Kostum Adaptif Era/Cerita'
-                      : '🔒 Wajah + Pakaian Utuh 100%'}
+                      ? 'Wajah Terkunci · Kostum Adaptif'
+                      : 'Wajah + Pakaian Utuh 100%'}
                   </Badge>
                 )}
               </div>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 {deskMediaRule.helperText}
               </p>
             </div>
@@ -1247,24 +1251,26 @@ export const PromptDeskPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleReferenceLockModeChange('face_and_outfit')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     activeReferenceLockMode === 'face_and_outfit'
                       ? 'bg-sky-500 text-black font-semibold'
                       : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  🔒 Wajah + Pakaian
+                  <Lock className="w-3 h-3" />
+                  <span>Wajah + Pakaian</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleReferenceLockModeChange('face_only_adaptive')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     activeReferenceLockMode === 'face_only_adaptive'
-                      ? 'bg-amber-500 text-black font-semibold'
+                      ? 'bg-[#E59A23] text-[#111110] font-semibold'
                       : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  🎭 Wajah Saja (Adaptif Era)
+                  <UserCheck className="w-3 h-3" />
+                  <span>Wajah Saja (Adaptif)</span>
                 </button>
               </div>
             )}
@@ -1419,8 +1425,11 @@ export const PromptDeskPage: React.FC = () => {
               {currentProject.characters && currentProject.characters.length > 0 ? (
                 <div className="space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-bold text-amber-300">
-                      👤 {currentProject.characters[0].name} ({currentProject.characters[0].role})
+                    <span className="font-bold text-[#F2B249] inline-flex items-center gap-1.5">
+                      <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {currentProject.characters[0].name} ({currentProject.characters[0].role})
+                      </span>
                     </span>
                     <button
                       type="button"
@@ -1462,8 +1471,8 @@ export const PromptDeskPage: React.FC = () => {
                 </p>
               )}
 
-              <div className="pt-2.5 border-t border-white/10 text-[11px] text-zinc-400 leading-relaxed">
-                <strong className="text-sky-300">💡 Cara Menampilkan Wajah Foto Persis di Gambar/Video AI:</strong>{' '}
+              <div className="pt-2.5 border-t border-white/10 text-xs text-zinc-400 leading-relaxed">
+                <strong className="text-sky-300">Panduan Menampilkan Wajah Foto Persis di Gambar/Video AI:</strong>{' '}
                 Saat menempel <strong className="text-zinc-200">CODE BLOCK 1 / 2</strong> di Google Flow (Veo), Kling Elements, Seedance, atau Midjourney, lampirkan juga file foto <strong className="text-sky-300">IMAGE_A</strong> pada slot <em>Ingredients / Subject Reference / Character Reference</em> agar wajah dirender identik 100% piksel demi piksel.
               </div>
             </div>
@@ -1568,19 +1577,19 @@ export const PromptDeskPage: React.FC = () => {
           )}
           <div className="flex-1 space-y-1.5 text-xs">
             <div className="font-semibold text-sm">
-              💡 Tips Pengoptimalan Naskah ({qc.issues.length} Saran)
+              Tips Pengoptimalan Naskah ({qc.issues.length} Saran)
             </div>
             <ul className="space-y-1.5 text-zinc-300">
               {qc.issues.map((issue, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-semibold shrink-0 mt-0.5">
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-semibold shrink-0 mt-0.5">
                     {formatQCFieldLabel(issue.field)}
                   </span>
                   <div>
                     <span>{issue.message}</span>
                     {issue.suggestion && (
-                      <span className="text-amber-300 block text-[11px] mt-0.5">
-                        💡 Saran: {issue.suggestion}
+                      <span className="text-[#F2B249] block text-xs mt-0.5">
+                        Saran: {issue.suggestion}
                       </span>
                     )}
                   </div>
@@ -1592,13 +1601,14 @@ export const PromptDeskPage: React.FC = () => {
       )}
 
       {/* Storyboard Studio Navigation Tabs */}
-      <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-[#111115] border border-white/10 overflow-x-auto scrollbar-none shadow-md">
+      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#131316] border border-white/[0.08] overflow-x-auto scrollbar-none">
         <button
+          type="button"
           onClick={() => setStudioTab('master_image')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap ${
             studioTab === 'master_image'
-              ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
-              : 'text-zinc-400 hover:text-white hover:bg-white/5'
+              ? 'bg-[#E59A23] text-[#111110]'
+              : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
           }`}
         >
           <Grid className="w-4 h-4" />
@@ -1606,11 +1616,12 @@ export const PromptDeskPage: React.FC = () => {
         </button>
 
         <button
+          type="button"
           onClick={() => setStudioTab('master_video')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap tabular-nums ${
             studioTab === 'master_video'
-              ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
-              : 'text-zinc-400 hover:text-white hover:bg-white/5'
+              ? 'bg-[#E59A23] text-[#111110]'
+              : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
           }`}
         >
           <Film className="w-4 h-4" />
@@ -1618,11 +1629,12 @@ export const PromptDeskPage: React.FC = () => {
         </button>
 
         <button
+          type="button"
           onClick={() => setStudioTab('scenes')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap tabular-nums ${
             studioTab === 'scenes'
-              ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
-              : 'text-zinc-400 hover:text-white hover:bg-white/5'
+              ? 'bg-[#E59A23] text-[#111110]'
+              : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
           }`}
         >
           <Sliders className="w-4 h-4" />
@@ -1630,11 +1642,12 @@ export const PromptDeskPage: React.FC = () => {
         </button>
 
         <button
+          type="button"
           onClick={() => setStudioTab('validation')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap ${
             studioTab === 'validation'
-              ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
-              : 'text-zinc-400 hover:text-white hover:bg-white/5'
+              ? 'bg-[#E59A23] text-[#111110]'
+              : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
           }`}
         >
           <CheckCircle2 className="w-4 h-4" />
@@ -1772,7 +1785,12 @@ export const PromptDeskPage: React.FC = () => {
                         <div className="mt-1.5 flex flex-col gap-0.5">
                           <span className="text-[10px] text-sky-300"><span className="text-sky-500 font-semibold">ACT:</span> {p.action}</span>
                           {p.reaction && <span className="text-[10px] text-pink-300"><span className="text-pink-500 font-semibold">REACT:</span> {p.reaction}</span>}
-                          {p.voiceover && <span className="text-[10px] text-amber-200 italic">🎙 {p.voiceover}</span>}
+                          {p.voiceover && (
+                            <span className="text-xs text-[#F2B249] italic inline-flex items-center gap-1">
+                              <Mic className="w-3 h-3 shrink-0" />
+                              <span>{p.voiceover}</span>
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1857,24 +1875,26 @@ export const PromptDeskPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleToggleVoiceoverInVideo(true)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     includeVoiceoverInVideo
                       ? 'bg-emerald-500 text-black font-semibold'
                       : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  🎙️ Sertakan Voiceover
+                  <Mic className="w-3.5 h-3.5" />
+                  <span>Sertakan Voiceover</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleToggleVoiceoverInVideo(false)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     !includeVoiceoverInVideo
-                      ? 'bg-amber-500 text-black font-semibold'
+                      ? 'bg-[#E59A23] text-[#111110] font-semibold'
                       : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  🔇 Kosongkan Voiceover
+                  <VolumeX className="w-3.5 h-3.5" />
+                  <span>Kosongkan Voiceover</span>
                 </button>
               </div>
             </div>
@@ -2000,10 +2020,10 @@ export const PromptDeskPage: React.FC = () => {
                   <div
                     key={scene.id}
                     onClick={() => setSelectedSceneIndex(idx)}
-                    className={`p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer ${
+                    className={`p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                       isSelected
-                        ? 'bg-amber-500/10 border-amber-500/50 shadow-md ring-1 ring-amber-500/30'
-                        : 'bg-[#111115] border-white/8 hover:border-white/20 hover:bg-[#16161c]'
+                        ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/30'
+                        : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2] hover:bg-[#17171C]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -2099,8 +2119,9 @@ export const PromptDeskPage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-black/40 border border-white/5">
                 {/* Location */}
                 <div className="space-y-3">
-                  <span className="text-xs font-semibold text-amber-400 uppercase tracking-wider block">
-                    📍 Lokasi & Lingkungan
+                  <span className="text-xs font-semibold text-[#F2B249] uppercase tracking-wider inline-flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>Lokasi & Lingkungan</span>
                   </span>
                   <Input
                     label="Deskripsi Tempat"
@@ -2137,8 +2158,9 @@ export const PromptDeskPage: React.FC = () => {
 
                 {/* Camera */}
                 <div className="space-y-3">
-                  <span className="text-xs font-semibold text-blue-400 uppercase tracking-wider block">
-                    🎥 Sinematografi & Kamera
+                  <span className="text-xs font-semibold text-sky-400 uppercase tracking-wider inline-flex items-center gap-1.5">
+                    <Film className="w-3.5 h-3.5" />
+                    <span>Sinematografi & Kamera</span>
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <Select
@@ -2178,11 +2200,11 @@ export const PromptDeskPage: React.FC = () => {
               {/* Final Compiled Prompts (English Technical) */}
               <div className="space-y-4 pt-4 border-t border-white/5">
                 {/* Friendly Educational Guidance for Laypeople */}
-                <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-200/90 flex items-start gap-3">
-                  <span className="text-base shrink-0 mt-0.5">💡</span>
+                <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200/90 flex items-start gap-3">
+                  <Lightbulb className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
                   <div className="space-y-1 leading-relaxed">
-                    <span className="font-semibold text-blue-300 block">Panduan Cepat Salin Prompt AI:</span>
-                    <p className="text-[11px] text-zinc-300">
+                    <span className="font-semibold text-sky-300 block">Panduan Cepat Salin Prompt AI:</span>
+                    <p className="text-xs text-zinc-300">
                       Teks prompt di bawah ini disusun otomatis dalam <strong>Bahasa Inggris teknis</strong> karena generator AI video & gambar (seperti Midjourney, Kling, Veo, Runway, Sora) menghasilkan visual terbaik dengan bahasa Inggris. Anda cukup klik tombol <strong>Copy</strong> lalu tempel pada aplikasi AI pilihan Anda.
                     </p>
                   </div>
@@ -2191,9 +2213,9 @@ export const PromptDeskPage: React.FC = () => {
                 {/* Image Prompt */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-[#F2B249] flex items-center gap-1.5">
                       <Camera className="w-3.5 h-3.5" />
-                      <span>📸 Prompt Gambar (Salin ke Midjourney / Flux / Leonardo)</span>
+                      <span>Prompt Gambar (Salin ke Midjourney / Flux / Leonardo)</span>
                     </label>
                     <Button
                       variant="ghost"
@@ -2219,7 +2241,7 @@ export const PromptDeskPage: React.FC = () => {
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
                       <Film className="w-3.5 h-3.5" />
-                      <span>🎥 Prompt Video (Salin ke {activeModel.displayName})</span>
+                      <span>Prompt Video (Salin ke {activeModel.displayName})</span>
                     </label>
                     <div className="flex items-center gap-1.5">
                       {byokEnabled && isPaidTier(subscription.tier) && activeModel.modelId !== 'universal-neutral' && (
@@ -2278,7 +2300,8 @@ export const PromptDeskPage: React.FC = () => {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-red-400 tracking-wide flex items-center gap-1.5">
-                      <span>🚫 Negative Prompt (Pembersih Cacat & Distorsi Visual)</span>
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>Negative Prompt (Pembersih Cacat & Distorsi Visual)</span>
                     </label>
                     <Button
                       variant="ghost"
@@ -2578,7 +2601,7 @@ export const PromptDeskPage: React.FC = () => {
       <Modal
         isOpen={voiceoverModalOpen}
         onClose={() => setVoiceoverModalOpen(false)}
-        title="🎙️ Naskah Voiceover & Panduan Dubbing Audio"
+        title="Naskah Voiceover & Panduan Dubbing Audio"
         subtitle="Solusi narasi suara profesional untuk video AI Anda"
         maxWidth="2xl"
       >
@@ -2586,7 +2609,7 @@ export const PromptDeskPage: React.FC = () => {
           {/* Why no voiceover in AI video generator */}
           <div className="p-3.5 rounded-xl bg-purple-950/20 border border-purple-500/20 text-xs text-purple-200/90 leading-relaxed">
             <span className="font-semibold text-purple-200 block mb-1">
-              💡 Mengapa Generator Video AI (Kling / Runway / Hailuo / Veo) Tidak Bersuara?
+              Mengapa Generator Video AI (Kling / Runway / Hailuo / Veo) Memerlukan Dubbing Terpisah?
             </span>
             Generator video AI saat ini difokuskan memproses visual gerak dan efek suara ambient (SFX). Untuk suara narasi manusia berbahasa Indonesia yang jelas dan ekspresif, salin naskah di bawah dan masukkan ke <strong>CapCut TTS</strong> (gratis), <strong>TikTok Voice</strong>, atau <strong>ElevenLabs</strong>.
           </div>
@@ -2595,20 +2618,22 @@ export const PromptDeskPage: React.FC = () => {
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-1.5 p-1 rounded-lg bg-black/40 border border-white/10">
               <button
+                type="button"
                 onClick={() => setVoiceoverCopyMode('clean')}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${
                   voiceoverCopyMode === 'clean'
-                    ? 'bg-purple-600 text-white shadow-sm'
+                    ? 'bg-purple-600 text-white'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 Naskah Bersih (Siap TTS)
               </button>
               <button
+                type="button"
                 onClick={() => setVoiceoverCopyMode('detailed')}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${
                   voiceoverCopyMode === 'detailed'
-                    ? 'bg-purple-600 text-white shadow-sm'
+                    ? 'bg-purple-600 text-white'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >

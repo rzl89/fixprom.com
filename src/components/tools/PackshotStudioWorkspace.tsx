@@ -746,7 +746,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
                     setPresetId(preset.id);
                   }
                 }}
-                className={`group rounded-2xl border overflow-hidden text-left transition-all cursor-pointer flex flex-col ${
+                className={`group rounded-2xl border overflow-hidden text-left transition-colors duration-150 cursor-pointer flex flex-col ${
                   active
                     ? 'bg-amber-500/12 border-amber-500/60 text-white shadow-lg shadow-amber-500/10'
                     : 'bg-[#16161f] border-white/10 text-zinc-300 hover:border-white/25'
@@ -968,7 +968,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={() => setQuality('medium')}
-            className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+            className={`p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
               quality === 'medium'
                 ? 'bg-amber-500/15 border-amber-500/50 text-white'
                 : 'bg-[#16161f] border-white/10 text-zinc-400 hover:border-white/20'
@@ -986,7 +986,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={() => setQuality('high')}
-            className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+            className={`p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
               quality === 'high'
                 ? 'bg-amber-500/15 border-amber-500/50 text-white'
                 : 'bg-[#16161f] border-white/10 text-zinc-400 hover:border-white/20'

@@ -65,6 +65,10 @@ import {
   Upload,
   X,
   Image as ImageIcon,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
+  UserCheck,
 } from 'lucide-react';
 
 function buildManualIdea(params: {
@@ -384,8 +388,10 @@ export const IdeaStudioPage: React.FC = () => {
     } catch {}
   };
 
-  // Visual gallery modal state
+  // Visual gallery & progressive disclosure state
   const [isVisualGalleryOpen, setIsVisualGalleryOpen] = useState(false);
+  const [showCategoryTools, setShowCategoryTools] = useState(false);
+  const [showAdvancedParams, setShowAdvancedParams] = useState(false);
 
   // Result state
   const [isGenerating, setIsGenerating] = useState(false);
@@ -548,25 +554,25 @@ export const IdeaStudioPage: React.FC = () => {
 Format: ${idea.visualStyle} | Durasi: ${idea.estimatedDuration}
 Kategori: ${activeCategory.name} (${archetypeLabels.badge})
 
-🎣 HOOK:
+HOOK:
 ${idea.hook}
 
-📌 ${archetypeLabels.primaryLabel.toUpperCase()}:
+${archetypeLabels.primaryLabel.toUpperCase()}:
 ${idea.premise}
 
-📋 ${archetypeLabels.secondaryLabel.toUpperCase()}:
+${archetypeLabels.secondaryLabel.toUpperCase()}:
 ${idea.synopsis}
 
-🎬 ${archetypeLabels.beatsLabel.toUpperCase()}:
+${archetypeLabels.beatsLabel.toUpperCase()}:
 ${idea.storyBeats.map((b) => `• ${b}`).join('\n')}
 
-⚡ ${archetypeLabels.endingLabel.toUpperCase()}:
+${archetypeLabels.endingLabel.toUpperCase()}:
 ${idea.ending}
 
-📍 LOKASI & SETTING:
+LOKASI & SETTING:
 ${idea.suggestedLocation}
 
-🇮🇩 CATATAN LOKALISASI:
+CATATAN LOKALISASI:
 ${idea.localizationNotes}`;
 
       await navigator.clipboard.writeText(formatted);
@@ -1043,40 +1049,36 @@ ${idea.localizationNotes}`;
 
   return (
     <div className="space-y-8 animate-fade-in pb-12">
-      {/* Top Hero Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl bg-linear-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-2xl">
-        <div className="space-y-1.5 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>{t(`Dashboard Studio Fixprom • ${activeCategoryCount} Kategori Aktif`, `Fixprom Studio Dashboard • ${activeCategoryCount} Active Categories`)}</span>
-          </div>
-          <h2 className="text-2xl font-bold tracking-tight text-white">
+      {/* Studio Header (Matte Darkroom, Zero Eyebrow Pill) */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-[#131316] border border-white/[0.08]">
+        <div className="space-y-1 max-w-2xl">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-zinc-100">
             {t('Pusat Produksi Ide, Katalog Produk & Storyboard Video AI', 'AI Content Ideas, Product Catalog & Storyboard Hub')}
-          </h2>
-          <p className="text-xs text-zinc-400 leading-relaxed">
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
             {t(
-              `Pilih dari ${activeCategoryCount} kategori konten video pendek, rancang storyboard multi-adegan siap produksi, atau buka studio visual untuk foto fashion, packshot produk, dan 80 AI Image Tools.`,
+              `Pilih dari ${activeCategoryCount} kategori konten video pendek, rancang storyboard multi-adegan siap produksi, atau buka studio visual untuk fashion, packshot produk, dan 80 AI Image Tools.`,
               `Choose from ${activeCategoryCount} short-form categories, compile multi-scene storyboards, or launch dedicated studios for fashion, product packshots, and 80 AI Image Tools.`
             )}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 shrink-0">
           <NavLink
             to="/pricing"
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-semibold text-amber-300 transition-colors shadow-sm"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181D] hover:bg-[#1E1E24] border border-white/[0.1] text-xs font-semibold text-zinc-200 transition-colors tabular-nums"
             title={t('Klik untuk melihat kuota kredit atau beli paket', 'Click to view credit balance or plans')}
           >
-            <Zap className="w-4 h-4 fill-amber-400 text-amber-400" />
+            <Zap className="w-3.5 h-3.5 text-[#E59A23]" />
             <span>
               {t('Saldo:', 'Balance:')} {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}{' '}
               {t('Kredit', 'Credits')}
             </span>
           </NavLink>
           <Button
-            variant="emerald"
+            variant="primary"
             size="md"
-            icon={<Wand2 className="w-4 h-4" />}
+            icon={<Wand2 className="w-4 h-4 text-[#111110]" />}
             onClick={() => {
               const el = document.getElementById('idea-generator-form');
               el?.scrollIntoView({ behavior: 'smooth' });
@@ -1094,18 +1096,18 @@ ${idea.localizationNotes}`;
           onClick={() => {
             document.getElementById('idea-generator-form')?.scrollIntoView({ behavior: 'smooth' });
           }}
-          className="p-4 rounded-2xl bg-card border border-amber-500/30 hover:border-amber-400/60 text-left transition-all cursor-pointer group"
+          className="p-4 rounded-xl bg-[#131316] border border-[#E59A23]/35 hover:border-[#E59A23]/70 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-[#E59A23]/12 text-[#F2B249] border border-[#E59A23]/25 tabular-nums">
               {t(`${activeCategoryCount} Kategori`, `${activeCategoryCount} Categories`)}
             </span>
-            <ArrowRight className="w-3.5 h-3.5 text-amber-400 group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-[#E59A23] group-hover:translate-x-0.5 transition-transform" />
           </div>
-          <h4 className="text-sm font-bold text-white group-hover:text-amber-200">
+          <h4 className="font-display text-sm font-bold text-zinc-100">
             {t('Storyboard Video AI', 'AI Video Storyboard')}
           </h4>
-          <p className="text-[11px] text-zinc-400 mt-1">
+          <p className="text-xs text-zinc-400 mt-1">
             {t('Susun ide hook & 8–9 panel adegan siap render (~3–4 Kredit)', 'Build hooks & 8–9 scene panels ready for render (~3–4 Credits)')}
           </p>
         </button>
@@ -1113,18 +1115,18 @@ ${idea.localizationNotes}`;
         <button
           type="button"
           onClick={() => navigate('/tools?tab=fashion_3qv')}
-          className="p-4 rounded-2xl bg-card border border-white/10 hover:border-sky-400/50 text-left transition-all cursor-pointer group"
+          className="p-4 rounded-xl bg-[#131316] border border-white/[0.08] hover:border-white/[0.2] text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/25">
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-sky-500/12 text-sky-300 border border-sky-500/25">
               {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
             </span>
             <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-sky-300 group-hover:translate-x-0.5 transition-transform" />
           </div>
-          <h4 className="text-sm font-bold text-white group-hover:text-sky-200">
+          <h4 className="font-display text-sm font-bold text-zinc-100">
             Outfit 3 Quarter View
           </h4>
-          <p className="text-[11px] text-zinc-400 mt-1">
+          <p className="text-xs text-zinc-400 mt-1">
             {t('Gabungkan wajah model & busana menjadi katalog 3 sudut (15 Kredit)', 'Combine model face & outfit into a 3-angle sheet (15 Credits)')}
           </p>
         </button>
@@ -1132,18 +1134,18 @@ ${idea.localizationNotes}`;
         <button
           type="button"
           onClick={() => navigate('/tools?tab=packshot_studio')}
-          className="p-4 rounded-2xl bg-card border border-white/10 hover:border-emerald-400/50 text-left transition-all cursor-pointer group"
+          className="p-4 rounded-xl bg-[#131316] border border-white/[0.08] hover:border-white/[0.2] text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-300 border border-emerald-500/25">
               {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
             </span>
             <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-emerald-300 group-hover:translate-x-0.5 transition-transform" />
           </div>
-          <h4 className="text-sm font-bold text-white group-hover:text-emerald-200">
+          <h4 className="font-display text-sm font-bold text-zinc-100">
             Product Packshot Studio
           </h4>
-          <p className="text-[11px] text-zinc-400 mt-1">
+          <p className="text-xs text-zinc-400 mt-1">
             {t('Foto katalog produk komersial 6 preset + Vision QA (15–40 Kredit)', 'Commercial product photos with 6 presets + Vision QA (15–40 Credits)')}
           </p>
         </button>
@@ -1151,18 +1153,18 @@ ${idea.localizationNotes}`;
         <button
           type="button"
           onClick={() => navigate('/tools?tab=nano_banana_studio')}
-          className="p-4 rounded-2xl bg-card border border-white/10 hover:border-amber-400/50 text-left transition-all cursor-pointer group"
+          className="p-4 rounded-xl bg-[#131316] border border-white/[0.08] hover:border-white/[0.2] text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300 border border-white/[0.1] tabular-nums">
               80 Tools
             </span>
-            <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-amber-300 group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-[#F2B249] group-hover:translate-x-0.5 transition-transform" />
           </div>
-          <h4 className="text-sm font-bold text-white group-hover:text-amber-200">
+          <h4 className="font-display text-sm font-bold text-zinc-100">
             AI Image Tools
           </h4>
-          <p className="text-[11px] text-zinc-400 mt-1">
+          <p className="text-xs text-zinc-400 mt-1">
             {t('80 tools spesialis fotografi, 3D, kuliner, poster & UI (15–40 Kredit)', '80 specialized photo, 3D, culinary, poster & UI tools (15–40 Credits)')}
           </p>
         </button>
@@ -1170,10 +1172,10 @@ ${idea.localizationNotes}`;
 
       {/* Clean Upgrade Notice Banner when Free Trial is exhausted */}
       {subscription.tier === 'free' && (subscription.status === 'expired' || (subscription.creditsBalance ?? 0) <= 0) && (
-        <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 backdrop-blur-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="p-4 rounded-xl border border-[#E59A23]/30 bg-[#181410] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0 mt-0.5">
-              <Sparkles className="w-4 h-4 text-amber-400" />
+            <div className="w-8 h-8 rounded-lg bg-[#E59A23]/15 flex items-center justify-center shrink-0 mt-0.5">
+              <Sparkles className="w-4 h-4 text-[#E59A23]" />
             </div>
             <div className="space-y-1">
               <h4 className="text-sm font-semibold text-white">
@@ -1189,7 +1191,7 @@ ${idea.localizationNotes}`;
           </div>
           <NavLink
             to="/pricing"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-linear-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black text-xs font-semibold shrink-0 transition-all shadow-md shadow-amber-500/20"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E59A23] hover:bg-[#EEAA36] text-[#111110] text-xs font-semibold shrink-0 transition-colors"
           >
             <Crown className="w-3.5 h-3.5" />
             {t('Lihat Paket Langganan', 'View Plans')}
@@ -1318,14 +1320,14 @@ ${idea.localizationNotes}`;
                   }
                   // ideaMode locked to manual_input — no ideaCount needed
                 }}
-              className={`p-3 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between group overflow-hidden ${
+              className={`p-3 rounded-xl border text-left transition-colors duration-150 flex flex-col justify-between group overflow-hidden ${
                   isMaintenance
-                    ? 'bg-[#0d0d12] border-rose-500/25 opacity-65 cursor-not-allowed'
+                    ? 'bg-[#0E0E12] border-rose-500/25 opacity-65 cursor-not-allowed'
                     : !isAccessible
-                    ? 'bg-[#0f0f13] border-white/5 opacity-70 hover:opacity-100 hover:border-amber-500/30 cursor-pointer'
+                    ? 'bg-[#111115] border-white/[0.06] opacity-70 hover:opacity-100 hover:border-[#E59A23]/30 cursor-pointer'
                     : isSelected
-                    ? 'bg-amber-500/10 border-amber-500/60 shadow-[0_0_15px_-3px_rgba(245,158,11,0.25)] ring-1 ring-amber-500/40 cursor-pointer'
-                    : 'bg-[#111115] border-white/8 hover:border-white/20 hover:bg-[#16161c] cursor-pointer'
+                    ? 'bg-[#191920] border-[#E59A23]/75 ring-1 ring-[#E59A23]/30 cursor-pointer'
+                    : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2] hover:bg-[#17171C] cursor-pointer'
                 }`}
               >
                 <div>
@@ -1390,140 +1392,154 @@ ${idea.localizationNotes}`;
         </div>
       </section>
 
-      {/* 2. Active Category Creative Logic Inspector + Smart AI Visual Tools Integration */}
-      <BentoTile className="p-5 border-amber-500/20 bg-linear-to-b from-[#14141c] to-[#0e0e12] space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/5">
+      {/* 2. Active Category Creative Logic Inspector + Progressive Disclosure Visual Tools */}
+      <BentoTile className="p-5 border-white/[0.08] bg-[#131316] space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
             {activeCategory.thumbnailUrl && (
               <img
                 src={activeCategory.thumbnailUrl}
                 alt={activeCategory.name}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border border-amber-500/30 shrink-0 shadow-md"
+                className="w-16 h-16 rounded-lg object-cover border border-white/[0.1] shrink-0"
               />
             )}
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="text-base font-bold text-amber-400">{activeCategory.name}</h4>
+                <h4 className="font-display text-base font-bold text-zinc-100">{activeCategory.name}</h4>
                 <Badge variant="amber">{activeCategory.group}</Badge>
               </div>
-              <p className="text-xs text-zinc-400 mt-1">{activeCategory.description}</p>
+              <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{activeCategory.description}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono shrink-0">
-            <Clock className="w-3.5 h-3.5 text-amber-400" />
-            <span>Durasi rekomendasi: {activeCategory.suggestedDuration.join(', ')}</span>
+
+          <div className="flex items-center gap-3 flex-wrap shrink-0">
+            <div className="flex items-center gap-1.5 text-xs text-zinc-400 font-mono tabular-nums">
+              <Clock className="w-3.5 h-3.5 text-[#E59A23]" />
+              <span>{activeCategory.suggestedDuration.join(', ')}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCategoryTools((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#E59A23]" />
+              <span>
+                {showCategoryTools || categoryToolBundle.isCommercial
+                  ? t('Sembunyikan Tool Visual', 'Hide Visual Tools')
+                  : t('Rekomendasi AI Visual Tools', 'Recommended Visual Tools')}
+              </span>
+              {showCategoryTools || categoryToolBundle.isCommercial ? (
+                <ChevronUp className="w-3.5 h-3.5 text-zinc-400" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Category-Specific AI Visual Tools Assistant */}
-        <div className="space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <div>
-              <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>{categoryToolBundle.headline}</span>
+        {(showCategoryTools || categoryToolBundle.isCommercial) && (
+          <div className="space-y-3 pt-3 border-t border-white/[0.07]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <div>
+                <div className="text-xs font-semibold text-zinc-200">{categoryToolBundle.headline}</div>
+                <p className="text-xs text-zinc-400 mt-0.5">{categoryToolBundle.subheadline}</p>
               </div>
-              <p className="text-[11px] text-zinc-400 mt-0.5">{categoryToolBundle.subheadline}</p>
+              <Badge variant="emerald">{t('1-Klik Masuk Storyboard', '1-Click to Storyboard')}</Badge>
             </div>
-            <Badge variant="emerald">
-              {t('1-Klik Masuk Storyboard', '1-Click to Storyboard')}
-            </Badge>
-          </div>
 
-          {/* Explicit Fashion (Outfit 3QV) vs Non-Fashion (Packshot Studio) Split for Commercial Categories */}
-          {categoryToolBundle.isCommercial && categoryToolBundle.fashionPrimary && categoryToolBundle.nonFashionPrimary && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-              {[categoryToolBundle.fashionPrimary, categoryToolBundle.nonFashionPrimary].map((primary) => {
-                const isFashion = primary.commercialTrack === 'fashion';
-                return (
+            {categoryToolBundle.isCommercial &&
+              categoryToolBundle.fashionPrimary &&
+              categoryToolBundle.nonFashionPrimary && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                  {[categoryToolBundle.fashionPrimary, categoryToolBundle.nonFashionPrimary].map((primary) => {
+                    const isFashion = primary.commercialTrack === 'fashion';
+                    return (
+                      <button
+                        key={primary.key}
+                        type="button"
+                        onClick={() => handleLaunchCategoryTool(primary)}
+                        className={`group flex flex-col sm:flex-row items-stretch gap-3.5 p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
+                          isFashion
+                            ? 'bg-[#181510] border-[#E59A23]/30 hover:border-[#E59A23]/65'
+                            : 'bg-[#101815] border-emerald-500/30 hover:border-emerald-400/65'
+                        }`}
+                      >
+                        <div className="relative w-full sm:w-32 h-28 sm:h-auto rounded-lg overflow-hidden bg-zinc-900 border border-white/10 shrink-0">
+                          <img
+                            src={primary.previewUrl}
+                            alt={primary.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        </div>
+                        <div className="flex-1 flex flex-col justify-between space-y-2">
+                          <div>
+                            <span
+                              className={`inline-block text-xs font-semibold px-2 py-0.5 rounded border ${
+                                isFashion
+                                  ? 'bg-[#E59A23]/15 text-[#F2B249] border-[#E59A23]/30'
+                                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              }`}
+                            >
+                              {primary.badge}
+                            </span>
+                            <h5 className="text-sm font-bold text-zinc-100 mt-1.5">{primary.title}</h5>
+                            <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{primary.reason}</p>
+                          </div>
+                          <div className="flex items-center justify-between pt-1 text-xs">
+                            <span className="font-mono text-zinc-400">{primary.creditLabel}</span>
+                            <span
+                              className={`inline-flex items-center gap-1 font-semibold ${
+                                isFashion ? 'text-[#F2B249]' : 'text-emerald-300'
+                              }`}
+                            >
+                              <span>
+                                {isFashion
+                                  ? t('Siapkan Aset Fashion', 'Prepare Fashion Sheet')
+                                  : t('Siapkan Packshot Produk', 'Prepare Product Packshot')}
+                              </span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+            {showCategoryTools && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {categoryToolBundle.tools.map((tool) => (
                   <button
-                    key={primary.key}
+                    key={tool.key}
                     type="button"
-                    onClick={() => handleLaunchCategoryTool(primary)}
-                    className={`group flex flex-col sm:flex-row items-stretch gap-3.5 p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                      isFashion
-                        ? 'bg-amber-500/8 border-amber-500/35 hover:border-amber-400/70'
-                        : 'bg-emerald-500/8 border-emerald-500/35 hover:border-emerald-400/70'
-                    }`}
+                    onClick={() => handleLaunchCategoryTool(tool)}
+                    className="group flex items-start gap-3 p-3 rounded-xl bg-[#0F0F12] border border-white/[0.08] hover:border-[#E59A23]/45 text-left transition-colors duration-150 cursor-pointer"
                   >
-                    <div className="relative w-full sm:w-32 h-28 sm:h-auto rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shrink-0">
-                      <img
-                        src={primary.previewUrl}
-                        alt={primary.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-                    <div className="flex-1 flex flex-col justify-between space-y-2">
-                      <div>
-                        <span
-                          className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                            isFashion
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                          }`}
-                        >
-                          {primary.badge}
-                        </span>
-                        <h5 className="text-sm font-bold text-white mt-1.5 group-hover:text-amber-200">
-                          {primary.title}
-                        </h5>
-                        <p className="text-[11px] text-zinc-300 mt-1 leading-relaxed">
-                          {primary.reason}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between pt-1 text-[11px]">
-                        <span className="font-mono text-zinc-400">{primary.creditLabel}</span>
-                        <span
-                          className={`inline-flex items-center gap-1 font-bold ${
-                            isFashion ? 'text-amber-300' : 'text-emerald-300'
-                          }`}
-                        >
-                          <span>{isFashion ? t('Siapkan Aset Fashion', 'Prepare Fashion Sheet') : t('Siapkan Packshot Produk', 'Prepare Product Packshot')}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
+                    <img
+                      src={tool.previewUrl}
+                      alt={tool.title}
+                      loading="lazy"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== window.location.origin + tool.fallbackPreviewUrl) {
+                          e.currentTarget.src = tool.fallbackPreviewUrl;
+                        }
+                      }}
+                      className="w-14 h-14 rounded-lg object-cover border border-white/10 shrink-0 group-hover:scale-105 transition-transform"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <span className="inline-block text-xs font-medium text-[#F2B249] truncate max-w-full">
+                        {tool.badge}
+                      </span>
+                      <h5 className="text-xs font-bold text-zinc-100 truncate">{tool.title}</h5>
+                      <p className="text-xs text-zinc-400 line-clamp-2 leading-snug">{tool.reason}</p>
                     </div>
                   </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Supporting / Category-Specific 80 AI Image Tools */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {categoryToolBundle.tools.map((tool) => (
-              <button
-                key={tool.key}
-                type="button"
-                onClick={() => handleLaunchCategoryTool(tool)}
-                className="group flex items-start gap-3 p-3 rounded-xl bg-black/35 border border-white/10 hover:border-amber-500/45 text-left transition-all cursor-pointer"
-              >
-                <img
-                  src={tool.previewUrl}
-                  alt={tool.title}
-                  loading="lazy"
-                  onError={(e) => {
-                    if (e.currentTarget.src !== window.location.origin + tool.fallbackPreviewUrl) {
-                      e.currentTarget.src = tool.fallbackPreviewUrl;
-                    }
-                  }}
-                  className="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0 group-hover:scale-105 transition-transform"
-                />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <span className="inline-block text-[9.5px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded truncate max-w-full">
-                    {tool.badge}
-                  </span>
-                  <h5 className="text-xs font-bold text-white truncate group-hover:text-amber-200">
-                    {tool.title}
-                  </h5>
-                  <p className="text-[10.5px] text-zinc-400 line-clamp-2 leading-snug">
-                    {tool.reason}
-                  </p>
-                </div>
-              </button>
-            ))}
+                ))}
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </BentoTile>
 
       {/* 3. Studio Production Parameters Form */}
@@ -1574,30 +1590,30 @@ ${idea.localizationNotes}`;
                           <button
                             type="button"
                             onClick={() => setIsVisualGalleryOpen(true)}
-                            className="text-[10px] text-amber-400 hover:text-amber-300 hover:underline shrink-0 font-medium"
+                            className="text-xs text-[#F2B249] hover:underline shrink-0 font-medium cursor-pointer"
                           >
-                            Lihat Contoh 🖼️
+                            Galeri (26)
                           </button>
                         </div>
-                        <p className="text-[10px] text-zinc-400 line-clamp-1 mt-0.5 leading-tight">
+                        <p className="text-xs text-zinc-400 line-clamp-1 mt-0.5 leading-tight">
                           {cur.description}
                         </p>
                       </div>
                     </div>
                     <div
-                      className={`flex items-start justify-between gap-2 px-2 py-1.5 rounded-lg border text-[10px] leading-snug ${
+                      className={`flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs leading-snug ${
                         isUsingRecommended
                           ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
-                          : 'bg-amber-500/10 border-amber-500/25 text-amber-200'
+                          : 'bg-[#E59A23]/10 border-[#E59A23]/25 text-[#F2B249]'
                       }`}
                     >
                       <div className="min-w-0">
                         <span className="font-semibold">
                           {isAutoRecommendedStyle && isUsingRecommended
                             ? styleRecommendation.source === 'topic'
-                              ? '✨ Rekomendasi AI (dari Topik): '
-                              : '✨ Rekomendasi AI (dari Kategori): '
-                            : `💡 Saran AI: ${recommendedStyle.name} — `}
+                              ? 'Rekomendasi AI (Topik): '
+                              : 'Rekomendasi AI (Kategori): '
+                            : `Saran AI: ${recommendedStyle.name} — `}
                         </span>
                         <span className="opacity-90">
                           {language === 'en' ? styleRecommendation.reasonEn : styleRecommendation.reasonId}
@@ -1669,7 +1685,7 @@ ${idea.localizationNotes}`;
               value={duration}
               onChange={(e) => handleDurationChange(e.target.value as DurationRange)}
               options={[
-                { value: '10s', label: '10 Detik (Optimized for Omni Flesh / Google Flow)' },
+                { value: '10s', label: '10 Detik (Optimized for Omni Flash / Google Flow)' },
                 { value: '15s', label: '15 Detik (Optimized for Seedance / Short-Form)' },
                 { value: '5s', label: '5 Detik (Ultra Micro Hook)' },
                 { value: '30s', label: '30 Detik (Story Hook & Eskalasi)' },
@@ -1678,92 +1694,102 @@ ${idea.localizationNotes}`;
                 { value: '1-3min', label: '1–3 Menit (Story Series Panjang)' },
               ]}
             />
-
-            {/* 6. Bahasa Dialog & Narasi */}
-            <Select
-              label="Bahasa Dialog & Narasi"
-              value={dialogLanguage}
-              onChange={(e) => handleDialogLanguageChange(e.target.value as DialogLanguage)}
-              options={[
-                { value: 'indonesian', label: 'Bahasa Indonesia (Natural Santai)' },
-                { value: 'english', label: 'English' },
-                { value: 'javanese', label: 'Bahasa Jawa' },
-                { value: 'sundanese', label: 'Bahasa Sunda' },
-                { value: 'mixed', label: 'Campuran / Code-switching' },
-                { value: 'none', label: 'Tanpa Voiceover / Dialog (Visual & SFX Saja)' },
-              ]}
-            />
-
-            {/* 7. Format Dialog & Suara (Opsional) */}
-            <Select
-              label="Format Dialog & Suara (Opsional)"
-              value={dialogLanguage === 'none' ? 'auto' : dialogueMode}
-              disabled={dialogLanguage === 'none'}
-              onChange={(e) => handleDialogueModeChange(e.target.value as DialogueMode)}
-              options={[
-                { value: 'auto', label: 'Otomatis (Sesuai Kategori)' },
-                { value: 'character_dialogue', label: '💬 Dialog Antar Karakter (Tanpa Narasi)' },
-                { value: 'narration', label: '🎙️ Narasi / Voiceover Pencerita' },
-              ]}
-            />
           </div>
 
-          {/* Baris ke-2: Jumlah Ide AI (1–5) & Target Model AI (+ Tipe Storyboard khusus Komersial) */}
-          <div className={`grid grid-cols-1 ${(activeArchetype === 'commercial' || isAdOrAffiliateCategory) ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}>
-            <Select
-              label="Jumlah Ide AI (1–5 Ide • 1 Ide = 1 Kredit)"
-              value={String(ideaCount)}
-              onChange={(e) => setIdeaCount(Math.min(Math.max(Number(e.target.value), 1), 5))}
-              options={[
-                { value: '1', label: '1 Ide AI (1 Kredit)' },
-                { value: '2', label: '2 Ide AI (2 Kredit)' },
-                { value: '3', label: '3 Ide AI (3 Kredit)' },
-                { value: '4', label: '4 Ide AI (4 Kredit)' },
-                { value: '5', label: '5 Ide AI (5 Kredit)' },
-              ]}
-            />
-
-            <Select
-              label="Target Model AI (Format Prompt Video)"
-              value={targetModel}
-              onChange={(e) => handleTargetModelChange(e.target.value)}
-              options={MODEL_CAPABILITIES.map((m) => ({
-                value: m.modelId,
-                label: m.modelId === 'universal-neutral' ? `${m.displayName} • Default` : m.displayName,
-              }))}
-            />
-
-            {(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
+          {(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <Select
                 label="Tipe Storyboard"
                 value={storyboardType}
                 onChange={(e) => setCommercialStoryboardType(e.target.value as 'clip' | 'ad')}
                 options={[
-                  { value: 'clip', label: '🎬 Movie, Drama, or Animated Clip' },
-                  { value: 'ad', label: '🏷️ Product Ad / Commercial' },
+                  { value: 'clip', label: 'Movie, Drama, atau Klip Animasi' },
+                  { value: 'ad', label: 'Iklan Produk / Commercial' },
                 ]}
               />
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 text-[11px] text-zinc-500 pt-0.5">
-            <Info className="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
-            <span>
-              Format prompt, parameter kamera, dan metadata adegan otomatis disesuaikan dengan engine yang dipilih.
-            </span>
-          </div>
-
-          {/* Kolom Opsional Khusus Product Ad */}
-          {storyboardType === 'ad' && (
-            <div className="pt-1">
-              <Input
-                label="Nama Produk / Brand (Opsional)"
-                placeholder="Contoh: Lumina Smart Glasses, Kopi Senja, GlowSkin Hydrating Serum..."
-                value={productBrandName}
-                onChange={(e) => setProductBrandName(e.target.value)}
-              />
+              {storyboardType === 'ad' && (
+                <Input
+                  label="Nama Produk / Brand (Opsional)"
+                  placeholder="Contoh: Lumina Smart Glasses, Kopi Senja, GlowSkin Serum..."
+                  value={productBrandName}
+                  onChange={(e) => setProductBrandName(e.target.value)}
+                />
+              )}
             </div>
           )}
+
+          {/* Progressive Disclosure: Advanced Narrative, Audio & Engine Parameters */}
+          <div className="border-t border-white/[0.07] pt-3">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedParams((v) => !v)}
+              className="w-full flex items-center justify-between gap-3 py-2 px-3 rounded-lg bg-[#0F0F12] hover:bg-[#16161B] border border-white/[0.08] text-xs transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2 text-zinc-200 font-medium">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#E59A23]" />
+                <span>{t('Parameter Lanjutan (Bahasa, Suara, Jumlah Ide & Engine AI)', 'Advanced Parameters (Language, Voice, Idea Count & Engine)')}</span>
+              </div>
+              <div className="flex items-center gap-2 text-zinc-400">
+                <span className="hidden md:inline font-mono text-xs truncate max-w-[260px]">
+                  {dialogLanguage} · {ideaCount} Ide · {targetModel}
+                </span>
+                {showAdvancedParams ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </button>
+
+            {showAdvancedParams && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
+                <Select
+                  label="Bahasa Dialog & Narasi"
+                  value={dialogLanguage}
+                  onChange={(e) => handleDialogLanguageChange(e.target.value as DialogLanguage)}
+                  options={[
+                    { value: 'indonesian', label: 'Bahasa Indonesia (Natural Santai)' },
+                    { value: 'english', label: 'English' },
+                    { value: 'javanese', label: 'Bahasa Jawa' },
+                    { value: 'sundanese', label: 'Bahasa Sunda' },
+                    { value: 'mixed', label: 'Campuran / Code-switching' },
+                    { value: 'none', label: 'Tanpa Voiceover / Dialog (Visual & SFX Saja)' },
+                  ]}
+                />
+
+                <Select
+                  label="Format Dialog & Suara"
+                  value={dialogLanguage === 'none' ? 'auto' : dialogueMode}
+                  disabled={dialogLanguage === 'none'}
+                  onChange={(e) => handleDialogueModeChange(e.target.value as DialogueMode)}
+                  options={[
+                    { value: 'auto', label: 'Otomatis (Sesuai Kategori)' },
+                    { value: 'character_dialogue', label: 'Dialog Antar Karakter (Tanpa Narasi)' },
+                    { value: 'narration', label: 'Narasi / Voiceover Pencerita' },
+                  ]}
+                />
+
+                <Select
+                  label="Jumlah Ide AI (1 Ide = 1 Kredit)"
+                  value={String(ideaCount)}
+                  onChange={(e) => setIdeaCount(Math.min(Math.max(Number(e.target.value), 1), 5))}
+                  options={[
+                    { value: '1', label: '1 Ide AI (1 Kredit)' },
+                    { value: '2', label: '2 Ide AI (2 Kredit)' },
+                    { value: '3', label: '3 Ide AI (3 Kredit)' },
+                    { value: '4', label: '4 Ide AI (4 Kredit)' },
+                    { value: '5', label: '5 Ide AI (5 Kredit)' },
+                  ]}
+                />
+
+                <Select
+                  label="Target Model AI (Prompt Video)"
+                  value={targetModel}
+                  onChange={(e) => handleTargetModelChange(e.target.value)}
+                  options={MODEL_CAPABILITIES.map((m) => ({
+                    value: m.modelId,
+                    label: m.modelId === 'universal-neutral' ? `${m.displayName} • Default` : m.displayName,
+                  }))}
+                />
+              </div>
+            )}
+          </div>
 
           {/* Upload Referensi Visual Category-Aware (Fixprom AI Vision • +1 Kredit saat dipakai) */}
           {mediaRule.supportsUpload && (
@@ -1773,8 +1799,8 @@ ${idea.localizationNotes}`;
                   <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span className="text-xs font-semibold text-zinc-200">{mediaRule.uploadTitle}</span>
                   {bridgedToolBadge && hasActiveVisionImages && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      ✨ Terhubung dari {bridgedToolBadge.toolTitle}
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      Terhubung dari {bridgedToolBadge.toolTitle}
                       {bridgedToolBadge.isFashion3qv ? ' (Siap OUTFIT 3QV → CODE BLOCK 1)' : ''}
                     </span>
                   )}
@@ -1906,13 +1932,14 @@ ${idea.localizationNotes}`;
                           mode: 'face_and_outfit',
                         })
                       }
-                      className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         effectiveReferenceLockMode === 'face_and_outfit'
                           ? 'bg-sky-500 text-black font-semibold'
                           : 'text-zinc-400 hover:text-white'
                       }`}
                     >
-                      🔒 Wajah + Pakaian Utuh
+                      <Lock className="w-3 h-3" />
+                      <span>Wajah + Pakaian Utuh</span>
                     </button>
                     <button
                       type="button"
@@ -1922,13 +1949,14 @@ ${idea.localizationNotes}`;
                           mode: 'face_only_adaptive',
                         })
                       }
-                      className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         effectiveReferenceLockMode === 'face_only_adaptive'
-                          ? 'bg-amber-500 text-black font-semibold'
+                          ? 'bg-[#E59A23] text-[#111110] font-semibold'
                           : 'text-zinc-400 hover:text-white'
                       }`}
                     >
-                      🎭 Wajah Saja (Kostum Adaptif Era/Cerita)
+                      <UserCheck className="w-3 h-3" />
+                      <span>Wajah Saja (Kostum Adaptif)</span>
                     </button>
                   </div>
                 </div>
@@ -2014,7 +2042,7 @@ ${idea.localizationNotes}`;
                         await deductCredits(enhanceCost, 'enhance_idea', { wordCount: rawWords });
                         showToast({
                           type: 'success',
-                          title: '✨ Ide Dioptimalkan! (-1 Kredit AI)',
+                          title: 'Ide Dioptimalkan (-1 Kredit AI)',
                           message: result.viralScore
                             ? `Viral Score: ${result.viralScore}% — ${result.rationale || 'Ide Anda telah ditingkatkan untuk potensi viral lebih tinggi.'}`
                             : 'Ide Anda telah diperkuat untuk potensi viral lebih tinggi.',
@@ -2027,12 +2055,15 @@ ${idea.localizationNotes}`;
                       setGenerationPhase(null);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/40 text-violet-300 hover:text-violet-100 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A1A22] hover:bg-[#22222C] border border-white/[0.12] text-zinc-200 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97]"
                 >
                   {isEnhancingIdea ? (
-                    <>⏳ Menganalisis...</>
+                    <span>Menganalisis...</span>
                   ) : (
-                    <><Sparkles className="w-3.5 h-3.5" /> Kembangkan Ide Ini (1 Kredit)</>
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-[#E59A23]" />
+                      <span>Kembangkan Ide Ini (1 Kredit)</span>
+                    </>
                   )}
                 </button>
               )}
@@ -2241,9 +2272,9 @@ ${idea.localizationNotes}`;
                 </div>
 
                 {/* Hook Callout Box */}
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs">
-                  <span className="font-bold text-amber-400 block mb-0.5">
-                    {t('🎣 Hook 1-3 Detik Pertama:', '🎣 First 1-3s Hook:')}
+                <div className="p-3 rounded-xl bg-[#E59A23]/10 border border-[#E59A23]/25 text-xs">
+                  <span className="font-bold text-[#F2B249] block mb-0.5">
+                    {t('Hook 1–3 Detik Pertama:', 'First 1–3s Hook:')}
                   </span>
                   <p className="text-zinc-200 italic font-mono">{idea.hook}</p>
                 </div>
@@ -2332,10 +2363,10 @@ ${idea.localizationNotes}`;
                   handleVisualStyleChange(style.id as VisualStyle);
                   setIsVisualGalleryOpen(false);
                 }}
-                className={`group p-3 rounded-xl border text-left cursor-pointer transition-all flex flex-col justify-between ${
+                className={`group p-3 rounded-xl border text-left cursor-pointer transition-colors duration-150 flex flex-col justify-between ${
                   isSelected
-                    ? 'bg-amber-500/15 border-amber-500/60 shadow-lg shadow-amber-500/15 ring-1 ring-amber-500/40'
-                    : 'bg-[#111115] border-white/10 hover:border-white/25 hover:bg-[#16161c]'
+                    ? 'bg-[#191920] border-[#E59A23]/70 ring-1 ring-[#E59A23]/30'
+                    : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.22] hover:bg-[#17171C]'
                 }`}
               >
                 <div className="space-y-2">
@@ -2345,12 +2376,12 @@ ${idea.localizationNotes}`;
                       alt={style.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                     />
-                    <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[9px] font-mono font-medium bg-black/80 text-amber-300 border border-white/10">
+                    <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-xs font-mono font-medium bg-black/80 text-[#F2B249] border border-white/10">
                       {style.category}
                     </span>
                     {isCategoryCurated && (
-                      <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[9px] font-semibold bg-emerald-500/90 text-black">
-                        {style.id === styleRecommendation.styleId ? '⭐ Terbaik' : '✓ Cocok'}
+                      <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/90 text-black">
+                        {style.id === styleRecommendation.styleId ? 'Rekomendasi' : 'Cocok'}
                       </span>
                     )}
                     {isSelected && (

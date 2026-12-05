@@ -136,7 +136,7 @@ export const ProjectsPage: React.FC = () => {
             return (
               <BentoTile
                 key={proj.id}
-                className={`p-5 border flex flex-col justify-between space-y-4 transition-all ${
+                className={`p-5 border flex flex-col justify-between space-y-4 transition-colors duration-150 ${
                   isCurrent
                     ? 'bg-amber-500/10 border-amber-500/50 shadow-md ring-1 ring-amber-500/30'
                     : 'bg-[#111115] border-white/10 hover:border-white/20'

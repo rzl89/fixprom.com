@@ -407,7 +407,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     key={catKey}
                     type="button"
                     onClick={() => setCategory(isSelected ? 'All' : catKey)}
-                    className={`group relative overflow-hidden rounded-2xl border text-left transition-all cursor-pointer ${
+                    className={`group relative overflow-hidden rounded-2xl border text-left transition-colors duration-150 cursor-pointer ${
                       isSelected
                         ? 'border-amber-400/70 bg-amber-500/10 shadow-lg shadow-amber-500/10'
                         : 'border-white/10 bg-card hover:border-amber-500/40 hover:bg-[#15151c]'
@@ -523,7 +523,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   key={tool.id}
                   type="button"
                   onClick={() => selectTool(tool)}
-                  className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-card text-left transition-all hover:border-amber-500/40 hover:bg-[#17171d] cursor-pointer"
+                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-card text-left transition-colors duration-150 hover:border-[#E59A23]/45 hover:bg-[#17171d] cursor-pointer"
                 >
                   <div>
                     <div className="relative aspect-video w-full overflow-hidden border-b border-white/5 bg-zinc-900">

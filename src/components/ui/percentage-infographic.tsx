@@ -131,7 +131,7 @@ export const GenerationProgressInfographic: React.FC<GenerationProgressInfograph
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
-              className="transition-all duration-300 ease-out"
+              className="transition-[stroke-dashoffset] duration-300 ease-out"
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -156,7 +156,7 @@ export const GenerationProgressInfographic: React.FC<GenerationProgressInfograph
           {/* Animated Progress Bar */}
           <div className="w-full h-2.5 rounded-full bg-black/60 border border-white/10 overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-400 transition-all duration-300 ease-out"
+              className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-400 transition-[width] duration-300 ease-out"
               style={{ width: `${percent}%` }}
             />
           </div>
@@ -287,7 +287,7 @@ export const ScoreInfographicCard: React.FC<ScoreInfographicCardProps> = ({
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
-              className="transition-all duration-500 ease-out"
+              className="transition-[stroke-dashoffset] duration-500 ease-out"
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -316,7 +316,7 @@ export const ScoreInfographicCard: React.FC<ScoreInfographicCardProps> = ({
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${BAR_COLORS[color]} transition-all duration-500 ease-out`}
+                    className={`h-full rounded-full ${BAR_COLORS[color]} transition-[width] duration-500 ease-out`}
                     style={{ width: `${val}%` }}
                   />
                 </div>

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/ui/toast';
 import { AppLayout } from '@/components/layout';
 import { ProtectedRoute } from '@/components/auth/protected-route';
@@ -34,6 +34,17 @@ import { GeminiRunnerPage } from '@/pages/gemini-runner-page';
 
 // Secret admin path — not linked anywhere in the UI
 const ADMIN_SECRET_PATH = 'mstr-ype9-91ek';
+const SECTION_SCROLL_PATHS = new Set(['/demo', '/fitur', '/kategori', '/harga']);
+
+function RouteScrollReset() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!SECTION_SCROLL_PATHS.has(pathname)) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  }, [pathname]);
+  return null;
+}
 
 export function App() {
   const { initialize, initialized } = useAuthStore();
@@ -51,8 +62,8 @@ export function App() {
 
   if (isOAuthCallback && !initialized) {
     return (
-      <div className="min-h-screen bg-[#06060a] flex flex-col items-center justify-center gap-3 text-zinc-300">
-        <div className="w-8 h-8 border-2 border-amber-500/30 border-t-amber-400 rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#0C0C0E] flex flex-col items-center justify-center gap-3 text-zinc-300">
+        <div className="w-7 h-7 border-2 border-[#E59A23]/30 border-t-[#E59A23] rounded-full animate-spin" />
         <p className="text-xs font-medium text-zinc-400">Menyelesaikan autentikasi Google...</p>
       </div>
     );
@@ -61,6 +72,7 @@ export function App() {
   return (
     <ToastProvider>
       <Router>
+        <RouteScrollReset />
         <Routes>
           {/* ── Public Routes ──────────────────────────────────────────── */}
           <Route path="/" element={<LandingPage />} />

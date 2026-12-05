@@ -202,9 +202,9 @@ export const SettingsPage: React.FC = () => {
                 }`}
               >
                 {selectedModel.dialogueLipSync === true
-                  ? 'Native Lip-Sync 🔊'
+                  ? 'Native Lip-Sync'
                   : selectedModel.dialogueLipSync === false
-                  ? 'External Audio Pipeline 🎙️'
+                  ? 'External Audio Pipeline'
                   : 'Universal Format'}
               </span>
             </div>

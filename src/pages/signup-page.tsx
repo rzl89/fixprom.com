@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Sparkles, User, Mail, Lock, UserPlus, AlertCircle, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
+import {
+  User,
+  Mail,
+  Lock,
+  UserPlus,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  Info,
+} from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { Button } from '@/components/ui/button';
@@ -31,7 +41,6 @@ export const SignupPage: React.FC = () => {
   const [deviceWarning, setDeviceWarning] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  // Redirect if already logged in
   useEffect(() => {
     if (initialized && user) {
       navigate('/studio', { replace: true });
@@ -51,7 +60,7 @@ export const SignupPage: React.FC = () => {
       t('Baik', 'Good'),
       t('Kuat', 'Strong'),
     ];
-    const colors = ['', 'text-red-400', 'text-orange-400', 'text-yellow-400', 'text-emerald-400'];
+    const colors = ['', 'text-[#B91C1C]', 'text-[#B85D14]', 'text-[#9A6B12]', 'text-[#1F6F4A]'];
     return { score, label: labels[score] || '', color: colors[score] || '' };
   };
 
@@ -91,7 +100,6 @@ export const SignupPage: React.FC = () => {
     setDeviceWarning(null);
     if (!validate()) return;
 
-    // 1. Check for temporary / disposable email via 108k domain database
     const onlineValidation = await validateEmailOnline(email);
     if (!onlineValidation.isValid) {
       const errorMsg = language === 'en' ? onlineValidation.errorMessageEn : onlineValidation.errorMessage;
@@ -99,31 +107,31 @@ export const SignupPage: React.FC = () => {
       return;
     }
 
-    // 2. Check device fingerprint eligibility
     const eligibility = await checkTrialDeviceEligibility(email.trim().toLowerCase());
     const isExhausted = !eligibility.eligible;
     setIsTrialExhaustedAccount(isExhausted);
 
-    // Secondary accounts on the same device/network are allowed to register,
-    // but flagged so their profile is created with 0 trial credits.
     const chosenDisplayName = fullName.trim() || email.trim().toLowerCase().split('@')[0];
-    const { error: authError, session } = await signUp(
-      email.trim().toLowerCase(),
-      password,
-      {
-        display_name: chosenDisplayName,
-        is_trial_exhausted: isExhausted,
-      }
-    );
+    const { error: authError, session } = await signUp(email.trim().toLowerCase(), password, {
+      display_name: chosenDisplayName,
+      is_trial_exhausted: isExhausted,
+    });
 
     if (authError) {
-      if (authError.message.includes('already registered') || authError.message.includes('User already registered')) {
-        setError(t('Email ini sudah terdaftar. Silakan login atau gunakan email lain.', 'This email is already registered. Please sign in or use another email.'));
+      if (
+        authError.message.includes('already registered') ||
+        authError.message.includes('User already registered')
+      ) {
+        setError(
+          t(
+            'Email ini sudah terdaftar. Silakan login atau gunakan email lain.',
+            'This email is already registered. Please sign in or use another email.'
+          )
+        );
       } else {
         setError(authError.message);
       }
     } else if (session) {
-      // Mark device as registered/claimed
       await markDeviceTrialClaimed(email.trim().toLowerCase());
       navigate('/studio', { replace: true });
     } else {
@@ -141,57 +149,70 @@ export const SignupPage: React.FC = () => {
       setGoogleLoading(false);
       setError(
         googleErr.message ||
-          t('Gagal mendaftar dengan Google. Silakan coba lagi.', 'Failed to sign up with Google. Please try again.')
+          t(
+            'Gagal mendaftar dengan Google. Silakan coba lagi.',
+            'Failed to sign up with Google. Please try again.'
+          )
       );
     }
   };
 
   if (submitted) {
     return (
-      <div className="min-h-screen bg-[#06060a] flex items-center justify-center px-4 py-16">
+      <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413] flex items-center justify-center px-4 py-14">
         <div className="w-full max-w-sm text-center space-y-6">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+          <div className="w-14 h-14 rounded-xl bg-[#EBF5F0] border border-[#C6E4D4] flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-7 h-7 text-[#1F6F4A]" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-xl font-bold text-white">{t('Cek Email Anda', 'Check Your Email')}</h1>
-            <p className="text-sm text-zinc-400 leading-relaxed">
-              {t('Link konfirmasi dikirim ke', 'Confirmation link sent to')}{' '}
-              <span className="text-zinc-200 font-medium">{email}</span>.{' '}
-              {t('Klik link di email untuk mengaktifkan akun, lalu login.', 'Click the link in the email to activate your account, then sign in.')}
+            <h1 className="font-display text-2xl font-bold text-[#141413]">
+              {t('Cek Email Anda', 'Check Your Email')}
+            </h1>
+            <p className="text-sm text-[#57534E] leading-relaxed">
+              {t('Tautan konfirmasi telah dikirim ke', 'Confirmation link sent to')}{' '}
+              <span className="text-[#141413] font-semibold">{email}</span>.{' '}
+              {t(
+                'Klik tautan di email untuk mengaktifkan akun, lalu masuk.',
+                'Click the link in the email to activate your account, then sign in.'
+              )}
             </p>
           </div>
+
           {isTrialExhaustedAccount && (
-            <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-300 text-left space-y-1.5">
-              <div className="flex items-center gap-2 font-semibold text-amber-200">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+            <div className="p-4 bg-[#FDF5ED] border border-[#EBCBA8] rounded-xl text-xs text-[#96490D] text-left space-y-1.5">
+              <div className="flex items-center gap-2 font-semibold text-[#141413]">
+                <Info className="w-4 h-4 text-[#B85D14] shrink-0" />
                 <span>{t('Pemberitahuan Kuota Akun', 'Account Quota Notice')}</span>
               </div>
-              <p className="leading-relaxed text-zinc-300">
+              <p className="leading-relaxed text-[#57534E]">
                 {t(
-                  'Akun Anda berhasil didaftarkan. Karena perangkat atau jaringan internet ini sebelumnya telah mengklaim kuota Free Trial, akun ini memerlukan upgrade ke paket Creator Pro untuk mulai menggunakan fitur studio.',
-                  'Your account has been registered. Because this device or network has previously claimed a Free Trial, this account requires an upgrade to Creator Pro to start using studio features.'
+                  'Akun Anda berhasil didaftarkan. Karena perangkat atau jaringan ini sebelumnya telah mengklaim kuota Free Trial, akun ini memerlukan upgrade ke paket Creator Pro untuk mulai menggunakan studio.',
+                  'Your account has been registered. Because this device or network previously claimed a Free Trial, an upgrade to Creator Pro is required to use studio features.'
                 )}
               </p>
             </div>
           )}
-          <div className="p-4 bg-[#0f0f13] border border-white/10 rounded-xl text-xs text-zinc-400 text-left space-y-2">
+
+          <div className="p-4 bg-white border border-[#DDD6C9] rounded-xl text-xs text-[#57534E] text-left space-y-2">
             <div className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-1.5 shrink-0" />
-              <span>{t('Cek folder', 'Check folder')} <strong className="text-zinc-200">Spam</strong> {t('jika tidak masuk inbox', 'if not in inbox')}</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#B85D14] mt-1.5 shrink-0" />
+              <span>
+                {t('Periksa folder', 'Check')} <strong className="text-[#141413]">Spam</strong>{' '}
+                {t('jika belum muncul di kotak masuk', 'if not in your inbox')}
+              </span>
             </div>
             <div className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-1.5 shrink-0" />
-              <span>{t('Link berlaku selama', 'Link valid for')} <strong className="text-zinc-200">{t('24 jam', '24 hours')}</strong></span>
-            </div>
-            <div className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-1.5 shrink-0" />
-              <span>{t('Belum dapat email? Tunggu 2-3 menit', 'Didn\'t get the email? Wait 2-3 minutes')}</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#B85D14] mt-1.5 shrink-0" />
+              <span>
+                {t('Tautan berlaku selama', 'Link valid for')}{' '}
+                <strong className="text-[#141413]">{t('24 jam', '24 hours')}</strong>
+              </span>
             </div>
           </div>
+
           <NavLink
             to="/login"
-            className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-sm font-semibold transition-colors"
+            className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg bg-[#141413] hover:bg-[#292724] text-[#F6F4EE] text-sm font-medium transition-colors"
           >
             {t('Ke Halaman Login', 'Go to Sign In Page')}
           </NavLink>
@@ -201,49 +222,53 @@ export const SignupPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#06060a] flex items-center justify-center px-4 py-16">
-      {/* Ambient glow */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[280px] sm:w-[500px] h-[220px] sm:h-[300px] bg-amber-500/4 rounded-full blur-[120px] pointer-events-none" />
-
-      <div className="relative w-full max-w-sm space-y-8">
-        {/* Logo */}
+    <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413] flex items-center justify-center px-4 py-14">
+      <div className="w-full max-w-sm space-y-7">
+        {/* Brand Header */}
         <div className="text-center space-y-3">
-          <NavLink to="/" className="inline-flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform border border-amber-500/30 shrink-0">
+          <NavLink to="/" className="inline-flex items-center gap-2.5 group">
+            <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#CFC7B8] bg-white transition-transform duration-150 ease-[var(--ease-out)] group-hover:scale-[1.03] shrink-0">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
             <div className="text-left">
-              <span className="text-base font-bold tracking-tight text-white block">Fixprom</span>
-              <span className="text-[11px] text-zinc-500">Idea & Prompt Studio</span>
+              <span className="font-display text-base font-bold tracking-tight text-[#141413] block leading-none">
+                Fixprom
+              </span>
+              <span className="text-xs text-[#57534E] block mt-0.5">Storyboard & Prompt Studio</span>
             </div>
           </NavLink>
           <div className="pt-2">
-            <h1 className="text-xl font-bold text-white tracking-tight">{t('Buat Akun Gratis', 'Create Free Account')}</h1>
-            <p className="text-xs text-zinc-500 mt-1">
+            <h1 className="font-display text-2xl font-bold text-[#141413] tracking-tight">
+              {t('Buat Akun Gratis', 'Create Free Account')}
+            </h1>
+            <p className="text-xs text-[#57534E] mt-1">
               {t('Sudah punya akun?', 'Already have an account?')}{' '}
-              <NavLink to="/login" className="text-amber-400 hover:text-amber-300 font-medium transition-colors">
+              <NavLink
+                to="/login"
+                className="text-[#B85D14] hover:text-[#96490D] font-semibold transition-colors"
+              >
                 {t('Masuk di sini', 'Sign in here')}
               </NavLink>
             </p>
           </div>
         </div>
 
-        {/* Form Card */}
-        <div className="bg-[#0f0f13] border border-white/10 rounded-2xl p-7 space-y-5 shadow-xl">
+        {/* Form Sheet */}
+        <div className="bg-white border border-[#DDD6C9] rounded-xl p-6 sm:p-7 space-y-5">
           {error && (
-            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-300">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#B91C1C]">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {deviceWarning && (
-            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-[#FDF5ED] border border-[#EBCBA8] text-xs text-[#96490D]">
+              <AlertCircle className="w-4 h-4 text-[#B85D14] shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <span>{deviceWarning}</span>
                 <div>
-                  <NavLink to="/pricing" className="text-amber-400 underline font-semibold hover:text-amber-300">
+                  <NavLink to="/pricing" className="text-[#B85D14] underline font-semibold">
                     {t('Lihat Paket Creator Pro', 'View Creator Pro Plans')} →
                   </NavLink>
                 </div>
@@ -255,26 +280,28 @@ export const SignupPage: React.FC = () => {
             label={t('Lanjutkan dengan Google', 'Continue with Google')}
             loading={googleLoading}
             disabled={loading}
+            surface="light"
             onClick={handleGoogleSignup}
           />
 
           <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-white/10" />
-            <span className="shrink-0 mx-3 text-[11px] uppercase tracking-wider text-zinc-500 font-medium">
+            <div className="grow border-t border-[#E5DFD3]" />
+            <span className="shrink-0 mx-3 text-xs uppercase tracking-wider text-[#57534E] font-medium">
               {t('atau', 'or')}
             </span>
-            <div className="flex-grow border-t border-white/10" />
+            <div className="grow border-t border-[#E5DFD3]" />
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {/* Nama Lengkap / Tampilan */}
+            {/* Display Name */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-300 block">
+              <label htmlFor="signup-name" className="text-xs font-medium text-[#141413] block">
                 {t('Nama Tampilan / Studio', 'Display Name / Studio')}
               </label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none" />
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
                 <input
+                  id="signup-name"
                   type="text"
                   value={fullName}
                   onChange={(e) => {
@@ -284,22 +311,27 @@ export const SignupPage: React.FC = () => {
                   placeholder={t('Contoh: Rizal Studio', 'e.g. Rizal Studio')}
                   maxLength={50}
                   autoComplete="name"
-                  className={`w-full bg-[#1a1a22] border rounded-xl pl-10 pr-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-all ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.fullName
-                      ? 'border-red-500/50 focus:border-red-500'
-                      : 'border-white/10 focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20'
+                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
               </div>
-              {fieldErrors.fullName && <p className="text-[11px] text-red-400">{fieldErrors.fullName}</p>}
+              {fieldErrors.fullName && (
+                <p className="text-xs text-[#B91C1C]">{fieldErrors.fullName}</p>
+              )}
             </div>
 
             {/* Email */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-300 block">Email</label>
+              <label htmlFor="signup-email" className="text-xs font-medium text-[#141413] block">
+                Email
+              </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
                 <input
+                  id="signup-email"
                   type="email"
                   value={email}
                   onChange={(e) => {
@@ -308,22 +340,25 @@ export const SignupPage: React.FC = () => {
                   }}
                   placeholder="nama@email.com"
                   autoComplete="email"
-                  className={`w-full bg-[#1a1a22] border rounded-xl pl-10 pr-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-all ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.email
-                      ? 'border-red-500/50 focus:border-red-500'
-                      : 'border-white/10 focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20'
+                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
               </div>
-              {fieldErrors.email && <p className="text-[11px] text-red-400">{fieldErrors.email}</p>}
+              {fieldErrors.email && <p className="text-xs text-[#B91C1C]">{fieldErrors.email}</p>}
             </div>
 
             {/* Password */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-300 block">Password</label>
+              <label htmlFor="signup-password" className="text-xs font-medium text-[#141413] block">
+                Password
+              </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
                 <input
+                  id="signup-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => {
@@ -332,56 +367,58 @@ export const SignupPage: React.FC = () => {
                   }}
                   placeholder={t('Minimal 6 karakter', 'At least 6 characters')}
                   autoComplete="new-password"
-                  className={`w-full bg-[#1a1a22] border rounded-xl pl-10 pr-10 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-all ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.password
-                      ? 'border-red-500/50 focus:border-red-500'
-                      : 'border-white/10 focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20'
+                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors"
-                  tabIndex={-1}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#57534E] hover:text-[#141413] transition-colors cursor-pointer"
+                  aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              {/* Strength indicator */}
               {password && (
                 <div className="flex items-center gap-2 pt-0.5">
                   <div className="flex gap-1 flex-1">
                     {[1, 2, 3, 4].map((i) => (
                       <div
                         key={i}
-                        className={`h-1 flex-1 rounded-full transition-all ${
+                        className={`h-1 flex-1 rounded-full transition-colors duration-150 ${
                           i <= strength.score
                             ? strength.score <= 1
-                              ? 'bg-red-500'
+                              ? 'bg-[#B91C1C]'
                               : strength.score === 2
-                              ? 'bg-orange-500'
+                              ? 'bg-[#B85D14]'
                               : strength.score === 3
-                              ? 'bg-yellow-500'
-                              : 'bg-emerald-500'
-                            : 'bg-white/10'
+                              ? 'bg-[#C4841D]'
+                              : 'bg-[#1F6F4A]'
+                            : 'bg-[#E5DFD3]'
                         }`}
                       />
                     ))}
                   </div>
-                  <span className={`text-[10px] font-medium ${strength.color}`}>{strength.label}</span>
+                  <span className={`text-xs font-medium ${strength.color}`}>{strength.label}</span>
                 </div>
               )}
-              {fieldErrors.password && <p className="text-[11px] text-red-400">{fieldErrors.password}</p>}
+              {fieldErrors.password && (
+                <p className="text-xs text-[#B91C1C]">{fieldErrors.password}</p>
+              )}
             </div>
 
             {/* Confirm Password */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-300 block">
+              <label htmlFor="signup-confirm" className="text-xs font-medium text-[#141413] block">
                 {t('Konfirmasi Password', 'Confirm Password')}
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
                 <input
+                  id="signup-confirm"
                   type={showConfirm ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => {
@@ -390,37 +427,39 @@ export const SignupPage: React.FC = () => {
                   }}
                   placeholder={t('Ulangi password', 'Repeat password')}
                   autoComplete="new-password"
-                  className={`w-full bg-[#1a1a22] border rounded-xl pl-10 pr-10 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-all ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.confirm
-                      ? 'border-red-500/50 focus:border-red-500'
+                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
                       : confirmPassword && confirmPassword === password
-                      ? 'border-emerald-500/40 focus:border-emerald-500/60'
-                      : 'border-white/10 focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20'
+                      ? 'border-[#1F6F4A] focus:border-[#1F6F4A]'
+                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirm((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors"
-                  tabIndex={-1}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#57534E] hover:text-[#141413] transition-colors cursor-pointer"
+                  aria-label={showConfirm ? 'Sembunyikan konfirmasi' : 'Tampilkan konfirmasi'}
                 >
                   {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
               {confirmPassword && confirmPassword === password && !fieldErrors.confirm && (
-                <p className="text-[11px] text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> {t('Password cocok', 'Passwords match')}
+                <p className="text-xs text-[#1F6F4A] flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {t('Password cocok', 'Passwords match')}
                 </p>
               )}
-              {fieldErrors.confirm && <p className="text-[11px] text-red-400">{fieldErrors.confirm}</p>}
+              {fieldErrors.confirm && (
+                <p className="text-xs text-[#B91C1C]">{fieldErrors.confirm}</p>
+              )}
             </div>
 
             <Button
               type="submit"
-              variant="primary"
+              variant="ink"
               size="md"
               loading={loading}
-              icon={<UserPlus className="w-4 h-4 text-black" />}
+              icon={<UserPlus className="w-4 h-4" />}
               className="w-full"
             >
               {t('Daftar & Aktifkan Akun', 'Sign Up & Activate')}
@@ -428,7 +467,7 @@ export const SignupPage: React.FC = () => {
           </form>
         </div>
 
-        <p className="text-center text-[11px] text-zinc-600">
+        <p className="text-center text-xs text-[#57534E]">
           {t(
             'Trial 24 jam gratis setelah email dikonfirmasi. Tanpa kartu kredit.',
             '24-hour free trial after email confirmation. No credit card required.'
@@ -438,5 +477,3 @@ export const SignupPage: React.FC = () => {
     </div>
   );
 };
-
-

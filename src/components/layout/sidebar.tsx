@@ -28,6 +28,13 @@ interface SidebarProps {
   onNavigate?: () => void;
 }
 
+interface SidebarNavItem {
+  to: string;
+  label: string;
+  icon: React.ReactNode;
+  badge?: string;
+}
+
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate }) => {
   const navigate = useNavigate();
   const { subscription, getRemainingTrialHours } = useSubscriptionStore();
@@ -41,182 +48,206 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
 
-  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || '';
+  const displayName =
+    profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || '';
 
   const handleSignOut = async () => {
     await signOut();
     navigate('/', { replace: true });
   };
 
-  const navItems = [
+  const navGroups: Array<{ title: string; items: SidebarNavItem[] }> = [
     {
-      to: '/trends',
-      label: t('Trend Radar', 'Trend Radar'),
-      icon: <TrendingUp className="w-4 h-4" />,
-      badge: 'Live',
+      title: t('Produksi Kreatif', 'Creative Studio'),
+      items: [
+        {
+          to: '/studio',
+          label: t('Content Idea Studio', 'Content Idea Studio'),
+          icon: <Lightbulb className="w-4 h-4" />,
+          badge: `${activeCategoryCount}`,
+        },
+        {
+          to: '/prompt-desk',
+          label: t('Prompt Production Desk', 'Prompt Production Desk'),
+          icon: <Wand2 className="w-4 h-4" />,
+        },
+        {
+          to: '/tools',
+          label: t('AI Creative Tools', 'AI Creative Tools'),
+          icon: <Sparkles className="w-4 h-4" />,
+          badge: isPaidTier(subscription.tier) ? '82' : 'PRO',
+        },
+        {
+          to: '/trends',
+          label: t('Trend Radar', 'Trend Radar'),
+          icon: <TrendingUp className="w-4 h-4" />,
+          badge: 'Live',
+        },
+      ],
     },
     {
-      to: '/studio',
-      label: t('Content Idea Studio', 'Content Idea Studio'),
-      icon: <Lightbulb className="w-4 h-4" />,
-      badge: t(activeCategoryCount + ' Kategori', activeCategoryCount + ' Categories'),
+      title: t('Pustaka & Koneksi', 'Library & Connect'),
+      items: [
+        {
+          to: '/projects',
+          label: t('Proyek Saya', 'My Projects'),
+          icon: <FolderKanban className="w-4 h-4" />,
+        },
+        {
+          to: '/byok',
+          label: t('BYOK Video Connect', 'BYOK Video Connect'),
+          icon: <KeyRound className="w-4 h-4" />,
+          badge: isPaidTier(subscription.tier) ? '11' : 'PRO',
+        },
+        {
+          to: '/developer-tools',
+          label: t('Developer Tools', 'Developer Tools'),
+          icon: <Terminal className="w-4 h-4" />,
+          badge: isPaidTier(subscription.tier) ? 'MCP' : 'PRO',
+        },
+      ],
     },
     {
-      to: '/prompt-desk',
-      label: t('Prompt Production Desk', 'Prompt Production Desk'),
-      icon: <Wand2 className="w-4 h-4" />,
-    },
-    {
-      to: '/projects',
-      label: t('Proyek Saya', 'My Projects'),
-      icon: <FolderKanban className="w-4 h-4" />,
-    },
-    {
-      to: '/tools',
-      label: t('AI Creative Tools', 'AI Creative Tools'),
-      icon: <Sparkles className="w-4 h-4" />,
-      badge: isPaidTier(subscription.tier) ? 'Studio' : 'PRO',
-    },
-    {
-      to: '/byok',
-      label: t('BYOK Video Connect', 'BYOK Video Connect'),
-      icon: <KeyRound className="w-4 h-4" />,
-      badge: isPaidTier(subscription.tier) ? 'Connect' : 'PRO',
-    },
-    {
-      to: '/developer-tools',
-      label: t('Developer Tools', 'Developer Tools'),
-      icon: <Terminal className="w-4 h-4" />,
-      badge: isPaidTier(subscription.tier) ? 'API' : 'PRO',
-    },
-    {
-      to: '/pricing',
-      label: t('Langganan & Paket', 'Plans & Pricing'),
-      icon: <CreditCard className="w-4 h-4" />,
-      badge:
-        subscription.tier === 'studio'
-          ? 'Business'
-          : subscription.tier === 'pro'
-            ? 'Pro'
-            : remainingHours > 0
-              ? `${t('Trial', 'Trial')} ${remainingHours}j`
-              : t('Habis', 'Expired'),
-    },
-    {
-      to: '/settings',
-      label: t('Pengaturan Model AI', 'AI Model Settings'),
-      icon: <Settings className="w-4 h-4" />,
-    },
-    {
-      to: '/help',
-      label: t('Bantuan & Kontak', 'Help & Contact'),
-      icon: <HelpCircle className="w-4 h-4" />,
+      title: t('Akun & Panduan', 'Account & Support'),
+      items: [
+        {
+          to: '/pricing',
+          label: t('Langganan & Paket', 'Plans & Pricing'),
+          icon: <CreditCard className="w-4 h-4" />,
+          badge:
+            subscription.tier === 'studio'
+              ? 'Business'
+              : subscription.tier === 'pro'
+                ? 'Pro'
+                : remainingHours > 0
+                  ? `${remainingHours}j`
+                  : t('Habis', 'End'),
+        },
+        {
+          to: '/settings',
+          label: t('Pengaturan Model AI', 'AI Model Settings'),
+          icon: <Settings className="w-4 h-4" />,
+        },
+        {
+          to: '/help',
+          label: t('Bantuan & Kontak', 'Help & Contact'),
+          icon: <HelpCircle className="w-4 h-4" />,
+        },
+      ],
     },
   ];
 
   return (
     <aside
       className={clsx(
-        'h-screen sticky top-0 flex flex-col bg-[#0b0b0e] border-r border-white/5 transition-all duration-200 z-30',
+        'h-screen sticky top-0 flex flex-col bg-[#0E0E11] border-r border-white/[0.08] transition-[width] duration-200 ease-[var(--ease-out)] z-30',
         collapsed ? 'w-20' : 'w-full lg:w-60 xl:w-64'
       )}
     >
       {/* Brand Header */}
-      <div className="p-4 sm:p-5 border-b border-white/5 flex items-center justify-between">
-        <NavLink to="/" onClick={onNavigate} className="flex items-center gap-3 min-w-0 group hover:opacity-90 transition-opacity">
-          <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 border border-amber-500/30 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
+      <div className="h-14 sm:h-16 px-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+        <NavLink
+          to="/"
+          onClick={onNavigate}
+          className="flex items-center gap-2.5 min-w-0 group hover:opacity-90 transition-opacity"
+        >
+          <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-white/[0.12] bg-[#16161A] group-hover:scale-[1.03] transition-transform duration-150 ease-[var(--ease-out)]">
             <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <h1 className="text-base font-bold tracking-tight text-white flex items-center gap-1.5">
-                <span>Fixprom</span>
-              </h1>
-              <p className="text-[11px] text-zinc-400 truncate">Idea & Prompt Studio</p>
+              <span className="font-display text-base font-bold tracking-tight text-zinc-100 block leading-none">
+                Fixprom
+              </span>
+              <p className="text-xs text-zinc-400 truncate mt-0.5 leading-none">Creator Darkroom</p>
             </div>
           )}
         </NavLink>
       </div>
 
-      {/* Nav Menu */}
-      <div className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
-        <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-          {!collapsed ? t('Menu Studio', 'Studio Menu') : '•••'}
-        </div>
-        {navItems.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              clsx(
-                'flex items-center gap-3 px-3 py-3 lg:py-2.5 rounded-xl text-xs font-medium transition-all duration-150 group',
-                isActive
-                  ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30 font-semibold shadow-[0_0_15px_-3px_rgba(245,158,11,0.15)]'
-                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/5'
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={clsx(
-                    'transition-colors shrink-0',
-                    isActive ? 'text-amber-400' : 'text-zinc-500 group-hover:text-zinc-300'
-                  )}
-                >
-                  {item.icon}
-                </span>
-                {!collapsed && (
-                  <span className="truncate flex-1">{item.label}</span>
-                )}
-                {!collapsed && item.badge && (
-                  <span
-                    className={clsx(
-                      'text-[10px] px-1.5 py-0.5 rounded-md font-mono border',
-                      item.badge === 'Live'
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                        : item.badge === 'Secure'
-                          ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                          : item.badge === 'Pro' || item.badge === 'PRO' || item.badge === 'Master'
-                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-bold'
-                            : item.badge === 'Habis'
-                              ? 'bg-red-500/20 text-red-300 border-red-500/40'
-                              : String(item.badge).startsWith('Trial')
-                                ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                                : 'bg-zinc-800 text-zinc-300 border-white/5'
-                    )}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </>
+      {/* Grouped Navigation */}
+      <nav className="flex-1 py-3.5 px-3 space-y-5 overflow-y-auto">
+        {navGroups.map((group) => (
+          <div key={group.title} className="space-y-1">
+            {!collapsed && (
+              <div className="px-2.5 pb-1 text-xs font-medium text-zinc-500">
+                {group.title}
+              </div>
             )}
-          </NavLink>
+            {group.items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  clsx(
+                    'flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors duration-150 group',
+                    isActive
+                      ? 'bg-[#18181D] text-zinc-100 border border-white/[0.12] font-semibold'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={clsx(
+                        'transition-colors shrink-0',
+                        isActive ? 'text-[#E59A23]' : 'text-zinc-500 group-hover:text-zinc-300'
+                      )}
+                    >
+                      {item.icon}
+                    </span>
+                    {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                    {!collapsed && item.badge && (
+                      <span
+                        className={clsx(
+                          'text-xs px-1.5 py-0.5 rounded font-mono tabular-nums border leading-none',
+                          item.badge === 'Live'
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
+                            : item.badge === 'Pro' || item.badge === 'PRO' || item.badge === 'Business'
+                              ? 'bg-[#E59A23]/12 text-[#F2B249] border-[#E59A23]/25 font-semibold'
+                              : item.badge === 'Habis' || item.badge === 'End'
+                                ? 'bg-red-500/12 text-red-300 border-red-500/25'
+                                : 'bg-white/[0.05] text-zinc-400 border-white/[0.08]'
+                        )}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
         ))}
-      </div>
+      </nav>
 
-      {/* User Info + Logout */}
+      {/* Account Row */}
       {!collapsed && user && (
-        <div className="px-4 pb-3 border-t border-white/5 pt-3">
+        <div className="px-3.5 py-2.5 border-t border-white/[0.08]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0 font-bold text-xs text-amber-300 uppercase">
-                {displayName ? displayName.charAt(0).toUpperCase() : <UserCircle2 className="w-4 h-4 text-amber-400" />}
+              <div className="w-7 h-7 rounded-md bg-[#18181D] border border-white/[0.12] flex items-center justify-center shrink-0 font-semibold text-xs text-[#E59A23] uppercase">
+                {displayName ? (
+                  displayName.charAt(0).toUpperCase()
+                ) : (
+                  <UserCircle2 className="w-4 h-4 text-[#E59A23]" />
+                )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-zinc-200 truncate leading-tight">
+                <p className="text-xs font-medium text-zinc-200 truncate leading-tight">
                   {displayName || user.email}
                 </p>
-                <p className="text-[10px] text-zinc-400 truncate leading-tight">
-                  {user.email}
-                </p>
+                <p className="text-xs text-zinc-500 truncate leading-tight">{user.email}</p>
               </div>
             </div>
             <button
+              type="button"
               onClick={handleSignOut}
               title={t('Keluar', 'Sign Out')}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
+              aria-label={t('Keluar dari akun', 'Sign Out')}
+              className="p-1.5 rounded-md text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
             </button>
@@ -224,73 +255,63 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
         </div>
       )}
 
-      {/* Footer Info Box */}
+      {/* Compact Subscription Status Footer */}
       {!collapsed && (
-        <div className="p-4 border-t border-white/5 space-y-2">
+        <div className="p-3.5 border-t border-white/[0.08]">
           {isPaidTier(subscription.tier) ? (
-            <div className="p-3 rounded-xl bg-emerald-950/20 border border-emerald-500/20 space-y-2">
+            <div className="p-3 rounded-lg bg-[#131316] border border-white/[0.08] space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-emerald-400">
                 <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  <span>{subscription.tier === 'studio' ? 'STUDIO BUSINESS' : 'CREATOR PRO'}</span>
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>{subscription.tier === 'studio' ? 'STUDIO' : 'PRO'}</span>
                 </span>
-                <span className="text-[10px] font-mono bg-emerald-500/20 px-2 py-0.5 rounded-full text-emerald-300 font-bold">
-                  ⚡ {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} {t('Kredit', 'Credits')}
+                <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-200 tabular-nums">
+                  <Zap className="w-3 h-3 text-[#E59A23]" />
+                  {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400">
-                {t('Akses seluruh ' + activeCategoryCount + ' studio kategori & prompt compiler.', 'Full access to all ' + activeCategoryCount + ' category studios & prompt compiler.')}
-              </p>
               <NavLink
                 to="/pricing"
-                className="block text-center text-[11px] font-medium py-1 px-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 transition-colors border border-emerald-500/20"
+                onClick={onNavigate}
+                className="block text-center text-xs font-medium py-1.5 px-2.5 rounded-md bg-white/[0.05] hover:bg-white/[0.09] text-zinc-200 transition-colors border border-white/[0.08]"
               >
-                {t('+ Top-Up Kredit', '+ Top-Up Credits')}
+                {t('Top-Up Kredit AI', 'Top-Up Credits')}
               </NavLink>
             </div>
           ) : remainingHours > 0 ? (
-            <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-500/20 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-amber-400">
-                <span className="flex items-center gap-1">
-                  <Zap className="w-3.5 h-3.5 fill-amber-400" />
-                  Free Trial
-                </span>
-                <span className="text-[10px] font-mono bg-amber-500/20 px-2 py-0.5 rounded-full text-amber-300 font-bold">
-                  ⚡ {subscription.creditsBalance ?? 20} {t('Kredit', 'Credits')}
+            <div className="p-3 rounded-lg bg-[#131316] border border-white/[0.08] space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#F2B249]">
+                <span>Free Trial</span>
+                <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-200 tabular-nums">
+                  <Zap className="w-3 h-3 text-[#E59A23]" />
+                  {subscription.creditsBalance ?? 20}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs text-zinc-400 leading-snug tabular-nums">
                 {t(
-                  `Upgrade ke Pro hanya ${formattedMonthlyPrice}/bln (350 Kredit + Semua Fitur).`,
-                  `Upgrade to Pro for just ${formattedMonthlyPrice}/mo (350 Credits + All Features).`
+                  `Upgrade Pro ${formattedMonthlyPrice}/bln untuk 350 kredit & ${activeCategoryCount} kategori.`,
+                  `Upgrade Pro (${formattedMonthlyPrice}/mo) for 350 credits & ${activeCategoryCount} categories.`
                 )}
               </p>
               <NavLink
                 to="/pricing"
-                className="block text-center text-xs font-semibold py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors shadow"
+                onClick={onNavigate}
+                className="block text-center text-xs font-semibold py-1.5 px-3 rounded-md bg-[#E59A23] hover:bg-[#EEAA36] text-[#111110] transition-colors"
               >
-                {t('Langganan Sekarang', 'Subscribe Now')}
+                {t('Aktifkan Creator Pro', 'Upgrade to Pro')}
               </NavLink>
             </div>
           ) : (
-            <div className="p-3 rounded-xl bg-red-950/20 border border-red-500/20 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-red-400">
-                <span>{t('Masa Trial Habis', 'Trial Expired')}</span>
-                <span className="text-[10px] font-mono bg-red-500/20 px-1.5 py-0.5 rounded text-red-300">
-                  Expired
-                </span>
+            <div className="p-3 rounded-lg bg-[#181214] border border-red-500/25 space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-red-300">
+                <span>{t('Masa Trial Habis', 'Trial Ended')}</span>
               </div>
-              <p className="text-[11px] text-zinc-400">
-                {t(
-                  `Aktifkan akun Pro hanya ${formattedMonthlyPrice}/bln untuk lanjut.`,
-                  `Activate Pro account for just ${formattedMonthlyPrice}/mo to continue.`
-                )}
-              </p>
               <NavLink
                 to="/pricing"
-                className="block text-center text-xs font-semibold py-1.5 px-3 rounded-lg bg-red-600 hover:bg-red-500 text-white transition-colors shadow"
+                onClick={onNavigate}
+                className="block text-center text-xs font-semibold py-1.5 px-3 rounded-md bg-[#E59A23] hover:bg-[#EEAA36] text-[#111110] transition-colors"
               >
-                {t('Beli Paket Pro', 'Get Pro Plan')}
+                {t('Pilih Paket Pro', 'Choose Pro Plan')}
               </NavLink>
             </div>
           )}

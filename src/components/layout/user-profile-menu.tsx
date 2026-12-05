@@ -167,7 +167,7 @@ export const UserProfileMenu: React.FC = () => {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={clsx(
-          'flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-xl transition-all duration-150 group border',
+          'flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-xl transition-colors duration-150 group border',
           isOpen
             ? 'bg-amber-500/10 border-amber-500/40 text-amber-300 ring-2 ring-amber-500/20'
             : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300 hover:text-white'
@@ -179,7 +179,7 @@ export const UserProfileMenu: React.FC = () => {
         <div className="relative">
           <div
             className={clsx(
-              'w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs uppercase shadow-inner border transition-all',
+              'w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs uppercase shadow-inner border transition-colors duration-150',
               subscription.tier === 'pro'
                 ? 'bg-gradient-to-br from-amber-500/30 to-amber-700/30 text-amber-300 border-amber-500/50'
                 : 'bg-zinc-800 text-zinc-300 border-white/10 group-hover:border-amber-500/30'

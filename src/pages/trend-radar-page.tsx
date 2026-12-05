@@ -104,17 +104,17 @@ export const TrendRadarPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Header Banner */}
-      <div className="p-4 sm:p-6 rounded-2xl bg-linear-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-xl">
+      <div className="p-5 sm:p-6 rounded-xl bg-[#131316] border border-white/[0.08]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+            <div className="p-2.5 rounded-lg bg-[#E59A23]/12 text-[#E59A23] border border-[#E59A23]/25">
               <TrendingUp className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-100">
                 {t('Trend Radar Studio', 'Trend Radar Studio')}
-              </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
                 {t(
                   'Inspirasi format konten terkurasi dari TikTok, Instagram Reels, dan YouTube Shorts siap dikembangkan menjadi ide cerita.',
                   'Curated short-form content formats from TikTok, Instagram Reels, and YouTube Shorts ready to turn into storyboards.'
@@ -124,18 +124,17 @@ export const TrendRadarPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 self-start md:self-center">
-            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <RefreshCw className="w-3 h-3 text-emerald-400" />
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
+              <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
               <span>
                 {config.autoRefreshEnabled
                   ? t(
-                      `Update Mingguan Aktif • ${activePeriodLabel}`,
-                      `Weekly Auto-Update • ${activePeriodLabel}`
+                      `Update Mingguan Aktif · ${activePeriodLabel}`,
+                      `Weekly Auto-Update · ${activePeriodLabel}`
                     )
                   : t(
-                      `Kurasi Studio • ${activePeriodLabel}`,
-                      `Studio Curated • ${activePeriodLabel}`
+                      `Kurasi Studio · ${activePeriodLabel}`,
+                      `Studio Curated · ${activePeriodLabel}`
                     )}
               </span>
             </span>

@@ -1,16 +1,38 @@
 @import "tailwindcss";
-@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/geist";
 @import "@fontsource-variable/jetbrains-mono";
 
 @theme {
-  --color-obsidian: #09090b;
-  --color-card: #111115;
-  --color-card-alt: #16161c;
-  --color-field: #0c0c10;
-  --color-surface: #1c1c22;
-  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
+  /* Matte Cinema Darkroom (Operate Surfaces) */
+  --color-obsidian: #0c0c0e;
+  --color-card: #131316;
+  --color-card-alt: #18181c;
+  --color-field: #09090b;
+  --color-surface: #1f1f24;
+
+  /* Editorial Studio Paper (Persuade & Read Surfaces) */
+  --color-paper: #f6f4ee;
+  --color-paper-sheet: #ffffff;
+  --color-paper-subtle: #ece8de;
+  --color-paper-line: #ddd6c9;
+  --color-ink: #141413;
+  --color-ink-secondary: #57534e;
+  --color-ink-muted: #78716c;
+  --color-cinema-accent: #b85d14;
+
+  /* Typography */
+  --font-display: "Bricolage Grotesque Variable", "Geist Variable", system-ui, sans-serif;
+  --font-sans: "Geist Variable", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", monospace;
-  --animate-fade-in: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+
+  /* Emil Kowalski Precision Motion Curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --animate-fade-in: fadeIn 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  --animate-modal-in: modalIn 200ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
 @keyframes fadeIn {
@@ -24,23 +46,80 @@
   }
 }
 
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 html {
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background-color: #09090b;
+  background-color: #0c0c0e;
   color: #f4f4f5;
   font-family: var(--font-sans);
+  caret-color: #e59a23;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 
-button, a, [role="button"] {
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.026em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Editorial Light Surface Scope (Landing, Pricing, Auth, Help) */
+.theme-editorial {
+  background-color: #f6f4ee;
+  color: #141413;
+  caret-color: #b85d14;
+}
+
+.theme-editorial ::selection {
+  background-color: rgba(184, 93, 20, 0.18);
+  color: #141413;
+}
+
+button,
+a,
+[role="button"] {
   touch-action: manipulation;
+}
+
+/* Accessible Keyboard Focus Ring */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #e59a23;
+  outline-offset: 2px;
+}
+
+.theme-editorial :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #b85d14;
+  outline-offset: 2px;
 }
 
 .scrollbar-none {
@@ -56,7 +135,7 @@ button, a, [role="button"] {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: #0c0c0e;
 }
 ::-webkit-scrollbar-thumb {
   background: #27272a;
@@ -67,6 +146,6 @@ button, a, [role="button"] {
 }
 
 ::selection {
-  background-color: rgba(245, 158, 11, 0.3);
-  color: #fde68a;
+  background-color: rgba(229, 154, 35, 0.28);
+  color: #fef3c7;
 }

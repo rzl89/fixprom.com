@@ -8,6 +8,10 @@ interface BentoTileProps extends React.HTMLAttributes<HTMLDivElement> {
   interactive?: boolean;
 }
 
+/**
+ * Single-elevation studio surface (Impeccable craft-floor compliant:
+ * declares elevation once via crisp 1px border, zero neon halo shadows).
+ */
 export const BentoTile: React.FC<BentoTileProps> = ({
   children,
   className,
@@ -18,11 +22,11 @@ export const BentoTile: React.FC<BentoTileProps> = ({
   return (
     <div
       className={clsx(
-        'relative rounded-2xl bg-[#111115] border border-white/8 transition-all duration-200',
-        'shadow-[0_10px_30px_-10px_rgba(0,0,0,0.7)]',
-        glow === 'amber' && 'border-amber-500/30 shadow-[0_0_20px_-5px_rgba(245,158,11,0.2)]',
-        glow === 'emerald' && 'border-emerald-500/30 shadow-[0_0_20px_-5px_rgba(16,185,129,0.2)]',
-        interactive && 'hover:border-amber-500/40 hover:-translate-y-0.5 cursor-pointer',
+        'relative rounded-xl bg-[#131316] border border-white/[0.08]',
+        'transition-[transform,border-color,background-color] duration-150 ease-[var(--ease-out)]',
+        glow === 'amber' && 'border-[#e59a23]/35 bg-[#161412]',
+        glow === 'emerald' && 'border-emerald-500/35 bg-[#111615]',
+        interactive && 'hover:border-[#e59a23]/50 hover:bg-[#17171b] active:scale-[0.99] cursor-pointer',
         className
       )}
       {...props}

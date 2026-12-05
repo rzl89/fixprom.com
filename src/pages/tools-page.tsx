@@ -145,20 +145,17 @@ export const ToolsPage: React.FC = () => {
   if (!isPro) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center animate-fade-in p-4">
-        <div className="max-w-md w-full text-center space-y-6 p-5 sm:p-8 rounded-3xl bg-[#0e0e13] border border-amber-500/20 shadow-2xl">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/5">
-            <Lock className="w-8 h-8 text-amber-400" />
+        <div className="max-w-md w-full text-center space-y-6 p-6 sm:p-8 rounded-xl bg-[#131316] border border-white/[0.1]">
+          <div className="w-14 h-14 rounded-xl bg-[#E59A23]/12 border border-[#E59A23]/25 flex items-center justify-center mx-auto">
+            <Lock className="w-7 h-7 text-[#E59A23]" />
           </div>
 
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono font-medium">
-              <span>{t('KHUSUS CREATOR PRO', 'CREATOR PRO EXCLUSIVE')}</span>
-            </div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
+            <h2 className="font-display text-2xl font-bold text-zinc-100 tracking-tight">
               AI Creative Tools Studio
             </h2>
-            <p className="text-sm font-semibold text-amber-400">
-              {t(`Fitur ini eksklusif Creator Pro — ${formattedMonthlyPrice}/bln`, `Exclusive to Creator Pro — ${formattedMonthlyPrice}/mo`)}
+            <p className="text-sm font-semibold text-[#F2B249]">
+              {t(`Fitur eksklusif Creator Pro — ${formattedMonthlyPrice}/bln`, `Exclusive to Creator Pro — ${formattedMonthlyPrice}/mo`)}
             </p>
             <p className="text-xs text-zinc-400 leading-relaxed pt-1">
               {t(
@@ -337,14 +334,10 @@ export const ToolsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl bg-gradient-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-2xl">
-        <div className="space-y-1.5 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>AI Creative Tools Hub — {tierLabel}</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+      {/* Page Header (Matte Darkroom, Zero Eyebrow Pill) */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-[#131316] border border-white/[0.08]">
+        <div className="space-y-1 max-w-2xl">
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight">
             Kumpulan Studio Tools Spesialis Visual
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400">
@@ -354,9 +347,11 @@ export const ToolsPage: React.FC = () => {
             )}
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs font-mono text-amber-300 shrink-0">
-          <Zap className="w-4 h-4 fill-amber-400 text-amber-400" />
-          <span>Saldo: <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong></span>
+        <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181D] border border-white/[0.1] text-xs font-mono text-zinc-200 shrink-0 tabular-nums">
+          <Zap className="w-3.5 h-3.5 text-[#E59A23]" />
+          <span>
+            {tierLabel} · <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
+          </span>
         </div>
       </div>
 
@@ -394,19 +389,19 @@ export const ToolsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTool('fashion_3qv')}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
             activeTool === 'fashion_3qv'
-              ? 'bg-amber-500/10 border-amber-500/50 shadow-lg shadow-amber-500/10'
-              : 'bg-[#111115] border-white/10 hover:border-white/20'
+              ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/25'
+              : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2]'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
+            <div className="w-9 h-9 rounded-lg bg-[#E59A23]/12 border border-[#E59A23]/25 flex items-center justify-center text-[#F2B249]">
               <Package className="w-4 h-4" />
             </div>
             <Badge variant="emerald">Aktif</Badge>
           </div>
-          <h3 className="text-sm font-bold text-white">Outfit 3 Quarter View</h3>
+          <h3 className="font-display text-sm font-bold text-zinc-100">Outfit 3 Quarter View</h3>
           <p className="text-xs text-zinc-400 mt-1">
             Gabungkan foto wajah (Image 1) + outfit / dress fashion (Image 2) dalam 3 rasio (Wide, 16:9, 9:16) &amp; background studio.
           </p>
@@ -415,19 +410,19 @@ export const ToolsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTool('packshot_studio')}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
             activeTool === 'packshot_studio'
-              ? 'bg-amber-500/10 border-amber-500/50 shadow-lg shadow-amber-500/10'
-              : 'bg-[#111115] border-white/10 hover:border-white/20'
+              ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/25'
+              : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2]'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300">
+            <div className="w-9 h-9 rounded-lg bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-300">
               <Camera className="w-4 h-4" />
             </div>
             <Badge variant="emerald">Aktif • v3</Badge>
           </div>
-          <h3 className="text-sm font-bold text-white">Product Packshot Studio</h3>
+          <h3 className="font-display text-sm font-bold text-zinc-100">Product Packshot Studio</h3>
           <p className="text-xs text-zinc-400 mt-1">
             Studio packshot produk 1–4 foto dengan 6 preset komersial, 10 lighting material &amp; Vision QA.
           </p>
@@ -436,19 +431,19 @@ export const ToolsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTool('nano_banana_studio')}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
             activeTool === 'nano_banana_studio'
-              ? 'bg-amber-500/10 border-amber-500/50 shadow-lg shadow-amber-500/10'
-              : 'bg-[#111115] border-white/10 hover:border-white/20'
+              ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/25'
+              : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2]'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
+            <div className="w-9 h-9 rounded-lg bg-[#E59A23]/12 border border-[#E59A23]/25 flex items-center justify-center text-[#F2B249]">
               <Sparkles className="w-4 h-4" />
             </div>
             <Badge variant="amber">80 Tools</Badge>
           </div>
-          <h3 className="text-sm font-bold text-white">AI Image Tools</h3>
+          <h3 className="font-display text-sm font-bold text-zinc-100">AI Image Tools</h3>
           <p className="text-xs text-zinc-400 mt-1">
             {t(
               '80 tools spesialis (Fotografi, 3D, Produk, Kuliner, Poster & UI) dengan preview visual per kategori.',
@@ -627,9 +622,9 @@ export const ToolsPage: React.FC = () => {
                             setGalleryModelId(m.id);
                           }
                         }}
-                        className={`group relative flex items-center gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        className={`group relative flex items-center gap-3 p-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                           isSelected
-                            ? 'bg-sky-500/15 border-sky-400/70 text-white shadow-sm shadow-sky-500/10'
+                            ? 'bg-sky-500/15 border-sky-400/70 text-white'
                             : 'bg-black/30 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-black/45'
                         }`}
                       >
@@ -844,9 +839,9 @@ export const ToolsPage: React.FC = () => {
                     key={ratio.id}
                     type="button"
                     onClick={() => setAspectRatio3qv(ratio.id)}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    className={`p-3 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                       selected
-                        ? 'bg-amber-500/15 border-amber-500/60 text-white shadow-sm shadow-amber-500/10'
+                        ? 'bg-[#E59A23]/15 border-[#E59A23]/60 text-white'
                         : 'bg-[#16161f] border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
                     }`}
                   >

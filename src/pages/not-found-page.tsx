@@ -1,26 +1,33 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 // Generic 404 — reveals nothing about admin panel existence
 export const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-[#06060a] flex items-center justify-center p-4">
-      <div className="text-center space-y-6">
+    <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413] flex items-center justify-center p-6">
+      <div className="max-w-sm w-full bg-white border border-[#DDD6C9] rounded-xl p-8 text-center space-y-5">
         <div className="space-y-2">
-          <div className="text-8xl font-black text-zinc-800 font-mono select-none">404</div>
-          <h1 className="text-xl font-bold text-zinc-300">Halaman Tidak Ditemukan</h1>
-          <p className="text-sm text-zinc-500 max-w-xs mx-auto">
-            Halaman yang Anda cari tidak ada atau telah dipindahkan.
+          <div className="text-5xl font-bold text-[#B85D14] font-mono tabular-nums select-none">
+            404
+          </div>
+          <h1 className="font-display text-xl font-bold text-[#141413]">Halaman Tidak Ditemukan</h1>
+          <p className="text-sm text-[#57534E] leading-relaxed">
+            Halaman yang Anda tuju tidak tersedia atau telah dipindahkan.
           </p>
         </div>
-        <button
+        <Button
+          variant="ink"
+          size="md"
           onClick={() => navigate('/')}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-sm font-semibold transition-colors shadow"
+          icon={<ArrowLeft className="w-4 h-4" />}
+          className="w-full"
         >
-          Kembali ke Dashboard
-        </button>
+          Kembali ke Beranda
+        </Button>
       </div>
     </div>
   );

@@ -68,7 +68,7 @@ function CodeBlock({ code, id, label }: { code: string; id: string; label?: stri
         </pre>
         <button
           onClick={() => copy(code, id)}
-          className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-all opacity-0 group-hover:opacity-100 border border-white/5"
+          className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-[opacity,background-color,color] duration-150 opacity-0 group-hover:opacity-100 border border-white/5"
           title="Salin"
         >
           {copied === id
@@ -770,7 +770,7 @@ export function DeveloperToolsPage() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={clsx(
-                'flex items-center gap-2 px-3 py-2.5 rounded-t-lg text-xs font-medium whitespace-nowrap transition-all',
+                'flex items-center gap-2 px-3 py-2.5 rounded-t-lg text-xs font-medium whitespace-nowrap transition-colors duration-150',
                 activeTab === tab.id
                   ? 'text-violet-300 border-b-2 border-violet-400 bg-violet-500/8'
                   : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/4',
