@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Sparkles,
   Lock,
+  ArrowLeft,
   ArrowRight,
   Upload,
   X,
@@ -11,9 +12,7 @@ import {
   Check,
   Wand2,
   Package,
-  Camera,
   UserCheck,
-  Layers,
   Zap,
   Eye,
   ZoomIn,
@@ -44,7 +43,7 @@ import {
 import { PackshotStudioWorkspace } from '@/components/tools/PackshotStudioWorkspace';
 import { NanoBananaPromptStudio } from '@/components/tools/NanoBananaPromptStudio';
 
-type ToolTabId = 'fashion_3qv' | 'packshot_studio' | 'nano_banana_studio' | 'character_soon';
+type ActiveToolView = 'catalog' | 'fashion_3qv' | 'packshot_studio';
 
 export const ToolsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -73,24 +72,12 @@ export const ToolsPage: React.FC = () => {
   const isPro = isPaidTier(subscription.tier);
   const tierLabel = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
 
-  const [activeTool, setActiveTool] = useState<ToolTabId>(() => {
+  const activeView: ActiveToolView = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const tab = params.get('tab');
-    if (tab === 'packshot_studio' || tab === 'nano_banana_studio' || tab === 'fashion_3qv') {
-      return tab;
-    }
-    return 'fashion_3qv';
-  });
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const tab = params.get('tab');
-    const toolParam = params.get('tool');
-    if (toolParam) {
-      setActiveTool('nano_banana_studio');
-    } else if (tab === 'packshot_studio' || tab === 'nano_banana_studio' || tab === 'fashion_3qv') {
-      setActiveTool(tab);
-    }
+    if (tab === 'fashion_3qv') return 'fashion_3qv';
+    if (tab === 'packshot_studio') return 'packshot_studio';
+    return 'catalog';
   }, [location.search]);
 
   const [faceMode, setFaceMode] = useState<'custom' | 'gallery'>('custom');
@@ -152,25 +139,25 @@ export const ToolsPage: React.FC = () => {
 
           <div className="space-y-2">
             <h2 className="font-display text-2xl font-bold text-ink tracking-tight">
-              AI Creative Tools Studio
+              AI Image Tools Studio
             </h2>
             <p className="text-sm font-semibold text-cinema-accent">
               {t(`Fitur eksklusif Creator Pro — ${formattedMonthlyPrice}/bln`, `Exclusive to Creator Pro — ${formattedMonthlyPrice}/mo`)}
             </p>
             <p className="text-xs text-ink-secondary leading-relaxed pt-1">
               {t(
-                'Gabungkan foto wajah model & foto outfit / dress fashion menjadi 1 lembar studio 3 sudut pandang (Kiri, Depan, Kanan) siap pakai untuk katalog dan iklan video AI.',
-                'Combine a model face photo and a fashion outfit / dress photo into a clean 3-angle studio sheet (Left, Front, Right).'
+                'Buka 82 AI Image Tools yang terorganisasi dalam 6 kategori visual — termasuk Outfit 3 Quarter View Studio dan Product Packshot Studio v3.',
+                'Unlock all 82 AI Image Tools organized into 6 visual categories — including Outfit 3 Quarter View Studio and Product Packshot Studio v3.'
               )}
             </p>
           </div>
 
           <div className="p-4 rounded-xl bg-paper border border-paper-line text-left space-y-2.5">
             {[
-              'Outfit 3 Quarter View Studio (Khusus Fashion & Busana)',
-              'Product Packshot Studio v3 (1–4 Sudut, 6 Preset Komersial & Vision QA)',
-              'AI Image Tools — 80 Tools Spesialis (Fotografi, 3D, Produk, Kuliner, Poster & UI)',
-              'Salin Prompt Lengkap Gratis (0 Kredit)',
+              '6 Kategori Visual Terpadu (82 AI Image Tools Siap Pakai)',
+              'Outfit 3 Quarter View Studio (Kategori Fotografi & Editorial)',
+              'Product Packshot Studio v3 + Vision QA (Kategori Produk & Brand)',
+              'Salin Prompt Bahasa Inggris Lengkap Gratis (0 Kredit)',
             ].map((item) => (
               <div key={item} className="flex items-center gap-2 text-xs text-ink-secondary">
                 <Sparkles className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
@@ -337,13 +324,17 @@ export const ToolsPage: React.FC = () => {
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
         <div className="space-y-1 max-w-2xl">
+          <div className="inline-flex items-center gap-1.5 text-cinema-accent text-xs font-bold tracking-wide uppercase">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>FIXPROM · 6 KATEGORI VISUAL · 82 TOOLS</span>
+          </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
-            Kumpulan Studio Tools Spesialis Visual
+            AI Image Tools
           </h1>
           <p className="text-xs sm:text-sm text-ink-secondary">
             {t(
-              'Pusat studio visual Fixprom: Outfit 3 Quarter View khusus fashion, Product Packshot Studio multi-sudut, dan 80 AI Image Tools spesialis per kategori.',
-              'Fixprom visual hub: Fashion Outfit 3 Quarter View, multi-angle Product Packshot Studio, and 80 specialized AI Image Tools by category.'
+              'Pilih langsung dari 6 kategori visual (82 tools aktif) — termasuk Outfit 3 Quarter View di Fotografi & Editorial serta Product Packshot Studio v3 di Produk & Kampanye Brand.',
+              'Browse 6 visual categories (82 active tools) — including Outfit 3 Quarter View under Photography & Editorial and Product Packshot Studio v3 under Product & Brand.'
             )}
           </p>
         </div>
@@ -384,94 +375,31 @@ export const ToolsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Tool Selector Grid (Modular Tools Hub) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <button
-          type="button"
-          onClick={() => setActiveTool('fashion_3qv')}
-          className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
-            activeTool === 'fashion_3qv'
-              ? 'bg-white border-ink ring-2 ring-ink/12'
-              : 'bg-white border-paper-line hover:border-ink/35'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-lg bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center text-cinema-accent">
-              <Package className="w-4 h-4" />
-            </div>
-            <Badge variant="emerald">Aktif</Badge>
-          </div>
-          <h3 className="font-display text-sm font-bold text-ink">Outfit 3 Quarter View</h3>
-          <p className="text-xs text-ink-secondary mt-1">
-            Gabungkan foto wajah (Image 1) + outfit / dress fashion (Image 2) dalam 3 rasio (Wide, 16:9, 9:16) &amp; background studio.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTool('packshot_studio')}
-          className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
-            activeTool === 'packshot_studio'
-              ? 'bg-white border-ink ring-2 ring-ink/12'
-              : 'bg-white border-paper-line hover:border-ink/35'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-              <Camera className="w-4 h-4" />
-            </div>
-            <Badge variant="emerald">Aktif · v3</Badge>
-          </div>
-          <h3 className="font-display text-sm font-bold text-ink">Product Packshot Studio</h3>
-          <p className="text-xs text-ink-secondary mt-1">
-            Studio packshot produk 1–4 foto dengan 6 preset komersial, 10 lighting material &amp; Vision QA.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTool('nano_banana_studio')}
-          className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
-            activeTool === 'nano_banana_studio'
-              ? 'bg-white border-ink ring-2 ring-ink/12'
-              : 'bg-white border-paper-line hover:border-ink/35'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-lg bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center text-cinema-accent">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <Badge variant="amber">80 Tools</Badge>
-          </div>
-          <h3 className="font-display text-sm font-bold text-ink">AI Image Tools</h3>
-          <p className="text-xs text-ink-secondary mt-1">
-            {t(
-              '80 tools spesialis (Fotografi, 3D, Produk, Kuliner, Poster & UI) dengan preview visual per kategori.',
-              '80 specialized tools (Photo, 3D, Product, Food, Poster & UI) with visual previews per category.'
-            )}
-          </p>
-        </button>
-
-        <div className="p-4 rounded-xl border border-paper-line bg-paper-subtle/60 opacity-75">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-lg bg-white border border-paper-line flex items-center justify-center text-ink-muted">
-              <Layers className="w-4 h-4" />
-            </div>
-            <Badge variant="zinc">Segera Hadir</Badge>
-          </div>
-          <h3 className="font-display text-sm font-bold text-ink-secondary">Character Turnaround Sheet</h3>
-          <p className="text-xs text-ink-muted mt-1">
-            Buat lembar konsistensi karakter multi-ekspresi untuk cerita drama &amp; animasi.
-          </p>
-        </div>
-      </div>
-
-      {activeTool === 'nano_banana_studio' ? (
+      {activeView === 'catalog' ? (
         <NanoBananaPromptStudio />
-      ) : activeTool === 'packshot_studio' ? (
-        <PackshotStudioWorkspace />
+      ) : activeView === 'packshot_studio' ? (
+        <div className="space-y-4">
+          <button
+            type="button"
+            onClick={() => navigate('/tools')}
+            className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('Kembali ke 6 Kategori AI Image Tools (82 Tools)', 'Back to 6 Categories (82 AI Image Tools)')}</span>
+          </button>
+          <PackshotStudioWorkspace />
+        </div>
       ) : (
       /* Active Tool Workspace: Product & Model 3-Quarter View Studio */
+      <div className="space-y-4">
+        <button
+          type="button"
+          onClick={() => navigate('/tools')}
+          className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>{t('Kembali ke 6 Kategori AI Image Tools (82 Tools)', 'Back to 6 Categories (82 AI Image Tools)')}</span>
+        </button>
       <BentoTile className="p-5 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-paper-line">
           <div>
@@ -968,6 +896,7 @@ export const ToolsPage: React.FC = () => {
           </div>
         )}
       </BentoTile>
+      </div>
       )}
 
       {/* Zoomed Portrait Preview Modal for AI Gallery */}

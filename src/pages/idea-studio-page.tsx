@@ -1060,8 +1060,10 @@ ${idea.localizationNotes}`;
       isFashion3qv: Boolean(tool.isFashion3qv),
     });
     const url = tool.toolId
-      ? `/tools?tab=${tool.studioTab}&tool=${encodeURIComponent(tool.toolId)}`
-      : `/tools?tab=${tool.studioTab}`;
+      ? `/tools?tool=${encodeURIComponent(tool.toolId)}`
+      : tool.studioTab === 'fashion_3qv' || tool.studioTab === 'packshot_studio'
+        ? `/tools?tab=${tool.studioTab}`
+        : '/tools';
     navigate(url);
   };
 
@@ -1075,8 +1077,8 @@ ${idea.localizationNotes}`;
           </h1>
           <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
             {t(
-              `Pilih dari ${activeCategoryCount} kategori konten video pendek, rancang storyboard multi-adegan siap produksi, atau buka studio visual untuk fashion, packshot produk, dan 80 AI Image Tools.`,
-              `Choose from ${activeCategoryCount} short-form categories, compile multi-scene storyboards, or launch dedicated studios for fashion, product packshots, and 80 AI Image Tools.`
+              `Pilih dari ${activeCategoryCount} kategori konten video pendek, rancang storyboard multi-adegan siap produksi, atau buka AI Image Tools (82 tools dalam 6 kategori termasuk Outfit 3QV & Packshot).`,
+              `Choose from ${activeCategoryCount} short-form categories, compile multi-scene storyboards, or explore 82 AI Image Tools across 6 categories.`
             )}
           </p>
         </div>
@@ -1182,12 +1184,12 @@ ${idea.localizationNotes}`;
 
         <button
           type="button"
-          onClick={() => navigate('/tools?tab=nano_banana_studio')}
+          onClick={() => navigate('/tools')}
           className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-paper-subtle text-ink-secondary border border-paper-line tabular-nums">
-              80 Tools
+              82 Tools
             </span>
             <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-cinema-accent group-hover:translate-x-0.5 transition-transform" />
           </div>
@@ -1195,7 +1197,7 @@ ${idea.localizationNotes}`;
             AI Image Tools
           </h4>
           <p className="text-xs text-ink-secondary mt-1">
-            {t('80 tools spesialis fotografi, 3D, kuliner, poster & UI (15–40 Kredit)', '80 specialized photo, 3D, culinary, poster & UI tools (15–40 Credits)')}
+            {t('6 kategori visual (82 tools termasuk Outfit 3QV & Packshot · 15–40 Kredit)', '6 visual categories (82 tools incl. Outfit 3QV & Packshot · 15–40 Credits)')}
           </p>
         </button>
       </div>
@@ -1296,7 +1298,7 @@ ${idea.localizationNotes}`;
             <div className="flex items-center gap-2 text-ink-secondary">
               <Lock className="w-4 h-4 text-cinema-accent shrink-0" />
               <span>
-                <strong className="text-ink">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, AI Creative Tools, dan konektor BYOK video.
+                <strong className="text-ink">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, 82 AI Image Tools, dan konektor BYOK video.
               </span>
             </div>
             <Button

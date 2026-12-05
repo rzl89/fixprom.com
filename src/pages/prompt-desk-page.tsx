@@ -1089,8 +1089,10 @@ export const PromptDeskPage: React.FC = () => {
                 productBrandName: currentProject?.selectedIdea?.productBrandName || '',
               });
               const targetUrl = picked?.toolId
-                ? `/tools?tab=${picked.studioTab}&tool=${encodeURIComponent(picked.toolId)}`
-                : '/tools?tab=nano_banana_studio';
+                ? `/tools?tool=${encodeURIComponent(picked.toolId)}`
+                : picked?.studioTab === 'fashion_3qv' || picked?.studioTab === 'packshot_studio'
+                ? `/tools?tab=${picked.studioTab}`
+                : '/tools';
               navigate(targetUrl);
             }}
             title="Buat gambar cover, poster episode, atau aset visual sesuai kategori storyboard ini"

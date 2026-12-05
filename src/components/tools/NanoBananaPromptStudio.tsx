@@ -10,7 +10,6 @@ import {
   ImagePlus,
   Search,
   Sparkles,
-  WandSparkles,
   X,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/toast';
@@ -52,7 +51,69 @@ type ToolDefinition = {
 };
 type UploadedReference = { name: string; dataUrl: string };
 
+type CatalogCatalogItem =
+  | {
+      kind: 'flagship';
+      id: string;
+      tabTarget: 'fashion_3qv' | 'packshot_studio';
+      category: string;
+      inputMode: 'image_required';
+      previewUrl: string;
+      fallbackUrl: string;
+      titleId: string;
+      titleEn: string;
+      badgeId: string;
+      badgeEn: string;
+      descId: string;
+      descEn: string;
+    }
+  | {
+      kind: 'nano_banana';
+      tool: ToolDefinition;
+    };
+
 const tools = NANO_BANANA_TOOLS as ToolDefinition[];
+
+const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship' }>> = [
+  {
+    kind: 'flagship',
+    id: 'outfit-3-quarter-view',
+    tabTarget: 'fashion_3qv',
+    category: 'Photography',
+    inputMode: 'image_required',
+    previewUrl: '/previews/ai-image-tools/tools/model-reference-fashion-campaign.jpg',
+    fallbackUrl: '/previews/ai-image-tools/photography.jpg',
+    titleId: 'Outfit 3 Quarter View Studio',
+    titleEn: 'Outfit 3 Quarter View Studio',
+    badgeId: 'Unggulan · Fashion 3-Sudut',
+    badgeEn: 'Featured · 3-Angle Fashion',
+    descId:
+      'Gabungkan foto wajah model (atau 9 AI Gallery) + foto outfit/busana menjadi 1 lembar katalog 3 sudut (Kiri, Depan, Kanan) siap masuk CODE BLOCK 1.',
+    descEn:
+      'Combine a model face photo (or 9 AI Gallery models) + garment photo into a 3-angle catalog sheet (Left, Front, Right) ready for CODE BLOCK 1.',
+  },
+  {
+    kind: 'flagship',
+    id: 'product-packshot-studio-v3',
+    tabTarget: 'packshot_studio',
+    category: 'Product & Brand',
+    inputMode: 'image_required',
+    previewUrl: '/previews/packshot/luxury_dark.jpg',
+    fallbackUrl: '/previews/ai-image-tools/product-brand.jpg',
+    titleId: 'Product Packshot Studio v3',
+    titleEn: 'Product Packshot Studio v3',
+    badgeId: 'Unggulan · Packshot + Vision QA',
+    badgeEn: 'Featured · Packshot + Vision QA',
+    descId:
+      'Studio packshot produk komersial 1–4 foto dengan 6 preset pencahayaan, 10 profil material fisik, dan inspeksi otomatis Vision QA.',
+    descEn:
+      'Commercial multi-angle product packshot studio (1–4 photos) with 6 lighting presets, 10 material profiles, and automated Vision QA.',
+  },
+];
+
+const UNIFIED_TOTAL_TOOLS = NANO_BANANA_CATALOG_STATS.total + FLAGSHIP_STUDIO_ITEMS.length; // 82
+const UNIFIED_IMAGE_REQUIRED = NANO_BANANA_CATALOG_STATS.imageRequired + FLAGSHIP_STUDIO_ITEMS.length; // 32
+const UNIFIED_TEXT_ONLY = NANO_BANANA_CATALOG_STATS.textOnly; // 50
 
 const creditCostFor = (quality: Quality) =>
   calculateActionCredits(quality === 'high' ? 'nano_banana_high' : 'nano_banana_medium', 0).totalCost;
@@ -68,14 +129,14 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [inputMode, setInputMode] = useState<InputMode>('all');
-  const [selectedToolId, setSelectedToolId] = useState<string | null>(() => {
+  const selectedToolId = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const wanted = params.get('tool');
     if (wanted && tools.some((item) => item.id === wanted)) {
       return wanted;
     }
     return null;
-  });
+  }, [location.search]);
   const [userBrief, setUserBrief] = useState(() => returnContext?.brief || '');
   const [uploaded, setUploaded] = useState<Record<string, UploadedReference>>({});
   const [quality, setQuality] = useState<Quality>('medium');
@@ -86,14 +147,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const [showPrompt, setShowPrompt] = useState(false);
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const wanted = params.get('tool');
-    if (wanted && tools.some((item) => item.id === wanted)) {
-      setSelectedToolId(wanted);
-    }
-  }, [location.search]);
-
-  useEffect(() => {
     if (returnContext?.brief && !userBrief) {
       setUserBrief(returnContext.brief);
     }
@@ -102,25 +155,60 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const selectedTool = tools.find((tool) => tool.id === selectedToolId) || null;
   const creditCost = creditCostFor(quality);
 
+  const allCatalogItems = useMemo<CatalogCatalogItem[]>(
+    () => [
+      ...FLAGSHIP_STUDIO_ITEMS,
+      ...tools.map((tool): CatalogCatalogItem => ({ kind: 'nano_banana', tool })),
+    ],
+    []
+  );
+
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const cat of NANO_BANANA_CATEGORIES as string[]) {
-      counts[cat] = tools.filter((item) => item.category === cat).length;
+      counts[cat] = allCatalogItems.filter((item) =>
+        item.kind === 'flagship' ? item.category === cat : item.tool.category === cat
+      ).length;
     }
     return counts;
-  }, []);
+  }, [allCatalogItems]);
 
-  const filteredTools = useMemo(() => {
+  const filteredItems = useMemo(() => {
     const search = query.trim().toLowerCase();
-    return tools.filter((tool) => {
-      const matchesCategory = category === 'All' || tool.category === category;
-      const matchesMode = inputMode === 'all' || tool.inputMode === inputMode;
+    return allCatalogItems.filter((item) => {
+      const itemCat = item.kind === 'flagship' ? item.category : item.tool.category;
+      const itemMode = item.kind === 'flagship' ? item.inputMode : item.tool.inputMode;
+      const matchesCategory = category === 'All' || itemCat === category;
+      const matchesMode = inputMode === 'all' || itemMode === inputMode;
       if (!matchesCategory || !matchesMode) return false;
       if (!search) return true;
 
+      const catMeta = getAiImageCategoryMeta(itemCat);
+      if (item.kind === 'flagship') {
+        const haystack = [
+          item.id,
+          item.titleId,
+          item.titleEn,
+          item.badgeId,
+          item.badgeEn,
+          item.descId,
+          item.descEn,
+          catMeta.labelId,
+          catMeta.labelEn,
+          '3qv',
+          'outfit',
+          'fashion',
+          'packshot',
+          'vision qa',
+        ]
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(search);
+      }
+
+      const tool = item.tool;
       const displayId = getAiImageToolDisplay(tool, 'id');
       const displayEn = getAiImageToolDisplay(tool, 'en');
-      const catMeta = getAiImageCategoryMeta(tool.category);
       const haystack = [
         tool.id,
         tool.title,
@@ -140,15 +228,15 @@ export const NanoBananaPromptStudio: React.FC = () => {
 
       return haystack.includes(search);
     });
-  }, [query, category, inputMode]);
+  }, [allCatalogItems, query, category, inputMode]);
 
   const selectTool = (tool: ToolDefinition) => {
-    setSelectedToolId(tool.id);
     setUserBrief('');
     setUploaded({});
     setResultImage('');
     setResultPrompt('');
     setShowPrompt(false);
+    navigate(`/tools?tool=${encodeURIComponent(tool.id)}`);
   };
 
   const handleUpload = async (slotId: string, file?: File) => {
@@ -348,52 +436,24 @@ export const NanoBananaPromptStudio: React.FC = () => {
     <section className="space-y-5">
       {!selectedTool ? (
         <>
-          {/* Hero Header */}
-          <div className="rounded-xl border border-paper-line bg-white p-5 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-              <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 text-cinema-accent text-xs font-bold tracking-wide uppercase">
-                  <WandSparkles className="w-4 h-4" /> FIXPROM · AI IMAGE TOOLS
-                </div>
-                <h2 className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-ink">AI Image Tools</h2>
-                <p className="mt-1.5 text-xs sm:text-sm text-ink-secondary">
-                  {t(
-                    '80 tools spesialis gambar AI berdasarkan kategori & fungsi — fotografi potret, karakter 3D, iklan produk, kuliner, poster, hingga UI & grafis.',
-                    '80 specialized AI image tools organized by category & function — portrait photography, 3D characters, product ads, culinary visuals, posters, and UI/graphics.'
-                  )}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                <span className="rounded-xl border border-paper-line bg-paper px-3 py-2 text-center">
-                  <strong className="block font-display text-xl text-ink">{NANO_BANANA_CATALOG_STATS.total}</strong>
-                  <span className="text-[10px] font-mono text-ink-muted">{t('TOTAL TOOLS', 'TOOLS')}</span>
-                </span>
-                <span className="rounded-xl border border-paper-line bg-paper px-3 py-2 text-center">
-                  <strong className="block font-display text-xl text-cinema-accent">{NANO_BANANA_CATALOG_STATS.imageRequired}</strong>
-                  <span className="text-[10px] font-mono text-ink-muted">{t('REFERENSI FOTO', 'IMAGE INPUT')}</span>
-                </span>
-                <span className="rounded-xl border border-paper-line bg-paper px-3 py-2 text-center">
-                  <strong className="block font-display text-xl text-emerald-800">{NANO_BANANA_CATALOG_STATS.textOnly}</strong>
-                  <span className="text-[10px] font-mono text-ink-muted">{t('TEKS KE GAMBAR', 'TEXT INPUT')}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
           {/* 6 Category Visual Preview Cards */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                {t('Pilih Kategori & Lihat Preview Gaya Visual', 'Browse Categories & Visual Style Previews')}
+                {t('Pilih dari 6 Kategori Visual (82 Tools)', 'Select from 6 Visual Categories (82 Tools)')}
               </h3>
-              {category !== 'All' && (
+              {category !== 'All' ? (
                 <button
                   type="button"
                   onClick={() => setCategory('All')}
                   className="text-xs font-semibold text-cinema-accent hover:underline cursor-pointer"
                 >
-                  {t('Tampilkan Semua (80 Tools)', 'Show All (80 Tools)')}
+                  {t(`Tampilkan Semua (${UNIFIED_TOTAL_TOOLS} Tools)`, `Show All (${UNIFIED_TOTAL_TOOLS} Tools)`)}
                 </button>
+              ) : (
+                <span className="text-xs font-mono text-ink-muted tabular-nums">
+                  {UNIFIED_IMAGE_REQUIRED} {t('Foto Referensi', 'Image Input')} · {UNIFIED_TEXT_ONLY} {t('Teks ke Gambar', 'Text Only')}
+                </span>
               )}
             </div>
 
@@ -456,8 +516,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t(
-                  'Cari berdasarkan fungsi, kategori, atau nama dari 80 AI Image Tools...',
-                  'Search by function, category, or name across 80 AI Image Tools...'
+                  `Cari berdasarkan fungsi, kategori, atau nama dari ${UNIFIED_TOTAL_TOOLS} AI Image Tools...`,
+                  `Search by function, category, or name across ${UNIFIED_TOTAL_TOOLS} AI Image Tools...`
                 )}
                 className="w-full rounded-xl border border-paper-line bg-white py-3 pl-10 pr-3 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none focus:border-ink"
               />
@@ -467,12 +527,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
               onChange={(event) => setInputMode(event.target.value as InputMode)}
               className="rounded-xl border border-paper-line bg-white px-3.5 py-3 text-sm text-ink outline-none focus:border-ink cursor-pointer"
             >
-              <option value="all">{t('Semua Jenis Input (80)', 'All input types (80)')}</option>
+              <option value="all">{t(`Semua Jenis Input (${UNIFIED_TOTAL_TOOLS})`, `All input types (${UNIFIED_TOTAL_TOOLS})`)}</option>
               <option value="image_required">
-                {t('Wajib Foto Referensi · 30 Tools', 'Image required · 30 Tools')}
+                {t(`Wajib Foto Referensi · ${UNIFIED_IMAGE_REQUIRED} Tools`, `Image required · ${UNIFIED_IMAGE_REQUIRED} Tools`)}
               </option>
               <option value="text_only">
-                {t('Teks ke Gambar · 50 Tools', 'Text only · 50 Tools')}
+                {t(`Teks ke Gambar · ${UNIFIED_TEXT_ONLY} Tools`, `Text only · ${UNIFIED_TEXT_ONLY} Tools`)}
               </option>
             </select>
           </div>
@@ -489,7 +549,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   : 'border-paper-line bg-white text-ink-secondary hover:border-ink/35 hover:text-ink')
               }
             >
-              {t('Semua Kategori (80)', 'All Categories (80)')}
+              {t(`Semua Kategori (${UNIFIED_TOTAL_TOOLS})`, `All Categories (${UNIFIED_TOTAL_TOOLS})`)}
             </button>
             {(NANO_BANANA_CATEGORIES as string[]).map((item) => {
               const meta = getAiImageCategoryMeta(item);
@@ -511,9 +571,67 @@ export const NanoBananaPromptStudio: React.FC = () => {
             })}
           </div>
 
-          {/* Tool Catalog Grid */}
+          {/* Tool Catalog Grid (Unified 82 Tools) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            {filteredTools.map((tool) => {
+            {filteredItems.map((item) => {
+              if (item.kind === 'flagship') {
+                const catMeta = getAiImageCategoryMeta(item.category);
+                const title = lang === 'id' ? item.titleId : item.titleEn;
+                const badge = lang === 'id' ? item.badgeId : item.badgeEn;
+                const desc = lang === 'id' ? item.descId : item.descEn;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigate(`/tools?tab=${item.tabTarget}`)}
+                    className="group flex flex-col justify-between overflow-hidden rounded-xl border border-cinema-accent/40 bg-white text-left transition-colors duration-150 hover:border-cinema-accent cursor-pointer"
+                  >
+                    <div>
+                      <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
+                        <img
+                          src={item.previewUrl}
+                          alt={title}
+                          loading="lazy"
+                          onError={(e) => {
+                            if (e.currentTarget.src !== window.location.origin + item.fallbackUrl) {
+                              e.currentTarget.src = item.fallbackUrl;
+                            }
+                          }}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <span className="absolute top-2.5 right-2.5 rounded-md border border-white/20 bg-cinema-accent px-2 py-0.5 text-[11px] font-semibold text-white">
+                          {t('Studio Unggulan', 'Flagship Studio')}
+                        </span>
+                        <div className="absolute bottom-2 left-3 right-3 flex items-center gap-1.5">
+                          <span className="truncate rounded-md border border-white/15 bg-ink/85 px-2 py-0.5 text-[11px] font-semibold text-paper backdrop-blur-xs">
+                            {badge}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-4">
+                        <h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">
+                          {title}
+                        </h3>
+                        <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                          {desc}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-paper-line px-4 py-2.5 bg-[#fbf7f2]">
+                      <span className="text-xs font-medium text-ink-secondary">
+                        {lang === 'id' ? catMeta.labelId : catMeta.labelEn}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent">
+                        {t('Buka Studio', 'Open studio')} <ChevronRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              }
+
+              const tool = item.tool;
               const catMeta = getAiImageCategoryMeta(tool.category);
               const display = getAiImageToolDisplay(tool, lang);
               const preview = getAiImageToolPreview(tool.id, tool.category);
@@ -579,7 +697,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
             })}
           </div>
 
-          {filteredTools.length === 0 && (
+          {filteredItems.length === 0 && (
             <div className="rounded-xl border border-dashed border-[#c7bfb0] bg-white p-10 text-center text-sm text-ink-secondary">
               {t(
                 'Tidak ada tool yang cocok dengan pencarian ini. Coba kata kunci atau kategori lain.',
@@ -596,11 +714,11 @@ export const NanoBananaPromptStudio: React.FC = () => {
             <>
               <button
                 type="button"
-                onClick={() => setSelectedToolId(null)}
+                onClick={() => navigate('/tools')}
                 className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />{' '}
-                {t('Kembali ke 80 AI Image Tools', 'Back to all 80 AI Image Tools')}
+                {t(`Kembali ke 6 Kategori AI Image Tools (${UNIFIED_TOTAL_TOOLS} Tools)`, `Back to 6 Categories (${UNIFIED_TOTAL_TOOLS} AI Image Tools)`)}
               </button>
 
               <div className="rounded-xl border border-paper-line bg-white p-4 sm:p-6 space-y-5">

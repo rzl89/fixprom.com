@@ -33,8 +33,8 @@ export const AI_IMAGE_CATEGORY_META: Record<string, AiImageCategoryMeta> = {
     labelEn: 'Photography & Editorial',
     badgeId: 'Potret, Fashion & Sinematik',
     badgeEn: 'Portrait, Fashion & Cinematic',
-    summaryId: 'Potret kunci identitas wajah, editorial majalah, headshot studio, dan fotografi perspektif sinematik.',
-    summaryEn: 'Identity-locked portraits, fashion editorials, studio headshots, and cinematic perspective photography.',
+    summaryId: 'Outfit 3 Quarter View Studio (katalog busana 3 sudut), potret kunci identitas wajah, editorial majalah, dan fotografi sinematik.',
+    summaryEn: 'Outfit 3 Quarter View Studio (3-angle fashion sheet), identity-locked portraits, fashion editorials, and cinematic photography.',
   },
   'Illustration & 3D': {
     id: 'Illustration & 3D',
@@ -55,8 +55,8 @@ export const AI_IMAGE_CATEGORY_META: Record<string, AiImageCategoryMeta> = {
     labelEn: 'Product & Brand Campaign',
     badgeId: 'Katalog, Flat-Lay & Iklan',
     badgeEn: 'Catalog, Flat-Lay & Brand Ads',
-    summaryId: 'Iklan proteksi identitas produk, flat-lay katalog, grid kampanye 9 panel, skincare mewah, dan patung logo.',
-    summaryEn: 'Product identity-locked ads, catalog flat-lays, 9-panel campaign grids, luxury skincare, and brand sculptures.',
+    summaryId: 'Product Packshot Studio v3 (+ Vision QA), iklan proteksi identitas produk, flat-lay katalog, dan kampanye brand 9 panel.',
+    summaryEn: 'Product Packshot Studio v3 (+ Vision QA), product identity-locked ads, catalog flat-lays, and 9-panel brand campaigns.',
   },
   'Food & Drink': {
     id: 'Food & Drink',

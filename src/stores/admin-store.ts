@@ -378,7 +378,7 @@ export const DEFAULT_SUPPORT_FAQS: SupportFaqItem[] = [
   {
     id: 'faq-4',
     question: 'Berapa lama masa aktif Free Trial dan apa saja yang didapat?',
-    answer: 'Free Trial aktif selama 24 jam sejak pendaftaran pertama dengan alokasi 20 Kredit AI untuk mencoba 3 kategori unggulan (Time Travel, Stickman, POV), menyusun storyboard naskah, dan mengekspor prompt. Untuk membuka seluruh kategori konten, AI Creative Tools, dan BYOK Video Connectors, Anda dapat upgrade ke Creator Pro atau Studio Business.',
+    answer: 'Free Trial aktif selama 24 jam sejak pendaftaran pertama dengan alokasi 20 Kredit AI untuk mencoba 3 kategori unggulan (Time Travel, Stickman, POV), menyusun storyboard naskah, dan mengekspor prompt. Untuk membuka seluruh kategori konten, AI Image Tools (82 Tools dalam 6 Kategori), dan BYOK Video Connectors, Anda dapat upgrade ke Creator Pro atau Studio Business.',
     category: 'Langganan & Kredit',
     isActive: true,
     order: 4,
@@ -708,7 +708,7 @@ export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
 async function adminApiPost(
   action: string,
   payload: unknown
-): Promise<{ ok: boolean; error?: string; [key: string]: any }> {
+): Promise<{ ok: boolean; error?: string;[key: string]: any }> {
   const rawPin = (() => {
     try { return sessionStorage.getItem('fixprom_admin_raw_pin') || ''; } catch { return ''; }
   })();
@@ -720,7 +720,7 @@ async function adminApiPost(
       headers,
       body: JSON.stringify({ action, pin: rawPin, payload }),
     });
-    const json = await res.json() as { ok: boolean; error?: string; [key: string]: any };
+    const json = await res.json() as { ok: boolean; error?: string;[key: string]: any };
     return json;
   } catch (e: any) {
     return { ok: false, error: e?.message || 'Network error calling admin API' };
@@ -755,7 +755,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     // We use sync comparison for UX (hash is precomputed via async in updateAdminPin)
     // For the initial check, we compare against stored hash synchronously
     const storedHash = loadStoredPinHash();
-    
+
     // We need to hash the input — use a temporary sync-like approach
     // by running the async hash and storing result
     // For security: use Web Crypto async properly
@@ -900,9 +900,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         method.instructions && method.instructions.length > 0
           ? method.instructions
           : [
-              `Lakukan pembayaran ke ${method.name} sesuai nominal invoice.`,
-              'Simpan bukti transfer/pembayaran berhasil untuk konfirmasi WhatsApp.',
-            ],
+            `Lakukan pembayaran ke ${method.name} sesuai nominal invoice.`,
+            'Simpan bukti transfer/pembayaran berhasil untuk konfirmasi WhatsApp.',
+          ],
     };
 
     const updated = [...current.filter((m) => m.id !== slug), newEntry];
@@ -1405,19 +1405,19 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     const isReset = Boolean(config.resetToDefault);
     const mergedRaw: Partial<TrendRadarConfig> = isReset
       ? {
-          autoRefreshEnabled: config.autoRefreshEnabled ?? true,
-          refreshIntervalDays: config.refreshIntervalDays ?? 7,
-          lastAutoRefreshedAt: null,
-          lastManualSavedAt: null,
-          lastRefreshSource: 'default',
-          items: VERIFIED_TREND_OBSERVATIONS,
-        }
+        autoRefreshEnabled: config.autoRefreshEnabled ?? true,
+        refreshIntervalDays: config.refreshIntervalDays ?? 7,
+        lastAutoRefreshedAt: null,
+        lastManualSavedAt: null,
+        lastRefreshSource: 'default',
+        items: VERIFIED_TREND_OBSERVATIONS,
+      }
       : {
-          ...current,
-          ...config,
-          lastManualSavedAt: new Date().toISOString(),
-          lastRefreshSource: config.lastRefreshSource || 'admin_manual',
-        };
+        ...current,
+        ...config,
+        lastManualSavedAt: new Date().toISOString(),
+        lastRefreshSource: config.lastRefreshSource || 'admin_manual',
+      };
 
     const normalized = useTrendStore.getState().applyTrendRadarConfig(mergedRaw);
     get().updateSettings({ trendRadarConfig: normalized });
@@ -1442,9 +1442,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   refreshTrendRadarNow: async (currentConfig) => {
     const activeConfig = currentConfig
       ? normalizeTrendRadarConfig(
-          { ...useTrendStore.getState().config, ...currentConfig },
-          VERIFIED_TREND_OBSERVATIONS
-        )
+        { ...useTrendStore.getState().config, ...currentConfig },
+        VERIFIED_TREND_OBSERVATIONS
+      )
       : useTrendStore.getState().config;
 
     const res = await adminApiPost('refresh_trend_radar_now', activeConfig);

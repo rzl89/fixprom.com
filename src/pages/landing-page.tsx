@@ -1256,7 +1256,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 {[
                   t('350 Kredit AI / bulan (~115 storyboard atau ~23 foto studio)', '350 AI Credits / month (~115 storyboards or ~23 studio photos)'),
                   t(`Semua ${activeCategoryCount} Kategori Konten Terbuka Penuh`, `All ${activeCategoryCount} Content Categories Unlocked`),
-                  t('AI Creative Tools (Outfit 3QV, Packshot & 82 AI Image Tools)', 'AI Creative Tools (Outfit 3QV, Packshot & 82 AI Image Tools)'),
+                  t('AI Image Tools (82 Tools dalam 6 Kategori, termasuk Outfit 3QV & Packshot)', 'AI Image Tools (82 Tools across 6 Categories, incl. Outfit 3QV & Packshot)'),
                   t('1 Brand Style Profile tersimpan di Packshot Studio', '1 Saved Brand Style Profile in Packshot Studio'),
                   t('Integrasi MCP Resmi ke ChatGPT, Claude & Gemini + API Key', 'Official MCP for ChatGPT, Claude & Gemini + API Key'),
                   t('Konektor BYOK 11 Engine Video AI & Top-Up kapan saja', 'BYOK 11 Video AI Connectors & anytime Credit Top-Ups'),

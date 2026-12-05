@@ -74,7 +74,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
         },
         {
           to: '/tools',
-          label: t('AI Creative Tools', 'AI Creative Tools'),
+          label: t('AI Image Tools', 'AI Image Tools'),
           icon: <Sparkles className="w-4 h-4" />,
           badge: isPaidTier(subscription.tier) ? '82' : 'PRO',
         },
