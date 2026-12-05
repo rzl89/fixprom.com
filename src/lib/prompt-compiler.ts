@@ -5,9 +5,11 @@ import type {
   WorldBible,
   VisualStyle,
   DurationRange,
+  ReferenceLockMode,
   StoryboardImagePromptJSON,
   StoryboardVideoPromptJSON,
   StoryboardValidationReport,
+  StoryboardIngredientRef,
   StoryboardPanelItem,
   StoryboardTimelineEntry,
 } from '@/types';
@@ -24,6 +26,10 @@ import {
   synchronizeVideoJsonDuration,
   synchronizePlanSummaryDuration,
 } from '@/lib/flowstoryboard/video-duration.mjs';
+import {
+  getCategoryMediaRule,
+  normalizeReferenceLockMode,
+} from '@/lib/flowstoryboard/category-media-rules.mjs';
 
 export { SILENT_BY_DEFAULT_CATEGORIES, sanitizeVoiceoverLine };
 
@@ -79,7 +85,12 @@ export function compileScenePrompt(
   _worldBible?: WorldBible,
   productReferenceImages?: string[],
   visualStyleId: string = 'cinematic_realistic',
-  categoryId?: string
+  categoryId?: string,
+  referenceOptions?: {
+    modelReferenceImage?: string;
+    productReferenceImage?: string;
+    referenceLockMode?: ReferenceLockMode;
+  }
 ): CompiledScenePrompts {
   const model = getModelCapability(targetModelId);
 
@@ -183,14 +194,35 @@ export function compileScenePrompt(
   let finalImagePrompt = scene.imagePrompt || compiledImagePrompt;
   let finalVideoPrompt = scene.videoPrompt || compiledVideoPrompt;
 
-  // Append product reference continuity tags for affiliate & commercial ads
-  if (productReferenceImages && productReferenceImages.length > 0) {
-    const httpUrl = productReferenceImages.find((u) => typeof u === 'string' && u.startsWith('http'));
+  // Append visual subject/product reference continuity tags for ALL 31 categories (HTTP URLs & local data URLs)
+  const effectiveModelImg =
+    referenceOptions?.modelReferenceImage || characters[0]?.photoReference || '';
+  const effectiveProdImg = referenceOptions?.productReferenceImage || '';
+  const allRefs = [
+    effectiveProdImg,
+    effectiveModelImg,
+    ...(productReferenceImages || []),
+  ].filter(Boolean);
+
+  if (allRefs.length > 0) {
+    const httpUrl = allRefs.find((u) => typeof u === 'string' && u.startsWith('http'));
+    const lockMode = normalizeReferenceLockMode(referenceOptions?.referenceLockMode, categoryId);
+    const lockTag =
+      effectiveModelImg && lockMode === 'face_only_adaptive'
+        ? '[Subject Reference: IMAGE_A / REF_CHARACTER_01 — Face Identity Locked, Era/Story Adaptive Attire]'
+        : effectiveModelImg
+        ? '[Subject Reference: IMAGE_A / REF_CHARACTER_01 — Full Face & Outfit Locked]'
+        : '[Product/Object Reference: IMAGE_B]';
+
     if (httpUrl && !finalImagePrompt.includes('--cref')) {
-      finalImagePrompt = `${finalImagePrompt} --cref ${httpUrl} --cw 100`;
+      finalImagePrompt = `${finalImagePrompt} --cref ${httpUrl} --cw ${effectiveModelImg && lockMode === 'face_only_adaptive' ? 0 : 100}`;
+    } else if (!finalImagePrompt.includes('IMAGE_A') && !finalImagePrompt.includes('IMAGE_B')) {
+      finalImagePrompt = `${lockTag} ${finalImagePrompt}`;
     }
-    if (!finalVideoPrompt.includes('[I2V Mode')) {
-      finalVideoPrompt = `[I2V Mode: First frame = product reference] ${finalVideoPrompt}`;
+    if (!finalVideoPrompt.includes('[I2V Mode') && !finalVideoPrompt.includes('REF_CHARACTER_01')) {
+      finalVideoPrompt = effectiveModelImg
+        ? `[I2V Mode: First frame / Ingredient = IMAGE_A (REF_CHARACTER_01)] ${finalVideoPrompt}`
+        : `[I2V Mode: First frame = product reference] ${finalVideoPrompt}`;
     }
   }
 
@@ -228,7 +260,17 @@ export function compileProjectPrompts(
       project.worldBible,
       project.productReferenceImages,
       projectStyleId,
-      project.categoryId
+      project.categoryId,
+      {
+        modelReferenceImage:
+          project.modelReferenceImage ||
+          project.selectedIdea?.modelReferenceImage ||
+          project.characters?.[0]?.photoReference,
+        productReferenceImage:
+          project.productReferenceImage || project.selectedIdea?.productReferenceImage,
+        referenceLockMode:
+          project.referenceLockMode || project.selectedIdea?.referenceLockMode,
+      }
     )
   );
 }
@@ -288,13 +330,39 @@ export function exportProductionSheetMarkdown(project: Project): string {
     lines.push('');
   }
 
-  if (project.productReferenceImages && project.productReferenceImages.length > 0) {
-    lines.push(`## 📸 PRODUCT REFERENCE (IMAGE-TO-VIDEO & MIDJOURNEY CREF)`);
-    project.productReferenceImages.forEach((imgUrl, i) => {
-      lines.push(`- **Referensi #${i + 1}:** ${imgUrl.startsWith('data:') ? '[Base64 Local Image Attached]' : imgUrl}`);
-    });
-    lines.push(`- **Midjourney Parameter:** \`--cref ${project.productReferenceImages.find(u => !u.startsWith('data:')) || '[URL_GAMBAR]'} --cw 100\``);
-    lines.push(`- **I2V Video Guidance:** Gunakan gambar produk sebagai First Frame / Start Image untuk mengunci logo dan bentuk fisik produk.`);
+  const hasAttachedRefs = Boolean(
+    project.modelReferenceImage ||
+      project.productReferenceImage ||
+      project.characters?.[0]?.photoReference ||
+      (project.productReferenceImages && project.productReferenceImages.length > 0)
+  );
+  if (hasAttachedRefs) {
+    const lockMode = normalizeReferenceLockMode(project.referenceLockMode, project.categoryId);
+    lines.push(`## 📸 VISUAL & PRODUCT REFERENCE (IMAGE-TO-VIDEO & MIDJOURNEY CREF)`);
+    if (project.modelReferenceImage || project.characters?.[0]?.photoReference) {
+      const mImg = project.modelReferenceImage || project.characters?.[0]?.photoReference || '';
+      lines.push(
+        `- **IMAGE_A (Model / Subjek Utama):** ${mImg.startsWith('data:') ? `[Foto Referensi Terlampir: ${project.modelReferenceName || 'model.jpg'}]` : mImg}`
+      );
+      lines.push(
+        `- **Mode Kunci Subjek:** ${lockMode === 'face_only_adaptive' ? 'Kunci Wajah & Identitas Saja (Kostum Adaptif Era/Cerita)' : 'Kunci Wajah + Pakaian Utuh 100%'}`
+      );
+    }
+    if (project.productReferenceImage) {
+      lines.push(
+        `- **IMAGE_B (Produk / Objek Referensi):** ${project.productReferenceImage.startsWith('data:') ? `[Foto Objek Terlampir: ${project.productReferenceName || 'object.jpg'}]` : project.productReferenceImage}`
+      );
+    }
+    if (project.productReferenceImages && project.productReferenceImages.length > 0) {
+      project.productReferenceImages.forEach((imgUrl, i) => {
+        lines.push(`- **Referensi #${i + 1}:** ${imgUrl.startsWith('data:') ? '[Base64 Local Image Attached]' : imgUrl}`);
+      });
+    }
+    const httpRef = (project.productReferenceImages || []).find((u) => !u.startsWith('data:'));
+    lines.push(
+      `- **Midjourney Parameter:** \`--cref ${httpRef || '[URL_GAMBAR_REFERENSI]'} --cw ${lockMode === 'face_only_adaptive' ? 0 : 100}\``
+    );
+    lines.push(`- **Google Flow / Kling / Veo Guidance:** Masukkan foto IMAGE_A sebagai Ingredient \`REF_CHARACTER_01\` / Subject Reference saat merender storyboard & video.`);
     lines.push('');
   }
 
@@ -423,21 +491,87 @@ const DEFAULT_8_STORY_BEATS = [
 ];
 
 export function getProjectAnchorDescription(project: Project): string {
+  const hasModelPhoto = Boolean(
+    project.modelReferenceImage ||
+      project.selectedIdea?.modelReferenceImage ||
+      project.characters?.[0]?.photoReference
+  );
+  const lockMode = normalizeReferenceLockMode(
+    project.referenceLockMode || project.selectedIdea?.referenceLockMode,
+    project.categoryId
+  );
+  const mediaRule = getCategoryMediaRule(project.categoryId);
+  const lockPrefix = hasModelPhoto
+    ? mediaRule.mediaMode === 'location_scene'
+      ? '[IMAGE_A Location Lock] '
+      : lockMode === 'face_only_adaptive'
+      ? '[IMAGE_A Face Identity Lock — Adaptive Era/Story Attire] '
+      : '[IMAGE_A Full Subject & Outfit Lock] '
+    : '';
+
   if (project.characters && project.characters.length > 0) {
     const primary = project.characters[0];
     const anchors = primary.consistencyAnchors?.length ? primary.consistencyAnchors.join(', ') : 'consistent canonical attire';
-    const primaryDesc = `${primary.name}: ${primary.appearance}. ${primary.clothing ? `Attire/coat: ${primary.clothing}. ` : ''}Key features: ${anchors}.`;
-    if (project.characters.length >= 2) {
-      const secondary = project.characters[1];
-      const anchors2 = secondary.consistencyAnchors?.length ? secondary.consistencyAnchors.join(', ') : 'consistent canonical look';
-      return `${primaryDesc} AND ${secondary.name}: ${secondary.appearance}. ${secondary.clothing ? `Attire: ${secondary.clothing}. ` : ''}Key features: ${anchors2}.`;
-    }
-    return primaryDesc;
+    const attireClause = primary.clothing
+      ? lockMode === 'face_only_adaptive' && hasModelPhoto
+        ? `(Era/Story Adaptive Attire: ${primary.clothing}). `
+        : `Attire/coat: ${primary.clothing}. `
+      : '';
+    const primaryDesc = `${primary.name}: ${primary.appearance}. ${attireClause}Key features: ${anchors}.`;
+    const combined =
+      project.characters.length >= 2
+        ? (() => {
+            const secondary = project.characters[1];
+            const anchors2 = secondary.consistencyAnchors?.length ? secondary.consistencyAnchors.join(', ') : 'consistent canonical look';
+            return `${primaryDesc} AND ${secondary.name}: ${secondary.appearance}. ${secondary.clothing ? `Attire: ${secondary.clothing}. ` : ''}Key features: ${anchors2}.`;
+          })()
+        : primaryDesc;
+    return lockPrefix && !combined.includes('IMAGE_A') ? `${lockPrefix}${combined}` : combined;
   }
-  if (project.categoryId === 'kids-animation') {
+  if (project.categoryId === 'kids-animation' && !hasModelPhoto) {
     return 'Cute Baby Elephant (soft blue-grey skin, rounded baby body, big expressive brown eyes, floppy ears with warm pink inner ears, short cute trunk) and adorable Baby Duck (soft fluffy yellow feathers, round chubby body, large expressive eyes, small orange beak and tiny orange feet). No adult human characters.';
   }
-  return `Consistent protagonist matching the story premise and selected category aesthetic.`;
+  return `${lockPrefix}Consistent protagonist matching the story premise and selected category aesthetic.`;
+}
+
+function buildProjectIngredientsReferences(
+  project: Project,
+  charAnchor: string,
+  panelCount: number
+): StoryboardIngredientRef[] {
+  const panelNums = Array.from({ length: panelCount }, (_, i) => i + 1);
+  const hasModelPhoto = Boolean(
+    project.modelReferenceImage ||
+      project.selectedIdea?.modelReferenceImage ||
+      project.characters?.[0]?.photoReference
+  );
+  const hasProductPhoto = Boolean(
+    project.productReferenceImage || project.selectedIdea?.productReferenceImage
+  );
+  const mediaRule = getCategoryMediaRule(project.categoryId);
+
+  const refs: StoryboardIngredientRef[] = [
+    {
+      id: 'REF_CHARACTER_01',
+      ...(hasModelPhoto ? { source_image: 'IMAGE_A (Uploaded Visual Reference)' } : {}),
+      description: charAnchor,
+      used_in_panels: panelNums,
+    },
+  ];
+
+  if (hasProductPhoto) {
+    refs.push({
+      id: mediaRule.mediaMode === 'commercial_ad' ? 'REF_PRODUCT_02' : 'REF_OBJECT_02',
+      source_image: 'IMAGE_B (Uploaded Product/Object Reference)',
+      description:
+        mediaRule.mediaMode === 'commercial_ad'
+          ? `Uploaded product packaging & brand visual lock (${project.productReferenceName || 'IMAGE_B'})`
+          : `Uploaded tutorial/story object & material lock (${project.productReferenceName || 'IMAGE_B'})`,
+      used_in_panels: panelNums,
+    });
+  }
+
+  return refs;
 }
 
 export function generateStoryboardImageJson(project: Project): StoryboardImagePromptJSON {
@@ -527,13 +661,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
           { panel: 9, text: `${titleWords} — Official Clip`, style: 'clean end-card typography with logo' },
         ],
       },
-      ingredients_references: [
-        {
-          id: 'REF_CHARACTER_01',
-          description: charAnchor,
-          used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-        },
-      ],
+      ingredients_references: buildProjectIngredientsReferences(project, charAnchor, 9),
       panels,
       negative_prompt:
         `no more than 9 panels, no 12 panels, no 2x6 grid, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no blurry panels, no distorted characters, ${styleNegative}${extraCategoryNegative}`,
@@ -600,13 +728,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
       rule: 'STRICT ZERO TEXT OUTSIDE PANELS: Pure visual cinematic frames only. Absolute zero text above or around panels. Absolutely NO top header banner, NO poster title bar, NO duration badges, NO action/reaction legend icons, NO keywords bar. Top edge starts directly with Panel 1 and Panel 2.',
       placements: [],
     },
-    ingredients_references: [
-      {
-        id: 'REF_CHARACTER_01',
-        description: charAnchor,
-        used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8],
-      },
-    ],
+    ingredients_references: buildProjectIngredientsReferences(project, charAnchor, 8),
     panels,
     negative_prompt:
       `12 panels, 10 panels, 6 rows, 2x6 grid, 3x4 grid, top header banner, poster title bar, legend icons bar, action reaction legend, duration badge, keywords bar, text at top of image, text banners, headers, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, blurry panels, deformed fingers, extra limbs, inconsistent character, watermark, font, letters, typography, ${styleNegative}${extraCategoryNegative}`,
@@ -751,7 +873,7 @@ export function generateStoryboardVideoJson(
       style,
       aspect_ratio: aspectRatio,
       duration_seconds: durationSec,
-      ingredients_references: ['REF_CHARACTER_01'],
+      ingredients_references: (imgData.ingredients_references || []).map((r) => r.id),
       on_screen_text: {
         rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
         placements: [],
@@ -827,7 +949,7 @@ export function generateStoryboardVideoJson(
     style,
     aspect_ratio: aspectRatio,
     duration_seconds: durationSec,
-    ingredients_references: ['REF_CHARACTER_01'],
+    ingredients_references: (imgData.ingredients_references || []).map((r) => r.id),
     on_screen_text: {
       rule: "same minimal placements as the image JSON; each text animates in only during its panel's time slot with a soft fade/slide, then disappears",
       placements: [
@@ -1152,6 +1274,130 @@ export function applyDurationToProject(
     masterStoryboardImagePrompt: nextImageJson,
     masterStoryboardVideoPrompt: syncedVideoJson,
     ...(syncedSummary ? { storyboardPlanSummary: syncedSummary } : {}),
+    storyboardValidationReport: nextValidationReport,
+  };
+}
+
+/**
+ * Pure helper to immediately update attached visual references (IMAGE_A / IMAGE_B) or ReferenceLockMode
+ * across a project's CharacterBible, scenes, CODE BLOCK 1, CODE BLOCK 2, and validationReport (0-credit local sync).
+ */
+export function applyReferenceSettingsToProject(
+  project: Project,
+  updates: {
+    modelReferenceImage?: string | null;
+    modelReferenceName?: string | null;
+    productReferenceImage?: string | null;
+    productReferenceName?: string | null;
+    referenceLockMode?: ReferenceLockMode;
+  },
+  targetModelId?: string
+): Partial<Project> {
+  const nextModelImg =
+    updates.modelReferenceImage === null
+      ? undefined
+      : updates.modelReferenceImage !== undefined
+      ? updates.modelReferenceImage
+      : project.modelReferenceImage;
+  const nextModelName =
+    updates.modelReferenceName === null
+      ? undefined
+      : updates.modelReferenceName !== undefined
+      ? updates.modelReferenceName
+      : project.modelReferenceName;
+  const nextProdImg =
+    updates.productReferenceImage === null
+      ? undefined
+      : updates.productReferenceImage !== undefined
+      ? updates.productReferenceImage
+      : project.productReferenceImage;
+  const nextProdName =
+    updates.productReferenceName === null
+      ? undefined
+      : updates.productReferenceName !== undefined
+      ? updates.productReferenceName
+      : project.productReferenceName;
+  const nextLockMode = normalizeReferenceLockMode(
+    updates.referenceLockMode ?? project.referenceLockMode,
+    project.categoryId
+  );
+
+  const nextRefImages = [nextProdImg, nextModelImg].filter(Boolean) as string[];
+
+  const nextCharacters: CharacterBible[] = (project.characters || []).map((c, idx) =>
+    idx === 0 ? { ...c, photoReference: nextModelImg } : c
+  );
+
+  const nextSelectedIdea = project.selectedIdea
+    ? {
+        ...project.selectedIdea,
+        modelReferenceImage: nextModelImg,
+        productReferenceImage: nextProdImg,
+        referenceLockMode: nextLockMode,
+        productReferenceImages: nextRefImages.length > 0 ? nextRefImages : undefined,
+      }
+    : undefined;
+
+  const tempProject: Project = {
+    ...project,
+    characters: nextCharacters,
+    ...(nextSelectedIdea ? { selectedIdea: nextSelectedIdea } : {}),
+    modelReferenceImage: nextModelImg,
+    modelReferenceName: nextModelName,
+    productReferenceImage: nextProdImg,
+    productReferenceName: nextProdName,
+    referenceLockMode: nextLockMode,
+    productReferenceImages: nextRefImages.length > 0 ? nextRefImages : undefined,
+  };
+
+  // Strip old lock prefixes before recompiling scene prompts
+  const cleanedScenes = (project.scenes || []).map((s) => ({
+    ...s,
+    imagePrompt: String(s.imagePrompt || '')
+      .replace(/^\[(?:Subject|Product\/Object) Reference:[^\]]+\]\s*/i, '')
+      .trim(),
+  }));
+
+  const compiledScenes = compileProjectPrompts(
+    { ...tempProject, scenes: cleanedScenes },
+    targetModelId || project.targetModel || 'universal-neutral'
+  );
+
+  const updatedScenes: Scene[] = cleanedScenes.map((scene, idx) => {
+    const compiled = compiledScenes[idx];
+    if (!compiled) return scene;
+    return {
+      ...scene,
+      imagePrompt: compiled.imagePrompt,
+      videoPrompt: compiled.videoPrompt,
+      negativePrompt: compiled.negativePrompt,
+    };
+  });
+
+  const projectWithScenes: Project = {
+    ...tempProject,
+    scenes: updatedScenes,
+  };
+
+  const includeVo = shouldIncludeVoiceoverInVideo(projectWithScenes);
+  const nextImageJson = generateStoryboardImageJson(projectWithScenes);
+  const nextVideoJson = generateStoryboardVideoJson(projectWithScenes, nextImageJson, {
+    includeVoiceover: includeVo,
+  });
+  const nextValidationReport = validateStoryboardPackage(nextImageJson, nextVideoJson);
+
+  return {
+    characters: nextCharacters,
+    ...(nextSelectedIdea ? { selectedIdea: nextSelectedIdea } : {}),
+    modelReferenceImage: nextModelImg,
+    modelReferenceName: nextModelName,
+    productReferenceImage: nextProdImg,
+    productReferenceName: nextProdName,
+    referenceLockMode: nextLockMode,
+    productReferenceImages: nextRefImages.length > 0 ? nextRefImages : undefined,
+    scenes: updatedScenes,
+    masterStoryboardImagePrompt: nextImageJson,
+    masterStoryboardVideoPrompt: nextVideoJson,
     storyboardValidationReport: nextValidationReport,
   };
 }

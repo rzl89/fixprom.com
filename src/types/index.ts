@@ -212,6 +212,8 @@ export interface ContentCategory {
 // Content Ideas
 // ---------------------------------------------------------------------------
 
+export type ReferenceLockMode = 'face_and_outfit' | 'face_only_adaptive';
+
 export interface ContentIdea {
   id: string;
   title: string;
@@ -245,6 +247,9 @@ export interface ContentIdea {
     visualFitScore: number;
   };
   productReferenceImages?: string[];
+  modelReferenceImage?: string;
+  productReferenceImage?: string;
+  referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
   createdAt: string; // ISO-8601
 }
@@ -272,6 +277,7 @@ export interface DevelopStoryOptions {
   dialogueMode?: DialogueMode;
   productImage?: string;
   modelImage?: string;
+  referenceLockMode?: ReferenceLockMode;
 }
 
 export interface IdeaGenerationConfig {
@@ -301,6 +307,9 @@ export interface IdeaGenerationConfig {
     visualFitScore: number;
   };
   productReferenceImages?: string[];
+  productImage?: string;
+  modelImage?: string;
+  referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
 }
 
@@ -415,6 +424,7 @@ export interface StoryboardOnScreenPlacement {
 
 export interface StoryboardIngredientRef {
   id: string;
+  source_image?: string;
   description: string;
   used_in_panels?: number[];
 }
@@ -578,6 +588,11 @@ export interface Project {
     visualFitScore: number;
   };
   productReferenceImages?: string[];
+  modelReferenceImage?: string;
+  modelReferenceName?: string;
+  productReferenceImage?: string;
+  productReferenceName?: string;
+  referenceLockMode?: ReferenceLockMode;
   masterStoryboardImagePrompt?: StoryboardImagePromptJSON | string;
   masterStoryboardVideoPrompt?: StoryboardVideoPromptJSON | string;
   storyboardPlanSummary?: string[];

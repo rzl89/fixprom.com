@@ -51,11 +51,37 @@ function loadProjectsFromStorage(): Project[] {
   }
 }
 
+function stripHeavyDataUrls(proj: Project): Project {
+  const isDataUrl = (v?: string) => typeof v === 'string' && v.startsWith('data:');
+  return {
+    ...proj,
+    modelReferenceImage: isDataUrl(proj.modelReferenceImage) ? undefined : proj.modelReferenceImage,
+    productReferenceImage: isDataUrl(proj.productReferenceImage) ? undefined : proj.productReferenceImage,
+    productReferenceImages: Array.isArray(proj.productReferenceImages)
+      ? proj.productReferenceImages.filter((u) => !isDataUrl(u))
+      : proj.productReferenceImages,
+    characters: Array.isArray(proj.characters)
+      ? proj.characters.map((c) => (isDataUrl(c.photoReference) ? { ...c, photoReference: undefined } : c))
+      : proj.characters,
+  };
+}
+
 function persistProjects(projects: Project[]) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
   } catch (e) {
-    console.error('Failed to save projects to storage', e);
+    // Recover gracefully from localStorage QuotaExceededError by keeping base64 photos on the newest 2 projects
+    try {
+      const compacted = projects.map((p, idx) => (idx < 2 ? p : stripHeavyDataUrls(p)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compacted));
+    } catch {
+      try {
+        const minimal = projects.map((p, idx) => (idx === 0 ? p : stripHeavyDataUrls(p)));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(minimal));
+      } catch (innerErr) {
+        console.error('Failed to save projects to storage', innerErr || e);
+      }
+    }
   }
 }
 

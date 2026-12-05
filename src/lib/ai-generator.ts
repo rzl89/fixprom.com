@@ -50,6 +50,10 @@ import {
   synchronizeVideoJsonDuration,
   synchronizePlanSummaryDuration,
 } from '@/lib/flowstoryboard/video-duration.mjs';
+import {
+  normalizeReferenceLockMode,
+  synchronizeReferenceLocksOnPackage,
+} from '@/lib/flowstoryboard/category-media-rules.mjs';
 import { useTrendStore } from '@/stores/trend-store';
 import { getCategoryById } from '@/context-engine';
 import { getVisualStyleById, getStyleNegativePrompt } from '@/lib/visual-styles-catalog';
@@ -156,7 +160,14 @@ export async function generateContentIdeas(
               ? category.globalGuidanceEn || category.globalGuidance
               : category.globalGuidance),
           customDirective: category.customDirective,
-          productReferenceImages: config.productReferenceImages || [],
+          productImage: config.productImage || undefined,
+          modelImage: config.modelImage || undefined,
+          referenceLockMode: normalizeReferenceLockMode(config.referenceLockMode, config.categoryId),
+          productReferenceImages: [
+            config.productImage,
+            config.modelImage,
+            ...(config.productReferenceImages || []),
+          ].filter(Boolean),
         },
       }),
     });
@@ -228,6 +239,9 @@ export async function generateContentIdeas(
           categoryId: category.id,
           subcategoryId: subcat?.id,
           productReferenceImages: config.productReferenceImages,
+          modelReferenceImage: config.modelImage,
+          productReferenceImage: config.productImage,
+          referenceLockMode: normalizeReferenceLockMode(config.referenceLockMode, category.id),
           viralMetrics: raw.viralMetrics && typeof raw.viralMetrics === 'object'
             ? {
                 viralScore: Math.max(0, Math.min(100, Math.round(Number(raw.viralMetrics.viralScore) || 82))),
@@ -398,9 +412,23 @@ export async function developStoryFromIdea(
   const effectiveCount = targetSceneCount && targetSceneCount >= 4 ? targetSceneCount : defaultSceneCount;
   const effectiveDuration = options?.duration || idea.estimatedDuration || (isAdOrAffiliate ? '15s' : '15s');
   const effectiveDurationSeconds = parseDurationSeconds(effectiveDuration, isAdOrAffiliate ? 10 : 15);
+  const effectiveModelImage = options?.modelImage || idea?.modelReferenceImage || undefined;
+  const effectiveProductImage = options?.productImage || idea?.productReferenceImage || undefined;
+  const effectiveLockMode = normalizeReferenceLockMode(
+    options?.referenceLockMode || idea?.referenceLockMode,
+    idea?.categoryId
+  );
+  const effectiveRefImages = [
+    effectiveProductImage,
+    effectiveModelImage,
+    ...(idea?.productReferenceImages || []),
+  ].filter(Boolean) as string[];
   const ideaWithEffectiveDuration: ContentIdea = {
     ...idea,
     estimatedDuration: formatDurationPreset(effectiveDurationSeconds) as DurationRange,
+    modelReferenceImage: effectiveModelImage,
+    productReferenceImage: effectiveProductImage,
+    referenceLockMode: effectiveLockMode,
   };
   const includeVoiceoverInVideo = shouldIncludeVoiceoverInVideo({
     categoryId: idea.categoryId,
@@ -441,13 +469,10 @@ export async function developStoryFromIdea(
           productBrandName: options?.productBrandName || idea.productBrandName,
           targetAudience: options?.targetAudience || idea.targetAudience,
           customTopic: options?.customTopic,
-          productImage: options?.productImage || undefined,
-          modelImage: options?.modelImage || undefined,
-          productReferenceImages: [
-            options?.productImage,
-            options?.modelImage,
-            ...(idea?.productReferenceImages || []),
-          ].filter(Boolean),
+          productImage: effectiveProductImage,
+          modelImage: effectiveModelImage,
+          referenceLockMode: effectiveLockMode,
+          productReferenceImages: effectiveRefImages,
           creativeFramework: options?.creativeFramework || idea?.creativeFramework,
           hookStyle: options?.hookStyle || idea?.hookStyle,
           globalGuidance: options?.globalGuidance || idea?.globalGuidance,
@@ -487,6 +512,7 @@ export async function developStoryFromIdea(
           clothing: c.clothing || 'Kostum kanonis karakter.',
           personality: c.personality || 'Ekspresif dan berkarakter kuat.',
           voiceStyle: c.voiceStyle || 'Bicara alami dan ekspresif.',
+          ...(idx === 0 && effectiveModelImage ? { photoReference: effectiveModelImage } : {}),
           consistencyAnchors: Array.isArray(c.consistencyAnchors)
             ? c.consistencyAnchors
             : [`Karakter ${idx + 1} kanonis`, 'Kostum konsisten antar panel'],
@@ -593,6 +619,10 @@ export async function developStoryFromIdea(
           characters: parsedCharacters,
           worldBible,
           scenes,
+          modelReferenceImage: effectiveModelImage,
+          productReferenceImage: effectiveProductImage,
+          referenceLockMode: effectiveLockMode,
+          productReferenceImages: effectiveRefImages.length > 0 ? effectiveRefImages : undefined,
           status: 'draft',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -737,8 +767,8 @@ export async function developStoryFromIdea(
     consistencyAnchors: ideaAnchors,
   });
 
-  // Only default to Baby Elephant + Baby Duck if kids-animation idea actually uses them or lacks character context
-  const characters: CharacterBible[] = isKidsAnimationCategory && (mentionsCanonicalAnimals || !ideaCombinedText.trim())
+  // Only default to Baby Elephant + Baby Duck if kids-animation idea uses them AND no custom model photo is uploaded
+  const rawFallbackCharacters: CharacterBible[] = isKidsAnimationCategory && !effectiveModelImage && (mentionsCanonicalAnimals || !ideaCombinedText.trim())
     ? [
         {
           id: `char_${Date.now()}_1`,
@@ -804,6 +834,9 @@ export async function developStoryFromIdea(
             },
           ]
         : [buildFallbackChar(charNamesFromIdea[0] || idea.title || 'Protagonis', 'Protagonis Utama', 0)];
+  const characters: CharacterBible[] = rawFallbackCharacters.map((ch, idx) =>
+    idx === 0 && effectiveModelImage ? { ...ch, photoReference: effectiveModelImage } : ch
+  );
 
   const worldBible: WorldBible = {
     id: `wb_${Date.now()}`,
@@ -936,18 +969,36 @@ export async function developStoryFromIdea(
     characters,
     worldBible,
     scenes,
-    productReferenceImages: idea?.productReferenceImages,
+    modelReferenceImage: effectiveModelImage,
+    productReferenceImage: effectiveProductImage,
+    referenceLockMode: effectiveLockMode,
+    productReferenceImages: effectiveRefImages.length > 0 ? effectiveRefImages : idea?.productReferenceImages,
     status: 'draft',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
 
-  const imagePromptJson = generateStoryboardImageJson(fallbackProject);
-  const videoPromptJson = synchronizeVideoJsonDuration(
-    generateStoryboardVideoJson(fallbackProject, imagePromptJson),
+  const rawImagePromptJson = generateStoryboardImageJson(fallbackProject);
+  const rawVideoPromptJson = synchronizeVideoJsonDuration(
+    generateStoryboardVideoJson(fallbackProject, rawImagePromptJson),
     effectiveDurationSeconds,
-    imagePromptJson.grid_layout?.total_panels === 8 ? 8 : 9
+    rawImagePromptJson.grid_layout?.total_panels === 8 ? 8 : 9
   );
+  const syncedFallbackPkg = synchronizeReferenceLocksOnPackage(
+    {
+      characters,
+      imagePromptJson: rawImagePromptJson,
+      videoPromptJson: rawVideoPromptJson,
+    },
+    {
+      hasModelImg: Boolean(effectiveModelImage),
+      hasProductImg: Boolean(effectiveProductImage),
+      categoryId: idea.categoryId,
+      referenceLockMode: effectiveLockMode,
+    }
+  );
+  const imagePromptJson = syncedFallbackPkg.imagePromptJson;
+  const videoPromptJson = syncedFallbackPkg.videoPromptJson;
   const validationReport = validateStoryboardPackage(imagePromptJson, videoPromptJson);
 
   return {

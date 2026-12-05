@@ -31,7 +31,7 @@ import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { generateContentIdeas, developStoryFromIdea, enhanceUserIdea } from '@/lib/ai-generator';
 import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
-import { getCategoryMediaRule } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import { getCategoryMediaRule, normalizeReferenceLockMode } from '@/lib/flowstoryboard/category-media-rules.mjs';
 import {
   getCategoryToolRecommendations,
   type RecommendedStudioTool,
@@ -42,6 +42,7 @@ import type {
   Platform,
   DurationRange,
   VisualStyle,
+  ReferenceLockMode,
   ContextProfilePreset,
   DialogLanguage,
   DialogueMode,
@@ -79,6 +80,10 @@ function buildManualIdea(params: {
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;
+  productImage?: string;
+  modelImage?: string;
+  referenceLockMode?: ReferenceLockMode;
+  productReferenceImages?: string[];
 }): ContentIdea {
   const {
     userPromptText,
@@ -93,6 +98,10 @@ function buildManualIdea(params: {
     creativeFramework,
     hookStyle,
     globalGuidance,
+    productImage,
+    modelImage,
+    referenceLockMode,
+    productReferenceImages,
   } = params;
 
   const isAd = storyboardType === 'ad' && archetype === 'commercial';
@@ -157,6 +166,10 @@ function buildManualIdea(params: {
     creativeFramework,
     hookStyle,
     globalGuidance,
+    productReferenceImage: productImage,
+    modelReferenceImage: modelImage,
+    referenceLockMode,
+    productReferenceImages,
     createdAt: new Date().toISOString(),
   };
 }
@@ -216,6 +229,7 @@ export const IdeaStudioPage: React.FC = () => {
   const [productBrandName, setProductBrandName] = useState<string>('');
   const [uploadedProductImage, setUploadedProductImage] = useState<{ name: string; dataUrl: string } | null>(null);
   const [uploadedModelImage, setUploadedModelImage] = useState<{ name: string; dataUrl: string } | null>(null);
+  const [manualLockModeOverride, setManualLockModeOverride] = useState<{ catId: string; mode: ReferenceLockMode } | null>(null);
   const [bridgedToolBadge, setBridgedToolBadge] = useState<{ toolTitle: string; isFashion3qv?: boolean } | null>(null);
   const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
   const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
@@ -399,6 +413,10 @@ export const IdeaStudioPage: React.FC = () => {
     activeCategory.id === 'product-story' ||
     (activeArchetype === 'commercial' && storyboardType === 'ad');
   const mediaRule = getCategoryMediaRule(activeCategory.id, isAdOrAffiliateCategory ? 'ad' : 'clip');
+  const effectiveReferenceLockMode: ReferenceLockMode =
+    manualLockModeOverride && manualLockModeOverride.catId === activeCategory.id
+      ? manualLockModeOverride.mode
+      : normalizeReferenceLockMode(mediaRule.defaultLockMode, activeCategory.id);
   const activeProductImgDataUrl = mediaRule.supportsProductUpload ? uploadedProductImage?.dataUrl : undefined;
   const activeModelImgDataUrl = mediaRule.supportsModelUpload ? uploadedModelImage?.dataUrl : undefined;
   const hasActiveVisionImages = Boolean(activeProductImgDataUrl || activeModelImgDataUrl);
@@ -638,6 +656,10 @@ ${idea.localizationNotes}`;
         creativeFramework: activeCategory.creativeFramework,
         hookStyle: activeCategory.hookStyle,
         globalGuidance: activeCategory.globalGuidance,
+        productImage: activeProductImgDataUrl,
+        modelImage: activeModelImgDataUrl,
+        referenceLockMode: effectiveReferenceLockMode,
+        productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[],
       });
 
       setIdeas(generated);
@@ -733,8 +755,11 @@ ${idea.localizationNotes}`;
           dialogueMode: idea.dialogueMode || dialogueMode,
           productImage: activeProductImgDataUrl,
           modelImage: activeModelImgDataUrl,
+          referenceLockMode: effectiveReferenceLockMode,
         }
       );
+
+      const attachedRefList = [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[];
 
       // 3. Save to store atomically (overwriting old scenes & characters from previous storyboard)
       useProjectStore.getState().updateCurrentProject({
@@ -743,6 +768,12 @@ ${idea.localizationNotes}`;
         targetModel: activeModel,
         platform,
         includeVoiceoverInVideo: dialogLanguage !== 'none',
+        modelReferenceImage: activeModelImgDataUrl,
+        modelReferenceName: activeModelImgDataUrl ? uploadedModelImage?.name : undefined,
+        productReferenceImage: activeProductImgDataUrl,
+        productReferenceName: activeProductImgDataUrl ? uploadedProductImage?.name : undefined,
+        referenceLockMode: effectiveReferenceLockMode,
+        productReferenceImages: attachedRefList.length > 0 ? attachedRefList : undefined,
         selectedIdea: {
           ...idea,
           platform,
@@ -751,6 +782,10 @@ ${idea.localizationNotes}`;
           storyboardType,
           productBrandName: productBrandName.trim(),
           targetModel: activeModel,
+          modelReferenceImage: activeModelImgDataUrl,
+          productReferenceImage: activeProductImgDataUrl,
+          referenceLockMode: effectiveReferenceLockMode,
+          productReferenceImages: attachedRefList.length > 0 ? attachedRefList : undefined,
         },
         creativeFramework: idea.creativeFramework || activeCategory.creativeFramework,
         hookStyle: idea.hookStyle || activeCategory.hookStyle,
@@ -843,6 +878,10 @@ ${idea.localizationNotes}`;
         creativeFramework: activeCategory.creativeFramework,
         hookStyle: activeCategory.hookStyle,
         globalGuidance: activeCategory.globalGuidance,
+        productImage: activeProductImgDataUrl,
+        modelImage: activeModelImgDataUrl,
+        referenceLockMode: effectiveReferenceLockMode,
+        productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[],
       });
 
       let proj = currentProject;
@@ -876,8 +915,11 @@ ${idea.localizationNotes}`;
           dialogueMode,
           productImage: activeProductImgDataUrl,
           modelImage: activeModelImgDataUrl,
+          referenceLockMode: effectiveReferenceLockMode,
         }
       );
+
+      const manualAttachedRefs = [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[];
 
       useProjectStore.getState().updateCurrentProject({
         name: manualIdea.title,
@@ -885,7 +927,19 @@ ${idea.localizationNotes}`;
         targetModel: activeModel,
         platform,
         includeVoiceoverInVideo: dialogLanguage !== 'none',
-        selectedIdea: manualIdea,
+        modelReferenceImage: activeModelImgDataUrl,
+        modelReferenceName: activeModelImgDataUrl ? uploadedModelImage?.name : undefined,
+        productReferenceImage: activeProductImgDataUrl,
+        productReferenceName: activeProductImgDataUrl ? uploadedProductImage?.name : undefined,
+        referenceLockMode: effectiveReferenceLockMode,
+        productReferenceImages: manualAttachedRefs.length > 0 ? manualAttachedRefs : undefined,
+        selectedIdea: {
+          ...manualIdea,
+          modelReferenceImage: activeModelImgDataUrl,
+          productReferenceImage: activeProductImgDataUrl,
+          referenceLockMode: effectiveReferenceLockMode,
+          productReferenceImages: manualAttachedRefs.length > 0 ? manualAttachedRefs : undefined,
+        },
         creativeFramework: activeCategory.creativeFramework,
         hookStyle: activeCategory.hookStyle,
         globalGuidance: activeCategory.globalGuidance,
@@ -938,7 +992,9 @@ ${idea.localizationNotes}`;
       setCommercialStoryboardType('ad');
     }
 
-    const rule = getCategoryMediaRule(asset.categoryId, 'ad');
+    const isCommercialTransferred =
+      asset.categoryId === 'product-story' || asset.categoryId === 'affiliate-marketing';
+    const rule = getCategoryMediaRule(asset.categoryId, isCommercialTransferred ? 'ad' : 'clip');
     if (asset.targetSlot === 'product' && rule.supportsProductUpload) {
       setUploadedProductImage({ name: asset.fileName, dataUrl: asset.dataUrl });
       setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: asset.isFashion3qv });
@@ -1758,7 +1814,7 @@ ${idea.localizationNotes}`;
                     ) : (
                       <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-white/20 hover:border-emerald-400/60 text-xs text-zinc-300 cursor-pointer transition-colors">
                         <Upload className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Pilih Foto Produk</span>
+                        <span>{mediaRule.mediaMode === 'commercial_ad' ? 'Pilih Foto Produk' : 'Pilih Foto Objek / Bahan'}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -1801,7 +1857,15 @@ ${idea.localizationNotes}`;
                     ) : (
                       <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-white/20 hover:border-sky-400/60 text-xs text-zinc-300 cursor-pointer transition-colors">
                         <Upload className="w-3.5 h-3.5 text-sky-400" />
-                        <span>Pilih Foto Model / Karakter</span>
+                        <span>
+                          {mediaRule.mediaMode === 'pet_subject'
+                            ? 'Pilih Foto Hewan Peliharaan'
+                            : mediaRule.mediaMode === 'location_scene'
+                            ? 'Pilih Foto Lokasi / Pemandangan'
+                            : mediaRule.mediaMode === 'stickman_traits'
+                            ? 'Pilih Foto Ciri Khas / Aksesoris'
+                            : 'Pilih Foto Model / Karakter'}
+                        </span>
                         <input
                           type="file"
                           accept="image/*"
@@ -1819,6 +1883,56 @@ ${idea.localizationNotes}`;
                   </div>
                 )}
               </div>
+
+              {/* Mode Kunci Wajah & Pakaian (Face + Outfit vs Face Only Adaptive Era/Cerita) */}
+              {uploadedModelImage && mediaRule.supportsLockModeToggle && (
+                <div className="p-3 rounded-lg bg-[#111118] border border-sky-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-semibold text-sky-300 block">
+                      Mode Penguncian Foto Model (IMAGE_A):
+                    </span>
+                    <p className="text-[11px] text-zinc-400">
+                      {effectiveReferenceLockMode === 'face_only_adaptive'
+                        ? 'Wajah, rambut & ciri fisik dikunci 100% ke foto, namun pakaian/kostum menyesuaikan era sejarah, fantasi, atau transformasi cerita.'
+                        : 'Wajah sekaligus pakaian/aksesoris dikunci 100% persis sesuai foto model di seluruh panel storyboard.'}
+                    </p>
+                  </div>
+                  <div className="inline-flex rounded-lg bg-black/60 p-1 border border-white/10 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setManualLockModeOverride({
+                          catId: activeCategory.id,
+                          mode: 'face_and_outfit',
+                        })
+                      }
+                      className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                        effectiveReferenceLockMode === 'face_and_outfit'
+                          ? 'bg-sky-500 text-black font-semibold'
+                          : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      🔒 Wajah + Pakaian Utuh
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setManualLockModeOverride({
+                          catId: activeCategory.id,
+                          mode: 'face_only_adaptive',
+                        })
+                      }
+                      className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                        effectiveReferenceLockMode === 'face_only_adaptive'
+                          ? 'bg-amber-500 text-black font-semibold'
+                          : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      🎭 Wajah Saja (Kostum Adaptif Era/Cerita)
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

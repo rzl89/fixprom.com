@@ -26,7 +26,10 @@ import {
   isSafeVisionImageSource,
 } from '../src/lib/flowstoryboard/ai-vision.mjs';
 import {
-  buildCharacterAnchorDirective,
+  normalizeReferenceLockMode,
+  buildVisionIdeasDirective,
+  buildVisionStoryDirective,
+  synchronizeReferenceLocksOnPackage,
 } from '../src/lib/flowstoryboard/category-media-rules.mjs';
 import {
   FASHION_3QV_CREDIT_COSTS,
@@ -606,8 +609,8 @@ Your job: Convert the user's category, theme, and parameters into EXACTLY ${coun
 CORE CONCEPT REQUIREMENTS (MANDATORY — NON-NEGOTIABLE):
 1. PURE EXPLANATORY FORMAT: Every concept must be an objective, mind-expanding simulation of "WHAT ACTUALLY HAPPENS" if the scenario occurs.
 2. STRICT BAN ON FICTIONAL NARRATIVE DRAMA:
-   - NEVER write a personal story about a high-school student, teenager, romance, or fictional individual.
-   - NEVER create a protagonist undergoing personal/emotional dilemmas.
+   - NEVER write a personal story about a high-school student, teenager, romance, or fictional individual (EXCEPTION: if a visual reference photo IMAGE_A is attached, feature that exact person/subject as the recurring on-screen visual science presenter or real-world observer witnessing the phenomenon).
+   - NEVER create melodramatic romantic dilemmas.
    - The focus is the PHENOMENON, the SCIENCE, the SYSTEMIC CASCADE, and HUMAN CIVILIZATION AS A WHOLE.
 3. 4-STAGE SEBAB-AKIBAT (CAUSE & EFFECT) ARC:
    • Kejadian Awal / Efek Langsung (Detik 0-15): Kejadian fisik nyata yang terjadi di detik/menit pertama.
@@ -692,8 +695,25 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 (Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea based on hook strength, beat retention, and visual/platform fit.)`;
       }
 
+      const ideaRefImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
+      const ideaProductImg =
+        [payload?.productImage, contentArchetype === 'commercial' ? ideaRefImgs[0] : ''].find((u) =>
+          isSafeVisionImageSource(u)
+        ) || '';
+      const ideaModelImg =
+        [payload?.modelImage, contentArchetype !== 'commercial' ? ideaRefImgs[0] : ideaRefImgs[1]].find((u) =>
+          isSafeVisionImageSource(u)
+        ) || '';
+      const ideaLockMode = normalizeReferenceLockMode(payload?.referenceLockMode, categoryId);
+      const visionIdeasBlock = buildVisionIdeasDirective({
+        categoryId,
+        hasModelImg: Boolean(ideaModelImg),
+        hasProductImg: Boolean(ideaProductImg),
+        referenceLockMode: ideaLockMode,
+      });
+
       const coreEngineIdeasBlock = `\n=== CORE ENGINE v3.0 (${contentArchetype.toUpperCase()}) ===\n${effectiveEngine.ideasPrompt}\n`;
-      const systemPrompt = `${coreEngineIdeasBlock}\n${VIRAL_ENGAGEMENT_RUBRIC_V3}${liveTrendDirective}\n\n${archetypeSystemPrompt}`.trim();
+      const systemPrompt = `${coreEngineIdeasBlock}\n${VIRAL_ENGAGEMENT_RUBRIC_V3}${liveTrendDirective}${visionIdeasBlock ? `\n\n${visionIdeasBlock}` : ''}\n\n${archetypeSystemPrompt}`.trim();
 
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -723,12 +743,30 @@ ${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
 
 Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a different title, different hook angle, and different core concept from each other AND from any history listed above.`;
 
+      const ideaVisionParts = [
+        ideaProductImg ? { type: 'image_url', image_url: { url: ideaProductImg, detail: 'low' } } : null,
+        ideaModelImg ? { type: 'image_url', image_url: { url: ideaModelImg, detail: 'low' } } : null,
+      ].filter(Boolean);
+
+      const finalIdeasUserContent =
+        ideaVisionParts.length > 0
+          ? [
+              {
+                type: 'text',
+                text: `${userPrompt}\n\n[ATTACHED VISUAL REFERENCE PHOTO(S)]: Inspect the attached photo(s) and ensure every generated idea's character/pet/host/location/product aligns 100% with the visual subject shown in the image(s).`,
+              },
+              ...ideaVisionParts,
+            ]
+          : userPrompt;
+
       const { content, modelUsed, usage } = await callOpenAI(
         [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
+          { role: 'user', content: finalIdeasUserContent },
         ],
-        temperature
+        temperature,
+        '',
+        { hasVisionImages: ideaVisionParts.length > 0 }
       );
 
       let parsed = JSON.parse(content);
@@ -1160,30 +1198,19 @@ Required Render Keywords: ${styleSpec.promptKeywords}
         .find((u) => isSafeVisionImageSource(u)) || '';
       const primaryModelImg = [payload?.modelImage, !isAdOrAffiliate ? refImgs[0] : refImgs[1]]
         .find((u) => isSafeVisionImageSource(u)) || '';
+      const resolvedLockMode = normalizeReferenceLockMode(
+        payload?.referenceLockMode || idea?.referenceLockMode,
+        ideaCatId
+      );
 
       const hasVisionImages = Boolean(primaryProductImg || primaryModelImg);
-      const nonAdCharAnchor = !isAdOrAffiliate
-        ? buildCharacterAnchorDirective({
-            categoryId: ideaCatId,
-            visionNotes: primaryModelImg ? 'Inspect attached IMAGE_A character/presenter photo visually for exact face, hair, age, and outfit continuity.' : '',
-            imageARef: primaryModelImg ? 'Uploaded custom character reference photo (IMAGE_A)' : '',
-          })
-        : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
-
-      const adImageVisionDirective =
-        isAdOrAffiliate && hasVisionImages
-          ? [
-              '=== AI VISION PRODUCT & MODEL GROUNDING ===',
-              primaryProductImg ? '- IMAGE_B (Product Photo attached): Transcribe exact brand name, packaging OCR text, logos, shape, material, and dominant hex colors verbatim.' : null,
-              primaryModelImg ? '- IMAGE_A (Model Photo attached): Preserve exact facial structure, skin tone, hairstyle, age, and styling across OUTFIT_3_QUARTER_VIEW and all panels.' : null,
-            ]
-              .filter(Boolean)
-              .join('\n')
-          : null;
-
-      const visionDirectives = [adImageVisionDirective, nonAdCharAnchor.directiveText || null]
-        .filter(Boolean)
-        .join('\n\n');
+      const visionDirectives = buildVisionStoryDirective({
+        categoryId: ideaCatId,
+        isAdOrAffiliate,
+        hasModelImg: Boolean(primaryModelImg),
+        hasProductImg: Boolean(primaryProductImg),
+        referenceLockMode: resolvedLockMode,
+      });
 
       // Choose prompt based on category
       const activeBasePrompt = isAdOrAffiliate
@@ -1521,7 +1548,7 @@ ${idea.suggestedLocation ? `Location Cue: ${idea.suggestedLocation}` : ''}
 ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 
 Ensure every panel in imagePromptJson and every timeline shot in videoPromptJson strictly reflects the exact Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), Duration (${totalSec}s), and Target AI Model (${isAdOrAffiliate ? resolvedTargetModel : aiPlaybookEngine}).
-CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characters, setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — NEVER invent unrelated characters or change the core story!`;
+CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible, global_consistency.anchor_description, ingredients_references, all panels, and consistency_lock (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt the exact characters, setting, conflict, story beats, and ending — NEVER invent unrelated characters or change the core story!'}`;
 
       const visionImageParts = [
         primaryProductImg ? { type: 'image_url', image_url: { url: primaryProductImg, detail: 'high' } } : null,
@@ -1533,7 +1560,7 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
           ? [
               {
                 type: 'text',
-                text: `${userPrompt}\n\n[ATTACHED VISUAL REFERENCES]: Analyze the attached photo(s) directly via AI Vision and lock exact brand/label text, hex colors, packaging, and model appearance across all panels.`,
+                text: `${userPrompt}\n\n[ATTACHED VISUAL REFERENCES — PRIORITY #1 SUBJECT LOCK]: ${isAdOrAffiliate ? 'Analyze IMAGE_B (Product) and/or IMAGE_A (Model) via AI Vision and lock exact brand/label OCR text, hex colors, packaging, and model identity across all 9 panels.' : `Analyze IMAGE_A${primaryProductImg ? ' and IMAGE_B' : ''} directly via AI Vision (${resolvedLockMode === 'face_only_adaptive' ? 'Face Identity Lock + Era/Story Adaptive Wardrobe' : 'Full Face + Wardrobe/Subject Continuity Lock'}) and transcribe exact visual traits into characters[0], global_consistency.anchor_description, ingredients_references, all 8 panels, and videoPromptJson.consistency_lock.`}`,
               },
               ...visionImageParts,
             ]
@@ -1556,6 +1583,14 @@ CRITICAL STORY FIDELITY: The storyboard MUST faithfully adapt the exact characte
       const parsed = JSON.parse(content);
       if (parsed && typeof parsed === 'object') {
         delete parsed.publishingPack;
+        if (hasVisionImages) {
+          synchronizeReferenceLocksOnPackage(parsed, {
+            hasModelImg: Boolean(primaryModelImg),
+            hasProductImg: Boolean(primaryProductImg),
+            categoryId: ideaCatId,
+            referenceLockMode: resolvedLockMode,
+          });
+        }
         if (parsed.videoPromptJson && typeof parsed.videoPromptJson === 'object') {
           parsed.videoPromptJson = synchronizeVideoJsonDuration(
             parsed.videoPromptJson,

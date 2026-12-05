@@ -35,6 +35,7 @@ import {
   applyVoiceoverModeToVideoJson,
   applyVisualStyleToProject,
   applyDurationToProject,
+  applyReferenceSettingsToProject,
 } from '@/lib/prompt-compiler';
 import {
   parseDurationSeconds,
@@ -43,9 +44,15 @@ import {
   synchronizeVideoJsonDuration,
   synchronizePlanSummaryDuration,
 } from '@/lib/flowstoryboard/video-duration.mjs';
+import {
+  getCategoryMediaRule,
+  normalizeReferenceLockMode,
+} from '@/lib/flowstoryboard/category-media-rules.mjs';
+import { compressImageToDataUrl } from '@/lib/image-compress';
 import type {
   ContentIdea,
   DurationRange,
+  ReferenceLockMode,
   Scene,
   VisualStyle,
   StoryboardImagePromptJSON,
@@ -72,6 +79,10 @@ import {
   Grid,
   Mic,
   Clock,
+  Upload,
+  X,
+  UserCheck,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 const DURATION_OPTIONS: Array<{ value: DurationRange; label: string }> = [
@@ -197,6 +208,7 @@ export const PromptDeskPage: React.FC = () => {
   const [isRegeneratingStoryboard, setIsRegeneratingStoryboard] = useState(false);
   const [isRegeneratingScene, setIsRegeneratingScene] = useState(false);
   const [hasPendingAiStyleRewrite, setHasPendingAiStyleRewrite] = useState(false);
+  const [hasPendingVisionRewrite, setHasPendingVisionRewrite] = useState(false);
   const [studioTab, setStudioTab] = useState<'master_image' | 'master_video' | 'scenes' | 'validation'>('master_image');
   const [copiedBlock, setCopiedBlock] = useState<'block1' | 'block2' | null>(null);
   const activeCategory = currentProject?.categoryId
@@ -284,6 +296,109 @@ export const PromptDeskPage: React.FC = () => {
       type: 'success',
       title: `Durasi Video Diperbarui ke ${totalSec} Detik (0 Kredit)`,
       message: `Timeline CODE BLOCK 2, voiceover window, dan validasi otomatis disinkronkan ke ${totalSec}.0 detik.`,
+    });
+  };
+
+  const isAdCategory =
+    currentProject?.categoryId === 'affiliate-marketing' ||
+    currentProject?.categoryId === 'product-story' ||
+    currentProject?.selectedIdea?.storyboardType === 'ad';
+  const deskMediaRule = getCategoryMediaRule(
+    currentProject?.categoryId || 'time-travel',
+    isAdCategory ? 'ad' : 'clip'
+  );
+  const activeModelRefImg =
+    currentProject?.modelReferenceImage ||
+    currentProject?.selectedIdea?.modelReferenceImage ||
+    currentProject?.characters?.[0]?.photoReference ||
+    undefined;
+  const activeProductRefImg =
+    currentProject?.productReferenceImage ||
+    currentProject?.selectedIdea?.productReferenceImage ||
+    undefined;
+  const activeReferenceLockMode: ReferenceLockMode = normalizeReferenceLockMode(
+    currentProject?.referenceLockMode || currentProject?.selectedIdea?.referenceLockMode,
+    currentProject?.categoryId
+  );
+  const hasVisionRefs = Boolean(activeModelRefImg || activeProductRefImg);
+  const regenerateStoryboardCost = hasVisionRefs ? 4 : 3;
+
+  const handleDeskReferenceUpload = async (slot: 'model' | 'product', file: File) => {
+    if (!currentProject) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      const patch =
+        slot === 'model'
+          ? applyReferenceSettingsToProject(
+              currentProject,
+              { modelReferenceImage: dataUrl, modelReferenceName: file.name },
+              activeModelId
+            )
+          : applyReferenceSettingsToProject(
+              currentProject,
+              { productReferenceImage: dataUrl, productReferenceName: file.name },
+              activeModelId
+            );
+      useProjectStore.getState().updateCurrentProject(patch);
+      setHasPendingVisionRewrite(true);
+      showToast({
+        type: 'success',
+        title: slot === 'model' ? 'Foto Model/Subjek Terpasang!' : 'Foto Produk/Objek Terpasang!',
+        message: 'Referensi langsung dikunci ke CODE BLOCK 1 & 2. Klik "Analisis AI Vision" jika ingin AI mendeskripsikan ulang detail fisik foto.',
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Memuat Gambar',
+        message: err?.message || 'Pastikan file gambar valid (JPG/PNG/WEBP).',
+      });
+    }
+  };
+
+  const handleDeskReferenceRemove = (slot: 'model' | 'product') => {
+    if (!currentProject) return;
+    const patch =
+      slot === 'model'
+        ? applyReferenceSettingsToProject(
+            currentProject,
+            { modelReferenceImage: null, modelReferenceName: null },
+            activeModelId
+          )
+        : applyReferenceSettingsToProject(
+            currentProject,
+            { productReferenceImage: null, productReferenceName: null },
+            activeModelId
+          );
+    useProjectStore.getState().updateCurrentProject(patch);
+    setHasPendingVisionRewrite(false);
+    showToast({
+      type: 'info',
+      title: 'Foto Referensi Dihapus',
+      message: 'Anchor storyboard disinkronkan kembali tanpa lampiran foto tersebut.',
+    });
+  };
+
+  const handleReferenceLockModeChange = (nextMode: ReferenceLockMode) => {
+    if (!currentProject) return;
+    const patch = applyReferenceSettingsToProject(
+      currentProject,
+      { referenceLockMode: nextMode },
+      activeModelId
+    );
+    useProjectStore.getState().updateCurrentProject(patch);
+    if (activeModelRefImg) {
+      setHasPendingVisionRewrite(true);
+    }
+    showToast({
+      type: 'success',
+      title:
+        nextMode === 'face_only_adaptive'
+          ? 'Mode: Kunci Wajah Saja (Kostum Adaptif)'
+          : 'Mode: Kunci Wajah + Pakaian Utuh',
+      message:
+        nextMode === 'face_only_adaptive'
+          ? 'Identitas wajah dikunci 100%, kostum diizinkan beradaptasi sesuai era sejarah/cerita (0 Kredit).'
+          : 'Wajah sekaligus pakaian dikunci penuh sesuai foto referensi di seluruh panel (0 Kredit).',
     });
   };
 
@@ -528,7 +643,7 @@ export const PromptDeskPage: React.FC = () => {
       return;
     }
 
-    if (!hasSufficientCredits(3)) {
+    if (!hasSufficientCredits(regenerateStoryboardCost)) {
       showToast({
         type: 'warning',
         title: 'Pemberitahuan Kuota Akun',
@@ -561,6 +676,9 @@ export const PromptDeskPage: React.FC = () => {
           creativeFramework: currentProject.creativeFramework || idea.creativeFramework,
           hookStyle: currentProject.hookStyle || idea.hookStyle,
           globalGuidance: currentProject.globalGuidance || idea.globalGuidance,
+          modelImage: activeModelRefImg,
+          productImage: activeProductRefImg,
+          referenceLockMode: activeReferenceLockMode,
         }
       );
 
@@ -582,10 +700,13 @@ export const PromptDeskPage: React.FC = () => {
         storyboardPlanSummary: developed.planSummary,
         storyboardValidationReport: developed.validationReport,
         publishingPack: developed.publishingPack,
+        modelReferenceImage: activeModelRefImg,
+        productReferenceImage: activeProductRefImg,
+        referenceLockMode: activeReferenceLockMode,
       });
 
       incrementStoryboardCount();
-      await deductCredits(3, 'regenerate_storyboard');
+      await deductCredits(regenerateStoryboardCost, 'regenerate_storyboard');
 
       const lockedCount = scenes.filter((s) => s.locked).length;
       showToast({
@@ -593,11 +714,12 @@ export const PromptDeskPage: React.FC = () => {
         title: 'Storyboard Berhasil Digenerate Ulang!',
         message:
           lockedCount > 0
-            ? `Variasi alur baru diterapkan (${lockedCount} adegan terkunci tetap dipertahankan). (-3 Kredit AI)`
-            : `Variasi ${panelCount} adegan storyboard dan character bible telah dirancang ulang. (-3 Kredit AI)`,
+            ? `Variasi alur baru diterapkan (${lockedCount} adegan terkunci tetap dipertahankan). (-${regenerateStoryboardCost} Kredit AI)`
+            : `Variasi ${panelCount} adegan storyboard dan character bible telah dirancang ulang. (-${regenerateStoryboardCost} Kredit AI)`,
       });
       setSelectedSceneIndex(0);
       setHasPendingAiStyleRewrite(false);
+      setHasPendingVisionRewrite(false);
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -654,6 +776,9 @@ export const PromptDeskPage: React.FC = () => {
           creativeFramework: currentProject.creativeFramework || idea.creativeFramework,
           hookStyle: currentProject.hookStyle || idea.hookStyle,
           globalGuidance: currentProject.globalGuidance || idea.globalGuidance,
+          modelImage: activeModelRefImg,
+          productImage: activeProductRefImg,
+          referenceLockMode: activeReferenceLockMode,
         }
       );
 
@@ -909,10 +1034,10 @@ export const PromptDeskPage: React.FC = () => {
             loading={isRegeneratingStoryboard}
             icon={<RotateCw className="w-3.5 h-3.5 text-amber-400" />}
             onClick={handleRegenerateStoryboard}
-            title="Generate ulang seluruh adegan dengan ide saat ini (-3 Kredit AI)"
+            title={`Generate ulang seluruh adegan dengan ide saat ini (-${regenerateStoryboardCost} Kredit AI)`}
             className="border-amber-500/40 text-amber-300 hover:bg-amber-500/10"
           >
-            Buat Ulang Storyboard (3 Kredit)
+            Buat Ulang Storyboard ({regenerateStoryboardCost} Kredit)
           </Button>
 
           <Button
@@ -1076,7 +1201,7 @@ export const PromptDeskPage: React.FC = () => {
                 onClick={handleRegenerateStoryboard}
                 className="border-amber-500/40 text-amber-300 hover:bg-amber-500/10"
               >
-                Tulis Ulang Detail Adegan dgn AI (3 Kredit)
+                Tulis Ulang Detail Adegan dgn AI ({regenerateStoryboardCost} Kredit)
               </Button>
               <button
                 type="button"
@@ -1090,6 +1215,282 @@ export const PromptDeskPage: React.FC = () => {
           </div>
         )}
       </BentoTile>
+
+      {/* Kartu Visual Anchor & Character Bible (31-Category Reference Lock) */}
+      {currentProject && deskMediaRule.supportsUpload && (
+        <BentoTile className="p-4 sm:p-5 bg-[#12131c] border-sky-500/25 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <UserCheck className="w-4 h-4 text-sky-400 shrink-0" />
+                <h3 className="text-sm font-bold text-white">
+                  Visual Anchor &amp; Character Bible
+                </h3>
+                <Badge variant={hasVisionRefs ? 'emerald' : 'zinc'}>
+                  {hasVisionRefs ? 'REF_CHARACTER_01 Terkunci (AI Vision)' : 'Karakter Teks (Tanpa Foto Upload)'}
+                </Badge>
+                {activeModelRefImg && deskMediaRule.supportsLockModeToggle && (
+                  <Badge variant={activeReferenceLockMode === 'face_only_adaptive' ? 'amber' : 'blue'}>
+                    {activeReferenceLockMode === 'face_only_adaptive'
+                      ? '🎭 Wajah Terkunci • Kostum Adaptif Era/Cerita'
+                      : '🔒 Wajah + Pakaian Utuh 100%'}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-[11px] text-zinc-400">
+                {deskMediaRule.helperText}
+              </p>
+            </div>
+
+            {activeModelRefImg && deskMediaRule.supportsLockModeToggle && (
+              <div className="inline-flex rounded-lg bg-black/50 p-1 border border-white/10 shrink-0 self-start sm:self-center">
+                <button
+                  type="button"
+                  onClick={() => handleReferenceLockModeChange('face_and_outfit')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                    activeReferenceLockMode === 'face_and_outfit'
+                      ? 'bg-sky-500 text-black font-semibold'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  🔒 Wajah + Pakaian
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleReferenceLockModeChange('face_only_adaptive')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                    activeReferenceLockMode === 'face_only_adaptive'
+                      ? 'bg-amber-500 text-black font-semibold'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  🎭 Wajah Saja (Adaptif Era)
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Left: Uploaded Photo Reference Slot(s) */}
+            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {deskMediaRule.supportsModelUpload && (
+                <div className={`p-3 rounded-xl bg-black/40 border border-white/10 flex flex-col justify-between gap-2.5 ${!deskMediaRule.supportsProductUpload ? 'sm:col-span-2' : ''}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-sky-300 truncate">
+                      {deskMediaRule.modelSlotLabel}
+                    </span>
+                    {activeModelRefImg && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono text-[10px] shrink-0">
+                        IMAGE_A
+                      </span>
+                    )}
+                  </div>
+
+                  {activeModelRefImg ? (
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={activeModelRefImg}
+                        alt="Referensi Model IMAGE_A"
+                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border-2 border-sky-400/50 shadow-md shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <p className="text-xs font-medium text-zinc-100 truncate">
+                          {currentProject.modelReferenceName || 'Foto Referensi Model Aktif'}
+                        </p>
+                        <p className="text-[10px] text-emerald-300">
+                          ✓ Terhubung ke <code className="font-mono">REF_CHARACTER_01</code> di semua {panelCount} panel
+                        </p>
+                        <div className="flex items-center gap-1.5 pt-0.5">
+                          <label className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/15 text-[11px] text-zinc-200 cursor-pointer transition-colors">
+                            Ganti Foto
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (f) void handleDeskReferenceUpload('model', f);
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => handleDeskReferenceRemove('model')}
+                            className="p-1 rounded-md bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300 cursor-pointer"
+                            title="Hapus foto model"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border border-dashed border-sky-400/30 hover:border-sky-400/70 bg-sky-500/[0.03] text-xs text-zinc-300 cursor-pointer transition-colors text-center">
+                      <Upload className="w-4 h-4 text-sky-400" />
+                      <span className="font-medium text-sky-200">+ Upload Foto Model / Subjek (IMAGE_A)</span>
+                      <span className="text-[10px] text-zinc-500">Kunci wajah/subjek langsung ke storyboard ini</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (f) void handleDeskReferenceUpload('model', f);
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+
+              {deskMediaRule.supportsProductUpload && (
+                <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex flex-col justify-between gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-emerald-300 truncate">
+                      {deskMediaRule.productSlotLabel}
+                    </span>
+                    {activeProductRefImg && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] shrink-0">
+                        IMAGE_B
+                      </span>
+                    )}
+                  </div>
+
+                  {activeProductRefImg ? (
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={activeProductRefImg}
+                        alt="Referensi Produk/Objek IMAGE_B"
+                        className="w-16 h-16 rounded-xl object-cover border-2 border-emerald-400/50 shadow-md shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <p className="text-xs font-medium text-zinc-100 truncate">
+                          {currentProject.productReferenceName || 'Foto Objek/Produk Aktif'}
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <label className="px-2 py-1 rounded-md bg-white/10 hover:bg-white/15 text-[11px] text-zinc-200 cursor-pointer transition-colors">
+                            Ganti
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (f) void handleDeskReferenceUpload('product', f);
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => handleDeskReferenceRemove('product')}
+                            className="p-1 rounded-md bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300 cursor-pointer"
+                            title="Hapus foto objek/produk"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-dashed border-emerald-400/30 hover:border-emerald-400/70 bg-emerald-500/[0.03] text-xs text-zinc-300 cursor-pointer transition-colors text-center">
+                      <Upload className="w-4 h-4 text-emerald-400" />
+                      <span className="font-medium text-emerald-200 text-[11px]">+ Upload Foto Produk / Objek (IMAGE_B)</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (f) void handleDeskReferenceUpload('product', f);
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Right: Character Bible Summary & AI Generator Attachment Guide */}
+            <div className="lg:col-span-7 p-3.5 rounded-xl bg-black/40 border border-white/10 flex flex-col justify-between gap-3">
+              {currentProject.characters && currentProject.characters.length > 0 ? (
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="font-bold text-amber-300">
+                      👤 {currentProject.characters[0].name} ({currentProject.characters[0].role})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          masterImageJson.global_consistency?.anchor_description || '',
+                          'Deskripsi Anchor Karakter'
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 text-[11px] text-zinc-300 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" /> Salin Anchor
+                    </button>
+                  </div>
+                  <p className="text-zinc-300 leading-relaxed line-clamp-2">
+                    <strong className="text-zinc-400">Penampilan:</strong> {currentProject.characters[0].appearance}
+                  </p>
+                  {currentProject.characters[0].clothing && (
+                    <p className="text-zinc-300 leading-relaxed line-clamp-1">
+                      <strong className="text-zinc-400">Busana / Kostum:</strong> {currentProject.characters[0].clothing}
+                    </p>
+                  )}
+                  {currentProject.characters[0].consistencyAnchors?.length > 0 && (
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                      {currentProject.characters[0].consistencyAnchors.slice(0, 4).map((anc, i) => (
+                        <span
+                          key={i}
+                          className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-200 text-[10px]"
+                        >
+                          {anc}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-zinc-400">
+                  Deskripsi karakter kanonis disinkronkan otomatis ke <code className="font-mono">global_consistency.anchor_description</code>.
+                </p>
+              )}
+
+              <div className="pt-2.5 border-t border-white/10 text-[11px] text-zinc-400 leading-relaxed">
+                <strong className="text-sky-300">💡 Cara Menampilkan Wajah Foto Persis di Gambar/Video AI:</strong>{' '}
+                Saat menempel <strong className="text-zinc-200">CODE BLOCK 1 / 2</strong> di Google Flow (Veo), Kling Elements, Seedance, atau Midjourney, lampirkan juga file foto <strong className="text-sky-300">IMAGE_A</strong> pada slot <em>Ingredients / Subject Reference / Character Reference</em> agar wajah dirender identik 100% piksel demi piksel.
+              </div>
+            </div>
+          </div>
+
+          {hasPendingVisionRewrite && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-sky-500/20 text-xs">
+              <div className="flex items-center gap-2 text-sky-200">
+                <ImageIcon className="w-4 h-4 text-sky-400 shrink-0" />
+                <span>
+                  Tag referensi foto sudah dikunci secara lokal (0 Kredit). Ingin <strong>AI Vision</strong> menganalisis ulang detail wajah &amp; kostum foto ini ke seluruh deskripsi adegan?
+                </span>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={isRegeneratingStoryboard}
+                icon={<Sparkles className="w-3.5 h-3.5 text-sky-400" />}
+                onClick={handleRegenerateStoryboard}
+                className="border-sky-500/40 text-sky-300 hover:bg-sky-500/10 shrink-0"
+              >
+                Analisis Ulang dgn AI Vision ({regenerateStoryboardCost} Kredit)
+              </Button>
+            </div>
+          )}
+        </BentoTile>
+      )}
 
       {/* Pilot Viral Publishing Pack (Animasi Edukasi & Cerita Anak + Animasi Stickman) */}
       {currentProject?.publishingPack && (
@@ -1289,6 +1690,46 @@ export const PromptDeskPage: React.FC = () => {
                 </Button>
               </div>
             </div>
+
+            {/* Attached Visual Reference Strip inside CODE BLOCK 1 */}
+            {hasVisionRefs && (
+              <div className="p-3 rounded-xl bg-sky-950/25 border border-sky-500/30 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {activeModelRefImg && (
+                    <img
+                      src={activeModelRefImg}
+                      alt="REF_CHARACTER_01"
+                      className="w-12 h-12 rounded-lg object-cover border border-sky-400/50 shrink-0"
+                    />
+                  )}
+                  {activeProductRefImg && (
+                    <img
+                      src={activeProductRefImg}
+                      alt="IMAGE_B"
+                      className="w-12 h-12 rounded-lg object-cover border border-emerald-400/50 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-sky-300">
+                        Ingredient Terlampir pada Storyboard Grid:
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-200 font-mono text-[10px]">
+                        REF_CHARACTER_01 (IMAGE_A)
+                      </span>
+                      {activeProductRefImg && (
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-mono text-[10px]">
+                          IMAGE_B
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-zinc-300 line-clamp-1 mt-0.5">
+                      {masterImageJson.global_consistency?.anchor_description}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Panel Preview — balanced 2x4 grid vs 3x3 grid */}
             <div className="space-y-3">
