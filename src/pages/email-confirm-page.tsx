@@ -15,7 +15,7 @@ export const EmailConfirmPage: React.FC = () => {
 
         <div className="space-y-2">
           <div className="flex items-center justify-center gap-2 mb-3">
-            <div className="w-7 h-7 rounded-md overflow-hidden border border-[#CFC7B8]">
+            <div className="w-7 h-7 rounded-md overflow-hidden border border-ink/15 bg-ink">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
             <span className="font-display text-sm font-bold text-ink">Fixprom</span>

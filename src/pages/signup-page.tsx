@@ -227,7 +227,7 @@ export const SignupPage: React.FC = () => {
         {/* Brand Header */}
         <div className="text-center space-y-3">
           <NavLink to="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#CFC7B8] bg-white transition-transform duration-150 ease-out group-hover:scale-[1.03] shrink-0">
+            <div className="w-10 h-10 rounded-lg overflow-hidden border border-ink/15 bg-ink transition-transform duration-150 ease-out group-hover:scale-[1.03] shrink-0">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
             <div className="text-left">

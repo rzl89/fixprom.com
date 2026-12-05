@@ -151,7 +151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           onClick={onNavigate}
           className="flex items-center gap-2.5 min-w-0 group hover:opacity-90 transition-opacity"
         >
-          <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-white/12 bg-[#16161A] group-hover:scale-[1.03] transition-transform duration-150 ease-out">
+          <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-white/12 bg-ink group-hover:scale-[1.03] transition-transform duration-150 ease-out">
             <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
           </div>
           {!collapsed && (

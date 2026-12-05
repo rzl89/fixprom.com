@@ -340,7 +340,7 @@ export const PrivacyPage: React.FC = () => {
       <header className="border-b border-paper-line bg-paper/92 backdrop-blur-md px-4 sm:px-6 py-3.5 sticky top-0 z-10">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <NavLink to="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg overflow-hidden border border-[#CFC7B8] bg-white">
+            <div className="w-8 h-8 rounded-lg overflow-hidden border border-ink/15 bg-ink">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
             <span className="font-display text-base font-bold text-ink">Fixprom</span>
