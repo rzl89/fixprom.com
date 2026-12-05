@@ -57,6 +57,17 @@ declare module '@/lib/flowstoryboard/kids-animation-prompt.mjs' {
 }
 
 declare module '@/lib/flowstoryboard/category-defaults.mjs' {
+  import type { CameraPerspectiveMode } from '@/types';
+
+  export const CAMERA_PERSPECTIVE_MODES: CameraPerspectiveMode[];
+  export function normalizeCameraMode(rawMode?: string): CameraPerspectiveMode;
+  export function buildCameraModeDirective(params?: {
+    cameraMode?: string;
+    categoryId?: string;
+    dialogLanguage?: string;
+    stage?: 'ideas' | 'storyboard';
+  }): string;
+
   export const DEFAULT_CATEGORY_PROMPTS: Record<
     string,
     {

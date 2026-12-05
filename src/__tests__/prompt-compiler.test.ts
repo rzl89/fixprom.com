@@ -312,7 +312,7 @@ describe('Prompt Compiler & Exporter', () => {
     expect(kidsImg.negative_prompt).not.toContain('overshirt');
   });
 
-  it('defaults stickman to empty voiceover without Witness the moment overlay, strips panel/detik prefixes, and supports live VO toggle', () => {
+  it('defaults ASMR restoration to silent, enables Storytime VO on stickman, strips panel/detik prefixes, and supports live VO toggle', () => {
     const cleaned = sanitizeVoiceoverLine(
       'Panel 1–2, detik 0–2 — Hook: Di ruang penyimpanan, pekerja berdasi melompat menahan kardus yang hampir jatuh menimpa rekannya.',
       10
@@ -321,9 +321,24 @@ describe('Prompt Compiler & Exporter', () => {
     expect(cleaned.split(/\s+/).length).toBeLessThanOrEqual(10);
     expect(cleaned).toBe('Di ruang penyimpanan, pekerja berdasi melompat menahan kardus yang hampir');
 
+    const restorationProject: Project = {
+      ...sampleProject,
+      categoryId: 'satisfying-restoration',
+      scenes: Array(8)
+        .fill(null)
+        .map((_, idx) => ({
+          ...sampleScene,
+          sceneNumber: idx + 1,
+          beatTitle: `Beat ${idx + 1}`,
+          dialogue: `Panel ${idx + 1}, detik ${idx}-${idx + 1}: Pekerja berdasi menahan kardus di gudang.`,
+        })),
+    };
+    expect(shouldIncludeVoiceoverInVideo(restorationProject)).toBe(false);
+
     const stickmanProject: Project = {
       ...sampleProject,
       categoryId: 'stickman',
+      includeVoiceoverInVideo: false,
       scenes: Array(8)
         .fill(null)
         .map((_, idx) => ({
@@ -334,6 +349,7 @@ describe('Prompt Compiler & Exporter', () => {
         })),
     };
 
+    expect(shouldIncludeVoiceoverInVideo({ ...stickmanProject, includeVoiceoverInVideo: undefined })).toBe(true);
     expect(shouldIncludeVoiceoverInVideo(stickmanProject)).toBe(false);
 
     const imgSilent = generateStoryboardImageJson(stickmanProject);

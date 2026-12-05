@@ -52,6 +52,8 @@ import {
   SILENT_BY_DEFAULT_CATEGORIES,
   sanitizeVoiceoverLine,
   getCategoryNegativePrompt,
+  normalizeCameraMode,
+  buildCameraModeDirective,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { VISUAL_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
@@ -153,7 +155,7 @@ const VISUAL_STYLES = VISUAL_STYLES_REGISTRY.map((s) => ({
 
 // ─── 31 Kategori Konten Resmi Fixprom (Sinkron dengan Context Engine) ─────────
 const CONTENT_CATEGORIES = [
-  { id: 'time-travel', name: 'Perjalanan Waktu & POV Sejarah', group: 'Storytelling & Entertainment', desc: 'Perspektif orang pertama melintasi era sejarah nyata atau refleksi lintas generasi.' },
+  { id: 'time-travel', name: 'Perjalanan Waktu & POV Sejarah', group: 'Storytelling & Entertainment', desc: 'VLOG perjalanan waktu & POV orang pertama melintasi era sejarah/masa depan lengkap dengan interaksi bersama warga zaman tersebut.' },
   { id: 'stickman', name: 'Animasi Stickman', group: 'Storytelling & Entertainment', desc: 'Cerita visual figur stik sederhana tentang realita keseharian, kerja, dan dilema manusia.' },
   { id: 'pov-experience', name: 'Pengalaman POV', group: 'Storytelling & Entertainment', desc: 'Sudut pandang orang pertama dalam profesi nyata, situasi sosial, atau keseharian manusia.' },
   { id: 'relatable-animated', name: 'Cerita Animasi Relatable', group: 'Storytelling & Entertainment', desc: 'Kisah animasi dekat dengan realitas sosial, tekanan ekonomi, keluarga, dan pertemanan.' },
@@ -473,8 +475,10 @@ export default async function handler(req, res) {
       tone = 'satir-komedi',
       targetAudience = 'Gen Z dan Milenial Indonesia',
       duration = '60s',
+      cameraMode: rawCameraMode = 'auto',
     } = req.body || {};
     const category = rawCategory || categoryId || 'relatable-animation';
+    const resolvedIdeaCameraMode = normalizeCameraMode(rawCameraMode);
 
     const hiddenSet = await getHiddenCategoryIdsSet();
     if (hiddenSet.has(category)) {
@@ -525,10 +529,17 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
     const effIdeaVisual = ideaCatOv.visualGuidance || ideaCatDef.visualGuidance;
     const effIdeaGlobal = ideaCatOv.globalGuidance || ideaCatDef.globalGuidance;
     const effIdeaCustom = ideaCatOv.customDirective || ideaCatDef.customDirective;
+    const ideaCameraDir = buildCameraModeDirective({
+      cameraMode: resolvedIdeaCameraMode,
+      categoryId: category,
+      dialogLanguage: 'indonesian',
+      stage: 'ideas',
+    });
     const ideaAdminBlock = [
       `CORE ENGINE v3.0 (${ideaArchetype}):\n${effectiveIdeaEngine.ideasPrompt}`,
       VIRAL_ENGAGEMENT_RUBRIC_V3,
       mcpTrendDirective ? mcpTrendDirective.trim() : null,
+      ideaCameraDir ? ideaCameraDir.trim() : null,
       effIdeaFramework ? `CREATIVE FRAMEWORK:\n${effIdeaFramework}` : null,
       effIdeaHook ? `HOOK STYLE:\n${effIdeaHook}` : null,
       effIdeaVisual ? `VISUAL GUIDANCE:\n${effIdeaVisual}` : null,
@@ -538,19 +549,28 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
       .filter(Boolean)
       .join('\n\n');
 
+    const panelTargetCount = ideaArchetype === 'commercial' ? 9 : 8;
     const systemPrompt = `${ideaAdminBlock ? `${ideaAdminBlock}\n\n` : ''}${baseIdeaPrompt}
+
+MANDATORY INDONESIAN CREATOR LANGUAGE RULE:
+All fields ("title", "hook", "premise", "storyBeats", "realWorldBasis", "emotionalPayoff", "callToAction") MUST be written 100% in natural, clear Bahasa Indonesia so the creator clearly understands the full ${panelTargetCount}-panel storyboard before rendering!
 
 Each concept item in "ideas" must follow this structure:
 {
   "id": "idea-1",
-  "title": "Judul tajam, realistis & memicu rasa ingin tahu",
-  "hook": "Kalimat visual/dialog pembuka detik 0-3 yang langsung menyentak dari realita sehari-hari",
-  "premise": "Premis alur cerita 3 kalimat yang realistis (Konflik nyata -> Eskalasi -> Konsekuensi/Insight nyata)",
-  "realWorldBasis": "Fakta psikologi, fenomena sosial, atau hasil riset perilaku manusia nyata yang mendasari potensi viral ide ini",
+  "title": "Judul tajam & memicu rasa ingin tahu (Bahasa Indonesia)",
+  "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
+  "hook": "Kalimat & aksi pembuka detik 0-3 (Bahasa Indonesia)",
+  "premise": "Premis alur cerita 3 kalimat (Bahasa Indonesia)",
+  "storyBeats": [
+    "Panel 1 [Hook 0-3d]: [Sudut kamera VLOG/POV/Scene + aksi pembuka + VO/dialog singkat dalam Bahasa Indonesia]",
+    "Panel 2 ... hingga Panel ${panelTargetCount} berurutan dalam Bahasa Indonesia"
+  ],
+  "realWorldBasis": "Pola psikologi / format viral TikTok & YouTube Shorts yang mendasari ide ini (Bahasa Indonesia)",
   "category": "${category}",
   "visualStyleRecommendation": "Rekomendasi gaya visual terbaik (misal: 01 — Ultra Photorealistic Cinematic atau 10 — Documentary Realism)",
-  "emotionalPayoff": "Emosi akhir penonton (misal: Terkejut, Refleksi mendalam, Merasa sangat relate)",
-  "callToAction": "Ajakan interaksi komentar yang memicu diskusi pengalaman nyata penonton",
+  "emotionalPayoff": "Emosi akhir penonton (Bahasa Indonesia)",
+  "callToAction": "Ajakan interaksi komentar (Bahasa Indonesia)",
   "viralMetrics": {
     "viralScore": 85,
     "hookScore": 88,
@@ -559,9 +579,10 @@ Each concept item in "ideas" must follow this structure:
   }
 }`;
 
-    const userPrompt = `Generate ${safeCount} konsep ide video pendek viral dengan parameter:
+    const userPrompt = `Generate ${safeCount} konsep ide video pendek viral (100% dalam Bahasa Indonesia) dengan parameter:
 Topik: ${topic}
 Kategori: ${category}
+Mode Kamera & Interaksi: ${resolvedIdeaCameraMode}
 Tone/Gaya: ${tone}
 Target Audiens: ${targetAudience}
 Target Durasi: ${duration}`;
@@ -676,6 +697,7 @@ Target Durasi: ${duration}`;
       aspectRatio = '16:9',
       voiceoverLanguage, // 'ID' | 'EN' | 'NONE' | undefined
       includeVoiceover,
+      cameraMode: rawStoryCamMode = 'auto',
       characters = '',
       targetModel = 'google-veo-2',
       duration = '10s',
@@ -979,9 +1001,17 @@ Target Durasi: ${duration}`;
     const effStoryVisual = storyCatOv.visualGuidance || storyCatDef.visualGuidance;
     const effStoryGlobal = storyCatOv.globalGuidance || storyCatDef.globalGuidance;
     const effStoryCustom = storyCatOv.customDirective || storyCatDef.customDirective;
+    const resolvedMcpCameraMode = normalizeCameraMode(rawStoryCamMode);
+    const mcpCameraModeBlock = buildCameraModeDirective({
+      cameraMode: resolvedMcpCameraMode,
+      categoryId: categoryId || '',
+      dialogLanguage: !includeVo ? 'none' : voLang === 'EN' ? 'english' : 'indonesian',
+      stage: 'storyboard',
+    });
     const storyAdminBlock = [
       `CORE STORYBOARD ENGINE v3.0 (${storyArchetype}):\n${effectiveMcpStoryEngine.storyboardPrompt}`,
       mcpStoryTrendBlock ? mcpStoryTrendBlock.trim() : null,
+      mcpCameraModeBlock ? mcpCameraModeBlock.trim() : null,
       effStoryFramework ? `CREATIVE FRAMEWORK:\n${effStoryFramework}` : null,
       effStoryHook ? `HOOK STYLE:\n${effStoryHook}` : null,
       effStoryVisual ? `VISUAL GUIDANCE:\n${effStoryVisual}` : null,
@@ -1019,9 +1049,9 @@ Target Durasi: ${duration}`;
 
     const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.${adminStoryDirective}
 
-Your task is to convert the user's idea into two production-ready, synchronized prompts:
-1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9).
-2. "video_json": A synchronized ${totalDurationSeconds}-second image-to-video sequence transforming the 9 panels into sequential timeline scenes.
+Your task is to convert the user's idea into two production-ready, synchronized 100% ENGLISH execution prompts (plus a Bahasa Indonesia summary for the creator):
+1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9) — ALL visual/technical descriptions MUST be 100% PURE ENGLISH.
+2. "video_json": A synchronized ${totalDurationSeconds}-second image-to-video sequence transforming the 9 panels into sequential timeline scenes — ALL visual/camera/technical descriptions MUST be 100% PURE ENGLISH (only spoken VO quotes follow the chosen Voiceover Language).
 
 CRITICAL FLOWSTORYBOARD-PRO RULES:
 1. Exact Anchor Consistency & Story Fidelity: Define ONE exact canonical "anchor_description" string detailing visual identity (all characters if multiple characters appear in the idea, colors, materials, distinctive marks, wardrobe, silhouette). NEVER invent unrelated characters or alter the user's core plot/characters/ending. You MUST reuse this exact anchor string verbatim in all 9 image panel descriptions and all 9 video timeline actions.
@@ -1044,7 +1074,9 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
     "visual_style": "${selectedStyle.name}",
     "project_type": "${isAd ? 'Product ad / commercial' : 'Movie / drama / animated clip'}",
     "aspect_ratio": "${validAspectRatio}",
+    "camera_mode": "${resolvedMcpCameraMode}",
     "voiceover_language": "${includeVo ? (voLang === 'ID' ? 'Bahasa Indonesia (ID)' : 'English (EN)') : 'None (Visual & SFX only)'}",
+    "ringkasan_storyboard_id": "Ringkasan jelas dalam Bahasa Indonesia tentang alur 9 panel & interaksi visual agar user memahami storyboard",
     "anchor_identity": "..."
   },
   "image_json": {
@@ -1139,6 +1171,8 @@ Title / Product: ${activeTitle}
 Idea / Premise: ${activePremise}
 Visual Style: ${selectedStyle.name} (${mergedPromptKeywords})
 Aspect Ratio: ${validAspectRatio}
+Camera & Interaction Mode: ${resolvedMcpCameraMode}
+Execution Language: 100% PURE ENGLISH for image_json & video_json visual descriptions; Bahasa Indonesia for plan_summary.ringkasan_storyboard_id
 Voiceover Language: ${includeVo ? (voLang === 'ID' ? 'Bahasa Indonesia' : 'English') : 'NONE (Visual & SFX only — do NOT generate spoken voiceover)'}
 ${productAdDir.anchorHint ? `Product Ad Anchor Hint: ${productAdDir.anchorHint}` : characterAnchorDir.anchorHint ? `Character Anchor Hint (Non-Commercial): ${characterAnchorDir.anchorHint}` : ''}
 ${characters ? `Characters / Identities: ${characters}` : ''}

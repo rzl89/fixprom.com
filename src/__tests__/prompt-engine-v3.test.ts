@@ -1,13 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import { CONTENT_CATEGORIES } from '@/context-engine';
-import { DEFAULT_CATEGORY_PROMPTS } from '@/lib/flowstoryboard/category-defaults.mjs';
+import {
+  DEFAULT_CATEGORY_PROMPTS,
+  SILENT_BY_DEFAULT_CATEGORIES,
+  buildCameraModeDirective,
+  normalizeCameraMode,
+} from '@/lib/flowstoryboard/category-defaults.mjs';
 import {
   ENGINE_ARCHETYPE_DEFAULTS,
   VIRAL_ENGAGEMENT_RUBRIC_V3,
   resolveEffectiveEnginePrompts,
   buildLiveTrendDirectiveForCategory,
   getArchetypeForCategory,
+  stripLegacyEngineOverrides,
 } from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
+import {
+  getProjectAnchorDescription,
+  generateStoryboardImageJson,
+} from '@/lib/prompt-compiler';
+import { DEFAULT_CONTEXT_PROFILE } from '@/context-engine';
 import { VERIFIED_TREND_OBSERVATIONS } from '@/stores/trend-store';
 
 describe('Prompt Engine v3.0 — 31-Category Viral Matrix, 4 Engines & Live Trend Injection', () => {
@@ -83,5 +94,117 @@ describe('Prompt Engine v3.0 — 31-Category Viral Matrix, 4 Engines & Live Tren
       'balanced'
     );
     expect(balancedRes.directiveBlock).toContain('KONTEKS ALGORITMA MINGGU INI');
+  });
+
+  it('enables spoken VLOG & interactive First-Person POV for time-travel, pov-experience, and stickman', () => {
+    expect(SILENT_BY_DEFAULT_CATEGORIES.has('time-travel')).toBe(false);
+    expect(SILENT_BY_DEFAULT_CATEGORIES.has('pov-experience')).toBe(false);
+    expect(SILENT_BY_DEFAULT_CATEGORIES.has('stickman')).toBe(false);
+    expect(SILENT_BY_DEFAULT_CATEGORIES.has('satisfying-restoration')).toBe(true);
+
+    const tt = DEFAULT_CATEGORY_PROMPTS['time-travel'];
+    expect(tt.creativeFramework).toMatch(/VLOG/i);
+    expect(tt.creativeFramework).toMatch(/POV/i);
+    expect(tt.customDirective).not.toContain('Dilarang keras: wajah pemilik POV terlihat');
+
+    expect(normalizeCameraMode('vlog')).toBe('vlog_host');
+    expect(normalizeCameraMode('pov')).toBe('first_person_pov');
+
+    const vlogIdeaDir = buildCameraModeDirective({
+      cameraMode: 'vlog_host',
+      categoryId: 'time-travel',
+      dialogLanguage: 'indonesian',
+      stage: 'ideas',
+    });
+    expect(vlogIdeaDir).toContain('VLOG HOST ON-CAMERA');
+    expect(vlogIdeaDir).toContain('berinteraksi langsung');
+
+    const povStoryDir = buildCameraModeDirective({
+      cameraMode: 'first_person_pov',
+      categoryId: 'time-travel',
+      dialogLanguage: 'indonesian',
+      stage: 'storyboard',
+    });
+    expect(povStoryDir).toContain('INTERACTIVE FIRST-PERSON POV VLOGGER');
+    expect(povStoryDir).toContain('First-Person Vlogger perspective');
+  });
+
+  it('strips legacy silent-portal overrides while keeping pure English execution prompts separate from Indonesian explanations', () => {
+    const { cleaned, changed } = stripLegacyEngineOverrides({
+      engines: {},
+      categories: {
+        'time-travel': {
+          customDirective: 'Dilarang keras: wajah pemilik POV terlihat. Tanpa dialog langsung; VO opsional berupa monolog batin',
+        },
+      },
+    });
+    expect(changed).toBe(true);
+    expect(cleaned.categories['time-travel']).toBeUndefined();
+
+    const dualLangProject: any = {
+      id: 'proj-dual-1',
+      userId: 'u-1',
+      name: 'Vlog Pasar Majapahit 1350',
+      categoryId: 'time-travel',
+      contextProfile: DEFAULT_CONTEXT_PROFILE,
+      characters: [
+        {
+          id: 'c-1',
+          projectId: 'proj-dual-1',
+          name: 'Dimas',
+          role: 'Vlogger Penjelajah Waktu',
+          appearance: 'Pria muda Indonesia usia 24 tahun dengan rambut ikal rapi',
+          clothing: 'Jaket linen krem kasual',
+          personality: 'Ramah dan penasaran',
+          consistencyAnchors: ['Jaket linen krem'],
+          englishAnchor:
+            'Dimas, 24-year-old Indonesian male travel vlogger, neat curly black hair, wearing a casual cream linen overshirt',
+        },
+      ],
+      scenes: Array.from({ length: 8 }, (_, idx) => ({
+        id: `s-${idx + 1}`,
+        projectId: 'proj-dual-1',
+        sceneNumber: idx + 1,
+        beatTitle: `Panel ${idx + 1} Bahasa Indonesia`,
+        purpose: 'Menjelaskan interaksi vlogger dalam Bahasa Indonesia',
+        summary: 'Dimas memegang kamera selfie sambil menyapa pedagang Majapahit.',
+        action: 'Dimas berjalan sambil memegang kamera vlog dan menyapa pedagang.',
+        englishAction:
+          'Handheld selfie-vlog shot of Dimas walking through bustling 1350 Majapahit red-brick market, smiling and chatting with a friendly spice vendor',
+        location: {
+          environmentType: 'historical',
+          description: 'Ancient Majapahit open-air market with red terracotta gates',
+          timeOfDay: 'Morning sunlight',
+          weather: 'Clear warm haze',
+        },
+        characterActions: 'Dimas mengajak ngobrol pedagang lokal.',
+        props: ['Ancient bronze coins'],
+        dialogue: 'Permisi Pak, jajanan pasar tahun 1350 ini harganya berapa keping?',
+        camera: {
+          shot: 'Medium Selfie Vlog Shot',
+          angle: 'Eye-level handheld 22mm',
+          movement: 'Natural walk-and-talk gimbal tracking',
+          framing: 'Two-shot vlogger and local merchant',
+        },
+        lighting: 'Warm dusty morning sunlight',
+        continuityAnchors: ['Cream linen overshirt'],
+        imagePrompt: '',
+        videoPrompt: '',
+        negativePrompt: '',
+        locked: false,
+      })),
+      status: 'draft',
+      createdAt: '2026-12-05T00:00:00Z',
+      updatedAt: '2026-12-05T00:00:00Z',
+    };
+
+    const anchor = getProjectAnchorDescription(dualLangProject);
+    expect(anchor).toContain('24-year-old Indonesian male travel vlogger');
+    expect(anchor).not.toContain('Pria muda Indonesia');
+
+    const imageJson = generateStoryboardImageJson(dualLangProject);
+    expect(imageJson.global_consistency.anchor_description).toContain('24-year-old Indonesian male travel vlogger');
+    expect(imageJson.panels[0].description).toContain('Handheld selfie-vlog shot of Dimas');
+    expect(imageJson.panels[0].voiceover).toContain('Permisi Pak');
   });
 });

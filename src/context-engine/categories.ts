@@ -18,8 +18,8 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     name: 'Perjalanan Waktu & POV Sejarah',
     nameEn: 'Time Travel & Historical POV',
     description:
-      'Konten yang membawa penonton ke masa lalu atau masa depan, menampilkan perspektif orang pertama dari era sejarah atau peristiwa penting.',
-    descriptionEn: 'Immersive content that transports viewers to the past or future, showcasing first-person perspectives of historical epochs or pivotal events.',
+      'Konten VLOG perjalanan waktu & POV orang pertama melintasi era sejarah atau masa depan, lengkap dengan interaksi langsung bersama warga zaman tersebut layaknya vlogger traveling.',
+    descriptionEn: 'Immersive historical VLOG and interactive first-person POV content transporting viewers to past or future epochs like a time-traveling vlogger conversing with locals.',
     group: 'Storytelling & Entertainment',
     groupEn: 'Storytelling & Entertainment',
     subcategories: [
@@ -75,9 +75,9 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     customDirective: "Wajib: tangan dan lengan baju penonton konsisten (warna kulit, perhiasan, kain) di semua panel. Dilarang: wajah penonton terlihat, refleksi wajah di cermin atau air, benda anachronistic (plastik, jam tangan modern) pada era lampau. Tanpa dialog; voiceover, jika aktif, berupa pikiran batin orang pertama. Teks layar maksimal 2: nama era atau tahun (panel 1) dan satu kalimat penutup (panel 9).",
     suggestedDuration: ['30-60s', '1-3min'],
     exampleIdeas: [
-      'POV: Kamu pedagang rempah di Pelabuhan Sunda Kelapa tahun 1527, tiba-tiba terlempar ke Jakarta 2024',
-      'Seorang anak kecil menemukan cermin ajaib yang menunjukkan Indonesia tahun 2100',
-      'Perbandingan sehari di kehidupan pelajar era Majapahit vs pelajar Gen-Z sekarang',
+      'VLOG Lintas Zaman: Pegang kamera selfie jalan pagi di Pasar Majapahit tahun 1350 sambil ngobrol & menawar jajanan kuno ke pedagang lokal',
+      'POV Vlogger Sejarah: Sudut mata orang pertama menyapa prajurit di Pelabuhan Sunda Kelapa tahun 1527 dengan voiceover santai ala traveler',
+      'VLOG Masa Depan: Jalan-jalan sore di Jakarta tahun 2120 sambil mewawancarai warga lokal yang naik transportasi udara',
     ],
     exampleIdeasEn: [
       "POV: You are an ancient spice merchant in 1527 suddenly teleported into the bustling center of 2024",
@@ -2122,9 +2122,6 @@ export function getCategoryById(id: string, lang: 'id' | 'en' = 'id'): ContentCa
         name: s.nameEn || s.name,
         description: s.descriptionEn || s.description,
       })),
-      creativeFramework: cat.creativeFrameworkEn || cat.creativeFramework,
-      hookStyle: cat.hookStyleEn || cat.hookStyle,
-      visualGuidance: cat.visualGuidanceEn || cat.visualGuidance,
       exampleIdeas: cat.exampleIdeasEn && cat.exampleIdeasEn.length > 0 ? cat.exampleIdeasEn : cat.exampleIdeas,
     };
   }
@@ -2144,9 +2141,6 @@ export function getLocalizedCategories(lang: 'id' | 'en' = 'id'): ContentCategor
       name: s.nameEn || s.name,
       description: s.descriptionEn || s.description,
     })),
-    creativeFramework: cat.creativeFrameworkEn || cat.creativeFramework,
-    hookStyle: cat.hookStyleEn || cat.hookStyle,
-    visualGuidance: cat.visualGuidanceEn || cat.visualGuidance,
     exampleIdeas: cat.exampleIdeasEn && cat.exampleIdeasEn.length > 0 ? cat.exampleIdeasEn : cat.exampleIdeas,
   }));
 }

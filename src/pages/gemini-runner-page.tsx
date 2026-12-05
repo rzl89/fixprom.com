@@ -35,6 +35,8 @@ interface ViralIdeaItem {
   title: string;
   hook: string;
   premise: string;
+  cameraMode?: string;
+  storyBeats?: string[];
   category?: string;
   callToAction?: string;
   viralMetrics?: {
@@ -115,10 +117,11 @@ Saat sesi dimulai, tampilkan **SELURUH pertanyaan & parameter berikut sekaligus 
 - Pria (\`m_01..m_02\`): \`m_01\` Raka (Executive Suit), \`m_02\` Faiz (Cozy Knitwear)
 
 ### 4. Parameter Produksi (Pilih Cepat Sekaligus)
-- **Gaya Visual:** \`01\`–\`22\` *(default \`01_cinematic_realistic\`, atau ketik gaya kustom / upload ref gaya)*
+- **Gaya Visual:** \`01\`–\`26\` *(default \`01_cinematic_realistic\`, atau ketik gaya kustom / upload ref gaya)*
+- **Mode Kamera & Interaksi:** \`auto\` / \`vlog_host\` *(VLOG pegang kamera & ngobrol)* / \`first_person_pov\` *(POV mata orang pertama + VO vlogger)* / \`cinematic_third_person\`
 - **Durasi:** \`10s\` / \`15s\` / \`30s\` / \`60s\`
 - **Aspect Ratio:** \`9:16\` / \`4:5\` / \`16:9\` / \`1:1\`
-- **Voiceover:** \`ID\` / \`EN\` / \`NONE\`
+- **Voiceover:** \`ID\` / \`EN\` / \`NONE\` *(Ide dijelaskan dalam Bahasa Indonesia; JSON eksekusi gambar/video dihasilkan dalam Bahasa Inggris murni)*
 - **CTA Panel 9:** *(khusus iklan produk)*
 
 *Begitu user membalas 1x dengan pilihan cepat (beserta foto di chat jika ada), JANGAN ajukan pertanyaan ulang yang tidak perlu — langsung susun dan keluarkan JSON Payload.*
@@ -141,6 +144,7 @@ Keluarkan **1 blok JSON** persis seperti format berikut (tanpa teks JSON storybo
   "productKeyFeatures": ["<Fitur 1>", "<Fitur 2>"],
   "ctaText": "<CTA Panel 9>",
   "visualStyleId": "01_cinematic_realistic",
+  "cameraMode": "auto",
   "duration": "15s",
   "aspectRatio": "9:16",
   "voiceoverLanguage": "ID"
@@ -636,6 +640,18 @@ export function GeminiRunnerPage() {
                       </div>
                       <p className="text-xs text-cinema-accent font-medium">Hook: {idea.hook}</p>
                       <p className="text-xs text-ink-secondary leading-relaxed">{idea.premise}</p>
+                      {Array.isArray(idea.storyBeats) && idea.storyBeats.length > 0 && (
+                        <div className="space-y-1 pt-1.5 border-t border-paper-line">
+                          <span className="text-[11px] font-semibold text-ink">
+                            Pratinjau Alur ({idea.storyBeats.length} Panel · Bahasa Indonesia):
+                          </span>
+                          <ul className="space-y-1 text-xs text-ink-secondary">
+                            {idea.storyBeats.map((b, bi) => (
+                              <li key={bi} className="leading-snug">• {b}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                       {idea.viralMetrics && (
                         <p className="text-xs text-ink-muted font-mono">
                           Viral {idea.viralMetrics.viralScore ?? '-'}% · Hook {idea.viralMetrics.hookScore ?? '-'}% · Retensi {idea.viralMetrics.retentionScore ?? '-'}%

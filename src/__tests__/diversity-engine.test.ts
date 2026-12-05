@@ -178,7 +178,7 @@ describe('Creative Diversity Engine — Dimensions & Generator', () => {
       expect(idea.title.trim().length).toBeGreaterThan(0);
       expect(idea.hook.trim().length).toBeGreaterThan(0);
       expect(idea.premise.trim().length).toBeGreaterThan(0);
-      expect(idea.storyBeats.length).toBe(4);
+      expect(idea.storyBeats.length).toBe(8);
     }
   });
 

@@ -95,16 +95,18 @@ export function compileScenePrompt(
   const model = getModelCapability(targetModelId);
 
   const charDetails = characters
-    .map((c) => `${c.name}: ${c.appearance}, wearing ${c.clothing}`)
+    .map((c) => c.englishAnchor || `${c.name}: ${c.appearance}, wearing ${c.clothing}`)
     .join('; ');
 
   // Pull voiceStyle from the first character (primary speaker)
   const primaryVoiceStyle = characters[0]?.voiceStyle;
 
+  const effectiveEnglishAction = scene.englishAction || scene.characterActions;
+
   // Base English Visual description
   const visualContext = [
     `Setting: ${scene.location.description}, ${scene.location.timeOfDay}, ${scene.location.weather}.`,
-    scene.characterActions ? `Subject action: ${scene.characterActions}.` : '',
+    effectiveEnglishAction ? `Subject action: ${effectiveEnglishAction}.` : '',
     charDetails ? `Characters involved (${charDetails}).` : '',
     scene.props.length > 0 ? `Key props: ${scene.props.join(', ')}.` : '',
     `Camera framing: ${scene.camera.shot}, ${scene.camera.angle} angle, ${scene.camera.framing}.`,
@@ -124,12 +126,12 @@ export function compileScenePrompt(
   let compiledImagePrompt = `Cinematic still shot. ${styleSpec.promptKeywords}. ${visualContext} High-craft composition, crisp detail, style fidelity lock.`;
 
   // 2. Video Prompt (Action sequence, camera movement, timing)
-  let compiledVideoPrompt = `Cinematic sequence. Camera movement: ${scene.camera.movement}. ${scene.characterActions}. Smooth motion cadence, natural physical momentum in ${scene.location.description}.`;
+  let compiledVideoPrompt = `Cinematic sequence. Camera movement: ${scene.camera.movement}. ${effectiveEnglishAction}. Smooth motion cadence, natural physical momentum in ${scene.location.description}.`;
 
   // 3. Audio & Dialogue instructions tailored to model capability
   let audioInstruction: string | undefined = undefined;
   if (scene.dialogue?.trim()) {
-    const voiceNote = primaryVoiceStyle ? ` [Karakter suara: ${primaryVoiceStyle}]` : '';
+    const voiceNote = primaryVoiceStyle ? ` [Voice style: ${primaryVoiceStyle}]` : '';
     if (model.dialogueLipSync === true) {
       audioInstruction = `Spoken dialogue (exact): "${scene.dialogue}"${voiceNote}`;
       compiledVideoPrompt += ` Character speaks line: "${scene.dialogue}".`;
@@ -511,6 +513,10 @@ export function getProjectAnchorDescription(project: Project): string {
 
   if (project.characters && project.characters.length > 0) {
     const primary = project.characters[0];
+    if (primary.englishAnchor && primary.englishAnchor.trim()) {
+      const eng = primary.englishAnchor.trim();
+      return lockPrefix && !eng.includes('IMAGE_A') ? `${lockPrefix}${eng}` : eng;
+    }
     const anchors = primary.consistencyAnchors?.length ? primary.consistencyAnchors.join(', ') : 'consistent canonical attire';
     const attireClause = primary.clothing
       ? lockMode === 'face_only_adaptive' && hasModelPhoto
@@ -608,6 +614,10 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
 
   const lighting = project.scenes?.[0]?.lighting || 'Warm key light at 45 degrees, soft volumetric rim light, balanced shadows';
   const envDesc = project.worldBible?.description || project.scenes?.[0]?.location?.description || 'Contemporary architectural setting with ambient atmosphere';
+  const existingImgJson =
+    typeof project.masterStoryboardImagePrompt === 'object' && project.masterStoryboardImagePrompt
+      ? project.masterStoryboardImagePrompt
+      : undefined;
 
   if (!isPlaybook) {
     // 9-Panel Commercial / FlowStoryboard layout
@@ -621,10 +631,11 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
       const defaultBeat = DEFAULT_9_BEATS[i - 1];
       const sceneSource = project.scenes?.[i - 1] || project.scenes?.[(i - 1) % (project.scenes.length || 1)];
 
-      const beatName = sceneSource?.beatTitle || defaultBeat.beat;
-      const shotType = sceneSource?.camera?.shot || defaultBeat.shot_type;
-      const cameraInfo = sceneSource?.camera ? `${sceneSource.camera.angle}, ${sceneSource.camera.movement}` : defaultBeat.camera;
-      const actionDesc = sceneSource?.characterActions || sceneSource?.summary || `Scene action for beat ${i}`;
+      const existingPanel = existingImgJson?.panels?.[i - 1];
+      const beatName = existingPanel?.beat || sceneSource?.beatTitle || defaultBeat.beat;
+      const shotType = sceneSource?.camera?.shot || existingPanel?.shot_type || defaultBeat.shot_type;
+      const cameraInfo = sceneSource?.camera ? `${sceneSource.camera.angle}, ${sceneSource.camera.movement}` : (existingPanel?.camera || defaultBeat.camera);
+      const actionDesc = sceneSource?.englishAction || existingPanel?.action || sceneSource?.characterActions || sceneSource?.summary || `Scene action for beat ${i}`;
 
       panels.push({
         panel: i,
@@ -682,12 +693,13 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     const defaultBeat = active8Beats[i - 1];
     const sceneSource = project.scenes?.[i - 1] || project.scenes?.[(i - 1) % (project.scenes.length || 1)];
 
-    const beatName = sceneSource?.beatTitle || defaultBeat.beat;
-    const shotType = sceneSource?.camera?.shot || defaultBeat.shot_type;
-    const cameraInfo = sceneSource?.camera ? `${sceneSource.camera.angle}, ${sceneSource.camera.movement}` : defaultBeat.camera;
-    const actionDesc = sceneSource?.action || sceneSource?.characterActions || defaultBeat.action;
-    const emotion = sceneSource?.emotion || defaultBeat.emotion;
-    const keyObj = sceneSource?.keyObject || (sceneSource?.props?.[0] || 'Story Object');
+    const existingPanel = existingImgJson?.panels?.[i - 1];
+    const beatName = existingPanel?.beat || sceneSource?.beatTitle || defaultBeat.beat;
+    const shotType = sceneSource?.camera?.shot || existingPanel?.shot_type || defaultBeat.shot_type;
+    const cameraInfo = sceneSource?.camera ? `${sceneSource.camera.angle}, ${sceneSource.camera.movement}` : (existingPanel?.camera || defaultBeat.camera);
+    const actionDesc = sceneSource?.englishAction || existingPanel?.action || sceneSource?.action || sceneSource?.characterActions || defaultBeat.action;
+    const emotion = existingPanel?.emotion || sceneSource?.emotion || defaultBeat.emotion;
+    const keyObj = existingPanel?.key_object || sceneSource?.keyObject || (sceneSource?.props?.[0] || 'Story Object');
     const rawVo = sceneSource?.voiceoverLine || sceneSource?.dialogue || (isHowToCategory ? 'Learn the smart method.' : (sceneSource?.summary || ''));
     const vo = includeVo ? sanitizeVoiceoverLine(rawVo, playbookTimelineSpec.perPanelWordLimit) : '';
 
@@ -759,17 +771,27 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
   const categoryNegative = getCategoryNegativePrompt(project.categoryId);
   const cleanStyle = `${styleSpec.name} — ${styleSpec.promptKeywords}`;
   const noSuffix = [styleNegative, categoryNegative].filter(Boolean).join(', ');
+  const existingImgJson =
+    typeof project.masterStoryboardImagePrompt === 'object' && project.masterStoryboardImagePrompt
+      ? project.masterStoryboardImagePrompt
+      : undefined;
 
   if (isPlaybook) {
     const s = project.scenes || [];
-    const p1 = s[0]?.summary || s[0]?.characterActions || 'Opener introducing the situation and main prop';
-    const p2 = s[1]?.summary || s[1]?.characterActions || 'Preparation with necessary materials and tools revealed';
-    const p3 = s[2]?.summary || s[2]?.characterActions || 'First action step begins, tactile physical interaction';
-    const p4 = s[3]?.summary || s[3]?.characterActions || 'Core transformation, satisfying visual metamorphosis';
-    const p5 = s[4]?.summary || s[4]?.characterActions || 'Progress continues, step-by-step improvement';
-    const p6 = s[5]?.summary || s[5]?.characterActions || 'Creative dynamic angle or POV showing key detail';
-    const p7 = s[6]?.summary || s[6]?.characterActions || 'Final step nearing completion, anticipation builds';
-    const p8 = s[7]?.summary || s[7]?.characterActions || 'Final reveal showing finished result, satisfying payoff';
+    const pickPanelText = (idx: number, fallback: string) =>
+      s[idx]?.englishAction ||
+      existingImgJson?.panels?.[idx]?.action ||
+      s[idx]?.summary ||
+      s[idx]?.characterActions ||
+      fallback;
+    const p1 = pickPanelText(0, 'Opener introducing the situation and main prop');
+    const p2 = pickPanelText(1, 'Preparation with necessary materials and tools revealed');
+    const p3 = pickPanelText(2, 'First action step begins, tactile physical interaction');
+    const p4 = pickPanelText(3, 'Core transformation, satisfying visual metamorphosis');
+    const p5 = pickPanelText(4, 'Progress continues, step-by-step improvement');
+    const p6 = pickPanelText(5, 'Creative dynamic angle or POV showing key detail');
+    const p7 = pickPanelText(6, 'Final step nearing completion, anticipation builds');
+    const p8 = pickPanelText(7, 'Final reveal showing finished result, satisfying payoff');
 
     return [
       `8-panel cinematic storyboard contact sheet, single high-resolution image, balanced 2x4 grid layout (exactly 2 columns across by 4 rows down = 8 rectangular panels).`,

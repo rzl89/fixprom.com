@@ -14,6 +14,7 @@ import type {
   Project,
   Platform,
   DialogLanguage,
+  CameraPerspectiveMode,
 } from '@/types';
 
 // ── Idea Enhancer Types ──────────────────────────────────────────────────────
@@ -23,6 +24,7 @@ export interface EnhanceIdeaParams {
   platform: Platform;
   visualStyle: VisualStyle;
   dialogLanguage: DialogLanguage;
+  cameraMode?: CameraPerspectiveMode;
   uiLanguage?: 'id' | 'en';
 }
 
@@ -61,7 +63,10 @@ import {
   buildPublishingPackFallback,
   PILOT_VIRAL_CATEGORY_IDS,
 } from '@/lib/flowstoryboard/kids-animation-prompt.mjs';
-import { getCategoryNegativePrompt } from '@/lib/flowstoryboard/category-defaults.mjs';
+import {
+  getCategoryNegativePrompt,
+  normalizeCameraMode,
+} from '@/lib/flowstoryboard/category-defaults.mjs';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useSubscriptionStore } from '@/stores/subscription-store';
@@ -85,8 +90,8 @@ import {
 export async function generateContentIdeas(
   config: IdeaGenerationConfig
 ): Promise<ContentIdea[]> {
-  const currentLang = typeof window !== 'undefined' ? useLanguageStore.getState().language : 'id';
-  const category = getCategoryById(config.categoryId, currentLang) || getCategoryById(config.categoryId);
+  // Always resolve Indonesian category labels for idea generation so generated ideas are 100% Bahasa Indonesia
+  const category = getCategoryById(config.categoryId, 'id') || getCategoryById(config.categoryId);
   if (!category) {
     throw new Error(`Category not found: ${config.categoryId}`);
   }
@@ -140,6 +145,7 @@ export async function generateContentIdeas(
           targetAudience: config.targetAudience,
           dialogLanguage: config.dialogLanguage || 'indonesian',
           dialogueMode: config.dialogueMode || 'auto',
+          cameraMode: normalizeCameraMode(config.cameraMode || 'auto'),
           trendApproach: config.trendApproach || 'trend_first',
           storyboardType: config.storyboardType || 'clip',
           productBrandName: config.productBrandName || '',
@@ -149,16 +155,12 @@ export async function generateContentIdeas(
           ideaMemory: { recentIdeas },
           assignedAngles: assignedAngles.map((a) => `${a.name} (${a.angleDescription})`),
           creativeEntropy: `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-          uiLanguage: currentLang,
+          uiLanguage: 'id',
           targetModel: config.targetModel || 'universal-neutral',
           creativeFramework: config.creativeFramework || category.creativeFramework,
           hookStyle: config.hookStyle || category.hookStyle,
           visualGuidance: category.visualGuidance,
-          globalGuidance:
-            config.globalGuidance ||
-            (currentLang === 'en'
-              ? category.globalGuidanceEn || category.globalGuidance
-              : category.globalGuidance),
+          globalGuidance: config.globalGuidance || category.globalGuidance,
           customDirective: category.customDirective,
           productImage: config.productImage || undefined,
           modelImage: config.modelImage || undefined,
@@ -212,7 +214,18 @@ export async function generateContentIdeas(
           synopsis: raw.synopsis || raw.premise || '',
           storyBeats: Array.isArray(raw.storyBeats) && raw.storyBeats.length > 0
             ? raw.storyBeats
-            : ['Beat 1 (Hook)', 'Beat 2 (Eskalasi)', 'Beat 3 (Puncak)', 'Beat 4 (Twist)'],
+            : [
+                'Panel 1 [Hook 0-3d]: Pembukaan langsung di tengah aksi/interaksi utama.',
+                'Panel 2 [Eksplorasi Lokasi]: Detail visual suasana & latar tempat.',
+                'Panel 3 [Interaksi Awal]: Karakter utama berinteraksi dengan lingkungan/warga.',
+                'Panel 4 [Detail Unik]: Fokus jarak dekat pada momen menarik.',
+                'Panel 5 [Twist Detik 8-12]: Kejutan yang membalikkan ekspektasi penonton.',
+                'Panel 6 [Eskalasi]: Ketegangan atau kelucuan meningkat.',
+                'Panel 7 [Klimaks]: Puncak visual dan reaksi paling kuat.',
+                'Panel 8 [Penutup / Loop]: Punchline penutup yang memicu komentar & share.',
+              ],
+          cameraMode: normalizeCameraMode(raw.cameraMode || config.cameraMode || 'auto'),
+          dialogueMode: config.dialogueMode || 'auto',
           conflict: raw.conflict || 'Konflik utama dalam narasi.',
           ending: raw.ending || 'Penyelesaian berkesan.',
           estimatedDuration: config.duration || '30-60s',
@@ -230,9 +243,7 @@ export async function generateContentIdeas(
           globalGuidance:
             raw.globalGuidance ||
             config.globalGuidance ||
-            (currentLang === 'en'
-              ? category.globalGuidanceEn || category.globalGuidance
-              : category.globalGuidance),
+            category.globalGuidance,
           trendEvidence: config.trendApproach === 'trend_first'
             ? resolvedTrendEvidence
             : undefined,
@@ -271,11 +282,16 @@ export async function generateContentIdeas(
               premise: `Eksplorasi ${angle.angleDescription} dalam konteks ${subcatItem.name}.`,
               synopsis: `Di latar dinamis, karakter menghadapi ${angle.conflictType.toLowerCase()} Alur bergerak cepat menuju twist yang tidak tertebak.`,
               storyBeats: [
-                'Beat 1 (Hook): Kejadian tak terduga langsung menghentikan scroll penonton.',
-                'Beat 2 (Eskalasi): Situasi berkembang rumit dengan konflik atau misteri utama.',
-                'Beat 3 (Puncak/Climax): Momen paling intens atau visual paling memukau.',
-                'Beat 4 (Payoff/Twist): Penyelesaian cerdas atau twist yang memuaskan rasa ingin tahu.',
+                'Panel 1 [Hook 0-3d]: Kejadian tak terduga langsung menghentikan scroll penonton.',
+                'Panel 2 [Konteks Lokasi]: Latar dan karakter utama terlihat jelas.',
+                'Panel 3 [Interaksi Awal]: Karakter mulai merespons situasi di lokasi.',
+                'Panel 4 [Detail Visual]: Sudut dekat menyorot reaksi atau objek kunci.',
+                'Panel 5 [Twist Detik 8-12]: Kejutan di tengah video yang menahan retensi.',
+                'Panel 6 [Eskalasi]: Situasi berkembang makin seru atau menegangkan.',
+                'Panel 7 [Puncak/Klimaks]: Momen paling intens atau visual paling memukau.',
+                'Panel 8 [Payoff/Loop]: Penyelesaian cerdas yang memancing diskusi komentar.',
               ],
+              cameraMode: normalizeCameraMode(config.cameraMode || 'auto'),
               conflict: angle.conflictType,
               ending: 'Penyelesaian berkesan dengan payoff emosional autentik.',
               estimatedDuration: config.duration || '30-60s',
@@ -287,9 +303,7 @@ export async function generateContentIdeas(
               hookStyle: config.hookStyle || category.hookStyle,
               globalGuidance:
                 config.globalGuidance ||
-                (currentLang === 'en'
-                  ? category.globalGuidanceEn || category.globalGuidance
-                  : category.globalGuidance),
+                category.globalGuidance,
               categoryId: category.id,
               subcategoryId: subcatItem.id,
               saved: false,
@@ -345,11 +359,16 @@ export async function generateContentIdeas(
       premise: `Pendekatan ${angle.angleDescription.toLowerCase()} menguji ${angle.conflictType.toLowerCase()}`,
       synopsis: `Di ${setting.toLowerCase()}, tokoh utama terlibat dalam situasi tak terduga. ${category.creativeFramework.split('.')[0]}. Keadaan berkembang cepat menuju resolusi tak terduga yang memuaskan penonton.`,
       storyBeats: [
-        `Beat 1 (Hook): ${angle.hookPattern}`,
-        'Beat 2 (Eskalasi): Situasi berkembang rumit dan taruhan emosional meningkat.',
-        'Beat 3 (Puncak/Climax): Momen konfrontasi atau pengungkapan visual paling intens.',
-        'Beat 4 (Payoff/Twist): Twist tak terduga yang memberikan sudut pandang baru.',
+        `Panel 1 [Hook 0-3d]: ${angle.hookPattern}`,
+        `Panel 2 [Eksplorasi Latar]: Suasana ${setting.toLowerCase()} diperlihatkan hidup.`,
+        'Panel 3 [Mulai Interaksi]: Karakter utama berinteraksi langsung dengan situasi atau orang sekitar.',
+        'Panel 4 [Reaksi Dekat]: Ekspresi spontan dan detail unik lokasi.',
+        'Panel 5 [Twist Detik 8-12]: Kejadian tak terduga membalikkan ekspektasi awal.',
+        'Panel 6 [Eskalasi]: Taruhan emosional atau kelucuan meningkat.',
+        'Panel 7 [Puncak/Klimaks]: Momen konfrontasi atau visual paling memukau.',
+        'Panel 8 [Penutup/Loop]: Payoff berkesan yang memicu share & komentar.',
       ],
+      cameraMode: normalizeCameraMode(config.cameraMode || 'auto'),
       conflict: angle.conflictType,
       ending: 'Penyelesaian emosional autentik yang memicu diskusi di kolom komentar.',
       estimatedDuration: duration,
@@ -482,6 +501,7 @@ export async function developStoryFromIdea(
             getCategoryById(idea?.categoryId || '')?.customDirective,
           includeVoiceoverInVideo,
           dialogueMode: options?.dialogueMode || idea?.dialogueMode || 'auto',
+          cameraMode: normalizeCameraMode(options?.cameraMode || idea?.cameraMode || 'auto'),
         },
       }),
     });
@@ -516,6 +536,11 @@ export async function developStoryFromIdea(
           consistencyAnchors: Array.isArray(c.consistencyAnchors)
             ? c.consistencyAnchors
             : [`Karakter ${idx + 1} kanonis`, 'Kostum konsisten antar panel'],
+          ...(typeof c.englishAnchor === 'string' && c.englishAnchor.trim()
+            ? { englishAnchor: c.englishAnchor.trim() }
+            : idx === 0 && typeof pkg.imagePromptJson?.global_consistency?.anchor_description === 'string'
+            ? { englishAnchor: pkg.imagePromptJson.global_consistency.anchor_description }
+            : {}),
         });
 
         const parsedCharacters: CharacterBible[] = rawChars.length > 0
@@ -581,6 +606,11 @@ export async function developStoryFromIdea(
             : `${resolvedStyleNeg}, blurry, distorted facial features, extra limbs, watermark${resolvedCategoryNeg ? `, ${resolvedCategoryNeg}` : ''}`,
           locked: false,
           action: s.action || s.characterActions,
+          ...(typeof s.englishAction === 'string' && s.englishAction.trim()
+            ? { englishAction: s.englishAction.trim() }
+            : typeof pkg.imagePromptJson?.panels?.[idx]?.action === 'string'
+            ? { englishAction: pkg.imagePromptJson.panels[idx].action }
+            : {}),
           reaction: s.reaction,
           timeHint: s.timeHint || s.time_hint,
           keyObject: s.keyObject || s.key_object,
@@ -1030,7 +1060,7 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
     platform,
     visualStyle,
     dialogLanguage,
-    uiLanguage = 'id',
+    cameraMode = 'auto',
   } = params;
 
   // Local fallback: return the raw idea unchanged if fetch fails
@@ -1068,7 +1098,8 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
           platform,
           visualStyle,
           dialogLanguage,
-          uiLanguage,
+          cameraMode: normalizeCameraMode(cameraMode),
+          uiLanguage: 'id',
         },
       }),
     });

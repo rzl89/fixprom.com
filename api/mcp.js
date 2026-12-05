@@ -325,7 +325,13 @@ const TOOLS = [
         voiceoverLanguage: {
           type: 'string',
           enum: ['ID', 'EN', 'NONE'],
-          description: 'Bahasa voiceover: ID, EN, atau NONE (kosongkan voiceover / visual & SFX saja). Jika dikosongkan, kategori visual/gerak (stickman, pov-experience, time-travel, scenic-aesthetic, satisfying-restoration, ai-transformation, miniature-giant) otomatis default tanpa voiceover.',
+          description: 'Bahasa voiceover: ID (default untuk storytelling, time-travel VLOG/POV, pov-experience, stickman, tutorial, iklan), EN, atau NONE (kosongkan voiceover / visual & SFX saja; default untuk scenic-aesthetic, satisfying-restoration, ai-transformation, miniature-giant).',
+        },
+        cameraMode: {
+          type: 'string',
+          enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'],
+          default: 'auto',
+          description: 'Mode kamera & interaksi: "vlog_host" (karakter utama pegang kamera selfie/vlog & berinteraksi langsung dengan warga/tokoh di lokasi), "first_person_pov" (sudut mata orang pertama + VO orang pertama ala vlogger yang mengajak bicara karakter di lokasi), "cinematic_third_person" (film multi-angle), atau "auto" (otomatis format viral kategori).',
         },
         includeVoiceover: {
           type: 'boolean',
@@ -354,6 +360,12 @@ const TOOLS = [
         tone: { type: 'string', default: 'edukatif-santai' },
         targetAudience: { type: 'string', default: 'Gen Z dan Milenial Indonesia' },
         duration: { type: 'string', default: '15s' },
+        cameraMode: {
+          type: 'string',
+          enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'],
+          default: 'auto',
+          description: 'Mode sudut pandang & interaksi: auto, vlog_host (vlogger on-camera berinteraksi dengan orang sekitar), first_person_pov (POV mata orang pertama + VO vlogger), atau cinematic_third_person. Seluruh ide dihasilkan 100% dalam Bahasa Indonesia.',
+        },
       },
       required: [],
     },

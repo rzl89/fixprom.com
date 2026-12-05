@@ -351,6 +351,7 @@ export const PromptEngineEditor: React.FC = () => {
               <Sparkles className="w-4 h-4 text-amber-400" />
               <span>Editor System Prompt 31 Kategori & 4 Engine Storyboard</span>
               <Badge variant="amber">{CONTENT_CATEGORIES.length} Kategori</Badge>
+              <Badge variant="emerald">Ide: ID · Eksekusi AI: EN · VLOG/POV Viral</Badge>
             </h3>
             <p className="text-xs text-zinc-400 mt-1">
               Lihat sumber prompt default, edit, tambah instruksi baru, atau hapus bagian tertentu. Perubahan tersinkron ke Web App (<code className="text-amber-300">/api/generate</code>) & MCP/API (<code className="text-amber-300">/api/v1-tools</code>, <code className="text-amber-300">/api/mcp</code>).

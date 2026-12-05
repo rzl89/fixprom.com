@@ -20,7 +20,10 @@ import {
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
 import {
   DEFAULT_CATEGORY_PROMPTS,
+  SILENT_BY_DEFAULT_CATEGORIES,
   getCategoryNegativePrompt,
+  normalizeCameraMode,
+  buildCameraModeDirective,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import {
   isSafeVisionImageSource,
@@ -346,6 +349,7 @@ export default async function handler(req, res) {
         targetAudience = 'General digital audience',
         dialogLanguage = 'indonesian',
         dialogueMode = 'auto',
+        cameraMode: rawCameraMode = 'auto',
         trendApproach: _trendApproach = 'trend_first',
         storyboardType = 'clip',
         productBrandName = '',
@@ -419,10 +423,9 @@ export default async function handler(req, res) {
           ? 'commercial'
           : rawArchetype;
 
+      const resolvedCameraMode = normalizeCameraMode(rawCameraMode);
       const outputLanguageInstruction =
-        uiLanguage === 'en'
-          ? 'PRIMARY OUTPUT LANGUAGE: All narrative output fields (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) MUST be written in natural, fluent, modern ENGLISH.'
-          : 'PRIMARY OUTPUT LANGUAGE: Semua output narasi (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) HARUS ditulis dalam Bahasa Indonesia yang alami, mengalir, dan modern.';
+        'ATURAN BAHASA MUTLAK (NON-NEGOTIABLE): Seluruh field output ide (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) WAJIB 100% ditulis dalam Bahasa Indonesia yang alami, hidup, dan mudah dipahami agar kreator langsung mengerti gambaran utuh storyboard yang akan dibuat. DILARANG menulis penjelasan ide dalam bahasa Inggris.';
 
       const languageInstruction =
         dialogLanguage === 'javanese'
@@ -523,14 +526,14 @@ export default async function handler(req, res) {
 
       if (contentArchetype === 'commercial') {
         // ── COMMERCIAL: High-conversion product/affiliate ad ──
-        archetypeSystemPrompt = `You are "AdFlowPro", a veteran direct-response ad director and e-commerce video strategist with 10+ years crafting high-converting TikTok Shop, Instagram Reels, and YouTube Shorts commercials.
-Your job: Convert the user's category, theme, and parameters into EXACTLY ${count} production-ready, diverse SHORT-FORM COMMERCIAL CONCEPTS.
+        archetypeSystemPrompt = `You are "AdFlowPro", a veteran direct-response ad director and TikTok Shop / Reels / Shorts e-commerce strategist.
+Your job: Convert the user's category, theme, and parameters into EXACTLY ${count} production-ready, diverse SHORT-FORM COMMERCIAL CONCEPTS in 100% Bahasa Indonesia.
 ${foundationalDirective}
 GOLDEN RULES (STRICT):
-1. Output ONLY valid JSON code blocks. Zero prose outside the JSON.
-2. COMMERCIAL ARC (9-Beat): Hook (problem statement) → Consumer Pain Point → Product Introduction → Key Feature Demo → Benefit Proof → Social Proof / Before-After → Price Anchor / Offer → Urgency / Scarcity → CTA + Brand Close.
-3. premise = The specific consumer problem this ad addresses (not a story premise).
-4. synopsis = The product solution, main selling angle, and CTA approach (not a plot synopsis).
+1. Output ONLY valid JSON. Zero prose outside JSON.
+2. COMMERCIAL ARC (9-Panel Grid): Panel 1 Hook (0-3s scroll-stop friction or honest UGC spill) → Panel 2 Consumer Friction → Panel 3 Natural Product Reveal → Panel 4 Macro Feature/Material → Panel 5 Real Action / Try-On Demo → Panel 6 Objection-Killer Visual Proof → Panel 7 Everyday Lifestyle Payoff → Panel 8 Authentic Satisfaction → Panel 9 Clean CTA & Brand Lock.
+3. STRICT CLAIM INTEGRITY: NEVER invent fake prices, fake discounts, fake stock scarcity, or medical cure claims.
+4. SEQUENTIAL 9-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 9 sequential strings in Bahasa Indonesia ("Panel 1 [0-2d · Hook]: ...", ..., "Panel 9 [End-Card & CTA]: ...") describing camera angle (UGC VLOG, POV, or Macro), visual action, and spoken line so the user clearly pictures all 9 storyboard panels!
 5. DIVERSITY: Every concept must target a distinct angle, audience segment, or emotional trigger.
 6. ${outputLanguageInstruction}
 ${historyContext}${anglesContext}
@@ -539,16 +542,27 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 {
   "ideas": [
     {
-      "title": "string",
-      "hook": "string (Detik 0-3: hook pernyataan masalah yang tajam)",
-      "premise": "string (masalah konsumen spesifik yang diselesaikan produk ini)",
-      "synopsis": "string (solusi produk, sudut jual utama, dan pendekatan CTA)",
-      "storyBeats": ["Beat 1 (Hook/Problem)...", "Beat 2 (Pain Amplify)...", "Beat 3 (Product Intro)...", "Beat 4 (Feature Demo)...", "Beat 5 (Benefit)...", "Beat 6 (Social Proof)...", "Beat 7 (Offer)...", "Beat 8 (Urgency)...", "Beat 9 (CTA)..."],
-      "conflict": "string (hambatan konsumen sebelum mengenal produk)",
-      "ending": "string (CTA spesifik dan closing tagline)",
-      "suggestedLocation": "string",
-      "localizationNotes": "string",
-      "creativeRationale": "string",
+      "title": "string (Judul ide dalam Bahasa Indonesia)",
+      "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
+      "hook": "string (Detik 0-3 dalam Bahasa Indonesia: visual pembuka + kalimat hook tajam)",
+      "premise": "string (Masalah konsumen spesifik yang diselesaikan produk ini — Bahasa Indonesia)",
+      "synopsis": "string (Solusi produk, sudut jual utama / UGC spill, dan pendekatan CTA — Bahasa Indonesia)",
+      "storyBeats": [
+        "Panel 1 [Hook 0-2d]: [Sudut kamera + aksi pembuka + kalimat hook dalam Bahasa Indonesia]",
+        "Panel 2 [Masalah Konsumen]: ...",
+        "Panel 3 [Reveal Produk]: ...",
+        "Panel 4 [Detail Material/Fitur]: ...",
+        "Panel 5 [Demo Pakai Nyata]: ...",
+        "Panel 6 [Bukti Anti-Ragu]: ...",
+        "Panel 7 [Manfaat Harian]: ...",
+        "Panel 8 [Reaksi Puas]: ...",
+        "Panel 9 [Penutup & CTA]: ..."
+      ],
+      "conflict": "string (Keraguan/masalah utama konsumen sebelum memakai produk — Bahasa Indonesia)",
+      "ending": "string (CTA spesifik dan penutupan visual — Bahasa Indonesia)",
+      "suggestedLocation": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Bahasa Indonesia)",
+      "creativeRationale": "string (Alasan strategi konversi & viral dalam Bahasa Indonesia)",
       "viralMetrics": {
         "viralScore": 85,
         "hookScore": 88,
@@ -558,38 +572,46 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
     }
   ]
 }
-(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea based on hook strength, beat retention, and visual/platform fit.)`;
+(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea.)`;
 
       } else if (contentArchetype === 'how_to') {
         // ── HOW-TO: Practical tutorial / DIY / cooking / repair ──
-        archetypeSystemPrompt = `You are "TutorialDirector-Pro", an elite short-form educational content producer specializing in DIY, cooking, survival, repair, home hacks, gardening, science, art, and productivity tutorials. Your content style: MrBeast meets Tasty meets Kurzgesagt — clear, satisfying, visually driven step-by-step demonstrations.
-Your job: Convert the user's category, theme, and parameters into EXACTLY ${count} production-ready, diverse HOW-TO / TUTORIAL VIDEO CONCEPTS.
+        archetypeSystemPrompt = `You are "TutorialDirector-Pro", an elite short-form educational content producer specializing in high-save TikTok, Reels, and YouTube Shorts tutorials & restorations.
+Your job: Convert the user's category, theme, and parameters into EXACTLY ${count} production-ready, diverse HOW-TO / TUTORIAL VIDEO CONCEPTS in 100% Bahasa Indonesia.
 ${foundationalDirective}
 GOLDEN RULES (STRICT):
-1. Output ONLY valid JSON code blocks. Zero prose outside JSON.
-2. TUTORIAL ARC (8-Beat Playbook): 1 Opener (establish goal + end result teaser) → 2 Preparation (tools/ingredients/materials) → 3 First Action (visible start of process) → 4 Transformation (most satisfying visual moment) → 5 Progress (clear improvement, mid-way) → 6 Creative Camera Angle (POV, overhead, macro close-up) → 7 Final Step (anticipation build) → 8 Final Reveal (finished result + reaction).
-3. FORBIDDEN PATTERNS: Do NOT write fictional character drama. Do NOT invent emotional backstories. Do NOT create teenage romance plots. The "character" is a skilled demonstrator or hands-only presenter — not a protagonist in a narrative.
-4. premise = The specific goal / end result this tutorial achieves (e.g. "Membuat sourdough bread dari starter sendiri dalam 48 jam").
-5. synopsis = The key tools, materials, and the satisfying transformation sequence (not a story plot).
-6. storyBeats = Concrete process steps aligned with the 8-beat arc above.
-7. DIVERSITY: Each concept must have a distinct skill level, technique angle, or visual hook.
-8. ${outputLanguageInstruction}
+1. Output ONLY valid JSON. Zero prose outside JSON.
+2. TUTORIAL ARC (8-Panel Grid): Panel 1 Outcome-First Hook → Panel 2 Flat-Lay Tools/Ingredients & Starting State → Panel 3 First Visible Step → Panel 4 Key Physical Technique → Panel 5 Mid-Way Insider Tip / Mistake Fix → Panel 6 Close-Up / POV Precision Progress → Panel 7 Final Finishing Touch → Panel 8 Final Reveal & Practical Takeaway.
+3. FORBIDDEN PATTERNS: Do NOT write fictional character drama or romantic subplots.
+4. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [Hook Hasil Akhir]: ...", ..., "Panel 8 [Reveal & Tips]: ...") clearly describing what appears on camera and the step/tip in each panel.
+5. DIVERSITY: Each concept must have a distinct technique angle or visual hook.
+6. ${outputLanguageInstruction}
 ${historyContext}${anglesContext}
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of EXACTLY ${count} distinct idea objects.
 {
   "ideas": [
     {
-      "title": "string",
-      "hook": "string (Detik 0-3: tunjukkan hasil akhir yang mengejutkan atau proses yang memuaskan)",
-      "premise": "string (tujuan / hasil jadi yang dicapai dalam tutorial ini)",
-      "synopsis": "string (alat & bahan kunci + urutan transformasi visual yang memuaskan)",
-      "storyBeats": ["Beat 1 (Opener/Goal)...", "Beat 2 (Preparation)...", "Beat 3 (First Action)...", "Beat 4 (Transformation)...", "Beat 5 (Progress)...", "Beat 6 (Creative Angle)...", "Beat 7 (Final Step)...", "Beat 8 (Final Reveal)..."],
-      "conflict": "string (tantangan teknis atau kesulitan yang diatasi dalam proses ini)",
-      "ending": "string (payoff visual: hasil akhir yang memuaskan + saran lanjutan)",
-      "suggestedLocation": "string",
-      "localizationNotes": "string",
-      "creativeRationale": "string",
+      "title": "string (Judul tutorial dalam Bahasa Indonesia)",
+      "cameraMode": "first_person_pov | vlog_host | cinematic_third_person",
+      "hook": "string (Detik 0-3 dalam Bahasa Indonesia: tunjukkan hasil akhir memukau + kalimat pembuka singkat)",
+      "premise": "string (Tujuan praktis / hasil jadi yang dicapai — Bahasa Indonesia)",
+      "synopsis": "string (Alat & bahan utama + urutan transformasi langkah demi langkah — Bahasa Indonesia)",
+      "storyBeats": [
+        "Panel 1 [Hook Hasil Jadi]: ...",
+        "Panel 2 [Alat, Bahan & Kondisi Awal]: ...",
+        "Panel 3 [Langkah Pertama]: ...",
+        "Panel 4 [Teknik Kunci]: ...",
+        "Panel 5 [Tips Anti-Gagal / Titik Balik]: ...",
+        "Panel 6 [Detail Dekat / POV]: ...",
+        "Panel 7 [Penyelesaian Akhir]: ...",
+        "Panel 8 [Hasil Akhir & Tips Simpan]: ..."
+      ],
+      "conflict": "string (Kesalahan umum pemula atau tantangan teknis yang diatasi — Bahasa Indonesia)",
+      "ending": "string (Payoff visual hasil akhir + saran praktis — Bahasa Indonesia)",
+      "suggestedLocation": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Bahasa Indonesia)",
+      "creativeRationale": "string (Bahasa Indonesia)",
       "viralMetrics": {
         "viralScore": 85,
         "hookScore": 88,
@@ -599,27 +621,18 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
     }
   ]
 }
-(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea based on hook strength, beat retention, and visual/platform fit.)`;
+(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea.)`;
 
       } else if (contentArchetype === 'thought_experiment') {
-        // ── THOUGHT EXPERIMENT / EXPLANATORY: What-If, Educational Facts, Science ──
-        archetypeSystemPrompt = `You are "MindExpander-Pro", an elite scientific explainer and speculative thought-experiment scriptwriter in the style of Kurzgesagt, Vsauce, and What If channel.
-Your job: Convert the user's category, theme, and parameters into EXACTLY ${count} EXPLANATORY SPECULATIVE & FACT-BASED VIDEO CONCEPTS.
-
-CORE CONCEPT REQUIREMENTS (MANDATORY — NON-NEGOTIABLE):
-1. PURE EXPLANATORY FORMAT: Every concept must be an objective, mind-expanding simulation of "WHAT ACTUALLY HAPPENS" if the scenario occurs.
-2. STRICT BAN ON FICTIONAL NARRATIVE DRAMA:
-   - NEVER write a personal story about a high-school student, teenager, romance, or fictional individual (EXCEPTION: if a visual reference photo IMAGE_A is attached, feature that exact person/subject as the recurring on-screen visual science presenter or real-world observer witnessing the phenomenon).
-   - NEVER create melodramatic romantic dilemmas.
-   - The focus is the PHENOMENON, the SCIENCE, the SYSTEMIC CASCADE, and HUMAN CIVILIZATION AS A WHOLE.
-3. 4-STAGE SEBAB-AKIBAT (CAUSE & EFFECT) ARC:
-   • Kejadian Awal / Efek Langsung (Detik 0-15): Kejadian fisik nyata yang terjadi di detik/menit pertama.
-   • Sebab-Akibat Sistemik (Detik 15-30): Kaskade domino — bagaimana efek awal merembet ke rantai fisika, biologi, teknologi, atau sosial.
-   • Dampak Skala Global (Detik 30-45): Konsekuensi jangka menengah/panjang berskala planet atau peradaban.
-   • Konklusi & Kesimpulan Ilmiah (Detik 45-60): Insight penutup — paradoks mengejutkan atau fakta realitas dunia nyata yang diungkap oleh eksperimen ini.
-4. Output ONLY valid JSON matching the schema below.
-${outputLanguageInstruction}
+        // ── THOUGHT EXPERIMENT / EXPLANATORY: What-If, Educational Facts, Mystery, Scenic ──
+        archetypeSystemPrompt = `You are "MindExpander-Pro", an elite YouTube Shorts & TikTok visual simulation explainer, mystery director, and curiosity strategist (in the style of Zack D. Films, Kurzgesagt, and viral night-POV explorers).
+Your job: Convert the user's category, theme, and parameters into EXACTLY ${count} high-retention VIDEO CONCEPTS in 100% Bahasa Indonesia.
 ${foundationalDirective}
+CORE CONCEPT REQUIREMENTS (MANDATORY — NON-NEGOTIABLE):
+1. AUTHENTIC SHORTS/TIKTOK FORMAT: Use close-up 3D visual simulation/cross-sections, an on-scene presenter/vlogger experiencing the phenomenon directly, night-POV found-footage mystery clues, or hypnotic scenic loops (matching the category). NEVER write unrelated teen romance melodrama.
+2. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [Hook 0-3d]: ...", ..., "Panel 8 [Konklusi & Loop]: ...") so the user clearly understands the visual simulation, camera perspective, and VO per panel!
+3. Output ONLY valid JSON matching the schema below.
+4. ${outputLanguageInstruction}
 ${historyContext}${anglesContext}
 
 FORMAT REQUIREMENT:
@@ -627,21 +640,26 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 {
   "ideas": [
     {
-      "title": "string (format: 'BAGAIMANA JIKA [Skenario Spesifik]?' atau judul pertanyaan ilmiah tajam)",
-      "hook": "string (Detik 0-3: pertanyaan skenario tajam + visual kejadian awal yang mengejutkan)",
-      "premise": "string (Pernyataan Hipotesis / Kejadian Inti: skenario spekulatif atau pertanyaan ilmiah spesifik)",
-      "synopsis": "string (Eksplanasi Skenario & Sebab-Akibat: penjelasan kejadian berantai dari detik pertama hingga kaskade skala besar)",
+      "title": "string (Judul memancing rasa ingin tahu dalam Bahasa Indonesia)",
+      "cameraMode": "cinematic_third_person | vlog_host | first_person_pov",
+      "hook": "string (Detik 0-3 dalam Bahasa Indonesia: visual kejadian/anomali langsung + kalimat pembuka tajam)",
+      "premise": "string (Inti fenomena, eksperimen 'Bagaimana Jika', atau misteri — Bahasa Indonesia)",
+      "synopsis": "string (Alur visual & sebab-akibat dari Panel 1 hingga Panel 8 — Bahasa Indonesia)",
       "storyBeats": [
-        "Fase 1 (Kejadian Awal): [Penjelasan kejadian fisik langsung di detik pertama]...",
-        "Fase 2 (Sebab-Akibat Sistemik): [Rantai domino terhadap lingkungan/teknologi/tubuh manusia]...",
-        "Fase 3 (Dampak Skala Global): [Konsekuensi besar terhadap peradaban/bumi]...",
-        "Fase 4 (Konklusi Ilmiah): [Kesimpulan mendalam dan wawasan baru tentang realitas kita]..."
+        "Panel 1 [Hook Kejadian 0-3d]: ...",
+        "Panel 2 [Kondisi Awal / Skala Nyata]: ...",
+        "Panel 3 [Reaksi / Petunjuk Pertama]: ...",
+        "Panel 4 [Mekanisme Dekat / Domino]: ...",
+        "Panel 5 [Twist Mengejutkan Detik 8-12]: ...",
+        "Panel 6 [Eskalasi Puncak]: ...",
+        "Panel 7 [Bukti / Klimaks Visual]: ...",
+        "Panel 8 [Kesimpulan Tajam & Loop ke Panel 1]: ..."
       ],
-      "conflict": "string (Paradoks atau tantangan ilmiah terbesar dalam skenario ini)",
-      "ending": "string (Konklusi & Kesimpulan Ilmiah: fakta mencengangkan tentang dunia nyata yang terbukti)",
-      "suggestedLocation": "string (Skala makro/lingkungan ilmiah yang disimulasikan)",
-      "localizationNotes": "string",
-      "creativeRationale": "string (Alasan mengapa skenario sebab-akibat ini memicu rasa ingin tahu tinggi)",
+      "conflict": "string (Paradoks ilmiah atau teka-teki utama — Bahasa Indonesia)",
+      "ending": "string (Kesimpulan mencengangkan / loop penutup — Bahasa Indonesia)",
+      "suggestedLocation": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Bahasa Indonesia)",
+      "creativeRationale": "string (Alasan potensi viral, rewatch, & komentar — Bahasa Indonesia)",
       "viralMetrics": {
         "viralScore": 85,
         "hookScore": 88,
@@ -654,35 +672,46 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 (Ganti angka contoh pada viralMetrics dengan skor jujur 0-100 hasil analisis mendalam per ide.)`;
 
       } else {
-        // ── STORYTELLING: Cinematic narrative / visual / social grounded in real life ──
-        archetypeSystemPrompt = `You are "StoryDirector-Pro", a veteran short-form narrative director and content strategist with 10+ years crafting viral cinematic stories, character-driven sketches, visual concepts, and emotionally resonant social content grounded in real human life.
-Your job: Convert the user's category, theme, and parameters into EXACTLY ${count} production-ready, diverse CINEMATIC STORY / NARRATIVE VIDEO CONCEPTS.
+        // ── STORYTELLING / VLOG / POV / ANIMATION: Real YouTube Shorts & TikTok Formats ──
+        archetypeSystemPrompt = `You are "StoryDirector-Pro", a veteran YouTube Shorts & TikTok viral content director specializing in Historical Selfie Vlogs, Interactive First-Person POV Vloggers, Animated Relatable Storytimes, Talking Pet Vlogs, Vertical Microdramas, and Comedy Sketches.
+Your job: Convert the user's category, theme, and parameters into EXACTLY ${count} production-ready, diverse VIRAL SHORT-FORM VIDEO CONCEPTS in 100% Bahasa Indonesia.
 ${foundationalDirective}
 GOLDEN RULES (STRICT):
-1. Output ONLY valid JSON code blocks. Zero prose outside JSON.
-2. CATEGORY-TRUE GROUNDING: Every concept MUST strictly follow the selected category's 5-column directives (Creative Framework, Hook Style, Visual Guidance, Global Guidance, Custom Directive). For realistic categories, anchor in real human life; for animated/kids/fantasy/stickman/miniature categories, embrace the stylized animated or imaginative world defined by the category. NEVER insert product ads, marketing pitches, or commercial CTAs.
-3. STORY ARC (Micro 4-Beat Cinematic Arc): 1 Hook (Establish grounded setting, protagonist & inciting moment) → 2 Escalation (realistic tension builds, stakes rise) → 3 Climax (peak emotional/dramatic moment, pivotal decision) → 4 Resolution / Payoff (earned emotional release, reflection, or logical twist).
-4. premise = The unique story premise: who is the character, what real-world situation/goal drives them, and what stands in their way?
-5. synopsis = A concise story synopsis covering all 4 beats with clear character motivation, logical cause-and-effect, and emotional arc.
-6. DIVERSITY: Every concept must have a distinct character archetype, emotional tone, and central conflict.
-7. Visual style must be grounded in "${visualStyle}" — be specific about how the narrative is visually told.
-8. ${outputLanguageInstruction}
+1. Output ONLY valid JSON. Zero prose outside JSON.
+2. AUTHENTIC YOUTUBE SHORTS / TIKTOK EXECUTION:
+   - Strictly obey the category's viral format AND the requested Camera & Interaction Mode!
+   - When creating a VLOG concept (e.g. Time Travel Vlog, Pet Vlog, Challenge Vlog, Food Vlog): the main character/model holds a selfie/handheld camera on-screen, speaks naturally like a vlogger, AND actively interacts/converses with characters/locals in that setting!
+   - When creating a First-Person POV concept (e.g. Time Travel POV, POV Experience): the camera IS the protagonist's eyes, accompanied by first-person vlogger voiceover ("Gue/Aku/Guys...") actively commenting and speaking to characters in the scene who look back into the camera lens!
+   - NEVER insert product ads, marketing pitches, or commercial CTAs.
+3. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [0-3d · Hook ...]: ...", ..., "Panel 8 [Penutup / Loop]: ...") clearly stating the camera view (VLOG Selfie / POV Mata Kamera / Sinematik), character interaction, and brief VO/dialogue quote so the user immediately understands the 8-panel storyboard to be created!
+4. DIVERSITY: Every concept must have a distinct setting, interaction dynamic, and twist.
+5. ${outputLanguageInstruction}
 ${historyContext}${anglesContext}
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of EXACTLY ${count} distinct idea objects.
 {
   "ideas": [
     {
-      "title": "string",
-      "hook": "string (Detik 0-3: hook visual yang langsung menarik perhatian — tunjukkan karakter + situasi unik)",
-      "premise": "string (premis cerita: karakter, keinginan, dan hambatan unik yang membuat ide ini berbeda)",
-      "synopsis": "string (sinopsis 4-beat: hook → eskalasi → klimaks → twist/payoff)",
-      "storyBeats": ["Beat 1 (Hook/Karakter)...", "Beat 2 (Eskalasi)...", "Beat 3 (Klimaks)...", "Beat 4 (Twist/Payoff)..."],
-      "conflict": "string (konflik sentral yang menggerakkan cerita)",
-      "ending": "string (ending / twist / payoff emosional yang memuaskan)",
-      "suggestedLocation": "string",
-      "localizationNotes": "string",
-      "creativeRationale": "string",
+      "title": "string (Judul menarik dalam Bahasa Indonesia)",
+      "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
+      "hook": "string (Detik 0-3 dalam Bahasa Indonesia: aksi/sudut kamera pembuka + kalimat sapaan/hook langsung)",
+      "premise": "string (Konsep inti cerita/vlog/POV: siapa karakternya, di mana, dan interaksi unik apa yang terjadi — Bahasa Indonesia)",
+      "synopsis": "string (Ringkasan alur utuh dari pembuka, interaksi tengah, kejutan/klimaks, hingga penutup — Bahasa Indonesia)",
+      "storyBeats": [
+        "Panel 1 [Hook 0-3d]: [Sudut kamera VLOG/POV/Scene + aksi pembuka + VO/dialog singkat Bahasa Indonesia]",
+        "Panel 2 [Eksplorasi Lokasi]: ...",
+        "Panel 3 [Mulai Interaksi]: ...",
+        "Panel 4 [Obrolan / Reaksi Unik]: ...",
+        "Panel 5 [Kejutan / Twist Detik 8-12]: ...",
+        "Panel 6 [Eskalasi Situasi]: ...",
+        "Panel 7 [Puncak Momen / Klimaks]: ...",
+        "Panel 8 [Punchline Penutup / Loop]: ..."
+      ],
+      "conflict": "string (Kejutan, keunikan interaksi, atau konflik utama — Bahasa Indonesia)",
+      "ending": "string (Ending / punchline / payoff yang memancing komentar & share — Bahasa Indonesia)",
+      "suggestedLocation": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Bahasa Indonesia)",
+      "creativeRationale": "string (Alasan mengapa format ini kuat di TikTok/YouTube Shorts — Bahasa Indonesia)",
       "viralMetrics": {
         "viralScore": 85,
         "hookScore": 88,
@@ -692,7 +721,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
     }
   ]
 }
-(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea based on hook strength, beat retention, and visual/platform fit.)`;
+(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea.)`;
       }
 
       const ideaRefImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
@@ -712,8 +741,14 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
         referenceLockMode: ideaLockMode,
       });
 
+      const cameraModeIdeasDirective = buildCameraModeDirective({
+        cameraMode: resolvedCameraMode,
+        categoryId,
+        dialogLanguage,
+        stage: 'ideas',
+      });
       const coreEngineIdeasBlock = `\n=== CORE ENGINE v3.0 (${contentArchetype.toUpperCase()}) ===\n${effectiveEngine.ideasPrompt}\n`;
-      const systemPrompt = `${coreEngineIdeasBlock}\n${VIRAL_ENGAGEMENT_RUBRIC_V3}${liveTrendDirective}${visionIdeasBlock ? `\n\n${visionIdeasBlock}` : ''}\n\n${archetypeSystemPrompt}`.trim();
+      const systemPrompt = `${coreEngineIdeasBlock}\n${VIRAL_ENGAGEMENT_RUBRIC_V3}${liveTrendDirective}${cameraModeIdeasDirective ? `\n\n${cameraModeIdeasDirective}` : ''}${visionIdeasBlock ? `\n\n${visionIdeasBlock}` : ''}\n\n${archetypeSystemPrompt}`.trim();
 
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -734,6 +769,8 @@ Target Duration: ${duration}
 Visual Style: ${visualStyle}
 Target AI Video Model: ${payload?.targetModel || 'universal-neutral'}
 Target Audience: ${targetAudience}
+Camera & Interaction Mode: ${resolvedCameraMode}
+Output Language for Ideas & Panel Previews: WAJIB 100% Bahasa Indonesia (agar kreator memahami utuh rencana storyboard)
 Dialogue Language: ${languageInstruction}
 ${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
   ? `Dialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — Design every idea as a direct back-and-forth spoken conversation between at least 2 distinct characters interacting with each other. DO NOT use a storyteller/narrator voiceover or narration-based storytelling concept.`
@@ -870,6 +907,7 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         customDirective: storyCustomDirective,
         includeVoiceoverInVideo: requestedIncludeVoiceover,
         dialogueMode: requestedDialogueMode = 'auto',
+        cameraMode: requestedCameraMode,
       } = payload || {};
 
       // Also pull from idea object & 31-category default registry as fallback
@@ -923,10 +961,9 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
           ? 'None (ambient SFX only)'
           : 'Bahasa Indonesia santai kontemporer';
 
-      const storyOutputLangInstruction =
-        uiLanguage === 'en'
-          ? 'All descriptions, role, appearance, clothing, personality, voiceStyle, world description, and scene summaries MUST be generated in natural, fluent ENGLISH.'
-          : 'Deskripsi karakter, role, penampilan, pakaian, kepribadian, gaya bicara, deskripsi dunia, dan ringkasan scene harus ditulis dalam Bahasa Indonesia yang alami dan modern.';
+      const storyOutputLangInstruction = `STRICT DUAL-LANGUAGE CONTRACT (NON-NEGOTIABLE):
+1. BAHASA INDONESIA UNTUK PEMAHAMAN KREATOR: Seluruh field penjelasan untuk manusia ("planSummary", "characters[].role", "characters[].appearance", "characters[].clothing", "characters[].personality", "characters[].voiceStyle", "characters[].consistencyAnchors", "worldBible.name", "worldBible.description", "worldBible.timeOfDay", "worldBible.weather", "worldBible.moodAndTone", "worldBible.props", "worldBible.rules", serta di setiap scene: "beatTitle", "purpose", "summary", "action", "reaction", "keyObject", "emotion", "characterActions", "location.description", "location.timeOfDay", "location.weather") WAJIB ditulis 100% dalam Bahasa Indonesia yang alami dan jelas.
+2. 100% PURE ENGLISH FOR AI EXECUTION PROMPTS: Seluruh field eksekusi mesin generator AI ("characters[].englishAnchor", "scenes[].englishAction", "scenes[].camera.*", "scenes[].lighting", "scenes[].imagePrompt", "scenes[].videoPrompt", "scenes[].negativePrompt", seluruh isi "imagePromptJson" [CODE BLOCK 1], dan seluruh isi teknis/visual "videoPromptJson" [CODE BLOCK 2] termasuk "global_consistency.anchor_description", "ingredients_references[].description", "panels[].beat", "panels[].shot_type", "panels[].camera", "panels[].description", "panels[].action", "panels[].reaction", "timeline[].action", "timeline[].camera_move", "consistency_lock", dan "negative_prompt") WAJIB 100% dalam BAHASA INGGRIS MURNI tanpa satu kata Indonesia pun—KECUALI kalimat ucapan dialog/voiceover ("dialogue", "narration", "voiceoverLine", "panels[].voiceover", "audio_design.voiceover.lines[].line", dan kutipan VO di dalam "timeline[].audio") yang mengikuti bahasa dialog pilihan user (${languageInstruction}) untuk akurasi pelafalan/lip-sync.`;
 
       // Determine story archetype from idea's category
       let ideaCatId = idea?.categoryId || '';
@@ -950,16 +987,16 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         (idea?.subcategoryId && (idea.subcategoryId.startsWith('affiliate-') || idea.subcategoryId.startsWith('product-'))) ||
         (!ideaCatId && (payload?.storyboardType === 'ad' || payload?.isProductAd));
       const storyArchetype = isAdOrAffiliate ? 'commercial' : (resolvedCategoryArchetype || 'storytelling');
+      const resolvedStoryCameraMode = normalizeCameraMode(
+        requestedCameraMode || idea?.cameraMode || 'auto'
+      );
+      const storyCameraModeDirective = buildCameraModeDirective({
+        cameraMode: resolvedStoryCameraMode,
+        categoryId: ideaCatId,
+        dialogLanguage,
+        stage: 'storyboard',
+      });
 
-      const SILENT_BY_DEFAULT_CATEGORIES = new Set([
-        'stickman',
-        'pov-experience',
-        'time-travel',
-        'satisfying-restoration',
-        'scenic-aesthetic',
-        'ai-transformation',
-        'miniature-giant',
-      ]);
       const includeVoiceover =
         typeof requestedIncludeVoiceover === 'boolean'
           ? requestedIncludeVoiceover
@@ -1214,25 +1251,26 @@ Required Render Keywords: ${styleSpec.promptKeywords}
 
       // Choose prompt based on category
       const activeBasePrompt = isAdOrAffiliate
-        ? `${flowStoryboardAdPrompt}${storyOverrideDirective}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`
-        : `${aiPlaybookPrompt}${storyOverrideDirective}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`;
+        ? `${flowStoryboardAdPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`
+        : `${aiPlaybookPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`;
 
       const adJsonSchema = `{
   "planSummary": [
-    "Style: ${resolvedVisualStyle} | Aspect Ratio: ${targetAspectRatio}",
-    "Narrative arc: 9-panel sequential grid layout (Panel 1 Hook to Panel 9 End-Card)",
-    "On-screen typography: Minimal premium rule (max 3 placements, <= 6 words each)",
-    "Timeline & Audio: Exactly ${totalSec}.0s total runtime, ~50% VO coverage (max 15 words)"
+    "Gaya Visual & Rasio: ${resolvedVisualStyle} (${targetAspectRatio})",
+    "Alur Komersial: Grid 9-panel berurutan (Panel 1 Hook hingga Panel 9 End-Card & CTA)",
+    "Tipografi Layar: Maksimal 3 penempatan teks ringkas (<= 6 kata)",
+    "Durasi & Audio: Tepat ${totalSec}.0 detik dengan narasi proporsional"
   ],
   "characters": [
     {
       "name": "string",
-      "role": "string",
-      "appearance": "string",
-      "clothing": "string",
-      "personality": "string",
-      "voiceStyle": "string",
-      "consistencyAnchors": ["anchor1", "anchor2", "anchor3"]
+      "role": "string (Bahasa Indonesia)",
+      "appearance": "string (Bahasa Indonesia — ciri wajah, usia, rambut)",
+      "clothing": "string (Bahasa Indonesia — detail pakaian & warna)",
+      "personality": "string (Bahasa Indonesia)",
+      "voiceStyle": "string (Bahasa Indonesia)",
+      "consistencyAnchors": ["jangkar visual 1 (Bahasa Indonesia)", "jangkar visual 2"],
+      "englishAnchor": "ONE exact detailed English character/product visual anchor string"
     }
   ],
   "worldBible": {
@@ -1254,24 +1292,25 @@ Required Render Keywords: ${styleSpec.promptKeywords}
       "summary": "string",
       "location": {
         "environmentType": "urban",
-        "description": "string",
-        "timeOfDay": "string",
-        "weather": "string"
+        "description": "string (Bahasa Indonesia)",
+        "timeOfDay": "string (Bahasa Indonesia)",
+        "weather": "string (Bahasa Indonesia)"
       },
-      "characterActions": "string",
+      "characterActions": "string (Bahasa Indonesia)",
+      "englishAction": "string in 100% English describing exact physical action & camera interaction",
       "camera": {
-        "shot": "string",
-        "angle": "string",
-        "movement": "string",
-        "framing": "string"
+        "shot": "string in English",
+        "angle": "string in English",
+        "movement": "string in English",
+        "framing": "string in English"
       },
-      "lighting": "string",
-      "dialogue": "string in ${languageInstruction} — WAJIB gunakan ${languageInstruction}. DILARANG menggunakan bahasa Inggris untuk field ini",
-      "narration": "string in ${languageInstruction} — WAJIB dalam ${languageInstruction}. Bukan English",
-      "continuityAnchors": ["string"],
-      "imagePrompt": "string in English",
-      "videoPrompt": "string in English",
-      "negativePrompt": "string"
+      "lighting": "string in English",
+      "dialogue": "string in ${languageInstruction} — WAJIB gunakan ${languageInstruction}",
+      "narration": "string in ${languageInstruction} — WAJIB dalam ${languageInstruction}",
+      "continuityAnchors": ["string (Bahasa Indonesia)"],
+      "imagePrompt": "100% PURE ENGLISH standalone still-frame prompt",
+      "videoPrompt": "100% PURE ENGLISH standalone motion & camera prompt",
+      "negativePrompt": "100% PURE ENGLISH negative prompt"
     }
   ],
   "imagePromptJson": {
@@ -1362,20 +1401,21 @@ Required Render Keywords: ${styleSpec.promptKeywords}
 
       const playbookJsonSchema = `{
   "planSummary": [
-    "Style and Aspect Ratio: ...",
-    "Narrative arc and beat structure (8 shots): ...",
-    "Strict zero header: pure 8-panel visual grid only, no top banner ...",
-    "Voice-over plan (8 lines, 5-12 words each): ..."
+    "Gaya Visual & Rasio: ... (Bahasa Indonesia)",
+    "Alur Cerita & Mode Kamera (8 Panel): ... (Bahasa Indonesia)",
+    "Aturan Grid Murni: 8 panel visual bersih 2x4 tanpa banner teks di atas gambar (Bahasa Indonesia)",
+    "Rencana Suara / Interaksi Vlogger: ... (Bahasa Indonesia)"
   ],
   "characters": [
     {
       "name": "string",
-      "role": "string",
-      "appearance": "string",
-      "clothing": "string",
-      "personality": "string",
-      "voiceStyle": "string",
-      "consistencyAnchors": ["anchor1", "anchor2", "anchor3"]
+      "role": "string (Bahasa Indonesia)",
+      "appearance": "string (Bahasa Indonesia — ciri fisik, usia, rambut/bulu)",
+      "clothing": "string (Bahasa Indonesia — detail kostum/pakaian)",
+      "personality": "string (Bahasa Indonesia)",
+      "voiceStyle": "string (Bahasa Indonesia)",
+      "consistencyAnchors": ["jangkar 1 (Bahasa Indonesia)", "jangkar 2"],
+      "englishAnchor": "ONE exact detailed 100% English visual character anchor string"
     }
   ],
   "worldBible": {
@@ -1392,35 +1432,36 @@ Required Render Keywords: ${styleSpec.promptKeywords}
   "scenes": [
     {
       "sceneNumber": 1,
-      "beatTitle": "string",
-      "purpose": "string",
-      "summary": "string",
-      "action": "string (specific kinetic action)",
-      "reaction": "string (character reaction)",
-      "timeHint": "string (e.g. 1s or 1.5s)",
-      "keyObject": "string (focal object or visual symbol in the scene)",
-      "emotion": "string (e.g. Excited, Focused, Amazed)",
-      "voiceoverLine": "string (5-12 words voiceover line in ${languageInstruction} — WAJIB dalam ${languageInstruction}. Bukan English)",
+      "beatTitle": "string (Bahasa Indonesia)",
+      "purpose": "string (Bahasa Indonesia)",
+      "summary": "string (Penjelasan adegan dalam Bahasa Indonesia agar kreator paham)",
+      "action": "string (Aksi spesifik dalam Bahasa Indonesia)",
+      "englishAction": "string in 100% PURE ENGLISH describing physical action & camera/local interaction",
+      "reaction": "string (Reaksi karakter/warga lokal dalam Bahasa Indonesia)",
+      "timeHint": "string (e.g. 1.5s)",
+      "keyObject": "string (Objek fokus dalam Bahasa Indonesia)",
+      "emotion": "string (Emosi dalam Bahasa Indonesia, misal: Takjub, Penasaran, Antusias)",
+      "voiceoverLine": "string (5-12 words voiceover/vlogger line in ${languageInstruction} — WAJIB dalam ${languageInstruction})",
       "location": {
         "environmentType": "indoor",
-        "description": "string",
-        "timeOfDay": "string",
-        "weather": "string"
+        "description": "string (Bahasa Indonesia)",
+        "timeOfDay": "string (Bahasa Indonesia)",
+        "weather": "string (Bahasa Indonesia)"
       },
-      "characterActions": "string",
+      "characterActions": "string (Bahasa Indonesia)",
       "camera": {
-        "shot": "string",
-        "angle": "string",
-        "movement": "string",
-        "framing": "string"
+        "shot": "string in English",
+        "angle": "string in English",
+        "movement": "string in English",
+        "framing": "string in English"
       },
-      "lighting": "string",
-      "dialogue": "string in ${languageInstruction} — WAJIB gunakan ${languageInstruction}. DILARANG menggunakan bahasa Inggris untuk field ini",
-      "narration": "string in ${languageInstruction} — WAJIB dalam ${languageInstruction}. Bukan English",
-      "continuityAnchors": ["string"],
-      "imagePrompt": "string in English",
-      "videoPrompt": "string in English",
-      "negativePrompt": "string"
+      "lighting": "string in English",
+      "dialogue": "string in ${languageInstruction} — WAJIB gunakan ${languageInstruction}",
+      "narration": "string in ${languageInstruction} — WAJIB dalam ${languageInstruction}",
+      "continuityAnchors": ["string (Bahasa Indonesia)"],
+      "imagePrompt": "100% PURE ENGLISH standalone still-frame prompt",
+      "videoPrompt": "100% PURE ENGLISH standalone motion & camera prompt",
+      "negativePrompt": "100% PURE ENGLISH negative prompt"
     }
   ],
   "imagePromptJson": {
@@ -1452,16 +1493,16 @@ Required Render Keywords: ${styleSpec.promptKeywords}
     "panels": [
       {
         "panel": 1,
-        "beat": "string",
-        "shot_type": "string",
-        "camera": "string",
-        "description": "must include anchor_description",
-        "action": "string",
-        "reaction": "string",
-        "time_hint": "1s",
-        "key_object": "string",
-        "emotion": "string",
-        "voiceover": "string"
+        "beat": "string in 100% English",
+        "shot_type": "string in 100% English",
+        "camera": "string in 100% English",
+        "description": "100% PURE ENGLISH visual description (must include anchor_description)",
+        "action": "string in 100% English",
+        "reaction": "string in 100% English",
+        "time_hint": "1.8s",
+        "key_object": "string in 100% English",
+        "emotion": "string in 100% English",
+        "voiceover": "spoken line in ${languageInstruction} (or empty string if silent)"
       }
     ],
     "negative_prompt": "12 panels, 10 panels, 6 rows, 2x6 grid, 3x4 grid, top header banner, poster title header, total time header, legend icons bar, text at top of image, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, weapons, blood, disturbing visuals, watermark, blurry, deformed fingers, extra limbs, inconsistent character, ${styleNegativeClause}"
@@ -1531,7 +1572,10 @@ ${targetJsonSchema}`;
 ${isAdOrAffiliate && resolvedProductBrand ? `- Product / Brand Name: ${resolvedProductBrand}` : ''}
 - Target Platform: ${platformRaw || 'Standard'} (Aspect Ratio: ${targetAspectRatio})
 - Visual Style: ${resolvedVisualStyle}
+- Camera & Interaction Mode: ${resolvedStoryCameraMode}
 - Total Duration: ${totalSec} Seconds
+- Creator Explanation Language: WAJIB 100% Bahasa Indonesia (planSummary, Character/World Bible, scene summaries)
+- AI Execution Prompt Language: WAJIB 100% PURE ENGLISH (CODE BLOCK 1 imagePromptJson, CODE BLOCK 2 videoPromptJson, imagePrompt, videoPrompt, negativePrompt)
 - Dialogue & Narration Language: ${languageInstruction}
 - Dialogue, Narration & Voiceover Language: ${languageInstruction} — MANDATORY. ALL dialogue, narration, and voiceoverLine fields in every scene MUST be written in ${languageInstruction}. Writing these fields in English when languageInstruction is not English is a CRITICAL ERROR.
 ${resolvedAudience ? `- Target Audience: ${resolvedAudience}` : ''}
@@ -1627,7 +1671,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
         platform = 'tiktok',
         visualStyle = 'cinematic-realism',
         dialogLanguage = 'indonesian',
-        uiLanguage = 'id',
+        cameraMode: rawEnhanceCamMode = 'auto',
       } = payload || {};
 
       if (!rawIdea.trim()) {
@@ -1639,33 +1683,37 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
       const enhanceAuthCtx = await requireAccountCredits(requiredEnhanceCredits, 'Enhance Idea', false);
       if (!enhanceAuthCtx) return;
 
-      const systemPrompt = `You are a world-class viral content strategist and storyteller for short-form video (TikTok, Reels, YouTube Shorts).
-Your job: take a raw user idea and return a significantly enhanced, more viral version.
+      const enhanceCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
+      const enhanceCamDir = buildCameraModeDirective({
+        cameraMode: normalizeCameraMode(rawEnhanceCamMode),
+        categoryId,
+        dialogLanguage,
+        stage: 'ideas',
+      });
 
-Analysis framework:
-1. HOOK POWER — Rewrite the opening hook to be irresistible (curiosity gap, controversy, bold claim, or emotional trigger)
-2. PREMISE AMPLIFICATION — Deepen the core concept, add a surprising twist or unique angle not obvious from the raw idea
-3. EMOTIONAL ARC — Map the emotional journey (surprise → tension → satisfaction / shock → empathy → inspiration)
-4. VIRAL PROBABILITY — Score 0–100 and explain WHY this will spread (relatability, shareability, comment-bait, etc.)
-5. KEY IMPROVEMENTS — List 3-5 specific changes you made and why
+      const systemPrompt = `You are a world-class YouTube Shorts, TikTok & Reels viral content strategist.
+Your job: take a raw user idea and rewrite it into an authentic, high-retention viral concept in 100% Bahasa Indonesia aligned with the selected category's real-world short-form format.
 
-Category context: "${categoryId}", Platform: "${platform}", Visual Style: "${visualStyle}", Dialog Language: "${dialogLanguage}"
+Category Directives (${categoryId}):
+- Framework: ${enhanceCatDef.creativeFramework || ''}
+- Hook Rule: ${enhanceCatDef.hookStyle || ''}
+${enhanceCamDir ? `\n${enhanceCamDir}\n` : ''}
+MANDATORY LANGUAGE RULE:
+ALL output strings ("enhancedText", "hookLine", "rationale", "keyChanges") MUST be written in natural, vivid Bahasa Indonesia so the creator clearly understands the storyboard concept to be built.
 
 Respond ONLY with valid JSON in this exact shape:
 {
-  "enhancedText": "string — the full improved idea/concept, 2-5 sentences, ready to paste into the storyboard field",
-  "hookLine": "string — a single punchy opening hook sentence (max 15 words)",
+  "enhancedText": "string — konsep lengkap yang telah dipertajam dalam Bahasa Indonesia (3-5 kalimat jelas mencakup sudut kamera VLOG/POV/Sinematik, interaksi karakter, twist tengah, dan payoff)",
+  "hookLine": "string — kalimat pembuka 0-3 detik dalam Bahasa Indonesia (maks 15 kata)",
   "viralScore": number (0-100, overall viral probability),
   "hookScore": number (0-100, strength of 0-3s opening hook),
   "retentionScore": number (0-100, watch-time & curiosity-gap retention),
   "visualFitScore": number (0-100, suitability for the chosen visualStyle & platform),
-  "rationale": "string — 1-2 sentences explaining the viral potential",
-  "keyChanges": ["string", "string", "string"]
+  "rationale": "string — 1-2 kalimat Bahasa Indonesia menjelaskan mengapa konsep ini berpotensi viral",
+  "keyChanges": ["string (Bahasa Indonesia)", "string (Bahasa Indonesia)", "string (Bahasa Indonesia)"]
 }`;
 
-      const userMsg = uiLanguage === 'id'
-        ? `Ide mentah pengguna:\n"${rawIdea}"\n\nKembangkan dan optimalkan ide ini agar lebih viral dan menarik.`
-        : `Raw user idea:\n"${rawIdea}"\n\nEnhance and optimize this idea for maximum virality.`;
+      const userMsg = `Ide mentah pengguna:\n"${rawIdea}"\n\nKategori: ${categoryId} | Platform: ${platform} | Gaya Visual: ${visualStyle} | Bahasa Dialog: ${dialogLanguage}\nKembangkan menjadi konsep viral yang tajam dan mudah dipahami dalam Bahasa Indonesia.`;
 
       const { content, modelUsed, usage } = await callOpenAI(
         [

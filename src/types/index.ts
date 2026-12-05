@@ -96,6 +96,12 @@ export type DialogueMode =
   | 'narration'          // Narasi / voiceover pencerita
   | 'character_dialogue'; // Dialog langsung antar 2+ karakter (tanpa narasi)
 
+export type CameraPerspectiveMode =
+  | 'auto'                   // Otomatis variatif sesuai format viral kategori (VLOG / POV / Sinematik)
+  | 'vlog_host'              // Karakter utama / model tampil memegang kamera VLOG & berinteraksi langsung
+  | 'first_person_pov'       // Sudut mata orang pertama (POV) + voiceover orang pertama interaktif ala vlogger
+  | 'cinematic_third_person'; // Kamera sinematik orang ketiga multi-angle
+
 // ---------------------------------------------------------------------------
 // Context Profile
 // ---------------------------------------------------------------------------
@@ -251,6 +257,7 @@ export interface ContentIdea {
   productReferenceImage?: string;
   referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
+  cameraMode?: CameraPerspectiveMode;
   createdAt: string; // ISO-8601
 }
 
@@ -275,6 +282,7 @@ export interface DevelopStoryOptions {
   };
   includeVoiceoverInVideo?: boolean;
   dialogueMode?: DialogueMode;
+  cameraMode?: CameraPerspectiveMode;
   productImage?: string;
   modelImage?: string;
   referenceLockMode?: ReferenceLockMode;
@@ -311,6 +319,7 @@ export interface IdeaGenerationConfig {
   modelImage?: string;
   referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
+  cameraMode?: CameraPerspectiveMode;
 }
 
 // ---------------------------------------------------------------------------
@@ -332,6 +341,8 @@ export interface CharacterBible {
   photoReference?: string;
   /** Visual anchors that must stay consistent across scenes. */
   consistencyAnchors: string[];
+  /** Pure English canonical visual anchor used strictly for AI image/video execution prompts. */
+  englishAnchor?: string;
 }
 
 export interface WorldBible {
@@ -394,6 +405,8 @@ export interface Scene {
   emotion?: string;
   voiceoverLine?: string;
   timeHint?: string;
+  /** Pure English physical action description used for AI image/video execution prompts. */
+  englishAction?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -578,6 +591,7 @@ export interface Project {
   qcResult?: QCResult;
   targetModel?: string;
   platform?: Platform;
+  cameraMode?: CameraPerspectiveMode;
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;

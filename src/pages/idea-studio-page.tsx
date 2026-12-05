@@ -46,6 +46,7 @@ import type {
   ContextProfilePreset,
   DialogLanguage,
   DialogueMode,
+  CameraPerspectiveMode,
 } from '@/types';
 import {
   Sparkles,
@@ -270,6 +271,9 @@ export const IdeaStudioPage: React.FC = () => {
   const [dialogueMode, setDialogueMode] = useState<DialogueMode>(() => {
     return savedStudioPrefs?.defaultDialogueMode || 'auto';
   });
+  const [cameraMode, setCameraMode] = useState<CameraPerspectiveMode>(() => {
+    return savedStudioPrefs?.defaultCameraMode || 'auto';
+  });
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
   const [ideaCount, setIdeaCount] = useState<number>(3);
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
@@ -388,6 +392,15 @@ export const IdeaStudioPage: React.FC = () => {
     } catch {}
   };
 
+  const handleCameraModeChange = (m: CameraPerspectiveMode) => {
+    setCameraMode(m);
+    try {
+      const raw = localStorage.getItem('fixprom_user_studio_prefs');
+      const current = raw ? JSON.parse(raw) : {};
+      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultCameraMode: m }));
+    } catch {}
+  };
+
   // Visual gallery & progressive disclosure state
   const [isVisualGalleryOpen, setIsVisualGalleryOpen] = useState(false);
   const [showCategoryTools, setShowCategoryTools] = useState(false);
@@ -455,8 +468,8 @@ export const IdeaStudioPage: React.FC = () => {
         en: 'Example: Honest 30-day review of a portable blender in a small dorm room, live ice-crush test & value comparison',
       },
       'time-travel': {
-        id: 'Contoh: Pekerja kantoran 2026 duduk di warung kopi dan bertemu dirinya versi 2016 untuk membahas pilihan karier & utang gaya hidup',
-        en: 'Example: An office worker in 2026 sits in a neighborhood cafe across from their 2016 self, debating career choices and lifestyle debt',
+        id: 'Contoh: VLOG jalan pagi di Pasar Majapahit tahun 1350 pegang kamera selfie sambil ngobrol & menawar jajanan kuno ke pedagang lokal, atau POV mata orang pertama menyapa prajurit di Sunda Kelapa 1527',
+        en: 'Example: Historical selfie VLOG strolling through 1350 Majapahit market chatting with local vendors, or interactive first-person POV vlogger in 1527 Sunda Kelapa',
       },
       'educational-facts': {
         id: 'Contoh: Fakta psikologi "revenge bedtime procrastination" — mengapa orang tetap scroll HP jam 2 pagi padahal besok kerja',
@@ -651,6 +664,7 @@ ${idea.localizationNotes}`;
         contextProfile: CONTEXT_PRESETS[contextPreset],
         dialogLanguage,
         dialogueMode,
+        cameraMode,
         trendApproach: 'trend_first',
         additionalTheme: additionalTheme.trim(),
         targetAudience: 'Audiens umum & kreator konten digital',
@@ -759,6 +773,7 @@ ${idea.localizationNotes}`;
           globalGuidance: idea.globalGuidance || activeCategory.globalGuidance,
           includeVoiceoverInVideo: dialogLanguage !== 'none',
           dialogueMode: idea.dialogueMode || dialogueMode,
+          cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
           productImage: activeProductImgDataUrl,
           modelImage: activeModelImgDataUrl,
           referenceLockMode: effectiveReferenceLockMode,
@@ -773,6 +788,7 @@ ${idea.localizationNotes}`;
         categoryId: idea.categoryId,
         targetModel: activeModel,
         platform,
+        cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
         includeVoiceoverInVideo: dialogLanguage !== 'none',
         modelReferenceImage: activeModelImgDataUrl,
         modelReferenceName: activeModelImgDataUrl ? uploadedModelImage?.name : undefined,
@@ -919,6 +935,7 @@ ${idea.localizationNotes}`;
           globalGuidance: activeCategory.globalGuidance,
           includeVoiceoverInVideo: dialogLanguage !== 'none',
           dialogueMode,
+          cameraMode,
           productImage: activeProductImgDataUrl,
           modelImage: activeModelImgDataUrl,
           referenceLockMode: effectiveReferenceLockMode,
@@ -932,6 +949,7 @@ ${idea.localizationNotes}`;
         categoryId: activeCategory.id,
         targetModel: activeModel,
         platform,
+        cameraMode,
         includeVoiceoverInVideo: dialogLanguage !== 'none',
         modelReferenceImage: activeModelImgDataUrl,
         modelReferenceName: activeModelImgDataUrl ? uploadedModelImage?.name : undefined,
@@ -1570,7 +1588,7 @@ ${idea.localizationNotes}`;
         </div>
 
         <BentoTile className="p-6 space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* 1. Gaya Visual dengan Preview Thumbnail & Galeri Contoh */}
             <div className="space-y-1.5">
               <Select
@@ -1675,6 +1693,40 @@ ${idea.localizationNotes}`;
                   </div>
                 );
               })()}
+            </div>
+
+            {/* 2. Mode Kamera & Interaksi Visual (VLOG / POV / Sinematik) */}
+            <div className="space-y-1.5">
+              <Select
+                label="Mode Kamera & Interaksi"
+                value={cameraMode}
+                onChange={(e) => handleCameraModeChange(e.target.value as CameraPerspectiveMode)}
+                options={[
+                  { value: 'auto', label: 'Otomatis Variatif (Viral TikTok/Shorts)' },
+                  { value: 'vlog_host', label: 'VLOG Host On-Camera (Pegang Kamera & Ngobrol)' },
+                  { value: 'first_person_pov', label: 'First-Person POV Vlogger (Mata Kamera + VO)' },
+                  { value: 'cinematic_third_person', label: 'Sinematik Orang Ketiga (Multi-Angle)' },
+                ]}
+              />
+              <div className="p-2 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary leading-snug">
+                {cameraMode === 'vlog_host' ? (
+                  <span>
+                    <strong className="text-ink">Mode VLOG:</strong> Karakter utama memegang kamera selfie/handheld & mengajak ngobrol langsung warga/tokoh di lokasi.
+                  </span>
+                ) : cameraMode === 'first_person_pov' ? (
+                  <span>
+                    <strong className="text-ink">Mode POV:</strong> Sudut mata orang pertama disertai voiceover ala vlogger yang berinteraksi dengan karakter di depan kamera.
+                  </span>
+                ) : cameraMode === 'cinematic_third_person' ? (
+                  <span>
+                    <strong className="text-ink">Mode Sinematik:</strong> Penceritaan film multi-angle (wide, medium, close-up) tanpa gaya kamera selfie vlog.
+                  </span>
+                ) : (
+                  <span>
+                    <strong className="text-ink">Otomatis Viral:</strong> AI menyesuaikan sudut VLOG interaktif, First-Person POV, atau sinematik terbaik sesuai kategori.
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* 4. Target Platform / Aspek Rasio */}
@@ -2037,7 +2089,8 @@ ${idea.localizationNotes}`;
                         platform,
                         visualStyle,
                         dialogLanguage,
-                        uiLanguage: language as 'id' | 'en',
+                        cameraMode,
+                        uiLanguage: 'id',
                       });
                       if (result.enhancedText && result.enhancedText !== additionalTheme.trim()) {
                         setAdditionalTheme(result.enhancedText);
@@ -2214,14 +2267,11 @@ ${idea.localizationNotes}`;
               <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-cinema-accent" />
                 <span>
-                  {t(`Hasil Eksplorasi: ${ideas.length} Ide Konten`, `Exploration Results: ${ideas.length} Content Ideas`)}
+                  Hasil Eksplorasi: {ideas.length} Ide Konten (Bahasa Indonesia)
                 </span>
               </h3>
               <p className="text-xs text-ink-secondary mt-0.5">
-                {t(
-                  'Pilih ide terbaik untuk dikembangkan menjadi Character Bible, World Bible, dan adegan Storyboard.',
-                  'Select the best idea to expand into Character Bible, World Bible, and Storyboard scenes.'
-                )}
+                Seluruh ide & pratinjau alur panel di bawah ditulis dalam <strong>Bahasa Indonesia</strong> agar mudah dipahami. Saat dikembangkan ke Storyboard, prompt eksekusi AI otomatis dibuat dalam <strong>Bahasa Inggris</strong>.
               </p>
             </div>
           </div>
@@ -2241,6 +2291,15 @@ ${idea.localizationNotes}`;
                       <h4 className="font-display text-base font-bold text-ink">{idea.title}</h4>
                       <Badge variant="zinc">{idea.estimatedDuration}</Badge>
                       <Badge variant="blue">{idea.visualStyle.replace(/_/g, ' ')}</Badge>
+                      {idea.cameraMode === 'vlog_host' && (
+                        <Badge variant="amber">VLOG Host Interaktif</Badge>
+                      )}
+                      {idea.cameraMode === 'first_person_pov' && (
+                        <Badge variant="amber">First-Person POV Vlogger</Badge>
+                      )}
+                      {idea.cameraMode === 'cinematic_third_person' && (
+                        <Badge variant="editorial">Sinematik Multi-Angle</Badge>
+                      )}
                       {idea.trendEvidence && (
                         <Badge variant="emerald">Trend-Inspired</Badge>
                       )}
@@ -2307,18 +2366,26 @@ ${idea.localizationNotes}`;
                   </div>
                 </div>
 
-                {/* Story Beats */}
-                <div className="space-y-1.5 pt-2 border-t border-paper-line">
-                  <span className="text-xs font-semibold text-ink block">
-                    {archetypeLabels.beatsLabel}:
-                  </span>
+                {/* Story Beats — 8/9-Panel Indonesian Storyboard Preview */}
+                <div className="space-y-2 pt-2.5 border-t border-paper-line">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-semibold text-ink">
+                      Pratinjau Alur Storyboard ({idea.storyBeats.length} Panel · Bahasa Indonesia):
+                    </span>
+                    <span className="text-[11px] font-mono text-ink-muted">
+                      Eksekusi AI otomatis English saat klik Kembangkan
+                    </span>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
                     {idea.storyBeats.map((beat, bIdx) => (
                       <div
                         key={bIdx}
-                        className="p-2.5 rounded-lg bg-paper border border-paper-line text-ink-secondary text-xs"
+                        className="flex items-start gap-2.5 p-2.5 rounded-lg bg-paper border border-paper-line text-ink-secondary text-xs leading-relaxed"
                       >
-                        {beat}
+                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-white border border-paper-line font-mono text-[11px] font-bold text-cinema-accent tabular-nums">
+                          P{bIdx + 1}
+                        </span>
+                        <span className="text-ink/90">{beat.replace(/^Panel\s*\d+\s*/i, '')}</span>
                       </div>
                     ))}
                   </div>

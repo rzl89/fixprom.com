@@ -683,6 +683,7 @@ export const PromptDeskPage: React.FC = () => {
           modelImage: activeModelRefImg,
           productImage: activeProductRefImg,
           referenceLockMode: activeReferenceLockMode,
+          cameraMode: currentProject.cameraMode || idea.cameraMode,
         }
       );
 
@@ -783,6 +784,7 @@ export const PromptDeskPage: React.FC = () => {
           modelImage: activeModelRefImg,
           productImage: activeProductRefImg,
           referenceLockMode: activeReferenceLockMode,
+          cameraMode: currentProject.cameraMode || idea.cameraMode,
         }
       );
 
@@ -995,6 +997,7 @@ export const PromptDeskPage: React.FC = () => {
               <span>{activeCategory?.name || 'Prompt Production Desk'}</span>
             </h2>
             <Badge variant="amber">{scenes.length} Adegan</Badge>
+            <Badge variant="editorial">Penjelasan: ID · Eksekusi AI: EN</Badge>
             {qc && (
               <Badge
                 variant={

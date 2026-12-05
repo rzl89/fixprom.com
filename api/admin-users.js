@@ -594,15 +594,15 @@ export default async function handler(req, res) {
             const llmCfg = normalizeLlmConfig(llmRow?.value || {});
             const candidateModels = [llmCfg.defaultModel || 'gpt-6.1-terra', 'gpt-4.1', 'gpt-4o-mini'];
 
-            const optimizerSystem = `Anda adalah Principal Short-Form Viral Prompt Architect untuk Fixprom (Desember 2026).
-Tugas Anda: Mempertajam 5 kolom direktif kategori "${categoryName}" (ID: "${categoryId}", Engine: "${archetype}") agar menghasilkan ide & prompt storyboard video vertikal (TikTok, Instagram Reels, YouTube Shorts) dengan potensi retensi, re-watch loop, share, dan save tertinggi.
+            const optimizerSystem = `Anda adalah Principal Short-Form Viral Prompt Architect untuk Fixprom (YouTube Shorts, TikTok & Instagram Reels Edition).
+Tugas Anda: Mempertajam 5 kolom direktif kategori "${categoryName}" (ID: "${categoryId}", Engine: "${archetype}") agar menghasilkan ide (100% Bahasa Indonesia) & prompt eksekusi storyboard (100% Bahasa Inggris murni) yang benar-benar sesuai format kreator viral di TikTok & YouTube Shorts.
 
 WAJIB PERTAHANKAN & TINGKATKAN:
-1. Gunakan struktur adaptif 8/9 panel (jangan mengunci angka kaku "panel 9" pada kategori non-iklan agar selaras dengan grid 8-panel maupun 9-panel).
-2. Tanamkan 0-3s Scroll-Stop Curiosity/Sensory Gap pada "hookStyle".
-3. Tanamkan 8-12s Mid-Video Pattern Interrupt / Re-Hook pada "creativeFramework".
-4. Pertajam fisika kamera AI Video (Veo 3.1, Sora 2, Kling 3.0, Runway Gen-4.5) pada "visualGuidance".
-5. Pertahankan seluruh aturan keamanan, budaya, dan larangan negatif yang sudah ada di kategori ini, lalu selaraskan dengan sinyal tren minggu berjalan di bawah.
+1. Gunakan struktur "${archetype === 'commercial' ? '9-Panel Grid' : 'adaptif 8/9 panel'}" pada "creativeFramework" (jangan mengunci angka kaku "panel 9" pada kategori non-iklan).
+2. Sertakan penanda "0-3 detik" atau "0-2 detik" Scroll-Stop Hook pada "hookStyle".
+3. Pastikan formatnya autentik dengan tren nyata YouTube Shorts/TikTok kategori ini (misal untuk Time Travel wajib mendukung VLOG Host On-Camera yang berinteraksi dengan warga lokal & First-Person POV Vlogger ber-VO orang pertama; untuk POV wajib interaksi mata kamera; untuk Animasi Relatable/Stickman mendukung VO storytime ekspresif; untuk What-If/Edu mendukung simulasi visual 3D jarak dekat atau host di lokasi).
+4. Tanamkan 8-12s Mid-Video Pattern Interrupt / Re-Hook dan fisika kamera AI Video (Veo 3.1, Sora 2, Kling 3.0, Runway Gen-4.5) pada "visualGuidance".
+5. Pertahankan seluruh aturan keamanan, budaya, dan larangan negatif kategori ini, lalu selaraskan dengan sinyal tren minggu berjalan di bawah.
 ${liveTrendContext}
 
 Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam dan padat:
