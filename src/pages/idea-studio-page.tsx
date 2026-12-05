@@ -1050,7 +1050,7 @@ ${idea.localizationNotes}`;
   return (
     <div className="space-y-8 animate-fade-in pb-12">
       {/* Studio Header (Matte Darkroom, Zero Eyebrow Pill) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-[#131316] border border-white/[0.08]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-card border border-white/8">
         <div className="space-y-1 max-w-2xl">
           <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-zinc-100">
             {t('Pusat Produksi Ide, Katalog Produk & Storyboard Video AI', 'AI Content Ideas, Product Catalog & Storyboard Hub')}
@@ -1066,7 +1066,7 @@ ${idea.localizationNotes}`;
         <div className="flex items-center gap-2.5 shrink-0">
           <NavLink
             to="/pricing"
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181D] hover:bg-[#1E1E24] border border-white/[0.1] text-xs font-semibold text-zinc-200 transition-colors tabular-nums"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181D] hover:bg-[#1E1E24] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors tabular-nums"
             title={t('Klik untuk melihat kuota kredit atau beli paket', 'Click to view credit balance or plans')}
           >
             <Zap className="w-3.5 h-3.5 text-[#E59A23]" />
@@ -1096,7 +1096,7 @@ ${idea.localizationNotes}`;
           onClick={() => {
             document.getElementById('idea-generator-form')?.scrollIntoView({ behavior: 'smooth' });
           }}
-          className="p-4 rounded-xl bg-[#131316] border border-[#E59A23]/35 hover:border-[#E59A23]/70 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+          className="p-4 rounded-xl bg-card border border-[#E59A23]/35 hover:border-[#E59A23]/70 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-[#E59A23]/12 text-[#F2B249] border border-[#E59A23]/25 tabular-nums">
@@ -1115,7 +1115,7 @@ ${idea.localizationNotes}`;
         <button
           type="button"
           onClick={() => navigate('/tools?tab=fashion_3qv')}
-          className="p-4 rounded-xl bg-[#131316] border border-white/[0.08] hover:border-white/[0.2] text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+          className="p-4 rounded-xl bg-card border border-white/8 hover:border-white/20 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-sky-500/12 text-sky-300 border border-sky-500/25">
@@ -1134,7 +1134,7 @@ ${idea.localizationNotes}`;
         <button
           type="button"
           onClick={() => navigate('/tools?tab=packshot_studio')}
-          className="p-4 rounded-xl bg-[#131316] border border-white/[0.08] hover:border-white/[0.2] text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+          className="p-4 rounded-xl bg-card border border-white/8 hover:border-white/20 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-300 border border-emerald-500/25">
@@ -1153,10 +1153,10 @@ ${idea.localizationNotes}`;
         <button
           type="button"
           onClick={() => navigate('/tools?tab=nano_banana_studio')}
-          className="p-4 rounded-xl bg-[#131316] border border-white/[0.08] hover:border-white/[0.2] text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+          className="p-4 rounded-xl bg-card border border-white/8 hover:border-white/20 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300 border border-white/[0.1] tabular-nums">
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-white/6 text-zinc-300 border border-white/10 tabular-nums">
               80 Tools
             </span>
             <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-[#F2B249] group-hover:translate-x-0.5 transition-transform" />
@@ -1280,7 +1280,7 @@ ${idea.localizationNotes}`;
         )}
 
         {/* Categories Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 max-h-[520px] overflow-y-auto p-1 pr-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 max-h-130 overflow-y-auto p-1 pr-2">
           {filteredCategories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
             const isAccessible = isCategoryAccessible(cat.id);
@@ -1324,10 +1324,10 @@ ${idea.localizationNotes}`;
                   isMaintenance
                     ? 'bg-[#0E0E12] border-rose-500/25 opacity-65 cursor-not-allowed'
                     : !isAccessible
-                    ? 'bg-[#111115] border-white/[0.06] opacity-70 hover:opacity-100 hover:border-[#E59A23]/30 cursor-pointer'
+                    ? 'bg-[#111115] border-white/6 opacity-70 hover:opacity-100 hover:border-[#E59A23]/30 cursor-pointer'
                     : isSelected
                     ? 'bg-[#191920] border-[#E59A23]/75 ring-1 ring-[#E59A23]/30 cursor-pointer'
-                    : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2] hover:bg-[#17171C] cursor-pointer'
+                    : 'bg-card border-white/8 hover:border-white/20 hover:bg-[#17171C] cursor-pointer'
                 }`}
               >
                 <div>
@@ -1355,7 +1355,7 @@ ${idea.localizationNotes}`;
                       )}
                       {isSelected && isAccessible && !isMaintenance && (
                         <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-amber-500 text-black">
-                          <Check className="w-3 h-3 stroke-[3]" />
+                          <Check className="w-3 h-3 stroke-3" />
                         </span>
                       )}
                     </div>
@@ -1393,14 +1393,14 @@ ${idea.localizationNotes}`;
       </section>
 
       {/* 2. Active Category Creative Logic Inspector + Progressive Disclosure Visual Tools */}
-      <BentoTile className="p-5 border-white/[0.08] bg-[#131316] space-y-4">
+      <BentoTile className="p-5 border-white/8 bg-card space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
             {activeCategory.thumbnailUrl && (
               <img
                 src={activeCategory.thumbnailUrl}
                 alt={activeCategory.name}
-                className="w-16 h-16 rounded-lg object-cover border border-white/[0.1] shrink-0"
+                className="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0"
               />
             )}
             <div>
@@ -1420,7 +1420,7 @@ ${idea.localizationNotes}`;
             <button
               type="button"
               onClick={() => setShowCategoryTools((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/4 hover:bg-white/8 border border-white/10 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#E59A23]" />
               <span>
@@ -1514,7 +1514,7 @@ ${idea.localizationNotes}`;
                     key={tool.key}
                     type="button"
                     onClick={() => handleLaunchCategoryTool(tool)}
-                    className="group flex items-start gap-3 p-3 rounded-xl bg-[#0F0F12] border border-white/[0.08] hover:border-[#E59A23]/45 text-left transition-colors duration-150 cursor-pointer"
+                    className="group flex items-start gap-3 p-3 rounded-xl bg-[#0F0F12] border border-white/8 hover:border-[#E59A23]/45 text-left transition-colors duration-150 cursor-pointer"
                   >
                     <img
                       src={tool.previewUrl}
@@ -1646,7 +1646,7 @@ ${idea.localizationNotes}`;
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] border transition cursor-pointer ${
                                 isAltActive
                                   ? 'bg-amber-500/20 text-amber-200 border-amber-500/50 font-semibold'
-                                  : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-amber-500/35 hover:text-white'
+                                  : 'bg-white/3 text-zinc-300 border-white/10 hover:border-amber-500/35 hover:text-white'
                               }`}
                             >
                               <img
@@ -1654,7 +1654,7 @@ ${idea.localizationNotes}`;
                                 alt={shortLabel}
                                 className="w-3.5 h-3.5 rounded-xs object-cover shrink-0"
                               />
-                              <span className="truncate max-w-[140px]">{shortLabel}</span>
+                              <span className="truncate max-w-35">{shortLabel}</span>
                             </button>
                           );
                         })}
@@ -1723,14 +1723,14 @@ ${idea.localizationNotes}`;
             <button
               type="button"
               onClick={() => setShowAdvancedParams((v) => !v)}
-              className="w-full flex items-center justify-between gap-3 py-2 px-3 rounded-lg bg-[#0F0F12] hover:bg-[#16161B] border border-white/[0.08] text-xs transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between gap-3 py-2 px-3 rounded-lg bg-[#0F0F12] hover:bg-[#16161B] border border-white/8 text-xs transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2 text-zinc-200 font-medium">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-[#E59A23]" />
                 <span>{t('Parameter Lanjutan (Bahasa, Suara, Jumlah Ide & Engine AI)', 'Advanced Parameters (Language, Voice, Idea Count & Engine)')}</span>
               </div>
               <div className="flex items-center gap-2 text-zinc-400">
-                <span className="hidden md:inline font-mono text-xs truncate max-w-[260px]">
+                <span className="hidden md:inline font-mono text-xs truncate max-w-65">
                   {dialogLanguage} · {ideaCount} Ide · {targetModel}
                 </span>
                 {showAdvancedParams ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -1793,7 +1793,7 @@ ${idea.localizationNotes}`;
 
           {/* Upload Referensi Visual Category-Aware (Fixprom AI Vision • +1 Kredit saat dipakai) */}
           {mediaRule.supportsUpload && (
-            <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3">
+            <div className="p-4 rounded-xl bg-white/2 border border-white/10 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -2055,7 +2055,7 @@ ${idea.localizationNotes}`;
                       setGenerationPhase(null);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A1A22] hover:bg-[#22222C] border border-white/[0.12] text-zinc-200 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A1A22] hover:bg-[#22222C] border border-white/12 text-zinc-200 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97]"
                 >
                   {isEnhancingIdea ? (
                     <span>Menganalisis...</span>
@@ -2366,7 +2366,7 @@ ${idea.localizationNotes}`;
                 className={`group p-3 rounded-xl border text-left cursor-pointer transition-colors duration-150 flex flex-col justify-between ${
                   isSelected
                     ? 'bg-[#191920] border-[#E59A23]/70 ring-1 ring-[#E59A23]/30'
-                    : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.22] hover:bg-[#17171C]'
+                    : 'bg-card border-white/8 hover:border-white/22 hover:bg-[#17171C]'
                 }`}
               >
                 <div className="space-y-2">
@@ -2386,7 +2386,7 @@ ${idea.localizationNotes}`;
                     )}
                     {isSelected && (
                       <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-amber-500 text-black">
-                        <Check className="w-3 h-3 stroke-[3]" />
+                        <Check className="w-3 h-3 stroke-3" />
                       </span>
                     )}
                   </div>
@@ -2398,7 +2398,7 @@ ${idea.localizationNotes}`;
                   </div>
                 </div>
                 <div className="pt-2 mt-2 border-t border-white/5 flex items-center justify-between text-[10px]">
-                  <span className="text-zinc-500 font-mono truncate max-w-[130px]">
+                  <span className="text-zinc-500 font-mono truncate max-w-32.5">
                     {style.promptKeywords.split(',')[0]}
                   </span>
                   <span className={`font-semibold ${isSelected ? 'text-amber-400' : 'text-zinc-400 group-hover:text-zinc-200'}`}>

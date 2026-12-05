@@ -608,7 +608,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
           ))}
 
           {refImages.length < 4 && (
-            <label className="flex flex-col items-center justify-center min-h-[170px] rounded-xl border border-dashed border-white/15 hover:border-emerald-400/50 bg-black/25 hover:bg-black/40 cursor-pointer transition-colors p-4 text-center">
+            <label className="flex flex-col items-center justify-center min-h-42.5 rounded-xl border border-dashed border-white/15 hover:border-emerald-400/50 bg-black/25 hover:bg-black/40 cursor-pointer transition-colors p-4 text-center">
               <Upload className="w-5 h-5 text-emerald-400 mb-2" />
               <span className="text-xs font-medium text-zinc-200">
                 Tambah Foto ({refImages.length}/4)
@@ -759,7 +759,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
+                  <div className="absolute inset-0 bg-linear-to-t from-black/70 via-transparent to-black/20" />
                   <span className="absolute top-2 right-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-amber-300">
                     {preset.aspect_ratio}
                   </span>
@@ -1136,7 +1136,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
             <img
               src={resultImageUrl}
               alt={`Hasil Packshot ${productName}`}
-              className="w-full h-auto object-contain max-h-[540px] mx-auto rounded-lg"
+              className="w-full h-auto object-contain max-h-135 mx-auto rounded-lg"
             />
           </div>
 
@@ -1277,7 +1277,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
               <img
                 src={zoomedPreset.previewImage}
                 alt={`Contoh hasil preset ${zoomedPreset.label}`}
-                className="w-full max-h-[420px] object-contain mx-auto"
+                className="w-full max-h-105 object-contain mx-auto"
               />
             </div>
 

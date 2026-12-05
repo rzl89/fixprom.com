@@ -145,7 +145,7 @@ export const ToolsPage: React.FC = () => {
   if (!isPro) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center animate-fade-in p-4">
-        <div className="max-w-md w-full text-center space-y-6 p-6 sm:p-8 rounded-xl bg-[#131316] border border-white/[0.1]">
+        <div className="max-w-md w-full text-center space-y-6 p-6 sm:p-8 rounded-xl bg-card border border-white/10">
           <div className="w-14 h-14 rounded-xl bg-[#E59A23]/12 border border-[#E59A23]/25 flex items-center justify-center mx-auto">
             <Lock className="w-7 h-7 text-[#E59A23]" />
           </div>
@@ -335,7 +335,7 @@ export const ToolsPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       {/* Page Header (Matte Darkroom, Zero Eyebrow Pill) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-[#131316] border border-white/[0.08]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-card border border-white/8">
         <div className="space-y-1 max-w-2xl">
           <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight">
             Kumpulan Studio Tools Spesialis Visual
@@ -347,7 +347,7 @@ export const ToolsPage: React.FC = () => {
             )}
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181D] border border-white/[0.1] text-xs font-mono text-zinc-200 shrink-0 tabular-nums">
+        <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181D] border border-white/10 text-xs font-mono text-zinc-200 shrink-0 tabular-nums">
           <Zap className="w-3.5 h-3.5 text-[#E59A23]" />
           <span>
             {tierLabel} · <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
@@ -392,7 +392,7 @@ export const ToolsPage: React.FC = () => {
           className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
             activeTool === 'fashion_3qv'
               ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/25'
-              : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2]'
+              : 'bg-card border-white/8 hover:border-white/20'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
@@ -413,7 +413,7 @@ export const ToolsPage: React.FC = () => {
           className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
             activeTool === 'packshot_studio'
               ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/25'
-              : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2]'
+              : 'bg-card border-white/8 hover:border-white/20'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
@@ -434,7 +434,7 @@ export const ToolsPage: React.FC = () => {
           className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
             activeTool === 'nano_banana_studio'
               ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/25'
-              : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2]'
+              : 'bg-card border-white/8 hover:border-white/20'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
@@ -979,7 +979,7 @@ export const ToolsPage: React.FC = () => {
               <img
                 src={resultImageUrl}
                 alt="Hasil penggabungan Product & Model 3-Quarter View"
-                className="w-full h-auto object-contain max-h-[540px] mx-auto"
+                className="w-full h-auto object-contain max-h-135 mx-auto"
               />
             </div>
           </div>
@@ -1034,7 +1034,7 @@ export const ToolsPage: React.FC = () => {
               <img
                 src={zoomedGalleryModel.previewImage}
                 alt={`Preview wajah ${zoomedGalleryModel.label}`}
-                className="w-full max-h-[420px] object-cover object-top"
+                className="w-full max-h-105 object-cover object-top"
               />
             </div>
 

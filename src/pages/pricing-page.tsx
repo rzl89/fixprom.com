@@ -368,19 +368,19 @@ export const PricingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413]">
+    <div className="min-h-screen theme-editorial bg-paper text-ink">
       {/* Editorial Top Bar */}
-      <header className="sticky top-0 z-50 bg-[#F6F4EE]/92 backdrop-blur-md border-b border-[#DDD6C9] px-4 sm:px-6 py-3.5">
+      <header className="sticky top-0 z-50 bg-paper/92 backdrop-blur-md border-b border-paper-line px-4 sm:px-6 py-3.5">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <NavLink to="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg overflow-hidden shrink-0 border border-[#CFC7B8] bg-white transition-transform duration-150 ease-[var(--ease-out)] group-hover:scale-[1.03]">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg overflow-hidden shrink-0 border border-[#CFC7B8] bg-white transition-transform duration-150 ease-out group-hover:scale-[1.03]">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
             <div>
-              <span className="font-display text-base font-bold tracking-tight text-[#141413] block leading-none">
+              <span className="font-display text-base font-bold tracking-tight text-ink block leading-none">
                 Fixprom
               </span>
-              <span className="text-xs text-[#57534E] leading-tight block mt-0.5">
+              <span className="text-xs text-ink-secondary leading-tight block mt-0.5">
                 {t('Paket & Langganan Studio', 'Studio Plans & Billing')}
               </span>
             </div>
@@ -389,7 +389,7 @@ export const PricingPage: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <NavLink
               to="/help"
-              className="hidden sm:inline-flex text-xs font-medium text-[#57534E] hover:text-[#141413] px-2.5 py-2 transition-colors"
+              className="hidden sm:inline-flex text-xs font-medium text-ink-secondary hover:text-ink px-2.5 py-2 transition-colors"
             >
               {t('Pusat Bantuan', 'Support')}
             </NavLink>
@@ -423,15 +423,15 @@ export const PricingPage: React.FC = () => {
                   <Clock className="w-5 h-5 shrink-0 mt-0.5" />
                 )}
                 <div>
-                  <h4 className="text-sm font-bold text-[#141413]">
+                  <h4 className="text-sm font-bold text-ink">
                     {returnStatus.type === 'success'
                       ? t('Pembayaran Berhasil Diverifikasi', 'Payment Verified')
                       : t('Menunggu Konfirmasi Duitku', 'Awaiting Duitku Confirmation')}
                   </h4>
-                  <p className="text-xs text-[#57534E] mt-0.5">{returnStatus.message}</p>
+                  <p className="text-xs text-ink-secondary mt-0.5">{returnStatus.message}</p>
                   {returnStatus.orderId && (
-                    <p className="text-xs font-mono text-[#57534E] mt-1 tabular-nums">
-                      Invoice: <span className="font-semibold text-[#141413]">{returnStatus.orderId}</span>
+                    <p className="text-xs font-mono text-ink-secondary mt-1 tabular-nums">
+                      Invoice: <span className="font-semibold text-ink">{returnStatus.orderId}</span>
                     </p>
                   )}
                 </div>
@@ -454,12 +454,12 @@ export const PricingPage: React.FC = () => {
         )}
 
         {/* Editorial Page Header (Zero Eyebrow Kicker Pill) */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#DDD6C9] pb-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-paper-line pb-8">
           <div className="space-y-3 max-w-2xl">
-            <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#141413] tracking-tight">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight">
               {t('Pilih Paket Sesuai Skala Produksi Anda', 'Plans Built for Your Production Cadence')}
             </h1>
-            <p className="text-sm sm:text-base text-[#57534E] leading-relaxed">
+            <p className="text-sm sm:text-base text-ink-secondary leading-relaxed">
               {t(
                 'Mulai gratis 24 jam, lanjutkan dengan Creator Pro untuk produksi konten harian, atau Studio Business untuk katalog brand & agensi. Pembayaran via QRIS, Virtual Account, & E-Wallet.',
                 'Start with a 24-hour Free Trial, upgrade to Creator Pro for daily content, or choose Studio Business for brand catalogs & agencies.'
@@ -512,14 +512,14 @@ export const PricingPage: React.FC = () => {
           </div>
 
           {/* Billing Cycle Segmented Control */}
-          <div className="inline-flex p-1 rounded-lg bg-[#ECE8DE] border border-[#DDD6C9] self-start">
+          <div className="inline-flex p-1 rounded-lg bg-paper-subtle border border-paper-line self-start">
             <button
               type="button"
               onClick={() => setBillingCycle('monthly')}
               className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
                 billingCycle === 'monthly'
-                  ? 'bg-white text-[#141413]'
-                  : 'text-[#57534E] hover:text-[#141413]'
+                  ? 'bg-white text-ink'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {t('Bayar Bulanan', 'Monthly')}
@@ -529,8 +529,8 @@ export const PricingPage: React.FC = () => {
               onClick={() => setBillingCycle('yearly')}
               className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors duration-150 flex items-center gap-1.5 cursor-pointer tabular-nums ${
                 billingCycle === 'yearly'
-                  ? 'bg-white text-[#141413]'
-                  : 'text-[#57534E] hover:text-[#141413]'
+                  ? 'bg-white text-ink'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
               <span>{t('Bayar Tahunan', 'Yearly')}</span>
@@ -544,34 +544,34 @@ export const PricingPage: React.FC = () => {
         {/* 3-Tier Editorial Sheet Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           {/* Tier 1: Free Trial */}
-          <div className="rounded-xl bg-white border border-[#DDD6C9] p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div className="rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <span className="font-mono text-xs uppercase font-semibold text-[#57534E] tracking-wider">
+                <span className="font-mono text-xs uppercase font-semibold text-ink-secondary tracking-wider">
                   {t('Tahap Coba', 'Free Exploration')}
                 </span>
                 <Badge variant="editorial">
                   {t(`${trialDurationHours} Jam`, `${trialDurationHours} Hours`)}
                 </Badge>
               </div>
-              <h2 className="font-display text-xl font-bold text-[#141413] mb-1.5">
+              <h2 className="font-display text-xl font-bold text-ink mb-1.5">
                 {t(`Free Trial (${trialDurationHours} Jam)`, `Free Trial (${trialDurationHours} Hours)`)}
               </h2>
-              <p className="text-xs text-[#57534E] mb-5 leading-relaxed">
+              <p className="text-xs text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   PRICING_PLANS.trial.description,
                   'Trial access to explore script ideas and multi-scene storyboards.'
                 )}
               </p>
               <div className="mb-6 tabular-nums">
-                <span className="font-display text-3xl font-bold text-[#141413]">Rp 0</span>
-                <span className="text-[#57534E] text-xs ml-1">
+                <span className="font-display text-3xl font-bold text-ink">Rp 0</span>
+                <span className="text-ink-secondary text-xs ml-1">
                   {t(`/ ${trialDurationHours} jam`, `/ ${trialDurationHours} hours`)}
                 </span>
               </div>
 
               <div className="space-y-2.5 pt-4 border-t border-[#E5DFD3]">
-                <p className="font-mono text-xs font-semibold text-[#57534E] uppercase tracking-wider">
+                <p className="font-mono text-xs font-semibold text-ink-secondary uppercase tracking-wider">
                   {t('Termasuk:', 'Included:')}
                 </p>
                 {[
@@ -581,7 +581,7 @@ export const PricingPage: React.FC = () => {
                   t('Akses Prompt Production Desk & Story Studio', 'Access to Prompt Production Desk & Story Studio'),
                   t('Ekspor Storyboard JSON & Markdown', 'Storyboard JSON & Markdown export'),
                 ].map((feat, i) => (
-                  <div key={i} className="flex items-start gap-2 text-xs text-[#57534E]">
+                  <div key={i} className="flex items-start gap-2 text-xs text-ink-secondary">
                     <Check className="w-4 h-4 text-[#1F6F4A] mt-0.5 shrink-0" />
                     <span>{feat}</span>
                   </div>
@@ -606,18 +606,18 @@ export const PricingPage: React.FC = () => {
           </div>
 
           {/* Tier 2: Creator Pro */}
-          <div className="rounded-xl bg-white border-2 border-[#141413] p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div className="rounded-xl bg-white border-2 border-ink p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <span className="font-mono text-xs uppercase font-semibold text-[#B85D14] tracking-wider">
+                <span className="font-mono text-xs uppercase font-semibold text-cinema-accent tracking-wider">
                   {t('Kreator Aktif', 'Daily Creators')}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-md bg-[#141413] text-[#F6F4EE] text-xs font-medium">
+                <span className="px-2.5 py-0.5 rounded-md bg-ink text-paper text-xs font-medium">
                   {t('Paling Populer', 'Most Popular')}
                 </span>
               </div>
-              <h2 className="font-display text-2xl font-bold text-[#141413] mb-1.5">Creator Pro</h2>
-              <p className="text-xs text-[#57534E] mb-5 leading-relaxed">
+              <h2 className="font-display text-2xl font-bold text-ink mb-1.5">Creator Pro</h2>
+              <p className="text-xs text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   PRICING_PLANS.pro.description,
                   'Ideal for daily short-form creators producing on TikTok, Reels & Shorts.'
@@ -627,17 +627,17 @@ export const PricingPage: React.FC = () => {
               <div className="mb-6 tabular-nums">
                 {billingCycle === 'monthly' ? (
                   <div>
-                    <span className="font-display text-3xl sm:text-4xl font-bold text-[#141413]">
+                    <span className="font-display text-3xl sm:text-4xl font-bold text-ink">
                       Rp {proPriceMonthly.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-[#57534E] text-xs ml-1">{t('/ bulan', '/ month')}</span>
+                    <span className="text-ink-secondary text-xs ml-1">{t('/ bulan', '/ month')}</span>
                   </div>
                 ) : (
                   <div>
-                    <span className="font-display text-3xl sm:text-4xl font-bold text-[#141413]">
+                    <span className="font-display text-3xl sm:text-4xl font-bold text-ink">
                       Rp {proPriceYearly.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-[#57534E] text-xs ml-1">{t('/ tahun', '/ year')}</span>
+                    <span className="text-ink-secondary text-xs ml-1">{t('/ tahun', '/ year')}</span>
                     <p className="text-xs text-[#1F6F4A] mt-1 font-medium">
                       {yearlySavings > 0
                         ? t(
@@ -651,7 +651,7 @@ export const PricingPage: React.FC = () => {
               </div>
 
               <div className="space-y-2.5 pt-4 border-t border-[#E5DFD3]">
-                <p className="font-mono text-xs font-semibold text-[#141413] uppercase tracking-wider">
+                <p className="font-mono text-xs font-semibold text-ink uppercase tracking-wider">
                   {t('Semua Fitur Kreator:', 'Creator Features:')}
                 </p>
                 {[
@@ -680,8 +680,8 @@ export const PricingPage: React.FC = () => {
                     'BYOK 11 Video AI Connectors & Trend Radar Studio'
                   ),
                 ].map((feat, i) => (
-                  <div key={i} className="flex items-start gap-2 text-xs text-[#141413]">
-                    <Check className="w-4 h-4 text-[#B85D14] mt-0.5 shrink-0" />
+                  <div key={i} className="flex items-start gap-2 text-xs text-ink">
+                    <Check className="w-4 h-4 text-cinema-accent mt-0.5 shrink-0" />
                     <span className="font-medium">{feat}</span>
                   </div>
                 ))}
@@ -708,7 +708,7 @@ export const PricingPage: React.FC = () => {
           </div>
 
           {/* Tier 3: Studio Business */}
-          <div className="rounded-xl bg-white border border-[#DDD6C9] p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div className="rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="font-mono text-xs uppercase font-semibold text-[#1F6F4A] tracking-wider">
@@ -718,8 +718,8 @@ export const PricingPage: React.FC = () => {
                   1.000 Kredit
                 </span>
               </div>
-              <h2 className="font-display text-2xl font-bold text-[#141413] mb-1.5">Studio Business</h2>
-              <p className="text-xs text-[#57534E] mb-5 leading-relaxed">
+              <h2 className="font-display text-2xl font-bold text-ink mb-1.5">Studio Business</h2>
+              <p className="text-xs text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   PRICING_PLANS.studio.description,
                   'Built for e-commerce brands, product catalogs, and high-volume creative teams.'
@@ -729,17 +729,17 @@ export const PricingPage: React.FC = () => {
               <div className="mb-6 tabular-nums">
                 {billingCycle === 'monthly' ? (
                   <div>
-                    <span className="font-display text-3xl sm:text-4xl font-bold text-[#141413]">
+                    <span className="font-display text-3xl sm:text-4xl font-bold text-ink">
                       Rp {studioPriceMonthly.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-[#57534E] text-xs ml-1">{t('/ bulan', '/ month')}</span>
+                    <span className="text-ink-secondary text-xs ml-1">{t('/ bulan', '/ month')}</span>
                   </div>
                 ) : (
                   <div>
-                    <span className="font-display text-3xl sm:text-4xl font-bold text-[#141413]">
+                    <span className="font-display text-3xl sm:text-4xl font-bold text-ink">
                       Rp {studioPriceYearly.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-[#57534E] text-xs ml-1">{t('/ tahun', '/ year')}</span>
+                    <span className="text-ink-secondary text-xs ml-1">{t('/ tahun', '/ year')}</span>
                     <p className="text-xs text-[#1F6F4A] mt-1 font-medium">
                       {studioYearlySavings > 0
                         ? t(
@@ -778,7 +778,7 @@ export const PricingPage: React.FC = () => {
                     'Dedicated Studio Business Priority Support Queue'
                   ),
                 ].map((feat, i) => (
-                  <div key={i} className="flex items-start gap-2 text-xs text-[#57534E]">
+                  <div key={i} className="flex items-start gap-2 text-xs text-ink-secondary">
                     <Check className="w-4 h-4 text-[#1F6F4A] mt-0.5 shrink-0" />
                     <span>{feat}</span>
                   </div>
@@ -809,10 +809,10 @@ export const PricingPage: React.FC = () => {
         {/* Top-Up Credit Boosters */}
         <section className="max-w-4xl mx-auto space-y-5 pt-4">
           <div className="space-y-1">
-            <h3 className="font-display text-xl font-bold text-[#141413]">
+            <h3 className="font-display text-xl font-bold text-ink">
               {t('Paket Top-Up Booster Kredit AI (Tanpa Masa Kedaluwarsa)', 'Non-Expiring AI Credit Boosters')}
             </h3>
-            <p className="text-xs sm:text-sm text-[#57534E]">
+            <p className="text-xs sm:text-sm text-ink-secondary">
               {t(
                 'Tambahkan kuota kredit kapan saja saat volume produksi meningkat. Saldo booster tidak pernah hangus.',
                 'Add extra credits anytime volume spikes. Booster credits never expire.'
@@ -825,30 +825,30 @@ export const PricingPage: React.FC = () => {
               <div
                 key={pkg.id}
                 className={`p-5 rounded-xl bg-white border flex flex-col justify-between space-y-4 ${
-                  pkg.popular ? 'border-[#141413]' : 'border-[#DDD6C9]'
+                  pkg.popular ? 'border-ink' : 'border-paper-line'
                 }`}
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-display text-base font-bold text-[#141413]">
+                    <span className="font-display text-base font-bold text-ink">
                       {t(
                         pkg.name,
                         pkg.id === 'topup_100' ? 'Booster Mini (100 Credits)' : 'Booster Pro (300 Credits)'
                       )}
                     </span>
                     {pkg.popular && (
-                      <span className="px-2 py-0.5 rounded-md bg-[#FDF5ED] text-[#B85D14] border border-[#EBCBA8] text-xs font-semibold">
+                      <span className="px-2 py-0.5 rounded-md bg-[#FDF5ED] text-cinema-accent border border-[#EBCBA8] text-xs font-semibold">
                         {t('Populer', 'Popular')}
                       </span>
                     )}
                   </div>
                   <div className="flex items-baseline gap-1.5 tabular-nums">
-                    <span className="font-display text-2xl font-bold text-[#141413]">
+                    <span className="font-display text-2xl font-bold text-ink">
                       Rp {pkg.price.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-xs text-[#57534E]">{t('/ sekali beli', '/ one-time')}</span>
+                    <span className="text-xs text-ink-secondary">{t('/ sekali beli', '/ one-time')}</span>
                   </div>
-                  <p className="text-xs text-[#57534E] leading-relaxed">
+                  <p className="text-xs text-ink-secondary leading-relaxed">
                     {t(
                       pkg.description,
                       pkg.id === 'topup_100'
@@ -856,9 +856,9 @@ export const PricingPage: React.FC = () => {
                         : 'Best value for high-volume creators. Enough for ~100 complete video storyboards.'
                     )}
                   </p>
-                  <div className="pt-2.5 border-t border-[#E5DFD3] space-y-1 text-xs text-[#57534E]">
-                    <div className="flex items-center gap-1.5 font-medium text-[#141413] tabular-nums">
-                      <Zap className="w-3.5 h-3.5 text-[#B85D14] shrink-0" />
+                  <div className="pt-2.5 border-t border-[#E5DFD3] space-y-1 text-xs text-ink-secondary">
+                    <div className="flex items-center gap-1.5 font-medium text-ink tabular-nums">
+                      <Zap className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                       <span>
                         {t(
                           `${pkg.credits} Kredit AI langsung masuk saldo`,
@@ -890,14 +890,14 @@ export const PricingPage: React.FC = () => {
         </section>
 
         {/* Payment Guarantees Ledger */}
-        <div className="max-w-4xl mx-auto rounded-xl bg-[#EFECE4] border border-[#DDD6C9] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#DDD6C9]">
+        <div className="max-w-4xl mx-auto rounded-xl bg-[#EFECE4] border border-paper-line grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-paper-line">
           <div className="p-4 sm:p-5 flex items-start gap-3">
             <ShieldCheck className="w-5 h-5 text-[#1F6F4A] shrink-0 mt-0.5" />
             <div>
-              <h4 className="text-xs font-bold text-[#141413]">
+              <h4 className="text-xs font-bold text-ink">
                 {t('Transaksi Terverifikasi', 'Verified Checkout')}
               </h4>
-              <p className="text-xs text-[#57534E] mt-0.5 leading-relaxed">
+              <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
                 {t(
                   'Terhubung ke gateway pembayaran resmi dengan aktivasi kuota otomatis.',
                   'Official payment gateway with automated credit & plan activation.'
@@ -906,12 +906,12 @@ export const PricingPage: React.FC = () => {
             </div>
           </div>
           <div className="p-4 sm:p-5 flex items-start gap-3">
-            <CreditCard className="w-5 h-5 text-[#B85D14] shrink-0 mt-0.5" />
+            <CreditCard className="w-5 h-5 text-cinema-accent shrink-0 mt-0.5" />
             <div>
-              <h4 className="text-xs font-bold text-[#141413]">
+              <h4 className="text-xs font-bold text-ink">
                 {t('QRIS & Bank Nasional', 'Instant QRIS & Bank')}
               </h4>
-              <p className="text-xs text-[#57534E] mt-0.5 leading-relaxed">
+              <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
                 {t(
                   'BCA, Mandiri, BRI, BNI, GoPay, OVO, DANA, & ShopeePay tanpa kartu kredit.',
                   'All Indonesian national banks, QRIS, and major e-wallets.'
@@ -920,12 +920,12 @@ export const PricingPage: React.FC = () => {
             </div>
           </div>
           <div className="p-4 sm:p-5 flex items-start gap-3">
-            <Mail className="w-5 h-5 text-[#141413] shrink-0 mt-0.5" />
+            <Mail className="w-5 h-5 text-ink shrink-0 mt-0.5" />
             <div>
-              <h4 className="text-xs font-bold text-[#141413]">
+              <h4 className="text-xs font-bold text-ink">
                 {t('Aktivasi Cepat 5–15 Menit', 'Swift Activation')}
               </h4>
-              <p className="text-xs text-[#57534E] mt-0.5 leading-relaxed">
+              <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
                 {t(
                   'Dukungan konfirmasi cepat via tim resmi support@fixprom.com.',
                   'Direct confirmation support via support@fixprom.com.'
@@ -949,17 +949,17 @@ export const PricingPage: React.FC = () => {
         >
           <div className="space-y-5 text-sm">
             {isDuitkuEnabled && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1 bg-[#ECE8DE] rounded-lg border border-[#DDD6C9]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1 bg-paper-subtle rounded-lg border border-paper-line">
                 <button
                   type="button"
                   onClick={() => setCheckoutMode('duitku')}
                   className={`py-2 px-3 rounded-md text-xs font-semibold transition-colors duration-150 flex items-center justify-center gap-1.5 cursor-pointer ${
                     checkoutMode === 'duitku'
-                      ? 'bg-white text-[#141413]'
-                      : 'text-[#57534E] hover:text-[#141413]'
+                      ? 'bg-white text-ink'
+                      : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
-                  <Zap className="w-3.5 h-3.5 text-[#B85D14]" />
+                  <Zap className="w-3.5 h-3.5 text-cinema-accent" />
                   <span>{t('Otomatis (Duitku)', 'Automatic (Duitku)')}</span>
                 </button>
                 <button
@@ -967,8 +967,8 @@ export const PricingPage: React.FC = () => {
                   onClick={() => setCheckoutMode('manual')}
                   className={`py-2 px-3 rounded-md text-xs font-semibold transition-colors duration-150 flex items-center justify-center gap-1.5 cursor-pointer ${
                     checkoutMode === 'manual'
-                      ? 'bg-white text-[#141413]'
-                      : 'text-[#57534E] hover:text-[#141413]'
+                      ? 'bg-white text-ink'
+                      : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
                   <CreditCard className="w-3.5 h-3.5" />
@@ -981,12 +981,12 @@ export const PricingPage: React.FC = () => {
               <div className="space-y-4">
                 {duitkuConfig?.environment === 'sandbox' && (
                   <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[#FDF5ED] border border-[#EBCBA8] text-[#96490D]">
-                    <Shield className="w-4 h-4 shrink-0 text-[#B85D14]" />
+                    <Shield className="w-4 h-4 shrink-0 text-cinema-accent" />
                     <div className="text-xs">
-                      <p className="font-semibold text-[#141413]">
+                      <p className="font-semibold text-ink">
                         {t('Mode Sandbox (Uji Coba Pembayaran)', 'Sandbox Testing Mode')}
                       </p>
-                      <p className="text-xs text-[#57534E] mt-0.5">
+                      <p className="text-xs text-ink-secondary mt-0.5">
                         {t(
                           'Terhubung ke gateway Duitku Sandbox untuk uji alur checkout.',
                           'Connected to Duitku Sandbox for safe checkout testing.'
@@ -996,14 +996,14 @@ export const PricingPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="bg-[#F6F4EE] border border-[#DDD6C9] rounded-xl p-4 space-y-2.5 tabular-nums">
-                  <div className="flex justify-between items-center text-xs text-[#57534E] pb-2 border-b border-[#E5DFD3]">
+                <div className="bg-paper border border-paper-line rounded-xl p-4 space-y-2.5 tabular-nums">
+                  <div className="flex justify-between items-center text-xs text-ink-secondary pb-2 border-b border-[#E5DFD3]">
                     <span>
                       {selectedTopUp
                         ? t('Paket Top-Up:', 'Top-Up Pack:')
                         : t('Paket Langganan:', 'Subscription Plan:')}
                     </span>
-                    <span className="font-semibold text-[#141413]">
+                    <span className="font-semibold text-ink">
                       {selectedTopUp
                         ? selectedTopUp.name
                         : `${
@@ -1015,8 +1015,8 @@ export const PricingPage: React.FC = () => {
                   </div>
 
                   <div className="flex justify-between items-center text-sm pt-1 font-bold">
-                    <span className="text-[#141413]">{t('Total Pembayaran:', 'Total Amount:')}</span>
-                    <span className="text-[#B85D14] text-lg font-mono">
+                    <span className="text-ink">{t('Total Pembayaran:', 'Total Amount:')}</span>
+                    <span className="text-cinema-accent text-lg font-mono">
                       Rp{' '}
                       {(selectedTopUp
                         ? selectedTopUp.price
@@ -1095,7 +1095,7 @@ export const PricingPage: React.FC = () => {
                   >
                     {t('Lanjut ke Pembayaran Duitku', 'Proceed to Duitku Payment')}
                   </Button>
-                  <p className="text-xs text-[#57534E] text-center">
+                  <p className="text-xs text-ink-secondary text-center">
                     {t(
                       'Anda akan diarahkan ke laman pembayaran resmi Duitku.',
                       'You will be redirected to the official Duitku checkout portal.'
@@ -1105,16 +1105,16 @@ export const PricingPage: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-5">
-                <div className="bg-[#F6F4EE] border border-[#DDD6C9] rounded-xl p-4 space-y-2 tabular-nums">
-                  <div className="flex justify-between items-center text-xs text-[#57534E] pb-2 border-b border-[#E5DFD3]">
+                <div className="bg-paper border border-paper-line rounded-xl p-4 space-y-2 tabular-nums">
+                  <div className="flex justify-between items-center text-xs text-ink-secondary pb-2 border-b border-[#E5DFD3]">
                     <span>{t('Nomor Invoice:', 'Invoice Number:')}</span>
-                    <span className="font-mono text-[#141413] font-semibold">
+                    <span className="font-mono text-ink font-semibold">
                       {currentOrder.invoiceNumber}
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-[#57534E]">{t('Item Dipilih:', 'Selected Item:')}</span>
-                    <span className="text-[#141413] font-semibold">
+                    <span className="text-ink-secondary">{t('Item Dipilih:', 'Selected Item:')}</span>
+                    <span className="text-ink font-semibold">
                       {selectedTopUp
                         ? selectedTopUp.name
                         : `${
@@ -1125,17 +1125,17 @@ export const PricingPage: React.FC = () => {
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-[#57534E]">{t('Harga Paket:', 'Plan Price:')}</span>
-                    <span className="text-[#141413]">Rp {currentOrder.amount.toLocaleString('id-ID')}</span>
+                    <span className="text-ink-secondary">{t('Harga Paket:', 'Plan Price:')}</span>
+                    <span className="text-ink">Rp {currentOrder.amount.toLocaleString('id-ID')}</span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-[#B85D14] font-medium">
+                    <span className="text-cinema-accent font-medium">
                       {t('Kode Unik Verifikasi:', 'Unique Verification Code:')}
                     </span>
-                    <span className="font-mono text-[#B85D14] font-bold">+{currentOrder.uniqueCode}</span>
+                    <span className="font-mono text-cinema-accent font-bold">+{currentOrder.uniqueCode}</span>
                   </div>
                   <div className="flex justify-between items-center text-sm pt-2 border-t border-[#E5DFD3] font-bold">
-                    <span className="text-[#141413]">{t('Total Transfer Tepat:', 'Exact Transfer Amount:')}</span>
+                    <span className="text-ink">{t('Total Transfer Tepat:', 'Exact Transfer Amount:')}</span>
                     <span className="text-[#1F6F4A] text-base font-mono">
                       Rp {currentOrder.totalAmount.toLocaleString('id-ID')}
                     </span>
@@ -1143,7 +1143,7 @@ export const PricingPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-[#141413] block">
+                  <label className="text-xs font-semibold text-ink block">
                     {t('Pilih Rekening / Metode Pembayaran:', 'Select Payment Method / Account:')}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1161,14 +1161,14 @@ export const PricingPage: React.FC = () => {
                           }}
                           className={`p-2.5 rounded-lg border text-left text-xs transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
                             effectivePayment === account.id
-                              ? 'border-[#141413] bg-[#F6F4EE] text-[#141413] font-semibold'
-                              : 'border-[#DDD6C9] bg-white text-[#57534E] hover:text-[#141413]'
+                              ? 'border-ink bg-paper text-ink font-semibold'
+                              : 'border-paper-line bg-white text-ink-secondary hover:text-ink'
                           }`}
                         >
                           {isQris ? (
                             <QrCode className="w-4 h-4 text-[#1F6F4A] shrink-0" />
                           ) : (
-                            <CreditCard className="w-4 h-4 text-[#B85D14] shrink-0" />
+                            <CreditCard className="w-4 h-4 text-cinema-accent shrink-0" />
                           )}
                           <span className="truncate">{account.name.split(' (')[0] || account.name}</span>
                         </button>
@@ -1178,15 +1178,15 @@ export const PricingPage: React.FC = () => {
                 </div>
 
                 {selectedAccountInfo.category === 'qris' || selectedAccountInfo.id === 'qris' ? (
-                  <div className="bg-[#F6F4EE] border border-[#DDD6C9] rounded-xl p-4 space-y-4">
+                  <div className="bg-paper border border-paper-line rounded-xl p-4 space-y-4">
                     <div className="flex items-center justify-between pb-3 border-b border-[#E5DFD3]">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-lg bg-[#EBF5F0] border border-[#C6E4D4] flex items-center justify-center text-[#1F6F4A] shrink-0">
                           <QrCode className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="font-bold text-xs text-[#141413]">QRIS DANA Bisnis · ASPI / GPN</p>
-                          <p className="text-xs text-[#57534E]">
+                          <p className="font-bold text-xs text-ink">QRIS DANA Bisnis · ASPI / GPN</p>
+                          <p className="text-xs text-ink-secondary">
                             {t('BCA, Mandiri, BRI, BNI, GoPay, OVO, DANA & ShopeePay', 'All National Banks & E-Wallets')}
                           </p>
                         </div>
@@ -1194,7 +1194,7 @@ export const PricingPage: React.FC = () => {
                       <a
                         href={selectedAccountInfo.qrImageUrl || '/qris-fixprom.jpg'}
                         download="qris-fixprom.jpg"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#141413] bg-white hover:bg-[#ECE8DE] px-2.5 py-1.5 rounded-lg border border-[#CFC7B8] transition-colors shrink-0"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-ink bg-white hover:bg-paper-subtle px-2.5 py-1.5 rounded-lg border border-[#CFC7B8] transition-colors shrink-0"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>{t('Unduh QR', 'Download QR')}</span>
@@ -1202,38 +1202,38 @@ export const PricingPage: React.FC = () => {
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-center gap-4 bg-white p-3.5 rounded-xl border border-[#E5DFD3]">
-                      <div className="bg-white p-2 rounded-lg border border-[#E5DFD3] shrink-0 max-w-[165px] w-full text-center">
+                      <div className="bg-white p-2 rounded-lg border border-[#E5DFD3] shrink-0 max-w-41.25 w-full text-center">
                         <img
                           src={selectedAccountInfo.qrImageUrl || '/qris-fixprom.jpg'}
                           alt="QRIS Fixprom, Service"
                           className="w-full h-auto rounded object-contain mx-auto"
                         />
-                        <p className="text-xs text-[#57534E] font-mono font-semibold mt-1.5 pt-1 border-t border-[#E5DFD3]">
+                        <p className="text-xs text-ink-secondary font-mono font-semibold mt-1.5 pt-1 border-t border-[#E5DFD3]">
                           ID1026641496116
                         </p>
                       </div>
 
                       <div className="space-y-2.5 text-xs flex-1 w-full">
                         <div>
-                          <p className="font-mono uppercase font-semibold text-[#57534E]">
+                          <p className="font-mono uppercase font-semibold text-ink-secondary">
                             {t('Merchant Resmi', 'Official Merchant')}
                           </p>
-                          <p className="text-sm font-bold text-[#141413] flex items-center gap-1.5 mt-0.5">
+                          <p className="text-sm font-bold text-ink flex items-center gap-1.5 mt-0.5">
                             <ShieldCheck className="w-4 h-4 text-[#1F6F4A] shrink-0" />
                             Fixprom, Service
                           </p>
                         </div>
 
                         <div>
-                          <p className="font-mono uppercase font-semibold text-[#57534E]">NMID</p>
+                          <p className="font-mono uppercase font-semibold text-ink-secondary">NMID</p>
                           <div className="flex items-center gap-2 mt-0.5">
-                            <span className="font-mono text-xs font-semibold text-[#141413] bg-[#F6F4EE] px-2 py-0.5 rounded border border-[#DDD6C9]">
+                            <span className="font-mono text-xs font-semibold text-ink bg-paper px-2 py-0.5 rounded border border-paper-line">
                               ID1026641496116
                             </span>
                             <button
                               type="button"
                               onClick={() => handleCopyAccount('ID1026641496116', 'NMID QRIS')}
-                              className="text-xs text-[#B85D14] hover:text-[#96490D] flex items-center gap-1 font-medium cursor-pointer"
+                              className="text-xs text-cinema-accent hover:text-[#96490D] flex items-center gap-1 font-medium cursor-pointer"
                             >
                               <Copy className="w-3 h-3" />
                               <span>{t('Salin', 'Copy')}</span>
@@ -1250,27 +1250,27 @@ export const PricingPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 text-xs text-[#57534E]">
-                      <p className="font-semibold text-[#141413]">
+                    <div className="space-y-1.5 text-xs text-ink-secondary">
+                      <p className="font-semibold text-ink">
                         {t('Cara Membayar via QRIS:', 'How to Pay via QRIS:')}
                       </p>
                       {selectedAccountInfo.instructions.map((step, idx) => (
                         <p key={idx} className="flex items-start gap-1.5">
-                          <span className="text-[#B85D14] font-semibold tabular-nums">{idx + 1}.</span>
+                          <span className="text-cinema-accent font-semibold tabular-nums">{idx + 1}.</span>
                           <span>{step}</span>
                         </p>
                       ))}
                     </div>
                   </div>
                 ) : (
-                  <div className="bg-[#F6F4EE] border border-[#DDD6C9] rounded-xl p-4 space-y-3">
+                  <div className="bg-paper border border-paper-line rounded-xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs text-[#57534E]">{selectedAccountInfo.name}</p>
-                        <p className="font-mono text-base font-bold text-[#141413] tracking-wide mt-0.5 tabular-nums">
+                        <p className="text-xs text-ink-secondary">{selectedAccountInfo.name}</p>
+                        <p className="font-mono text-base font-bold text-ink tracking-wide mt-0.5 tabular-nums">
                           {selectedAccountInfo.accountNumber}
                         </p>
-                        <p className="text-xs text-[#57534E] mt-0.5">a.n. {selectedAccountInfo.accountHolder}</p>
+                        <p className="text-xs text-ink-secondary mt-0.5">a.n. {selectedAccountInfo.accountHolder}</p>
                       </div>
                       <Button
                         size="sm"
@@ -1284,13 +1284,13 @@ export const PricingPage: React.FC = () => {
                       </Button>
                     </div>
 
-                    <div className="space-y-1.5 pt-3 border-t border-[#E5DFD3] text-xs text-[#57534E]">
-                      <p className="font-semibold text-[#141413]">
+                    <div className="space-y-1.5 pt-3 border-t border-[#E5DFD3] text-xs text-ink-secondary">
+                      <p className="font-semibold text-ink">
                         {t('Petunjuk Transfer:', 'Transfer Steps:')}
                       </p>
                       {selectedAccountInfo.instructions.map((step, idx) => (
                         <p key={idx} className="flex items-start gap-1.5">
-                          <span className="text-[#B85D14] font-semibold tabular-nums">{idx + 1}.</span>
+                          <span className="text-cinema-accent font-semibold tabular-nums">{idx + 1}.</span>
                           <span>{step}</span>
                         </p>
                       ))}
@@ -1314,13 +1314,13 @@ export const PricingPage: React.FC = () => {
                       href={`mailto:support@fixprom.com?subject=Konfirmasi%20Pembayaran%20${currentOrder.invoiceNumber}&body=${encodeURIComponent(
                         `Halo Admin Fixprom,\n\nSaya telah melakukan transfer pembayaran:\n- Nomor Invoice: ${currentOrder.invoiceNumber}\n- Paket: ${currentOrder.planTier.toUpperCase()}\n- Total Tagihan: Rp ${currentOrder.totalAmount.toLocaleString('id-ID')}\n- Metode: ${currentOrder.paymentMethod.toUpperCase()}\n\nBerikut bukti transfer saya lampirkan. Mohon bantuannya untuk mengaktifkan akun. Terima kasih!`
                       )}`}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-[#141413] hover:bg-[#292724] text-[#F6F4EE] font-semibold rounded-lg transition-colors text-sm"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-ink hover:bg-[#292724] text-paper font-semibold rounded-lg transition-colors text-sm"
                     >
                       <Mail className="w-4 h-4" />
                       {t('Konfirmasi Pembayaran via Email', 'Confirm Payment via Email')}
                     </a>
                   )}
-                  <p className="text-xs text-center text-[#57534E]">
+                  <p className="text-xs text-center text-ink-secondary">
                     {t(
                       'Setelah transfer, klik tombol di atas untuk melampirkan bukti bayar agar akun segera diaktifkan.',
                       'After transferring, click above to attach payment proof for swift activation.'

@@ -27,26 +27,26 @@ interface Section {
 const SectionCard: React.FC<{ section: Section }> = ({ section }) => {
   const [open, setOpen] = useState(true);
   return (
-    <div className="rounded-xl bg-white border border-[#DDD6C9] overflow-hidden">
+    <div className="rounded-xl bg-white border border-paper-line overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-[#FAF8F4] transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-3">
-          <span className="p-2 rounded-lg bg-[#F6F4EE] text-[#B85D14] border border-[#DDD6C9] shrink-0">
+          <span className="p-2 rounded-lg bg-paper text-cinema-accent border border-paper-line shrink-0">
             {section.icon}
           </span>
-          <h2 className="font-display text-sm sm:text-base font-bold text-[#141413]">{section.title}</h2>
+          <h2 className="font-display text-sm sm:text-base font-bold text-ink">{section.title}</h2>
         </div>
         {open ? (
-          <ChevronDown className="w-4 h-4 text-[#57534E] shrink-0" />
+          <ChevronDown className="w-4 h-4 text-ink-secondary shrink-0" />
         ) : (
-          <ChevronRight className="w-4 h-4 text-[#57534E] shrink-0" />
+          <ChevronRight className="w-4 h-4 text-ink-secondary shrink-0" />
         )}
       </button>
       {open && (
-        <div className="px-5 pb-5 text-xs sm:text-sm text-[#57534E] leading-relaxed space-y-3 border-t border-[#E5DFD3] pt-4">
+        <div className="px-5 pb-5 text-xs sm:text-sm text-ink-secondary leading-relaxed space-y-3 border-t border-[#E5DFD3] pt-4">
           {section.content}
         </div>
       )}
@@ -63,23 +63,23 @@ export const PrivacyPage: React.FC = () => {
       content: (
         <>
           <p>
-            Layanan <strong className="text-[#141413]">Fixprom</strong> (&ldquo;kami&rdquo;, &ldquo;Platform&rdquo;) dioperasikan oleh
+            Layanan <strong className="text-ink">Fixprom</strong> (&ldquo;kami&rdquo;, &ldquo;Platform&rdquo;) dioperasikan oleh
             tim Fixprom yang berkedudukan di Serang, Banten, Indonesia.
           </p>
-          <div className="p-3.5 rounded-lg bg-[#F6F4EE] border border-[#E5DFD3] space-y-1 text-xs">
-            <div className="flex items-center gap-2 text-[#141413] font-semibold">
-              <Mail className="w-3.5 h-3.5 text-[#B85D14]" />
+          <div className="p-3.5 rounded-lg bg-paper border border-[#E5DFD3] space-y-1 text-xs">
+            <div className="flex items-center gap-2 text-ink font-semibold">
+              <Mail className="w-3.5 h-3.5 text-cinema-accent" />
               Kontak Data Controller
             </div>
             <p>
               Email:{' '}
-              <a href="mailto:support@fixprom.com" className="text-[#B85D14] hover:text-[#96490D] underline font-medium">
+              <a href="mailto:support@fixprom.com" className="text-cinema-accent hover:text-[#96490D] underline font-medium">
                 support@fixprom.com
               </a>
             </p>
             <p>
               Website:{' '}
-              <a href="https://www.fixprom.com" className="text-[#B85D14] hover:text-[#96490D] underline font-medium">
+              <a href="https://www.fixprom.com" className="text-cinema-accent hover:text-[#96490D] underline font-medium">
                 https://www.fixprom.com
               </a>
             </p>
@@ -132,11 +132,11 @@ export const PrivacyPage: React.FC = () => {
               },
             ].map((group) => (
               <div key={group.cat} className="py-3">
-                <p className="font-semibold text-[#141413] text-xs mb-1.5">{group.cat}</p>
+                <p className="font-semibold text-ink text-xs mb-1.5">{group.cat}</p>
                 <ul className="space-y-1 text-xs">
                   {group.items.map((item) => (
-                    <li key={item} className="flex items-start gap-2 text-[#57534E]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#B85D14] mt-1.5 shrink-0" />
+                    <li key={item} className="flex items-start gap-2 text-ink-secondary">
+                      <span className="w-1.5 h-1.5 rounded-full bg-cinema-accent mt-1.5 shrink-0" />
                       {item}
                     </li>
                   ))}
@@ -161,10 +161,10 @@ export const PrivacyPage: React.FC = () => {
             ['Kepatuhan hukum', 'Merespons permintaan hukum yang sah dari otoritas berwenang'],
           ].map(([title, desc]) => (
             <div key={title} className="py-2.5 flex items-start gap-2.5">
-              <ChevronRight className="w-3.5 h-3.5 text-[#B85D14] mt-0.5 shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-cinema-accent mt-0.5 shrink-0" />
               <div>
-                <p className="font-semibold text-[#141413]">{title}</p>
-                <p className="text-[#57534E] mt-0.5">{desc}</p>
+                <p className="font-semibold text-ink">{title}</p>
+                <p className="text-ink-secondary mt-0.5">{desc}</p>
               </div>
             </div>
           ))}
@@ -187,20 +187,20 @@ export const PrivacyPage: React.FC = () => {
               'Foto profil (URL publik)',
               'ID unik Google (sub) — tidak pernah kami bagikan ke pihak ketiga',
             ].map((item) => (
-              <li key={item} className="flex items-center gap-2 text-[#57534E]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#B85D14] shrink-0" />
+              <li key={item} className="flex items-center gap-2 text-ink-secondary">
+                <span className="w-1.5 h-1.5 rounded-full bg-cinema-accent shrink-0" />
                 {item}
               </li>
             ))}
           </ul>
-          <div className="p-3.5 rounded-lg bg-[#F6F4EE] border border-[#DDD6C9] text-[#57534E]">
-            <strong className="text-[#141413]">Catatan:</strong> Kami menggunakan Google OAuth melalui Supabase Auth dengan PKCE flow.
+          <div className="p-3.5 rounded-lg bg-paper border border-paper-line text-ink-secondary">
+            <strong className="text-ink">Catatan:</strong> Kami menggunakan Google OAuth melalui Supabase Auth dengan PKCE flow.
             Kami tidak pernah menyimpan token Google Anda secara permanen. Anda dapat mencabut akses kapan saja di{' '}
             <a
               href="https://myaccount.google.com/permissions"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline text-[#B85D14] hover:text-[#96490D] font-medium"
+              className="underline text-cinema-accent hover:text-[#96490D] font-medium"
             >
               Google Account Permissions
             </a>
@@ -223,7 +223,7 @@ export const PrivacyPage: React.FC = () => {
           ].map((item) => (
             <div key={item.title} className="p-3.5 rounded-lg bg-[#EBF5F0] border border-[#C6E4D4]">
               <p className="font-semibold text-[#1F6F4A] mb-1">{item.title}</p>
-              <p className="text-[#57534E] leading-relaxed">{item.desc}</p>
+              <p className="text-ink-secondary leading-relaxed">{item.desc}</p>
             </div>
           ))}
         </div>
@@ -245,14 +245,14 @@ export const PrivacyPage: React.FC = () => {
               { right: 'Keberatan', desc: 'Menolak pemrosesan data untuk tujuan analitik — hubungi support untuk menonaktifkan.' },
             ].map((item) => (
               <div key={item.right} className="py-2.5 flex items-start gap-3">
-                <span className="font-mono font-semibold text-[#B85D14] shrink-0 w-24">{item.right}</span>
-                <p className="text-[#57534E] leading-relaxed">{item.desc}</p>
+                <span className="font-mono font-semibold text-cinema-accent shrink-0 w-24">{item.right}</span>
+                <p className="text-ink-secondary leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>
           <p>
             Untuk menggunakan hak-hak di atas, hubungi:{' '}
-            <a href="mailto:support@fixprom.com" className="text-[#B85D14] hover:text-[#96490D] underline font-medium">
+            <a href="mailto:support@fixprom.com" className="text-cinema-accent hover:text-[#96490D] underline font-medium">
               support@fixprom.com
             </a>
           </p>
@@ -274,12 +274,12 @@ export const PrivacyPage: React.FC = () => {
               ['Google Analytics (GTM)', 'Analitik penggunaan fitur secara agregat — anonim', 'Analitik'],
             ].map(([name, desc, type]) => (
               <div key={name} className="py-2.5 flex items-start gap-3">
-                <span className="shrink-0 mt-0.5 px-2 py-0.5 rounded bg-[#F6F4EE] text-[#141413] font-mono font-semibold border border-[#DDD6C9]">
+                <span className="shrink-0 mt-0.5 px-2 py-0.5 rounded bg-paper text-ink font-mono font-semibold border border-paper-line">
                   {type}
                 </span>
                 <div>
-                  <p className="font-semibold text-[#141413]">{name}</p>
-                  <p className="text-[#57534E] mt-0.5">{desc}</p>
+                  <p className="font-semibold text-ink">{name}</p>
+                  <p className="text-ink-secondary mt-0.5">{desc}</p>
                 </div>
               </div>
             ))}
@@ -302,15 +302,15 @@ export const PrivacyPage: React.FC = () => {
           ].map((svc) => (
             <div key={svc.name} className="py-2.5 flex items-center justify-between gap-3">
               <div>
-                <p className="font-semibold text-[#141413]">{svc.name}</p>
-                <p className="text-[#57534E]">{svc.purpose}</p>
+                <p className="font-semibold text-ink">{svc.name}</p>
+                <p className="text-ink-secondary">{svc.purpose}</p>
               </div>
               {svc.link !== '#' && (
                 <a
                   href={svc.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="shrink-0 text-xs text-[#B85D14] hover:text-[#96490D] underline font-medium"
+                  className="shrink-0 text-xs text-cinema-accent hover:text-[#96490D] underline font-medium"
                 >
                   Kebijakan
                 </a>
@@ -335,26 +335,26 @@ export const PrivacyPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413]">
+    <div className="min-h-screen theme-editorial bg-paper text-ink">
       {/* Header */}
-      <header className="border-b border-[#DDD6C9] bg-[#F6F4EE]/92 backdrop-blur-md px-4 sm:px-6 py-3.5 sticky top-0 z-10">
+      <header className="border-b border-paper-line bg-paper/92 backdrop-blur-md px-4 sm:px-6 py-3.5 sticky top-0 z-10">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <NavLink to="/" className="flex items-center gap-2.5 group">
             <div className="w-8 h-8 rounded-lg overflow-hidden border border-[#CFC7B8] bg-white">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
-            <span className="font-display text-base font-bold text-[#141413]">Fixprom</span>
+            <span className="font-display text-base font-bold text-ink">Fixprom</span>
           </NavLink>
           <div className="flex items-center gap-2">
             <NavLink
               to="/login"
-              className="text-xs font-medium text-[#57534E] hover:text-[#141413] transition-colors px-3 py-1.5 rounded-lg"
+              className="text-xs font-medium text-ink-secondary hover:text-ink transition-colors px-3 py-1.5 rounded-lg"
             >
               Masuk
             </NavLink>
             <NavLink
               to="/signup"
-              className="text-xs text-[#F6F4EE] font-medium bg-[#141413] hover:bg-[#292724] px-3.5 py-1.5 rounded-lg transition-colors"
+              className="text-xs text-paper font-medium bg-ink hover:bg-[#292724] px-3.5 py-1.5 rounded-lg transition-colors"
             >
               Daftar Gratis
             </NavLink>
@@ -364,20 +364,20 @@ export const PrivacyPage: React.FC = () => {
 
       {/* Content */}
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 pb-20 space-y-6">
-        <div className="space-y-2.5 pb-4 border-b border-[#DDD6C9]">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#141413] tracking-tight">
+        <div className="space-y-2.5 pb-4 border-b border-paper-line">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
             Kebijakan Privasi Fixprom
           </h1>
-          <p className="text-sm text-[#57534E] leading-relaxed">
+          <p className="text-sm text-ink-secondary leading-relaxed">
             Dokumen ini menjelaskan data apa yang kami kumpulkan, bagaimana kami melindunginya, dan hak-hak Anda sebagai pengguna.
           </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#57534E] pt-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary pt-1">
             <span>
-              Terakhir diperbarui: <strong className="text-[#141413]">{LAST_UPDATED}</strong>
+              Terakhir diperbarui: <strong className="text-ink">{LAST_UPDATED}</strong>
             </span>
             <span>·</span>
             <span>
-              Berlaku sejak: <strong className="text-[#141413]">{EFFECTIVE_DATE}</strong>
+              Berlaku sejak: <strong className="text-ink">{EFFECTIVE_DATE}</strong>
             </span>
           </div>
         </div>
@@ -388,34 +388,34 @@ export const PrivacyPage: React.FC = () => {
           ))}
         </div>
 
-        <div className="p-6 rounded-xl bg-[#EFECE4] border border-[#DDD6C9] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="p-6 rounded-xl bg-[#EFECE4] border border-paper-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h3 className="font-display text-base font-bold text-[#141413]">
+            <h3 className="font-display text-base font-bold text-ink">
               Ada Pertanyaan tentang Privasi Anda?
             </h3>
-            <p className="text-xs text-[#57534E] leading-relaxed">
+            <p className="text-xs text-ink-secondary leading-relaxed">
               Tim kami merespons setiap permintaan terkait privasi maksimal dalam 48 jam.
             </p>
           </div>
           <a
             href="mailto:support@fixprom.com?subject=Privacy%20Inquiry%20-%20Fixprom"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#141413] hover:bg-[#292724] text-[#F6F4EE] text-xs font-medium rounded-lg transition-colors shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-ink hover:bg-[#292724] text-paper text-xs font-medium rounded-lg transition-colors shrink-0"
           >
             <Mail className="w-3.5 h-3.5" />
             support@fixprom.com
           </a>
         </div>
 
-        <div className="flex items-center justify-center gap-4 text-xs text-[#57534E] pt-4 border-t border-[#DDD6C9]">
-          <NavLink to="/" className="hover:text-[#141413] transition-colors">
+        <div className="flex items-center justify-center gap-4 text-xs text-ink-secondary pt-4 border-t border-paper-line">
+          <NavLink to="/" className="hover:text-ink transition-colors">
             Beranda
           </NavLink>
           <span>·</span>
-          <NavLink to="/help" className="hover:text-[#141413] transition-colors">
+          <NavLink to="/help" className="hover:text-ink transition-colors">
             Bantuan
           </NavLink>
           <span>·</span>
-          <NavLink to="/login" className="hover:text-[#141413] transition-colors">
+          <NavLink to="/login" className="hover:text-ink transition-colors">
             Masuk
           </NavLink>
           <span>·</span>

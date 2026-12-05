@@ -18,7 +18,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   if (!initialized) {
     return (
-      <div className="min-h-screen bg-[#0C0C0E] flex items-center justify-center">
+      <div className="min-h-screen bg-obsidian flex items-center justify-center">
         <div className="text-center space-y-3">
           <div className="w-7 h-7 border-2 border-[#E59A23]/30 border-t-[#E59A23] rounded-full animate-spin mx-auto" />
           <p className="text-xs text-zinc-400">Memuat ruang kerja studio...</p>

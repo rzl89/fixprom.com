@@ -145,30 +145,30 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413] flex items-center justify-center px-4 py-14">
+    <div className="min-h-screen theme-editorial bg-paper text-ink flex items-center justify-center px-4 py-14">
       <div className="w-full max-w-sm space-y-7">
         {/* Editorial Brand Header */}
         <div className="text-center space-y-3">
           <NavLink to="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#CFC7B8] bg-white transition-transform duration-150 ease-[var(--ease-out)] group-hover:scale-[1.03] shrink-0">
+            <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#CFC7B8] bg-white transition-transform duration-150 ease-out group-hover:scale-[1.03] shrink-0">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
             <div className="text-left">
-              <span className="font-display text-base font-bold tracking-tight text-[#141413] block leading-none">
+              <span className="font-display text-base font-bold tracking-tight text-ink block leading-none">
                 Fixprom
               </span>
-              <span className="text-xs text-[#57534E] block mt-0.5">Storyboard & Prompt Studio</span>
+              <span className="text-xs text-ink-secondary block mt-0.5">Storyboard & Prompt Studio</span>
             </div>
           </NavLink>
           <div className="pt-2">
-            <h1 className="font-display text-2xl font-bold text-[#141413] tracking-tight">
+            <h1 className="font-display text-2xl font-bold text-ink tracking-tight">
               Masuk ke Studio
             </h1>
-            <p className="text-xs text-[#57534E] mt-1">
+            <p className="text-xs text-ink-secondary mt-1">
               Belum punya akun?{' '}
               <NavLink
                 to="/signup"
-                className="text-[#B85D14] hover:text-[#96490D] font-semibold transition-colors"
+                className="text-cinema-accent hover:text-[#96490D] font-semibold transition-colors"
               >
                 Daftar gratis
               </NavLink>
@@ -177,7 +177,7 @@ export const LoginPage: React.FC = () => {
         </div>
 
         {/* Form Sheet */}
-        <div className="bg-white border border-[#DDD6C9] rounded-xl p-6 sm:p-7 space-y-5">
+        <div className="bg-white border border-paper-line rounded-xl p-6 sm:p-7 space-y-5">
           {successMessage && (
             <div className="flex items-start gap-2.5 p-3 rounded-lg bg-[#EBF5F0] border border-[#C6E4D4] text-xs text-[#1F6F4A]">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
@@ -197,7 +197,7 @@ export const LoginPage: React.FC = () => {
                   type="button"
                   onClick={handleResendConfirmation}
                   disabled={resending}
-                  className="w-full py-2 px-3 rounded-lg bg-[#FDF5ED] hover:bg-[#FAEBDD] text-[#B85D14] text-xs font-semibold border border-[#EBCBA8] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2 px-3 rounded-lg bg-[#FDF5ED] hover:bg-[#FAEBDD] text-cinema-accent text-xs font-semibold border border-[#EBCBA8] flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} />
                   <span>{resending ? 'Mengirim ulang...' : 'Kirim Ulang Email Konfirmasi'}</span>
@@ -216,7 +216,7 @@ export const LoginPage: React.FC = () => {
 
           <div className="relative flex items-center py-1">
             <div className="grow border-t border-[#E5DFD3]" />
-            <span className="shrink-0 mx-3 text-xs uppercase tracking-wider text-[#57534E] font-medium">
+            <span className="shrink-0 mx-3 text-xs uppercase tracking-wider text-ink-secondary font-medium">
               atau
             </span>
             <div className="grow border-t border-[#E5DFD3]" />
@@ -225,11 +225,11 @@ export const LoginPage: React.FC = () => {
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {/* Email */}
             <div className="space-y-1.5">
-              <label htmlFor="login-email" className="text-xs font-medium text-[#141413] block">
+              <label htmlFor="login-email" className="text-xs font-medium text-ink block">
                 Email
               </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                 <input
                   id="login-email"
                   type="email"
@@ -241,10 +241,10 @@ export const LoginPage: React.FC = () => {
                   }}
                   placeholder="nama@email.com"
                   autoComplete="email"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.email
                       ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
+                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
               </div>
@@ -253,11 +253,11 @@ export const LoginPage: React.FC = () => {
 
             {/* Password */}
             <div className="space-y-1.5">
-              <label htmlFor="login-password" className="text-xs font-medium text-[#141413] block">
+              <label htmlFor="login-password" className="text-xs font-medium text-ink block">
                 Password
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
@@ -270,16 +270,16 @@ export const LoginPage: React.FC = () => {
                   }}
                   placeholder="Minimal 6 karakter"
                   autoComplete="current-password"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.password
                       ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
+                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#57534E] hover:text-[#141413] transition-colors cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-secondary hover:text-ink transition-colors cursor-pointer"
                   aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -303,9 +303,9 @@ export const LoginPage: React.FC = () => {
           </form>
         </div>
 
-        <p className="text-center text-xs text-[#57534E]">
+        <p className="text-center text-xs text-ink-secondary">
           Dengan masuk, Anda menyetujui{' '}
-          <NavLink to="/privacy" className="underline hover:text-[#141413]">
+          <NavLink to="/privacy" className="underline hover:text-ink">
             Kebijakan Privasi
           </NavLink>{' '}
           Fixprom.

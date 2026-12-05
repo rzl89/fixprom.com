@@ -8,14 +8,14 @@ export const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413] flex items-center justify-center p-6">
-      <div className="max-w-sm w-full bg-white border border-[#DDD6C9] rounded-xl p-8 text-center space-y-5">
+    <div className="min-h-screen theme-editorial bg-paper text-ink flex items-center justify-center p-6">
+      <div className="max-w-sm w-full bg-white border border-paper-line rounded-xl p-8 text-center space-y-5">
         <div className="space-y-2">
-          <div className="text-5xl font-bold text-[#B85D14] font-mono tabular-nums select-none">
+          <div className="text-5xl font-bold text-cinema-accent font-mono tabular-nums select-none">
             404
           </div>
-          <h1 className="font-display text-xl font-bold text-[#141413]">Halaman Tidak Ditemukan</h1>
-          <p className="text-sm text-[#57534E] leading-relaxed">
+          <h1 className="font-display text-xl font-bold text-ink">Halaman Tidak Ditemukan</h1>
+          <p className="text-sm text-ink-secondary leading-relaxed">
             Halaman yang Anda tuju tidak tersedia atau telah dipindahkan.
           </p>
         </div>

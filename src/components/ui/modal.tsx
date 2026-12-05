@@ -51,10 +51,10 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         className={clsx(
-          'w-full rounded-2xl border overflow-hidden animate-[var(--animate-modal-in)] origin-center',
+          'w-full rounded-2xl border overflow-hidden animate-modal-in origin-center',
           isLight
-            ? 'bg-[#f6f4ee] text-[#141413] border-[#d6cfc2] shadow-[0_24px_60px_-15px_rgba(20,20,19,0.28)]'
-            : 'bg-[#131316] text-zinc-100 border-white/12 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85)]',
+            ? 'bg-paper text-ink border-[#d6cfc2] shadow-[0_24px_60px_-15px_rgba(20,20,19,0.28)]'
+            : 'bg-card text-zinc-100 border-white/12 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85)]',
           maxWidth === 'sm' && 'max-w-sm',
           maxWidth === 'md' && 'max-w-md',
           maxWidth === 'lg' && 'max-w-lg',
@@ -65,14 +65,14 @@ export const Modal: React.FC<ModalProps> = ({
         <div
           className={clsx(
             'flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b',
-            isLight ? 'border-[#ddd6c9] bg-white' : 'border-white/[0.08] bg-[#18181c]'
+            isLight ? 'border-paper-line bg-white' : 'border-white/8 bg-card-alt'
           )}
         >
           <div className="min-w-0">
             <h3
               className={clsx(
                 'text-sm sm:text-base font-bold truncate font-display',
-                isLight ? 'text-[#141413]' : 'text-zinc-100'
+                isLight ? 'text-ink' : 'text-zinc-100'
               )}
             >
               {title}
@@ -81,7 +81,7 @@ export const Modal: React.FC<ModalProps> = ({
               <p
                 className={clsx(
                   'text-xs mt-0.5 line-clamp-2',
-                  isLight ? 'text-[#57534e]' : 'text-zinc-400'
+                  isLight ? 'text-ink-secondary' : 'text-zinc-400'
                 )}
               >
                 {subtitle}
@@ -95,8 +95,8 @@ export const Modal: React.FC<ModalProps> = ({
             className={clsx(
               'p-2 -mr-1 rounded-lg transition-colors duration-150 active:scale-[0.95] shrink-0 cursor-pointer',
               isLight
-                ? 'text-[#57534e] hover:text-[#141413] hover:bg-[#ece8de]'
-                : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]'
+                ? 'text-ink-secondary hover:text-ink hover:bg-paper-subtle'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/6'
             )}
           >
             <X className="w-5 h-5" />

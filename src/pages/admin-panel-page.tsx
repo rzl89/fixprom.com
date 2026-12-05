@@ -1105,7 +1105,7 @@ export const AdminPanelPage: React.FC = () => {
         <div className="w-full max-w-sm space-y-6">
           {/* Logo */}
           <div className="text-center space-y-3">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center mx-auto shadow-xl shadow-amber-500/20">
+            <div className="w-16 h-16 rounded-2xl bg-linear-to-br from-amber-500 to-amber-700 flex items-center justify-center mx-auto shadow-xl shadow-amber-500/20">
               <Shield className="w-8 h-8 text-black" />
             </div>
             <div>
@@ -1351,7 +1351,7 @@ export const AdminPanelPage: React.FC = () => {
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
                     isActive
                       ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/4 border border-transparent'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -2134,7 +2134,7 @@ export const AdminPanelPage: React.FC = () => {
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 space-y-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs font-semibold text-white truncate max-w-[165px]">{cat.name}</span>
+                              <span className="text-xs font-semibold text-white truncate max-w-41.25">{cat.name}</span>
                               <span
                                 className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
                                   allHidden
@@ -3551,7 +3551,7 @@ export const AdminPanelPage: React.FC = () => {
                         onChange={(e) => setSupportForm({ ...supportForm, showWhatsapp: e.target.checked })}
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                      <div className="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
                     </label>
                   </div>
 

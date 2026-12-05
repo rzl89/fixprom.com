@@ -22,8 +22,8 @@ export const BentoTile: React.FC<BentoTileProps> = ({
   return (
     <div
       className={clsx(
-        'relative rounded-xl bg-[#131316] border border-white/[0.08]',
-        'transition-[transform,border-color,background-color] duration-150 ease-[var(--ease-out)]',
+        'relative rounded-xl bg-card border border-white/8',
+        'transition-[transform,border-color,background-color] duration-150 ease-out',
         glow === 'amber' && 'border-[#e59a23]/35 bg-[#161412]',
         glow === 'emerald' && 'border-emerald-500/35 bg-[#111615]',
         interactive && 'hover:border-[#e59a23]/50 hover:bg-[#17171b] active:scale-[0.99] cursor-pointer',

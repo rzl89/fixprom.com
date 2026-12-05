@@ -190,19 +190,19 @@ export const HelpPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413] pb-20">
+    <div className="min-h-screen theme-editorial bg-paper text-ink pb-20">
       {/* Editorial Top Bar */}
-      <header className="sticky top-0 z-50 bg-[#F6F4EE]/92 backdrop-blur-md border-b border-[#DDD6C9] px-4 sm:px-6 py-3.5">
+      <header className="sticky top-0 z-50 bg-paper/92 backdrop-blur-md border-b border-paper-line px-4 sm:px-6 py-3.5">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <NavLink to="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg overflow-hidden shrink-0 border border-[#CFC7B8] bg-white transition-transform duration-150 ease-[var(--ease-out)] group-hover:scale-[1.03]">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg overflow-hidden shrink-0 border border-[#CFC7B8] bg-white transition-transform duration-150 ease-out group-hover:scale-[1.03]">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
             <div>
-              <span className="font-display text-base font-bold tracking-tight text-[#141413] block leading-none">
+              <span className="font-display text-base font-bold tracking-tight text-ink block leading-none">
                 Fixprom
               </span>
-              <span className="text-xs text-[#57534E] leading-tight block mt-0.5">
+              <span className="text-xs text-ink-secondary leading-tight block mt-0.5">
                 {t('Pusat Bantuan & Dokumentasi', 'Help Center & Support')}
               </span>
             </div>
@@ -211,7 +211,7 @@ export const HelpPage: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <NavLink
               to="/pricing"
-              className="hidden sm:inline-flex text-xs font-medium text-[#57534E] hover:text-[#141413] px-2.5 py-2 transition-colors"
+              className="hidden sm:inline-flex text-xs font-medium text-ink-secondary hover:text-ink px-2.5 py-2 transition-colors"
             >
               {t('Paket & Harga', 'Pricing')}
             </NavLink>
@@ -228,16 +228,16 @@ export const HelpPage: React.FC = () => {
       </header>
 
       {/* Editorial Header & Search Band (Zero Eyebrow Kicker Pill, Zero Gradient Text) */}
-      <section className="border-b border-[#DDD6C9] bg-[#EFECE4] py-12 sm:py-16 px-4 sm:px-6">
+      <section className="border-b border-paper-line bg-[#EFECE4] py-12 sm:py-16 px-4 sm:px-6">
         <div className="max-w-4xl mx-auto space-y-6">
           <div className="space-y-2.5 max-w-2xl">
-            <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#141413] tracking-tight leading-tight">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight leading-tight">
               {t(
                 'Panduan Teknis, FAQ & Saluran Bantuan Resmi Fixprom.',
                 'Technical Guides, FAQs & Official Fixprom Support.'
               )}
             </h1>
-            <p className="text-sm sm:text-base text-[#57534E] leading-relaxed">
+            <p className="text-sm sm:text-base text-ink-secondary leading-relaxed">
               {t(
                 isWhatsAppEnabled
                   ? 'Cari jawaban seputar alur Storyboard 9-Panel, kredit AI, konektor BYOK, atau hubungi tim kami melalui email resmi dan WhatsApp.'
@@ -249,7 +249,7 @@ export const HelpPage: React.FC = () => {
 
           <div className="max-w-xl">
             <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-[#78716C] absolute left-3.5 pointer-events-none" />
+              <Search className="w-4 h-4 text-ink-muted absolute left-3.5 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
@@ -258,13 +258,13 @@ export const HelpPage: React.FC = () => {
                   'Cari topik: voiceover, kredit AI, IMAGE_A, Kling, cara bayar...',
                   'Search topics: voiceover, AI credits, IMAGE_A, Kling, payment...'
                 )}
-                className="w-full bg-white border border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15 rounded-xl pl-10 pr-10 py-3 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] transition-[border-color,box-shadow] duration-150 outline-none"
+                className="w-full bg-white border border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15 rounded-xl pl-10 pr-10 py-3 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-[border-color,box-shadow] duration-150 outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 p-1 text-[#57534E] hover:text-[#141413] cursor-pointer"
+                  className="absolute right-3 p-1 text-ink-secondary hover:text-ink cursor-pointer"
                   aria-label="Bersihkan pencarian"
                 >
                   <X className="w-4 h-4" />
@@ -280,28 +280,28 @@ export const HelpPage: React.FC = () => {
         {/* Section 1: Support Channels */}
         <section className="space-y-5">
           <div className="space-y-1">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#141413] tracking-tight">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
               {t('Saluran Resmi Dukungan', 'Official Support Channels')}
             </h2>
-            <p className="text-xs sm:text-sm text-[#57534E]">
+            <p className="text-xs sm:text-sm text-ink-secondary">
               {t('Pilih jalur komunikasi sesuai kebutuhan Anda.', 'Choose the channel best suited to your inquiry.')}
             </p>
           </div>
 
           <div className={`grid grid-cols-1 ${isWhatsAppEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-5`}>
             {/* Channel 1: Official Email */}
-            <div className="p-5 sm:p-6 rounded-xl bg-white border border-[#DDD6C9] flex flex-col justify-between space-y-4">
+            <div className="p-5 sm:p-6 rounded-xl bg-white border border-paper-line flex flex-col justify-between space-y-4">
               <div className="space-y-3">
-                <div className="w-9 h-9 rounded-lg bg-[#FDF5ED] border border-[#EBCBA8] flex items-center justify-center text-[#B85D14]">
+                <div className="w-9 h-9 rounded-lg bg-[#FDF5ED] border border-[#EBCBA8] flex items-center justify-center text-cinema-accent">
                   <Mail className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-display text-base font-bold text-[#141413]">Email Resmi</h3>
-                  <p className="text-xs text-[#57534E] mt-1 leading-relaxed">
+                  <h3 className="font-display text-base font-bold text-ink">Email Resmi</h3>
+                  <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
                     Untuk pertanyaan umum, pengajuan invoice perusahaan, atau kerjasama studio.
                   </p>
                 </div>
-                <div className="px-3 py-2 rounded-lg bg-[#F6F4EE] border border-[#E5DFD3] font-mono text-xs text-[#141413] break-all">
+                <div className="px-3 py-2 rounded-lg bg-paper border border-[#E5DFD3] font-mono text-xs text-ink break-all">
                   {emailAddress}
                 </div>
               </div>
@@ -309,7 +309,7 @@ export const HelpPage: React.FC = () => {
               <div className="flex items-center gap-2 pt-1">
                 <a
                   href={`mailto:${emailAddress}?subject=Pertanyaan%20Fixprom%20Studio`}
-                  className="flex-1 py-2 px-3 rounded-lg bg-[#141413] hover:bg-[#292724] text-[#F6F4EE] text-xs font-medium text-center transition-colors flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2 px-3 rounded-lg bg-ink hover:bg-[#292724] text-paper text-xs font-medium text-center transition-colors flex items-center justify-center gap-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Kirim Email</span>
@@ -338,12 +338,12 @@ export const HelpPage: React.FC = () => {
                     </span>
                   </div>
                   <div>
-                    <h3 className="font-display text-base font-bold text-[#141413]">WhatsApp Dukungan</h3>
-                    <p className="text-xs text-[#57534E] mt-1 leading-relaxed">
+                    <h3 className="font-display text-base font-bold text-ink">WhatsApp Dukungan</h3>
+                    <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
                       Konfirmasi pembayaran langganan, kendala kuota, dan aktivasi akun Creator Pro.
                     </p>
                   </div>
-                  <div className="px-3 py-2 rounded-lg bg-[#F6F4EE] border border-[#E5DFD3] font-mono text-xs text-[#1F6F4A] font-semibold tabular-nums">
+                  <div className="px-3 py-2 rounded-lg bg-paper border border-[#E5DFD3] font-mono text-xs text-[#1F6F4A] font-semibold tabular-nums">
                     +{cleanWA}
                   </div>
                 </div>
@@ -360,29 +360,29 @@ export const HelpPage: React.FC = () => {
             )}
 
             {/* Channel 3: Operating Hours */}
-            <div className="p-5 sm:p-6 rounded-xl bg-white border border-[#DDD6C9] flex flex-col justify-between space-y-4">
+            <div className="p-5 sm:p-6 rounded-xl bg-white border border-paper-line flex flex-col justify-between space-y-4">
               <div className="space-y-3">
-                <div className="w-9 h-9 rounded-lg bg-[#F6F4EE] border border-[#DDD6C9] flex items-center justify-center text-[#141413]">
+                <div className="w-9 h-9 rounded-lg bg-paper border border-paper-line flex items-center justify-center text-ink">
                   <Clock className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-display text-base font-bold text-[#141413]">Jam Operasional</h3>
-                  <p className="text-xs text-[#57534E] mt-1">{operatingHours}</p>
+                  <h3 className="font-display text-base font-bold text-ink">Jam Operasional</h3>
+                  <p className="text-xs text-ink-secondary mt-1">{operatingHours}</p>
                 </div>
 
-                <div className="space-y-2 pt-1 text-xs text-[#57534E]">
+                <div className="space-y-2 pt-1 text-xs text-ink-secondary">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-[#1F6F4A] shrink-0" />
-                    <span className="text-[#141413] font-medium">Respon pesan & tiket &lt; 24 jam</span>
+                    <span className="text-ink font-medium">Respon pesan & tiket &lt; 24 jam</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-[#57534E] shrink-0" />
+                    <MapPin className="w-4 h-4 text-ink-secondary shrink-0" />
                     <span>{officeAddress}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#E5DFD3] text-xs text-[#57534E]">
+              <div className="pt-3 border-t border-[#E5DFD3] text-xs text-ink-secondary">
                 Didukung teknisi & kurator konten video pendek berpengalaman.
               </div>
             </div>
@@ -391,12 +391,12 @@ export const HelpPage: React.FC = () => {
 
         {/* Section 2: FAQ Accordion */}
         <section id="faq" className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 border-b border-[#DDD6C9]">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 border-b border-paper-line">
             <div>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#141413] tracking-tight">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
                 {t('Pertanyaan Umum (FAQ)', 'Frequently Asked Questions')}
               </h2>
-              <p className="text-xs sm:text-sm text-[#57534E] mt-1">
+              <p className="text-xs sm:text-sm text-ink-secondary mt-1">
                 {t(
                   'Jawaban tervalidasi seputar alur produksi Fixprom dan integrasi AI Video.',
                   'Validated answers covering the Fixprom production workflow and AI video engines.'
@@ -404,7 +404,7 @@ export const HelpPage: React.FC = () => {
               </p>
             </div>
 
-            <span className="text-xs font-mono font-semibold text-[#141413] bg-[#ECE8DE] px-2.5 py-1 rounded-md border border-[#DDD6C9] self-start tabular-nums">
+            <span className="text-xs font-mono font-semibold text-ink bg-paper-subtle px-2.5 py-1 rounded-md border border-paper-line self-start tabular-nums">
               {filteredFaqs.length} {t('Topik', 'Topics')}
             </span>
           </div>
@@ -417,8 +417,8 @@ export const HelpPage: React.FC = () => {
                 onClick={() => setFaqCategory(cat.value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer ${
                   faqCategory === cat.value
-                    ? 'bg-[#141413] text-[#F6F4EE] border-[#141413] font-semibold'
-                    : 'bg-white text-[#57534E] border-[#DDD6C9] hover:text-[#141413]'
+                    ? 'bg-ink text-paper border-ink font-semibold'
+                    : 'bg-white text-ink-secondary border-paper-line hover:text-ink'
                 }`}
               >
                 {cat.label}
@@ -428,10 +428,10 @@ export const HelpPage: React.FC = () => {
 
           <div className="space-y-3">
             {filteredFaqs.length === 0 ? (
-              <div className="p-8 text-center bg-white rounded-xl border border-[#DDD6C9] space-y-2">
-                <AlertCircle className="w-7 h-7 text-[#78716C] mx-auto" />
-                <h4 className="text-sm font-semibold text-[#141413]">Tidak ada pertanyaan yang cocok</h4>
-                <p className="text-xs text-[#57534E]">
+              <div className="p-8 text-center bg-white rounded-xl border border-paper-line space-y-2">
+                <AlertCircle className="w-7 h-7 text-ink-muted mx-auto" />
+                <h4 className="text-sm font-semibold text-ink">Tidak ada pertanyaan yang cocok</h4>
+                <p className="text-xs text-ink-secondary">
                   Coba kata kunci pencarian lain atau kirimkan pertanyaan Anda melalui formulir di bawah ini.
                 </p>
                 <Button
@@ -453,7 +453,7 @@ export const HelpPage: React.FC = () => {
                   <div
                     key={faq.id}
                     className={`rounded-xl bg-white border transition-colors duration-150 overflow-hidden ${
-                      isOpen ? 'border-[#141413]' : 'border-[#DDD6C9] hover:border-[#B8B0A0]'
+                      isOpen ? 'border-ink' : 'border-paper-line hover:border-[#B8B0A0]'
                     }`}
                   >
                     <button
@@ -462,20 +462,20 @@ export const HelpPage: React.FC = () => {
                       className="w-full p-4 sm:p-5 flex items-center justify-between gap-4 text-left cursor-pointer"
                     >
                       <div className="space-y-0.5">
-                        <span className="font-display text-sm sm:text-base font-bold text-[#141413] block">
+                        <span className="font-display text-sm sm:text-base font-bold text-ink block">
                           {faq.question}
                         </span>
-                        <span className="text-xs text-[#57534E] font-mono">
+                        <span className="text-xs text-ink-secondary font-mono">
                           {faq.category}
                         </span>
                       </div>
-                      <div className="w-7 h-7 rounded-md bg-[#F6F4EE] border border-[#E5DFD3] flex items-center justify-center text-[#141413] shrink-0">
+                      <div className="w-7 h-7 rounded-md bg-paper border border-[#E5DFD3] flex items-center justify-center text-ink shrink-0">
                         {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       </div>
                     </button>
 
                     {isOpen && (
-                      <div className="px-4 sm:px-5 pb-5 pt-3 text-xs sm:text-sm text-[#57534E] leading-relaxed border-t border-[#E5DFD3] bg-[#FAF8F4]">
+                      <div className="px-4 sm:px-5 pb-5 pt-3 text-xs sm:text-sm text-ink-secondary leading-relaxed border-t border-[#E5DFD3] bg-[#FAF8F4]">
                         <p className="whitespace-pre-line">{faq.answer}</p>
                       </div>
                     )}
@@ -488,13 +488,13 @@ export const HelpPage: React.FC = () => {
 
         {/* Section 3: Direct Support Ticket Form */}
         <section id="contact-form">
-          <div className="p-6 sm:p-10 rounded-xl bg-white border border-[#DDD6C9]">
+          <div className="p-6 sm:p-10 rounded-xl bg-white border border-paper-line">
             <div className="max-w-2xl mx-auto space-y-6">
               <div className="space-y-1.5">
-                <h3 className="font-display text-2xl font-bold text-[#141413] tracking-tight">
+                <h3 className="font-display text-2xl font-bold text-ink tracking-tight">
                   Kirim Tiket ke Tim Dukungan Fixprom
                 </h3>
-                <p className="text-xs sm:text-sm text-[#57534E]">
+                <p className="text-xs sm:text-sm text-ink-secondary">
                   Isi formulir di bawah ini. Pesan Anda langsung tercatat di sistem tiket resmi kami.
                 </p>
               </div>
@@ -503,8 +503,8 @@ export const HelpPage: React.FC = () => {
                 <div className="p-3.5 rounded-xl bg-[#EBF5F0] border border-[#C6E4D4] flex items-center gap-3 text-xs text-[#1F6F4A]">
                   <ShieldCheck className="w-5 h-5 shrink-0" />
                   <div>
-                    <p className="font-bold text-[#141413]">Jalur Prioritas Studio Business Aktif</p>
-                    <p className="text-xs text-[#57534E] mt-0.5">
+                    <p className="font-bold text-ink">Jalur Prioritas Studio Business Aktif</p>
+                    <p className="text-xs text-ink-secondary mt-0.5">
                       Tiket bantuan Anda otomatis mendapat penanda prioritas di antrean tim teknis kami.
                     </p>
                   </div>
@@ -541,14 +541,14 @@ export const HelpPage: React.FC = () => {
                     onChange={(e) => setFormPhone(e.target.value)}
                   />
                   <div className="space-y-1.5">
-                    <label htmlFor="help-category" className="block text-xs font-medium text-[#141413]">
+                    <label htmlFor="help-category" className="block text-xs font-medium text-ink">
                       Kategori Pertanyaan *
                     </label>
                     <select
                       id="help-category"
                       value={formCategory}
                       onChange={(e) => setFormCategory(e.target.value)}
-                      className="w-full bg-white border border-[#CFC7B8] rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-[#141413] focus:outline-none focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15 transition-[border-color,box-shadow] duration-150"
+                      className="w-full bg-white border border-[#CFC7B8] rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-ink focus:outline-none focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15 transition-[border-color,box-shadow] duration-150"
                     >
                       <option value="general">Pertanyaan Umum</option>
                       <option value="billing">Langganan & Pembayaran (QRIS / Bank)</option>
@@ -570,7 +570,7 @@ export const HelpPage: React.FC = () => {
                 />
 
                 <div className="space-y-1.5">
-                  <label htmlFor="help-message" className="block text-xs font-medium text-[#141413]">
+                  <label htmlFor="help-message" className="block text-xs font-medium text-ink">
                     Rincian Pesan atau Kendala *
                   </label>
                   <textarea
@@ -579,7 +579,7 @@ export const HelpPage: React.FC = () => {
                     value={formMessage}
                     onChange={(e) => setFormMessage(e.target.value)}
                     placeholder="Jelaskan kebutuhan atau kendala yang Anda alami secara detail..."
-                    className="w-full bg-white border border-[#CFC7B8] rounded-lg p-3.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] focus:outline-none focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15 transition-[border-color,box-shadow] duration-150 resize-y"
+                    className="w-full bg-white border border-[#CFC7B8] rounded-lg p-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15 transition-[border-color,box-shadow] duration-150 resize-y"
                     required
                   />
                 </div>
@@ -595,7 +595,7 @@ export const HelpPage: React.FC = () => {
                   >
                     Kirim Tiket Bantuan
                   </Button>
-                  <p className="text-xs text-[#57534E] text-center mt-2.5">
+                  <p className="text-xs text-ink-secondary text-center mt-2.5">
                     Data formulir hanya digunakan untuk menindaklanjuti tiket bantuan Anda.
                   </p>
                 </div>
@@ -618,22 +618,22 @@ export const HelpPage: React.FC = () => {
           <div className="space-y-4">
             <div className="p-4 rounded-xl bg-[#EBF5F0] border border-[#C6E4D4] text-xs text-[#1F6F4A] flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
-              <div className="text-[#57534E]">
-                <strong className="text-[#141413] block text-sm mb-0.5">
+              <div className="text-ink-secondary">
+                <strong className="text-ink block text-sm mb-0.5">
                   Terima kasih, {submittedTicket.name}!
                 </strong>
                 Pesan Anda telah tercatat di sistem dukungan Fixprom. Tim kami akan mengirimkan tanggapan ke email Anda dalam &lt; 24 jam.
               </div>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-[#F6F4EE] border border-[#DDD6C9] space-y-1.5 text-xs">
-              <div className="flex justify-between text-[#57534E]">
+            <div className="p-3.5 rounded-lg bg-paper border border-paper-line space-y-1.5 text-xs">
+              <div className="flex justify-between text-ink-secondary">
                 <span>Nomor Tiket</span>
-                <span className="font-mono text-[#141413] font-bold">#{submittedTicket.ticketCode}</span>
+                <span className="font-mono text-ink font-bold">#{submittedTicket.ticketCode}</span>
               </div>
-              <div className="flex justify-between text-[#57534E]">
+              <div className="flex justify-between text-ink-secondary">
                 <span>Subjek</span>
-                <span className="text-[#141413] font-medium truncate max-w-[220px]">
+                <span className="text-ink font-medium truncate max-w-55">
                   {submittedTicket.subject}
                 </span>
               </div>

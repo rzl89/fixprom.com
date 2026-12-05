@@ -434,7 +434,7 @@ export const PromptEngineEditor: React.FC = () => {
       {subMode === 'categories' && activeCategoryRaw && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Left Column: Category Selector */}
-          <BentoTile className="lg:col-span-4 p-4 bg-[#111115] border-white/10 space-y-3 h-fit max-h-[760px] flex flex-col">
+          <BentoTile className="lg:col-span-4 p-4 bg-[#111115] border-white/10 space-y-3 h-fit max-h-190 flex flex-col">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
@@ -469,7 +469,7 @@ export const PromptEngineEditor: React.FC = () => {
               ))}
             </div>
 
-            <div className="space-y-1.5 overflow-y-auto pr-1 max-h-[600px]">
+            <div className="space-y-1.5 overflow-y-auto pr-1 max-h-150">
               {filteredCategories.map((cat) => {
                 const isSelected = cat.id === activeCategoryRaw.id;
                 const isCustom = Boolean(draftOverrides.categories?.[cat.id]);

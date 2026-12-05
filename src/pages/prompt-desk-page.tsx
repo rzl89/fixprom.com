@@ -1332,7 +1332,7 @@ export const PromptDeskPage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <label className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border border-dashed border-sky-400/30 hover:border-sky-400/70 bg-sky-500/[0.03] text-xs text-zinc-300 cursor-pointer transition-colors text-center">
+                    <label className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border border-dashed border-sky-400/30 hover:border-sky-400/70 bg-sky-500/3 text-xs text-zinc-300 cursor-pointer transition-colors text-center">
                       <Upload className="w-4 h-4 text-sky-400" />
                       <span className="font-medium text-sky-200">+ Upload Foto Model / Subjek (IMAGE_A)</span>
                       <span className="text-[10px] text-zinc-500">Kunci wajah/subjek langsung ke storyboard ini</span>
@@ -1401,7 +1401,7 @@ export const PromptDeskPage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <label className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-dashed border-emerald-400/30 hover:border-emerald-400/70 bg-emerald-500/[0.03] text-xs text-zinc-300 cursor-pointer transition-colors text-center">
+                    <label className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-dashed border-emerald-400/30 hover:border-emerald-400/70 bg-emerald-500/3 text-xs text-zinc-300 cursor-pointer transition-colors text-center">
                       <Upload className="w-4 h-4 text-emerald-400" />
                       <span className="font-medium text-emerald-200 text-[11px]">+ Upload Foto Produk / Objek (IMAGE_B)</span>
                       <input
@@ -1601,14 +1601,14 @@ export const PromptDeskPage: React.FC = () => {
       )}
 
       {/* Storyboard Studio Navigation Tabs */}
-      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#131316] border border-white/[0.08] overflow-x-auto scrollbar-none">
+      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-card border border-white/8 overflow-x-auto scrollbar-none">
         <button
           type="button"
           onClick={() => setStudioTab('master_image')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap ${
             studioTab === 'master_image'
               ? 'bg-[#E59A23] text-[#111110]'
-              : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+              : 'text-zinc-400 hover:text-white hover:bg-white/4'
           }`}
         >
           <Grid className="w-4 h-4" />
@@ -1621,7 +1621,7 @@ export const PromptDeskPage: React.FC = () => {
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap tabular-nums ${
             studioTab === 'master_video'
               ? 'bg-[#E59A23] text-[#111110]'
-              : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+              : 'text-zinc-400 hover:text-white hover:bg-white/4'
           }`}
         >
           <Film className="w-4 h-4" />
@@ -1634,7 +1634,7 @@ export const PromptDeskPage: React.FC = () => {
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap tabular-nums ${
             studioTab === 'scenes'
               ? 'bg-[#E59A23] text-[#111110]'
-              : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+              : 'text-zinc-400 hover:text-white hover:bg-white/4'
           }`}
         >
           <Sliders className="w-4 h-4" />
@@ -1647,7 +1647,7 @@ export const PromptDeskPage: React.FC = () => {
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap ${
             studioTab === 'validation'
               ? 'bg-[#E59A23] text-[#111110]'
-              : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+              : 'text-zinc-400 hover:text-white hover:bg-white/4'
           }`}
         >
           <CheckCircle2 className="w-4 h-4" />
@@ -1760,7 +1760,7 @@ export const PromptDeskPage: React.FC = () => {
                 {(masterImageJson.panels || []).map((p: any) => (
                   <div
                     key={p.panel}
-                    className="p-3 rounded-xl bg-[#161620] border border-white/10 hover:border-amber-500/40 transition-colors flex flex-col justify-between min-h-[90px]"
+                    className="p-3 rounded-xl bg-[#161620] border border-white/10 hover:border-amber-500/40 transition-colors flex flex-col justify-between min-h-22.5"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1942,7 +1942,7 @@ export const PromptDeskPage: React.FC = () => {
             </div>
 
             {/* Voiceover Quick Action Banner */}
-            <div className="p-4 rounded-xl bg-gradient-to-r from-purple-950/30 via-[#181226] to-purple-950/20 border border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-4 rounded-xl bg-linear-to-r from-purple-950/30 via-[#181226] to-purple-950/20 border border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold uppercase tracking-wider">
@@ -2013,7 +2013,7 @@ export const PromptDeskPage: React.FC = () => {
               </Button>
             </div>
           ) : (
-            <div className="space-y-2 max-h-[650px] overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-162.5 overflow-y-auto pr-1">
               {scenes.map((scene, idx) => {
                 const isSelected = selectedSceneIndex === idx;
                 return (
@@ -2023,7 +2023,7 @@ export const PromptDeskPage: React.FC = () => {
                     className={`p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                       isSelected
                         ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/30'
-                        : 'bg-[#131316] border-white/[0.08] hover:border-white/[0.2] hover:bg-[#17171C]'
+                        : 'bg-card border-white/8 hover:border-white/20 hover:bg-[#17171C]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -2046,7 +2046,7 @@ export const PromptDeskPage: React.FC = () => {
                     </p>
                     <div className="mt-2 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-400">
                       <span>{scene.camera.shot}</span>
-                      <span className="truncate max-w-[120px]">{scene.location.timeOfDay}</span>
+                      <span className="truncate max-w-30">{scene.location.timeOfDay}</span>
                     </div>
                   </div>
                 );
@@ -2671,7 +2671,7 @@ export const PromptDeskPage: React.FC = () => {
           </div>
 
           {/* 3 Step Tutorial CapCut */}
-          <div className="p-4 rounded-xl bg-white/[0.03] border border-white/5 space-y-2.5">
+          <div className="p-4 rounded-xl bg-white/3 border border-white/5 space-y-2.5">
             <h5 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
               3 Langkah Cepat Pasang Suara di CapCut (HP / PC):
             </h5>

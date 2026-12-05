@@ -494,7 +494,7 @@ export const TrendRadarAdminEditor: React.FC = () => {
         </div>
 
         {/* Editable Period Header Badge */}
-        <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/5 flex flex-col md:flex-row md:items-end gap-3">
+        <div className="p-3.5 rounded-xl bg-white/2 border border-white/5 flex flex-col md:flex-row md:items-end gap-3">
           <div className="flex-1">
             <label className="block text-[11px] text-zinc-400 mb-1">
               Label Periode Publik (Bahasa Indonesia)

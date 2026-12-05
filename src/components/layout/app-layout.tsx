@@ -25,7 +25,7 @@ export const AppLayout: React.FC = () => {
     : rawProjectName;
 
   return (
-    <div className="min-h-screen flex bg-[#0C0C0E] text-zinc-100 font-sans">
+    <div className="min-h-screen flex bg-obsidian text-zinc-100 font-sans">
       {/* Desktop Sidebar */}
       <div className="hidden lg:block">
         <Sidebar />
@@ -38,13 +38,13 @@ export const AppLayout: React.FC = () => {
             className="fixed inset-0 bg-black/75 backdrop-blur-xs animate-fade-in"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 w-[280px] max-w-[85vw] bg-[#0E0E11] h-full border-r border-white/[0.08] animate-slide-up">
+          <div className="relative z-10 w-70 max-w-[85vw] bg-[#0E0E11] h-full border-r border-white/8 animate-slide-up">
             <div className="absolute top-3 right-3 z-20">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/6 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -57,13 +57,13 @@ export const AppLayout: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Studio Bar */}
-        <header className="h-14 sm:h-16 border-b border-white/[0.08] bg-[#0C0C0E]/92 backdrop-blur-md px-3.5 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20">
+        <header className="h-14 sm:h-16 border-b border-white/8 bg-obsidian/92 backdrop-blur-md px-3.5 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-2 rounded-lg bg-[#16161A] border border-white/[0.08] text-zinc-300 hover:text-white shrink-0 cursor-pointer"
+              className="lg:hidden p-2 rounded-lg bg-[#16161A] border border-white/8 text-zinc-300 hover:text-white shrink-0 cursor-pointer"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -74,10 +74,10 @@ export const AppLayout: React.FC = () => {
               </span>
               <NavLink
                 to="/projects"
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#16161A] hover:bg-[#1C1C22] border border-white/[0.08] text-xs font-medium text-zinc-200 transition-colors min-w-0"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#16161A] hover:bg-[#1C1C22] border border-white/8 text-xs font-medium text-zinc-200 transition-colors min-w-0"
               >
                 <FolderOpen className="w-3.5 h-3.5 text-[#E59A23] shrink-0" />
-                <span className="max-w-[110px] sm:max-w-[220px] truncate">{displayProjectName}</span>
+                <span className="max-w-27.5 sm:max-w-55 truncate">{displayProjectName}</span>
               </NavLink>
             </div>
           </div>
@@ -86,7 +86,7 @@ export const AppLayout: React.FC = () => {
             {/* Credit Balance & Tier Pill */}
             <NavLink
               to="/pricing"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1C1C22] border border-white/[0.1] text-xs font-medium text-zinc-200 transition-colors tabular-nums"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1C1C22] border border-white/10 text-xs font-medium text-zinc-200 transition-colors tabular-nums"
               title={t('Saldo Kredit AI — Klik untuk Top Up atau Paket', 'AI Credits Balance — Click for Plans')}
             >
               {isPaidTier(subscription.tier) && (
@@ -105,7 +105,7 @@ export const AppLayout: React.FC = () => {
             </NavLink>
 
             {/* Language Switcher */}
-            <div className="flex items-center p-0.5 rounded-lg bg-[#16161A] border border-white/[0.08] text-xs">
+            <div className="flex items-center p-0.5 rounded-lg bg-[#16161A] border border-white/8 text-xs">
               <button
                 type="button"
                 onClick={() => setLanguage('id')}

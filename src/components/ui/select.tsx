@@ -47,7 +47,7 @@ export const Select: React.FC<SelectProps> = ({
           <div
             className={clsx(
               'absolute left-3.5 pointer-events-none',
-              isLight ? 'text-[#78716c]' : 'text-zinc-400'
+              isLight ? 'text-ink-muted' : 'text-zinc-400'
             )}
           >
             {icon}
@@ -57,11 +57,11 @@ export const Select: React.FC<SelectProps> = ({
           id={selectId}
           className={clsx(
             'w-full appearance-none rounded-xl border text-base sm:text-sm cursor-pointer',
-            'transition-[border-color,background-color] duration-150 ease-[var(--ease-out)]',
+            'transition-[border-color,background-color] duration-150 ease-out',
             'focus:outline-none',
             isLight
-              ? 'bg-white text-[#141413] border-[#d6cfc2] hover:border-[#a8a29e] focus:border-[#141413]'
-              : 'bg-[#09090b] text-zinc-100 border-white/10 hover:border-white/20 focus:border-[#e59a23]',
+              ? 'bg-white text-ink border-[#d6cfc2] hover:border-[#a8a29e] focus:border-ink'
+              : 'bg-field text-zinc-100 border-white/10 hover:border-white/20 focus:border-[#e59a23]',
             icon ? 'pl-10 pr-10 py-2.5' : 'pl-3.5 pr-10 py-2.5',
             className
           )}
@@ -71,7 +71,7 @@ export const Select: React.FC<SelectProps> = ({
             <option
               key={opt.value}
               value={opt.value}
-              className={isLight ? 'bg-white text-[#141413] py-1' : 'bg-[#131316] text-zinc-100 py-1'}
+              className={isLight ? 'bg-white text-ink py-1' : 'bg-card text-zinc-100 py-1'}
             >
               {opt.label}
             </option>
@@ -80,14 +80,14 @@ export const Select: React.FC<SelectProps> = ({
         <div
           className={clsx(
             'absolute right-3.5 pointer-events-none',
-            isLight ? 'text-[#57534e]' : 'text-zinc-400'
+            isLight ? 'text-ink-secondary' : 'text-zinc-400'
           )}
         >
           <ChevronDown className="w-4 h-4" />
         </div>
       </div>
       {helperText && (
-        <p className={clsx('text-xs', isLight ? 'text-[#57534e]' : 'text-zinc-400')}>
+        <p className={clsx('text-xs', isLight ? 'text-ink-secondary' : 'text-zinc-400')}>
           {helperText}
         </p>
       )}

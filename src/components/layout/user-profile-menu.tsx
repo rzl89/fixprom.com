@@ -181,7 +181,7 @@ export const UserProfileMenu: React.FC = () => {
             className={clsx(
               'w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs uppercase shadow-inner border transition-colors duration-150',
               subscription.tier === 'pro'
-                ? 'bg-gradient-to-br from-amber-500/30 to-amber-700/30 text-amber-300 border-amber-500/50'
+                ? 'bg-linear-to-br from-amber-500/30 to-amber-700/30 text-amber-300 border-amber-500/50'
                 : 'bg-zinc-800 text-zinc-300 border-white/10 group-hover:border-amber-500/30'
             )}
           >
@@ -198,7 +198,7 @@ export const UserProfileMenu: React.FC = () => {
         </div>
 
         <div className="hidden md:flex flex-col text-left leading-tight">
-          <span className="text-xs font-semibold text-zinc-200 group-hover:text-white truncate max-w-[120px]">
+          <span className="text-xs font-semibold text-zinc-200 group-hover:text-white truncate max-w-30">
             {displayName}
           </span>
           <span className="text-[10px] text-zinc-400 font-mono">
@@ -226,13 +226,13 @@ export const UserProfileMenu: React.FC = () => {
           aria-orientation="vertical"
         >
           {/* Header Card: User Info */}
-          <div className="p-3.5 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent border border-white/5 space-y-3">
+          <div className="p-3.5 rounded-xl bg-linear-to-b from-white/4 to-transparent border border-white/5 space-y-3">
             <div className="flex items-start gap-3">
               <div
                 className={clsx(
                   'w-11 h-11 rounded-xl flex items-center justify-center font-bold text-base uppercase shrink-0 border shadow-lg',
                   subscription.tier === 'pro'
-                    ? 'bg-gradient-to-br from-amber-500/20 to-amber-600/30 text-amber-300 border-amber-500/40'
+                    ? 'bg-linear-to-br from-amber-500/20 to-amber-600/30 text-amber-300 border-amber-500/40'
                     : 'bg-zinc-800 text-zinc-200 border-white/10'
                 )}
               >

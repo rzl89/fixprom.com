@@ -159,18 +159,18 @@ export const SignupPage: React.FC = () => {
 
   if (submitted) {
     return (
-      <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413] flex items-center justify-center px-4 py-14">
+      <div className="min-h-screen theme-editorial bg-paper text-ink flex items-center justify-center px-4 py-14">
         <div className="w-full max-w-sm text-center space-y-6">
           <div className="w-14 h-14 rounded-xl bg-[#EBF5F0] border border-[#C6E4D4] flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-7 h-7 text-[#1F6F4A]" />
           </div>
           <div className="space-y-2">
-            <h1 className="font-display text-2xl font-bold text-[#141413]">
+            <h1 className="font-display text-2xl font-bold text-ink">
               {t('Cek Email Anda', 'Check Your Email')}
             </h1>
-            <p className="text-sm text-[#57534E] leading-relaxed">
+            <p className="text-sm text-ink-secondary leading-relaxed">
               {t('Tautan konfirmasi telah dikirim ke', 'Confirmation link sent to')}{' '}
-              <span className="text-[#141413] font-semibold">{email}</span>.{' '}
+              <span className="text-ink font-semibold">{email}</span>.{' '}
               {t(
                 'Klik tautan di email untuk mengaktifkan akun, lalu masuk.',
                 'Click the link in the email to activate your account, then sign in.'
@@ -180,11 +180,11 @@ export const SignupPage: React.FC = () => {
 
           {isTrialExhaustedAccount && (
             <div className="p-4 bg-[#FDF5ED] border border-[#EBCBA8] rounded-xl text-xs text-[#96490D] text-left space-y-1.5">
-              <div className="flex items-center gap-2 font-semibold text-[#141413]">
-                <Info className="w-4 h-4 text-[#B85D14] shrink-0" />
+              <div className="flex items-center gap-2 font-semibold text-ink">
+                <Info className="w-4 h-4 text-cinema-accent shrink-0" />
                 <span>{t('Pemberitahuan Kuota Akun', 'Account Quota Notice')}</span>
               </div>
-              <p className="leading-relaxed text-[#57534E]">
+              <p className="leading-relaxed text-ink-secondary">
                 {t(
                   'Akun Anda berhasil didaftarkan. Karena perangkat atau jaringan ini sebelumnya telah mengklaim kuota Free Trial, akun ini memerlukan upgrade ke paket Creator Pro untuk mulai menggunakan studio.',
                   'Your account has been registered. Because this device or network previously claimed a Free Trial, an upgrade to Creator Pro is required to use studio features.'
@@ -193,26 +193,26 @@ export const SignupPage: React.FC = () => {
             </div>
           )}
 
-          <div className="p-4 bg-white border border-[#DDD6C9] rounded-xl text-xs text-[#57534E] text-left space-y-2">
+          <div className="p-4 bg-white border border-paper-line rounded-xl text-xs text-ink-secondary text-left space-y-2">
             <div className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#B85D14] mt-1.5 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-cinema-accent mt-1.5 shrink-0" />
               <span>
-                {t('Periksa folder', 'Check')} <strong className="text-[#141413]">Spam</strong>{' '}
+                {t('Periksa folder', 'Check')} <strong className="text-ink">Spam</strong>{' '}
                 {t('jika belum muncul di kotak masuk', 'if not in your inbox')}
               </span>
             </div>
             <div className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#B85D14] mt-1.5 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-cinema-accent mt-1.5 shrink-0" />
               <span>
                 {t('Tautan berlaku selama', 'Link valid for')}{' '}
-                <strong className="text-[#141413]">{t('24 jam', '24 hours')}</strong>
+                <strong className="text-ink">{t('24 jam', '24 hours')}</strong>
               </span>
             </div>
           </div>
 
           <NavLink
             to="/login"
-            className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg bg-[#141413] hover:bg-[#292724] text-[#F6F4EE] text-sm font-medium transition-colors"
+            className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg bg-ink hover:bg-[#292724] text-paper text-sm font-medium transition-colors"
           >
             {t('Ke Halaman Login', 'Go to Sign In Page')}
           </NavLink>
@@ -222,30 +222,30 @@ export const SignupPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen theme-editorial bg-[#F6F4EE] text-[#141413] flex items-center justify-center px-4 py-14">
+    <div className="min-h-screen theme-editorial bg-paper text-ink flex items-center justify-center px-4 py-14">
       <div className="w-full max-w-sm space-y-7">
         {/* Brand Header */}
         <div className="text-center space-y-3">
           <NavLink to="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#CFC7B8] bg-white transition-transform duration-150 ease-[var(--ease-out)] group-hover:scale-[1.03] shrink-0">
+            <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#CFC7B8] bg-white transition-transform duration-150 ease-out group-hover:scale-[1.03] shrink-0">
               <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
             </div>
             <div className="text-left">
-              <span className="font-display text-base font-bold tracking-tight text-[#141413] block leading-none">
+              <span className="font-display text-base font-bold tracking-tight text-ink block leading-none">
                 Fixprom
               </span>
-              <span className="text-xs text-[#57534E] block mt-0.5">Storyboard & Prompt Studio</span>
+              <span className="text-xs text-ink-secondary block mt-0.5">Storyboard & Prompt Studio</span>
             </div>
           </NavLink>
           <div className="pt-2">
-            <h1 className="font-display text-2xl font-bold text-[#141413] tracking-tight">
+            <h1 className="font-display text-2xl font-bold text-ink tracking-tight">
               {t('Buat Akun Gratis', 'Create Free Account')}
             </h1>
-            <p className="text-xs text-[#57534E] mt-1">
+            <p className="text-xs text-ink-secondary mt-1">
               {t('Sudah punya akun?', 'Already have an account?')}{' '}
               <NavLink
                 to="/login"
-                className="text-[#B85D14] hover:text-[#96490D] font-semibold transition-colors"
+                className="text-cinema-accent hover:text-[#96490D] font-semibold transition-colors"
               >
                 {t('Masuk di sini', 'Sign in here')}
               </NavLink>
@@ -254,7 +254,7 @@ export const SignupPage: React.FC = () => {
         </div>
 
         {/* Form Sheet */}
-        <div className="bg-white border border-[#DDD6C9] rounded-xl p-6 sm:p-7 space-y-5">
+        <div className="bg-white border border-paper-line rounded-xl p-6 sm:p-7 space-y-5">
           {error && (
             <div className="flex items-start gap-2.5 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#B91C1C]">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -264,11 +264,11 @@ export const SignupPage: React.FC = () => {
 
           {deviceWarning && (
             <div className="flex items-start gap-2.5 p-3 rounded-lg bg-[#FDF5ED] border border-[#EBCBA8] text-xs text-[#96490D]">
-              <AlertCircle className="w-4 h-4 text-[#B85D14] shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-cinema-accent shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <span>{deviceWarning}</span>
                 <div>
-                  <NavLink to="/pricing" className="text-[#B85D14] underline font-semibold">
+                  <NavLink to="/pricing" className="text-cinema-accent underline font-semibold">
                     {t('Lihat Paket Creator Pro', 'View Creator Pro Plans')} →
                   </NavLink>
                 </div>
@@ -286,7 +286,7 @@ export const SignupPage: React.FC = () => {
 
           <div className="relative flex items-center py-1">
             <div className="grow border-t border-[#E5DFD3]" />
-            <span className="shrink-0 mx-3 text-xs uppercase tracking-wider text-[#57534E] font-medium">
+            <span className="shrink-0 mx-3 text-xs uppercase tracking-wider text-ink-secondary font-medium">
               {t('atau', 'or')}
             </span>
             <div className="grow border-t border-[#E5DFD3]" />
@@ -295,11 +295,11 @@ export const SignupPage: React.FC = () => {
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {/* Display Name */}
             <div className="space-y-1.5">
-              <label htmlFor="signup-name" className="text-xs font-medium text-[#141413] block">
+              <label htmlFor="signup-name" className="text-xs font-medium text-ink block">
                 {t('Nama Tampilan / Studio', 'Display Name / Studio')}
               </label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                 <input
                   id="signup-name"
                   type="text"
@@ -311,10 +311,10 @@ export const SignupPage: React.FC = () => {
                   placeholder={t('Contoh: Rizal Studio', 'e.g. Rizal Studio')}
                   maxLength={50}
                   autoComplete="name"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.fullName
                       ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
+                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
               </div>
@@ -325,11 +325,11 @@ export const SignupPage: React.FC = () => {
 
             {/* Email */}
             <div className="space-y-1.5">
-              <label htmlFor="signup-email" className="text-xs font-medium text-[#141413] block">
+              <label htmlFor="signup-email" className="text-xs font-medium text-ink block">
                 Email
               </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                 <input
                   id="signup-email"
                   type="email"
@@ -340,10 +340,10 @@ export const SignupPage: React.FC = () => {
                   }}
                   placeholder="nama@email.com"
                   autoComplete="email"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.email
                       ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
+                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
               </div>
@@ -352,11 +352,11 @@ export const SignupPage: React.FC = () => {
 
             {/* Password */}
             <div className="space-y-1.5">
-              <label htmlFor="signup-password" className="text-xs font-medium text-[#141413] block">
+              <label htmlFor="signup-password" className="text-xs font-medium text-ink block">
                 Password
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                 <input
                   id="signup-password"
                   type={showPassword ? 'text' : 'password'}
@@ -367,16 +367,16 @@ export const SignupPage: React.FC = () => {
                   }}
                   placeholder={t('Minimal 6 karakter', 'At least 6 characters')}
                   autoComplete="new-password"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.password
                       ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
+                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#57534E] hover:text-[#141413] transition-colors cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-secondary hover:text-ink transition-colors cursor-pointer"
                   aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -393,7 +393,7 @@ export const SignupPage: React.FC = () => {
                             ? strength.score <= 1
                               ? 'bg-[#B91C1C]'
                               : strength.score === 2
-                              ? 'bg-[#B85D14]'
+                              ? 'bg-cinema-accent'
                               : strength.score === 3
                               ? 'bg-[#C4841D]'
                               : 'bg-[#1F6F4A]'
@@ -412,11 +412,11 @@ export const SignupPage: React.FC = () => {
 
             {/* Confirm Password */}
             <div className="space-y-1.5">
-              <label htmlFor="signup-confirm" className="text-xs font-medium text-[#141413] block">
+              <label htmlFor="signup-confirm" className="text-xs font-medium text-ink block">
                 {t('Konfirmasi Password', 'Confirm Password')}
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] pointer-events-none" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                 <input
                   id="signup-confirm"
                   type={showConfirm ? 'text' : 'password'}
@@ -427,18 +427,18 @@ export const SignupPage: React.FC = () => {
                   }}
                   placeholder={t('Ulangi password', 'Repeat password')}
                   autoComplete="new-password"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-[#141413] placeholder:text-[#78716C] outline-none transition-[border-color,box-shadow] duration-150 ${
+                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
                     fieldErrors.confirm
                       ? 'border-[#B91C1C] focus:border-[#B91C1C]'
                       : confirmPassword && confirmPassword === password
                       ? 'border-[#1F6F4A] focus:border-[#1F6F4A]'
-                      : 'border-[#CFC7B8] focus:border-[#B85D14] focus:ring-2 focus:ring-[#B85D14]/15'
+                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirm((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#57534E] hover:text-[#141413] transition-colors cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-secondary hover:text-ink transition-colors cursor-pointer"
                   aria-label={showConfirm ? 'Sembunyikan konfirmasi' : 'Tampilkan konfirmasi'}
                 >
                   {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -467,7 +467,7 @@ export const SignupPage: React.FC = () => {
           </form>
         </div>
 
-        <p className="text-center text-xs text-[#57534E]">
+        <p className="text-center text-xs text-ink-secondary">
           {t(
             'Trial 24 jam gratis setelah email dikonfirmasi. Tanpa kartu kredit.',
             '24-hour free trial after email confirmation. No credit card required.'

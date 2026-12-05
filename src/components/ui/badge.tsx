@@ -26,7 +26,7 @@ export const Badge: React.FC<BadgeProps> = ({
         variant === 'purple' && 'bg-purple-500/12 text-purple-300 border-purple-500/30',
         variant === 'zinc' && 'bg-[#1c1c21] text-zinc-300 border-white/10',
         variant === 'red' && 'bg-red-500/12 text-red-300 border-red-500/30',
-        variant === 'editorial' && 'bg-[#ece8de] text-[#141413] border-[#d6cfc2]',
+        variant === 'editorial' && 'bg-paper-subtle text-ink border-[#d6cfc2]',
         className
       )}
       {...props}

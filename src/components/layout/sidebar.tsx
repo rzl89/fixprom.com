@@ -140,18 +140,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
   return (
     <aside
       className={clsx(
-        'h-screen sticky top-0 flex flex-col bg-[#0E0E11] border-r border-white/[0.08] transition-[width] duration-200 ease-[var(--ease-out)] z-30',
+        'h-screen sticky top-0 flex flex-col bg-[#0E0E11] border-r border-white/8 transition-[width] duration-200 ease-out z-30',
         collapsed ? 'w-20' : 'w-full lg:w-60 xl:w-64'
       )}
     >
       {/* Brand Header */}
-      <div className="h-14 sm:h-16 px-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+      <div className="h-14 sm:h-16 px-4 border-b border-white/8 flex items-center justify-between shrink-0">
         <NavLink
           to="/"
           onClick={onNavigate}
           className="flex items-center gap-2.5 min-w-0 group hover:opacity-90 transition-opacity"
         >
-          <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-white/[0.12] bg-[#16161A] group-hover:scale-[1.03] transition-transform duration-150 ease-[var(--ease-out)]">
+          <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-white/12 bg-[#16161A] group-hover:scale-[1.03] transition-transform duration-150 ease-out">
             <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
           </div>
           {!collapsed && (
@@ -183,8 +183,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
                   clsx(
                     'flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors duration-150 group',
                     isActive
-                      ? 'bg-[#18181D] text-zinc-100 border border-white/[0.12] font-semibold'
-                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+                      ? 'bg-[#18181D] text-zinc-100 border border-white/12 font-semibold'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/4 border border-transparent'
                   )
                 }
               >
@@ -209,7 +209,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
                               ? 'bg-[#E59A23]/12 text-[#F2B249] border-[#E59A23]/25 font-semibold'
                               : item.badge === 'Habis' || item.badge === 'End'
                                 ? 'bg-red-500/12 text-red-300 border-red-500/25'
-                                : 'bg-white/[0.05] text-zinc-400 border-white/[0.08]'
+                                : 'bg-white/5 text-zinc-400 border-white/8'
                         )}
                       >
                         {item.badge}
@@ -225,10 +225,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
 
       {/* Account Row */}
       {!collapsed && user && (
-        <div className="px-3.5 py-2.5 border-t border-white/[0.08]">
+        <div className="px-3.5 py-2.5 border-t border-white/8">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-md bg-[#18181D] border border-white/[0.12] flex items-center justify-center shrink-0 font-semibold text-xs text-[#E59A23] uppercase">
+              <div className="w-7 h-7 rounded-md bg-[#18181D] border border-white/12 flex items-center justify-center shrink-0 font-semibold text-xs text-[#E59A23] uppercase">
                 {displayName ? (
                   displayName.charAt(0).toUpperCase()
                 ) : (
@@ -257,9 +257,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
 
       {/* Compact Subscription Status Footer */}
       {!collapsed && (
-        <div className="p-3.5 border-t border-white/[0.08]">
+        <div className="p-3.5 border-t border-white/8">
           {isPaidTier(subscription.tier) ? (
-            <div className="p-3 rounded-lg bg-[#131316] border border-white/[0.08] space-y-2">
+            <div className="p-3 rounded-lg bg-card border border-white/8 space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-emerald-400">
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -273,13 +273,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
               <NavLink
                 to="/pricing"
                 onClick={onNavigate}
-                className="block text-center text-xs font-medium py-1.5 px-2.5 rounded-md bg-white/[0.05] hover:bg-white/[0.09] text-zinc-200 transition-colors border border-white/[0.08]"
+                className="block text-center text-xs font-medium py-1.5 px-2.5 rounded-md bg-white/5 hover:bg-white/9 text-zinc-200 transition-colors border border-white/8"
               >
                 {t('Top-Up Kredit AI', 'Top-Up Credits')}
               </NavLink>
             </div>
           ) : remainingHours > 0 ? (
-            <div className="p-3 rounded-lg bg-[#131316] border border-white/[0.08] space-y-2">
+            <div className="p-3 rounded-lg bg-card border border-white/8 space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-[#F2B249]">
                 <span>Free Trial</span>
                 <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-200 tabular-nums">

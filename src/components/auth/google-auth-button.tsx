@@ -20,7 +20,7 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
 }) => {
   const surfaceClasses =
     surface === 'light'
-      ? 'bg-white hover:bg-[#F6F4EE] active:bg-[#ECE8DE] text-[#141413] border-[#DDD6C9]'
+      ? 'bg-white hover:bg-paper active:bg-paper-subtle text-ink border-paper-line'
       : 'bg-white hover:bg-zinc-100 active:bg-zinc-200 text-zinc-900 border-white/20';
 
   return (
@@ -28,7 +28,7 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
       type="button"
       onClick={onClick}
       disabled={disabled || loading}
-      className={`w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-lg font-medium text-sm border transition-[transform,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 ${surfaceClasses}`}
+      className={`w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-lg font-medium text-sm border transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 ${surfaceClasses}`}
     >
       {loading ? (
         <span className="w-4 h-4 border-2 border-stone-300 border-t-stone-900 rounded-full animate-spin shrink-0" />

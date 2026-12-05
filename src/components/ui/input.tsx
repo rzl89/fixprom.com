@@ -42,7 +42,7 @@ export const Input: React.FC<InputProps> = ({
           <div
             className={clsx(
               'absolute left-3.5 pointer-events-none',
-              isLight ? 'text-[#78716c]' : 'text-zinc-400'
+              isLight ? 'text-ink-muted' : 'text-zinc-400'
             )}
           >
             {icon}
@@ -53,11 +53,11 @@ export const Input: React.FC<InputProps> = ({
           className={clsx(
             // 16px on mobile prevents iOS Safari forced viewport zoom on focus
             'w-full rounded-xl border text-base sm:text-sm',
-            'transition-[border-color,background-color] duration-150 ease-[var(--ease-out)]',
+            'transition-[border-color,background-color] duration-150 ease-out',
             'focus:outline-none',
             isLight
-              ? 'bg-white text-[#141413] placeholder:text-[#a8a29e] focus:border-[#141413]'
-              : 'bg-[#09090b] text-zinc-100 placeholder:text-zinc-500 focus:border-[#e59a23]',
+              ? 'bg-white text-ink placeholder:text-[#a8a29e] focus:border-ink'
+              : 'bg-field text-zinc-100 placeholder:text-zinc-500 focus:border-[#e59a23]',
             icon ? 'pl-10' : 'pl-3.5',
             rightAction ? 'pr-10' : 'pr-3.5',
             'py-2.5',
@@ -81,7 +81,7 @@ export const Input: React.FC<InputProps> = ({
           {error}
         </p>
       ) : helperText ? (
-        <p className={clsx('text-xs', isLight ? 'text-[#57534e]' : 'text-zinc-400')}>
+        <p className={clsx('text-xs', isLight ? 'text-ink-secondary' : 'text-zinc-400')}>
           {helperText}
         </p>
       ) : null}
@@ -127,11 +127,11 @@ export const Textarea: React.FC<TextareaProps> = ({
         rows={rows}
         className={clsx(
           'w-full rounded-xl border p-3.5 text-base sm:text-sm leading-relaxed',
-          'transition-[border-color,background-color] duration-150 ease-[var(--ease-out)]',
+          'transition-[border-color,background-color] duration-150 ease-out',
           'focus:outline-none',
           isLight
-            ? 'bg-white text-[#141413] placeholder:text-[#a8a29e] focus:border-[#141413]'
-            : 'bg-[#09090b] text-zinc-100 placeholder:text-zinc-500 focus:border-[#e59a23]',
+            ? 'bg-white text-ink placeholder:text-[#a8a29e] focus:border-ink'
+            : 'bg-field text-zinc-100 placeholder:text-zinc-500 focus:border-[#e59a23]',
           error
             ? 'border-red-500/70 focus:border-red-500'
             : isLight
@@ -146,7 +146,7 @@ export const Textarea: React.FC<TextareaProps> = ({
           {error}
         </p>
       ) : helperText ? (
-        <p className={clsx('text-xs', isLight ? 'text-[#57534e]' : 'text-zinc-400')}>
+        <p className={clsx('text-xs', isLight ? 'text-ink-secondary' : 'text-zinc-400')}>
           {helperText}
         </p>
       ) : null}

@@ -161,7 +161,7 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetRef, TurnstileWidgetPro
 
     return (
       <div className={`my-2 flex justify-center overflow-hidden rounded-xl ${className}`}>
-        <div ref={containerRef} className="min-h-[65px] min-w-[300px]" />
+        <div ref={containerRef} className="min-h-16.25 min-w-75" />
       </div>
     );
   }
