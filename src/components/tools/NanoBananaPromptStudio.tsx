@@ -30,7 +30,6 @@ import {
   getAiImageToolPreview,
 } from '@/data/ai-image-tools-meta';
 
-type InputMode = 'all' | 'image_required' | 'text_only';
 type Quality = 'medium' | 'high';
 type AspectRatio = '1:1' | '16:9' | '4:5' | '9:16';
 type ToolDefinition = {
@@ -38,7 +37,7 @@ type ToolDefinition = {
   title: string;
   description: string;
   category: string;
-  inputMode: 'image_required' | 'text_only';
+  inputMode: 'image_required' | 'image_optional' | 'text_only';
   inputSlots: Array<{ id: string; label: string; hint: string; required: boolean }>;
   promptTemplate: string;
   source: {
@@ -112,8 +111,9 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
 ];
 
 const UNIFIED_TOTAL_TOOLS = NANO_BANANA_CATALOG_STATS.total + FLAGSHIP_STUDIO_ITEMS.length; // 82
-const UNIFIED_IMAGE_REQUIRED = NANO_BANANA_CATALOG_STATS.imageRequired + FLAGSHIP_STUDIO_ITEMS.length; // 32
-const UNIFIED_TEXT_ONLY = NANO_BANANA_CATALOG_STATS.textOnly; // 50
+const UNIFIED_IMAGE_REQUIRED = NANO_BANANA_CATALOG_STATS.imageRequired + FLAGSHIP_STUDIO_ITEMS.length; // 77
+const UNIFIED_IMAGE_OPTIONAL =
+  (NANO_BANANA_CATALOG_STATS as { imageOptional?: number }).imageOptional ?? 5; // 5
 
 const creditCostFor = (quality: Quality) =>
   calculateActionCredits(quality === 'high' ? 'nano_banana_high' : 'nano_banana_medium', 0).totalCost;
@@ -128,7 +128,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
-  const [inputMode, setInputMode] = useState<InputMode>('all');
   const selectedToolId = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const wanted = params.get('tool');
@@ -177,10 +176,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
     const search = query.trim().toLowerCase();
     return allCatalogItems.filter((item) => {
       const itemCat = item.kind === 'flagship' ? item.category : item.tool.category;
-      const itemMode = item.kind === 'flagship' ? item.inputMode : item.tool.inputMode;
       const matchesCategory = category === 'All' || itemCat === category;
-      const matchesMode = inputMode === 'all' || itemMode === inputMode;
-      if (!matchesCategory || !matchesMode) return false;
+      if (!matchesCategory) return false;
       if (!search) return true;
 
       const catMeta = getAiImageCategoryMeta(itemCat);
@@ -228,7 +225,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
 
       return haystack.includes(search);
     });
-  }, [allCatalogItems, query, category, inputMode]);
+  }, [allCatalogItems, query, category]);
 
   const selectTool = (tool: ToolDefinition) => {
     setUserBrief('');
@@ -285,6 +282,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
     if (!selectedTool) return;
     const selectedDisplay = getAiImageToolDisplay(selectedTool, lang);
 
+    const hasAnyUploaded = selectedTool.inputSlots.some((slot) => Boolean(uploaded[slot.id]));
     if (selectedTool.inputMode === 'text_only' && !userBrief.trim()) {
       showToast({
         type: 'warning',
@@ -292,6 +290,17 @@ export const NanoBananaPromptStudio: React.FC = () => {
         message: t(
           'Jelaskan subjek, objek, atau suasana gambar yang ingin dibuat.',
           'Describe the subject or visual you want to generate.'
+        ),
+      });
+      return;
+    }
+    if (selectedTool.inputMode === 'image_optional' && !hasAnyUploaded && !userBrief.trim()) {
+      showToast({
+        type: 'warning',
+        title: t('Unggah foto atau isi deskripsi', 'Upload a photo or enter a description'),
+        message: t(
+          'Untuk tool ini, unggah foto referensi atau tuliskan deskripsi konsep di kolom teks.',
+          'Upload an optional reference image or describe your concept in the text box.'
         ),
       });
       return;
@@ -452,7 +461,10 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 </button>
               ) : (
                 <span className="text-xs font-mono text-ink-muted tabular-nums">
-                  {UNIFIED_IMAGE_REQUIRED} {t('Foto Referensi', 'Image Input')} · {UNIFIED_TEXT_ONLY} {t('Teks ke Gambar', 'Text Only')}
+                  {t(
+                    `${UNIFIED_IMAGE_REQUIRED} Wajib Foto · ${UNIFIED_IMAGE_OPTIONAL} Foto Opsional`,
+                    `${UNIFIED_IMAGE_REQUIRED} Required Photo · ${UNIFIED_IMAGE_OPTIONAL} Optional Photo`
+                  )}
                 </span>
               )}
             </div>
@@ -508,33 +520,18 @@ export const NanoBananaPromptStudio: React.FC = () => {
             </div>
           </div>
 
-          {/* Search & Mode Filter */}
-          <div className="flex flex-col lg:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t(
-                  `Cari berdasarkan fungsi, kategori, atau nama dari ${UNIFIED_TOTAL_TOOLS} AI Image Tools...`,
-                  `Search by function, category, or name across ${UNIFIED_TOTAL_TOOLS} AI Image Tools...`
-                )}
-                className="w-full rounded-xl border border-paper-line bg-white py-3 pl-10 pr-3 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none focus:border-ink"
-              />
-            </div>
-            <select
-              value={inputMode}
-              onChange={(event) => setInputMode(event.target.value as InputMode)}
-              className="rounded-xl border border-paper-line bg-white px-3.5 py-3 text-sm text-ink outline-none focus:border-ink cursor-pointer"
-            >
-              <option value="all">{t(`Semua Jenis Input (${UNIFIED_TOTAL_TOOLS})`, `All input types (${UNIFIED_TOTAL_TOOLS})`)}</option>
-              <option value="image_required">
-                {t(`Wajib Foto Referensi · ${UNIFIED_IMAGE_REQUIRED} Tools`, `Image required · ${UNIFIED_IMAGE_REQUIRED} Tools`)}
-              </option>
-              <option value="text_only">
-                {t(`Teks ke Gambar · ${UNIFIED_TEXT_ONLY} Tools`, `Text only · ${UNIFIED_TEXT_ONLY} Tools`)}
-              </option>
-            </select>
+          {/* Search Input */}
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t(
+                `Cari berdasarkan fungsi, kategori, atau nama dari ${UNIFIED_TOTAL_TOOLS} AI Image Tools...`,
+                `Search by function, category, or name across ${UNIFIED_TOTAL_TOOLS} AI Image Tools...`
+              )}
+              className="w-full rounded-xl border border-paper-line bg-white py-3 pl-10 pr-3 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none focus:border-ink"
+            />
           </div>
 
           {/* Quick Category Pills */}
@@ -664,8 +661,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         }
                       >
                         {tool.inputMode === 'image_required'
-                          ? t('Foto Referensi', 'Image Input')
-                          : t('Teks Saja', 'Text Only')}
+                          ? t('Foto Referensi', 'Image-to-Image')
+                          : t('Foto Opsional', 'Optional Photo')}
                       </span>
                       <div className="absolute bottom-2 left-3 right-3 flex items-center gap-1.5">
                         <span className="truncate rounded-md border border-white/15 bg-ink/85 px-2 py-0.5 text-[11px] font-semibold text-paper backdrop-blur-xs">
@@ -754,8 +751,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       }
                     >
                       {selectedTool.inputMode === 'image_required'
-                        ? t('Image-to-Image (Wajib Foto)', 'Image-to-Image')
-                        : t('Text-to-Image (Dari Teks)', 'Text-to-Image')}
+                        ? t('Image-to-Image · Wajib Foto', 'Image-to-Image · Photo Required')
+                        : t('Image-to-Image · Foto Opsional', 'Image-to-Image · Optional Photo')}
                     </span>
                   </div>
                 </div>
@@ -779,7 +776,14 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         >
                           <div>
                             <div className="text-xs font-semibold text-ink">
-                              {slotLabel} <span className="text-red-600">*</span>
+                              {slotLabel}{' '}
+                              {slot.required ? (
+                                <span className="text-red-600">*</span>
+                              ) : (
+                                <span className="font-normal text-emerald-800">
+                                  ({t('Opsional', 'Optional')})
+                                </span>
+                              )}
                             </div>
                             <p className="mt-1 text-xs text-ink-secondary">{slotHint}</p>
                           </div>
@@ -815,7 +819,9 @@ export const NanoBananaPromptStudio: React.FC = () => {
                             <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#c7bfb0] bg-white p-5 text-center transition-colors hover:border-cinema-accent">
                               <ImagePlus className="h-6 w-6 text-cinema-accent" />
                               <span className="mt-2 text-xs font-semibold text-ink">
-                                {t('Unggah Gambar Referensi', 'Upload reference image')}
+                                {slot.required
+                                  ? t('Unggah Gambar Referensi', 'Upload reference image')
+                                  : t('Unggah Gambar Referensi (Opsional)', 'Upload reference image (optional)')}
                               </span>
                               <span className="mt-1 text-xs text-ink-muted">
                                 {t(
@@ -844,18 +850,14 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 <div className="space-y-2">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                     <label className="text-xs font-semibold text-ink">
-                      {selectedTool.inputMode === 'text_only'
-                        ? t(
-                            'Deskripsikan visual yang ingin dibuat *',
-                            'Describe what you want to create *'
-                          )
-                        : t('Instruksi kustomisasi tambahan (opsional)', 'Additional instructions (optional)')}
+                      {t('Deskripsi & Instruksi Kustomisasi', 'Description & Customization Instructions')}
+                      {selectedTool.inputMode === 'image_optional' &&
+                        !selectedTool.inputSlots.some((slot) => Boolean(uploaded[slot.id])) && (
+                          <span className="text-red-600"> *</span>
+                        )}
                     </label>
-                    <span className="text-xs text-ink-muted">
-                      {t(
-                        'Dapat ditulis dalam Bahasa Indonesia maupun Inggris.',
-                        'Write in Indonesian or English.'
-                      )}
+                    <span className="text-xs text-cinema-accent font-medium">
+                      {display.inputGuide}
                     </span>
                   </div>
                   <textarea
@@ -863,20 +865,18 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     maxLength={4000}
                     value={userBrief}
                     onChange={(event) => setUserBrief(event.target.value)}
-                    placeholder={
-                      selectedTool.inputMode === 'text_only'
-                        ? t(
-                            'Jelaskan subjek utama, nama brand/objek, warna dominan, mood pencahayaan, atau teks spesifik yang ingin ditampilkan...',
-                            'Describe the subject, brand or object, key visual details, mood, colors, and any exact text...'
-                          )
-                        : t(
-                            'Tambahkan detail seperti nama brand, palet warna, suasana latar, komposisi, atau teks headline bila diperlukan...',
-                            'Add details such as brand name, colors, background, composition, copy, or styling preferences...'
-                          )
-                    }
+                    placeholder={display.placeholder}
                     className="w-full resize-y rounded-xl border border-paper-line bg-paper p-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none focus:border-ink focus:bg-white"
                   />
-                  <div className="text-right text-xs text-ink-muted font-mono">{userBrief.length}/4000</div>
+                  <div className="flex items-center justify-between text-xs text-ink-muted">
+                    <span>
+                      {t(
+                        'Bisa ditulis dalam Bahasa Indonesia maupun Inggris.',
+                        'Write in Indonesian or English.'
+                      )}
+                    </span>
+                    <span className="font-mono">{userBrief.length}/4000</span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

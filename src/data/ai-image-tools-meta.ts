@@ -1,4 +1,5 @@
 import aiImageToolPreviewsJson from './ai-image-tools-previews.json';
+import { AI_IMAGE_TOOL_INPUT_ASSIST } from './ai-image-tools-placeholders';
 
 export interface AiImageCategoryMeta {
   id: string;
@@ -783,6 +784,22 @@ export const AI_IMAGE_SLOT_TRANSLATIONS: Record<
     labelId: 'Referensi Latar / Background',
     hintId: 'Unggah gambar lokasi atau latar belakang yang ingin digabungkan.',
   },
+  pet: {
+    labelId: 'Referensi Hewan Peliharaan',
+    hintId: 'Unggah foto kucing, anjing, atau hewan peliharaan yang jelas sebagai subjek karakter 3D.',
+  },
+  object: {
+    labelId: 'Referensi Objek / Perangkat',
+    hintId: 'Unggah foto objek fisik, gadget, atau produk yang ingin divisualisasikan.',
+  },
+  scene: {
+    labelId: 'Referensi Landmark / Sketsa Peta',
+    hintId: 'Opsional: unggah foto landmark, sketsa peta, atau moodboard arsitektur sebagai acuan visual.',
+  },
+  ui_reference: {
+    labelId: 'Referensi Screenshot / Wireframe / Logo',
+    hintId: 'Opsional: unggah tangkapan layar aplikasi, sketsa wireframe, atau logo brand sebagai acuan UI.',
+  },
 };
 
 export function getAiImageCategoryMeta(category: string): AiImageCategoryMeta {
@@ -804,20 +821,49 @@ export function getAiImageCategoryMeta(category: string): AiImageCategoryMeta {
 export function getAiImageToolDisplay(
   tool: { id: string; title: string; description: string; category: string },
   lang: 'id' | 'en'
-): { functionBadge: string; title: string; description: string } {
+): {
+  functionBadge: string;
+  title: string;
+  description: string;
+  placeholder: string;
+  inputGuide: string;
+} {
   const meta = AI_IMAGE_TOOL_META[tool.id];
+  const assist = AI_IMAGE_TOOL_INPUT_ASSIST[tool.id];
+  const placeholder = assist
+    ? lang === 'id'
+      ? assist.placeholderId
+      : assist.placeholderEn
+    : lang === 'id'
+      ? 'Contoh: Tambahkan detail kustomisasi seperti nama brand, warna, suasana latar, atau teks headline bila diperlukan...'
+      : 'Example: Add customization details such as brand name, color palette, backdrop mood, or headline copy if needed...';
+  const inputGuide = assist
+    ? lang === 'id'
+      ? assist.inputGuideId
+      : assist.inputGuideEn
+    : lang === 'id'
+      ? 'Opsional — tambahkan detail gaya, warna, atau teks bila diperlukan'
+      : 'Optional — add styling, color, or copy details if needed';
+
   if (!meta) {
     const cat = getAiImageCategoryMeta(tool.category);
     return {
       functionBadge: lang === 'id' ? cat.labelId : cat.labelEn,
       title: tool.title,
       description: tool.description,
+      placeholder,
+      inputGuide,
     };
   }
   return {
     functionBadge: lang === 'id' ? meta.functionId : meta.functionEn,
     title: lang === 'id' ? meta.titleId : meta.titleEn,
-    description: lang === 'id' ? meta.descId : meta.descEn,
+    description:
+      lang === 'id'
+        ? assist?.descOverrideId || meta.descId
+        : assist?.descOverrideEn || meta.descEn,
+    placeholder,
+    inputGuide,
   };
 }
 

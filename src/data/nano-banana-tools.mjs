@@ -1,15 +1,15 @@
 /**
- * Nano Banana Prompt Studio — curated 80-tool catalog.
+ * Nano Banana Prompt Studio — curated 80-tool Image-to-Image catalog.
  * Adapted from NanoBanana Trending Prompts (MeiGen.ai), CC BY 4.0.
  * https://github.com/jau123/nanobanana-trending-prompts
  * Original source prompts are retained for attribution. Fixprom adds tool metadata,
- * input rules, universal instructions, and prompt normalization.
+ * Image-to-Image reference slot rules, universal instructions, and prompt normalization.
  */
 export const NANO_BANANA_LICENSE = {
-  name: "Creative Commons Attribution 4.0 International (CC BY 4.0)",
-  url: "https://creativecommons.org/licenses/by/4.0/",
-  attribution: "Data from NanoBanana Trending Prompts (https://github.com/jau123/nanobanana-trending-prompts) by MeiGen.ai",
-  changes: "Selected 80 templates, assigned input requirements, added Fixprom tool metadata and universal image-generation instructions."
+  "name": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+  "url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "Data from NanoBanana Trending Prompts (https://github.com/jau123/nanobanana-trending-prompts) by MeiGen.ai",
+  "changes": "Selected 80 templates, adapted all 80 templates into Image-to-Image reference workflows (75 required reference + 5 optional world/map/UI reference), added Fixprom tool metadata and universal image-generation instructions."
 };
 
 export const NANO_BANANA_CATEGORIES = ["Photography","Illustration & 3D","Product & Brand","Food & Drink","Poster Design","UI & Graphic"];
@@ -1382,8 +1382,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Motion Blur Silhouette Photography",
     "description": "Create a dramatic panning photograph with a blurred silhouette, film grain, and glowing atmosphere.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1414,8 +1427,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Transparent Floor Perspective Shot",
     "description": "Create an unusual upward perspective through a transparent floor with people walking above.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1446,8 +1472,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "9-Panel Consistent Photoshoot",
     "description": "Generate a coordinated nine-frame photoshoot with consistent subject, outfit, and lighting.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1478,8 +1517,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Gen Z Photo Collage Generator",
     "description": "Create a nine-panel home-party editorial collage with a coherent visual identity.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1510,8 +1562,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Fashion Magazine Portrait",
     "description": "Create a high-fashion magazine pictorial portrait with editorial composition.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1542,8 +1607,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Monochrome Studio Headshot",
     "description": "Generate a refined black-and-white studio headshot with natural skin detail.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1574,8 +1652,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Minimalist Tailored Editorial Portrait",
     "description": "Create a close-up studio portrait with tailored fashion styling and natural skin texture.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1606,8 +1697,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Multi-Expression Portrait Grid",
     "description": "Create a polished multi-expression portrait grid with consistent panel spacing and styling.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1638,8 +1742,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Extreme Wide-Angle Portrait",
     "description": "Create an expressive low-angle ultra-wide portrait with strong foreground perspective.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1670,8 +1787,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Rainy Window Cinematic Photography",
     "description": "Create a moody cinematic café portrait through a rain-covered window.",
     "category": "Photography",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1702,8 +1832,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "3D Country Travel Guide",
     "description": "Create a raised 3D terrain map travel-guide infographic for a chosen country.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_optional",
+    "inputSlots": [
+      {
+        "id": "scene",
+        "label": "Landmark / Map / World Reference",
+        "hint": "Optional: upload a landmark photo, map sketch, or architectural moodboard to guide the 3D world/map.",
+        "required": false,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1734,8 +1877,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Minimalist Black & White Illustration",
     "description": "Generate a clean monochrome editorial illustration of a chosen subject and action.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Subject / Person Reference",
+        "hint": "Upload a clear photo of the person or subject to transform into the target illustration, figurine, or poster.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1766,8 +1922,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Fictional World 3D Map Generator",
     "description": "Create a 3D world-guide infographic for a fictional universe or show.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_optional",
+    "inputSlots": [
+      {
+        "id": "scene",
+        "label": "Landmark / Map / World Reference",
+        "hint": "Optional: upload a landmark photo, map sketch, or architectural moodboard to guide the 3D world/map.",
+        "required": false,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1798,8 +1967,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Giant Fountain Pen Fantasy Artwork",
     "description": "Create a surreal giant fountain-pen artwork with an imaginative scene emerging from ink.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_optional",
+    "inputSlots": [
+      {
+        "id": "scene",
+        "label": "Landmark / Map / World Reference",
+        "hint": "Optional: upload a landmark photo, map sketch, or architectural moodboard to guide the 3D world/map.",
+        "required": false,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1830,8 +2012,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "3D Plush Character Generator",
     "description": "Create a detailed soft-toy character with expressive proportions and plush materials.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "character",
+        "label": "Character / Subject Reference",
+        "hint": "Upload a photo of the person, character, or creature to convert into a 3D plush toy.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1862,8 +2057,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Anthropomorphic Streetwear Pet",
     "description": "Create a full-body 3D animal character in contemporary streetwear.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "pet",
+        "label": "Pet / Animal Reference",
+        "hint": "Upload a clear photo of your pet or animal (dog, cat, rabbit, etc.) to style in 3D streetwear.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1894,8 +2102,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Notebook Breakout 3D Illusion",
     "description": "Create a playful 3D illusion of a character emerging from a notebook page.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Subject / Person Reference",
+        "hint": "Upload a clear photo of the person or subject to transform into the target illustration, figurine, or poster.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1926,8 +2147,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Brand Logo Ice Sculpture",
     "description": "Turn a brand concept into a photorealistic 3D ice sculpture.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "logo",
+        "label": "Brand Logo / Mark Reference",
+        "hint": "Upload a clean brand logo, monogram, or icon (PNG/JPG/WEBP with clear contrast).",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1958,8 +2192,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "3D Translucent Anatomy Visualization",
     "description": "Create a conceptual translucent 3D anatomical object with clean studio lighting.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "object",
+        "label": "Object / Device Reference",
+        "hint": "Upload a clear photo of the physical object, gadget, hardware, or item to visualize.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -1990,8 +2237,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Bobblehead Collectible Character",
     "description": "Create a detailed bobblehead collectible figurine from a user-described subject.",
     "category": "Illustration & 3D",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Subject / Person Reference",
+        "hint": "Upload a clear photo of the person or subject to transform into the target illustration, figurine, or poster.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2022,8 +2282,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Cloud-Shaped Brand Logo",
     "description": "Create a surreal cloud formation shaped around a user-specified brand identity.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "logo",
+        "label": "Brand Logo / Mark Reference",
+        "hint": "Upload a clean brand logo, monogram, or icon (PNG/JPG/WEBP with clear contrast).",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2054,8 +2327,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Monumental 3D Brand Sculpture",
     "description": "Create a monumental physical 3D sculpture inspired by a brand logo concept.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "logo",
+        "label": "Brand Logo / Mark Reference",
+        "hint": "Upload a clean brand logo, monogram, or icon (PNG/JPG/WEBP with clear contrast).",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2086,8 +2372,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Brand Semantic Editorial Campaign",
     "description": "Create a brand-led editorial visual using semantic motifs and deliberate layering.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "product",
+        "label": "Product Reference",
+        "hint": "Upload a clear photo of the product, bottle, packaging, or fashion item so its shape and label stay recognizable.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2118,8 +2417,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Integrated Brand Campaign Visual",
     "description": "Create an integrated 2D-and-3D brand campaign visual with clear messaging hierarchy.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "product",
+        "label": "Product Reference",
+        "hint": "Upload a clear photo of the product, bottle, packaging, or fashion item so its shape and label stay recognizable.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2150,8 +2462,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Low-Angle Hero Product Campaign",
     "description": "Create a fashion campaign image with a product presented close to the camera.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "product",
+        "label": "Product Reference",
+        "hint": "Upload a clear photo of the product, bottle, packaging, or fashion item so its shape and label stay recognizable.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2182,8 +2507,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Typography Mask Brand Poster",
     "description": "Create a bold typographic brand poster using the brand name as a visual mask.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "product",
+        "label": "Product Reference",
+        "hint": "Upload a clear photo of the product, bottle, packaging, or fashion item so its shape and label stay recognizable.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2214,8 +2552,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Macro Embroidered Textile Campaign",
     "description": "Create a macro editorial campaign showcasing embroidered textile details.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "logo",
+        "label": "Brand Logo / Mark Reference",
+        "hint": "Upload a clean brand logo, monogram, or icon (PNG/JPG/WEBP with clear contrast).",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2246,8 +2597,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Product Ingredient Flat-Lay",
     "description": "Create a dynamic product flat-lay surrounded by matching ingredients and details.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "product",
+        "label": "Product Reference",
+        "hint": "Upload a clear photo of the product, bottle, packaging, or fashion item so its shape and label stay recognizable.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2278,8 +2642,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "POV Retail Advertisement Poster",
     "description": "Create a bold POV-style retail poster with oversized headline and brand details.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "product",
+        "label": "Product Reference",
+        "hint": "Upload a clear photo of the product, bottle, packaging, or fashion item so its shape and label stay recognizable.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2310,8 +2687,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Minimal Warm Studio Product Photography",
     "description": "Create minimalist warm studio product photography with soft directional sunlight.",
     "category": "Product & Brand",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "product",
+        "label": "Product Reference",
+        "hint": "Upload a clear photo of the product, bottle, packaging, or fashion item so its shape and label stay recognizable.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2342,8 +2732,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Indonesian Food Explainer Infographic",
     "description": "Create a photorealistic Indonesian food infographic with ingredient callouts.",
     "category": "Food & Drink",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "food",
+        "label": "Food / Dish Reference",
+        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2374,8 +2777,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Cinematic Food Advertising",
     "description": "Create an editorial food advertisement with cinematic food-photography styling.",
     "category": "Food & Drink",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "food",
+        "label": "Food / Dish Reference",
+        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2406,8 +2822,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Technical Food Infographic",
     "description": "Create a technical food infographic with ingredient labels and visual annotations.",
     "category": "Food & Drink",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "food",
+        "label": "Food / Dish Reference",
+        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2438,8 +2867,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Hyper-Realistic Commercial Food Photography",
     "description": "Create high-end commercial food photography with realistic details and appetizing lighting.",
     "category": "Food & Drink",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "food",
+        "label": "Food / Dish Reference",
+        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2470,8 +2912,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Pizza Cheese-Pull Macro",
     "description": "Create a cinematic close-up of a pizza slice with dramatic cheese pull.",
     "category": "Food & Drink",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "food",
+        "label": "Food / Dish Reference",
+        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2502,8 +2957,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Iced Tea & Donut Flat-Lay",
     "description": "Create a cozy overhead food still life featuring iced tea and a glazed donut.",
     "category": "Food & Drink",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "food",
+        "label": "Food / Dish Reference",
+        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2534,8 +3002,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Minimalist Recipe Infographic",
     "description": "Create a clean recipe infographic with labeled ingredients and structured layout.",
     "category": "Food & Drink",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "food",
+        "label": "Food / Dish Reference",
+        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2566,8 +3047,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Weekly Meal Prep Visual Planner",
     "description": "Create a minimalist weekly meal-prep poster with balanced containers and nutrition callouts.",
     "category": "Food & Drink",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "food",
+        "label": "Food / Dish Reference",
+        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2598,8 +3092,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Step-by-Step Recipe Visual",
     "description": "Create a clean step-by-step recipe infographic for a chosen dish.",
     "category": "Food & Drink",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "food",
+        "label": "Food / Dish Reference",
+        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2630,8 +3137,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Sports Tribute Double Exposure Poster",
     "description": "Create a layered sports tribute poster with double exposure and photo-grid composition.",
     "category": "Poster Design",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Subject / Person Reference",
+        "hint": "Upload a clear photo of the person or subject to transform into the target illustration, figurine, or poster.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2662,8 +3182,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Youth Brand Digital Collage",
     "description": "Create a dynamic youth-oriented brand collage for a social campaign.",
     "category": "Poster Design",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Subject / Person Reference",
+        "hint": "Upload a clear photo of the person or subject to transform into the target illustration, figurine, or poster.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2694,8 +3227,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Fragmented Paper Portrait Poster",
     "description": "Create a cinematic portrait poster built from large geometric paper fragments.",
     "category": "Poster Design",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Subject / Person Reference",
+        "hint": "Upload a clear photo of the person or subject to transform into the target illustration, figurine, or poster.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2726,8 +3272,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Fashion Social Editorial Poster",
     "description": "Create a fashion editorial poster for a user-described character and outfit.",
     "category": "Poster Design",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "person",
+        "label": "Person / Face Reference",
+        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2758,8 +3317,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Futuristic Civilization Worldbuilding",
     "description": "Create a cohesive visual worldbuilding board for a futuristic civilization.",
     "category": "Poster Design",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_optional",
+    "inputSlots": [
+      {
+        "id": "scene",
+        "label": "Landmark / Map / World Reference",
+        "hint": "Optional: upload a landmark photo, map sketch, or architectural moodboard to guide the 3D world/map.",
+        "required": false,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2790,8 +3362,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Geometric High-End Advertisement",
     "description": "Create a minimal geometric advertisement composition on a clean white canvas.",
     "category": "Poster Design",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "product",
+        "label": "Product Reference",
+        "hint": "Upload a clear photo of the product, bottle, packaging, or fashion item so its shape and label stay recognizable.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2822,8 +3407,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Isometric Technical Infographic",
     "description": "Create an isometric technical infographic with a photoreal object and annotated components.",
     "category": "UI & Graphic",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "object",
+        "label": "Object / Device Reference",
+        "hint": "Upload a clear photo of the physical object, gadget, hardware, or item to visualize.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2854,8 +3452,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "3D Kinetic Brand Typography",
     "description": "Create a bold 3D typographic brand mark with a vivid visual language.",
     "category": "UI & Graphic",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "logo",
+        "label": "Brand Logo / Mark Reference",
+        "hint": "Upload a clean brand logo, monogram, or icon (PNG/JPG/WEBP with clear contrast).",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2886,8 +3497,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Glassmorphism UI Mockup Generator",
     "description": "Create a polished modern UI mockup with glassmorphism and a soft minimal visual system.",
     "category": "UI & Graphic",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_optional",
+    "inputSlots": [
+      {
+        "id": "ui_reference",
+        "label": "App Screenshot / Wireframe / Logo",
+        "hint": "Optional: upload an existing app screenshot, rough wireframe sketch, or brand logo to guide the UI mockup.",
+        "required": false,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2918,8 +3542,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Object Meets Hand-Drawn Doodle Ad",
     "description": "Create a minimalist advertising concept that blends a real object with playful doodles.",
     "category": "UI & Graphic",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "object",
+        "label": "Object / Device Reference",
+        "hint": "Upload a clear photo of the physical object, gadget, hardware, or item to visualize.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2950,8 +3587,21 @@ export const NANO_BANANA_TOOLS = [
     "title": "Typographic Object Silhouette",
     "description": "Create an object silhouette formed from expressive typography and a chosen slogan.",
     "category": "UI & Graphic",
-    "inputMode": "text_only",
-    "inputSlots": [],
+    "inputMode": "image_required",
+    "inputSlots": [
+      {
+        "id": "object",
+        "label": "Object / Device Reference",
+        "hint": "Upload a clear photo of the physical object, gadget, hardware, or item to visualize.",
+        "required": true,
+        "accept": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ],
+        "maxFiles": 1
+      }
+    ],
     "output": {
       "kind": "single-image",
       "format": "png",
@@ -2981,8 +3631,9 @@ export const NANO_BANANA_TOOLS = [
 
 export const NANO_BANANA_CATALOG_STATS = {
   "total": 80,
-  "imageRequired": 30,
-  "textOnly": 50,
+  "imageRequired": 75,
+  "imageOptional": 5,
+  "textOnly": 0,
   "categoryCounts": {
     "Photography": 16,
     "Illustration & 3D": 16,

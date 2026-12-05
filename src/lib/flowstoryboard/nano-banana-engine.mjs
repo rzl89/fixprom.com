@@ -35,6 +35,14 @@ export function validateNanoBananaInput({ tool, userBrief = '', referenceImages 
   if (tool.inputMode === 'text_only' && !userBrief.trim()) {
     return { ok: false, status: 400, reason: 'MISSING_USER_BRIEF', error: 'Masukkan ide atau subjek gambar terlebih dahulu.' };
   }
+  if (tool.inputMode === 'image_optional' && refs.length === 0 && !userBrief.trim()) {
+    return {
+      ok: false,
+      status: 400,
+      reason: 'MISSING_USER_BRIEF',
+      error: 'Unggah gambar referensi atau tuliskan deskripsi konsep terlebih dahulu.',
+    };
+  }
   if (tool.inputMode === 'image_required' && refs.length === 0) {
     return { ok: false, status: 400, reason: 'MISSING_REFERENCE_IMAGE', error: 'Tool ini memerlukan gambar referensi dari pengguna.' };
   }

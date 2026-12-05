@@ -17,7 +17,7 @@ export interface RecommendedStudioTool {
   previewUrl: string;
   fallbackPreviewUrl: string;
   targetSlot: BridgeTargetSlot;
-  inputMode: 'image_required' | 'text_only' | 'multi_ref';
+  inputMode: 'image_required' | 'image_optional' | 'text_only' | 'multi_ref';
   creditLabel: string;
   isFashion3qv?: boolean;
   commercialTrack?: 'fashion' | 'non_fashion';
@@ -47,7 +47,7 @@ const RAW_TOOLS_BY_ID = new Map<
     title: string;
     description: string;
     category: string;
-    inputMode: 'image_required' | 'text_only';
+    inputMode: 'image_required' | 'image_optional' | 'text_only';
   }
 >(
   (NANO_BANANA_TOOLS as Array<{
@@ -55,7 +55,7 @@ const RAW_TOOLS_BY_ID = new Map<
     title: string;
     description: string;
     category: string;
-    inputMode: 'image_required' | 'text_only';
+    inputMode: 'image_required' | 'image_optional' | 'text_only';
   }>).map((t) => [t.id, t])
 );
 
