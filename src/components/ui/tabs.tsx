@@ -24,7 +24,7 @@ export const Tabs: React.FC<TabsProps> = ({
   return (
     <div
       className={clsx(
-        'flex items-center gap-1 p-1 bg-field border border-white/8 rounded-xl overflow-x-auto scrollbar-none max-w-full',
+        'flex items-center gap-1 p-1 bg-paper-subtle border border-paper-line rounded-xl overflow-x-auto scrollbar-none max-w-full',
         className
       )}
     >
@@ -39,19 +39,19 @@ export const Tabs: React.FC<TabsProps> = ({
               'flex items-center gap-2 px-3 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer shrink-0',
               'transition-[transform,background-color,color,border-color] duration-150 ease-out active:scale-[0.98]',
               isActive
-                ? 'bg-card-alt text-white border border-white/15 font-semibold'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/4 border border-transparent'
+                ? 'bg-white text-ink border border-paper-line font-semibold shadow-2xs'
+                : 'text-ink-secondary hover:text-ink hover:bg-white/60 border border-transparent'
             )}
           >
-            {tab.icon && <span className="shrink-0">{tab.icon}</span>}
+            {tab.icon && <span className={clsx('shrink-0', isActive ? 'text-cinema-accent' : 'text-ink-muted')}>{tab.icon}</span>}
             <span>{tab.label}</span>
             {tab.badge !== undefined && (
               <span
                 className={clsx(
-                  'px-1.5 py-0.5 rounded text-xs font-semibold tabular-nums',
+                  'px-1.5 py-0.5 rounded text-xs font-mono font-semibold tabular-nums',
                   isActive
-                    ? 'bg-[#e59a23] text-[#111110]'
-                    : 'bg-zinc-800/90 text-zinc-300'
+                    ? 'bg-ink text-paper'
+                    : 'bg-white/80 text-ink-secondary border border-paper-line'
                 )}
               >
                 {tab.badge}

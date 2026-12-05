@@ -1,6 +1,7 @@
 import React from 'react';
 import clsx from 'clsx';
 import { Loader2 } from 'lucide-react';
+import { useSurface, type UiSurface } from './surface-context';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?:
@@ -10,11 +11,13 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     | 'ghost'
     | 'danger'
     | 'ink'
+    | 'terracotta'
     | 'editorial-secondary'
     | 'editorial-ghost';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   icon?: React.ReactNode;
+  surface?: UiSurface;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -23,10 +26,13 @@ export const Button: React.FC<ButtonProps> = ({
   size = 'md',
   loading = false,
   icon,
+  surface,
   className,
   disabled,
   ...props
 }) => {
+  const isLight = useSurface(surface) === 'light';
+
   return (
     <button
       disabled={disabled || loading}
@@ -38,24 +44,31 @@ export const Button: React.FC<ButtonProps> = ({
         size === 'sm' && 'px-3 py-1.5 text-xs gap-1.5',
         size === 'md' && 'px-4 py-2 text-sm gap-2',
         size === 'lg' && 'px-5 py-2.5 text-sm gap-2',
-        // Matte Cinema Darkroom Variants
-        variant === 'primary' &&
-          'bg-[#e59a23] hover:bg-[#f0a832] text-[#111110] font-semibold border border-[#f3b34c]/40',
-        variant === 'secondary' &&
-          'bg-card-alt hover:bg-[#222228] text-zinc-100 border border-white/10 hover:border-white/20',
-        variant === 'emerald' &&
-          'bg-[#10b981] hover:bg-[#34d399] text-[#052e16] font-semibold',
-        variant === 'ghost' &&
-          'bg-transparent hover:bg-white/6 text-zinc-300 hover:text-white',
-        variant === 'danger' &&
-          'bg-red-500/15 text-red-300 border border-red-500/30 hover:bg-red-500/25',
-        // Editorial Light Paper Variants
+        // Unified Warm Editorial Variants (with dark context support for Admin Panel)
         variant === 'ink' &&
-          'bg-ink hover:bg-[#292826] text-paper font-semibold',
-        variant === 'editorial-secondary' &&
-          'bg-white hover:bg-paper-subtle text-ink font-medium border border-[#d6cfc2]',
-        variant === 'editorial-ghost' &&
-          'bg-transparent hover:bg-paper-subtle/80 text-ink-secondary hover:text-ink',
+          'bg-ink hover:bg-[#292826] text-paper font-semibold border border-ink',
+        variant === 'terracotta' &&
+          'bg-cinema-accent hover:bg-[#9e4e0f] text-white font-semibold border border-cinema-accent',
+        variant === 'primary' &&
+          (isLight
+            ? 'bg-ink hover:bg-[#292826] text-paper font-semibold border border-ink'
+            : 'bg-[#e59a23] hover:bg-[#f0a832] text-obsidian font-semibold border border-[#e59a23]'),
+        (variant === 'secondary' || variant === 'editorial-secondary') &&
+          (isLight || variant === 'editorial-secondary'
+            ? 'bg-white hover:bg-paper-subtle text-ink font-medium border border-paper-line hover:border-[#cfc7b8]'
+            : 'bg-card-alt hover:bg-[#1e1e23] text-zinc-100 border border-white/10 hover:border-white/18'),
+        variant === 'emerald' &&
+          (isLight
+            ? 'bg-emerald-700 hover:bg-emerald-800 text-white font-semibold border border-emerald-700'
+            : 'bg-emerald-600 hover:bg-emerald-500 text-white font-semibold border border-emerald-500/40'),
+        (variant === 'ghost' || variant === 'editorial-ghost') &&
+          (isLight || variant === 'editorial-ghost'
+            ? 'bg-transparent hover:bg-paper-subtle text-ink-secondary hover:text-ink'
+            : 'bg-transparent hover:bg-white/6 text-zinc-300 hover:text-white'),
+        variant === 'danger' &&
+          (isLight
+            ? 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
+            : 'bg-red-500/10 text-red-400 border border-red-500/25 hover:bg-red-500/20'),
         className
       )}
       {...props}

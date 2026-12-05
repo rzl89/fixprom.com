@@ -62,9 +62,9 @@ export function App() {
 
   if (isOAuthCallback && !initialized) {
     return (
-      <div className="min-h-screen bg-obsidian flex flex-col items-center justify-center gap-3 text-zinc-300">
-        <div className="w-7 h-7 border-2 border-[#E59A23]/30 border-t-[#E59A23] rounded-full animate-spin" />
-        <p className="text-xs font-medium text-zinc-400">Menyelesaikan autentikasi Google...</p>
+      <div className="min-h-screen bg-paper flex flex-col items-center justify-center gap-3 text-ink">
+        <div className="w-7 h-7 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin" />
+        <p className="text-xs font-medium text-ink-secondary">Menyelesaikan autentikasi Google...</p>
       </div>
     );
   }

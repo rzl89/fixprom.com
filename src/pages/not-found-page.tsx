@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FixpromLogo } from '@/components/ui/fixprom-logo';
 
 // Generic 404 — reveals nothing about admin panel existence
 export const NotFoundPage: React.FC = () => {
@@ -10,6 +11,10 @@ export const NotFoundPage: React.FC = () => {
   return (
     <div className="min-h-screen theme-editorial bg-paper text-ink flex items-center justify-center p-6">
       <div className="max-w-sm w-full bg-white border border-paper-line rounded-xl p-8 text-center space-y-5">
+        <div className="flex items-center justify-center gap-2">
+          <FixpromLogo className="w-8 h-8" />
+          <span className="font-display text-base font-bold text-ink">Fixprom</span>
+        </div>
         <div className="space-y-2">
           <div className="text-5xl font-bold text-cinema-accent font-mono tabular-nums select-none">
             404

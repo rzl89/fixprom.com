@@ -83,13 +83,13 @@ export const ProjectsPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-[#111115] border border-white/10 shadow-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
         <div className="space-y-1">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <FolderKanban className="w-5 h-5 text-amber-400" />
+          <h2 className="font-display text-xl font-bold text-ink flex items-center gap-2">
+            <FolderKanban className="w-5 h-5 text-cinema-accent" />
             <span>{t('Proyek Produksi Saya', 'My Production Projects')}</span>
           </h2>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-ink-secondary">
             {t(
               'Daftar seluruh proyek produksi konten dan naskah storyboard tersimpan.',
               'Manage all your video content ideas and compiled production storyboards.'
@@ -98,9 +98,9 @@ export const ProjectsPage: React.FC = () => {
         </div>
 
         <Button
-          variant="primary"
+          variant="ink"
           size="md"
-          icon={<Plus className="w-4 h-4 text-black" />}
+          icon={<Plus className="w-4 h-4 text-paper" />}
           onClick={() => setCreateModalOpen(true)}
         >
           {t('Buat Proyek Baru', 'Create New Project')}
@@ -110,18 +110,18 @@ export const ProjectsPage: React.FC = () => {
       {/* Projects Grid */}
       {projects.length === 0 ? (
         <BentoTile className="p-12 text-center space-y-3">
-          <FolderKanban className="w-10 h-10 text-zinc-600 mx-auto" />
-          <h3 className="text-base font-semibold text-zinc-200">
+          <FolderKanban className="w-10 h-10 text-ink-muted mx-auto" />
+          <h3 className="font-display text-base font-bold text-ink">
             {t('Belum Ada Proyek', 'No Projects Yet')}
           </h3>
-          <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+          <p className="text-xs text-ink-secondary max-w-sm mx-auto">
             {t(
               'Mulai dari Idea Studio untuk mencari konsep atau buat proyek kosong langsung dari sini.',
               'Start from Idea Studio to explore concepts or create a blank project directly.'
             )}
           </p>
           <Button
-            variant="primary"
+            variant="ink"
             size="sm"
             onClick={() => setCreateModalOpen(true)}
             className="mt-2"
@@ -136,10 +136,10 @@ export const ProjectsPage: React.FC = () => {
             return (
               <BentoTile
                 key={proj.id}
-                className={`p-5 border flex flex-col justify-between space-y-4 transition-colors duration-150 ${
+                className={`p-5 flex flex-col justify-between space-y-4 ${
                   isCurrent
-                    ? 'bg-amber-500/10 border-amber-500/50 shadow-md ring-1 ring-amber-500/30'
-                    : 'bg-[#111115] border-white/10 hover:border-white/20'
+                    ? 'border-ink ring-2 ring-ink/12 bg-white'
+                    : 'hover:border-ink/35'
                 }`}
               >
                 <div className="space-y-2.5">
@@ -147,13 +147,13 @@ export const ProjectsPage: React.FC = () => {
                     <Badge variant={isCurrent ? 'amber' : 'zinc'}>
                       {isCurrent ? 'Active Project' : 'Project'}
                     </Badge>
-                    <span className="text-[10px] text-zinc-500 font-mono flex items-center gap-1">
+                    <span className="text-xs text-ink-muted font-mono flex items-center gap-1 tabular-nums">
                       <Calendar className="w-3 h-3" />
                       {new Date(proj.createdAt).toLocaleDateString('id-ID')}
                     </span>
                   </div>
 
-                  <h3 className="text-base font-bold text-white line-clamp-1">{proj.name}</h3>
+                  <h3 className="font-display text-base font-bold text-ink line-clamp-1">{proj.name}</h3>
 
                   <div className="flex items-center gap-2 flex-wrap text-xs">
                     <Badge variant="blue">
@@ -162,15 +162,15 @@ export const ProjectsPage: React.FC = () => {
                     <Badge variant="emerald">
                       {CONTEXT_PRESETS[proj.contextProfile.preset]?.name || proj.contextProfile.preset}
                     </Badge>
-                    <span className="text-zinc-400 text-xs flex items-center gap-1 font-mono">
-                      <Film className="w-3 h-3 text-amber-400" />
+                    <span className="text-ink-secondary text-xs flex items-center gap-1 font-mono tabular-nums">
+                      <Film className="w-3 h-3 text-cinema-accent" />
                       {proj.scenes?.length || 0} {t('adegan', 'scenes')}
                     </span>
                   </div>
 
                   {proj.selectedIdea && (
-                    <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 text-[11px] text-zinc-300">
-                      <span className="font-semibold text-amber-300 block mb-0.5">
+                    <div className="p-2.5 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary">
+                      <span className="font-semibold text-cinema-accent block mb-0.5">
                         Konsep Terpilih:
                       </span>
                       <p className="line-clamp-2">{proj.selectedIdea.premise}</p>
@@ -178,18 +178,18 @@ export const ProjectsPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-white/5 flex items-center justify-between">
+                <div className="pt-3 border-t border-paper-line flex items-center justify-between">
                   <Button
                     variant="ghost"
                     size="sm"
-                    icon={<Trash2 className="w-3.5 h-3.5 text-red-400" />}
+                    icon={<Trash2 className="w-3.5 h-3.5 text-red-600" />}
                     onClick={() => handleDelete(proj.id, proj.name)}
                   >
                     Hapus
                   </Button>
 
                   <Button
-                    variant={isCurrent ? 'emerald' : 'secondary'}
+                    variant={isCurrent ? 'ink' : 'secondary'}
                     size="sm"
                     icon={<ExternalLink className="w-3.5 h-3.5" />}
                     onClick={() => handleOpenProject(proj)}
@@ -239,10 +239,10 @@ export const ProjectsPage: React.FC = () => {
           />
 
           <div className="flex items-center justify-end gap-2 pt-2">
-            <Button variant="ghost" size="sm" onClick={() => setCreateModalOpen(false)}>
+            <Button variant="secondary" size="sm" onClick={() => setCreateModalOpen(false)}>
               Batal
             </Button>
-            <Button variant="primary" size="sm" onClick={handleCreateProject}>
+            <Button variant="ink" size="sm" onClick={handleCreateProject}>
               Buat & Buka Ruang Kerja
             </Button>
           </div>

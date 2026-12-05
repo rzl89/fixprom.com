@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { MailCheck, ArrowRight } from 'lucide-react';
+import { FixpromLogo } from '@/components/ui/fixprom-logo';
 
 /**
  * Shown after clicking the email confirmation link from Supabase.
@@ -15,9 +16,7 @@ export const EmailConfirmPage: React.FC = () => {
 
         <div className="space-y-2">
           <div className="flex items-center justify-center gap-2 mb-3">
-            <div className="w-7 h-7 rounded-md overflow-hidden border border-ink/15 bg-ink">
-              <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
-            </div>
+            <FixpromLogo className="w-7 h-7" />
             <span className="font-display text-sm font-bold text-ink">Fixprom</span>
           </div>
           <h1 className="font-display text-2xl font-bold text-ink">Email Dikonfirmasi</h1>

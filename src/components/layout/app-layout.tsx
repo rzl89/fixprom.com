@@ -25,7 +25,7 @@ export const AppLayout: React.FC = () => {
     : rawProjectName;
 
   return (
-    <div className="min-h-screen flex bg-obsidian text-zinc-100 font-sans">
+    <div className="min-h-screen flex bg-paper text-ink font-sans">
       {/* Desktop Sidebar */}
       <div className="hidden lg:block">
         <Sidebar />
@@ -35,16 +35,16 @@ export const AppLayout: React.FC = () => {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs animate-fade-in"
+            className="fixed inset-0 bg-ink/40 backdrop-blur-xs animate-fade-in"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 w-70 max-w-[85vw] bg-[#0E0E11] h-full border-r border-white/8 animate-slide-up">
+          <div className="relative z-10 w-70 max-w-[85vw] bg-[#efece3] h-full border-r border-paper-line animate-fade-in">
             <div className="absolute top-3 right-3 z-20">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/6 transition-colors cursor-pointer"
+                className="p-2 rounded-lg text-ink-secondary hover:text-ink hover:bg-white/70 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -57,26 +57,26 @@ export const AppLayout: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Studio Bar */}
-        <header className="h-14 sm:h-16 border-b border-white/8 bg-obsidian/92 backdrop-blur-md px-3.5 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20">
+        <header className="h-14 sm:h-16 border-b border-paper-line bg-paper/92 backdrop-blur-md px-3.5 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-2 rounded-lg bg-[#16161A] border border-white/8 text-zinc-300 hover:text-white shrink-0 cursor-pointer"
+              className="lg:hidden p-2 rounded-lg bg-white border border-paper-line text-ink-secondary hover:text-ink shrink-0 cursor-pointer"
             >
               <Menu className="w-4 h-4" />
             </button>
 
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-xs text-zinc-500 hidden sm:inline shrink-0">
+              <span className="text-xs text-ink-muted hidden sm:inline shrink-0">
                 {t('Proyek:', 'Project:')}
               </span>
               <NavLink
                 to="/projects"
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#16161A] hover:bg-[#1C1C22] border border-white/8 text-xs font-medium text-zinc-200 transition-colors min-w-0"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-medium text-ink transition-colors min-w-0"
               >
-                <FolderOpen className="w-3.5 h-3.5 text-[#E59A23] shrink-0" />
+                <FolderOpen className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                 <span className="max-w-27.5 sm:max-w-55 truncate">{displayProjectName}</span>
               </NavLink>
             </div>
@@ -86,18 +86,18 @@ export const AppLayout: React.FC = () => {
             {/* Credit Balance & Tier Pill */}
             <NavLink
               to="/pricing"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1C1C22] border border-white/10 text-xs font-medium text-zinc-200 transition-colors tabular-nums"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-medium text-ink transition-colors tabular-nums"
               title={t('Saldo Kredit AI — Klik untuk Top Up atau Paket', 'AI Credits Balance — Click for Plans')}
             >
               {isPaidTier(subscription.tier) && (
-                <span className="hidden md:inline-block px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-xs font-semibold mr-0.5">
+                <span className="hidden md:inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold mr-0.5">
                   {subscription.tier === 'studio' ? 'Studio' : 'Pro'}
                 </span>
               )}
-              <Zap className="w-3.5 h-3.5 text-[#E59A23] shrink-0" />
-              <span className="font-semibold">
+              <Zap className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
+              <span className="font-semibold text-ink">
                 {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}
-                <span className="hidden sm:inline font-normal text-zinc-400">
+                <span className="hidden sm:inline font-normal text-ink-secondary">
                   {' '}
                   {t('Kredit', 'Credits')}
                 </span>
@@ -105,14 +105,14 @@ export const AppLayout: React.FC = () => {
             </NavLink>
 
             {/* Language Switcher */}
-            <div className="flex items-center p-0.5 rounded-lg bg-[#16161A] border border-white/8 text-xs">
+            <div className="flex items-center p-0.5 rounded-lg bg-paper-subtle border border-paper-line text-xs">
               <button
                 type="button"
                 onClick={() => setLanguage('id')}
                 className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                   language === 'id'
-                    ? 'bg-[#26262E] text-zinc-100'
-                    : 'text-zinc-400 hover:text-zinc-200'
+                    ? 'bg-white text-ink shadow-2xs'
+                    : 'text-ink-secondary hover:text-ink'
                 }`}
                 title="Bahasa Indonesia"
               >
@@ -123,8 +123,8 @@ export const AppLayout: React.FC = () => {
                 onClick={() => setLanguage('en')}
                 className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                   language === 'en'
-                    ? 'bg-[#26262E] text-zinc-100'
-                    : 'text-zinc-400 hover:text-zinc-200'
+                    ? 'bg-white text-ink shadow-2xs'
+                    : 'text-ink-secondary hover:text-ink'
                 }`}
                 title="English"
               >

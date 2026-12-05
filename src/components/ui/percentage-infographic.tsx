@@ -2,10 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Sparkles, TrendingUp, CheckCircle2 } from 'lucide-react';
 import type { ContentIdea, StoryboardValidationReport } from '@/types';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export type GenerationMode = 'ideas' | 'enhance' | 'storyboard' | 'regenerate';
 
 export interface PercentageMetric {
@@ -28,10 +24,6 @@ interface ScoreInfographicCardProps {
   metrics: PercentageMetric[];
   compact?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Stage definitions per mode
-// ---------------------------------------------------------------------------
 
 const MODE_STAGES: Record<GenerationMode, Array<{ threshold: number; label: string }>> = {
   ideas: [
@@ -58,10 +50,6 @@ const MODE_STAGES: Record<GenerationMode, Array<{ threshold: number; label: stri
     { threshold: 95, label: 'Sinkronisasi Prompt & Timeline' },
   ],
 };
-
-// ---------------------------------------------------------------------------
-// 1. Live Progress Percentage Infographic (during AI generation)
-// ---------------------------------------------------------------------------
 
 export const GenerationProgressInfographic: React.FC<GenerationProgressInfographicProps> = ({
   isActive,
@@ -101,14 +89,14 @@ export const GenerationProgressInfographic: React.FC<GenerationProgressInfograph
   const strokeDashoffset = circumference - (percent / 100) * circumference;
 
   const defaultTitles: Record<GenerationMode, string> = {
-    ideas: `Fixprom AI Sedang Merancang ${itemCount || 1} Ide Viral`,
+    ideas: `Fixprom AI Sedang Merancang ${itemCount || 1} Ide Konten`,
     enhance: 'Fixprom AI Sedang Menganalisis & Mengoptimalkan Ide',
     storyboard: 'Fixprom AI Sedang Menyusun Storyboard & Master Prompt',
     regenerate: 'Fixprom AI Sedang Memperbarui Prompt',
   };
 
   return (
-    <div className="p-6 rounded-2xl border border-amber-500/30 bg-[#111115] shadow-lg shadow-amber-500/5 space-y-5">
+    <div className="p-6 rounded-xl border border-paper-line bg-white space-y-5">
       <div className="flex flex-col sm:flex-row items-center gap-5">
         {/* Circular Percentage Ring */}
         <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
@@ -118,7 +106,7 @@ export const GenerationProgressInfographic: React.FC<GenerationProgressInfograph
               cy="40"
               r={radius}
               fill="none"
-              stroke="rgba(255,255,255,0.08)"
+              stroke="#ece8de"
               strokeWidth="6"
             />
             <circle
@@ -126,7 +114,7 @@ export const GenerationProgressInfographic: React.FC<GenerationProgressInfograph
               cy="40"
               r={radius}
               fill="none"
-              stroke="#f59e0b"
+              stroke="#b85d14"
               strokeWidth="6"
               strokeLinecap="round"
               strokeDasharray={circumference}
@@ -135,7 +123,7 @@ export const GenerationProgressInfographic: React.FC<GenerationProgressInfograph
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="font-mono text-base font-bold text-amber-400">
+            <span className="font-mono text-base font-bold text-cinema-accent tabular-nums">
               {percent}%
             </span>
           </div>
@@ -144,56 +132,55 @@ export const GenerationProgressInfographic: React.FC<GenerationProgressInfograph
         {/* Title, Active Stage & Horizontal Bar */}
         <div className="flex-1 w-full space-y-2.5 text-center sm:text-left">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <h4 className="text-sm font-bold text-zinc-100 flex items-center justify-center sm:justify-start gap-2">
-              <Sparkles className="w-4 h-4 text-amber-400 animate-pulse shrink-0" />
+            <h4 className="font-display text-sm font-bold text-ink flex items-center justify-center sm:justify-start gap-2">
+              <Sparkles className="w-4 h-4 text-cinema-accent animate-pulse shrink-0" />
               <span>{title || defaultTitles[mode]}</span>
             </h4>
-            <span className="font-mono text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full self-center sm:self-auto">
+            <span className="font-mono text-xs font-semibold text-cinema-accent bg-cinema-accent/10 border border-cinema-accent/25 px-2.5 py-0.5 rounded-md self-center sm:self-auto">
               {currentStage.label}
             </span>
           </div>
 
-          {/* Animated Progress Bar */}
-          <div className="w-full h-2.5 rounded-full bg-black/60 border border-white/10 overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-paper-subtle border border-paper-line overflow-hidden">
             <div
-              className="h-full rounded-full bg-linear-to-r from-amber-500 via-amber-400 to-emerald-400 transition-[width] duration-300 ease-out"
+              className="h-full rounded-full bg-cinema-accent transition-[width] duration-300 ease-out"
               style={{ width: `${percent}%` }}
             />
           </div>
 
           {subtitle && (
-            <p className="text-xs text-zinc-400">{subtitle}</p>
+            <p className="text-xs text-ink-secondary">{subtitle}</p>
           )}
         </div>
       </div>
 
       {/* Stage Milestones */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-white/5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-paper-line">
         {stages.map((stage, i) => {
           const isDone = percent > stage.threshold;
           const isCurrent = !isDone && stage.label === currentStage.label;
           return (
             <div
               key={stage.label}
-              className={`px-2.5 py-1.5 rounded-lg border text-[11px] flex items-center gap-1.5 transition-colors ${
+              className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-colors ${
                 isDone
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                   : isCurrent
-                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-200 font-medium'
-                  : 'bg-black/30 border-white/5 text-zinc-500'
+                  ? 'bg-cinema-accent/10 border-cinema-accent/30 text-cinema-accent font-semibold'
+                  : 'bg-paper border-paper-line text-ink-muted'
               }`}
             >
               <CheckCircle2
                 className={`w-3.5 h-3.5 shrink-0 ${
                   isDone
-                    ? 'text-emerald-400'
+                    ? 'text-emerald-700'
                     : isCurrent
-                    ? 'text-amber-400 animate-pulse'
-                    : 'text-zinc-600'
+                    ? 'text-cinema-accent animate-pulse'
+                    : 'text-ink-muted'
                 }`}
               />
-              <span className="truncate">
-                {Math.round(((i + 1) / stages.length) * 100)}% • {stage.label}
+              <span className="truncate tabular-nums">
+                {Math.round(((i + 1) / stages.length) * 100)}% · {stage.label}
               </span>
             </div>
           );
@@ -203,22 +190,18 @@ export const GenerationProgressInfographic: React.FC<GenerationProgressInfograph
   );
 };
 
-// ---------------------------------------------------------------------------
-// 2. Output Quality / Viral Score Percentage Infographic Card
-// ---------------------------------------------------------------------------
-
 const BAR_COLORS: Record<NonNullable<PercentageMetric['color']>, string> = {
-  amber: 'bg-amber-400',
-  emerald: 'bg-emerald-400',
-  violet: 'bg-violet-400',
-  cyan: 'bg-cyan-400',
+  amber: 'bg-cinema-accent',
+  emerald: 'bg-emerald-700',
+  violet: 'bg-ink',
+  cyan: 'bg-ink-secondary',
 };
 
 const TEXT_COLORS: Record<NonNullable<PercentageMetric['color']>, string> = {
-  amber: 'text-amber-300',
-  emerald: 'text-emerald-300',
-  violet: 'text-violet-300',
-  cyan: 'text-cyan-300',
+  amber: 'text-cinema-accent',
+  emerald: 'text-emerald-800',
+  violet: 'text-ink',
+  cyan: 'text-ink-secondary',
 };
 
 export const ScoreInfographicCard: React.FC<ScoreInfographicCardProps> = ({
@@ -236,23 +219,23 @@ export const ScoreInfographicCard: React.FC<ScoreInfographicCardProps> = ({
 
   const ringStroke =
     clampedOverall >= 85
-      ? '#10b981'
+      ? '#047857'
       : clampedOverall >= 70
-      ? '#f59e0b'
-      : '#8b5cf6';
+      ? '#b85d14'
+      : '#141413';
 
   return (
     <div
-      className={`rounded-xl bg-black/40 border border-white/10 ${
+      className={`rounded-xl bg-paper border border-paper-line ${
         compact ? 'p-3' : 'p-4'
       } space-y-3`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
-          <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
+        <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+          <TrendingUp className="w-3.5 h-3.5 text-cinema-accent" />
           {title}
         </span>
-        <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold">
+        <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold tabular-nums">
           Overall {clampedOverall}%
         </span>
       </div>
@@ -274,7 +257,7 @@ export const ScoreInfographicCard: React.FC<ScoreInfographicCardProps> = ({
               cy={center}
               r={radius}
               fill="none"
-              stroke="rgba(255,255,255,0.08)"
+              stroke="#ddd6c9"
               strokeWidth={compact ? 5 : 6}
             />
             <circle
@@ -292,7 +275,7 @@ export const ScoreInfographicCard: React.FC<ScoreInfographicCardProps> = ({
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span
-              className={`font-mono font-bold text-zinc-100 ${
+              className={`font-mono font-bold text-ink tabular-nums ${
                 compact ? 'text-xs' : 'text-sm'
               }`}
             >
@@ -308,13 +291,13 @@ export const ScoreInfographicCard: React.FC<ScoreInfographicCardProps> = ({
             const color = metric.color || 'amber';
             return (
               <div key={metric.label} className="space-y-1">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-zinc-400 truncate">{metric.label}</span>
-                  <span className={`font-mono font-bold ${TEXT_COLORS[color]}`}>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-ink-secondary truncate">{metric.label}</span>
+                  <span className={`font-mono font-bold tabular-nums ${TEXT_COLORS[color]}`}>
                     {val}%
                   </span>
                 </div>
-                <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-paper-subtle border border-paper-line/60 overflow-hidden">
                   <div
                     className={`h-full rounded-full ${BAR_COLORS[color]} transition-[width] duration-500 ease-out`}
                     style={{ width: `${val}%` }}
@@ -329,15 +312,6 @@ export const ScoreInfographicCard: React.FC<ScoreInfographicCardProps> = ({
   );
 };
 
-// ---------------------------------------------------------------------------
-// 3. Pure Metric Calculators (Deterministic & Grounded)
-// ---------------------------------------------------------------------------
-
-/**
- * Computes percentage infographic metrics for a generated ContentIdea.
- * Uses explicit viralMetrics from AI when available, otherwise derives
- * consistent scores from structural completeness of the idea.
- */
 export function computeIdeaScoreMetrics(idea: ContentIdea): {
   overallPercent: number;
   metrics: PercentageMetric[];
@@ -358,7 +332,6 @@ export function computeIdeaScoreMetrics(idea: ContentIdea): {
     };
   }
 
-  // Deterministic structural scoring grounded in idea fields
   const hashSeed = (idea.title.length * 7 + idea.hook.length * 3) % 9;
   const hookScore = Math.min(
     96,
@@ -394,9 +367,6 @@ export function computeIdeaScoreMetrics(idea: ContentIdea): {
   };
 }
 
-/**
- * Computes percentage infographic metrics for a generated storyboard/prompt package.
- */
 export function computePromptScoreMetrics(
   report: StoryboardValidationReport,
   scenesCount: number,

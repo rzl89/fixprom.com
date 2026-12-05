@@ -1,6 +1,7 @@
 import React from 'react';
 import clsx from 'clsx';
 import { ChevronDown } from 'lucide-react';
+import { useSurface, type UiSurface } from './surface-context';
 
 interface SelectOption {
   value: string;
@@ -13,7 +14,7 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   helperText?: string;
   options: SelectOption[];
   icon?: React.ReactNode;
-  surface?: 'dark' | 'light';
+  surface?: UiSurface;
 }
 
 export const Select: React.FC<SelectProps> = ({
@@ -21,13 +22,13 @@ export const Select: React.FC<SelectProps> = ({
   helperText,
   options,
   icon,
-  surface = 'dark',
+  surface,
   className,
   id,
   ...props
 }) => {
   const selectId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
-  const isLight = surface === 'light';
+  const isLight = useSurface(surface) === 'light';
 
   return (
     <div className="w-full space-y-1.5">
@@ -36,7 +37,7 @@ export const Select: React.FC<SelectProps> = ({
           htmlFor={selectId}
           className={clsx(
             'block text-xs font-semibold',
-            isLight ? 'text-[#292524]' : 'text-zinc-200'
+            isLight ? 'text-ink' : 'text-zinc-200'
           )}
         >
           {label}
@@ -60,7 +61,7 @@ export const Select: React.FC<SelectProps> = ({
             'transition-[border-color,background-color] duration-150 ease-out',
             'focus:outline-none',
             isLight
-              ? 'bg-white text-ink border-[#d6cfc2] hover:border-[#a8a29e] focus:border-ink'
+              ? 'bg-white text-ink border-paper-line hover:border-[#b8b0a2] focus:border-ink'
               : 'bg-field text-zinc-100 border-white/10 hover:border-white/20 focus:border-[#e59a23]',
             icon ? 'pl-10 pr-10 py-2.5' : 'pl-3.5 pr-10 py-2.5',
             className

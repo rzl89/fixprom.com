@@ -1,5 +1,6 @@
 import React from 'react';
 import clsx from 'clsx';
+import { useSurface, type UiSurface } from './surface-context';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -7,7 +8,7 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   icon?: React.ReactNode;
   rightAction?: React.ReactNode;
-  surface?: 'dark' | 'light';
+  surface?: UiSurface;
 }
 
 export const Input: React.FC<InputProps> = ({
@@ -16,13 +17,13 @@ export const Input: React.FC<InputProps> = ({
   error,
   icon,
   rightAction,
-  surface = 'dark',
+  surface,
   className,
   id,
   ...props
 }) => {
   const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
-  const isLight = surface === 'light';
+  const isLight = useSurface(surface) === 'light';
 
   return (
     <div className="w-full space-y-1.5">
@@ -31,7 +32,7 @@ export const Input: React.FC<InputProps> = ({
           htmlFor={inputId}
           className={clsx(
             'block text-xs font-semibold',
-            isLight ? 'text-[#292524]' : 'text-zinc-200'
+            isLight ? 'text-ink' : 'text-zinc-200'
           )}
         >
           {label}
@@ -56,7 +57,7 @@ export const Input: React.FC<InputProps> = ({
             'transition-[border-color,background-color] duration-150 ease-out',
             'focus:outline-none',
             isLight
-              ? 'bg-white text-ink placeholder:text-[#a8a29e] focus:border-ink'
+              ? 'bg-white text-ink placeholder:text-ink-muted focus:border-ink'
               : 'bg-field text-zinc-100 placeholder:text-zinc-500 focus:border-[#e59a23]',
             icon ? 'pl-10' : 'pl-3.5',
             rightAction ? 'pr-10' : 'pr-3.5',
@@ -64,7 +65,7 @@ export const Input: React.FC<InputProps> = ({
             error
               ? 'border-red-500/70 focus:border-red-500'
               : isLight
-              ? 'border-[#d6cfc2] hover:border-[#a8a29e]'
+              ? 'border-paper-line hover:border-[#b8b0a2]'
               : 'border-white/10 hover:border-white/20',
             className
           )}
@@ -93,21 +94,21 @@ interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement
   label?: string;
   helperText?: string;
   error?: string;
-  surface?: 'dark' | 'light';
+  surface?: UiSurface;
 }
 
 export const Textarea: React.FC<TextareaProps> = ({
   label,
   helperText,
   error,
-  surface = 'dark',
+  surface,
   className,
   id,
   rows = 3,
   ...props
 }) => {
   const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
-  const isLight = surface === 'light';
+  const isLight = useSurface(surface) === 'light';
 
   return (
     <div className="w-full space-y-1.5">
@@ -116,7 +117,7 @@ export const Textarea: React.FC<TextareaProps> = ({
           htmlFor={inputId}
           className={clsx(
             'block text-xs font-semibold',
-            isLight ? 'text-[#292524]' : 'text-zinc-200'
+            isLight ? 'text-ink' : 'text-zinc-200'
           )}
         >
           {label}
@@ -130,12 +131,12 @@ export const Textarea: React.FC<TextareaProps> = ({
           'transition-[border-color,background-color] duration-150 ease-out',
           'focus:outline-none',
           isLight
-            ? 'bg-white text-ink placeholder:text-[#a8a29e] focus:border-ink'
+            ? 'bg-white text-ink placeholder:text-ink-muted focus:border-ink'
             : 'bg-field text-zinc-100 placeholder:text-zinc-500 focus:border-[#e59a23]',
           error
             ? 'border-red-500/70 focus:border-red-500'
             : isLight
-            ? 'border-[#d6cfc2] hover:border-[#a8a29e]'
+            ? 'border-paper-line hover:border-[#b8b0a2]'
             : 'border-white/10 hover:border-white/20',
           className
         )}

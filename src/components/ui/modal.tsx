@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
+import { useSurface, type UiSurface } from './surface-context';
 
 interface ModalProps {
   isOpen: boolean;
@@ -10,7 +11,7 @@ interface ModalProps {
   subtitle?: string;
   children: React.ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
-  surface?: 'dark' | 'light';
+  surface?: UiSurface;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -20,8 +21,9 @@ export const Modal: React.FC<ModalProps> = ({
   subtitle,
   children,
   maxWidth = 'lg',
-  surface = 'dark',
+  surface,
 }) => {
+  const resolvedSurface = useSurface(surface);
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -38,11 +40,11 @@ export const Modal: React.FC<ModalProps> = ({
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const isLight = surface === 'light';
+  const isLight = resolvedSurface === 'light';
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-ink/45 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -53,7 +55,7 @@ export const Modal: React.FC<ModalProps> = ({
         className={clsx(
           'w-full rounded-2xl border overflow-hidden animate-modal-in origin-center',
           isLight
-            ? 'bg-paper text-ink border-[#d6cfc2] shadow-[0_24px_60px_-15px_rgba(20,20,19,0.28)]'
+            ? 'bg-paper text-ink border-paper-line shadow-[0_24px_60px_-15px_rgba(20,20,19,0.24)]'
             : 'bg-card text-zinc-100 border-white/12 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85)]',
           maxWidth === 'sm' && 'max-w-sm',
           maxWidth === 'md' && 'max-w-md',

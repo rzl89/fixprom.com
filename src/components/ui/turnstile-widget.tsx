@@ -125,7 +125,7 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetRef, TurnstileWidgetPro
             const id = window.turnstile.render(containerRef.current, {
               sitekey: siteKey,
               action,
-              theme: 'dark',
+              theme: 'light',
               size: 'flexible',
               callback: (token: string) => {
                 if (isMounted) onVerify(token);

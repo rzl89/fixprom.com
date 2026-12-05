@@ -349,32 +349,32 @@ export const NanoBananaPromptStudio: React.FC = () => {
       {!selectedTool ? (
         <>
           {/* Hero Header */}
-          <div className="rounded-2xl border border-amber-500/20 bg-linear-to-br from-[#1b1711] via-card to-card p-5 sm:p-6">
+          <div className="rounded-xl border border-paper-line bg-white p-5 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 text-amber-300 text-xs font-semibold tracking-wide uppercase">
+                <div className="inline-flex items-center gap-2 text-cinema-accent text-xs font-bold tracking-wide uppercase">
                   <WandSparkles className="w-4 h-4" /> FIXPROM · AI IMAGE TOOLS
                 </div>
-                <h2 className="mt-2 text-xl sm:text-2xl font-bold text-white">AI Image Tools</h2>
-                <p className="mt-2 text-sm text-zinc-400">
+                <h2 className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-ink">AI Image Tools</h2>
+                <p className="mt-1.5 text-xs sm:text-sm text-ink-secondary">
                   {t(
                     '80 tools spesialis gambar AI berdasarkan kategori & fungsi — fotografi potret, karakter 3D, iklan produk, kuliner, poster, hingga UI & grafis.',
                     '80 specialized AI image tools organized by category & function — portrait photography, 3D characters, product ads, culinary visuals, posters, and UI/graphics.'
                   )}
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-center">
-                  <strong className="block text-xl text-white">{NANO_BANANA_CATALOG_STATS.total}</strong>
-                  <span className="text-[10px] text-zinc-500">{t('TOTAL TOOLS', 'TOOLS')}</span>
+              <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                <span className="rounded-xl border border-paper-line bg-paper px-3 py-2 text-center">
+                  <strong className="block font-display text-xl text-ink">{NANO_BANANA_CATALOG_STATS.total}</strong>
+                  <span className="text-[10px] font-mono text-ink-muted">{t('TOTAL TOOLS', 'TOOLS')}</span>
                 </span>
-                <span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-center">
-                  <strong className="block text-xl text-sky-300">{NANO_BANANA_CATALOG_STATS.imageRequired}</strong>
-                  <span className="text-[10px] text-zinc-500">{t('REFERENSI FOTO', 'IMAGE INPUT')}</span>
+                <span className="rounded-xl border border-paper-line bg-paper px-3 py-2 text-center">
+                  <strong className="block font-display text-xl text-cinema-accent">{NANO_BANANA_CATALOG_STATS.imageRequired}</strong>
+                  <span className="text-[10px] font-mono text-ink-muted">{t('REFERENSI FOTO', 'IMAGE INPUT')}</span>
                 </span>
-                <span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-center">
-                  <strong className="block text-xl text-emerald-300">{NANO_BANANA_CATALOG_STATS.textOnly}</strong>
-                  <span className="text-[10px] text-zinc-500">{t('TEKS KE GAMBAR', 'TEXT INPUT')}</span>
+                <span className="rounded-xl border border-paper-line bg-paper px-3 py-2 text-center">
+                  <strong className="block font-display text-xl text-emerald-800">{NANO_BANANA_CATALOG_STATS.textOnly}</strong>
+                  <span className="text-[10px] font-mono text-ink-muted">{t('TEKS KE GAMBAR', 'TEXT INPUT')}</span>
                 </span>
               </div>
             </div>
@@ -383,14 +383,14 @@ export const NanoBananaPromptStudio: React.FC = () => {
           {/* 6 Category Visual Preview Cards */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                 {t('Pilih Kategori & Lihat Preview Gaya Visual', 'Browse Categories & Visual Style Previews')}
               </h3>
               {category !== 'All' && (
                 <button
                   type="button"
                   onClick={() => setCategory('All')}
-                  className="text-xs font-medium text-amber-300 hover:text-amber-200 cursor-pointer"
+                  className="text-xs font-semibold text-cinema-accent hover:underline cursor-pointer"
                 >
                   {t('Tampilkan Semua (80 Tools)', 'Show All (80 Tools)')}
                 </button>
@@ -407,39 +407,38 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     key={catKey}
                     type="button"
                     onClick={() => setCategory(isSelected ? 'All' : catKey)}
-                    className={`group relative overflow-hidden rounded-2xl border text-left transition-colors duration-150 cursor-pointer ${
+                    className={`group relative overflow-hidden rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                       isSelected
-                        ? 'border-amber-400/70 bg-amber-500/10 shadow-lg shadow-amber-500/10'
-                        : 'border-white/10 bg-card hover:border-amber-500/40 hover:bg-[#15151c]'
+                        ? 'border-ink ring-2 ring-ink/12 bg-white'
+                        : 'border-paper-line bg-white hover:border-ink/35'
                     }`}
                   >
-                    <div className="relative h-36 w-full overflow-hidden bg-zinc-900">
+                    <div className="relative h-36 w-full overflow-hidden bg-paper-subtle border-b border-paper-line">
                       <img
                         src={meta.previewImage}
                         alt={lang === 'id' ? meta.labelId : meta.labelEn}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-linear-to-t from-card via-black/35 to-transparent" />
-                      <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/70 px-2.5 py-1 text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
+                      <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-ink/85 px-2.5 py-1 text-[11px] font-semibold text-paper backdrop-blur-xs">
                         <span>{meta.symbol}</span>
                         <span>{lang === 'id' ? meta.badgeId : meta.badgeEn}</span>
                       </div>
-                      <div className="absolute top-2.5 right-2.5 rounded-full border border-white/15 bg-black/75 px-2.5 py-1 text-[10px] font-mono text-zinc-200 backdrop-blur-sm">
+                      <div className="absolute top-2.5 right-2.5 rounded-md border border-white/15 bg-ink/85 px-2.5 py-1 text-[11px] font-mono text-paper backdrop-blur-xs">
                         {count} Tools
                       </div>
                     </div>
 
                     <div className="p-3.5">
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-sm font-bold text-white group-hover:text-amber-200">
+                        <h4 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">
                           {lang === 'id' ? meta.labelId : meta.labelEn}
                         </h4>
-                        <span className="text-[11px] font-medium text-amber-300">
+                        <span className="text-xs font-semibold text-cinema-accent">
                           {isSelected ? t('Aktif ✓', 'Active ✓') : t('Filter →', 'Filter →')}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-zinc-400 line-clamp-2">
+                      <p className="mt-1 text-xs leading-relaxed text-ink-secondary line-clamp-2">
                         {lang === 'id' ? meta.summaryId : meta.summaryEn}
                       </p>
                     </div>
@@ -452,7 +451,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
           {/* Search & Mode Filter */}
           <div className="flex flex-col lg:flex-row gap-3">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -460,13 +459,13 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   'Cari berdasarkan fungsi, kategori, atau nama dari 80 AI Image Tools...',
                   'Search by function, category, or name across 80 AI Image Tools...'
                 )}
-                className="w-full rounded-xl border border-white/10 bg-card py-3 pl-10 pr-3 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-amber-500/50"
+                className="w-full rounded-xl border border-paper-line bg-white py-3 pl-10 pr-3 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none focus:border-ink"
               />
             </div>
             <select
               value={inputMode}
               onChange={(event) => setInputMode(event.target.value as InputMode)}
-              className="rounded-xl border border-white/10 bg-card px-3 py-3 text-sm text-zinc-200 outline-none focus:border-amber-500/50 cursor-pointer"
+              className="rounded-xl border border-paper-line bg-white px-3.5 py-3 text-sm text-ink outline-none focus:border-ink cursor-pointer"
             >
               <option value="all">{t('Semua Jenis Input (80)', 'All input types (80)')}</option>
               <option value="image_required">
@@ -479,15 +478,15 @@ export const NanoBananaPromptStudio: React.FC = () => {
           </div>
 
           {/* Quick Category Pills */}
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
             <button
               type="button"
               onClick={() => setCategory('All')}
               className={
-                'whitespace-nowrap rounded-full border px-3 py-2 text-xs transition-colors cursor-pointer ' +
+                'whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ' +
                 (category === 'All'
-                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
-                  : 'border-white/10 bg-card text-zinc-400 hover:border-white/20 hover:text-white')
+                  ? 'border-ink bg-ink text-paper font-semibold'
+                  : 'border-paper-line bg-white text-ink-secondary hover:border-ink/35 hover:text-ink')
               }
             >
               {t('Semua Kategori (80)', 'All Categories (80)')}
@@ -500,10 +499,10 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   type="button"
                   onClick={() => setCategory(item)}
                   className={
-                    'whitespace-nowrap rounded-full border px-3 py-2 text-xs transition-colors cursor-pointer ' +
+                    'whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ' +
                     (category === item
-                      ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
-                      : 'border-white/10 bg-card text-zinc-400 hover:border-white/20 hover:text-white')
+                      ? 'border-ink bg-ink text-paper font-semibold'
+                      : 'border-paper-line bg-white text-ink-secondary hover:border-ink/35 hover:text-ink')
                   }
                 >
                   {meta.symbol} {lang === 'id' ? meta.labelId : meta.labelEn} ({categoryCounts[item] || 0})
@@ -523,10 +522,10 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   key={tool.id}
                   type="button"
                   onClick={() => selectTool(tool)}
-                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-card text-left transition-colors duration-150 hover:border-[#E59A23]/45 hover:bg-[#17171d] cursor-pointer"
+                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-paper-line bg-white text-left transition-colors duration-150 hover:border-ink/35 cursor-pointer"
                 >
                   <div>
-                    <div className="relative aspect-video w-full overflow-hidden border-b border-white/5 bg-zinc-900">
+                    <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
                       <img
                         src={preview.url}
                         alt={display.title}
@@ -538,13 +537,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         }}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-linear-to-t from-card via-black/25 to-transparent" />
                       <span
                         className={
-                          'absolute top-2.5 right-2.5 rounded-full border px-2.5 py-0.5 text-[10px] font-medium backdrop-blur-sm ' +
+                          'absolute top-2.5 right-2.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold backdrop-blur-xs ' +
                           (tool.inputMode === 'image_required'
-                            ? 'border-sky-400/40 bg-black/75 text-sky-300'
-                            : 'border-emerald-400/40 bg-black/75 text-emerald-300')
+                            ? 'border-white/20 bg-ink/85 text-paper'
+                            : 'border-emerald-200 bg-emerald-700/90 text-white')
                         }
                       >
                         {tool.inputMode === 'image_required'
@@ -552,27 +550,27 @@ export const NanoBananaPromptStudio: React.FC = () => {
                           : t('Teks Saja', 'Text Only')}
                       </span>
                       <div className="absolute bottom-2 left-3 right-3 flex items-center gap-1.5">
-                        <span className="truncate rounded-md border border-white/10 bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
+                        <span className="truncate rounded-md border border-white/15 bg-ink/85 px-2 py-0.5 text-[11px] font-semibold text-paper backdrop-blur-xs">
                           {display.functionBadge}
                         </span>
                       </div>
                     </div>
 
                     <div className="p-4">
-                      <h3 className="text-sm font-bold text-white group-hover:text-amber-200">
+                      <h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">
                         {display.title}
                       </h3>
-                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                      <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
                         {display.description}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-white/5 px-4 py-2.5">
-                    <span className="text-[10px] text-zinc-500">
+                  <div className="flex items-center justify-between gap-2 border-t border-paper-line px-4 py-2.5 bg-paper/40">
+                    <span className="text-xs text-ink-muted">
                       {lang === 'id' ? catMeta.labelId : catMeta.labelEn}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-300">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent">
                       {t('Gunakan Tool', 'Open tool')} <ChevronRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
@@ -582,7 +580,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
           </div>
 
           {filteredTools.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-white/10 p-10 text-center text-sm text-zinc-500">
+            <div className="rounded-xl border border-dashed border-[#c7bfb0] bg-white p-10 text-center text-sm text-ink-secondary">
               {t(
                 'Tidak ada tool yang cocok dengan pencarian ini. Coba kata kunci atau kategori lain.',
                 'No tools match this search. Try another keyword or category.'
@@ -599,14 +597,14 @@ export const NanoBananaPromptStudio: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedToolId(null)}
-                className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />{' '}
                 {t('Kembali ke 80 AI Image Tools', 'Back to all 80 AI Image Tools')}
               </button>
 
-              <div className="rounded-2xl border border-white/10 bg-card p-4 sm:p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/5 pb-4">
+              <div className="rounded-xl border border-paper-line bg-white p-4 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-paper-line pb-4">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                     <img
                       src={preview.url}
@@ -616,25 +614,25 @@ export const NanoBananaPromptStudio: React.FC = () => {
                           e.currentTarget.src = preview.fallbackUrl;
                         }
                       }}
-                      className="aspect-video w-full sm:w-40 shrink-0 rounded-xl border border-amber-500/30 object-cover"
+                      className="aspect-video w-full sm:w-40 shrink-0 rounded-xl border border-paper-line object-cover"
                     />
                     <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">
+                      <div className="text-xs font-bold uppercase tracking-wide text-cinema-accent">
                         {display.functionBadge}
                       </div>
-                      <h2 className="mt-1 text-lg sm:text-xl font-bold text-white">
+                      <h2 className="mt-1 font-display text-lg sm:text-xl font-bold text-ink">
                         {display.title}
                       </h2>
-                      <p className="mt-1 text-xs text-zinc-400">{display.description}</p>
+                      <p className="mt-1 text-xs text-ink-secondary">{display.description}</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <span
                       className={
-                        'w-fit rounded-full border px-2.5 py-1 text-[10px] font-semibold ' +
+                        'w-fit rounded-md border px-2.5 py-1 text-xs font-semibold ' +
                         (selectedTool.inputMode === 'image_required'
-                          ? 'border-sky-500/30 bg-sky-500/10 text-sky-300'
-                          : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300')
+                          ? 'border-cinema-accent/25 bg-cinema-accent/10 text-cinema-accent'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-800')
                       }
                     >
                       {selectedTool.inputMode === 'image_required'
@@ -659,24 +657,24 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       return (
                         <div
                           key={slot.id}
-                          className="rounded-xl border border-white/10 bg-[#17171e] p-3 space-y-3"
+                          className="rounded-xl border border-paper-line bg-paper p-3.5 space-y-3"
                         >
                           <div>
-                            <div className="text-xs font-semibold text-zinc-100">
-                              {slotLabel} <span className="text-rose-300">*</span>
+                            <div className="text-xs font-semibold text-ink">
+                              {slotLabel} <span className="text-red-600">*</span>
                             </div>
-                            <p className="mt-1 text-[11px] text-zinc-500">{slotHint}</p>
+                            <p className="mt-1 text-xs text-ink-secondary">{slotHint}</p>
                           </div>
                           {image ? (
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-3 bg-white p-2.5 rounded-lg border border-paper-line">
                               <img
                                 src={image.dataUrl}
                                 alt={slotLabel}
-                                className="h-16 w-16 rounded-lg border border-white/10 object-cover"
+                                className="h-16 w-16 rounded-lg border border-paper-line object-cover"
                               />
                               <div className="min-w-0 flex-1">
-                                <div className="truncate text-xs text-zinc-200">{image.name}</div>
-                                <div className="text-[10px] text-emerald-300">
+                                <div className="truncate text-xs font-semibold text-ink">{image.name}</div>
+                                <div className="text-xs text-emerald-800">
                                   {t('Terkompresi & siap diproses', 'Compressed and ready')}
                                 </div>
                               </div>
@@ -689,19 +687,19 @@ export const NanoBananaPromptStudio: React.FC = () => {
                                     return next;
                                   })
                                 }
-                                className="rounded-lg p-2 text-zinc-500 hover:bg-rose-500/10 hover:text-rose-300 cursor-pointer"
+                                className="rounded-lg p-2 text-ink-muted hover:bg-red-50 hover:text-red-700 cursor-pointer"
                                 aria-label={t('Hapus gambar referensi', 'Remove reference image')}
                               >
                                 <X className="w-4 h-4" />
                               </button>
                             </div>
                           ) : (
-                            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-white/15 bg-black/20 p-5 text-center transition-colors hover:border-sky-400/50">
-                              <ImagePlus className="h-6 w-6 text-sky-300" />
-                              <span className="mt-2 text-xs font-medium text-zinc-200">
+                            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#c7bfb0] bg-white p-5 text-center transition-colors hover:border-cinema-accent">
+                              <ImagePlus className="h-6 w-6 text-cinema-accent" />
+                              <span className="mt-2 text-xs font-semibold text-ink">
                                 {t('Unggah Gambar Referensi', 'Upload reference image')}
                               </span>
-                              <span className="mt-1 text-[10px] text-zinc-500">
+                              <span className="mt-1 text-xs text-ink-muted">
                                 {t(
                                   'PNG, JPG, WEBP · maks 10 MB sebelum kompresi otomatis',
                                   'PNG, JPG, WEBP · max 10 MB before compression'
@@ -727,7 +725,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
 
                 <div className="space-y-2">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                    <label className="text-xs font-semibold text-zinc-200">
+                    <label className="text-xs font-semibold text-ink">
                       {selectedTool.inputMode === 'text_only'
                         ? t(
                             'Deskripsikan visual yang ingin dibuat *',
@@ -735,7 +733,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                           )
                         : t('Instruksi kustomisasi tambahan (opsional)', 'Additional instructions (optional)')}
                     </label>
-                    <span className="text-[10px] text-zinc-500">
+                    <span className="text-xs text-ink-muted">
                       {t(
                         'Dapat ditulis dalam Bahasa Indonesia maupun Inggris.',
                         'Write in Indonesian or English.'
@@ -758,20 +756,20 @@ export const NanoBananaPromptStudio: React.FC = () => {
                             'Add details such as brand name, colors, background, composition, copy, or styling preferences...'
                           )
                     }
-                    className="w-full resize-y rounded-xl border border-white/10 bg-[#17171e] p-3 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-amber-500/50"
+                    className="w-full resize-y rounded-xl border border-paper-line bg-paper p-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none focus:border-ink focus:bg-white"
                   />
-                  <div className="text-right text-[10px] text-zinc-600">{userBrief.length}/4000</div>
+                  <div className="text-right text-xs text-ink-muted font-mono">{userBrief.length}/4000</div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="space-y-1.5">
-                    <span className="block text-xs font-semibold text-zinc-300">
+                    <span className="block text-xs font-semibold text-ink">
                       {t('Rasio Output', 'Output ratio')}
                     </span>
                     <select
                       value={aspectRatio}
                       onChange={(event) => setAspectRatio(event.target.value as AspectRatio)}
-                      className="w-full rounded-xl border border-white/10 bg-[#17171e] px-3 py-2.5 text-sm text-white outline-none cursor-pointer"
+                      className="w-full rounded-xl border border-paper-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-ink cursor-pointer"
                     >
                       <option value="1:1">1:1 Square (Feed)</option>
                       <option value="16:9">16:9 Landscape (Wide)</option>
@@ -780,13 +778,13 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="block text-xs font-semibold text-zinc-300">
+                    <span className="block text-xs font-semibold text-ink">
                       {t('Kualitas Render', 'Generation quality')}
                     </span>
                     <select
                       value={quality}
                       onChange={(event) => setQuality(event.target.value as Quality)}
-                      className="w-full rounded-xl border border-white/10 bg-[#17171e] px-3 py-2.5 text-sm text-white outline-none cursor-pointer"
+                      className="w-full rounded-xl border border-paper-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-ink cursor-pointer"
                     >
                       <option value="medium">
                         {t(
@@ -802,18 +800,18 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       </option>
                     </select>
                   </label>
-                  <div className="flex flex-col justify-end rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
-                    <span className="text-[10px] uppercase tracking-wide text-zinc-500">
+                  <div className="flex flex-col justify-end rounded-xl border border-cinema-accent/25 bg-[#fbf7f2] p-3">
+                    <span className="text-[11px] uppercase tracking-wide text-ink-muted font-semibold">
                       {t('Biaya per Gambar', 'Cost per image')}
                     </span>
-                    <strong className="mt-1 text-lg text-amber-300">
+                    <strong className="mt-1 font-display text-lg text-cinema-accent tabular-nums">
                       {creditCost} {t('Kredit', 'credits')}
                     </strong>
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-white/5 pt-4">
-                  <div className="text-[11px] text-zinc-500">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-paper-line pt-4">
+                  <div className="text-xs text-ink-muted">
                     {selectedTool.inputMode === 'image_required'
                       ? t(
                           'Foto referensi diproses secara privat hanya untuk sesi pembuatan gambar ini.',
@@ -828,7 +826,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     type="button"
                     disabled={isGenerating}
                     onClick={() => void handleGenerate()}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-black transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-paper transition-colors hover:bg-[#292826] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                   >
                     {isGenerating ? (
                       <span className="animate-pulse">
@@ -848,14 +846,14 @@ export const NanoBananaPromptStudio: React.FC = () => {
               </div>
 
               {resultImage && (
-                <div className="rounded-2xl border border-emerald-500/25 bg-card p-4 sm:p-5 space-y-4">
+                <div className="rounded-xl border border-emerald-200 bg-white p-4 sm:p-5 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
-                        <Check className="h-4 w-4" />{' '}
+                      <div className="flex items-center gap-2 text-sm font-bold text-emerald-900">
+                        <Check className="h-4 w-4 text-emerald-700" />{' '}
                         {t('Gambar AI berhasil dibuat', 'Image generated successfully')}
                       </div>
-                      <p className="mt-1 text-[11px] text-zinc-500">
+                      <p className="mt-1 text-xs text-ink-secondary">
                         {display.title} · {aspectRatio} · PNG
                       </p>
                     </div>
@@ -883,7 +881,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                           });
                           navigate('/studio');
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-black hover:bg-amber-400 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-paper hover:bg-[#292826] cursor-pointer"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>
@@ -899,37 +897,37 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void handleCopyPrompt()}
-                        className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 hover:bg-white/5 cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-xl border border-paper-line bg-paper px-3 py-2 text-xs font-medium text-ink hover:bg-paper-subtle cursor-pointer"
                       >
                         <Copy className="h-3.5 w-3.5" /> {t('Salin English Prompt', 'Copy English prompt')}
                       </button>
                       <button
                         type="button"
                         onClick={handleDownload}
-                        className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-3 py-2 text-xs font-semibold text-black hover:bg-emerald-300 cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
                       >
                         <Download className="h-3.5 w-3.5" /> {t('Unduh PNG', 'Download PNG')}
                       </button>
                     </div>
                   </div>
-                  <div className="overflow-hidden rounded-xl border border-white/10 bg-black/30">
+                  <div className="overflow-hidden rounded-xl border border-paper-line bg-paper">
                     <img
                       src={resultImage}
                       alt={'Generated ' + display.title}
                       className="mx-auto max-h-180 w-full object-contain"
                     />
                   </div>
-                  <div className="rounded-xl border border-white/5 bg-black/20">
+                  <div className="rounded-xl border border-paper-line bg-paper">
                     <button
                       type="button"
                       onClick={() => setShowPrompt((value) => !value)}
-                      className="flex w-full items-center justify-between px-3 py-2.5 text-xs text-zinc-300 cursor-pointer"
+                      className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-medium text-ink cursor-pointer"
                     >
                       <span>{t('System Prompt Bahasa Inggris yang Digunakan', 'Compiled English System Prompt')}</span>
-                      <span>{showPrompt ? t('Sembunyikan', 'Hide') : t('Lihat', 'Show')}</span>
+                      <span className="text-cinema-accent font-semibold">{showPrompt ? t('Sembunyikan', 'Hide') : t('Lihat', 'Show')}</span>
                     </button>
                     {showPrompt && (
-                      <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap border-t border-white/5 p-3 text-[11px] leading-relaxed text-zinc-400">
+                      <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap border-t border-paper-line p-3.5 text-xs font-mono leading-relaxed text-ink-secondary">
                         {resultPrompt}
                       </pre>
                     )}
@@ -937,13 +935,13 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 </div>
               )}
 
-              <div className="rounded-xl border border-white/5 bg-field p-3 text-[10px] leading-relaxed text-zinc-500">
+              <div className="rounded-xl border border-paper-line bg-white p-3 text-xs leading-relaxed text-ink-muted">
                 {t('Inspirasi template:', 'Template credit:')}{' '}
                 <a
                   href={selectedTool.source.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-amber-300 hover:underline"
+                  className="text-cinema-accent font-medium hover:underline"
                 >
                   {selectedTool.source.author}
                 </a>

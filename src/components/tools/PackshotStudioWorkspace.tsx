@@ -533,29 +533,29 @@ export const PackshotStudioWorkspace: React.FC = () => {
   };
 
   return (
-    <BentoTile className="p-5 sm:p-6 bg-[#111115] border-white/10 space-y-6">
+    <BentoTile className="p-5 sm:p-6 space-y-6">
       {/* Workspace Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-paper-line">
         <div>
-          <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-            <Camera className="w-5 h-5 text-amber-400" />
+          <h2 className="font-display text-base sm:text-lg font-bold text-ink flex items-center gap-2">
+            <Camera className="w-5 h-5 text-cinema-accent" />
             <span>Product Packshot Studio v3</span>
           </h2>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <p className="text-xs text-ink-secondary mt-0.5">
             Ubah foto produk mentah (1–4 sudut) menjadi packshot studio komersial dengan Identity Lock, 10 Pencahayaan Material &amp; Vision QA.
           </p>
         </div>
         <Badge variant="amber">
-          {effectiveAspectRatio} • {effectiveOutputSize} PNG
+          {effectiveAspectRatio} · {effectiveOutputSize} PNG
         </Badge>
       </div>
 
       {/* Step 1: 1-4 Multi-View Product Reference Upload */}
-      <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-3">
+      <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
-            <Camera className="w-4 h-4" />
-            <span>1. Foto Referensi Produk (1–4 Sudut • Wajib Minimal 1)</span>
+          <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+            <Camera className="w-4 h-4 text-cinema-accent" />
+            <span>1. Foto Referensi Produk (1–4 Sudut · Wajib Minimal 1)</span>
           </span>
           <Badge variant={refImages.length > 1 ? 'emerald' : 'zinc'}>
             {refImages.length > 1
@@ -568,9 +568,9 @@ export const PackshotStudioWorkspace: React.FC = () => {
           {refImages.map((item) => (
             <div
               key={item.id}
-              className="p-2.5 rounded-xl bg-black/35 border border-white/10 space-y-2 flex flex-col justify-between"
+              className="p-2.5 rounded-xl bg-white border border-paper-line space-y-2 flex flex-col justify-between"
             >
-              <div className="relative rounded-lg overflow-hidden bg-zinc-900 aspect-square border border-white/5">
+              <div className="relative rounded-lg overflow-hidden bg-paper-subtle aspect-square border border-paper-line">
                 <img
                   src={item.dataUrl}
                   alt={`Referensi ${item.view}`}
@@ -579,14 +579,14 @@ export const PackshotStudioWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setRefImages((prev) => prev.filter((r) => r.id !== item.id))}
-                  className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-black/75 hover:bg-red-500/80 text-zinc-200 transition-colors cursor-pointer"
+                  className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-ink/80 hover:bg-red-600 text-paper transition-colors cursor-pointer"
                   aria-label="Hapus foto produk"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
               <div className="space-y-1">
-                <p className="text-[11px] text-zinc-300 truncate">{item.name}</p>
+                <p className="text-xs text-ink font-medium truncate">{item.name}</p>
                 <select
                   value={item.view}
                   onChange={(e) => {
@@ -595,7 +595,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
                       prev.map((r) => (r.id === item.id ? { ...r, view: nextView } : r))
                     );
                   }}
-                  className="w-full rounded-lg bg-[#14141d] border border-white/10 px-2 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-500/50"
+                  className="w-full rounded-lg bg-paper border border-paper-line px-2 py-1.5 text-xs text-ink focus:outline-none focus:border-ink"
                 >
                   {PACKSHOT_VIEW_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -608,12 +608,12 @@ export const PackshotStudioWorkspace: React.FC = () => {
           ))}
 
           {refImages.length < 4 && (
-            <label className="flex flex-col items-center justify-center min-h-42.5 rounded-xl border border-dashed border-white/15 hover:border-emerald-400/50 bg-black/25 hover:bg-black/40 cursor-pointer transition-colors p-4 text-center">
-              <Upload className="w-5 h-5 text-emerald-400 mb-2" />
-              <span className="text-xs font-medium text-zinc-200">
+            <label className="flex flex-col items-center justify-center min-h-42.5 rounded-xl border-2 border-dashed border-[#c7bfb0] hover:border-cinema-accent bg-white cursor-pointer transition-colors p-4 text-center">
+              <Upload className="w-5 h-5 text-cinema-accent mb-2" />
+              <span className="text-xs font-semibold text-ink">
                 Tambah Foto ({refImages.length}/4)
               </span>
-              <span className="text-[11px] text-zinc-500 mt-1">
+              <span className="text-xs text-ink-muted mt-1">
                 Depan, samping, belakang, atau close-up label
               </span>
               <input
@@ -630,8 +630,8 @@ export const PackshotStudioWorkspace: React.FC = () => {
 
       {/* Step 2: Product Identity Metadata + Material Lighting */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-3">
-          <h3 className="text-xs font-semibold text-white">2. Identitas &amp; Kunci Label Produk</h3>
+        <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
+          <h3 className="text-xs font-semibold text-ink">2. Identitas &amp; Kunci Label Produk</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Nama Produk *"
@@ -648,13 +648,13 @@ export const PackshotStudioWorkspace: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-zinc-300">
+            <label className="block text-xs font-semibold text-ink">
               Material Dominan &amp; Pencahayaan Studio
             </label>
             <select
               value={materialId}
               onChange={(e) => setMaterialId(e.target.value)}
-              className="w-full rounded-xl bg-[#0e0e13] border border-white/10 px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500/50"
+              className="w-full rounded-xl bg-white border border-paper-line px-3 py-2.5 text-xs text-ink focus:outline-none focus:border-ink"
             >
               {Object.values(PACKSHOT_MATERIALS).map((mat) => (
                 <option key={mat.id} value={mat.id}>
@@ -662,14 +662,14 @@ export const PackshotStudioWorkspace: React.FC = () => {
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-amber-300/90 bg-amber-500/5 border border-amber-500/15 rounded-lg p-2">
-              <strong>Lighting Setup:</strong> {activeMaterial.setup}
+            <p className="text-xs text-ink-secondary bg-white border border-paper-line rounded-lg p-2">
+              <strong className="text-cinema-accent">Lighting Setup:</strong> {activeMaterial.setup}
             </p>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-3">
-          <h3 className="text-xs font-semibold text-white">Spesifikasi Fisik &amp; Brand (Opsional)</h3>
+        <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
+          <h3 className="text-xs font-semibold text-ink">Spesifikasi Fisik &amp; Brand (Opsional)</h3>
           <div className="grid grid-cols-3 gap-2">
             <Input
               label="Lebar (cm)"
@@ -694,7 +694,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Warna Brand HEX"
-              placeholder="Contoh: #1E3A8A, #F59E0B"
+              placeholder="Contoh: #1E3A8A, #B85D14"
               value={brandColorsHex}
               onChange={(e) => setBrandColorsHex(e.target.value)}
             />
@@ -711,15 +711,15 @@ export const PackshotStudioWorkspace: React.FC = () => {
       {/* Step 3: 6 Studio Presets + Ratio Override */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-white">
+          <span className="text-xs font-semibold text-ink">
             3. Pilih Preset Studio Komersial (6 Gaya)
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-zinc-400">Rasio Output:</span>
+            <span className="text-xs text-ink-muted">Rasio Output:</span>
             <select
               value={aspectRatioOverride}
               onChange={(e) => setAspectRatioOverride(e.target.value)}
-              className="rounded-lg bg-[#16161f] border border-white/10 px-2.5 py-1 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-500/50"
+              className="rounded-lg bg-white border border-paper-line px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-ink"
             >
               <option value="">Otomatis Preset ({activePreset.aspect_ratio})</option>
               {PACKSHOT_ASPECT_RATIOS.map((ar) => (
@@ -746,25 +746,24 @@ export const PackshotStudioWorkspace: React.FC = () => {
                     setPresetId(preset.id);
                   }
                 }}
-                className={`group rounded-2xl border overflow-hidden text-left transition-colors duration-150 cursor-pointer flex flex-col ${
+                className={`group rounded-xl border overflow-hidden text-left transition-colors duration-150 cursor-pointer flex flex-col ${
                   active
-                    ? 'bg-amber-500/12 border-amber-500/60 text-white shadow-lg shadow-amber-500/10'
-                    : 'bg-[#16161f] border-white/10 text-zinc-300 hover:border-white/25'
+                    ? 'bg-white border-ink ring-2 ring-ink/12 text-ink'
+                    : 'bg-white border-paper-line text-ink-secondary hover:border-ink/35'
                 }`}
               >
-                <div className="relative h-36 sm:h-40 w-full bg-[#0c0c12] overflow-hidden border-b border-white/5">
+                <div className="relative h-36 sm:h-40 w-full bg-paper-subtle overflow-hidden border-b border-paper-line">
                   <img
                     src={preset.previewImage}
                     alt={`Preview preset ${preset.label}`}
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
-                  <div className="absolute inset-0 bg-linear-to-t from-black/70 via-transparent to-black/20" />
-                  <span className="absolute top-2 right-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-amber-300">
+                  <span className="absolute top-2 right-2 text-[11px] font-mono px-2 py-0.5 rounded bg-ink/85 border border-white/15 text-paper">
                     {preset.aspect_ratio}
                   </span>
                   {active && (
-                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-bold shadow">
+                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cinema-accent text-white text-[11px] font-bold">
                       <Check className="w-3 h-3" />
                       Dipilih
                     </span>
@@ -775,7 +774,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
                       e.stopPropagation();
                       setZoomedPreset(preset);
                     }}
-                    className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-black/75 hover:bg-amber-500 text-zinc-200 hover:text-black border border-white/15 text-[10px] font-medium transition-colors cursor-pointer"
+                    className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-ink/85 hover:bg-cinema-accent text-paper border border-white/15 text-[11px] font-medium transition-colors cursor-pointer"
                     title={`Perbesar preview ${preset.label}`}
                     aria-label={`Perbesar preview ${preset.label}`}
                   >
@@ -784,12 +783,12 @@ export const PackshotStudioWorkspace: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="p-3 space-y-1 flex-1">
+                <div className="p-3.5 space-y-1 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white">{preset.label}</span>
-                    <span className="text-[10px] text-zinc-400">{preset.camera_angle}</span>
+                    <span className="font-display text-xs font-bold text-ink">{preset.label}</span>
+                    <span className="text-[11px] text-ink-muted font-mono">{preset.camera_angle}</span>
                   </div>
-                  <p className="text-[11px] text-zinc-400 leading-snug">{preset.subtitle}</p>
+                  <p className="text-xs text-ink-secondary leading-snug">{preset.subtitle}</p>
                 </div>
               </div>
             );
@@ -798,32 +797,31 @@ export const PackshotStudioWorkspace: React.FC = () => {
       </div>
 
       {/* Step 4: Brand Style Profile & Preset Overrides */}
-      <div className="rounded-2xl bg-[#16161f] border border-white/10 overflow-hidden">
+      <div className="rounded-xl bg-paper border border-paper-line overflow-hidden">
         <button
           type="button"
           onClick={() => setShowAdvancedOverrides((v) => !v)}
-          className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer"
+          className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-ink hover:bg-paper-subtle transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-sky-400" />
+            <SlidersHorizontal className="w-4 h-4 text-cinema-accent" />
             <span>Brand Style Profile (Konsistensi Katalog) &amp; Override Manual</span>
           </span>
-          <span className="text-[11px] text-zinc-400">
+          <span className="text-xs text-ink-secondary">
             {useStyleProfile ? `Aktif: ${profileDraft.name}` : showAdvancedOverrides ? 'Tutup' : 'Buka Pengaturan'}
           </span>
         </button>
 
         {showAdvancedOverrides && (
-          <div className="p-4 pt-2 border-t border-white/5 space-y-4">
-            {/* Brand Style Profile Manager (localStorage) */}
-            <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-3">
+          <div className="p-4 pt-3 border-t border-paper-line space-y-4">
+            <div className="p-3.5 rounded-xl bg-white border border-paper-line space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <label className="flex items-center gap-2 text-xs font-semibold text-sky-300 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
                   <input
                     type="checkbox"
                     checked={useStyleProfile}
                     onChange={(e) => setUseStyleProfile(e.target.checked)}
-                    className="rounded border-white/20 bg-black text-amber-500"
+                    className="rounded border-paper-line accent-cinema-accent"
                   />
                   <span>Aktifkan Brand Style Profile (seragamkan pencahayaan &amp; latar seluruh katalog)</span>
                 </label>
@@ -831,8 +829,8 @@ export const PackshotStudioWorkspace: React.FC = () => {
                 <div className="flex items-center gap-2 flex-wrap">
                   <Badge variant={isStudioTier ? 'emerald' : 'amber'}>
                     {isStudioTier
-                      ? `Studio Business • ${styleProfiles.length} Profil Tersimpan`
-                      : 'Creator Pro • 1 Profil Brand'}
+                      ? `Studio Business · ${styleProfiles.length} Profil Tersimpan`
+                      : 'Creator Pro · 1 Profil Brand'}
                   </Badge>
                   <select
                     value={selectedProfileId}
@@ -842,7 +840,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
                       const found = styleProfiles.find((p) => p.id === nextId);
                       if (found) setProfileDraft(found);
                     }}
-                    className="rounded-lg bg-[#14141d] border border-white/10 px-2.5 py-1 text-[11px] text-zinc-200"
+                    className="rounded-lg bg-paper border border-paper-line px-2.5 py-1 text-xs text-ink"
                   >
                     {styleProfiles.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -853,7 +851,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleDeleteStyleProfile(selectedProfileId)}
-                    className="p-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300 cursor-pointer"
+                    className="p-1.5 rounded-lg bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 border border-paper-line cursor-pointer"
                     title="Hapus profil terpilih"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -963,22 +961,22 @@ export const PackshotStudioWorkspace: React.FC = () => {
 
       {/* Quality Tier Selection */}
       <div className="space-y-2.5">
-        <span className="text-xs font-semibold text-white">Kualitas Hasil Packshot ({effectiveOutputSize})</span>
+        <span className="text-xs font-semibold text-ink">Kualitas Hasil Packshot ({effectiveOutputSize})</span>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="button"
             onClick={() => setQuality('medium')}
             className={`p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
               quality === 'medium'
-                ? 'bg-amber-500/15 border-amber-500/50 text-white'
-                : 'bg-[#16161f] border-white/10 text-zinc-400 hover:border-white/20'
+                ? 'bg-white border-ink ring-2 ring-ink/12 text-ink'
+                : 'bg-paper border-paper-line text-ink-secondary hover:border-ink/35'
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold">Standard (Medium)</span>
+              <span className="text-xs font-bold text-ink">Standard (Medium)</span>
               <Badge variant="amber">{PACKSHOT_CREDIT_COSTS.medium} Kredit</Badge>
             </div>
-            <p className="text-[11px] text-zinc-400 mt-1">
+            <p className="text-xs text-ink-secondary mt-1">
               Cepat &amp; hemat kredit untuk preview katalog marketplace
             </p>
           </button>
@@ -988,15 +986,15 @@ export const PackshotStudioWorkspace: React.FC = () => {
             onClick={() => setQuality('high')}
             className={`p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
               quality === 'high'
-                ? 'bg-amber-500/15 border-amber-500/50 text-white'
-                : 'bg-[#16161f] border-white/10 text-zinc-400 hover:border-white/20'
+                ? 'bg-white border-ink ring-2 ring-ink/12 text-ink'
+                : 'bg-paper border-paper-line text-ink-secondary hover:border-ink/35'
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold">HD (High Detail)</span>
+              <span className="text-xs font-bold text-ink">HD (High Detail)</span>
               <Badge variant="amber">{PACKSHOT_CREDIT_COSTS.high} Kredit</Badge>
             </div>
-            <p className="text-[11px] text-zinc-400 mt-1">
+            <p className="text-xs text-ink-secondary mt-1">
               Ketajaman label mikro, tekstur kaca/logam &amp; refleksi studio paling akurat
             </p>
           </button>
@@ -1004,12 +1002,12 @@ export const PackshotStudioWorkspace: React.FC = () => {
       </div>
 
       {/* Action Buttons */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-white/5">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-paper-line">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="md"
-            icon={copiedPrompt ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+            icon={copiedPrompt ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
             onClick={handleCopyPrompt}
           >
             {copiedPrompt ? 'Prompt Tersalin!' : 'Salin Prompt (Gratis / 0 Kredit)'}
@@ -1017,29 +1015,28 @@ export const PackshotStudioWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowPromptPreview((v) => !v)}
-            className="px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/5 inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 rounded-xl text-xs text-ink-secondary hover:text-ink hover:bg-paper-subtle inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>{showPromptPreview ? 'Sembunyikan Prompt' : 'Lihat Prompt (v3 • Two-Stage • QA)'}</span>
+            <span>{showPromptPreview ? 'Sembunyikan Prompt' : 'Lihat Prompt (v3 · Two-Stage · QA)'}</span>
           </button>
         </div>
 
         <Button
-          variant="primary"
+          variant="ink"
           size="lg"
           loading={isGenerating}
           disabled={isGenerating}
-          icon={<Wand2 className="w-4 h-4 text-black" />}
+          icon={<Wand2 className="w-4 h-4 text-paper" />}
           onClick={() => void runPackshotGeneration()}
-          className="font-bold"
         >
           {isGenerating ? 'Memproses Packshot Studio...' : `Generate Packshot (${creditCost} Kredit)`}
         </Button>
       </div>
 
-      {/* Prompt Preview Modal/Panel (Single-Pass, Two-Stage, Vision QA — 0 Kredit) */}
+      {/* Prompt Preview Panel */}
       {showPromptPreview && (
-        <div className="p-4 rounded-xl bg-black/50 border border-white/10 space-y-3">
+        <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               {[
@@ -1051,45 +1048,45 @@ export const PackshotStudioWorkspace: React.FC = () => {
                   key={t.id}
                   type="button"
                   onClick={() => setPromptTab(t.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors border ${
                     promptTab === t.id
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                      : 'text-zinc-400 hover:text-zinc-200 bg-white/5'
+                      ? 'bg-ink text-paper border-ink font-semibold'
+                      : 'text-ink-secondary hover:text-ink bg-white border-paper-line'
                   }`}
                 >
                   {t.label}
                 </button>
               ))}
             </div>
-            <span className="text-[11px] text-zinc-500">Salin Gratis (0 Kredit)</span>
+            <span className="text-xs text-ink-muted">Salin Gratis (0 Kredit)</span>
           </div>
           <Textarea
             readOnly
             value={activePromptPreviewText}
             rows={10}
-            className="text-[11px] font-mono text-zinc-300 bg-black/60"
+            className="text-xs font-mono"
           />
         </div>
       )}
 
       {/* Result Viewer + Vision QA Inspector */}
       {resultImageUrl && (
-        <div className="p-5 rounded-2xl bg-[#0c0c10] border border-emerald-500/30 space-y-4">
+        <div className="p-5 rounded-xl bg-paper border border-emerald-200 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
-                <Sparkles className="w-4 h-4" />
+              <h3 className="font-display text-sm font-bold text-emerald-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-700" />
                 <span>
                   Hasil Product Packshot — {activePreset.label} ({resultSize})
                 </span>
               </h3>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              <p className="text-xs text-ink-secondary mt-0.5">
                 Produk terisolasi presisi dengan pencahayaan material {activeMaterial.label}.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
-                variant="emerald"
+                variant="ink"
                 size="md"
                 icon={<ArrowRight className="w-4 h-4" />}
                 onClick={() => {
@@ -1104,7 +1101,6 @@ export const PackshotStudioWorkspace: React.FC = () => {
                   });
                   navigate('/studio');
                 }}
-                className="font-bold"
               >
                 {returnContext
                   ? `Gunakan ke Storyboard (${returnContext.categoryName})`
@@ -1115,24 +1111,23 @@ export const PackshotStudioWorkspace: React.FC = () => {
                 size="md"
                 loading={isRunningQa}
                 disabled={isRunningQa}
-                icon={<ShieldCheck className="w-4 h-4 text-sky-400" />}
+                icon={<ShieldCheck className="w-4 h-4 text-cinema-accent" />}
                 onClick={() => void handleRunVisionQa()}
               >
                 {isRunningQa ? 'Menganalisis QA...' : `Jalankan Vision QA (${qaCreditCost} Kredit)`}
               </Button>
               <Button
-                variant="primary"
+                variant="secondary"
                 size="md"
-                icon={<Download className="w-4 h-4 text-black" />}
+                icon={<Download className="w-4 h-4" />}
                 onClick={handleDownloadResult}
-                className="font-bold"
               >
                 Download PNG
               </Button>
             </div>
           </div>
 
-          <div className="rounded-xl overflow-hidden border border-white/10 bg-[#141418] p-2">
+          <div className="rounded-xl overflow-hidden border border-paper-line bg-white p-2">
             <img
               src={resultImageUrl}
               alt={`Hasil Packshot ${productName}`}
@@ -1145,24 +1140,24 @@ export const PackshotStudioWorkspace: React.FC = () => {
             <div
               className={`p-4 rounded-xl border space-y-3 ${
                 qaResult.passed
-                  ? 'bg-emerald-950/20 border-emerald-500/30'
-                  : 'bg-amber-950/20 border-amber-500/30'
+                  ? 'bg-emerald-50 border-emerald-200'
+                  : 'bg-[#fbf7f2] border-cinema-accent/30'
               }`}
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   {qaResult.passed ? (
-                    <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                    <ShieldCheck className="w-5 h-5 text-emerald-700" />
                   ) : (
-                    <AlertTriangle className="w-5 h-5 text-amber-400" />
+                    <AlertTriangle className="w-5 h-5 text-cinema-accent" />
                   )}
-                  <span className="text-sm font-bold text-white">
+                  <span className="text-sm font-bold text-ink">
                     {qaResult.passed
                       ? `Vision QA LULUS (${qaResult.overallScore}/10)`
                       : `Vision QA Perlu Perbaikan (${qaResult.overallScore}/10)`}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-[11px]">
+                <div className="flex items-center gap-2 text-xs">
                   <Badge variant={qaResult.single_product_only ? 'emerald' : 'zinc'}>
                     Produk Tunggal: {qaResult.single_product_only ? 'Ya' : 'Tidak'}
                   </Badge>
@@ -1181,14 +1176,14 @@ export const PackshotStudioWorkspace: React.FC = () => {
                       key={key}
                       className={`p-2 rounded-lg border text-center ${
                         ok
-                          ? 'bg-emerald-500/10 border-emerald-500/25'
-                          : 'bg-rose-500/10 border-rose-500/30'
+                          ? 'bg-white border-emerald-200'
+                          : 'bg-red-50 border-red-200'
                       }`}
                     >
-                      <div className="text-[10px] text-zinc-400 truncate">
+                      <div className="text-[11px] text-ink-muted truncate">
                         {QA_CRITERIA_LABELS[key] || key}
                       </div>
-                      <div className={`text-sm font-bold font-mono mt-0.5 ${ok ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      <div className={`text-sm font-bold font-mono mt-0.5 ${ok ? 'text-emerald-800' : 'text-red-700'}`}>
                         {score}/{minScore}
                       </div>
                     </div>
@@ -1197,15 +1192,15 @@ export const PackshotStudioWorkspace: React.FC = () => {
               </div>
 
               {qaResult.detected_hex.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-300">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
                   <span>Warna Terdeteksi:</span>
                   {qaResult.detected_hex.map((hex) => (
                     <span
                       key={hex}
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-black/40 border border-white/10 font-mono"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white border border-paper-line font-mono text-ink"
                     >
                       <span
-                        className="w-2.5 h-2.5 rounded-full border border-white/20"
+                        className="w-2.5 h-2.5 rounded-full border border-paper-line"
                         style={{ backgroundColor: hex }}
                       />
                       {hex}
@@ -1215,7 +1210,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
               )}
 
               {qaResult.issues.length > 0 && (
-                <ul className="text-xs text-zinc-300 list-disc list-inside space-y-0.5">
+                <ul className="text-xs text-ink-secondary list-disc list-inside space-y-0.5">
                   {qaResult.issues.map((issue, idx) => (
                     <li key={idx}>{issue}</li>
                   ))}
@@ -1223,18 +1218,18 @@ export const PackshotStudioWorkspace: React.FC = () => {
               )}
 
               {qaResult.fix_hint && (
-                <div className="p-3 rounded-lg bg-black/40 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-xs text-zinc-300">
-                    <strong className="text-amber-300">Saran Perbaikan (fix_hint):</strong> {qaResult.fix_hint}
+                <div className="p-3 rounded-lg bg-white border border-paper-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs text-ink-secondary">
+                    <strong className="text-cinema-accent">Saran Perbaikan (fix_hint):</strong> {qaResult.fix_hint}
                   </div>
                   <Button
-                    variant="primary"
+                    variant="ink"
                     size="sm"
                     loading={isGenerating}
                     disabled={isGenerating}
-                    icon={<RefreshCw className="w-3.5 h-3.5 text-black" />}
+                    icon={<RefreshCw className="w-3.5 h-3.5 text-paper" />}
                     onClick={() => void runPackshotGeneration(qaResult.fix_hint)}
-                    className="shrink-0 font-bold"
+                    className="shrink-0"
                   >
                     Regenerasi dengan Fix Hint ({creditCost} Kredit)
                   </Button>
@@ -1244,36 +1239,37 @@ export const PackshotStudioWorkspace: React.FC = () => {
           )}
         </div>
       )}
+
       {/* Preset Zoom Preview Modal */}
       {zoomedPreset && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 backdrop-blur-xs p-4"
           onClick={() => setZoomedPreset(null)}
         >
           <div
-            className="max-w-lg w-full rounded-2xl bg-[#14141d] border border-white/15 p-4 space-y-4 shadow-2xl"
+            className="max-w-lg w-full rounded-2xl bg-white border border-paper-line p-4 space-y-4 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <Badge variant="amber">{zoomedPreset.aspect_ratio}</Badge>
-                  <span className="text-[11px] font-mono text-zinc-400">{zoomedPreset.lens}</span>
+                  <span className="text-xs font-mono text-ink-muted">{zoomedPreset.lens}</span>
                 </div>
-                <h3 className="text-sm font-bold text-white">{zoomedPreset.label}</h3>
-                <p className="text-[11px] text-zinc-400">{zoomedPreset.subtitle}</p>
+                <h3 className="font-display text-sm font-bold text-ink">{zoomedPreset.label}</h3>
+                <p className="text-xs text-ink-secondary">{zoomedPreset.subtitle}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setZoomedPreset(null)}
-                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-400 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg bg-paper hover:bg-paper-subtle text-ink-secondary hover:text-ink cursor-pointer"
                 aria-label="Tutup preview preset"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-white/10 bg-[#0b0b10]">
+            <div className="rounded-xl overflow-hidden border border-paper-line bg-paper-subtle">
               <img
                 src={zoomedPreset.previewImage}
                 alt={`Contoh hasil preset ${zoomedPreset.label}`}
@@ -1281,10 +1277,10 @@ export const PackshotStudioWorkspace: React.FC = () => {
               />
             </div>
 
-            <div className="text-[11px] text-zinc-400 space-y-1 bg-black/30 p-3 rounded-xl border border-white/5">
-              <p><strong className="text-zinc-200">Sudut &amp; Isi Frame:</strong> {zoomedPreset.camera_angle} • {typeof zoomedPreset.fill_percent === 'number' ? `${zoomedPreset.fill_percent}% frame` : zoomedPreset.fill_percent}</p>
-              <p><strong className="text-zinc-200">Pencahayaan:</strong> {zoomedPreset.key_direction} ({zoomedPreset.fill_ratio})</p>
-              <p><strong className="text-zinc-200">Latar &amp; Permukaan:</strong> {zoomedPreset.background} — {zoomedPreset.surface}</p>
+            <div className="text-xs text-ink-secondary space-y-1 bg-paper p-3 rounded-xl border border-paper-line">
+              <p><strong className="text-ink">Sudut &amp; Isi Frame:</strong> {zoomedPreset.camera_angle} · {typeof zoomedPreset.fill_percent === 'number' ? `${zoomedPreset.fill_percent}% frame` : zoomedPreset.fill_percent}</p>
+              <p><strong className="text-ink">Pencahayaan:</strong> {zoomedPreset.key_direction} ({zoomedPreset.fill_ratio})</p>
+              <p><strong className="text-ink">Latar &amp; Permukaan:</strong> {zoomedPreset.background} — {zoomedPreset.surface}</p>
             </div>
 
             <div className="flex justify-end gap-2">
@@ -1292,7 +1288,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
                 Tutup
               </Button>
               <Button
-                variant="primary"
+                variant="ink"
                 size="sm"
                 onClick={() => {
                   setPresetId(zoomedPreset.id);

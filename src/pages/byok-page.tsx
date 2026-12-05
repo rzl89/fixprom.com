@@ -62,12 +62,12 @@ export const ByokPage: React.FC = () => {
   if (!byokEnabled) {
     return (
       <div className="min-h-[65vh] flex items-center justify-center animate-fade-in p-4">
-        <div className="max-w-md w-full text-center space-y-4 p-6 rounded-3xl bg-[#0e0e13] border border-white/10 shadow-2xl">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-7 h-7 text-amber-400" />
+        <div className="max-w-md w-full text-center space-y-4 p-6 rounded-xl bg-white border border-paper-line">
+          <div className="w-14 h-14 rounded-xl bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-7 h-7 text-cinema-accent" />
           </div>
-          <h2 className="text-xl font-bold text-white">Konektor BYOK Sedang Pemeliharaan</h2>
-          <p className="text-xs text-zinc-400 leading-relaxed">
+          <h2 className="font-display text-xl font-bold text-ink">Konektor BYOK Sedang Pemeliharaan</h2>
+          <p className="text-xs text-ink-secondary leading-relaxed">
             Layanan integrasi langsung BYOK sedang dinonaktifkan sementara oleh Administrator. Anda tetap dapat menyalin seluruh prompt video dari Prompt Production Desk kapan saja.
           </p>
           <Button variant="secondary" size="sm" onClick={() => navigate('/prompt-desk')}>
@@ -81,22 +81,22 @@ export const ByokPage: React.FC = () => {
   if (!isPro) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center animate-fade-in p-4">
-        <div className="max-w-md w-full text-center space-y-6 p-5 sm:p-8 rounded-3xl bg-[#0e0e13] border border-amber-500/20 shadow-2xl">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/5">
-            <Lock className="w-8 h-8 text-amber-400" />
+        <div className="max-w-md w-full text-center space-y-6 p-6 sm:p-8 rounded-xl bg-white border border-paper-line">
+          <div className="w-14 h-14 rounded-xl bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center mx-auto">
+            <Lock className="w-7 h-7 text-cinema-accent" />
           </div>
 
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono font-medium">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-cinema-accent/10 border border-cinema-accent/25 text-cinema-accent text-xs font-mono font-semibold">
               <span>{t('KHUSUS CREATOR PRO', 'CREATOR PRO EXCLUSIVE')}</span>
             </div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
+            <h2 className="font-display text-2xl font-bold text-ink tracking-tight">
               BYOK Video Connectors
             </h2>
-            <p className="text-sm font-semibold text-amber-400">
+            <p className="text-sm font-semibold text-cinema-accent">
               {t(`Fitur ini eksklusif Creator Pro — ${formattedMonthlyPrice}/bln`, `Exclusive to Creator Pro — ${formattedMonthlyPrice}/mo`)}
             </p>
-            <p className="text-xs text-zinc-400 leading-relaxed pt-1">
+            <p className="text-xs text-ink-secondary leading-relaxed pt-1">
               {t(
                 'Hubungkan kunci API pribadi Anda ke 11 model AI Video populer (Google Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2, Hailuo 2.3, OpenAI Sora 2, Pika 2.2, PixVerse V4.5, dan Hunyuan Video) tanpa biaya kredit tambahan dari Fixprom.',
                 'Connect your personal API keys to 11 leading AI video models with zero Fixprom credit surcharge.'
@@ -104,11 +104,11 @@ export const ByokPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-black/40 border border-white/5 text-left space-y-2.5 max-h-56 overflow-y-auto">
+          <div className="p-4 rounded-xl bg-paper border border-paper-line text-left space-y-2.5 max-h-56 overflow-y-auto">
             {BYOK_PROVIDERS.map((spec) => (
               <div key={spec.id} className="flex items-center justify-between text-xs gap-2">
-                <span className="text-zinc-300 truncate">{spec.name}</span>
-                <span className="text-[10px] font-mono text-zinc-500 bg-white/5 px-2 py-0.5 rounded border border-white/5 shrink-0">
+                <span className="text-ink font-medium truncate">{spec.name}</span>
+                <span className="text-xs font-mono text-ink-muted bg-white px-2 py-0.5 rounded border border-paper-line shrink-0">
                   {t('Terkunci', 'Locked')}
                 </span>
               </div>
@@ -117,15 +117,15 @@ export const ByokPage: React.FC = () => {
 
           <div className="space-y-3 pt-2">
             <Button
-              variant="primary"
+              variant="ink"
               size="md"
               onClick={() => navigate('/pricing')}
-              icon={<ArrowRight className="w-4 h-4 text-black" />}
+              icon={<ArrowRight className="w-4 h-4 text-paper" />}
               className="w-full"
             >
               {t('Upgrade ke Creator Pro', 'Upgrade to Creator Pro')}
             </Button>
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-xs text-ink-muted">
               {t('Aktivasi instan via QRIS / Bank Transfer', 'Instant activation via QRIS / Bank Transfer')}
             </p>
           </div>
@@ -241,23 +241,23 @@ export const ByokPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Top Banner */}
-      <div className="p-4 sm:p-6 rounded-2xl bg-linear-to-r from-[#14141c] via-[#101015] to-[#14141c] border border-white/10 shadow-xl space-y-2">
+      <div className="p-5 sm:p-6 rounded-xl bg-white border border-paper-line space-y-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">
+            <div className="p-2.5 rounded-lg bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 shrink-0">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white">
+              <h2 className="font-display text-xl font-bold text-ink">
                 BYOK (Bring Your Own Key) Video Connectors
               </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              <p className="text-xs sm:text-sm text-ink-secondary mt-0.5">
                 Integrasikan akun API pribadi Anda ke 11 engine AI Video resmi untuk mengirim adegan storyboard langsung ke vendor pilihan Anda.
               </p>
             </div>
           </div>
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             icon={<RefreshCw className={`w-3.5 h-3.5 ${isLoadingVault ? 'animate-spin' : ''}`} />}
             onClick={() => void fetchVaultStatus()}
@@ -268,25 +268,25 @@ export const ByokPage: React.FC = () => {
 
         {/* Clean User Benefit Notice */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-2">
-          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            <div className="text-xs space-y-0.5 text-zinc-300">
-              <span className="font-semibold text-emerald-300 block">
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+            <div className="text-xs space-y-0.5 text-ink-secondary">
+              <span className="font-semibold text-emerald-900 block">
                 0 Kredit Fixprom untuk Render Video
               </span>
-              <p className="text-zinc-400 leading-relaxed text-[11px]">
+              <p className="text-emerald-800/90 leading-relaxed text-xs">
                 Biaya pembuatan video ditagihkan langsung oleh penyedia model ke akun API Anda sendiri tanpa markup dari Fixprom.
               </p>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-start gap-3">
-            <Lock className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-            <div className="text-xs space-y-0.5 text-zinc-300">
-              <span className="font-semibold text-blue-300 block">
+          <div className="p-3.5 rounded-xl bg-paper border border-paper-line flex items-start gap-3">
+            <Lock className="w-4 h-4 text-cinema-accent shrink-0 mt-0.5" />
+            <div className="text-xs space-y-0.5 text-ink-secondary">
+              <span className="font-semibold text-ink block">
                 Penyimpanan Kredensial Terenkripsi
               </span>
-              <p className="text-zinc-400 leading-relaxed text-[11px]">
+              <p className="text-ink-secondary leading-relaxed text-xs">
                 Kunci API Anda diverifikasi langsung ke layanan resmi penyedia dan dapat dicabut kapan saja dalam satu klik.
               </p>
             </div>
@@ -295,8 +295,8 @@ export const ByokPage: React.FC = () => {
       </div>
 
       {!isKmsConfigured && !isLoadingVault && (
-        <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 flex items-center gap-3 text-xs text-amber-200">
-          <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0" />
+        <div className="p-4 rounded-xl border border-cinema-accent/35 bg-[#fbf7f2] flex items-center gap-3 text-xs text-ink">
+          <ShieldAlert className="w-5 h-5 text-cinema-accent shrink-0" />
           <span>Layanan penyimpanan kunci sedang tidak aktif di lingkungan ini. Silakan coba beberapa saat lagi.</span>
         </div>
       )}
@@ -304,13 +304,13 @@ export const ByokPage: React.FC = () => {
       {/* Video Provider Connectors Grid */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-zinc-200">
+          <h3 className="font-display text-sm font-bold text-ink">
             Katalog Konektor Video AI ({BYOK_PROVIDERS.length} Penyedia Resmi)
           </h3>
           <Button
             variant="ghost"
             size="sm"
-            icon={<Trash2 className="w-3.5 h-3.5 text-red-400" />}
+            icon={<Trash2 className="w-3.5 h-3.5 text-red-600" />}
             onClick={async () => {
               await purgeAllServerCredentials();
               showToast({
@@ -333,39 +333,39 @@ export const ByokPage: React.FC = () => {
             return (
               <BentoTile
                 key={spec.id}
-                className="p-5 border-white/10 hover:border-blue-500/30 flex flex-col justify-between space-y-4 bg-card"
+                className="p-5 hover:border-ink/35 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h4 className="text-base font-bold text-white">{spec.name}</h4>
-                      <span className="text-[11px] text-zinc-500">{spec.vendor}</span>
+                      <h4 className="font-display text-base font-bold text-ink">{spec.name}</h4>
+                      <span className="text-xs text-ink-muted">{spec.vendor}</span>
                     </div>
                     <Badge variant={isConfigured ? 'emerald' : 'zinc'}>
                       {isConfigured ? 'Connected' : 'Belum dikonfigurasi'}
                     </Badge>
                   </div>
 
-                  <div className="p-3 rounded-lg bg-black/40 border border-white/5 space-y-1 text-xs">
-                    <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                  <div className="p-3 rounded-lg bg-paper border border-paper-line space-y-1 text-xs">
+                    <div className="flex items-center justify-between text-xs text-ink-muted">
                       <span>Kunci API:</span>
                       <a
                         href={spec.docsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300"
+                        className="inline-flex items-center gap-1 text-cinema-accent font-medium hover:underline"
                       >
                         <span>Panduan API</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
-                    <div className="font-mono text-zinc-200 text-xs">
+                    <div className="font-mono text-ink text-xs">
                       {isConfigured ? cred?.maskedKey : 'Belum terhubung'}
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-white/5 flex items-center justify-between">
+                <div className="pt-3 border-t border-paper-line flex items-center justify-between">
                   {isConfigured ? (
                     <div className="flex items-center gap-2">
                       <Button
@@ -386,17 +386,17 @@ export const ByokPage: React.FC = () => {
                     </div>
                   ) : (
                     <Button
-                      variant="primary"
+                      variant="ink"
                       size="sm"
                       disabled={!isKmsConfigured}
-                      icon={<KeyRound className="w-3.5 h-3.5 text-black" />}
+                      icon={<KeyRound className="w-3.5 h-3.5 text-paper" />}
                       onClick={() => handleOpenConnect(spec.id)}
                     >
                       Hubungkan Kunci API
                     </Button>
                   )}
 
-                  <span className="text-[11px] text-zinc-500">
+                  <span className="text-xs text-ink-muted">
                     {isConfigured ? 'Aktif' : 'Siap dihubungkan'}
                   </span>
                 </div>
@@ -409,19 +409,19 @@ export const ByokPage: React.FC = () => {
       {/* Video Generation Jobs Queue Section */}
       <div className="space-y-3 pt-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-zinc-200">
+          <h3 className="font-display text-sm font-bold text-ink">
             Riwayat Antrean Render Video ({jobs.length})
           </h3>
-          <span className="text-xs text-zinc-500">Pembaruan status otomatis</span>
+          <span className="text-xs text-ink-muted">Pembaruan status otomatis</span>
         </div>
 
-        <BentoTile className="p-4 bg-card border-white/10">
+        <BentoTile className="p-4">
           {jobs.length === 0 ? (
             <div className="py-8 text-center space-y-1.5">
-              <Clock className="w-8 h-8 text-zinc-600 mx-auto" />
-              <p className="text-xs text-zinc-400">Belum ada antrean generasi video aktif.</p>
-              <p className="text-[11px] text-zinc-500">
-                Buka Prompt Production Desk → Tab Adegan, pilih target model yang sudah Connected, lalu klik tombol &ldquo;Dispatch ke Model Video (BYOK)&rdquo;.
+              <Clock className="w-8 h-8 text-ink-muted mx-auto" />
+              <p className="text-xs font-medium text-ink">Belum ada antrean generasi video aktif.</p>
+              <p className="text-xs text-ink-secondary">
+                Buka Prompt Production Desk → Tab Adegan, pilih target model yang sudah Connected, lalu klik tombol &ldquo;Dispatch BYOK&rdquo;.
               </p>
             </div>
           ) : (
@@ -429,17 +429,17 @@ export const ByokPage: React.FC = () => {
               {jobs.map((job) => (
                 <div
                   key={job.id}
-                  className="p-3 rounded-lg bg-black/40 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  className="p-3 rounded-lg bg-paper border border-paper-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                 >
                   <div className="space-y-0.5 min-w-0">
-                    <div className="font-semibold text-zinc-200 truncate">
+                    <div className="font-semibold text-ink truncate">
                       Scene #{job.sceneNumber} — {job.modelId}
                     </div>
-                    <div className="text-[10px] text-zinc-500 font-mono truncate">
-                      Task ID: {job.providerJobId || job.id} • {new Date(job.createdAt).toLocaleString('id-ID')}
+                    <div className="text-xs text-ink-muted font-mono truncate">
+                      Task ID: {job.providerJobId || job.id} · {new Date(job.createdAt).toLocaleString('id-ID')}
                     </div>
                     {job.error && (
-                      <div className="text-[11px] text-red-400">{job.error}</div>
+                      <div className="text-xs text-red-700">{job.error}</div>
                     )}
                   </div>
 
@@ -449,7 +449,7 @@ export const ByokPage: React.FC = () => {
                         href={job.outputUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold hover:bg-emerald-500/25"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold hover:bg-emerald-100"
                       >
                         <span>Buka Video</span>
                         <ExternalLink className="w-3 h-3" />
@@ -509,15 +509,15 @@ export const ByokPage: React.FC = () => {
               />
             ))}
 
-            <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-zinc-300 flex items-center justify-between gap-2">
-              <span className="text-zinc-300">
+            <div className="p-3 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary flex items-center justify-between gap-2">
+              <span>
                 Belum memiliki kunci API {activeSpec.vendor}?
               </span>
               <a
                 href={activeSpec.docsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 hover:underline shrink-0"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent hover:underline shrink-0"
               >
                 <span>Buka Dokumentasi Resmi</span>
                 <ExternalLink className="w-3 h-3" />
@@ -526,14 +526,14 @@ export const ByokPage: React.FC = () => {
 
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 onClick={() => setConnectModalOpen(false)}
               >
                 Batal
               </Button>
               <Button
-                variant="primary"
+                variant="ink"
                 size="sm"
                 loading={isTesting}
                 onClick={() => void handleSaveCredential()}

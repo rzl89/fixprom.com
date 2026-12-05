@@ -18,9 +18,11 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
-import { useSubscriptionStore } from '@/stores/subscription-store';
+import { useSubscriptionStore, isPaidTier } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { Modal } from '@/components/ui/modal';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 
 export const UserProfileMenu: React.FC = () => {
@@ -34,7 +36,6 @@ export const UserProfileMenu: React.FC = () => {
   const [isEditNameOpen, setIsEditNameOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
-  // Form states
   const [newName, setNewName] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -43,8 +44,8 @@ export const UserProfileMenu: React.FC = () => {
 
   const menuRef = useRef<HTMLDivElement>(null);
   const remainingHours = getRemainingTrialHours();
+  const isPaid = isPaidTier(subscription.tier);
 
-  // Close dropdown on outside click or Escape key
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -70,9 +71,8 @@ export const UserProfileMenu: React.FC = () => {
 
   const displayName = profile?.display_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'Kreator';
   const initial = displayName.charAt(0).toUpperCase();
-  const credits = subscription.creditsBalance ?? (subscription.tier === 'pro' ? 350 : 20);
+  const credits = subscription.creditsBalance ?? (isPaid ? 350 : 20);
 
-  // Format joined date
   const joinedDate = profile?.created_at || user.created_at;
   const formattedJoinedDate = joinedDate
     ? new Date(joinedDate).toLocaleDateString(language === 'id' ? 'id-ID' : 'en-US', {
@@ -167,10 +167,10 @@ export const UserProfileMenu: React.FC = () => {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={clsx(
-          'flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-xl transition-colors duration-150 group border',
+          'flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-xl transition-colors duration-150 group border cursor-pointer',
           isOpen
-            ? 'bg-amber-500/10 border-amber-500/40 text-amber-300 ring-2 ring-amber-500/20'
-            : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300 hover:text-white'
+            ? 'bg-paper-subtle border-ink text-ink'
+            : 'bg-white hover:bg-paper-subtle border-paper-line text-ink'
         )}
         aria-expanded={isOpen}
         aria-haspopup="true"
@@ -179,41 +179,43 @@ export const UserProfileMenu: React.FC = () => {
         <div className="relative">
           <div
             className={clsx(
-              'w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs uppercase shadow-inner border transition-colors duration-150',
-              subscription.tier === 'pro'
-                ? 'bg-linear-to-br from-amber-500/30 to-amber-700/30 text-amber-300 border-amber-500/50'
-                : 'bg-zinc-800 text-zinc-300 border-white/10 group-hover:border-amber-500/30'
+              'w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs uppercase border transition-colors duration-150',
+              isPaid
+                ? 'bg-ink text-paper border-ink'
+                : 'bg-paper-subtle text-ink border-paper-line'
             )}
           >
             {initial}
           </div>
-          {subscription.tier === 'pro' && (
+          {isPaid && (
             <span
-              className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-amber-500 text-black rounded-full flex items-center justify-center shadow-md ring-2 ring-[#0b0b0e]"
+              className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-cinema-accent text-white rounded-full flex items-center justify-center ring-2 ring-paper"
               title="Creator Pro"
             >
-              <Crown className="w-2.5 h-2.5 fill-black" />
+              <Crown className="w-2 h-2 fill-white" />
             </span>
           )}
         </div>
 
         <div className="hidden md:flex flex-col text-left leading-tight">
-          <span className="text-xs font-semibold text-zinc-200 group-hover:text-white truncate max-w-30">
+          <span className="text-xs font-semibold text-ink truncate max-w-30">
             {displayName}
           </span>
-          <span className="text-[10px] text-zinc-400 font-mono">
-            {subscription.tier === 'pro'
-              ? 'Pro'
-              : remainingHours > 0
-                ? `${t('Trial', 'Trial')} ${remainingHours}j`
-                : t('Habis', 'Expired')}
+          <span className="text-xs text-ink-secondary font-mono">
+            {subscription.tier === 'studio'
+              ? 'Studio'
+              : subscription.tier === 'pro'
+                ? 'Pro'
+                : remainingHours > 0
+                  ? `${t('Trial', 'Trial')} ${remainingHours}j`
+                  : t('Habis', 'Expired')}
           </span>
         </div>
 
         <ChevronDown
           className={clsx(
-            'w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 shrink-0',
-            isOpen && 'rotate-180 text-amber-400'
+            'w-3.5 h-3.5 text-ink-secondary transition-transform duration-200 shrink-0',
+            isOpen && 'rotate-180 text-cinema-accent'
           )}
         />
       </button>
@@ -221,44 +223,44 @@ export const UserProfileMenu: React.FC = () => {
       {/* Dropdown Popover */}
       {isOpen && (
         <div
-          className="absolute right-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#111115] border border-white/10 shadow-2xl z-50 p-2 animate-fade-in backdrop-blur-xl"
+          className="absolute right-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white border border-paper-line shadow-[0_18px_48px_-12px_rgba(20,20,19,0.18)] z-50 p-2 animate-fade-in"
           role="menu"
           aria-orientation="vertical"
         >
           {/* Header Card: User Info */}
-          <div className="p-3.5 rounded-xl bg-linear-to-b from-white/4 to-transparent border border-white/5 space-y-3">
+          <div className="p-3.5 rounded-xl bg-paper border border-paper-line space-y-3">
             <div className="flex items-start gap-3">
               <div
                 className={clsx(
-                  'w-11 h-11 rounded-xl flex items-center justify-center font-bold text-base uppercase shrink-0 border shadow-lg',
-                  subscription.tier === 'pro'
-                    ? 'bg-linear-to-br from-amber-500/20 to-amber-600/30 text-amber-300 border-amber-500/40'
-                    : 'bg-zinc-800 text-zinc-200 border-white/10'
+                  'w-11 h-11 rounded-xl flex items-center justify-center font-bold text-base uppercase shrink-0 border',
+                  isPaid
+                    ? 'bg-ink text-paper border-ink'
+                    : 'bg-white text-ink border-paper-line'
                 )}
               >
                 {initial}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <h4 className="text-sm font-bold text-white truncate">{displayName}</h4>
-                  {subscription.tier === 'pro' && (
-                    <Crown className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+                  <h4 className="font-display text-sm font-bold text-ink truncate">{displayName}</h4>
+                  {isPaid && (
+                    <Crown className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                   )}
                 </div>
-                <p className="text-xs text-zinc-400 truncate mt-0.5">{user.email}</p>
+                <p className="text-xs text-ink-secondary truncate mt-0.5">{user.email}</p>
                 <div className="mt-2 flex items-center gap-1.5">
-                  {subscription.tier === 'pro' ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                      <ShieldCheck className="w-3 h-3" />
-                      CREATOR PRO
+                  {isPaid ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      <ShieldCheck className="w-3 h-3 text-emerald-700" />
+                      {subscription.tier === 'studio' ? 'STUDIO BUSINESS' : 'CREATOR PRO'}
                     </span>
                   ) : remainingHours > 0 ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                      <Zap className="w-3 h-3 fill-amber-400 text-amber-400" />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25">
+                      <Zap className="w-3 h-3 text-cinema-accent" />
                       FREE TRIAL
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-red-500/15 text-red-300 border border-red-500/30">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
                       TRIAL HABIS
                     </span>
                   )}
@@ -267,23 +269,23 @@ export const UserProfileMenu: React.FC = () => {
             </div>
 
             {/* Quick Credit Summary */}
-            <div className="pt-2.5 border-t border-white/5 flex items-center justify-between text-xs">
-              <span className="text-zinc-400 flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-amber-400" />
+            <div className="pt-2.5 border-t border-paper-line flex items-center justify-between text-xs">
+              <span className="text-ink-secondary flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-cinema-accent" />
                 {t('Sisa Kredit AI:', 'Remaining Credits:')}
               </span>
-              <span className="font-mono font-bold text-amber-300">
+              <span className="font-mono font-bold text-ink tabular-nums">
                 {credits} {t('Kredit', 'Credits')}
               </span>
             </div>
 
             {/* Joined Date */}
-            <div className="flex items-center justify-between text-[11px] text-zinc-400">
+            <div className="flex items-center justify-between text-xs text-ink-secondary">
               <span className="flex items-center gap-1.5">
-                <Calendar className="w-3 h-3 text-zinc-400" />
+                <Calendar className="w-3 h-3 text-ink-muted" />
                 {t('Bergabung sejak:', 'Joined:')}
               </span>
-              <span className="font-medium text-zinc-300">{formattedJoinedDate}</span>
+              <span className="font-medium text-ink">{formattedJoinedDate}</span>
             </div>
           </div>
 
@@ -292,18 +294,18 @@ export const UserProfileMenu: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenEditName}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/5 transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-paper-subtle transition-colors text-left cursor-pointer"
             >
-              <Edit3 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <Edit3 className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
               <span>{t('Ubah Nama Tampilan', 'Edit Display Name')}</span>
             </button>
 
             <button
               type="button"
               onClick={handleOpenChangePassword}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/5 transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-paper-subtle transition-colors text-left cursor-pointer"
             >
-              <KeyRound className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              <KeyRound className="w-3.5 h-3.5 text-ink-muted shrink-0" />
               <span>{t('Ganti Kata Sandi', 'Change Password')}</span>
             </button>
 
@@ -313,14 +315,14 @@ export const UserProfileMenu: React.FC = () => {
                 setIsOpen(false);
                 navigate('/pricing');
               }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/5 transition-colors text-left"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-paper-subtle transition-colors text-left cursor-pointer"
             >
               <span className="flex items-center gap-2.5">
-                <CreditCard className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <CreditCard className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                 <span>{t('Langganan & Paket', 'Plans & Pricing')}</span>
               </span>
-              {subscription.tier !== 'pro' && (
-                <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+              {!isPaid && (
+                <span className="text-xs font-semibold text-cinema-accent bg-cinema-accent/10 px-2 py-0.5 rounded-md border border-cinema-accent/25">
                   Upgrade
                 </span>
               )}
@@ -332,9 +334,9 @@ export const UserProfileMenu: React.FC = () => {
                 setIsOpen(false);
                 navigate('/settings');
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/5 transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-paper-subtle transition-colors text-left cursor-pointer"
             >
-              <Settings className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+              <Settings className="w-3.5 h-3.5 text-ink-muted shrink-0" />
               <span>{t('Pengaturan Model AI', 'AI Model Settings')}</span>
             </button>
 
@@ -344,19 +346,19 @@ export const UserProfileMenu: React.FC = () => {
                 setIsOpen(false);
                 navigate('/help');
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/5 transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-paper-subtle transition-colors text-left cursor-pointer"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <HelpCircle className="w-3.5 h-3.5 text-ink-muted shrink-0" />
               <span>{t('Pusat Bantuan & Kontak', 'Help & Support')}</span>
             </button>
           </div>
 
           {/* Logout Action */}
-          <div className="pt-2 border-t border-white/5">
+          <div className="pt-2 border-t border-paper-line">
             <button
               type="button"
               onClick={handleSignOut}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-red-700 hover:bg-red-50 transition-colors text-left cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span>{t('Keluar dari Akun', 'Sign Out')}</span>
@@ -375,52 +377,35 @@ export const UserProfileMenu: React.FC = () => {
       >
         <form onSubmit={handleSaveName} className="space-y-4">
           {formError && (
-            <div className="p-3 rounded-xl bg-red-950/30 border border-red-500/30 text-xs text-red-300 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
               <span>{formError}</span>
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-zinc-300">
-              {t('Nama Tampilan Baru', 'New Display Name')}
-            </label>
-            <input
-              type="text"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Contoh: Rizal Studio"
-              maxLength={50}
-              required
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/30 transition-colors"
-            />
-          </div>
+          <Input
+            label={t('Nama Tampilan Baru', 'New Display Name')}
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Contoh: Rizal Studio"
+            maxLength={50}
+            required
+          />
 
-          <div className="pt-2 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setIsEditNameOpen(false)}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/5 transition-colors"
-            >
+          <div className="pt-2 flex items-center justify-end gap-2.5">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setIsEditNameOpen(false)}>
               {t('Batal', 'Cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              disabled={isSubmitting}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-black transition-colors disabled:opacity-50 shadow-md shadow-amber-500/10"
+              variant="ink"
+              size="sm"
+              loading={isSubmitting}
+              icon={<CheckCircle2 className="w-3.5 h-3.5" />}
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>{t('Menyimpan...', 'Saving...')}</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{t('Simpan Perubahan', 'Save Changes')}</span>
-                </>
-              )}
-            </button>
+              {isSubmitting ? t('Menyimpan...', 'Saving...') : t('Simpan Perubahan', 'Save Changes')}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -435,67 +420,45 @@ export const UserProfileMenu: React.FC = () => {
       >
         <form onSubmit={handleSavePassword} className="space-y-4">
           {formError && (
-            <div className="p-3 rounded-xl bg-red-950/30 border border-red-500/30 text-xs text-red-300 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
               <span>{formError}</span>
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-zinc-300">
-              {t('Kata Sandi Baru', 'New Password')}
-            </label>
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Minimal 6 karakter"
-              minLength={6}
-              required
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/30 transition-colors"
-            />
-          </div>
+          <Input
+            label={t('Kata Sandi Baru', 'New Password')}
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="Minimal 6 karakter"
+            minLength={6}
+            required
+          />
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-zinc-300">
-              {t('Konfirmasi Kata Sandi Baru', 'Confirm New Password')}
-            </label>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Ulangi kata sandi baru"
-              minLength={6}
-              required
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/30 transition-colors"
-            />
-          </div>
+          <Input
+            label={t('Konfirmasi Kata Sandi Baru', 'Confirm New Password')}
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Ulangi kata sandi baru"
+            minLength={6}
+            required
+          />
 
-          <div className="pt-2 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setIsChangePasswordOpen(false)}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/5 transition-colors"
-            >
+          <div className="pt-2 flex items-center justify-end gap-2.5">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setIsChangePasswordOpen(false)}>
               {t('Batal', 'Cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              disabled={isSubmitting}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-black transition-colors disabled:opacity-50 shadow-md shadow-amber-500/10"
+              variant="ink"
+              size="sm"
+              loading={isSubmitting}
+              icon={<KeyRound className="w-3.5 h-3.5" />}
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>{t('Memperbarui...', 'Updating...')}</span>
-                </>
-              ) : (
-                <>
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>{t('Ubah Kata Sandi', 'Update Password')}</span>
-                </>
-              )}
-            </button>
+              {isSubmitting ? t('Memperbarui...', 'Updating...') : t('Ubah Kata Sandi', 'Update Password')}
+            </Button>
           </div>
         </form>
       </Modal>

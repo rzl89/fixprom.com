@@ -17,6 +17,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { FixpromLogo } from '@/components/ui/fixprom-logo';
 
 type RunnerAction = 'generate_storyboard' | 'generate_viral_ideas' | 'recommend_models';
 
@@ -183,9 +184,9 @@ function CopyIconButton({ text, label = 'Salin' }: { text: string; label?: strin
     <button
       type="button"
       onClick={onCopy}
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs border border-white/10 transition-colors"
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-paper-subtle text-ink text-xs font-medium border border-paper-line transition-colors cursor-pointer"
     >
-      {copied ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+      {copied ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
       <span>{copied ? 'Tersalin' : label}</span>
     </button>
   );
@@ -309,56 +310,58 @@ export function GeminiRunnerPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090c] text-zinc-100">
-      <header className="border-b border-white/8 px-6 py-4">
+    <div className="min-h-screen theme-editorial bg-paper text-ink">
+      <header className="border-b border-paper-line bg-paper/92 backdrop-blur-md sticky top-0 z-20 px-4 sm:px-6 py-3.5">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <NavLink
               to="/developer-tools"
-              className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/8 transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-ink px-2.5 py-1.5 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Developer Tools
             </NavLink>
-            <div>
-              <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" />
-                Fixprom Gemini Bridge Runner
-              </h1>
-              <p className="text-xs text-zinc-400">
-                Otorisasi API Key Fixprom (<code className="text-amber-300">fxp_...</code>) untuk mengeksekusi payload dari Gemini Web Keahlian di server Fixprom.
-              </p>
+            <div className="flex items-center gap-2.5">
+              <FixpromLogo className="w-8 h-8" />
+              <div>
+                <h1 className="font-display text-base sm:text-lg font-bold text-ink flex items-center gap-1.5 leading-tight">
+                  Fixprom Gemini Bridge Runner
+                </h1>
+                <p className="text-xs text-ink-secondary">
+                  Otorisasi API Key Fixprom (<code className="text-cinema-accent font-mono">fxp_...</code>) untuk mengeksekusi payload Gemini Web.
+                </p>
+              </div>
             </div>
           </div>
           <NavLink
             to="/studio"
-            className="inline-flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white px-3 py-1.5 rounded-lg bg-zinc-900 border border-white/10"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-paper px-3.5 py-1.5 rounded-xl bg-ink hover:bg-[#292826] transition-colors"
           >
             Buka Studio <ExternalLink className="w-3.5 h-3.5" />
           </NavLink>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-6 py-8 space-y-8">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
         {/* Step 1: Gemini SKILL.md Single-File Bridge */}
-        <section className="rounded-2xl bg-zinc-900/70 border border-white/8 p-5 space-y-4">
+        <section className="rounded-xl bg-white border border-paper-line p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+              <p className="text-xs font-bold uppercase tracking-wider text-cinema-accent">
                 Langkah 1 — Pasang Skill Bridge ke Gemini Web
               </p>
-              <h2 className="text-sm font-semibold text-white">
-                Unduh file tunggal <code className="bg-zinc-800 px-1.5 py-0.5 rounded text-amber-300">SKILL.md</code> (tanpa folder bersarang / tanpa JSON)
+              <h2 className="font-display text-base font-bold text-ink">
+                Unduh file tunggal <code className="bg-paper-subtle px-1.5 py-0.5 rounded text-cinema-accent border border-paper-line font-mono text-xs">SKILL.md</code> (tanpa folder bersarang / tanpa JSON)
               </h2>
-              <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
-                Unggah file <code className="text-zinc-200">SKILL.md</code> ini ke{' '}
-                <strong className="text-zinc-200">gemini.google.com → Sesuaikan → Keahlian → Upload keahlian</strong>. Di chat Gemini, Anda dapat langsung mengunggah Foto Produk (<code className="text-zinc-200">IMAGE_B</code>) &amp; Foto Model (<code className="text-zinc-200">IMAGE_A</code>), lalu Gemini menghasilkan 1 Payload JSON siap-eksekusi untuk ditempel di bawah.
+              <p className="text-xs text-ink-secondary max-w-2xl leading-relaxed">
+                Unggah file <code className="text-ink font-mono">SKILL.md</code> ini ke{' '}
+                <strong className="text-ink">gemini.google.com → Sesuaikan → Keahlian → Upload keahlian</strong>. Di chat Gemini, Anda dapat langsung mengunggah Foto Produk (<code className="text-ink font-mono">IMAGE_B</code>) &amp; Foto Model (<code className="text-ink font-mono">IMAGE_A</code>), lalu Gemini menghasilkan 1 Payload JSON siap-eksekusi untuk ditempel di bawah.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleDownloadSkill}
-                className="inline-flex items-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors"
+                className="inline-flex items-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-xl bg-ink hover:bg-[#292826] text-paper transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" /> Unduh SKILL.md
               </button>
@@ -370,10 +373,10 @@ export function GeminiRunnerPage() {
         {/* Step 2 & 3: Authorize & Execute */}
         <form onSubmit={handleExecute} className="grid lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 space-y-4">
-            <div className="rounded-2xl bg-zinc-900/70 border border-white/8 p-5 space-y-4">
+            <div className="rounded-xl bg-white border border-paper-line p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="payload-json" className="text-xs font-semibold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
-                  <FileCode2 className="w-4 h-4 text-amber-400" />
+                <label htmlFor="payload-json" className="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-2">
+                  <FileCode2 className="w-4 h-4 text-cinema-accent" />
                   Langkah 2 — Tempel Payload JSON dari Gemini
                 </label>
                 <button
@@ -382,7 +385,7 @@ export function GeminiRunnerPage() {
                     setPayloadText(SAMPLE_PRODUCT_AD_PAYLOAD);
                     setSelectedAction('auto');
                   }}
-                  className="text-xs text-amber-400 hover:text-amber-300 underline underline-offset-2"
+                  className="text-xs font-semibold text-cinema-accent hover:underline underline-offset-2 cursor-pointer"
                 >
                   Muat Contoh Product Ad + Model
                 </button>
@@ -394,28 +397,28 @@ export function GeminiRunnerPage() {
                 onChange={(e) => setPayloadText(e.target.value)}
                 rows={16}
                 spellCheck={false}
-                className="w-full rounded-xl bg-zinc-950 border border-white/10 focus:border-amber-500/50 focus:outline-none p-3.5 font-mono text-xs text-zinc-200 leading-relaxed"
+                className="w-full rounded-xl bg-paper border border-paper-line focus:border-ink focus:outline-none p-3.5 font-mono text-xs text-ink leading-relaxed"
                 placeholder='Tempel JSON dari Gemini di sini, misalnya { "action": "generate_storyboard", ... }'
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 {parsedSummary.valid ? (
-                  <span className="text-emerald-400 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> JSON valid · Action terdeteksi:{' '}
-                    <code className="bg-emerald-950/60 px-1.5 py-0.5 rounded">{parsedSummary.detectedAction}</code>
+                  <span className="text-emerald-800 font-medium flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> JSON valid · Action terdeteksi:{' '}
+                    <code className="bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-mono">{parsedSummary.detectedAction}</code>
                   </span>
                 ) : (
-                  <span className="text-rose-400 flex items-center gap-1.5">
+                  <span className="text-red-700 flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5" /> {parsedSummary.error}
                   </span>
                 )}
 
                 <div className="flex items-center gap-2">
-                  <span className="text-zinc-500">Mode Eksekusi:</span>
+                  <span className="text-ink-muted">Mode Eksekusi:</span>
                   <select
                     value={selectedAction}
                     onChange={(e) => setSelectedAction(e.target.value as 'auto' | RunnerAction)}
-                    className="bg-zinc-950 border border-white/10 rounded-lg px-2 py-1 text-xs text-zinc-200"
+                    className="bg-white border border-paper-line rounded-lg px-2 py-1 text-xs text-ink"
                   >
                     <option value="auto">Otomatis dari JSON</option>
                     <option value="generate_storyboard">generate_storyboard (2 Kredit)</option>
@@ -428,15 +431,15 @@ export function GeminiRunnerPage() {
           </div>
 
           <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-2xl bg-zinc-900/70 border border-white/8 p-5 space-y-4">
+            <div className="rounded-xl bg-white border border-paper-line p-5 space-y-4">
               <div className="space-y-1">
-                <label htmlFor="fixprom-api-key" className="text-xs font-semibold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
-                  <Key className="w-4 h-4 text-amber-400" />
+                <label htmlFor="fixprom-api-key" className="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-2">
+                  <Key className="w-4 h-4 text-cinema-accent" />
                   Langkah 3 — Masukkan API Key Fixprom Pro
                 </label>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-ink-secondary">
                   Diperiksa langsung ke server Fixprom (Pro tier + batas IP perangkat + kredit). Belum punya key?{' '}
-                  <NavLink to="/developer-tools" className="text-amber-400 hover:underline">
+                  <NavLink to="/developer-tools" className="text-cinema-accent font-semibold hover:underline">
                     Buat di Developer Tools
                   </NavLink>.
                 </p>
@@ -450,12 +453,12 @@ export function GeminiRunnerPage() {
                   onChange={(e) => setApiKey(e.target.value)}
                   placeholder="fxp_..."
                   autoComplete="off"
-                  className="w-full rounded-xl bg-zinc-950 border border-white/10 focus:border-amber-500/50 focus:outline-none px-3.5 py-2.5 pr-10 font-mono text-xs text-zinc-100"
+                  className="w-full rounded-xl bg-paper border border-paper-line focus:border-ink focus:outline-none px-3.5 py-2.5 pr-10 font-mono text-xs text-ink"
                 />
                 <button
                   type="button"
                   onClick={() => setShowKey((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-1 cursor-pointer"
                   aria-label={showKey ? 'Sembunyikan API Key' : 'Tampilkan API Key'}
                 >
                   {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -463,31 +466,31 @@ export function GeminiRunnerPage() {
               </div>
 
               {parsedSummary.valid && (
-                <div className="rounded-xl bg-zinc-950/90 border border-white/8 p-3.5 space-y-1.5 text-xs">
-                  <p className="font-semibold text-zinc-300">Ringkasan Payload Terbaca</p>
-                  <p className="text-zinc-400">
+                <div className="rounded-xl bg-paper border border-paper-line p-3.5 space-y-1.5 text-xs">
+                  <p className="font-semibold text-ink">Ringkasan Payload Terbaca</p>
+                  <p className="text-ink-secondary">
                     Produk / Judul:{' '}
-                    <span className="text-zinc-100">
+                    <span className="text-ink font-medium">
                       {String(parsedSummary.data.productOrTitle || parsedSummary.data.ideaTitle || parsedSummary.data.topic || '—')}
                     </span>
                   </p>
-                  <p className="text-zinc-400">
+                  <p className="text-ink-secondary">
                     Model (`IMAGE_A`):{' '}
-                    <span className="text-amber-300">
+                    <span className="text-cinema-accent font-semibold">
                       {parsedSummary.data.includeModel === false
                         ? 'Tanpa Model'
                         : String(parsedSummary.data.modelId || (parsedSummary.data.imageARef ? 'custom_upload' : 'auto'))}
                     </span>
                   </p>
-                  <p className="text-zinc-400">
+                  <p className="text-ink-secondary">
                     Referensi Produk (`IMAGE_B`):{' '}
-                    <span className={parsedSummary.data.imageBRef ? 'text-emerald-400' : 'text-zinc-500'}>
+                    <span className={parsedSummary.data.imageBRef ? 'text-emerald-800 font-semibold' : 'text-ink-muted'}>
                       {parsedSummary.data.imageBRef ? 'Terisi' : 'Belum ada'}
                     </span>
                   </p>
-                  <p className="text-zinc-400">
+                  <p className="text-ink-secondary">
                     Format:{' '}
-                    <span className="text-zinc-200">
+                    <span className="text-ink font-medium">
                       {String(parsedSummary.data.duration || '10s')} · {String(parsedSummary.data.aspectRatio || '9:16')} · VO {String(parsedSummary.data.voiceoverLanguage || 'ID')}
                     </span>
                   </p>
@@ -495,8 +498,8 @@ export function GeminiRunnerPage() {
               )}
 
               {errorMsg && (
-                <div className="rounded-xl bg-rose-950/50 border border-rose-500/30 p-3 text-xs text-rose-200 flex gap-2">
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700 flex gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                   <span>{errorMsg}</span>
                 </div>
               )}
@@ -505,10 +508,10 @@ export function GeminiRunnerPage() {
                 type="submit"
                 disabled={loading || !parsedSummary.valid}
                 className={clsx(
-                  'w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold transition-colors',
+                  'w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold transition-colors cursor-pointer',
                   loading || !parsedSummary.valid
-                    ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
-                    : 'bg-amber-500 hover:bg-amber-400 text-black shadow-lg shadow-amber-500/15',
+                    ? 'bg-paper-subtle text-ink-muted border border-paper-line cursor-not-allowed'
+                    : 'bg-ink hover:bg-[#292826] text-paper',
                 )}
               >
                 <Play className="w-3.5 h-3.5" />
@@ -524,66 +527,66 @@ export function GeminiRunnerPage() {
             {result.flowstoryboard && (
               <div className="space-y-6">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 font-semibold">
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
                     Otorisasi Server Berhasil
                   </span>
                   {result.meta?.duration && (
-                    <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-white/10 text-zinc-200">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-paper-line text-ink">
                       Durasi: {result.meta.duration}
                     </span>
                   )}
                   {result.meta?.aspectRatio && (
-                    <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-white/10 text-zinc-200">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-paper-line text-ink">
                       Rasio: {result.meta.aspectRatio}
                     </span>
                   )}
                   {result.meta?.voiceoverLanguage && (
-                    <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-white/10 text-zinc-200">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-paper-line text-ink">
                       VO: {result.meta.voiceoverLanguage}
                     </span>
                   )}
                   {result.meta?.includeModel !== false && result.meta?.modelId && (
-                    <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                    <span className="px-2.5 py-1 rounded-lg bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 font-semibold">
                       OUTFIT_3_QUARTER_VIEW · Model: {result.meta.modelId}
                     </span>
                   )}
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-4">
-                  <div className="rounded-2xl bg-zinc-900/70 border border-white/8 p-4 space-y-3">
+                  <div className="rounded-xl bg-white border border-paper-line p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-cinema-accent flex items-center gap-1.5">
                         <Layers className="w-4 h-4" /> Code Block 1 — Image JSON (9 Panel)
                       </h3>
                       <CopyIconButton text={JSON.stringify(result.flowstoryboard.imageJson || {}, null, 2)} />
                     </div>
-                    <pre className="max-h-96 overflow-auto rounded-xl bg-zinc-950 border border-white/8 p-3 text-[11px] font-mono text-zinc-300 whitespace-pre-wrap">
+                    <pre className="max-h-96 overflow-auto rounded-xl bg-ink text-paper border border-ink p-3 text-xs font-mono whitespace-pre-wrap">
                       {JSON.stringify(result.flowstoryboard.imageJson || {}, null, 2)}
                     </pre>
                   </div>
 
-                  <div className="rounded-2xl bg-zinc-900/70 border border-white/8 p-4 space-y-3">
+                  <div className="rounded-xl bg-white border border-paper-line p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-violet-400 flex items-center gap-1.5">
-                        <Film className="w-4 h-4" /> Code Block 2 — Video JSON
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
+                        <Film className="w-4 h-4 text-cinema-accent" /> Code Block 2 — Video JSON
                       </h3>
                       <CopyIconButton text={JSON.stringify(result.flowstoryboard.videoJson || {}, null, 2)} />
                     </div>
-                    <pre className="max-h-96 overflow-auto rounded-xl bg-zinc-950 border border-white/8 p-3 text-[11px] font-mono text-zinc-300 whitespace-pre-wrap">
+                    <pre className="max-h-96 overflow-auto rounded-xl bg-ink text-paper border border-ink p-3 text-xs font-mono whitespace-pre-wrap">
                       {JSON.stringify(result.flowstoryboard.videoJson || {}, null, 2)}
                     </pre>
                   </div>
                 </div>
 
                 {result.flowstoryboard.copyAllVideoPrompts && (
-                  <div className="rounded-2xl bg-zinc-900/70 border border-white/8 p-4 space-y-3">
+                  <div className="rounded-xl bg-white border border-paper-line p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-800">
                         Copy All Video Generation Prompts
                       </h3>
                       <CopyIconButton text={result.flowstoryboard.copyAllVideoPrompts} />
                     </div>
-                    <pre className="max-h-80 overflow-auto rounded-xl bg-zinc-950 border border-white/8 p-3 text-xs font-mono text-zinc-300 whitespace-pre-wrap">
+                    <pre className="max-h-80 overflow-auto rounded-xl bg-ink text-paper border border-ink p-3 text-xs font-mono whitespace-pre-wrap">
                       {result.flowstoryboard.copyAllVideoPrompts}
                     </pre>
                   </div>
@@ -591,20 +594,20 @@ export function GeminiRunnerPage() {
 
                 {Array.isArray(result.flowstoryboard.clipPrompts) && result.flowstoryboard.clipPrompts.length > 0 && (
                   <div className="space-y-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink">
                       Prompt Video Per Klip ({result.flowstoryboard.clipPrompts.length} Panel)
                     </h3>
                     <div className="grid md:grid-cols-3 gap-3">
                       {result.flowstoryboard.clipPrompts.map((clip) => (
-                        <div key={clip.sceneCode} className="rounded-xl bg-zinc-900/70 border border-white/8 p-3.5 space-y-2">
+                        <div key={clip.sceneCode} className="rounded-xl bg-white border border-paper-line p-3.5 space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-amber-300">
+                            <span className="text-xs font-semibold text-cinema-accent font-mono">
                               {clip.sceneCode} · {clip.timeSlot}
                             </span>
                             <CopyIconButton text={clip.videoPrompt} label="Salin" />
                           </div>
-                          <p className="text-xs font-medium text-white">{clip.beatTitle}</p>
-                          <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-5">{clip.videoPrompt}</p>
+                          <p className="text-xs font-bold text-ink">{clip.beatTitle}</p>
+                          <p className="text-xs text-ink-secondary leading-relaxed line-clamp-5">{clip.videoPrompt}</p>
                         </div>
                       ))}
                     </div>
@@ -615,26 +618,26 @@ export function GeminiRunnerPage() {
 
             {Array.isArray(result.ideas) && result.ideas.length > 0 && (
               <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-cinema-accent">
                   Hasil Ide Viral ({result.ideas.length})
                 </h3>
                 <div className="grid md:grid-cols-2 gap-4">
                   {result.ideas.map((idea, idx) => (
-                    <div key={idea.id || idx} className="rounded-xl bg-zinc-900/70 border border-white/8 p-4 space-y-2.5">
+                    <div key={idea.id || idx} className="rounded-xl bg-white border border-paper-line p-4 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="text-sm font-semibold text-white">{idea.title}</h4>
+                        <h4 className="font-display text-sm font-bold text-ink">{idea.title}</h4>
                         <button
                           type="button"
                           onClick={() => handleIdeaToStoryboard(idea)}
-                          className="shrink-0 text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30"
+                          className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-ink hover:bg-[#292826] text-paper cursor-pointer"
                         >
                           Pakai → Storyboard
                         </button>
                       </div>
-                      <p className="text-xs text-amber-200/90">Hook: {idea.hook}</p>
-                      <p className="text-xs text-zinc-400 leading-relaxed">{idea.premise}</p>
+                      <p className="text-xs text-cinema-accent font-medium">Hook: {idea.hook}</p>
+                      <p className="text-xs text-ink-secondary leading-relaxed">{idea.premise}</p>
                       {idea.viralMetrics && (
-                        <p className="text-[11px] text-zinc-500">
+                        <p className="text-xs text-ink-muted font-mono">
                           Viral {idea.viralMetrics.viralScore ?? '-'}% · Hook {idea.viralMetrics.hookScore ?? '-'}% · Retensi {idea.viralMetrics.retentionScore ?? '-'}%
                         </p>
                       )}
@@ -646,18 +649,18 @@ export function GeminiRunnerPage() {
 
             {Array.isArray(result.data) && result.data.length > 0 && (
               <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-cinema-accent">
                   Top {result.data.length} Rekomendasi Model AI Product Ad
                 </h3>
                 <div className="grid md:grid-cols-3 gap-3">
                   {result.data.map((m) => (
-                    <div key={m.id} className="rounded-xl bg-zinc-900/70 border border-white/8 p-4 space-y-2">
+                    <div key={m.id} className="rounded-xl bg-white border border-paper-line p-4 space-y-2">
                       <div className="flex items-center justify-between">
-                        <code className="text-xs font-bold text-amber-300">{m.id}</code>
-                        <span className="text-xs text-emerald-400 font-semibold">Match {m.matchScore}%</span>
+                        <code className="text-xs font-bold text-cinema-accent font-mono">{m.id}</code>
+                        <span className="text-xs text-emerald-800 font-semibold">Match {m.matchScore}%</span>
                       </div>
-                      <p className="text-sm font-semibold text-white">{m.label}</p>
-                      <p className="text-xs text-zinc-400">{m.matchReason}</p>
+                      <p className="text-sm font-bold text-ink">{m.label}</p>
+                      <p className="text-xs text-ink-secondary">{m.matchReason}</p>
                     </div>
                   ))}
                 </div>

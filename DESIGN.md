@@ -1,11 +1,12 @@
-# Fixprom — Editorial Split-Mode Design System (`DESIGN.md`)
+# Fixprom — Unified Warm Editorial Studio Design System (`DESIGN.md`)
 
 ## 1. Visual World Thesis
 Fixprom menolak klise template AI gelap-neon (*AI slop*: latar hitam pekat dengan kabut *blur* bercahaya, teks gradien pelangi/emas, *eyebrow pill* berkedip, kotak-di-dalam-kotak berlapis, serta emoji sebagai pengganti ikon).
 
-Sebagai gantinya, Fixprom mengadopsi bahasa desain **Editorial Production House & Cinema Darkroom (Split-Mode)**:
-- **Wajah Publik (`Persuade` & `Read` — Landing Page, Pricing, Auth, Help)**: Tampil terang, tegas, dan berwibawa layaknya **Lembar Naskah Produksi & Majalah Film Modern** di atas kertas studio hangat (`#F6F4EE`), tinta karbon pekat (`#141413`), garis rambut arsitektural `1px` (`#DDD6C9`), dan aksen terakota sinema (`#B85D14`).
-- **Ruang Kerja Kreator (`Operate` — App Shell, Sidebar, Idea Studio, Production Desk, AI Tools, Trend Radar)**: Tampil dalam **Matte Cinema Darkroom** (`#0C0C0E` permukaan karbon redup, `#131316` panel elevasi tunggal tanpa *glow* dekoratif, `#09090B` kolom input) agar mata kreator fokus penuh mengevaluasi warna foto referensi, gambar *contact sheet*, dan detail naskah berjam-jam tanpa silau.
+Sebagai gantinya, Fixprom mengadopsi bahasa desain terpadu **Warm Editorial Production House** dari halaman publik hingga seluruh 8 menu ruang kerja Studio:
+- **Kanvas Kertas Studio Terpadu (`#F6F4EE` Paper & `#FFFFFF` Sheet)**: Seluruh halaman publik (`Landing`, `Pricing`, `Login`, `Signup`, `Help`, `Privacy`) maupun ruang kerja kreator (`Content Idea Studio`, `Prompt Production Desk`, `AI Creative Tools`, `Trend Radar`, `Proyek Saya`, `BYOK Video Connect`, `Developer Tools`, `Gemini Runner`, `Pengaturan Model AI`) berdiri di atas kertas studio hangat (`#F6F4EE`), kartu lembaran putih bersih (`#FFFFFF`), garis rambut arsitektural `1px` (`#DDD6C9`), tinta karbon pekat (`#141413`), dan aksen terakota sinema (`#B85D14`).
+- **Light Editorial Sidebar (`#EFECE3`)**: Navigasi samping terintegrasi mulus ala meja redaksi modern (Notion / Linear Light / Anthropic Console), dengan item aktif berlapis putih bersih (`#FFFFFF`) di atas bingkai `1px` (`#DDD6C9`).
+- **Identitas Vektor Storyboard Frame `F` (`<FixpromLogo />`)**: Seluruh tampilan logo di aplikasi menggunakan komponen SVG vektor murni (`src/components/ui/fixprom-logo.tsx`) sehingga tajam di semua kepadatan piksel dan bebas dari *stale image cache* browser/CDN.
 
 ---
 
@@ -19,26 +20,17 @@ Sebagai gantinya, Fixprom mengadopsi bahasa desain **Editorial Production House 
 
 ## 3. Color & Surface Tokens
 
-### A. Editorial Light (`Persuade` / `Read`)
 | Token | Hex | Peran |
 |---|---|---|
-| `--paper-bg` | `#F6F4EE` | Kanvas utama kertas produksi hangat |
-| `--paper-surface` | `#FFFFFF` | Lembar kartu / panggung storyboard utama |
-| `--paper-subtle` | `#ECE8DE` | Permukaan sekunder / tab grup |
-| `--paper-border` | `#DDD6C9` | Garis pemisah presisi `1px` |
-| `--ink-primary` | `#141413` | Teks utama & tombol aksi utama (kontras >15:1) |
+| `--paper-bg` | `#F6F4EE` | Kanvas utama kertas produksi hangat (Publik & Studio) |
+| `--sidebar-bg` | `#EFECE3` | Permukaan Light Editorial Sidebar |
+| `--paper-surface` | `#FFFFFF` | Lembar kartu / panggung storyboard & item navigasi aktif |
+| `--paper-subtle` | `#ECE8DE` | Permukaan sekunder / tab grup / blok kode |
+| `--paper-border` | `#DDD6C9` | Garis pemisah presisi `1px` (elevasi tunggal tanpa *glow*) |
+| `--ink-primary` | `#141413` | Teks utama & tombol aksi utama Carbon Ink (kontras >15:1) |
 | `--ink-secondary` | `#57534E` | Teks deskripsi sekunder (kontras ≥7.1:1) |
 | `--ink-muted` | `#78716C` | Metadata pendukung (kontras ≥4.6:1) |
-| `--accent-cinema` | `#B85D14` | Aksen terakota-emas sinema (tautan aktif & sorotan fungsional) |
-
-### B. Matte Cinema Darkroom (`Operate`)
-| Token | Hex | Peran |
-|---|---|---|
-| `--color-obsidian` | `#0C0C0E` | Latar ruang kerja utama |
-| `--color-card` | `#131316` | Panel tunggal (elevasi dideklarasikan sekali via `1px` border `rgba(255,255,255,0.08)`) |
-| `--color-card-alt` | `#18181C` | Baris/elemen interaktif di atas panel |
-| `--color-field` | `#09090B` | Kolom input & editor kode |
-| `--studio-amber` | `#E59A23` | Tombol aksi utama ruang kerja (teks `#111110`) |
+| `--accent-cinema` | `#B85D14` | Aksen terakota sinema (indikator aktif, sorotan fungsional, CTA sekunder) |
 
 ---
 

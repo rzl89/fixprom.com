@@ -145,19 +145,19 @@ export const ToolsPage: React.FC = () => {
   if (!isPro) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center animate-fade-in p-4">
-        <div className="max-w-md w-full text-center space-y-6 p-6 sm:p-8 rounded-xl bg-card border border-white/10">
-          <div className="w-14 h-14 rounded-xl bg-[#E59A23]/12 border border-[#E59A23]/25 flex items-center justify-center mx-auto">
-            <Lock className="w-7 h-7 text-[#E59A23]" />
+        <div className="max-w-md w-full text-center space-y-6 p-6 sm:p-8 rounded-xl bg-white border border-paper-line">
+          <div className="w-14 h-14 rounded-xl bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center mx-auto">
+            <Lock className="w-7 h-7 text-cinema-accent" />
           </div>
 
           <div className="space-y-2">
-            <h2 className="font-display text-2xl font-bold text-zinc-100 tracking-tight">
+            <h2 className="font-display text-2xl font-bold text-ink tracking-tight">
               AI Creative Tools Studio
             </h2>
-            <p className="text-sm font-semibold text-[#F2B249]">
+            <p className="text-sm font-semibold text-cinema-accent">
               {t(`Fitur eksklusif Creator Pro — ${formattedMonthlyPrice}/bln`, `Exclusive to Creator Pro — ${formattedMonthlyPrice}/mo`)}
             </p>
-            <p className="text-xs text-zinc-400 leading-relaxed pt-1">
+            <p className="text-xs text-ink-secondary leading-relaxed pt-1">
               {t(
                 'Gabungkan foto wajah model & foto outfit / dress fashion menjadi 1 lembar studio 3 sudut pandang (Kiri, Depan, Kanan) siap pakai untuk katalog dan iklan video AI.',
                 'Combine a model face photo and a fashion outfit / dress photo into a clean 3-angle studio sheet (Left, Front, Right).'
@@ -165,26 +165,26 @@ export const ToolsPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-black/40 border border-white/5 text-left space-y-2.5">
+          <div className="p-4 rounded-xl bg-paper border border-paper-line text-left space-y-2.5">
             {[
               'Outfit 3 Quarter View Studio (Khusus Fashion & Busana)',
               'Product Packshot Studio v3 (1–4 Sudut, 6 Preset Komersial & Vision QA)',
               'AI Image Tools — 80 Tools Spesialis (Fotografi, 3D, Produk, Kuliner, Poster & UI)',
               'Salin Prompt Lengkap Gratis (0 Kredit)',
             ].map((item) => (
-              <div key={item} className="flex items-center gap-2 text-xs text-zinc-300">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <div key={item} className="flex items-center gap-2 text-xs text-ink-secondary">
+                <Sparkles className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                 <span>{item}</span>
               </div>
             ))}
           </div>
 
           <Button
-            variant="primary"
+            variant="ink"
             size="lg"
-            icon={<ArrowRight className="w-4 h-4 text-black" />}
+            icon={<ArrowRight className="w-4 h-4 text-paper" />}
             onClick={() => navigate('/pricing')}
-            className="w-full font-bold"
+            className="w-full font-semibold"
           >
             {t('Upgrade ke Creator Pro Sekarang', 'Upgrade to Creator Pro Now')}
           </Button>
@@ -334,21 +334,21 @@ export const ToolsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
-      {/* Page Header (Matte Darkroom, Zero Eyebrow Pill) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-card border border-white/8">
+      {/* Page Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
         <div className="space-y-1 max-w-2xl">
-          <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight">
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
             Kumpulan Studio Tools Spesialis Visual
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400">
+          <p className="text-xs sm:text-sm text-ink-secondary">
             {t(
               'Pusat studio visual Fixprom: Outfit 3 Quarter View khusus fashion, Product Packshot Studio multi-sudut, dan 80 AI Image Tools spesialis per kategori.',
               'Fixprom visual hub: Fashion Outfit 3 Quarter View, multi-angle Product Packshot Studio, and 80 specialized AI Image Tools by category.'
             )}
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181D] border border-white/10 text-xs font-mono text-zinc-200 shrink-0 tabular-nums">
-          <Zap className="w-3.5 h-3.5 text-[#E59A23]" />
+        <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-paper border border-paper-line text-xs font-mono text-ink shrink-0 tabular-nums">
+          <Zap className="w-3.5 h-3.5 text-cinema-accent" />
           <span>
             {tierLabel} · <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
           </span>
@@ -357,27 +357,27 @@ export const ToolsPage: React.FC = () => {
 
       {/* Active 2-Way Storyboard Bridge Context Banner */}
       {returnContext && (
-        <div className="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-start gap-2.5 text-zinc-200">
-            <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5 text-ink-secondary">
+            <Sparkles className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-emerald-300">
+              <span className="font-bold text-emerald-900">
                 Terhubung ke Kategori: {returnContext.categoryName}
               </span>
-              <p className="text-[11px] text-zinc-300 mt-0.5">
+              <p className="text-xs text-emerald-800 mt-0.5">
                 Setelah gambar selesai dirender, klik tombol <strong>Gunakan ke Storyboard</strong> agar hasilnya otomatis terpasang ke slot referensi tanpa perlu download-upload ulang.
               </p>
             </div>
           </div>
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             onClick={() => {
               const backTo = returnContext.source === 'prompt-desk' ? '/prompt-desk' : '/studio';
               clearReturnContext();
               navigate(backTo);
             }}
-            className="shrink-0 text-zinc-300"
+            className="shrink-0"
           >
             Kembali ke {returnContext.source === 'prompt-desk' ? 'Prompt Desk' : 'Studio'}
           </Button>
@@ -391,18 +391,18 @@ export const ToolsPage: React.FC = () => {
           onClick={() => setActiveTool('fashion_3qv')}
           className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
             activeTool === 'fashion_3qv'
-              ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/25'
-              : 'bg-card border-white/8 hover:border-white/20'
+              ? 'bg-white border-ink ring-2 ring-ink/12'
+              : 'bg-white border-paper-line hover:border-ink/35'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-lg bg-[#E59A23]/12 border border-[#E59A23]/25 flex items-center justify-center text-[#F2B249]">
+            <div className="w-9 h-9 rounded-lg bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center text-cinema-accent">
               <Package className="w-4 h-4" />
             </div>
             <Badge variant="emerald">Aktif</Badge>
           </div>
-          <h3 className="font-display text-sm font-bold text-zinc-100">Outfit 3 Quarter View</h3>
-          <p className="text-xs text-zinc-400 mt-1">
+          <h3 className="font-display text-sm font-bold text-ink">Outfit 3 Quarter View</h3>
+          <p className="text-xs text-ink-secondary mt-1">
             Gabungkan foto wajah (Image 1) + outfit / dress fashion (Image 2) dalam 3 rasio (Wide, 16:9, 9:16) &amp; background studio.
           </p>
         </button>
@@ -412,18 +412,18 @@ export const ToolsPage: React.FC = () => {
           onClick={() => setActiveTool('packshot_studio')}
           className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
             activeTool === 'packshot_studio'
-              ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/25'
-              : 'bg-card border-white/8 hover:border-white/20'
+              ? 'bg-white border-ink ring-2 ring-ink/12'
+              : 'bg-white border-paper-line hover:border-ink/35'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-lg bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-300">
+            <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
               <Camera className="w-4 h-4" />
             </div>
-            <Badge variant="emerald">Aktif • v3</Badge>
+            <Badge variant="emerald">Aktif · v3</Badge>
           </div>
-          <h3 className="font-display text-sm font-bold text-zinc-100">Product Packshot Studio</h3>
-          <p className="text-xs text-zinc-400 mt-1">
+          <h3 className="font-display text-sm font-bold text-ink">Product Packshot Studio</h3>
+          <p className="text-xs text-ink-secondary mt-1">
             Studio packshot produk 1–4 foto dengan 6 preset komersial, 10 lighting material &amp; Vision QA.
           </p>
         </button>
@@ -433,18 +433,18 @@ export const ToolsPage: React.FC = () => {
           onClick={() => setActiveTool('nano_banana_studio')}
           className={`p-4 rounded-xl border text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
             activeTool === 'nano_banana_studio'
-              ? 'bg-[#191920] border-[#E59A23]/65 ring-1 ring-[#E59A23]/25'
-              : 'bg-card border-white/8 hover:border-white/20'
+              ? 'bg-white border-ink ring-2 ring-ink/12'
+              : 'bg-white border-paper-line hover:border-ink/35'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-lg bg-[#E59A23]/12 border border-[#E59A23]/25 flex items-center justify-center text-[#F2B249]">
+            <div className="w-9 h-9 rounded-lg bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center text-cinema-accent">
               <Sparkles className="w-4 h-4" />
             </div>
             <Badge variant="amber">80 Tools</Badge>
           </div>
-          <h3 className="font-display text-sm font-bold text-zinc-100">AI Image Tools</h3>
-          <p className="text-xs text-zinc-400 mt-1">
+          <h3 className="font-display text-sm font-bold text-ink">AI Image Tools</h3>
+          <p className="text-xs text-ink-secondary mt-1">
             {t(
               '80 tools spesialis (Fotografi, 3D, Produk, Kuliner, Poster & UI) dengan preview visual per kategori.',
               '80 specialized tools (Photo, 3D, Product, Food, Poster & UI) with visual previews per category.'
@@ -452,15 +452,15 @@ export const ToolsPage: React.FC = () => {
           </p>
         </button>
 
-        <div className="p-4 rounded-2xl border border-white/5 bg-[#0e0e13]/70 opacity-70">
+        <div className="p-4 rounded-xl border border-paper-line bg-paper-subtle/60 opacity-75">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400">
+            <div className="w-9 h-9 rounded-lg bg-white border border-paper-line flex items-center justify-center text-ink-muted">
               <Layers className="w-4 h-4" />
             </div>
             <Badge variant="zinc">Segera Hadir</Badge>
           </div>
-          <h3 className="text-sm font-semibold text-zinc-300">Character Turnaround Sheet</h3>
-          <p className="text-xs text-zinc-500 mt-1">
+          <h3 className="font-display text-sm font-bold text-ink-secondary">Character Turnaround Sheet</h3>
+          <p className="text-xs text-ink-muted mt-1">
             Buat lembar konsistensi karakter multi-ekspresi untuk cerita drama &amp; animasi.
           </p>
         </div>
@@ -472,14 +472,14 @@ export const ToolsPage: React.FC = () => {
         <PackshotStudioWorkspace />
       ) : (
       /* Active Tool Workspace: Product & Model 3-Quarter View Studio */
-      <BentoTile className="p-5 sm:p-6 bg-[#111115] border-white/10 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5">
+      <BentoTile className="p-5 sm:p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-paper-line">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-              <Package className="w-5 h-5 text-amber-400" />
+            <h2 className="font-display text-base sm:text-lg font-bold text-ink flex items-center gap-2">
+              <Package className="w-5 h-5 text-cinema-accent" />
               <span>Fashion Studio — Outfit 3 Quarter View</span>
             </h2>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-ink-secondary mt-0.5">
               Khusus iklan &amp; katalog fashion: gabungkan wajah model (Image 1) + outfit / dress (Image 2) dalam 3 sudut pandang (Kiri, Depan, Kanan) dengan background &amp; gaya model natural.
             </p>
           </div>
@@ -487,9 +487,9 @@ export const ToolsPage: React.FC = () => {
         </div>
 
         {/* Optional Fashion Outfit Name */}
-        <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-3">
+        <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-amber-300">
+            <span className="text-xs font-semibold text-ink">
               Detail Produk Fashion &amp; Busana
             </span>
             <Badge variant="zinc">{activeCategoryMeta.badge}</Badge>
@@ -505,18 +505,18 @@ export const ToolsPage: React.FC = () => {
         {/* Two Upload Slots */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Slot 1: Image 1 — Face Reference */}
-          <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-3">
+          <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-xs font-semibold text-sky-300 flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4" />
+              <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4 text-cinema-accent" />
                 <span>Image 1 — Referensi Wajah Model (FACE)</span>
               </span>
-              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-black/40 border border-white/10">
+              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-paper-subtle border border-paper-line">
                 <button
                   type="button"
                   onClick={() => setFaceMode('custom')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                    faceMode === 'custom' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'text-zinc-400 hover:text-zinc-200'
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    faceMode === 'custom' ? 'bg-white text-ink border border-paper-line font-semibold shadow-2xs' : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
                   Upload Foto
@@ -524,8 +524,8 @@ export const ToolsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setFaceMode('gallery')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                    faceMode === 'gallery' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'text-zinc-400 hover:text-zinc-200'
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    faceMode === 'gallery' ? 'bg-white text-ink border border-paper-line font-semibold shadow-2xs' : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
                   {galleryModels.length} AI Gallery
@@ -535,32 +535,32 @@ export const ToolsPage: React.FC = () => {
 
             {faceMode === 'custom' ? (
               faceImage ? (
-                <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-black/30 border border-white/10">
+                <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-paper-line">
                   <div className="flex items-center gap-3 min-w-0">
                     <img
                       src={faceImage.dataUrl}
                       alt="Preview wajah model"
-                      className="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0"
+                      className="w-16 h-16 rounded-lg object-cover border border-paper-line shrink-0"
                     />
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-zinc-100 truncate">{faceImage.name}</p>
-                      <p className="text-[11px] text-sky-400">Foto Wajah Siap</p>
+                      <p className="text-xs font-semibold text-ink truncate">{faceImage.name}</p>
+                      <p className="text-xs text-emerald-800 font-medium">Foto Wajah Siap</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setFaceImage(null)}
-                    className="p-2 rounded-lg bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300"
+                    className="p-2 rounded-lg bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer"
                     aria-label="Hapus foto wajah"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
-                <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-white/15 hover:border-sky-400/60 bg-black/20 text-center cursor-pointer transition-colors">
-                  <Upload className="w-6 h-6 text-sky-400" />
-                  <span className="text-xs font-medium text-zinc-200">Klik untuk pilih Foto Wajah Model</span>
-                  <span className="text-[11px] text-zinc-500">Close-up wajah jelas (PNG, JPG, WEBP)</span>
+                <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-[#c7bfb0] hover:border-cinema-accent bg-white text-center cursor-pointer transition-colors">
+                  <Upload className="w-6 h-6 text-cinema-accent" />
+                  <span className="text-xs font-semibold text-ink">Klik untuk pilih Foto Wajah Model</span>
+                  <span className="text-xs text-ink-muted">Close-up wajah jelas (PNG, JPG, WEBP)</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -584,7 +584,7 @@ export const ToolsPage: React.FC = () => {
                       { id: 'all', label: `Semua (${galleryModels.length})` },
                       {
                         id: 'Female',
-                        label: `Wanita (${galleryModels.filter((m) => m.gender === 'Female').length} • ${galleryModels.filter((m) => m.gender === 'Female' && m.hijab).length} Hijab)`,
+                        label: `Wanita (${galleryModels.filter((m) => m.gender === 'Female').length} · ${galleryModels.filter((m) => m.gender === 'Female' && m.hijab).length} Hijab)`,
                       },
                       { id: 'Male', label: `Pria (${galleryModels.filter((m) => m.gender === 'Male').length})` },
                     ].map((opt) => (
@@ -592,17 +592,17 @@ export const ToolsPage: React.FC = () => {
                         key={opt.id}
                         type="button"
                         onClick={() => setGalleryGenderFilter(opt.id as 'all' | 'Female' | 'Male')}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
                           galleryGenderFilter === opt.id
-                            ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
-                            : 'bg-black/30 border-white/10 text-zinc-400 hover:text-zinc-200 hover:border-white/20'
+                            ? 'bg-ink border-ink text-paper font-semibold'
+                            : 'bg-white border-paper-line text-ink-secondary hover:text-ink'
                         }`}
                       >
                         {opt.label}
                       </button>
                     ))}
                   </div>
-                  <span className="text-[10px] text-zinc-500">Wajah &amp; Postur Ideal Indonesia</span>
+                  <span className="text-xs text-ink-muted">Wajah &amp; Postur Ideal Indonesia</span>
                 </div>
 
                 {/* Model Cards with Portrait Preview & Gender Badges */}
@@ -624,11 +624,11 @@ export const ToolsPage: React.FC = () => {
                         }}
                         className={`group relative flex items-center gap-3 p-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                           isSelected
-                            ? 'bg-sky-500/15 border-sky-400/70 text-white'
-                            : 'bg-black/30 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-black/45'
+                            ? 'bg-white border-ink ring-2 ring-ink/12 text-ink'
+                            : 'bg-white border-paper-line text-ink-secondary hover:border-ink/35'
                         }`}
                       >
-                        <div className="relative w-14 h-16 rounded-lg overflow-hidden border border-white/15 bg-zinc-900 shrink-0">
+                        <div className="relative w-14 h-16 rounded-lg overflow-hidden border border-paper-line bg-paper-subtle shrink-0">
                           <img
                             src={m.previewImage}
                             alt={`Preview ${m.label}`}
@@ -643,7 +643,7 @@ export const ToolsPage: React.FC = () => {
                             }}
                             aria-label={`Perbesar foto ${m.label}`}
                             title="Perbesar foto wajah model"
-                            className="absolute bottom-1 right-1 p-1 rounded-md bg-black/75 text-white/90 hover:bg-sky-500 hover:text-black transition-colors opacity-85 group-hover:opacity-100 cursor-pointer"
+                            className="absolute bottom-1 right-1 p-1 rounded-md bg-ink/80 text-paper hover:bg-cinema-accent hover:text-white transition-colors opacity-85 group-hover:opacity-100 cursor-pointer"
                           >
                             <ZoomIn className="w-3 h-3" />
                           </button>
@@ -651,26 +651,20 @@ export const ToolsPage: React.FC = () => {
 
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span
-                              className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${
-                                isFemale
-                                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                                  : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                              }`}
-                            >
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-paper-subtle text-ink border border-paper-line">
                               {m.genderLabel || (isFemale ? 'Wanita' : 'Pria')}
                             </span>
                             {m.hijab && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
                                 Berhijab
                               </span>
                             )}
                           </div>
-                          <div className="text-xs font-semibold truncate text-white">{m.label}</div>
-                          <div className="text-[10px] text-zinc-400 truncate">
-                            {m.ethnicity} • {m.ageRange} th
+                          <div className="text-xs font-bold truncate text-ink">{m.label}</div>
+                          <div className="text-xs text-ink-secondary truncate">
+                            {m.ethnicity} · {m.ageRange} th
                           </div>
-                          <div className="text-[10px] text-zinc-500 truncate">{m.bodyType}</div>
+                          <div className="text-xs text-ink-muted truncate">{m.bodyType}</div>
                         </div>
                       </div>
                     );
@@ -682,18 +676,18 @@ export const ToolsPage: React.FC = () => {
                   const active = galleryModels.find((m) => m.id === galleryModelId) || galleryModels[0];
                   if (!active) return null;
                   return (
-                    <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-sky-950/30 border border-sky-500/30">
+                    <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-paper-line">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <img
                           src={active.previewImage}
                           alt={active.label}
-                          className="w-9 h-9 rounded-lg object-cover object-top border border-sky-400/40 shrink-0"
+                          className="w-9 h-9 rounded-lg object-cover object-top border border-paper-line shrink-0"
                         />
                         <div className="min-w-0">
-                          <p className="text-[11px] font-semibold text-sky-200 truncate">
-                            Terpilih: {active.label} ({active.genderLabel}{active.hijab ? ' • Berhijab' : ''})
+                          <p className="text-xs font-semibold text-ink truncate">
+                            Terpilih: {active.label} ({active.genderLabel}{active.hijab ? ' · Berhijab' : ''})
                           </p>
-                          <p className="text-[10px] text-zinc-400 truncate">
+                          <p className="text-xs text-ink-muted truncate">
                             Siap digunakan sebagai referensi wajah model utama
                           </p>
                         </div>
@@ -701,7 +695,7 @@ export const ToolsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setZoomedGalleryModel(active)}
-                        className="shrink-0 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-zinc-100 font-medium cursor-pointer"
+                        className="shrink-0 px-2.5 py-1 rounded-lg bg-paper hover:bg-paper-subtle border border-paper-line text-xs text-ink font-medium cursor-pointer"
                       >
                         Lihat Foto
                       </button>
@@ -713,42 +707,42 @@ export const ToolsPage: React.FC = () => {
           </div>
 
           {/* Slot 2: Image 2 — Outfit / Dress Reference */}
-          <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-3">
+          <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
-                <Package className="w-4 h-4" />
+              <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                <Package className="w-4 h-4 text-emerald-700" />
                 <span>Image 2 — Referensi Outfit / Dress (Wajib)</span>
               </span>
               <Badge variant="emerald">Fashion / Busana</Badge>
             </div>
 
             {outfitImage ? (
-              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-black/30 border border-white/10">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-paper-line">
                 <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={outfitImage.dataUrl}
                     alt="Preview outfit atau busana"
-                    className="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0"
+                    className="w-16 h-16 rounded-lg object-cover border border-paper-line shrink-0"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-zinc-100 truncate">{outfitImage.name}</p>
-                    <p className="text-[11px] text-emerald-400">Foto Outfit Siap</p>
+                    <p className="text-xs font-semibold text-ink truncate">{outfitImage.name}</p>
+                    <p className="text-xs text-emerald-800 font-medium">Foto Outfit Siap</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOutfitImage(null)}
-                  className="p-2 rounded-lg bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300"
+                  className="p-2 rounded-lg bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer"
                   aria-label="Hapus foto outfit"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             ) : (
-              <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-white/15 hover:border-emerald-400/60 bg-black/20 text-center cursor-pointer transition-colors">
-                <Upload className="w-6 h-6 text-emerald-400" />
-                <span className="text-xs font-medium text-zinc-200">Klik untuk pilih Foto Outfit / Dress</span>
-                <span className="text-[11px] text-zinc-500">Foto baju, gamis, hijab, atau setelan fashion</span>
+              <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-[#c7bfb0] hover:border-cinema-accent bg-white text-center cursor-pointer transition-colors">
+                <Upload className="w-6 h-6 text-cinema-accent" />
+                <span className="text-xs font-semibold text-ink">Klik untuk pilih Foto Outfit / Dress</span>
+                <span className="text-xs text-ink-muted">Foto baju, gamis, hijab, atau setelan fashion</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -767,9 +761,9 @@ export const ToolsPage: React.FC = () => {
         </div>
 
         {/* Studio Environment & Model Pose Controls */}
-        <div className="p-4 rounded-2xl bg-[#16161f] border border-white/10 space-y-4">
+        <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-amber-300">
+            <span className="text-xs font-semibold text-ink">
               Pengaturan Background Studio &amp; Gaya Pose Model
             </span>
             <Badge variant="zinc">Menyesuaikan Kategori Produk</Badge>
@@ -779,7 +773,7 @@ export const ToolsPage: React.FC = () => {
             <div className="space-y-1.5">
               <label
                 htmlFor="studio-3qv-background"
-                className="text-xs font-semibold text-zinc-200 block"
+                className="text-xs font-semibold text-ink block"
               >
                 Background Studio
               </label>
@@ -787,7 +781,7 @@ export const ToolsPage: React.FC = () => {
                 id="studio-3qv-background"
                 value={backgroundId3qv}
                 onChange={(e) => setBackgroundId3qv(e.target.value)}
-                className="w-full rounded-xl bg-[#0e0e13] border border-white/15 px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500/60 cursor-pointer"
+                className="w-full rounded-xl bg-white border border-paper-line px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:border-ink cursor-pointer"
               >
                 {STUDIO_3QV_BACKGROUND_OPTIONS.map((bg) => (
                   <option key={bg.id} value={bg.id}>
@@ -795,13 +789,13 @@ export const ToolsPage: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-zinc-400">{activeBackgroundMeta.hint}</p>
+              <p className="text-xs text-ink-secondary">{activeBackgroundMeta.hint}</p>
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="studio-3qv-pose-style"
-                className="text-xs font-semibold text-zinc-200 block"
+                className="text-xs font-semibold text-ink block"
               >
                 Gaya Pose &amp; Ekspresi Model
               </label>
@@ -809,7 +803,7 @@ export const ToolsPage: React.FC = () => {
                 id="studio-3qv-pose-style"
                 value={poseStyleId3qv}
                 onChange={(e) => setPoseStyleId3qv(e.target.value)}
-                className="w-full rounded-xl bg-[#0e0e13] border border-white/15 px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500/60 cursor-pointer"
+                className="w-full rounded-xl bg-white border border-paper-line px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:border-ink cursor-pointer"
               >
                 {STUDIO_3QV_POSE_STYLES.map((pose) => (
                   <option key={pose.id} value={pose.id}>
@@ -817,16 +811,16 @@ export const ToolsPage: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-zinc-400">{activePoseMeta.hint}</p>
+              <p className="text-xs text-ink-secondary">{activePoseMeta.hint}</p>
             </div>
           </div>
         </div>
 
-        {/* Aspect Ratio Selection (Wide, 16:9, 9:16) + Optional Styling Notes */}
+        {/* Aspect Ratio Selection + Optional Styling Notes */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-semibold text-zinc-200 block">
+              <label className="text-xs font-semibold text-ink block">
                 Rasio Foto Output
               </label>
               <Badge variant="amber">{creditCost} Kredit / Generate</Badge>
@@ -841,17 +835,17 @@ export const ToolsPage: React.FC = () => {
                     onClick={() => setAspectRatio3qv(ratio.id)}
                     className={`p-3 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                       selected
-                        ? 'bg-[#E59A23]/15 border-[#E59A23]/60 text-white'
-                        : 'bg-[#16161f] border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                        ? 'bg-white border-ink ring-2 ring-ink/12 text-ink'
+                        : 'bg-paper border-paper-line text-ink-secondary hover:border-ink/35 hover:text-ink'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-xs font-bold">{ratio.label}</span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/35 text-amber-300 border border-amber-500/25">
+                      <span className="text-xs font-bold text-ink">{ratio.label}</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25">
                         {ratio.size}
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 mt-1.5 leading-snug">{ratio.description}</p>
+                    <p className="text-xs text-ink-secondary mt-1.5 leading-snug">{ratio.description}</p>
                   </button>
                 );
               })}
@@ -870,12 +864,12 @@ export const ToolsPage: React.FC = () => {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-white/5">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-paper-line">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               size="md"
-              icon={copiedPrompt ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+              icon={copiedPrompt ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
               onClick={handleCopyPrompt}
             >
               {copiedPrompt ? 'Prompt Tersalin (Gratis)' : 'Salin Prompt Lengkap (Gratis / 0 Kredit)'}
@@ -884,7 +878,7 @@ export const ToolsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowPromptPreview((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-ink-secondary hover:text-ink hover:bg-paper-subtle transition-colors cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>{showPromptPreview ? 'Sembunyikan Prompt' : 'Lihat Prompt'}</span>
@@ -892,13 +886,12 @@ export const ToolsPage: React.FC = () => {
           </div>
 
           <Button
-            variant="primary"
+            variant="ink"
             size="lg"
             loading={isGenerating}
             disabled={isGenerating}
-            icon={<Wand2 className="w-4 h-4 text-black" />}
+            icon={<Wand2 className="w-4 h-4 text-paper" />}
             onClick={handleGenerateImage}
-            className="font-bold shadow-lg shadow-amber-500/20"
           >
             {isGenerating
               ? 'Menggabungkan Foto Studio...'
@@ -908,12 +901,12 @@ export const ToolsPage: React.FC = () => {
 
         {/* Optional Prompt Preview Drawer */}
         {showPromptPreview && (
-          <div className="p-4 rounded-xl bg-black/50 border border-white/10 space-y-2">
+          <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-amber-300">System Prompt: OUTFIT 3 QUARTER VIEW</span>
-              <span className="text-[11px] text-emerald-400">0 Kredit untuk salin prompt</span>
+              <span className="text-xs font-semibold text-cinema-accent">System Prompt: OUTFIT 3 QUARTER VIEW</span>
+              <span className="text-xs text-emerald-800 font-medium">0 Kredit untuk salin prompt</span>
             </div>
-            <pre className="text-[11px] text-zinc-300 font-mono whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
+            <pre className="text-xs text-ink font-mono whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
               {resultPrompt || livePromptText}
             </pre>
           </div>
@@ -921,20 +914,20 @@ export const ToolsPage: React.FC = () => {
 
         {/* Result Viewer */}
         {resultImageUrl && (
-          <div className="p-5 rounded-2xl bg-[#0c0c10] border border-emerald-500/30 space-y-4">
+          <div className="p-5 rounded-xl bg-paper border border-emerald-200 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Hasil Studio — OUTFIT 3 QUARTER VIEW ({activeRatioMeta.label} • {activeRatioMeta.size})</span>
+                <h3 className="font-display text-sm font-bold text-emerald-900 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-emerald-700" />
+                  <span>Hasil Studio — OUTFIT 3 QUARTER VIEW ({activeRatioMeta.label} · {activeRatioMeta.size})</span>
                 </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  {activeRatioMeta.description} • Background: {activeBackgroundMeta.label}.
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  {activeRatioMeta.description} · Background: {activeBackgroundMeta.label}.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
-                  variant="emerald"
+                  variant="ink"
                   size="md"
                   icon={<ArrowRight className="w-4 h-4" />}
                   onClick={() => {
@@ -949,33 +942,23 @@ export const ToolsPage: React.FC = () => {
                     });
                     navigate('/studio');
                   }}
-                  className="font-bold"
                 >
                   {returnContext
                     ? `Gunakan ke Storyboard (${returnContext.categoryName})`
                     : 'Gunakan ke Storyboard Iklan Fashion'}
                 </Button>
                 <Button
-                  variant="primary"
+                  variant="secondary"
                   size="md"
-                  icon={<Download className="w-4 h-4 text-black" />}
+                  icon={<Download className="w-4 h-4" />}
                   onClick={handleDownloadResult}
-                  className="font-bold"
                 >
                   Download PNG
                 </Button>
               </div>
             </div>
 
-            <div
-              className={`rounded-xl overflow-hidden border border-white/10 ${
-                backgroundId3qv === 'luxury_dark'
-                  ? 'bg-[#18181D]'
-                  : backgroundId3qv === 'pure_white'
-                    ? 'bg-white'
-                    : 'bg-[#14141d]'
-              }`}
-            >
+            <div className="rounded-xl overflow-hidden border border-paper-line bg-white">
               <img
                 src={resultImageUrl}
                 alt="Hasil penggabungan Product & Model 3-Quarter View"
@@ -987,50 +970,44 @@ export const ToolsPage: React.FC = () => {
       </BentoTile>
       )}
 
-      {/* Zoomed Portrait Preview Modal for 8 AI Gallery */}
+      {/* Zoomed Portrait Preview Modal for AI Gallery */}
       {zoomedGalleryModel && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 backdrop-blur-xs p-4"
           onClick={() => setZoomedGalleryModel(null)}
         >
           <div
-            className="max-w-md w-full rounded-2xl bg-[#14141d] border border-white/15 p-4 space-y-4 shadow-2xl"
+            className="max-w-md w-full rounded-2xl bg-white border border-paper-line p-4 space-y-4 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                  <span
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
-                      zoomedGalleryModel.gender === 'Female'
-                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                        : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                    }`}
-                  >
+                  <span className="px-2 py-0.5 rounded text-xs font-semibold bg-paper-subtle text-ink border border-paper-line">
                     {zoomedGalleryModel.genderLabel || (zoomedGalleryModel.gender === 'Female' ? 'Wanita' : 'Pria')}
                   </span>
                   {zoomedGalleryModel.hijab && (
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
                       Berhijab
                     </span>
                   )}
                 </div>
-                <h3 className="text-sm font-bold text-white">{zoomedGalleryModel.label}</h3>
-                <p className="text-[11px] text-zinc-400">
-                  {zoomedGalleryModel.ethnicity} • {zoomedGalleryModel.ageRange} th • {zoomedGalleryModel.bodyType}
+                <h3 className="font-display text-sm font-bold text-ink">{zoomedGalleryModel.label}</h3>
+                <p className="text-xs text-ink-secondary">
+                  {zoomedGalleryModel.ethnicity} · {zoomedGalleryModel.ageRange} th · {zoomedGalleryModel.bodyType}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setZoomedGalleryModel(null)}
-                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-400 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg bg-paper hover:bg-paper-subtle text-ink-secondary hover:text-ink cursor-pointer"
                 aria-label="Tutup preview"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-white/10 bg-zinc-900">
+            <div className="rounded-xl overflow-hidden border border-paper-line bg-paper-subtle">
               <img
                 src={zoomedGalleryModel.previewImage}
                 alt={`Preview wajah ${zoomedGalleryModel.label}`}
@@ -1038,9 +1015,9 @@ export const ToolsPage: React.FC = () => {
               />
             </div>
 
-            <div className="text-[11px] text-zinc-400 space-y-1 bg-black/30 p-3 rounded-xl border border-white/5">
-              <p><strong className="text-zinc-200">Ciri Wajah:</strong> {zoomedGalleryModel.facialFeatures}</p>
-              <p><strong className="text-zinc-200">Rambut / Hijab:</strong> {zoomedGalleryModel.hairStyle}</p>
+            <div className="text-xs text-ink-secondary space-y-1 bg-paper p-3 rounded-xl border border-paper-line">
+              <p><strong className="text-ink">Ciri Wajah:</strong> {zoomedGalleryModel.facialFeatures}</p>
+              <p><strong className="text-ink">Rambut / Hijab:</strong> {zoomedGalleryModel.hairStyle}</p>
             </div>
 
             <div className="flex justify-end gap-2">
@@ -1048,7 +1025,7 @@ export const ToolsPage: React.FC = () => {
                 Tutup
               </Button>
               <Button
-                variant="primary"
+                variant="ink"
                 size="sm"
                 onClick={() => {
                   setGalleryModelId(zoomedGalleryModel.id);

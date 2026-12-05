@@ -104,17 +104,17 @@ export const TrendRadarPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Header Banner */}
-      <div className="p-5 sm:p-6 rounded-xl bg-card border border-white/8">
+      <div className="p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-[#E59A23]/12 text-[#E59A23] border border-[#E59A23]/25">
+            <div className="p-2.5 rounded-lg bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25">
               <TrendingUp className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-100">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-ink">
                 {t('Trend Radar Studio', 'Trend Radar Studio')}
               </h1>
-              <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
+              <p className="text-xs sm:text-sm text-ink-secondary mt-0.5">
                 {t(
                   'Inspirasi format konten terkurasi dari TikTok, Instagram Reels, dan YouTube Shorts siap dikembangkan menjadi ide cerita.',
                   'Curated short-form content formats from TikTok, Instagram Reels, and YouTube Shorts ready to turn into storyboards.'
@@ -124,8 +124,8 @@ export const TrendRadarPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 self-start md:self-center">
-            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
-              <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <RefreshCw className="w-3.5 h-3.5 text-emerald-700" />
               <span>
                 {config.autoRefreshEnabled
                   ? t(
@@ -143,7 +143,7 @@ export const TrendRadarPage: React.FC = () => {
       </div>
 
       {/* Filters & Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-xl bg-card border border-white/10">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-xl bg-white border border-paper-line">
         <div className="flex items-center gap-3 flex-wrap flex-1">
           <div className="w-full md:w-64">
             <Input
@@ -182,7 +182,7 @@ export const TrendRadarPage: React.FC = () => {
           </div>
         </div>
 
-        <span className="text-xs text-zinc-500 font-mono">
+        <span className="text-xs text-ink-muted font-mono tabular-nums">
           {trends.length} {t('observasi ditemukan', 'observations found')}
         </span>
       </div>
@@ -200,7 +200,7 @@ export const TrendRadarPage: React.FC = () => {
           return (
             <BentoTile
               key={item.id}
-              className="p-5 border-white/10 hover:border-amber-500/30 flex flex-col justify-between space-y-4 bg-card"
+              className="p-5 hover:border-ink/35 flex flex-col justify-between space-y-4"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -221,17 +221,7 @@ export const TrendRadarPage: React.FC = () => {
                         : t('EVERGREEN', 'EVERGREEN')}
                     </Badge>
 
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded font-mono border ${
-                        item.platform === 'tiktok'
-                          ? 'bg-pink-500/10 text-pink-400 border-pink-500/20'
-                          : item.platform === 'youtube_shorts'
-                          ? 'bg-red-500/10 text-red-400 border-red-500/20'
-                          : item.platform === 'instagram_reels'
-                          ? 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-                          : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                      }`}
-                    >
+                    <span className="text-xs px-2 py-0.5 rounded font-mono bg-paper-subtle text-ink border border-paper-line font-medium">
                       {item.platform === 'tiktok'
                         ? 'TikTok'
                         : item.platform === 'youtube_shorts'
@@ -242,38 +232,38 @@ export const TrendRadarPage: React.FC = () => {
                     </span>
 
                     {item.pinned && (
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/25 font-medium">
+                      <span className="text-xs px-2 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 font-semibold">
                         {t('Pilihan Editor', "Editor's Pick")}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-mono">
-                    <Globe2 className="w-3 h-3 text-zinc-500" />
+                  <div className="flex items-center gap-1.5 text-xs text-ink-muted font-mono">
+                    <Globe2 className="w-3.5 h-3.5 text-ink-muted" />
                     <span>{displayRegion}</span>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="text-base font-bold text-white">{displayTitle}</h3>
-                  <p className="text-xs text-zinc-300 mt-1 leading-relaxed">
+                  <h3 className="font-display text-base font-bold text-ink">{displayTitle}</h3>
+                  <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
                     {displayDesc}
                   </p>
                 </div>
 
                 {/* Verified Evidence Box */}
-                <div className="p-3 rounded-lg bg-black/40 border border-white/5 space-y-1 text-xs">
-                  <div className="flex items-center justify-between text-zinc-400 text-[10px]">
-                    <span className="font-semibold text-amber-300 flex items-center gap-1">
+                <div className="p-3 rounded-lg bg-paper border border-paper-line space-y-1 text-xs">
+                  <div className="flex items-center justify-between text-ink-muted text-xs">
+                    <span className="font-semibold text-cinema-accent flex items-center gap-1">
                       <FileText className="w-3 h-3" />
                       {t('Bukti & Pola Retensi', 'Retention Pattern & Evidence')}
                     </span>
-                    <span className="flex items-center gap-1 text-emerald-300/90 font-medium">
-                      <Calendar className="w-3 h-3" />
+                    <span className="flex items-center gap-1 text-emerald-800 font-semibold">
+                      <Calendar className="w-3 h-3 text-emerald-700" />
                       {freshnessLabel}
                     </span>
                   </div>
-                  <p className="text-zinc-300 text-[11px] leading-relaxed">
+                  <p className="text-ink-secondary text-xs leading-relaxed">
                     {displayEvidence}
                   </p>
                   <div className="pt-1">
@@ -281,23 +271,23 @@ export const TrendRadarPage: React.FC = () => {
                       href={item.sourceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[10px] text-blue-400 hover:text-blue-300 underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-cinema-accent hover:underline"
                     >
                       <span>{t('Buka Referensi Platform', 'Open Platform Reference')}</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
+                      <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                 </div>
 
                 {/* Category tags */}
                 <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                  <span className="text-[10px] text-zinc-500">
+                  <span className="text-xs text-ink-muted">
                     {t('Relevan dengan:', 'Relevant categories:')}
                   </span>
                   {item.categoryRelevance.map((catId) => (
                     <span
                       key={catId}
-                      className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-medium border border-white/5"
+                      className="text-xs px-2 py-0.5 rounded bg-paper-subtle text-ink-secondary font-medium border border-paper-line"
                     >
                       {getCategoryById(catId, language)?.name || catId}
                     </span>
@@ -306,12 +296,12 @@ export const TrendRadarPage: React.FC = () => {
               </div>
 
               {/* Bottom Action */}
-              <div className="pt-3 border-t border-white/5 flex items-center justify-between">
-                <span className="text-[11px] text-zinc-400 font-mono">{displayFormat}</span>
+              <div className="pt-3 border-t border-paper-line flex items-center justify-between gap-2">
+                <span className="text-xs text-ink-muted font-mono">{displayFormat}</span>
                 <Button
-                  variant="primary"
+                  variant="ink"
                   size="sm"
-                  icon={<Sparkles className="w-3.5 h-3.5 text-black" />}
+                  icon={<Sparkles className="w-3.5 h-3.5 text-paper" />}
                   onClick={() => handleCreateFromTrend(item)}
                 >
                   {t('Buat Ide dari Tren Ini', 'Create Idea from Trend')}

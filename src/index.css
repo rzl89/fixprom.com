@@ -4,14 +4,7 @@
 @import "@fontsource-variable/jetbrains-mono";
 
 @theme {
-  /* Matte Cinema Darkroom (Operate Surfaces) */
-  --color-obsidian: #0c0c0e;
-  --color-card: #131316;
-  --color-card-alt: #18181c;
-  --color-field: #09090b;
-  --color-surface: #1f1f24;
-
-  /* Editorial Studio Paper (Persuade & Read Surfaces) */
+  /* Editorial Studio Paper (Primary Unified Surfaces) */
   --color-paper: #f6f4ee;
   --color-paper-sheet: #ffffff;
   --color-paper-subtle: #ece8de;
@@ -20,6 +13,13 @@
   --color-ink-secondary: #57534e;
   --color-ink-muted: #78716c;
   --color-cinema-accent: #b85d14;
+
+  /* Darkroom Tokens (Reserved for Code Inspection Blocks & Admin) */
+  --color-obsidian: #0c0c0e;
+  --color-card: #131316;
+  --color-card-alt: #18181c;
+  --color-field: #09090b;
+  --color-surface: #1f1f24;
 
   /* Typography */
   --font-display: "Bricolage Grotesque Variable", "Geist Variable", system-ui, sans-serif;
@@ -74,10 +74,10 @@ html {
 }
 
 body {
-  background-color: #0c0c0e;
-  color: #f4f4f5;
+  background-color: #f6f4ee;
+  color: #141413;
   font-family: var(--font-sans);
-  caret-color: #e59a23;
+  caret-color: #b85d14;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
@@ -93,16 +93,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Editorial Light Surface Scope (Landing, Pricing, Auth, Help) */
+/* Editorial Surface Scope */
 .theme-editorial {
   background-color: #f6f4ee;
   color: #141413;
   caret-color: #b85d14;
-}
-
-.theme-editorial ::selection {
-  background-color: rgba(184, 93, 20, 0.18);
-  color: #141413;
 }
 
 button,
@@ -113,11 +108,6 @@ a,
 
 /* Accessible Keyboard Focus Ring */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid #e59a23;
-  outline-offset: 2px;
-}
-
-.theme-editorial :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid #b85d14;
   outline-offset: 2px;
 }
@@ -135,17 +125,17 @@ a,
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0c0c0e;
+  background: #f6f4ee;
 }
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: #cfc7b8;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #a8a29e;
 }
 
 ::selection {
-  background-color: rgba(229, 154, 35, 0.28);
-  color: #fef3c7;
+  background-color: rgba(184, 93, 20, 0.18);
+  color: #141413;
 }

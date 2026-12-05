@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { Button } from '@/components/ui/button';
+import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { validateEmailAddress, validateEmailOnline } from '@/lib/disposable-email-validator';
 
@@ -150,9 +151,7 @@ export const LoginPage: React.FC = () => {
         {/* Editorial Brand Header */}
         <div className="text-center space-y-3">
           <NavLink to="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-lg overflow-hidden border border-ink/15 bg-ink transition-transform duration-150 ease-out group-hover:scale-[1.03] shrink-0">
-              <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
-            </div>
+            <FixpromLogo className="w-10 h-10 transition-transform duration-150 ease-out group-hover:scale-[1.03]" />
             <div className="text-left">
               <span className="font-display text-base font-bold tracking-tight text-ink block leading-none">
                 Fixprom

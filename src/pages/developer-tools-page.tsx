@@ -61,18 +61,19 @@ function CodeBlock({ code, id, label }: { code: string; id: string; label?: stri
   const { copied, copy } = useCopy();
   return (
     <div className="relative group">
-      {label && <p className="text-xs text-zinc-400 mb-1.5 font-medium">{label}</p>}
-      <div className="relative bg-zinc-950 border border-white/8 rounded-xl overflow-hidden">
-        <pre className="text-xs text-zinc-300 p-4 overflow-x-auto font-mono leading-relaxed whitespace-pre-wrap break-all">
+      {label && <p className="text-xs text-ink font-semibold mb-1.5">{label}</p>}
+      <div className="relative bg-ink border border-ink rounded-xl overflow-hidden">
+        <pre className="text-xs text-paper p-4 overflow-x-auto font-mono leading-relaxed whitespace-pre-wrap break-all">
           {code}
         </pre>
         <button
+          type="button"
           onClick={() => copy(code, id)}
-          className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-[opacity,background-color,color] duration-150 opacity-0 group-hover:opacity-100 border border-white/5"
+          className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-paper transition-[opacity,background-color,color] duration-150 opacity-0 group-hover:opacity-100 border border-white/15 cursor-pointer"
           title="Salin"
         >
           {copied === id
-            ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
             : <Copy className="w-3.5 h-3.5" />}
         </button>
       </div>
@@ -85,10 +86,10 @@ function InfoBox({ children, type = 'info' }: { children: React.ReactNode; type?
     <div className={clsx(
       'flex gap-2.5 p-3.5 rounded-xl border text-xs',
       type === 'warn'
-        ? 'bg-amber-950/30 border-amber-500/20 text-amber-200'
-        : 'bg-blue-950/20 border-blue-500/15 text-blue-200',
+        ? 'bg-[#fbf7f2] border-cinema-accent/30 text-ink'
+        : 'bg-paper border-paper-line text-ink-secondary',
     )}>
-      <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 opacity-70" />
+      <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-cinema-accent" />
       <span className="leading-relaxed">{children}</span>
     </div>
   );
@@ -97,11 +98,11 @@ function InfoBox({ children, type = 'info' }: { children: React.ReactNode; type?
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-4">
-      <div className="shrink-0 w-7 h-7 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-xs font-bold text-amber-400">
+      <div className="shrink-0 w-7 h-7 rounded-full bg-ink text-paper flex items-center justify-center text-xs font-bold font-mono">
         {n}
       </div>
-      <div className="flex-1 space-y-3 pb-6 border-b border-white/5 last:border-0 last:pb-0">
-        <p className="text-sm font-semibold text-zinc-100 mt-0.5">{title}</p>
+      <div className="flex-1 space-y-3 pb-6 border-b border-paper-line last:border-0 last:pb-0">
+        <p className="text-sm font-semibold text-ink mt-0.5">{title}</p>
         {children}
       </div>
     </div>
@@ -180,23 +181,23 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
 
   if (!isPro) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 gap-5 text-center">
-        <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-          <Lock className="w-6 h-6 text-amber-400" />
+      <div className="flex flex-col items-center justify-center py-14 gap-5 text-center">
+        <div className="w-14 h-14 rounded-xl bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center">
+          <Lock className="w-6 h-6 text-cinema-accent" />
         </div>
         <div className="space-y-1.5">
-          <p className="text-base font-semibold text-zinc-100">Developer Tools — Khusus Pro</p>
-          <p className="text-sm text-zinc-400 max-w-xs">
+          <p className="font-display text-lg font-bold text-ink">Developer Tools — Khusus Pro</p>
+          <p className="text-xs sm:text-sm text-ink-secondary max-w-xs leading-relaxed">
             Generate API key, sambungkan Fixprom ke ChatGPT, Claude, Gemini, atau akses langsung via REST API. Semua fitur tersedia di paket Pro.
           </p>
         </div>
         <NavLink
           to="/pricing"
-          className="flex items-center gap-2 text-sm font-semibold px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black transition-colors shadow-lg shadow-amber-500/20"
+          className="flex items-center gap-2 text-sm font-semibold px-5 py-2.5 rounded-xl bg-ink hover:bg-[#292826] text-paper transition-colors"
         >
           Upgrade ke Pro <ChevronRight className="w-4 h-4" />
         </NavLink>
-        <p className="text-xs text-zinc-500">{formattedMonthlyPrice}/bulan · 350 Kredit · API Access Penuh</p>
+        <p className="text-xs text-ink-muted">{formattedMonthlyPrice}/bulan · 350 Kredit · API Access Penuh</p>
       </div>
     );
   }
@@ -204,63 +205,64 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-sm font-semibold text-zinc-100 mb-1">API Key Anda</h3>
-        <p className="text-xs text-zinc-400">
-          Format: <code className="bg-zinc-800 px-1 rounded text-zinc-200">fxp_...</code> —
-          gunakan sebagai <code className="bg-zinc-800 px-1 rounded text-zinc-200">Authorization: Bearer {'<key>'}</code> di semua integrasi eksternal Anda.
+        <h3 className="font-display text-sm font-bold text-ink mb-1">API Key Anda</h3>
+        <p className="text-xs text-ink-secondary">
+          Format: <code className="bg-paper-subtle px-1.5 py-0.5 rounded text-ink border border-paper-line font-mono">fxp_...</code> —
+          gunakan sebagai <code className="bg-paper-subtle px-1.5 py-0.5 rounded text-ink border border-paper-line font-mono">Authorization: Bearer {'<key>'}</code> di semua integrasi eksternal Anda.
         </p>
       </div>
 
-      <div className="p-4 rounded-xl bg-zinc-900 border border-white/8 space-y-3">
+      <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
         {loading ? (
-          <p className="text-xs text-zinc-400 animate-pulse">Memeriksa status key...</p>
+          <p className="text-xs text-ink-secondary animate-pulse">Memeriksa status key...</p>
         ) : state?.hasKey ? (
           <>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]" />
-                <span className="text-xs font-semibold text-emerald-400">Key Aktif</span>
+                <div className="w-2 h-2 rounded-full bg-emerald-600" />
+                <span className="text-xs font-semibold text-emerald-800">Key Aktif</span>
               </div>
-              <span className="text-[10px] text-zinc-500 font-mono">
+              <span className="text-xs text-ink-muted font-mono">
                 Dibuat: {state.createdAt ? new Date(state.createdAt).toLocaleDateString('id-ID') : '—'}
               </span>
             </div>
-            <div className="flex items-center gap-2 font-mono text-xs bg-zinc-950 rounded-lg px-3 py-2 border border-white/5">
-              <span className="text-zinc-300">{state.keyPrefix}...</span>
-              <span className="text-zinc-600">{'*'.repeat(28)}</span>
+            <div className="flex items-center gap-2 font-mono text-xs bg-white rounded-lg px-3 py-2 border border-paper-line">
+              <span className="text-ink font-semibold">{state.keyPrefix}...</span>
+              <span className="text-ink-muted">{'*'.repeat(28)}</span>
             </div>
             {state.lastUsedAt && (
-              <p className="text-[10px] text-zinc-500">
+              <p className="text-xs text-ink-muted">
                 Terakhir digunakan: {new Date(state.lastUsedAt).toLocaleString('id-ID')}
               </p>
             )}
           </>
         ) : (
-          <p className="text-xs text-zinc-400">Belum ada API key aktif. Klik tombol di bawah untuk generate.</p>
+          <p className="text-xs text-ink-secondary">Belum ada API key aktif. Klik tombol di bawah untuk generate.</p>
         )}
       </div>
 
       {rawKey && (
-        <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-500/30 space-y-3">
+        <div className="p-4 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-400" />
-              <span className="text-xs font-semibold text-amber-300">Salin sekarang — tidak muncul lagi</span>
+              <AlertTriangle className="w-4 h-4 text-cinema-accent" />
+              <span className="text-xs font-semibold text-cinema-accent">Salin sekarang — tidak muncul lagi</span>
             </div>
-            <button onClick={() => setShowKey(!showKey)} className="text-zinc-400 hover:text-zinc-200 transition-colors">
+            <button type="button" onClick={() => setShowKey(!showKey)} className="text-ink-secondary hover:text-ink transition-colors cursor-pointer">
               {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
           {showKey && (
             <div className="relative group">
-              <div className="font-mono text-xs text-amber-200 bg-zinc-950 rounded-lg px-3 py-2.5 border border-amber-500/20 break-all pr-10">
+              <div className="font-mono text-xs text-ink bg-white rounded-lg px-3 py-2.5 border border-paper-line break-all pr-10">
                 {rawKey}
               </div>
               <button
+                type="button"
                 onClick={() => copy(rawKey, 'rawkey')}
-                className="absolute top-2 right-2 p-1 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 transition-colors"
+                className="absolute top-2 right-2 p-1 rounded bg-paper-subtle hover:bg-paper text-ink border border-paper-line transition-colors cursor-pointer"
               >
-                {copied === 'rawkey' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied === 'rawkey' ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
           )}
@@ -271,8 +273,8 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
         <div className={clsx(
           'flex items-center gap-2 text-xs px-3 py-2 rounded-lg border',
           msg.type === 'ok'
-            ? 'bg-emerald-950/30 border-emerald-500/20 text-emerald-300'
-            : 'bg-red-950/30 border-red-500/20 text-red-300',
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            : 'bg-red-50 border-red-200 text-red-700',
         )}>
           {msg.type === 'ok'
             ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -283,18 +285,20 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
 
       <div className="flex items-center gap-3">
         <button
+          type="button"
           onClick={handleGenerate}
           disabled={generating}
-          className="flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors disabled:opacity-50"
+          className="flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-xl bg-ink hover:bg-[#292826] text-paper transition-colors disabled:opacity-50 cursor-pointer"
         >
           <RefreshCw className={clsx('w-3.5 h-3.5', generating && 'animate-spin')} />
           {state?.hasKey ? 'Rotasi Key Baru' : 'Generate API Key'}
         </button>
         {state?.hasKey && (
           <button
+            type="button"
             onClick={handleRevoke}
             disabled={revoking}
-            className="flex items-center gap-2 text-xs font-medium px-4 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 text-xs font-medium px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition-colors disabled:opacity-50 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Cabut Key
@@ -311,20 +315,20 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
   return (
     <div className="space-y-8">
       <InfoBox type="info">
-        Unduh paket <strong>FlowStoryboard_Pro.zip</strong> dan unggah langsung ke menu Plugin ChatGPT untuk terhubung otomatis ke akun Fixprom Anda.
-        {!isPro && <span className="ml-1 text-amber-300 font-medium">— Membutuhkan paket Creator Pro atau Studio Business aktif.</span>}
+        Unduh paket <strong className="text-ink">FlowStoryboard_Pro.zip</strong> dan unggah langsung ke menu Plugin ChatGPT untuk terhubung otomatis ke akun Fixprom Anda.
+        {!isPro && <span className="ml-1 text-cinema-accent font-semibold">— Membutuhkan paket Creator Pro atau Studio Business aktif.</span>}
       </InfoBox>
 
       {/* Cara 1 — Upload Plugin ZIP */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+          <p className="text-xs font-bold text-cinema-accent uppercase tracking-wider">
             Cara 1 — Upload Plugin ZIP (Disarankan)
           </p>
           <a
             href="/FlowStoryboard_Pro.zip"
             download="FlowStoryboard_Pro.zip"
-            className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors shadow"
+            className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-xl bg-ink hover:bg-[#292826] text-paper transition-colors"
           >
             <Download className="w-3.5 h-3.5" /> Unduh FlowStoryboard_Pro.zip
           </a>
@@ -332,63 +336,63 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
 
         <div className="space-y-6">
           <Step n={1} title="Unduh paket plugin FlowStoryboard_Pro.zip">
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-ink-secondary">
               Klik tombol unduh di atas untuk menyimpan paket plugin resmi Fixprom khusus ChatGPT.
             </p>
           </Step>
 
           <Step n={2} title='Buka chatgpt.com → menu "Plugin" → "Upload plugin"'>
-            <p className="text-xs text-zinc-400">
-              Unggah file <code className="bg-zinc-800 px-1 rounded text-zinc-200">FlowStoryboard_Pro.zip</code> tanpa perlu mengekstraknya terlebih dahulu.
+            <p className="text-xs text-ink-secondary">
+              Unggah file <code className="bg-paper-subtle px-1.5 py-0.5 rounded text-ink border border-paper-line font-mono">FlowStoryboard_Pro.zip</code> tanpa perlu mengekstraknya terlebih dahulu.
             </p>
           </Step>
 
           <Step n={3} title='Klik "Hubungkan / Connect" dan masukkan API Key fxp_...'>
-            <p className="text-xs text-zinc-400">
-              Saat jendela koneksi Fixprom terbuka, masukkan <strong>API Key fxp_...</strong> yang telah Anda buat di tab <strong>API Key</strong>.
+            <p className="text-xs text-ink-secondary">
+              Saat jendela koneksi Fixprom terbuka, masukkan <strong className="text-ink">API Key fxp_...</strong> yang telah Anda buat di tab <strong className="text-ink">API Key</strong>.
             </p>
           </Step>
         </div>
       </div>
 
       {/* Cara 2 — Koneksi Manual URL MCP */}
-      <div className="border-t border-white/5 pt-6 space-y-6">
-        <p className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+      <div className="border-t border-paper-line pt-6 space-y-6">
+        <p className="text-xs font-bold text-ink uppercase tracking-wider">
           Cara 2 — Tambahkan Server MCP Manual (Alternatif jika Pakai API Key Bearer)
         </p>
 
         <Step n={1} title='Buka chatgpt.com → Plugin → "Tambahkan server MCP kustom"'>
-          <div className="text-xs text-zinc-400 space-y-2">
+          <div className="text-xs text-ink-secondary space-y-2">
             <div className="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-y-1.5 items-start">
-              <span className="text-zinc-500">Nama</span>
-              <span className="text-zinc-200 font-medium">Fixprom - FlowStoryboard Pro</span>
-              <span className="text-zinc-500">Koneksi</span>
-              <span className="text-zinc-200">URL server</span>
+              <span className="text-ink-muted">Nama</span>
+              <span className="text-ink font-semibold">Fixprom - FlowStoryboard Pro</span>
+              <span className="text-ink-muted">Koneksi</span>
+              <span className="text-ink">URL server</span>
             </div>
           </div>
           <CodeBlock code={MCP_URL} id="chatgpt-url" label="URL Server MCP" />
         </Step>
 
         <Step n={2} title='Pilih Autentikasi: OAuth 2.1 atau Kunci API (Bearer fxp_...)'>
-          <div className="text-xs text-zinc-400 space-y-2">
+          <div className="text-xs text-ink-secondary space-y-2">
             <p>
-              Pilih <strong className="text-amber-400">OAuth 2.1</strong> atau <strong className="text-zinc-200">Kunci API (Bearer)</strong>, lalu gunakan API Key <code className="text-amber-300 font-mono">fxp_...</code> yang sama dari tab <strong className="text-zinc-200">API Key</strong>.
+              Pilih <strong className="text-cinema-accent">OAuth 2.1</strong> atau <strong className="text-ink">Kunci API (Bearer)</strong>, lalu gunakan API Key <code className="text-cinema-accent font-mono">fxp_...</code> yang sama dari tab <strong className="text-ink">API Key</strong>.
             </p>
           </div>
         </Step>
 
         <Step n={3} title='Mulai gunakan pilihan cepat 1 sesi & upload foto di chat'>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-ink-secondary">
             Ketik di ChatGPT:{' '}
-            <em className="text-zinc-200">"Buatkan iklan produk dengan upload foto produk dan model"</em>
-            {' '}— ChatGPT akan memanggil <code className="bg-zinc-800 px-1 rounded text-amber-300">start_product_ad</code> atau{' '}
-            <code className="bg-zinc-800 px-1 rounded text-amber-300">start_flowstoryboard</code> dan menampilkan semua pilihan cepat parameter sekaligus dalam 1 pesan (tanpa widget), sehingga Anda cukup balas 1 kali sambil melampirkan foto di chat.
+            <em className="text-ink">"Buatkan iklan produk dengan upload foto produk dan model"</em>
+            {' '}— ChatGPT akan memanggil <code className="bg-paper-subtle px-1 rounded text-cinema-accent border border-paper-line font-mono">start_product_ad</code> atau{' '}
+            <code className="bg-paper-subtle px-1 rounded text-cinema-accent border border-paper-line font-mono">start_flowstoryboard</code> dan menampilkan semua pilihan cepat parameter sekaligus dalam 1 pesan (tanpa widget), sehingga Anda cukup balas 1 kali sambil melampirkan foto di chat.
           </p>
 
-          <div className="mt-3 p-3 rounded-lg bg-blue-950/30 border border-blue-500/20 text-[11px] text-blue-200 space-y-1">
-            <p className="font-semibold text-blue-300">Solusi jika muncul "We couldn't confirm the connection":</p>
-            <p>1. Buka <strong>Settings → Connected apps / Aplikasi Terhubung</strong> di ChatGPT.</p>
-            <p>2. Hapus / cabut draft plugin <em>Fixprom</em> yang gagal sebelumnya, lalu upload ulang <code className="bg-blue-900/50 px-1 rounded text-white">FlowStoryboard_Pro.zip</code> atau sambungkan kembali via OAuth 2.1 / Bearer <code className="bg-blue-900/50 px-1 rounded text-white">fxp_...</code>.</p>
+          <div className="mt-3 p-3 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary space-y-1">
+            <p className="font-semibold text-ink">Solusi jika muncul "We couldn't confirm the connection":</p>
+            <p>1. Buka <strong className="text-ink">Settings → Connected apps / Aplikasi Terhubung</strong> di ChatGPT.</p>
+            <p>2. Hapus / cabut draft plugin <em>Fixprom</em> yang gagal sebelumnya, lalu upload ulang <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">FlowStoryboard_Pro.zip</code> atau sambungkan kembali via OAuth 2.1 / Bearer <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">fxp_...</code>.</p>
           </div>
         </Step>
       </div>
@@ -398,7 +402,7 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           href={`${MCP_URL}?health=1`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-cinema-accent hover:underline transition-colors"
         >
           <ExternalLink className="w-3.5 h-3.5" /> Verifikasi endpoint MCP
         </a>
@@ -426,19 +430,19 @@ function ClaudeTab() {
   return (
     <div className="space-y-8">
       <InfoBox type="info">
-        Claude Desktop mendukung dua cara: <strong>(A) UI Connectors</strong> — tambah URL langsung di Settings,
-        atau <strong>(B) config file</strong> menggunakan <code className="bg-blue-900/40 px-1 rounded">mcp-remote</code> sebagai bridge.
+        Claude Desktop mendukung dua cara: <strong className="text-ink">(A) UI Connectors</strong> — tambah URL langsung di Settings,
+        atau <strong className="text-ink">(B) config file</strong> menggunakan <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">mcp-remote</code> sebagai bridge.
         Cara A lebih mudah; Cara B untuk pengguna advanced yang perlu header custom.
       </InfoBox>
 
       {/* Cara A */}
       <div>
-        <p className="text-xs font-bold text-violet-400 uppercase tracking-wider mb-4">Cara A — UI (Disarankan)</p>
+        <p className="text-xs font-bold text-cinema-accent uppercase tracking-wider mb-4">Cara A — UI (Disarankan)</p>
         <div className="space-y-6">
           <Step n={1} title="Buka Claude Desktop → Settings">
-            <div className="text-xs text-zinc-400 space-y-1">
-              <p>• <strong className="text-zinc-200">macOS:</strong> klik menu <strong>Claude</strong> di menu bar atas → <strong>Settings...</strong> (atau ⌘,)</p>
-              <p>• <strong className="text-zinc-200">Windows:</strong> klik ikon menu kiri atas → <strong>File → Settings</strong></p>
+            <div className="text-xs text-ink-secondary space-y-1">
+              <p>· <strong className="text-ink">macOS:</strong> klik menu <strong>Claude</strong> di menu bar atas → <strong>Settings...</strong> (atau ⌘,)</p>
+              <p>· <strong className="text-ink">Windows:</strong> klik ikon menu kiri atas → <strong>File → Settings</strong></p>
             </div>
           </Step>
 
@@ -447,37 +451,37 @@ function ClaudeTab() {
           </Step>
 
           <Step n={3} title="Restart Claude Desktop">
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-ink-secondary">
               Setelah restart, Fixprom tools akan muncul otomatis. Ketik di chat:{' '}
-              <em className="text-zinc-200">"Buatkan storyboard 9 panel untuk video horor viral"</em>
+              <em className="text-ink">"Buatkan storyboard 9 panel untuk video horor viral"</em>
             </p>
           </Step>
         </div>
       </div>
 
-      <div className="border-t border-white/5 pt-6">
-        <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-4">Cara B — Config File (Advanced)</p>
+      <div className="border-t border-paper-line pt-6">
+        <p className="text-xs font-bold text-ink uppercase tracking-wider mb-4">Cara B — Config File (Advanced)</p>
         <div className="space-y-6">
           <Step n={1} title="Install Node.js v18+ jika belum ada">
             <CodeBlock code="node --version  # harus v18 atau lebih baru" id="claude-node" />
           </Step>
 
           <Step n={2} title="Buka file konfigurasi Claude Desktop">
-            <div className="text-xs text-zinc-400 space-y-1">
-              <p>• <strong className="text-zinc-200">macOS:</strong> <code className="bg-zinc-800 px-1 rounded">~/Library/Application Support/Claude/claude_desktop_config.json</code></p>
-              <p>• <strong className="text-zinc-200">Windows:</strong> <code className="bg-zinc-800 px-1 rounded">%APPDATA%\Claude\claude_desktop_config.json</code></p>
+            <div className="text-xs text-ink-secondary space-y-1">
+              <p>· <strong className="text-ink">macOS:</strong> <code className="bg-paper-subtle px-1 rounded text-ink border border-paper-line font-mono">~/Library/Application Support/Claude/claude_desktop_config.json</code></p>
+              <p>· <strong className="text-ink">Windows:</strong> <code className="bg-paper-subtle px-1 rounded text-ink border border-paper-line font-mono">%APPDATA%\Claude\claude_desktop_config.json</code></p>
             </div>
           </Step>
 
           <Step n={3} title="Tambahkan konfigurasi berikut (ganti API_KEY_ANDA)">
             <CodeBlock code={mcpRemoteBridge} id="claude-config-b" label="claude_desktop_config.json" />
             <InfoBox type="warn">
-              Ganti <code className="bg-amber-900/40 px-1 rounded">fxp_{'<API_KEY_ANDA>'}</code> dengan API key Fixprom Anda dari tab API Key.
+              Ganti <code className="bg-white px-1 rounded text-cinema-accent border border-paper-line font-mono">fxp_{'<API_KEY_ANDA>'}</code> dengan API key Fixprom Anda dari tab API Key.
             </InfoBox>
           </Step>
 
           <Step n={4} title="Simpan file → Restart Claude Desktop">
-            <p className="text-xs text-zinc-400">Claude akan mendeteksi 4 tools Fixprom secara otomatis.</p>
+            <p className="text-xs text-ink-secondary">Claude akan mendeteksi 4 tools Fixprom secara otomatis.</p>
           </Step>
         </div>
       </div>
@@ -486,7 +490,7 @@ function ClaudeTab() {
         <a
           href="/FlowStoryboard_Pro-Claude.zip"
           download="FlowStoryboard_Pro-Claude.zip"
-          className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-500/30 transition-colors shadow"
+          className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-xl bg-ink hover:bg-[#292826] text-paper transition-colors"
         >
           <Download className="w-3.5 h-3.5" /> Unduh Paket Claude (FlowStoryboard_Pro-Claude.zip)
         </a>
@@ -494,17 +498,17 @@ function ClaudeTab() {
           href={`${MCP_URL}?health=1`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-cinema-accent hover:underline transition-colors"
         >
           <ExternalLink className="w-3.5 h-3.5" /> Verifikasi endpoint MCP
         </a>
       </div>
 
       <InfoBox type="info">
-        <strong>Claude Chat (Web):</strong> Buka{' '}
-        <strong>claude.ai → Settings → Capabilities / Connectors</strong>, unggah{' '}
-        <code className="bg-blue-900/40 px-1 rounded">FlowStoryboard_Pro-Claude.zip</code>, lalu masuk dengan akun Fixprom atau{' '}
-        <code className="bg-blue-900/40 px-1 rounded">API Key (fxp_...)</code> saat diminta menghubungkan akun.
+        <strong className="text-ink">Claude Chat (Web):</strong> Buka{' '}
+        <strong className="text-ink">claude.ai → Settings → Capabilities / Connectors</strong>, unggah{' '}
+        <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">FlowStoryboard_Pro-Claude.zip</code>, lalu masuk dengan akun Fixprom atau{' '}
+        <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">API Key (fxp_...)</code> saat diminta menghubungkan akun.
       </InfoBox>
     </div>
   );
@@ -526,20 +530,20 @@ function GeminiTab() {
   return (
     <div className="space-y-8">
       <InfoBox type="info">
-        Gemini mendukung dua cara penggunaan Fixprom FlowStoryboard Pro: <strong>(A) Gemini Web / Gem + Gemini Bridge Runner</strong>{' '}
+        Gemini mendukung dua cara penggunaan Fixprom FlowStoryboard Pro: <strong className="text-ink">(A) Gemini Web / Gem + Gemini Bridge Runner</strong>{' '}
         (menggunakan instruksi pilihan cepat 1 sesi tanpa widget, ideal untuk upload foto produk &amp; model langsung di Gemini Chat) atau{' '}
-        <strong>(B) Gemini CLI / MCP Client</strong> yang terhubung langsung ke <code className="bg-blue-900/40 px-1 rounded">{MCP_URL}</code>.
+        <strong className="text-ink">(B) Gemini CLI / MCP Client</strong> yang terhubung langsung ke <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">{MCP_URL}</code>.
       </InfoBox>
 
       {/* Cara A — Gemini Web / Gem + Bridge Runner */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+          <p className="text-xs font-bold text-cinema-accent uppercase tracking-wider">
             Cara A — Gemini Web / Gemini Gem (Pilihan Cepat 1 Sesi)
           </p>
           <NavLink
             to="/gemini-runner"
-            className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors shadow"
+            className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-xl bg-ink hover:bg-[#292826] text-paper transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5" /> Buka Gemini Bridge Runner
           </NavLink>
@@ -547,37 +551,37 @@ function GeminiTab() {
 
         <div className="space-y-6">
           <Step n={1} title="Unduh atau salin SKILL.md dari Gemini Bridge Runner">
-            <p className="text-xs text-zinc-400">
-              Buka halaman <strong className="text-zinc-200">Gemini Bridge Runner</strong> lalu salin atau unduh{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">SKILL.md</code>. Pasang sebagai instruksi{' '}
-              <strong className="text-zinc-200">Gemini Gem</strong> atau tempel di pesan pembuka chat Gemini Anda.
+            <p className="text-xs text-ink-secondary">
+              Buka halaman <strong className="text-ink">Gemini Bridge Runner</strong> lalu salin atau unduh{' '}
+              <code className="bg-paper-subtle px-1 rounded text-ink border border-paper-line font-mono">SKILL.md</code>. Pasang sebagai instruksi{' '}
+              <strong className="text-ink">Gemini Gem</strong> atau tempel di pesan pembuka chat Gemini Anda.
             </p>
           </Step>
 
           <Step n={2} title="Pilih semua parameter cepat sekaligus + unggah foto di chat Gemini">
-            <p className="text-xs text-zinc-400">
-              Gemini akan menyajikan daftar pilihan cepat dalam <strong>1 pesan sesi</strong> (Jenis Proyek, Kategori, Model Gallery{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">f_01..m_02</code> / upload foto model &amp; produk, Gaya Visual{' '}
-              <code className="bg-zinc-800 px-1 rounded text-zinc-200">01–22</code>, Durasi, Rasio, Voiceover, dan CTA). Balas 1 kali sambil lampirkan foto produk/model di chat.
+            <p className="text-xs text-ink-secondary">
+              Gemini akan menyajikan daftar pilihan cepat dalam <strong className="text-ink">1 pesan sesi</strong> (Jenis Proyek, Kategori, Model Gallery{' '}
+              <code className="bg-paper-subtle px-1 rounded text-ink border border-paper-line font-mono">f_01..m_02</code> / upload foto model &amp; produk, Gaya Visual{' '}
+              <code className="bg-paper-subtle px-1 rounded text-ink border border-paper-line font-mono">01–26</code>, Durasi, Rasio, Voiceover, dan CTA). Balas 1 kali sambil lampirkan foto produk/model di chat.
             </p>
           </Step>
 
           <Step n={3} title="Tempel JSON Payload ke Gemini Bridge Runner untuk otorisasi API Key">
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-ink-secondary">
               Salin blok JSON Payload yang diberikan Gemini, tempel ke{' '}
-              <NavLink to="/gemini-runner" className="text-amber-400 hover:text-amber-300 underline">
+              <NavLink to="/gemini-runner" className="text-cinema-accent font-semibold hover:underline">
                 /gemini-runner
               </NavLink>{' '}
-              beserta API Key <code className="bg-zinc-800 px-1 rounded text-amber-300">fxp_...</code> Anda untuk menghasilkan{' '}
-              <strong>KODE BLOK 0 (OUTFIT 3 QUARTER VIEW)</strong>, <strong>KODE BLOK 1</strong>, dan <strong>KODE BLOK 2</strong>.
+              beserta API Key <code className="bg-paper-subtle px-1 rounded text-cinema-accent border border-paper-line font-mono">fxp_...</code> Anda untuk menghasilkan{' '}
+              <strong className="text-ink">KODE BLOK 0 (OUTFIT 3 QUARTER VIEW)</strong>, <strong className="text-ink">KODE BLOK 1</strong>, dan <strong className="text-ink">KODE BLOK 2</strong>.
             </p>
           </Step>
         </div>
       </div>
 
       {/* Cara B — Gemini CLI / MCP HTTP */}
-      <div className="border-t border-white/5 pt-6">
-        <p className="text-xs font-bold text-zinc-300 uppercase tracking-wider mb-4">
+      <div className="border-t border-paper-line pt-6">
+        <p className="text-xs font-bold text-ink uppercase tracking-wider mb-4">
           Cara B — Gemini CLI / Klien MCP HTTP Langsung
         </p>
 
@@ -585,14 +589,14 @@ function GeminiTab() {
           <Step n={1} title="Buka file konfigurasi MCP Gemini (~/.gemini/settings.json)">
             <CodeBlock code={geminiMcpConfig} id="gemini-mcp-cfg" label="~/.gemini/settings.json" />
             <InfoBox type="warn">
-              Ganti <code className="bg-amber-900/40 px-1 rounded">fxp_{'<API_KEY_ANDA>'}</code> dengan API Key Pro aktif Anda dari tab <strong className="text-zinc-200">API Key</strong>.
+              Ganti <code className="bg-white px-1 rounded text-cinema-accent border border-paper-line font-mono">fxp_{'<API_KEY_ANDA>'}</code> dengan API Key Pro aktif Anda dari tab <strong className="text-ink">API Key</strong>.
             </InfoBox>
           </Step>
 
           <Step n={2} title="Mulai chat & panggil pilihan cepat 1 sesi">
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-ink-secondary">
               Jalankan perintah di Gemini CLI:{' '}
-              <em className="text-zinc-200">"Gunakan Fixprom start_flowstoryboard dan tampilkan pilihan cepat parameter"</em> — seluruh opsi ditampilkan dalam 1 pesan tanpa widget HTML.
+              <em className="text-ink">"Gunakan Fixprom start_flowstoryboard dan tampilkan pilihan cepat parameter"</em> — seluruh opsi ditampilkan dalam 1 pesan tanpa widget HTML.
             </p>
           </Step>
         </div>
@@ -603,7 +607,7 @@ function GeminiTab() {
           href={`${MCP_URL}?health=1`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-xs text-amber-400 hover:text-amber-300 transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-cinema-accent hover:underline transition-colors"
         >
           <ExternalLink className="w-3.5 h-3.5" /> Verifikasi endpoint MCP
         </a>
@@ -657,30 +661,30 @@ curl -X POST "${MCP_URL}" \\
   return (
     <div className="space-y-6">
       <InfoBox type="info">
-        Dua endpoint tersedia: <code className="bg-blue-900/40 px-1 rounded">/api/v1-tools</code> (REST sederhana) dan
-        <code className="bg-blue-900/40 px-1 mx-1 rounded">/api/mcp</code> (JSON-RPC MCP protocol).
-        Gunakan <code className="bg-blue-900/40 px-1 rounded">/api/v1-tools</code> untuk integrasi kode langsung.
-        {!isPro && <span className="ml-1 text-amber-300 font-medium">— Butuh Fixprom Pro API key untuk generate tools.</span>}
+        Dua endpoint tersedia: <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">/api/v1-tools</code> (REST sederhana) dan
+        <code className="bg-white px-1 mx-1 rounded text-ink border border-paper-line font-mono">/api/mcp</code> (JSON-RPC MCP protocol).
+        Gunakan <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">/api/v1-tools</code> untuk integrasi kode langsung.
+        {!isPro && <span className="ml-1 text-cinema-accent font-semibold">— Butuh Fixprom Pro API key untuk generate tools.</span>}
       </InfoBox>
 
       <div>
-        <p className="text-xs font-semibold text-zinc-200 mb-2">Endpoint Tersedia</p>
+        <p className="text-xs font-semibold text-ink mb-2">Endpoint Tersedia</p>
         <div className="space-y-2 text-xs">
           {[
             { endpoint: '/api/v1-tools?action=list_categories', method: 'GET', auth: 'Tidak perlu', desc: 'Daftar ' + activeCategoryCount + ' kategori konten viral realistis' },
-            { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '14 gaya visual sinematik' },
+            { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '26 gaya visual sinematik' },
             { endpoint: '/api/v1-tools?action=generate_viral_ideas', method: 'POST', auth: 'fxp_ key', desc: 'Generate 1–5 konsep ide viral' },
             { endpoint: '/api/v1-tools?action=generate_storyboard', method: 'POST', auth: 'fxp_ key', desc: 'Generate storyboard 4–15 panel' },
             { endpoint: '/api/mcp', method: 'POST', auth: 'fxp_ key / OAuth 2.1', desc: 'MCP JSON-RPC (5 tool FlowStoryboard-Pro + legacy compatibility)' },
           ].map((ep) => (
-            <div key={ep.endpoint} className="flex items-start gap-3 p-3 rounded-lg bg-zinc-900 border border-white/5">
+            <div key={ep.endpoint} className="flex items-start gap-3 p-3 rounded-lg bg-paper border border-paper-line">
               <span className={clsx(
-                'shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded font-mono',
-                ep.method === 'GET' ? 'bg-blue-500/15 text-blue-400' : 'bg-amber-500/15 text-amber-400',
+                'shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded font-mono border',
+                ep.method === 'GET' ? 'bg-white text-ink border-paper-line' : 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25',
               )}>{ep.method}</span>
               <div className="min-w-0">
-                <code className="text-zinc-200 text-[11px]">{ep.endpoint}</code>
-                <p className="text-zinc-500 mt-0.5">{ep.desc} · Auth: <span className="text-zinc-400">{ep.auth}</span></p>
+                <code className="text-ink font-semibold text-xs">{ep.endpoint}</code>
+                <p className="text-ink-secondary mt-0.5">{ep.desc} · Auth: <span className="text-ink font-medium">{ep.auth}</span></p>
               </div>
             </div>
           ))}
@@ -692,8 +696,8 @@ curl -X POST "${MCP_URL}" \\
       <CodeBlock code={curlStoryboard} id="api-storyboard" label="Generate storyboard 9 panel (POST, butuh fxp_ key)" />
       <CodeBlock code={curlMcpInit} id="api-mcp-init" label="Test MCP endpoint (JSON-RPC initialize)" />
 
-      <div className="p-4 rounded-xl bg-zinc-900 border border-white/8 space-y-3 text-xs">
-        <p className="font-semibold text-zinc-200">Contoh response generate_viral_ideas</p>
+      <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3 text-xs">
+        <p className="font-semibold text-ink">Contoh response generate_viral_ideas</p>
         <CodeBlock code={`{
   "success": true,
   "ideas": [
@@ -723,73 +727,75 @@ export function DeveloperToolsPage() {
   const isPro = isFeatureAccessible('pro');
 
   return (
-    <div className="min-h-screen bg-[#09090c] text-white">
+    <div className="space-y-6 animate-fade-in pb-16">
       {/* Header */}
-      <div className="border-b border-white/5 px-6 py-5 flex flex-wrap items-start justify-between gap-4">
+      <div className="bg-white border border-paper-line rounded-xl p-5 sm:p-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 mb-1">
-            <div className="w-8 h-8 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center">
-              <Terminal className="w-4 h-4 text-violet-400" />
+            <div className="w-8 h-8 rounded-lg bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center">
+              <Terminal className="w-4 h-4 text-cinema-accent" />
             </div>
-            <h1 className="text-lg font-bold text-zinc-100">Developer Tools</h1>
+            <h1 className="font-display text-xl font-bold text-ink">Developer Tools</h1>
             {isPro ? (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
                 PRO ACTIVE
               </span>
             ) : (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/20">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25">
                 <Lock className="w-2.5 h-2.5 inline mr-0.5" />PRO Required
               </span>
             )}
           </div>
-          <p className="text-xs text-zinc-400 ml-11">
+          <p className="text-xs sm:text-sm text-ink-secondary ml-11">
             {t(
               'Sambungkan Fixprom ke ChatGPT, Claude Chat/Desktop, Gemini, atau akses langsung via API.',
               'Connect Fixprom to ChatGPT, Claude Chat/Desktop, Gemini, or direct API access.',
             )}
           </p>
-          <p className="text-[10px] text-zinc-600 ml-11 mt-0.5">
-            MCP endpoint: <span className="font-mono text-zinc-500">{MCP_URL}</span>
+          <p className="text-xs text-ink-muted ml-11 mt-0.5">
+            MCP endpoint: <span className="font-mono text-ink-secondary">{MCP_URL}</span>
           </p>
         </div>
 
         <NavLink
           to="/gemini-runner"
-          className="inline-flex items-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-xl bg-ink hover:bg-[#292826] text-paper transition-colors"
         >
           <Sparkles className="w-3.5 h-3.5" />
           Buka Gemini Bridge Runner (Unduh SKILL.md)
         </NavLink>
       </div>
 
-      {/* Tabs */}
-      <div className="border-b border-white/5 px-6">
-        <div className="flex gap-1 overflow-x-auto scrollbar-none py-1">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={clsx(
-                'flex items-center gap-2 px-3 py-2.5 rounded-t-lg text-xs font-medium whitespace-nowrap transition-colors duration-150',
-                activeTab === tab.id
-                  ? 'text-violet-300 border-b-2 border-violet-400 bg-violet-500/8'
-                  : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/4',
-              )}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
+      {/* Main Card with Tabs & Content */}
+      <div className="bg-white border border-paper-line rounded-xl overflow-hidden">
+        <div className="border-b border-paper-line px-4 sm:px-6 bg-paper/50">
+          <div className="flex gap-1 overflow-x-auto scrollbar-none py-2">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={clsx(
+                  'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer border',
+                  activeTab === tab.id
+                    ? 'bg-white text-ink border-paper-line font-semibold shadow-2xs'
+                    : 'text-ink-secondary hover:text-ink hover:bg-white/60 border-transparent',
+                )}
+              >
+                <span className={activeTab === tab.id ? 'text-cinema-accent' : 'text-ink-muted'}>{tab.icon}</span>
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
-      {/* Content */}
-      <div className="px-6 py-8 max-w-3xl">
-        {activeTab === 'apikey' && <ApiKeyTab isPro={isPro} />}
-        {activeTab === 'chatgpt' && <ChatGptTab isPro={isPro} />}
-        {activeTab === 'claude' && <ClaudeTab />}
-        {activeTab === 'gemini' && <GeminiTab />}
-        {activeTab === 'api' && <DirectApiTab isPro={isPro} />}
+        <div className="p-5 sm:p-8 max-w-3xl">
+          {activeTab === 'apikey' && <ApiKeyTab isPro={isPro} />}
+          {activeTab === 'chatgpt' && <ChatGptTab isPro={isPro} />}
+          {activeTab === 'claude' && <ClaudeTab />}
+          {activeTab === 'gemini' && <GeminiTab />}
+          {activeTab === 'api' && <DirectApiTab isPro={isPro} />}
+        </div>
       </div>
     </div>
   );

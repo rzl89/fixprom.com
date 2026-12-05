@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="108" fill="#141413"/>
+  <!-- Vertical Stem -->
+  <rect x="124" y="86" width="82" height="340" rx="12" fill="#F6F4EE"/>
+  <!-- Top Storyboard Frame -->
+  <rect x="224" y="86" width="164" height="96" rx="12" fill="#E59A23"/>
+  <!-- Director's Viewfinder Corner Bracket -->
+  <path d="M224 202H276C278.209 202 280 203.791 280 206V216C280 218.209 278.209 220 276 220H242V254C242 256.209 240.209 258 238 258H228C225.791 258 224 256.209 224 254V202Z" fill="#F6F4EE"/>
+  <!-- Lower Storyboard Frame -->
+  <rect x="224" y="276" width="164" height="96" rx="12" fill="#E59A23"/>
+</svg>

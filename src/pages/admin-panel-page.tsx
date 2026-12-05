@@ -33,6 +33,8 @@ import {
   Input,
   Select,
   Modal,
+  FixpromLogo,
+  SurfaceProvider,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import {
@@ -1101,13 +1103,12 @@ export const AdminPanelPage: React.FC = () => {
   // ═══════════════════════════════════════════════════════════════════════════
   if (!isAuthenticated) {
     return (
+      <SurfaceProvider value="dark">
       <div className="min-h-screen bg-[#06060a] flex items-center justify-center p-4">
         <div className="w-full max-w-sm space-y-6">
           {/* Logo */}
           <div className="text-center space-y-3">
-            <div className="w-16 h-16 rounded-2xl bg-linear-to-br from-amber-500 to-amber-700 flex items-center justify-center mx-auto shadow-xl shadow-amber-500/20">
-              <Shield className="w-8 h-8 text-black" />
-            </div>
+            <FixpromLogo className="w-16 h-16 rounded-2xl mx-auto shadow-xl" />
             <div>
               <h1 className="text-xl font-bold text-white">Admin Panel</h1>
               <p className="text-xs text-zinc-500 mt-0.5">Fixprom — Secure Access Only</p>
@@ -1189,6 +1190,7 @@ export const AdminPanelPage: React.FC = () => {
           </div>
         </div>
       </div>
+      </SurfaceProvider>
     );
   }
 
@@ -1310,9 +1312,7 @@ export const AdminPanelPage: React.FC = () => {
       {/* Brand Header */}
       <div className="px-4 py-4 border-b border-white/5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-linear-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
-            <Shield className="w-4 h-4 text-black" />
-          </div>
+          <FixpromLogo className="w-9 h-9 rounded-xl shrink-0" />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-sm font-bold text-white truncate">Admin Panel</h1>
@@ -1411,6 +1411,7 @@ export const AdminPanelPage: React.FC = () => {
   );
 
   return (
+    <SurfaceProvider value="dark">
     <div className="min-h-screen bg-[#06060a] text-zinc-100 flex" onClick={handleActivity}>
       {/* ── Desktop Sticky Left Sidebar ──────────────────────────────────── */}
       <aside className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col bg-[#0b0b0e] border-r border-white/5 sticky top-0 h-screen">
@@ -4492,5 +4493,6 @@ export const AdminPanelPage: React.FC = () => {
         </main>
       </div>
     </div>
+    </SurfaceProvider>
   );
 };

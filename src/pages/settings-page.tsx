@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useProjectStore } from '@/stores/project-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { MODEL_CAPABILITIES, getModelCapability } from '@/lib/model-catalog';
+import { VISUAL_STYLES } from '@/lib/visual-styles-catalog';
 import {
   BentoTile,
   Button,
@@ -96,12 +97,12 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-16 max-w-4xl mx-auto">
       {/* Header */}
-      <div className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-          <Cpu className="w-5 h-5 text-amber-400" />
+      <div className="p-5 sm:p-6 rounded-xl bg-white border border-paper-line space-y-1">
+        <h2 className="font-display text-xl font-bold tracking-tight text-ink flex items-center gap-2">
+          <Cpu className="w-5 h-5 text-cinema-accent" />
           <span>{t('Pengaturan Model AI (AI Video Generator)', 'AI Model Settings')}</span>
         </h2>
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs sm:text-sm text-ink-secondary">
           {t(
             'Sesuaikan target model AI video pilihan Anda agar seluruh output prompt, sintaks kamera, dan rasio aspek otomatis terformat sesuai dokumentasi teknis vendor.',
             'Customize your target AI video model so all prompt outputs, camera syntax, and aspect ratios match vendor documentation.'
@@ -110,8 +111,8 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       {/* Concise Note */}
-      <div className="px-4 py-3 rounded-xl bg-amber-500/8 border border-amber-500/20 flex items-center gap-2.5 text-xs text-zinc-300">
-        <Info className="w-4 h-4 text-amber-400 shrink-0" />
+      <div className="px-4 py-3 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 flex items-center gap-2.5 text-xs text-ink-secondary">
+        <Info className="w-4 h-4 text-cinema-accent shrink-0" />
         <span>
           {t(
             'Pengaturan di bawah menyesuaikan format prompt naskah & kamera otomatis sesuai platform video AI yang Anda gunakan.',
@@ -121,14 +122,14 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       {/* Target Model Selector & Capability Inspector */}
-      <BentoTile className="p-6 md:p-8 space-y-6 bg-[#111115] border-white/10">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5">
+      <BentoTile className="p-6 md:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-paper-line">
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
-              <Film className="w-4 h-4 text-amber-400" />
+            <h3 className="font-display text-sm font-bold text-ink flex items-center gap-2">
+              <Film className="w-4 h-4 text-cinema-accent" />
               <span>Target Vendor AI Video Generator Utama</span>
             </h3>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-ink-secondary">
               Pilih model AI yang rutin Anda gunakan untuk memproduksi video.
             </p>
           </div>
@@ -149,13 +150,13 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {/* Dynamic Model Capability Inspector Card */}
-        <div className="p-5 rounded-xl bg-black/40 border border-white/10 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/5">
+        <div className="p-5 rounded-xl bg-paper border border-paper-line space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-paper-line">
             <div>
-              <span className="text-xs font-bold text-white block">
+              <span className="text-xs font-bold text-ink block">
                 {selectedModel.displayName}
               </span>
-              <span className="text-[11px] text-zinc-400 font-mono">
+              <span className="text-xs text-ink-muted font-mono">
                 Provider: {selectedModel.provider}
               </span>
             </div>
@@ -164,7 +165,7 @@ export const SettingsPage: React.FC = () => {
                 href={selectedModel.documentationUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300 font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs text-cinema-accent hover:underline font-semibold transition-colors"
               >
                 <span>Dokumentasi Vendor</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -173,32 +174,29 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
-            {/* Durasi Native */}
-            <div className="p-3 rounded-lg bg-white/5 border border-white/5 space-y-1">
-              <span className="text-zinc-400 text-[11px] block">Durasi yang Didukung:</span>
-              <span className="text-zinc-200 font-semibold font-mono">
+            <div className="p-3 rounded-lg bg-white border border-paper-line space-y-1">
+              <span className="text-ink-muted text-xs block">Durasi yang Didukung:</span>
+              <span className="text-ink font-semibold font-mono">
                 {selectedModel.supportedDurations.join(', ')}
               </span>
             </div>
 
-            {/* Resolusi & Rasio */}
-            <div className="p-3 rounded-lg bg-white/5 border border-white/5 space-y-1">
-              <span className="text-zinc-400 text-[11px] block">Rasio Aspek & Resolusi:</span>
-              <span className="text-zinc-200 font-semibold font-mono">
-                {selectedModel.resolutions.join(', ')} • {selectedModel.aspectRatios.join(', ')}
+            <div className="p-3 rounded-lg bg-white border border-paper-line space-y-1">
+              <span className="text-ink-muted text-xs block">Rasio Aspek & Resolusi:</span>
+              <span className="text-ink font-semibold font-mono">
+                {selectedModel.resolutions.join(', ')} · {selectedModel.aspectRatios.join(', ')}
               </span>
             </div>
 
-            {/* Dukungan Audio / Lip-Sync */}
-            <div className="p-3 rounded-lg bg-white/5 border border-white/5 space-y-1">
-              <span className="text-zinc-400 text-[11px] block">Dukungan Audio / Lip-Sync:</span>
+            <div className="p-3 rounded-lg bg-white border border-paper-line space-y-1">
+              <span className="text-ink-muted text-xs block">Dukungan Audio / Lip-Sync:</span>
               <span
                 className={`font-semibold ${
                   selectedModel.dialogueLipSync === true
-                    ? 'text-emerald-400'
+                    ? 'text-emerald-800'
                     : selectedModel.dialogueLipSync === false
-                    ? 'text-amber-400'
-                    : 'text-zinc-300'
+                    ? 'text-cinema-accent'
+                    : 'text-ink'
                 }`}
               >
                 {selectedModel.dialogueLipSync === true
@@ -211,12 +209,12 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           {/* Syntax Note */}
-          <div className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/15 text-xs space-y-1">
-            <span className="font-semibold text-amber-300 flex items-center gap-1.5">
+          <div className="p-3 rounded-lg bg-[#fbf7f2] border border-cinema-accent/25 text-xs space-y-1">
+            <span className="font-semibold text-cinema-accent flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Format Prompt Otomatis Fixprom untuk Model Ini:</span>
             </span>
-            <p className="text-zinc-300 text-[11px] leading-relaxed">
+            <p className="text-ink-secondary text-xs leading-relaxed">
               {(activeModelId === 'kling-3-0' || activeModelId === 'kling-1-5' || activeModelId === 'kling-2-1') &&
                 'Prompt video dioptimalkan untuk Kling 3.0 Omni dengan tag pergerakan kamera [Camera: <movement>], referensi elemen multi-sudut, dan lip-sync multi-speaker.'}
               {(activeModelId === 'google-veo-3-1' || activeModelId === 'google-veo-2' || activeModelId === 'google-veo-3') &&
@@ -246,50 +244,28 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {/* Studio Default Preferences (Auto-Fill for Idea Studio) */}
-        <div className="space-y-4 pt-4 border-t border-white/5">
+        <div className="space-y-4 pt-4 border-t border-paper-line">
           <div className="space-y-1">
-            <h4 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-amber-400" />
+            <h4 className="font-display text-sm font-bold text-ink flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-cinema-accent" />
               <span>Preferensi Default Studio (Auto-Fill)</span>
             </h4>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-ink-secondary">
               Nilai-nilai ini akan otomatis terpilih di formulir pembuatan naskah untuk mempercepat pekerjaan Anda.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Default Visual Style */}
             <Select
               label="Default Gaya Visual"
               value={defaultVisualStyle}
               onChange={(e) => setDefaultVisualStyle(e.target.value as VisualStyle)}
-              options={[
-                { value: 'cinematic_realistic', label: '01 — Ultra Photorealistic Cinematic' },
-                { value: 'anime_ghibli', label: '02 — Studio Ghibli Anime' },
-                { value: '3d_animation', label: '03 — 3D Cartoon Animation' },
-                { value: '2d_cartoon', label: '04 — 2D Cartoon (Flat colors, bold outlines)' },
-                { value: 'anime', label: '05 — Modern Anime (Shonen style)' },
-                { value: 'claymation', label: '06 — Stop-motion / Claymation' },
-                { value: '3d_product_commercial', label: '07 — Glossy 3D Product Commercial (Studio look)' },
-                { value: 'vintage_35mm', label: '08 — Vintage Retro 35mm Film' },
-                { value: 'neon_music_video', label: '09 — Neon Stylized Music-Video Look' },
-                { value: 'documentary_realism', label: '10 — Documentary Realism' },
-                { value: 'stickman', label: '11 — Stickman Minimalist Animation (Viral Spec)' },
-                { value: 'stylized', label: '12 — Stylized Pixar / 3D Character' },
-                { value: 'surreal_fantasy', label: '13 — Surreal / Fantasy Ethereal' },
-                { value: 'minimalist_faceless', label: '14 — Minimalist Faceless Aesthetic' },
-                { value: 'ugc_handheld', label: '15 — UGC Smartphone Handheld (Raw TikTok Look)' },
-                { value: 'spiderverse_halftone', label: '16 — Spider-Verse 2.5D Comic Halftone' },
-                { value: 'y2k_minidv', label: '17 — Y2K / MiniDV Camcorder Retro' },
-                { value: 'dark_editorial_3d', label: '18 — Dark Moody Editorial / 3D Glassmorphism' },
-                { value: 'isometric_diorama', label: '19 — Cozy Isometric / Tilt-Shift Diorama' },
-                { value: 'paper_felt_craft', label: '20 — Paper Cutout / Felt Craft Stop-Motion' },
-                { value: 'motion_explainer', label: '21 — Motion Graphic / Infographic Explainer' },
-                { value: 'dark_noir_mystery', label: '22 — Dark Atmospheric Noir / Mystery' },
-              ]}
+              options={VISUAL_STYLES.map((v) => ({
+                value: v.id,
+                label: v.name,
+              }))}
             />
 
-            {/* Default Target Platform / Aspek Rasio */}
             <Select
               label="Default Target Platform & Aspek Rasio"
               value={defaultPlatform}
@@ -303,7 +279,6 @@ export const SettingsPage: React.FC = () => {
               ]}
             />
 
-            {/* Default Duration */}
             <Select
               label="Default Durasi Video (Detik)"
               value={defaultDuration}
@@ -319,7 +294,6 @@ export const SettingsPage: React.FC = () => {
               ]}
             />
 
-            {/* Default Dialogue Language */}
             <Select
               label="Default Bahasa Dialog & Narasi"
               value={defaultDialogLanguage}
@@ -337,16 +311,15 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {/* Action Button */}
-        <div className="pt-4 border-t border-white/5 flex items-center justify-between gap-4">
-          <span className="text-xs text-zinc-500">
+        <div className="pt-4 border-t border-paper-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <span className="text-xs text-ink-muted">
             Perubahan preferensi model AI akan otomatis diterapkan pada proyek aktif Anda.
           </span>
           <Button
-            variant="primary"
+            variant="ink"
             size="md"
-            icon={<CheckCircle2 className="w-4 h-4 text-black" />}
+            icon={<CheckCircle2 className="w-4 h-4 text-paper" />}
             onClick={handleSaveSettings}
-            className="font-bold shadow-lg shadow-amber-500/20"
           >
             Simpan Konfigurasi Model AI
           </Button>

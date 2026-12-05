@@ -1,3 +1,4 @@
+export * from './surface-context';
 export * from './bento-tile';
 export * from './button';
 export * from './badge';
@@ -8,3 +9,4 @@ export * from './tabs';
 export * from './toast';
 export * from './turnstile-widget';
 export * from './percentage-infographic';
+export * from './fixprom-logo';

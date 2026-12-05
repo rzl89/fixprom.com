@@ -1049,13 +1049,13 @@ ${idea.localizationNotes}`;
 
   return (
     <div className="space-y-8 animate-fade-in pb-12">
-      {/* Studio Header (Matte Darkroom, Zero Eyebrow Pill) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-card border border-white/8">
+      {/* Studio Header (Warm Editorial Paper) */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
         <div className="space-y-1 max-w-2xl">
-          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-zinc-100">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink">
             {t('Pusat Produksi Ide, Katalog Produk & Storyboard Video AI', 'AI Content Ideas, Product Catalog & Storyboard Hub')}
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
             {t(
               `Pilih dari ${activeCategoryCount} kategori konten video pendek, rancang storyboard multi-adegan siap produksi, atau buka studio visual untuk fashion, packshot produk, dan 80 AI Image Tools.`,
               `Choose from ${activeCategoryCount} short-form categories, compile multi-scene storyboards, or launch dedicated studios for fashion, product packshots, and 80 AI Image Tools.`
@@ -1066,19 +1066,19 @@ ${idea.localizationNotes}`;
         <div className="flex items-center gap-2.5 shrink-0">
           <NavLink
             to="/pricing"
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181D] hover:bg-[#1E1E24] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors tabular-nums"
+            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-paper hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink transition-colors tabular-nums"
             title={t('Klik untuk melihat kuota kredit atau beli paket', 'Click to view credit balance or plans')}
           >
-            <Zap className="w-3.5 h-3.5 text-[#E59A23]" />
+            <Zap className="w-3.5 h-3.5 text-cinema-accent" />
             <span>
               {t('Saldo:', 'Balance:')} {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}{' '}
               {t('Kredit', 'Credits')}
             </span>
           </NavLink>
           <Button
-            variant="primary"
+            variant="ink"
             size="md"
-            icon={<Wand2 className="w-4 h-4 text-[#111110]" />}
+            icon={<Wand2 className="w-4 h-4 text-paper" />}
             onClick={() => {
               const el = document.getElementById('idea-generator-form');
               el?.scrollIntoView({ behavior: 'smooth' });
@@ -1096,18 +1096,18 @@ ${idea.localizationNotes}`;
           onClick={() => {
             document.getElementById('idea-generator-form')?.scrollIntoView({ behavior: 'smooth' });
           }}
-          className="p-4 rounded-xl bg-card border border-[#E59A23]/35 hover:border-[#E59A23]/70 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+          className="p-4 rounded-xl bg-white border border-cinema-accent/45 hover:border-cinema-accent text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-[#E59A23]/12 text-[#F2B249] border border-[#E59A23]/25 tabular-nums">
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 tabular-nums">
               {t(`${activeCategoryCount} Kategori`, `${activeCategoryCount} Categories`)}
             </span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#E59A23] group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-cinema-accent group-hover:translate-x-0.5 transition-transform" />
           </div>
-          <h4 className="font-display text-sm font-bold text-zinc-100">
+          <h4 className="font-display text-sm font-bold text-ink">
             {t('Storyboard Video AI', 'AI Video Storyboard')}
           </h4>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-ink-secondary mt-1">
             {t('Susun ide hook & 8–9 panel adegan siap render (~3–4 Kredit)', 'Build hooks & 8–9 scene panels ready for render (~3–4 Credits)')}
           </p>
         </button>
@@ -1115,18 +1115,24 @@ ${idea.localizationNotes}`;
         <button
           type="button"
           onClick={() => navigate('/tools?tab=fashion_3qv')}
-          className="p-4 rounded-xl bg-card border border-white/8 hover:border-white/20 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+          className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-sky-500/12 text-sky-300 border border-sky-500/25">
+            <span
+              className={`text-xs font-mono font-semibold px-2 py-0.5 rounded border ${
+                isPaid
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25'
+              }`}
+            >
               {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
             </span>
-            <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-sky-300 group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink group-hover:translate-x-0.5 transition-transform" />
           </div>
-          <h4 className="font-display text-sm font-bold text-zinc-100">
+          <h4 className="font-display text-sm font-bold text-ink">
             Outfit 3 Quarter View
           </h4>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-ink-secondary mt-1">
             {t('Gabungkan wajah model & busana menjadi katalog 3 sudut (15 Kredit)', 'Combine model face & outfit into a 3-angle sheet (15 Credits)')}
           </p>
         </button>
@@ -1134,18 +1140,24 @@ ${idea.localizationNotes}`;
         <button
           type="button"
           onClick={() => navigate('/tools?tab=packshot_studio')}
-          className="p-4 rounded-xl bg-card border border-white/8 hover:border-white/20 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+          className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-300 border border-emerald-500/25">
+            <span
+              className={`text-xs font-mono font-semibold px-2 py-0.5 rounded border ${
+                isPaid
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25'
+              }`}
+            >
               {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
             </span>
-            <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-emerald-300 group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink group-hover:translate-x-0.5 transition-transform" />
           </div>
-          <h4 className="font-display text-sm font-bold text-zinc-100">
+          <h4 className="font-display text-sm font-bold text-ink">
             Product Packshot Studio
           </h4>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-ink-secondary mt-1">
             {t('Foto katalog produk komersial 6 preset + Vision QA (15–40 Kredit)', 'Commercial product photos with 6 presets + Vision QA (15–40 Credits)')}
           </p>
         </button>
@@ -1153,18 +1165,18 @@ ${idea.localizationNotes}`;
         <button
           type="button"
           onClick={() => navigate('/tools?tab=nano_banana_studio')}
-          className="p-4 rounded-xl bg-card border border-white/8 hover:border-white/20 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+          className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-white/6 text-zinc-300 border border-white/10 tabular-nums">
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-paper-subtle text-ink-secondary border border-paper-line tabular-nums">
               80 Tools
             </span>
-            <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-[#F2B249] group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-cinema-accent group-hover:translate-x-0.5 transition-transform" />
           </div>
-          <h4 className="font-display text-sm font-bold text-zinc-100">
+          <h4 className="font-display text-sm font-bold text-ink">
             AI Image Tools
           </h4>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-ink-secondary mt-1">
             {t('80 tools spesialis fotografi, 3D, kuliner, poster & UI (15–40 Kredit)', '80 specialized photo, 3D, culinary, poster & UI tools (15–40 Credits)')}
           </p>
         </button>
@@ -1172,16 +1184,16 @@ ${idea.localizationNotes}`;
 
       {/* Clean Upgrade Notice Banner when Free Trial is exhausted */}
       {subscription.tier === 'free' && (subscription.status === 'expired' || (subscription.creditsBalance ?? 0) <= 0) && (
-        <div className="p-4 rounded-xl border border-[#E59A23]/30 bg-[#181410] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="p-4 rounded-xl border border-cinema-accent/35 bg-[#fbf7f2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#E59A23]/15 flex items-center justify-center shrink-0 mt-0.5">
-              <Sparkles className="w-4 h-4 text-[#E59A23]" />
+            <div className="w-8 h-8 rounded-lg bg-cinema-accent/12 flex items-center justify-center shrink-0 mt-0.5">
+              <Sparkles className="w-4 h-4 text-cinema-accent" />
             </div>
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-white">
+              <h4 className="text-sm font-semibold text-ink">
                 {t('Kuota Free Trial Telah Habis', 'Free Trial Quota Reached')}
               </h4>
-              <p className="text-xs text-zinc-300 leading-relaxed max-w-2xl">
+              <p className="text-xs text-ink-secondary leading-relaxed max-w-2xl">
                 {t(
                   'Tingkatkan paket ke Creator Pro atau Studio Business untuk membuka seluruh kategori konten, studio gambar AI, dan kuota kredit bulanan penuh.',
                   'Upgrade to Creator Pro or Studio Business to unlock all content categories, AI image studios, and full monthly credits.'
@@ -1191,9 +1203,9 @@ ${idea.localizationNotes}`;
           </div>
           <NavLink
             to="/pricing"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E59A23] hover:bg-[#EEAA36] text-[#111110] text-xs font-semibold shrink-0 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ink hover:bg-[#292826] text-paper text-xs font-semibold shrink-0 transition-colors"
           >
-            <Crown className="w-3.5 h-3.5" />
+            <Crown className="w-3.5 h-3.5 text-paper" />
             {t('Lihat Paket Langganan', 'View Plans')}
           </NavLink>
         </div>
@@ -1204,26 +1216,26 @@ ${idea.localizationNotes}`;
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-amber-400" />
+              <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
+                <Layers className="w-4 h-4 text-cinema-accent" />
                 <span>
                   {t('1. Pilih Kategori Konten', '1. Select Content Category')} ({activeCategoryCount}{' '}
                   {t('Kategori', 'Categories')})
                 </span>
               </h3>
               {!isPaid ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] font-medium text-amber-300">
-                  <Zap className="w-3 h-3 text-amber-400 fill-amber-400" />
-                  Free Trial: 3 Kategori Aktif • Saldo: {subscription.creditsBalance ?? 20} Kredit
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-cinema-accent/10 border border-cinema-accent/25 text-xs font-medium text-cinema-accent tabular-nums">
+                  <Zap className="w-3 h-3 text-cinema-accent" />
+                  Free Trial: 3 Kategori Aktif · Saldo: {subscription.creditsBalance ?? 20} Kredit
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-medium text-emerald-300">
-                  <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                  {tierDisplayName}: {activeCategoryCount} Kategori Aktif • Saldo: {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 tabular-nums">
+                  <ShieldCheck className="w-3 h-3 text-emerald-700" />
+                  {tierDisplayName}: {activeCategoryCount} Kategori Aktif · Saldo: {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit
                 </span>
               )}
             </div>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-ink-secondary mt-0.5">
               {isPaid
                 ? 'Seluruh ' + activeCategoryCount + ' kategori terbuka dengan alur cerita dan gaya hook spesifik.'
                 : 'Free Trial membuka 3 kategori unggulan. Upgrade ke Creator Pro atau Studio Business untuk membuka seluruh ' + activeCategoryCount + ' kategori.'}
@@ -1247,11 +1259,12 @@ ${idea.localizationNotes}`;
           {categoryGroups.map((g) => (
             <button
               key={g}
+              type="button"
               onClick={() => setSelectedGroupId(g)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
                 selectedGroupId === g
-                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                  : 'bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 border border-white/5'
+                  ? 'bg-ink text-paper border-ink font-semibold'
+                  : 'bg-white text-ink-secondary hover:text-ink hover:bg-paper-subtle border-paper-line'
               }`}
             >
               {g === 'all' ? t('Semua Kategori', 'All Categories') : g}
@@ -1261,15 +1274,15 @@ ${idea.localizationNotes}`;
 
         {/* Pro Banner for Free Trial Users */}
         {!isPaid && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs">
-            <div className="flex items-center gap-2 text-zinc-300">
-              <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/25 text-xs">
+            <div className="flex items-center gap-2 text-ink-secondary">
+              <Lock className="w-4 h-4 text-cinema-accent shrink-0" />
               <span>
-                <strong className="text-amber-300">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, AI Creative Tools, dan konektor BYOK video.
+                <strong className="text-ink">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, AI Creative Tools, dan konektor BYOK video.
               </span>
             </div>
             <Button
-              variant="primary"
+              variant="ink"
               size="sm"
               onClick={() => navigate('/pricing')}
               className="shrink-0"
@@ -1318,43 +1331,42 @@ ${idea.localizationNotes}`;
                       setDialogLanguage(prefLang && prefLang !== 'none' ? prefLang : 'indonesian');
                     }
                   }
-                  // ideaMode locked to manual_input — no ideaCount needed
                 }}
-              className={`p-3 rounded-xl border text-left transition-colors duration-150 flex flex-col justify-between group overflow-hidden ${
+                className={`p-3 rounded-xl border text-left transition-colors duration-150 flex flex-col justify-between group overflow-hidden ${
                   isMaintenance
-                    ? 'bg-[#0E0E12] border-rose-500/25 opacity-65 cursor-not-allowed'
+                    ? 'bg-paper-subtle border-red-200 opacity-65 cursor-not-allowed'
                     : !isAccessible
-                    ? 'bg-[#111115] border-white/6 opacity-70 hover:opacity-100 hover:border-[#E59A23]/30 cursor-pointer'
+                    ? 'bg-paper border-paper-line opacity-80 hover:opacity-100 hover:border-cinema-accent/40 cursor-pointer'
                     : isSelected
-                    ? 'bg-[#191920] border-[#E59A23]/75 ring-1 ring-[#E59A23]/30 cursor-pointer'
-                    : 'bg-card border-white/8 hover:border-white/20 hover:bg-[#17171C] cursor-pointer'
+                    ? 'bg-white border-ink ring-2 ring-ink/12 cursor-pointer'
+                    : 'bg-white border-paper-line hover:border-ink/35 hover:bg-[#fdfcfa] cursor-pointer'
                 }`}
               >
                 <div>
                   {cat.thumbnailUrl && (
-                    <div className="relative aspect-video rounded-lg overflow-hidden mb-2.5 bg-black/50 border border-white/5">
+                    <div className="relative aspect-video rounded-lg overflow-hidden mb-2.5 bg-paper-subtle border border-paper-line">
                       <img
                         src={cat.thumbnailUrl}
                         alt={cat.name}
                         loading="lazy"
                         className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-50' : 'group-hover:scale-105'}`}
                       />
-                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[8.5px] font-mono font-medium bg-black/80 text-amber-300 border border-white/10 backdrop-blur-xs">
+                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-ink/85 text-paper border border-white/15 backdrop-blur-xs">
                         {cat.group ? cat.group.split(' ')[0] : 'General'}
                       </span>
                       {isMaintenance ? (
-                        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-950/90 text-rose-300 border border-rose-500/40 backdrop-blur-xs">
-                          <Lock className="w-2.5 h-2.5 text-rose-400" />
-                          {t('Sedang Maintenance', 'Maintenance')}
+                        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-red-700 text-white backdrop-blur-xs">
+                          <Lock className="w-2.5 h-2.5 text-white" />
+                          {t('Maintenance', 'Maintenance')}
                         </span>
                       ) : !isAccessible && (
-                        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/80 text-amber-400 border border-amber-500/30 backdrop-blur-xs">
-                          <Lock className="w-2.5 h-2.5 text-amber-400" />
+                        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-ink/85 text-paper border border-white/15 backdrop-blur-xs">
+                          <Lock className="w-2.5 h-2.5 text-[#f2b249]" />
                           PRO
                         </span>
                       )}
                       {isSelected && isAccessible && !isMaintenance && (
-                        <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-amber-500 text-black">
+                        <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-cinema-accent text-white shadow-sm">
                           <Check className="w-3 h-3 stroke-3" />
                         </span>
                       )}
@@ -1362,29 +1374,29 @@ ${idea.localizationNotes}`;
                   )}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-xs font-semibold text-zinc-200 line-clamp-1 group-hover:text-amber-300 transition-colors">
+                      <span className="text-xs font-bold text-ink line-clamp-1 group-hover:text-cinema-accent transition-colors">
                         {cat.name}
                       </span>
                       {!cat.thumbnailUrl && isSelected && (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                       )}
                       {!cat.thumbnailUrl && !isAccessible && (
-                        <span className="flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-white/10 shrink-0">
-                          <Lock className="w-2.5 h-2.5 text-amber-400" />
+                        <span className="flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-paper-subtle text-ink-secondary border border-paper-line shrink-0">
+                          <Lock className="w-2.5 h-2.5 text-cinema-accent" />
                           PRO
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
                       {isMaintenance
                         ? t('Sedang dalam perbaikan sementara dan terkunci.', 'Currently under maintenance and temporarily locked.')
                         : cat.description}
                     </p>
                   </div>
                 </div>
-                <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-400 font-mono">
+                <div className="mt-2.5 pt-2 border-t border-paper-line flex items-center justify-between text-[11px] text-ink-muted font-mono">
                   <span>{cat.subcategories.length} {t('subkategori', 'subcategories')}</span>
-                  <span className="text-amber-400/80">{cat.group.split(' ')[0]}</span>
+                  <span className="text-cinema-accent font-semibold">{cat.group.split(' ')[0]}</span>
                 </div>
               </div>
             );
@@ -1393,56 +1405,56 @@ ${idea.localizationNotes}`;
       </section>
 
       {/* 2. Active Category Creative Logic Inspector + Progressive Disclosure Visual Tools */}
-      <BentoTile className="p-5 border-white/8 bg-card space-y-4">
+      <BentoTile className="p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
             {activeCategory.thumbnailUrl && (
               <img
                 src={activeCategory.thumbnailUrl}
                 alt={activeCategory.name}
-                className="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0"
+                className="w-16 h-16 rounded-lg object-cover border border-paper-line shrink-0"
               />
             )}
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="font-display text-base font-bold text-zinc-100">{activeCategory.name}</h4>
+                <h4 className="font-display text-base font-bold text-ink">{activeCategory.name}</h4>
                 <Badge variant="amber">{activeCategory.group}</Badge>
               </div>
-              <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{activeCategory.description}</p>
+              <p className="text-xs text-ink-secondary mt-1 leading-relaxed">{activeCategory.description}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <div className="flex items-center gap-1.5 text-xs text-zinc-400 font-mono tabular-nums">
-              <Clock className="w-3.5 h-3.5 text-[#E59A23]" />
+            <div className="flex items-center gap-1.5 text-xs text-ink-secondary font-mono tabular-nums">
+              <Clock className="w-3.5 h-3.5 text-cinema-accent" />
               <span>{activeCategory.suggestedDuration.join(', ')}</span>
             </div>
             <button
               type="button"
               onClick={() => setShowCategoryTools((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/4 hover:bg-white/8 border border-white/10 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-paper hover:bg-paper-subtle border border-paper-line text-xs font-medium text-ink transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#E59A23]" />
+              <Sparkles className="w-3.5 h-3.5 text-cinema-accent" />
               <span>
                 {showCategoryTools || categoryToolBundle.isCommercial
                   ? t('Sembunyikan Tool Visual', 'Hide Visual Tools')
                   : t('Rekomendasi AI Visual Tools', 'Recommended Visual Tools')}
               </span>
               {showCategoryTools || categoryToolBundle.isCommercial ? (
-                <ChevronUp className="w-3.5 h-3.5 text-zinc-400" />
+                <ChevronUp className="w-3.5 h-3.5 text-ink-secondary" />
               ) : (
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+                <ChevronDown className="w-3.5 h-3.5 text-ink-secondary" />
               )}
             </button>
           </div>
         </div>
 
         {(showCategoryTools || categoryToolBundle.isCommercial) && (
-          <div className="space-y-3 pt-3 border-t border-white/[0.07]">
+          <div className="space-y-3 pt-3 border-t border-paper-line">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <div>
-                <div className="text-xs font-semibold text-zinc-200">{categoryToolBundle.headline}</div>
-                <p className="text-xs text-zinc-400 mt-0.5">{categoryToolBundle.subheadline}</p>
+                <div className="text-xs font-semibold text-ink">{categoryToolBundle.headline}</div>
+                <p className="text-xs text-ink-secondary mt-0.5">{categoryToolBundle.subheadline}</p>
               </div>
               <Badge variant="emerald">{t('1-Klik Masuk Storyboard', '1-Click to Storyboard')}</Badge>
             </div>
@@ -1460,11 +1472,11 @@ ${idea.localizationNotes}`;
                         onClick={() => handleLaunchCategoryTool(primary)}
                         className={`group flex flex-col sm:flex-row items-stretch gap-3.5 p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                           isFashion
-                            ? 'bg-[#181510] border-[#E59A23]/30 hover:border-[#E59A23]/65'
-                            : 'bg-[#101815] border-emerald-500/30 hover:border-emerald-400/65'
+                            ? 'bg-[#fbf7f2] border-cinema-accent/35 hover:border-cinema-accent'
+                            : 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-500'
                         }`}
                       >
-                        <div className="relative w-full sm:w-32 h-28 sm:h-auto rounded-lg overflow-hidden bg-zinc-900 border border-white/10 shrink-0">
+                        <div className="relative w-full sm:w-32 h-28 sm:h-auto rounded-lg overflow-hidden bg-paper-subtle border border-paper-line shrink-0">
                           <img
                             src={primary.previewUrl}
                             alt={primary.title}
@@ -1476,20 +1488,20 @@ ${idea.localizationNotes}`;
                             <span
                               className={`inline-block text-xs font-semibold px-2 py-0.5 rounded border ${
                                 isFashion
-                                  ? 'bg-[#E59A23]/15 text-[#F2B249] border-[#E59A23]/30'
-                                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  ? 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25'
+                                  : 'bg-white text-emerald-800 border-emerald-200'
                               }`}
                             >
                               {primary.badge}
                             </span>
-                            <h5 className="text-sm font-bold text-zinc-100 mt-1.5">{primary.title}</h5>
-                            <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{primary.reason}</p>
+                            <h5 className="text-sm font-bold text-ink mt-1.5">{primary.title}</h5>
+                            <p className="text-xs text-ink-secondary mt-1 leading-relaxed">{primary.reason}</p>
                           </div>
                           <div className="flex items-center justify-between pt-1 text-xs">
-                            <span className="font-mono text-zinc-400">{primary.creditLabel}</span>
+                            <span className="font-mono text-ink-muted">{primary.creditLabel}</span>
                             <span
                               className={`inline-flex items-center gap-1 font-semibold ${
-                                isFashion ? 'text-[#F2B249]' : 'text-emerald-300'
+                                isFashion ? 'text-cinema-accent' : 'text-emerald-800'
                               }`}
                             >
                               <span>
@@ -1514,7 +1526,7 @@ ${idea.localizationNotes}`;
                     key={tool.key}
                     type="button"
                     onClick={() => handleLaunchCategoryTool(tool)}
-                    className="group flex items-start gap-3 p-3 rounded-xl bg-[#0F0F12] border border-white/8 hover:border-[#E59A23]/45 text-left transition-colors duration-150 cursor-pointer"
+                    className="group flex items-start gap-3 p-3 rounded-xl bg-paper hover:bg-paper-subtle border border-paper-line hover:border-ink/30 text-left transition-colors duration-150 cursor-pointer"
                   >
                     <img
                       src={tool.previewUrl}
@@ -1525,14 +1537,14 @@ ${idea.localizationNotes}`;
                           e.currentTarget.src = tool.fallbackPreviewUrl;
                         }
                       }}
-                      className="w-14 h-14 rounded-lg object-cover border border-white/10 shrink-0 group-hover:scale-105 transition-transform"
+                      className="w-14 h-14 rounded-lg object-cover border border-paper-line shrink-0 group-hover:scale-105 transition-transform"
                     />
                     <div className="min-w-0 flex-1 space-y-1">
-                      <span className="inline-block text-xs font-medium text-[#F2B249] truncate max-w-full">
+                      <span className="inline-block text-xs font-semibold text-cinema-accent truncate max-w-full">
                         {tool.badge}
                       </span>
-                      <h5 className="text-xs font-bold text-zinc-100 truncate">{tool.title}</h5>
-                      <p className="text-xs text-zinc-400 line-clamp-2 leading-snug">{tool.reason}</p>
+                      <h5 className="text-xs font-bold text-ink truncate">{tool.title}</h5>
+                      <p className="text-xs text-ink-secondary line-clamp-2 leading-snug">{tool.reason}</p>
                     </div>
                   </button>
                 ))}
@@ -1545,14 +1557,14 @@ ${idea.localizationNotes}`;
       {/* 3. Studio Production Parameters Form */}
       <section id="idea-generator-form" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-            <Wand2 className="w-4 h-4 text-amber-400" />
+          <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
+            <Wand2 className="w-4 h-4 text-cinema-accent" />
             <span>2. Konfigurasi Parameter Produksi Konten</span>
           </h3>
           {!(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
-            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-semibold self-start sm:self-auto ${archetypeLabels.colorClass}`}>
-              <span>{archetypeLabels.badge}</span>
-              <span className="opacity-65 font-normal">• {language === 'en' ? 'Auto by category' : 'Otomatis sesuai kategori'}</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-paper-line bg-white text-ink text-xs font-semibold self-start sm:self-auto">
+              <span className="text-cinema-accent">{archetypeLabels.badge}</span>
+              <span className="text-ink-muted font-normal">· {language === 'en' ? 'Auto by category' : 'Otomatis sesuai kategori'}</span>
             </div>
           )}
         </div>
@@ -1576,26 +1588,26 @@ ${idea.localizationNotes}`;
                 const isUsingRecommended = visualStyle === styleRecommendation.styleId;
                 return (
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 p-1.5 rounded-lg bg-black/40 border border-white/10 text-xs">
+                    <div className="flex items-center gap-2 p-2 rounded-lg bg-paper border border-paper-line text-xs">
                       <img
                         src={cur.sampleImageUrl}
                         alt={cur.name}
-                        className="w-10 h-10 rounded-md object-cover border border-white/10 shrink-0"
+                        className="w-10 h-10 rounded-md object-cover border border-paper-line shrink-0"
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-semibold text-zinc-200 truncate">
+                          <span className="text-xs font-semibold text-ink truncate">
                             {cur.name}
                           </span>
                           <button
                             type="button"
                             onClick={() => setIsVisualGalleryOpen(true)}
-                            className="text-xs text-[#F2B249] hover:underline shrink-0 font-medium cursor-pointer"
+                            className="text-xs text-cinema-accent hover:underline shrink-0 font-semibold cursor-pointer"
                           >
                             Galeri (26)
                           </button>
                         </div>
-                        <p className="text-xs text-zinc-400 line-clamp-1 mt-0.5 leading-tight">
+                        <p className="text-xs text-ink-secondary line-clamp-1 mt-0.5 leading-tight">
                           {cur.description}
                         </p>
                       </div>
@@ -1603,8 +1615,8 @@ ${idea.localizationNotes}`;
                     <div
                       className={`flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs leading-snug ${
                         isUsingRecommended
-                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
-                          : 'bg-[#E59A23]/10 border-[#E59A23]/25 text-[#F2B249]'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : 'bg-[#fbf7f2] border-cinema-accent/30 text-ink'
                       }`}
                     >
                       <div className="min-w-0">
@@ -1615,7 +1627,7 @@ ${idea.localizationNotes}`;
                               : 'Rekomendasi AI (Kategori): '
                             : `Saran AI: ${recommendedStyle.name} — `}
                         </span>
-                        <span className="opacity-90">
+                        <span className="text-ink-secondary">
                           {language === 'en' ? styleRecommendation.reasonEn : styleRecommendation.reasonId}
                         </span>
                       </div>
@@ -1623,7 +1635,7 @@ ${idea.localizationNotes}`;
                         <button
                           type="button"
                           onClick={() => handleVisualStyleChange(styleRecommendation.styleId)}
-                          className="shrink-0 font-semibold text-amber-300 hover:text-amber-200 underline"
+                          className="shrink-0 font-semibold text-cinema-accent hover:underline cursor-pointer"
                         >
                           Pakai
                         </button>
@@ -1631,7 +1643,7 @@ ${idea.localizationNotes}`;
                     </div>
                     {styleRecommendation.alternatives && styleRecommendation.alternatives.length > 0 && (
                       <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                        <span className="text-[10px] text-zinc-500">
+                        <span className="text-xs text-ink-muted">
                           {t('Alternatif cocok:', 'Matched alternatives:')}
                         </span>
                         {styleRecommendation.alternatives.map((altId) => {
@@ -1643,10 +1655,10 @@ ${idea.localizationNotes}`;
                               key={altId}
                               type="button"
                               onClick={() => handleVisualStyleChange(altId)}
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] border transition cursor-pointer ${
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer ${
                                 isAltActive
-                                  ? 'bg-amber-500/20 text-amber-200 border-amber-500/50 font-semibold'
-                                  : 'bg-white/3 text-zinc-300 border-white/10 hover:border-amber-500/35 hover:text-white'
+                                  ? 'bg-ink text-paper border-ink font-semibold'
+                                  : 'bg-paper text-ink-secondary border-paper-line hover:border-ink/40 hover:text-ink'
                               }`}
                             >
                               <img
@@ -1719,17 +1731,17 @@ ${idea.localizationNotes}`;
           )}
 
           {/* Progressive Disclosure: Advanced Narrative, Audio & Engine Parameters */}
-          <div className="border-t border-white/[0.07] pt-3">
+          <div className="border-t border-paper-line pt-3">
             <button
               type="button"
               onClick={() => setShowAdvancedParams((v) => !v)}
-              className="w-full flex items-center justify-between gap-3 py-2 px-3 rounded-lg bg-[#0F0F12] hover:bg-[#16161B] border border-white/8 text-xs transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-lg bg-paper hover:bg-paper-subtle border border-paper-line text-xs transition-colors cursor-pointer"
             >
-              <div className="flex items-center gap-2 text-zinc-200 font-medium">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#E59A23]" />
+              <div className="flex items-center gap-2 text-ink font-semibold">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-cinema-accent" />
                 <span>{t('Parameter Lanjutan (Bahasa, Suara, Jumlah Ide & Engine AI)', 'Advanced Parameters (Language, Voice, Idea Count & Engine)')}</span>
               </div>
-              <div className="flex items-center gap-2 text-zinc-400">
+              <div className="flex items-center gap-2 text-ink-secondary">
                 <span className="hidden md:inline font-mono text-xs truncate max-w-65">
                   {dialogLanguage} · {ideaCount} Ide · {targetModel}
                 </span>
@@ -1784,22 +1796,22 @@ ${idea.localizationNotes}`;
                   onChange={(e) => handleTargetModelChange(e.target.value)}
                   options={MODEL_CAPABILITIES.map((m) => ({
                     value: m.modelId,
-                    label: m.modelId === 'universal-neutral' ? `${m.displayName} • Default` : m.displayName,
+                    label: m.modelId === 'universal-neutral' ? `${m.displayName} · Default` : m.displayName,
                   }))}
                 />
               </div>
             )}
           </div>
 
-          {/* Upload Referensi Visual Category-Aware (Fixprom AI Vision • +1 Kredit saat dipakai) */}
+          {/* Upload Referensi Visual Category-Aware (Fixprom AI Vision · +1 Kredit saat dipakai) */}
           {mediaRule.supportsUpload && (
-            <div className="p-4 rounded-xl bg-white/2 border border-white/10 space-y-3">
+            <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="text-xs font-semibold text-zinc-200">{mediaRule.uploadTitle}</span>
+                  <ImageIcon className="w-4 h-4 text-cinema-accent shrink-0" />
+                  <span className="text-xs font-semibold text-ink">{mediaRule.uploadTitle}</span>
                   {bridgedToolBadge && hasActiveVisionImages && (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
                       Terhubung dari {bridgedToolBadge.toolTitle}
                       {bridgedToolBadge.isFashion3qv ? ' (Siap OUTFIT 3QV → CODE BLOCK 1)' : ''}
                     </span>
@@ -1813,33 +1825,33 @@ ${idea.localizationNotes}`;
                     : 'Character / Anchor Lock'}
                 </Badge>
               </div>
-              <p className="text-[11px] text-zinc-400">{mediaRule.helperText}</p>
+              <p className="text-xs text-ink-secondary">{mediaRule.helperText}</p>
               <div className={`grid grid-cols-1 ${mediaRule.supportsProductUpload ? 'sm:grid-cols-2' : ''} gap-3`}>
                 {mediaRule.supportsProductUpload && (
-                  <div className="p-3 rounded-lg bg-[#14141c] border border-white/10 space-y-2">
-                    <div className="text-[11px] font-medium text-emerald-300">{mediaRule.productSlotLabel}</div>
+                  <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
+                    <div className="text-xs font-semibold text-ink">{mediaRule.productSlotLabel}</div>
                     {uploadedProductImage ? (
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <img
                             src={uploadedProductImage.dataUrl}
                             alt="Preview produk"
-                            className="w-11 h-11 rounded-md object-cover border border-white/10 shrink-0"
+                            className="w-11 h-11 rounded-md object-cover border border-paper-line shrink-0"
                           />
-                          <span className="text-xs text-zinc-200 truncate">{uploadedProductImage.name}</span>
+                          <span className="text-xs text-ink truncate font-medium">{uploadedProductImage.name}</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setUploadedProductImage(null)}
-                          className="p-1.5 rounded-md bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300"
+                          className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer"
                           aria-label="Hapus foto produk"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ) : (
-                      <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-white/20 hover:border-emerald-400/60 text-xs text-zinc-300 cursor-pointer transition-colors">
-                        <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                      <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5 text-cinema-accent" />
                         <span>{mediaRule.mediaMode === 'commercial_ad' ? 'Pilih Foto Produk' : 'Pilih Foto Objek / Bahan'}</span>
                         <input
                           type="file"
@@ -1859,30 +1871,30 @@ ${idea.localizationNotes}`;
                 )}
 
                 {mediaRule.supportsModelUpload && (
-                  <div className="p-3 rounded-lg bg-[#14141c] border border-white/10 space-y-2">
-                    <div className="text-[11px] font-medium text-sky-300">{mediaRule.modelSlotLabel}</div>
+                  <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
+                    <div className="text-xs font-semibold text-ink">{mediaRule.modelSlotLabel}</div>
                     {uploadedModelImage ? (
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <img
                             src={uploadedModelImage.dataUrl}
                             alt="Preview model"
-                            className="w-11 h-11 rounded-md object-cover border border-white/10 shrink-0"
+                            className="w-11 h-11 rounded-md object-cover border border-paper-line shrink-0"
                           />
-                          <span className="text-xs text-zinc-200 truncate">{uploadedModelImage.name}</span>
+                          <span className="text-xs text-ink truncate font-medium">{uploadedModelImage.name}</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setUploadedModelImage(null)}
-                          className="p-1.5 rounded-md bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300"
+                          className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer"
                           aria-label="Hapus foto model"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ) : (
-                      <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-white/20 hover:border-sky-400/60 text-xs text-zinc-300 cursor-pointer transition-colors">
-                        <Upload className="w-3.5 h-3.5 text-sky-400" />
+                      <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5 text-cinema-accent" />
                         <span>
                           {mediaRule.mediaMode === 'pet_subject'
                             ? 'Pilih Foto Hewan Peliharaan'
@@ -1910,20 +1922,20 @@ ${idea.localizationNotes}`;
                 )}
               </div>
 
-              {/* Mode Kunci Wajah & Pakaian (Face + Outfit vs Face Only Adaptive Era/Cerita) */}
+              {/* Mode Kunci Wajah & Pakaian */}
               {uploadedModelImage && mediaRule.supportsLockModeToggle && (
-                <div className="p-3 rounded-lg bg-[#111118] border border-sky-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="p-3 rounded-lg bg-white border border-paper-line flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="space-y-0.5">
-                    <span className="text-xs font-semibold text-sky-300 block">
+                    <span className="text-xs font-semibold text-ink block">
                       Mode Penguncian Foto Model (IMAGE_A):
                     </span>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-xs text-ink-secondary">
                       {effectiveReferenceLockMode === 'face_only_adaptive'
                         ? 'Wajah, rambut & ciri fisik dikunci 100% ke foto, namun pakaian/kostum menyesuaikan era sejarah, fantasi, atau transformasi cerita.'
                         : 'Wajah sekaligus pakaian/aksesoris dikunci 100% persis sesuai foto model di seluruh panel storyboard.'}
                     </p>
                   </div>
-                  <div className="inline-flex rounded-lg bg-black/60 p-1 border border-white/10 shrink-0">
+                  <div className="inline-flex rounded-lg bg-paper-subtle p-1 border border-paper-line shrink-0">
                     <button
                       type="button"
                       onClick={() =>
@@ -1934,8 +1946,8 @@ ${idea.localizationNotes}`;
                       }
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         effectiveReferenceLockMode === 'face_and_outfit'
-                          ? 'bg-sky-500 text-black font-semibold'
-                          : 'text-zinc-400 hover:text-white'
+                          ? 'bg-ink text-paper font-semibold'
+                          : 'text-ink-secondary hover:text-ink'
                       }`}
                     >
                       <Lock className="w-3 h-3" />
@@ -1951,8 +1963,8 @@ ${idea.localizationNotes}`;
                       }
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         effectiveReferenceLockMode === 'face_only_adaptive'
-                          ? 'bg-[#E59A23] text-[#111110] font-semibold'
-                          : 'text-zinc-400 hover:text-white'
+                          ? 'bg-cinema-accent text-white font-semibold'
+                          : 'text-ink-secondary hover:text-ink'
                       }`}
                     >
                       <UserCheck className="w-3 h-3" />
@@ -1964,20 +1976,19 @@ ${idea.localizationNotes}`;
             </div>
           )}
 
-
           {transferredCoverAsset && (
-            <div className="p-3.5 rounded-xl bg-emerald-950/25 border border-emerald-500/30 flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <img
                   src={transferredCoverAsset.dataUrl}
                   alt={transferredCoverAsset.toolTitle}
-                  className="w-14 h-14 rounded-lg object-cover border border-emerald-500/30 shrink-0"
+                  className="w-14 h-14 rounded-lg object-cover border border-emerald-200 shrink-0"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-emerald-300 truncate">
+                  <p className="text-xs font-bold text-emerald-900 truncate">
                     Visual Konsep Tersimpan: {transferredCoverAsset.toolTitle}
                   </p>
-                  <p className="text-[11px] text-zinc-400 truncate">
+                  <p className="text-xs text-emerald-800 truncate">
                     Siap digunakan sebagai thumbnail / gambar referensi proyek Anda.
                   </p>
                 </div>
@@ -1985,7 +1996,7 @@ ${idea.localizationNotes}`;
               <button
                 type="button"
                 onClick={() => setTransferredCoverAsset(null)}
-                className="p-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300 shrink-0"
+                className="p-1.5 rounded-lg bg-white hover:bg-red-50 text-ink-muted hover:text-red-700 border border-emerald-200 shrink-0 cursor-pointer"
                 aria-label="Hapus gambar konsep"
               >
                 <X className="w-4 h-4" />
@@ -1993,14 +2004,13 @@ ${idea.localizationNotes}`;
             </div>
           )}
 
-          {/* Kolom Ide / Topik (Opsional untuk Generate Ide AI, Wajib untuk Susun Storyboard Mandiri) */}
+          {/* Kolom Ide / Topik */}
           <div className="pt-2 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label className="text-xs font-semibold text-zinc-200 tracking-wide">
+              <label className="text-xs font-semibold text-ink">
                 {t('Tulis Ide / Topik Anda (Opsional untuk Generate Ide AI)', 'Write Your Idea / Topic (Optional for AI Idea Gen)')}
               </label>
 
-              {/* ✨ Kembangkan Ide Ini (1 Kredit) — shown when user has typed something */}
               {additionalTheme.trim().length > 0 && (
                 <button
                   type="button"
@@ -2055,13 +2065,13 @@ ${idea.localizationNotes}`;
                       setGenerationPhase(null);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A1A22] hover:bg-[#22222C] border border-white/12 text-zinc-200 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-paper hover:bg-paper-subtle border border-paper-line text-ink text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97]"
                 >
                   {isEnhancingIdea ? (
                     <span>Menganalisis...</span>
                   ) : (
                     <>
-                      <Sparkles className="w-3.5 h-3.5 text-[#E59A23]" />
+                      <Sparkles className="w-3.5 h-3.5 text-cinema-accent" />
                       <span>Kembangkan Ide Ini (1 Kredit)</span>
                     </>
                   )}
@@ -2090,9 +2100,8 @@ ${idea.localizationNotes}`;
                   if (enhancedMetrics) setEnhancedMetrics(null);
                 }}
               />
-              {/* ✓ badge setelah ide dikembangkan */}
               {ideaEnhancedBadge && (
-                <div className="absolute top-2 right-2 inline-flex items-center gap-1 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-[10px] font-semibold px-2 py-0.5 rounded-full pointer-events-none">
+                <div className="absolute top-2 right-2 inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold px-2 py-0.5 rounded-md pointer-events-none">
                   <Check className="w-3 h-3" /> Ide dioptimalkan ({enhancedMetrics?.viralScore ?? 85}%)
                 </div>
               )}
@@ -2119,11 +2128,11 @@ ${idea.localizationNotes}`;
             )}
           </div>
 
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pt-4 border-t border-white/5">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pt-4 border-t border-paper-line">
             <div className="space-y-1.5 text-xs">
-              <div className="text-zinc-400">
+              <div className="text-ink-secondary">
                 Engine:{' '}
-                <span className="text-amber-400 font-medium">
+                <span className="text-ink font-semibold">
                   {isAdOrAffiliateCategory
                     ? 'Commercial Ad Engine (9-Panel Grid)'
                     : activeArchetype === 'how_to'
@@ -2134,15 +2143,15 @@ ${idea.localizationNotes}`;
                 </span>
                 . Prompt teknis visual otomatis siap pakai.
               </div>
-              <div className="inline-flex items-center gap-2 text-[11px] text-amber-300 font-mono bg-amber-500/10 px-3 py-1 rounded-lg border border-amber-500/20">
-                <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
+              <div className="inline-flex items-center gap-2 text-xs text-ink font-mono bg-paper px-3 py-1 rounded-lg border border-paper-line tabular-nums">
+                <Zap className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                 <span>
-                  Generate Ide: <strong>{ideaCount} Kredit</strong> • Susun Storyboard:{' '}
+                  Generate Ide: <strong>{ideaCount} Kredit</strong> · Susun Storyboard:{' '}
                   <strong>
                     {activeStoryboardCost} Kredit
                     {hasActiveVisionImages ? ' (3 + 1 AI Vision)' : ''}
                   </strong>{' '}
-                  • Saldo: <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
+                  · Saldo: <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
                 </span>
               </div>
             </div>
@@ -2153,9 +2162,9 @@ ${idea.localizationNotes}`;
                 size="lg"
                 loading={isGenerating && generationPhase === 'ideas'}
                 disabled={isGenerating || isEnhancingIdea}
-                icon={<Sparkles className="w-4 h-4 text-amber-400" />}
+                icon={<Sparkles className="w-4 h-4 text-cinema-accent" />}
                 onClick={() => void handleGenerateIdeas('ai_generate')}
-                className="w-full sm:w-auto font-bold border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200"
+                className="w-full sm:w-auto font-semibold"
               >
                 {t(
                   `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
@@ -2164,13 +2173,13 @@ ${idea.localizationNotes}`;
               </Button>
 
               <Button
-                variant="primary"
+                variant="ink"
                 size="lg"
                 loading={isGenerating && generationPhase === 'storyboard'}
                 disabled={isGenerating || isEnhancingIdea}
-                icon={<ArrowRight className="w-5 h-5 text-black" />}
+                icon={<ArrowRight className="w-4 h-4 text-paper" />}
                 onClick={handleDevelopManualIdea}
-                className="w-full sm:w-auto font-bold shadow-lg shadow-amber-500/20"
+                className="w-full sm:w-auto font-semibold"
               >
                 Langsung Susun Storyboard ({activeStoryboardCost} Kredit)
               </Button>
@@ -2202,13 +2211,13 @@ ${idea.localizationNotes}`;
         <section ref={ideasResultRef} className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" />
+              <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-cinema-accent" />
                 <span>
                   {t(`Hasil Eksplorasi: ${ideas.length} Ide Konten`, `Exploration Results: ${ideas.length} Content Ideas`)}
                 </span>
               </h3>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              <p className="text-xs text-ink-secondary mt-0.5">
                 {t(
                   'Pilih ide terbaik untuk dikembangkan menjadi Character Bible, World Bible, dan adegan Storyboard.',
                   'Select the best idea to expand into Character Bible, World Bible, and Storyboard scenes.'
@@ -2221,15 +2230,15 @@ ${idea.localizationNotes}`;
             {ideas.map((idea, idx) => (
               <BentoTile
                 key={idea.id}
-                className="p-4 sm:p-6 border-white/10 hover:border-amber-500/30 space-y-4 bg-[#111115]"
+                className="p-4 sm:p-6 hover:border-ink/35 space-y-4"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 font-bold">
                         #{idx + 1}
                       </span>
-                      <h4 className="text-base font-bold text-zinc-100">{idea.title}</h4>
+                      <h4 className="font-display text-base font-bold text-ink">{idea.title}</h4>
                       <Badge variant="zinc">{idea.estimatedDuration}</Badge>
                       <Badge variant="blue">{idea.visualStyle.replace(/_/g, ' ')}</Badge>
                       {idea.trendEvidence && (
@@ -2242,7 +2251,7 @@ ${idea.localizationNotes}`;
                     <Button
                       variant="ghost"
                       size="sm"
-                      icon={copiedKey === `hook_${idea.id}` ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      icon={copiedKey === `hook_${idea.id}` ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
                       onClick={() => handleCopyHook(idea)}
                     >
                       {copiedKey === `hook_${idea.id}` ? t('Hook Tersalin', 'Hook Copied') : t('Salin Hook', 'Copy Hook')}
@@ -2250,16 +2259,16 @@ ${idea.localizationNotes}`;
                     <Button
                       variant="ghost"
                       size="sm"
-                      icon={copiedKey === `full_${idea.id}` ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      icon={copiedKey === `full_${idea.id}` ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
                       onClick={() => handleCopyFullIdea(idea)}
                     >
                       {copiedKey === `full_${idea.id}` ? t('Ide Tersalin', 'Idea Copied') : t('Salin Ide', 'Copy Idea')}
                     </Button>
                     <Button
-                      variant="primary"
+                      variant="ink"
                       size="sm"
                       loading={developingIdeaId === idea.id}
-                      icon={<ArrowRight className="w-4 h-4 text-black" />}
+                      icon={<ArrowRight className="w-4 h-4 text-paper" />}
                       onClick={() => handleDevelopIdea(idea)}
                       title={t(
                         `Susun ${isAdOrAffiliateCategory ? '9 adegan commercial grid' : '8 adegan infographic storyboard'}, character bible, dan video prompt (-${activeStoryboardCost} Kredit AI)`,
@@ -2272,11 +2281,11 @@ ${idea.localizationNotes}`;
                 </div>
 
                 {/* Hook Callout Box */}
-                <div className="p-3 rounded-xl bg-[#E59A23]/10 border border-[#E59A23]/25 text-xs">
-                  <span className="font-bold text-[#F2B249] block mb-0.5">
+                <div className="p-3 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 text-xs">
+                  <span className="font-bold text-cinema-accent block mb-0.5">
                     {t('Hook 1–3 Detik Pertama:', 'First 1–3s Hook:')}
                   </span>
-                  <p className="text-zinc-200 italic font-mono">{idea.hook}</p>
+                  <p className="text-ink italic font-mono">{idea.hook}</p>
                 </div>
 
                 {/* Infografis Persentase Skor & Potensi Viral Ide */}
@@ -2289,25 +2298,25 @@ ${idea.localizationNotes}`;
                 {/* Synopsis & Premise */}
                 <div className="space-y-2 text-xs">
                   <div>
-                    <span className="text-zinc-400 font-semibold">{archetypeLabels.primaryLabel}: </span>
-                    <span className="text-zinc-200">{idea.premise}</span>
+                    <span className="text-ink-muted font-semibold">{archetypeLabels.primaryLabel}: </span>
+                    <span className="text-ink font-medium">{idea.premise}</span>
                   </div>
                   <div>
-                    <span className="text-zinc-400 font-semibold">{archetypeLabels.secondaryLabel}: </span>
-                    <span className="text-zinc-300 leading-relaxed">{idea.synopsis}</span>
+                    <span className="text-ink-muted font-semibold">{archetypeLabels.secondaryLabel}: </span>
+                    <span className="text-ink-secondary leading-relaxed">{idea.synopsis}</span>
                   </div>
                 </div>
 
                 {/* Story Beats */}
-                <div className="space-y-1.5 pt-2 border-t border-white/5">
-                  <span className="text-xs font-semibold text-zinc-300 block">
+                <div className="space-y-1.5 pt-2 border-t border-paper-line">
+                  <span className="text-xs font-semibold text-ink block">
                     {archetypeLabels.beatsLabel}:
                   </span>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
                     {idea.storyBeats.map((beat, bIdx) => (
                       <div
                         key={bIdx}
-                        className="p-2.5 rounded-lg bg-black/40 border border-white/5 text-zinc-300 text-[11px]"
+                        className="p-2.5 rounded-lg bg-paper border border-paper-line text-ink-secondary text-xs"
                       >
                         {beat}
                       </div>
@@ -2316,24 +2325,24 @@ ${idea.localizationNotes}`;
                 </div>
 
                 {/* Conflict, Payoff, Location & Notes */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs border-t border-white/5">
-                  <div className="p-2.5 rounded-lg bg-[#14141a] space-y-0.5">
-                    <span className="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs border-t border-paper-line">
+                  <div className="p-2.5 rounded-lg bg-paper border border-paper-line space-y-0.5">
+                    <span className="text-[11px] uppercase tracking-wider text-cinema-accent font-semibold">
                       {archetypeLabels.endingLabel}
                     </span>
-                    <p className="text-zinc-300 text-[11px]">{idea.ending}</p>
+                    <p className="text-ink-secondary text-xs">{idea.ending}</p>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-[#14141a] space-y-0.5">
-                    <span className="text-[10px] uppercase tracking-wider text-blue-400 font-semibold">
+                  <div className="p-2.5 rounded-lg bg-paper border border-paper-line space-y-0.5">
+                    <span className="text-[11px] uppercase tracking-wider text-ink font-semibold">
                       Saran Lokasi & Setting
                     </span>
-                    <p className="text-zinc-300 text-[11px]">{idea.suggestedLocation}</p>
+                    <p className="text-ink-secondary text-xs">{idea.suggestedLocation}</p>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-[#14141a] space-y-0.5">
-                    <span className="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">
+                  <div className="p-2.5 rounded-lg bg-paper border border-paper-line space-y-0.5">
+                    <span className="text-[11px] uppercase tracking-wider text-emerald-800 font-semibold">
                       Catatan Lokalisasi
                     </span>
-                    <p className="text-zinc-300 text-[11px]">{idea.localizationNotes}</p>
+                    <p className="text-ink-secondary text-xs">{idea.localizationNotes}</p>
                   </div>
                 </div>
               </BentoTile>
@@ -2365,43 +2374,43 @@ ${idea.localizationNotes}`;
                 }}
                 className={`group p-3 rounded-xl border text-left cursor-pointer transition-colors duration-150 flex flex-col justify-between ${
                   isSelected
-                    ? 'bg-[#191920] border-[#E59A23]/70 ring-1 ring-[#E59A23]/30'
-                    : 'bg-card border-white/8 hover:border-white/22 hover:bg-[#17171C]'
+                    ? 'bg-white border-ink ring-2 ring-ink/12'
+                    : 'bg-white border-paper-line hover:border-ink/35 hover:bg-[#fdfcfa]'
                 }`}
               >
                 <div className="space-y-2">
-                  <div className="relative aspect-video rounded-lg overflow-hidden border border-white/10 bg-black">
+                  <div className="relative aspect-video rounded-lg overflow-hidden border border-paper-line bg-paper-subtle">
                     <img
                       src={style.sampleImageUrl}
                       alt={style.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                     />
-                    <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-xs font-mono font-medium bg-black/80 text-[#F2B249] border border-white/10">
+                    <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-ink/85 text-paper border border-white/15">
                       {style.category}
                     </span>
                     {isCategoryCurated && (
-                      <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/90 text-black">
+                      <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-700 text-white">
                         {style.id === styleRecommendation.styleId ? 'Rekomendasi' : 'Cocok'}
                       </span>
                     )}
                     {isSelected && (
-                      <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-amber-500 text-black">
+                      <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-cinema-accent text-white">
                         <Check className="w-3 h-3 stroke-3" />
                       </span>
                     )}
                   </div>
                   <div>
-                    <h5 className="text-xs font-bold text-zinc-100 line-clamp-1">{style.name}</h5>
-                    <p className="text-[11px] text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                    <h5 className="text-xs font-bold text-ink line-clamp-1">{style.name}</h5>
+                    <p className="text-xs text-ink-secondary line-clamp-2 mt-1 leading-relaxed">
                       {style.description}
                     </p>
                   </div>
                 </div>
-                <div className="pt-2 mt-2 border-t border-white/5 flex items-center justify-between text-[10px]">
-                  <span className="text-zinc-500 font-mono truncate max-w-32.5">
+                <div className="pt-2 mt-2 border-t border-paper-line flex items-center justify-between text-[11px]">
+                  <span className="text-ink-muted font-mono truncate max-w-32.5">
                     {style.promptKeywords.split(',')[0]}
                   </span>
-                  <span className={`font-semibold ${isSelected ? 'text-amber-400' : 'text-zinc-400 group-hover:text-zinc-200'}`}>
+                  <span className={`font-semibold ${isSelected ? 'text-cinema-accent' : 'text-ink-secondary group-hover:text-ink'}`}>
                     {isSelected ? 'Terpilih ✓' : 'Pilih Gaya'}
                   </span>
                 </div>

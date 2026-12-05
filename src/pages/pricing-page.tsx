@@ -19,6 +19,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/modal';
 import { Input } from '@/components/ui/input';
@@ -373,9 +374,7 @@ export const PricingPage: React.FC = () => {
       <header className="sticky top-0 z-50 bg-paper/92 backdrop-blur-md border-b border-paper-line px-4 sm:px-6 py-3.5">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <NavLink to="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg overflow-hidden shrink-0 border border-ink/15 bg-ink transition-transform duration-150 ease-out group-hover:scale-[1.03]">
-              <img src="/fixprom-icon.png" alt="Fixprom" className="w-full h-full object-cover" />
-            </div>
+            <FixpromLogo className="w-8 h-8 sm:w-9 sm:h-9 transition-transform duration-150 ease-out group-hover:scale-[1.03]" />
             <div>
               <span className="font-display text-base font-bold tracking-tight text-ink block leading-none">
                 Fixprom
