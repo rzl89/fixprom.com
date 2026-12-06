@@ -42,7 +42,7 @@ import {
   type DecoderRemixOverrides,
 } from '@/lib/image-to-prompt/compileDecodedPrompt';
 
-type SimplifiedOutputTab = 'image_prompt' | 'video_prompt' | 'json';
+type SimplifiedOutputTab = 'image_prompt' | 'clip_tags' | 'video_prompt' | 'json';
 
 interface RecentDecodeEntry {
   id: string;
@@ -145,6 +145,7 @@ export const ImageToPromptPage: React.FC = () => {
   const [lastDecodeMeta, setLastDecodeMeta] = useState<{
     cacheHit: boolean;
     creditsCharged: number;
+    hybridStatus?: string;
   } | null>(null);
 
   const [isPreprocessing, setIsPreprocessing] = useState<boolean>(false);
@@ -288,7 +289,13 @@ export const ImageToPromptPage: React.FC = () => {
         const localCached = sessionDecodeCache[result.sha256Hash];
         if (localCached) {
           setDecodedLayers(localCached.decodedLayers);
-          setLastDecodeMeta({ cacheHit: true, creditsCharged: 0 });
+          setLastDecodeMeta({
+            cacheHit: true,
+            creditsCharged: 0,
+            hybridStatus: localCached.decodedLayers.clip_interrogator
+              ? 'hybrid_active'
+              : undefined,
+          });
           showToast({
             type: 'success',
             title: t('Dimuat Instan dari Cache (0 Kredit)', 'Loaded from Cache (0 Credits)'),
@@ -357,7 +364,11 @@ export const ImageToPromptPage: React.FC = () => {
         [imageHash]: { ...memHit, hitCount: nextCount },
       }));
       setDecodedLayers(memHit.decodedLayers);
-      setLastDecodeMeta({ cacheHit: true, creditsCharged: 0 });
+      setLastDecodeMeta({
+        cacheHit: true,
+        creditsCharged: 0,
+        hybridStatus: memHit.decodedLayers.clip_interrogator ? 'hybrid_active' : undefined,
+      });
       return;
     }
 
@@ -428,6 +439,10 @@ export const ImageToPromptPage: React.FC = () => {
       setLastDecodeMeta({
         cacheHit: wasCacheHit,
         creditsCharged: usedCredits,
+        hybridStatus: String(
+          data.hybridStatus ||
+            (nextLayers.clip_interrogator ? 'hybrid_active' : 'vision_only')
+        ),
       });
 
       setSessionDecodeCache((prev) => ({
@@ -497,6 +512,8 @@ export const ImageToPromptPage: React.FC = () => {
     switch (activeTab) {
       case 'image_prompt':
         return compiled.narrative;
+      case 'clip_tags':
+        return compiled.clip_tags;
       case 'video_prompt':
         return compiled.i2v_10s;
       case 'json':
@@ -677,7 +694,12 @@ export const ImageToPromptPage: React.FC = () => {
         <div className="space-y-1 max-w-2xl">
           <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cinema-accent">
             <ScanEye className="w-3.5 h-3.5" />
-            <span>{t('Fixprom · Analisis Visual Presisi 1:1', 'Fixprom · 1:1 Visual Prompt Decoder')}</span>
+            <span>
+              {t(
+                'Fixprom · Hybrid Vision 1:1 + CLIP Interrogator',
+                'Fixprom · Hybrid Vision 1:1 + CLIP Interrogator'
+              )}
+            </span>
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink">
             Image-to-Prompt
@@ -939,17 +961,36 @@ export const ImageToPromptPage: React.FC = () => {
                 </button>
 
                 {lastDecodeMeta && (
-                  <p className="text-[11px] text-ink-secondary text-center">
-                    {lastDecodeMeta.cacheHit
-                      ? t(
-                          '✓ Dimuat dari cache (0 Kredit terpakai)',
-                          '✓ Loaded from cache (0 credits charged)'
-                        )
-                      : t(
-                          `✓ Dianalisis dengan mode Presisi 1:1 (-${lastDecodeMeta.creditsCharged} Kredit)`,
-                          `✓ Decoded in 1:1 Precision Mode (-${lastDecodeMeta.creditsCharged} credit)`
+                  <div className="space-y-1 text-center">
+                    <p className="text-[11px] text-ink-secondary">
+                      {lastDecodeMeta.cacheHit
+                        ? t(
+                            '✓ Dimuat dari cache (0 Kredit terpakai)',
+                            '✓ Loaded from cache (0 credits charged)'
+                          )
+                        : t(
+                            `✓ Dianalisis selesai (-${lastDecodeMeta.creditsCharged} Kredit)`,
+                            `✓ Analysis complete (-${lastDecodeMeta.creditsCharged} credit)`
+                          )}
+                    </p>
+                    {decodedLayers?.clip_interrogator ? (
+                      <p className="text-[11px] font-semibold text-emerald-800">
+                        {t(
+                          '✓ Mode Hybrid Aktif: Vision 1:1 + CLIP Interrogator',
+                          '✓ Hybrid Active: Vision 1:1 + CLIP Interrogator'
                         )}
-                  </p>
+                      </p>
+                    ) : (
+                      lastDecodeMeta.hybridStatus === 'vision_only_missing_replicate_token' && (
+                        <p className="text-[11px] text-ink-muted">
+                          {t(
+                            'Vision 1:1 Aktif · Tambahkan REPLICATE_API_TOKEN di Vercel untuk mengaktifkan CLIP Interrogator',
+                            'Vision 1:1 Active · Set REPLICATE_API_TOKEN in Vercel to enable CLIP Interrogator'
+                          )}
+                        </p>
+                      )
+                    )}
+                  </div>
                 )}
               </>
             )}
@@ -997,8 +1038,13 @@ export const ImageToPromptPage: React.FC = () => {
                       [
                         {
                           id: 'image_prompt',
-                          labelId: 'Prompt Gambar (1:1)',
-                          labelEn: 'Image Prompt (1:1)',
+                          labelId: 'Prompt Gambar (Hybrid 1:1)',
+                          labelEn: 'Image Prompt (Hybrid 1:1)',
+                        },
+                        {
+                          id: 'clip_tags',
+                          labelId: 'CLIP Interrogator',
+                          labelEn: 'CLIP Interrogator',
                         },
                         {
                           id: 'video_prompt',

@@ -13,6 +13,7 @@ import {
 import { extractSafeImageDataUrl } from './responses-image-client.mjs';
 import { DecodedVisualSchema } from './decoded-visual-schema.mjs';
 import { findSamplePresetByHashOrId } from '../../data/image-to-prompt-samples.mjs';
+import { runClipInterrogator } from './clip-interrogator-client.mjs';
 
 export const IMAGE_TO_PROMPT_CREDIT_COSTS = Object.freeze({
   standard: 1,
@@ -368,6 +369,7 @@ export async function decodeImageVisualLayers({
   supabaseClient = null,
   llmConfig = DEFAULT_LLM_CONFIG,
   apiKey = process.env.VISION_API_KEY || process.env.OPENAI_API_KEY || '',
+  replicateApiToken = process.env.REPLICATE_API_TOKEN || '',
   fetchImpl = globalThis.fetch,
 } = {}) {
   const safeImg = extractSafeImageDataUrl(imageDataUrl, MAX_DECODER_DATA_URL_LENGTH);
@@ -419,6 +421,17 @@ export async function decodeImageVisualLayers({
     'Return ONLY the strict 8-key JSON object matching DecodedVisualSchema.',
   ].join('\n');
 
+  // Launch `pharmapsychotic/clip-interrogator` (Replicate Cloud GPU) in parallel with Forensic Vision 1:1
+  const effectiveReplicateToken = String(
+    replicateApiToken || process.env.REPLICATE_API_TOKEN || llmConfig?.replicateApiToken || ''
+  ).trim();
+
+  const clipPromise = runClipInterrogator({
+    imageDataUrl: safeImg.dataUrl,
+    replicateApiToken: effectiveReplicateToken,
+    fetchImpl,
+  });
+
   let modelResult = null;
   let primaryErr = null;
   try {
@@ -456,6 +469,8 @@ export async function decodeImageVisualLayers({
     }
   }
 
+  const clipResult = await clipPromise;
+
   if (!modelResult) {
     return {
       ok: false,
@@ -488,6 +503,19 @@ export async function decodeImageVisualLayers({
     };
   }
 
+  const finalDecodedData = clipResult.ok
+    ? {
+        ...validated.data,
+        clip_interrogator: clipResult.clipInterrogator,
+      }
+    : validated.data;
+
+  const hybridStatus = clipResult.ok
+    ? 'hybrid_active'
+    : clipResult.skipped
+      ? 'vision_only_missing_replicate_token'
+      : 'vision_only_clip_fallback';
+
   let savedId = null;
   const createdAt = new Date().toISOString();
   if (supabaseClient) {
@@ -500,7 +528,7 @@ export async function decodeImageVisualLayers({
             analysis_depth: resolvedDepth,
             aspect_ratio: aspectRatio,
             dominant_colors: dominantColors,
-            decoded_layers: validated.data,
+            decoded_layers: finalDecodedData,
             user_id: userId || null,
             hit_count: 1,
           },
@@ -520,7 +548,8 @@ export async function decodeImageVisualLayers({
     analysisDepth: resolvedDepth,
     aspectRatio,
     dominantColors,
-    decodedLayers: validated.data,
+    decodedLayers: finalDecodedData,
+    hybridStatus,
     hitCount: 1,
     createdAt,
   };
@@ -533,7 +562,8 @@ export async function decodeImageVisualLayers({
     analysisDepth: resolvedDepth,
     aspectRatio,
     dominantColors,
-    decodedLayers: validated.data,
+    decodedLayers: finalDecodedData,
+    hybridStatus,
     modelUsed: modelResult.modelUsed,
     usage: modelResult.usage || null,
     creditsCost: IMAGE_TO_PROMPT_CREDIT_COSTS[resolvedDepth],

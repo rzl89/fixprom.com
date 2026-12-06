@@ -370,6 +370,7 @@ declare module '@/lib/flowstoryboard/vision-prompt-decoder.mjs' {
     supabaseClient?: unknown;
     llmConfig?: unknown;
     apiKey?: string;
+    replicateApiToken?: string;
     fetchImpl?: typeof fetch;
   }): Promise<{
     ok: boolean;
@@ -381,6 +382,7 @@ declare module '@/lib/flowstoryboard/vision-prompt-decoder.mjs' {
     aspectRatio?: string;
     dominantColors?: string[];
     decodedLayers?: Record<string, unknown>;
+    hybridStatus?: string;
     modelUsed?: string;
     creditsCost?: number;
     cacheHit?: boolean;
@@ -390,6 +392,45 @@ declare module '@/lib/flowstoryboard/vision-prompt-decoder.mjs' {
     userId?: string;
     limit?: number;
   }): Promise<Array<Record<string, unknown>>>;
+}
+
+declare module '@/lib/flowstoryboard/clip-interrogator-client.mjs' {
+  export const DEFAULT_CLIP_INTERROGATOR_VERSION: string;
+  export const DEFAULT_CLIP_MODEL_NAME: string;
+  export const DEFAULT_CLIP_MODE: string;
+  export function parseClipInterrogatorOutput(
+    rawOutput: unknown,
+    meta?: { clipModelName?: string; mode?: string }
+  ): {
+    raw_prompt: string;
+    blip_caption: string;
+    raw_tags: string[];
+    clean_style_tags: string[];
+    clip_model: string;
+    mode: string;
+  } | null;
+  export function runClipInterrogator(params?: {
+    imageDataUrl?: string;
+    mode?: string;
+    clipModelName?: string;
+    version?: string;
+    replicateApiToken?: string;
+    fetchImpl?: typeof fetch;
+    timeoutMs?: number;
+  }): Promise<{
+    ok: boolean;
+    skipped?: boolean;
+    reason?: string;
+    error?: string;
+    clipInterrogator?: {
+      raw_prompt: string;
+      blip_caption: string;
+      raw_tags: string[];
+      clean_style_tags: string[];
+      clip_model: string;
+      mode: string;
+    };
+  }>;
 }
 
 declare module '*/image-to-prompt-samples.mjs' {

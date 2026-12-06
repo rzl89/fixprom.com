@@ -13,6 +13,15 @@ export interface MotionI2VBlueprint {
   beat_07_10: string;
 }
 
+export interface ClipInterrogatorMetadata {
+  raw_prompt: string;
+  blip_caption: string;
+  raw_tags: string[];
+  clean_style_tags: string[];
+  clip_model: string;
+  mode: string;
+}
+
 export interface DecodedVisualLayers {
   scene_summary: string;
   subject_and_styling: string;
@@ -22,6 +31,7 @@ export interface DecodedVisualLayers {
   composition_and_environment: string;
   motion_i2v_blueprint: MotionI2VBlueprint;
   negative_constraints: string;
+  clip_interrogator?: ClipInterrogatorMetadata;
 }
 
 export type SafeParseResult =

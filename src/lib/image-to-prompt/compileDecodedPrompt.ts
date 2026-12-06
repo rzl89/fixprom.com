@@ -175,11 +175,13 @@ export const CAMERA_MOTION_OVERRIDE_SPECS: Record<
 export interface CompiledDecodedPrompts {
   effectiveAspectRatio: string;
   narrative: string;
+  clip_tags: string;
   json: string;
   i2v_10s: string;
   compact_params: string;
   highlightedClauses: string[];
   activeOverrideCount: number;
+  hasClipInterrogator: boolean;
 }
 
 function ensureTrailingPeriod(text: string): string {
@@ -265,7 +267,14 @@ export function compileDecodedPrompt(params: {
     cleanColors.length > 0 ? `Exact color palette: ${cleanColors.join(', ')}.` : '';
   const cleanNegatives = sanitizeNegativeFlags(layers.negative_constraints);
 
-  // 1. Forensic 1:1 Image Reconstruction Prompt
+  const clipMeta = layers.clip_interrogator;
+  const hasClipInterrogator = Boolean(clipMeta && clipMeta.raw_prompt);
+  const clipStyleClause =
+    clipMeta && Array.isArray(clipMeta.clean_style_tags) && clipMeta.clean_style_tags.length > 0
+      ? `Artistic & Medium Descriptors (CLIP): ${clipMeta.clean_style_tags.join(', ')}.`
+      : '';
+
+  // 1. Hybrid Forensic 1:1 Image Reconstruction Prompt (Vision 1:1 + Clean CLIP Style Tags)
   const narrative = [
     ensureTrailingPeriod(layers.scene_summary),
     `Subject & Details: ${ensureTrailingPeriod(layers.subject_and_styling)}`,
@@ -273,6 +282,7 @@ export function compileDecodedPrompt(params: {
     `Camera & Framing: ${ensureTrailingPeriod(effectiveCamera)}`,
     `Lighting: ${ensureTrailingPeriod(effectiveLighting)}`,
     `Color & Finish: ${ensureTrailingPeriod(layers.color_and_film_stock)} ${paletteLine}`.trim(),
+    clipStyleClause,
     `Target Aspect Ratio ${effectiveAspectRatio}. Strictly avoid: ${cleanNegatives}.`,
   ]
     .filter(Boolean)
@@ -291,7 +301,7 @@ export function compileDecodedPrompt(params: {
     : layers.motion_i2v_blueprint;
 
   const jsonPayload = {
-    schema: 'fixprom.visual_decoder.v1',
+    schema: 'fixprom.visual_decoder.hybrid.v2',
     aspect_ratio: effectiveAspectRatio,
     dominant_hex_palette: cleanColors,
     remix_overrides: {
@@ -308,6 +318,7 @@ export function compileDecodedPrompt(params: {
       color_and_film_stock: layers.color_and_film_stock,
       composition_and_environment: layers.composition_and_environment,
     },
+    ...(clipMeta ? { clip_interrogator: clipMeta } : {}),
     motion_i2v_10s: effectiveMotionBlueprint,
     negative_constraints: cleanNegatives,
   };
@@ -347,13 +358,19 @@ export function compileDecodedPrompt(params: {
     cleanNegatives ? ` --no ${cleanNegatives}` : ''
   }`;
 
+  const clip_tags = clipMeta?.raw_prompt
+    ? `${clipMeta.raw_prompt} --ar ${effectiveAspectRatio}`
+    : compact_params;
+
   return {
     effectiveAspectRatio,
     narrative,
+    clip_tags,
     json,
     i2v_10s,
     compact_params,
     highlightedClauses: Array.from(new Set(highlightedClauses.filter(Boolean))),
     activeOverrideCount,
+    hasClipInterrogator,
   };
 }

@@ -110,6 +110,33 @@ export const DecodedVisualSchema = {
       return { success: false, errors };
     }
 
+    let clip_interrogator = undefined;
+    if (
+      input.clip_interrogator &&
+      typeof input.clip_interrogator === 'object' &&
+      typeof input.clip_interrogator.raw_prompt === 'string' &&
+      input.clip_interrogator.raw_prompt.trim()
+    ) {
+      clip_interrogator = {
+        raw_prompt: cleanLayerString(input.clip_interrogator.raw_prompt, 1200),
+        blip_caption: cleanLayerString(input.clip_interrogator.blip_caption || '', 400),
+        raw_tags: Array.isArray(input.clip_interrogator.raw_tags)
+          ? input.clip_interrogator.raw_tags
+              .map((t) => cleanLayerString(t, 120))
+              .filter(Boolean)
+              .slice(0, 16)
+          : [],
+        clean_style_tags: Array.isArray(input.clip_interrogator.clean_style_tags)
+          ? input.clip_interrogator.clean_style_tags
+              .map((t) => cleanLayerString(t, 120))
+              .filter(Boolean)
+              .slice(0, 8)
+          : [],
+        clip_model: cleanLayerString(input.clip_interrogator.clip_model || 'ViT-L-14/openai', 80),
+        mode: cleanLayerString(input.clip_interrogator.mode || 'fast', 24),
+      };
+    }
+
     return {
       success: true,
       data: {
@@ -121,6 +148,7 @@ export const DecodedVisualSchema = {
         composition_and_environment,
         motion_i2v_blueprint,
         negative_constraints,
+        ...(clip_interrogator ? { clip_interrogator } : {}),
       },
     };
   },

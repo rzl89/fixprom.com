@@ -17,6 +17,10 @@ import {
   findCachedImageDecode,
   IMAGE_TO_PROMPT_CREDIT_COSTS,
 } from '../lib/image-to-prompt/visionPromptDecoder';
+import {
+  DEFAULT_CLIP_INTERROGATOR_VERSION,
+  parseClipInterrogatorOutput,
+} from '@/lib/flowstoryboard/clip-interrogator-client.mjs';
 import { IMAGE_TO_PROMPT_SAMPLES } from '../data/image-to-prompt-samples';
 import { calculateActionCredits } from '../stores/subscription-store';
 
@@ -191,5 +195,79 @@ describe('Image-to-Prompt Phase 4 — Multi-Format Compiler & Zero-Token Quick-R
     expect(remixed.i2v_10s).toContain('Stabilized 45-degree circular parallax arc');
     expect(remixed.compact_params).toContain('--ar 9:16');
     expect(remixed.highlightedClauses.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('executes Hybrid Vision 1:1 + pharmapsychotic/clip-interrogator in parallel and fuses clean aesthetic tags', async () => {
+    const parsedClip = parseClipInterrogatorOutput(
+      'a frosted amber bottle on stone slab, minimalist product photography, studio softbox lighting, by Greg Rutkowski, trending on ArtStation, macro texture'
+    );
+    expect(parsedClip).not.toBeNull();
+    expect(parsedClip!.blip_caption).toBe('a frosted amber bottle on stone slab');
+    expect(parsedClip!.clean_style_tags).toEqual([
+      'minimalist product photography',
+      'studio softbox lighting',
+      'macro texture',
+    ]);
+    // Raw prompt remains 100% verbatim for the CLIP Interrogator tab
+    expect(parsedClip!.raw_prompt).toContain('trending on ArtStation');
+
+    const hybridHash = 'b'.repeat(64);
+    const seenUrls: string[] = [];
+    const mockHybridFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      seenUrls.push(url);
+      if (url.includes('api.replicate.com/v1/predictions')) {
+        const body = JSON.parse(String(init?.body || '{}'));
+        expect(body.version).toBe(DEFAULT_CLIP_INTERROGATOR_VERSION);
+        return new Response(
+          JSON.stringify({
+            status: 'succeeded',
+            output:
+              'a frosted serum bottle on beige travertine, minimalist commercial photography, soft diffused daylight, kinfolk aesthetic, trending on ArtStation',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          model: 'gpt-6.1-terra',
+          choices: [
+            {
+              message: {
+                content: JSON.stringify(IMAGE_TO_PROMPT_SAMPLES[0].decodedLayers),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const hybridDecoded = await decodeImageVisualLayers({
+      imageDataUrl: SAMPLE_PNG_DATA_URL,
+      imageHash: hybridHash,
+      analysisDepth: 'standard',
+      aspectRatio: '4:5',
+      dominantColors: ['#161412', '#B56924', '#E2C59B', '#4B2E17', '#8B7968'],
+      apiKey: 'sk-test-openai',
+      replicateApiToken: 'r8_test_replicate_token_12345',
+      fetchImpl: mockHybridFetch,
+    });
+
+    expect(hybridDecoded.ok).toBe(true);
+    expect(hybridDecoded.hybridStatus).toBe('hybrid_active');
+    expect(seenUrls.some((u) => u.includes('api.replicate.com/v1/predictions'))).toBe(true);
+
+    const compiledHybrid = compileDecodedPrompt({
+      layers: hybridDecoded.decodedLayers as any,
+      detectedAspectRatio: '4:5',
+      dominantColors: ['#161412', '#B56924', '#E2C59B', '#4B2E17', '#8B7968'],
+    });
+    expect(compiledHybrid.hasClipInterrogator).toBe(true);
+    expect(compiledHybrid.narrative).toContain(
+      'Artistic & Medium Descriptors (CLIP): minimalist commercial photography, soft diffused daylight, kinfolk aesthetic.'
+    );
+    expect(compiledHybrid.narrative).not.toContain('trending on ArtStation');
+    expect(compiledHybrid.clip_tags).toContain('trending on ArtStation --ar 4:5');
   });
 });

@@ -2169,6 +2169,7 @@ Respond ONLY with valid JSON in this exact shape:
         success: true,
         cacheHit: false,
         cacheSource: 'live_vision',
+        hybridStatus: decoded.hybridStatus,
         imageHash: decoded.imageHash,
         analysisDepth: decoded.analysisDepth,
         aspectRatio: decoded.aspectRatio,
