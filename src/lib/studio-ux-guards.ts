@@ -184,3 +184,62 @@ export function resolveStoryboardCreditMode(params: {
   };
 }
 
+const PUBLIC_OR_AUTH_PATHS = new Set([
+  '/',
+  '/login',
+  '/signup',
+  '/auth/confirm',
+  '/demo',
+  '/fitur',
+  '/kategori',
+  '/harga',
+]);
+
+/**
+ * Resolves the post-login destination route, guaranteeing `/studio` (Content Idea Studio)
+ * whenever no protected studio sub-route was originally requested.
+ */
+export function resolvePostLoginDestination(fromPathname?: string | null): string {
+  const clean = (fromPathname || '').trim().split('?')[0].replace(/\/+$/, '') || '/';
+  if (!clean.startsWith('/') || PUBLIC_OR_AUTH_PATHS.has(clean)) {
+    return '/studio';
+  }
+  return clean;
+}
+
+/**
+ * Determines whether an authenticated user opening `/` (`LandingPage`) should be redirected
+ * automatically to `/studio`, while still allowing explicit logo clicks (`/?home=1`).
+ */
+export function shouldRedirectAuthenticatedLanding(params: {
+  isAuthenticated: boolean;
+  initialized: boolean;
+  search?: string;
+  scrollToSection?: string;
+  allowLandingState?: boolean;
+}): boolean {
+  if (!params.initialized || !params.isAuthenticated) return false;
+  if (params.scrollToSection) return false;
+  if (params.allowLandingState) return false;
+  const qs = params.search || '';
+  if (qs.includes('home=1')) return false;
+  return true;
+}
+
+/**
+ * Determines the initial view step inside `Content Idea Studio`:
+ *  - `'configure_params'` when deep-linked from Trend Radar (`routeState.categoryId`) or Proyek Saya (`?view=result`)
+ *  - `'select_category'` by default so the user picks one of 31 categories and immediately enters Parameter Configuration
+ */
+export function resolveInitialStudioStep(params: {
+  hasRouteCategoryId: boolean;
+  search?: string;
+}): 'select_category' | 'configure_params' {
+  const qs = params.search || '';
+  if (params.hasRouteCategoryId || qs.includes('view=result') || qs.includes('step=params')) {
+    return 'configure_params';
+  }
+  return 'select_category';
+}
+
+

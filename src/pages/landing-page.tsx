@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
@@ -26,6 +26,7 @@ import {
   LANDING_SHOWCASE_ITEMS,
   type LandingShowcaseItem,
 } from '@/lib/category-tool-recommendations';
+import { shouldRedirectAuthenticatedLanding } from '@/lib/studio-ux-guards';
 
 interface LandingPageProps {
   scrollToSection?: string;
@@ -53,7 +54,21 @@ const FEATURED_CATEGORY_IDS = [
 
 export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => {
   const navigate = useNavigate();
-  const { user } = useAuthStore();
+  const location = useLocation();
+  const { user, initialized } = useAuthStore();
+  const shouldAutoRedirectToStudio = shouldRedirectAuthenticatedLanding({
+    isAuthenticated: Boolean(user),
+    initialized,
+    search: location.search,
+    scrollToSection,
+    allowLandingState: Boolean((location.state as { allowLanding?: boolean } | null)?.allowLanding),
+  });
+
+  useEffect(() => {
+    if (shouldAutoRedirectToStudio) {
+      navigate('/studio', { replace: true });
+    }
+  }, [shouldAutoRedirectToStudio, navigate]);
   const { syncAllRemoteSettings } = useAdminStore();
   const {
     proPriceMonthly = 69000,
@@ -173,12 +188,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
     setTimeout(() => setCopied(false), 2000);
   };
 
+  if (shouldAutoRedirectToStudio) {
+    return null;
+  }
+
   return (
     <div className="min-h-screen theme-editorial bg-paper text-ink selection:bg-cinema-accent/15 selection:text-ink overflow-x-clip">
       {/* Editorial Top Bar */}
       <header className="sticky top-0 z-50 bg-paper/92 backdrop-blur-md border-b border-paper-line px-4 sm:px-6 py-3.5">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
-          <NavLink to="/" className="flex items-center gap-2.5 group min-w-0">
+          <NavLink to="/?home=1" className="flex items-center gap-2.5 group min-w-0">
             <FixpromLogo className="w-8 h-8 sm:w-9 sm:h-9 transition-transform duration-150 ease-out group-hover:scale-[1.03]" />
             <div className="min-w-0">
               <span className="font-display text-base font-bold tracking-tight text-ink block leading-none">

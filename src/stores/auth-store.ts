@@ -30,7 +30,7 @@ interface AuthState {
   initialize: () => Promise<void>;
   signUp: (email: string, password: string, metadata?: Record<string, any>) => Promise<{ error: AuthError | null; session?: Session | null }>;
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
-  signInWithGoogle: () => Promise<{ error: AuthError | null }>;
+  signInWithGoogle: (redirectTarget?: string) => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<void>;
   resendConfirmation: (email: string) => Promise<{ error: AuthError | null }>;
   setSession: (session: Session | null) => void;
@@ -75,6 +75,43 @@ function cleanupProfileRealtime() {
 }
 
 let profileSyncListenersAttached = false;
+const POST_OAUTH_REDIRECT_KEY = 'fixprom_post_oauth_redirect';
+const HAD_OAUTH_CALLBACK_ON_BOOT =
+  typeof window !== 'undefined' &&
+  (window.location.search.includes('code=') || window.location.href.includes('access_token='));
+let oauthBootRedirectHandled = false;
+
+function consumePostOAuthRedirectTarget(): string | null {
+  if (typeof window === 'undefined') return null;
+  let storedTarget: string | null = null;
+  try {
+    storedTarget = sessionStorage.getItem(POST_OAUTH_REDIRECT_KEY);
+    if (storedTarget) {
+      sessionStorage.removeItem(POST_OAUTH_REDIRECT_KEY);
+    }
+  } catch {
+    // ignore sessionStorage restrictions
+  }
+  if (storedTarget) return storedTarget;
+  if (HAD_OAUTH_CALLBACK_ON_BOOT && !oauthBootRedirectHandled) {
+    oauthBootRedirectHandled = true;
+    return '/studio';
+  }
+  return null;
+}
+
+function redirectHashToStudioTarget(targetRoute = '/studio') {
+  if (typeof window === 'undefined') return;
+  oauthBootRedirectHandled = true;
+  if (window.location.search.includes('code=')) {
+    const cleanUrl = window.location.origin + window.location.pathname;
+    window.history.replaceState(null, '', cleanUrl);
+  }
+  const normalized = targetRoute.startsWith('/') ? targetRoute : `/${targetRoute}`;
+  if (window.location.hash !== `#${normalized}`) {
+    window.location.hash = `#${normalized}`;
+  }
+}
 
 /**
  * Upsert Google profile on first OAuth sign-in.
@@ -256,11 +293,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       void get().fetchProfile();
 
-      // Clean up PKCE code from URL bar and navigate HashRouter to /studio
-      if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
-        const cleanUrl = window.location.origin + window.location.pathname;
-        window.history.replaceState(null, '', cleanUrl);
-        window.location.hash = '#/studio';
+      // Always redirect OAuth callback (even if Supabase SDK already stripped ?code= from URL) to /studio
+      const oauthTarget = consumePostOAuthRedirectTarget();
+      if (oauthTarget || (typeof window !== 'undefined' && window.location.search.includes('code='))) {
+        redirectHashToStudioTarget(oauthTarget || '/studio');
       }
     }
 
@@ -285,13 +321,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         ensureProfileSyncListeners();
         void useSubscriptionStore.getState().syncSubscriptionWithProfile(session.user.id);
 
-        // Handle Google OAuth SIGNED_IN event: upsert profile + device fingerprint
+        // Handle Google OAuth SIGNED_IN event: upsert profile + device fingerprint + guaranteed /studio redirect
         if (event === 'SIGNED_IN' && session.user.app_metadata?.provider === 'google') {
           void handleGoogleSignInSecurity(session.user);
-          if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
-            const cleanUrl = window.location.origin + window.location.pathname;
-            window.history.replaceState(null, '', cleanUrl);
-            window.location.hash = '#/studio';
+          const oauthTarget = consumePostOAuthRedirectTarget();
+          if (oauthTarget || (typeof window !== 'undefined' && window.location.search.includes('code='))) {
+            redirectHashToStudioTarget(oauthTarget || '/studio');
           }
         }
 
@@ -354,9 +389,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return { error };
   },
 
-  signInWithGoogle: async () => {
+  signInWithGoogle: async (redirectTarget = '/studio') => {
     set({ loading: true });
     try {
+      try {
+        sessionStorage.setItem(POST_OAUTH_REDIRECT_KEY, redirectTarget || '/studio');
+      } catch {
+        // ignore storage restrictions
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {

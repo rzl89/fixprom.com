@@ -159,7 +159,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
       {/* Brand Header */}
       <div className="h-14 sm:h-16 px-4 border-b border-paper-line flex items-center justify-between shrink-0">
         <GuardedNavLink
-          to="/"
+          to="/?home=1"
           onClick={onNavigate}
           className="flex items-center gap-2.5 min-w-0 group hover:opacity-90 transition-opacity"
         >

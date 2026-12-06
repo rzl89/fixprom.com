@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { validateEmailAddress, validateEmailOnline } from '@/lib/disposable-email-validator';
+import { resolvePostLoginDestination } from '@/lib/studio-ux-guards';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -48,7 +49,7 @@ export const LoginPage: React.FC = () => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
 
-  const destination = (location.state as any)?.from?.pathname || '/studio';
+  const destination = resolvePostLoginDestination((location.state as any)?.from?.pathname);
 
   useEffect(() => {
     if (initialized && user) {
@@ -138,7 +139,7 @@ export const LoginPage: React.FC = () => {
     setError(null);
     setSuccessMessage(null);
     setGoogleLoading(true);
-    const { error: googleErr } = await signInWithGoogle();
+    const { error: googleErr } = await signInWithGoogle(destination);
     if (googleErr) {
       setGoogleLoading(false);
       setError(googleErr.message || 'Gagal masuk dengan Google. Silakan coba lagi.');

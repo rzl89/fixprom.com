@@ -5,6 +5,9 @@ import {
   shouldShowStudioStoryboardResult,
   shouldShowHeaderProjectBadge,
   resolveStoryboardCreditMode,
+  resolvePostLoginDestination,
+  shouldRedirectAuthenticatedLanding,
+  resolveInitialStudioStep,
 } from '@/lib/studio-ux-guards';
 import { getCategoryMediaRule } from '@/lib/flowstoryboard/category-media-rules.mjs';
 import { calculateActionCredits } from '@/stores/subscription-store';
@@ -274,6 +277,56 @@ describe('Studio UX & Cross-Menu Navigation Guards', () => {
         expect(onPaid.bundleImageRender).toBe(true);
         expect(calculateActionCredits(onPaid.storyboardAction, 80, { hasVisionImages: true }).totalCost).toBe(15);
       }
+    });
+  });
+
+  describe('Post-Login Redirect & 2-Step Category-to-Parameter Studio Flow', () => {
+    it('routes all generic/public login origins directly to /studio while preserving deep-linked studio routes', () => {
+      expect(resolvePostLoginDestination(undefined)).toBe('/studio');
+      expect(resolvePostLoginDestination('')).toBe('/studio');
+      expect(resolvePostLoginDestination('/')).toBe('/studio');
+      expect(resolvePostLoginDestination('/login')).toBe('/studio');
+      expect(resolvePostLoginDestination('/signup')).toBe('/studio');
+      expect(resolvePostLoginDestination('/auth/confirm')).toBe('/studio');
+      expect(resolvePostLoginDestination('/harga')).toBe('/studio');
+
+      expect(resolvePostLoginDestination('/tools')).toBe('/tools');
+      expect(resolvePostLoginDestination('/projects')).toBe('/projects');
+      expect(resolvePostLoginDestination('/settings')).toBe('/settings');
+    });
+
+    it('auto-redirects authenticated users from / to /studio while allowing explicit logo clicks (/?home=1)', () => {
+      expect(
+        shouldRedirectAuthenticatedLanding({
+          isAuthenticated: true,
+          initialized: true,
+          search: '',
+        })
+      ).toBe(true);
+
+      expect(
+        shouldRedirectAuthenticatedLanding({
+          isAuthenticated: true,
+          initialized: true,
+          search: '?home=1',
+        })
+      ).toBe(false);
+
+      expect(
+        shouldRedirectAuthenticatedLanding({
+          isAuthenticated: false,
+          initialized: true,
+          search: '',
+        })
+      ).toBe(false);
+    });
+
+    it('starts Studio on category gallery by default and jumps straight to configure_params on deep links', () => {
+      expect(resolveInitialStudioStep({ hasRouteCategoryId: false, search: '' })).toBe('select_category');
+      expect(resolveInitialStudioStep({ hasRouteCategoryId: true, search: '' })).toBe('configure_params');
+      expect(resolveInitialStudioStep({ hasRouteCategoryId: false, search: '?view=result' })).toBe(
+        'configure_params'
+      );
     });
   });
 });

@@ -60,6 +60,7 @@ import {
   evaluateCategorySwitchGuard,
   shouldShowStudioStoryboardResult,
   resolveStoryboardCreditMode,
+  resolveInitialStudioStep,
 } from '@/lib/studio-ux-guards';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import type {
@@ -76,6 +77,7 @@ import type {
 import {
   Sparkles,
   Search,
+  ArrowLeft,
   ArrowRight,
   Layers,
   Wand2,
@@ -97,7 +99,6 @@ import {
   UserCheck,
   MapPin,
   ZoomIn,
-  AlertTriangle,
   RotateCcw,
 } from 'lucide-react';
 
@@ -251,6 +252,12 @@ export const IdeaStudioPage: React.FC = () => {
     !routeState.categoryId;
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(initialCategoryId);
+  const [studioStep, setStudioStep] = useState<'select_category' | 'configure_params'>(() =>
+    resolveInitialStudioStep({
+      hasRouteCategoryId: Boolean(routeState.categoryId),
+      search: location.search,
+    })
+  );
   const [dismissedStoryboardProjectId, setDismissedStoryboardProjectId] = useState<string | null>(() => {
     if (location.search.includes('view=result')) return null;
     if (routeState.categoryId && currentProject && currentProject.categoryId !== routeState.categoryId) {
@@ -543,6 +550,7 @@ export const IdeaStudioPage: React.FC = () => {
   // Auto-scroll & sync category when unified Storyboard Result Panel is opened from /projects (/studio?view=result)
   useEffect(() => {
     if (location.search.includes('view=result') && currentProject?.scenes?.length) {
+      setStudioStep('configure_params');
       setDismissedStoryboardProjectId(null);
       if (currentProject.categoryId && isCategoryAccessible(currentProject.categoryId)) {
         setSelectedCategoryId(currentProject.categoryId);
@@ -576,6 +584,34 @@ export const IdeaStudioPage: React.FC = () => {
     dismissedProjectId: dismissedStoryboardProjectId,
   });
 
+  const hasActiveDraftInCurrentCategory = evaluateCategorySwitchGuard({
+    currentCategoryId: activeCategory.id,
+    nextCategoryId: '__probe_other_category__',
+    additionalTheme,
+    productBrandName,
+    hasUploadedModelImage: Boolean(uploadedModelImage),
+    hasUploadedProductImage: Boolean(uploadedProductImage),
+    hasTransferredCoverAsset: Boolean(transferredCoverAsset),
+    selectedTimeTravelLocationId,
+    ideas,
+    isReferenceBundleEnabled: activeReferenceBundleMode,
+    language: language === 'en' ? 'en' : 'id',
+  }).isDirty;
+
+  const enterCategoryParametersView = () => {
+    setStudioStep('configure_params');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  };
+
+  const handleReturnToCategoryGallery = () => {
+    setStudioStep('select_category');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  };
+
   const applyCategorySwitchAndReset = (
     nextCategoryId: string,
     nextSubcatId: string,
@@ -584,6 +620,7 @@ export const IdeaStudioPage: React.FC = () => {
   ) => {
     setSelectedCategoryId(nextCategoryId);
     setSelectedSubcatId(nextSubcatId);
+    enterCategoryParametersView();
 
     // Cleanly reset all Category-1 draft inputs & generated ideas so nothing leaks into Category-2
     setAdditionalTheme('');
@@ -1336,6 +1373,7 @@ ${idea.localizationNotes}`;
       setSelectedCategoryId(targetCat.id);
       setSelectedSubcatId(targetCat.subcategories[0]?.id || '');
     }
+    setStudioStep('configure_params');
     if (asset.categoryId === 'product-story' || asset.categoryId === 'affiliate-marketing') {
       setCommercialStoryboardType('ad');
     }
@@ -1403,438 +1441,494 @@ ${idea.localizationNotes}`;
   };
 
   return (
-    <div className="space-y-8 animate-fade-in pb-12">
-      {/* Studio Header (Warm Editorial Paper) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
-        <div className="space-y-1 max-w-2xl">
-          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink">
-            {t('Pusat Produksi Ide, Katalog Produk & Storyboard Video AI', 'AI Content Ideas, Product Catalog & Storyboard Hub')}
-          </h1>
-          <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
-            {t(
-              `Pilih dari ${activeCategoryCount} kategori konten video pendek, rancang storyboard multi-adegan siap produksi, atau buka AI Image Tools (82 tools dalam 6 kategori termasuk Outfit 3QV & Packshot).`,
-              `Choose from ${activeCategoryCount} short-form categories, compile multi-scene storyboards, or explore 82 AI Image Tools across 6 categories.`
-            )}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
-          <GuardedNavLink
-            to="/pricing"
-            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-paper hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink transition-colors tabular-nums"
-            title={t('Klik untuk melihat kuota kredit atau beli paket', 'Click to view credit balance or plans')}
-          >
-            <Zap className="w-3.5 h-3.5 text-cinema-accent" />
-            <span>
-              {t('Saldo:', 'Balance:')} {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}{' '}
-              {t('Kredit', 'Credits')}
-            </span>
-          </GuardedNavLink>
-          <Button
-            variant="ink"
-            size="md"
-            icon={<Wand2 className="w-4 h-4 text-paper" />}
-            onClick={() => {
-              const el = document.getElementById('idea-generator-form');
-              el?.scrollIntoView({ behavior: 'smooth' });
-            }}
-          >
-            {t('Mulai Buat Storyboard', 'Create Storyboard')}
-          </Button>
-        </div>
-      </div>
-
-      {/* Quick Studio Launcher Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <button
-          type="button"
-          onClick={() => {
-            document.getElementById('idea-generator-form')?.scrollIntoView({ behavior: 'smooth' });
-          }}
-          className="p-4 rounded-xl bg-white border border-cinema-accent/45 hover:border-cinema-accent text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 tabular-nums">
-              {t(`${activeCategoryCount} Kategori`, `${activeCategoryCount} Categories`)}
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-cinema-accent group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <h4 className="font-display text-sm font-bold text-ink">
-            {t('Storyboard Video AI', 'AI Video Storyboard')}
-          </h4>
-          <p className="text-xs text-ink-secondary mt-1">
-            {t('Susun ide hook & 8–9 panel adegan siap render (~3–4 Kredit)', 'Build hooks & 8–9 scene panels ready for render (~3–4 Credits)')}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/tools?tab=fashion_3qv')}
-          className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span
-              className={`text-xs font-mono font-semibold px-2 py-0.5 rounded border ${
-                isPaid
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25'
-              }`}
-            >
-              {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <h4 className="font-display text-sm font-bold text-ink">
-            Outfit 3 Quarter View
-          </h4>
-          <p className="text-xs text-ink-secondary mt-1">
-            {t('Gabungkan wajah model & busana menjadi katalog 3 sudut (15 Kredit)', 'Combine model face & outfit into a 3-angle sheet (15 Credits)')}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/tools?tab=packshot_studio')}
-          className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span
-              className={`text-xs font-mono font-semibold px-2 py-0.5 rounded border ${
-                isPaid
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25'
-              }`}
-            >
-              {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <h4 className="font-display text-sm font-bold text-ink">
-            Product Packshot Studio
-          </h4>
-          <p className="text-xs text-ink-secondary mt-1">
-            {t('Foto katalog produk komersial 6 preset + Vision QA (15–40 Kredit)', 'Commercial product photos with 6 presets + Vision QA (15–40 Credits)')}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/tools')}
-          className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-paper-subtle text-ink-secondary border border-paper-line tabular-nums">
-              82 Tools
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-cinema-accent group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <h4 className="font-display text-sm font-bold text-ink">
-            AI Image Tools
-          </h4>
-          <p className="text-xs text-ink-secondary mt-1">
-            {t('6 kategori visual (82 tools termasuk Outfit 3QV & Packshot · 15–40 Kredit)', '6 visual categories (82 tools incl. Outfit 3QV & Packshot · 15–40 Credits)')}
-          </p>
-        </button>
-      </div>
-
-      {/* Clean Upgrade Notice Banner when Free Trial is exhausted */}
-      {subscription.tier === 'free' && (subscription.status === 'expired' || (subscription.creditsBalance ?? 0) <= 0) && (
-        <div className="p-4 rounded-xl border border-cinema-accent/35 bg-[#fbf7f2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-cinema-accent/12 flex items-center justify-center shrink-0 mt-0.5">
-              <Sparkles className="w-4 h-4 text-cinema-accent" />
-            </div>
-            <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-ink">
-                {t('Kuota Free Trial Telah Habis', 'Free Trial Quota Reached')}
-              </h4>
-              <p className="text-xs text-ink-secondary leading-relaxed max-w-2xl">
+    <div className="space-y-6 animate-fade-in pb-12">
+      {studioStep === 'select_category' ? (
+        <>
+          {/* Studio Header (Warm Editorial Paper) */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
+            <div className="space-y-1 max-w-2xl">
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink">
+                {t('Pusat Produksi Ide, Katalog Produk & Storyboard Video AI', 'AI Content Ideas, Product Catalog & Storyboard Hub')}
+              </h1>
+              <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
                 {t(
-                  'Tingkatkan paket ke Creator Pro atau Studio Business untuk membuka seluruh kategori konten, studio gambar AI, dan kuota kredit bulanan penuh.',
-                  'Upgrade to Creator Pro or Studio Business to unlock all content categories, AI image studios, and full monthly credits.'
+                  `Klik salah satu dari ${activeCategoryCount} kategori konten di bawah untuk langsung masuk ke halaman pengisian parameter tanpa perlu scroll.`,
+                  `Click any of the ${activeCategoryCount} content categories below to jump straight into parameter configuration.`
                 )}
               </p>
             </div>
-          </div>
-          <GuardedNavLink
-            to="/pricing"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ink hover:bg-[#292826] text-paper text-xs font-semibold shrink-0 transition-colors"
-          >
-            <Crown className="w-3.5 h-3.5 text-paper" />
-            {t('Lihat Paket Langganan', 'View Plans')}
-          </GuardedNavLink>
-        </div>
-      )}
 
-      {/* 1. Category Selection Section */}
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
-                <Layers className="w-4 h-4 text-cinema-accent" />
-                <span>
-                  {t('1. Pilih Kategori Konten', '1. Select Content Category')} ({activeCategoryCount}{' '}
-                  {t('Kategori', 'Categories')})
-                </span>
-              </h3>
-              {!isPaid ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-cinema-accent/10 border border-cinema-accent/25 text-xs font-medium text-cinema-accent tabular-nums">
-                  <Zap className="w-3 h-3 text-cinema-accent" />
-                  Free Trial: 3 Kategori Aktif · Saldo: {subscription.creditsBalance ?? 20} Kredit
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 tabular-nums">
-                  <ShieldCheck className="w-3 h-3 text-emerald-700" />
-                  {tierDisplayName}: {activeCategoryCount} Kategori Aktif · Saldo: {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-ink-secondary mt-0.5">
-              {isPaid
-                ? 'Seluruh ' + activeCategoryCount + ' kategori terbuka dengan alur cerita dan gaya hook spesifik.'
-                : 'Free Trial membuka 3 kategori unggulan. Upgrade ke Creator Pro atau Studio Business untuk membuka seluruh ' + activeCategoryCount + ' kategori.'}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="w-full sm:w-64">
-              <Input
-                placeholder={t('Cari kategori...', 'Search categories...')}
-                value={categorySearch}
-                onChange={(e) => setCategorySearch(e.target.value)}
-                icon={<Search className="w-3.5 h-3.5" />}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Category Group Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {categoryGroups.map((g) => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => setSelectedGroupId(g)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
-                selectedGroupId === g
-                  ? 'bg-ink text-paper border-ink font-semibold'
-                  : 'bg-white text-ink-secondary hover:text-ink hover:bg-paper-subtle border-paper-line'
-              }`}
-            >
-              {g === 'all' ? t('Semua Kategori', 'All Categories') : g}
-            </button>
-          ))}
-        </div>
-
-        {/* Pro Banner for Free Trial Users */}
-        {!isPaid && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/25 text-xs">
-            <div className="flex items-center gap-2 text-ink-secondary">
-              <Lock className="w-4 h-4 text-cinema-accent shrink-0" />
-              <span>
-                <strong className="text-ink">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, 82 AI Image Tools, dan konektor BYOK video.
-              </span>
-            </div>
-            <Button
-              variant="ink"
-              size="sm"
-              onClick={() => navigate('/pricing')}
-              className="shrink-0"
-            >
-              Lihat Paket
-            </Button>
-          </div>
-        )}
-
-        {/* Categories Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 max-h-130 overflow-y-auto p-1 pr-2">
-          {filteredCategories.map((cat) => {
-            const isSelected = selectedCategoryId === cat.id;
-            const isAccessible = isCategoryAccessible(cat.id);
-            const isMaintenance = Boolean(categoryVisibility[cat.id]?.studio);
-            return (
-              <div
-                key={cat.id}
-                onClick={() => {
-                  if (isMaintenance) {
-                    showToast({
-                      type: 'warning',
-                      title: t('Sedang Maintenance', 'Under Maintenance'),
-                      message: t(
-                        `Kategori "${cat.name}" sedang dalam perbaikan sementara dan tidak dapat dipilih saat ini.`,
-                        `Category "${cat.name}" is currently under maintenance and temporarily locked.`
-                      ),
-                    });
-                    return;
-                  }
-                  if (!isAccessible) {
-                    showToast({
-                      type: 'warning',
-                      title: 'Fitur Eksklusif Creator Pro',
-                      message: `Fitur ini eksklusif Creator Pro — ${proPriceLabel}. Kategori "${cat.name}" terbuka penuh di paket Creator Pro.`,
-                    });
-                    return;
-                  }
-                  if (isStudioBusy) {
-                    showToast({
-                      type: 'warning',
-                      title: t('Proses AI Sedang Berjalan', 'AI Generation Running'),
-                      message: t(
-                        'Harap tunggu beberapa detik hingga proses render saat ini selesai sebelum mengganti kategori.',
-                        'Please wait a few seconds for the active AI generation to finish before switching categories.'
-                      ),
-                    });
-                    return;
-                  }
-
-                  const guard = evaluateCategorySwitchGuard({
-                    currentCategoryId: activeCategory.id,
-                    nextCategoryId: cat.id,
-                    additionalTheme,
-                    productBrandName,
-                    hasUploadedModelImage: Boolean(uploadedModelImage),
-                    hasUploadedProductImage: Boolean(uploadedProductImage),
-                    hasTransferredCoverAsset: Boolean(transferredCoverAsset),
-                    selectedTimeTravelLocationId,
-                    ideas,
-                    isReferenceBundleEnabled: activeReferenceBundleMode,
-                    language: language === 'en' ? 'en' : 'id',
-                  });
-
-                  if (guard.isSameCategory) {
-                    return;
-                  }
-
-                  const nextSubcat = cat.subcategories[0]?.id || '';
-                  if (guard.shouldConfirm) {
-                    setPendingCategorySwitch({
-                      targetCategoryId: cat.id,
-                      targetSubcatId: nextSubcat,
-                      targetCategoryName: cat.name,
-                      dirtyItems: guard.dirtyItems,
-                    });
-                    return;
-                  }
-
-                  applyCategorySwitchAndReset(cat.id, nextSubcat, cat.name, false);
-                }}
-                className={`p-3 rounded-xl border text-left transition-colors duration-150 flex flex-col justify-between group overflow-hidden ${
-                  isMaintenance
-                    ? 'bg-paper-subtle border-red-200 opacity-65 cursor-not-allowed'
-                    : !isAccessible
-                    ? 'bg-paper border-paper-line opacity-80 hover:opacity-100 hover:border-cinema-accent/40 cursor-pointer'
-                    : isSelected
-                    ? 'bg-white border-ink ring-2 ring-ink/12 cursor-pointer'
-                    : 'bg-white border-paper-line hover:border-ink/35 hover:bg-[#fdfcfa] cursor-pointer'
-                }`}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <GuardedNavLink
+                to="/pricing"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-paper hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink transition-colors tabular-nums"
+                title={t('Klik untuk melihat kuota kredit atau beli paket', 'Click to view credit balance or plans')}
               >
-                <div>
-                  {cat.thumbnailUrl && (
-                    <div className="relative aspect-video rounded-lg overflow-hidden mb-2.5 bg-paper-subtle border border-paper-line">
-                      <img
-                        src={cat.thumbnailUrl}
-                        alt={cat.name}
-                        loading="lazy"
-                        className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-50' : 'group-hover:scale-105'}`}
-                      />
-                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-ink/85 text-paper border border-white/15 backdrop-blur-xs">
-                        {cat.group ? cat.group.split(' ')[0] : 'General'}
-                      </span>
-                      {isMaintenance ? (
-                        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-red-700 text-white backdrop-blur-xs">
-                          <Lock className="w-2.5 h-2.5 text-white" />
-                          {t('Maintenance', 'Maintenance')}
-                        </span>
-                      ) : !isAccessible && (
-                        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-ink/85 text-paper border border-white/15 backdrop-blur-xs">
-                          <Lock className="w-2.5 h-2.5 text-[#f2b249]" />
-                          PRO
-                        </span>
-                      )}
-                      {isSelected && isAccessible && !isMaintenance && (
-                        <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-cinema-accent text-white shadow-sm">
-                          <Check className="w-3 h-3 stroke-3" />
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-xs font-bold text-ink line-clamp-1 group-hover:text-cinema-accent transition-colors">
-                        {cat.name}
-                      </span>
-                      {!cat.thumbnailUrl && isSelected && (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
-                      )}
-                      {!cat.thumbnailUrl && !isAccessible && (
-                        <span className="flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-paper-subtle text-ink-secondary border border-paper-line shrink-0">
-                          <Lock className="w-2.5 h-2.5 text-cinema-accent" />
-                          PRO
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
-                      {isMaintenance
-                        ? t('Sedang dalam perbaikan sementara dan terkunci.', 'Currently under maintenance and temporarily locked.')
-                        : cat.description}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-2.5 pt-2 border-t border-paper-line flex items-center justify-between text-[11px] text-ink-muted font-mono">
-                  <span>{cat.subcategories.length} {t('subkategori', 'subcategories')}</span>
-                  <span className="text-cinema-accent font-semibold">{cat.group.split(' ')[0]}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 2. Active Category Creative Logic Inspector + Progressive Disclosure Visual Tools */}
-      <BentoTile className="p-5 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-4">
-            {activeCategory.thumbnailUrl && (
-              <img
-                src={activeCategory.thumbnailUrl}
-                alt={activeCategory.name}
-                className="w-16 h-16 rounded-lg object-cover border border-paper-line shrink-0"
-              />
-            )}
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="font-display text-base font-bold text-ink">{activeCategory.name}</h4>
-                <Badge variant="amber">{activeCategory.group}</Badge>
-              </div>
-              <p className="text-xs text-ink-secondary mt-1 leading-relaxed">{activeCategory.description}</p>
+                <Zap className="w-3.5 h-3.5 text-cinema-accent" />
+                <span>
+                  {t('Saldo:', 'Balance:')} {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}{' '}
+                  {t('Kredit', 'Credits')}
+                </span>
+              </GuardedNavLink>
+              <Button
+                variant="ink"
+                size="md"
+                icon={<Wand2 className="w-4 h-4 text-paper" />}
+                onClick={() => {
+                  const el = document.getElementById('category-selection-section');
+                  el?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              >
+                {t('Pilih Kategori', 'Choose Category')}
+              </Button>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <div className="flex items-center gap-1.5 text-xs text-ink-secondary font-mono tabular-nums">
-              <Clock className="w-3.5 h-3.5 text-cinema-accent" />
-              <span>{activeCategory.suggestedDuration.join(', ')}</span>
-            </div>
+          {/* Quick Studio Launcher Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
             <button
               type="button"
-              onClick={() => setShowCategoryTools((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-paper hover:bg-paper-subtle border border-paper-line text-xs font-medium text-ink transition-colors cursor-pointer"
+              onClick={() => {
+                document.getElementById('category-selection-section')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="p-4 rounded-xl bg-white border border-cinema-accent/45 hover:border-cinema-accent text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
             >
-              <Sparkles className="w-3.5 h-3.5 text-cinema-accent" />
-              <span>
-                {showCategoryTools || categoryToolBundle.isCommercial
-                  ? t('Sembunyikan Tool Visual', 'Hide Visual Tools')
-                  : t('Rekomendasi AI Visual Tools', 'Recommended Visual Tools')}
-              </span>
-              {showCategoryTools || categoryToolBundle.isCommercial ? (
-                <ChevronUp className="w-3.5 h-3.5 text-ink-secondary" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5 text-ink-secondary" />
-              )}
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 tabular-nums">
+                  {t(`${activeCategoryCount} Kategori`, `${activeCategoryCount} Categories`)}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-cinema-accent group-hover:translate-x-0.5 transition-transform" />
+              </div>
+              <h4 className="font-display text-sm font-bold text-ink">
+                {t('Storyboard Video AI', 'AI Video Storyboard')}
+              </h4>
+              <p className="text-xs text-ink-secondary mt-1">
+                {t('Susun ide hook & 8–9 panel adegan siap render (3 / 15 Kredit)', 'Build hooks & 8–9 scene panels ready for render (3 / 15 Credits)')}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/tools?tab=fashion_3qv')}
+              className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span
+                  className={`text-xs font-mono font-semibold px-2 py-0.5 rounded border ${
+                    isPaid
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25'
+                  }`}
+                >
+                  {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink group-hover:translate-x-0.5 transition-transform" />
+              </div>
+              <h4 className="font-display text-sm font-bold text-ink">
+                Outfit 3 Quarter View
+              </h4>
+              <p className="text-xs text-ink-secondary mt-1">
+                {t('Gabungkan wajah model & busana menjadi katalog 3 sudut (15 Kredit)', 'Combine model face & outfit into a 3-angle sheet (15 Credits)')}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/tools?tab=packshot_studio')}
+              className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span
+                  className={`text-xs font-mono font-semibold px-2 py-0.5 rounded border ${
+                    isPaid
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25'
+                  }`}
+                >
+                  {isPaid ? t('Terbuka', 'Unlocked') : 'Pro'}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink group-hover:translate-x-0.5 transition-transform" />
+              </div>
+              <h4 className="font-display text-sm font-bold text-ink">
+                Product Packshot Studio
+              </h4>
+              <p className="text-xs text-ink-secondary mt-1">
+                {t('Foto katalog produk komersial 6 preset + Vision QA (15–40 Kredit)', 'Commercial product photos with 6 presets + Vision QA (15–40 Credits)')}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/tools')}
+              className="p-4 rounded-xl bg-white border border-paper-line hover:border-ink/35 text-left transition-colors duration-150 active:scale-[0.98] cursor-pointer group"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-paper-subtle text-ink-secondary border border-paper-line tabular-nums">
+                  82 Tools
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-cinema-accent group-hover:translate-x-0.5 transition-transform" />
+              </div>
+              <h4 className="font-display text-sm font-bold text-ink">
+                AI Image Tools
+              </h4>
+              <p className="text-xs text-ink-secondary mt-1">
+                {t('6 kategori visual (82 tools termasuk Outfit 3QV & Packshot · 15–40 Kredit)', '6 visual categories (82 tools incl. Outfit 3QV & Packshot · 15–40 Credits)')}
+              </p>
             </button>
           </div>
-        </div>
+
+          {/* Clean Upgrade Notice Banner when Free Trial is exhausted */}
+          {subscription.tier === 'free' && (subscription.status === 'expired' || (subscription.creditsBalance ?? 0) <= 0) && (
+            <div className="p-4 rounded-xl border border-cinema-accent/35 bg-[#fbf7f2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-cinema-accent/12 flex items-center justify-center shrink-0 mt-0.5">
+                  <Sparkles className="w-4 h-4 text-cinema-accent" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-sm font-semibold text-ink">
+                    {t('Kuota Free Trial Telah Habis', 'Free Trial Quota Reached')}
+                  </h4>
+                  <p className="text-xs text-ink-secondary leading-relaxed max-w-2xl">
+                    {t(
+                      'Tingkatkan paket ke Creator Pro atau Studio Business untuk membuka seluruh kategori konten, studio gambar AI, dan kuota kredit bulanan penuh.',
+                      'Upgrade to Creator Pro or Studio Business to unlock all content categories, AI image studios, and full monthly credits.'
+                    )}
+                  </p>
+                </div>
+              </div>
+              <GuardedNavLink
+                to="/pricing"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ink hover:bg-[#292826] text-paper text-xs font-semibold shrink-0 transition-colors"
+              >
+                <Crown className="w-3.5 h-3.5 text-paper" />
+                {t('Lihat Paket Langganan', 'View Plans')}
+              </GuardedNavLink>
+            </div>
+          )}
+
+          {/* Resume Active Draft Bar when returning to gallery with unsaved category work */}
+          {(hasActiveDraftInCurrentCategory || showStoryboardResultPanel) && (
+            <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-ink">
+                <CheckCircle2 className="w-4 h-4 text-cinema-accent shrink-0" />
+                <span>
+                  {t(
+                    `Anda memiliki sesi aktif di kategori "${activeCategory.name}".`,
+                    `You have an active session in "${activeCategory.name}".`
+                  )}
+                </span>
+              </div>
+              <Button
+                variant="ink"
+                size="sm"
+                icon={<ArrowRight className="w-3.5 h-3.5 text-paper" />}
+                onClick={enterCategoryParametersView}
+                className="shrink-0"
+              >
+                {t(`Kembali ke "${activeCategory.name}"`, `Resume "${activeCategory.name}"`)}
+              </Button>
+            </div>
+          )}
+
+          {/* 1. Category Selection Section */}
+          <section id="category-selection-section" className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-cinema-accent" />
+                    <span>
+                      {t('Pilih Kategori Konten', 'Select Content Category')} ({activeCategoryCount}{' '}
+                      {t('Kategori', 'Categories')})
+                    </span>
+                  </h3>
+                  {!isPaid ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-cinema-accent/10 border border-cinema-accent/25 text-xs font-medium text-cinema-accent tabular-nums">
+                      <Zap className="w-3 h-3 text-cinema-accent" />
+                      Free Trial: 3 Kategori Aktif · Saldo: {subscription.creditsBalance ?? 20} Kredit
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 tabular-nums">
+                      <ShieldCheck className="w-3 h-3 text-emerald-700" />
+                      {tierDisplayName}: {activeCategoryCount} Kategori Aktif · Saldo: {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  {t(
+                    'Klik salah satu kartu kategori untuk langsung membuka formulir parameter produksi.',
+                    'Click any category card to immediately open its production parameter form.'
+                  )}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="w-full sm:w-64">
+                  <Input
+                    placeholder={t('Cari kategori...', 'Search categories...')}
+                    value={categorySearch}
+                    onChange={(e) => setCategorySearch(e.target.value)}
+                    icon={<Search className="w-3.5 h-3.5" />}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Category Group Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {categoryGroups.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => setSelectedGroupId(g)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+                    selectedGroupId === g
+                      ? 'bg-ink text-paper border-ink font-semibold'
+                      : 'bg-white text-ink-secondary hover:text-ink hover:bg-paper-subtle border-paper-line'
+                  }`}
+                >
+                  {g === 'all' ? t('Semua Kategori', 'All Categories') : g}
+                </button>
+              ))}
+            </div>
+
+            {/* Pro Banner for Free Trial Users */}
+            {!isPaid && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/25 text-xs">
+                <div className="flex items-center gap-2 text-ink-secondary">
+                  <Lock className="w-4 h-4 text-cinema-accent shrink-0" />
+                  <span>
+                    <strong className="text-ink">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, 82 AI Image Tools, dan konektor BYOK video.
+                  </span>
+                </div>
+                <Button
+                  variant="ink"
+                  size="sm"
+                  onClick={() => navigate('/pricing')}
+                  className="shrink-0"
+                >
+                  Lihat Paket
+                </Button>
+              </div>
+            )}
+
+            {/* Categories Grid (Natural full-page flow — zero nested scroll trap) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+              {filteredCategories.map((cat) => {
+                const isSelected = selectedCategoryId === cat.id && (hasActiveDraftInCurrentCategory || showStoryboardResultPanel);
+                const isAccessible = isCategoryAccessible(cat.id);
+                const isMaintenance = Boolean(categoryVisibility[cat.id]?.studio);
+                return (
+                  <div
+                    key={cat.id}
+                    onClick={() => {
+                      if (isMaintenance) {
+                        showToast({
+                          type: 'warning',
+                          title: t('Sedang Maintenance', 'Under Maintenance'),
+                          message: t(
+                            `Kategori "${cat.name}" sedang dalam perbaikan sementara dan tidak dapat dipilih saat ini.`,
+                            `Category "${cat.name}" is currently under maintenance and temporarily locked.`
+                          ),
+                        });
+                        return;
+                      }
+                      if (!isAccessible) {
+                        showToast({
+                          type: 'warning',
+                          title: 'Fitur Eksklusif Creator Pro',
+                          message: `Fitur ini eksklusif Creator Pro — ${proPriceLabel}. Kategori "${cat.name}" terbuka penuh di paket Creator Pro.`,
+                        });
+                        return;
+                      }
+                      if (isStudioBusy) {
+                        showToast({
+                          type: 'warning',
+                          title: t('Proses AI Sedang Berjalan', 'AI Generation Running'),
+                          message: t(
+                            'Harap tunggu beberapa detik hingga proses render saat ini selesai sebelum mengganti kategori.',
+                            'Please wait a few seconds for the active AI generation to finish before switching categories.'
+                          ),
+                        });
+                        return;
+                      }
+
+                      const guard = evaluateCategorySwitchGuard({
+                        currentCategoryId: activeCategory.id,
+                        nextCategoryId: cat.id,
+                        additionalTheme,
+                        productBrandName,
+                        hasUploadedModelImage: Boolean(uploadedModelImage),
+                        hasUploadedProductImage: Boolean(uploadedProductImage),
+                        hasTransferredCoverAsset: Boolean(transferredCoverAsset),
+                        selectedTimeTravelLocationId,
+                        ideas,
+                        isReferenceBundleEnabled: activeReferenceBundleMode,
+                        language: language === 'en' ? 'en' : 'id',
+                      });
+
+                      if (guard.isSameCategory) {
+                        enterCategoryParametersView();
+                        return;
+                      }
+
+                      const nextSubcat = cat.subcategories[0]?.id || '';
+                      if (guard.shouldConfirm) {
+                        setPendingCategorySwitch({
+                          targetCategoryId: cat.id,
+                          targetSubcatId: nextSubcat,
+                          targetCategoryName: cat.name,
+                          dirtyItems: guard.dirtyItems,
+                        });
+                        return;
+                      }
+
+                      applyCategorySwitchAndReset(cat.id, nextSubcat, cat.name, false);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-colors duration-150 flex flex-col justify-between group overflow-hidden ${
+                      isMaintenance
+                        ? 'bg-paper-subtle border-red-200 opacity-65 cursor-not-allowed'
+                        : !isAccessible
+                        ? 'bg-paper border-paper-line opacity-80 hover:opacity-100 hover:border-cinema-accent/40 cursor-pointer'
+                        : isSelected
+                        ? 'bg-white border-ink ring-2 ring-ink/12 cursor-pointer'
+                        : 'bg-white border-paper-line hover:border-ink/35 hover:bg-[#fdfcfa] cursor-pointer'
+                    }`}
+                  >
+                    <div>
+                      {cat.thumbnailUrl && (
+                        <div className="relative aspect-video rounded-lg overflow-hidden mb-2.5 bg-paper-subtle border border-paper-line">
+                          <img
+                            src={cat.thumbnailUrl}
+                            alt={cat.name}
+                            loading="lazy"
+                            className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-50' : 'group-hover:scale-105'}`}
+                          />
+                          <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-ink/85 text-paper border border-white/15 backdrop-blur-xs">
+                            {cat.group ? cat.group.split(' ')[0] : 'General'}
+                          </span>
+                          {isMaintenance ? (
+                            <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-red-700 text-white backdrop-blur-xs">
+                              <Lock className="w-2.5 h-2.5 text-white" />
+                              {t('Maintenance', 'Maintenance')}
+                            </span>
+                          ) : !isAccessible && (
+                            <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-ink/85 text-paper border border-white/15 backdrop-blur-xs">
+                              <Lock className="w-2.5 h-2.5 text-[#f2b249]" />
+                              PRO
+                            </span>
+                          )}
+                          {isSelected && isAccessible && !isMaintenance && (
+                            <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-cinema-accent text-white shadow-sm">
+                              <Check className="w-3 h-3 stroke-3" />
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-bold text-ink line-clamp-1 group-hover:text-cinema-accent transition-colors">
+                            {cat.name}
+                          </span>
+                          {!cat.thumbnailUrl && isSelected && (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
+                          )}
+                          {!cat.thumbnailUrl && !isAccessible && (
+                            <span className="flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-paper-subtle text-ink-secondary border border-paper-line shrink-0">
+                              <Lock className="w-2.5 h-2.5 text-cinema-accent" />
+                              PRO
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
+                          {isMaintenance
+                            ? t('Sedang dalam perbaikan sementara dan terkunci.', 'Currently under maintenance and temporarily locked.')
+                            : cat.description}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-2.5 pt-2 border-t border-paper-line flex items-center justify-between text-[11px] text-ink-muted font-mono">
+                      <span>{cat.subcategories.length} {t('subkategori', 'subcategories')}</span>
+                      <span className="inline-flex items-center gap-1 text-cinema-accent font-semibold">
+                        <span>{isAccessible ? t('Pilih', 'Select') : 'Pro'}</span>
+                        <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      ) : (
+        <>
+          {/* Top Focused Parameter Header Bar with Instant "← Ganti Kategori" Action */}
+          <BentoTile className="p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-paper-line">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<ArrowLeft className="w-3.5 h-3.5" />}
+                onClick={handleReturnToCategoryGallery}
+              >
+                {t('Ganti Kategori', 'Change Category')}
+              </Button>
+
+              <GuardedNavLink
+                to="/pricing"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-paper hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink transition-colors tabular-nums"
+                title={t('Klik untuk melihat kuota kredit atau beli paket', 'Click to view credit balance or plans')}
+              >
+                <Zap className="w-3.5 h-3.5 text-cinema-accent" />
+                <span>
+                  {t('Saldo:', 'Balance:')} {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}{' '}
+                  {t('Kredit', 'Credits')}
+                </span>
+              </GuardedNavLink>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                {activeCategory.thumbnailUrl && (
+                  <img
+                    src={activeCategory.thumbnailUrl}
+                    alt={activeCategory.name}
+                    className="w-16 h-16 rounded-lg object-cover border border-paper-line shrink-0"
+                  />
+                )}
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="font-display text-base sm:text-lg font-bold text-ink">{activeCategory.name}</h1>
+                    <Badge variant="amber">{activeCategory.group}</Badge>
+                  </div>
+                  <p className="text-xs text-ink-secondary mt-1 leading-relaxed">{activeCategory.description}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 flex-wrap shrink-0">
+                <div className="flex items-center gap-1.5 text-xs text-ink-secondary font-mono tabular-nums">
+                  <Clock className="w-3.5 h-3.5 text-cinema-accent" />
+                  <span>{activeCategory.suggestedDuration.join(', ')}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryTools((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-paper hover:bg-paper-subtle border border-paper-line text-xs font-medium text-ink transition-colors cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-cinema-accent" />
+                  <span>
+                    {showCategoryTools || categoryToolBundle.isCommercial
+                      ? t('Sembunyikan Tool Visual', 'Hide Visual Tools')
+                      : t('Rekomendasi AI Visual Tools', 'Recommended Visual Tools')}
+                  </span>
+                  {showCategoryTools || categoryToolBundle.isCommercial ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-ink-secondary" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-ink-secondary" />
+                  )}
+                </button>
+              </div>
+            </div>
 
         {(showCategoryTools || categoryToolBundle.isCommercial) && (
           <div className="space-y-3 pt-3 border-t border-paper-line">
@@ -1946,7 +2040,7 @@ ${idea.localizationNotes}`;
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
             <Wand2 className="w-4 h-4 text-cinema-accent" />
-            <span>2. Konfigurasi Parameter Produksi Konten</span>
+            <span>{t('Konfigurasi Parameter Produksi Konten', 'Production Parameter Configuration')}</span>
           </h3>
           {!(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-paper-line bg-white text-ink text-xs font-semibold self-start sm:self-auto">
@@ -3009,6 +3103,8 @@ ${idea.localizationNotes}`;
           </div>
         </section>
       )}
+        </>
+      )}
 
       {/* Modal Galeri Referensi Gaya Visual AI */}
       <Modal
@@ -3118,7 +3214,10 @@ ${idea.localizationNotes}`;
                 variant="ink"
                 size="sm"
                 icon={<CheckCircle2 className="w-3.5 h-3.5 text-paper" />}
-                onClick={() => setPendingCategorySwitch(null)}
+                onClick={() => {
+                  setPendingCategorySwitch(null);
+                  enterCategoryParametersView();
+                }}
                 className="w-full whitespace-normal text-center"
               >
                 {t('Lanjutkan', 'Stay')}

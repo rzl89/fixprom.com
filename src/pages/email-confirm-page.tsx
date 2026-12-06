@@ -1,12 +1,21 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { MailCheck, ArrowRight } from 'lucide-react';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
+import { useAuthStore } from '@/stores/auth-store';
 
 /**
  * Shown after clicking the email confirmation link from Supabase.
  */
 export const EmailConfirmPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { user, initialized } = useAuthStore();
+
+  useEffect(() => {
+    if (initialized && user) {
+      navigate('/studio', { replace: true });
+    }
+  }, [initialized, user, navigate]);
   return (
     <div className="min-h-screen theme-editorial bg-paper text-ink flex items-center justify-center px-4 py-14">
       <div className="w-full max-w-sm bg-white border border-paper-line rounded-xl p-7 text-center space-y-6">

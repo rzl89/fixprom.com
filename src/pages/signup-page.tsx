@@ -145,7 +145,7 @@ export const SignupPage: React.FC = () => {
     setError(null);
     setDeviceWarning(null);
     setGoogleLoading(true);
-    const { error: googleErr } = await signInWithGoogle();
+    const { error: googleErr } = await signInWithGoogle('/studio');
     if (googleErr) {
       setGoogleLoading(false);
       setError(
