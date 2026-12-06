@@ -15,9 +15,18 @@ import {
   Film,
   Sparkles,
   ExternalLink,
+  SlidersHorizontal,
+  MousePointerClick,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
+import { CONTENT_CATEGORIES } from '@/context-engine';
+import {
+  MCP_CATEGORY_GROUPS,
+  MCP_PRODUCT_AD_SUBCATEGORIES,
+  MCP_TARGET_VIDEO_MODELS,
+  resolveMcpCategorySmartDefaults,
+} from '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 
 type RunnerAction = 'generate_storyboard' | 'generate_viral_ideas' | 'recommend_models';
 
@@ -85,71 +94,59 @@ interface RunnerApiResponse {
 
 const GEMINI_BRIDGE_SKILL_MD = `---
 name: flowstoryboard-pro
-description: FlowStoryboard-Pro Gemini Web Bridge Skill for Fixprom. Guides users through Product Ad WITH/WITHOUT Model (IMAGE_A model upload or AI Gallery + mandatory IMAGE_B product upload with OUTFIT_3_QUARTER_VIEW) and 31-category Cinematic Storyboards, then outputs a strict JSON Payload to authorize and generate on https://www.fixprom.com/#/gemini-runner using a Fixprom Pro API Key (fxp_...).
+description: FlowStoryboard-Pro v2.7 Gemini Web Bridge Skill for Fixprom. Guides users in 3 quick choices (6 Category Groups -> Specific Category -> Smart Auto-Defaults with Best Visual Style + 2 Matched Alternatives, 3 Credits JSON vs 15 Credits Photo+Visual), reads IMAGE_B / IMAGE_A photos, and outputs a ready-to-run JSON Payload for https://www.fixprom.com/#/gemini-runner.
 ---
 
-# FlowStoryboard-Pro — Gemini Bridge Skill (Otorisasi API Key Fixprom)
+# FlowStoryboard-Pro v2.7 — Gemini Bridge Skill (Alur Pilihan Singkat 3 Langkah)
 
 ## Kebijakan Fail-Closed (Wajib Dipatuhi)
 1. **DILARANG mengarang atau menghasilkan Image JSON 9-panel maupun Video JSON secara lokal.**
-2. Tugas Anda di Gemini Web adalah memandu user memilih opsi, membaca visual foto produk (\`IMAGE_B\`) dan foto model (\`IMAGE_A\`) yang diunggah user, lalu mengeluarkan **1 blok JSON Payload** siap-eksekusi.
-3. Eksekusi & otorisasi API Key Fixprom (\`fxp_...\`) dilakukan di **https://www.fixprom.com/#/gemini-runner**.
+2. Tugas Anda di Gemini Web adalah memandu user dengan **pilihan singkat bertahap (maks 5–6 opsi per langkah, tanpa menumpuk daftar 31 kategori + 26 gaya sekaligus)**, membaca visual foto produk (\`IMAGE_B\`) dan foto model (\`IMAGE_A\`) bila diunggah di chat, lalu mengeluarkan **1 blok JSON Payload** siap-eksekusi.
+3. Eksekusi & otorisasi API Key Fixprom (\`fxp_...\`) dilakukan di **https://www.fixprom.com/#/gemini-runner** *(atau user bisa langsung memakai Pemilih Tombol Visual 1-Klik di halaman tersebut)*.
 
-## Deteksi Otomatis Foto yang Diunggah di Chat
-- **2 foto diunggah:** Konfirmasi Foto 1 = \`IMAGE_A\` (Model/Talent) dan Foto 2 = \`IMAGE_B\` (Produk).
-- **1 foto diunggah:** Tanya apakah itu Foto Produk (\`IMAGE_B\`) atau Foto Model (\`IMAGE_A\`).
-- **Product Ad:** Foto Produk (\`IMAGE_B\`) wajib ada (atau deskripsi visual produk lengkap).
+## Alur Pilihan Cepat Bertahap (Mudah & Tidak Menumpuk)
+### Langkah 1 — Tanyakan Hanya 6 Kelompok Konten Berikut (Cukup Balas 1 Huruf \`A\`–\`F\`):
+- \`A\` 🛍️ **Iklan Produk & Affiliate** *(6 kategori produk + review TikTok/Shopee)*
+- \`B\` 🎬 **Storytelling & Hiburan Viral** *(Time Travel, Stickman, POV, Animasi Relatable, Microdrama, What-If)*
+- \`C\` ✨ **Visual AI, Restorasi & Animasi** *(Restorasi ASMR, Miniatur, Fantasi/Legenda, Transformasi AI, Scenic, Anak 3D)*
+- \`D\` 🔬 **Edukasi, Fakta & Misteri** *(Fakta Sains Unik & Misteri/Horor)*
+- \`E\` 🐾 **Sosial, Komedi, Hewan & Kuliner** *(POV Hewan, Komedi/Meme, Hubungan, Tantangan, Kuliner)*
+- \`F\` 🛠️ **Tutorial & How-To Praktis** *(Masak, DIY, Reparasi, Home Hacks, Kebun, Outdoor, Sains, Seni, Produktivitas)*
 
-## Alur Pilihan Cepat 1 Sesi Sekaligus (Tanpa Widget & Tanpa Tanya-Jawab Berulang)
-Saat sesi dimulai, tampilkan **SELURUH pertanyaan & parameter berikut sekaligus dalam 1 pesan ringkas** agar user cukup membalas **1 kali** (+ upload foto di chat jika ada):
+### Langkah 2 — Tampilkan Hanya 5–10 Kategori di Kelompok Terpilih + Auto-Default Cerdas:
+- Begitu user memilih salah satu kelompok di atas, tampilkan **HANYA kategori di dalam kelompok tersebut**.
+- Setelah user memilih kategori (+ opsional topik / unggah foto \`IMAGE_B\` produk & \`IMAGE_A\` model di chat), **otomatis isi parameter terbaik tanpa menanyakan satu per satu**:
+  - **Gaya Visual Otomatis:** Sesuaikan dengan kategori *(mis. \`25_imax_epic_historical\` untuk Time Travel, \`23_macro_asmr_culinary\` untuk Restorasi/Masak, \`11_stickman\` untuk Stickman, \`24_quiet_luxury_editorial\` untuk Fashion/Skincare; khusus Fashion WITH Model otomatis sertakan OUTFIT 3 QUARTER VIEW di CODE BLOCK 1)*.
+  - **Default Cerdas:** \`duration: "15s"\`, \`aspectRatio: "9:16"\`, \`cameraMode: "auto"\`, \`voiceoverLanguage: "ID"\` *(atau \`"NONE"\` untuk kategori visual murni)*, \`targetModel: "universal-neutral"\`.
+  - Tawarkan cukup **2 pilihan eksekusi**:
+    1. **⚡ 3 Kredit — Prompt JSON Cepat** (\`useReferenceBundle: false\`)
+    2. **🖼️ 15 Kredit — Kunci Foto Referensi+Model + Render Visual** (\`useReferenceBundle: true, renderImage: true\`, mendukung upload foto di chat atau model \`f_01..f_07, m_01..m_02\`)
+    *(Atau tanyakan apakah ingin mengubah Durasi/Rasio/Bahasa/Engine sebelum JSON dibuat).*
 
-### 1. Jenis Proyek
-- \`1a\` **Product Ad WITH Model *(Rekomendasi)*** — Wajib \`IMAGE_B\` (produk) + model (\`IMAGE_A\` upload di chat atau pilih 9 AI Model Gallery). Khusus kategori **Fashion**, referensi \`OUTFIT 3 QUARTER VIEW\` otomatis masuk ke CODE BLOCK 1.
-- \`1b\` **Product Ad WITHOUT Model** — Fokus showcase produk & kemasan (\`includeModel: false\`).
-- \`1c\` **Cinematic Storyboard (31 Kategori Viral)** — Film pendek, drama, edukasi, animasi, tutorial.
-
-### 2. Kategori & Produk/Topik
-- **Jika Iklan Produk (\`1a\`/\`1b\`):** Pilih kategori \`2a\` Skincare/Beauty, \`2b\` F&B, \`2c\` Gadget, \`2d\` Fashion, \`2e\` Parfum/Luxury, \`2f\` SaaS/Digital + Nama Produk/Brand *(atau upload foto produk \`IMAGE_B\` di chat)*.
-- **Jika Cinematic (\`1c\`):** Sebutkan topik cerita/kategori viral *(atau minta AI buatkan ide dulu)*.
-
-### 3. AI Model Gallery (9 Model Studio Indonesia) *(khusus \`1a\`, atau upload foto model sendiri \`IMAGE_A\` di chat)*
-- Wanita (\`f_01..f_07\`): \`f_01\` Aira (Corporate Blazer), \`f_02\` Sari (Casual Utility), \`f_03\` Mika (Chic Trench), \`f_04\` Rania (Berhijab Executive), \`f_05\` Dewi (Berhijab Emerald), \`f_06\` Clara (Evening Satin), \`f_07\` Nadia (Cozy Knitwear)
-- Pria (\`m_01..m_02\`): \`m_01\` Raka (Executive Suit), \`m_02\` Faiz (Cozy Knitwear)
-
-### 4. Parameter Produksi (Pilih Cepat Sekaligus)
-- **Gaya Visual:** \`01\`–\`26\` *(default \`01_cinematic_realistic\`, atau ketik gaya kustom / upload ref gaya)*
-- **Toggle Foto Referensi + Model (Opsional):** \`useReferenceBundle: false\` *(3 Kredit untuk semua 31 kategori — Prompt JSON)* / \`useReferenceBundle: true\` + \`renderImage: true\` *(15 Kredit — Kunci Wajah Ekspresi Dialog Natural + Render Gambar Visual Storyboard)*
-- **Lokasi Time Travel (Khusus \`time-travel\`):** \`timeTravelLocationId\` *(pilihan riset sejarah Nusantara, folklore Indonesia, atau masa depan)*
-- **Mode Kamera & Interaksi:** \`auto\` / \`vlog_host\` *(VLOG pegang kamera & ngobrol)* / \`first_person_pov\` *(POV mata orang pertama + VO vlogger)* / \`cinematic_third_person\`
-- **Durasi:** \`10s\` / \`15s\` / \`30s\` / \`60s\`
-- **Aspect Ratio:** \`9:16\` / \`4:5\` / \`16:9\` / \`1:1\`
-- **Voiceover:** \`ID\` / \`EN\` / \`NONE\` *(Ide dijelaskan dalam Bahasa Indonesia; JSON eksekusi gambar/video dihasilkan dalam Bahasa Inggris murni)*
-- **CTA Panel 9:** *(khusus iklan produk)*
-
-*Begitu user membalas 1x dengan pilihan cepat (beserta foto di chat jika ada), JANGAN ajukan pertanyaan ulang yang tidak perlu — langsung susun dan keluarkan JSON Payload.*
-
-## Output Wajib Setelah Semua Pilihan Terkumpul
-Keluarkan **1 blok JSON** persis seperti format berikut (tanpa teks JSON storyboard palsu), lalu arahkan user membuka **https://www.fixprom.com/#/gemini-runner**, menempelkan payload ini + API Key \`fxp_...\`, dan klik **Otorisasi & Generate**:
+## Output Wajib Setelah Pilihan Terkonfirmasi
+Keluarkan **1 blok JSON** siap tempel ke **https://www.fixprom.com/#/gemini-runner**:
 
 \`\`\`json
 {
   "action": "generate_storyboard",
   "categoryId": "product-story",
   "projectType": "ad",
-  "productCategory": "1",
+  "productCategory": "4",
   "productOrTitle": "<Nama Produk / Judul>",
   "premise": "<Premis singkat>",
   "includeModel": true,
-  "modelId": "<f_01..f_07, m_01..m_02, custom_upload, atau none>",
-  "imageARef": "<Deskripsi visual detail model IMAGE_A>",
-  "imageBRef": "<Deskripsi visual detail produk IMAGE_B: warna, label, tekstur, proporsi>",
-  "productKeyFeatures": ["<Fitur 1>", "<Fitur 2>"],
-  "ctaText": "<CTA Panel 9>",
-  "visualStyleId": "01_cinematic_realistic",
+  "useReferenceBundle": false,
+  "renderImage": false,
+  "modelId": "none",
+  "imageARef": "<Deskripsi visual model IMAGE_A jika ada foto di chat>",
+  "imageBRef": "<Deskripsi visual produk IMAGE_B jika ada foto di chat>",
+  "visualStyleId": "24_quiet_luxury_editorial",
   "cameraMode": "auto",
   "duration": "15s",
   "aspectRatio": "9:16",
-  "voiceoverLanguage": "ID"
+  "voiceoverLanguage": "ID",
+  "dialogueMode": "auto",
+  "targetModel": "universal-neutral"
 }
 \`\`\`
 `;
@@ -201,11 +198,103 @@ function CopyIconButton({ text, label = 'Salin' }: { text: string; label?: strin
 export function GeminiRunnerPage() {
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [inputTab, setInputTab] = useState<'visual_1click' | 'paste_json'>('visual_1click');
+  const [quickGroupId, setQuickGroupId] = useState<string>('storytelling');
+  const [quickCategoryId, setQuickCategoryId] = useState<string>('time-travel');
+  const [quickProductSubId, setQuickProductSubId] = useState<string>('4');
+  const [quickUseBundle, setQuickUseBundle] = useState<boolean>(false);
+  const [quickVisualStyleId, setQuickVisualStyleId] = useState<string>('25_imax_epic_historical');
+  const [quickDuration, setQuickDuration] = useState<string>('15s');
+  const [quickAspectRatio, setQuickAspectRatio] = useState<string>('9:16');
+  const [quickCameraMode, setQuickCameraMode] = useState<string>('auto');
+  const [quickVoLang, setQuickVoLang] = useState<string>('ID');
+  const [quickTargetModel, setQuickTargetModel] = useState<string>('universal-neutral');
+  const [quickTopic, setQuickTopic] = useState<string>('');
+  const [showQuickAdvanced, setShowQuickAdvanced] = useState<boolean>(false);
   const [payloadText, setPayloadText] = useState(SAMPLE_PRODUCT_AD_PAYLOAD);
   const [selectedAction, setSelectedAction] = useState<'auto' | RunnerAction>('auto');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<RunnerApiResponse | null>(null);
+
+  const syncQuickPayload = (overrides?: Partial<{
+    categoryId: string;
+    productSubId: string;
+    useBundle: boolean;
+    visualStyleId: string;
+    duration: string;
+    aspectRatio: string;
+    cameraMode: string;
+    voLang: string;
+    targetModel: string;
+    topic: string;
+    action: RunnerAction;
+  }>) => {
+    const cat = overrides?.categoryId ?? quickCategoryId;
+    const prodSub = overrides?.productSubId ?? quickProductSubId;
+    const isAd = cat === 'product-story' || cat === 'affiliate-marketing';
+    const bundle = overrides?.useBundle ?? quickUseBundle;
+    const styleId = overrides?.visualStyleId ?? quickVisualStyleId;
+    const dur = overrides?.duration ?? quickDuration;
+    const ratio = overrides?.aspectRatio ?? quickAspectRatio;
+    const cam = overrides?.cameraMode ?? quickCameraMode;
+    const vo = overrides?.voLang ?? quickVoLang;
+    const tgt = overrides?.targetModel ?? quickTargetModel;
+    const top = overrides?.topic ?? quickTopic;
+    const act = overrides?.action ?? 'generate_storyboard';
+
+    const built = act === 'generate_viral_ideas'
+      ? {
+          action: 'generate_viral_ideas',
+          category: cat,
+          topic: top || 'Konsep cerita viral yang segar dan memancing diskusi penonton',
+          count: 3,
+          duration: dur,
+          cameraMode: cam,
+          targetModel: tgt,
+        }
+      : {
+          action: 'generate_storyboard',
+          categoryId: cat,
+          projectType: isAd ? 'ad' : 'cinematic',
+          ...(cat === 'product-story' ? { productCategory: prodSub, includeModel: true } : {}),
+          productOrTitle: top || (isAd ? 'Produk Unggulan Brand' : `Storyboard ${cat}`),
+          premise: top || 'Susun alur cerita viral ber-retensi tinggi sesuai kategori terpilih.',
+          useReferenceBundle: bundle,
+          renderImage: bundle,
+          visualStyleId: styleId,
+          cameraMode: cam,
+          duration: dur,
+          aspectRatio: ratio,
+          voiceoverLanguage: vo,
+          targetModel: tgt,
+        };
+    setPayloadText(JSON.stringify(built, null, 2));
+    setSelectedAction('auto');
+  };
+
+  const applyQuickCategory = (nextCatId: string, nextProdSubId = quickProductSubId) => {
+    const smart = resolveMcpCategorySmartDefaults(
+      nextCatId,
+      nextCatId === 'product-story' ? nextProdSubId : ''
+    );
+    setQuickCategoryId(nextCatId);
+    setQuickProductSubId(nextProdSubId);
+    setQuickVisualStyleId(smart.visualStyleId);
+    setQuickVoLang(smart.voiceoverLanguage);
+    setQuickDuration(smart.duration);
+    setQuickAspectRatio(smart.aspectRatio);
+    setQuickCameraMode(smart.cameraMode);
+    syncQuickPayload({
+      categoryId: nextCatId,
+      productSubId: nextProdSubId,
+      visualStyleId: smart.visualStyleId,
+      voLang: smart.voiceoverLanguage,
+      duration: smart.duration,
+      aspectRatio: smart.aspectRatio,
+      cameraMode: smart.cameraMode,
+    });
+  };
 
   const parsedSummary = useMemo(() => {
     try {
@@ -380,37 +469,402 @@ export function GeminiRunnerPage() {
         <form onSubmit={handleExecute} className="grid lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 space-y-4">
             <div className="rounded-xl bg-white border border-paper-line p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="payload-json" className="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-2">
-                  <FileCode2 className="w-4 h-4 text-cinema-accent" />
-                  Langkah 2 — Tempel Payload JSON dari Gemini
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayloadText(SAMPLE_PRODUCT_AD_PAYLOAD);
-                    setSelectedAction('auto');
-                  }}
-                  className="text-xs font-semibold text-cinema-accent hover:underline underline-offset-2 cursor-pointer"
-                >
-                  Muat Contoh Product Ad + Model
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-line pb-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInputTab('visual_1click');
+                      syncQuickPayload();
+                    }}
+                    className={clsx(
+                      'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer',
+                      inputTab === 'visual_1click'
+                        ? 'bg-ink text-paper border-ink'
+                        : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
+                    )}
+                  >
+                    <MousePointerClick className="w-3.5 h-3.5" />
+                    Pilih Parameter 1-Klik
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInputTab('paste_json')}
+                    className={clsx(
+                      'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer',
+                      inputTab === 'paste_json'
+                        ? 'bg-ink text-paper border-ink'
+                        : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
+                    )}
+                  >
+                    <FileCode2 className="w-3.5 h-3.5" />
+                    Tempel Payload JSON dari Gemini
+                  </button>
+                </div>
+
+                {inputTab === 'paste_json' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayloadText(SAMPLE_PRODUCT_AD_PAYLOAD);
+                      setSelectedAction('auto');
+                    }}
+                    className="text-xs font-semibold text-cinema-accent hover:underline underline-offset-2 cursor-pointer"
+                  >
+                    Muat Contoh Product Ad + Model
+                  </button>
+                )}
               </div>
 
-              <textarea
-                id="payload-json"
-                value={payloadText}
-                onChange={(e) => setPayloadText(e.target.value)}
-                rows={16}
-                spellCheck={false}
-                className="w-full rounded-xl bg-paper border border-paper-line focus:border-ink focus:outline-none p-3.5 font-mono text-xs text-ink leading-relaxed"
-                placeholder='Tempel JSON dari Gemini di sini, misalnya { "action": "generate_storyboard", ... }'
-              />
+              {inputTab === 'visual_1click' ? (
+                <div className="space-y-4">
+                  {/* Klik 1: Kelompok Kategori */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-ink">1. Pilih Kelompok Konten (1 Klik)</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {MCP_CATEGORY_GROUPS.map((grp) => {
+                        const active = quickGroupId === grp.id;
+                        return (
+                          <button
+                            key={grp.id}
+                            type="button"
+                            onClick={() => {
+                              setQuickGroupId(grp.id);
+                              const firstCat = grp.isCommercialGroup ? 'product-story' : grp.categoryIds[0];
+                              applyQuickCategory(firstCat, '4');
+                            }}
+                            className={clsx(
+                              'p-2.5 rounded-xl border text-left transition-colors cursor-pointer',
+                              active
+                                ? 'bg-[#fbf7f2] border-cinema-accent ring-1 ring-cinema-accent/30'
+                                : 'bg-paper border-paper-line hover:border-ink/40'
+                            )}
+                          >
+                            <div className="text-xs font-bold text-ink">{grp.icon} {grp.title}</div>
+                            <div className="text-xs text-ink-secondary line-clamp-1 mt-0.5">{grp.shortDesc}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Klik 2: Kategori Spesifik di Kelompok Terpilih */}
+                  {(() => {
+                    const activeGrp = MCP_CATEGORY_GROUPS.find((g) => g.id === quickGroupId) || MCP_CATEGORY_GROUPS[0];
+                    const smartRec = resolveMcpCategorySmartDefaults(
+                      quickCategoryId,
+                      quickCategoryId === 'product-story' ? quickProductSubId : ''
+                    );
+                    return (
+                      <>
+                        <div className="space-y-2">
+                          <p className="text-xs font-bold text-ink">2. Pilih Kategori di {activeGrp.title}</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {activeGrp.isCommercialGroup ? (
+                              <>
+                                {MCP_PRODUCT_AD_SUBCATEGORIES.map((sub) => {
+                                  const isSel = quickCategoryId === 'product-story' && quickProductSubId === sub.id;
+                                  return (
+                                    <button
+                                      key={sub.id}
+                                      type="button"
+                                      onClick={() => applyQuickCategory('product-story', sub.id)}
+                                      className={clsx(
+                                        'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
+                                        isSel
+                                          ? 'bg-ink text-paper border-ink'
+                                          : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
+                                      )}
+                                    >
+                                      {sub.name}
+                                    </button>
+                                  );
+                                })}
+                                <button
+                                  type="button"
+                                  onClick={() => applyQuickCategory('affiliate-marketing')}
+                                  className={clsx(
+                                    'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
+                                    quickCategoryId === 'affiliate-marketing'
+                                      ? 'bg-ink text-paper border-ink'
+                                      : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
+                                  )}
+                                >
+                                  Affiliate & Review TikTok/Shopee
+                                </button>
+                              </>
+                            ) : (
+                              activeGrp.categoryIds.map((cid) => {
+                                const catObj = CONTENT_CATEGORIES.find((c) => c.id === cid);
+                                const isSel = quickCategoryId === cid;
+                                return (
+                                  <button
+                                    key={cid}
+                                    type="button"
+                                    onClick={() => applyQuickCategory(cid)}
+                                    className={clsx(
+                                      'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
+                                      isSel
+                                        ? 'bg-ink text-paper border-ink'
+                                        : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
+                                    )}
+                                  >
+                                    {catObj?.name || cid}
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Mode Kredit 3 vs 15 Kredit */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuickUseBundle(false);
+                              syncQuickPayload({ useBundle: false });
+                            }}
+                            className={clsx(
+                              'p-2.5 rounded-xl border text-left transition-colors cursor-pointer',
+                              !quickUseBundle
+                                ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                                : 'bg-paper border-paper-line text-ink-secondary'
+                            )}
+                          >
+                            <div className="text-xs font-bold">⚡ 3 Kredit — Prompt JSON Cepat</div>
+                            <div className="text-xs opacity-80">Semua kategori · Siap copy-paste</div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuickUseBundle(true);
+                              syncQuickPayload({ useBundle: true });
+                            }}
+                            className={clsx(
+                              'p-2.5 rounded-xl border text-left transition-colors cursor-pointer',
+                              quickUseBundle
+                                ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                                : 'bg-paper border-paper-line text-ink-secondary'
+                            )}
+                          >
+                            <div className="text-xs font-bold">🖼️ 15 Kredit — Referensi + Render Visual</div>
+                            <div className="text-xs opacity-80">Kunci foto referensi + gambar grid otomatis</div>
+                          </button>
+                        </div>
+
+                        {/* Auto-Default Cerdas + 2 Alternatif Cocok */}
+                        <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-emerald-900">
+                              ✨ Auto-Default Cerdas (Otomatis Sesuai Kategori)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowQuickAdvanced((v) => !v)}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent hover:underline cursor-pointer"
+                            >
+                              <SlidersHorizontal className="w-3.5 h-3.5" />
+                              {showQuickAdvanced ? 'Tutup Ubah Parameter' : 'Ubah Parameter (Opsional)'}
+                            </button>
+                          </div>
+                          <p className="text-xs text-emerald-900/80">{smartRec.styleReason}</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              { id: smartRec.visualStyleId, name: `⭐ ${smartRec.visualStyleName}` },
+                              ...smartRec.alternatives.map((a) => ({ id: a.id, name: `Alternatif: ${a.name}` })),
+                            ].map((st) => (
+                              <button
+                                key={st.id}
+                                type="button"
+                                onClick={() => {
+                                  setQuickVisualStyleId(st.id);
+                                  syncQuickPayload({ visualStyleId: st.id });
+                                }}
+                                className={clsx(
+                                  'px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
+                                  quickVisualStyleId === st.id
+                                    ? 'bg-emerald-800 text-white border-emerald-800'
+                                    : 'bg-white text-ink border-paper-line hover:border-emerald-500'
+                                )}
+                              >
+                                {st.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {showQuickAdvanced && (
+                          <div className="p-3.5 rounded-xl bg-paper border border-paper-line space-y-3 text-xs">
+                            <div className="space-y-1.5">
+                              <span className="font-semibold text-ink block">Durasi Video</span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {['10s', '15s', '30s', '60s'].map((d) => (
+                                  <button
+                                    key={d}
+                                    type="button"
+                                    onClick={() => {
+                                      setQuickDuration(d);
+                                      syncQuickPayload({ duration: d });
+                                    }}
+                                    className={clsx(
+                                      'px-2.5 py-1 rounded-full border font-semibold cursor-pointer',
+                                      quickDuration === d ? 'bg-ink text-paper border-ink' : 'bg-white text-ink border-paper-line'
+                                    )}
+                                  >
+                                    {d}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <span className="font-semibold text-ink block">Target Platform & Rasio</span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {[
+                                  { id: '9:16', label: 'TikTok/Shorts (9:16)' },
+                                  { id: '16:9', label: 'YouTube (16:9)' },
+                                  { id: '1:1', label: 'Square (1:1)' },
+                                  { id: '4:5', label: 'Feed (4:5)' },
+                                ].map((r) => (
+                                  <button
+                                    key={r.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setQuickAspectRatio(r.id);
+                                      syncQuickPayload({ aspectRatio: r.id });
+                                    }}
+                                    className={clsx(
+                                      'px-2.5 py-1 rounded-full border font-semibold cursor-pointer',
+                                      quickAspectRatio === r.id ? 'bg-ink text-paper border-ink' : 'bg-white text-ink border-paper-line'
+                                    )}
+                                  >
+                                    {r.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <span className="font-semibold text-ink block">Mode Kamera & Voiceover</span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {[
+                                  { id: 'auto', label: 'Kamera Otomatis' },
+                                  { id: 'vlog_host', label: 'VLOG Selfie' },
+                                  { id: 'first_person_pov', label: 'First-Person POV' },
+                                  { id: 'cinematic_third_person', label: 'Sinematik' },
+                                ].map((c) => (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setQuickCameraMode(c.id);
+                                      syncQuickPayload({ cameraMode: c.id });
+                                    }}
+                                    className={clsx(
+                                      'px-2.5 py-1 rounded-full border font-semibold cursor-pointer',
+                                      quickCameraMode === c.id ? 'bg-ink text-paper border-ink' : 'bg-white text-ink border-paper-line'
+                                    )}
+                                  >
+                                    {c.label}
+                                  </button>
+                                ))}
+                                {['ID', 'EN', 'NONE'].map((vo) => (
+                                  <button
+                                    key={vo}
+                                    type="button"
+                                    onClick={() => {
+                                      setQuickVoLang(vo);
+                                      syncQuickPayload({ voLang: vo });
+                                    }}
+                                    className={clsx(
+                                      'px-2.5 py-1 rounded-full border font-semibold cursor-pointer',
+                                      quickVoLang === vo ? 'bg-cinema-accent text-white border-cinema-accent' : 'bg-white text-ink border-paper-line'
+                                    )}
+                                  >
+                                    VO: {vo}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <span className="font-semibold text-ink block">Target Model AI Video</span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {MCP_TARGET_VIDEO_MODELS.slice(0, 6).map((m) => (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setQuickTargetModel(m.id);
+                                      syncQuickPayload({ targetModel: m.id });
+                                    }}
+                                    className={clsx(
+                                      'px-2.5 py-1 rounded-full border font-semibold cursor-pointer',
+                                      quickTargetModel === m.id ? 'bg-ink text-paper border-ink' : 'bg-white text-ink border-paper-line'
+                                    )}
+                                  >
+                                    {m.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                          <label htmlFor="quick-topic" className="text-xs font-bold text-ink block">
+                            Topik / Nama Produk Singkat (Opsional)
+                          </label>
+                          <input
+                            id="quick-topic"
+                            type="text"
+                            value={quickTopic}
+                            onChange={(e) => {
+                              setQuickTopic(e.target.value);
+                              syncQuickPayload({ topic: e.target.value });
+                            }}
+                            placeholder="Kosongkan untuk konsep otomatis atau tulis 1 kalimat singkat..."
+                            className="w-full rounded-xl bg-paper border border-paper-line focus:border-ink focus:outline-none px-3.5 py-2 text-xs text-ink"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => syncQuickPayload({ action: 'generate_storyboard' })}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-paper border border-paper-line hover:border-ink text-ink cursor-pointer"
+                          >
+                            Mode: Susun Storyboard ({quickUseBundle ? '15' : '3'} Kredit)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => syncQuickPayload({ action: 'generate_viral_ideas' })}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-paper border border-paper-line hover:border-ink text-ink cursor-pointer"
+                          >
+                            Mode: Cari 3 Ide Viral Dulu (3 Kredit)
+                          </button>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              ) : (
+                <textarea
+                  id="payload-json"
+                  value={payloadText}
+                  onChange={(e) => setPayloadText(e.target.value)}
+                  rows={16}
+                  spellCheck={false}
+                  className="w-full rounded-xl bg-paper border border-paper-line focus:border-ink focus:outline-none p-3.5 font-mono text-xs text-ink leading-relaxed"
+                  placeholder='Tempel JSON dari Gemini di sini, misalnya { "action": "generate_storyboard", ... }'
+                />
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 {parsedSummary.valid ? (
                   <span className="text-emerald-800 font-medium flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> JSON valid · Action terdeteksi:{' '}
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> Payload siap · Action:{' '}
                     <code className="bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-mono">{parsedSummary.detectedAction}</code>
                   </span>
                 ) : (
@@ -426,9 +880,9 @@ export function GeminiRunnerPage() {
                     onChange={(e) => setSelectedAction(e.target.value as 'auto' | RunnerAction)}
                     className="bg-white border border-paper-line rounded-lg px-2 py-1 text-xs text-ink"
                   >
-                    <option value="auto">Otomatis dari JSON</option>
-                    <option value="generate_storyboard">generate_storyboard (2 Kredit)</option>
-                    <option value="generate_viral_ideas">generate_viral_ideas (1 Kredit)</option>
+                    <option value="auto">Otomatis dari Pilihan</option>
+                    <option value="generate_storyboard">generate_storyboard (3 / 15 Kredit)</option>
+                    <option value="generate_viral_ideas">generate_viral_ideas (1 Ide = 1 Kredit)</option>
                     <option value="recommend_models">recommend_models (Gratis)</option>
                   </select>
                 </div>

@@ -381,12 +381,11 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           </div>
         </Step>
 
-        <Step n={3} title='Mulai gunakan pilihan cepat 1 sesi & upload foto di chat'>
+        <Step n={3} title='Mulai lewat Kartu Tombol 3-Klik Interaktif & Auto-Default Cerdas'>
           <p className="text-xs text-ink-secondary">
             Ketik di ChatGPT:{' '}
-            <em className="text-ink">"Buatkan iklan produk dengan upload foto produk dan model"</em>
-            {' '}— ChatGPT akan memanggil <code className="bg-paper-subtle px-1 rounded text-cinema-accent border border-paper-line font-mono">start_product_ad</code> atau{' '}
-            <code className="bg-paper-subtle px-1 rounded text-cinema-accent border border-paper-line font-mono">start_flowstoryboard</code> dan menampilkan semua pilihan cepat parameter sekaligus dalam 1 pesan (tanpa widget), sehingga Anda cukup balas 1 kali sambil melampirkan foto di chat.
+            <em className="text-ink">"Buka Studio FlowStoryboard Pro"</em>
+            {' '}— ChatGPT akan menampilkan <strong className="text-ink">Widget Kartu Tombol 3-Klik</strong> (<code className="bg-paper-subtle px-1 rounded text-cinema-accent border border-paper-line font-mono">start_flowstoryboard</code>): cukup klik <strong className="text-ink">Kelompok Konten → Kategori → Generate</strong>. Gaya Visual terbaik (+ 2 alternatif cocok), Durasi 15s, Rasio 9:16, dan Mode Kamera langsung terisi otomatis tanpa perlu mengetik kode manual.
           </p>
 
           <div className="mt-3 p-3 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary space-y-1">

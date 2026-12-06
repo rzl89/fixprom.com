@@ -36,6 +36,18 @@ import {
   getMcpProjectWizardToolMeta,
   buildMcpProjectWizardHtml,
 } from '../lib/flowstoryboard/mcp-project-wizard-widget.mjs';
+import {
+  MCP_CATEGORY_GROUPS,
+  MCP_CATEGORY_STYLE_MAP,
+  resolveMcpCategorySmartDefaults,
+  buildGuidedQuickPickStepText,
+} from '../lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
+import {
+  MCP_QUICK_STUDIO_URI,
+  MCP_QUICK_STUDIO_MIME,
+  getMcpQuickStudioToolMeta,
+  buildMcpQuickStudioHtml,
+} from '../lib/flowstoryboard/mcp-quick-studio-widget.mjs';
 
 describe('FlowStoryboard MCP Engine & Helpers', () => {
   describe('1. Timing Engine (timing.mjs)', () => {
@@ -593,7 +605,7 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(() => new Function(script[1])).not.toThrow();
     });
 
-    it('enforces widget-free 1-session quick-pick mode, 26 styles, Time Travel locations, 3 vs 15 credit modes, and Fashion-only CODE BLOCK 1 OUTFIT 3QV in api/mcp.js & api/v1-tools.js', async () => {
+    it('enforces Hybrid 3-Click MCP v2.7.0 (Quick Studio Widget + 2-level category groups + smart style defaults + Gemini 1-click builder) in api/mcp.js & api/v1-tools.js', async () => {
       const fs = await import('node:fs');
       const path = await import('node:path');
       const mcpSource = fs.readFileSync(path.resolve(process.cwd(), 'api/mcp.js'), 'utf-8');
@@ -601,6 +613,43 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       const openApiSource = fs.readFileSync(path.resolve(process.cwd(), 'public/fixprom-openapi.json'), 'utf-8');
       const devToolsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/developer-tools-page.tsx'), 'utf-8');
       const geminiRunnerSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/gemini-runner-page.tsx'), 'utf-8');
+
+      // Verify 2-level groups cover all 31 official categories + smart auto-defaults + 2 matched alternatives
+      const groupedCatIds = new Set(MCP_CATEGORY_GROUPS.flatMap((g) => g.categoryIds));
+      expect(groupedCatIds.size).toBe(31);
+      expect(Object.keys(MCP_CATEGORY_STYLE_MAP).length).toBe(31);
+
+      const restorationDefaults = resolveMcpCategorySmartDefaults('satisfying-restoration');
+      expect(restorationDefaults.visualStyleId).toBe('23_macro_asmr_culinary');
+      expect(restorationDefaults.voiceoverLanguage).toBe('NONE');
+      expect(restorationDefaults.alternatives).toHaveLength(2);
+
+      // Verify guided chat fallback is concise step-by-step (never dumps 31 categories at Step 1)
+      const step1Text = buildGuidedQuickPickStepText({});
+      expect(step1Text).toContain('Mulai dalam 3 Klik');
+      expect(step1Text).not.toContain('howto-productivity');
+      const step2Text = buildGuidedQuickPickStepText({ groupId: 'storytelling' });
+      expect(step2Text).toContain('time-travel');
+      expect(step2Text).not.toContain('howto-cooking');
+      const step3Text = buildGuidedQuickPickStepText({ categoryId: 'time-travel' });
+      expect(step3Text).toContain('25_imax_epic_historical');
+      expect(step3Text).toContain('Alternatif cocok');
+
+      // Verify 3-Click Quick Studio MCP App Widget HTML is CSP-clean, syntax-valid, and duplicate-ID free
+      const quickMeta = getMcpQuickStudioToolMeta();
+      expect(MCP_QUICK_STUDIO_URI).toBe('ui://widget/flowstoryboard-quick-studio.html');
+      expect(MCP_QUICK_STUDIO_MIME).toBe('text/html;profile=mcp-app');
+      expect(quickMeta['openai/outputTemplate']).toBe(MCP_QUICK_STUDIO_URI);
+      expect(quickMeta.ui.resourceUri).toBe(MCP_QUICK_STUDIO_URI);
+      const quickHtml = buildMcpQuickStudioHtml({ styles: [{ id: '01_cinematic_realistic', name: '01 — Cinematic' }] });
+      expect(quickHtml).not.toContain('cdn.tailwindcss.com');
+      expect(quickHtml).not.toContain('fonts.googleapis.com');
+      const quickBody = quickHtml.split('<script>')[0];
+      const quickIds = [...quickBody.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+      expect(new Set(quickIds).size).toBe(quickIds.length);
+      const quickScript = quickHtml.match(/<script>([\s\S]*?)<\/script>/);
+      expect(quickScript).toBeTruthy();
+      expect(() => new Function(quickScript[1])).not.toThrow();
 
       expect(mcpSource).toContain("name: 'start_flowstoryboard'");
       expect(mcpSource).toContain("name: 'start_product_ad'");
@@ -611,13 +660,11 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(mcpSource).toContain("name: 'list_visual_styles'");
       expect(mcpSource).toContain("name: 'list_time_travel_locations'");
       expect(mcpSource).toContain("name: 'render_storyboard_image'");
-      expect(mcpSource).toContain("version: '2.6.0'");
+      expect(mcpSource).toContain("version: '2.7.0'");
       expect(mcpSource).toContain('useReferenceBundle');
-      expect(mcpSource).toContain('01-26');
-      expect(mcpSource).not.toContain('_meta: getMcpProjectWizardToolMeta()');
-      expect(mcpSource).not.toContain('buildMcpProjectWizardHtml()');
-      expect(mcpSource).toContain('ONE single quick-pick message');
-      expect(mcpSource).toContain('HTML UI widgets are DISABLED on this server');
+      expect(mcpSource).toContain('MCP_QUICK_STUDIO_URI');
+      expect(mcpSource).toContain('buildMcpQuickStudioHtml');
+      expect(mcpSource).toContain('buildGuidedQuickPickStepText');
       expect(mcpSource).toContain('REF_OUTFIT_3QV_01');
       expect(mcpSource).toContain("'4:5'");
       expect(mcpSource).not.toMatch(/Cursor|Windsurf/);
@@ -627,14 +674,15 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(v1ToolsSource).toContain('isStageDirectionNotDialogue');
       expect(v1ToolsSource).toContain('STORYBOARD_BUNDLE_CREDIT_COST');
 
-      expect(openApiSource).toContain('"version": "2.6.0"');
+      expect(openApiSource).toContain('"version": "2.7.0"');
       expect(openApiSource).toContain('"imax_epic_historical"');
       expect(openApiSource).toContain('"list_time_travel_locations"');
 
       expect(devToolsSource).not.toMatch(/Cursor|Windsurf|CursorTab/);
       expect(devToolsSource).toContain("id: 'gemini'");
       expect(devToolsSource).toContain('GeminiTab');
-      expect(geminiRunnerSource).toContain('Alur Pilihan Cepat 1 Sesi Sekaligus');
+      expect(geminiRunnerSource).toContain('Pilih Parameter 1-Klik');
+      expect(geminiRunnerSource).toContain('Alur Pilihan Singkat 3 Langkah');
     });
   });
 });

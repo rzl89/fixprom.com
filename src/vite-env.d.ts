@@ -561,3 +561,60 @@ declare module '@/data/time-travel-locations.mjs' {
     stage?: 'ideas' | 'storyboard';
   }): string;
 }
+
+declare module '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs' {
+  export interface McpCategoryGroup {
+    id: string;
+    code: string;
+    icon: string;
+    title: string;
+    shortDesc: string;
+    isCommercialGroup: boolean;
+    categoryIds: string[];
+  }
+  export interface McpProductAdSubcategory {
+    id: string;
+    slug: string;
+    name: string;
+    desc: string;
+    styleId: string;
+    alternatives: string[];
+    reason: string;
+  }
+  export const MCP_CATEGORY_GROUPS: McpCategoryGroup[];
+  export const MCP_PRODUCT_AD_SUBCATEGORIES: McpProductAdSubcategory[];
+  export const MCP_CATEGORY_STYLE_MAP: Record<
+    string,
+    { styleId: string; alternatives: string[]; reason: string }
+  >;
+  export const MCP_TARGET_VIDEO_MODELS: Array<{ id: string; label: string }>;
+  export function resolveMcpCategorySmartDefaults(
+    categoryId?: string,
+    productCategory?: string
+  ): {
+    categoryId: string;
+    projectType: 'ad' | 'cinematic';
+    visualStyleId: string;
+    visualStyleName: string;
+    alternatives: Array<{ id: string; name: string }>;
+    styleReason: string;
+    duration: string;
+    aspectRatio: string;
+    cameraMode: string;
+    voiceoverLanguage: string;
+    dialogueMode: string;
+    targetModel: string;
+    useReferenceBundle: boolean;
+  };
+  export function buildGuidedQuickPickStepText(params?: Record<string, unknown>): string;
+}
+
+declare module '@/lib/flowstoryboard/mcp-quick-studio-widget.mjs' {
+  export const MCP_QUICK_STUDIO_URI: string;
+  export const MCP_QUICK_STUDIO_MIME: string;
+  export function getMcpQuickStudioToolMeta(
+    invoking?: string,
+    invoked?: string
+  ): Record<string, unknown>;
+  export function buildMcpQuickStudioHtml(params?: Record<string, unknown>): string;
+}

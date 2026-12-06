@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Fixprom AI — Viral Content & Cinematic Storyboard Engine",
-    "description": "API resmi Fixprom (v2.6.0) untuk menghasilkan 1–5 ide konten video pendek viral beserta skor AI (viralMetrics), katalog lokasi sejarah/folklore/masa depan Time Travel, rekomendasi model AI Product Ad, storyboard JSON (3 Kredit di semua kategori), dan Bundel Foto Referensi+Model + Render Gambar Storyboard (15 Kredit).",
-    "version": "2.6.0"
+    "description": "API resmi Fixprom (v2.7.0) untuk sistem Hybrid 3-Klik + Auto-Default Cerdas (5 kelompok kategori + iklan produk, rekomendasi gaya visual otomatis + 2 alternatif cocok, 1–5 ide konten viral dengan 1 ide = 1 kredit, lokasi Time Travel, storyboard JSON 3 Kredit, serta Bundel Foto Referensi+Model + Render Gambar Visual 15 Kredit).",
+    "version": "2.7.0"
   },
   "servers": [
     {
