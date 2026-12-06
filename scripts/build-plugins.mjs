@@ -149,9 +149,9 @@ function buildWithNodeFallback() {
   const pluginManifest = {
     $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
     name: 'flowstoryboard-pro',
-    version: '2.4.0',
+    version: '2.6.0',
     description:
-      'Authenticated Fixprom FlowStoryboard Pro MCP Plugin (Widget-free 1-session quick-pick, 31 viral categories, 22 visual styles, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).',
+      'Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.6 (31 isolated categories, 26 visual styles, optional Reference+Model Toggle: 3 Credits JSON vs 15 Credits Visual Bundle, Time Travel locations, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).',
     author: {
       name: 'Fixprom Creative Engine',
       url: 'https://www.fixprom.com',
@@ -213,6 +213,13 @@ function buildWithNodeFallback() {
   const outPath = resolve(PUBLIC, 'FlowStoryboard_Pro.zip');
   writeFileSync(outPath, zipBuf);
   console.log(`[prebuild] Wrote FlowStoryboard_Pro.zip via Node fallback (${zipBuf.length} bytes)`);
+
+  const claudeZipBuf = buildZipBuffer({
+    'SKILL.md': thinSkillMd,
+    'README-CLAUDE.md':
+      '# FlowStoryboard Pro v2.6 - Panduan Claude Web & Claude Desktop\n\nUnggah FlowStoryboard_Pro-Claude.zip ke Claude Skills dan sambungkan https://www.fixprom.com/api/mcp di Claude Connectors.\n',
+  });
+  writeFileSync(resolve(PUBLIC, 'FlowStoryboard_Pro-Claude.zip'), claudeZipBuf);
 }
 
 syncAiImageToolPreviewsManifest();

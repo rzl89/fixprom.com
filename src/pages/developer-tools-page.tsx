@@ -573,7 +573,7 @@ function GeminiTab() {
                 /gemini-runner
               </NavLink>{' '}
               beserta API Key <code className="bg-paper-subtle px-1 rounded text-cinema-accent border border-paper-line font-mono">fxp_...</code> Anda untuk menghasilkan{' '}
-              <strong className="text-ink">KODE BLOK 0 (OUTFIT 3 QUARTER VIEW)</strong>, <strong className="text-ink">KODE BLOK 1</strong>, dan <strong className="text-ink">KODE BLOK 2</strong>.
+              <strong className="text-ink">KODE BLOK 1 (Image JSON)</strong> dan <strong className="text-ink">KODE BLOK 2 (Video + VO JSON)</strong>.
             </p>
           </Step>
         </div>
@@ -672,10 +672,12 @@ curl -X POST "${MCP_URL}" \\
         <div className="space-y-2 text-xs">
           {[
             { endpoint: '/api/v1-tools?action=list_categories', method: 'GET', auth: 'Tidak perlu', desc: 'Daftar ' + activeCategoryCount + ' kategori konten viral realistis' },
-            { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '26 gaya visual sinematik' },
-            { endpoint: '/api/v1-tools?action=generate_viral_ideas', method: 'POST', auth: 'fxp_ key', desc: 'Generate 1–5 konsep ide viral' },
-            { endpoint: '/api/v1-tools?action=generate_storyboard', method: 'POST', auth: 'fxp_ key', desc: 'Generate storyboard 4–15 panel' },
-            { endpoint: '/api/mcp', method: 'POST', auth: 'fxp_ key / OAuth 2.1', desc: 'MCP JSON-RPC (5 tool FlowStoryboard-Pro + legacy compatibility)' },
+            { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '26 gaya visual sinematik resmi (01–26)' },
+            { endpoint: '/api/v1-tools?action=list_time_travel_locations', method: 'GET', auth: 'Tidak perlu', desc: 'Katalog lokasi riset sejarah Nusantara, folklore & masa depan (Time Travel)' },
+            { endpoint: '/api/v1-tools?action=generate_viral_ideas', method: 'POST', auth: 'fxp_ key', desc: 'Generate 1–5 konsep ide viral (1 Ide = 1 Kredit)' },
+            { endpoint: '/api/v1-tools?action=generate_storyboard', method: 'POST', auth: 'fxp_ key', desc: 'Storyboard lengkap (3 Kredit JSON / 15 Kredit Foto Referensi+Model + Render Visual)' },
+            { endpoint: '/api/v1-tools?action=render_storyboard_image', method: 'POST', auth: 'fxp_ key', desc: 'Render gambar visual grid storyboard beresolusi tinggi (15 Kredit)' },
+            { endpoint: '/api/mcp', method: 'POST', auth: 'fxp_ key / OAuth 2.1', desc: 'MCP JSON-RPC v2.6 (16 tools FlowStoryboard-Pro lengkap)' },
           ].map((ep) => (
             <div key={ep.endpoint} className="flex items-start gap-3 p-3 rounded-lg bg-paper border border-paper-line">
               <span className={clsx(

@@ -59,6 +59,7 @@ import { compressImageToDataUrl, compressDataUrlForMaxDim } from '@/lib/image-co
 import {
   evaluateCategorySwitchGuard,
   shouldShowStudioStoryboardResult,
+  resolveStoryboardCreditMode,
 } from '@/lib/studio-ux-guards';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import type {
@@ -277,6 +278,13 @@ export const IdeaStudioPage: React.FC = () => {
   const ideaMode = 'manual_input' as const;
   const [commercialStoryboardType, setCommercialStoryboardType] = useState<'clip' | 'ad'>('ad');
   const [productBrandName, setProductBrandName] = useState<string>('');
+  const [isReferenceBundleEnabled, setIsReferenceBundleEnabled] = useState<boolean>(() =>
+    Boolean(
+      isPaid &&
+        isHydratingMatchingProject &&
+        (currentProject?.modelReferenceImage || currentProject?.productReferenceImage)
+    )
+  );
   const [uploadedProductImage, setUploadedProductImage] = useState<{ name: string; dataUrl: string } | null>(() =>
     isHydratingMatchingProject && currentProject?.productReferenceImage
       ? {
@@ -505,12 +513,20 @@ export const IdeaStudioPage: React.FC = () => {
     manualLockModeOverride && manualLockModeOverride.catId === activeCategory.id
       ? manualLockModeOverride.mode
       : normalizeReferenceLockMode(mediaRule.defaultLockMode, activeCategory.id);
-  const activeProductImgDataUrl = mediaRule.supportsProductUpload ? uploadedProductImage?.dataUrl : undefined;
-  const activeModelImgDataUrl = mediaRule.supportsModelUpload ? uploadedModelImage?.dataUrl : undefined;
-  const hasActiveVisionImages = Boolean(activeProductImgDataUrl || activeModelImgDataUrl);
-  // Creator Pro & Studio Business: 15-Credit All-in-One Bundle (Naskah JSON + Otomatis Render Gambar Medium).
-  // Free Trial: 3 Credits (+1 Vision) for Naskah & JSON only (Storyboard Image Render locked to Pro/Studio).
-  const activeStoryboardCost = isPaid ? 15 : hasActiveVisionImages ? 4 : 3;
+  const storyboardCreditMode = resolveStoryboardCreditMode({
+    isReferenceBundleEnabled,
+    isPaid,
+  });
+  const activeReferenceBundleMode = storyboardCreditMode.activeBundleMode;
+  const activeProductImgDataUrl =
+    activeReferenceBundleMode && mediaRule.supportsProductUpload
+      ? uploadedProductImage?.dataUrl
+      : undefined;
+  const activeModelImgDataUrl =
+    activeReferenceBundleMode && mediaRule.supportsModelUpload
+      ? uploadedModelImage?.dataUrl
+      : undefined;
+  const activeStoryboardCost = storyboardCreditMode.creditCost;
   const activeModelActingSpec = getCategoryModelActingSpec(activeCategory.id, {
     referenceLockMode: effectiveReferenceLockMode,
     cameraMode,
@@ -572,6 +588,7 @@ export const IdeaStudioPage: React.FC = () => {
     // Cleanly reset all Category-1 draft inputs & generated ideas so nothing leaks into Category-2
     setAdditionalTheme('');
     setProductBrandName('');
+    setIsReferenceBundleEnabled(false);
     setUploadedModelImage(null);
     setUploadedProductImage(null);
     setTransferredCoverAsset(null);
@@ -879,9 +896,9 @@ ${idea.localizationNotes}`;
 
   const handleDevelopIdea = async (idea: ContentIdea) => {
     const ideaWords = `${idea.title} ${idea.hook} ${idea.premise} ${idea.synopsis}`.split(/\s+/).filter(Boolean).length;
-    const storyboardAction = isPaid ? 'generate_storyboard_bundle' : 'generate_storyboard';
+    const storyboardAction = storyboardCreditMode.storyboardAction;
     const creditCalculation = calculateActionCredits(storyboardAction, ideaWords, {
-      hasVisionImages: hasActiveVisionImages,
+      hasVisionImages: false,
     });
     const storyboardCost = creditCalculation.totalCost;
 
@@ -917,8 +934,12 @@ ${idea.localizationNotes}`;
         (getContentArchetype(idea.categoryId) === 'commercial' && (idea.storyboardType === 'ad' || storyboardType === 'ad'));
       const sceneCount = isAdOrAffiliate ? 9 : 8;
       const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
-      const resolvedModelRef = activeModelImgDataUrl || idea.modelReferenceImage;
-      const resolvedProductRef = activeProductImgDataUrl || idea.productReferenceImage;
+      const resolvedModelRef = activeReferenceBundleMode
+        ? activeModelImgDataUrl || idea.modelReferenceImage
+        : undefined;
+      const resolvedProductRef = activeReferenceBundleMode
+        ? activeProductImgDataUrl || idea.productReferenceImage
+        : undefined;
       const developed = await developStoryFromIdea(
         idea,
         sceneCount,
@@ -945,12 +966,14 @@ ${idea.localizationNotes}`;
             idea.categoryId === 'time-travel'
               ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
               : undefined,
-          bundleImageRender: isPaid,
+          bundleImageRender: storyboardCreditMode.bundleImageRender,
         }
       );
 
       const attachedRefList = [resolvedProductRef, resolvedModelRef].filter(Boolean) as string[];
-      const shouldAutoRenderImage = Boolean(isPaid && developed.includedImageRender !== false);
+      const shouldAutoRenderImage = Boolean(
+        activeReferenceBundleMode && developed.includedImageRender !== false
+      );
 
       // Simultaneous 1-click execution: render the 8/9-panel Storyboard Image right inside the same 15-Credit flow
       let compactRenderedImg: string | undefined;
@@ -1103,9 +1126,9 @@ ${idea.localizationNotes}`;
     }
 
     const inputWords = userPromptText.split(/\s+/).filter(Boolean).length;
-    const storyboardAction = isPaid ? 'generate_storyboard_bundle' : 'generate_storyboard';
+    const storyboardAction = storyboardCreditMode.storyboardAction;
     const creditCalculation = calculateActionCredits(storyboardAction, inputWords, {
-      hasVisionImages: hasActiveVisionImages,
+      hasVisionImages: false,
     });
     const storyboardCost = creditCalculation.totalCost;
 
@@ -1179,12 +1202,14 @@ ${idea.localizationNotes}`;
           modelImage: activeModelImgDataUrl,
           referenceLockMode: effectiveReferenceLockMode,
           timeTravelLocationId: effectiveTimeTravelLocationId,
-          bundleImageRender: isPaid,
+          bundleImageRender: storyboardCreditMode.bundleImageRender,
         }
       );
 
       const manualAttachedRefs = [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[];
-      const shouldAutoRenderManual = Boolean(isPaid && developed.includedImageRender !== false);
+      const shouldAutoRenderManual = Boolean(
+        activeReferenceBundleMode && developed.includedImageRender !== false
+      );
 
       let compactRenderedImg: string | undefined;
       let losslessPng: string | undefined;
@@ -1323,6 +1348,9 @@ ${idea.localizationNotes}`;
       asset.categoryId === 'product-story' || asset.categoryId === 'affiliate-marketing';
     const rule = getCategoryMediaRule(asset.categoryId, isCommercialTransferred ? 'ad' : 'clip');
     if (asset.dataUrl) {
+      if (isPaid) {
+        setIsReferenceBundleEnabled(true);
+      }
       void compressDataUrlForMaxDim(asset.dataUrl, 896, 0.86).then((compactUrl) => {
         if (asset.targetSlot === 'product' && rule.supportsProductUpload) {
           setUploadedProductImage({ name: asset.fileName, dataUrl: compactUrl });
@@ -1349,7 +1377,7 @@ ${idea.localizationNotes}`;
     setTimeout(() => {
       document.getElementById('idea-generator-form')?.scrollIntoView({ behavior: 'smooth' });
     }, 120);
-  }, [consumeTransferredAsset, isCategoryAccessible, showToast, t]);
+  }, [consumeTransferredAsset, isCategoryAccessible, isPaid, showToast, t]);
 
   const categoryToolBundle = useMemo(
     () => getCategoryToolRecommendations(selectedCategoryId, language),
@@ -1670,6 +1698,7 @@ ${idea.localizationNotes}`;
                     hasTransferredCoverAsset: Boolean(transferredCoverAsset),
                     selectedTimeTravelLocationId,
                     ideas,
+                    isReferenceBundleEnabled: activeReferenceBundleMode,
                     language: language === 'en' ? 'en' : 'id',
                   });
 
@@ -2195,224 +2224,283 @@ ${idea.localizationNotes}`;
             )}
           </div>
 
-          {/* Upload Referensi Visual Category-Aware (0 Kredit Ekstra — otomatis dikunci saat Buat Storyboard) */}
+          {/* Opsional Toggle Upload Foto Referensi + Model (Aktif = 15 Kredit · Nonaktif = 3 Kredit untuk Semua Kategori) */}
           {mediaRule.supportsUpload && (
-            <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <ImageIcon className="w-4 h-4 text-cinema-accent shrink-0" />
-                  <span className="text-xs font-semibold text-ink">{mediaRule.uploadTitle}</span>
-                  {bridgedToolBadge && hasActiveVisionImages && (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      Terhubung dari {bridgedToolBadge.toolTitle}
-                      {bridgedToolBadge.isFashion3qv ? ' (Siap OUTFIT 3QV → CODE BLOCK 1)' : ''}
+            <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <ImageIcon className="w-4 h-4 text-cinema-accent shrink-0" />
+                    <span className="text-xs font-bold text-ink">
+                      {t('Upload Foto Referensi + Model (Opsional)', 'Upload Reference + Model Photos (Optional)')}
                     </span>
-                  )}
+                    <Badge variant={activeReferenceBundleMode ? 'emerald' : 'zinc'}>
+                      {activeReferenceBundleMode
+                        ? t('Aktif · 15 Kredit (Storyboard + Gambar)', 'Active · 15 Credits (Storyboard + Image)')
+                        : t('Nonaktif · 3 Kredit (Prompt JSON)', 'Off · 3 Credits (Prompt JSON)')}
+                    </Badge>
+                    {bridgedToolBadge && activeReferenceBundleMode && (
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        Terhubung dari {bridgedToolBadge.toolTitle}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-ink-secondary">
+                    {activeReferenceBundleMode
+                      ? mediaRule.helperText
+                      : t(
+                          'Aktifkan jika ingin mengunggah foto referensi/model sekaligus merender gambar visual storyboard (15 Kredit). Jika nonaktif, semua kategori cukup 3 Kredit (Prompt JSON).',
+                          'Enable to upload reference/model photos and auto-render storyboard visuals (15 Credits). Keep off for fast 3-Credit JSON across all categories.'
+                        )}
+                  </p>
                 </div>
-                <Badge variant={hasActiveVisionImages ? 'emerald' : 'zinc'}>
-                  {hasActiveVisionImages
-                    ? '✓ Foto Terkunci · 0 Kredit Ekstra'
-                    : mediaRule.usesOutfit3QuarterView
-                    ? 'OUTFIT_3QV + Product Lock'
-                    : 'Character / Anchor Lock'}
-                </Badge>
-              </div>
-              <p className="text-xs text-ink-secondary">{mediaRule.helperText}</p>
-              <div className={`grid grid-cols-1 ${mediaRule.supportsProductUpload ? 'sm:grid-cols-2' : ''} gap-3`}>
-                {mediaRule.supportsProductUpload && (
-                  <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
-                    <div className="text-xs font-semibold text-ink">{mediaRule.productSlotLabel}</div>
-                    {uploadedProductImage ? (
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => setZoomPreviewAsset(uploadedProductImage)}
-                            className="relative group shrink-0 rounded-lg overflow-hidden border border-paper-line cursor-zoom-in"
-                            title="Klik untuk memperbesar foto produk"
-                          >
-                            <img
-                              src={uploadedProductImage.dataUrl}
-                              alt="Preview produk"
-                              className="w-20 h-20 object-cover"
-                            />
-                            <span className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                              <ZoomIn className="w-4 h-4" />
-                            </span>
-                          </button>
-                          <div className="min-w-0 space-y-1">
-                            <span className="text-xs text-ink truncate font-semibold block">{uploadedProductImage.name}</span>
-                            <button
-                              type="button"
-                              onClick={() => setZoomPreviewAsset(uploadedProductImage)}
-                              className="inline-flex items-center gap-1 text-[11px] text-cinema-accent font-semibold hover:underline cursor-pointer"
-                            >
-                              <ZoomIn className="w-3 h-3" />
-                              <span>Lihat Foto Utuh</span>
-                            </button>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setUploadedProductImage(null)}
-                          className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer shrink-0"
-                          aria-label="Hapus foto produk"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex items-center justify-center gap-2 px-3 py-3 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
-                        <Upload className="w-3.5 h-3.5 text-cinema-accent" />
-                        <span>{mediaRule.mediaMode === 'commercial_ad' ? 'Pilih Foto Produk' : 'Pilih Foto Objek / Bahan'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            e.target.value = '';
-                            if (!f) return;
-                            const dataUrl = await compressImageToDataUrl(f);
-                            setUploadedProductImage({ name: f.name, dataUrl });
-                          }}
-                        />
-                      </label>
-                    )}
-                  </div>
-                )}
 
-                {mediaRule.supportsModelUpload && (
-                  <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
-                    <div className="text-xs font-semibold text-ink">{mediaRule.modelSlotLabel}</div>
-                    {uploadedModelImage ? (
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => setZoomPreviewAsset(uploadedModelImage)}
-                            className="relative group shrink-0 rounded-lg overflow-hidden border border-paper-line cursor-zoom-in"
-                            title="Klik untuk memperbesar foto model"
-                          >
-                            <img
-                              src={uploadedModelImage.dataUrl}
-                              alt="Preview model"
-                              className="w-20 h-20 object-cover"
-                            />
-                            <span className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                              <ZoomIn className="w-4 h-4" />
-                            </span>
-                          </button>
-                          <div className="min-w-0 space-y-1">
-                            <span className="text-xs text-ink truncate font-semibold block">{uploadedModelImage.name}</span>
-                            <button
-                              type="button"
-                              onClick={() => setZoomPreviewAsset(uploadedModelImage)}
-                              className="inline-flex items-center gap-1 text-[11px] text-cinema-accent font-semibold hover:underline cursor-pointer"
-                            >
-                              <ZoomIn className="w-3 h-3" />
-                              <span>Lihat Foto Utuh</span>
-                            </button>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setUploadedModelImage(null)}
-                          className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer shrink-0"
-                          aria-label="Hapus foto model"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex items-center justify-center gap-2 px-3 py-3 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
-                        <Upload className="w-3.5 h-3.5 text-cinema-accent" />
-                        <span>
-                          {mediaRule.mediaMode === 'pet_subject'
-                            ? 'Pilih Foto Hewan Peliharaan'
-                            : mediaRule.mediaMode === 'location_scene'
-                            ? 'Pilih Foto Lokasi / Pemandangan'
-                            : mediaRule.mediaMode === 'stickman_traits'
-                            ? 'Pilih Foto Ciri Khas / Aksesoris'
-                            : 'Pilih Foto Model / Karakter'}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            e.target.value = '';
-                            if (!f) return;
-                            const dataUrl = await compressImageToDataUrl(f);
-                            setUploadedModelImage({ name: f.name, dataUrl });
-                          }}
-                        />
-                      </label>
-                    )}
-                  </div>
-                )}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={activeReferenceBundleMode}
+                  onClick={() => {
+                    if (!isPaid) {
+                      showToast({
+                        type: 'warning',
+                        title: t('Khusus Creator Pro & Studio', 'Creator Pro & Studio Only'),
+                        message: t(
+                          'Fitur Upload Foto Referensi + Model & Render Visual (15 Kredit) tersedia di Creator Pro & Studio Business. Mode JSON 3 Kredit tetap aktif untuk Anda.',
+                          'Reference + Model Upload & Visual Render (15 Credits) is available on Creator Pro & Studio Business. 3-Credit JSON mode remains active.'
+                        ),
+                      });
+                      return;
+                    }
+                    setIsReferenceBundleEnabled((prev) => !prev);
+                  }}
+                  className={`inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors shrink-0 self-start sm:self-center cursor-pointer ${
+                    activeReferenceBundleMode
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-white border-paper-line text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  <span>
+                    {activeReferenceBundleMode
+                      ? t('Aktif (15 Kredit)', 'On (15 Credits)')
+                      : t('Aktifkan (15 Kredit)', 'Enable (15 Credits)')}
+                  </span>
+                  <span
+                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                      activeReferenceBundleMode ? 'bg-emerald-600' : 'bg-[#cfc7b8]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                        activeReferenceBundleMode ? 'translate-x-4.5' : 'translate-x-1'
+                      }`}
+                    />
+                  </span>
+                </button>
               </div>
 
-              {/* Mode Kunci Wajah & Adaptasi Kategori Otomatis (Tanpa Pre-Render Berbayar Sebelum Storyboard!) */}
-              {uploadedModelImage && (
-                <div className="p-3 rounded-lg bg-white border border-paper-line">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-semibold text-ink">
-                          Adaptasi Model Sesuai Kategori ({activeCategory.name}):
-                        </span>
-                        <Badge variant="emerald">Otomatis Dirender Bersamaan Saat Buat Storyboard</Badge>
+              {activeReferenceBundleMode && (
+                <>
+                  <div className={`grid grid-cols-1 ${mediaRule.supportsProductUpload ? 'sm:grid-cols-2' : ''} gap-3 pt-1 border-t border-paper-line`}>
+                    {mediaRule.supportsProductUpload && (
+                      <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
+                        <div className="text-xs font-semibold text-ink">{mediaRule.productSlotLabel}</div>
+                        {uploadedProductImage ? (
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setZoomPreviewAsset(uploadedProductImage)}
+                                className="relative group shrink-0 rounded-lg overflow-hidden border border-paper-line cursor-zoom-in"
+                                title="Klik untuk memperbesar foto referensi"
+                              >
+                                <img
+                                  src={uploadedProductImage.dataUrl}
+                                  alt="Preview referensi"
+                                  className="w-20 h-20 object-cover"
+                                />
+                                <span className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                  <ZoomIn className="w-4 h-4" />
+                                </span>
+                              </button>
+                              <div className="min-w-0 space-y-1">
+                                <span className="text-xs text-ink truncate font-semibold block">{uploadedProductImage.name}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setZoomPreviewAsset(uploadedProductImage)}
+                                  className="inline-flex items-center gap-1 text-[11px] text-cinema-accent font-semibold hover:underline cursor-pointer"
+                                >
+                                  <ZoomIn className="w-3 h-3" />
+                                  <span>Lihat Foto Utuh</span>
+                                </button>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setUploadedProductImage(null)}
+                              className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer shrink-0"
+                              aria-label="Hapus foto referensi"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex items-center justify-center gap-2 px-3 py-3 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
+                            <Upload className="w-3.5 h-3.5 text-cinema-accent" />
+                            <span>
+                              {mediaRule.mediaMode === 'commercial_ad'
+                                ? 'Pilih Foto Produk / Kemasan'
+                                : 'Pilih Foto Referensi Objek / Latar'}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!f) return;
+                                const dataUrl = await compressImageToDataUrl(f);
+                                setUploadedProductImage({ name: f.name, dataUrl });
+                              }}
+                            />
+                          </label>
+                        )}
                       </div>
-                      <p className="text-xs text-ink-secondary">
-                        <strong className="text-ink">{activeModelActingSpec.roleSummaryId}.</strong>{' '}
-                        {effectiveReferenceLockMode === 'face_only_adaptive'
-                          ? 'Identitas wajah dikunci 100%, pakaian menyesuaikan era/latar cerita, dan ekspresi berdialog natural langsung ter-render otomatis di dalam Bundel 15 Kredit.'
-                          : 'Wajah & pakaian dikunci sesuai foto, sedangkan ekspresi wajah berubah natural mengikuti dialog tiap panel.'}
-                      </p>
+                    )}
+
+                    {mediaRule.supportsModelUpload && (
+                      <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
+                        <div className="text-xs font-semibold text-ink">{mediaRule.modelSlotLabel}</div>
+                        {uploadedModelImage ? (
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setZoomPreviewAsset(uploadedModelImage)}
+                                className="relative group shrink-0 rounded-lg overflow-hidden border border-paper-line cursor-zoom-in"
+                                title="Klik untuk memperbesar foto model"
+                              >
+                                <img
+                                  src={uploadedModelImage.dataUrl}
+                                  alt="Preview model"
+                                  className="w-20 h-20 object-cover"
+                                />
+                                <span className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                  <ZoomIn className="w-4 h-4" />
+                                </span>
+                              </button>
+                              <div className="min-w-0 space-y-1">
+                                <span className="text-xs text-ink truncate font-semibold block">{uploadedModelImage.name}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setZoomPreviewAsset(uploadedModelImage)}
+                                  className="inline-flex items-center gap-1 text-[11px] text-cinema-accent font-semibold hover:underline cursor-pointer"
+                                >
+                                  <ZoomIn className="w-3 h-3" />
+                                  <span>Lihat Foto Utuh</span>
+                                </button>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setUploadedModelImage(null)}
+                              className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer shrink-0"
+                              aria-label="Hapus foto model"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex items-center justify-center gap-2 px-3 py-3 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
+                            <Upload className="w-3.5 h-3.5 text-cinema-accent" />
+                            <span>
+                              {mediaRule.mediaMode === 'pet_subject'
+                                ? 'Pilih Foto Hewan Peliharaan'
+                                : mediaRule.mediaMode === 'location_scene'
+                                ? 'Pilih Foto Lokasi / Pemandangan'
+                                : mediaRule.mediaMode === 'stickman_traits'
+                                ? 'Pilih Foto Ciri Khas / Aksesoris'
+                                : 'Pilih Foto Model / Karakter'}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!f) return;
+                                const dataUrl = await compressImageToDataUrl(f);
+                                setUploadedModelImage({ name: f.name, dataUrl });
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Mode Kunci Wajah & Adaptasi Kategori Otomatis */}
+                  {uploadedModelImage && (
+                    <div className="p-3 rounded-lg bg-white border border-paper-line">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-semibold text-ink">
+                              Adaptasi Model ({activeCategory.name}):
+                            </span>
+                            <Badge variant="emerald">Ekspresi Dialog Natural</Badge>
+                          </div>
+                          <p className="text-xs text-ink-secondary">
+                            <strong className="text-ink">{activeModelActingSpec.roleSummaryId}.</strong>{' '}
+                            {effectiveReferenceLockMode === 'face_only_adaptive'
+                              ? 'Wajah dikunci 100%, pakaian menyesuaikan era/latar cerita.'
+                              : 'Wajah & pakaian dikunci sesuai foto dengan ekspresi natural per panel.'}
+                          </p>
+                        </div>
+
+                        {mediaRule.supportsLockModeToggle && (
+                          <div className="inline-flex rounded-lg bg-paper-subtle p-1 border border-paper-line shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setManualLockModeOverride({
+                                  catId: activeCategory.id,
+                                  mode: 'face_and_outfit',
+                                })
+                              }
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                                effectiveReferenceLockMode === 'face_and_outfit'
+                                  ? 'bg-ink text-paper font-semibold'
+                                  : 'text-ink-secondary hover:text-ink'
+                              }`}
+                            >
+                              <Lock className="w-3 h-3" />
+                              <span>Wajah + Pakaian Utuh</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setManualLockModeOverride({
+                                  catId: activeCategory.id,
+                                  mode: 'face_only_adaptive',
+                                })
+                              }
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                                effectiveReferenceLockMode === 'face_only_adaptive'
+                                  ? 'bg-cinema-accent text-white font-semibold'
+                                  : 'text-ink-secondary hover:text-ink'
+                              }`}
+                            >
+                              <UserCheck className="w-3 h-3" />
+                              <span>Wajah Saja (Kostum Adaptif)</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-
-                    {mediaRule.supportsLockModeToggle && (
-                      <div className="inline-flex rounded-lg bg-paper-subtle p-1 border border-paper-line shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setManualLockModeOverride({
-                              catId: activeCategory.id,
-                              mode: 'face_and_outfit',
-                            })
-                          }
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                            effectiveReferenceLockMode === 'face_and_outfit'
-                              ? 'bg-ink text-paper font-semibold'
-                              : 'text-ink-secondary hover:text-ink'
-                          }`}
-                        >
-                          <Lock className="w-3 h-3" />
-                          <span>Wajah + Pakaian Utuh</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setManualLockModeOverride({
-                              catId: activeCategory.id,
-                              mode: 'face_only_adaptive',
-                            })
-                          }
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                            effectiveReferenceLockMode === 'face_only_adaptive'
-                              ? 'bg-cinema-accent text-white font-semibold'
-                              : 'text-ink-secondary hover:text-ink'
-                          }`}
-                        >
-                          <UserCheck className="w-3 h-3" />
-                          <span>Wajah Saja (Kostum Adaptif)</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -2686,12 +2774,9 @@ ${idea.localizationNotes}`;
                 <Zap className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                 <span>
                   Generate Ide: <strong>{ideaCount} Kredit</strong> ·{' '}
-                  {isPaid ? 'Storyboard + Gambar Otomatis' : 'Susun Naskah Storyboard'}:{' '}
-                  <strong>
-                    {activeStoryboardCost} Kredit
-                    {!isPaid && hasActiveVisionImages ? ' (3 + 1 AI Vision)' : ''}
-                  </strong>{' '}
-                  · Saldo: <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
+                  {activeReferenceBundleMode ? 'Storyboard + Gambar' : 'Storyboard JSON'}:{' '}
+                  <strong>{activeStoryboardCost} Kredit</strong> · Saldo:{' '}
+                  <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
                 </span>
               </div>
             </div>
@@ -2721,9 +2806,9 @@ ${idea.localizationNotes}`;
                 onClick={handleDevelopManualIdea}
                 className="w-full sm:w-auto font-semibold"
               >
-                {isPaid
+                {activeReferenceBundleMode
                   ? `Susun Storyboard + Gambar (${activeStoryboardCost} Kredit)`
-                  : `Susun Naskah Storyboard (${activeStoryboardCost} Kredit)`}
+                  : `Susun Storyboard (${activeStoryboardCost} Kredit)`}
               </Button>
             </div>
           </div>
@@ -2742,9 +2827,9 @@ ${idea.localizationNotes}`;
                 ? `Menerapkan creative angle unik untuk ${ideaCount} ide sesuai parameter kategori, gaya visual, dan platform pilihan Anda.`
                 : generationPhase === 'enhance'
                 ? 'Menganalisis hook, premis, alur emosional, dan skor probabilitas viral dari ide Anda.'
-                : isPaid
+                : activeReferenceBundleMode
                 ? 'Menyusun Prompt JSON 8/9 Panel sekaligus Merender Gambar Storyboard Final dgn ekspresi natural secara bersamaan (15 Kredit)...'
-                : 'Menyusun Character Bible, World Bible, panel storyboard, dan prompt video JSON siap pakai.'
+                : 'Menyusun Character Bible, World Bible, panel storyboard, dan prompt video JSON siap pakai (3 Kredit)...'
             }
           />
         )}
@@ -2752,7 +2837,9 @@ ${idea.localizationNotes}`;
 
       {/* Unified Storyboard Image + Copy-Paste JSON Output Section (Visible only for active matching category) */}
       <div ref={storyboardResultRef}>
-        {showStoryboardResultPanel && <StoryboardResultPanel />}
+        {showStoryboardResultPanel && (
+          <StoryboardResultPanel isVisualBundleEnabled={activeReferenceBundleMode} />
+        )}
       </div>
 
       {/* 4. Generated Ideas Results Section */}
@@ -2829,17 +2916,17 @@ ${idea.localizationNotes}`;
                       icon={<ArrowRight className="w-4 h-4 text-paper" />}
                       onClick={() => handleDevelopIdea(idea)}
                       title={t(
-                        isPaid
-                          ? `Bundel Otomatis: Susun ${isAdOrAffiliateCategory ? '9 adegan commercial grid' : '8 adegan storyboard'} + Render Gambar Visual langsung (-${activeStoryboardCost} Kredit AI)`
-                          : `Susun naskah ${isAdOrAffiliateCategory ? '9 adegan commercial' : '8 adegan storyboard'} & JSON prompt (-${activeStoryboardCost} Kredit AI · Render Gambar tersedia di Creator Pro)`,
-                        isPaid
-                          ? `Auto Bundle: Generate ${isAdOrAffiliateCategory ? '9 commercial scenes' : '8 storyboard scenes'} + Render Storyboard Image (-${activeStoryboardCost} AI Credits)`
-                          : `Generate ${isAdOrAffiliateCategory ? '9 commercial scenes' : '8 storyboard scenes'} & JSON prompts (-${activeStoryboardCost} AI Credits)`
+                        activeReferenceBundleMode
+                          ? `Bundel Referensi + Visual: Susun ${isAdOrAffiliateCategory ? '9 adegan commercial grid' : '8 adegan storyboard'} + Render Gambar Visual langsung (-${activeStoryboardCost} Kredit AI)`
+                          : `Mode Cepat JSON: Susun naskah ${isAdOrAffiliateCategory ? '9 adegan commercial' : '8 adegan storyboard'} & JSON prompt (-${activeStoryboardCost} Kredit AI)`,
+                        activeReferenceBundleMode
+                          ? `Reference + Visual Bundle: Generate ${isAdOrAffiliateCategory ? '9 commercial scenes' : '8 storyboard scenes'} + Render Storyboard Image (-${activeStoryboardCost} AI Credits)`
+                          : `Fast JSON Mode: Generate ${isAdOrAffiliateCategory ? '9 commercial scenes' : '8 storyboard scenes'} & JSON prompts (-${activeStoryboardCost} AI Credits)`
                       )}
                     >
-                      {isPaid
+                      {activeReferenceBundleMode
                         ? t(`Buat Storyboard + Gambar (${activeStoryboardCost} Kredit)`, `Create Storyboard + Image (${activeStoryboardCost} Credits)`)
-                        : t(`Buat Naskah Storyboard (${activeStoryboardCost} Kredit)`, `Create Storyboard Script (${activeStoryboardCost} Credits)`)}
+                        : t(`Buat Storyboard (${activeStoryboardCost} Kredit)`, `Create Storyboard (${activeStoryboardCost} Credits)`)}
                     </Button>
                   </div>
                 </div>
@@ -2992,61 +3079,26 @@ ${idea.localizationNotes}`;
         </div>
       </Modal>
 
-      {/* Modal Konfirmasi Pindah & Reset Kategori Konten */}
+      {/* Modal Konfirmasi Pindah Kategori (Ringkas & Sederhana) */}
       <Modal
         isOpen={Boolean(pendingCategorySwitch)}
         onClose={() => setPendingCategorySwitch(null)}
-        title={t('Batalkan & Reset Kategori Sebelumnya?', 'Cancel & Reset Current Category?')}
-        subtitle={
-          pendingCategorySwitch
-            ? t(
-                `Anda sedang mengerjakan kategori "${activeCategory.name}" dan memilih pindah ke "${pendingCategorySwitch.targetCategoryName}".`,
-                `You have active inputs in "${activeCategory.name}" and clicked "${pendingCategorySwitch.targetCategoryName}".`
-              )
-            : ''
-        }
-        maxWidth="lg"
+        title={t('Ganti Kategori?', 'Switch Category?')}
+        maxWidth="sm"
       >
         {pendingCategorySwitch && (
           <div className="space-y-4">
-            <div className="p-3 rounded-xl bg-white border border-paper-line flex flex-wrap items-center gap-2 text-xs">
-              <span className="px-2.5 py-1 rounded-lg bg-paper-subtle border border-paper-line font-semibold text-ink">
-                {activeCategory.name}
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
-              <span className="px-2.5 py-1 rounded-lg bg-cinema-accent/10 border border-cinema-accent/25 font-semibold text-cinema-accent">
-                {pendingCategorySwitch.targetCategoryName}
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 space-y-2 text-xs">
-              <div className="flex items-start gap-2 font-semibold text-ink">
-                <AlertTriangle className="w-4 h-4 text-cinema-accent shrink-0 mt-0.5" />
-                <span>
-                  {t(
-                    'Data aktif yang akan direset agar tidak tercampur ke kategori baru:',
-                    'Active items that will be cleared so categories never mix:'
-                  )}
-                </span>
-              </div>
-              <ul className="list-disc pl-6 space-y-1 text-ink-secondary">
-                {pendingCategorySwitch.dirtyItems.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-
-            <p className="text-xs text-ink-secondary leading-relaxed">
+            <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
               {t(
-                'Tenang: seluruh storyboard yang sudah selesai dirender sebelumnya tetap tersimpan aman di menu Proyek Saya dan tidak ikut terhapus.',
-                'Completed storyboards from earlier renders remain safely stored in My Projects and will not be deleted.'
+                `Isian pada "${activeCategory.name}" akan direset jika pindah ke "${pendingCategorySwitch.targetCategoryName}".`,
+                `Your inputs in "${activeCategory.name}" will be reset if you switch to "${pendingCategorySwitch.targetCategoryName}".`
               )}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-paper-line">
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-paper-line">
               <Button
                 variant="secondary"
-                size="md"
+                size="sm"
                 icon={<RotateCcw className="w-3.5 h-3.5 text-red-700" />}
                 onClick={() => {
                   const target = pendingCategorySwitch;
@@ -3060,16 +3112,16 @@ ${idea.localizationNotes}`;
                 }}
                 className="w-full whitespace-normal text-center text-red-700 hover:bg-red-50 border-red-200"
               >
-                {t('Batalkan & Reset Kategori', 'Reset & Switch Category')}
+                {t('Reset & Ganti', 'Reset & Switch')}
               </Button>
               <Button
                 variant="ink"
-                size="md"
-                icon={<CheckCircle2 className="w-4 h-4 text-paper" />}
+                size="sm"
+                icon={<CheckCircle2 className="w-3.5 h-3.5 text-paper" />}
                 onClick={() => setPendingCategorySwitch(null)}
                 className="w-full whitespace-normal text-center"
               >
-                {t('Lanjutkan Kategori Ini', 'Keep Current Category')}
+                {t('Lanjutkan', 'Stay')}
               </Button>
             </div>
           </div>

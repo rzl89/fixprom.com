@@ -412,17 +412,17 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       categoryId: id,
       mediaMode: 'pet_subject',
       supportsUpload: true,
-      supportsProductUpload: false,
+      supportsProductUpload: true,
       supportsModelUpload: true,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: false,
       defaultLockMode: 'face_and_outfit',
-      uploadTitle: 'Upload Foto Hewan Peliharaan / Karakter Hewan (Opsional)',
+      uploadTitle: 'Upload Foto Referensi + Karakter Hewan (Opsional)',
       modelSlotLabel: 'Foto Kucing / Anjing / Hewan Asli (IMAGE_A — Opsional)',
-      productSlotLabel: '',
+      productSlotLabel: 'Foto Referensi Latar / Mainan / Objek Hewan (IMAGE_B — Opsional)',
       helperText:
-        'Mode Hewan Peliharaan: AI Vision menganalisis ras, warna/corak bulu, warna mata, proporsi tubuh, dan kalung/aksesoris hewan dari foto (IMAGE_A) agar muncul konsisten di seluruh 8 panel storyboard.',
+        'Mode Hewan Peliharaan: AI Vision mengunci ras, corak bulu, warna mata & aksesoris hewan (IMAGE_A) serta detail objek/latar pendamping (IMAGE_B) di seluruh 8 panel storyboard.',
     };
   }
 
@@ -431,17 +431,17 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       categoryId: id,
       mediaMode: 'location_scene',
       supportsUpload: true,
-      supportsProductUpload: false,
+      supportsProductUpload: true,
       supportsModelUpload: true,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: false,
       defaultLockMode: 'face_and_outfit',
-      uploadTitle: 'Upload Foto Lokasi / Pemandangan Referensi (Opsional)',
-      modelSlotLabel: 'Foto Lokasi / Arsitektur / Alam Asli (IMAGE_A — Opsional)',
-      productSlotLabel: '',
+      uploadTitle: 'Upload Foto Referensi Lokasi + Model/Subjek (Opsional)',
+      modelSlotLabel: 'Foto Lokasi / Arsitektur / Alam Utama (IMAGE_A — Opsional)',
+      productSlotLabel: 'Foto Referensi Elemen / Objek Latar (IMAGE_B — Opsional)',
       helperText:
-        'Mode Sinematik Lokasi: AI Vision mengekstrak arsitektur, vegetasi, pencahayaan, palet warna, dan atmosfer lokasi dari foto (IMAGE_A) menjadi latar utama yang konsisten di seluruh 8 panel storyboard.',
+        'Mode Sinematik Lokasi: AI Vision mengekstrak arsitektur, vegetasi, pencahayaan, dan palet warna lokasi (IMAGE_A & IMAGE_B) menjadi latar konsisten di seluruh 8 panel storyboard.',
     };
   }
 
@@ -450,17 +450,17 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       categoryId: id,
       mediaMode: 'stickman_traits',
       supportsUpload: true,
-      supportsProductUpload: false,
+      supportsProductUpload: true,
       supportsModelUpload: true,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: false,
       defaultLockMode: 'face_and_outfit',
-      uploadTitle: 'Upload Foto Referensi Ciri Khas / Aksesoris Stickman (Opsional)',
+      uploadTitle: 'Upload Foto Referensi + Ciri Khas Stickman (Opsional)',
       modelSlotLabel: 'Foto Ciri Khas / Aksesoris Tokoh (IMAGE_A — Opsional)',
-      productSlotLabel: '',
+      productSlotLabel: 'Foto Referensi Objek / Latar Cerita (IMAGE_B — Opsional)',
       helperText:
-        'Mode Stickman: AI Vision mengekstrak aksesoris ikonik dari foto (kacamata, topi, siluet rambut/hijab, warna dasi/hoodie/item) menjadi ciri khas figur stickman tanpa merusak gaya minimalis 2D.',
+        'Mode Stickman: AI Vision mengekstrak aksesoris ikonik dari foto (kacamata, topi, siluet rambut/hijab) dan objek referensi tanpa merusak gaya minimalis 2D.',
     };
   }
 
@@ -476,11 +476,11 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       allowProductCta: false,
       supportsLockModeToggle: true,
       defaultLockMode: 'face_and_outfit',
-      uploadTitle: 'Upload Foto Host / Instruktur & Objek Tutorial (Opsional)',
+      uploadTitle: 'Upload Foto Referensi Objek + Host/Model Tutorial (Opsional)',
       modelSlotLabel: 'Foto Host / Presenter / Tangan (IMAGE_A — Opsional)',
-      productSlotLabel: 'Foto Objek / Bahan / Alat yang Dibahas (IMAGE_B — Opsional)',
+      productSlotLabel: 'Foto Referensi Objek / Bahan / Alat Tutorial (IMAGE_B — Opsional)',
       helperText:
-        'Mode Tutorial & Restorasi (Non-Iklan): Foto IMAGE_A mengunci wajah/tangan/pakaian instruktur dan IMAGE_B mengunci bentuk fisik objek/bahan tutorial di semua 8 panel (tanpa CTA iklan produk).',
+        'Mode Tutorial & Restorasi (Non-Iklan): Foto IMAGE_A mengunci wajah/tangan/pakaian instruktur dan IMAGE_B mengunci bentuk fisik objek/bahan tutorial di semua 8 panel.',
     };
   }
 
@@ -489,17 +489,17 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       categoryId: id,
       mediaMode: 'era_transform_character',
       supportsUpload: true,
-      supportsProductUpload: false,
+      supportsProductUpload: true,
       supportsModelUpload: true,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: true,
       defaultLockMode: 'face_only_adaptive',
-      uploadTitle: 'Upload Foto Model / Pemeran Utama Lintas Era & Transformasi (Opsional)',
+      uploadTitle: 'Upload Foto Referensi + Model Lintas Era & Transformasi (Opsional)',
       modelSlotLabel: 'Foto Wajah & Karakter Model (IMAGE_A — Opsional)',
-      productSlotLabel: '',
+      productSlotLabel: 'Foto Referensi Latar / Artefak / Era (IMAGE_B — Opsional)',
       helperText:
-        'Mode Lintas Era / Transformasi: AI Vision mengunci 100% identitas wajah, struktur muka, warna kulit, usia, rambut/hijab & ciri khas foto (IMAGE_A). Pilih apakah pakaian tetap utuh sesuai foto atau beradaptasi mengikuti era sejarah/cerita.',
+        'Mode Lintas Era / Transformasi: AI Vision mengunci identitas wajah model (IMAGE_A) dengan ekspresi berdialog natural serta referensi latar/artefak (IMAGE_B).',
     };
   }
 
@@ -508,17 +508,17 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       categoryId: id,
       mediaMode: 'kids_stylized_character',
       supportsUpload: true,
-      supportsProductUpload: false,
+      supportsProductUpload: true,
       supportsModelUpload: true,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: true,
       defaultLockMode: 'face_and_outfit',
-      uploadTitle: 'Upload Foto Anak / Hewan / Karakter untuk Diubah ke Animasi 3D (Opsional)',
+      uploadTitle: 'Upload Foto Referensi + Karakter Animasi 3D (Opsional)',
       modelSlotLabel: 'Foto Subjek Karakter Animasi 3D (IMAGE_A — Menggantikan Tokoh Default)',
-      productSlotLabel: '',
+      productSlotLabel: 'Foto Referensi Mainan / Properti Cerita (IMAGE_B — Opsional)',
       helperText:
-        'Mode Animasi Anak: Jika foto diupload, AI Vision mengubah subjek foto (IMAGE_A) menjadi tokoh utama animasi 3D menggemaskan yang konsisten di seluruh 8 panel (otomatis menggantikan karakter Baby Elephant default).',
+        'Mode Animasi Anak: Subjek foto (IMAGE_A) diubah menjadi tokoh utama animasi 3D konsisten di seluruh 8 panel beserta objek referensi (IMAGE_B).',
     };
   }
 
@@ -527,17 +527,17 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       categoryId: id,
       mediaMode: 'presenter_or_subject',
       supportsUpload: true,
-      supportsProductUpload: false,
+      supportsProductUpload: true,
       supportsModelUpload: true,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: true,
       defaultLockMode: 'face_and_outfit',
-      uploadTitle: 'Upload Foto Host Sains / Subjek Simulasi Visual (Opsional)',
+      uploadTitle: 'Upload Foto Referensi + Host Sains / Subjek (Opsional)',
       modelSlotLabel: 'Foto Presenter / Subjek Eksperimen (IMAGE_A — Opsional)',
-      productSlotLabel: '',
+      productSlotLabel: 'Foto Referensi Objek / Fenomena Ilmiah (IMAGE_B — Opsional)',
       helperText:
-        'Mode Sains & Eksperimen: Foto IMAGE_A dihadirkan sebagai Presenter Visual / Subjek pengamat langsung di dalam simulasi sebab-akibat ilmiah pada seluruh 8 panel storyboard.',
+        'Mode Sains & Eksperimen: Foto IMAGE_A dihadirkan sebagai Presenter/Subjek pengamat beserta referensi objek/fenomena (IMAGE_B) di seluruh 8 panel.',
     };
   }
 
@@ -547,19 +547,21 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
     categoryId: id,
     mediaMode: 'character_reference',
     supportsUpload: true,
-    supportsProductUpload: supportsObjectSlot,
+    supportsProductUpload: true,
     supportsModelUpload: true,
     usesOutfit3QuarterView: false,
     allowProductCta: false,
     supportsLockModeToggle: true,
     defaultLockMode: 'face_and_outfit',
     uploadTitle: supportsObjectSlot
-      ? 'Upload Foto Karakter & Objek Visual Kreatif (Opsional)'
-      : 'Upload Foto Karakter / Model Cerita (Opsional)',
+      ? 'Upload Foto Referensi Objek + Karakter Visual Kreatif (Opsional)'
+      : 'Upload Foto Referensi + Model / Karakter Cerita (Opsional)',
     modelSlotLabel: 'Foto Karakter / Pemeran Utama (IMAGE_A — Opsional)',
-    productSlotLabel: supportsObjectSlot ? 'Foto Objek / Makanan Utama (IMAGE_B — Opsional)' : '',
+    productSlotLabel: supportsObjectSlot
+      ? 'Foto Objek / Makanan Utama (IMAGE_B — Opsional)'
+      : 'Foto Referensi Latar / Properti Cerita (IMAGE_B — Opsional)',
     helperText:
-      'Mode Cerita Sinematik (Non-Iklan): Foto dianalisis AI Vision Fixprom untuk mengunci identitas wajah, rambut, usia & pakaian model (IMAGE_A) secara konsisten di Character Bible dan seluruh 8 panel storyboard.',
+      'Mode Cerita Sinematik (Non-Iklan): Mengunci identitas wajah & pakaian model (IMAGE_A) dengan ekspresi dialog natural serta referensi latar/properti (IMAGE_B) di seluruh 8 panel.',
   };
 }
 

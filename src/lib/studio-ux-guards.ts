@@ -10,6 +10,7 @@ export interface StudioCategoryDraftSnapshot {
   hasTransferredCoverAsset: boolean;
   selectedTimeTravelLocationId: string;
   ideas: ContentIdea[];
+  isReferenceBundleEnabled?: boolean;
   language?: 'id' | 'en';
 }
 
@@ -91,6 +92,14 @@ export function evaluateCategorySwitchGuard(
     );
   }
 
+  if (snapshot.isReferenceBundleEnabled && !snapshot.hasUploadedModelImage && !snapshot.hasUploadedProductImage) {
+    dirtyItems.push(
+      isEn
+        ? 'Reference + Model visual mode enabled'
+        : 'Mode Foto Referensi + Model aktif'
+    );
+  }
+
   const isDirty = dirtyItems.length > 0;
   return {
     isSameCategory: false,
@@ -150,3 +159,28 @@ export function shouldShowHeaderProjectBadge(params: {
 
   return true;
 }
+
+/**
+ * Resolves the unified storyboard credit mode across ALL 31 categories based on the optional
+ * "Upload Foto Referensi + Model" toggle:
+ *  - Toggle ON (Creator Pro / Studio Business): 15 Credits (Reference + Model Lock + Simultaneous Storyboard Image Render)
+ *  - Toggle OFF: 3 Credits across ALL categories (Fast Storyboard JSON Prompt only)
+ */
+export function resolveStoryboardCreditMode(params: {
+  isReferenceBundleEnabled: boolean;
+  isPaid: boolean;
+}): {
+  activeBundleMode: boolean;
+  storyboardAction: 'generate_storyboard_bundle' | 'generate_storyboard';
+  creditCost: 15 | 3;
+  bundleImageRender: boolean;
+} {
+  const activeBundleMode = Boolean(params.isPaid && params.isReferenceBundleEnabled);
+  return {
+    activeBundleMode,
+    storyboardAction: activeBundleMode ? 'generate_storyboard_bundle' : 'generate_storyboard',
+    creditCost: activeBundleMode ? 15 : 3,
+    bundleImageRender: activeBundleMode,
+  };
+}
+

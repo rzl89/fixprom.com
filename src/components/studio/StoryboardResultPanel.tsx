@@ -80,7 +80,13 @@ const QUICK_DURATION_OPTIONS: Array<{ value: DurationRange; label: string }> = [
   { value: '1-3min', label: '120 Detik' },
 ];
 
-export const StoryboardResultPanel: React.FC = () => {
+interface StoryboardResultPanelProps {
+  isVisualBundleEnabled?: boolean;
+}
+
+export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
+  isVisualBundleEnabled,
+}) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { language, t } = useLanguageStore();
@@ -200,7 +206,12 @@ export const StoryboardResultPanel: React.FC = () => {
     currentProject.selectedIdea?.productReferenceImage ||
     undefined;
 
-  const regenerateCost = isPaid ? 15 : activeModelRefImg || activeProductRefImg ? 4 : 3;
+  const effectiveBundleMode =
+    isPaid &&
+    (typeof isVisualBundleEnabled === 'boolean'
+      ? isVisualBundleEnabled
+      : Boolean(activeStoryboardImage || activeModelRefImg || activeProductRefImg));
+  const regenerateCost = effectiveBundleMode ? 15 : 3;
 
   const copyWithFeedback = (key: string, text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -402,15 +413,15 @@ export const StoryboardResultPanel: React.FC = () => {
           creativeFramework: currentProject.creativeFramework || fallbackIdea.creativeFramework,
           hookStyle: currentProject.hookStyle || fallbackIdea.hookStyle,
           globalGuidance: currentProject.globalGuidance || fallbackIdea.globalGuidance,
-          modelImage: activeModelRefImg,
-          productImage: activeProductRefImg,
+          modelImage: effectiveBundleMode ? activeModelRefImg : undefined,
+          productImage: effectiveBundleMode ? activeProductRefImg : undefined,
           referenceLockMode: currentProject.referenceLockMode,
           cameraMode: currentProject.cameraMode || fallbackIdea.cameraMode,
           timeTravelLocationId:
             currentProject.categoryId === 'time-travel'
               ? currentProject.timeTravelLocationId || fallbackIdea.timeTravelLocationId
               : undefined,
-          bundleImageRender: isPaid,
+          bundleImageRender: effectiveBundleMode,
         }
       );
 
@@ -419,7 +430,7 @@ export const StoryboardResultPanel: React.FC = () => {
       let renderedModelName: string | undefined;
       let renderedCanvasSize: string | undefined;
 
-      if (isPaid && developed.includedImageRender !== false) {
+      if (effectiveBundleMode && developed.includedImageRender !== false) {
         try {
           const rendered = await renderStoryboardImageForProject({
             imagePromptJson: developed.imagePromptJson,
@@ -471,15 +482,15 @@ export const StoryboardResultPanel: React.FC = () => {
       incrementStoryboardCount();
       await deductCredits(
         regenerateCost,
-        isPaid ? 'regenerate_storyboard_bundle' : 'regenerate_storyboard'
+        effectiveBundleMode ? 'regenerate_storyboard_bundle' : 'regenerate_storyboard'
       );
 
       showToast({
         type: 'success',
-        title: isPaid
+        title: effectiveBundleMode
           ? 'Gambar Storyboard & Prompt JSON Diperbarui!'
           : 'Naskah & Prompt JSON Diperbarui!',
-        message: `${panelCount} panel selesai dibuat ulang secara bersamaan. (-${regenerateCost} Kredit AI)`,
+        message: `${panelCount} panel selesai dibuat ulang. (-${regenerateCost} Kredit AI)`,
       });
     } catch (err: any) {
       showToast({
@@ -530,9 +541,9 @@ export const StoryboardResultPanel: React.FC = () => {
               icon={<RotateCw className="w-3.5 h-3.5 text-cinema-accent" />}
               onClick={() => void handleRegenerateFullBundle()}
             >
-              {isPaid
+              {effectiveBundleMode
                 ? `Buat Ulang Storyboard + Gambar (${regenerateCost} Kredit)`
-                : `Buat Ulang Naskah JSON (${regenerateCost} Kredit)`}
+                : `Buat Ulang Storyboard JSON (${regenerateCost} Kredit)`}
             </Button>
             <Button
               variant="secondary"

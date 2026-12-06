@@ -593,10 +593,12 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(() => new Function(script[1])).not.toThrow();
     });
 
-    it('enforces widget-free 1-session quick-pick mode, 22 styles, 4:5 ratio, and Fashion-only CODE BLOCK 1 OUTFIT 3QV in api/mcp.js', async () => {
+    it('enforces widget-free 1-session quick-pick mode, 26 styles, Time Travel locations, 3 vs 15 credit modes, and Fashion-only CODE BLOCK 1 OUTFIT 3QV in api/mcp.js & api/v1-tools.js', async () => {
       const fs = await import('node:fs');
       const path = await import('node:path');
       const mcpSource = fs.readFileSync(path.resolve(process.cwd(), 'api/mcp.js'), 'utf-8');
+      const v1ToolsSource = fs.readFileSync(path.resolve(process.cwd(), 'api/v1-tools.js'), 'utf-8');
+      const openApiSource = fs.readFileSync(path.resolve(process.cwd(), 'public/fixprom-openapi.json'), 'utf-8');
       const devToolsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/developer-tools-page.tsx'), 'utf-8');
       const geminiRunnerSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/gemini-runner-page.tsx'), 'utf-8');
 
@@ -607,6 +609,11 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(mcpSource).toContain("name: 'list_categories'");
       expect(mcpSource).toContain("name: 'get_flowstoryboard_styles'");
       expect(mcpSource).toContain("name: 'list_visual_styles'");
+      expect(mcpSource).toContain("name: 'list_time_travel_locations'");
+      expect(mcpSource).toContain("name: 'render_storyboard_image'");
+      expect(mcpSource).toContain("version: '2.6.0'");
+      expect(mcpSource).toContain('useReferenceBundle');
+      expect(mcpSource).toContain('01-26');
       expect(mcpSource).not.toContain('_meta: getMcpProjectWizardToolMeta()');
       expect(mcpSource).not.toContain('buildMcpProjectWizardHtml()');
       expect(mcpSource).toContain('ONE single quick-pick message');
@@ -614,6 +621,15 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(mcpSource).toContain('REF_OUTFIT_3QV_01');
       expect(mcpSource).toContain("'4:5'");
       expect(mcpSource).not.toMatch(/Cursor|Windsurf/);
+
+      expect(v1ToolsSource).toContain("action === 'list_time_travel_locations'");
+      expect(v1ToolsSource).toContain("action === 'render_storyboard_image'");
+      expect(v1ToolsSource).toContain('isStageDirectionNotDialogue');
+      expect(v1ToolsSource).toContain('STORYBOARD_BUNDLE_CREDIT_COST');
+
+      expect(openApiSource).toContain('"version": "2.6.0"');
+      expect(openApiSource).toContain('"imax_epic_historical"');
+      expect(openApiSource).toContain('"list_time_travel_locations"');
 
       expect(devToolsSource).not.toMatch(/Cursor|Windsurf|CursorTab/);
       expect(devToolsSource).toContain("id: 'gemini'");

@@ -51,6 +51,8 @@ import {
   DEFAULT_CATEGORY_PROMPTS,
   SILENT_BY_DEFAULT_CATEGORIES,
   sanitizeVoiceoverLine,
+  isStageDirectionNotDialogue,
+  extractQuotedDialogueOrNull,
   getCategoryNegativePrompt,
   normalizeCameraMode,
   buildCameraModeDirective,
@@ -69,8 +71,19 @@ import {
 } from '../src/lib/flowstoryboard/ai-vision.mjs';
 import {
   getCategoryMediaRule,
+  getCategoryModelActingSpec,
+  normalizeReferenceLockMode,
   buildCharacterAnchorDirective,
 } from '../src/lib/flowstoryboard/category-media-rules.mjs';
+import {
+  TIME_TRAVEL_LOCATIONS,
+  TIME_TRAVEL_LOCATION_GROUPS,
+  getTimeTravelLocationById,
+} from '../src/data/time-travel-locations.mjs';
+import {
+  renderStoryboardGridImage,
+  STORYBOARD_BUNDLE_CREDIT_COST,
+} from '../src/lib/flowstoryboard/storyboard-image-renderer.mjs';
 import {
   fetchLlmConfig,
   buildLlmSamplingParams,
@@ -380,7 +393,23 @@ export default async function handler(req, res) {
     });
   }
 
-  // ── 2b. Tool: List Product Ad AI Models ───────────────────────────────────
+  // ── 2b. Tool: List Time Travel Research Locations (Zero-Cost Catalog) ─────
+  if (action === 'time_travel_locations' || action === 'list_time_travel_locations') {
+    const groupFilter = String(req.query.group || req.body?.group || '').trim();
+    const locations = groupFilter
+      ? TIME_TRAVEL_LOCATIONS.filter((loc) => loc.group === groupFilter)
+      : TIME_TRAVEL_LOCATIONS;
+    return res.status(200).json({
+      success: true,
+      groups: TIME_TRAVEL_LOCATION_GROUPS,
+      data: locations,
+      total: locations.length,
+      recommendation:
+        'Khusus kategori `time-travel`: kirimkan `timeTravelLocationId` saat memanggil `generate_viral_ideas` atau `generate_storyboard` untuk mengunci akurasi riset sejarah Nusantara, folklore, atau probabilitas masa depan.',
+    });
+  }
+
+  // ── 2b-models. Tool: List Product Ad AI Models ────────────────────────────
   if (action === 'models' || action === 'list_models') {
     const gender = req.query.gender || req.body?.gender || '';
     const galleryModels = await fetchGalleryModels(supabase);
@@ -460,6 +489,96 @@ export default async function handler(req, res) {
     });
   }
 
+  // ── 2e. Tool: Render Storyboard Grid Image Directly (15 Credits · Pro/Studio) ─
+  if (action === 'render_storyboard_image') {
+    const auth = await authenticateUser(authHeader, req);
+    if (!auth.ok) {
+      return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
+    }
+    if (!auth.isPro && !auth.isByok && !auth.isAdmin) {
+      return res.status(403).json({
+        success: false,
+        error: 'CREATOR_PRO_REQUIRED',
+        message: 'Render Gambar Storyboard Visual membutuhkan paket Creator Pro atau Studio Business aktif.',
+      });
+    }
+    if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < STORYBOARD_BUNDLE_CREDIT_COST) {
+      return res.status(402).json({
+        success: false,
+        error: 'INSUFFICIENT_CREDITS',
+        message: `Saldo kredit tidak mencukupi. Dibutuhkan ${STORYBOARD_BUNDLE_CREDIT_COST} Kredit untuk merender gambar visual storyboard.`,
+      });
+    }
+
+    const {
+      imageJson,
+      imagePromptJson,
+      scenes = [],
+      categoryId = '',
+      aspectRatio = '',
+      modelImage = '',
+      imageADataUrl = '',
+      imageAUrl = '',
+      productImage = '',
+      imageBDataUrl = '',
+      imageBUrl = '',
+      referenceLockMode,
+      productBrandName = '',
+      timeTravelLocationId = '',
+    } = req.body || {};
+
+    const openAiKey = customApiKey || process.env.OPENAI_API_KEY || '';
+    const resolvedModelImg = [modelImage, imageADataUrl, imageAUrl].find((u) => isSafeVisionImageSource(u)) || '';
+    const resolvedProductImg = [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
+    const llmConfig = await fetchLlmConfig(supabase);
+
+    const rendered = await renderStoryboardGridImage({
+      imagePromptJson: imagePromptJson || imageJson || {},
+      scenes,
+      categoryId,
+      aspectRatio,
+      quality: 'medium',
+      modelImage: resolvedModelImg,
+      productImage: resolvedProductImg,
+      referenceLockMode,
+      productBrandName,
+      timeTravelLocationId: categoryId === 'time-travel' ? timeTravelLocationId : '',
+      llmConfig,
+      apiKey: openAiKey,
+    });
+
+    if (!rendered.ok) {
+      return res.status(rendered.status || 502).json({
+        success: false,
+        error: rendered.reason || 'RENDER_FAILED',
+        message: rendered.error || 'Gagal merender gambar storyboard.',
+      });
+    }
+
+    const creditsCharged = auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? STORYBOARD_BUNDLE_CREDIT_COST : 0;
+    if (creditsCharged > 0) {
+      const { error: creditErr } = await supabase.rpc('grant_user_credits', {
+        target_user_id: auth.user.id,
+        grant_amount: -creditsCharged,
+        reason: 'Render gambar visual storyboard via MCP/API',
+      });
+      if (creditErr) console.warn('[Fixprom] Credit deduction failed (render_storyboard_image):', creditErr.message);
+    }
+
+    return res.status(200).json({
+      success: true,
+      imageDataUrl: rendered.imageDataUrl,
+      panelCount: rendered.panelCount,
+      aspectRatio: rendered.aspectRatio,
+      size: rendered.size,
+      modelUsed: rendered.modelUsed,
+      aiImageToolApplied: rendered.aiImageToolApplied,
+      usedModelReference: rendered.usedModelReference,
+      usedProductReference: rendered.usedProductReference,
+      creditsCharged,
+    });
+  }
+
   // ── 3. Tool: Generate Viral Ideas ─────────────────────────────────────────
   if (action === 'generate_ideas' || action === 'generate_viral_ideas') {
     const auth = await authenticateUser(authHeader, req);
@@ -476,9 +595,14 @@ export default async function handler(req, res) {
       targetAudience = 'Gen Z dan Milenial Indonesia',
       duration = '60s',
       cameraMode: rawCameraMode = 'auto',
+      timeTravelLocationId: rawIdeaTimeTravelLoc = '',
     } = req.body || {};
     const category = rawCategory || categoryId || 'relatable-animation';
     const resolvedIdeaCameraMode = normalizeCameraMode(rawCameraMode);
+    const ideaTimeTravelPreset =
+      category === 'time-travel' && rawIdeaTimeTravelLoc
+        ? getTimeTravelLocationById(rawIdeaTimeTravelLoc)
+        : null;
 
     const hiddenSet = await getHiddenCategoryIdsSet();
     if (hiddenSet.has(category)) {
@@ -581,7 +705,13 @@ Each concept item in "ideas" must follow this structure:
 
     const userPrompt = `Generate ${safeCount} konsep ide video pendek viral (100% dalam Bahasa Indonesia) dengan parameter:
 Topik: ${topic}
-Kategori: ${category}
+Kategori: ${category}${
+      ideaTimeTravelPreset
+        ? `\nLokasi & Peristiwa Time Travel Terkunci: ${ideaTimeTravelPreset.titleId} (${ideaTimeTravelPreset.eraBadge}) — Fakta Riset: ${ideaTimeTravelPreset.researchFactId} | Visual Cue: ${ideaTimeTravelPreset.visualPromptCueEn}`
+        : category === 'time-travel'
+        ? `\nPrioritas Lokasi Time Travel: Utamakan peristiwa luar biasa sejarah Nusantara, legenda cerita rakyat Indonesia, atau probabilitas masa depan Indonesia (~70%) disandingkan peristiwa terkenal dunia (~30%).`
+        : ''
+    }
 Mode Kamera & Interaksi: ${resolvedIdeaCameraMode}
 Tone/Gaya: ${tone}
 Target Audiens: ${targetAudience}
@@ -698,6 +828,10 @@ Target Durasi: ${duration}`;
       voiceoverLanguage, // 'ID' | 'EN' | 'NONE' | undefined
       includeVoiceover,
       cameraMode: rawStoryCamMode = 'auto',
+      referenceLockMode: rawRefLockMode,
+      timeTravelLocationId: rawStoryTimeTravelLoc = '',
+      useReferenceBundle = false,
+      renderImage = false,
       characters = '',
       targetModel = 'google-veo-2',
       duration = '10s',
@@ -1002,6 +1136,15 @@ Target Durasi: ${duration}`;
     const effStoryGlobal = storyCatOv.globalGuidance || storyCatDef.globalGuidance;
     const effStoryCustom = storyCatOv.customDirective || storyCatDef.customDirective;
     const resolvedMcpCameraMode = normalizeCameraMode(rawStoryCamMode);
+    const resolvedLockMode = normalizeReferenceLockMode(rawRefLockMode, categoryId || '');
+    const storyActingSpec = getCategoryModelActingSpec(categoryId || '', {
+      referenceLockMode: resolvedLockMode,
+      cameraMode: resolvedMcpCameraMode,
+    });
+    const storyTimeTravelPreset =
+      categoryId === 'time-travel' && rawStoryTimeTravelLoc
+        ? getTimeTravelLocationById(rawStoryTimeTravelLoc)
+        : null;
     const mcpCameraModeBlock = buildCameraModeDirective({
       cameraMode: resolvedMcpCameraMode,
       categoryId: categoryId || '',
@@ -1012,6 +1155,13 @@ Target Durasi: ${duration}`;
       `CORE STORYBOARD ENGINE v3.0 (${storyArchetype}):\n${effectiveMcpStoryEngine.storyboardPrompt}`,
       mcpStoryTrendBlock ? mcpStoryTrendBlock.trim() : null,
       mcpCameraModeBlock ? mcpCameraModeBlock.trim() : null,
+      storyTimeTravelPreset
+        ? `LOCKED HISTORICAL / FOLKLORE / FUTURE DESTINATION (${storyTimeTravelPreset.eraBadge}):\n- Destination: ${storyTimeTravelPreset.titleId} (${storyTimeTravelPreset.titleEn})\n- Historical / Future Research Fact: ${storyTimeTravelPreset.researchFactId}\n- Mandatory Environment & Wardrobe Cue: ${storyTimeTravelPreset.visualPromptCueEn}`
+        : null,
+      primaryModelImg
+        ? `CATEGORY-ISOLATED NATURAL MODEL ACTING & DIALOGUE EXPRESSION:\n- ${storyActingSpec.actingOverrideEn}\n- ${storyActingSpec.wardrobeRuleEn}`
+        : null,
+      storyActingSpec?.isolationGuardrailEn || null,
       effStoryFramework ? `CREATIVE FRAMEWORK:\n${effStoryFramework}` : null,
       effStoryHook ? `HOOK STYLE:\n${effStoryHook}` : null,
       effStoryVisual ? `VISUAL GUIDANCE:\n${effStoryVisual}` : null,
@@ -1027,8 +1177,10 @@ Target Durasi: ${duration}`;
           categoryId,
           modelDescription,
           imageARef: effectiveImageARef,
+          imageBRef: effectiveImageBRef,
           visionNotes: effectiveReferenceImageNotes,
           characters,
+          referenceLockMode: resolvedLockMode,
         })
       : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
     const effectiveIngredientsRefs = productAdDir.ingredientsReferences.length > 0
@@ -1061,11 +1213,11 @@ ${archetypeBeatStructure}
 4. Audio & Voiceover:
    ${includeVo
      ? `- Exactly 2 natural spoken voiceover lines in video_json (time windows: "${voWindows[0]}" and "${voWindows[1]}"), strictly aligned with the story idea & plot.
-   - Voiceover language MUST be ${voLang === 'ID' ? 'Bahasa Indonesia ONLY (even if the Title/Premise input is in English, translate/write all spoken voiceover lines in natural Bahasa Indonesia!)' : 'English ONLY'}.
-   - TOTAL SPOKEN WORDS across both lines MUST BE 15 WORDS OR FEWER (4-7 words per line).
+   - Voiceover language MUST be ${voLang === 'ID' ? 'Bahasa Indonesia ONLY (natural conversational Indonesian; use "selfie" instead of stiff "swafoto", NEVER end a line on a dangling preposition like "di antara" / "dari balik", and NEVER write camera/blocking stage directions like "Kamera menyorot..." or "Vlogger berjalan..." inside voiceover lines!)' : 'English ONLY (pure spoken words only, zero camera/stage directions)'}.
+   - TOTAL SPOKEN WORDS across both lines MUST BE 15 WORDS OR FEWER (4-7 words per line, natural ~2.0 words/sec pacing with final panel landing buffer so VO never cuts off abruptly).
    - CRITICAL: NEVER include panel numbers ("Panel 1", "Panel 1-2"), timestamps ("detik 0-2", "${voWindows[0]}"), or structural labels ("Hook:", "Klimaks:") inside voiceover.lines or timeline[].audio!
-   - Also include the spoken voiceover cue in the corresponding timeline[].audio prefixed with language (e.g., ${voLang === 'ID' ? '"SFX: ... | VO (Bahasa Indonesia): \\"...\\""' : '"SFX: ... | VO (English): \\"...\\""'}) so per-scene video generators speak in the exact chosen language.
-   - Voiceover covers only about 50% runtime (${(totalDurationSeconds * 0.5).toFixed(1)}s of speech out of ${totalDurationSeconds}s). Music + SFX carry the rest.`
+   - Also include the spoken voiceover cue in the corresponding timeline[].audio prefixed with language (e.g., ${voLang === 'ID' ? '"SFX (-8 dB ducked): ... | VO (-14 LUFS Bahasa Indonesia): \\"...\\""' : '"SFX (-8 dB ducked): ... | VO (-14 LUFS English): \\"...\\""'}) — use off-camera VO without lip-sync on back-turned, hiding, overhead-hands, or macro product shots.
+   - Voiceover covers only about 50% runtime (${(totalDurationSeconds * 0.5).toFixed(1)}s of speech out of ${totalDurationSeconds}s) at -14 LUFS vocal headroom (-3 dBTP peak ceiling, zero clipping) with ambient SFX ducked -8 dB.`
      : `- VOICEOVER DISABLED (Visual & SFX Only): Set "audio_design.voiceover.lines": [], "language": "None (Visual & SFX only)", and keep "timeline[].audio" strictly SFX & music only (NO "VO:" spoken lines).`}
 5. Timeline: Exactly 9 slots: ${timelineSlots.map((s) => `"${s}"`).join(', ')}.${pilotRuleLine}
 ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON object with this exact shape:
@@ -1187,6 +1339,24 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
     }
 
     const hasVisionImages = visionAttachments.length > 0;
+    // Unified Credit Mode: Reference + Model / Visual Render Bundle ON = 15 Credits; OFF = 3 Credits across ALL 31 categories
+    const isReferenceBundleActive = Boolean(useReferenceBundle || renderImage || hasVisionImages);
+    const storyboardCreditCost = isReferenceBundleActive ? STORYBOARD_BUNDLE_CREDIT_COST : 3;
+
+    if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < storyboardCreditCost) {
+      return res.status(402).json({
+        success: false,
+        error: 'INSUFFICIENT_CREDITS',
+        message: `Saldo kredit tidak mencukupi. Dibutuhkan ${storyboardCreditCost} Kredit (${
+          isReferenceBundleActive
+            ? 'Mode Foto Referensi + Model / Render Visual = 15 Kredit'
+            : 'Mode Storyboard JSON = 3 Kredit'
+        }).`,
+        requiredCredits: storyboardCreditCost,
+        currentBalance: Number(auth.credits || 0),
+      });
+    }
+
     const finalUserContent = hasVisionImages
       ? [
           {
@@ -1313,10 +1483,18 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
             ? 'Bahasa Indonesia (Indonesian ONLY — native Indonesian speaker, do NOT speak English)'
             : 'English (English ONLY)';
         if (Array.isArray(videoJson.audio_design.voiceover.lines)) {
-          videoJson.audio_design.voiceover.lines = videoJson.audio_design.voiceover.lines.map((l) => ({
-            ...l,
-            line: sanitizeVoiceoverLine(l?.line, 10) || l?.line || '',
-          }));
+          videoJson.audio_design.voiceover.lines = videoJson.audio_design.voiceover.lines
+            .map((l) => {
+              const rawLine = String(l?.line || '').trim();
+              const candidate = isStageDirectionNotDialogue(rawLine)
+                ? extractQuotedDialogueOrNull(rawLine) || ''
+                : rawLine;
+              return {
+                ...l,
+                line: sanitizeVoiceoverLine(candidate, 10) || '',
+              };
+            })
+            .filter((l) => Boolean(l.line));
         }
       }
       const panels = (imageJson.panels || []).map((p, idx) => {
@@ -1359,15 +1537,45 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         }
       );
 
-      // Deduct 3 credits (or 4 credits when AI Vision image input is attached), matching Web Studio pricing
-      const storyboardCreditCost = hasVisionImages ? 4 : 3;
+      // Optional Simultaneous Storyboard Grid Image Render inside the 15-Credit Bundle when `renderImage: true`
+      let renderedStoryboardImage = null;
+      if (renderImage && (auth.isPro || auth.isByok || auth.isAdmin)) {
+        const renderOut = await renderStoryboardGridImage({
+          imagePromptJson: imageJson,
+          scenes: panels.map((p) => ({
+            sceneNumber: p.panelNumber,
+            summary: p.sceneDescription,
+            dialogue: p.voiceover !== '—' ? p.voiceover : '',
+          })),
+          categoryId,
+          aspectRatio: validAspectRatio,
+          quality: 'medium',
+          modelImage: primaryModelImg,
+          productImage: primaryProductImg,
+          referenceLockMode: resolvedLockMode,
+          productBrandName: brandName || productName || '',
+          timeTravelLocationId: categoryId === 'time-travel' ? rawStoryTimeTravelLoc : '',
+          llmConfig,
+          apiKey: openAiKey,
+        });
+        if (renderOut.ok) {
+          renderedStoryboardImage = {
+            imageDataUrl: renderOut.imageDataUrl,
+            size: renderOut.size,
+            panelCount: renderOut.panelCount,
+            aiImageToolApplied: renderOut.aiImageToolApplied,
+          };
+        }
+      }
+
+      // Deduct 3 credits (Toggle OFF: JSON-only across all 31 categories) or 15 credits (Toggle ON: Reference+Model + Visual Bundle)
       if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
         const { error: creditErr } = await supabase.rpc('grant_user_credits', {
           target_user_id: auth.user.id,
           grant_amount: -storyboardCreditCost,
-          reason: hasVisionImages
-            ? 'Penggunaan tool FlowStoryboard Pro + AI Vision via MCP/API'
-            : 'Penggunaan tool FlowStoryboard Pro via MCP/API',
+          reason: isReferenceBundleActive
+            ? 'Penggunaan FlowStoryboard Pro (Bundel Foto Referensi+Model / Render Visual 15 Kredit) via MCP/API'
+            : 'Penggunaan FlowStoryboard Pro (Prompt JSON 3 Kredit) via MCP/API',
         });
         if (creditErr) console.warn('[Fixprom] Credit deduction failed (storyboard):', creditErr.message);
       }
@@ -1397,6 +1605,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           imageJson,
           videoJson,
           ...(productAdDir.outfit3QuarterView ? { outfit3QuarterView: productAdDir.outfit3QuarterView } : {}),
+          ...(renderedStoryboardImage ? { renderedStoryboardImage } : {}),
           clipPrompts: clipBundle.clipPrompts,
           copyAllVideoPrompts: clipBundle.copyAllVideoPrompts,
           ...(publishingPack ? { publishingPack } : {}),
@@ -1411,9 +1620,13 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           voiceoverLanguage: includeVo ? voLang : 'NONE',
           projectType,
           targetModel,
+          referenceLockMode: resolvedLockMode,
+          ...(storyTimeTravelPreset ? { timeTravelLocationId: storyTimeTravelPreset.id } : {}),
+          referenceBundleActive: isReferenceBundleActive,
           includeModel: productAdDir.useModel,
           modelId: productAdDir.activeModel?.id || modelId || (productAdDir.useModel ? 'custom_or_auto' : 'none'),
           visionApiUsed: hasVisionImages,
+          imageRendered: Boolean(renderedStoryboardImage),
           tokenUsage: json.usage || null,
           creditsCharged: auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? storyboardCreditCost : 0,
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
@@ -1427,17 +1640,24 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
   // ── Default / Status ──────────────────────────────────────────────────────
   return res.status(200).json({
     name: 'Fixprom AI Tools Gateway',
-    version: '1.1.0',
+    version: '1.3.0',
     description: 'Public API for Fixprom Creative Engine, ChatGPT Actions, and Model Context Protocol (MCP) clients.',
     website: 'https://fixprom.com',
     pricing: 'https://fixprom.com/#/pricing',
+    creditModes: {
+      storyboardJsonOnly: 3,
+      storyboardWithReferenceModelAndImageBundle: 15,
+      viralIdeasPerConcept: 1,
+    },
     tools: [
       { name: 'list_categories', description: 'Ambil daftar 31 kategori konten viral realistis Fixprom sebagai dasar pembuatan storyboard' },
-      { name: 'list_visual_styles', description: 'Ambil daftar 22 gaya visual sinematik Fixprom (Update Nov 2026)' },
+      { name: 'list_visual_styles', description: 'Ambil daftar 26 gaya visual sinematik resmi Fixprom (01–26)' },
+      { name: 'list_time_travel_locations', description: 'Ambil daftar lokasi riset sejarah Nusantara, folklore Indonesia, & masa depan khusus kategori time-travel' },
       { name: 'list_models', description: 'Ambil daftar 9 AI Model Gallery untuk Product Advertisement WITH Model' },
       { name: 'recommend_models', description: 'Rekomendasikan 3 model AI terbaik berdasarkan kategori produk & brand vibe' },
-      { name: 'generate_viral_ideas', description: 'Generate 1–5 konsep ide video viral realistis berbasis riset perilaku manusia beserta skor AI viralMetrics' },
-      { name: 'generate_storyboard', description: 'Generate storyboard 9 panel lengkap dengan prompt image & video AI serta dukungan OUTFIT_3_QUARTER_VIEW' },
+      { name: 'generate_viral_ideas', description: 'Generate 1–5 konsep ide video viral realistis berbasis riset perilaku manusia beserta skor AI viralMetrics (1 ide = 1 kredit)' },
+      { name: 'generate_storyboard', description: 'Generate storyboard lengkap (3 Kredit mode JSON di semua kategori, atau 15 Kredit mode Foto Referensi+Model + Render Visual)' },
+      { name: 'render_storyboard_image', description: 'Render langsung gambar grid visual storyboard dengan ekspresi dialog natural & kunci wajah IMAGE_A (15 Kredit)' },
     ],
   });
 }

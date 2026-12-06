@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Fixprom AI — Viral Content & Cinematic Storyboard Engine",
-    "description": "API resmi Fixprom (v2.2.0) untuk menghasilkan 1–5 ide konten video pendek viral beserta skor AI (viralMetrics), rekomendasi model AI Product Ad, dan storyboard 9-panel lengkap (termasuk fusion foto model IMAGE_A + foto produk IMAGE_B dengan aturan OUTFIT_3_QUARTER_VIEW) dengan prompt gambar & video AI.",
-    "version": "2.2.0"
+    "description": "API resmi Fixprom (v2.6.0) untuk menghasilkan 1–5 ide konten video pendek viral beserta skor AI (viralMetrics), katalog lokasi sejarah/folklore/masa depan Time Travel, rekomendasi model AI Product Ad, storyboard JSON (3 Kredit di semua kategori), dan Bundel Foto Referensi+Model + Render Gambar Storyboard (15 Kredit).",
+    "version": "2.6.0"
   },
   "servers": [
     {
@@ -15,17 +15,17 @@
     "/": {
       "get": {
         "operationId": "listCategoriesOrStyles",
-        "summary": "Mendapatkan daftar 31 kategori konten viral atau 22 gaya visual Fixprom",
-        "description": "Mengambil katalog 31 kategori konten viral realistis beserta deskripsinya sebagai dasar storyboard sinematik, atau daftar 22 gaya visual sinematik beserta prompt keywords.",
+        "summary": "Mendapatkan daftar 31 kategori konten viral, 26 gaya visual, lokasi Time Travel, atau model AI Fixprom",
+        "description": "Mengambil katalog 31 kategori konten viral realistis, daftar 26 gaya visual sinematik (01–26), katalog lokasi riset sejarah/masa depan Time Travel, atau 9 model AI Product Ad.",
         "parameters": [
           {
             "name": "action",
             "in": "query",
             "required": true,
-            "description": "Pilihan data yang ingin diambil: 'list_categories' untuk 31 kategori konten viral realistis, 'list_visual_styles' untuk 22 gaya visual sinematik, atau 'list_models' untuk 8 model AI Product Ad.",
+            "description": "Pilihan data yang ingin diambil: 'list_categories', 'list_visual_styles' (26 gaya visual), 'list_time_travel_locations', atau 'list_models'.",
             "schema": {
               "type": "string",
-              "enum": ["list_categories", "list_visual_styles", "list_models"],
+              "enum": ["list_categories", "list_visual_styles", "list_time_travel_locations", "list_models"],
               "default": "list_categories"
             }
           }
@@ -62,8 +62,27 @@
                 "properties": {
                   "action": {
                     "type": "string",
-                    "enum": ["generate_viral_ideas", "generate_storyboard", "recommend_models"],
-                    "description": "Aksi yang ingin dijalankan: 'recommend_models' untuk Top 3 rekomendasi model Product Ad, 'generate_viral_ideas' untuk 1–5 konsep ide viral realistis, atau 'generate_storyboard' untuk storyboard 9-panel."
+                    "enum": ["generate_viral_ideas", "generate_storyboard", "render_storyboard_image", "recommend_models"],
+                    "description": "Aksi yang ingin dijalankan: 'recommend_models', 'generate_viral_ideas' (1 ide = 1 kredit), 'generate_storyboard' (3 Kredit JSON-only atau 15 Kredit dengan Foto Referensi+Model / Render Visual), atau 'render_storyboard_image' (15 Kredit)."
+                  },
+                  "timeTravelLocationId": {
+                    "type": "string",
+                    "description": "Khusus kategori 'time-travel': ID destinasi sejarah Nusantara, folklore Indonesia, atau masa depan dari list_time_travel_locations"
+                  },
+                  "useReferenceBundle": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Opsional toggle Foto Referensi + Model: false = 3 Kredit di semua kategori (Prompt JSON), true = 15 Kredit (Kunci Foto Referensi+Model + Render Visual)"
+                  },
+                  "renderImage": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Set true (15 Kredit) untuk sekaligus merender gambar visual grid storyboard beresolusi tinggi dengan ekspresi berdialog natural"
+                  },
+                  "referenceLockMode": {
+                    "type": "string",
+                    "enum": ["face_only_adaptive", "face_and_outfit"],
+                    "description": "Mode kunci model IMAGE_A: 'face_only_adaptive' (wajah terkunci 100%, kostum adaptif sesuai era/cerita) atau 'face_and_outfit'"
                   },
                   "productCategory": {
                     "type": "string",
@@ -136,9 +155,13 @@
                       "isometric_diorama",
                       "paper_felt_craft",
                       "motion_explainer",
-                      "dark_noir_mystery"
+                      "dark_noir_mystery",
+                      "macro_asmr_culinary",
+                      "quiet_luxury_editorial",
+                      "imax_epic_historical",
+                      "korean_webtoon_manhwa"
                     ],
-                    "description": "Salah satu dari 22 gaya visual resmi Fixprom yang digunakan untuk menyusun prompt gambar dan video AI"
+                    "description": "Salah satu dari 26 gaya visual resmi Fixprom yang digunakan untuk menyusun prompt gambar dan video AI"
                   },
                   "targetModel": {
                     "type": "string",

@@ -8,7 +8,7 @@ PUBLIC = ROOT / "public"
 # Zero-Leak Thin MCP Client SKILL.md (for ChatGPT Plugin ZIP)
 THIN_SKILL_MD = """---
 name: flowstoryboard-pro
-description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) for 1-session quick-pick chat intake (no widgets), Aspect Ratios (9:16, 4:5, 16:9, 1:1), 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW embedded in CODE BLOCK 1, 31 viral categories, 22 visual styles, and 9-panel storyboards.
+description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.6. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) for 1-session quick-pick chat intake (no widgets), Aspect Ratios (9:16, 4:5, 16:9, 1:1), 9-model AI Gallery, optional Reference+Model Toggle (3 Credits JSON across all 31 categories vs 15 Credits Reference+Model + Visual Render Bundle), Time Travel Indonesian/World destinations, 26 visual styles (01-26), and 9-panel storyboards.
 ---
 
 # FlowStoryboard-Pro (Authenticated Fixprom MCP Plugin)
@@ -21,9 +21,11 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
    - `start_flowstoryboard` / `start_product_ad` *(returns the 1-session batched quick-pick menu for chat)*
    - `product_ad_list_models` / `product_ad_recommend_models`
    - `list_categories`
-   - `list_visual_styles`
-   - `generate_viral_ideas` *(1-5 ideas per batch)*
-   - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(9-panel storyboard + Fashion-only OUTFIT 3 QUARTER VIEW embedded directly in CODE BLOCK 1)*
+   - `list_visual_styles` *(26 official cinematic styles 01-26)*
+   - `list_time_travel_locations` *(curated Indonesian history, Nusantara folklore, & future presets for `time-travel`)*
+   - `generate_viral_ideas` *(1-5 ideas per batch; 1 idea = 1 credit)*
+   - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(3 Credits JSON-only across all 31 categories, or 15 Credits with Reference+Model Lock & Visual Render Bundle)*
+   - `render_storyboard_image` *(15 Credits direct storyboard visual contact-sheet renderer with candid mid-dialogue acting)*
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
 3. **If the MCP connector is unauthorized or returns HTTP 401/403 (`AUTH_REQUIRED`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`):**
    - **STOP IMMEDIATELY.**
@@ -31,7 +33,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
 ## Interactive UX Rules (When Authorized — Widget-Free 1-Session Quick-Pick / User-Quota)
-- **ONE-SESSION QUICK-PICK RULE (NO HTML WIDGET):** HTML widgets are disabled. Always call `start_flowstoryboard` first for a new workflow (or `start_product_ad` directly if the user mentions a product ad) and present ALL questions & parameter options together in **ONE single quick-pick chat message** (`1.` Project Type, `2.` Category & Product/Topic, `3.` Photo Upload `IMAGE_B`/`IMAGE_A` in chat or 9 AI Model Gallery or None, `4.` 22 Visual Styles `01`–`22`, `5.` Duration `10s/15s/30s/60s`, Aspect Ratio `9:16/4:5/16:9/1:1`, Voiceover `ID/EN/NONE`, & CTA). In `Product Ad WITH Model` and `Product Ad WITHOUT Model`, present ONLY the 6 commercial product categories + ALL 22 official Visual Styles (`01`–`22`) calibrated to the product (do NOT mix the 31 Cinematic categories into Product Ad modes).
+- **ONE-SESSION QUICK-PICK RULE (NO HTML WIDGET):** HTML widgets are disabled. Always call `start_flowstoryboard` first for a new workflow (or `start_product_ad` directly if the user mentions a product ad) and present ALL questions & parameter options together in **ONE single quick-pick chat message** (`1.` Project Type, `2.` Category & Product/Topic, `3.` Optional Reference+Model Toggle: OFF = 3 Credits JSON across all categories | ON = 15 Credits with `IMAGE_B`/`IMAGE_A` upload or 9 AI Model Gallery + Visual Render, `4.` 26 Visual Styles `01`–`26`, `5.` Duration `10s/15s/30s/60s`, Aspect Ratio `9:16/4:5/16:9/1:1`, Voiceover `ID/EN/NONE`, & CTA). In `Product Ad WITH Model` and `Product Ad WITHOUT Model`, present ONLY the 6 commercial product categories + ALL 26 official Visual Styles (`01`–`26`) calibrated to the product (do NOT mix the 31 Cinematic categories into Product Ad modes).
 - **SINGLE-REPLY RULE:** Do NOT split intake questions into multiple back-and-forth turns or tell the user to wait for a widget. Format options as clean quick-pick codes/numbers so the user can upload photos directly in chat and reply ONCE in the same session.
 - **NATIVE VISION & USER-QUOTA GENERATION RULE:** When the user sends quick-pick selections alongside uploaded chat images (`IMAGE_B` Product/Outfit and/or `IMAGE_A` Model Face), analyze the uploaded images directly using YOUR OWN Vision and generate the output using your own model quota via Fixprom's deterministic blueprint tools (`flowstoryboard_prepare_blueprint`, `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`), or call `flowstoryboard_pro` only if server generation is requested.
 - **FASHION-ONLY `OUTFIT 3 QUARTER VIEW` EMBEDDED IN CODE BLOCK 1:** Reserve `OUTFIT 3 QUARTER VIEW` strictly for **Fashion Product Ads WITH Model** (`productCategory === "4"` / fashion apparel) — NEVER apply it to the 31 Cinematic categories or non-fashion ads (skincare, F&B, gadget, SaaS). Do NOT output a separate `KODE BLOK 0`; automatically embed the `OUTFIT 3 QUARTER VIEW` reference (`REF_OUTFIT_3QV_01` from Image 1 FACE + Image 2 OUTFIT/DRESS on `#FFFFFF`, ARRI Alexa 65 35mm, 8K RAW) directly into **CODE BLOCK 1 (`image_json.ingredients_references`, `global_consistency.anchor_description`, and all 9 `panels[].description`)**.
@@ -41,8 +43,8 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro. Conn
 plugin_manifest = {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "flowstoryboard-pro",
-    "version": "2.4.0",
-    "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin (Widget-free 1-session quick-pick, 31 viral categories, 22 visual styles, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
+    "version": "2.6.0",
+    "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.6 (31 isolated categories, 26 visual styles, optional Reference+Model Toggle: 3 Credits JSON vs 15 Credits Visual Bundle, Time Travel locations, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
     "author": {
         "name": "Fixprom Creative Engine",
         "url": "https://www.fixprom.com"
@@ -102,6 +104,28 @@ def main():
         ".mcp.json": mcp_text,
         "openapi-fixprom.json": openapi_text,
         "skills/flowstoryboard-pro/SKILL.md": THIN_SKILL_MD,
+    })
+
+    # Synchronized Claude Web / Claude Desktop Skill ZIP (v2.6)
+    claude_readme = """# FlowStoryboard Pro v2.6 - Panduan Claude Web & Claude Desktop
+
+## 1. Upload Skill di Claude Web (`claude.ai`)
+1. Buka **claude.ai -> Plugin / Skills -> Unggah plugin / skill**.
+2. Unggah file `FlowStoryboard_Pro-Claude.zip` (berisi `SKILL.md` bersih di tingkat atas).
+
+## 2. Sambungkan Konektor MCP Fixprom (OAuth 2.1 Wajib)
+1. Buka **claude.ai -> Settings -> Connectors -> Add custom connector**.
+2. Masukkan URL MCP Server:
+   `https://www.fixprom.com/api/mcp`
+3. Klik **Connect** lalu selesaikan login OAuth 2.1 menggunakan akun Fixprom Creator Pro atau API Key (`fxp_...`).
+
+## 3. Mode Kredit Storyboard Terbaru
+- **Toggle Foto Referensi + Model Nonaktif (Default):** **3 Kredit** untuk seluruh 31 kategori (Prompt JSON lengkap).
+- **Toggle Foto Referensi + Model Aktif / Render Visual:** **15 Kredit** all-in-one (Kunci Wajah Ekspresi Dialog Natural + Render Gambar Grid Storyboard + Prompt JSON).
+"""
+    write_zip(PUBLIC / "FlowStoryboard_Pro-Claude.zip", {
+        "SKILL.md": THIN_SKILL_MD,
+        "README-CLAUDE.md": claude_readme,
     })
 
 

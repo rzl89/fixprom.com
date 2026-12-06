@@ -118,6 +118,8 @@ Saat sesi dimulai, tampilkan **SELURUH pertanyaan & parameter berikut sekaligus 
 
 ### 4. Parameter Produksi (Pilih Cepat Sekaligus)
 - **Gaya Visual:** \`01\`–\`26\` *(default \`01_cinematic_realistic\`, atau ketik gaya kustom / upload ref gaya)*
+- **Toggle Foto Referensi + Model (Opsional):** \`useReferenceBundle: false\` *(3 Kredit untuk semua 31 kategori — Prompt JSON)* / \`useReferenceBundle: true\` + \`renderImage: true\` *(15 Kredit — Kunci Wajah Ekspresi Dialog Natural + Render Gambar Visual Storyboard)*
+- **Lokasi Time Travel (Khusus \`time-travel\`):** \`timeTravelLocationId\` *(pilihan riset sejarah Nusantara, folklore Indonesia, atau masa depan)*
 - **Mode Kamera & Interaksi:** \`auto\` / \`vlog_host\` *(VLOG pegang kamera & ngobrol)* / \`first_person_pov\` *(POV mata orang pertama + VO vlogger)* / \`cinematic_third_person\`
 - **Durasi:** \`10s\` / \`15s\` / \`30s\` / \`60s\`
 - **Aspect Ratio:** \`9:16\` / \`4:5\` / \`16:9\` / \`1:1\`

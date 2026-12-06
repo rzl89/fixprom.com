@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { CONTEXT_PRESETS } from '@/context-engine';
+import { CONTENT_CATEGORIES, CONTEXT_PRESETS } from '@/context-engine';
 import {
   evaluateCategorySwitchGuard,
   shouldShowStudioStoryboardResult,
   shouldShowHeaderProjectBadge,
+  resolveStoryboardCreditMode,
 } from '@/lib/studio-ux-guards';
+import { getCategoryMediaRule } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import { calculateActionCredits } from '@/stores/subscription-store';
 import { useNavigationGuardStore } from '@/stores/navigation-guard-store';
 import type { ContentIdea, Project } from '@/types';
 
@@ -242,6 +245,35 @@ describe('Studio UX & Cross-Menu Navigation Guards', () => {
       expect(onDiscard).not.toHaveBeenCalled();
       expect(onProceed).toHaveBeenCalledTimes(1);
       expect(useNavigationGuardStore.getState().unsavedSettings.isDirty).toBe(false);
+    });
+  });
+
+  describe('resolveStoryboardCreditMode & 31-Category Reference+Model Toggle', () => {
+    it('charges 3 credits across all 31 categories when Reference+Model toggle is OFF and 15 credits when ON', () => {
+      expect(CONTENT_CATEGORIES.length).toBe(31);
+
+      for (const cat of CONTENT_CATEGORIES) {
+        const rule = getCategoryMediaRule(cat.id);
+        expect(rule.supportsUpload).toBe(true);
+        expect(rule.supportsProductUpload).toBe(true);
+        expect(rule.supportsModelUpload).toBe(true);
+        expect(rule.productSlotLabel.length).toBeGreaterThan(5);
+        expect(rule.modelSlotLabel.length).toBeGreaterThan(5);
+
+        // Toggle OFF -> 3 Credits for both Free Trial and Paid users across every category
+        const offFree = resolveStoryboardCreditMode({ isReferenceBundleEnabled: false, isPaid: false });
+        const offPaid = resolveStoryboardCreditMode({ isReferenceBundleEnabled: false, isPaid: true });
+        expect(offFree.creditCost).toBe(3);
+        expect(offPaid.creditCost).toBe(3);
+        expect(offPaid.bundleImageRender).toBe(false);
+        expect(calculateActionCredits(offPaid.storyboardAction, 80, { hasVisionImages: false }).totalCost).toBe(3);
+
+        // Toggle ON (Paid) -> 15 Credits across every category
+        const onPaid = resolveStoryboardCreditMode({ isReferenceBundleEnabled: true, isPaid: true });
+        expect(onPaid.creditCost).toBe(15);
+        expect(onPaid.bundleImageRender).toBe(true);
+        expect(calculateActionCredits(onPaid.storyboardAction, 80, { hasVisionImages: true }).totalCost).toBe(15);
+      }
     });
   });
 });

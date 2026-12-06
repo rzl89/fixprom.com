@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { NavLink, type NavLinkProps, useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Loader2, Save, XCircle } from 'lucide-react';
+import { CheckCircle2, Loader2, Save, XCircle } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { useLanguageStore } from '@/stores/language-store';
@@ -104,52 +104,43 @@ export const NavigationGuardModal: React.FC = () => {
       ? language === 'en'
         ? primaryTask.labelEn
         : primaryTask.labelId
-      : t('Proses AI sedang berjalan', 'AI generation in progress');
+      : t('Proses AI sedang berjalan.', 'AI generation is running.');
 
     return (
       <Modal
         isOpen
         onClose={cancelPendingNavigation}
-        title={t('Proses Render AI Sedang Berjalan', 'AI Generation Is Still Running')}
-        subtitle={t(
-          'Berpindah menu sekarang dapat memutus tampilan hasil render yang sedang diproses.',
-          'Leaving this menu right now may interrupt the live output of your active render.'
-        )}
-        maxWidth="lg"
+        title={t('Proses AI Sedang Berjalan', 'AI Generation Running')}
+        maxWidth="sm"
         surface="light"
       >
         <div className="space-y-4">
-          <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 flex items-start gap-3 text-xs">
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-ink-secondary leading-relaxed">
             <Loader2 className="w-4 h-4 text-cinema-accent animate-spin shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-semibold text-ink">{activeLabel}</p>
-              <p className="text-ink-secondary leading-relaxed">
-                {t(
-                  'Kredit untuk proses ini sedang dieksekusi di server. Kami menyarankan tetap berada di halaman ini beberapa detik hingga hasil tampil penuh.',
-                  'Credits for this action are being processed. We recommend staying on this page for a few seconds until the result finishes loading.'
-                )}
-              </p>
-            </div>
+            <span>
+              {activeLabel}{' '}
+              {t('Tunggu hingga selesai atau tetap keluar?', 'Wait until finished or leave anyway?')}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-paper-line">
+          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-paper-line">
             <Button
               variant="ghost"
-              size="md"
-              icon={<XCircle className="w-4 h-4 text-red-700" />}
+              size="sm"
+              icon={<XCircle className="w-3.5 h-3.5 text-red-700" />}
               onClick={confirmLeaveAnyway}
               className="w-full whitespace-normal text-center text-red-700 hover:bg-red-50 border border-red-200"
             >
-              {t('Tetap Keluar Halaman', 'Leave Anyway')}
+              {t('Keluar', 'Leave')}
             </Button>
             <Button
               variant="ink"
-              size="md"
-              icon={<CheckCircle2 className="w-4 h-4 text-paper" />}
+              size="sm"
+              icon={<CheckCircle2 className="w-3.5 h-3.5 text-paper" />}
               onClick={cancelPendingNavigation}
               className="w-full whitespace-normal text-center"
             >
-              {t('Tunggu Proses Selesai', 'Stay & Wait for Result')}
+              {t('Tunggu', 'Stay')}
             </Button>
           </div>
         </div>
@@ -161,28 +152,21 @@ export const NavigationGuardModal: React.FC = () => {
     <Modal
       isOpen
       onClose={cancelPendingNavigation}
-      title={t('Perubahan Pengaturan Belum Disimpan', 'Unsaved AI Model Settings')}
-      subtitle={t(
-        'Anda telah mengubah preferensi di halaman Pengaturan Model AI namun belum menyimpannya.',
-        'You modified preferences on AI Model Settings without saving them yet.'
-      )}
-      maxWidth="lg"
+      title={t('Simpan Pengaturan?', 'Save Settings?')}
+      maxWidth="sm"
       surface="light"
     >
       <div className="space-y-4">
-        <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 flex items-start gap-3 text-xs">
-          <AlertTriangle className="w-4 h-4 text-cinema-accent shrink-0 mt-0.5" />
-          <p className="text-ink-secondary leading-relaxed">
-            {t(
-              'Pilih "Simpan & Pindah" agar konfigurasi model AI, durasi, bahasa dialog, dan gaya visual pilihan Anda langsung diterapkan, atau buang perubahan.',
-              'Choose "Save & Switch" to apply your updated AI model, duration, dialogue language, and visual style preferences before leaving.'
-            )}
-          </p>
-        </div>
+        <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
+          {t(
+            'Ada perubahan pengaturan yang belum disimpan sebelum Anda berpindah menu.',
+            'You have unsaved settings changes before switching menus.'
+          )}
+        </p>
 
-        <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end gap-2 pt-3 border-t border-paper-line">
+        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-paper-line">
           <Button variant="ghost" size="sm" onClick={cancelPendingNavigation}>
-            {t('Batal', 'Stay Here')}
+            {t('Batal', 'Cancel')}
           </Button>
           <Button
             variant="secondary"
@@ -190,12 +174,12 @@ export const NavigationGuardModal: React.FC = () => {
             onClick={confirmLeaveAnyway}
             className="text-red-700 hover:bg-red-50 border-red-200"
           >
-            {t('Buang Perubahan', 'Discard & Leave')}
+            {t('Buang', 'Discard')}
           </Button>
           <Button
             variant="ink"
             size="sm"
-            icon={<Save className="w-4 h-4 text-paper" />}
+            icon={<Save className="w-3.5 h-3.5 text-paper" />}
             onClick={confirmSaveAndLeave}
           >
             {t('Simpan & Pindah', 'Save & Switch')}

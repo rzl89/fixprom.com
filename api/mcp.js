@@ -45,8 +45,15 @@ import {
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
   getCategoryMediaRule,
+  getCategoryModelActingSpec,
+  normalizeReferenceLockMode,
   buildCharacterAnchorDirective,
 } from '../src/lib/flowstoryboard/category-media-rules.mjs';
+import {
+  TIME_TRAVEL_LOCATIONS,
+  TIME_TRAVEL_LOCATION_GROUPS,
+  getTimeTravelLocationById,
+} from '../src/data/time-travel-locations.mjs';
 import { FLOWSTORYBOARD_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
@@ -128,14 +135,14 @@ const TOOLS = [
   // 3. Tool Susun Negative Prompts
   {
     name: 'flowstoryboard_build_negative_prompts',
-    description: 'Menyusun negative_prompt final untuk Image JSON dan Video JSON: base string + negatif gaya (Q1: 01-22) + negatif kategori (opsional dari 31 kategori) + negatif bahasa voiceover (ID/EN/NONE). Set include_voiceover=false atau voiceover_language="NONE" untuk mode visual & SFX tanpa suara narasi.',
+    description: 'Menyusun negative_prompt final untuk Image JSON dan Video JSON: base string + negatif gaya (Q1: 01-26) + negatif kategori (opsional dari 31 kategori) + negatif bahasa voiceover (ID/EN/NONE). Set include_voiceover=false atau voiceover_language="NONE" untuk mode visual & SFX tanpa suara narasi.',
     inputSchema: {
       type: 'object',
       properties: {
         style_code: {
           type: 'string',
           enum: STYLE_CODES,
-          description: 'Kode gaya visual (01-22)',
+          description: 'Kode gaya visual resmi (01-26)',
         },
         voiceover_language: {
           type: 'string',
@@ -236,7 +243,7 @@ const TOOLS = [
   // 6. Tool Menu Pilihan Cepat 1 Sesi Product Advertisement
   {
     name: 'start_product_ad',
-    description: 'Menampilkan seluruh pertanyaan & parameter Product Advertisement WITH/WITHOUT Model sekaligus dalam 1 pesan pilihan cepat (6 kategori produk, upload foto produk IMAGE_B & model IMAGE_A di chat atau 9 AI Model Gallery, 22 gaya visual, durasi 10s-60s, rasio, voiceover ID/EN/NONE, dan CTA). Khusus kategori Fashion WITH Model, referensi OUTFIT 3 QUARTER VIEW otomatis dimasukkan ke CODE BLOCK 1.',
+    description: 'Menampilkan seluruh pertanyaan & parameter Product Advertisement WITH/WITHOUT Model sekaligus dalam 1 pesan pilihan cepat (6 kategori produk, opsional upload foto produk IMAGE_B & model IMAGE_A di chat atau 9 AI Model Gallery, 26 gaya visual 01-26, durasi 10s-60s, rasio, voiceover ID/EN/NONE, dan CTA). Khusus kategori Fashion WITH Model, referensi OUTFIT 3 QUARTER VIEW otomatis dimasukkan ke CODE BLOCK 1.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -281,7 +288,7 @@ const TOOLS = [
   // 7. Tool Menu Awal FlowStoryboard (1-Session Quick-Pick, No Widget)
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai sesi pilihan cepat FlowStoryboard-Pro dalam 1 pesan sekaligus (tanpa widget): pilih Product Advertisement (WITH/WITHOUT Model + upload foto produk & model di chat atau 9 AI Model Gallery) atau Cinematic Storyboard (31 kategori viral), plus 22 Gaya Visual, Durasi, Rasio, Voiceover, dan CTA.',
+    description: 'Mulai sesi pilihan cepat FlowStoryboard-Pro dalam 1 pesan sekaligus (tanpa widget): pilih Product Advertisement (WITH/WITHOUT Model) atau Cinematic Storyboard (31 kategori viral + lokasi sejarah/masa depan Time Travel), plus 26 Gaya Visual (01-26), Durasi, Rasio, Voiceover, dan opsi Toggle Foto Referensi+Model (Nonaktif = 3 Kredit JSON; Aktif = 15 Kredit Referensi+Model + Render Visual).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -296,11 +303,15 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    description: 'FlowStoryboard-Pro Master Engine. WAJIB: selalu kirim voiceoverLanguage (ID/EN/NONE). Khusus Product Advertisement kategori Fashion dengan model, kirimkan productCategory="4", modelId / imageARef / imageBRef agar referensi OUTFIT 3 QUARTER VIEW otomatis dimasukkan ke CODE BLOCK 1.',
+    description: 'FlowStoryboard-Pro Master Engine (Sinkron Web Studio v2.6). Tanpa toggle foto referensi+model / tanpa render gambar = 3 Kredit untuk semua 31 kategori; dengan foto referensi+model atau renderImage=true = 15 Kredit (All-in-One JSON + Kunci Wajah Ekspresi Dialog Natural + Render Gambar Visual). WAJIB kirim voiceoverLanguage (ID/EN/NONE).',
     inputSchema: {
       type: 'object',
       properties: {
-        categoryId: { type: 'string', description: 'ID kategori dari kategori resmi Fixprom (misal: time-travel, relatable-animated, educational-facts, howto-cooking, product-story, affiliate-marketing). Otomatis menentukan format iklan vs cerita sinematik.' },
+        categoryId: { type: 'string', description: 'ID kategori dari 31 kategori resmi Fixprom (misal: time-travel, relatable-animated, educational-facts, howto-cooking, product-story, affiliate-marketing).' },
+        timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi sejarah Nusantara, cerita rakyat Indonesia, atau masa depan dari list_time_travel_locations.' },
+        useReferenceBundle: { type: 'boolean', default: false, description: 'Opsional toggle Foto Referensi + Model: false = 3 Kredit (Prompt JSON cepat di semua kategori), true = 15 Kredit (Kunci Foto Referensi+Model + Render Visual).' },
+        renderImage: { type: 'boolean', default: false, description: 'Set true (15 Kredit) untuk sekaligus merender gambar visual grid storyboard beresolusi tinggi dengan ekspresi dialog natural.' },
+        referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'], description: 'Mode kunci model IMAGE_A: "face_only_adaptive" (wajah terkunci 100%, kostum menyesuaikan era/cerita) atau "face_and_outfit" (wajah + pakaian utuh).' },
         productCategory: { type: 'string', description: 'KHUSUS iklan produk: "1" (skincare), "2" (fnb), "3" (gadget), "4" (fashion), "5" (luxury), "6" (saas)' },
         brandName: { type: 'string', description: 'Nama brand untuk Product Advertisement, terpisah dari productName' },
         productName: { type: 'string', description: 'Nama produk untuk Product Advertisement, terpisah dari brandName' },
@@ -344,18 +355,19 @@ const TOOLS = [
   // 9. Tool Katalog Gaya Visual
   {
     name: 'get_flowstoryboard_styles',
-    description: 'Ambil daftar 22 gaya visual sinematik resmi FlowStoryboard-Pro.',
+    description: `Ambil daftar ${FLOWSTORYBOARD_STYLES.length} gaya visual sinematik resmi FlowStoryboard-Pro (01–26).`,
     inputSchema: { type: 'object', properties: {} },
   },
   // 10. Tool Ide Konten Viral
   {
     name: 'generate_viral_ideas',
-    description: 'Generate 1–5 konsep ide video pendek viral berbasis riset perilaku manusia nyata & realita kehidupan sehari-hari dari kategori Fixprom.',
+    description: 'Generate 1–5 konsep ide video pendek viral berbasis riset perilaku manusia nyata & realita kehidupan sehari-hari dari 31 kategori Fixprom (1 ide = 1 kredit).',
     inputSchema: {
       type: 'object',
       properties: {
         topic: { type: 'string', description: 'Topik kehidupan nyata, fenomena sosial, atau ide kustom yang ditulis mandiri oleh user' },
-        category: { type: 'string', default: 'relatable-animated', description: 'ID kategori dari kategori resmi Fixprom' },
+        category: { type: 'string', default: 'relatable-animated', description: 'ID kategori dari 31 kategori resmi Fixprom' },
+        timeTravelLocationId: { type: 'string', description: 'KHUSUS category="time-travel": ID lokasi sejarah Nusantara / folklore / masa depan dari list_time_travel_locations' },
         count: { type: 'number', default: 3, description: 'Jumlah ide (1-5)' },
         tone: { type: 'string', default: 'edukatif-santai' },
         targetAudience: { type: 'string', default: 'Gen Z dan Milenial Indonesia' },
@@ -403,6 +415,8 @@ const TOOLS = [
         duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '15s' },
         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
         voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
+        referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'] },
+        timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi dari list_time_travel_locations.' },
         ctaText: { type: 'string' },
         visionNotes: { type: 'string', description: 'Ringkasan hasil analisis AI Vision untuk IMAGE_A/IMAGE_B.' },
       },
@@ -411,15 +425,54 @@ const TOOLS = [
   // 14. Tool Analisis Gambar AI Vision Fixprom (1 Kredit per pemanggilan)
   {
     name: 'analyze_vision_assets',
-    description: 'Menganalisis gambar Produk (IMAGE_B) dan/atau Model/Karakter (IMAGE_A) menggunakan AI Vision Fixprom (OCR teks kemasan, logo brand, objek, warna dominan hex, dan detail karakter/outfit) untuk mengunci akurasi storyboard. Biaya: 1 Kredit per pemanggilan.',
+    description: 'Menganalisis gambar Produk/Referensi (IMAGE_B) dan/atau Model/Karakter (IMAGE_A) menggunakan AI Vision Fixprom (OCR teks kemasan, logo brand, objek, warna dominan hex, dan detail karakter/outfit) untuk mengunci akurasi storyboard. Biaya: 1 Kredit per pemanggilan.',
     inputSchema: {
       type: 'object',
       properties: {
-        productImage: { type: 'string', description: 'Data URL base64 atau URL HTTPS foto produk (IMAGE_B)' },
+        productImage: { type: 'string', description: 'Data URL base64 atau URL HTTPS foto produk/referensi (IMAGE_B)' },
         modelImage: { type: 'string', description: 'Data URL base64 atau URL HTTPS foto model/karakter (IMAGE_A)' },
         categoryId: { type: 'string', description: 'ID kategori konten (opsional)' },
         storyboardType: { type: 'string', enum: ['ad', 'clip'], description: 'Tipe proyek opsional' },
       },
+    },
+  },
+  // 15. Tool Daftar Lokasi Riset Sejarah, Folklore Nusantara & Masa Depan (Khusus Time Travel — 0 Kredit)
+  {
+    name: 'list_time_travel_locations',
+    description: 'Mengambil katalog lokasi riset fakta sejarah agung Nusantara, cerita rakyat Indonesia, probabilitas masa depan Indonesia, serta sejarah/masa depan dunia khusus kategori time-travel (0 Kredit).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        group: {
+          type: 'string',
+          enum: ['nusantara_history', 'nusantara_folklore', 'indonesia_future', 'world_history_future'],
+          description: 'Filter opsional kelompok lokasi time travel',
+        },
+      },
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+  },
+  // 16. Tool Render Gambar Grid Storyboard Langsung (15 Kredit · Creator Pro / Studio)
+  {
+    name: 'render_storyboard_image',
+    description: 'Merender gambar visual contact-sheet storyboard (8-panel 2x4 atau 9-panel 3x3) secara langsung di server Fixprom dengan ekspresi berdialog natural (anti-senyum-kaku studio) dan kunci wajah model IMAGE_A / referensi IMAGE_B opsional. Biaya: 15 Kredit.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        imageJson: { type: 'object', description: 'Objek CODE BLOCK 1 (Image JSON) yang akan dirender menjadi gambar grid storyboard' },
+        categoryId: { type: 'string', description: 'ID kategori dari 31 kategori Fixprom untuk mengisolasi gaya akting & kostum' },
+        aspectRatio: { type: 'string', enum: ['9:16', '16:9', '1:1', '4:5'], default: '9:16' },
+        modelImage: { type: 'string', description: 'Opsional: Data URL atau URL HTTPS foto model IMAGE_A' },
+        productImage: { type: 'string', description: 'Opsional: Data URL atau URL HTTPS foto referensi/produk IMAGE_B' },
+        referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'] },
+        productBrandName: { type: 'string', description: 'Opsional nama brand/produk khusus kategori komersial' },
+        timeTravelLocationId: { type: 'string', description: 'Opsional ID lokasi sejarah/masa depan khusus categoryId="time-travel"' },
+      },
+      required: ['imageJson'],
     },
   },
 ];
@@ -593,7 +646,7 @@ async function executeTool(toolName, args, auth) {
       `### 3. Foto Produk (\`IMAGE_B\`) & Pilihan Model (\`IMAGE_A\`)\n` +
       `- **Wajib Iklan Produk:** Upload foto produk (**\`IMAGE_B\`**) langsung di chat *(atau tulis deskripsi visual kemasan/labelnya)*.\n` +
       `- **Jika pilih \`1a\` (WITH Model):** Upload foto model sendiri (**\`IMAGE_A\`**) langsung di chat **ATAU** pilih salah satu dari **9 AI Model Studio Indonesia**:\n${modelQuickList}\n\n` +
-      `### 4. Gaya Visual Resmi (\`01\`–\`22\`)\n${styleQuickList}\n   - *(Opsional: ketik gaya kustom atau lampirkan gambar referensi gaya)*\n\n` +
+      `### 4. Gaya Visual Resmi (\`01\`–\`26\`)\n${styleQuickList}\n   - *(Opsional: ketik gaya kustom atau lampirkan gambar referensi gaya)*\n\n` +
       `### 5. Durasi • Rasio • Voiceover • CTA\n` +
       `- **Durasi:** \`10s\` | \`15s\` *(Rekomendasi)* | \`30s\` | \`60s\`\n` +
       `- **Aspect Ratio:** \`9:16\` *(TikTok/Reels)* | \`4:5\` *(Feed IG)* | \`16:9\` *(YouTube)* | \`1:1\` *(Square)*\n` +
@@ -715,9 +768,10 @@ async function executeTool(toolName, args, auth) {
       `### 2. Kategori & Topik / Produk\n` +
       `- **Jika pilih Product Ad (\`1a\` / \`1b\`):** Pilih salah satu: \`2a\` Skincare/Beauty • \`2b\` F&B • \`2c\` Gadget • \`2d\` Fashion • \`2e\` Parfum/Luxury • \`2f\` SaaS/Digital, lalu sertakan Nama Produk/Brand *(atau langsung upload foto produk \`IMAGE_B\`)*.\n` +
       `- **Jika pilih Cinematic Storyboard (\`1c\`):** Pilih ID kategori viral berikut + tulis Topik Anda *(atau tambahkan kata \`ide\` agar AI buatkan 1–5 konsep viral dulu)*:\n${categoryQuickList}\n\n` +
-      `### 3. Model / Karakter *(Khusus \`1a\` atau opsional \`1c\`)*\n` +
-      `- **Upload foto model sendiri (\`IMAGE_A\`)** langsung di chat, **ATAU** pilih cepat **9 AI Model Studio Indonesia**:\n${modelQuickList}\n\n` +
-      `### 4. Gaya Visual Resmi (\`01\`–\`22\`)\n${styleQuickList}\n   - *(Atau tulis gaya kustom / upload gambar referensi gaya di chat)*\n\n` +
+      `### 3. Opsional Toggle Foto Referensi (\`IMAGE_B\`) + Model (\`IMAGE_A\`)\n` +
+      `- **Toggle Nonaktif (Default — 3 Kredit untuk Semua Kategori):** Storyboard Prompt JSON lengkap cepat tanpa upload foto referensi/model.\n` +
+      `- **Toggle Aktif (15 Kredit):** Upload foto referensi (**\`IMAGE_B\`**) + foto model (**\`IMAGE_A\`**) di chat *(atau pilih **9 AI Model Studio Indonesia** di bawah)* dengan kunci wajah ekspresi dialog natural & opsi render visual storyboard:\n${modelQuickList}\n\n` +
+      `### 4. Gaya Visual Resmi (\`01\`–\`26\`)\n${styleQuickList}\n   - *(Atau tulis gaya kustom / upload gambar referensi gaya di chat)*\n\n` +
       `### 5. Durasi • Aspect Ratio • Voiceover • CTA\n` +
       `- **Durasi:** \`10s\` | \`15s\` *(Rekomendasi)* | \`30s\` | \`60s\`\n` +
       `- **Aspect Ratio:** \`9:16\` *(TikTok/Reels)* | \`4:5\` *(Feed IG)* | \`16:9\` *(YouTube)* | \`1:1\` *(Square)*\n` +
@@ -843,20 +897,26 @@ async function executeTool(toolName, args, auth) {
     const assistantPromptRule =
       `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. Untuk Product Ads, tampilkan seluruh master KODE BLOK 1 (Image JSON grid 3×3), sembilan JSON gambar mandiri IMAGE_PANEL_01–09, master KODE BLOK 2 (Video JSON), dan sembilan JSON IMAGE-TO-VIDEO mandiri VIDEO_PANEL_01–09 yang dipasangkan sesuai nomor panel; sertakan prompt video per klip, strict negative prompts, dan panduan penggunaan lengkap. Semua JSON harus lengkap dan valid, bukan ringkasan. Jangan tampilkan KODE BLOK 0 terpisah. Referensi foto produk/model bersifat opsional dan dideteksi otomatis dari lampiran yang sudah tersedia; jangan meminta upload atau konfirmasi tambahan. Instruksikan pengguna menyalin setiap JSON panel ke Gemini, Google Flow, atau ChatGPT bersama lampiran asli produk/model; REF_ IDs adalah label teks, bukan file gambar. Untuk I2V, gunakan still panel bernomor sama sebagai source image. Jika foto tidak tersedia, labeli subjek sebagai konsep AI, bukan produk asli pengguna. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, tampilkan prompt lengkap untuk generator eksternal. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
 
+    const renderedImgNote = fsb?.renderedStoryboardImage?.imageDataUrl
+      ? `\n\n### 🖼️ GAMBAR STORYBOARD VISUAL TER-RENDER (${fsb.renderedStoryboardImage.panelCount} Panel · ${fsb.renderedStoryboardImage.size})\nGambar grid storyboard berhasil dirender dengan ekspresi natural (\`${fsb.renderedStoryboardImage.aiImageToolApplied}\`).`
+      : '';
+
     return {
       content: [{
         type: 'text',
-        text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration} | VO: ${appliedVo})\n\n` +
+        text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration} | VO: ${appliedVo} | ${json.meta?.creditsCharged ?? 3} Kredit)\n\n` +
           `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(finalImageJson, null, 2)}\n\`\`\`\n\n` +
           `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
-          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${assistantPromptRule}`,
+          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${renderedImgNote}${assistantPromptRule}`,
       }],
       structuredContent: {
         view: 'storyboard',
         projectTitle: sb.projectTitle || 'Storyboard',
         duration: appliedDuration,
         voiceoverLanguage: appliedVo,
+        creditsCharged: json.meta?.creditsCharged ?? 3,
         outfit3QuarterViewPrompt: refSheet ? refSheet.prompt : '',
+        renderedStoryboardImage: fsb?.renderedStoryboardImage || null,
         imageJson: finalImageJson,
         videoJson: fsb?.videoJson || {},
         clipPrompts: clipData.clipPrompts || [],
@@ -884,10 +944,14 @@ async function executeTool(toolName, args, auth) {
     const ideaArgs = {
       topic: args?.topic || 'Pilih sendiri ide video pendek paling menarik, relevan, dan realistis untuk audiens Indonesia. Variasikan tema kehidupan sehari-hari, fenomena sosial, dan pengalaman manusia.',
       category: args?.category || 'relatable-animated',
+      ...(args?.category === 'time-travel' && args?.timeTravelLocationId
+        ? { timeTravelLocationId: args.timeTravelLocationId }
+        : {}),
       count: Math.min(Math.max(Number(args?.count) || 3, 1), 5),
       tone: args?.tone || 'edukatif-santai',
       targetAudience: args?.targetAudience || 'Gen Z dan Milenial Indonesia',
       duration: args?.duration || '15s',
+      cameraMode: args?.cameraMode || 'auto',
     };
     const r = await fetch(`${baseToolUrl}?action=generate_viral_ideas`, {
       method: 'POST',
@@ -1003,11 +1067,21 @@ async function executeTool(toolName, args, auth) {
       ctaText: args?.ctaText || '',
       models: galleryModels,
     });
+    const resolvedLockMode = normalizeReferenceLockMode(args?.referenceLockMode, args?.categoryId || '');
+    const modelActingSpec = getCategoryModelActingSpec(args?.categoryId || '', {
+      referenceLockMode: resolvedLockMode,
+    });
+    const timeTravelPreset =
+      args?.categoryId === 'time-travel' && args?.timeTravelLocationId
+        ? getTimeTravelLocationById(args.timeTravelLocationId)
+        : null;
     const charAnchorDir = !isAd
       ? buildCharacterAnchorDirective({
           categoryId: args?.categoryId || '',
           imageARef: args?.imageARef || '',
+          imageBRef: args?.imageBRef || '',
           visionNotes: args?.visionNotes || '',
+          referenceLockMode: resolvedLockMode,
         })
       : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
 
@@ -1062,6 +1136,8 @@ async function executeTool(toolName, args, auth) {
       outfit3QuarterView: isFashionAd ? (adDir.outfit3QuarterView || null) : null,
       productAdDirective: isAd ? (adDir.directiveText || '') : '',
       characterAnchorDirective: charAnchorDir.directiveText || '',
+      modelActingSpec,
+      timeTravelDestination: timeTravelPreset,
       ingredientsReferences: isAd ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []),
       anchorHint: isAd ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || ''),
       templates: {
@@ -1100,6 +1176,64 @@ async function executeTool(toolName, args, auth) {
           text: json.vision?.used
             ? `Analisis AI Vision selesai (${json.creditsCharged || 0} kredit):\n${json.vision.combinedNotes}`
             : `Analisis AI Vision tidak dijalankan (${json.vision?.reason || 'tidak ada gambar valid'}).`,
+        },
+      ],
+      structuredContent: json,
+    };
+  }
+
+  // Tool 15: List Time Travel Research Locations (Zero-Cost Catalog)
+  if (toolName === 'list_time_travel_locations') {
+    const groupFilter = String(args?.group || '').trim();
+    const locations = groupFilter
+      ? TIME_TRAVEL_LOCATIONS.filter((loc) => loc.group === groupFilter)
+      : TIME_TRAVEL_LOCATIONS;
+    const formatted = locations
+      .map(
+        (loc, idx) =>
+          `${idx + 1}. **${loc.titleId}** (\`id: "${loc.id}"\` · ${loc.eraBadge})\n` +
+          `   - **Kelompok:** ${loc.group}\n` +
+          `   - **Riset / Fakta:** ${loc.researchFactId}\n` +
+          `   - **Visual Cue:** ${loc.visualPromptCueEn}`
+      )
+      .join('\n\n');
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `# ⏳ Katalog Lokasi Riset Time Travel (${locations.length} Destinasi)\n\n${formatted}\n\n💡 Kirim \`timeTravelLocationId\` pada \`generate_viral_ideas\`, \`flowstoryboard_prepare_blueprint\`, atau \`flowstoryboard_pro\` saat \`categoryId: "time-travel"\`.`,
+        },
+      ],
+      structuredContent: {
+        groups: TIME_TRAVEL_LOCATION_GROUPS,
+        locations,
+      },
+    };
+  }
+
+  // Tool 16: Direct Storyboard Grid Image Render (15 Credits)
+  if (toolName === 'render_storyboard_image') {
+    const internalHeaders = createInternalMcpHeaders(auth.userId);
+    if (!internalHeaders) {
+      return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
+    }
+    const r = await fetch(`${baseToolUrl}?action=render_storyboard_image`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...internalHeaders,
+      },
+      body: JSON.stringify(args || {}),
+    });
+    const json = await r.json();
+    if (!json.success) {
+      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal merender gambar storyboard.' }] };
+    }
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `✅ Gambar Storyboard (${json.panelCount} Panel · ${json.size}) berhasil dirender dengan ekspresi berdialog natural (\`${json.aiImageToolApplied}\`) — ${json.creditsCharged || 15} Kredit.`,
         },
       ],
       structuredContent: json,
@@ -1156,7 +1290,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.3.0',
+      version: '2.6.0',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1208,14 +1342,15 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.5.0',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server (Widget-free single-session quick-pick mode; requires OAuth 2.1 or Pro API Key fxp_...).',
+          version: '2.6.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.6 (31 isolated categories, 26 visual styles, optional Reference+Model 15-Credit Visual Bundle vs 3-Credit JSON mode, natural candid dialogue expressions, and 5-point clean VO audio specs).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server (OAuth / Creator Pro Authorized — No-Widget Single-Session Quick-Pick Mode):
-- NO-WIDGET SINGLE-SESSION QUICK-PICK RULE (ChatGPT, Claude, Gemini): HTML UI widgets are DISABLED on this server. Always call \`start_flowstoryboard\` (or \`start_product_ad\` directly for Product Ads) and present ALL questions & parameter options together in **ONE single quick-pick message** in that session (1. Project Type, 2. Category & Topic/Product, 3. Photo upload in chat or 9 AI Model Gallery / None, 4. Visual Styles \`01\`–\`22\`, 5. Duration \`10s/15s/30s/60s\`, 6. Aspect Ratio \`9:16/4:5/16:9/1:1\`, 7. Voiceover \`ID/EN/NONE\` & CTA) so the user only needs to reply ONCE in the same session.
-- NATIVE VISION & USER-QUOTA GENERATION MODE: When the user uploads photos (\`IMAGE_B\` product/outfit and/or \`IMAGE_A\` model) directly in chat alongside their quick-pick answers, analyze the images directly with your own Vision and generate the full output using your own model quota via zero-cost deterministic tools (\`flowstoryboard_prepare_blueprint\`, \`flowstoryboard_build_timeline\`, \`flowstoryboard_build_negative_prompts\`, \`flowstoryboard_validate\`), unless the user explicitly asks for Fixprom server-side \`flowstoryboard_pro\`.
-- DETERMINISTIC FIXPROM RULES & FASHION OUTFIT 3 QUARTER VIEW: On \`Product Ad WITH Model\` and \`Product Ad WITHOUT Model\`, display the 6 commercial product categories and ALL 22 Visual Styles (\`01\`–\`22\`) (do NOT mix the 31 Cinematic viral categories into Product Ad mode). Reserve \`OUTFIT 3 QUARTER VIEW\` STRICTLY for **Fashion Product Ads WITH Model** (\`productCategory === "4"\` / fashion apparel). Do NOT output a separate \`KODE BLOK 0\`; automatically embed the \`OUTFIT 3 QUARTER VIEW\` reference (\`REF_OUTFIT_3QV_01\` from Image 1 FACE + Image 2 OUTFIT/DRESS) directly inside **CODE BLOCK 1 (Image JSON)** (\`ingredients_references\`, \`global_consistency.anchor_description\`, and all 9 \`panels[].description\`) so the 9-panel storyboard is generated directly from that OUTFIT 3 QUARTER VIEW reference.`,
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.6 (OAuth / Creator Pro Authorized — No-Widget Single-Session Quick-Pick Mode):
+- NO-WIDGET SINGLE-SESSION QUICK-PICK RULE (ChatGPT, Claude, Gemini): HTML UI widgets are DISABLED on this server. Always call \`start_flowstoryboard\` (or \`start_product_ad\` directly for Product Ads) and present ALL questions & parameter options together in **ONE single quick-pick message** in that session (1. Project Type, 2. Category & Topic/Product, 3. Optional Reference+Model Toggle: OFF = 3 Credits JSON across all 31 categories | ON = 15 Credits with \`IMAGE_B\` + \`IMAGE_A\` lock & visual render, 4. Visual Styles \`01\`–\`26\`, 5. Duration \`10s/15s/30s/60s\`, 6. Aspect Ratio \`9:16/4:5/16:9/1:1\`, 7. Voiceover \`ID/EN/NONE\` & CTA) so the user only needs to reply ONCE.
+- CATEGORY ISOLATION, NATURAL ACTING & TIME TRAVEL DESTINATIONS: Never mix rules from one category into another. When \`categoryId === "time-travel"\`, prioritize Indonesian historical/folklore/future milestones (use \`list_time_travel_locations\` for curated destinations) and discard frozen studio smiles on \`IMAGE_A\` in favor of candid mid-dialogue expressions.
+- VOICEOVER & AUDIO QUALITY RULES: Spoken VO lines must be 100% pure natural speech (~2.0 words/sec pacing with final-panel landing buffer, zero camera/stage directions inside VO, use "selfie" instead of stiff "swafoto", -14 LUFS vocal headroom, and -8 dB ambient SFX ducking; use off-camera VO without lip-sync on back-turned/macro/overhead shots).
+- DETERMINISTIC FIXPROM RULES & FASHION OUTFIT 3 QUARTER VIEW: On \`Product Ad WITH Model\` and \`Product Ad WITHOUT Model\`, display the 6 commercial product categories and ALL 26 Visual Styles (\`01\`–\`26\`) (do NOT mix the 31 Cinematic viral categories into Product Ad mode). Reserve \`OUTFIT 3 QUARTER VIEW\` STRICTLY for **Fashion Product Ads WITH Model** (\`productCategory === "4"\` / fashion apparel). Do NOT output a separate \`KODE BLOK 0\`; automatically embed \`REF_OUTFIT_3QV_01\` directly inside **CODE BLOCK 1 (Image JSON)**.`,
       },
     });
   }
