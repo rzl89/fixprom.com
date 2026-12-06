@@ -55,6 +55,14 @@ import {
   generateNanoBananaImage,
 } from '../src/lib/flowstoryboard/nano-banana-engine.mjs';
 import {
+  IMAGE_TO_PROMPT_CREDIT_COSTS,
+  checkDecoderRateLimit,
+  normalizeDecoderInput,
+  findCachedImageDecode,
+  decodeImageVisualLayers,
+  fetchRecentUserDecodes,
+} from '../src/lib/flowstoryboard/vision-prompt-decoder.mjs';
+import {
   parseDurationSeconds,
   buildPanelTimelineSpec,
   synchronizeVideoJsonDuration,
@@ -2044,6 +2052,132 @@ Respond ONLY with valid JSON in this exact shape:
         creditsCost: chargedCredits,
         newBalance,
         toolId: result.toolId,
+      });
+    }
+
+    // ── image_to_prompt_history (Creator Pro Recent Decodes) ─────────────────
+    if (action === 'image_to_prompt_history') {
+      const authCtx = await requireCreatorProCredits(0, 'Image-to-Prompt Visual Decoder');
+      if (!authCtx) return;
+
+      const items = await fetchRecentUserDecodes({
+        supabaseClient: authCtx.authedSupabase,
+        userId: authData.user.id,
+        limit: 12,
+      });
+      return res.status(200).json({
+        success: true,
+        items,
+      });
+    }
+
+    // ── image_to_prompt_decode (Creator Pro 6-Layer Visual Decoder) ──────────
+    if (action === 'image_to_prompt_decode') {
+      const normalized = normalizeDecoderInput(payload || {});
+      const rateCheck = checkDecoderRateLimit(authData.user.id, 20);
+      if (!rateCheck.allowed) {
+        return res.status(429).json({
+          success: false,
+          error: 'RATE_LIMITED',
+          message: `Terlalu banyak permintaan decode beruntun. Silakan tunggu ${rateCheck.retryAfterSeconds} detik.`,
+        });
+      }
+
+      // Step 1: Verify Creator Pro / Studio Business tier first (0 credits needed for cache check)
+      const tierCtx = await requireCreatorProCredits(0, 'Image-to-Prompt Visual Decoder');
+      if (!tierCtx) return;
+
+      // Step 2: Check SHA-256 + analysis_depth cache or pre-seeded sample preset (0 Vision calls, 0 credits)
+      const cached = await findCachedImageDecode({
+        sampleId: normalized.sampleId,
+        imageHash: normalized.imageHash,
+        analysisDepth: normalized.analysisDepth,
+        supabaseClient: tierCtx.authedSupabase,
+      });
+
+      if (cached.hit) {
+        return res.status(200).json({
+          success: true,
+          cacheHit: true,
+          cacheSource: cached.source,
+          imageHash: cached.imageHash,
+          analysisDepth: cached.analysisDepth,
+          aspectRatio: cached.aspectRatio,
+          dominantColors:
+            Array.isArray(cached.dominantColors) && cached.dominantColors.length === 5
+              ? cached.dominantColors
+              : normalized.dominantColors,
+          decodedLayers: cached.decodedLayers,
+          hitCount: cached.hitCount || 1,
+          creditsCost: 0,
+          newBalance: tierCtx.currentBalance,
+        });
+      }
+
+      // Step 3: Cache miss -> verify sufficient credits (1 Standard / 2 Cinema Pro) before calling Vision LLM
+      const requiredCredits = IMAGE_TO_PROMPT_CREDIT_COSTS[normalized.analysisDepth];
+      const creditCtx = await requireCreatorProCredits(
+        requiredCredits,
+        `Image-to-Prompt Visual Decoder (${normalized.analysisDepth})`
+      );
+      if (!creditCtx) return;
+
+      const llmConfig = await getRequestLlmConfig();
+      const decoded = await decodeImageVisualLayers({
+        imageDataUrl: normalized.imageDataUrl,
+        imageHash: normalized.imageHash,
+        analysisDepth: normalized.analysisDepth,
+        aspectRatio: normalized.aspectRatio,
+        dominantColors: normalized.dominantColors,
+        userId: authData.user.id,
+        supabaseClient: creditCtx.authedSupabase,
+        llmConfig,
+        apiKey: apiKey.trim(),
+      });
+
+      if (!decoded.ok) {
+        return res.status(decoded.status || 502).json({
+          success: false,
+          error: decoded.reason || 'IMAGE_DECODE_FAILED',
+          message: decoded.error || 'Gagal mendekode visual gambar referensi.',
+        });
+      }
+
+      const { newBalance, chargedCredits } = await chargeCreatorProCredits(
+        creditCtx,
+        requiredCredits,
+        `image_to_prompt_${normalized.analysisDepth}`,
+        {
+          imageHash: decoded.imageHash,
+          analysisDepth: decoded.analysisDepth,
+          aspectRatio: decoded.aspectRatio,
+          modelUsed: decoded.modelUsed,
+        }
+      );
+
+      if (!creditCtx.isAdmin && !isUsingUserByokKey && chargedCredits !== requiredCredits) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit tidak dapat dikonfirmasi. Silakan periksa saldo Anda.',
+          requiredCredits,
+          currentBalance: newBalance,
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        cacheHit: false,
+        cacheSource: 'live_vision',
+        imageHash: decoded.imageHash,
+        analysisDepth: decoded.analysisDepth,
+        aspectRatio: decoded.aspectRatio,
+        dominantColors: decoded.dominantColors,
+        decodedLayers: decoded.decodedLayers,
+        modelUsed: decoded.modelUsed,
+        hitCount: 1,
+        creditsCost: chargedCredits,
+        newBalance,
       });
     }
 

@@ -3,13 +3,15 @@ import { create } from 'zustand';
 export type BridgeTargetSlot = 'product' | 'model' | 'cover';
 
 export interface StudioToolReturnContext {
-  source: 'studio' | 'prompt-desk';
+  source: 'studio' | 'prompt-desk' | 'image-decoder';
   categoryId: string;
   categoryName: string;
   targetSlot: BridgeTargetSlot;
   brief?: string;
   productBrandName?: string;
   isFashion3qv?: boolean;
+  referenceImageDataUrl?: string;
+  referenceFileName?: string;
 }
 
 export interface StudioTransferredAsset {
@@ -20,6 +22,7 @@ export interface StudioTransferredAsset {
   toolTitle: string;
   isFashion3qv?: boolean;
   promptUsed?: string;
+  prefillBrief?: boolean;
 }
 
 interface StudioBridgeState {

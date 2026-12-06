@@ -24,6 +24,7 @@ import { ByokPage } from '@/pages/byok-page';
 import { ProjectsPage } from '@/pages/projects-page';
 import { SettingsPage } from '@/pages/settings-page';
 import { ToolsPage } from '@/pages/tools-page';
+import { ImageToPromptPage } from '@/pages/image-to-prompt-page';
 
 // Admin
 import { AdminPanelPage } from '@/pages/admin-panel-page';
@@ -53,6 +54,17 @@ export function App() {
 
   // Initialize Supabase auth session & Admin realtime sync on app mount
   useEffect(() => {
+    // Direct clean-URL SEO bridge into HashRouter when landing on /tools/image-to-prompt
+    if (
+      typeof window !== 'undefined' &&
+      !window.location.hash &&
+      window.location.pathname &&
+      window.location.pathname !== '/' &&
+      !window.location.search.includes('code=')
+    ) {
+      const targetPath = window.location.pathname + window.location.search;
+      window.history.replaceState(null, '', `/#${targetPath}`);
+    }
     initialize();
     const cleanupRealtime = useAdminStore.getState().initRealtimeSync();
     return () => {
@@ -114,6 +126,7 @@ export function App() {
           >
             <Route path="studio" element={<IdeaStudioPage />} />
             <Route path="tools" element={<ToolsPage />} />
+            <Route path="tools/image-to-prompt" element={<ImageToPromptPage />} />
             <Route path="prompt-desk" element={<PromptDeskPage />} />
             <Route path="trends" element={<TrendRadarPage />} />
             <Route path="byok" element={<ByokPage />} />

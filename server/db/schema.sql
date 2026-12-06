@@ -230,7 +230,25 @@ CREATE TABLE IF NOT EXISTS public.subscription_orders (
   CONSTRAINT subscription_orders_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS public.image_prompt_decodes (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  image_hash text NOT NULL,
+  analysis_depth text NOT NULL,
+  aspect_ratio text DEFAULT '16:9'::text NOT NULL,
+  dominant_colors jsonb DEFAULT '[]'::jsonb NOT NULL,
+  decoded_layers jsonb NOT NULL,
+  user_id uuid,
+  hit_count integer DEFAULT 1 NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT image_prompt_decodes_pkey PRIMARY KEY (id),
+  CONSTRAINT image_prompt_decodes_depth_check CHECK (analysis_depth = ANY (ARRAY['standard'::text, 'cinema_pro'::text])),
+  CONSTRAINT image_prompt_decodes_hash_depth_key UNIQUE (image_hash, analysis_depth),
+  CONSTRAINT image_prompt_decodes_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE SET NULL
+);
+
 -- Existing non-constraint indexes captured from production.
+CREATE INDEX IF NOT EXISTS idx_image_prompt_decodes_hash ON public.image_prompt_decodes USING btree (image_hash);
+CREATE INDEX IF NOT EXISTS idx_image_prompt_decodes_user_created ON public.image_prompt_decodes USING btree (user_id, created_at DESC) WHERE user_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_ideas_user_id ON public.ideas USING btree (user_id);
 CREATE INDEX IF NOT EXISTS idx_ideas_user_category ON public.ideas USING btree (user_id, category_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ideas_user_created ON public.ideas USING btree (user_id, created_at DESC);

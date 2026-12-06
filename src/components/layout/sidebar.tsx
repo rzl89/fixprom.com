@@ -16,6 +16,7 @@ import {
   HelpCircle,
   Terminal,
   Sparkles,
+  ScanEye,
 } from 'lucide-react';
 import { useSubscriptionStore, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -34,6 +35,7 @@ interface SidebarNavItem {
   label: string;
   icon: React.ReactNode;
   badge?: string;
+  end?: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate }) => {
@@ -77,6 +79,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           label: t('AI Image Tools', 'AI Image Tools'),
           icon: <Sparkles className="w-4 h-4" />,
           badge: isPaidTier(subscription.tier) ? '82' : 'PRO',
+          end: true,
+        },
+        {
+          to: '/tools/image-to-prompt',
+          label: t('Image-to-Prompt', 'Image-to-Prompt'),
+          icon: <ScanEye className="w-4 h-4" />,
+          badge: isPaidTier(subscription.tier) ? t('Baru', 'New') : 'PRO',
         },
         {
           to: '/trends',
@@ -177,6 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.end}
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   clsx(
@@ -204,7 +214,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
                           'text-xs px-1.5 py-0.5 rounded font-mono tabular-nums border leading-none',
                           item.badge === 'Live'
                             ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-semibold'
-                            : item.badge === 'Pro' || item.badge === 'PRO' || item.badge === 'Business'
+                            : item.badge === 'Pro' ||
+                                item.badge === 'PRO' ||
+                                item.badge === 'Business' ||
+                                item.badge === 'Baru' ||
+                                item.badge === 'New'
                               ? 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25 font-semibold'
                               : item.badge === 'Habis' || item.badge === 'End'
                                 ? 'bg-red-50 text-red-700 border-red-200'

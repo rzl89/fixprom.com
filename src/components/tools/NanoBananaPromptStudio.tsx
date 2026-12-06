@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   ImagePlus,
+  ScanEye,
   Search,
   Sparkles,
   X,
@@ -228,8 +229,17 @@ export const NanoBananaPromptStudio: React.FC = () => {
   }, [allCatalogItems, query, category]);
 
   const selectTool = (tool: ToolDefinition) => {
-    setUserBrief('');
-    setUploaded({});
+    setUserBrief(returnContext?.brief || '');
+    if (returnContext?.referenceImageDataUrl && tool.inputSlots[0]) {
+      setUploaded({
+        [tool.inputSlots[0].id]: {
+          name: returnContext.referenceFileName || 'decoded-reference.webp',
+          dataUrl: returnContext.referenceImageDataUrl,
+        },
+      });
+    } else {
+      setUploaded({});
+    }
     setResultImage('');
     setResultPrompt('');
     setShowPrompt(false);
@@ -445,6 +455,67 @@ export const NanoBananaPromptStudio: React.FC = () => {
     <section className="space-y-5">
       {!selectedTool ? (
         <>
+          {/* Highlighted Recommended Spotlight Card: Image-to-Prompt Visual Decoder */}
+          <div className="relative overflow-hidden rounded-xl border-2 border-cinema-accent bg-white p-4 sm:p-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 max-w-3xl">
+                <div className="w-11 h-11 rounded-xl bg-cinema-accent text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <ScanEye className="w-5 h-5" />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-cinema-accent/12 border border-cinema-accent/30 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-cinema-accent">
+                      <Sparkles className="w-3 h-3" />
+                      {t('Tool Rekomendasi · Highlight Khusus', 'Recommended Tool · Featured Highlight')}
+                    </span>
+                    <span className="rounded-md bg-paper border border-paper-line px-2 py-0.5 text-[11px] font-mono text-ink-secondary">
+                      {t('1–2 Kredit · Cache & Sample 0 Kredit', '1–2 Credits · Cache & Sample 0 Credits')}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-base sm:text-lg font-bold text-ink">
+                    {t(
+                      'Image-to-Prompt Visual Decoder (Bedah 6 Layer Sinema & 4 Format Prompt)',
+                      'Image-to-Prompt Visual Decoder (6-Layer Cinema Anatomy & 4 Prompt Formats)'
+                    )}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-ink-secondary">
+                    {t(
+                      'Unggah atau tempel (Ctrl+V) foto referensi, frame film, atau produk komersial untuk membedah kamera, lensa, pencahayaan, color stock, 5 palet HEX, hingga prompt siap pakai: Narrative, JSON, 10s Image-to-Video, dan Flux/Midjourney.',
+                      'Upload or paste (Ctrl+V) any reference photo, film still, or commercial shot to reverse-engineer optics, lighting, film stock, 5 HEX swatches, and compile into Narrative, JSON, 10s I2V, and Flux/MJ parameters.'
+                    )}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {[
+                      t('Cinema Narrative', 'Cinema Narrative'),
+                      t('Structured JSON', 'Structured JSON'),
+                      t('10s Image-to-Video', '10s Image-to-Video'),
+                      t('Flux / MJ Params', 'Flux / MJ Params'),
+                      t('Zero-Token Quick Remix', 'Zero-Token Quick Remix'),
+                    ].map((pill) => (
+                      <span
+                        key={pill}
+                        className="rounded-md bg-paper px-2 py-0.5 text-[11px] font-medium text-ink-secondary border border-paper-line"
+                      >
+                        {pill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate('/tools/image-to-prompt')}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-cinema-accent hover:bg-cinema-accent/90 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer"
+                >
+                  <span>{t('Buka Visual Decoder', 'Open Visual Decoder')}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
           {/* 6 Category Visual Preview Cards */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">

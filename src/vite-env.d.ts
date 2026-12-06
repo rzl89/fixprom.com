@@ -318,3 +318,81 @@ declare module '@/lib/flowstoryboard/category-media-rules.mjs' {
     }
   ): T;
 }
+
+declare module '@/lib/flowstoryboard/decoded-visual-schema.mjs' {
+  export const DECODED_VISUAL_REQUIRED_KEYS: readonly string[];
+  export const DECODED_VISUAL_JSON_SCHEMA: Record<string, unknown>;
+  export function normalizeMotionBlueprint(raw: unknown): {
+    beat_00_03: string;
+    beat_03_07: string;
+    beat_07_10: string;
+  } | null;
+  export const DecodedVisualSchema: {
+    safeParse: (input: unknown) =>
+      | { success: true; data: Record<string, unknown> }
+      | { success: false; errors: string[] };
+    parse: (input: unknown) => Record<string, unknown>;
+  };
+}
+
+declare module '@/lib/flowstoryboard/vision-prompt-decoder.mjs' {
+  export const IMAGE_TO_PROMPT_CREDIT_COSTS: Readonly<{ standard: number; cinema_pro: number }>;
+  export const MAX_DECODER_DATA_URL_LENGTH: number;
+  export function buildVisionDecoderSystemPrompt(analysisDepth?: string): string;
+  export function checkDecoderRateLimit(
+    actorKey?: string,
+    maxPerMinute?: number,
+    nowMs?: number
+  ): { allowed: boolean; retryAfterSeconds: number };
+  export function normalizeDecoderInput(payload?: Record<string, unknown>): Record<string, unknown>;
+  export function findCachedImageDecode(params?: {
+    sampleId?: string;
+    imageHash?: string;
+    analysisDepth?: string;
+    supabaseClient?: unknown;
+  }): Promise<{
+    hit: boolean;
+    source?: string;
+    imageHash?: string;
+    analysisDepth?: string;
+    aspectRatio?: string;
+    dominantColors?: string[];
+    decodedLayers?: Record<string, unknown>;
+    hitCount?: number;
+  }>;
+  export function decodeImageVisualLayers(params?: {
+    imageDataUrl?: string;
+    imageHash?: string;
+    analysisDepth?: string;
+    aspectRatio?: string;
+    dominantColors?: string[];
+    userId?: string | null;
+    supabaseClient?: unknown;
+    llmConfig?: unknown;
+    apiKey?: string;
+    fetchImpl?: typeof fetch;
+  }): Promise<{
+    ok: boolean;
+    status?: number;
+    reason?: string;
+    error?: string;
+    imageHash?: string;
+    analysisDepth?: string;
+    aspectRatio?: string;
+    dominantColors?: string[];
+    decodedLayers?: Record<string, unknown>;
+    modelUsed?: string;
+    creditsCost?: number;
+    cacheHit?: boolean;
+  }>;
+  export function fetchRecentUserDecodes(params?: {
+    supabaseClient?: unknown;
+    userId?: string;
+    limit?: number;
+  }): Promise<Array<Record<string, unknown>>>;
+}
+
+declare module '*/image-to-prompt-samples.mjs' {
+  export const IMAGE_TO_PROMPT_SAMPLES: readonly Record<string, unknown>[];
+  export function findSamplePresetByHashOrId(hashOrId?: string): Record<string, unknown> | null;
+}

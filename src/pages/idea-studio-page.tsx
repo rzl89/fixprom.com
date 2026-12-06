@@ -1016,21 +1016,27 @@ ${idea.localizationNotes}`;
       setCommercialStoryboardType('ad');
     }
 
+    if (asset.prefillBrief && asset.promptUsed) {
+      setAdditionalTheme(asset.promptUsed);
+    }
+
     const isCommercialTransferred =
       asset.categoryId === 'product-story' || asset.categoryId === 'affiliate-marketing';
     const rule = getCategoryMediaRule(asset.categoryId, isCommercialTransferred ? 'ad' : 'clip');
-    if (asset.targetSlot === 'product' && rule.supportsProductUpload) {
-      setUploadedProductImage({ name: asset.fileName, dataUrl: asset.dataUrl });
-      setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: asset.isFashion3qv });
-    } else if (rule.supportsModelUpload) {
-      setUploadedModelImage({ name: asset.fileName, dataUrl: asset.dataUrl });
-      setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: false });
-    } else {
-      setTransferredCoverAsset({
-        name: asset.fileName,
-        dataUrl: asset.dataUrl,
-        toolTitle: asset.toolTitle,
-      });
+    if (asset.dataUrl) {
+      if (asset.targetSlot === 'product' && rule.supportsProductUpload) {
+        setUploadedProductImage({ name: asset.fileName, dataUrl: asset.dataUrl });
+        setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: asset.isFashion3qv });
+      } else if (rule.supportsModelUpload) {
+        setUploadedModelImage({ name: asset.fileName, dataUrl: asset.dataUrl });
+        setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: false });
+      } else {
+        setTransferredCoverAsset({
+          name: asset.fileName,
+          dataUrl: asset.dataUrl,
+          toolTitle: asset.toolTitle,
+        });
+      }
     }
 
     showToast({

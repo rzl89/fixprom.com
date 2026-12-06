@@ -76,6 +76,10 @@
       "destination": "/api/manage-apikey?scope=byok"
     },
     {
+      "source": "/api/image-to-prompt",
+      "destination": "/api/generate"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

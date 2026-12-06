@@ -47,9 +47,25 @@
   <!-- Idea Studio -->
   <url>
     <loc>https://www.fixprom.com/studio</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
+  </url>
+
+  <!-- AI Image Tools (82 Visual Studio Tools across 6 Categories) -->
+  <url>
+    <loc>https://www.fixprom.com/tools</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
+  </url>
+
+  <!-- Image-to-Prompt Visual Decoder (6-Layer Reverse Engineering & 4 Prompt Formats) -->
+  <url>
+    <loc>https://www.fixprom.com/tools/image-to-prompt</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
 
   <!-- BYOK Video Connect (Security & Direct Provider Sync) -->
