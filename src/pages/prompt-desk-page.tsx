@@ -7,7 +7,11 @@ import { useLanguageStore } from '@/stores/language-store';
 import { useByokStore } from '@/stores/byok-store';
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { getCategoryToolRecommendations } from '@/lib/category-tool-recommendations';
-import { developStoryFromIdea, renderStoryboardImageForProject } from '@/lib/ai-generator';
+import {
+  developStoryFromIdea,
+  renderStoryboardImageForProject,
+  preRenderModelExpressionWithAiTool,
+} from '@/lib/ai-generator';
 import {
   BentoTile,
   Button,
@@ -46,8 +50,10 @@ import {
 } from '@/lib/flowstoryboard/video-duration.mjs';
 import {
   getCategoryMediaRule,
+  getCategoryModelActingSpec,
   normalizeReferenceLockMode,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import { getTimeTravelLocationById } from '@/data/time-travel-locations.mjs';
 import { compressImageToDataUrl, compressDataUrlForMaxDim } from '@/lib/image-compress';
 import type {
   ContentIdea,
@@ -88,6 +94,7 @@ import {
   Lightbulb,
   Ban,
   ZoomIn,
+  Wand2,
 } from 'lucide-react';
 
 const sessionLosslessStoryboardPng = new Map<string, string>();
@@ -218,6 +225,7 @@ export const PromptDeskPage: React.FC = () => {
   const [storyboardRenderQuality, setStoryboardRenderQuality] = useState<'medium' | 'high'>('medium');
   const [storyboardRenderError, setStoryboardRenderError] = useState<string | null>(null);
   const [storyboardZoomOpen, setStoryboardZoomOpen] = useState(false);
+  const [isPreRenderingDeskModel, setIsPreRenderingDeskModel] = useState(false);
   const autoRenderGuardRef = React.useRef<string | null>(null);
   const [hasPendingAiStyleRewrite, setHasPendingAiStyleRewrite] = useState(false);
   const [hasPendingVisionRewrite, setHasPendingVisionRewrite] = useState(false);
@@ -334,6 +342,72 @@ export const PromptDeskPage: React.FC = () => {
   );
   const hasVisionRefs = Boolean(activeModelRefImg || activeProductRefImg);
   const regenerateStoryboardCost = hasVisionRefs ? 4 : 3;
+  const deskActingSpec = getCategoryModelActingSpec(currentProject?.categoryId || 'time-travel', {
+    referenceLockMode: activeReferenceLockMode,
+    cameraMode: currentProject?.cameraMode,
+  });
+  const activeDeskTimeTravelLocationId =
+    currentProject?.categoryId === 'time-travel'
+      ? currentProject?.timeTravelLocationId || currentProject?.selectedIdea?.timeTravelLocationId
+      : undefined;
+  const activeDeskTimeTravelPreset = activeDeskTimeTravelLocationId
+    ? getTimeTravelLocationById(activeDeskTimeTravelLocationId)
+    : null;
+
+  const handleDeskPreRenderExpression = async () => {
+    if (!currentProject || !activeModelRefImg) return;
+    if (!isPaidTier(subscription.tier)) {
+      showToast({
+        type: 'warning',
+        title: 'Fitur Opsional Creator Pro',
+        message:
+          'Pre-Render Lembar Ekspresi AI Image Tools memerlukan Creator Pro. Ekspresi dialog natural otomatis pada Storyboard sudah aktif!',
+      });
+      return;
+    }
+    if (!hasSufficientCredits(15)) {
+      showToast({
+        type: 'warning',
+        title: 'Saldo Kredit Tidak Mencukupi',
+        message: 'Pre-Render Lembar Ekspresi AI Image Tool membutuhkan 15 Kredit AI.',
+      });
+      navigate('/pricing');
+      return;
+    }
+    setIsPreRenderingDeskModel(true);
+    try {
+      const res = await preRenderModelExpressionWithAiTool({
+        modelImageDataUrl: activeModelRefImg,
+        categoryId: currentProject.categoryId,
+        referenceLockMode: activeReferenceLockMode,
+        extraContextBrief: activeDeskTimeTravelPreset
+          ? `Target Era & Location: ${activeDeskTimeTravelPreset.titleEn} (${activeDeskTimeTravelPreset.eraWardrobeHint}).`
+          : undefined,
+      });
+      const compactSheet = await compressDataUrlForMaxDim(res.imageDataUrl, 896, 0.86);
+      const patch = applyReferenceSettingsToProject(
+        currentProject,
+        { modelReferenceImage: compactSheet, modelReferenceName: `ekspresi-${res.toolId}.jpg` },
+        activeModelId
+      );
+      useProjectStore.getState().updateCurrentProject(patch);
+      setHasPendingVisionRewrite(true);
+      await deductCredits(res.creditsCost || 15, 'nano_banana_medium');
+      showToast({
+        type: 'success',
+        title: 'Lembar Ekspresi Model Siap!',
+        message: `Diproses via "${res.toolTitle}". Klik "Render dgn Model Baru" untuk merender ulang gambar storyboard!`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Memproses AI Image Tool',
+        message: err?.message || 'Terjadi gangguan saat memproses lembar ekspresi.',
+      });
+    } finally {
+      setIsPreRenderingDeskModel(false);
+    }
+  };
 
   const handleDeskReferenceUpload = async (slot: 'model' | 'product', file: File) => {
     if (!currentProject) return;
@@ -692,6 +766,7 @@ export const PromptDeskPage: React.FC = () => {
           productImage: activeProductRefImg,
           referenceLockMode: activeReferenceLockMode,
           cameraMode: currentProject.cameraMode || idea.cameraMode,
+          timeTravelLocationId: activeDeskTimeTravelLocationId,
         }
       );
 
@@ -800,6 +875,7 @@ export const PromptDeskPage: React.FC = () => {
           productImage: activeProductRefImg,
           referenceLockMode: activeReferenceLockMode,
           cameraMode: currentProject.cameraMode || idea.cameraMode,
+          timeTravelLocationId: activeDeskTimeTravelLocationId,
         }
       );
 
@@ -1027,6 +1103,7 @@ export const PromptDeskPage: React.FC = () => {
         productImage: activeProductRefImg,
         referenceLockMode: activeReferenceLockMode,
         productBrandName: currentProject.selectedIdea?.productBrandName || '',
+        timeTravelLocationId: activeDeskTimeTravelLocationId,
       });
 
       sessionLosslessStoryboardPng.set(currentProject.id, rendered.imageDataUrl);
@@ -1367,7 +1444,10 @@ export const PromptDeskPage: React.FC = () => {
                 </h3>
                 <Badge variant="editorial">Engine: gpt-6.1-terra</Badge>
                 {activeModelRefImg && (
-                  <Badge variant="emerald">✓ Model Upload (IMAGE_A) Aktif di Storyboard</Badge>
+                  <Badge variant="emerald">✓ Model Upload (IMAGE_A) · Ekspresi Dialog Natural</Badge>
+                )}
+                {activeDeskTimeTravelPreset && (
+                  <Badge variant="amber">Lokasi: {activeDeskTimeTravelPreset.eraBadge}</Badge>
                 )}
                 {activeProductRefImg && (
                   <Badge variant="emerald">✓ Produk (IMAGE_B) Aktif</Badge>
@@ -1567,8 +1647,11 @@ export const PromptDeskPage: React.FC = () => {
                       <p className="font-semibold text-ink truncate">
                         {currentProject.modelReferenceName || 'Foto Model Pengguna'}
                       </p>
+                      <p className="text-ink-secondary leading-snug">
+                        <strong className="text-ink">Peran Kategori:</strong> {deskActingSpec.roleSummaryId}
+                      </p>
                       <p className="text-emerald-800 leading-snug">
-                        ✓ Foto model ini ditampilkan langsung &amp; dikunci ke seluruh {panelCount} panel storyboard dan render <code className="font-mono">gpt-6.1-terra</code>.
+                        ✓ Struktur wajah dikunci, sedangkan senyum kaku foto asli otomatis dilepas menjadi ekspresi berdialog &amp; tatapan natural per panel.
                       </p>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -1585,6 +1668,16 @@ export const PromptDeskPage: React.FC = () => {
                           }}
                         />
                       </label>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={isPreRenderingDeskModel}
+                        icon={<Wand2 className="w-3.5 h-3.5 text-cinema-accent" />}
+                        onClick={() => void handleDeskPreRenderExpression()}
+                        title="Opsional: buat lembar multi-ekspresi natural dari foto model Anda menggunakan AI Image Tools"
+                      >
+                        Pre-Render Ekspresi (AI Tool · 15 Kredit)
+                      </Button>
                       {hasPendingVisionRewrite && (
                         <Button
                           variant="ink"

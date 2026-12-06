@@ -280,8 +280,24 @@ declare module '@/lib/flowstoryboard/category-media-rules.mjs' {
   export const THOUGHT_EXPERIMENT_CATEGORY_IDS: Set<string>;
   export const CREATIVE_OBJECT_STORY_CATEGORY_IDS: Set<string>;
 
+  export interface CategoryModelActingSpec {
+    categoryId: string;
+    roleSummaryId: string;
+    recommendedAiToolId: string;
+    secondaryAiToolId?: string;
+    recommendedAiToolLabelId: string;
+    recommendedAiToolBrief: string;
+    actingOverrideEn: string;
+    wardrobeRuleEn: string;
+    isolationGuardrailEn: string;
+  }
+
   export function normalizeReferenceLockMode(rawMode?: unknown, categoryId?: string): ReferenceLockMode;
   export function getCategoryMediaRule(categoryId?: string, storyboardType?: string): CategoryMediaRule;
+  export function getCategoryModelActingSpec(
+    categoryId?: string,
+    options?: { referenceLockMode?: ReferenceLockMode; cameraMode?: string }
+  ): CategoryModelActingSpec;
   export function buildCharacterAnchorDirective(params?: {
     categoryId?: string;
     modelDescription?: string;
@@ -463,6 +479,7 @@ declare module '@/lib/flowstoryboard/storyboard-image-renderer.mjs' {
     imageDataUrl?: string;
     promptUsed?: string;
     modelUsed?: string;
+    aiImageToolApplied?: string;
     quality?: 'medium' | 'high';
     panelCount?: number;
     aspectRatio?: string;
@@ -471,4 +488,35 @@ declare module '@/lib/flowstoryboard/storyboard-image-renderer.mjs' {
     usedProductReference?: boolean;
     creditsCost?: number;
   }>;
+  export function resolveAiImageToolActingBlock(
+    categoryId?: string,
+    referenceLockMode?: string
+  ): string;
+}
+
+declare module '@/data/time-travel-locations.mjs' {
+  export interface TimeTravelLocationGroup {
+    id: 'nusantara_history' | 'nusantara_folklore' | 'indonesia_future' | 'world_history_future';
+    labelId: string;
+    labelEn: string;
+  }
+  export interface TimeTravelLocationPreset {
+    id: string;
+    group: 'nusantara_history' | 'nusantara_folklore' | 'indonesia_future' | 'world_history_future';
+    region: string;
+    eraBadge: string;
+    titleId: string;
+    titleEn: string;
+    researchFactId: string;
+    englishSettingAnchor: string;
+    eraWardrobeHint: string;
+  }
+  export const TIME_TRAVEL_LOCATION_GROUPS: TimeTravelLocationGroup[];
+  export const TIME_TRAVEL_LOCATIONS: TimeTravelLocationPreset[];
+  export function getTimeTravelLocationById(locationId?: string): TimeTravelLocationPreset | null;
+  export function buildTimeTravelLocationDirective(params?: {
+    categoryId?: string;
+    locationId?: string;
+    stage?: 'ideas' | 'storyboard';
+  }): string;
 }

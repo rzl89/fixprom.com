@@ -258,6 +258,8 @@ export interface ContentIdea {
   referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
   cameraMode?: CameraPerspectiveMode;
+  /** Strictly used ONLY when categoryId === 'time-travel' */
+  timeTravelLocationId?: string;
   createdAt: string; // ISO-8601
 }
 
@@ -286,6 +288,7 @@ export interface DevelopStoryOptions {
   productImage?: string;
   modelImage?: string;
   referenceLockMode?: ReferenceLockMode;
+  timeTravelLocationId?: string;
 }
 
 export interface IdeaGenerationConfig {
@@ -320,6 +323,7 @@ export interface IdeaGenerationConfig {
   referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
   cameraMode?: CameraPerspectiveMode;
+  timeTravelLocationId?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -619,6 +623,7 @@ export interface Project {
   storyboardRenderedModel?: string;
   storyboardRenderedSize?: string;
   pendingAutoStoryboardRender?: boolean;
+  timeTravelLocationId?: string;
   status: 'draft' | 'in_progress' | 'completed';
   createdAt: string; // ISO-8601
   updatedAt: string; // ISO-8601

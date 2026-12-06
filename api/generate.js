@@ -76,6 +76,9 @@ import {
   STORYBOARD_RENDER_CREDIT_COSTS,
   generateStoryboardGridImage,
 } from '../src/lib/flowstoryboard/storyboard-image-renderer.mjs';
+import {
+  buildTimeTravelLocationDirective,
+} from '../src/data/time-travel-locations.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -771,8 +774,13 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
         dialogLanguage,
         stage: 'ideas',
       });
+      const timeTravelIdeasLocationDirective = buildTimeTravelLocationDirective({
+        categoryId,
+        locationId: payload?.timeTravelLocationId || '',
+        stage: 'ideas',
+      });
       const coreEngineIdeasBlock = `\n=== CORE ENGINE v3.0 (${contentArchetype.toUpperCase()}) ===\n${effectiveEngine.ideasPrompt}\n`;
-      const systemPrompt = `${coreEngineIdeasBlock}\n${VIRAL_ENGAGEMENT_RUBRIC_V3}${liveTrendDirective}${cameraModeIdeasDirective ? `\n\n${cameraModeIdeasDirective}` : ''}${visionIdeasBlock ? `\n\n${visionIdeasBlock}` : ''}\n\n${archetypeSystemPrompt}`.trim();
+      const systemPrompt = `${coreEngineIdeasBlock}\n${VIRAL_ENGAGEMENT_RUBRIC_V3}${liveTrendDirective}${cameraModeIdeasDirective ? `\n\n${cameraModeIdeasDirective}` : ''}${timeTravelIdeasLocationDirective ? `\n\n${timeTravelIdeasLocationDirective}` : ''}${visionIdeasBlock ? `\n\n${visionIdeasBlock}` : ''}\n\n${archetypeSystemPrompt}`.trim();
 
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -1287,11 +1295,16 @@ Required Render Keywords: ${styleSpec.promptKeywords}
         hasProductImg: Boolean(primaryProductImg),
         referenceLockMode: resolvedLockMode,
       });
+      const timeTravelStoryLocationDirective = buildTimeTravelLocationDirective({
+        categoryId: ideaCatId,
+        locationId: payload?.timeTravelLocationId || idea?.timeTravelLocationId || '',
+        stage: 'storyboard',
+      });
 
       // Choose prompt based on category
       const activeBasePrompt = isAdOrAffiliate
         ? `${flowStoryboardAdPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`
-        : `${aiPlaybookPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`;
+        : `${aiPlaybookPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${timeTravelStoryLocationDirective ? `\n\n${timeTravelStoryLocationDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`;
 
       // Single-Pass Canonical Blueprint Schema (~70% faster token generation; server compiles CODE BLOCK 1 & 2 deterministically)
       const targetJsonSchema = buildCanonicalStoryboardSchemaPrompt({
@@ -1932,8 +1945,9 @@ Respond ONLY with valid JSON in this exact shape:
         quality = 'medium',
         modelImage = '',
         productImage = '',
-        referenceLockMode = 'face_and_outfit',
+        referenceLockMode = '',
         productBrandName = '',
+        timeTravelLocationId = '',
       } = payload || {};
 
       const resolvedQuality = quality === 'high' ? 'high' : 'medium';
@@ -1958,6 +1972,7 @@ Respond ONLY with valid JSON in this exact shape:
         productImage,
         referenceLockMode,
         productBrandName,
+        timeTravelLocationId,
         llmConfig,
         apiKey: apiKey.trim(),
       });

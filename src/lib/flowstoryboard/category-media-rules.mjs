@@ -77,6 +77,306 @@ export function normalizeReferenceLockMode(rawMode, categoryId = '') {
 }
 
 /**
+ * Strictly isolated per-category uploaded model acting, dialogue expression, wardrobe adaptation,
+ * and AI Image Tools mapping across ALL 31 Fixprom categories.
+ * Guarantees zero rule/schema leakage between categories AND eliminates frozen studio portrait smiles.
+ */
+export function getCategoryModelActingSpec(
+  categoryId = '',
+  { referenceLockMode, cameraMode = 'auto' } = {}
+) {
+  const id = String(categoryId || '').trim();
+  const lockMode = normalizeReferenceLockMode(referenceLockMode, id);
+  const cam = String(cameraMode || 'auto').toLowerCase();
+
+  // 1. TIME TRAVEL (Strictly isolated to Historical, Nusantara Folklore & Future Exploration)
+  if (id === 'time-travel') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Penjelajah Waktu / Vlogger Lintas Zaman (Wajah Terkunci · Ekspresi Dialog & Kostum Era Natural)',
+      recommendedAiToolId: 'multi-expression-portrait-grid',
+      secondaryAiToolId: 'vintage-character-fashion-editorial',
+      recommendedAiToolLabelId: 'Pre-Render Ekspresi Natural Penjelajah Waktu (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact facial bone structure, eye shape, nose, skin tone, and hair/hijab from the uploaded reference person, but replace any static studio smile with candid live-action time-traveler expressions: (1) wide-eyed awe arriving in an ancient era, (2) mid-speech open-mouth conversing warmly with locals, (3) curious focused gaze inspecting an ancient artifact, (4) wind-swept surprised reaction, natural outdoor lighting, realistic period-appropriate traveler attire, zero studio backdrop.',
+      actingOverrideEn:
+        'TIME-TRAVEL ACTING & DIALOGUE OVERRIDE (ANTI-STUDIO-SMILE): Lock ONLY anatomical facial bone structure, eye/nose shape, skin tone, and hair/hijab identity from IMAGE_A. STRICTLY DISCARD the static studio smile, closed lips, stiff upright pose, and direct camera stare of IMAGE_A! Depict the protagonist genuinely immersed in time travel: mouth naturally parted mid-dialogue when conversing with period locals, direct eye-line contact looking AT the local speaker or historical event (only glancing at the lens during explicit vlogger greetings with excited/amazed candid expressions), eyebrows reacting with genuine awe, curiosity, or urgency, and hair/fabric physically moved by era wind, dust, mist, or torchlight.',
+      wardrobeRuleEn:
+        lockMode === 'face_only_adaptive'
+          ? 'ERA-ADAPTIVE WARDROBE (DEFAULT FOR TIME TRAVEL): Do NOT copy modern studio sweaters/indoor clothes from IMAGE_A. Dress the protagonist naturally for the target historical epoch, Indonesian folklore setting, or future era (authentic period fabrics or realistic weathered field-traveler outerwear reactive to local weather and light).'
+          : 'USER-LOCKED OUTFIT WITH REALISTIC WEATHERING: Keep the outfit colors and design from IMAGE_A, but integrate natural fabric creases, wind movement, ambient dust/mist, and authentic historical lighting bounce so it never looks pasted from a studio.',
+      isolationGuardrailEn:
+        'CATEGORY ISOLATION: Strictly historical/folklore/future time-travel narrative only—zero product sales pitches, zero modern studio beauty poses.',
+    };
+  }
+
+  // 2. FANTASY & MYTHOLOGY
+  if (id === 'fantasy-mythology') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Tokoh Utama Dunia Legenda & Mitologi (Wajah Terkunci · Kostum Epik & Ekspresi Khidmat)',
+      recommendedAiToolId: 'multi-expression-portrait-grid',
+      recommendedAiToolLabelId: 'Pre-Render Ekspresi Epik Legenda (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact facial identity from the uploaded person while rendering cinematic mythic expressions: awe before a colossal legend, determined heroic gaze, speaking earnestly mid-dialogue, dramatic volumetric lighting and traditional Nusantara mythic attire.',
+      actingOverrideEn:
+        'MYTHOLOGY ACTING OVERRIDE: Preserve exact facial identity from IMAGE_A, but completely replace any casual selfie/studio smile with epic, reverent, awe-struck, courageous, and mid-speech dramatic expressions facing mythical beings or sacred artifacts under volumetric lighting.',
+      wardrobeRuleEn:
+        lockMode === 'face_only_adaptive'
+          ? 'Adapt wardrobe into authentic Nusantara/mythic regal or adventurer attire matching the legend world.'
+          : 'Keep IMAGE_A outfit silhouette while bathing it in dramatic mythic rim lighting, mist, and wind.',
+      isolationGuardrailEn:
+        'CATEGORY ISOLATION: Pure mythic/folklore epic—no modern gadgets, no casual comedy slapstick, no commercial ads.',
+    };
+  }
+
+  // 3. AI TRANSFORMATION
+  if (id === 'ai-transformation') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Subjek Evolusi Bertahap (Identitas Terkunci · Progresi Tahap demi Tahap)',
+      recommendedAiToolId: 'vintage-character-fashion-editorial',
+      recommendedAiToolLabelId: 'Pre-Render Variasi Transformasi Subjek (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact subject/person identity from the uploaded photo with natural evolving expressions and consistent framing suitable for multi-stage transformation.',
+      actingOverrideEn:
+        'TRANSFORMATION CONTINUITY OVERRIDE: Keep camera perspective and core identity locked while evolving environment, attire/materials, and natural facial reactions progressively across stages 1..8 without frozen studio smiles.',
+      wardrobeRuleEn:
+        lockMode === 'face_only_adaptive'
+          ? 'Evolve attire/styling logically across each transformation stage.'
+          : 'Maintain core subject silhouette from IMAGE_A across locked-frame evolution.',
+      isolationGuardrailEn:
+        'CATEGORY ISOLATION: Pure visual metamorphosis/time-lapse—no fictional soap-opera dialogue or product ads.',
+    };
+  }
+
+  // 4. COMMERCIAL & AFFILIATE (2 categories)
+  if (COMMERCIAL_CATEGORY_IDS.has(id)) {
+    return {
+      categoryId: id,
+      roleSummaryId:
+        id === 'affiliate-marketing'
+          ? 'Kreator UGC Spill Jujur (Wajah + Outfit Terkunci · Ekspresi Bicara & Demo Produk Natural)'
+          : 'Brand Talent Komersial (Wajah + Outfit Terkunci · Interaksi Produk Sinematik)',
+      recommendedAiToolId: 'face-preserved-fashion-editorial',
+      recommendedAiToolLabelId: 'Pre-Render Pose & Ekspresi Talent Produk (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve 100% exact facial identity and outfit from the uploaded model photo in natural candid commercial lifestyle poses: speaking enthusiastically mid-sentence, demonstrating product texture with hands, genuine relieved reaction, warm daylight.',
+      actingOverrideEn:
+        'COMMERCIAL / UGC TALENT ACTING OVERRIDE: Preserve exact facial identity and outfit from IMAGE_A, but replace stiff passport/studio smiles with authentic per-panel commercial acting: Panel 1-2 relatable consumer frustration/problem expression, Panel 3-6 focused hands-on product demonstration & natural mid-speech mouth articulation speaking to viewers, Panel 7-9 genuine confident satisfaction.',
+      wardrobeRuleEn:
+        lockMode === 'face_only_adaptive'
+          ? 'Keep exact facial identity from IMAGE_A with clean lifestyle styling.'
+          : 'Lock 100% exact garment cut, fabric, and colors from IMAGE_A & exact product geometry/labels from IMAGE_B.',
+      isolationGuardrailEn:
+        'CATEGORY ISOLATION: High-trust commercial/UGC product story only—never mix historical time-travel, horror, or fantasy elements.',
+    };
+  }
+
+  // 5. MICRODRAMA & SOCIAL RELATIONSHIP
+  if (id === 'microdrama' || id === 'social-relationship') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Pemeran Utama Drama Emosional (Wajah Terkunci · Akting Dialog & Tatapan Lawan Main)',
+      recommendedAiToolId: 'multi-expression-portrait-grid',
+      recommendedAiToolLabelId: 'Pre-Render Lembar Akting Emosi Drama (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact facial identity from the uploaded actor photo while generating realistic cinema drama acting expressions: tense confrontation mid-speech, teary-eyed emotional vulnerability, shocked realization, heartfelt warmth—zero studio beauty smile.',
+      actingOverrideEn:
+        'CINEMATIC DRAMA ACTING & EYE-LINE OVERRIDE: Preserve exact facial bone structure and identity from IMAGE_A, NEVER copy a cheerful studio smile! Render authentic screen-acting micro-expressions per beat (tense confrontation, parted lips speaking dialogue directly AT the scene partner in shot-reverse-shot eye-line, glistening emotional eyes, subtle jaw tension, or warm relief). Characters MUST look at each other during dialogue, NEVER staring blankly into the camera lens.',
+      wardrobeRuleEn:
+        'Maintain realistic contemporary everyday wardrobe consistent across all 8 panels with natural indoor/evening lighting.',
+      isolationGuardrailEn:
+        'CATEGORY ISOLATION: Grounded contemporary human drama—zero historical costumes, zero vlogger selfie sticks unless specified, zero product sales.',
+    };
+  }
+
+  // 6. MYSTERY & HORROR
+  if (id === 'mystery-horror') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Tokoh Eksplorasi Misteri Malam (Wajah Terkunci · Ekspresi Waspada & Tegang Tanpa Senyum)',
+      recommendedAiToolId: 'black-white-fashion-portrait',
+      recommendedAiToolLabelId: 'Pre-Render Ekspresi Tegang Low-Key (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact facial identity from the uploaded person under moody low-key flashlight/night lighting with tense, alert, Uneasy, hushed whispering expressions—strictly zero smiling.',
+      actingOverrideEn:
+        'SUSPENSE / HORROR ACTING OVERRIDE (STRICT ZERO SMILE): Preserve exact facial identity from IMAGE_A, but STRICTLY FORBID smiling in any panel! Depict genuine nocturnal tension: widened alert eyes scanning dark corners, parted lips whispering anxiously, furrowed brows, subtle sweat under practical flashlight/neon glow.',
+      wardrobeRuleEn:
+        'Realistic contemporary night/indoor clothing lit by low-key practical light sources (flashlight beam, dim corridor).',
+      isolationGuardrailEn:
+        'CATEGORY ISOLATION: Atmospheric suspense/urban mystery only—zero cheerful smiles, zero bright studio lighting, zero gore.',
+    };
+  }
+
+  // 7. COMEDY & MEME
+  if (id === 'comedy-meme') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Pemeran Sketsa Komedi Situasi (Wajah Terkunci · Ekspresi Deadpan, Panik & Punchline)',
+      recommendedAiToolId: 'multi-expression-portrait-grid',
+      recommendedAiToolLabelId: 'Pre-Render Ekspresi Komedi & Reaksi (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact facial identity from the uploaded person across expressive situational comedy reactions: ultra-serious deadpan, awkward caught-in-the-act panic, exaggerated disbelief, mid-banter speaking.',
+      actingOverrideEn:
+        'SITUATIONAL COMEDY ACTING OVERRIDE: Preserve exact facial identity from IMAGE_A, replacing generic posed smiles with sharp comedic timing expressions per panel: deadpan poker face, awkward side-eye, panicked realization, and animated mid-banter speech looking at scene partners.',
+      wardrobeRuleEn: 'Consistent everyday casual/office Indonesian outfit matching the skit setting.',
+      isolationGuardrailEn: 'CATEGORY ISOLATION: Grounded situational comedy skit—no horror, no commercial ads.',
+    };
+  }
+
+  // 8. KIDS ANIMATION & RELATABLE ANIMATED (Stylized 3D / 2D Character Conversion!)
+  if (id === 'kids-animation' || id === 'relatable-animated') {
+    const toolId = id === 'kids-animation' ? 'photo-to-3d-character-transfer' : '3d-character-caricature';
+    return {
+      categoryId: id,
+      roleSummaryId:
+        id === 'kids-animation'
+          ? 'Karakter Utama Animasi 3D Ramah Anak (Konversi Wajah Foto ke Tokoh 3D Ekspresif)'
+          : 'Karakter Animasi Storytime Relatable (Konversi Foto ke Ilustrasi/3D Ekspresif)',
+      recommendedAiToolId: toolId,
+      recommendedAiToolLabelId: 'Konversi Foto ke Karakter Animasi 3D Ekspresif (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Transform the uploaded person/child/subject into an expressive Pixar-grade 3D stylized animated character preserving recognizable hair/hijab, skin tone, and facial charm with lively speaking, surprised, and joyful expressions.',
+      actingOverrideEn:
+        'STYLIZED ANIMATION CHARACTER & EXPRESSIVE ACTING OVERRIDE: Convert the recognizable identity, hairstyle/hijab, glasses, and skin/fur tone of IMAGE_A into the cohesive stylized 3D/2D animation art style of the storyboard (NEVER paste a raw photorealistic human head onto an animated body!). Give each panel lively, heartwarming animated acting, clear mouth shapes while speaking/laughing, and expressive eyes.',
+      wardrobeRuleEn: 'Cohesive stylized animated outfit with consistent colors across all 8 panels.',
+      isolationGuardrailEn:
+        'CATEGORY ISOLATION: Family-safe/relatable stylized animation only—zero uncanny photorealistic skin, zero dark horror.',
+    };
+  }
+
+  // 9. STICKMAN
+  if (id === 'stickman') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Figur Stickman 2D Minimalis dgn Ciri Khas Aksesoris Foto',
+      recommendedAiToolId: 'minimalist-black-white-illustration',
+      recommendedAiToolLabelId: 'Konversi Ciri Khas ke Ilustrasi Garis (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Extract only recognizable accessory/hair/glasses traits from the uploaded photo onto a clean 2D minimalist black-line stickman character with expressive cartoon eyes and body language.',
+      actingOverrideEn:
+        'STICKMAN TRAIT & EXPRESSIVE POSE RULE: Keep 100% minimalist 2D round-head black-line stickman anatomy (NEVER draw photorealistic human faces or skin!), carrying 1-2 signature traits from IMAGE_A (glasses, hair/hijab silhouette, hoodie/tie color) with dynamic squash-and-stretch poses and expressive cartoon eyes/mouth per panel.',
+      wardrobeRuleEn: 'Minimalist 2D stick figure with signature accent accessory only.',
+      isolationGuardrailEn: 'CATEGORY ISOLATION: Pure 2D stickman animation—zero photorealistic humans.',
+    };
+  }
+
+  // 10. ANIMAL & PET
+  if (id === 'animal-pet') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Hewan Peliharaan Utama ( Spesies & Corak Bulu Terkunci · Ekspresi Hidup Menggemaskan)',
+      recommendedAiToolId: 'anthropomorphic-streetwear-pet',
+      recommendedAiToolLabelId: 'Pre-Render Ekspresi Karakter Hewan (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact pet species, breed, coat markings, and eye color from the uploaded pet photo with lively, adorable, expressive pet vlog reactions.',
+      actingOverrideEn:
+        'EXPRESSIVE PET ACTING RULE: Lock 100% exact breed, coat pattern, and eye color from IMAGE_A while varying natural, adorable animal expressions and head tilts across panels (curious tilt, playful paw selfie, vocalizing meowing/barking naturally—no creepy human teeth).',
+      wardrobeRuleEn: 'Keep exact natural coat and collar/accessory from IMAGE_A.',
+      isolationGuardrailEn: 'CATEGORY ISOLATION: Safe, joyful pet storytelling—zero animal distress.',
+    };
+  }
+
+  // 11. HOW-TO TUTORIALS (11 categories) & SATISFYING RESTORATION
+  if (HOW_TO_PRESENTER_CATEGORY_IDS.has(id) || id.startsWith('howto-')) {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Instruktur / Praktisi Tutorial (Wajah & Tangan Terkunci · Fokus Bekerja & Menjelaskan)',
+      recommendedAiToolId: 'cinematic-selfie-identity-lock',
+      recommendedAiToolLabelId: 'Pre-Render Pose Instruktur Praktis (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact presenter facial identity and skin tone from the uploaded photo in natural hands-on workshop/kitchen/studio instructor action, focused gaze on the craft/ingredients, speaking clearly without stiff studio posing.',
+      actingOverrideEn:
+        'HANDS-ON INSTRUCTOR ACTING OVERRIDE: Preserve exact presenter identity and hands from IMAGE_A, replacing posed studio smiles with authentic skilled-practitioner body language: eyes focused on the tool/ingredient/workpiece during action panels, natural mid-speech explanation in opener/reveal panels, accurate hand-tool physics.',
+      wardrobeRuleEn:
+        'Practical domain-appropriate attire (apron for cooking, work gloves for restoration/repair, outdoor jacket for survival/camping) consistent across all 8 panels.',
+      isolationGuardrailEn:
+        'CATEGORY ISOLATION: Pure step-by-step practical skill/restoration—zero fictional drama, zero historical fantasy, zero commercial sales CTAs.',
+    };
+  }
+
+  // 12. WHAT-IF & EDUCATIONAL FACTS
+  if (THOUGHT_EXPERIMENT_CATEGORY_IDS.has(id)) {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Host Sains / Pengamat Simulasi di TKP (Wajah Terkunci · Ekspresi Antusias Menjelaskan)',
+      recommendedAiToolId: 'cinematic-selfie-identity-lock',
+      recommendedAiToolLabelId: 'Pre-Render Host Sains On-Location (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact presenter identity from the uploaded photo as an engaging on-scene science explainer pointing at a real-world phenomenon with curious, articulate mid-speech expressions.',
+      actingOverrideEn:
+        'ON-SCENE SCIENCE PRESENTER ACTING OVERRIDE: Preserve exact facial identity from IMAGE_A, depicting the subject actively observing, pointing toward, and explaining the physical/scientific simulation mid-speech with genuine curiosity and astonishment—never a static studio portrait.',
+      wardrobeRuleEn: 'Clean smart-casual presenter attire naturally lit by the simulation environment.',
+      isolationGuardrailEn:
+        'CATEGORY ISOLATION: Fact-based scientific/causal explainer—zero teen romance drama, zero commercial ads.',
+    };
+  }
+
+  // 13. POV EXPERIENCE, CHALLENGES JOURNEY, FOOD IMAGINATION, MINIATURE GIANT, SCENIC AESTHETIC
+  if (id === 'pov-experience') {
+    return {
+      categoryId: id,
+      roleSummaryId:
+        cam === 'first_person_pov' || cam === 'auto'
+          ? ' Sudut Mata Orang Pertama / Lawan Bicara Interaktif (Eye-Contact Natural ke Lensa)'
+          : 'Pelaku Utama Pengalaman Imersif (Ekspresi Reaksi Spontan)',
+      recommendedAiToolId: 'extreme-wide-angle-portrait',
+      recommendedAiToolLabelId: 'Pre-Render Perspektif POV Dinamis (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact person identity from the uploaded photo in dynamic wide-angle interactive POV framing, speaking naturally with spontaneous real-life facial expression.',
+      actingOverrideEn:
+        'IMMERSIVE POV INTERACTION RULE: Maintain true first-person eye-level perspective (or natural reverse-angle reaction if vlogger host), where characters in front of the lens make natural eye contact and speak with parted-lip conversational realism—zero stiff posed smiles.',
+      wardrobeRuleEn: 'Consistent sleeves/hands and realistic everyday attire matching the POV situation.',
+      isolationGuardrailEn: 'CATEGORY ISOLATION: Immersive real-situation POV—no unrelated fantasy or ad pitches.',
+    };
+  }
+
+  if (id === 'food-imagination') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Food Vlogger / Penjelajah Kuliner (Wajah Terkunci · Reaksi Mencicipi & Aroma Menggugah)',
+      recommendedAiToolId: 'cinematic-selfie-identity-lock',
+      recommendedAiToolLabelId: 'Pre-Render Ekspresi Food Vlogger (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve exact facial identity from the uploaded person enjoying steaming artisanal food with authentic culinary expressions: inhaling warm aroma, taking a crisp bite, delighted candid reaction.',
+      actingOverrideEn:
+        'CULINARY VLOGGER ACTING OVERRIDE: Preserve exact facial identity from IMAGE_A while depicting authentic sensory food reactions—inhaling warm steam, mid-bite anticipation, speaking enthusiastically about flavor—never a frozen catalog stare.',
+      wardrobeRuleEn: 'Clean casual food-explorer attire illuminated by warm appetizing backlight.',
+      isolationGuardrailEn: 'CATEGORY ISOLATION: Pure culinary cinema/mukbang—zero non-food drama.',
+    };
+  }
+
+  if (id === 'scenic-aesthetic') {
+    return {
+      categoryId: id,
+      roleSummaryId: 'Referensi Lokasi & Atmosfer Sinematik Tenang',
+      recommendedAiToolId: 'rainy-window-cinematic-photography',
+      recommendedAiToolLabelId: 'Pre-Render Mood Lokasi Estetik (AI Image Tool)',
+      recommendedAiToolBrief:
+        'Preserve the architectural and natural scenery mood of the uploaded image in calm golden/blue-hour cinematic atmosphere.',
+      actingOverrideEn:
+        'SCENIC CALM IMMERSION RULE: Lock architectural, natural, and lighting atmosphere from IMAGE_A across all 8 calm visual frames.',
+      wardrobeRuleEn: 'Subtle, peaceful silhouette or calm contemplative presence if a figure appears.',
+      isolationGuardrailEn: 'CATEGORY ISOLATION: Pure calm scenic comfort loop—zero loud chaos or commercial text.',
+    };
+  }
+
+  return {
+    categoryId: id,
+    roleSummaryId: 'Pemeran Utama Cerita (Identitas Wajah Terkunci · Ekspresi Dialog & Gerak Natural)',
+    recommendedAiToolId: 'multi-expression-portrait-grid',
+    recommendedAiToolLabelId: 'Pre-Render Lembar Ekspresi Karakter (AI Image Tool)',
+    recommendedAiToolBrief:
+      'Preserve exact facial identity from the uploaded person across natural candid story expressions: speaking mid-sentence, focused effort, surprised turning point, genuine relief.',
+    actingOverrideEn:
+      'NATURAL STORY ACTING OVERRIDE: Preserve exact facial identity from IMAGE_A, discarding any static studio smile in favor of candid per-panel expressions, mid-speech lip movement, and natural eye-lines.',
+    wardrobeRuleEn: 'Consistent story-appropriate attire across all 8 panels.',
+    isolationGuardrailEn: 'CATEGORY ISOLATION: Stay 100% faithful to this category’s narrative tone without mixing external schemas.',
+  };
+}
+
+/**
  * Determine upload slots, lock modes, and labels for ANY of the 31 categories.
  * @param {string} categoryId
  * @param {string} [storyboardType] - Optional explicit 'ad' | 'clip'
@@ -365,9 +665,11 @@ export function buildVisionIdeasDirective({
   if (!hasModelImg && !hasProductImg) return '';
   const rule = getCategoryMediaRule(categoryId);
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
+  const actingSpec = getCategoryModelActingSpec(categoryId, { referenceLockMode: lockMode });
 
   const lines = [
     '=== ATTACHED VISUAL REFERENCE GROUNDING FOR IDEA GENERATION (MANDATORY) ===',
+    `- STRICT CATEGORY ISOLATION (${categoryId || 'general'}): ${actingSpec.isolationGuardrailEn}`,
   ];
 
   if (hasModelImg) {
@@ -422,6 +724,7 @@ export function buildVisionStoryDirective({
   if (!hasModelImg && !hasProductImg) return '';
   const rule = getCategoryMediaRule(categoryId, isAdOrAffiliate ? 'ad' : 'clip');
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
+  const actingSpec = getCategoryModelActingSpec(categoryId, { referenceLockMode: lockMode });
 
   if (isAdOrAffiliate) {
     return [
@@ -432,6 +735,8 @@ export function buildVisionStoryDirective({
       hasModelImg
         ? `- IMAGE_A (Attached Model Photo): Visually inspect and transcribe exact gender, approximate age, skin tone, facial structure, hairstyle/hijab, and ${lockMode === 'face_only_adaptive' ? 'facial identity (allowing styling adaptation per scene)' : 'exact outfit, colors, and accessories'} into characters[0], global_consistency.anchor_description, consistency_lock, and ALL 9 panels. If the text idea mentions a different gender/person, OVERRIDE it with IMAGE_A.`
         : null,
+      hasModelImg ? `- ${actingSpec.actingOverrideEn}` : null,
+      `- ${actingSpec.isolationGuardrailEn}`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -457,6 +762,10 @@ export function buildVisionStoryDirective({
     hasProductImg
       ? '- Inspect IMAGE_B directly and lock the exact physical object/tool/ingredient shape, material, color, and texture across key_object, panels[1..8].description, and scenes[1..8].props (strictly non-commercial, zero ad CTAs).'
       : null,
+    hasModelImg
+      ? `- DYNAMIC PER-PANEL ACTING & DIALOGUE EXPRESSION (CRITICAL): ${actingSpec.actingOverrideEn}\n- WARDROBE & ENVIRONMENT INTEGRATION: ${actingSpec.wardrobeRuleEn}\n- In every scene's "englishAction" and "englishReaction", explicitly describe the protagonist's live facial expression, parted-lip speech articulation when speaking, and exact eye-line target (looking at the local speaker or focal object—NEVER copying a frozen studio smile from IMAGE_A!).`
+      : null,
+    `- ${actingSpec.isolationGuardrailEn}`,
   ]
     .filter(Boolean)
     .join('\n');

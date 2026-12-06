@@ -1,13 +1,17 @@
 /**
  * Fixprom — Direct Storyboard Contact Sheet Image Renderer (`gpt-6.1-terra`)
  *
- * Renders the final 8-panel (`2x4`) or 9-panel (`3x3`) Storyboard Contact Sheet image
- * directly inside Fixprom using OpenAI `/v1/responses` (`image_generation` tool) on `gpt-6.1-terra`.
- * When the user uploads a model/character photo (`IMAGE_A`) and/or product/object photo (`IMAGE_B`),
- * those exact images are passed as high-detail `input_image` references (`action: 'edit'`) so the
- * uploaded model's face, hair/hijab, and outfit/product appear directly inside the storyboard panels.
+ * Integrates Fixprom's AI Image Tools acting & multi-expression principles
+ * (`multi-expression-portrait-grid`, `9-panel-consistent-photoshoot`, `vintage-character-fashion-editorial`,
+ * `photo-to-3d-character-transfer`) directly into `gpt-6.1-terra` storyboard rendering:
+ *  - Locks ONLY anatomical facial bone-structure & identity from `IMAGE_A`
+ *  - Strictly discards & overrides any static studio smile, closed lips, or camera stare from `IMAGE_A`
+ *  - Enforces per-panel spoken dialogue mouth articulation, authentic eye-line gaze toward scene partners,
+ *    category-isolated wardrobe/era immersion, and physical wind/lighting interaction.
  */
 
+import { NANO_BANANA_TOOLS } from '../../data/nano-banana-tools.mjs';
+import { getTimeTravelLocationById } from '../../data/time-travel-locations.mjs';
 import {
   DEFAULT_LLM_CONFIG,
   buildLlmSamplingParams,
@@ -20,6 +24,7 @@ import {
 import { isSafeVisionImageSource } from './ai-vision.mjs';
 import {
   getCategoryMediaRule,
+  getCategoryModelActingSpec,
   normalizeReferenceLockMode,
 } from './category-media-rules.mjs';
 
@@ -49,11 +54,9 @@ function normalizeSafeReferenceImage(raw) {
 export function resolveStoryboardCanvasSize({ panelCount = 8, aspectRatio = '9:16' } = {}) {
   const ratio = String(aspectRatio || '9:16').trim();
   if (Number(panelCount) === 8) {
-    // 2 columns x 4 rows: vertical 1024x1536 gives all 4 rows generous height so panels 5-8 never clip
     if (ratio === '16:9') return '1536x1024';
     return '1024x1536';
   }
-  // 9-panel (3x3) grid adapts cleanly to target aspect ratio
   if (ratio === '16:9') return '1536x1024';
   if (ratio === '1:1') return '1024x1024';
   return '1024x1536';
@@ -66,17 +69,38 @@ function compactText(text = '', maxLen = 220) {
 }
 
 /**
- * Compiles `imagePromptJson` (CODE BLOCK 1) + uploaded reference locks into a high-precision
- * English visual prompt for `gpt-6.1-terra` `image_generation`.
+ * Resolves Fixprom's installed AI Image Tools acting & expression principles for the active category
+ * without mixing rules from unrelated categories.
+ */
+export function resolveAiImageToolActingBlock(categoryId = '', referenceLockMode) {
+  const spec = getCategoryModelActingSpec(categoryId, { referenceLockMode });
+  const matchedTool =
+    NANO_BANANA_TOOLS.find((t) => t.id === spec.recommendedAiToolId) ||
+    NANO_BANANA_TOOLS.find((t) => t.id === 'multi-expression-portrait-grid');
+  const toolTitle = matchedTool?.title || 'Multi-Expression Portrait Grid';
+
+  return [
+    `AI IMAGE TOOL ACTING ENGINE (${toolTitle} + Candid Mid-Motion Integration):`,
+    `- ${spec.actingOverrideEn}`,
+    `- ${spec.wardrobeRuleEn}`,
+    '- MULTI-EXPRESSION & DIALOGUE ARTICULATION ACROSS PANELS: Across Panels 1..8/9, NEVER repeat the same frozen expression twice! Vary facial muscle dynamics naturally per panel—parted lips actively speaking mid-word during dialogue, genuine surprise/awe/curiosity/focus, candid head tilt, natural body weight shift, and true eye-line gaze directed AT the person or object being interacted with (NEVER smiling blankly at the camera while handing/receiving an item or talking to someone!).',
+    `- ${spec.isolationGuardrailEn}`,
+  ].join('\n');
+}
+
+/**
+ * Compiles `imagePromptJson` (CODE BLOCK 1) + category-isolated acting & reference locks into
+ * a high-precision English visual prompt for `gpt-6.1-terra` `image_generation`.
  */
 export function buildStoryboardRenderPrompt({
   imagePromptJson = {},
   scenes = [],
   categoryId = '',
-  referenceLockMode = 'face_and_outfit',
+  referenceLockMode,
   hasModelImage = false,
   hasProductImage = false,
   productBrandName = '',
+  timeTravelLocationId = '',
 } = {}) {
   const rawPanels = Array.isArray(imagePromptJson?.panels) ? imagePromptJson.panels : [];
   const totalPanels =
@@ -90,7 +114,7 @@ export function buildStoryboardRenderPrompt({
   const aspectRatio = String(imagePromptJson?.aspect_ratio || (isPlaybook8 ? '9:16' : '16:9')).trim();
   const anchor = compactText(
     imagePromptJson?.global_consistency?.anchor_description ||
-      'Consistent protagonist with identical face, hair, and wardrobe across all panels',
+      'Consistent protagonist with identical facial bone structure across all panels',
     340
   );
   const lighting = compactText(
@@ -101,9 +125,18 @@ export function buildStoryboardRenderPrompt({
     imagePromptJson?.global_consistency?.color_palette || 'Harmonious cinema color grade',
     120
   );
+
+  // Strictly apply curated Time Travel location anchor ONLY when categoryId === 'time-travel'
+  const ttLocation =
+    String(categoryId || '').trim() === 'time-travel'
+      ? getTimeTravelLocationById(timeTravelLocationId)
+      : null;
+
   const environment = compactText(
-    imagePromptJson?.global_consistency?.environment || 'Grounded, cohesive story environment',
-    200
+    ttLocation?.englishSettingAnchor ||
+      imagePromptJson?.global_consistency?.environment ||
+      'Grounded, cohesive story environment',
+    280
   );
 
   const mediaRule = getCategoryMediaRule(categoryId, isPlaybook8 ? 'clip' : 'ad');
@@ -115,15 +148,26 @@ export function buildStoryboardRenderPrompt({
       refDirectives.push(
         'UPLOADED LOCATION LOCK (INPUT IMAGE 1): Replicate the exact architecture, terrain, lighting mood, and color palette from Input Image 1 consistently across all panels.'
       );
-    } else if (lockMode === 'face_only_adaptive') {
-      refDirectives.push(
-        'UPLOADED MODEL IDENTITY LOCK (INPUT IMAGE 1 = PRIMARY PROTAGONIST): Render the EXACT real person/subject from Input Image 1 directly inside the storyboard panels — preserve 100% identical face shape, eyes, nose, skin tone, and hair/hijab structure from Input Image 1, while adapting their costume naturally to each panel’s story setting.'
-      );
     } else {
       refDirectives.push(
-        'UPLOADED MODEL FULL LOCK (INPUT IMAGE 1 = PRIMARY PROTAGONIST): Render the EXACT person/character/subject from Input Image 1 directly inside every panel featuring the protagonist — preserve 100% identical face, eyes, skin tone, hair/hijab/fur, accessories, AND exact clothing/colors from Input Image 1. Never replace them with a generic face.'
+        [
+          'UPLOADED MODEL ANATOMICAL IDENTITY LOCK (INPUT IMAGE 1 = PRIMARY PROTAGONIST):',
+          '- Lock 100% recognizable facial bone structure, eye shape, nose bridge, jawline, skin tone, and hair/hijab identity from Input Image 1.',
+          '- CRITICAL ANTI-FROZEN-PORTRAIT OVERRIDE: DO NOT copy Input Image 1’s posed studio smile, closed mouth, upright catalog posture, or direct-to-camera stare! Input Image 1 is for facial identity ONLY—render authentic live-action cinema expressions, mid-dialogue open-mouth speech articulation, and real eye contact with scene characters!',
+          ttLocation && lockMode === 'face_only_adaptive'
+            ? `- ERA WARDROBE INTEGRATION: ${ttLocation.eraWardrobeHint}.`
+            : null,
+          resolveAiImageToolActingBlock(categoryId, lockMode),
+        ]
+          .filter(Boolean)
+          .join('\n')
       );
     }
+  } else {
+    const specNoImg = getCategoryModelActingSpec(categoryId, { referenceLockMode: lockMode });
+    refDirectives.push(
+      `ACTING & CATEGORY CONTINUITY: Render expressive, candid mid-dialogue facial expressions and accurate eye-lines in every panel without stiff posed smiles. ${specNoImg.isolationGuardrailEn}`
+    );
   }
 
   if (hasProductImage) {
@@ -141,14 +185,31 @@ export function buildStoryboardRenderPrompt({
     const shot = compactText(p.shot_type || sc?.camera?.shot || 'Medium Shot', 48);
     const cam = compactText(p.camera || (sc?.camera ? `${sc.camera.angle}, ${sc.camera.movement}` : 'Eye-level'), 60);
     const beat = compactText(p.beat || sc?.beatTitle || `Beat ${pNum}`, 48);
+    const emotionCue = compactText(p.emotion || sc?.emotion || '', 32);
+    const reactCue = compactText(p.reaction || sc?.reaction || '', 75);
+    const hasSpokenLine = Boolean(
+      (p.voiceover && String(p.voiceover).trim()) ||
+        (sc?.dialogue && String(sc.dialogue).trim()) ||
+        (sc?.voiceoverLine && String(sc.voiceoverLine).trim())
+    );
     const act = compactText(
       p.action ||
         sc?.englishAction ||
         String(p.description || '').replace(/^\[Panel[^\]]*\]\s*/i, '') ||
         `Sequential story beat ${pNum}`,
-      185
+      180
     );
-    panelLines.push(`Panel ${pNum} (${shot}, ${cam} — ${beat}): ${act}`);
+    const actingTag = [
+      emotionCue ? `Emotion: ${emotionCue}` : null,
+      hasSpokenLine
+        ? 'Mouth naturally slightly parted speaking mid-dialogue with expressive brows & authentic eye-line on partner/scene (NO static camera smile)'
+        : 'Candid unposed reaction & natural eye-line',
+      reactCue ? `Reaction: ${reactCue}` : null,
+    ]
+      .filter(Boolean)
+      .join('; ');
+
+    panelLines.push(`Panel ${pNum} (${shot}, ${cam} — ${beat}): ${act}. [${actingTag}]`);
   }
 
   const gridInstruction = isPlaybook8
@@ -170,12 +231,12 @@ export function buildStoryboardRenderPrompt({
 
   return [
     gridInstruction,
-    refDirectives.length > 0 ? refDirectives.join('\n') : null,
+    refDirectives.length > 0 ? refDirectives.join('\n\n') : null,
     `VISUAL STYLE (${aspectRatio} framing feel): ${style}`,
     `GLOBAL SUBJECT CONTINUITY: ${anchor}`,
     `ENVIRONMENT & LIGHTING: ${environment} | Lighting: ${lighting} | Palette: ${palette}`,
     `SEQUENTIAL ${totalPanels}-PANEL BREAKDOWN:\n${panelLines.join('\n')}`,
-    'QUALITY GUARDRAILS: Identical protagonist face and outfit continuity across every panel, anatomically accurate hands and fingers, sharp optical focus, clean white grid borders, zero extra or merged panels.',
+    'QUALITY GUARDRAILS: Identical protagonist facial bone-structure identity across every panel paired with DIFFERENT lifelike candid dialogue expressions per panel (strictly NO repeated studio catalog smile!), natural wind/light physics on hair and clothing, anatomically accurate hands and fingers, sharp optical focus, clean white grid borders.',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -192,8 +253,9 @@ export async function generateStoryboardGridImage({
   quality = 'medium',
   modelImage = '',
   productImage = '',
-  referenceLockMode = 'face_and_outfit',
+  referenceLockMode,
   productBrandName = '',
+  timeTravelLocationId = '',
   llmConfig = DEFAULT_LLM_CONFIG,
   apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch,
@@ -221,6 +283,7 @@ export async function generateStoryboardGridImage({
     aspectRatio || imagePromptJson?.aspect_ratio || (panelCount === 8 ? '9:16' : '16:9')
   ).trim();
   const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+  const resolvedLockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
   const size = resolveStoryboardCanvasSize({
     panelCount,
     aspectRatio: resolvedAspectRatio,
@@ -230,10 +293,11 @@ export async function generateStoryboardGridImage({
     imagePromptJson,
     scenes,
     categoryId,
-    referenceLockMode,
+    referenceLockMode: resolvedLockMode,
     hasModelImage: Boolean(safeModelImg),
     hasProductImage: Boolean(safeProductImg),
     productBrandName,
+    timeTravelLocationId,
   });
 
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
@@ -263,11 +327,14 @@ export async function generateStoryboardGridImage({
     return apiRes;
   }
 
+  const actingSpec = getCategoryModelActingSpec(categoryId, { referenceLockMode: resolvedLockMode });
+
   return {
     ok: true,
     imageDataUrl: apiRes.imageDataUrl,
     promptUsed,
     modelUsed: activeModel,
+    aiImageToolApplied: actingSpec.recommendedAiToolId,
     quality: resolvedQuality,
     panelCount,
     aspectRatio: resolvedAspectRatio,

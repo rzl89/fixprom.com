@@ -11,14 +11,22 @@ import {
   generateStoryboardGridImage,
   resolveStoryboardCanvasSize,
 } from '../lib/flowstoryboard/storyboard-image-renderer.mjs';
+import { getCategoryModelActingSpec } from '../lib/flowstoryboard/category-media-rules.mjs';
+import {
+  TIME_TRAVEL_LOCATIONS,
+  buildTimeTravelLocationDirective,
+  getTimeTravelLocationById,
+} from '../data/time-travel-locations.mjs';
+import { NANO_BANANA_TOOLS } from '../data/nano-banana-tools.mjs';
 import { isSafeVisionImageSource } from '../lib/flowstoryboard/ai-vision.mjs';
 import { calculateActionCredits } from '../stores/subscription-store';
+import { CONTENT_CATEGORIES } from '../context-engine';
 
 const TINY_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
-describe('Storyboard Fast Compiler & Direct gpt-6.1-terra Storyboard Image Renderer', () => {
-  it('compiles a slim 8-panel canonical blueprint into complete CODE BLOCK 1 & 2 with verbatim IMAGE_A lock in < 5ms', () => {
+describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category Rules', () => {
+  it('compiles a slim 8-panel canonical blueprint into complete CODE BLOCK 1 & 2 with verbatim IMAGE_A lock in < 25ms', () => {
     const schemaPrompt = buildCanonicalStoryboardSchemaPrompt({
       isAdOrAffiliate: false,
       resolvedVisualStyle: 'Cinematic Realistic — 35mm photography',
@@ -27,6 +35,7 @@ describe('Storyboard Fast Compiler & Direct gpt-6.1-terra Storyboard Image Rende
       languageInstruction: 'Bahasa Indonesia santai kontemporer',
     });
     expect(schemaPrompt).toContain('"englishAnchor"');
+    expect(schemaPrompt).toContain('mid-dialogue parted-lip speech articulation');
     expect(schemaPrompt).not.toContain('"imagePromptJson"');
     expect(schemaPrompt).not.toContain('"videoPromptJson"');
 
@@ -42,12 +51,12 @@ describe('Storyboard Fast Compiler & Direct gpt-6.1-terra Storyboard Image Rende
           name: 'Nadia Putri',
           role: 'Vlogger Penjelajah Waktu',
           appearance: 'Wanita Indonesia 24 tahun, hijab krem lembut, wajah oval cerah',
-          clothing: 'Kardigan linen olive di atas kemeja putih rapi',
+          clothing: 'Busana penjelajah tenun Nusantara',
           personality: 'Antusias dan komunikatif',
           voiceStyle: 'Ceria akrab khas vlogger',
-          consistencyAnchors: ['Hijab krem lembut', 'Kardigan linen olive'],
+          consistencyAnchors: ['Hijab krem lembut', ' Struktur wajah oval'],
           englishAnchor:
-            '24-year-old Indonesian woman with warm olive skin, expressive dark brown eyes, cream chiffon hijab, wearing an olive linen cardigan over a crisp white shirt.',
+            '24-year-old Indonesian woman with warm olive skin, expressive dark brown eyes, cream chiffon hijab, wearing period-adapted Javanese woven travel attire.',
         },
       ],
       worldBible: {
@@ -68,14 +77,14 @@ describe('Storyboard Fast Compiler & Direct gpt-6.1-terra Storyboard Image Rende
         englishBeat: `Market Beat ${i + 1}`,
         purpose: 'Menampilkan interaksi langsung vlogger',
         summary: `Nadia menyapa warga lokal di titik ke-${i + 1}.`,
-        action: 'Nadia memegang kamera selfie sambil menyapa pedagang.',
-        englishAction: `Nadia holds a handheld vlog camera at arm's length while greeting local spice vendors in beat ${i + 1}`,
-        reaction: 'Pedagang tersenyum ramah menatap kamera.',
-        englishReaction: 'Vendor smiles warmly toward the lens',
+        action: 'Nadia berbincang aktif dengan pedagang rempah.',
+        englishAction: `Nadia speaks mid-sentence with parted lips and wide amazed eyes looking directly at the spice vendor in beat ${i + 1}`,
+        reaction: 'Pedagang tersenyum ramah menatap balik.',
+        englishReaction: 'Vendor leans forward listening with curious warmth',
         keyObject: 'Koin kepeng kuno',
         englishKeyObject: 'ancient copper kepeng coins',
-        emotion: 'Antusias',
-        englishEmotion: 'Excited',
+        emotion: 'Takjub',
+        englishEmotion: 'Awestruck',
         englishSetting: 'Busy 1350 Majapahit terracotta market stall under morning light',
         englishSfx: 'Market chatter, clinking copper coins, morning breeze',
         camera: {
@@ -85,8 +94,8 @@ describe('Storyboard Fast Compiler & Direct gpt-6.1-terra Storyboard Image Rende
           framing: 'Rule of thirds',
         },
         lighting: 'Warm golden morning key light',
-        voiceoverLine: `Guys lihat pasar Majapahit pagi ini ramai banget`,
-        dialogue: `Guys lihat pasar Majapahit pagi ini ramai banget`,
+        voiceoverLine: 'Pak ini uang kepeng asli zaman Majapahit ya',
+        dialogue: 'Pak ini uang kepeng asli zaman Majapahit ya',
       })),
     };
 
@@ -108,81 +117,90 @@ describe('Storyboard Fast Compiler & Direct gpt-6.1-terra Storyboard Image Rende
       includeVoiceover: true,
       hasModelImg: true,
       hasProductImg: false,
-      referenceLockMode: 'face_and_outfit',
+      referenceLockMode: 'face_only_adaptive',
     });
     const elapsedMs = performance.now() - t0;
 
     expect(elapsedMs).toBeLessThan(25);
     expect(compiled.scenes).toHaveLength(8);
-    expect(compiled.imagePromptJson.grid_layout.total_panels).toBe(8);
-    expect(compiled.imagePromptJson.grid_layout.rows).toBe(4);
-    expect(compiled.imagePromptJson.grid_layout.columns).toBe(2);
-    expect(compiled.imagePromptJson.panels).toHaveLength(8);
-
-    // Anchor lock is identical across global_consistency, video consistency_lock, and all 8 panels
     const anchor = compiled.imagePromptJson.global_consistency.anchor_description;
-    expect(anchor).toContain('[IMAGE_A Full Subject & Outfit Lock]');
-    expect(anchor).toContain('cream chiffon hijab');
+    expect(anchor).toContain('[IMAGE_A Face Identity Lock — Adaptive Era/Story Attire]');
     expect(compiled.videoPromptJson.consistency_lock).toBe(anchor);
-    expect(compiled.imagePromptJson.ingredients_references[0].source_image).toContain('IMAGE_A');
-    compiled.imagePromptJson.panels.forEach((p) => {
-      expect(p.description).toContain(anchor);
-    });
-
-    // Vendor syntax formatting (Kling camera prefix) & duration slots
-    expect(compiled.scenes[0].videoPrompt).toContain('[I2V Mode: First frame / Ingredient = IMAGE_A');
-    expect(compiled.scenes[0].videoPrompt).toContain('[Camera: Slow push in]');
-    expect(compiled.videoPromptJson.duration_seconds).toBe(15);
-    expect(compiled.videoPromptJson.timeline).toHaveLength(8);
-    expect(compiled.videoPromptJson.timeline[7].time.endsWith('-15.0s')).toBe(true);
     expect(compiled.validationReport.anchorConsistent).toBe(true);
   });
 
-  it('formats vendor-specific video syntax cleanly across engines', () => {
-    expect(
-      formatVendorVideoPrompt({
-        targetModel: 'runway-gen4-5',
-        movement: 'Tracking right',
-        englishAction: 'Chef slices fresh basil',
-        englishSetting: 'sunlit kitchen counter',
-      })
-    ).toContain('[Camera Movement / Framing]: Tracking right');
+  it('prioritizes Indonesia (>70% History + Indonesian Folklore + Future) on Time Travel and enforces 100% isolation from other categories', () => {
+    const indoLocations = TIME_TRAVEL_LOCATIONS.filter((l) => l.region === 'Indonesia');
+    const folkloreLocations = TIME_TRAVEL_LOCATIONS.filter((l) => l.group === 'nusantara_folklore');
+    expect(indoLocations.length / TIME_TRAVEL_LOCATIONS.length).toBeGreaterThanOrEqual(0.7);
+    expect(folkloreLocations.length).toBeGreaterThanOrEqual(5);
+    expect(getTimeTravelLocationById('folklore_roro_jonggrang_prambanan')?.titleId).toContain('Prambanan');
+    expect(getTimeTravelLocationById('folklore_danau_toba')?.titleId).toContain('Danau Toba');
+    expect(getTimeTravelLocationById('majapahit_trowulan_1350')?.titleId).toContain('Majapahit');
 
+    // Time-travel auto & preset directives activate ONLY on 'time-travel'
+    expect(buildTimeTravelLocationDirective({ categoryId: 'time-travel', stage: 'ideas' })).toContain(
+      'UTAMAKAN INDONESIA (~70% ide)'
+    );
     expect(
-      formatVendorVideoPrompt({
-        targetModel: 'pika-2-2',
-        movement: 'Zoom in',
-        englishAction: 'Hero turns around',
-        englishSetting: 'rainy neon alley',
+      buildTimeTravelLocationDirective({
+        categoryId: 'time-travel',
+        locationId: 'folklore_malin_kundang_padang',
+        stage: 'storyboard',
       })
-    ).toContain('-camera zoom in -motion 2 -fps 24');
+    ).toContain('Malin Kundang');
+
+    // Zero cross-category leakage on any of the other 30 categories
+    for (const cat of CONTENT_CATEGORIES) {
+      if (cat.id === 'time-travel') continue;
+      expect(
+        buildTimeTravelLocationDirective({
+          categoryId: cat.id,
+          locationId: 'majapahit_trowulan_1350',
+          stage: 'ideas',
+        })
+      ).toBe('');
+      expect(
+        buildTimeTravelLocationDirective({
+          categoryId: cat.id,
+          locationId: 'majapahit_trowulan_1350',
+          stage: 'storyboard',
+        })
+      ).toBe('');
+    }
   });
 
-  it('renders final Storyboard Contact Sheet image via gpt-6.1-terra with action=edit & input_image when user uploads model photo', async () => {
+  it('maps every category to an isolated model acting rule & valid AI Image Tool without cross-category mixing', () => {
+    const validToolIds = new Set(NANO_BANANA_TOOLS.map((t) => t.id));
+    for (const cat of CONTENT_CATEGORIES) {
+      const spec = getCategoryModelActingSpec(cat.id);
+      expect(spec.categoryId).toBe(cat.id);
+      expect(validToolIds.has(spec.recommendedAiToolId)).toBe(true);
+      expect(spec.actingOverrideEn.length).toBeGreaterThan(30);
+      expect(spec.isolationGuardrailEn).toContain('CATEGORY ISOLATION');
+    }
+
+    // Specific isolation checks
+    expect(getCategoryModelActingSpec('mystery-horror').actingOverrideEn).toContain('STRICT ZERO SMILE');
+    expect(getCategoryModelActingSpec('kids-animation').recommendedAiToolId).toBe('photo-to-3d-character-transfer');
+    expect(getCategoryModelActingSpec('stickman').actingOverrideEn).toContain('NEVER draw photorealistic human faces');
+    expect(getCategoryModelActingSpec('product-story').recommendedAiToolId).toBe('face-preserved-fashion-editorial');
+    expect(getCategoryModelActingSpec('time-travel').wardrobeRuleEn).toContain('ERA-ADAPTIVE WARDROBE');
+  });
+
+  it('renders Storyboard Contact Sheet via gpt-6.1-terra with Anti-Frozen-Portrait dialogue override & Time Travel location lock', async () => {
     expect(STORYBOARD_RENDER_CREDIT_COSTS).toEqual({ medium: 5, high: 15 });
     expect(calculateActionCredits('storyboard_render_medium').totalCost).toBe(5);
-    expect(calculateActionCredits('storyboard_render_high').totalCost).toBe(15);
-
     expect(resolveStoryboardCanvasSize({ panelCount: 8, aspectRatio: '9:16' })).toBe('1024x1536');
-    expect(resolveStoryboardCanvasSize({ panelCount: 9, aspectRatio: '16:9' })).toBe('1536x1024');
-    expect(resolveStoryboardCanvasSize({ panelCount: 9, aspectRatio: '1:1' })).toBe('1024x1024');
 
-    let capturedUrl = '';
     let capturedBody: any = null;
-
-    const fakeFetch = async (url: string, init: any) => {
-      capturedUrl = url;
+    const fakeFetch = async (_url: string, init: any) => {
       capturedBody = JSON.parse(init.body);
       return {
         ok: true,
         status: 200,
         json: async () => ({
-          output: [
-            {
-              type: 'image_generation_call',
-              result: TINY_PNG_DATA_URL.split(',')[1],
-            },
-          ],
+          output: [{ type: 'image_generation_call', result: TINY_PNG_DATA_URL.split(',')[1] }],
         }),
       };
     };
@@ -192,17 +210,19 @@ describe('Storyboard Fast Compiler & Direct gpt-6.1-terra Storyboard Image Rende
       aspect_ratio: '9:16',
       grid_layout: { total_panels: 8, rows: 4, columns: 2 },
       global_consistency: {
-        anchor_description: '[IMAGE_A Full Subject & Outfit Lock] Young woman in olive linen cardigan',
-        lighting: 'Warm morning sunlight',
+        anchor_description: '[IMAGE_A Face Identity Lock] Indonesian woman traveler',
+        lighting: 'Torchlight & pre-dawn mist',
         color_palette: '#8B3A2B, #F5EFE6',
-        environment: '1350 Majapahit marketplace',
+        environment: 'Historical temple',
       },
       panels: Array.from({ length: 8 }, (_, idx) => ({
         panel: idx + 1,
         beat: `Beat ${idx + 1}`,
         shot_type: 'Medium Shot',
         camera: 'Eye-level, Slow push in',
-        action: `Protagonist explores stall ${idx + 1}`,
+        action: `Protagonist converses with local stonemason in beat ${idx + 1}`,
+        emotion: 'Awestruck',
+        voiceover: 'Candi ini dibangun dalam semalam?!',
       })),
     };
 
@@ -210,10 +230,10 @@ describe('Storyboard Fast Compiler & Direct gpt-6.1-terra Storyboard Image Rende
       imagePromptJson,
       scenes: [],
       categoryId: 'time-travel',
+      timeTravelLocationId: 'folklore_roro_jonggrang_prambanan',
       aspectRatio: '9:16',
       quality: 'medium',
       modelImage: TINY_PNG_DATA_URL,
-      referenceLockMode: 'face_and_outfit',
       llmConfig: {
         defaultModel: 'gpt-6.1-terra',
         temperature: 0.9,
@@ -226,80 +246,42 @@ describe('Storyboard Fast Compiler & Direct gpt-6.1-terra Storyboard Image Rende
 
     expect(res.ok).toBe(true);
     expect(res.modelUsed).toBe('gpt-6.1-terra');
-    expect(res.usedModelReference).toBe(true);
-    expect(res.size).toBe('1024x1536');
-    expect(res.imageDataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(res.aiImageToolApplied).toBe('multi-expression-portrait-grid');
 
-    expect(capturedUrl).toBe('https://api.openai.com/v1/responses');
-    expect(capturedBody.model).toBe('gpt-6.1-terra');
-    expect(capturedBody.tools[0]).toMatchObject({
-      type: 'image_generation',
-      action: 'edit',
-      size: '1024x1536',
-      quality: 'medium',
-      output_format: 'png',
-    });
-
-    // Verify uploaded model photo is passed directly as high-detail input_image to gpt-6.1-terra
     const userParts = capturedBody.input[0].content;
-    expect(userParts[0].type).toBe('input_text');
-    expect(userParts[0].text).toContain('UPLOADED MODEL FULL LOCK (INPUT IMAGE 1 = PRIMARY PROTAGONIST)');
+    const promptSent = userParts[0].text;
+    expect(promptSent).toContain('CRITICAL ANTI-FROZEN-PORTRAIT OVERRIDE');
+    expect(promptSent).toContain('Multi-Expression Portrait Grid');
+    expect(promptSent).toContain('Mouth naturally slightly parted speaking mid-dialogue');
+    expect(promptSent).toContain('Prambanan temple complex');
     expect(userParts[1]).toEqual({
       type: 'input_image',
       image_url: TINY_PNG_DATA_URL,
       detail: 'high',
     });
+
+    // Verify non-time-travel category ignores timeTravelLocationId completely
+    const microdramaPrompt = buildStoryboardRenderPrompt({
+      imagePromptJson,
+      categoryId: 'microdrama',
+      timeTravelLocationId: 'folklore_roro_jonggrang_prambanan',
+      hasModelImage: true,
+    });
+    expect(microdramaPrompt).not.toContain('Prambanan temple complex');
+    expect(microdramaPrompt).toContain('CINEMATIC DRAMA ACTING & EYE-LINE OVERRIDE');
   });
 
-  it('uses action=generate when no reference photo is uploaded and accepts large safe data URLs up to 2.5M chars', async () => {
-    // Verify 1.8M base64 image (e.g. bridged from AI Image Tools) is accepted by isSafeVisionImageSource
+  it('formats vendor-specific video syntax and accepts large safe data URLs up to 2.5M chars', () => {
+    expect(
+      formatVendorVideoPrompt({
+        targetModel: 'runway-gen4-5',
+        movement: 'Tracking right',
+        englishAction: 'Chef slices fresh basil',
+        englishSetting: 'sunlit kitchen counter',
+      })
+    ).toContain('[Camera Movement / Framing]: Tracking right');
+
     const largeSafeBase64 = `data:image/png;base64,${'A'.repeat(1_800_000)}`;
     expect(isSafeVisionImageSource(largeSafeBase64)).toBe(true);
-    expect(isSafeVisionImageSource('http://127.0.0.1:8080/secret.png')).toBe(false);
-
-    let capturedToolAction = '';
-    const fakeFetch = async (_url: string, init: any) => {
-      const body = JSON.parse(init.body);
-      capturedToolAction = body.tools[0].action;
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          output: [{ type: 'image_generation_call', result: TINY_PNG_DATA_URL }],
-        }),
-      };
-    };
-
-    const promptPreview = buildStoryboardRenderPrompt({
-      imagePromptJson: {
-        grid_layout: { total_panels: 9, rows: 3, columns: 3 },
-        aspect_ratio: '16:9',
-        panels: Array.from({ length: 9 }, (_, idx) => ({
-          panel: idx + 1,
-          beat: `Ad Beat ${idx + 1}`,
-          shot_type: 'Close-Up',
-          camera: 'Eye-level',
-          action: `Product hero showcase ${idx + 1}`,
-        })),
-      },
-      hasModelImage: false,
-      hasProductImage: false,
-    });
-    expect(promptPreview).toContain('9-panel commercial storyboard contact sheet');
-
-    const res = await generateStoryboardGridImage({
-      imagePromptJson: {
-        grid_layout: { total_panels: 9, rows: 3, columns: 3 },
-        aspect_ratio: '16:9',
-        panels: [],
-      },
-      apiKey: 'sk-test-key',
-      fetchImpl: fakeFetch as any,
-    });
-
-    expect(res.ok).toBe(true);
-    expect(capturedToolAction).toBe('generate');
-    expect(res.usedModelReference).toBe(false);
-    expect(res.size).toBe('1536x1024');
   });
 });

@@ -29,9 +29,23 @@ import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCredit
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
-import { generateContentIdeas, developStoryFromIdea, enhanceUserIdea } from '@/lib/ai-generator';
+import {
+  generateContentIdeas,
+  developStoryFromIdea,
+  enhanceUserIdea,
+  preRenderModelExpressionWithAiTool,
+} from '@/lib/ai-generator';
 import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
-import { getCategoryMediaRule, normalizeReferenceLockMode } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import {
+  getCategoryMediaRule,
+  getCategoryModelActingSpec,
+  normalizeReferenceLockMode,
+} from '@/lib/flowstoryboard/category-media-rules.mjs';
+import {
+  TIME_TRAVEL_LOCATION_GROUPS,
+  TIME_TRAVEL_LOCATIONS,
+  getTimeTravelLocationById,
+} from '@/data/time-travel-locations.mjs';
 import {
   getCategoryToolRecommendations,
   type RecommendedStudioTool,
@@ -70,6 +84,7 @@ import {
   ChevronUp,
   SlidersHorizontal,
   UserCheck,
+  MapPin,
 } from 'lucide-react';
 
 function buildManualIdea(params: {
@@ -89,6 +104,7 @@ function buildManualIdea(params: {
   modelImage?: string;
   referenceLockMode?: ReferenceLockMode;
   productReferenceImages?: string[];
+  timeTravelLocationId?: string;
 }): ContentIdea {
   const {
     userPromptText,
@@ -107,6 +123,7 @@ function buildManualIdea(params: {
     modelImage,
     referenceLockMode,
     productReferenceImages,
+    timeTravelLocationId,
   } = params;
 
   const isAd = storyboardType === 'ad' && archetype === 'commercial';
@@ -175,6 +192,7 @@ function buildManualIdea(params: {
     modelReferenceImage: modelImage,
     referenceLockMode,
     productReferenceImages,
+    ...(categoryId === 'time-travel' && timeTravelLocationId ? { timeTravelLocationId } : {}),
     createdAt: new Date().toISOString(),
   };
 }
@@ -249,6 +267,13 @@ export const IdeaStudioPage: React.FC = () => {
       : null
   );
   const [manualLockModeOverride, setManualLockModeOverride] = useState<{ catId: string; mode: ReferenceLockMode } | null>(null);
+  const [selectedTimeTravelLocationId, setSelectedTimeTravelLocationId] = useState<string>(
+    () => currentProject?.timeTravelLocationId || ''
+  );
+  const [selectedTimeTravelGroup, setSelectedTimeTravelGroup] = useState<
+    'nusantara_history' | 'nusantara_folklore' | 'indonesia_future' | 'world_history_future'
+  >('nusantara_history');
+  const [isPreRenderingModelTool, setIsPreRenderingModelTool] = useState(false);
   const [bridgedToolBadge, setBridgedToolBadge] = useState<{ toolTitle: string; isFashion3qv?: boolean } | null>(null);
   const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
   const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
@@ -454,6 +479,73 @@ export const IdeaStudioPage: React.FC = () => {
   const activeModelImgDataUrl = mediaRule.supportsModelUpload ? uploadedModelImage?.dataUrl : undefined;
   const hasActiveVisionImages = Boolean(activeProductImgDataUrl || activeModelImgDataUrl);
   const activeStoryboardCost = hasActiveVisionImages ? 4 : 3;
+  const activeModelActingSpec = getCategoryModelActingSpec(activeCategory.id, {
+    referenceLockMode: effectiveReferenceLockMode,
+    cameraMode,
+  });
+  // Strictly isolated: Time Travel location preset ONLY applies when activeCategory.id === 'time-travel'
+  const effectiveTimeTravelLocationId =
+    activeCategory.id === 'time-travel' && selectedTimeTravelLocationId
+      ? selectedTimeTravelLocationId
+      : undefined;
+  const activeTimeTravelPreset = effectiveTimeTravelLocationId
+    ? getTimeTravelLocationById(effectiveTimeTravelLocationId)
+    : null;
+
+  const handlePreRenderModelWithAiTool = async () => {
+    if (!uploadedModelImage?.dataUrl) return;
+    if (!isPaid) {
+      showToast({
+        type: 'warning',
+        title: 'Fitur Opsional Creator Pro',
+        message:
+          'Pre-Render Lembar Ekspresi AI Image Tools memerlukan Creator Pro. Tenang: ekspresi berdialog natural pada Storyboard sudah otomatis aktif 0 kredit ekstra!',
+      });
+      return;
+    }
+    if (!hasSufficientCredits(15)) {
+      showToast({
+        type: 'warning',
+        title: 'Saldo Kredit Tidak Mencukupi',
+        message: 'Pre-Render Lembar Ekspresi AI Image Tool membutuhkan 15 Kredit AI.',
+      });
+      navigate('/pricing');
+      return;
+    }
+
+    setIsPreRenderingModelTool(true);
+    try {
+      const extraContext = activeTimeTravelPreset
+        ? `Target Era & Location: ${activeTimeTravelPreset.titleEn} (${activeTimeTravelPreset.eraWardrobeHint}).`
+        : undefined;
+      const res = await preRenderModelExpressionWithAiTool({
+        modelImageDataUrl: uploadedModelImage.dataUrl,
+        categoryId: activeCategory.id,
+        referenceLockMode: effectiveReferenceLockMode,
+        extraContextBrief: extraContext,
+      });
+      const compactSheet = await compressDataUrlForMaxDim(res.imageDataUrl, 896, 0.86);
+      setUploadedModelImage({
+        name: `ekspresi-${res.toolId}.jpg`,
+        dataUrl: compactSheet,
+      });
+      setBridgedToolBadge({ toolTitle: res.toolTitle, isFashion3qv: false });
+      await deductCredits(res.creditsCost || 15, 'nano_banana_medium');
+      showToast({
+        type: 'success',
+        title: 'Lembar Ekspresi Natural Siap!',
+        message: `Foto model berhasil diproses via "${res.toolTitle}" sesuai kategori "${activeCategory.name}". (-${res.creditsCost || 15} Kredit AI)`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Memproses AI Image Tool',
+        message: err?.message || 'Terjadi kendala saat membuat lembar ekspresi model.',
+      });
+    } finally {
+      setIsPreRenderingModelTool(false);
+    }
+  };
 
   const categoryGroups = [
     'all',
@@ -693,6 +785,7 @@ ${idea.localizationNotes}`;
         productImage: activeProductImgDataUrl,
         modelImage: activeModelImgDataUrl,
         referenceLockMode: effectiveReferenceLockMode,
+        timeTravelLocationId: effectiveTimeTravelLocationId,
         productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[],
       });
 
@@ -793,6 +886,10 @@ ${idea.localizationNotes}`;
           productImage: resolvedProductRef,
           modelImage: resolvedModelRef,
           referenceLockMode: effectiveReferenceLockMode,
+          timeTravelLocationId:
+            idea.categoryId === 'time-travel'
+              ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
+              : undefined,
         }
       );
 
@@ -815,6 +912,10 @@ ${idea.localizationNotes}`;
         storyboardRenderedImage: undefined,
         storyboardRenderedAt: undefined,
         pendingAutoStoryboardRender: true,
+        timeTravelLocationId:
+          idea.categoryId === 'time-travel'
+            ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
+            : undefined,
         selectedIdea: {
           ...idea,
           platform,
@@ -827,6 +928,9 @@ ${idea.localizationNotes}`;
           productReferenceImage: resolvedProductRef,
           referenceLockMode: effectiveReferenceLockMode,
           productReferenceImages: attachedRefList.length > 0 ? attachedRefList : undefined,
+          ...(idea.categoryId === 'time-travel' && (effectiveTimeTravelLocationId || idea.timeTravelLocationId)
+            ? { timeTravelLocationId: effectiveTimeTravelLocationId || idea.timeTravelLocationId }
+            : {}),
         },
         creativeFramework: idea.creativeFramework || activeCategory.creativeFramework,
         hookStyle: idea.hookStyle || activeCategory.hookStyle,
@@ -869,12 +973,16 @@ ${idea.localizationNotes}`;
   };
 
   const handleDevelopManualIdea = async () => {
-    const userPromptText = additionalTheme.trim();
+    const userPromptText =
+      additionalTheme.trim() ||
+      (activeTimeTravelPreset
+        ? `Perjalanan waktu ke ${activeTimeTravelPreset.titleId} (${activeTimeTravelPreset.eraBadge}) — ${activeTimeTravelPreset.researchFactId}`
+        : '');
     if (!userPromptText) {
       showToast({
         type: 'warning',
         title: 'Naskah / Ide Masih Kosong',
-        message: 'Silakan tuliskan naskah cerita, ide adegan, atau konsep iklan produk Anda.',
+        message: 'Silakan tuliskan naskah cerita, pilih lokasi Time Travel, atau generate ide AI terlebih dahulu.',
       });
       return;
     }
@@ -923,6 +1031,7 @@ ${idea.localizationNotes}`;
         modelImage: activeModelImgDataUrl,
         referenceLockMode: effectiveReferenceLockMode,
         productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[],
+        timeTravelLocationId: effectiveTimeTravelLocationId,
       });
 
       let proj = currentProject;
@@ -958,6 +1067,7 @@ ${idea.localizationNotes}`;
           productImage: activeProductImgDataUrl,
           modelImage: activeModelImgDataUrl,
           referenceLockMode: effectiveReferenceLockMode,
+          timeTravelLocationId: effectiveTimeTravelLocationId,
         }
       );
 
@@ -979,6 +1089,7 @@ ${idea.localizationNotes}`;
         storyboardRenderedImage: undefined,
         storyboardRenderedAt: undefined,
         pendingAutoStoryboardRender: true,
+        timeTravelLocationId: effectiveTimeTravelLocationId,
         selectedIdea: {
           ...manualIdea,
           modelReferenceImage: activeModelImgDataUrl,
@@ -2006,55 +2117,177 @@ ${idea.localizationNotes}`;
                 )}
               </div>
 
-              {/* Mode Kunci Wajah & Pakaian */}
-              {uploadedModelImage && mediaRule.supportsLockModeToggle && (
-                <div className="p-3 rounded-lg bg-white border border-paper-line flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div className="space-y-0.5">
-                    <span className="text-xs font-semibold text-ink block">
-                      Mode Penguncian Foto Model (IMAGE_A):
+              {/* Mode Kunci Wajah, Adaptasi Kategori & Opsional Pre-Render Ekspresi AI Image Tools */}
+              {uploadedModelImage && (
+                <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-semibold text-ink">
+                          Adaptasi Model Sesuai Kategori ({activeCategory.name}):
+                        </span>
+                        <Badge variant="emerald">Ekspresi Dialog Natural Aktif (0 Kredit Ekstra)</Badge>
+                      </div>
+                      <p className="text-xs text-ink-secondary">
+                        <strong className="text-ink">{activeModelActingSpec.roleSummaryId}.</strong>{' '}
+                        {effectiveReferenceLockMode === 'face_only_adaptive'
+                          ? 'Identitas wajah dikunci 100%, pakaian menyesuaikan era/latar cerita, dan senyum kaku foto asli otomatis dilepas menjadi ekspresi berdialog natural.'
+                          : 'Wajah & pakaian dikunci sesuai foto, sedangkan ekspresi wajah berubah natural mengikuti dialog tiap panel.'}
+                      </p>
+                    </div>
+
+                    {mediaRule.supportsLockModeToggle && (
+                      <div className="inline-flex rounded-lg bg-paper-subtle p-1 border border-paper-line shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setManualLockModeOverride({
+                              catId: activeCategory.id,
+                              mode: 'face_and_outfit',
+                            })
+                          }
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                            effectiveReferenceLockMode === 'face_and_outfit'
+                              ? 'bg-ink text-paper font-semibold'
+                              : 'text-ink-secondary hover:text-ink'
+                          }`}
+                        >
+                          <Lock className="w-3 h-3" />
+                          <span>Wajah + Pakaian Utuh</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setManualLockModeOverride({
+                              catId: activeCategory.id,
+                              mode: 'face_only_adaptive',
+                            })
+                          }
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                            effectiveReferenceLockMode === 'face_only_adaptive'
+                              ? 'bg-cinema-accent text-white font-semibold'
+                              : 'text-ink-secondary hover:text-ink'
+                          }`}
+                        >
+                          <UserCheck className="w-3 h-3" />
+                          <span>Wajah Saja (Kostum Adaptif)</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-2 border-t border-paper-line flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <span className="text-ink-secondary">
+                      Opsional: ubah foto tunggal Anda menjadi lembar multi-ekspresi / karakter via <strong>AI Image Tools</strong> sebelum susun storyboard.
                     </span>
-                    <p className="text-xs text-ink-secondary">
-                      {effectiveReferenceLockMode === 'face_only_adaptive'
-                        ? 'Wajah, rambut & ciri fisik dikunci 100% ke foto, namun pakaian/kostum menyesuaikan era sejarah, fantasi, atau transformasi cerita.'
-                        : 'Wajah sekaligus pakaian/aksesoris dikunci 100% persis sesuai foto model di seluruh panel storyboard.'}
-                    </p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={isPreRenderingModelTool}
+                      icon={<Wand2 className="w-3.5 h-3.5 text-cinema-accent" />}
+                      onClick={() => void handlePreRenderModelWithAiTool()}
+                      className="shrink-0"
+                    >
+                      {activeModelActingSpec.recommendedAiToolLabelId} (15 Kredit)
+                    </Button>
                   </div>
-                  <div className="inline-flex rounded-lg bg-paper-subtle p-1 border border-paper-line shrink-0">
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* KHUSUS KATEGORI TIME TRAVEL SAJA: Pemilih Ide Lokasi Sejarah Nusantara, Cerita Rakyat & Masa Depan */}
+          {activeCategory.id === 'time-travel' && (
+            <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <MapPin className="w-4 h-4 text-cinema-accent shrink-0" />
+                    <span className="text-xs font-bold text-ink">
+                      Pilih Ide Lokasi &amp; Peristiwa Time Travel (Riset Sejarah, Cerita Rakyat Nusantara &amp; Masa Depan)
+                    </span>
+                    <Badge variant={activeTimeTravelPreset ? 'amber' : 'emerald'}>
+                      {activeTimeTravelPreset
+                        ? `Terpilih: ${activeTimeTravelPreset.eraBadge}`
+                        : 'Otomatis Riset AI (70% Indonesia + 30% Dunia)'}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-ink-secondary">
+                    Klik salah satu lokasi riset sejarah agung Nusantara, legenda cerita rakyat Indonesia, probabilitas masa depan, atau biarkan AI memilih otomatis.
+                  </p>
+                </div>
+
+                {activeTimeTravelPreset && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTimeTravelLocationId('')}
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink-secondary hover:text-ink shrink-0 cursor-pointer"
+                  >
+                    Reset ke Otomatis AI
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                {TIME_TRAVEL_LOCATION_GROUPS.map((grp) => {
+                  const isActiveGrp = selectedTimeTravelGroup === grp.id;
+                  const countInGrp = TIME_TRAVEL_LOCATIONS.filter((l) => l.group === grp.id).length;
+                  return (
                     <button
+                      key={grp.id}
                       type="button"
-                      onClick={() =>
-                        setManualLockModeOverride({
-                          catId: activeCategory.id,
-                          mode: 'face_and_outfit',
-                        })
-                      }
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                        effectiveReferenceLockMode === 'face_and_outfit'
-                          ? 'bg-ink text-paper font-semibold'
-                          : 'text-ink-secondary hover:text-ink'
+                      onClick={() => setSelectedTimeTravelGroup(grp.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+                        isActiveGrp
+                          ? 'bg-ink text-paper border-ink'
+                          : 'bg-white text-ink-secondary border-paper-line hover:text-ink'
                       }`}
                     >
-                      <Lock className="w-3 h-3" />
-                      <span>Wajah + Pakaian Utuh</span>
+                      {grp.labelId} ({countInGrp})
                     </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
+                {TIME_TRAVEL_LOCATIONS.filter((loc) => loc.group === selectedTimeTravelGroup).map((loc) => {
+                  const isSelected = selectedTimeTravelLocationId === loc.id;
+                  return (
                     <button
+                      key={loc.id}
                       type="button"
                       onClick={() =>
-                        setManualLockModeOverride({
-                          catId: activeCategory.id,
-                          mode: 'face_only_adaptive',
-                        })
+                        setSelectedTimeTravelLocationId((prev) => (prev === loc.id ? '' : loc.id))
                       }
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                        effectiveReferenceLockMode === 'face_only_adaptive'
-                          ? 'bg-cinema-accent text-white font-semibold'
-                          : 'text-ink-secondary hover:text-ink'
+                      className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
+                        isSelected
+                          ? 'bg-white border-ink ring-2 ring-ink/12'
+                          : 'bg-white border-paper-line hover:border-cinema-accent/60'
                       }`}
                     >
-                      <UserCheck className="w-3 h-3" />
-                      <span>Wajah Saja (Kostum Adaptif)</span>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 font-mono text-[10px] font-bold">
+                            {loc.eraBadge}
+                          </span>
+                          {isSelected && (
+                            <span className="text-[11px] font-bold text-emerald-800">Dipakai ✓</span>
+                          )}
+                        </div>
+                        <div className="text-xs font-bold text-ink leading-snug">{loc.titleId}</div>
+                        <p className="text-[11px] text-ink-secondary line-clamp-2 leading-relaxed">
+                          {loc.researchFactId}
+                        </p>
+                      </div>
                     </button>
-                  </div>
+                  );
+                })}
+              </div>
+
+              {activeTimeTravelPreset && (
+                <div className="p-3 rounded-lg bg-[#fbf7f2] border border-cinema-accent/30 text-xs text-ink-secondary">
+                  <strong className="text-ink">Konteks Riset Aktif ({activeTimeTravelPreset.titleId}):</strong>{' '}
+                  {activeTimeTravelPreset.researchFactId}
                 </div>
               )}
             </div>

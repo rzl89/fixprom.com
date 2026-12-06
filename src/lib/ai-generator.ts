@@ -53,9 +53,11 @@ import {
   synchronizePlanSummaryDuration,
 } from '@/lib/flowstoryboard/video-duration.mjs';
 import {
+  getCategoryModelActingSpec,
   normalizeReferenceLockMode,
   synchronizeReferenceLocksOnPackage,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import { NANO_BANANA_TOOLS } from '@/data/nano-banana-tools.mjs';
 import { useTrendStore } from '@/stores/trend-store';
 import { getCategoryById } from '@/context-engine';
 import { getVisualStyleById, getStyleNegativePrompt } from '@/lib/visual-styles-catalog';
@@ -165,6 +167,9 @@ export async function generateContentIdeas(
           productImage: config.productImage || undefined,
           modelImage: config.modelImage || undefined,
           referenceLockMode: normalizeReferenceLockMode(config.referenceLockMode, config.categoryId),
+          ...(config.categoryId === 'time-travel' && config.timeTravelLocationId
+            ? { timeTravelLocationId: config.timeTravelLocationId }
+            : {}),
           productReferenceImages: [
             config.productImage,
             config.modelImage,
@@ -248,6 +253,9 @@ export async function generateContentIdeas(
             ? resolvedTrendEvidence
             : undefined,
           categoryId: category.id,
+          ...(category.id === 'time-travel' && config.timeTravelLocationId
+            ? { timeTravelLocationId: config.timeTravelLocationId }
+            : {}),
           subcategoryId: subcat?.id,
           productReferenceImages: config.productReferenceImages,
           modelReferenceImage: config.modelImage,
@@ -305,6 +313,9 @@ export async function generateContentIdeas(
                 config.globalGuidance ||
                 category.globalGuidance,
               categoryId: category.id,
+          ...(category.id === 'time-travel' && config.timeTravelLocationId
+            ? { timeTravelLocationId: config.timeTravelLocationId }
+            : {}),
               subcategoryId: subcatItem.id,
               saved: false,
               createdAt: new Date().toISOString(),
@@ -491,6 +502,9 @@ export async function developStoryFromIdea(
           productImage: effectiveProductImage,
           modelImage: effectiveModelImage,
           referenceLockMode: effectiveLockMode,
+          ...(idea?.categoryId === 'time-travel' && (options?.timeTravelLocationId || idea?.timeTravelLocationId)
+            ? { timeTravelLocationId: options?.timeTravelLocationId || idea?.timeTravelLocationId }
+            : {}),
           productReferenceImages: effectiveRefImages,
           creativeFramework: options?.creativeFramework || idea?.creativeFramework,
           hookStyle: options?.hookStyle || idea?.hookStyle,
@@ -1156,6 +1170,7 @@ export async function renderStoryboardImageForProject(params: {
   productImage?: string;
   referenceLockMode?: string;
   productBrandName?: string;
+  timeTravelLocationId?: string;
 }): Promise<RenderStoryboardImageResult> {
   const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
   const {
@@ -1180,6 +1195,10 @@ export async function renderStoryboardImageForProject(params: {
           sceneNumber: s.sceneNumber,
           beatTitle: s.beatTitle,
           englishAction: s.englishAction || s.action || s.characterActions,
+          reaction: s.reaction,
+          emotion: s.emotion,
+          dialogue: s.dialogue,
+          voiceoverLine: s.voiceoverLine,
           camera: s.camera,
         })),
         categoryId: params.categoryId || '',
@@ -1187,8 +1206,11 @@ export async function renderStoryboardImageForProject(params: {
         quality: resolvedQuality,
         modelImage: params.modelImage || '',
         productImage: params.productImage || '',
-        referenceLockMode: params.referenceLockMode || 'face_and_outfit',
+        referenceLockMode: params.referenceLockMode || '',
         productBrandName: params.productBrandName || '',
+        ...(params.categoryId === 'time-travel' && params.timeTravelLocationId
+          ? { timeTravelLocationId: params.timeTravelLocationId }
+          : {}),
       },
     }),
   });
@@ -1222,5 +1244,85 @@ export async function renderStoryboardImageForProject(params: {
     usedProductReference: Boolean(data.usedProductReference),
     creditsCost: Number(data.creditsCost) || 0,
     newBalance: typeof data.newBalance === 'number' ? data.newBalance : undefined,
+  };
+}
+
+/**
+ * Optional 1-click Pre-Render of an uploaded user model (`IMAGE_A`) using Fixprom's installed
+ * AI Image Tools (`nano_banana_generate`) matched specifically to `categoryId`.
+ */
+export async function preRenderModelExpressionWithAiTool(params: {
+  modelImageDataUrl: string;
+  categoryId: string;
+  referenceLockMode?: string;
+  extraContextBrief?: string;
+}): Promise<{
+  imageDataUrl: string;
+  toolId: string;
+  toolTitle: string;
+  creditsCost: number;
+}> {
+  const actingSpec = getCategoryModelActingSpec(params.categoryId, {
+    referenceLockMode: params.referenceLockMode as any,
+  });
+  const toolList = NANO_BANANA_TOOLS as Array<{
+    id: string;
+    title: string;
+    inputSlots?: Array<{ id: string }>;
+  }>;
+  const matchedTool =
+    toolList.find((t) => t.id === actingSpec.recommendedAiToolId) ||
+    toolList.find((t) => t.id === 'multi-expression-portrait-grid') ||
+    toolList[0];
+  const primarySlotId = matchedTool?.inputSlots?.[0]?.id || 'person';
+
+  const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
+  const {
+    data: { session },
+  } = typeof window !== 'undefined' ? await supabase.auth.getSession() : { data: { session: null } };
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (session?.access_token) {
+    headers.Authorization = `Bearer ${session.access_token}`;
+  }
+
+  const userBrief = [actingSpec.recommendedAiToolBrief, params.extraContextBrief]
+    .filter(Boolean)
+    .join(' ');
+
+  const res = await fetch('/api/generate', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      action: 'nano_banana_generate',
+      customApiKey: admin?.openAiApiKey || undefined,
+      payload: {
+        toolId: matchedTool.id,
+        userBrief,
+        referenceImages: [{ slotId: primarySlotId, dataUrl: params.modelImageDataUrl }],
+        quality: 'medium',
+        aspectRatio: '4:5',
+      },
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success || !data?.imageDataUrl) {
+    throw new Error(
+      data?.message || data?.error || `Gagal menjalankan AI Image Tool (HTTP ${res.status}).`
+    );
+  }
+
+  if (typeof window !== 'undefined' && typeof data.newBalance === 'number') {
+    useSubscriptionStore
+      .getState()
+      .syncCreditsBalance(data.newBalance, 'nano_banana_medium', data.creditsCost ?? 15);
+  }
+
+  return {
+    imageDataUrl: data.imageDataUrl,
+    toolId: matchedTool.id,
+    toolTitle: matchedTool.title,
+    creditsCost: Number(data.creditsCost) || 15,
   };
 }
