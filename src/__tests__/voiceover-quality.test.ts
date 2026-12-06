@@ -17,7 +17,7 @@ import {
   generateStoryboardVideoJson,
   validateStoryboardPackage,
 } from '@/lib/prompt-compiler';
-import { CONTEXT_PRESETS } from '@/context-engine';
+import { CONTENT_CATEGORIES, CONTEXT_PRESETS } from '@/context-engine';
 import type { Project, StoryboardVideoPromptJSON } from '@/types';
 
 describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
@@ -403,5 +403,135 @@ describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
     expect(vid10.audio_design.voiceover.lines.length).toBeLessThanOrEqual(4);
     expect(vid10.audio_design.voiceover.lines.some((l) => l.time === '8.7s-10.0s')).toBe(false);
     expect(patch10.storyboardValidationReport?.voiceoverRuleCompliant).toBe(true);
+  });
+
+  it('Enforces all 5 voiceover guardrails across all 31 categories tailored per archetype without cross-category mixing', () => {
+    expect(CONTENT_CATEGORIES).toHaveLength(31);
+
+    // Category-specific stage notes in How-To, Commercial, and Thought Experiment must also be blocked
+    expect(sanitizeVoiceoverLine('Overhead flat-lay alat dan bahan di atas meja.', 8)).toBe('');
+    expect(sanitizeVoiceoverLine('Tangan kreator memotong bawang di talenan kayu.', 8)).toBe('');
+    expect(sanitizeVoiceoverLine('Model memperlihatkan produk ke arah kamera.', 8)).toBe('');
+    expect(sanitizeVoiceoverLine('Layar menampilkan teks diskon besar.', 8)).toBe('');
+
+    // Overhead hands-only (How-To), Macro Packshot (Commercial), and 3D Cutaway (What-If) disable lip-sync
+    expect(
+      classifyPanelVoiceoverDelivery({
+        shot: 'Overhead flat-lay',
+        actionText: 'Hands slicing fresh garlic cleanly',
+      }).faceVisible
+    ).toBe(false);
+    expect(
+      classifyPanelVoiceoverDelivery({
+        shot: 'Macro Extreme Close-Up',
+        actionText: 'Product packshot with water droplets',
+      }).faceVisible
+    ).toBe(false);
+    expect(
+      classifyPanelVoiceoverDelivery({
+        shot: '3D cross-section',
+        actionText: 'Cutaway diagram of tectonic plates shifting',
+      }).faceVisible
+    ).toBe(false);
+
+    const silentCategoryIds = new Set([
+      'satisfying-restoration',
+      'scenic-aesthetic',
+      'ai-transformation',
+      'miniature-giant',
+    ]);
+    const commercialCategoryIds = new Set(['product-story', 'affiliate-marketing']);
+
+    const now = new Date().toISOString();
+    for (const cat of CONTENT_CATEGORIES) {
+      const isCommercial = commercialCategoryIds.has(cat.id);
+      const isSilentDefault = silentCategoryIds.has(cat.id);
+      const sceneCount = isCommercial ? 9 : 8;
+
+      const proj: Project = {
+        id: `proj_${cat.id}`,
+        userId: 'u1',
+        name: `Test ${cat.name}`,
+        categoryId: cat.id,
+        contextProfile: CONTEXT_PRESETS.indonesia_natural,
+        selectedIdea: {
+          id: `idea_${cat.id}`,
+          title: `Uji ${cat.name}`,
+          hook: 'Pembuka tajam!',
+          premise: 'Uji lintas 31 kategori.',
+          synopsis: 'Alur utuh.',
+          storyBeats: ['1', '2', '3', '4'],
+          conflict: 'Tantangan',
+          ending: 'Selesai',
+          estimatedDuration: '10s',
+          visualStyle: 'cinematic_realistic',
+          suggestedLocation: 'Studio',
+          localizationNotes: 'ID',
+          creativeRationale: 'Test',
+          categoryId: cat.id,
+          saved: false,
+          createdAt: now,
+        },
+        characters: [
+          {
+            id: 'c1',
+            projectId: `proj_${cat.id}`,
+            name: 'Subjek Uji',
+            role: 'Utama',
+            appearance: 'Konsisten',
+            clothing: 'Pakaian rapi',
+            personality: 'Natural',
+            consistencyAnchors: ['Pakaian rapi'],
+          },
+        ],
+        scenes: Array.from({ length: sceneCount }, (_, idx) => ({
+          id: `s_${idx + 1}`,
+          projectId: `proj_${cat.id}`,
+          sceneNumber: idx + 1,
+          beatTitle: `Beat ${idx + 1}`,
+          purpose: 'Uji',
+          summary: `Kamera merekam adegan ${idx + 1}`,
+          location: { environmentType: 'indoor', description: 'Ruang', timeOfDay: 'Pagi', weather: 'Cerah' },
+          characterActions: idx === 4 ? 'Subjek membelakangi kamera berjalan pelan' : 'Berbicara dengan jelas',
+          props: ['Objek'],
+          voiceoverLine: idx === 1 ? 'Kamera swafoto merekam meja kerja.' : `Kalimat jernih ke ${idx + 1} yang mudah diucapkan.`,
+          dialogue: idx === 1 ? 'Kamera swafoto merekam meja kerja.' : `Kalimat jernih ke ${idx + 1} yang mudah diucapkan.`,
+          camera: { shot: 'Medium Shot', angle: 'Eye-level', movement: 'Slow push in', framing: 'Rule of thirds' },
+          lighting: 'Natural key light',
+          continuityAnchors: ['Pakaian rapi'],
+          imagePrompt: '',
+          videoPrompt: '',
+          negativePrompt: 'blurry',
+          locked: false,
+        })),
+        status: 'draft',
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const img = generateStoryboardImageJson(proj);
+      const vid = generateStoryboardVideoJson(proj, img);
+      const report = validateStoryboardPackage(img, vid);
+
+      expect(report.voiceoverRuleCompliant).toBe(true);
+      expect(JSON.stringify(vid.audio_design.voiceover.lines)).not.toContain('Kamera swafoto');
+
+      if (isSilentDefault) {
+        expect(vid.audio_design.voiceover.lines).toEqual([]);
+        expect(vid.negative_prompt).toContain('no voiceover');
+      } else if (isCommercial) {
+        // Commercial 9-panel keeps its own 2-window ~50% coverage schema with -14 LUFS & -8 dB ducking
+        expect(vid.timeline).toHaveLength(9);
+        expect(vid.audio_design.voiceover.lines.length).toBeLessThanOrEqual(2);
+        expect(vid.audio_design.voiceover.coverage_rule).toContain('-14 LUFS');
+        expect(vid.timeline[8].audio).not.toContain('VO [');
+      } else {
+        // Non-commercial 8-panel enforces <= 4 spoken beats on 10s & clean Panel 8 landing buffer
+        expect(vid.timeline).toHaveLength(8);
+        expect(vid.audio_design.voiceover.lines.length).toBeLessThanOrEqual(4);
+        expect(vid.audio_design.voiceover.lines.some((l) => l.time === '8.7s-10.0s')).toBe(false);
+        expect(vid.audio_design.voiceover.coverage_rule).toContain('-14 LUFS');
+      }
+    }
   });
 });

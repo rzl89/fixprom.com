@@ -1004,31 +1004,62 @@ export function generateStoryboardVideoJson(
     'static tripod hold',
   ];
 
+  const isIndonesianDialog = project.contextProfile?.dialogLanguage !== 'english';
+  const defaultCommercialLine1 = isIndonesianDialog
+    ? 'Solusi praktis yang langsung terasa bedanya.'
+    : 'Smart everyday comfort that feels effortless.';
+  const defaultCommercialLine2 = isIndonesianDialog
+    ? 'Cek sekarang sebelum kehabisan.'
+    : 'Experience the difference today.';
+
+  const adWordCap = Math.max(4, Math.floor(timelineSpec.commercialMaxWords / 2));
+  const voLine1 = includeVo
+    ? sanitizeVoiceoverLine(
+        project.scenes?.[1]?.voiceoverLine || project.scenes?.[1]?.dialogue || defaultCommercialLine1,
+        adWordCap
+      )
+    : '';
+  const voLine2 = includeVo
+    ? sanitizeVoiceoverLine(
+        project.scenes?.[6]?.voiceoverLine || project.scenes?.[6]?.dialogue || defaultCommercialLine2,
+        adWordCap
+      )
+    : '';
+
   const timeline: StoryboardTimelineEntry[] = [];
+  const projectCameraMode = project.selectedIdea?.cameraMode || 'auto';
 
   for (let i = 0; i < 9; i++) {
     const sceneSource = project.scenes?.[i] || project.scenes?.[i % (project.scenes.length || 1)];
     const act = sceneSource?.characterActions || `Subject initiates beat ${i + 1} narrative motion`;
     const move = sceneSource?.camera?.movement || cameraMoves[i];
+    const shot = sceneSource?.camera?.shot || imgData.panels?.[i]?.shot_type || 'Medium Shot';
     const isLast = i === 8;
+    const baseSfx =
+      i === 0 ? 'Ambient cinematic riser' : isLast ? 'Warm sub-bass outro' : 'Crisp environmental Foley';
+    const slotVo = i === 1 ? voLine1 : i === 6 ? voLine2 : '';
+    const delivery = classifyPanelVoiceoverDelivery({
+      shot,
+      angle: sceneSource?.camera?.angle || '',
+      actionText: act,
+      cameraMode: projectCameraMode,
+    });
 
     timeline.push({
       frame_ref: `panel ${i + 1}`,
       time: timeSlots[i],
-      action: `${act}. Consistent appearance maintained throughout motion vector.`,
+      action: `${act}. Consistent appearance maintained throughout motion vector.${isLast && includeVo ? ` Hold clean CTA end-card for >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer.` : ''}`,
       camera_move: move,
       motion_intensity: i === 6 ? 'high' : i === 0 || i === 8 ? 'low' : 'medium',
       transition_to_next: isLast ? 'smooth fade-out' : 'hard cut',
-      audio: `SFX: ${i === 0 ? 'Ambient cinematic riser' : i === 8 ? 'Warm sub-bass outro' : 'Crisp environmental Foley'} | VO: ${i === 1 ? 'Narration intro' : i === 6 ? 'Narration climax' : 'none'}`,
+      audio:
+        includeVo && slotVo
+          ? `SFX: ${baseSfx} (-8 dB ducked under speech) | ${delivery.audioVoLabel}: "${slotVo}"`
+          : includeVo
+          ? `SFX: ${baseSfx} — breathing pause, no spoken VO`
+          : `SFX: ${baseSfx} (no spoken voiceover)`,
     });
   }
-
-  const voLine1 = includeVo
-    ? sanitizeVoiceoverLine(project.scenes?.[1]?.voiceoverLine || project.scenes?.[1]?.dialogue || 'A mystery awaits in every shadow.', timelineSpec.perPanelWordLimit)
-    : '';
-  const voLine2 = includeVo
-    ? sanitizeVoiceoverLine(project.scenes?.[6]?.voiceoverLine || project.scenes?.[6]?.dialogue || 'Nothing will ever be the same.', timelineSpec.perPanelWordLimit)
-    : '';
 
   return {
     task: `image-to-video, single continuous ${durationSec}-second video built from the 9-panel storyboard grid, panels become sequential scenes`,
@@ -1047,11 +1078,13 @@ export function generateStoryboardVideoJson(
     timeline,
     audio_design: {
       music_mood: 'Cinematic tension building to an impactful, memorable climax',
-      sfx_layers: 'Subtle atmospheric ambience, footsteps on concrete, gentle wind and riser swells',
+      sfx_layers:
+        'Subtle atmospheric ambience, footsteps on concrete, gentle wind and riser swells — Dynamic mix: foreground Foley during speech pauses; duck background bed -8 dB beneath spoken VO.',
       voiceover: includeVo
         ? {
-            coverage_rule: `LIGHT background narration — voiceover covers only ~50% of the runtime (about ${Math.round(durationSec * 0.5)} seconds of speech out of ${durationSec}). Music + SFX carry the remaining half. Never wall-to-wall talking.`,
-            voice_match_rule: 'voice MUST match the on-screen character from ingredients: male character → male voice | female character → female voice | child → child voice | no character on screen → brand-appropriate voice',
+            coverage_rule: `LIGHT background narration (~50% runtime coverage, about ${Math.round(durationSec * 0.5)} seconds of speech out of ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; -8 dB SFX ducking; >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
+            voice_match_rule:
+              'voice MUST match the on-screen character from ingredients with crisp ~130 WPM articulation; strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] on macro product shots',
             lines: [
               ...(voLine1 ? [{ time: timelineSpec.commercialVoWindows[0], line: voLine1 }] : []),
               ...(voLine2 ? [{ time: timelineSpec.commercialVoWindows[1], line: voLine2 }] : []),

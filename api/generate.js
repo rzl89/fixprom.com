@@ -553,7 +553,7 @@ GOLDEN RULES (STRICT):
 1. Output ONLY valid JSON. Zero prose outside JSON.
 2. COMMERCIAL ARC (9-Panel Grid): Panel 1 Hook (0-3s scroll-stop friction or honest UGC spill) → Panel 2 Consumer Friction → Panel 3 Natural Product Reveal → Panel 4 Macro Feature/Material → Panel 5 Real Action / Try-On Demo → Panel 6 Objection-Killer Visual Proof → Panel 7 Everyday Lifestyle Payoff → Panel 8 Authentic Satisfaction → Panel 9 Clean CTA & Brand Lock.
 3. STRICT CLAIM INTEGRITY: NEVER invent fake prices, fake discounts, fake stock scarcity, or medical cure claims.
-4. SEQUENTIAL 9-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 9 sequential strings in Bahasa Indonesia ("Panel 1 [0-2d · Hook]: ...", ..., "Panel 9 [End-Card & CTA]: ...") describing camera angle (UGC VLOG, POV, or Macro), visual action, and spoken line so the user clearly pictures all 9 storyboard panels!
+4. SEQUENTIAL 9-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 9 sequential strings in Bahasa Indonesia ("Panel 1 [0-2d · Hook]: ...", ..., "Panel 9 [End-Card & CTA]: ...") describing camera angle (UGC VLOG, POV, or Macro), visual action, and — when spoken — wrap ONLY the actual spoken UGC/brand quote inside double quotes ("...") clearly separated from camera/visual notes!
 5. DIVERSITY: Every concept must target a distinct angle, audience segment, or emotional trigger.
 6. ${outputLanguageInstruction}
 ${historyContext}${anglesContext}
@@ -603,7 +603,7 @@ GOLDEN RULES (STRICT):
 1. Output ONLY valid JSON. Zero prose outside JSON.
 2. TUTORIAL ARC (8-Panel Grid): Panel 1 Outcome-First Hook → Panel 2 Flat-Lay Tools/Ingredients & Starting State → Panel 3 First Visible Step → Panel 4 Key Physical Technique → Panel 5 Mid-Way Insider Tip / Mistake Fix → Panel 6 Close-Up / POV Precision Progress → Panel 7 Final Finishing Touch → Panel 8 Final Reveal & Practical Takeaway.
 3. FORBIDDEN PATTERNS: Do NOT write fictional character drama or romantic subplots.
-4. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [Hook Hasil Akhir]: ...", ..., "Panel 8 [Reveal & Tips]: ...") clearly describing what appears on camera and the step/tip in each panel.
+4. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [Hook Hasil Akhir]: ...", ..., "Panel 8 [Reveal & Tips]: ...") clearly describing what appears on camera and wrapping any spoken instructor tip inside double quotes ("...") separated from visual/camera notes.
 5. DIVERSITY: Each concept must have a distinct technique angle or visual hook.
 6. ${outputLanguageInstruction}
 ${historyContext}${anglesContext}
@@ -650,7 +650,7 @@ Your job: Convert the user's category, theme, and parameters into EXACTLY ${coun
 ${foundationalDirective}
 CORE CONCEPT REQUIREMENTS (MANDATORY — NON-NEGOTIABLE):
 1. AUTHENTIC SHORTS/TIKTOK FORMAT: Use close-up 3D visual simulation/cross-sections, an on-scene presenter/vlogger experiencing the phenomenon directly, night-POV found-footage mystery clues, or hypnotic scenic loops (matching the category). NEVER write unrelated teen romance melodrama.
-2. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [Hook 0-3d]: ...", ..., "Panel 8 [Konklusi & Loop]: ...") so the user clearly understands the visual simulation, camera perspective, and VO per panel!
+2. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [Hook 0-3d]: ...", ..., "Panel 8 [Konklusi & Loop]: ...") clearly describing the visual simulation/camera perspective and wrapping any spoken narrator quote inside double quotes ("...") separated from camera notes!
 3. Output ONLY valid JSON matching the schema below.
 4. ${outputLanguageInstruction}
 ${historyContext}${anglesContext}
@@ -1149,9 +1149,11 @@ CRITICAL RULES (FOLLOW STRICTLY):
    - This exact same anchor string must be repeated in every panel description of imagePromptJson and in consistency_lock of videoPromptJson.
 3. ON-SCREEN TEXT = MINIMAL AND PREMIUM:
    - Maximum 3 placements across all 9 panels (optional hook at Panel 1, 1-3 feature/spec callouts at Panel 5, Brand/Title Tagline at Panel 9). Short 3-6 words each.
-4. TIMELINE AND VOICEOVER (EXACTLY ${totalSec}.0 SECONDS TOTAL):
+4. TIMELINE, VOICEOVER & AUDIO MIX (EXACTLY ${totalSec}.0 SECONDS TOTAL):
    - Total duration_seconds MUST be ${totalSec}. Use these exact 9 sequential panel time slots: ${timelineSpec.slots.join(', ')}.
-   - Voiceover: Light background narration (~50% runtime coverage across windows ${timelineSpec.commercialVoWindows[0]} and ${timelineSpec.commercialVoWindows[1]}, max ${timelineSpec.commercialMaxWords} words total across video). Voice gender/age matches character.
+   - ${includeVoiceover
+       ? `Voiceover: Light commercial/UGC narration (~50% runtime coverage across windows ${timelineSpec.commercialVoWindows[0]} and ${timelineSpec.commercialVoWindows[1]}, max ${timelineSpec.commercialMaxWords} words total across video; Panel 9 reserved as >= ${timelineSpec.endBufferSeconds.toFixed(1)}s clean CTA landing buffer so VO never cuts off). Balanced -14 LUFS vocal mix with -8 dB SFX ducking.`
+       : `VOICEOVER DISABLED: Pure visual commercial motion, music, and crisp product Foley SFX only (0 spoken words).`}
 5. VENDOR ALIGNMENT (${targetModel}):
    - If Kling: prefix video prompt with [Camera: <movement>] and multi-angle tags.
    - If Veo 2 / Google Flow: focus on optical realism, clean 9-panel contact sheet layout, and 4K textures.
@@ -1163,8 +1165,10 @@ CRITICAL RULES (FOLLOW STRICTLY):
    - If PixVerse: focus on character consistency lock and 4K UHD cinematic clarity.
    - If Tencent Hunyuan: use rich, expressive visual descriptions and temporal stability.
    - If Universal: use neutral studio cinematography terms (Shot, Angle, Movement, Lighting).
-6. SCENE DIALOGUE:
-   - Every scene must include a natural spoken dialogue in ${languageInstruction}.${dialogueModeDirective}
+6. SCENE DIALOGUE & ZERO STAGE LEAKAGE:
+   - ${includeVoiceover
+       ? `Write concise, natural spoken lines in ${languageInstruction} ONLY on speaking beats (NEVER write camera/blocking notes like "Model memperlihatkan produk...", "Macro shot...", or "End-card..." inside dialogue/voiceoverLine, and NEVER force lip-sync on macro product-only shots!).${dialogueModeDirective}`
+       : `Set "dialogue": "" and "voiceoverLine": "" on all 9 scenes (silent mode).`}
 7. ${storyOutputLangInstruction}`;
 
       // AI Playbook (8-Panel Storyboard & Video) prompt — strictly routed per non-commercial archetype

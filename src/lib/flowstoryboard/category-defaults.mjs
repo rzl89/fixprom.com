@@ -387,10 +387,11 @@ export const SILENT_BY_DEFAULT_CATEGORIES = new Set([
 
 const STAGE_DIRECTION_PATTERNS = [
   /\bkamera\s+(?:swafoto|selfie|bergeser|melebar|merekam|menyorot|mengikuti|mendekat|menjauh|berputar|bergerak|statis|handheld|pov|orang\s+pertama|di\s+tangan)\b/i,
-  /\b(?:sudut\s+kamera|lensa\s+kamera|mata\s+kamera|gerakan\s+kamera|ke\s+arah\s+lensa)\b/i,
-  /\b(?:wide\s+shot|close-?up|medium\s+shot|extreme\s+close-?up|tracking\s+shot|crane\s+shot|over-the-shoulder|low\s+angle|high\s+angle|dolly\s+in|push-?in|pull-?out|pan\s+left|pan\s+right|static\s+tripod|handheld\s+selfie|first-person\s+pov|establishing\s+shot)\b/i,
+  /\b(?:sudut\s+kamera|lensa\s+kamera|mata\s+kamera|gerakan\s+kamera|ke\s+arah\s+lensa|transisi\s+(?:kamera|cepat|zoom|cut)|cut\s+ke\s+(?:panel|adegan))\b/i,
+  /\b(?:wide\s+shot|close-?up|medium\s+shot|extreme\s+close-?up|tracking\s+shot|crane\s+shot|over-the-shoulder|low\s+angle|high\s+angle|dolly\s+in|push-?in|pull-?out|pan\s+left|pan\s+right|static\s+tripod|handheld\s+selfie|first-person\s+pov|establishing\s+shot|overhead\s+flat-?lay|top-?down\s+shot|macro\s+shot|b-?roll|end-?card)\b/i,
   /\bvlogger\s+(?:menyapa|menunjuk|berjalan|berlari|bersembunyi|menoleh|memegang|merekam|berbisik|melihat|bereaksi|terkejut|panik|mengajak|melangkah)\b/i,
-  /^\s*(?:ia|dia|subjek|karakter(?:\s+utama)?|protagonis|kreator|model|host)\s+(?:menunjuk|memegang\s+kamera|merekam|menyapa|menoleh(?:\s+ke\s+kamera)?|berjalan\s+menyusuri|melakukan\s+aksi|bersembunyi|mengintip)\b/i,
+  /^\s*(?:ia|dia|subjek|karakter(?:\s+utama)?|protagonis|kreator|model|host|presenter|narator)\s+(?:menunjuk|memegang\s+(?:kamera|produk)|merekam|menyapa|menoleh(?:\s+ke\s+kamera)?|berjalan\s+menyusuri|melakukan\s+aksi|bersembunyi|mengintip|memperlihatkan\s+produk|menampilkan\s+hasil)\b/i,
+  /^\s*(?:tangan\s+(?:kreator|presenter|subjek|model)|layar\s+menampilkan|teks\s+muncul|produk\s+ditampilkan)\b/i,
   /\b(?:adegan\s+ke-\d+|subjek\s+melakukan\s+aksi|subjek\s+menjalankan\s+aksi|reaksi\s+ekspresif\s+yang\s+alami|berlangsung\s+secara\s+berkesinambungan)\b/i,
 ];
 
@@ -410,7 +411,7 @@ const DANGLING_TAIL_WORDS = new Set([
 ]);
 
 const OBSCURED_OR_BACK_TURNED_REGEX =
-  /\b(?:from\s+behind|back\s+turned|turned\s+away|facing\s+away|walking\s+away|running\s+away|hiding\s+behind|peeking\s+from\s+behind|crouching\s+behind|over-the-shoulder|ots\s+shot|back\s+view|rear\s+view|silhouette|extreme\s+wide|hands\s+only|overhead\s+flat-?lay|top-?down\s+flat-?lay|macro\s+extreme\s+close-?up|membelakangi|dari\s+belakang|berbalik\s+badan|menjauh\s+dari\s+kamera|sembunyi\s+di\s+balik|bersembunyi\s+di\s+balik|mengintip\s+dari\s+balik|dari\s+balik\s+batang|dari\s+balik\s+batu|dari\s+balik\s+pohon|tampak\s+belakang|siluet)\b/i;
+  /\b(?:from\s+behind|back\s+turned|turned\s+away|facing\s+away|walking\s+away|running\s+away|hiding\s+behind|peeking\s+from\s+behind|crouching\s+behind|over-the-shoulder|ots\s+shot|back\s+view|rear\s+view|silhouette|extreme\s+wide|hands\s+only|close-?up\s+of\s+hands|hands\s+(?:slicing|pouring|assembling|mixing|crafting|repairing)|overhead\s+flat-?lay|top-?down(?:\s+flat-?lay|\s+shot)?|tabletop\s+flat-?lay|macro\s+extreme\s+close-?up|product\s+packshot|clean\s+hero\s+end-?card|3d\s+cross-?section|cutaway\s+diagram|microscopic\s+view|membelakangi|dari\s+belakang|berbalik\s+badan|menjauh\s+dari\s+kamera|sembunyi\s+di\s+balik|bersembunyi\s+di\s+balik|mengintip\s+dari\s+balik|dari\s+balik\s+batang|dari\s+balik\s+batu|dari\s+balik\s+pohon|tampak\s+belakang|siluet)\b/i;
 
 const FIRST_PERSON_POV_REGEX =
   /\b(?:first-?person\s+(?:eye-?level\s+)?pov|pov\s+eye-?level|protagonist's\s+own\s+eyes|sudut\s+(?:pandang\s+)?mata\s+orang\s+pertama|mata\s+kamera)\b/i;
