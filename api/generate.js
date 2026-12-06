@@ -475,7 +475,7 @@ export default async function handler(req, res) {
 
       const inputWordCount = String(effectiveTopic || '').trim().split(/\s+/).filter(Boolean).length;
       const extraIdeaCredits = inputWordCount > 1000 ? Math.ceil((inputWordCount - 1000) / 500) : 0;
-      const requiredIdeaCredits = 1 + extraIdeaCredits;
+      const requiredIdeaCredits = count + extraIdeaCredits;
       const adminSbForEngine = createClient(
         SUPABASE_URL,
         process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
@@ -516,10 +516,12 @@ export default async function handler(req, res) {
           ? 'Bahasa Jawa'
           : dialogLanguage === 'sundanese'
           ? 'Bahasa Sunda'
+          : dialogLanguage === 'malay'
+          ? 'Bahasa Melayu natural'
           : dialogLanguage === 'english'
           ? 'English'
           : dialogLanguage === 'mixed'
-          ? 'Campuran / Code-switching'
+          ? 'Campuran / Code-switching (Bahasa Indonesia + English natural)'
           : dialogLanguage === 'none'
           ? 'None (ambient SFX / music only)'
           : 'Bahasa Indonesia santai kontemporer';
@@ -958,12 +960,13 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         }
       }
 
-      const finalList = filteredList.length > 0 ? filteredList : list;
+      const finalList = (filteredList.length > 0 ? filteredList : list).slice(0, count);
+      const effectiveIdeaCredits = Math.min(count, Math.max(1, finalList.length)) + extraIdeaCredits;
       const { newBalance: ideaNewBalance, chargedCredits: ideaCharged } = await chargeAccountCredits(
         ideaAuthCtx,
-        requiredIdeaCredits,
+        effectiveIdeaCredits,
         'generate_ideas',
-        { count: finalList.length, wordCount: inputWordCount }
+        { count: finalList.length, requestedCount: count, wordCount: inputWordCount }
       );
       const topMatchedTrend = matchedTrends?.[0]
         ? `${matchedTrends[0].title} (${matchedTrends[0].platform === 'tiktok' ? 'TikTok' : matchedTrends[0].platform === 'youtube_shorts' ? 'YouTube Shorts' : matchedTrends[0].platform === 'instagram_reels' ? 'Instagram Reels' : 'Multi-Platform'})`
@@ -1043,15 +1046,15 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
           ? 'Bahasa Jawa natural sehari-hari'
           : dialogLanguage === 'sundanese'
           ? 'Bahasa Sunda natural'
+          : dialogLanguage === 'malay'
+          ? 'Bahasa Melayu natural'
           : dialogLanguage === 'english'
           ? 'English dialogue'
+          : dialogLanguage === 'mixed'
+          ? 'Campuran / Code-switching natural (Bahasa Indonesia + English)'
           : dialogLanguage === 'none'
           ? 'None (ambient SFX only)'
           : 'Bahasa Indonesia santai kontemporer';
-
-      const storyOutputLangInstruction = `STRICT DUAL-LANGUAGE CONTRACT (NON-NEGOTIABLE):
-1. BAHASA INDONESIA UNTUK PEMAHAMAN KREATOR: Seluruh field penjelasan untuk manusia ("planSummary", "characters[].role", "characters[].appearance", "characters[].clothing", "characters[].personality", "characters[].voiceStyle", "characters[].consistencyAnchors", "worldBible.name", "worldBible.description", "worldBible.timeOfDay", "worldBible.weather", "worldBible.moodAndTone", "worldBible.props", "worldBible.rules", serta di setiap scene: "beatTitle", "purpose", "summary", "action", "reaction", "keyObject", "emotion", "characterActions", "location.description", "location.timeOfDay", "location.weather") WAJIB ditulis 100% dalam Bahasa Indonesia yang alami dan jelas.
-2. 100% PURE ENGLISH FOR AI EXECUTION PROMPTS: Seluruh field eksekusi mesin generator AI ("characters[].englishAnchor", "scenes[].englishAction", "scenes[].camera.*", "scenes[].lighting", "scenes[].imagePrompt", "scenes[].videoPrompt", "scenes[].negativePrompt", seluruh isi "imagePromptJson" [CODE BLOCK 1], dan seluruh isi teknis/visual "videoPromptJson" [CODE BLOCK 2] termasuk "global_consistency.anchor_description", "ingredients_references[].description", "panels[].beat", "panels[].shot_type", "panels[].camera", "panels[].description", "panels[].action", "panels[].reaction", "timeline[].action", "timeline[].camera_move", "consistency_lock", dan "negative_prompt") WAJIB 100% dalam BAHASA INGGRIS MURNI tanpa satu kata Indonesia pun—KECUALI kalimat ucapan dialog/voiceover ("dialogue", "narration", "voiceoverLine", "panels[].voiceover", "audio_design.voiceover.lines[].line", dan kutipan VO di dalam "timeline[].audio") yang mengikuti bahasa dialog pilihan user (${languageInstruction}) untuk akurasi pelafalan/lip-sync.`;
 
       // Determine story archetype from idea's category
       let ideaCatId = idea?.categoryId || '';
@@ -1059,6 +1062,18 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
       if (!ideaCatId && (ideaTitle.includes('bagaimana jika') || ideaTitle.includes('what if'))) {
         ideaCatId = 'what-if';
       }
+      const includeVoiceover =
+        typeof requestedIncludeVoiceover === 'boolean'
+          ? requestedIncludeVoiceover
+          : dialogLanguage !== 'none' && !SILENT_BY_DEFAULT_CATEGORIES.has(ideaCatId);
+
+      const storyOutputLangInstruction = `STRICT DUAL-LANGUAGE CONTRACT (NON-NEGOTIABLE):
+1. BAHASA INDONESIA UNTUK PEMAHAMAN KREATOR: Seluruh field penjelasan untuk manusia ("planSummary", "characters[].role", "characters[].appearance", "characters[].clothing", "characters[].personality", "characters[].voiceStyle", "characters[].consistencyAnchors", "worldBible.name", "worldBible.description", "worldBible.timeOfDay", "worldBible.weather", "worldBible.moodAndTone", "worldBible.props", "worldBible.rules", serta di setiap scene: "beatTitle", "purpose", "summary", "action", "reaction", "keyObject", "emotion", "characterActions", "location.description", "location.timeOfDay", "location.weather") WAJIB ditulis 100% dalam Bahasa Indonesia yang alami dan jelas.
+2. 100% PURE ENGLISH FOR AI EXECUTION PROMPTS: Seluruh field eksekusi mesin generator AI ("characters[].englishAnchor", "scenes[].englishAction", "scenes[].camera.*", "scenes[].lighting", "scenes[].imagePrompt", "scenes[].videoPrompt", "scenes[].negativePrompt", seluruh isi "imagePromptJson" [CODE BLOCK 1], dan seluruh isi teknis/visual "videoPromptJson" [CODE BLOCK 2] termasuk "global_consistency.anchor_description", "ingredients_references[].description", "panels[].beat", "panels[].shot_type", "panels[].camera", "panels[].description", "panels[].action", "panels[].reaction", "timeline[].action", "timeline[].camera_move", "consistency_lock", dan "negative_prompt") WAJIB 100% dalam BAHASA INGGRIS MURNI tanpa satu kata Indonesia pun—${
+        includeVoiceover
+          ? `KECUALI kalimat ucapan dialog/voiceover ("dialogue", "narration", "voiceoverLine", "panels[].voiceover", "audio_design.voiceover.lines[].line", dan kutipan suara di dalam "timeline[].audio") yang WAJIB mengikuti bahasa dialog pilihan user (${languageInstruction}) untuk akurasi pelafalan/lip-sync.`
+          : 'DAN karena mode TANPA SUARA / TANPA VOICEOVER aktif, seluruh field "dialogue", "narration", dan "voiceoverLine" WAJIB dikosongkan menjadi "" (murni visual & SFX tanpa dialog).'
+      }`;
       const storyArchetypeMap = {
         'product-story': 'commercial', 'affiliate-marketing': 'commercial',
         'howto-cooking': 'how_to', 'howto-diy': 'how_to', 'howto-survival': 'how_to',
@@ -1085,10 +1100,6 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         stage: 'storyboard',
       });
 
-      const includeVoiceover =
-        typeof requestedIncludeVoiceover === 'boolean'
-          ? requestedIncludeVoiceover
-          : dialogLanguage !== 'none' && !SILENT_BY_DEFAULT_CATEGORIES.has(ideaCatId);
       const silentVideoNegClause = includeVoiceover ? '' : ', no voiceover, no spoken narration, no talking, no speech';
       const isCharacterDialogueMode = includeVoiceover && requestedDialogueMode === 'character_dialogue';
       const isNarrationMode = includeVoiceover && requestedDialogueMode === 'narration';
@@ -1118,7 +1129,6 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         payload?.duration || idea?.estimatedDuration,
         isAdOrAffiliate ? 10 : 15
       );
-      const is15s = totalSec === 15;
       const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
       const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount);
 
@@ -1128,27 +1138,26 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
       const catNegative = getCategoryNegativePrompt(ideaCatId);
       const styleNegativeClause = [styleSpec.negativePrompt, catNegative].filter(Boolean).join(', ');
       const resolvedTargetModel = payload?.targetModel || idea?.targetModel || targetModel || 'universal-neutral';
-      const aiPlaybookEngine = is15s ? 'Seedance' : (resolvedTargetModel !== 'universal-neutral' ? resolvedTargetModel : 'Omni Flesh');
       const resolvedProductBrand = payload?.productBrandName || idea?.productBrandName || '';
       const resolvedAudience = payload?.targetAudience || idea?.targetAudience || '';
 
-      // Vendor alignment block — strictly enforces AI vendor specific prompting rules
+      // Vendor alignment block — strictly enforces AI vendor specific prompting rules across all 12 catalog models
       const vendorAlignmentBlock = `
 --- VENDOR ALIGNMENT & VIDEO PROMPT SYNTAX RULES (MANDATORY) ---
-Target AI video model for prompt formatting: ${resolvedTargetModel}
+Target AI video model selected by user: ${resolvedTargetModel}
 Apply these vendor-specific syntax rules strictly in every scene's "videoPrompt" and in "videoPromptJson.timeline":
-- If Kling (kling-1-5): Prefix prompt with [Camera: Pan Left / Tilt Up / Zoom In / Pedestal Up] and append motion parameters: --camera <movement> --cfg 0.5.
-- If Runway Gen-3 (runway-gen3-alpha): Structure prompt as: "[Camera Movement / Framing]: <movement>, [Subject Action]: <action>, [Atmosphere / Lighting]: <light>". Include fluid motion vectors.
-- If Luma Ray 2 (luma-dream-machine): Specify continuous kinetic momentum: "[Motion]: Smooth push-in with consistent speed, dynamic momentum path".
-- If MiniMax Hailuo (minimax-hailuo): Prioritize ultra-fine human micro-expressions, authentic physics, and natural kinetic movements (eye dart, breath, subtle smile, fabric flutter).
-- If OpenAI Sora (openai-sora): Emphasize 3D spatial consistency, volumetric depth interaction, photorealistic physics, and cinematic focal rack.
-- If Pika (pika-2-0): Append camera motion parameters: "-camera <move> -motion 2 -fps 24".
-- If PixVerse (pixverse-v3): Include [ConsistencyLock: ON] and specify 4K UHD cinematic clarity with crisp edge separation.
-- If Tencent Hunyuan (tencent-hunyuan): Use descriptive temporal stability cues and rich expressive visual keywords.
-- If Google Flow / Veo 2 (google-veo-2): Focus on optical realism, clean multi-panel contact sheet progression, and 4K studio textures.
-- If Omni Flesh: Infographic Playbook multi-shot sequence (10s), seamless transitions between instructional beats, hyper-realistic hand-object physics.
-- If Seedance: Infographic Playbook sequence (15s), fluid narrative pacing, detailed transformation highlights, and educational micro-action flow.
-- If Universal (universal-neutral): Use standard cinematic structure: Shot Type, Angle, Camera Movement, Kinetic Action, Lighting, Atmosphere.
+- If Google Veo 3.1 (google-veo-3-1 / google-veo-*): Prefix with "High-definition 4K optical capture:", emphasize clean multi-panel contact sheet continuity, natural focal depth, and native synchronized Foley/speech cues.
+- If Kling 3.0 (kling-3-0 / kling-*): Prefix prompt with [Camera: Pan Left / Tilt Up / Zoom In / Pedestal Up] and append motion parameters: --camera <movement> --cfg 0.5, with natural lip-sync timing when speaking.
+- If Runway Gen-4.5 (runway-gen4-5 / runway-*): Structure prompt as: "[Camera Movement / Framing]: <movement>, [Subject Action]: <action>, [Atmosphere / Lighting]: <light>". Include fluid motion vectors.
+- If ByteDance Seedance 2.5 (seedance-2-5 / seedance*): Prefix with "[Subject Continuity]" and emphasize multi-scene character lock, smooth cut transitions, and natural body rhythm.
+- If Luma Ray 3.2 (luma-ray3-2 / luma-*): Specify continuous kinetic momentum: "[Motion]: <movement> with consistent kinetic momentum" and HDR photorealistic lighting.
+- If Alibaba Wan 2.2 (wan-2-2 / wan-*): Prefix with "Cinematic motion shot:" emphasizing master cinematography, realistic physics, and audio-visual beat alignment.
+- If MiniMax Hailuo 2.3 (minimax-hailuo-2-3 / minimax-*): Prioritize ultra-fine human micro-expressions, authentic physics, and natural kinetic movements (eye dart, breath, fabric flutter).
+- If OpenAI Sora 2 (openai-sora-2 / openai-sora*): Prefix with "Cinematic 3D-consistent shot." emphasizing volumetric depth interaction, accurate world simulation physics, and cinematic focal rack.
+- If Pika 2.2 (pika-2-2 / pika-*): Append camera motion parameters: "-camera <move> -motion 2 -fps 24" with crisp subject focal lock.
+- If PixVerse v4 (pixverse-v4 / pixverse-*): Include "[ConsistencyLock: ON]" and specify 4K UHD cinematic clarity with crisp edge separation.
+- If Tencent HunyuanVideo Turbo (hunyuan-turbo / tencent-hunyuan): Prefix with "Cinematic video:" using rich descriptive textures and high temporal stability cues.
+- If Universal AI Prompt (universal-neutral): Use clean standard studio cinematography structure: Shot Type, Angle, Camera Movement, Kinetic Action, Lighting, Atmosphere (without vendor-proprietary flags).
 Respond ONLY with valid JSON matching the schema provided.`;
 
       const adminSbForStory = createClient(
@@ -1236,17 +1245,8 @@ CRITICAL RULES (FOLLOW STRICTLY):
    - ${includeVoiceover
        ? `Voiceover: Light commercial/UGC narration (~50% runtime coverage across windows ${timelineSpec.commercialVoWindows[0]} and ${timelineSpec.commercialVoWindows[1]}, max ${timelineSpec.commercialMaxWords} words total across video; Panel 9 reserved as >= ${timelineSpec.endBufferSeconds.toFixed(1)}s clean CTA landing buffer so VO never cuts off). Balanced -14 LUFS vocal mix with -8 dB SFX ducking.`
        : `VOICEOVER DISABLED: Pure visual commercial motion, music, and crisp product Foley SFX only (0 spoken words).`}
-5. VENDOR ALIGNMENT (${targetModel}):
-   - If Kling: prefix video prompt with [Camera: <movement>] and multi-angle tags.
-   - If Veo 2 / Google Flow: focus on optical realism, clean 9-panel contact sheet layout, and 4K textures.
-   - If Runway Gen-3: start video prompt with [Camera Movement / Framing]: followed by scene and fluid motion vectors.
-   - If Luma Ray 2: specify dynamic camera motion paths and continuous momentum.
-   - If MiniMax Hailuo: focus on authentic human micro-expressions and natural physical dynamics.
-   - If OpenAI Sora: describe 3D spatial consistency, depth interaction, and environmental physics.
-   - If Pika: specify camera movement parameters and focal lock.
-   - If PixVerse: focus on character consistency lock and 4K UHD cinematic clarity.
-   - If Tencent Hunyuan: use rich, expressive visual descriptions and temporal stability.
-   - If Universal: use neutral studio cinematography terms (Shot, Angle, Movement, Lighting).
+5. VENDOR ALIGNMENT (${resolvedTargetModel}):
+   - Strictly format video motion cues for target model "${resolvedTargetModel}" following the VENDOR ALIGNMENT block (Google Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2, MiniMax Hailuo 2.3, OpenAI Sora 2, Pika 2.2, PixVerse v4, HunyuanVideo Turbo, or Universal Neutral).
 6. SCENE DIALOGUE & ZERO STAGE LEAKAGE:
    - ${includeVoiceover
        ? `Write concise, natural spoken lines in ${languageInstruction} ONLY on speaking beats (NEVER write camera/blocking notes like "Model memperlihatkan produk...", "Macro shot...", or "End-card..." inside dialogue/voiceoverLine, and NEVER force lip-sync on macro product-only shots!).${dialogueModeDirective}`
@@ -1307,7 +1307,7 @@ STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
      • Row 3 (lower-mid): Panel 5 (left) & Panel 6 (right)
      • Row 4 (bottom): Panel 7 (left) & Panel 8 (right)
    - STRICT COMPLETENESS RULE: ALL 8 PANELS MUST BE FULLY RENDERED AND VISIBLE ON THE POSTER. Never omit, drop, or cut off panels 5, 6, 7, or 8!
-   - Total video duration: EXACTLY ${totalSec} SECONDS (${is15s ? 'optimized for Seedance' : 'optimized for Omni Flesh'}).
+   - Total video duration: EXACTLY ${totalSec} SECONDS (target AI video engine: ${resolvedTargetModel}).
 2. STRICT ZERO POSTER HEADER BANNER & ZERO AD ELEMENTS (MANDATORY):
    - ABSOLUTELY ZERO TEXT AT THE TOP OF THE IMAGE!
    - DO NOT render any top header banner, poster title, brand logo, product promo badge, price tag, CTA button, total time badge, keywords bar, or legend icons at the top or bottom of the image!
@@ -1402,6 +1402,8 @@ Required Render Keywords: ${styleSpec.promptKeywords}
         targetAspectRatio,
         totalSec,
         languageInstruction,
+        includeVoiceover,
+        dialogueMode: requestedDialogueMode,
       });
 
       // Prompt Engine 31 Kategori & 4 Engine (centralized system prompt architecture)
@@ -1427,8 +1429,17 @@ ${isAdOrAffiliate && resolvedProductBrand ? `- Product / Brand Name: ${resolvedP
 - Total Duration: ${totalSec} Seconds
 - Creator Explanation Language: WAJIB 100% Bahasa Indonesia (planSummary, Character/World Bible, scene summaries)
 - AI Execution Prompt Language: WAJIB 100% PURE ENGLISH (CODE BLOCK 1 imagePromptJson, CODE BLOCK 2 videoPromptJson, imagePrompt, videoPrompt, negativePrompt)
-- Dialogue & Narration Language: ${languageInstruction}
-- Dialogue, Narration & Voiceover Language: ${languageInstruction} — MANDATORY. ALL dialogue, narration, and voiceoverLine fields in every scene MUST be written in ${languageInstruction}. Writing these fields in English when languageInstruction is not English is a CRITICAL ERROR.
+- Target AI Video Model: ${resolvedTargetModel}
+${includeVoiceover
+  ? `- Dialogue & Narration Language: ${languageInstruction} — MANDATORY. ALL spoken dialogue, narration, and voiceoverLine fields MUST be written naturally in ${languageInstruction}. Writing spoken lines in English when languageInstruction is not English/Code-switching is a CRITICAL ERROR.
+- Dialogue & Audio Format: ${
+      isCharacterDialogueMode
+        ? 'CHARACTER-TO-CHARACTER DIALOGUE ONLY (2+ characters conversing directly formatted as "NamaKarakter: \\"...\\""; set "narration": "" on all scenes)'
+        : isNarrationMode
+        ? 'NARRATION / VOICEOVER STORYTELLER (coherent narrator guiding the visual beats)'
+        : 'AUTO (match category viral style naturally)'
+    }`
+  : `- Dialogue & Voiceover Mode: SILENT / TANPA VOICEOVER (VISUAL & SFX ONLY) — MANDATORY. Set "voiceoverLine": "", "dialogue": "", and "narration": "" on EVERY scene. Zero spoken words.`}
 ${resolvedAudience ? `- Target Audience: ${resolvedAudience}` : ''}
 
 === STORY IDEA TO DEVELOP ===
@@ -1442,7 +1453,7 @@ ${idea.ending ? `Ending / Payoff / CTA: ${idea.ending}` : ''}
 ${idea.suggestedLocation ? `Location Cue: ${idea.suggestedLocation}` : ''}
 ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 
-Ensure every panel in imagePromptJson and every timeline shot in videoPromptJson strictly reflects the exact Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), Duration (${totalSec}s), and Target AI Model (${isAdOrAffiliate ? resolvedTargetModel : aiPlaybookEngine}).
+Ensure every panel in imagePromptJson and every timeline shot in videoPromptJson strictly reflects the exact Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), Duration (${totalSec}s), and Target AI Model (${resolvedTargetModel}).
 CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible, global_consistency.anchor_description, ingredients_references, all panels, and consistency_lock (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt the exact characters, setting, conflict, story beats, and ending — NEVER invent unrelated characters or change the core story!'}`;
 
       const visionImageParts = [
@@ -1480,8 +1491,10 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
         targetAspectRatio,
         totalSec,
         resolvedTargetModel,
-        aiPlaybookEngine,
+        aiPlaybookEngine: resolvedTargetModel,
         includeVoiceover,
+        dialogLanguage: includeVoiceover ? dialogLanguage : 'none',
+        dialogueMode: includeVoiceover ? requestedDialogueMode : 'auto',
         hasModelImg: Boolean(primaryModelImg),
         hasProductImg: Boolean(primaryProductImg),
         referenceLockMode: resolvedLockMode,

@@ -398,21 +398,30 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     setIsRegeneratingBundle(true);
     setRenderError(null);
     try {
+      const activeDialogLang =
+        currentProject.contextProfile?.dialogLanguage ||
+        (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
+      const activeIncludeVo = shouldIncludeVoiceoverInVideo(currentProject);
+      const activeDialogueMode =
+        currentProject.dialogueMode || fallbackIdea.dialogueMode || 'auto';
+
       const developed = await developStoryFromIdea(
         fallbackIdea,
         panelCount,
-        currentProject.targetModel || 'universal-neutral',
-        currentProject.contextProfile?.dialogLanguage || 'indonesian',
+        currentProject.targetModel || fallbackIdea.targetModel || 'universal-neutral',
+        activeDialogLang,
         {
           platform: currentProject.platform || fallbackIdea.platform,
           visualStyle: activeVisualStyle,
           duration: activeDurationPreset,
           storyboardType: fallbackIdea.storyboardType,
           productBrandName: fallbackIdea.productBrandName,
-          targetModel: currentProject.targetModel || 'universal-neutral',
+          targetModel: currentProject.targetModel || fallbackIdea.targetModel || 'universal-neutral',
           creativeFramework: currentProject.creativeFramework || fallbackIdea.creativeFramework,
           hookStyle: currentProject.hookStyle || fallbackIdea.hookStyle,
           globalGuidance: currentProject.globalGuidance || fallbackIdea.globalGuidance,
+          includeVoiceoverInVideo: activeIncludeVo,
+          dialogueMode: activeDialogueMode,
           modelImage: effectiveBundleMode ? activeModelRefImg : undefined,
           productImage: effectiveBundleMode ? activeProductRefImg : undefined,
           referenceLockMode: currentProject.referenceLockMode,

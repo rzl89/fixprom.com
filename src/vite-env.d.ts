@@ -83,7 +83,12 @@ declare module '@/lib/flowstoryboard/category-defaults.mjs' {
   export const SILENT_BY_DEFAULT_CATEGORIES: Set<string>;
   export function extractQuotedDialogueOrNull(rawText?: string): string | null;
   export function isStageDirectionNotDialogue(rawText?: string): boolean;
-  export function sanitizeVoiceoverLine(rawText?: string, maxWords?: number): string;
+  export function stripSpeakerPrefix(rawText?: string): string;
+  export function sanitizeVoiceoverLine(
+    rawText?: string,
+    maxWords?: number,
+    options?: { preserveSpeakerPrefix?: boolean }
+  ): string;
   export function classifyPanelVoiceoverDelivery(params?: {
     shot?: string;
     angle?: string;
@@ -250,7 +255,8 @@ declare module '@/lib/flowstoryboard/video-duration.mjs' {
   export function buildPanelTimelineSpec(totalSecondsInput?: unknown, panelCountInput?: number): PanelTimelineSpec;
   export function allocateVoiceoverAcrossPanels(
     panelCandidates?: Array<string | { rawVo?: string; faceVisible?: boolean }>,
-    specInput?: PanelTimelineSpec | null
+    specInput?: PanelTimelineSpec | null,
+    options?: { preserveSpeakerPrefix?: boolean }
   ): {
     panelLines: string[];
     voTimelineLines: Array<{ time: string; line: string }>;
@@ -482,6 +488,13 @@ declare module '*/image-to-prompt-samples.mjs' {
 
 declare module '@/lib/flowstoryboard/storyboard-fast-compiler.mjs' {
   export function formatVendorVideoPrompt(params?: Record<string, unknown>): string;
+  export function formatVendorTimelineShot(params?: {
+    targetModel?: string;
+    shot?: string;
+    movement?: string;
+    baseAction?: string;
+    lighting?: string;
+  }): { action: string; cameraMove: string };
   export function buildCanonicalStoryboardSchemaPrompt(params?: Record<string, unknown>): string;
   export function compileCanonicalStoryboardBlueprint(
     rawBlueprint?: Record<string, unknown>,

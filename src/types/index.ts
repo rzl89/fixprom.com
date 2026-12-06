@@ -498,6 +498,9 @@ export interface StoryboardVideoPromptJSON {
   style: string;
   aspect_ratio: string;
   duration_seconds: number;
+  model_target?: string;
+  dialogue_language?: DialogLanguage;
+  dialogue_mode?: DialogueMode | 'none';
   ingredients_references: string[];
   on_screen_text: {
     rule: string;
@@ -598,6 +601,7 @@ export interface Project {
   targetModel?: string;
   platform?: Platform;
   cameraMode?: CameraPerspectiveMode;
+  dialogueMode?: DialogueMode;
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;

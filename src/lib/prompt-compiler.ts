@@ -21,7 +21,9 @@ import {
   isStageDirectionNotDialogue,
   SILENT_BY_DEFAULT_CATEGORIES,
   sanitizeVoiceoverLine,
+  stripSpeakerPrefix,
 } from '@/lib/flowstoryboard/category-defaults.mjs';
+import { formatVendorTimelineShot } from '@/lib/flowstoryboard/storyboard-fast-compiler.mjs';
 import {
   allocateVoiceoverAcrossPanels,
   parseDurationSeconds,
@@ -184,9 +186,13 @@ export function compileScenePrompt(
   ) {
     // MiniMax format: focus on physics realism and camera dynamics
     compiledVideoPrompt = `${compiledVideoPrompt} Photorealistic motion, natural physics momentum, cinema textures.`;
-  } else if (targetModelId === 'openai-sora' || targetModelId === 'openai-sora-turbo') {
-    // Sora legacy format: detailed physical simulation & cinematography
-    compiledVideoPrompt = `Cinematic video shot. ${compiledVideoPrompt} Fluid dynamics, accurate physical momentum, 8k render.`;
+  } else if (
+    targetModelId === 'openai-sora' ||
+    targetModelId === 'openai-sora-turbo' ||
+    targetModelId === 'openai-sora-2'
+  ) {
+    // Sora 2 format: detailed 3D world simulation & cinematography
+    compiledVideoPrompt = `Cinematic 3D-consistent shot. ${compiledVideoPrompt} Volumetric depth interaction, accurate physical momentum, 8k render.`;
   } else if (targetModelId === 'pika-2-0' || targetModelId === 'pika-2-2') {
     // Pika format: camera motion parameter emphasis & focal lock
     compiledVideoPrompt = `${compiledVideoPrompt} -camera ${scene.camera.movement.toLowerCase()} -motion 2 -fps 24`;
@@ -884,14 +890,9 @@ export function generateStoryboardVideoJson(
     isPlaybook ? 15 : 10
   );
   const timelineSpec = buildPanelTimelineSpec(durationSec, panelCount);
-  const targetEngine =
-    project.targetModel && project.targetModel !== 'universal-neutral'
-      ? project.targetModel
-      : isPlaybook
-      ? durationSec === 15
-        ? 'Seedance'
-        : 'Omni Flesh'
-      : 'universal-neutral';
+  const targetEngine = project.targetModel || project.selectedIdea?.targetModel || 'universal-neutral';
+  const projectDialogueMode = project.dialogueMode || project.selectedIdea?.dialogueMode || 'auto';
+  const isCharacterDialogue = Boolean(includeVo && projectDialogueMode === 'character_dialogue');
 
   const hookWords = imgData.on_screen_text.placements[0]?.text || '';
   const endcardWords = imgData.on_screen_text.placements[2]?.text || `${project.name} — Official Clip`;
@@ -923,7 +924,8 @@ export function generateStoryboardVideoJson(
     const allocated = includeVo
       ? allocateVoiceoverAcrossPanels(
           panelInputs8.map((p) => ({ rawVo: p.rawVo, faceVisible: p.delivery.faceVisible })),
-          timelineSpec
+          timelineSpec,
+          { preserveSpeakerPrefix: isCharacterDialogue }
         )
       : { panelLines: Array(8).fill(''), voTimelineLines: [] };
 
@@ -935,19 +937,29 @@ export function generateStoryboardVideoJson(
         isLast && includeVo
           ? ` Hold final reaction cleanly for >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer so audio never cuts abruptly.`
           : '';
+      const vendorShot = formatVendorTimelineShot({
+        targetModel: targetEngine,
+        shot: panel?.shot_type || 'Medium Shot',
+        movement: panel?.camera || 'Steady cinematic track',
+        baseAction: `${panel?.action || 'Key process action'}. Accurate physics and realistic tool interaction.${syncNote}${landingNote}`,
+        lighting: imgData.global_consistency?.lighting || 'Natural cinematic lighting',
+      });
+      const speechLabel = isCharacterDialogue
+        ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
+        : delivery.audioVoLabel;
 
       timeline.push({
         frame_ref: `panel ${i + 1}`,
         time: timeSlots8[i],
-        action: `${panel?.action || 'Key process action'}. Accurate physics and realistic tool interaction.${syncNote}${landingNote}`,
-        camera_move: panel?.camera || 'Steady cinematic track',
+        action: vendorShot.action,
+        camera_move: vendorShot.cameraMove,
         motion_intensity: i === 3 || i === 7 ? 'high' : 'medium',
         transition_to_next: isLast ? 'smooth final hold' : 'natural motion cut',
         audio:
           includeVo && voSentence
-            ? `SFX: Tactile Foley & ambient room sound (-8 dB ducked under speech) | ${delivery.audioVoLabel}: "${voSentence}"`
+            ? `SFX: Tactile Foley & ambient room sound (-8 dB ducked under speech) | ${speechLabel}: "${voSentence}"`
             : includeVo
-            ? 'SFX: Tactile Foley, kinetic impact & ambient environment sound — breathing pause, no spoken VO'
+            ? `SFX: Tactile Foley, kinetic impact & ambient environment sound — breathing pause, no spoken ${isCharacterDialogue ? 'dialogue' : 'VO'}`
             : 'SFX: Tactile Foley, kinetic impact & ambient environment sound (no spoken voiceover)',
       });
     }
@@ -958,6 +970,9 @@ export function generateStoryboardVideoJson(
       style,
       aspect_ratio: aspectRatio,
       duration_seconds: durationSec,
+      model_target: targetEngine,
+      dialogue_language: includeVo ? (project.contextProfile?.dialogLanguage || 'indonesian') : 'none',
+      dialogue_mode: includeVo ? projectDialogueMode : 'none',
       ingredients_references: (imgData.ingredients_references || []).map((r) => r.id),
       on_screen_text: {
         rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
@@ -1045,11 +1060,19 @@ export function generateStoryboardVideoJson(
       cameraMode: projectCameraMode,
     });
 
+    const vendorShot9 = formatVendorTimelineShot({
+      targetModel: targetEngine,
+      shot,
+      movement: move,
+      baseAction: `${act}. Consistent appearance maintained throughout motion vector.${isLast && includeVo ? ` Hold clean CTA end-card for >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer.` : ''}`,
+      lighting: imgData.global_consistency?.lighting || 'Commercial studio lighting',
+    });
+
     timeline.push({
       frame_ref: `panel ${i + 1}`,
       time: timeSlots[i],
-      action: `${act}. Consistent appearance maintained throughout motion vector.${isLast && includeVo ? ` Hold clean CTA end-card for >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer.` : ''}`,
-      camera_move: move,
+      action: vendorShot9.action,
+      camera_move: vendorShot9.cameraMove,
       motion_intensity: i === 6 ? 'high' : i === 0 || i === 8 ? 'low' : 'medium',
       transition_to_next: isLast ? 'smooth fade-out' : 'hard cut',
       audio:
@@ -1067,6 +1090,9 @@ export function generateStoryboardVideoJson(
     style,
     aspect_ratio: aspectRatio,
     duration_seconds: durationSec,
+    model_target: targetEngine,
+    dialogue_language: includeVo ? (project.contextProfile?.dialogLanguage || 'indonesian') : 'none',
+    dialogue_mode: includeVo ? projectDialogueMode : 'none',
     ingredients_references: (imgData.ingredients_references || []).map((r) => r.id),
     on_screen_text: {
       rule: "same minimal placements as the image JSON; each text animates in only during its panel's time slot with a soft fade/slide, then disappears",
@@ -1351,12 +1377,12 @@ export function validateStoryboardPackage(
   const spec = buildPanelTimelineSpec(durSec || 15, isPlaybook ? 8 : 9);
   const voLines = videoJson.audio_design?.voiceover?.lines || [];
   const voWords = voLines
-    .map((l) => l.line)
+    .map((l) => stripSpeakerPrefix(l.line))
     .join(' ')
     .split(/\s+/)
     .filter(Boolean).length;
   const maxAllowedWords = isPlaybook ? spec.maxTotalVoWords : spec.commercialMaxWords;
-  const hasStageDirectionLeak = voLines.some((l) => isStageDirectionNotDialogue(l.line));
+  const hasStageDirectionLeak = voLines.some((l) => isStageDirectionNotDialogue(stripSpeakerPrefix(l.line)));
   const hasLateCutoffRisk =
     isPlaybook && spec.finalPanelWordLimit === 0 && voLines.some((l) => l.time === spec.endWindow);
   const voiceoverRuleCompliant =

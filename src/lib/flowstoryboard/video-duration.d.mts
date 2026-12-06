@@ -18,6 +18,15 @@ export interface PanelTimelineSpec {
 export function parseDurationSeconds(rawInput?: unknown, fallbackSeconds?: number): number;
 export function formatDurationPreset(seconds: unknown): DurationRange;
 export function buildPanelTimelineSpec(totalSecondsInput?: unknown, panelCountInput?: number): PanelTimelineSpec;
+export function allocateVoiceoverAcrossPanels(
+  panelCandidates?: Array<string | { rawVo?: string; faceVisible?: boolean }>,
+  specInput?: PanelTimelineSpec | null,
+  options?: { preserveSpeakerPrefix?: boolean }
+): {
+  panelLines: string[];
+  voTimelineLines: Array<{ time: string; line: string }>;
+  totalWords: number;
+};
 export function synchronizeVideoJsonDuration(
   videoJson: StoryboardVideoPromptJSON,
   totalSecondsInput: unknown,

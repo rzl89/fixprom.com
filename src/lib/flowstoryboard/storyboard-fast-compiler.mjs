@@ -17,6 +17,7 @@ import {
   getCategoryNegativePrompt,
   isStageDirectionNotDialogue,
   sanitizeVoiceoverLine,
+  stripSpeakerPrefix,
 } from './category-defaults.mjs';
 import {
   getCategoryMediaRule,
@@ -125,6 +126,55 @@ export function formatVendorVideoPrompt({
 }
 
 /**
+ * Formats a timeline entry's `action` and `camera_move` in `videoPromptJson` (CODE BLOCK 2)
+ * so the copy-paste JSON reflects the exact target AI video model selected by the user.
+ */
+export function formatVendorTimelineShot({
+  targetModel = 'universal-neutral',
+  shot = 'Medium Shot',
+  movement = 'Slow push in',
+  baseAction = '',
+  lighting = '',
+}) {
+  const cleanShot = String(shot || 'Medium Shot').trim();
+  const cleanMove = String(movement || 'Slow push in').trim();
+  const cleanAct = String(baseAction || '').trim();
+  const cleanLight = String(lighting || 'natural cinematic lighting').trim();
+  const modelId = String(targetModel || 'universal-neutral').toLowerCase();
+
+  let action = cleanAct;
+  let cameraMove = `${cleanShot}, ${cleanMove}`;
+
+  if (modelId.startsWith('kling')) {
+    cameraMove = `[Camera: ${cleanMove}] ${cleanShot} --camera ${cleanMove.toLowerCase().replace(/\s+/g, '_')} --cfg 0.5`;
+    action = `[Camera: ${cleanMove}] ${cleanAct}`;
+  } else if (modelId.startsWith('runway')) {
+    action = `[Camera Movement / Framing]: ${cleanShot}, ${cleanMove}; [Subject Action]: ${cleanAct}; [Atmosphere / Lighting]: ${cleanLight}. Fluid motion vectors.`;
+  } else if (modelId.startsWith('luma')) {
+    cameraMove = `[Motion]: ${cleanMove} (${cleanShot}, consistent kinetic momentum)`;
+    action = `${cleanAct} HDR photorealistic rendering.`;
+  } else if (modelId.startsWith('google-veo')) {
+    action = `High-definition 4K optical capture: ${cleanAct}`;
+  } else if (modelId.startsWith('seedance')) {
+    action = `[Subject Continuity] ${cleanAct}`;
+  } else if (modelId.startsWith('minimax')) {
+    action = `${cleanAct} Ultra-fine human micro-expressions & authentic fabric physics.`;
+  } else if (modelId.startsWith('openai-sora')) {
+    action = `Cinematic 3D-consistent shot: ${cleanAct} Volumetric depth & accurate world physics.`;
+  } else if (modelId.startsWith('pika')) {
+    cameraMove = `${cleanShot}, ${cleanMove} -camera ${cleanMove.toLowerCase()} -motion 2 -fps 24`;
+  } else if (modelId.startsWith('pixverse')) {
+    action = `[ConsistencyLock: ON] ${cleanAct} 4K UHD crisp edge separation.`;
+  } else if (modelId.startsWith('tencent-hunyuan') || modelId.startsWith('hunyuan')) {
+    action = `Cinematic video: ${cleanAct} High temporal stability & rich texture detail.`;
+  } else if (modelId.startsWith('wan')) {
+    action = `Cinematic motion shot: ${cleanAct} Master cinematography & synchronized beat rhythm.`;
+  }
+
+  return { action, cameraMove };
+}
+
+/**
  * Builds the concise single-pass canonical JSON schema prompt for `develop_story`.
  * Eliminates duplicate 8x/9x JSON blocks so `gpt-6.1-terra` responds in ~9–12s instead of ~45s.
  */
@@ -134,9 +184,29 @@ export function buildCanonicalStoryboardSchemaPrompt({
   targetAspectRatio = '9:16',
   totalSec = 15,
   languageInstruction = 'Bahasa Indonesia santai kontemporer',
+  includeVoiceover = true,
+  dialogueMode = 'auto',
 }) {
   const panelTotal = isAdOrAffiliate ? 9 : 8;
   const spec = buildPanelTimelineSpec(totalSec, panelTotal);
+  const isCharacterDialogue = includeVoiceover && dialogueMode === 'character_dialogue';
+  const isNarrationOnly = includeVoiceover && dialogueMode === 'narration';
+
+  const voSchemaHint = !includeVoiceover
+    ? `"" (WAJIB string kosong "" di seluruh panel — mode Tanpa Suara / Visual & SFX saja)`
+    : isCharacterDialogue
+    ? `"NamaKarakter: \\"kalimat dialog langsung dalam ${languageInstruction}\\"" (3-${spec.perPanelWordLimit} kata ucapan asli antar 2+ karakter tanpa narator, maks ${spec.maxSpokenPanels} panel berdialog di durasi ${totalSec}s, sisanya ""${spec.finalPanelWordLimit === 0 ? ' termasuk Panel 8' : ''})`
+    : `ONLY 100% authentic spoken ${isNarrationOnly ? 'narrator voiceover' : 'VO/vlogger/dialogue'} words in ${languageInstruction} (3-${spec.perPanelWordLimit} words, complete clause, NEVER stage/camera notes like 'Kamera...' or 'Vlogger...'; speak on max ${spec.maxSpokenPanels} panels across ${totalSec}s and set "" on SFX/action/back-turned panels${spec.finalPanelWordLimit === 0 ? ' and Panel 8' : ''})`;
+
+  const dialogueSchemaHint = !includeVoiceover
+    ? `"" (WAJIB string kosong "")`
+    : isCharacterDialogue
+    ? `"NamaKarakter: \\"kalimat dialog dalam ${languageInstruction}\\"" (atau "" pada panel jeda SFX)`
+    : `spoken dialogue in ${languageInstruction} (or "" if silent/SFX beat — NEVER stage directions)`;
+
+  const narrationSchemaHint = !includeVoiceover || isCharacterDialogue
+    ? `"" (WAJIB string kosong ""${isCharacterDialogue ? ' — DILARANG pakai narator pada mode Dialog Antar Karakter' : ''})`
+    : `narration in ${languageInstruction} (or "" if silent/SFX beat — NEVER stage directions)`;
   return `{
   "planSummary": [
     "Gaya Visual & Rasio: ${resolvedVisualStyle} (${targetAspectRatio})",
@@ -146,7 +216,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
   ],
   "characters": [
     {
-      "name": "string",
+      "name": "string${isCharacterDialogue ? ' (buat MINIMAL 2 objek karakter berbeda di array ini agar saling berdialog)' : ''}",
       "role": "string (Bahasa Indonesia)",
       "appearance": "string (Bahasa Indonesia — ciri wajah, usia, kulit, rambut/hijab/bulu)",
       "clothing": "string (Bahasa Indonesia — detail pakaian/kostum & warna spesifik)",
@@ -206,9 +276,9 @@ export function buildCanonicalStoryboardSchemaPrompt({
         "framing": "English framing note (e.g. Rule of thirds, Center framed)"
       },
       "lighting": "concise 100% PURE ENGLISH lighting setup",
-      "voiceoverLine": "ONLY 100% authentic spoken VO/vlogger/dialogue words in ${languageInstruction} (3-${spec.perPanelWordLimit} words, complete clause, NEVER stage/camera notes like 'Kamera...' or 'Vlogger...'; speak on max ${spec.maxSpokenPanels} panels across ${totalSec}s and set \"\" on SFX/action/back-turned panels${spec.finalPanelWordLimit === 0 ? ' and Panel 8' : ''})",
-      "dialogue": "spoken dialogue in ${languageInstruction} (or \"\" if silent/SFX beat — NEVER stage directions)",
-      "narration": "narration in ${languageInstruction} (or \"\" if silent/SFX beat — NEVER stage directions)",
+      "voiceoverLine": "${voSchemaHint}",
+      "dialogue": "${dialogueSchemaHint}",
+      "narration": "${narrationSchemaHint}",
       "continuityAnchors": ["jangkar kontinuitas Bahasa Indonesia"]
     }
   ]
@@ -230,8 +300,10 @@ export function compileCanonicalStoryboardBlueprint(
     targetAspectRatio = '9:16',
     totalSec = 15,
     resolvedTargetModel = 'universal-neutral',
-    aiPlaybookEngine = 'Omni Flesh',
+    aiPlaybookEngine = '',
     includeVoiceover = true,
+    dialogLanguage = 'indonesian',
+    dialogueMode = 'auto',
     hasModelImg = false,
     hasProductImg = false,
     referenceLockMode = 'face_and_outfit',
@@ -241,6 +313,15 @@ export function compileCanonicalStoryboardBlueprint(
 ) {
   const pkg = rawBlueprint && typeof rawBlueprint === 'object' ? { ...rawBlueprint } : {};
   delete pkg.publishingPack;
+
+  const effectiveTargetModel =
+    resolvedTargetModel ||
+    (aiPlaybookEngine && aiPlaybookEngine !== 'Omni Flesh' && aiPlaybookEngine !== 'Seedance'
+      ? aiPlaybookEngine
+      : 'universal-neutral');
+  const isCharacterDialogueMode = Boolean(includeVoiceover && dialogueMode === 'character_dialogue');
+  const isNarrationMode = Boolean(includeVoiceover && dialogueMode === 'narration');
+  const effectiveDialogLanguage = includeVoiceover ? (dialogLanguage || 'indonesian') : 'none';
 
   const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
   const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount);
@@ -256,8 +337,8 @@ export function compileCanonicalStoryboardBlueprint(
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
 
   // 1. Normalize Characters & Canonical English Anchor
-  const rawChars = Array.isArray(pkg.characters) && pkg.characters.length > 0
-    ? pkg.characters
+  const baseRawChars = Array.isArray(pkg.characters) && pkg.characters.length > 0
+    ? [...pkg.characters]
     : pkg.character && typeof pkg.character === 'object'
     ? [pkg.character]
     : [
@@ -272,6 +353,20 @@ export function compileCanonicalStoryboardBlueprint(
           englishAnchor: 'Expressive protagonist with consistent facial structure, natural skin texture, and canonical outfit maintained identically across every storyboard frame.',
         },
       ];
+
+  if (isCharacterDialogueMode && baseRawChars.length < 2) {
+    baseRawChars.push({
+      name: 'Lawan Bicara',
+      role: 'Karakter Pendamping / Lawan Dialog',
+      appearance: 'Karakter lawan bicara ekspresif yang kontras secara visual dengan protagonis utama.',
+      clothing: 'Busana kasual kontekstual sesuai latar cerita.',
+      personality: 'Responsif dan komunikatif.',
+      voiceStyle: 'Warna suara kontras dengan karakter utama untuk dialog dua arah yang jelas.',
+      consistencyAnchors: ['Identitas wajah & busana lawan bicara konsisten di seluruh panel interaksi'],
+      englishAnchor: 'Distinct secondary conversation partner with contrasting wardrobe and consistent facial traits across every shared dialogue shot.',
+    });
+  }
+  const rawChars = baseRawChars;
 
   const lockPrefix = hasModelImg
     ? mediaRule.mediaMode === 'location_scene'
@@ -398,11 +493,11 @@ export function compileCanonicalStoryboardBlueprint(
       rawScene?.englishSfx || 'Crisp tactile Foley and natural room ambience'
     ).trim();
 
-    const rawVo =
-      rawScene?.voiceoverLine ||
-      rawScene?.dialogue ||
-      rawScene?.narration ||
-      '';
+    const rawVo = isCharacterDialogueMode
+      ? rawScene?.dialogue || rawScene?.voiceoverLine || ''
+      : isNarrationMode
+      ? rawScene?.narration || rawScene?.voiceoverLine || rawScene?.dialogue || ''
+      : rawScene?.voiceoverLine || rawScene?.dialogue || rawScene?.narration || '';
 
     const delivery = classifyPanelVoiceoverDelivery({
       shot,
@@ -438,7 +533,8 @@ export function compileCanonicalStoryboardBlueprint(
             rawVo: p.rawVo,
             faceVisible: p.delivery.faceVisible,
           })),
-          timelineSpec
+          timelineSpec,
+          { preserveSpeakerPrefix: isCharacterDialogueMode }
         )
       : { panelLines: Array(expectedPanelCount).fill(''), voTimelineLines: [], totalWords: 0 };
 
@@ -463,15 +559,22 @@ export function compileCanonicalStoryboardBlueprint(
     } = preparedPanels[idx];
 
     const adWordCap = Math.max(4, Math.floor(timelineSpec.commercialMaxWords / 2));
-    const cleanVo = includeVoiceover
+    let cleanVo = includeVoiceover
       ? isAdOrAffiliate
-        ? sanitizeVoiceoverLine(rawVo, adWordCap)
+        ? sanitizeVoiceoverLine(rawVo, adWordCap, { preserveSpeakerPrefix: isCharacterDialogueMode })
         : playbookVoAllocation.panelLines[idx] || ''
       : '';
-    const cleanDialogue = includeVoiceover ? cleanVo : '';
-    const cleanNarration = includeVoiceover
-      ? sanitizeVoiceoverLine(rawScene?.narration || '', isAdOrAffiliate ? adWordCap : timelineSpec.perPanelWordLimit)
-      : '';
+    if (isCharacterDialogueMode && cleanVo && !/^[^:]{1,24}:\s+/.test(cleanVo)) {
+      const speakerChar = normalizedCharacters[idx % normalizedCharacters.length]?.name || 'Karakter';
+      cleanVo = `${speakerChar}: ${cleanVo}`;
+    }
+    const cleanDialogue = includeVoiceover && !isNarrationMode ? cleanVo : '';
+    const cleanNarration =
+      includeVoiceover && !isCharacterDialogueMode
+        ? isNarrationMode
+          ? cleanVo
+          : sanitizeVoiceoverLine(rawScene?.narration || '', isAdOrAffiliate ? adWordCap : timelineSpec.perPanelWordLimit)
+        : '';
 
     const imagePrompt =
       typeof rawScene?.imagePrompt === 'string' && rawScene.imagePrompt.trim().length > 35
@@ -484,12 +587,12 @@ export function compileCanonicalStoryboardBlueprint(
       typeof rawScene?.videoPrompt === 'string' && rawScene.videoPrompt.trim().length > 35
         ? rawScene.videoPrompt.trim()
         : formatVendorVideoPrompt({
-            targetModel: isAdOrAffiliate ? resolvedTargetModel : aiPlaybookEngine,
+            targetModel: effectiveTargetModel,
             movement,
             englishAction,
             englishSetting,
             lighting,
-            dialogue: cleanDialogue,
+            dialogue: cleanVo,
             includeVoiceover,
             hasModelImg,
             hasProductImg,
@@ -582,17 +685,31 @@ export function compileCanonicalStoryboardBlueprint(
         ? ` Hold final reaction cleanly for >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer so audio never cuts abruptly.`
         : '';
 
+    const vendorTimelineShot = formatVendorTimelineShot({
+      targetModel: effectiveTargetModel,
+      shot,
+      movement,
+      baseAction: `${englishAction}. Maintain identical subject and prop geometry.${orientationActionSuffix}${landingHoldSuffix}`,
+      lighting,
+    });
+
+    const speechAudioLabel = isCharacterDialogueMode
+      ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
+      : isNarrationMode
+      ? 'VO [Storyteller Narration, ~130 WPM]'
+      : delivery.audioVoLabel;
+
     compiledTimeline.push({
       frame_ref: `panel ${panelNum}`,
       time: timelineSpec.slots[idx],
-      action: `${englishAction}. Maintain identical subject and prop geometry.${orientationActionSuffix}${landingHoldSuffix}`,
-      camera_move: `${shot}, ${movement}`,
+      action: vendorTimelineShot.action,
+      camera_move: vendorTimelineShot.cameraMove,
       motion_intensity: motionIntensity,
       transition_to_next: isLast ? 'smooth final hold' : isAdOrAffiliate ? 'hard cut' : 'natural motion cut',
       audio: attachVoHere
-        ? `SFX: ${englishSfx} (-8 dB ducked under speech) | ${delivery.audioVoLabel}: "${cleanVo}"`
+        ? `SFX: ${englishSfx} (-8 dB ducked under speech) | ${speechAudioLabel}: "${cleanVo}"`
         : includeVoiceover
-        ? `SFX: ${englishSfx} — breathing pause, no spoken VO`
+        ? `SFX: ${englishSfx} — breathing pause, no spoken ${isCharacterDialogueMode ? 'dialogue' : 'VO'}`
         : `SFX: ${englishSfx} (no spoken voiceover)`,
     });
 
@@ -731,7 +848,9 @@ export function compileCanonicalStoryboardBlueprint(
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,
           duration_seconds: totalSec,
-          model_target: resolvedTargetModel,
+          model_target: effectiveTargetModel,
+          dialogue_language: effectiveDialogLanguage,
+          dialogue_mode: includeVoiceover ? dialogueMode : 'none',
           ingredients_references: ingredientsReferences.map((r) => r.id),
           on_screen_text: {
             rule: 'same minimal placements as the image JSON; each text animates in only during its panel time slot',
@@ -746,8 +865,10 @@ export function compileCanonicalStoryboardBlueprint(
             sfx_layers: `${String(audioMood.sfxLayers || 'Crisp product tactile Foley, subtle whoosh transitions, clean room tone').trim()} — Dynamic mix: foreground Foley in pauses; duck ambient bed -8 dB under speech.`,
             voiceover: includeVoiceover
               ? {
-                  coverage_rule: `LIGHT background narration (~50% runtime coverage, about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}s; -14 LUFS vocal mix, -3 dBTP headroom, >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
-                  voice_match_rule: 'voice MUST match the on-screen character with crisp conversational articulation (~130 WPM)',
+                  coverage_rule: `LIGHT background ${isCharacterDialogueMode ? 'character dialogue' : 'narration'} (~50% runtime coverage, about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}s; -14 LUFS vocal mix, -3 dBTP headroom, >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
+                  voice_match_rule: isCharacterDialogueMode
+                    ? 'Multi-character commercial dialogue: distinct voices matching each named character in characters[] with crisp ~130 WPM lip-sync; zero off-screen narrator'
+                    : 'voice MUST match the on-screen character with crisp conversational articulation (~130 WPM)',
                   lines: commercialVoLines,
                   total_word_limit: `maximum ${timelineSpec.commercialMaxWords} spoken words across the ${totalSec}s video`,
                 }
@@ -762,12 +883,14 @@ export function compileCanonicalStoryboardBlueprint(
           negative_prompt: `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
         }
       : {
-          task: `image-to-video, single continuous ${totalSec}-second multi-shot video built from the 8-panel storyboard grid`,
+          task: `image-to-video, single continuous ${totalSec}-second multi-shot video built from the 8-panel storyboard grid, optimized for ${effectiveTargetModel}`,
           source_image: 'the generated 8-panel storyboard grid',
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,
           duration_seconds: totalSec,
-          model_target: aiPlaybookEngine,
+          model_target: effectiveTargetModel,
+          dialogue_language: effectiveDialogLanguage,
+          dialogue_mode: includeVoiceover ? dialogueMode : 'none',
           ingredients_references: ingredientsReferences.map((r) => r.id),
           on_screen_text: {
             rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
@@ -780,7 +903,11 @@ export function compileCanonicalStoryboardBlueprint(
             voiceover: includeVoiceover
               ? {
                   coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${totalSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${totalSec}.0s so final word never cuts off).`,
-                  voice_match_rule: 'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
+                  voice_match_rule: isCharacterDialogueMode
+                    ? 'Multi-character dialogue: distinct voices matching each named character in characters[] with accurate turn-taking lip-sync (~125-135 WPM); zero off-screen storyteller narration'
+                    : isNarrationMode
+                    ? 'Coherent storyteller/narrator voiceover (~125-135 WPM) guiding the visual sequence cleanly'
+                    : 'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
                   lines: voLinesForPlaybook,
                   total_word_limit: timelineSpec.playbookWordBudgetLabel,
                 }
@@ -805,12 +932,12 @@ export function compileCanonicalStoryboardBlueprint(
 
   const syncedVoLines = synchronizedVideoJson.audio_design?.voiceover?.lines || [];
   const syncedWordTotal = syncedVoLines
-    .map((l) => l?.line || '')
+    .map((l) => stripSpeakerPrefix(l?.line || ''))
     .join(' ')
     .split(/\s+/)
     .filter(Boolean).length;
   const maxAllowedVoWords = isAdOrAffiliate ? timelineSpec.commercialMaxWords : timelineSpec.maxTotalVoWords;
-  const hasStageLeak = syncedVoLines.some((l) => isStageDirectionNotDialogue(l?.line || ''));
+  const hasStageLeak = syncedVoLines.some((l) => isStageDirectionNotDialogue(stripSpeakerPrefix(l?.line || '')));
   const hasLateCutoffRisk =
     !isAdOrAffiliate &&
     timelineSpec.finalPanelWordLimit === 0 &&

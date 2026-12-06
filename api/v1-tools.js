@@ -595,6 +595,9 @@ export default async function handler(req, res) {
       targetAudience = 'Gen Z dan Milenial Indonesia',
       duration = '60s',
       cameraMode: rawCameraMode = 'auto',
+      dialogLanguage: rawIdeaDialogLang = 'indonesian',
+      dialogueMode: rawIdeaDialogueMode = 'auto',
+      targetModel: rawIdeaTargetModel = 'universal-neutral',
       timeTravelLocationId: rawIdeaTimeTravelLoc = '',
     } = req.body || {};
     const category = rawCategory || categoryId || 'relatable-animation';
@@ -613,10 +616,18 @@ export default async function handler(req, res) {
       });
     }
 
-    // Cap jumlah ide antara 1–5 untuk semua kategori
+    // Cap jumlah ide antara 1–5 untuk semua kategori (1 Ide = 1 Kredit)
     const maxCount = 5;
     const defaultCount = 1;
     const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || defaultCount, 1), maxCount);
+
+    if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < safeCount) {
+      return res.status(402).json({
+        success: false,
+        error: 'INSUFFICIENT_CREDITS',
+        message: `Saldo kredit tidak mencukupi. Dibutuhkan ${safeCount} Kredit untuk menghasilkan ${safeCount} ide konten.`,
+      });
+    }
 
     const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
     if (!openAiKey) {
@@ -656,7 +667,7 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
     const ideaCameraDir = buildCameraModeDirective({
       cameraMode: resolvedIdeaCameraMode,
       categoryId: category,
-      dialogLanguage: 'indonesian',
+      dialogLanguage: rawIdeaDialogLang,
       stage: 'ideas',
     });
     const ideaAdminBlock = [
@@ -713,6 +724,9 @@ Kategori: ${category}${
         : ''
     }
 Mode Kamera & Interaksi: ${resolvedIdeaCameraMode}
+Bahasa Dialog & Narasi: ${rawIdeaDialogLang}
+Format Dialog & Suara: ${rawIdeaDialogueMode}
+Target Model AI Video: ${rawIdeaTargetModel}
 Tone/Gaya: ${tone}
 Target Audiens: ${targetAudience}
 Target Durasi: ${duration}`;
@@ -759,23 +773,41 @@ Target Durasi: ${duration}`;
         return res.status(500).json({ success: false, error: 'PARSE_ERROR', message: 'Respons AI tidak valid, coba lagi.' });
       }
 
-      // FIX #6: Tangkap error debit kredit — jangan silent fail
-      if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
+      const rawIdeasArray = Array.isArray(parsed?.ideas)
+        ? parsed.ideas
+        : Array.isArray(parsed)
+        ? parsed
+        : parsed
+        ? [parsed]
+        : [];
+      const finalIdeasArray = rawIdeasArray.slice(0, safeCount);
+      const creditsCharged =
+        auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin
+          ? Math.min(safeCount, Math.max(1, finalIdeasArray.length))
+          : 0;
+
+      // FIX #6: Tangkap error debit kredit (1 ide = 1 kredit) — jangan silent fail
+      if (creditsCharged > 0) {
         const { error: creditErr } = await supabase.rpc('grant_user_credits', {
           target_user_id: auth.user.id,
-          grant_amount: -1,
-          reason: 'Penggunaan tool generate_viral_ideas via API/Skill',
+          grant_amount: -creditsCharged,
+          reason: `Penggunaan tool generate_viral_ideas (${creditsCharged} ide) via API/Skill`,
         });
         if (creditErr) console.warn('[Fixprom] Credit deduction failed (ideas):', creditErr.message);
       }
 
       return res.status(200).json({
         success: true,
-        ideas: parsed.ideas || parsed,
+        ideas: finalIdeasArray,
+        creditsCharged,
         meta: {
           topic,
           category,
-          count: safeCount,
+          count: finalIdeasArray.length,
+          requestedCount: safeCount,
+          dialogLanguage: rawIdeaDialogLang,
+          dialogueMode: rawIdeaDialogueMode,
+          targetModel: rawIdeaTargetModel,
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },
       });

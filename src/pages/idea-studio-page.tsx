@@ -112,6 +112,8 @@ function buildManualIdea(params: {
   categoryId: string;
   platform: Platform;
   targetModel: string;
+  dialogueMode?: DialogueMode;
+  cameraMode?: CameraPerspectiveMode;
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;
@@ -131,6 +133,8 @@ function buildManualIdea(params: {
     categoryId,
     platform,
     targetModel,
+    dialogueMode,
+    cameraMode,
     creativeFramework,
     hookStyle,
     globalGuidance,
@@ -198,6 +202,8 @@ function buildManualIdea(params: {
     platform,
     productBrandName: productBrandName.trim(),
     targetModel: targetModel || 'universal-neutral',
+    dialogueMode: dialogueMode || 'auto',
+    cameraMode: cameraMode || 'auto',
     targetAudience: 'Audiens umum & kreator konten digital',
     saved: true,
     creativeFramework,
@@ -347,18 +353,26 @@ export const IdeaStudioPage: React.FC = () => {
       (routeState.categoryId && isCategoryAccessible(routeState.categoryId) && routeState.categoryId) ||
       (currentProject?.categoryId && isCategoryAccessible(currentProject.categoryId) && currentProject.categoryId) ||
       'time-travel';
+    if (isHydratingMatchingProject && currentProject?.contextProfile?.dialogLanguage) {
+      return currentProject.contextProfile.dialogLanguage;
+    }
     if (SILENT_BY_DEFAULT_CATEGORIES.has(initialCat)) return 'none';
     return savedStudioPrefs?.defaultDialogLanguage || 'indonesian';
   });
-  const [manualDialogOverrideForCat, setManualDialogOverrideForCat] = useState<string | null>(null);
   const [dialogueMode, setDialogueMode] = useState<DialogueMode>(() => {
+    if (isHydratingMatchingProject && currentProject?.dialogueMode) {
+      return currentProject.dialogueMode;
+    }
     return savedStudioPrefs?.defaultDialogueMode || 'auto';
   });
   const [cameraMode, setCameraMode] = useState<CameraPerspectiveMode>(() => {
     return savedStudioPrefs?.defaultCameraMode || 'auto';
   });
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
-  const [ideaCount, setIdeaCount] = useState<number>(3);
+  const [ideaCount, setIdeaCount] = useState<number>(() => {
+    const savedCount = Number(savedStudioPrefs?.defaultIdeaCount);
+    return Number.isFinite(savedCount) && savedCount >= 1 && savedCount <= 5 ? Math.round(savedCount) : 3;
+  });
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
   const [ideaEnhancedBadge, setIdeaEnhancedBadge] = useState(false);
   const [enhancedMetrics, setEnhancedMetrics] = useState<{
@@ -370,8 +384,10 @@ export const IdeaStudioPage: React.FC = () => {
   } | null>(null);
   const [generationPhase, setGenerationPhase] = useState<'ideas' | 'enhance' | 'storyboard' | null>(null);
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
+  const matchingProjectTargetModel =
+    currentProject?.categoryId === selectedCategoryId ? currentProject?.targetModel : undefined;
   const targetModel =
-    targetModelOverride ?? currentProject?.targetModel ?? savedStudioPrefs?.defaultModelId ?? 'universal-neutral';
+    targetModelOverride ?? matchingProjectTargetModel ?? savedStudioPrefs?.defaultModelId ?? 'universal-neutral';
 
   // Two-way reactive sync: listen to settings updates from Settings page or external events
   useEffect(() => {
@@ -396,7 +412,9 @@ export const IdeaStudioPage: React.FC = () => {
   // Instant Two-Way Handlers: automatically save parameter modifications to project & studio prefs
   const handleTargetModelChange = (newModelId: string) => {
     setTargetModelOverride(newModelId);
-    useProjectStore.getState().updateCurrentProject({ targetModel: newModelId });
+    if (currentProject?.categoryId === selectedCategoryId) {
+      useProjectStore.getState().updateCurrentProject({ targetModel: newModelId });
+    }
     try {
       const raw = localStorage.getItem('fixprom_user_studio_prefs');
       const current = raw ? JSON.parse(raw) : {};
@@ -406,6 +424,16 @@ export const IdeaStudioPage: React.FC = () => {
     } catch (e) {
       console.warn('Could not auto-save target model preference', e);
     }
+  };
+
+  const handleIdeaCountChange = (rawVal: number) => {
+    const nextCount = Math.min(Math.max(Math.round(Number(rawVal) || 1), 1), 5);
+    setIdeaCount(nextCount);
+    try {
+      const raw = localStorage.getItem('fixprom_user_studio_prefs');
+      const current = raw ? JSON.parse(raw) : {};
+      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultIdeaCount: nextCount }));
+    } catch {}
   };
 
   const styleRecommendation = useMemo(
@@ -458,7 +486,6 @@ export const IdeaStudioPage: React.FC = () => {
 
   const handleDialogLanguageChange = (l: DialogLanguage) => {
     setDialogLanguage(l);
-    setManualDialogOverrideForCat(selectedCategoryId);
     try {
       const raw = localStorage.getItem('fixprom_user_studio_prefs');
       const current = raw ? JSON.parse(raw) : {};
@@ -635,7 +662,6 @@ export const IdeaStudioPage: React.FC = () => {
     setIdeas([]);
     setIdeaEnhancedBadge(false);
     setEnhancedMetrics(null);
-    setManualDialogOverrideForCat(null);
 
     // Hide previous category's storyboard result panel from Idea Studio (remains safely saved in Proyek Saya)
     if (currentProject?.id) {
@@ -905,15 +931,17 @@ ${idea.localizationNotes}`;
 
       setIdeas(generated);
 
+      const actualChargedCredits = Math.min(ideaCreditsCost, Math.max(1, generated.length));
+
       // Deduct credits atomically (1 ide = 1 kredit)
-      await deductCredits(ideaCreditsCost, 'generate_ideas', {
+      await deductCredits(actualChargedCredits, 'generate_ideas', {
         wordCount: inputWords,
       });
 
       showToast({
         type: 'success',
         title: `${generated.length} Ide Berhasil Dihasilkan!`,
-        message: `Kategori: ${activeCategory.name} dengan profil ${CONTEXT_PRESETS[contextPreset].name}. (-${ideaCreditsCost} Kredit AI)`,
+        message: `Kategori: ${activeCategory.name} dengan profil ${CONTEXT_PRESETS[contextPreset].name}. (-${actualChargedCredits} Kredit AI)`,
       });
 
       setTimeout(() => {
@@ -1059,6 +1087,8 @@ ${idea.localizationNotes}`;
       }
 
       // 3. Populate BOTH Rendered Storyboard Image + Prompt JSONs simultaneously on the active project
+      const resolvedStoryDialogueMode: DialogueMode =
+        dialogLanguage === 'none' ? 'auto' : (idea.dialogueMode || dialogueMode);
       useProjectStore.getState().updateCurrentProject({
         name: idea.title,
         categoryId: idea.categoryId,
@@ -1066,7 +1096,13 @@ ${idea.localizationNotes}`;
         targetModel: activeModel,
         platform,
         cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
+        dialogueMode: resolvedStoryDialogueMode,
         includeVoiceoverInVideo: dialogLanguage !== 'none',
+        contextProfile: {
+          ...(createdProj.contextProfile || CONTEXT_PRESETS[contextPreset]),
+          dialogLanguage,
+          visualStyle,
+        },
         modelReferenceImage: resolvedModelRef,
         modelReferenceName: resolvedModelRef ? (uploadedModelImage?.name || 'referensi-model.jpg') : undefined,
         productReferenceImage: resolvedProductRef,
@@ -1091,6 +1127,7 @@ ${idea.localizationNotes}`;
           storyboardType,
           productBrandName: productBrandName.trim(),
           targetModel: activeModel,
+          dialogueMode: resolvedStoryDialogueMode,
           modelReferenceImage: resolvedModelRef,
           productReferenceImage: resolvedProductRef,
           referenceLockMode: effectiveReferenceLockMode,
@@ -1200,6 +1237,8 @@ ${idea.localizationNotes}`;
         categoryId: activeCategory.id,
         platform,
         targetModel,
+        dialogueMode: dialogLanguage === 'none' ? 'auto' : dialogueMode,
+        cameraMode,
         creativeFramework: activeCategory.creativeFramework,
         hookStyle: activeCategory.hookStyle,
         globalGuidance: activeCategory.globalGuidance,
@@ -1296,7 +1335,13 @@ ${idea.localizationNotes}`;
         targetModel: activeModel,
         platform,
         cameraMode,
+        dialogueMode: dialogLanguage === 'none' ? 'auto' : dialogueMode,
         includeVoiceoverInVideo: dialogLanguage !== 'none',
+        contextProfile: {
+          ...(createdManualProj.contextProfile || CONTEXT_PRESETS[contextPreset]),
+          dialogLanguage,
+          visualStyle,
+        },
         modelReferenceImage: activeModelImgDataUrl,
         modelReferenceName: activeModelImgDataUrl ? uploadedModelImage?.name : undefined,
         productReferenceImage: activeProductImgDataUrl,
@@ -2212,8 +2257,8 @@ ${idea.localizationNotes}`;
               value={duration}
               onChange={(e) => handleDurationChange(e.target.value as DurationRange)}
               options={[
-                { value: '10s', label: '10 Detik (Optimized for Omni Flash / Google Flow)' },
-                { value: '15s', label: '15 Detik (Optimized for Seedance / Short-Form)' },
+                { value: '10s', label: '10 Detik (Hook & Transisi Cepat)' },
+                { value: '15s', label: '15 Detik (Standar Short-Form Viral)' },
                 { value: '5s', label: '5 Detik (Ultra Micro Hook)' },
                 { value: '30s', label: '30 Detik (Story Hook & Eskalasi)' },
                 { value: '60s', label: '60 Detik (Alur Cerita Mendalam)' },
@@ -2253,19 +2298,33 @@ ${idea.localizationNotes}`;
               className="w-full flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-lg bg-paper hover:bg-paper-subtle border border-paper-line text-xs transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2 text-ink font-semibold">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-cinema-accent" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                 <span>{t('Parameter Lanjutan (Bahasa, Suara, Jumlah Ide & Engine AI)', 'Advanced Parameters (Language, Voice, Idea Count & Engine)')}</span>
               </div>
-              <div className="flex items-center gap-2 text-ink-secondary">
-                <span className="hidden md:inline font-mono text-xs truncate max-w-65">
-                  {dialogLanguage} · {ideaCount} Ide · {targetModel}
+              <div className="flex items-center gap-2 text-ink-secondary shrink-0">
+                <span className="hidden md:inline font-mono text-xs">
+                  {dialogLanguage === 'none'
+                    ? 'Tanpa VO'
+                    : dialogLanguage === 'english'
+                    ? 'EN'
+                    : dialogLanguage === 'javanese'
+                    ? 'Jawa'
+                    : dialogLanguage === 'sundanese'
+                    ? 'Sunda'
+                    : dialogLanguage === 'mixed'
+                    ? 'Campuran'
+                    : 'ID'}{' '}
+                  · {ideaCount} Ide ·{' '}
+                  {targetModel === 'universal-neutral'
+                    ? 'Universal AI'
+                    : MODEL_CAPABILITIES.find((m) => m.modelId === targetModel)?.displayName.split('(')[0].trim() || targetModel}
                 </span>
                 {showAdvancedParams ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </div>
             </button>
 
             {showAdvancedParams && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
                 <Select
                   label="Bahasa Dialog & Narasi"
                   value={dialogLanguage}
@@ -2275,7 +2334,7 @@ ${idea.localizationNotes}`;
                     { value: 'english', label: 'English' },
                     { value: 'javanese', label: 'Bahasa Jawa' },
                     { value: 'sundanese', label: 'Bahasa Sunda' },
-                    { value: 'mixed', label: 'Campuran / Code-switching' },
+                    { value: 'mixed', label: 'Campuran / Code-switching (ID + EN)' },
                     { value: 'none', label: 'Tanpa Voiceover / Dialog (Visual & SFX Saja)' },
                   ]}
                 />
@@ -2295,7 +2354,7 @@ ${idea.localizationNotes}`;
                 <Select
                   label="Jumlah Ide AI (1 Ide = 1 Kredit)"
                   value={String(ideaCount)}
-                  onChange={(e) => setIdeaCount(Math.min(Math.max(Number(e.target.value), 1), 5))}
+                  onChange={(e) => handleIdeaCountChange(Number(e.target.value))}
                   options={[
                     { value: '1', label: '1 Ide AI (1 Kredit)' },
                     { value: '2', label: '2 Ide AI (2 Kredit)' },
@@ -2311,7 +2370,10 @@ ${idea.localizationNotes}`;
                   onChange={(e) => handleTargetModelChange(e.target.value)}
                   options={MODEL_CAPABILITIES.map((m) => ({
                     value: m.modelId,
-                    label: m.modelId === 'universal-neutral' ? `${m.displayName} · Default` : m.displayName,
+                    label:
+                      m.modelId === 'universal-neutral'
+                        ? 'Universal AI Prompt (Semua Engine Video) · Default'
+                        : m.displayName,
                   }))}
                 />
               </div>

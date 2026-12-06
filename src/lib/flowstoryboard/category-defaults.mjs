@@ -487,22 +487,54 @@ function stripDanglingTailWords(words = [], minKeep = 2) {
   return result;
 }
 
+const NON_SPEAKER_LABEL_REGEX =
+  /^(?:panel|scene|beat|shot|adegan|detik|sec|seconds?|hook|setup|eksplorasi|mulai|eskalasi|escalation|komplikasi|complication|klimaks|climax|penyelesaian|resolusi|resolution|payoff|ending|penutup|punchline|loop|twist|intro|outro|vo|voiceover|narasi|narration|dialog|dialogue|sfx|audio|camera|kamera)\b/i;
+
+export function stripSpeakerPrefix(rawText = '') {
+  const text = String(rawText || '').trim();
+  const m = /^\[?([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22})\]?\s*:\s*(.+)$/i.exec(text);
+  if (m && !NON_SPEAKER_LABEL_REGEX.test(m[1].trim())) {
+    return m[2].trim();
+  }
+  return text;
+}
+
 /**
  * Strips structural beat prefixes ("Panel 1 [Hook 0-3d]:", "Panel 1-2, detik 0-2 — Hook:", etc.),
  * blocks third-person camera/stage descriptions (extracting embedded quoted speech if present),
  * normalizes stiff unpronounceable translationese ("swafoto" -> "selfie"), and trims cleanly at
  * sentence/clause boundaries without ever leaving dangling prepositions ("di antara", "dari balik").
  */
-export function sanitizeVoiceoverLine(rawText = '', maxWords = 12) {
+export function sanitizeVoiceoverLine(rawText = '', maxWords = 12, options = {}) {
   if (!rawText || maxWords <= 0) return '';
+  const preserveSpeakerPrefix = Boolean(options?.preserveSpeakerPrefix);
 
-  let cleaned = stripStructuralVoPrefixes(rawText);
+  let workingRaw = String(rawText || '').replace(/\s+/g, ' ').trim();
+  let extractedSpeaker = '';
+
+  // Capture speaker prefix before structural bracket peeling so `[Raka]: "..."` or `Raka: "..."` is recognized
+  const earlySpeakerMatch = /^\[?([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22})\]?\s*:\s*(.+)$/i.exec(workingRaw);
+  if (earlySpeakerMatch && !NON_SPEAKER_LABEL_REGEX.test(earlySpeakerMatch[1].trim())) {
+    const candidateSpeaker = earlySpeakerMatch[1].trim();
+    const candidateRest = earlySpeakerMatch[2].trim();
+    const quotedRest = /^["“”'‘]([^"“”'’]{2,240})["“”'’]\s*$/.exec(candidateRest);
+    if (quotedRest) {
+      extractedSpeaker = candidateSpeaker;
+      workingRaw = quotedRest[1].trim();
+    } else if (preserveSpeakerPrefix && candidateRest.length >= 2) {
+      extractedSpeaker = candidateSpeaker;
+      workingRaw = candidateRest;
+    }
+  }
+
+  let cleaned = stripStructuralVoPrefixes(workingRaw);
   if (!cleaned) return '';
 
-  // Strip speaker label prefix if followed directly by quoted speech, e.g. `Nadia: "Guys, lihat ini!"`
-  const speakerQuotedMatch = /^[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,24}:\s*["“”'‘]([^"“”'’]{3,200})["“”'’]\s*$/i.exec(cleaned);
-  if (speakerQuotedMatch) {
-    cleaned = speakerQuotedMatch[1].trim();
+  // Also check speaker label after structural prefix removal (e.g. `Panel 1: Nadia: "Guys, lihat ini!"`)
+  const speakerQuotedMatch = /^\[?([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22})\]?\s*:\s*["“”'‘]([^"“”'’]{2,240})["“”'’]\s*$/i.exec(cleaned);
+  if (speakerQuotedMatch && !NON_SPEAKER_LABEL_REGEX.test(speakerQuotedMatch[1].trim())) {
+    extractedSpeaker = extractedSpeaker || speakerQuotedMatch[1].trim();
+    cleaned = speakerQuotedMatch[2].trim();
   }
 
   // Block stage/camera directions from ever being read aloud as VO; rescue embedded quoted speech if present
@@ -548,10 +580,15 @@ export function sanitizeVoiceoverLine(rawText = '', maxWords = 12) {
   }
 
   const withoutDangling = stripDanglingTailWords(selectedWords, Math.min(2, selectedWords.length));
-  return withoutDangling
+  const finalSpeech = withoutDangling
     .join(' ')
     .replace(/[,;:\-–—]+$/g, '')
     .trim();
+  if (!finalSpeech) return '';
+  if (preserveSpeakerPrefix && extractedSpeaker) {
+    return `${extractedSpeaker}: ${finalSpeech}`;
+  }
+  return finalSpeech;
 }
 
 /**

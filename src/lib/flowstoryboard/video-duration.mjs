@@ -10,6 +10,7 @@
 import {
   classifyPanelVoiceoverDelivery,
   sanitizeVoiceoverLine,
+  stripSpeakerPrefix,
 } from './category-defaults.mjs';
 
 const fmtTenths = (tenths) => `${(tenths / 10).toFixed(1)}s`;
@@ -320,7 +321,8 @@ export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput =
  *     automatically turning back-turned / hiding / overflow panels into crisp SFX breathing pauses.
  *  4. Caps total spoken words strictly at `spec.maxTotalVoWords`.
  */
-export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = null) {
+export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = null, options = {}) {
+  const preserveSpeakerPrefix = Boolean(options?.preserveSpeakerPrefix);
   const panelCount = panelCandidates.length || 8;
   const spec = specInput || buildPanelTimelineSpec(15, panelCount);
   const {
@@ -338,7 +340,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
       ? item.faceVisible
       : true;
     return {
-      line: sanitizeVoiceoverLine(raw, perPanelWordLimit),
+      line: sanitizeVoiceoverLine(raw, perPanelWordLimit, { preserveSpeakerPrefix }),
       faceVisible,
     };
   });
@@ -351,7 +353,9 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     }
     cleaned[lastIdx].line = '';
   } else if (lastIdx >= 0 && finalPanelWordLimit > 0 && cleaned[lastIdx].line) {
-    cleaned[lastIdx].line = sanitizeVoiceoverLine(cleaned[lastIdx].line, finalPanelWordLimit);
+    cleaned[lastIdx].line = sanitizeVoiceoverLine(cleaned[lastIdx].line, finalPanelWordLimit, {
+      preserveSpeakerPrefix,
+    });
   }
 
   const nonEmptyIndices = cleaned
@@ -395,9 +399,11 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
       ? Math.min(finalPanelWordLimit, remainingBudget)
       : Math.min(perPanelWordLimit, remainingBudget);
 
-    const fitted = sanitizeVoiceoverLine(entry.line, panelCap);
-    const wordCount = fitted ? fitted.split(/\s+/).filter(Boolean).length : 0;
-    if (wordCount < 2 && entry.line.split(/\s+/).filter(Boolean).length >= 2) {
+    const fitted = sanitizeVoiceoverLine(entry.line, panelCap, { preserveSpeakerPrefix });
+    const spokenOnly = stripSpeakerPrefix(fitted);
+    const wordCount = spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
+    const origWords = stripSpeakerPrefix(entry.line).split(/\s+/).filter(Boolean).length;
+    if (wordCount < 2 && origWords >= 2) {
       return '';
     }
     runningWords += wordCount;
@@ -475,6 +481,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
   // 4. Align audio_design.voiceover timestamps, sparse pacing, end-buffer & timeline[].audio sync
   let nextAudioDesign = videoJson.audio_design;
   if (nextAudioDesign && nextAudioDesign.voiceover) {
+    const isCharDialogue = videoJson.dialogue_mode === 'character_dialogue';
     const rawLines = Array.isArray(nextAudioDesign.voiceover.lines)
       ? nextAudioDesign.voiceover.lines
       : [];
@@ -486,20 +493,20 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         {
           ...rawLines[0],
           time: spec.commercialVoWindows[0],
-          line: sanitizeVoiceoverLine(rawLines[0]?.line || '', cap),
+          line: sanitizeVoiceoverLine(rawLines[0]?.line || '', cap, { preserveSpeakerPrefix: isCharDialogue }),
         },
         ...(rawLines[1]
           ? [
               {
                 ...rawLines[1],
                 time: spec.commercialVoWindows[1],
-                line: sanitizeVoiceoverLine(rawLines[1]?.line || '', cap),
+                line: sanitizeVoiceoverLine(rawLines[1]?.line || '', cap, { preserveSpeakerPrefix: isCharDialogue }),
               },
             ]
           : []),
       ].filter((item) => Boolean(item.line));
     } else if (rawLines.length > 0) {
-      // Reconstruct per-panel VO candidates accurately from existing timeline slots / audio cues
+      // Reconstruct per-panel VO/Dialogue candidates accurately from existing timeline slots / audio cues
       const oldSlotToIdx = new Map();
       existingTimeline.forEach((entry, i) => {
         if (entry?.time) oldSlotToIdx.set(String(entry.time).trim(), i);
@@ -507,7 +514,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
 
       const perPanelRaw = Array.from({ length: panelCount }, (_, idx) => {
         const audioStr = String(existingTimeline[idx]?.audio || '');
-        const audioQuoteMatch = /\bVO(?:\s*\[[^\]]*\])?\s*:\s*["“]([^"”]+)["”]/i.exec(audioStr);
+        const audioQuoteMatch = /\b(?:VO|Dialogue)(?:\s*\[[^\]]*\])?\s*:\s*["“]([^"”]+)["”]/i.exec(audioStr);
         if (audioQuoteMatch) return audioQuoteMatch[1];
         if (rawLines.length === panelCount) return rawLines[idx]?.line || '';
         return '';
@@ -540,30 +547,34 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
           rawVo,
           faceVisible: panelDeliveries[idx].faceVisible,
         })),
-        spec
+        spec,
+        { preserveSpeakerPrefix: isCharDialogue }
       );
 
       syncedLines = allocated.voTimelineLines;
 
-      // Sync nextTimeline[].audio so SFX breathing beats and VO delivery labels match 100%
+      // Sync nextTimeline[].audio so SFX breathing beats and VO/Dialogue delivery labels match 100%
       for (let idx = 0; idx < panelCount; idx++) {
         const currentAudio = String(nextTimeline[idx].audio || '');
         const baseSfx = currentAudio
-          .replace(/\s*\|\s*VO(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
-          .replace(/\s*—\s*breathing pause, no spoken VO$/i, '')
+          .replace(/\s*\|\s*(?:VO|Dialogue)(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
+          .replace(/\s*—\s*breathing pause, no spoken (?:VO|dialogue)$/i, '')
           .replace(/\s*\(no spoken voiceover\)$/i, '')
           .trim() || 'SFX: Crisp environmental Foley & natural ambience';
         const voLine = allocated.panelLines[idx];
         const delivery = panelDeliveries[idx];
+        const audioSpeechLabel = isCharDialogue
+          ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
+          : delivery.audioVoLabel;
         if (voLine) {
           nextTimeline[idx] = {
             ...nextTimeline[idx],
-            audio: `${baseSfx} (-8 dB ducked under speech) | ${delivery.audioVoLabel}: "${voLine}"`,
+            audio: `${baseSfx} (-8 dB ducked under speech) | ${audioSpeechLabel}: "${voLine}"`,
           };
         } else {
           nextTimeline[idx] = {
             ...nextTimeline[idx],
-            audio: `${baseSfx} — breathing pause, no spoken VO`,
+            audio: `${baseSfx} — breathing pause, no spoken ${isCharDialogue ? 'dialogue' : 'VO'}`,
           };
         }
       }
