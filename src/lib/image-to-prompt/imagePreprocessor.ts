@@ -27,8 +27,8 @@ export interface PreprocessedImageResult {
 }
 
 export const MAX_UPLOAD_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
-export const TARGET_MAX_EDGE_PX = 1024;
-export const TARGET_WEBP_QUALITY = 0.82;
+export const TARGET_MAX_EDGE_PX = 1280;
+export const TARGET_WEBP_QUALITY = 0.86;
 
 const STANDARD_ASPECT_RATIOS: ReadonlyArray<{
   label: StandardCinemaAspectRatio;

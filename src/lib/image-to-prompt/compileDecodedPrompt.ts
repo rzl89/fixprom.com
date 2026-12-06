@@ -29,6 +29,7 @@ export type CameraMotionOverride =
   | 'keep'
   | 'slow_push_in'
   | 'orbit_45'
+  | 'pan_horizontal'
   | 'handheld_doc'
   | 'static_tripod'
   | 'crane_reveal';
@@ -140,10 +141,16 @@ export const CAMERA_MOTION_OVERRIDE_SPECS: Record<
     beatLead: 'Initiate a smooth motorized dolly push-in along the optical axis',
   },
   orbit_45: {
-    labelId: 'Orbit 45°',
+    labelId: 'Orbit Melingkar Halus',
     labelEn: 'Orbit 45°',
     directive: 'Stabilized 45-degree circular parallax arc orbiting smoothly around the central subject',
     beatLead: 'Begin a stabilized 45-degree parallax orbit revealing three-dimensional foreground-to-background separation',
+  },
+  pan_horizontal: {
+    labelId: 'Geser Samping Halus (Panning)',
+    labelEn: 'Smooth Lateral Pan',
+    directive: 'Smooth stabilized horizontal slider pan maintaining exact subject distance and framing',
+    beatLead: 'Glide smoothly sideways on a lateral camera slider with subtle foreground parallax',
   },
   handheld_doc: {
     labelId: 'Handheld Documentary',
@@ -255,18 +262,18 @@ export function compileDecodedPrompt(params: {
 
   const cleanColors = (dominantColors || []).filter((c) => /^#[0-9A-Fa-f]{6}$/.test(c)).slice(0, 5);
   const paletteLine =
-    cleanColors.length > 0 ? `Anchored tonal palette (${cleanColors.join(', ')}).` : '';
+    cleanColors.length > 0 ? `Exact color palette: ${cleanColors.join(', ')}.` : '';
   const cleanNegatives = sanitizeNegativeFlags(layers.negative_constraints);
 
-  // 1. Cinema Narrative Tab
+  // 1. Forensic 1:1 Image Reconstruction Prompt
   const narrative = [
     ensureTrailingPeriod(layers.scene_summary),
-    ensureTrailingPeriod(layers.subject_and_styling),
-    ensureTrailingPeriod(layers.composition_and_environment),
-    `Captured via ${ensureTrailingPeriod(effectiveCamera)}`,
-    `Illuminated by ${ensureTrailingPeriod(effectiveLighting)}`,
-    `${ensureTrailingPeriod(layers.color_and_film_stock)} ${paletteLine}`.trim(),
-    `Composed for Aspect Ratio ${effectiveAspectRatio} framing. Avoid: ${cleanNegatives}.`,
+    `Subject & Details: ${ensureTrailingPeriod(layers.subject_and_styling)}`,
+    `Layout & Background: ${ensureTrailingPeriod(layers.composition_and_environment)}`,
+    `Camera & Framing: ${ensureTrailingPeriod(effectiveCamera)}`,
+    `Lighting: ${ensureTrailingPeriod(effectiveLighting)}`,
+    `Color & Finish: ${ensureTrailingPeriod(layers.color_and_film_stock)} ${paletteLine}`.trim(),
+    `Target Aspect Ratio ${effectiveAspectRatio}. Strictly avoid: ${cleanNegatives}.`,
   ]
     .filter(Boolean)
     .join(' ')
