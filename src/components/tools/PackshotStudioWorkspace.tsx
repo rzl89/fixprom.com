@@ -23,6 +23,7 @@ import { BentoTile, Button, Badge, Input, Textarea } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscription-store';
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
+import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl, compressDataUrlForMaxDim } from '@/lib/image-compress';
 import {
@@ -112,6 +113,17 @@ export const PackshotStudioWorkspace: React.FC = () => {
   const [quality, setQuality] = useState<'medium' | 'high'>('medium');
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isRunningQa, setIsRunningQa] = useState<boolean>(false);
+
+  useRegisterActiveRenderTask(
+    'packshot-studio-render',
+    isGenerating || isRunningQa,
+    isRunningQa
+      ? 'Sedang menganalisis Vision QA produk...'
+      : 'Sedang merender foto katalog Packshot Studio...',
+    isRunningQa
+      ? 'Running Packshot Vision QA...'
+      : 'Rendering Packshot Studio product photo...'
+  );
   const [resultImageUrl, setResultImageUrl] = useState<string>('');
   const [resultPrompt, setResultPrompt] = useState<string>('');
   const [resultSize, setResultSize] = useState<string>('1024x1024');

@@ -27,6 +27,7 @@ import {
 } from '@/stores/subscription-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
+import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { supabase } from '@/lib/supabase';
 import {
   preprocessImageForDecoder,
@@ -151,6 +152,13 @@ export const ImageToPromptPage: React.FC = () => {
   const [isPreprocessing, setIsPreprocessing] = useState<boolean>(false);
   const [isDecoding, setIsDecoding] = useState<boolean>(false);
   const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
+
+  useRegisterActiveRenderTask(
+    'image-to-prompt-decode',
+    isDecoding,
+    'Sedang mendekode lapisan visual gambar ke prompt 1:1...',
+    'Decoding image visual layers into 1:1 prompt...'
+  );
 
   const [activeTab, setActiveTab] = useState<SimplifiedOutputTab>('image_prompt');
   const [overrides, setOverrides] = useState<DecoderRemixOverrides>({

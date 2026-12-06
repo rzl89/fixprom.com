@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, isPaidTier } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { BentoTile, Button, Badge, Modal, Select } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { VISUAL_STYLES, getVisualStyleById } from '@/lib/visual-styles-catalog';
@@ -94,6 +95,17 @@ export const StoryboardResultPanel: React.FC = () => {
   const [isReRenderingImage, setIsReRenderingImage] = useState(false);
   const [isRegeneratingBundle, setIsRegeneratingBundle] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
+
+  useRegisterActiveRenderTask(
+    'storyboard-result-panel-render',
+    isReRenderingImage || isRegeneratingBundle,
+    isRegeneratingBundle
+      ? 'Menyusun ulang storyboard & gambar bundel...'
+      : 'Merender ulang gambar visual storyboard...',
+    isRegeneratingBundle
+      ? 'Regenerating storyboard & image bundle...'
+      : 'Re-rendering storyboard image...'
+  );
 
   // Purge stale cached PNGs whenever active project changes
   useEffect(() => {

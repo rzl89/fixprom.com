@@ -23,6 +23,7 @@ import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCredit
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl } from '@/lib/image-compress';
 import {
@@ -103,6 +104,13 @@ export const ToolsPage: React.FC = () => {
   const [resultPrompt, setResultPrompt] = useState<string>('');
   const [showPromptPreview, setShowPromptPreview] = useState<boolean>(false);
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
+
+  useRegisterActiveRenderTask(
+    'outfit-3qv-render',
+    isGenerating,
+    'Sedang merender katalog Outfit 3 Quarter View...',
+    'Rendering Outfit 3 Quarter View sheet...'
+  );
 
   const creditCalc = calculateActionCredits('fashion_3qv_medium', 0);
   const creditCost = creditCalc.totalCost || STUDIO_3QV_CREDIT_COST;

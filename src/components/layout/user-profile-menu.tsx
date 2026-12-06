@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
+import { useGuardedNavigate } from './navigation-guard-modal';
 import {
   ShieldCheck,
   Zap,
@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 
 export const UserProfileMenu: React.FC = () => {
-  const navigate = useNavigate();
+  const navigate = useGuardedNavigate();
   const { showToast } = useToast();
   const { t, language } = useLanguageStore();
   const { user, profile, signOut, updateDisplayName, updatePassword } = useAuthStore();

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate, useLocation, NavLink } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { GuardedNavLink, useGuardedNavigate } from '@/components/layout/navigation-guard-modal';
 import {
   CONTENT_CATEGORIES,
   getCategoryById,
@@ -55,6 +56,11 @@ import {
   type RecommendedStudioTool,
 } from '@/lib/category-tool-recommendations';
 import { compressImageToDataUrl, compressDataUrlForMaxDim } from '@/lib/image-compress';
+import {
+  evaluateCategorySwitchGuard,
+  shouldShowStudioStoryboardResult,
+} from '@/lib/studio-ux-guards';
+import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import type {
   ContentIdea,
   Platform,
@@ -90,6 +96,8 @@ import {
   UserCheck,
   MapPin,
   ZoomIn,
+  AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 
 function buildManualIdea(params: {
@@ -203,7 +211,7 @@ function buildManualIdea(params: {
 }
 
 export const IdeaStudioPage: React.FC = () => {
-  const navigate = useNavigate();
+  const navigate = useGuardedNavigate();
   const location = useLocation();
   const { showToast } = useToast();
   const { language, t } = useLanguageStore();
@@ -232,15 +240,29 @@ export const IdeaStudioPage: React.FC = () => {
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
 
   // Generator form state — initialized from route state or current project if available
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(() => {
-    if (routeState.categoryId && isCategoryAccessible(routeState.categoryId)) {
-      return routeState.categoryId;
+  const initialCategoryId =
+    (routeState.categoryId && isCategoryAccessible(routeState.categoryId) && routeState.categoryId) ||
+    (currentProject?.categoryId && isCategoryAccessible(currentProject.categoryId) && currentProject.categoryId) ||
+    'time-travel';
+  const isHydratingMatchingProject =
+    Boolean(currentProject) &&
+    currentProject?.categoryId === initialCategoryId &&
+    !routeState.categoryId;
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(initialCategoryId);
+  const [dismissedStoryboardProjectId, setDismissedStoryboardProjectId] = useState<string | null>(() => {
+    if (location.search.includes('view=result')) return null;
+    if (routeState.categoryId && currentProject && currentProject.categoryId !== routeState.categoryId) {
+      return currentProject.id;
     }
-    if (currentProject?.categoryId && isCategoryAccessible(currentProject.categoryId)) {
-      return currentProject.categoryId;
-    }
-    return 'time-travel';
+    return null;
   });
+  const [pendingCategorySwitch, setPendingCategorySwitch] = useState<{
+    targetCategoryId: string;
+    targetSubcatId: string;
+    targetCategoryName: string;
+    dirtyItems: string[];
+  } | null>(null);
 
   const savedStudioPrefs = (() => {
     try {
@@ -256,7 +278,7 @@ export const IdeaStudioPage: React.FC = () => {
   const [commercialStoryboardType, setCommercialStoryboardType] = useState<'clip' | 'ad'>('ad');
   const [productBrandName, setProductBrandName] = useState<string>('');
   const [uploadedProductImage, setUploadedProductImage] = useState<{ name: string; dataUrl: string } | null>(() =>
-    currentProject?.productReferenceImage
+    isHydratingMatchingProject && currentProject?.productReferenceImage
       ? {
           name: currentProject.productReferenceName || 'referensi-produk.jpg',
           dataUrl: currentProject.productReferenceImage,
@@ -264,7 +286,7 @@ export const IdeaStudioPage: React.FC = () => {
       : null
   );
   const [uploadedModelImage, setUploadedModelImage] = useState<{ name: string; dataUrl: string } | null>(() =>
-    currentProject?.modelReferenceImage
+    isHydratingMatchingProject && currentProject?.modelReferenceImage
       ? {
           name: currentProject.modelReferenceName || 'referensi-model.jpg',
           dataUrl: currentProject.modelReferenceImage,
@@ -272,8 +294,10 @@ export const IdeaStudioPage: React.FC = () => {
       : null
   );
   const [manualLockModeOverride, setManualLockModeOverride] = useState<{ catId: string; mode: ReferenceLockMode } | null>(null);
-  const [selectedTimeTravelLocationId, setSelectedTimeTravelLocationId] = useState<string>(
-    () => currentProject?.timeTravelLocationId || ''
+  const [selectedTimeTravelLocationId, setSelectedTimeTravelLocationId] = useState<string>(() =>
+    isHydratingMatchingProject && initialCategoryId === 'time-travel'
+      ? currentProject?.timeTravelLocationId || ''
+      : ''
   );
   const [selectedTimeTravelGroup, setSelectedTimeTravelGroup] = useState<
     'nusantara_history' | 'nusantara_folklore' | 'indonesia_future' | 'world_history_future'
@@ -500,14 +524,88 @@ export const IdeaStudioPage: React.FC = () => {
     ? getTimeTravelLocationById(effectiveTimeTravelLocationId)
     : null;
 
-  // Auto-scroll to unified Storyboard Result Panel when opened from /projects or /studio?view=result
+  // Auto-scroll & sync category when unified Storyboard Result Panel is opened from /projects (/studio?view=result)
   useEffect(() => {
     if (location.search.includes('view=result') && currentProject?.scenes?.length) {
+      setDismissedStoryboardProjectId(null);
+      if (currentProject.categoryId && isCategoryAccessible(currentProject.categoryId)) {
+        setSelectedCategoryId(currentProject.categoryId);
+      }
       setTimeout(() => {
         storyboardResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
     }
-  }, [location.search, currentProject?.id, currentProject?.scenes?.length]);
+  }, [location.search, currentProject?.id, currentProject?.categoryId, currentProject?.scenes?.length, isCategoryAccessible]);
+
+  // Register global navigation lock whenever AI generation / storyboard bundle render is actively running
+  const isStudioBusy = isGenerating || isEnhancingIdea || Boolean(developingIdeaId);
+  useRegisterActiveRenderTask(
+    'idea-studio-active-render',
+    isStudioBusy,
+    generationPhase === 'storyboard'
+      ? 'Menyusun naskah JSON & merender gambar storyboard...'
+      : generationPhase === 'enhance'
+      ? 'Mengoptimalkan ide konten AI...'
+      : 'Men-generate daftar ide konten AI...',
+    generationPhase === 'storyboard'
+      ? 'Compiling storyboard JSON & rendering visual grid...'
+      : generationPhase === 'enhance'
+      ? 'Optimizing AI content idea...'
+      : 'Generating AI content ideas...'
+  );
+
+  const showStoryboardResultPanel = shouldShowStudioStoryboardResult({
+    currentProject,
+    selectedCategoryId: activeCategory.id,
+    dismissedProjectId: dismissedStoryboardProjectId,
+  });
+
+  const applyCategorySwitchAndReset = (
+    nextCategoryId: string,
+    nextSubcatId: string,
+    nextCategoryName: string,
+    showResetToast: boolean
+  ) => {
+    setSelectedCategoryId(nextCategoryId);
+    setSelectedSubcatId(nextSubcatId);
+
+    // Cleanly reset all Category-1 draft inputs & generated ideas so nothing leaks into Category-2
+    setAdditionalTheme('');
+    setProductBrandName('');
+    setUploadedModelImage(null);
+    setUploadedProductImage(null);
+    setTransferredCoverAsset(null);
+    setBridgedToolBadge(null);
+    setManualLockModeOverride(null);
+    setSelectedTimeTravelLocationId('');
+    setIdeas([]);
+    setIdeaEnhancedBadge(false);
+    setEnhancedMetrics(null);
+    setManualDialogOverrideForCat(null);
+
+    // Hide previous category's storyboard result panel from Idea Studio (remains safely saved in Proyek Saya)
+    if (currentProject?.id) {
+      setDismissedStoryboardProjectId(currentProject.id);
+    }
+
+    if (SILENT_BY_DEFAULT_CATEGORIES.has(nextCategoryId)) {
+      setDialogLanguage('none');
+    } else {
+      const prefLang = savedStudioPrefs?.defaultDialogLanguage;
+      setDialogLanguage(prefLang && prefLang !== 'none' ? prefLang : 'indonesian');
+    }
+
+    if (showResetToast) {
+      showToast({
+        type: 'info',
+        title: t(`Beralih ke "${nextCategoryName}"`, `Switched to "${nextCategoryName}"`),
+        message: t(
+          'Isian kategori sebelumnya telah direset bersih. Storyboard lama tetap tersimpan aman di menu Proyek Saya.',
+          'Previous category inputs were reset cleanly. Finished storyboards remain safely saved in My Projects.'
+        ),
+      });
+    }
+  };
 
   const categoryGroups = [
     'all',
@@ -895,6 +993,7 @@ ${idea.localizationNotes}`;
       // 2. Always create a fresh isolated Project entry for this storyboard so previous category storyboards
       // move cleanly into lightweight per-category History (and never leak cached images across categories!)
       const createdProj = createProject(idea.title, idea.categoryId, contextPreset);
+      setDismissedStoryboardProjectId(null);
       if (losslessPng) {
         setSessionStoryboardLosslessPng(createdProj.id, losslessPng);
       }
@@ -1123,6 +1222,7 @@ ${idea.localizationNotes}`;
 
       // Always create a fresh isolated Project entry so previous storyboards are archived cleanly per category without image bleed
       const createdManualProj = createProject(manualIdea.title, activeCategory.id, contextPreset);
+      setDismissedStoryboardProjectId(null);
       if (losslessPng) {
         setSessionStoryboardLosslessPng(createdManualProj.id, losslessPng);
       }
@@ -1291,7 +1391,7 @@ ${idea.localizationNotes}`;
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <NavLink
+          <GuardedNavLink
             to="/pricing"
             className="flex items-center gap-2 px-3 py-2 rounded-xl bg-paper hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink transition-colors tabular-nums"
             title={t('Klik untuk melihat kuota kredit atau beli paket', 'Click to view credit balance or plans')}
@@ -1301,7 +1401,7 @@ ${idea.localizationNotes}`;
               {t('Saldo:', 'Balance:')} {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}{' '}
               {t('Kredit', 'Credits')}
             </span>
-          </NavLink>
+          </GuardedNavLink>
           <Button
             variant="ink"
             size="md"
@@ -1428,13 +1528,13 @@ ${idea.localizationNotes}`;
               </p>
             </div>
           </div>
-          <NavLink
+          <GuardedNavLink
             to="/pricing"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ink hover:bg-[#292826] text-paper text-xs font-semibold shrink-0 transition-colors"
           >
             <Crown className="w-3.5 h-3.5 text-paper" />
             {t('Lihat Paket Langganan', 'View Plans')}
-          </NavLink>
+          </GuardedNavLink>
         </div>
       )}
 
@@ -1548,16 +1648,47 @@ ${idea.localizationNotes}`;
                     });
                     return;
                   }
-                  setSelectedCategoryId(cat.id);
-                  setSelectedSubcatId(cat.subcategories[0]?.id || '');
-                  if (manualDialogOverrideForCat !== cat.id) {
-                    if (SILENT_BY_DEFAULT_CATEGORIES.has(cat.id)) {
-                      setDialogLanguage('none');
-                    } else {
-                      const prefLang = savedStudioPrefs?.defaultDialogLanguage;
-                      setDialogLanguage(prefLang && prefLang !== 'none' ? prefLang : 'indonesian');
-                    }
+                  if (isStudioBusy) {
+                    showToast({
+                      type: 'warning',
+                      title: t('Proses AI Sedang Berjalan', 'AI Generation Running'),
+                      message: t(
+                        'Harap tunggu beberapa detik hingga proses render saat ini selesai sebelum mengganti kategori.',
+                        'Please wait a few seconds for the active AI generation to finish before switching categories.'
+                      ),
+                    });
+                    return;
                   }
+
+                  const guard = evaluateCategorySwitchGuard({
+                    currentCategoryId: activeCategory.id,
+                    nextCategoryId: cat.id,
+                    additionalTheme,
+                    productBrandName,
+                    hasUploadedModelImage: Boolean(uploadedModelImage),
+                    hasUploadedProductImage: Boolean(uploadedProductImage),
+                    hasTransferredCoverAsset: Boolean(transferredCoverAsset),
+                    selectedTimeTravelLocationId,
+                    ideas,
+                    language: language === 'en' ? 'en' : 'id',
+                  });
+
+                  if (guard.isSameCategory) {
+                    return;
+                  }
+
+                  const nextSubcat = cat.subcategories[0]?.id || '';
+                  if (guard.shouldConfirm) {
+                    setPendingCategorySwitch({
+                      targetCategoryId: cat.id,
+                      targetSubcatId: nextSubcat,
+                      targetCategoryName: cat.name,
+                      dirtyItems: guard.dirtyItems,
+                    });
+                    return;
+                  }
+
+                  applyCategorySwitchAndReset(cat.id, nextSubcat, cat.name, false);
                 }}
                 className={`p-3 rounded-xl border text-left transition-colors duration-150 flex flex-col justify-between group overflow-hidden ${
                   isMaintenance
@@ -2619,9 +2750,9 @@ ${idea.localizationNotes}`;
         )}
       </div>
 
-      {/* Unified Storyboard Image + Copy-Paste JSON Output Section (Directly on Idea Studio) */}
+      {/* Unified Storyboard Image + Copy-Paste JSON Output Section (Visible only for active matching category) */}
       <div ref={storyboardResultRef}>
-        <StoryboardResultPanel />
+        {showStoryboardResultPanel && <StoryboardResultPanel />}
       </div>
 
       {/* 4. Generated Ideas Results Section */}
@@ -2859,6 +2990,82 @@ ${idea.localizationNotes}`;
             );
           })}
         </div>
+      </Modal>
+
+      {/* Modal Konfirmasi Pindah & Reset Kategori Konten */}
+      <Modal
+        isOpen={Boolean(pendingCategorySwitch)}
+        onClose={() => setPendingCategorySwitch(null)}
+        title={t('Batalkan & Reset Kategori Sebelumnya?', 'Cancel & Reset Current Category?')}
+        subtitle={
+          pendingCategorySwitch
+            ? t(
+                `Anda sedang mengerjakan kategori "${activeCategory.name}" dan memilih pindah ke "${pendingCategorySwitch.targetCategoryName}".`,
+                `You have active inputs in "${activeCategory.name}" and clicked "${pendingCategorySwitch.targetCategoryName}".`
+              )
+            : ''
+        }
+        maxWidth="md"
+      >
+        {pendingCategorySwitch && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 space-y-2 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-ink">
+                <AlertTriangle className="w-4 h-4 text-cinema-accent shrink-0" />
+                <span>
+                  {t(
+                    'Data aktif yang akan direset agar tidak tercampur ke kategori baru:',
+                    'Active items that will be cleared so categories never mix:'
+                  )}
+                </span>
+              </div>
+              <ul className="list-disc pl-6 space-y-1 text-ink-secondary">
+                {pendingCategorySwitch.dirtyItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+
+            <p className="text-xs text-ink-secondary leading-relaxed">
+              {t(
+                'Tenang: seluruh storyboard yang sudah selesai dirender sebelumnya tetap tersimpan aman di menu Proyek Saya dan tidak ikut terhapus.',
+                'Completed storyboards from earlier renders remain safely stored in My Projects and will not be deleted.'
+              )}
+            </p>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2 border-t border-paper-line">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<RotateCcw className="w-3.5 h-3.5 text-red-700" />}
+                onClick={() => {
+                  const target = pendingCategorySwitch;
+                  setPendingCategorySwitch(null);
+                  applyCategorySwitchAndReset(
+                    target.targetCategoryId,
+                    target.targetSubcatId,
+                    target.targetCategoryName,
+                    true
+                  );
+                }}
+                className="text-red-700 hover:bg-red-50 border-red-200"
+              >
+                {t(
+                  `Batalkan & Reset ke "${pendingCategorySwitch.targetCategoryName}"`,
+                  `Reset & Switch to "${pendingCategorySwitch.targetCategoryName}"`
+                )}
+              </Button>
+              <Button
+                variant="ink"
+                size="sm"
+                icon={<CheckCircle2 className="w-4 h-4 text-paper" />}
+                onClick={() => setPendingCategorySwitch(null)}
+              >
+                {t(`Lanjutkan Kategori "${activeCategory.name}"`, `Keep "${activeCategory.name}"`)}
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Modal Perbesar Foto Model / Produk yang Diupload */}

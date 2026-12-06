@@ -1,0 +1,152 @@
+import type { ContentIdea, Project } from '@/types';
+
+export interface StudioCategoryDraftSnapshot {
+  currentCategoryId: string;
+  nextCategoryId: string;
+  additionalTheme: string;
+  productBrandName: string;
+  hasUploadedModelImage: boolean;
+  hasUploadedProductImage: boolean;
+  hasTransferredCoverAsset: boolean;
+  selectedTimeTravelLocationId: string;
+  ideas: ContentIdea[];
+  language?: 'id' | 'en';
+}
+
+export interface CategorySwitchGuardEvaluation {
+  isSameCategory: boolean;
+  isDirty: boolean;
+  shouldConfirm: boolean;
+  dirtyItems: string[];
+}
+
+/**
+ * Evaluates whether switching from `currentCategoryId` to `nextCategoryId` in Content Idea Studio
+ * requires user confirmation ("Cancel & Reset Previous Category" vs "Continue Current Category").
+ *
+ * If the current category is completely empty (no typed idea/brand, no uploaded photos, no selected
+ * historical/future location preset, and no generated ideas), switching is instant without a popup.
+ */
+export function evaluateCategorySwitchGuard(
+  snapshot: StudioCategoryDraftSnapshot
+): CategorySwitchGuardEvaluation {
+  const isEn = snapshot.language === 'en';
+  if (!snapshot.nextCategoryId || snapshot.nextCategoryId === snapshot.currentCategoryId) {
+    return {
+      isSameCategory: true,
+      isDirty: false,
+      shouldConfirm: false,
+      dirtyItems: [],
+    };
+  }
+
+  const dirtyItems: string[] = [];
+
+  if (snapshot.additionalTheme.trim().length > 0) {
+    dirtyItems.push(
+      isEn ? 'Typed idea / topic draft' : 'Teks ide / topik yang sudah diketik'
+    );
+  }
+
+  if (snapshot.productBrandName.trim().length > 0) {
+    dirtyItems.push(
+      isEn ? 'Product / brand name' : 'Nama produk / merek'
+    );
+  }
+
+  if (snapshot.hasUploadedModelImage) {
+    dirtyItems.push(
+      isEn ? 'Uploaded model reference photo (IMAGE_A)' : 'Foto referensi model (IMAGE_A)'
+    );
+  }
+
+  if (snapshot.hasUploadedProductImage) {
+    dirtyItems.push(
+      isEn ? 'Uploaded product reference photo' : 'Foto referensi produk'
+    );
+  }
+
+  if (snapshot.hasTransferredCoverAsset) {
+    dirtyItems.push(
+      isEn ? 'Concept visual from AI Image Tools' : 'Visual konsep dari AI Image Tools'
+    );
+  }
+
+  if (
+    snapshot.currentCategoryId === 'time-travel' &&
+    snapshot.selectedTimeTravelLocationId.trim().length > 0
+  ) {
+    dirtyItems.push(
+      isEn
+        ? 'Selected historical / future destination'
+        : 'Pilihan lokasi sejarah / masa depan'
+    );
+  }
+
+  if (Array.isArray(snapshot.ideas) && snapshot.ideas.length > 0) {
+    dirtyItems.push(
+      isEn
+        ? `${snapshot.ideas.length} generated content ideas`
+        : `${snapshot.ideas.length} kartu ide konten yang sudah di-generate`
+    );
+  }
+
+  const isDirty = dirtyItems.length > 0;
+  return {
+    isSameCategory: false,
+    isDirty,
+    shouldConfirm: isDirty,
+    dirtyItems,
+  };
+}
+
+/**
+ * Determines whether the bottom `<StoryboardResultPanel />` should be visible inside Content Idea Studio.
+ * Hides previous category's storyboard when the user switches/resets to a different category, while keeping
+ * the project safely stored in `Proyek Saya`.
+ */
+export function shouldShowStudioStoryboardResult(params: {
+  currentProject: Project | null;
+  selectedCategoryId: string;
+  dismissedProjectId: string | null;
+}): boolean {
+  const { currentProject, selectedCategoryId, dismissedProjectId } = params;
+  if (!currentProject || !Array.isArray(currentProject.scenes) || currentProject.scenes.length === 0) {
+    return false;
+  }
+  if (dismissedProjectId && currentProject.id === dismissedProjectId) {
+    return false;
+  }
+  if (currentProject.categoryId && currentProject.categoryId !== selectedCategoryId) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Determines whether the top header `Proyek: <Name>` pill should be shown on the current route.
+ * Only shown on storyboard-centric routes (`/studio`, `/projects`, `/byok`) when an actual project exists
+ * and matches the active context, avoiding confusion on standalone menus like AI Image Tools or Settings.
+ */
+export function shouldShowHeaderProjectBadge(params: {
+  pathname: string;
+  currentProject: Project | null;
+}): boolean {
+  const { pathname, currentProject } = params;
+  if (!currentProject) return false;
+
+  const cleanPath = (pathname || '').split('?')[0].replace(/\/+$/, '') || '/';
+  const relevantRoutes = new Set(['/studio', '/projects', '/byok']);
+  if (!relevantRoutes.has(cleanPath)) {
+    return false;
+  }
+
+  // On /studio, only display the active project badge if it actually has storyboard scenes or custom user work
+  if (cleanPath === '/studio') {
+    const hasScenes = Array.isArray(currentProject.scenes) && currentProject.scenes.length > 0;
+    const hasSelectedIdea = Boolean(currentProject.selectedIdea);
+    return hasScenes || hasSelectedIdea;
+  }
+
+  return true;
+}

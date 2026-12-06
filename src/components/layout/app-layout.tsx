@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './sidebar';
 import { UserProfileMenu } from './user-profile-menu';
+import { GuardedNavLink, NavigationGuardModal } from './navigation-guard-modal';
 import { Menu, X, FolderOpen, Zap } from 'lucide-react';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, defaultCreditsForTier, isPaidTier } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { shouldShowHeaderProjectBadge } from '@/lib/studio-ux-guards';
 
 export const AppLayout: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
   const { language, setLanguage, t } = useLanguageStore();
   const currentProject = useProjectStore((s) => s.currentProject);
   const projects = useProjectStore((s) => s.projects);
@@ -23,6 +26,11 @@ export const AppLayout: React.FC = () => {
   const displayProjectName = isDefaultUnnamed
     ? `Project ${projectIndex >= 0 ? projectIndex + 1 : projects.length + 1}`
     : rawProjectName;
+
+  const showProjectBadge = shouldShowHeaderProjectBadge({
+    pathname: location.pathname,
+    currentProject,
+  });
 
   return (
     <div className="min-h-screen flex bg-paper text-ink font-sans">
@@ -68,23 +76,25 @@ export const AppLayout: React.FC = () => {
               <Menu className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-xs text-ink-muted hidden sm:inline shrink-0">
-                {t('Proyek:', 'Project:')}
-              </span>
-              <NavLink
-                to="/projects"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-medium text-ink transition-colors min-w-0"
-              >
-                <FolderOpen className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
-                <span className="max-w-27.5 sm:max-w-55 truncate">{displayProjectName}</span>
-              </NavLink>
-            </div>
+            {showProjectBadge && (
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs text-ink-muted hidden sm:inline shrink-0">
+                  {t('Proyek Aktif:', 'Active Project:')}
+                </span>
+                <GuardedNavLink
+                  to="/projects"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-medium text-ink transition-colors min-w-0"
+                >
+                  <FolderOpen className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
+                  <span className="max-w-27.5 sm:max-w-55 truncate">{displayProjectName}</span>
+                </GuardedNavLink>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {/* Credit Balance & Tier Pill */}
-            <NavLink
+            <GuardedNavLink
               to="/pricing"
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-medium text-ink transition-colors tabular-nums"
               title={t('Saldo Kredit AI — Klik untuk Top Up atau Paket', 'AI Credits Balance — Click for Plans')}
@@ -102,7 +112,7 @@ export const AppLayout: React.FC = () => {
                   {t('Kredit', 'Credits')}
                 </span>
               </span>
-            </NavLink>
+            </GuardedNavLink>
 
             {/* Language Switcher */}
             <div className="flex items-center p-0.5 rounded-lg bg-paper-subtle border border-paper-line text-xs">
@@ -141,6 +151,9 @@ export const AppLayout: React.FC = () => {
           <Outlet />
         </main>
       </div>
+
+      {/* Global Navigation Guard Modal (Active AI Render & Unsaved Settings Protection) */}
+      <NavigationGuardModal />
     </div>
   );
 };

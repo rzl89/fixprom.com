@@ -1,6 +1,7 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
+import { GuardedNavLink, useGuardedNavigate } from './navigation-guard-modal';
+import { useNavigationGuardStore } from '@/stores/navigation-guard-store';
 import {
   Lightbulb,
   FolderKanban,
@@ -38,7 +39,8 @@ interface SidebarNavItem {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate }) => {
-  const navigate = useNavigate();
+  const guardedNavigate = useGuardedNavigate();
+  const hasUnsavedSettings = useNavigationGuardStore((s) => s.unsavedSettings.isDirty);
   const { subscription, getRemainingTrialHours } = useSubscriptionStore();
   const { user, profile, signOut } = useAuthStore();
   const { t } = useLanguageStore();
@@ -54,8 +56,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
     profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || '';
 
   const handleSignOut = async () => {
-    await signOut();
-    navigate('/', { replace: true });
+    guardedNavigate('/', { replace: true });
+    if (
+      Object.keys(useNavigationGuardStore.getState().activeTasks).length === 0 &&
+      !useNavigationGuardStore.getState().unsavedSettings.isDirty
+    ) {
+      await signOut();
+    }
   };
 
   const navGroups: Array<{ title: string; items: SidebarNavItem[] }> = [
@@ -131,6 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           to: '/settings',
           label: t('Pengaturan Model AI', 'AI Model Settings'),
           icon: <Settings className="w-4 h-4" />,
+          badge: hasUnsavedSettings ? t('Ubah*', 'Edit*') : undefined,
         },
         {
           to: '/help',
@@ -150,7 +158,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
     >
       {/* Brand Header */}
       <div className="h-14 sm:h-16 px-4 border-b border-paper-line flex items-center justify-between shrink-0">
-        <NavLink
+        <GuardedNavLink
           to="/"
           onClick={onNavigate}
           className="flex items-center gap-2.5 min-w-0 group hover:opacity-90 transition-opacity"
@@ -164,7 +172,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
               <p className="text-xs text-ink-secondary truncate mt-0.5 leading-none">Editorial Studio</p>
             </div>
           )}
-        </NavLink>
+        </GuardedNavLink>
       </div>
 
       {/* Grouped Navigation */}
@@ -177,7 +185,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
               </div>
             )}
             {group.items.map((item) => (
-              <NavLink
+              <GuardedNavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
@@ -212,7 +220,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
                                 item.badge === 'PRO' ||
                                 item.badge === 'Business' ||
                                 item.badge === 'Baru' ||
-                                item.badge === 'New'
+                                item.badge === 'New' ||
+                                item.badge === 'Ubah*' ||
+                                item.badge === 'Edit*'
                               ? 'bg-cinema-accent/10 text-cinema-accent border-cinema-accent/25 font-semibold'
                               : item.badge === 'Habis' || item.badge === 'End'
                                 ? 'bg-red-50 text-red-700 border-red-200'
@@ -224,7 +234,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
                     )}
                   </>
                 )}
-              </NavLink>
+              </GuardedNavLink>
             ))}
           </div>
         ))}
@@ -277,13 +287,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
                   {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}
                 </span>
               </div>
-              <NavLink
+              <GuardedNavLink
                 to="/pricing"
                 onClick={onNavigate}
                 className="block text-center text-xs font-semibold py-1.5 px-2.5 rounded-md bg-paper hover:bg-paper-subtle text-ink transition-colors border border-paper-line"
               >
                 {t('Top-Up Kredit AI', 'Top-Up Credits')}
-              </NavLink>
+              </GuardedNavLink>
             </div>
           ) : remainingHours > 0 ? (
             <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
@@ -300,26 +310,26 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
                   `Upgrade Pro (${formattedMonthlyPrice}/mo) for 350 credits & ${activeCategoryCount} categories.`
                 )}
               </p>
-              <NavLink
+              <GuardedNavLink
                 to="/pricing"
                 onClick={onNavigate}
                 className="block text-center text-xs font-semibold py-1.5 px-3 rounded-md bg-ink hover:bg-[#292826] text-paper transition-colors"
               >
                 {t('Aktifkan Creator Pro', 'Upgrade to Pro')}
-              </NavLink>
+              </GuardedNavLink>
             </div>
           ) : (
             <div className="p-3 rounded-lg bg-red-50 border border-red-200 space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-red-700">
                 <span>{t('Masa Trial Habis', 'Trial Ended')}</span>
               </div>
-              <NavLink
+              <GuardedNavLink
                 to="/pricing"
                 onClick={onNavigate}
                 className="block text-center text-xs font-semibold py-1.5 px-3 rounded-md bg-ink hover:bg-[#292826] text-paper transition-colors"
               >
                 {t('Beli Paket Sekarang', 'Choose a Plan')}
-              </NavLink>
+              </GuardedNavLink>
             </div>
           )}
         </div>

@@ -18,6 +18,7 @@ import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl } from '@/lib/image-compress';
 import { useLanguageStore } from '@/stores/language-store';
+import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import {
   NANO_BANANA_CATEGORIES,
   NANO_BANANA_CATALOG_STATS,
@@ -144,6 +145,22 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const [resultImage, setResultImage] = useState('');
   const [resultPrompt, setResultPrompt] = useState('');
   const [showPrompt, setShowPrompt] = useState(false);
+
+  // Isolate tool state cleanly whenever user switches between different AI Image Tools
+  useEffect(() => {
+    setUploaded({});
+    setResultImage('');
+    setResultPrompt('');
+    setShowPrompt(false);
+    setUserBrief(returnContext?.brief || '');
+  }, [selectedToolId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useRegisterActiveRenderTask(
+    'nanobanana-image-render',
+    isGenerating,
+    'Sedang merender gambar AI Image Tool...',
+    'Rendering AI Image Tool visual...'
+  );
 
   useEffect(() => {
     if (returnContext?.brief && !userBrief) {

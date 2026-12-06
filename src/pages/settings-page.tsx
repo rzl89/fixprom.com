@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useProjectStore } from '@/stores/project-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useNavigationGuardStore } from '@/stores/navigation-guard-store';
 import { MODEL_CAPABILITIES, getModelCapability } from '@/lib/model-catalog';
 import { VISUAL_STYLES } from '@/lib/visual-styles-catalog';
 import {
@@ -18,6 +19,8 @@ import {
   Sparkles,
   Film,
   Info,
+  AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 import type { VisualStyle, Platform, DurationRange, DialogLanguage } from '@/types';
 
@@ -38,29 +41,35 @@ export const SettingsPage: React.FC = () => {
     }
   })();
 
-  const [activeModelId, setActiveModelId] = useState<string>(() => {
-    return currentProject?.targetModel || savedPrefs?.defaultModelId || 'universal-neutral';
-  });
+  const initialPrefs = {
+    defaultModelId: (currentProject?.targetModel || savedPrefs?.defaultModelId || 'universal-neutral') as string,
+    defaultVisualStyle: (savedPrefs?.defaultVisualStyle || 'cinematic_realistic') as VisualStyle,
+    defaultPlatform: (savedPrefs?.defaultPlatform || 'tiktok') as Platform,
+    defaultDuration: (savedPrefs?.defaultDuration || '10s') as DurationRange,
+    defaultDialogLanguage: (savedPrefs?.defaultDialogLanguage || 'indonesian') as DialogLanguage,
+  };
 
-  const [defaultVisualStyle, setDefaultVisualStyle] = useState<VisualStyle>(() => {
-    return savedPrefs?.defaultVisualStyle || 'cinematic_realistic';
-  });
+  const [savedSnapshot, setSavedSnapshot] = useState(initialPrefs);
+  const [activeModelId, setActiveModelId] = useState<string>(initialPrefs.defaultModelId);
+  const [defaultVisualStyle, setDefaultVisualStyle] = useState<VisualStyle>(initialPrefs.defaultVisualStyle);
+  const [defaultPlatform, setDefaultPlatform] = useState<Platform>(initialPrefs.defaultPlatform);
+  const [defaultDuration, setDefaultDuration] = useState<DurationRange>(initialPrefs.defaultDuration);
+  const [defaultDialogLanguage, setDefaultDialogLanguage] = useState<DialogLanguage>(
+    initialPrefs.defaultDialogLanguage
+  );
 
-  const [defaultPlatform, setDefaultPlatform] = useState<Platform>(() => {
-    return savedPrefs?.defaultPlatform || 'tiktok';
-  });
-
-  const [defaultDuration, setDefaultDuration] = useState<DurationRange>(() => {
-    return savedPrefs?.defaultDuration || '10s';
-  });
-
-  const [defaultDialogLanguage, setDefaultDialogLanguage] = useState<DialogLanguage>(() => {
-    return savedPrefs?.defaultDialogLanguage || 'indonesian';
-  });
+  const hasUnsavedChanges =
+    activeModelId !== savedSnapshot.defaultModelId ||
+    defaultVisualStyle !== savedSnapshot.defaultVisualStyle ||
+    defaultPlatform !== savedSnapshot.defaultPlatform ||
+    defaultDuration !== savedSnapshot.defaultDuration ||
+    defaultDialogLanguage !== savedSnapshot.defaultDialogLanguage;
 
   const selectedModel = getModelCapability(activeModelId);
+  const setUnsavedSettingsGuard = useNavigationGuardStore((s) => s.setUnsavedSettingsGuard);
+  const clearUnsavedSettingsGuard = useNavigationGuardStore((s) => s.clearUnsavedSettingsGuard);
 
-  const handleSaveSettings = () => {
+  const handleSaveSettings = useCallback(() => {
     const prefs = {
       defaultModelId: activeModelId,
       defaultVisualStyle,
@@ -75,6 +84,8 @@ export const SettingsPage: React.FC = () => {
     } catch (e) {
       console.warn('Could not save studio prefs to localStorage', e);
     }
+
+    setSavedSnapshot(prefs);
 
     // Apply to active project if present
     setTargetModel(activeModelId);
@@ -92,7 +103,44 @@ export const SettingsPage: React.FC = () => {
         `Default target model set to "${selectedModel.displayName}". Prompt format will be synchronized.`
       ),
     });
-  };
+  }, [
+    activeModelId,
+    defaultVisualStyle,
+    defaultPlatform,
+    defaultDuration,
+    defaultDialogLanguage,
+    setTargetModel,
+    currentProject,
+    updateCurrentProject,
+    showToast,
+    t,
+    selectedModel.displayName,
+  ]);
+
+  const handleDiscardChanges = useCallback(() => {
+    setActiveModelId(savedSnapshot.defaultModelId);
+    setDefaultVisualStyle(savedSnapshot.defaultVisualStyle);
+    setDefaultPlatform(savedSnapshot.defaultPlatform);
+    setDefaultDuration(savedSnapshot.defaultDuration);
+    setDefaultDialogLanguage(savedSnapshot.defaultDialogLanguage);
+  }, [savedSnapshot]);
+
+  useEffect(() => {
+    setUnsavedSettingsGuard({
+      isDirty: hasUnsavedChanges,
+      onSave: handleSaveSettings,
+      onDiscard: handleDiscardChanges,
+    });
+    return () => {
+      clearUnsavedSettingsGuard();
+    };
+  }, [
+    hasUnsavedChanges,
+    handleSaveSettings,
+    handleDiscardChanges,
+    setUnsavedSettingsGuard,
+    clearUnsavedSettingsGuard,
+  ]);
 
   return (
     <div className="space-y-6 animate-fade-in pb-16 max-w-4xl mx-auto">
@@ -310,19 +358,46 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Action Button */}
+        {/* Action Button & Unsaved Changes Status */}
         <div className="pt-4 border-t border-paper-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <span className="text-xs text-ink-muted">
-            Perubahan preferensi model AI akan otomatis diterapkan pada proyek aktif Anda.
-          </span>
-          <Button
-            variant="ink"
-            size="md"
-            icon={<CheckCircle2 className="w-4 h-4 text-paper" />}
-            onClick={handleSaveSettings}
-          >
-            Simpan Konfigurasi Model AI
-          </Button>
+          <div className="flex items-center gap-2 text-xs">
+            {hasUnsavedChanges ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#fbf7f2] border border-cinema-accent/35 text-cinema-accent font-semibold">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                {t('Perubahan belum disimpan', 'Unsaved changes')}
+              </span>
+            ) : (
+              <span className="text-ink-muted">
+                {t(
+                  'Seluruh preferensi tersimpan & sinkron dengan Content Idea Studio.',
+                  'All preferences are saved and synced with Content Idea Studio.'
+                )}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2.5 self-end sm:self-auto">
+            {hasUnsavedChanges && (
+              <Button
+                variant="secondary"
+                size="md"
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+                onClick={handleDiscardChanges}
+              >
+                {t('Kembalikan Semula', 'Reset')}
+              </Button>
+            )}
+            <Button
+              variant="ink"
+              size="md"
+              disabled={!hasUnsavedChanges}
+              icon={<CheckCircle2 className="w-4 h-4 text-paper" />}
+              onClick={handleSaveSettings}
+            >
+              {hasUnsavedChanges
+                ? t('Simpan Konfigurasi Model AI', 'Save AI Model Settings')
+                : t('Konfigurasi Tersimpan', 'Settings Saved')}
+            </Button>
+          </div>
         </div>
       </BentoTile>
     </div>

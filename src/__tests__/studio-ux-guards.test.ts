@@ -1,0 +1,247 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { CONTEXT_PRESETS } from '@/context-engine';
+import {
+  evaluateCategorySwitchGuard,
+  shouldShowStudioStoryboardResult,
+  shouldShowHeaderProjectBadge,
+} from '@/lib/studio-ux-guards';
+import { useNavigationGuardStore } from '@/stores/navigation-guard-store';
+import type { ContentIdea, Project } from '@/types';
+
+function createMockProject(overrides: Partial<Project> = {}): Project {
+  return {
+    id: 'proj_test_1',
+    userId: 'user_test_1',
+    name: 'Ekspedisi Majapahit 1350',
+    categoryId: 'time-travel',
+    status: 'completed',
+    targetModel: 'universal-neutral',
+    contextProfile: CONTEXT_PRESETS.indonesia_natural,
+    characters: [],
+    scenes: [
+      {
+        sceneNumber: 1,
+        durationSeconds: 1.5,
+        summary: 'Adegan pembuka di pasar kuno.',
+        shotType: 'Medium Shot',
+        cameraAngle: 'Eye Level',
+        cameraMovement: 'Handheld walk',
+        lighting: 'Golden hour',
+        action: 'Host menyapa kamera',
+        dialogue: 'Halo semuanya!',
+        sfx: 'Suara pasar',
+      } as any,
+    ],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+describe('Studio UX & Cross-Menu Navigation Guards', () => {
+  beforeEach(() => {
+    useNavigationGuardStore.setState({
+      activeTasks: {},
+      unsavedSettings: { isDirty: false },
+      pendingNavigation: null,
+    });
+  });
+
+  describe('evaluateCategorySwitchGuard', () => {
+    it('allows instant category switch without modal when current category has zero inputs', () => {
+      const result = evaluateCategorySwitchGuard({
+        currentCategoryId: 'time-travel',
+        nextCategoryId: 'educational-facts',
+        additionalTheme: '   ',
+        productBrandName: '',
+        hasUploadedModelImage: false,
+        hasUploadedProductImage: false,
+        hasTransferredCoverAsset: false,
+        selectedTimeTravelLocationId: '',
+        ideas: [],
+      });
+
+      expect(result.isSameCategory).toBe(false);
+      expect(result.isDirty).toBe(false);
+      expect(result.shouldConfirm).toBe(false);
+      expect(result.dirtyItems).toEqual([]);
+    });
+
+    it('ignores clicks on the already selected category', () => {
+      const result = evaluateCategorySwitchGuard({
+        currentCategoryId: 'time-travel',
+        nextCategoryId: 'time-travel',
+        additionalTheme: 'Vlog ke Majapahit',
+        productBrandName: '',
+        hasUploadedModelImage: true,
+        hasUploadedProductImage: false,
+        hasTransferredCoverAsset: false,
+        selectedTimeTravelLocationId: 'majapahit_trowulan_1350',
+        ideas: [],
+      });
+
+      expect(result.isSameCategory).toBe(true);
+      expect(result.shouldConfirm).toBe(false);
+    });
+
+    it('requires confirmation and lists exact dirty items when switching away from a populated category', () => {
+      const mockIdeas = [{ id: 'idea_1', title: 'Ide 1' } as ContentIdea];
+      const result = evaluateCategorySwitchGuard({
+        currentCategoryId: 'time-travel',
+        nextCategoryId: 'product-story',
+        additionalTheme: 'Menjelajahi Pelabuhan Sunda Kelapa',
+        productBrandName: '',
+        hasUploadedModelImage: true,
+        hasUploadedProductImage: false,
+        hasTransferredCoverAsset: false,
+        selectedTimeTravelLocationId: 'sunda_kelapa_1527',
+        ideas: mockIdeas,
+        language: 'id',
+      });
+
+      expect(result.shouldConfirm).toBe(true);
+      expect(result.dirtyItems).toHaveLength(4);
+      expect(result.dirtyItems).toContain('Teks ide / topik yang sudah diketik');
+      expect(result.dirtyItems).toContain('Foto referensi model (IMAGE_A)');
+      expect(result.dirtyItems).toContain('Pilihan lokasi sejarah / masa depan');
+      expect(result.dirtyItems).toContain('1 kartu ide konten yang sudah di-generate');
+    });
+
+    it('does not treat stale selectedTimeTravelLocationId as dirty when current category is not time-travel', () => {
+      const result = evaluateCategorySwitchGuard({
+        currentCategoryId: 'educational-facts',
+        nextCategoryId: 'mystery-horror',
+        additionalTheme: '',
+        productBrandName: '',
+        hasUploadedModelImage: false,
+        hasUploadedProductImage: false,
+        hasTransferredCoverAsset: false,
+        selectedTimeTravelLocationId: 'sunda_kelapa_1527',
+        ideas: [],
+      });
+
+      expect(result.shouldConfirm).toBe(false);
+      expect(result.dirtyItems).toEqual([]);
+    });
+  });
+
+  describe('shouldShowStudioStoryboardResult', () => {
+    it('shows storyboard result panel when active project has scenes and matches selected category', () => {
+      const proj = createMockProject({ id: 'p1', categoryId: 'time-travel' });
+      expect(
+        shouldShowStudioStoryboardResult({
+          currentProject: proj,
+          selectedCategoryId: 'time-travel',
+          dismissedProjectId: null,
+        })
+      ).toBe(true);
+    });
+
+    it('hides storyboard result panel when user switches to a different category', () => {
+      const proj = createMockProject({ id: 'p1', categoryId: 'time-travel' });
+      expect(
+        shouldShowStudioStoryboardResult({
+          currentProject: proj,
+          selectedCategoryId: 'affiliate-marketing',
+          dismissedProjectId: null,
+        })
+      ).toBe(false);
+    });
+
+    it('hides storyboard result panel when project was explicitly dismissed via category reset', () => {
+      const proj = createMockProject({ id: 'p1', categoryId: 'time-travel' });
+      expect(
+        shouldShowStudioStoryboardResult({
+          currentProject: proj,
+          selectedCategoryId: 'time-travel',
+          dismissedProjectId: 'p1',
+        })
+      ).toBe(false);
+    });
+  });
+
+  describe('shouldShowHeaderProjectBadge', () => {
+    it('shows project badge only on storyboard-relevant routes (/studio, /projects, /byok) and hides on unrelated menus', () => {
+      const proj = createMockProject();
+
+      expect(shouldShowHeaderProjectBadge({ pathname: '/studio', currentProject: proj })).toBe(true);
+      expect(shouldShowHeaderProjectBadge({ pathname: '/projects', currentProject: proj })).toBe(true);
+      expect(shouldShowHeaderProjectBadge({ pathname: '/byok', currentProject: proj })).toBe(true);
+
+      // Must be hidden on standalone menus so users are never confused
+      expect(shouldShowHeaderProjectBadge({ pathname: '/tools', currentProject: proj })).toBe(false);
+      expect(
+        shouldShowHeaderProjectBadge({ pathname: '/tools/image-to-prompt', currentProject: proj })
+      ).toBe(false);
+      expect(shouldShowHeaderProjectBadge({ pathname: '/trends', currentProject: proj })).toBe(false);
+      expect(shouldShowHeaderProjectBadge({ pathname: '/settings', currentProject: proj })).toBe(false);
+      expect(shouldShowHeaderProjectBadge({ pathname: '/pricing', currentProject: proj })).toBe(false);
+      expect(shouldShowHeaderProjectBadge({ pathname: '/studio', currentProject: null })).toBe(false);
+    });
+  });
+
+  describe('useNavigationGuardStore', () => {
+    it('blocks navigation when an AI render task is active and allows stay vs leave anyway', () => {
+      const store = useNavigationGuardStore.getState();
+      store.registerActiveTask({
+        id: 'storyboard-render',
+        labelId: 'Sedang merender storyboard...',
+        labelEn: 'Rendering storyboard...',
+      });
+
+      const onProceed = vi.fn();
+      const allowed = useNavigationGuardStore.getState().attemptNavigation({
+        targetPath: '/tools',
+        currentPath: '/studio',
+        onProceed,
+      });
+
+      expect(allowed).toBe(false);
+      expect(onProceed).not.toHaveBeenCalled();
+      expect(useNavigationGuardStore.getState().pendingNavigation?.reason).toBe('active_render');
+
+      // User clicks "Stay & Wait"
+      useNavigationGuardStore.getState().cancelPendingNavigation();
+      expect(useNavigationGuardStore.getState().pendingNavigation).toBeNull();
+      expect(onProceed).not.toHaveBeenCalled();
+
+      // User triggers again and confirms "Leave Anyway"
+      useNavigationGuardStore.getState().attemptNavigation({
+        targetPath: '/tools',
+        currentPath: '/studio',
+        onProceed,
+      });
+      useNavigationGuardStore.getState().confirmLeaveAnyway();
+      expect(onProceed).toHaveBeenCalledTimes(1);
+      expect(Object.keys(useNavigationGuardStore.getState().activeTasks)).toHaveLength(0);
+    });
+
+    it('blocks navigation when Settings has unsaved changes and supports Save & Switch vs Discard & Leave', () => {
+      const onSave = vi.fn();
+      const onDiscard = vi.fn();
+      const onProceed = vi.fn();
+
+      useNavigationGuardStore.getState().setUnsavedSettingsGuard({
+        isDirty: true,
+        onSave,
+        onDiscard,
+      });
+
+      const allowed = useNavigationGuardStore.getState().attemptNavigation({
+        targetPath: '/studio',
+        currentPath: '/settings',
+        onProceed,
+      });
+
+      expect(allowed).toBe(false);
+      expect(useNavigationGuardStore.getState().pendingNavigation?.reason).toBe('unsaved_settings');
+
+      // Test Save & Switch
+      useNavigationGuardStore.getState().confirmSaveAndLeave();
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(onDiscard).not.toHaveBeenCalled();
+      expect(onProceed).toHaveBeenCalledTimes(1);
+      expect(useNavigationGuardStore.getState().unsavedSettings.isDirty).toBe(false);
+    });
+  });
+});
