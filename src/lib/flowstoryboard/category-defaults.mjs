@@ -385,26 +385,212 @@ export const SILENT_BY_DEFAULT_CATEGORIES = new Set([
   'miniature-giant',
 ]);
 
+const STAGE_DIRECTION_PATTERNS = [
+  /\bkamera\s+(?:swafoto|selfie|bergeser|melebar|merekam|menyorot|mengikuti|mendekat|menjauh|berputar|bergerak|statis|handheld|pov|orang\s+pertama|di\s+tangan)\b/i,
+  /\b(?:sudut\s+kamera|lensa\s+kamera|mata\s+kamera|gerakan\s+kamera|ke\s+arah\s+lensa)\b/i,
+  /\b(?:wide\s+shot|close-?up|medium\s+shot|extreme\s+close-?up|tracking\s+shot|crane\s+shot|over-the-shoulder|low\s+angle|high\s+angle|dolly\s+in|push-?in|pull-?out|pan\s+left|pan\s+right|static\s+tripod|handheld\s+selfie|first-person\s+pov|establishing\s+shot)\b/i,
+  /\bvlogger\s+(?:menyapa|menunjuk|berjalan|berlari|bersembunyi|menoleh|memegang|merekam|berbisik|melihat|bereaksi|terkejut|panik|mengajak|melangkah)\b/i,
+  /^\s*(?:ia|dia|subjek|karakter(?:\s+utama)?|protagonis|kreator|model|host)\s+(?:menunjuk|memegang\s+kamera|merekam|menyapa|menoleh(?:\s+ke\s+kamera)?|berjalan\s+menyusuri|melakukan\s+aksi|bersembunyi|mengintip)\b/i,
+  /\b(?:adegan\s+ke-\d+|subjek\s+melakukan\s+aksi|subjek\s+menjalankan\s+aksi|reaksi\s+ekspresif\s+yang\s+alami|berlangsung\s+secara\s+berkesinambungan)\b/i,
+];
+
+const DANGLING_TAIL_WORDS = new Set([
+  // Bahasa Indonesia prepositions, conjunctions, relative markers & incomplete modifiers
+  'di', 'ke', 'dari', 'antara', 'balik', 'dalam', 'pada', 'untuk', 'dengan', 'tanpa',
+  'menuju', 'hingga', 'sampai', 'seperti', 'bagai', 'oleh', 'tentang', 'terhadap',
+  'dan', 'atau', 'serta', 'lalu', 'kemudian', 'sambil', 'ketika', 'saat', 'karena',
+  'sebab', 'jika', 'kalau', 'bila', 'agar', 'supaya', 'bahwa', 'namun', 'tetapi', 'tapi',
+  'yang', 'hampir', 'sedang', 'akan', 'baru', 'masih', 'sangat', 'amat', 'paling', 'agak',
+  'para', 'sang', 'si', 'sebuah', 'seekor', 'seorang',
+  // English prepositions, conjunctions & articles
+  'in', 'on', 'at', 'to', 'from', 'into', 'onto', 'between', 'behind', 'under', 'over',
+  'through', 'across', 'toward', 'towards', 'with', 'without', 'for', 'of', 'by', 'about',
+  'and', 'or', 'but', 'nor', 'so', 'yet', 'while', 'when', 'because', 'although', 'if',
+  'that', 'which', 'who', 'whose', 'almost', 'very', 'quite', 'the', 'a', 'an',
+]);
+
+const OBSCURED_OR_BACK_TURNED_REGEX =
+  /\b(?:from\s+behind|back\s+turned|turned\s+away|facing\s+away|walking\s+away|running\s+away|hiding\s+behind|peeking\s+from\s+behind|crouching\s+behind|over-the-shoulder|ots\s+shot|back\s+view|rear\s+view|silhouette|extreme\s+wide|hands\s+only|overhead\s+flat-?lay|top-?down\s+flat-?lay|macro\s+extreme\s+close-?up|membelakangi|dari\s+belakang|berbalik\s+badan|menjauh\s+dari\s+kamera|sembunyi\s+di\s+balik|bersembunyi\s+di\s+balik|mengintip\s+dari\s+balik|dari\s+balik\s+batang|dari\s+balik\s+batu|dari\s+balik\s+pohon|tampak\s+belakang|siluet)\b/i;
+
+const FIRST_PERSON_POV_REGEX =
+  /\b(?:first-?person\s+(?:eye-?level\s+)?pov|pov\s+eye-?level|protagonist's\s+own\s+eyes|sudut\s+(?:pandang\s+)?mata\s+orang\s+pertama|mata\s+kamera)\b/i;
+
 /**
- * Strips structural beat prefixes ("Panel 1-2, detik 0-2 — Hook:", "Klimaks:", etc.)
- * and trims cleanly on whole-word boundaries (4-12 natural words) so video generators
- * never read timestamps or panel numbers aloud or cut words mid-syllable.
+ * Extracts explicit quoted dialogue ("...", “...”, '...') from a mixed beat/stage description,
+ * returning null if no genuine multi-word spoken quote is found.
+ */
+export function extractQuotedDialogueOrNull(rawText = '') {
+  if (!rawText) return null;
+  const text = String(rawText).trim();
+  const quoteMatches = [
+    ...text.matchAll(/["“”]([^"“”]{4,160})["“”]/g),
+    ...text.matchAll(/(?:[:\-–—]\s*|\s)['‘]([^'’]{4,160})['’]/g),
+  ];
+  for (const match of quoteMatches) {
+    const candidate = String(match[1] || '').trim();
+    if (candidate.split(/\s+/).filter(Boolean).length >= 2 && !isStageDirectionNotDialogue(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+/**
+ * Detects whether a line is actually a visual stage/camera direction or blocking note
+ * rather than authentic spoken dialogue or narrator voiceover.
+ */
+export function isStageDirectionNotDialogue(rawText = '') {
+  if (!rawText) return false;
+  const text = String(rawText).trim();
+  if (!text) return false;
+  return STAGE_DIRECTION_PATTERNS.some((rx) => rx.test(text));
+}
+
+function stripStructuralVoPrefixes(rawText = '') {
+  let text = String(rawText || '').replace(/\s+/g, ' ').trim();
+  // Iteratively peel leading bracket tags, Panel/Scene/Beat headers, timestamps, and beat labels
+  for (let pass = 0; pass < 4; pass++) {
+    const prev = text;
+    text = text
+      .replace(/^\s*\[[^\]]*\]\s*[:\-–—·]?\s*/g, '')
+      .replace(
+        /^\s*(?:panel|scene|beat|shot|adegan)\s*\d+(?:\s*[-–—]\s*\d+)?\s*(?:\[[^\]]*\]|\([^)]*\))?\s*(?:,?\s*(?:detik|sec|second|seconds|s|d)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*(?:detik|sec|s|d)?)?\s*[:\-–—·]*\s*/i,
+        ''
+      )
+      .replace(
+        /^\s*(?:detik|sec|seconds?)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*[:\-–—·]*\s*/i,
+        ''
+      )
+      .replace(
+        /^\s*(?:hook(?:\s+[^:\-–—]{1,24})?|setup|eksplorasi(?:\s+lokasi)?|mulai\s+interaksi|eskalasi|escalation|komplikasi|complication|klimaks|climax|penyelesaian|resolusi|resolution|payoff|ending|penutup|punchline(?:\s+penutup)?|loop|twist|intro|outro|vo|voiceover|narasi|dialog|dialogue)\s*[:\-–—·]\s*/i,
+        ''
+      )
+      .trim();
+    if (text === prev) break;
+  }
+  return text;
+}
+
+function stripDanglingTailWords(words = [], minKeep = 2) {
+  const result = [...words];
+  while (result.length > minKeep) {
+    const lastClean = result[result.length - 1]
+      .toLowerCase()
+      .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    if (lastClean && DANGLING_TAIL_WORDS.has(lastClean)) {
+      result.pop();
+    } else {
+      break;
+    }
+  }
+  return result;
+}
+
+/**
+ * Strips structural beat prefixes ("Panel 1 [Hook 0-3d]:", "Panel 1-2, detik 0-2 — Hook:", etc.),
+ * blocks third-person camera/stage descriptions (extracting embedded quoted speech if present),
+ * normalizes stiff unpronounceable translationese ("swafoto" -> "selfie"), and trims cleanly at
+ * sentence/clause boundaries without ever leaving dangling prepositions ("di antara", "dari balik").
  */
 export function sanitizeVoiceoverLine(rawText = '', maxWords = 12) {
-  if (!rawText) return '';
-  const cleaned = String(rawText)
-    .replace(/^\s*\[[^\]]*\]\s*/g, '')
-    .replace(/^\s*(?:panel|scene|beat)\s*\d+(?:\s*[-–—]\s*\d+)?\s*(?:,?\s*(?:detik|sec|second|seconds|s)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)?\s*[:\-–—]*\s*/i, '')
-    .replace(/^\s*(?:detik|sec|seconds?)\s*\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*[:\-–—]*\s*/i, '')
-    .replace(/^\s*(?:hook|setup|eskalasi|escalation|komplikasi|complication|klimaks|climax|penyelesaian|resolusi|resolution|payoff|ending|twist|intro|outro)\s*[:\-–—]\s*/i, '')
-    .replace(/^["'“”]+|["'“”]+$/g, '')
+  if (!rawText || maxWords <= 0) return '';
+
+  let cleaned = stripStructuralVoPrefixes(rawText);
+  if (!cleaned) return '';
+
+  // Strip speaker label prefix if followed directly by quoted speech, e.g. `Nadia: "Guys, lihat ini!"`
+  const speakerQuotedMatch = /^[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,24}:\s*["“”'‘]([^"“”'’]{3,200})["“”'’]\s*$/i.exec(cleaned);
+  if (speakerQuotedMatch) {
+    cleaned = speakerQuotedMatch[1].trim();
+  }
+
+  // Block stage/camera directions from ever being read aloud as VO; rescue embedded quoted speech if present
+  if (isStageDirectionNotDialogue(cleaned)) {
+    const rescuedQuote = extractQuotedDialogueOrNull(cleaned);
+    if (!rescuedQuote) return '';
+    cleaned = stripStructuralVoPrefixes(rescuedQuote);
+  }
+
+  cleaned = cleaned
+    .replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')
+    .replace(/\bswafoto\b/gi, 'selfie')
     .replace(/\s+/g, ' ')
     .trim();
 
-  if (!cleaned) return '';
+  if (!cleaned || isStageDirectionNotDialogue(cleaned)) return '';
+
   const words = cleaned.split(/\s+/).filter(Boolean);
-  if (words.length <= maxWords) return cleaned;
-  return words.slice(0, maxWords).join(' ').replace(/[,;:\-–—]+$/, '');
+  if (words.length === 0) return '';
+
+  let selectedWords = words;
+  if (words.length > maxWords) {
+    const candidate = words.slice(0, maxWords);
+    // 1. Prefer ending cleanly at the last full sentence boundary (. ! ?) if at least 3 words
+    let cutIdx = -1;
+    for (let i = candidate.length - 1; i >= 2; i--) {
+      if (/[.!?]["'”’]?$/.test(candidate[i])) {
+        cutIdx = i + 1;
+        break;
+      }
+    }
+    // 2. Otherwise prefer a natural clause pause (, ; —) near the target budget
+    if (cutIdx === -1) {
+      const minClauseWords = Math.max(4, maxWords - 2);
+      for (let i = candidate.length - 1; i >= minClauseWords - 1; i--) {
+        if (/[,;—–]$/.test(candidate[i])) {
+          cutIdx = i + 1;
+          break;
+        }
+      }
+    }
+    selectedWords = cutIdx > 0 ? candidate.slice(0, cutIdx) : candidate;
+  }
+
+  const withoutDangling = stripDanglingTailWords(selectedWords, Math.min(2, selectedWords.length));
+  return withoutDangling
+    .join(' ')
+    .replace(/[,;:\-–—]+$/g, '')
+    .trim();
+}
+
+/**
+ * Classifies how spoken VO should synchronize with camera framing and subject orientation on a given panel,
+ * preventing unnatural front lip-sync when a character has their back turned, hides behind an obstacle,
+ * or shoots in First-Person POV.
+ */
+export function classifyPanelVoiceoverDelivery({
+  shot = '',
+  angle = '',
+  actionText = '',
+  cameraMode = 'auto',
+} = {}) {
+  const mode = normalizeCameraMode(cameraMode);
+  const combinedVisual = `${shot} ${angle} ${actionText}`.trim();
+
+  if (mode === 'first_person_pov' || FIRST_PERSON_POV_REGEX.test(combinedVisual)) {
+    return {
+      mode: 'first_person_pov_vo',
+      faceVisible: false,
+      audioVoLabel: 'VO [First-Person POV Vlogger — speaker behind lens, NO background lip-sync]',
+      actionSyncNote: 'First-person POV — speaker is behind the camera lens; local characters listen/react naturally without mouthing the narrator voiceover.',
+    };
+  }
+
+  if (OBSCURED_OR_BACK_TURNED_REGEX.test(combinedVisual)) {
+    return {
+      mode: 'off_camera_vo',
+      faceVisible: false,
+      audioVoLabel: 'VO [Off-Camera Voiceover — subject facing away, NO lip-sync]',
+      actionSyncNote: 'Subject faces away or is obscured — keep mouth/jaw neutral with zero front lip-sync.',
+    };
+  }
+
+  return {
+    mode: 'on_camera_lipsync',
+    faceVisible: true,
+    audioVoLabel: 'VO [On-Camera Lip-Sync, natural ~130 WPM]',
+    actionSyncNote: '',
+  };
 }
 
 /**

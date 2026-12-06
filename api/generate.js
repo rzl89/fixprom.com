@@ -703,7 +703,7 @@ GOLDEN RULES (STRICT):
    - When creating a VLOG concept (e.g. Time Travel Vlog, Pet Vlog, Challenge Vlog, Food Vlog): the main character/model holds a selfie/handheld camera on-screen, speaks naturally like a vlogger, AND actively interacts/converses with characters/locals in that setting!
    - When creating a First-Person POV concept (e.g. Time Travel POV, POV Experience): the camera IS the protagonist's eyes, accompanied by first-person vlogger voiceover ("Gue/Aku/Guys...") actively commenting and speaking to characters in the scene who look back into the camera lens!
    - NEVER insert product ads, marketing pitches, or commercial CTAs.
-3. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [0-3d · Hook ...]: ...", ..., "Panel 8 [Penutup / Loop]: ...") clearly stating the camera view (VLOG Selfie / POV Mata Kamera / Sinematik), character interaction, and brief VO/dialogue quote so the user immediately understands the 8-panel storyboard to be created!
+3. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [0-3d · Hook ...]: ...", ..., "Panel 8 [Penutup / Loop]: ...") clearly stating the camera view (VLOG Selfie / POV Mata Kamera / Sinematik), character interaction, and — if spoken — wrap ONLY the actual spoken vlogger/character quote inside double quotes ("...") clearly separated from camera notes!
 4. DIVERSITY: Every concept must have a distinct setting, interaction dynamic, and twist.
 5. ${outputLanguageInstruction}
 ${historyContext}${anglesContext}
@@ -1230,17 +1230,20 @@ STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
 ${archetypePanelsDirective}
 4. REAL-WORLD LOGICAL CONTINUITY & METADATA PER PANEL:
    - Every panel transition must make logical and physical sense according to the category (${idea?.categoryId || 'storytelling'}) and real-world reality (consistent time progression, realistic human expressions, accurate cause-and-effect, and natural props).
-   - Every panel must define in JSON: Panel title, camera angle, action, reaction, time hint, key object/focal element, emotion, and ${includeVoiceover ? `one short natural voice-over sentence in ${languageInstruction} (4-10 words)` : `empty voiceover ("") because voiceover is disabled`}.
+   - Every panel must define in JSON: Panel title, camera angle, action, reaction, time hint, key object/focal element, emotion, and ${includeVoiceover ? `either a crisp natural spoken sentence in ${languageInstruction} (3-${timelineSpec.perPanelWordLimit} words) OR "" on SFX/action breathing panels` : `empty voiceover ("") because voiceover is disabled`}.
    - STRICT ZERO TEXT OVERLAY ON IMAGE: DO NOT render panel titles, camera angles, shot types, or technical metadata as text labels on the image!
    - 100% pure photographic or cinematic visual frames without speech bubbles, subtitles, or text banners.
 5. CHARACTER & OBJECT CONSISTENCY:
    - If the idea features multiple characters (e.g. two animal friends, two protagonists), generate ALL of them in the "characters" array and maintain 100% visual consistency for EACH character throughout every panel and video shot (same face, hair, clothing, accessories, body proportions, colors, identity).
    - If only one character is detected, still use the "characters" array with a single entry.
    - Maintain 100% consistency throughout every panel and video shot (same face, hair, clothing, accessories, body proportions, colors, identity).
-6. VOICE-OVER SCRIPT:
+6. VOICE-OVER, CAMERA ORIENTATION & AUDIO MIX SCRIPT (CRITICAL — ZERO STAGE LEAKAGE & ZERO CUTOFF):
    ${includeVoiceover
-     ? `- Exactly 8 natural spoken lines (one per panel), 4 to 10 words each, strictly aligned with the selected story idea & plot. ${storyArchetype === 'thought_experiment' ? 'Educational, factual, thought-provoking — Kurzgesagt narrator tone.' : 'Natural, story-faithful, easy to understand.'} ALL voiceover / narration lines MUST be in ${languageInstruction}. STRICTLY FORBIDDEN to use English if languageInstruction is not English.
-   - CRITICAL: NEVER include panel numbers ("Panel 1", "Panel 1-2"), timestamps ("detik 0-2", "0.0s-1.2s"), or beat labels ("Hook:", "Klimaks:") inside voiceoverLine, dialogue, or audio_design.voiceover.lines!`
+     ? `- NATURAL SPEECH BUDGET (${totalSec}s VIDEO): Speak ONLY on up to ${timelineSpec.maxSpokenPanels} key panels (recommended panels: [${timelineSpec.recommendedSpokenPanels.join(', ')}]), max ${timelineSpec.perPanelWordLimit} words per spoken beat, total ${timelineSpec.playbookWordBudgetLabel}. Leave remaining non-speaking panels (especially action/running/hiding shots and ${timelineSpec.finalPanelWordLimit === 0 ? 'Panel 8 final landing shot' : 'heavy Foley moments'}) with "voiceoverLine": "" and "dialogue": "" so environmental SFX breathes naturally and speech NEVER gets cut off at ${totalSec}.0s!${timelineSpec.finalPanelWordLimit > 0 ? ` On Panel 8, keep any closing remark ultra-short (max ${timelineSpec.finalPanelWordLimit} words) so speech finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before the end.` : ''}
+   - STRICT ZERO STAGE/CAMERA DIRECTION IN VO: NEVER write camera movements, framing notes, or third-person blocking inside "voiceoverLine", "dialogue", or "narration"! FORBIDDEN EXAMPLES: "Kamera swafoto di tangan vlogger...", "Kamera bergeser ke...", "Vlogger menyapa...", "Ia menunjuk...", "Wide shot...". Write ONLY 100% authentic spoken words actually uttered aloud (e.g. "Guys, lihat Triceratops asli itu!", "Pelan-pelan, jangan berisik!").
+   - EASY NATURAL ARTICULATION: Use everyday conversational ${languageInstruction} with complete, grammatical short sentences (NEVER cut mid-phrase on "di antara" / "dari balik", and NEVER use stiff unpronounceable bookish jargon like "swafoto" — say "selfie" or natural speech).
+   - ORIENTATION SYNC: Whenever a panel shows the protagonist with their back turned, hiding behind an object, or in First-Person POV, prefer setting "voiceoverLine": "" (pure environmental SFX beat) or ensure the visual action does NOT ask for front-facing lip-sync!
+   - CRITICAL: NEVER include panel numbers ("Panel 1"), timestamps ("detik 0-2"), or beat labels ("Hook:") inside voiceoverLine, dialogue, or narration!`
      : `- VOICEOVER DISABLED: Set "voiceoverLine": "", "dialogue": "", "audio_design.voiceover.lines": [], and keep "timeline[].audio" strictly SFX & music only (NO "VO:" spoken lines).`}
    - Multi-shot sequence based exactly on the 8 storyboard panels representing ${totalSec} seconds (use these exact 8 sequential panel time slots: ${timelineSpec.slots.join(', ')}).
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field.
@@ -1397,6 +1400,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
         hasProductImg: Boolean(primaryProductImg),
         referenceLockMode: resolvedLockMode,
         productBrandName: resolvedProductBrand,
+        cameraMode: resolvedStoryCameraMode,
       });
 
       if (hasVisionImages) {

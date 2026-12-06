@@ -13,7 +13,9 @@
  */
 
 import {
+  classifyPanelVoiceoverDelivery,
   getCategoryNegativePrompt,
+  isStageDirectionNotDialogue,
   sanitizeVoiceoverLine,
 } from './category-defaults.mjs';
 import {
@@ -21,6 +23,7 @@ import {
   normalizeReferenceLockMode,
 } from './category-media-rules.mjs';
 import {
+  allocateVoiceoverAcrossPanels,
   buildPanelTimelineSpec,
   synchronizeVideoJsonDuration,
   synchronizePlanSummaryDuration,
@@ -98,9 +101,17 @@ export function formatVendorVideoPrompt({
   }
 
   if (includeVoiceover && dialogue && String(dialogue).trim()) {
-    const cleanQuote = sanitizeVoiceoverLine(String(dialogue), 12);
+    const cleanQuote = sanitizeVoiceoverLine(String(dialogue), 10);
     if (cleanQuote && (modelId.startsWith('google-veo-3') || modelId === 'kling-3-0' || modelId === 'wan-2-2')) {
-      core += ` Character speaks naturally: "${cleanQuote}".`;
+      const delivery = classifyPanelVoiceoverDelivery({
+        shot: cleanMove,
+        actionText: cleanAct,
+      });
+      if (delivery.faceVisible) {
+        core += ` Character speaks naturally (~130 WPM, balanced -14 LUFS vocal mix): "${cleanQuote}".`;
+      } else {
+        core += ` Off-camera voiceover narrates "${cleanQuote}" while subject faces away with neutral closed/unmoving lips.`;
+      }
     }
   }
 
@@ -125,6 +136,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
   languageInstruction = 'Bahasa Indonesia santai kontemporer',
 }) {
   const panelTotal = isAdOrAffiliate ? 9 : 8;
+  const spec = buildPanelTimelineSpec(totalSec, panelTotal);
   return `{
   "planSummary": [
     "Gaya Visual & Rasio: ${resolvedVisualStyle} (${targetAspectRatio})",
@@ -146,7 +158,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
   ],
   "worldBible": {
     "name": "string (Bahasa Indonesia)",
-    "environmentType": "urban | suburban | rural | natural | indoor | historical | fantasy | futuristic | mixed",
+    "environmentType": "urban | suburban | rural | natural | historical | fantasy | futuristic | mixed",
     "description": "string (Bahasa Indonesia)",
     "englishEnvironment": "concise 100% PURE ENGLISH master environment & architectural atmosphere description",
     "timeOfDay": "string (Bahasa Indonesia)",
@@ -171,7 +183,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
       "purpose": "string (Bahasa Indonesia)",
       "summary": "string (Penjelasan adegan dalam Bahasa Indonesia agar kreator paham)",
       "action": "string (Aksi spesifik dalam Bahasa Indonesia)",
-      "englishAction": "100% PURE ENGLISH specific physical action, mid-dialogue parted-lip speech articulation (NEVER a static studio smile!), exact eye-line gaze toward local conversation partner or focal object, and body/hair interaction with environment (18-32 words)",
+      "englishAction": "100% PURE ENGLISH specific physical action, mid-dialogue parted-lip speech articulation ONLY on front-facing speaking panels (neutral lips when silent or facing away; NEVER a static studio smile!), exact eye-line gaze toward local conversation partner or focal object, and body/hair interaction with environment (18-32 words)",
       "reaction": "string (Reaksi karakter/lingkungan dalam Bahasa Indonesia)",
       "englishReaction": "concise 100% PURE ENGLISH authentic unposed facial micro-expression & partner reaction (6-14 words)",
       "keyObject": "string (Objek fokus dalam Bahasa Indonesia)",
@@ -194,9 +206,9 @@ export function buildCanonicalStoryboardSchemaPrompt({
         "framing": "English framing note (e.g. Rule of thirds, Center framed)"
       },
       "lighting": "concise 100% PURE ENGLISH lighting setup",
-      "voiceoverLine": "spoken VO/vlogger line in ${languageInstruction} (4-10 words, or empty string if silent)",
-      "dialogue": "spoken dialogue in ${languageInstruction} (or empty string if silent)",
-      "narration": "narration in ${languageInstruction} (or empty string if silent)",
+      "voiceoverLine": "ONLY 100% authentic spoken VO/vlogger/dialogue words in ${languageInstruction} (3-${spec.perPanelWordLimit} words, complete clause, NEVER stage/camera notes like 'Kamera...' or 'Vlogger...'; speak on max ${spec.maxSpokenPanels} panels across ${totalSec}s and set \"\" on SFX/action/back-turned panels${spec.finalPanelWordLimit === 0 ? ' and Panel 8' : ''})",
+      "dialogue": "spoken dialogue in ${languageInstruction} (or \"\" if silent/SFX beat — NEVER stage directions)",
+      "narration": "narration in ${languageInstruction} (or \"\" if silent/SFX beat — NEVER stage directions)",
       "continuityAnchors": ["jangkar kontinuitas Bahasa Indonesia"]
     }
   ]
@@ -224,6 +236,7 @@ export function compileCanonicalStoryboardBlueprint(
     hasProductImg = false,
     referenceLockMode = 'face_and_outfit',
     productBrandName = '',
+    cameraMode = 'auto',
   } = {}
 ) {
   const pkg = rawBlueprint && typeof rawBlueprint === 'object' ? { ...rawBlueprint } : {};
@@ -234,9 +247,10 @@ export function compileCanonicalStoryboardBlueprint(
   const resolvedStyleLabel = `${styleSpec.label} — ${styleSpec.promptKeywords}`;
   const catNegative = getCategoryNegativePrompt(categoryId);
   const styleNegativeClause = [styleSpec.negativePrompt, catNegative].filter(Boolean).join(', ');
-  const silentVideoNegClause = includeVoiceover
-    ? ''
+  const voAudioQualityNegClause = includeVoiceover
+    ? ', rushed fast-talking voiceover, cut-off speech at end of video, slurred mumbled words, camera or stage directions spoken aloud, lip-sync on back-turned character, loud 0dBFS clipping vocals drowning environmental SFX'
     : ', no voiceover, no spoken narration, no talking, no speech';
+  const effectiveCameraMode = cameraMode && cameraMode !== 'auto' ? cameraMode : (idea?.cameraMode || 'auto');
 
   const mediaRule = getCategoryMediaRule(categoryId, isAdOrAffiliate ? 'ad' : 'clip');
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
@@ -346,7 +360,8 @@ export function compileCanonicalStoryboardBlueprint(
 
   const sceneNegativeBase = `blurry, oversaturated, deformed hands, extra fingers, mutated limbs, text artifacts, speech bubbles, subtitle banners, watermark, low quality, glitch${styleNegativeClause ? `, ${styleNegativeClause}` : ''}`;
 
-  for (let idx = 0; idx < expectedPanelCount; idx++) {
+  // Pre-extract raw scene inputs and classify camera/subject orientation so VO pacing & lip-sync are coordinated globally
+  const preparedPanels = Array.from({ length: expectedPanelCount }, (_, idx) => {
     const panelNum = idx + 1;
     const rawScene = rawScenes[idx] || rawScenes[idx % Math.max(1, rawScenes.length)] || {};
     const defBeat = defaultBeats[idx] || defaultBeats[defaultBeats.length - 1];
@@ -378,9 +393,7 @@ export function compileCanonicalStoryboardBlueprint(
     const englishEmotion = String(
       rawScene?.englishEmotion || defBeat.emotion || 'Focused'
     ).trim();
-    const englishSetting = String(
-      rawScene?.englishSetting || englishEnv
-    ).trim();
+    const englishSetting = String(rawScene?.englishSetting || englishEnv).trim();
     const englishSfx = String(
       rawScene?.englishSfx || 'Crisp tactile Foley and natural room ambience'
     ).trim();
@@ -390,14 +403,74 @@ export function compileCanonicalStoryboardBlueprint(
       rawScene?.dialogue ||
       rawScene?.narration ||
       '';
+
+    const delivery = classifyPanelVoiceoverDelivery({
+      shot,
+      angle,
+      actionText: `${englishAction} ${rawScene?.action || ''} ${rawScene?.characterActions || ''}`,
+      cameraMode: effectiveCameraMode,
+    });
+
+    return {
+      panelNum,
+      rawScene,
+      shot,
+      angle,
+      movement,
+      framing,
+      lighting,
+      englishBeat,
+      englishAction,
+      englishReaction,
+      englishKeyObject,
+      englishEmotion,
+      englishSetting,
+      englishSfx,
+      rawVo,
+      delivery,
+    };
+  });
+
+  const playbookVoAllocation =
+    includeVoiceover && !isAdOrAffiliate
+      ? allocateVoiceoverAcrossPanels(
+          preparedPanels.map((p) => ({
+            rawVo: p.rawVo,
+            faceVisible: p.delivery.faceVisible,
+          })),
+          timelineSpec
+        )
+      : { panelLines: Array(expectedPanelCount).fill(''), voTimelineLines: [], totalWords: 0 };
+
+  for (let idx = 0; idx < expectedPanelCount; idx++) {
+    const {
+      panelNum,
+      rawScene,
+      shot,
+      angle,
+      movement,
+      framing,
+      lighting,
+      englishBeat,
+      englishAction,
+      englishReaction,
+      englishKeyObject,
+      englishEmotion,
+      englishSetting,
+      englishSfx,
+      rawVo,
+      delivery,
+    } = preparedPanels[idx];
+
+    const adWordCap = Math.max(4, Math.floor(timelineSpec.commercialMaxWords / 2));
     const cleanVo = includeVoiceover
-      ? sanitizeVoiceoverLine(rawVo, isAdOrAffiliate ? 12 : timelineSpec.perPanelWordLimit)
+      ? isAdOrAffiliate
+        ? sanitizeVoiceoverLine(rawVo, adWordCap)
+        : playbookVoAllocation.panelLines[idx] || ''
       : '';
-    const cleanDialogue = includeVoiceover
-      ? sanitizeVoiceoverLine(rawScene?.dialogue || rawVo, 12) || (rawScene?.dialogue ? String(rawScene.dialogue).trim() : '')
-      : '';
+    const cleanDialogue = includeVoiceover ? cleanVo : '';
     const cleanNarration = includeVoiceover
-      ? sanitizeVoiceoverLine(rawScene?.narration || rawVo, 12) || (rawScene?.narration ? String(rawScene.narration).trim() : '')
+      ? sanitizeVoiceoverLine(rawScene?.narration || '', isAdOrAffiliate ? adWordCap : timelineSpec.perPanelWordLimit)
       : '';
 
     const imagePrompt =
@@ -502,18 +575,24 @@ export function compileCanonicalStoryboardBlueprint(
         ? 'low'
         : 'medium';
 
-    const attachVoHere = includeVoiceover && cleanVo && (!isAdOrAffiliate || idx === 1 || idx === 6);
+    const attachVoHere = Boolean(includeVoiceover && cleanVo && (!isAdOrAffiliate || idx === 1 || idx === 6));
+    const orientationActionSuffix = attachVoHere && delivery.actionSyncNote ? ` ${delivery.actionSyncNote}` : '';
+    const landingHoldSuffix =
+      isLast && includeVoiceover
+        ? ` Hold final reaction cleanly for >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer so audio never cuts abruptly.`
+        : '';
+
     compiledTimeline.push({
       frame_ref: `panel ${panelNum}`,
       time: timelineSpec.slots[idx],
-      action: `${englishAction}. Maintain identical subject and prop geometry.`,
+      action: `${englishAction}. Maintain identical subject and prop geometry.${orientationActionSuffix}${landingHoldSuffix}`,
       camera_move: `${shot}, ${movement}`,
       motion_intensity: motionIntensity,
       transition_to_next: isLast ? 'smooth final hold' : isAdOrAffiliate ? 'hard cut' : 'natural motion cut',
       audio: attachVoHere
-        ? `SFX: ${englishSfx} | VO: "${cleanVo}"`
+        ? `SFX: ${englishSfx} (-8 dB ducked under speech) | ${delivery.audioVoLabel}: "${cleanVo}"`
         : includeVoiceover
-        ? `SFX: ${englishSfx}`
+        ? `SFX: ${englishSfx} — breathing pause, no spoken VO`
         : `SFX: ${englishSfx} (no spoken voiceover)`,
     });
 
@@ -664,11 +743,11 @@ export function compileCanonicalStoryboardBlueprint(
           timeline: compiledTimeline,
           audio_design: {
             music_mood: String(audioMood.musicMood || 'Modern commercial groove building cleanly toward CTA').trim(),
-            sfx_layers: String(audioMood.sfxLayers || 'Crisp product tactile Foley, subtle whoosh transitions, clean room tone').trim(),
+            sfx_layers: `${String(audioMood.sfxLayers || 'Crisp product tactile Foley, subtle whoosh transitions, clean room tone').trim()} — Dynamic mix: foreground Foley in pauses; duck ambient bed -8 dB under speech.`,
             voiceover: includeVoiceover
               ? {
-                  coverage_rule: `LIGHT background narration — voiceover covers only ~50% of the runtime (about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}).`,
-                  voice_match_rule: 'voice MUST match the on-screen character',
+                  coverage_rule: `LIGHT background narration (~50% runtime coverage, about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}s; -14 LUFS vocal mix, -3 dBTP headroom, >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
+                  voice_match_rule: 'voice MUST match the on-screen character with crisp conversational articulation (~130 WPM)',
                   lines: commercialVoLines,
                   total_word_limit: `maximum ${timelineSpec.commercialMaxWords} spoken words across the ${totalSec}s video`,
                 }
@@ -680,7 +759,7 @@ export function compileCanonicalStoryboardBlueprint(
                 },
           },
           consistency_lock: imagePromptJson.global_consistency.anchor_description,
-          negative_prompt: `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${silentVideoNegClause}`,
+          negative_prompt: `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
         }
       : {
           task: `image-to-video, single continuous ${totalSec}-second multi-shot video built from the 8-panel storyboard grid`,
@@ -697,11 +776,11 @@ export function compileCanonicalStoryboardBlueprint(
           timeline: compiledTimeline,
           audio_design: {
             music_mood: String(audioMood.musicMood || 'Expressive cinematic score matching emotional story pacing').trim(),
-            sfx_layers: String(audioMood.sfxLayers || 'Authentic environmental ambience, footsteps, and tactile object Foley').trim(),
+            sfx_layers: `${String(audioMood.sfxLayers || 'Authentic environmental ambience, footsteps, and tactile object Foley').trim()} — Dynamic mix: foreground crisp environmental Foley during speech pauses; duck background bed -8 dB beneath spoken VO.`,
             voiceover: includeVoiceover
               ? {
-                  coverage_rule: `8 lines matching each panel across ${totalSec} seconds (${timelineSpec.slots.join(', ')})`,
-                  voice_match_rule: 'voice matches the canonical character identity throughout',
+                  coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${totalSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${totalSec}.0s so final word never cuts off).`,
+                  voice_match_rule: 'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
                   lines: voLinesForPlaybook,
                   total_word_limit: timelineSpec.playbookWordBudgetLabel,
                 }
@@ -713,7 +792,7 @@ export function compileCanonicalStoryboardBlueprint(
                 },
           },
           consistency_lock: imagePromptJson.global_consistency.anchor_description,
-          negative_prompt: `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}${silentVideoNegClause}`,
+          negative_prompt: `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
           closing_directive:
             'Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.',
         };
@@ -723,6 +802,19 @@ export function compileCanonicalStoryboardBlueprint(
     totalSec,
     expectedPanelCount
   );
+
+  const syncedVoLines = synchronizedVideoJson.audio_design?.voiceover?.lines || [];
+  const syncedWordTotal = syncedVoLines
+    .map((l) => l?.line || '')
+    .join(' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const maxAllowedVoWords = isAdOrAffiliate ? timelineSpec.commercialMaxWords : timelineSpec.maxTotalVoWords;
+  const hasStageLeak = syncedVoLines.some((l) => isStageDirectionNotDialogue(l?.line || ''));
+  const hasLateCutoffRisk =
+    !isAdOrAffiliate &&
+    timelineSpec.finalPanelWordLimit === 0 &&
+    syncedVoLines.some((l) => l?.time === timelineSpec.endWindow);
 
   const rawSummary = Array.isArray(pkg.planSummary) && pkg.planSummary.length > 0
     ? pkg.planSummary
@@ -751,7 +843,7 @@ export function compileCanonicalStoryboardBlueprint(
       ingredientRefsMatch: true,
       styleAspectIdentical: imagePromptJson.aspect_ratio === synchronizedVideoJson.aspect_ratio,
       onScreenTextRuleCompliant: true,
-      voiceoverRuleCompliant: true,
+      voiceoverRuleCompliant: syncedWordTotal <= maxAllowedVoWords && !hasStageLeak && !hasLateCutoffRisk,
       timestamp: new Date().toISOString(),
     },
   };

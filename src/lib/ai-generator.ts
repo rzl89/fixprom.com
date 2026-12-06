@@ -926,20 +926,37 @@ export async function developStoryFromIdea(
   const ideaLocation = idea.suggestedLocation ||
     (isKidsOrAnimal ? 'Lush colorful sunny meadow with gentle wildflowers' : 'Contemporary setting matching the story premise');
 
+  const defaultSpokenFallbacks =
+    dialogLanguage === 'english'
+      ? [
+          'Wait, look right over there!',
+          'This place feels completely unreal.',
+          'Hold on, stay really quiet.',
+          'Did you just see that move?',
+          'Okay, we need a smart plan.',
+          'Look how close it actually is!',
+          'That was way too close!',
+          'Nobody is going to believe this.',
+        ]
+      : [
+          'Guys, lihat langsung di depan!',
+          'Tempat ini terasa nyata banget.',
+          'Tunggu, jangan berisik dulu ya.',
+          'Kalian barusan lihat itu bergerak?',
+          'Oke, kita harus tetap tenang.',
+          'Lihat deh sedekat ini jaraknya!',
+          'Astaga, barusan hampir saja kena!',
+          'Gak bakal ada yang percaya ini.',
+        ];
+
+  const extractedBeatQuotes = includeVoiceoverInVideo && Array.isArray(idea.storyBeats)
+    ? idea.storyBeats
+        .map((b: string) => sanitizeVoiceoverLine(b, 8))
+        .filter(Boolean)
+    : [];
+
   const fallbackDialogues = includeVoiceoverInVideo
-    ? (idea.storyBeats && idea.storyBeats.length > 0
-        ? idea.storyBeats.map((b: string) => sanitizeVoiceoverLine(b, 10)).filter(Boolean)
-        : [
-            'Ada sesuatu yang menarik di sini.',
-            'Ini bukan seperti yang aku bayangkan.',
-            'Kita harus mencoba cara lain.',
-            'Momen ini tidak akan aku lupakan.',
-            'Semua menjadi lebih jelas sekarang.',
-            'Inilah yang sebenarnya terjadi.',
-            'Kita berhasil melewati ini bersama.',
-            'Cerita ini baru saja dimulai.',
-            'Terima kasih sudah ada di sini.',
-          ])
+    ? (extractedBeatQuotes.length >= 3 ? extractedBeatQuotes : defaultSpokenFallbacks)
     : [];
 
   const scenes: Scene[] = [];

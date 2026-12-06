@@ -16,11 +16,14 @@ import type {
 import { getModelCapability } from './model-catalog';
 import { getVisualStyleById, getStyleNegativePrompt } from './visual-styles-catalog';
 import {
+  classifyPanelVoiceoverDelivery,
   getCategoryNegativePrompt,
+  isStageDirectionNotDialogue,
   SILENT_BY_DEFAULT_CATEGORIES,
   sanitizeVoiceoverLine,
 } from '@/lib/flowstoryboard/category-defaults.mjs';
 import {
+  allocateVoiceoverAcrossPanels,
   parseDurationSeconds,
   buildPanelTimelineSpec,
   synchronizeVideoJsonDuration,
@@ -31,7 +34,12 @@ import {
   normalizeReferenceLockMode,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
 
-export { SILENT_BY_DEFAULT_CATEGORIES, sanitizeVoiceoverLine };
+export {
+  SILENT_BY_DEFAULT_CATEGORIES,
+  sanitizeVoiceoverLine,
+  isStageDirectionNotDialogue,
+  classifyPanelVoiceoverDelivery,
+};
 
 /**
  * Determines whether voiceover should be injected into Image-to-Video prompts.
@@ -687,33 +695,68 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
   const includeVo = shouldIncludeVoiceoverInVideo(project);
   const playbookDurationSec = parseDurationSeconds(project.selectedIdea?.estimatedDuration, 15);
   const playbookTimelineSpec = buildPanelTimelineSpec(playbookDurationSec, 8);
+  const projectCameraMode = project.selectedIdea?.cameraMode || 'auto';
   const panels: StoryboardPanelItem[] = [];
 
-  for (let i = 1; i <= 8; i++) {
-    const defaultBeat = active8Beats[i - 1];
-    const sceneSource = project.scenes?.[i - 1] || project.scenes?.[(i - 1) % (project.scenes.length || 1)];
-
-    const existingPanel = existingImgJson?.panels?.[i - 1];
+  const prepared8 = Array.from({ length: 8 }, (_, idx) => {
+    const defaultBeat = active8Beats[idx];
+    const sceneSource = project.scenes?.[idx] || project.scenes?.[idx % (project.scenes.length || 1)];
+    const existingPanel = existingImgJson?.panels?.[idx];
     const beatName = existingPanel?.beat || sceneSource?.beatTitle || defaultBeat.beat;
     const shotType = sceneSource?.camera?.shot || existingPanel?.shot_type || defaultBeat.shot_type;
     const cameraInfo = sceneSource?.camera ? `${sceneSource.camera.angle}, ${sceneSource.camera.movement}` : (existingPanel?.camera || defaultBeat.camera);
     const actionDesc = sceneSource?.englishAction || existingPanel?.action || sceneSource?.action || sceneSource?.characterActions || defaultBeat.action;
     const emotion = existingPanel?.emotion || sceneSource?.emotion || defaultBeat.emotion;
     const keyObj = existingPanel?.key_object || sceneSource?.keyObject || (sceneSource?.props?.[0] || 'Story Object');
-    const rawVo = sceneSource?.voiceoverLine || sceneSource?.dialogue || (isHowToCategory ? 'Learn the smart method.' : (sceneSource?.summary || ''));
-    const vo = includeVo ? sanitizeVoiceoverLine(rawVo, playbookTimelineSpec.perPanelWordLimit) : '';
+    // NEVER fall back to sceneSource.summary (stage/creator notes must never enter spoken VO!)
+    const rawVo =
+      sceneSource?.voiceoverLine ||
+      sceneSource?.dialogue ||
+      sceneSource?.narration ||
+      existingPanel?.voiceover ||
+      '';
+    const delivery = classifyPanelVoiceoverDelivery({
+      shot: shotType,
+      angle: cameraInfo,
+      actionText: `${actionDesc} ${sceneSource?.action || ''} ${sceneSource?.characterActions || ''}`,
+      cameraMode: projectCameraMode,
+    });
+    return {
+      panelNum: idx + 1,
+      sceneSource,
+      beatName,
+      shotType,
+      cameraInfo,
+      actionDesc,
+      emotion,
+      keyObj,
+      rawVo,
+      delivery,
+    };
+  });
+
+  const allocatedImgVo = includeVo
+    ? allocateVoiceoverAcrossPanels(
+        prepared8.map((p) => ({ rawVo: p.rawVo, faceVisible: p.delivery.faceVisible })),
+        playbookTimelineSpec
+      )
+    : { panelLines: Array(8).fill('') };
+
+  for (let i = 1; i <= 8; i++) {
+    const item = prepared8[i - 1];
+    const vo = includeVo ? allocatedImgVo.panelLines[i - 1] || '' : '';
 
     panels.push({
       panel: i,
-      beat: beatName,
-      shot_type: shotType,
-      camera: cameraInfo,
-      description: `[Panel ${i}: ${beatName}] Render Style: ${styleSpec.promptKeywords}. ${shotType}. ${actionDesc}. Subject: ${charAnchor}. Key prop: ${keyObj}. Setting: ${envDesc}. Note: pure visual frame without text labels or comic outlines.`,
-      action: actionDesc,
-      reaction: sceneSource?.reaction || 'Natural expressive focus',
+      beat: item.beatName,
+      shot_type: item.shotType,
+      camera: item.cameraInfo,
+      description: `[Panel ${i}: ${item.beatName}] Render Style: ${styleSpec.promptKeywords}. ${item.shotType}. ${item.actionDesc}. Subject: ${charAnchor}. Key prop: ${item.keyObj}. Setting: ${envDesc}. Note: pure visual frame without text labels or comic outlines.`,
+      action: item.actionDesc,
+      reaction: item.sceneSource?.reaction || 'Natural expressive focus',
       time_hint: `${(playbookTimelineSpec.panelSeconds[i - 1] ?? 1.9).toFixed(1)}s`,
-      key_object: keyObj,
-      emotion: emotion,
+      key_object: item.keyObj,
+      emotion: item.emotion,
       voiceover: vo,
     });
   }
@@ -832,7 +875,9 @@ export function generateStoryboardVideoJson(
     typeof options?.includeVoiceover === 'boolean'
       ? options.includeVoiceover
       : shouldIncludeVoiceoverInVideo(project);
-  const silentNegClause = includeVo ? '' : ', no voiceover, no spoken narration, no talking, no speech';
+  const silentNegClause = includeVo
+    ? ', rushed fast-talking voiceover, cut-off speech at end of video, slurred mumbled words, camera or stage directions spoken aloud, lip-sync on back-turned character, loud 0dBFS clipping vocals drowning environmental SFX'
+    : ', no voiceover, no spoken narration, no talking, no speech';
 
   const durationSec = parseDurationSeconds(
     options?.durationOverride ?? project.selectedIdea?.estimatedDuration,
@@ -854,39 +899,57 @@ export function generateStoryboardVideoJson(
   if (isPlaybook) {
     const timeSlots8 = timelineSpec.slots;
     const timeline: StoryboardTimelineEntry[] = [];
-    const voLines: Array<{ time: string; line: string }> = [];
+    const projectCameraMode = project.selectedIdea?.cameraMode || 'auto';
 
-    for (let i = 0; i < 8; i++) {
+    const panelInputs8 = Array.from({ length: 8 }, (_, i) => {
       const panel = imgData.panels[i] || imgData.panels[0];
       const sceneSource = project.scenes?.[i];
-      const isLast = i === 7;
+      // NEVER fall back to sceneSource?.summary!
       const rawVo =
         panel?.voiceover ||
         sceneSource?.voiceoverLine ||
         sceneSource?.dialogue ||
-        sceneSource?.summary ||
+        sceneSource?.narration ||
         '';
-      const voSentence = includeVo ? sanitizeVoiceoverLine(rawVo, timelineSpec.perPanelWordLimit) : '';
+      const delivery = classifyPanelVoiceoverDelivery({
+        shot: panel?.shot_type || '',
+        angle: panel?.camera || '',
+        actionText: `${panel?.action || ''} ${sceneSource?.action || ''} ${sceneSource?.characterActions || ''}`,
+        cameraMode: projectCameraMode,
+      });
+      return { panel, isLast: i === 7, rawVo, delivery };
+    });
+
+    const allocated = includeVo
+      ? allocateVoiceoverAcrossPanels(
+          panelInputs8.map((p) => ({ rawVo: p.rawVo, faceVisible: p.delivery.faceVisible })),
+          timelineSpec
+        )
+      : { panelLines: Array(8).fill(''), voTimelineLines: [] };
+
+    for (let i = 0; i < 8; i++) {
+      const { panel, isLast, delivery } = panelInputs8[i];
+      const voSentence = includeVo ? allocated.panelLines[i] || '' : '';
+      const syncNote = voSentence && delivery.actionSyncNote ? ` ${delivery.actionSyncNote}` : '';
+      const landingNote =
+        isLast && includeVo
+          ? ` Hold final reaction cleanly for >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer so audio never cuts abruptly.`
+          : '';
 
       timeline.push({
         frame_ref: `panel ${i + 1}`,
         time: timeSlots8[i],
-        action: `${panel?.action || 'Key process action'}. Accurate physics and realistic tool interaction.`,
+        action: `${panel?.action || 'Key process action'}. Accurate physics and realistic tool interaction.${syncNote}${landingNote}`,
         camera_move: panel?.camera || 'Steady cinematic track',
         motion_intensity: i === 3 || i === 7 ? 'high' : 'medium',
         transition_to_next: isLast ? 'smooth final hold' : 'natural motion cut',
         audio:
           includeVo && voSentence
-            ? `SFX: Tactile Foley & ambient room sound | VO: "${voSentence}"`
+            ? `SFX: Tactile Foley & ambient room sound (-8 dB ducked under speech) | ${delivery.audioVoLabel}: "${voSentence}"`
+            : includeVo
+            ? 'SFX: Tactile Foley, kinetic impact & ambient environment sound — breathing pause, no spoken VO'
             : 'SFX: Tactile Foley, kinetic impact & ambient environment sound (no spoken voiceover)',
       });
-
-      if (includeVo && voSentence) {
-        voLines.push({
-          time: timeSlots8[i],
-          line: voSentence,
-        });
-      }
     }
 
     return {
@@ -903,12 +966,14 @@ export function generateStoryboardVideoJson(
       timeline,
       audio_design: {
         music_mood: 'Upbeat, expressive background score matching story pacing',
-        sfx_layers: 'Crisp Foley: footsteps, kinetic impacts, environment ambience',
+        sfx_layers:
+          'Crisp Foley: footsteps, kinetic impacts, environment ambience — Dynamic mix: foreground Foley during speech pauses; duck background bed -8 dB beneath spoken VO.',
         voiceover: includeVo
           ? {
-              coverage_rule: `Short natural narration lines (up to ${timelineSpec.perPanelWordLimit} words per panel across ${durationSec}s), strictly aligned with story plot without panel/timestamp labels.`,
-              voice_match_rule: 'voice matches the canonical character identity throughout',
-              lines: voLines,
+              coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
+              voice_match_rule:
+                'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
+              lines: allocated.voTimelineLines,
               total_word_limit: timelineSpec.playbookWordBudgetLabel,
             }
           : {
@@ -1018,19 +1083,34 @@ export function applyVoiceoverModeToVideoJson(
 ): StoryboardVideoPromptJSON {
   const isPlaybook = (videoJson.timeline?.length || 0) === 8;
   const silentTokens = ['no voiceover', 'no spoken narration', 'no talking', 'no speech'];
+  const voQualityNegTokens = [
+    'rushed fast-talking voiceover',
+    'cut-off speech at end of video',
+    'slurred mumbled words',
+    'camera or stage directions spoken aloud',
+    'lip-sync on back-turned character',
+    'loud 0dbfs clipping vocals drowning environmental sfx',
+  ];
 
   const baseNegative = String(videoJson.negative_prompt || '')
     .split(',')
     .map((s) => s.trim())
-    .filter((s) => s && !silentTokens.includes(s.toLowerCase()));
+    .filter(
+      (s) =>
+        s &&
+        !silentTokens.includes(s.toLowerCase()) &&
+        !voQualityNegTokens.includes(s.toLowerCase())
+    );
 
   if (!includeVoiceover) {
     const cleanedTimeline = (videoJson.timeline || []).map((t) => ({
       ...t,
       audio:
         String(t.audio || '')
-          .replace(/\|\s*VO\s*:.*$/i, '')
-          .replace(/VO\s*:\s*["']?[^|]*["']?/i, '')
+          .replace(/\s*\(-8 dB ducked under speech\)/gi, '')
+          .replace(/\s*—\s*breathing pause, no spoken VO/gi, '')
+          .replace(/\|\s*VO(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
+          .replace(/VO(?:\s*\[[^\]]*\])?\s*:\s*["']?[^|]*["']?/i, '')
           .trim() || 'SFX: Tactile Foley & ambient environment sound (no spoken voiceover)',
     }));
     return {
@@ -1056,13 +1136,91 @@ export function applyVoiceoverModeToVideoJson(
     };
   }
 
-  // Re-enable VO using sanitized scene dialogue/voiceoverLine/summary scaled to active duration
+  // Re-enable VO using sanitized scene dialogue/voiceoverLine/narration (NEVER scene.summary!) scaled to active duration
   const durationSec = parseDurationSeconds(
     videoJson.duration_seconds ?? project.selectedIdea?.estimatedDuration,
     isPlaybook ? 15 : 10
   );
   const spec = buildPanelTimelineSpec(durationSec, isPlaybook ? 8 : 9);
+  const projectCameraMode = project.selectedIdea?.cameraMode || 'auto';
+
+  if (isPlaybook) {
+    const existingSlotMap = new Map<string, string>();
+    (videoJson.audio_design?.voiceover?.lines || []).forEach((ln) => {
+      if (ln?.time && ln?.line) existingSlotMap.set(ln.time, ln.line);
+    });
+
+    const timelineItems = videoJson.timeline || [];
+    const candidates = timelineItems.map((t, idx) => {
+      const scene = project.scenes?.[idx];
+      const rawLine =
+        existingSlotMap.get(t.time) ||
+        scene?.voiceoverLine ||
+        scene?.dialogue ||
+        scene?.narration ||
+        '';
+      const delivery = classifyPanelVoiceoverDelivery({
+        shot: t.camera_move || scene?.camera?.shot || '',
+        angle: scene?.camera?.angle || '',
+        actionText: `${t.action || ''} ${scene?.action || ''} ${scene?.characterActions || ''}`,
+        cameraMode: projectCameraMode,
+      });
+      return { rawVo: rawLine, delivery };
+    });
+
+    const allocated = allocateVoiceoverAcrossPanels(
+      candidates.map((c) => ({ rawVo: c.rawVo, faceVisible: c.delivery.faceVisible })),
+      spec
+    );
+
+    const updatedPlaybookTimeline = timelineItems.map((t, idx) => {
+      const cleanSfx = String(t.audio || 'SFX: Tactile Foley & ambient sound')
+        .replace(/\s*\(-8 dB ducked under speech\)/gi, '')
+        .replace(/\s*—\s*breathing pause, no spoken VO/gi, '')
+        .replace(/\|\s*VO(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
+        .replace(/\(no spoken voiceover\)/gi, '')
+        .trim();
+      const voLine = allocated.panelLines[idx];
+      const delivery = candidates[idx].delivery;
+      return {
+        ...t,
+        audio: voLine
+          ? `${cleanSfx} (-8 dB ducked under speech) | ${delivery.audioVoLabel}: "${voLine}"`
+          : `${cleanSfx} — breathing pause, no spoken VO`,
+      };
+    });
+
+    return {
+      ...videoJson,
+      on_screen_text: {
+        rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
+        placements: [],
+      },
+      timeline: updatedPlaybookTimeline,
+      audio_design: {
+        ...videoJson.audio_design,
+        voiceover: {
+          coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${spec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${spec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
+          voice_match_rule:
+            'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
+          lines: allocated.voTimelineLines,
+          total_word_limit: spec.playbookWordBudgetLabel,
+        },
+      },
+      negative_prompt: [
+        ...baseNegative,
+        'rushed fast-talking voiceover',
+        'cut-off speech at end of video',
+        'slurred mumbled words',
+        'camera or stage directions spoken aloud',
+        'lip-sync on back-turned character',
+        'loud 0dBFS clipping vocals drowning environmental SFX',
+      ].join(', '),
+    };
+  }
+
   const rebuiltLines: Array<{ time: string; line: string }> = [];
+  const adWordCap = Math.max(4, Math.floor(spec.commercialMaxWords / 2));
   const updatedTimeline = (videoJson.timeline || []).map((t, idx) => {
     const scene = project.scenes?.[idx];
     const existingLine = videoJson.audio_design?.voiceover?.lines?.[idx]?.line;
@@ -1071,23 +1229,23 @@ export function applyVoiceoverModeToVideoJson(
       scene?.voiceoverLine ||
       scene?.dialogue ||
       scene?.narration ||
-      scene?.summary ||
       '';
-    const cleanLine = sanitizeVoiceoverLine(
-      rawLine,
-      isPlaybook ? spec.perPanelWordLimit : Math.max(7, Math.floor(spec.commercialMaxWords / 2))
-    );
+    const cleanLine = sanitizeVoiceoverLine(rawLine, adWordCap);
     if (cleanLine) {
       rebuiltLines.push({ time: t.time, line: cleanLine });
     }
     const cleanSfx = String(t.audio || 'SFX: Tactile Foley & ambient sound')
-      .replace(/\|\s*VO\s*:.*$/i, '')
-      .replace(/\(no spoken voiceover\)/i, '')
+      .replace(/\s*\(-8 dB ducked under speech\)/gi, '')
+      .replace(/\|\s*VO(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
+      .replace(/\(no spoken voiceover\)/gi, '')
       .trim();
-    const shouldAttachVoOnPanel = isPlaybook || idx === 1 || idx === 6;
+    const shouldAttachVoOnPanel = idx === 1 || idx === 6;
     return {
       ...t,
-      audio: shouldAttachVoOnPanel && cleanLine ? `${cleanSfx} | VO: "${cleanLine}"` : cleanSfx,
+      audio:
+        shouldAttachVoOnPanel && cleanLine
+          ? `${cleanSfx} (-8 dB ducked under speech) | VO [On-Camera Lip-Sync, natural ~130 WPM]: "${cleanLine}"`
+          : cleanSfx,
     };
   });
 
@@ -1104,27 +1262,23 @@ export function applyVoiceoverModeToVideoJson(
 
   return {
     ...videoJson,
-    on_screen_text: isPlaybook
-      ? {
-          rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
-          placements: [],
-        }
-      : videoJson.on_screen_text,
     timeline: updatedTimeline,
     audio_design: {
       ...videoJson.audio_design,
       voiceover: {
-        coverage_rule: isPlaybook
-          ? `Short natural narration lines (up to ${spec.perPanelWordLimit} words per panel across ${durationSec}s), strictly aligned with story plot.`
-          : `LIGHT background narration (~50% runtime coverage across ${durationSec}s)`,
+        coverage_rule: `LIGHT background narration (~50% runtime coverage across ${durationSec}s; -14 LUFS vocal mix, -8 dB SFX ducking, >= ${spec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
         voice_match_rule: 'voice matches the canonical character identity throughout',
-        lines: isPlaybook ? rebuiltLines : commercialLines,
-        total_word_limit: isPlaybook
-          ? spec.playbookWordBudgetLabel
-          : `maximum ${spec.commercialMaxWords} spoken words across the ${durationSec}s video`,
+        lines: commercialLines,
+        total_word_limit: `maximum ${spec.commercialMaxWords} spoken words across the ${durationSec}s video`,
       },
     },
-    negative_prompt: baseNegative.join(', '),
+    negative_prompt: [
+      ...baseNegative,
+      'rushed fast-talking voiceover',
+      'cut-off speech at end of video',
+      'slurred mumbled words',
+      'camera or stage directions spoken aloud',
+    ].join(', '),
   };
 }
 
@@ -1160,16 +1314,20 @@ export function validateStoryboardPackage(
   const onScreenTextRuleCompliant =
     (imageJson.on_screen_text?.placements?.length || 0) <= 3;
 
-  // 6. Voiceover rule compliance (scales proportionally with duration)
-  const voWords = (videoJson.audio_design?.voiceover?.lines || [])
+  // 6. Voiceover rule compliance: realistic human speech word budget, zero stage-direction leak, and anti-cutoff tail buffer
+  const spec = buildPanelTimelineSpec(durSec || 15, isPlaybook ? 8 : 9);
+  const voLines = videoJson.audio_design?.voiceover?.lines || [];
+  const voWords = voLines
     .map((l) => l.line)
     .join(' ')
     .split(/\s+/)
     .filter(Boolean).length;
-  const maxAllowedWords = isPlaybook
-    ? Math.max(100, durSec * 4)
-    : Math.max(25, Math.round(durSec * 2.5));
-  const voiceoverRuleCompliant = voWords <= maxAllowedWords;
+  const maxAllowedWords = isPlaybook ? spec.maxTotalVoWords : spec.commercialMaxWords;
+  const hasStageDirectionLeak = voLines.some((l) => isStageDirectionNotDialogue(l.line));
+  const hasLateCutoffRisk =
+    isPlaybook && spec.finalPanelWordLimit === 0 && voLines.some((l) => l.time === spec.endWindow);
+  const voiceoverRuleCompliant =
+    voWords <= maxAllowedWords && !hasStageDirectionLeak && !hasLateCutoffRisk;
 
   return {
     timingTotal10s,

@@ -81,7 +81,20 @@ declare module '@/lib/flowstoryboard/category-defaults.mjs' {
   >;
 
   export const SILENT_BY_DEFAULT_CATEGORIES: Set<string>;
+  export function extractQuotedDialogueOrNull(rawText?: string): string | null;
+  export function isStageDirectionNotDialogue(rawText?: string): boolean;
   export function sanitizeVoiceoverLine(rawText?: string, maxWords?: number): string;
+  export function classifyPanelVoiceoverDelivery(params?: {
+    shot?: string;
+    angle?: string;
+    actionText?: string;
+    cameraMode?: string;
+  }): {
+    mode: 'on_camera_lipsync' | 'off_camera_vo' | 'first_person_pov_vo';
+    faceVisible: boolean;
+    audioVoLabel: string;
+    actionSyncNote: string;
+  };
   export function getCategoryNegativePrompt(categoryId?: string): string;
 }
 
@@ -222,6 +235,11 @@ declare module '@/lib/flowstoryboard/video-duration.mjs' {
     midWindow: string;
     endWindow: string;
     perPanelWordLimit: number;
+    finalPanelWordLimit: number;
+    maxSpokenPanels: number;
+    recommendedSpokenPanels: number[];
+    maxTotalVoWords: number;
+    endBufferSeconds: number;
     commercialMaxWords: number;
     playbookWordBudgetLabel: string;
     sliceSummaryLabel: string;
@@ -230,6 +248,14 @@ declare module '@/lib/flowstoryboard/video-duration.mjs' {
   export function parseDurationSeconds(rawInput?: unknown, fallbackSeconds?: number): number;
   export function formatDurationPreset(seconds: unknown): DurationRange;
   export function buildPanelTimelineSpec(totalSecondsInput?: unknown, panelCountInput?: number): PanelTimelineSpec;
+  export function allocateVoiceoverAcrossPanels(
+    panelCandidates?: Array<string | { rawVo?: string; faceVisible?: boolean }>,
+    specInput?: PanelTimelineSpec | null
+  ): {
+    panelLines: string[];
+    voTimelineLines: Array<{ time: string; line: string }>;
+    totalWords: number;
+  };
   export function synchronizeVideoJsonDuration(
     videoJson: StoryboardVideoPromptJSON,
     totalSecondsInput: unknown,

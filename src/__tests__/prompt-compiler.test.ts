@@ -319,7 +319,8 @@ describe('Prompt Compiler & Exporter', () => {
     );
     expect(cleaned).not.toMatch(/panel|detik|hook/i);
     expect(cleaned.split(/\s+/).length).toBeLessThanOrEqual(10);
-    expect(cleaned).toBe('Di ruang penyimpanan, pekerja berdasi melompat menahan kardus yang hampir');
+    // Dangling relative clause ("yang hampir") is stripped cleanly so VO ends on a complete grammatical noun ("kardus")
+    expect(cleaned).toBe('Di ruang penyimpanan, pekerja berdasi melompat menahan kardus');
 
     const restorationProject: Project = {
       ...sampleProject,
@@ -363,7 +364,8 @@ describe('Prompt Compiler & Exporter', () => {
     });
 
     const vidVoEnabled = applyVoiceoverModeToVideoJson(vidSilent, stickmanProject, true);
-    expect(vidVoEnabled.audio_design.voiceover.lines.length).toBe(8);
+    // On a 15-second 8-panel video, natural speech pacing caps total VO at <= 28 words (5 spoken beats + 3 SFX breathing pauses)
+    expect(vidVoEnabled.audio_design.voiceover.lines.length).toBe(5);
     expect(vidVoEnabled.audio_design.voiceover.lines[0].line).toBe(
       'Pekerja berdasi menahan kardus di gudang.'
     );

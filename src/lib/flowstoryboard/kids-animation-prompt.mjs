@@ -133,17 +133,21 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
     const visualAction = [p.description, t.action].filter(Boolean).join(' — ');
     const camera = [p.shot_type, t.camera_move || p.camera].filter(Boolean).join(', ');
     let audioCue = t.audio || 'Natural synchronized ASMR SFX and dialogue/narration';
-    if (voEnabled && !/\bVO\b/i.test(audioCue)) {
+    if (voEnabled && !/\bVO\b/i.test(audioCue) && !/breathing pause, no spoken VO/i.test(audioCue)) {
+      const slotMatchedVo = t.time ? voLines.find((ln) => ln?.time === t.time)?.line : '';
       const matchedVo =
-        voLines.length >= count
+        slotMatchedVo ||
+        (voLines.length >= count
           ? voLines[i]?.line
-          : i === 1
-          ? voLines[0]?.line
-          : i === 6
-          ? voLines[1]?.line
-          : '';
+          : voLines.length <= 2 && count === 9
+          ? i === 1
+            ? voLines[0]?.line
+            : i === 6
+            ? voLines[1]?.line
+            : ''
+          : '');
       if (matchedVo) {
-        audioCue = `${audioCue} | VO (${isIndonesianVo ? 'Bahasa Indonesia' : voLangLabel || 'Spoken'}): "${matchedVo}"`;
+        audioCue = `${audioCue} (-8 dB ducked under speech) | VO (${isIndonesianVo ? 'Bahasa Indonesia' : voLangLabel || 'Spoken'}): "${matchedVo}"`;
       }
     }
     const transition = t.transition_to_next || (i === count - 1 ? 'final settle / end' : 'smooth natural cut');
