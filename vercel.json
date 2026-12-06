@@ -80,6 +80,30 @@
       "destination": "/api/generate"
     },
     {
+      "source": "/api/duitku-create-invoice",
+      "destination": "/api/duitku?scope=create"
+    },
+    {
+      "source": "/api/duitku-callback",
+      "destination": "/api/duitku?scope=callback"
+    },
+    {
+      "source": "/api/duitku-return",
+      "destination": "/api/duitku?scope=return"
+    },
+    {
+      "source": "/api/check-email",
+      "destination": "/api/auth-shield?scope=email"
+    },
+    {
+      "source": "/api/check-device",
+      "destination": "/api/auth-shield?scope=device"
+    },
+    {
+      "source": "/api/verify-turnstile",
+      "destination": "/api/auth-shield?scope=turnstile"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

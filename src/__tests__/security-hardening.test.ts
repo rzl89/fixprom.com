@@ -204,15 +204,13 @@ describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth'
     expect(adminUsersSrc).toContain("rpc('is_admin')");
     expect(adminUsersSrc).toContain('verifyAdminRequest(req)');
 
-    const duitkuCreateSrc = fs.readFileSync(path.resolve(process.cwd(), 'api/duitku-create-invoice.js'), 'utf-8');
-    expect(duitkuCreateSrc).toContain('OFFICIAL_TOPUP_PRICES');
-    expect(duitkuCreateSrc).toContain("error: 'INVALID_AMOUNT'");
-    expect(duitkuCreateSrc).toContain('const parsedAmount = officialAmount;');
-
-    const duitkuCallbackSrc = fs.readFileSync(path.resolve(process.cwd(), 'api/duitku-callback.js'), 'utf-8');
-    expect(duitkuCallbackSrc).toContain('paidAmount < Math.round(Number(orderData.total_amount))');
-    expect(duitkuCallbackSrc).toContain('FIXPROM-TOPUP300-');
-    expect(duitkuCallbackSrc).toContain('/rest/v1/rpc/grant_user_credits');
+    const duitkuSrc = fs.readFileSync(path.resolve(process.cwd(), 'api/duitku.js'), 'utf-8');
+    expect(duitkuSrc).toContain('OFFICIAL_TOPUP_PRICES');
+    expect(duitkuSrc).toContain("error: 'INVALID_AMOUNT'");
+    expect(duitkuSrc).toContain('const parsedAmount = officialAmount;');
+    expect(duitkuSrc).toContain('paidAmount < Math.round(Number(orderData.total_amount))');
+    expect(duitkuSrc).toContain('FIXPROM-TOPUP300-');
+    expect(duitkuSrc).toContain('/rest/v1/rpc/grant_user_credits');
   });
 
   it('provides category preview images on disk and functional bilingual metadata for all 80 AI Image Tools', async () => {
