@@ -100,20 +100,20 @@ export const ProjectsPage: React.FC = () => {
     showToast({
       type: 'success',
       title: 'Proyek Berhasil Dibuat',
-      message: `Proyek "${created.name}" siap digunakan.`,
+      message: `Proyek "${created.name}" siap digunakan di Content Idea Studio.`,
     });
 
-    navigate('/prompt-desk');
+    navigate('/studio');
   };
 
   const handleOpenProject = (proj: Project) => {
     setCurrentProject(proj);
     showToast({
       type: 'info',
-      title: 'Storyboard Dibuka di Prompt Desk',
-      message: `Memuat naskah & prompt JSON untuk "${proj.name}".`,
+      title: 'Storyboard Dibuka di Studio',
+      message: `Memuat ringkasan & prompt JSON untuk "${proj.name}".`,
     });
-    navigate('/prompt-desk');
+    navigate('/studio?view=result');
   };
 
   const handleDelete = (id: string, name: string) => {
@@ -292,7 +292,7 @@ export const ProjectsPage: React.FC = () => {
                             }
                           >
                             {isCurrent
-                              ? t('Aktif di Prompt Desk', 'Active in Prompt Desk')
+                              ? t('Aktif di Studio', 'Active in Studio')
                               : sceneCount > 0
                               ? t('Selesai Dirender', 'Completed')
                               : 'Draft'}
@@ -368,7 +368,7 @@ export const ProjectsPage: React.FC = () => {
                           onClick={() => handleOpenProject(proj)}
                         >
                           {isCurrent
-                            ? t('Lihat di Prompt Desk', 'View in Prompt Desk')
+                            ? t('Lihat di Studio', 'View in Studio')
                             : t('Buka Naskah & JSON', 'Open Script & JSON')}
                         </Button>
                       </div>

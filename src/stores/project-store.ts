@@ -110,7 +110,17 @@ export function pruneAndSanitizeProjectHistory(
   return { kept, evictedIds };
 }
 
+function hasWorkingLocalStorage(): boolean {
+  return (
+    typeof localStorage !== 'undefined' &&
+    localStorage !== null &&
+    typeof localStorage.getItem === 'function' &&
+    typeof localStorage.setItem === 'function'
+  );
+}
+
 function loadProjectsFromStorage(): Project[] {
+  if (!hasWorkingLocalStorage()) return [];
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
@@ -129,6 +139,7 @@ function persistProjects(projects: Project[], activeProjectId: string | null) {
   for (const id of evictedIds) {
     void deleteProjectFromSupabase(id);
   }
+  if (!hasWorkingLocalStorage()) return kept;
   try {
     // Store history lightweight in localStorage; if active project carries a large PNG that exceeds quota,
     // fall back to stripping data URLs in localStorage while keeping the active PNG live in memory state.

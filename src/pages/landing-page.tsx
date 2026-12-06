@@ -1186,7 +1186,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   t('20 Kredit AI (~5 paket ide & storyboard naskah)', '20 AI Credits (~5 script & storyboard packs)'),
                   t('3 Kategori Unggulan (Time Travel, Stickman, POV)', '3 Featured Categories (Time Travel, Stickman, POV)'),
                   t('Generator hook 1–3 detik & beat naskah', '1–3s Hook & narrative beat generator'),
-                  t('Akses Prompt Production Desk & Story Studio', 'Access to Prompt Production Desk & Story Studio'),
+                  t('Akses Content Idea Studio & Generator JSON Terpadu', 'Access to Unified Content Idea & JSON Studio'),
                   t('Ekspor storyboard Markdown & JSON', 'Markdown & JSON storyboard export'),
                 ].map((feat, i) => (
                   <li key={i} className="flex items-start gap-2">

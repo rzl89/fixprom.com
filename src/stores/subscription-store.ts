@@ -191,7 +191,7 @@ export const PRICING_PLANS = {
       'Alokasi 20 Kredit AI (~5 paket ide & storyboard naskah)',
       '3 Kategori Konten Unggulan (Time Travel, Stickman, POV)',
       'Generator ide hook 1–3 detik & story beats',
-      'Akses Prompt Production Desk & Story Studio',
+      'Akses Content Idea Studio & Generator JSON Terpadu',
       'Ekspor Storyboard JSON & Markdown',
       'Masa aktif 24 jam sejak pendaftaran',
     ],

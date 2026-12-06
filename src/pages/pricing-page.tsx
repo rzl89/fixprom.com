@@ -577,7 +577,7 @@ export const PricingPage: React.FC = () => {
                   t('20 Kredit AI (~5 paket ide & storyboard naskah)', '20 AI Credits (~5 script idea & storyboard packs)'),
                   t('3 Kategori Konten Unggulan (Time Travel, Stickman, POV)', '3 Featured Categories (Time Travel, Stickman, POV)'),
                   t('Generator ide hook 1–3 detik & story beats', '1–3s Viral hook & story beats generator'),
-                  t('Akses Prompt Production Desk & Story Studio', 'Access to Prompt Production Desk & Story Studio'),
+                  t('Akses Content Idea Studio & Generator JSON Terpadu', 'Access to Unified Content Idea & JSON Studio'),
                   t('Ekspor Storyboard JSON & Markdown', 'Storyboard JSON & Markdown export'),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-start gap-2 text-xs text-ink-secondary">

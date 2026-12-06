@@ -5,7 +5,6 @@ import {
   Lightbulb,
   FolderKanban,
   TrendingUp,
-  Wand2,
   KeyRound,
   Settings,
   ShieldCheck,
@@ -68,11 +67,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           label: t('Content Idea Studio', 'Content Idea Studio'),
           icon: <Lightbulb className="w-4 h-4" />,
           badge: `${activeCategoryCount}`,
-        },
-        {
-          to: '/prompt-desk',
-          label: t('Prompt Production Desk', 'Prompt Production Desk'),
-          icon: <Wand2 className="w-4 h-4" />,
         },
         {
           to: '/tools',

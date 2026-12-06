@@ -364,13 +364,12 @@ export const ToolsPage: React.FC = () => {
             variant="secondary"
             size="sm"
             onClick={() => {
-              const backTo = returnContext.source === 'prompt-desk' ? '/prompt-desk' : '/studio';
               clearReturnContext();
-              navigate(backTo);
+              navigate('/studio');
             }}
             className="shrink-0"
           >
-            Kembali ke {returnContext.source === 'prompt-desk' ? 'Prompt Desk' : 'Studio'}
+            Kembali ke Content Idea Studio
           </Button>
         </div>
       )}

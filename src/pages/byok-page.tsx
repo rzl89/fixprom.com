@@ -68,10 +68,10 @@ export const ByokPage: React.FC = () => {
           </div>
           <h2 className="font-display text-xl font-bold text-ink">Konektor BYOK Sedang Pemeliharaan</h2>
           <p className="text-xs text-ink-secondary leading-relaxed">
-            Layanan integrasi langsung BYOK sedang dinonaktifkan sementara oleh Administrator. Anda tetap dapat menyalin seluruh prompt video dari Prompt Production Desk kapan saja.
+            Layanan integrasi langsung BYOK sedang dinonaktifkan sementara oleh Administrator. Anda tetap dapat menyalin seluruh prompt video dari Content Idea Studio kapan saja.
           </p>
-          <Button variant="secondary" size="sm" onClick={() => navigate('/prompt-desk')}>
-            Kembali ke Prompt Production Desk
+          <Button variant="secondary" size="sm" onClick={() => navigate('/studio?view=result')}>
+            Kembali ke Content Idea Studio
           </Button>
         </div>
       </div>
@@ -421,7 +421,7 @@ export const ByokPage: React.FC = () => {
               <Clock className="w-8 h-8 text-ink-muted mx-auto" />
               <p className="text-xs font-medium text-ink">Belum ada antrean generasi video aktif.</p>
               <p className="text-xs text-ink-secondary">
-                Buka Prompt Production Desk → Tab Adegan, pilih target model yang sudah Connected, lalu klik tombol &ldquo;Dispatch BYOK&rdquo;.
+                Susun storyboard di Content Idea Studio, lalu gunakan prompt JSON video pada engine yang sudah Connected.
               </p>
             </div>
           ) : (

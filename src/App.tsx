@@ -18,7 +18,6 @@ import { PrivacyPage } from '@/pages/privacy-page';
 
 // Protected studio pages
 import { IdeaStudioPage } from '@/pages/idea-studio-page';
-import { PromptDeskPage } from '@/pages/prompt-desk-page';
 import { TrendRadarPage } from '@/pages/trend-radar-page';
 import { ByokPage } from '@/pages/byok-page';
 import { ProjectsPage } from '@/pages/projects-page';
@@ -127,7 +126,8 @@ export function App() {
             <Route path="studio" element={<IdeaStudioPage />} />
             <Route path="tools" element={<ToolsPage />} />
             <Route path="tools/image-to-prompt" element={<ImageToPromptPage />} />
-            <Route path="prompt-desk" element={<PromptDeskPage />} />
+            {/* Redirect legacy /prompt-desk cleanly into unified Content Idea Studio result view */}
+            <Route path="prompt-desk" element={<Navigate to="/studio?view=result" replace />} />
             <Route path="trends" element={<TrendRadarPage />} />
             <Route path="byok" element={<ByokPage />} />
             <Route path="projects" element={<ProjectsPage />} />
