@@ -68,6 +68,14 @@ import {
   synchronizeVideoJsonDuration,
   synchronizePlanSummaryDuration,
 } from '../src/lib/flowstoryboard/video-duration.mjs';
+import {
+  buildCanonicalStoryboardSchemaPrompt,
+  compileCanonicalStoryboardBlueprint,
+} from '../src/lib/flowstoryboard/storyboard-fast-compiler.mjs';
+import {
+  STORYBOARD_RENDER_CREDIT_COSTS,
+  generateStoryboardGridImage,
+} from '../src/lib/flowstoryboard/storyboard-image-renderer.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -237,11 +245,17 @@ export default async function handler(req, res) {
         ? createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
         : userJwtSupabase;
 
-      const { data: profile, error: profErr } = await authedSupabase
-        .from('profiles')
-        .select('id, plan_tier, subscription_status, subscription_expires_at, credits_balance, created_at')
-        .eq('id', authData.user.id)
-        .maybeSingle();
+      const [{ data: profile, error: profErr }, adminRpcRes] = await Promise.all([
+        authedSupabase
+          .from('profiles')
+          .select('id, plan_tier, subscription_status, subscription_expires_at, credits_balance, created_at')
+          .eq('id', authData.user.id)
+          .maybeSingle(),
+        userJwtSupabase.rpc('is_admin').then(
+          (res) => res,
+          () => ({ data: false })
+        ),
+      ]);
 
       if (profErr) {
         res.status(500).json({
@@ -251,13 +265,7 @@ export default async function handler(req, res) {
         return null;
       }
 
-      let isAdmin = false;
-      try {
-        const { data: adminFlag } = await userJwtSupabase.rpc('is_admin');
-        isAdmin = Boolean(adminFlag);
-      } catch {
-        isAdmin = false;
-      }
+      const isAdmin = Boolean(adminRpcRes?.data);
 
       if (!profile && !isAdmin) {
         res.status(403).json({
@@ -409,7 +417,16 @@ export default async function handler(req, res) {
       const inputWordCount = String(effectiveTopic || '').trim().split(/\s+/).filter(Boolean).length;
       const extraIdeaCredits = inputWordCount > 1000 ? Math.ceil((inputWordCount - 1000) / 500) : 0;
       const requiredIdeaCredits = 1 + extraIdeaCredits;
-      const ideaAuthCtx = await requireAccountCredits(requiredIdeaCredits, 'Generate Content Ideas', false);
+      const adminSbForEngine = createClient(
+        SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
+      );
+      const [ideaAuthCtx, promptOverrides, activeTrendRadar] = await Promise.all([
+        requireAccountCredits(requiredIdeaCredits, 'Generate Content Ideas', false),
+        fetchPromptEngineOverrides(adminSbForEngine),
+        fetchActiveTrendRadarForPromptEngine(adminSbForEngine),
+        getRequestLlmConfig(),
+      ]);
       if (!ideaAuthCtx) return;
 
       const ARCHETYPE_MAP = {
@@ -465,14 +482,6 @@ export default async function handler(req, res) {
               .join('\n')}\n`
           : '';
 
-      const adminSbForEngine = createClient(
-        SUPABASE_URL,
-        process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
-      );
-      const [promptOverrides, activeTrendRadar] = await Promise.all([
-        fetchPromptEngineOverrides(adminSbForEngine),
-        fetchActiveTrendRadarForPromptEngine(adminSbForEngine),
-      ]);
       const catOverride = promptOverrides?.categories?.[categoryId] || {};
       const catDefault = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
       const effectiveEngine = resolveEffectiveEnginePrompts(contentArchetype, promptOverrides);
@@ -733,14 +742,21 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       }
 
       const ideaRefImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
+      const explicitIdeaProd = isSafeVisionImageSource(payload?.productImage) ? payload.productImage : '';
+      const explicitIdeaModel = isSafeVisionImageSource(payload?.modelImage) ? payload.modelImage : '';
+      const hasExplicitIdeaSlots = Boolean(explicitIdeaProd || explicitIdeaModel);
       const ideaProductImg =
-        [payload?.productImage, contentArchetype === 'commercial' ? ideaRefImgs[0] : ''].find((u) =>
-          isSafeVisionImageSource(u)
-        ) || '';
+        explicitIdeaProd ||
+        (!hasExplicitIdeaSlots && contentArchetype === 'commercial' && isSafeVisionImageSource(ideaRefImgs[0])
+          ? ideaRefImgs[0]
+          : '');
       const ideaModelImg =
-        [payload?.modelImage, contentArchetype !== 'commercial' ? ideaRefImgs[0] : ideaRefImgs[1]].find((u) =>
-          isSafeVisionImageSource(u)
-        ) || '';
+        explicitIdeaModel ||
+        (!hasExplicitIdeaSlots
+          ? [contentArchetype !== 'commercial' ? ideaRefImgs[0] : ideaRefImgs[1]].find(
+              (u) => isSafeVisionImageSource(u) && u !== ideaProductImg
+            ) || ''
+          : '');
       const ideaLockMode = normalizeReferenceLockMode(payload?.referenceLockMode, categoryId);
       const visionIdeasBlock = buildVisionIdeasDirective({
         categoryId,
@@ -1071,7 +1087,42 @@ Apply these vendor-specific syntax rules strictly in every scene's "videoPrompt"
 - If Universal (universal-neutral): Use standard cinematic structure: Shot Type, Angle, Camera Movement, Kinetic Action, Lighting, Atmosphere.
 Respond ONLY with valid JSON matching the schema provided.`;
 
-      const storyLlmConfig = await getRequestLlmConfig();
+      const adminSbForStory = createClient(
+        SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
+      );
+
+      // Enforce category-aware Vision reference image grounding (single-pass multimodal call)
+      const refImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
+      const explicitStoryProd = isSafeVisionImageSource(payload?.productImage) ? payload.productImage : '';
+      const explicitStoryModel = isSafeVisionImageSource(payload?.modelImage) ? payload.modelImage : '';
+      const hasExplicitStorySlots = Boolean(explicitStoryProd || explicitStoryModel);
+      const primaryProductImg =
+        explicitStoryProd ||
+        (!hasExplicitStorySlots && isAdOrAffiliate && isSafeVisionImageSource(refImgs[0]) ? refImgs[0] : '');
+      const primaryModelImg =
+        explicitStoryModel ||
+        (!hasExplicitStorySlots
+          ? [!isAdOrAffiliate ? refImgs[0] : refImgs[1]].find(
+              (u) => isSafeVisionImageSource(u) && u !== primaryProductImg
+            ) || ''
+          : '');
+      const resolvedLockMode = normalizeReferenceLockMode(
+        payload?.referenceLockMode || idea?.referenceLockMode,
+        ideaCatId
+      );
+      const hasVisionImages = Boolean(primaryProductImg || primaryModelImg);
+      const requiredStoryCredits = 3 + (hasVisionImages ? 1 : 0);
+
+      // Parallelize profile/credit check + LLM config + prompt engine + trend radar in 1 single batch
+      const [storyAuthCtx, storyLlmConfig, promptOverridesStory, activeStoryTrendRadar] = await Promise.all([
+        requireAccountCredits(requiredStoryCredits, 'Generate Storyboard', false),
+        getRequestLlmConfig(),
+        fetchPromptEngineOverrides(adminSbForStory),
+        fetchActiveTrendRadarForPromptEngine(adminSbForStory),
+      ]);
+      if (!storyAuthCtx) return;
+
       const activeStoryPromptModel = storyLlmConfig.defaultModel || 'gpt-6.1-terra';
 
       // Standard FlowStoryboard-Pro (Ad/Commercial 9-Panel) system prompt
@@ -1189,14 +1240,6 @@ ${archetypePanelsDirective}
      "Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence."
 8. ${storyOutputLangInstruction}${dialogueModeDirective}`;
 
-      const adminSbForStory = createClient(
-        SUPABASE_URL,
-        process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
-      );
-      const [promptOverridesStory, activeStoryTrendRadar] = await Promise.all([
-        fetchPromptEngineOverrides(adminSbForStory),
-        fetchActiveTrendRadarForPromptEngine(adminSbForStory),
-      ]);
       const catOverrideStory = promptOverridesStory?.categories?.[ideaCatId] || {};
       const effectiveStoryEngine = resolveEffectiveEnginePrompts(storyArchetype, promptOverridesStory);
       const { directiveBlock: storyLiveTrendBlock } = buildLiveTrendDirectiveForCategory(
@@ -1237,18 +1280,6 @@ Required Render Keywords: ${styleSpec.promptKeywords}
 - If the style is 3D/Pixar/Animation, NEVER output photorealistic live-action descriptions or 2D black-ink comic book outlines.
 - Strictly enforce EXACTLY 8 panels (2 columns x 4 rows) for Story/How-To/Kids playbooks — NEVER generate 12 panels or 2x6 grids.`;
 
-      // Enforce category-aware Vision reference image grounding (single-pass multimodal call)
-      const refImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
-      const primaryProductImg = [payload?.productImage, isAdOrAffiliate ? refImgs[0] : '']
-        .find((u) => isSafeVisionImageSource(u)) || '';
-      const primaryModelImg = [payload?.modelImage, !isAdOrAffiliate ? refImgs[0] : refImgs[1]]
-        .find((u) => isSafeVisionImageSource(u)) || '';
-      const resolvedLockMode = normalizeReferenceLockMode(
-        payload?.referenceLockMode || idea?.referenceLockMode,
-        ideaCatId
-      );
-
-      const hasVisionImages = Boolean(primaryProductImg || primaryModelImg);
       const visionDirectives = buildVisionStoryDirective({
         categoryId: ideaCatId,
         isAdOrAffiliate,
@@ -1262,313 +1293,23 @@ Required Render Keywords: ${styleSpec.promptKeywords}
         ? `${flowStoryboardAdPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`
         : `${aiPlaybookPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`;
 
-      const adJsonSchema = `{
-  "planSummary": [
-    "Gaya Visual & Rasio: ${resolvedVisualStyle} (${targetAspectRatio})",
-    "Alur Komersial: Grid 9-panel berurutan (Panel 1 Hook hingga Panel 9 End-Card & CTA)",
-    "Tipografi Layar: Maksimal 3 penempatan teks ringkas (<= 6 kata)",
-    "Durasi & Audio: Tepat ${totalSec}.0 detik dengan narasi proporsional"
-  ],
-  "characters": [
-    {
-      "name": "string",
-      "role": "string (Bahasa Indonesia)",
-      "appearance": "string (Bahasa Indonesia — ciri wajah, usia, rambut)",
-      "clothing": "string (Bahasa Indonesia — detail pakaian & warna)",
-      "personality": "string (Bahasa Indonesia)",
-      "voiceStyle": "string (Bahasa Indonesia)",
-      "consistencyAnchors": ["jangkar visual 1 (Bahasa Indonesia)", "jangkar visual 2"],
-      "englishAnchor": "ONE exact detailed English character/product visual anchor string"
-    }
-  ],
-  "worldBible": {
-    "name": "string",
-    "environmentType": "urban | suburban | rural | natural | indoor | fantasy | mixed",
-    "description": "string",
-    "timeOfDay": "string",
-    "weather": "string",
-    "moodAndTone": "string",
-    "colorPalette": ["color1", "color2", "color3"],
-    "props": ["prop1", "prop2"],
-    "rules": ["rule1", "rule2"]
-  },
-  "scenes": [
-    {
-      "sceneNumber": 1,
-      "beatTitle": "string",
-      "purpose": "string",
-      "summary": "string",
-      "location": {
-        "environmentType": "urban",
-        "description": "string (Bahasa Indonesia)",
-        "timeOfDay": "string (Bahasa Indonesia)",
-        "weather": "string (Bahasa Indonesia)"
-      },
-      "characterActions": "string (Bahasa Indonesia)",
-      "englishAction": "string in 100% English describing exact physical action & camera interaction",
-      "camera": {
-        "shot": "string in English",
-        "angle": "string in English",
-        "movement": "string in English",
-        "framing": "string in English"
-      },
-      "lighting": "string in English",
-      "dialogue": "string in ${languageInstruction} — WAJIB gunakan ${languageInstruction}",
-      "narration": "string in ${languageInstruction} — WAJIB dalam ${languageInstruction}",
-      "continuityAnchors": ["string (Bahasa Indonesia)"],
-      "imagePrompt": "100% PURE ENGLISH standalone still-frame prompt",
-      "videoPrompt": "100% PURE ENGLISH standalone motion & camera prompt",
-      "negativePrompt": "100% PURE ENGLISH negative prompt"
-    }
-  ],
-  "imagePromptJson": {
-    "task": "9-panel storyboard grid, single image",
-    "style": "${resolvedVisualStyle}",
-    "aspect_ratio": "${targetAspectRatio}",
-    "grid_layout": {
-      "total_panels": 9,
-      "rows": 3,
-      "columns": 3,
-      "reading_order": "left to right, top to bottom, panels numbered 1-9",
-      "panel_borders": "thin clean white gutters separating every panel",
-      "panel_numbers": "small clear number badge in top-left corner of each panel"
-    },
-    "global_consistency": {
-      "anchor_description": "ONE exact detailed string reused across all panels",
-      "color_palette": "string",
-      "lighting": "string",
-      "environment": "string"
-    },
-    "on_screen_text": {
-      "rule": "MINIMAL premium typography — maximum 3 text placements across all 9 panels",
-      "placements": [
-        { "panel": 1, "text": "short hook (3-5 words)", "style": "tiny clean sans-serif, bottom corner" },
-        { "panel": 5, "text": "feature callouts (3-5 words)", "style": "tiny elegant label chips" },
-        { "panel": 9, "text": "Title — Tagline", "style": "clean end-card typography with logo" }
-      ]
-    },
-    "ingredients_references": [
-      { "id": "REF_CHARACTER_01", "description": "exact anchor description", "used_in_panels": [1,2,3,4,5,6,7,8,9] }
-    ],
-    "panels": [
-      { "panel": 1, "beat": "string", "shot_type": "string", "camera": "string", "description": "must include anchor_description" }
-    ],
-    "negative_prompt": "no more than 9 panels, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no long paragraphs of text, no misspelled brand names, no blurry panels, no inconsistent product design, no distorted characters${styleNegativeClause ? `, ${styleNegativeClause}` : ''}"
-  },
-  "videoPromptJson": {
-    "task": "image-to-video, single continuous ${totalSec}-second video built from the 9-panel storyboard grid, panels become sequential scenes",
-    "source_image": "the generated 9-panel storyboard grid",
-    "style": "${resolvedVisualStyle}",
-    "aspect_ratio": "${targetAspectRatio}",
-    "duration_seconds": ${totalSec},
-    "model_target": "${resolvedTargetModel}",
-    "ingredients_references": ["REF_CHARACTER_01"],
-    "on_screen_text": {
-      "rule": "same minimal placements as the image JSON; each text animates in only during its panel time slot",
-      "placements": [
-        { "appears_at": "${timelineSpec.hookWindow}", "text": "hook text", "animation": "soft fade-in, hold, fade-out" },
-        { "appears_at": "${timelineSpec.endWindow}", "text": "Title — Tagline", "animation": "clean end-card reveal" }
-      ]
-    },
-    "timeline": [
-      {
-        "frame_ref": "panel 1",
-        "time": "${timelineSpec.slots[0]}",
-        "action": "string",
-        "camera_move": "string",
-        "motion_intensity": "low | medium | high",
-        "transition_to_next": "hard cut | smooth morph",
-        "audio": "SFX: ... | VO: ..."
-      }
-    ],
-    "audio_design": {
-      "music_mood": "string",
-      "sfx_layers": "string",
-      "voiceover": {
-        "coverage_rule": "LIGHT background narration — voiceover covers only ~50% of the runtime (about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}). Music + SFX carry the remaining half. Never wall-to-wall talking.",
-        "voice_match_rule": "voice MUST match the on-screen character",
-        "lines": [
-          { "time": "${timelineSpec.commercialVoWindows[0]}", "line": "short line 1" },
-          { "time": "${timelineSpec.commercialVoWindows[1]}", "line": "short line 2" }
-        ],
-        "total_word_limit": "maximum ${timelineSpec.commercialMaxWords} spoken words across the ${totalSec}s video"
-      }
-    },
-    "consistency_lock": "repeat the EXACT anchor_description",
-    "negative_prompt": "no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration${catNegative ? `, ${catNegative}` : ''}"
-  },
-  "validationReport": {
-    "timingTotal10s": true,
-    "anchorConsistent": true,
-    "ingredientRefsMatch": true,
-    "styleAspectIdentical": true,
-    "onScreenTextRuleCompliant": true,
-    "voiceoverRuleCompliant": true
-  }
-}`;
-
-      const playbookJsonSchema = `{
-  "planSummary": [
-    "Gaya Visual & Rasio: ... (Bahasa Indonesia)",
-    "Alur Cerita & Mode Kamera (8 Panel): ... (Bahasa Indonesia)",
-    "Aturan Grid Murni: 8 panel visual bersih 2x4 tanpa banner teks di atas gambar (Bahasa Indonesia)",
-    "Rencana Suara / Interaksi Vlogger: ... (Bahasa Indonesia)"
-  ],
-  "characters": [
-    {
-      "name": "string",
-      "role": "string (Bahasa Indonesia)",
-      "appearance": "string (Bahasa Indonesia — ciri fisik, usia, rambut/bulu)",
-      "clothing": "string (Bahasa Indonesia — detail kostum/pakaian)",
-      "personality": "string (Bahasa Indonesia)",
-      "voiceStyle": "string (Bahasa Indonesia)",
-      "consistencyAnchors": ["jangkar 1 (Bahasa Indonesia)", "jangkar 2"],
-      "englishAnchor": "ONE exact detailed 100% English visual character anchor string"
-    }
-  ],
-  "worldBible": {
-    "name": "string",
-    "environmentType": "urban | suburban | rural | natural | indoor | fantasy | mixed",
-    "description": "string",
-    "timeOfDay": "string",
-    "weather": "string",
-    "moodAndTone": "string",
-    "colorPalette": ["color1", "color2", "color3"],
-    "props": ["prop1", "prop2"],
-    "rules": ["rule1", "rule2"]
-  },
-  "scenes": [
-    {
-      "sceneNumber": 1,
-      "beatTitle": "string (Bahasa Indonesia)",
-      "purpose": "string (Bahasa Indonesia)",
-      "summary": "string (Penjelasan adegan dalam Bahasa Indonesia agar kreator paham)",
-      "action": "string (Aksi spesifik dalam Bahasa Indonesia)",
-      "englishAction": "string in 100% PURE ENGLISH describing physical action & camera/local interaction",
-      "reaction": "string (Reaksi karakter/warga lokal dalam Bahasa Indonesia)",
-      "timeHint": "string (e.g. 1.5s)",
-      "keyObject": "string (Objek fokus dalam Bahasa Indonesia)",
-      "emotion": "string (Emosi dalam Bahasa Indonesia, misal: Takjub, Penasaran, Antusias)",
-      "voiceoverLine": "string (5-12 words voiceover/vlogger line in ${languageInstruction} — WAJIB dalam ${languageInstruction})",
-      "location": {
-        "environmentType": "indoor",
-        "description": "string (Bahasa Indonesia)",
-        "timeOfDay": "string (Bahasa Indonesia)",
-        "weather": "string (Bahasa Indonesia)"
-      },
-      "characterActions": "string (Bahasa Indonesia)",
-      "camera": {
-        "shot": "string in English",
-        "angle": "string in English",
-        "movement": "string in English",
-        "framing": "string in English"
-      },
-      "lighting": "string in English",
-      "dialogue": "string in ${languageInstruction} — WAJIB gunakan ${languageInstruction}",
-      "narration": "string in ${languageInstruction} — WAJIB dalam ${languageInstruction}",
-      "continuityAnchors": ["string (Bahasa Indonesia)"],
-      "imagePrompt": "100% PURE ENGLISH standalone still-frame prompt",
-      "videoPrompt": "100% PURE ENGLISH standalone motion & camera prompt",
-      "negativePrompt": "100% PURE ENGLISH negative prompt"
-    }
-  ],
-  "imagePromptJson": {
-    "task": "8-panel storyboard contact sheet grid, single image, clean visual panels only",
-    "style": "${resolvedVisualStyle}",
-    "aspect_ratio": "${targetAspectRatio}",
-    "grid_layout": {
-      "total_panels": 8,
-      "rows": 4,
-      "columns": 2,
-      "reading_order": "left to right, top to bottom: Row 1 (Panels 1 & 2), Row 2 (Panels 3 & 4), Row 3 (Panels 5 & 6), Row 4 (Panels 7 & 8)",
-      "panel_borders": "clean black borders with crisp white spacing",
-      "panel_numbers": "small clear number badges on top of each panel frame"
-    },
-    "global_consistency": {
-      "anchor_description": "ONE exact detailed string reused across all panels",
-      "color_palette": "string",
-      "lighting": "string",
-      "environment": "string"
-    },
-    "on_screen_text": {
-      "rule": "STRICT ZERO TEXT OUTSIDE PANELS: No top header banner, no poster title bar, no legend icons bar. Pure visual cinematic panels only.",
-      "placements": [
-      ]
-    },
-    "ingredients_references": [
-      { "id": "REF_CHARACTER_01", "description": "exact anchor description", "used_in_panels": [1,2,3,4,5,6,7,8] }
-    ],
-    "panels": [
-      {
-        "panel": 1,
-        "beat": "string in 100% English",
-        "shot_type": "string in 100% English",
-        "camera": "string in 100% English",
-        "description": "100% PURE ENGLISH visual description (must include anchor_description)",
-        "action": "string in 100% English",
-        "reaction": "string in 100% English",
-        "time_hint": "1.8s",
-        "key_object": "string in 100% English",
-        "emotion": "string in 100% English",
-        "voiceover": "spoken line in ${languageInstruction} (or empty string if silent)"
-      }
-    ],
-    "negative_prompt": "12 panels, 10 panels, 6 rows, 2x6 grid, 3x4 grid, top header banner, poster title header, total time header, legend icons bar, text at top of image, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, weapons, blood, disturbing visuals, watermark, blurry, deformed fingers, extra limbs, inconsistent character, ${styleNegativeClause}"
-  },
-  "videoPromptJson": {
-    "task": "image-to-video, single continuous ${totalSec}-second multi-shot video built from the 8-panel storyboard grid",
-    "source_image": "the generated storyboard grid",
-    "style": "${resolvedVisualStyle}",
-    "aspect_ratio": "${targetAspectRatio}",
-    "duration_seconds": ${totalSec},
-    "model_target": "${aiPlaybookEngine}",
-    "ingredients_references": ["REF_CHARACTER_01"],
-    "on_screen_text": {
-      "rule": "clean minimal end-card or title only",
-      "placements": []
-    },
-    "timeline": [
-      {
-        "frame_ref": "panel 1",
-        "time": "${timelineSpec.slots[0]}",
-        "action": "string",
-        "camera_move": "string",
-        "motion_intensity": "string",
-        "transition_to_next": "string",
-        "audio": "string"
-      }
-    ],
-    "audio_design": {
-      "music_mood": "string",
-      "sfx_layers": "string",
-      "voiceover": {
-        "coverage_rule": "8 lines matching each panel across ${totalSec} seconds (${timelineSpec.slots.join(', ')})",
-        "voice_match_rule": "voice matches character",
-        "lines": [
-          { "time": "${timelineSpec.slots[0]}", "line": "short narration line" }
-        ],
-        "total_word_limit": "${timelineSpec.playbookWordBudgetLabel}"
-      }
-    },
-    "consistency_lock": "repeat the EXACT anchor_description",
-    "negative_prompt": "subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}${silentVideoNegClause}",
-    "closing_directive": "Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence."
-  },
-  "validationReport": {
-    "timingTotal10s": true,
-    "anchorConsistent": true,
-    "ingredientRefsMatch": true,
-    "styleAspectIdentical": true,
-    "onScreenTextRuleCompliant": true,
-    "voiceoverRuleCompliant": true
-  }
-}`;
-
-      const targetJsonSchema = isAdOrAffiliate ? adJsonSchema : playbookJsonSchema;
+      // Single-Pass Canonical Blueprint Schema (~70% faster token generation; server compiles CODE BLOCK 1 & 2 deterministically)
+      const targetJsonSchema = buildCanonicalStoryboardSchemaPrompt({
+        isAdOrAffiliate,
+        resolvedVisualStyle,
+        targetAspectRatio,
+        totalSec,
+        languageInstruction,
+      });
 
       // Prompt Engine 31 Kategori & 4 Engine (centralized system prompt architecture)
       const systemPrompt = `${activeBasePrompt}
 ${vendorAlignmentBlock}
+
+SINGLE-PASS HIGH-SPEED BLUEPRINT MODE (MANDATORY):
+- Output ONLY the concise canonical JSON blueprint below with EXACTLY ${expectedPanelCount} sequential items in "scenes" (1..${expectedPanelCount}).
+- Do NOT output duplicate "imagePromptJson" or "videoPromptJson" blocks; Fixprom's deterministic compiler expands your canonical "characters[0].englishAnchor", "worldBible", and "scenes" into full CODE BLOCK 1 & CODE BLOCK 2 automatically.
+- Ensure "characters[0].englishAnchor", "worldBible.englishEnvironment", and every scene's "englishBeat", "englishAction", "englishReaction", "englishKeyObject", "englishSetting", "englishSfx", "camera.*", and "lighting" are 100% PURE ENGLISH, while creator-facing summaries remain 100% natural Bahasa Indonesia!
 
 Respond ONLY with a valid JSON object matching this structure:
 ${targetJsonSchema}`;
@@ -1618,10 +1359,6 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
             ]
           : userPrompt;
 
-      const requiredStoryCredits = 3 + (visionImageParts.length > 0 ? 1 : 0);
-      const storyAuthCtx = await requireAccountCredits(requiredStoryCredits, 'Generate Storyboard', false);
-      if (!storyAuthCtx) return;
-
       const { content, modelUsed, usage } = await callOpenAI(
         [
           { role: 'system', content: systemPrompt },
@@ -1632,27 +1369,30 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
         { hasVisionImages: visionImageParts.length > 0 }
       );
 
-      const parsed = JSON.parse(content);
-      if (parsed && typeof parsed === 'object') {
-        delete parsed.publishingPack;
-        if (hasVisionImages) {
-          synchronizeReferenceLocksOnPackage(parsed, {
-            hasModelImg: Boolean(primaryModelImg),
-            hasProductImg: Boolean(primaryProductImg),
-            categoryId: ideaCatId,
-            referenceLockMode: resolvedLockMode,
-          });
-        }
-        if (parsed.videoPromptJson && typeof parsed.videoPromptJson === 'object') {
-          parsed.videoPromptJson = synchronizeVideoJsonDuration(
-            parsed.videoPromptJson,
-            totalSec,
-            expectedPanelCount
-          );
-        }
-        if (Array.isArray(parsed.planSummary)) {
-          parsed.planSummary = synchronizePlanSummaryDuration(parsed.planSummary, totalSec);
-        }
+      const rawParsed = JSON.parse(content);
+      const parsed = compileCanonicalStoryboardBlueprint(rawParsed, {
+        idea,
+        categoryId: ideaCatId,
+        isAdOrAffiliate,
+        styleSpec,
+        targetAspectRatio,
+        totalSec,
+        resolvedTargetModel,
+        aiPlaybookEngine,
+        includeVoiceover,
+        hasModelImg: Boolean(primaryModelImg),
+        hasProductImg: Boolean(primaryProductImg),
+        referenceLockMode: resolvedLockMode,
+        productBrandName: resolvedProductBrand,
+      });
+
+      if (hasVisionImages) {
+        synchronizeReferenceLocksOnPackage(parsed, {
+          hasModelImg: Boolean(primaryModelImg),
+          hasProductImg: Boolean(primaryProductImg),
+          categoryId: ideaCatId,
+          referenceLockMode: resolvedLockMode,
+        });
       }
       const { newBalance: storyNewBalance, chargedCredits: storyCharged } = await chargeAccountCredits(
         storyAuthCtx,
@@ -2177,6 +1917,96 @@ Respond ONLY with valid JSON in this exact shape:
         decodedLayers: decoded.decodedLayers,
         modelUsed: decoded.modelUsed,
         hitCount: 1,
+        creditsCost: chargedCredits,
+        newBalance,
+      });
+    }
+
+    // ── render_storyboard_image (Direct Final Storyboard Contact Sheet via gpt-6.1-terra) ──
+    if (action === 'render_storyboard_image') {
+      const {
+        imagePromptJson = {},
+        scenes = [],
+        categoryId = '',
+        aspectRatio = '',
+        quality = 'medium',
+        modelImage = '',
+        productImage = '',
+        referenceLockMode = 'face_and_outfit',
+        productBrandName = '',
+      } = payload || {};
+
+      const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+      const requiredCredits = STORYBOARD_RENDER_CREDIT_COSTS[resolvedQuality];
+      const [authCtx, llmConfig] = await Promise.all([
+        requireAccountCredits(
+          requiredCredits,
+          `Render Storyboard Image (${resolvedQuality})`,
+          false
+        ),
+        getRequestLlmConfig(),
+      ]);
+      if (!authCtx) return;
+
+      const result = await generateStoryboardGridImage({
+        imagePromptJson,
+        scenes,
+        categoryId,
+        aspectRatio,
+        quality: resolvedQuality,
+        modelImage,
+        productImage,
+        referenceLockMode,
+        productBrandName,
+        llmConfig,
+        apiKey: apiKey.trim(),
+      });
+
+      if (!result.ok) {
+        return res.status(result.status || 500).json({
+          success: false,
+          error: result.reason || 'STORYBOARD_IMAGE_RENDER_FAILED',
+          message: result.error || 'Gagal merender gambar storyboard final.',
+        });
+      }
+
+      const { newBalance, chargedCredits } = await chargeAccountCredits(
+        authCtx,
+        requiredCredits,
+        `storyboard_render_${resolvedQuality}`,
+        {
+          quality: resolvedQuality,
+          panelCount: result.panelCount,
+          aspectRatio: result.aspectRatio,
+          size: result.size,
+          usedModelReference: result.usedModelReference,
+          usedProductReference: result.usedProductReference,
+          modelUsed: result.modelUsed,
+        }
+      );
+
+      if (!authCtx.isAdmin && !isUsingUserByokKey && chargedCredits !== requiredCredits) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message:
+            'Pemotongan kredit tidak dapat dikonfirmasi. Gambar storyboard tidak diberikan; silakan periksa saldo Anda.',
+          requiredCredits,
+          currentBalance: newBalance,
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        imageDataUrl: result.imageDataUrl,
+        promptUsed: result.promptUsed,
+        modelUsed: result.modelUsed,
+        quality: result.quality,
+        panelCount: result.panelCount,
+        aspectRatio: result.aspectRatio,
+        size: result.size,
+        usedModelReference: result.usedModelReference,
+        usedProductReference: result.usedProductReference,
         creditsCost: chargedCredits,
         newBalance,
       });

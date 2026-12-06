@@ -10,7 +10,7 @@ interface ModalProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
   surface?: UiSurface;
 }
 
@@ -61,7 +61,9 @@ export const Modal: React.FC<ModalProps> = ({
           maxWidth === 'md' && 'max-w-md',
           maxWidth === 'lg' && 'max-w-lg',
           maxWidth === 'xl' && 'max-w-xl',
-          maxWidth === '2xl' && 'max-w-2xl'
+          maxWidth === '2xl' && 'max-w-2xl',
+          maxWidth === '3xl' && 'max-w-3xl',
+          maxWidth === '4xl' && 'max-w-4xl'
         )}
       >
         <div

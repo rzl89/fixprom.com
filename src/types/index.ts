@@ -613,6 +613,12 @@ export interface Project {
   storyboardValidationReport?: StoryboardValidationReport;
   publishingPack?: PublishingPack;
   includeVoiceoverInVideo?: boolean;
+  /** Rendered final 8/9-panel storyboard contact sheet image (compressed data URL) */
+  storyboardRenderedImage?: string;
+  storyboardRenderedAt?: string;
+  storyboardRenderedModel?: string;
+  storyboardRenderedSize?: string;
+  pendingAutoStoryboardRender?: boolean;
   status: 'draft' | 'in_progress' | 'completed';
   createdAt: string; // ISO-8601
   updatedAt: string; // ISO-8601

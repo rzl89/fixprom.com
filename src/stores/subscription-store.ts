@@ -276,7 +276,9 @@ export function calculateActionCredits(
     | 'nano_banana_medium'
     | 'nano_banana_high'
     | 'image_to_prompt_standard'
-    | 'image_to_prompt_cinema_pro',
+    | 'image_to_prompt_cinema_pro'
+    | 'storyboard_render_medium'
+    | 'storyboard_render_high',
   inputWordCount = 0,
   options?: { hasVisionImages?: boolean }
 ): {
@@ -303,6 +305,8 @@ export function calculateActionCredits(
     nano_banana_high: 40,
     image_to_prompt_standard: 1,
     image_to_prompt_cinema_pro: 2,
+    storyboard_render_medium: 5,
+    storyboard_render_high: 15,
   };
 
   const baseCost = baseCosts[action] ?? 1;

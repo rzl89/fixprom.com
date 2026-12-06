@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Sparkles, TrendingUp, CheckCircle2 } from 'lucide-react';
 import type { ContentIdea, StoryboardValidationReport } from '@/types';
 
-export type GenerationMode = 'ideas' | 'enhance' | 'storyboard' | 'regenerate';
+export type GenerationMode = 'ideas' | 'enhance' | 'storyboard' | 'storyboard_image' | 'regenerate';
 
 export interface PercentageMetric {
   label: string;
@@ -39,10 +39,16 @@ const MODE_STAGES: Record<GenerationMode, Array<{ threshold: number; label: stri
     { threshold: 96, label: 'Finalisasi Teks Ide' },
   ],
   storyboard: [
-    { threshold: 20, label: 'Membangun Character & World Bible' },
-    { threshold: 50, label: 'Menyusun Panel & Aksi Kamera' },
-    { threshold: 80, label: 'Kompilasi Master Prompt & Audio' },
-    { threshold: 96, label: 'Validasi Konsistensi 100%' },
+    { threshold: 22, label: 'Mengunci Referensi Model & Character Bible' },
+    { threshold: 52, label: 'Menyusun Blueprint 8/9 Panel Cepat' },
+    { threshold: 82, label: 'Kompilasi Deterministik CODE BLOCK 1 & 2' },
+    { threshold: 96, label: 'Menyiapkan Render Gambar Storyboard' },
+  ],
+  storyboard_image: [
+    { threshold: 25, label: 'Mengunci Identitas Model (IMAGE_A) & Gaya Visual' },
+    { threshold: 58, label: 'Merangkai Tata Letak Contact Sheet Grid' },
+    { threshold: 86, label: 'Merender Gambar Storyboard dgn gpt-6.1-terra' },
+    { threshold: 96, label: 'Finalisasi Resolusi Tinggi' },
   ],
   regenerate: [
     { threshold: 25, label: 'Evaluasi Konteks Sebelumnya' },
@@ -91,7 +97,8 @@ export const GenerationProgressInfographic: React.FC<GenerationProgressInfograph
   const defaultTitles: Record<GenerationMode, string> = {
     ideas: `Fixprom AI Sedang Merancang ${itemCount || 1} Ide Konten`,
     enhance: 'Fixprom AI Sedang Menganalisis & Mengoptimalkan Ide',
-    storyboard: 'Fixprom AI Sedang Menyusun Storyboard & Master Prompt',
+    storyboard: 'Fixprom AI Sedang Menyusun Blueprint Storyboard Cepat (gpt-6.1-terra)',
+    storyboard_image: 'Fixprom AI Sedang Merender Gambar Storyboard Final (gpt-6.1-terra)',
     regenerate: 'Fixprom AI Sedang Memperbarui Prompt',
   };
 

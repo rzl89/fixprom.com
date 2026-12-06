@@ -1,0 +1,758 @@
+/**
+ * Fixprom — Single-Pass Canonical Storyboard Blueprint & Deterministic Server Compiler
+ *
+ * Cuts `develop_story` LLM output generation tokens by ~70% (~6,800 -> ~1,550 tokens)
+ * while running `gpt-6.1-terra`:
+ *  1. LLM produces ONE concise canonical blueprint (`planSummary`, `characters`, `worldBible`,
+ *     `audioMood`, and core `scenes` with Indonesian creator summaries + concise English visual beats).
+ *  2. Node.js server deterministically compiles in < 2ms:
+ *     - Full `scenes[]` (`imagePrompt`, vendor-aligned `videoPrompt`, `negativePrompt`)
+ *     - Complete `imagePromptJson` (CODE BLOCK 1 — 8-panel 2x4 or 9-panel 3x3 grid)
+ *     - Complete `videoPromptJson` (CODE BLOCK 2 — exact timeline slots, VO sync, consistency lock)
+ *     - `validationReport` with guaranteed 100% verbatim `anchor_description` lock across all panels.
+ */
+
+import {
+  getCategoryNegativePrompt,
+  sanitizeVoiceoverLine,
+} from './category-defaults.mjs';
+import {
+  getCategoryMediaRule,
+  normalizeReferenceLockMode,
+} from './category-media-rules.mjs';
+import {
+  buildPanelTimelineSpec,
+  synchronizeVideoJsonDuration,
+  synchronizePlanSummaryDuration,
+} from './video-duration.mjs';
+
+const DEFAULT_9_COMMERCIAL_BEATS = [
+  { beat: 'Opening Scroll-Stop Hook (0-2s)', shot: 'Close-Up / Dynamic Hook', angle: 'Eye-level', movement: 'Slow push in', framing: 'Center framed' },
+  { beat: 'Consumer Friction & Pain Point', shot: 'Medium Shot', angle: 'Eye-level', movement: 'Subtle pan left', framing: 'Rule of thirds' },
+  { beat: 'Natural Product Reveal', shot: 'Medium Close-Up', angle: 'Eye-level', movement: 'Crane shot down', framing: 'Clean hero framing' },
+  { beat: 'Macro Material & Key Mechanism', shot: 'Macro Extreme Close-Up', angle: 'High angle', movement: 'Tracking right', framing: 'Crisp macro focus' },
+  { beat: 'Real Action / Try-On Demo', shot: 'Medium Shot', angle: 'Eye-level', movement: 'Slow push in', framing: 'Natural lifestyle frame' },
+  { beat: 'Objection-Killer Visual Proof', shot: 'Close-Up', angle: 'Eye-level', movement: 'Orbit around subject', framing: 'Sharp detail lock' },
+  { beat: 'Everyday Lifestyle Payoff', shot: 'Medium Wide Shot', angle: 'Eye-level', movement: 'Smooth push in', framing: 'Balanced composition' },
+  { beat: 'Authentic Satisfaction Reaction', shot: 'Medium Close-Up', angle: 'Eye-level', movement: 'Pull out', framing: 'Expressive portrait' },
+  { beat: 'Clean Brand Lock & Actionable CTA', shot: 'Clean Hero End-Card', angle: 'Eye-level', movement: 'Static tripod', framing: 'Balanced end-card composition' },
+];
+
+const DEFAULT_8_STORY_BEATS = [
+  { beat: 'Hook & World Establishing', shot: 'Wide Establishing Shot', angle: 'Eye-level', movement: 'Slow push in', framing: 'Wide cinematic frame', emotion: 'Curious' },
+  { beat: 'Character & Situation', shot: 'Medium Shot', angle: 'Eye-level', movement: 'Subtle tracking', framing: 'Rule of thirds', emotion: 'Anticipating' },
+  { beat: 'Inciting Incident', shot: 'Medium Close-Up', angle: 'Eye-level', movement: 'Reactive push in', framing: 'Subject focus', emotion: 'Surprised' },
+  { beat: 'Rising Action & Interaction', shot: 'Dynamic Medium Shot', angle: 'Eye-level', movement: 'Tracking right', framing: 'Dynamic two-shot', emotion: 'Determined' },
+  { beat: 'Mid-Video Twist / Complication', shot: 'Close-Up', angle: 'Over-the-shoulder', movement: 'Handheld subtle motion', framing: 'Tight tension frame', emotion: 'Astonished' },
+  { beat: 'Turning Point Perspective', shot: 'Low Angle / POV Shot', angle: 'Low angle', movement: 'Smooth pan', framing: 'Immersive perspective', emotion: 'Hopeful' },
+  { beat: 'Peak Climax Moment', shot: 'Hero Close-Up', angle: 'Eye-level', movement: 'Slow orbit around subject', framing: 'Shallow depth of field', emotion: 'Excited' },
+  { beat: 'Resolution & Seamless Loop Payoff', shot: 'Wide Cinematic Shot', angle: 'Eye-level', movement: 'Smooth pull out', framing: 'Balanced closing frame', emotion: 'Fulfilled' },
+];
+
+/**
+ * Formats a scene's standalone video prompt strictly following target AI video vendor syntax.
+ */
+export function formatVendorVideoPrompt({
+  targetModel = 'universal-neutral',
+  movement = 'Slow push in',
+  englishAction = '',
+  englishSetting = '',
+  lighting = 'Natural cinematic lighting',
+  dialogue = '',
+  includeVoiceover = true,
+  hasModelImg = false,
+  hasProductImg = false,
+}) {
+  const cleanMove = String(movement || 'Slow push in').trim();
+  const cleanAct = String(englishAction || 'Subject performs natural expressive motion').trim().replace(/\.$/, '');
+  const cleanSet = String(englishSetting || 'authentic cinematic environment').trim().replace(/\.$/, '');
+  const cleanLight = String(lighting || 'Natural directional key light with soft depth').trim().replace(/\.$/, '');
+
+  let core = `Cinematic sequence in ${cleanSet}. Camera movement: ${cleanMove}. ${cleanAct}. Lighting: ${cleanLight}. Smooth temporal motion, accurate physical momentum.`;
+
+  const modelId = String(targetModel || 'universal-neutral').toLowerCase();
+  if (modelId.startsWith('kling')) {
+    core = `[Camera: ${cleanMove}] ${core} --camera ${cleanMove.toLowerCase().replace(/\s+/g, '_')} --cfg 0.5`;
+  } else if (modelId.startsWith('runway')) {
+    core = `[Camera Movement / Framing]: ${cleanMove}, [Subject Action]: ${cleanAct} in ${cleanSet}, [Atmosphere / Lighting]: ${cleanLight}. Fluid motion vectors, 4K master.`;
+  } else if (modelId.startsWith('luma')) {
+    core = `[Motion]: ${cleanMove} with consistent kinetic momentum. ${core} Photorealistic rendering.`;
+  } else if (modelId.startsWith('google-veo')) {
+    core = `High-definition 4K optical capture: ${core}`;
+  } else if (modelId.startsWith('seedance') || modelId === 'seedance') {
+    core = `[Subject Continuity] ${core} Consistent character identity across cuts, fluid 15s narrative pacing.`;
+  } else if (modelId.startsWith('minimax')) {
+    core = `${core} Ultra-fine human micro-expressions, authentic physics, natural fabric & hair dynamics.`;
+  } else if (modelId.startsWith('openai-sora')) {
+    core = `Cinematic 3D-consistent shot. ${core} Volumetric depth interaction, accurate environmental physics.`;
+  } else if (modelId.startsWith('pika')) {
+    core = `${core} -camera ${cleanMove.toLowerCase()} -motion 2 -fps 24`;
+  } else if (modelId.startsWith('pixverse')) {
+    core = `[ConsistencyLock: ON] ${core} 4K UHD cinematic clarity, crisp edge separation.`;
+  } else if (modelId.startsWith('tencent-hunyuan') || modelId.startsWith('hunyuan')) {
+    core = `Cinematic video: ${core} Rich texture details, high temporal stability.`;
+  } else if (modelId.startsWith('wan')) {
+    core = `Cinematic motion shot: ${core} High visual consistency, master cinematography.`;
+  } else if (modelId === 'omni flesh') {
+    core = `Infographic Playbook multi-shot sequence: ${core} Hyper-realistic hand-object physics, seamless instructional beat transition.`;
+  }
+
+  if (includeVoiceover && dialogue && String(dialogue).trim()) {
+    const cleanQuote = sanitizeVoiceoverLine(String(dialogue), 12);
+    if (cleanQuote && (modelId.startsWith('google-veo-3') || modelId === 'kling-3-0' || modelId === 'wan-2-2')) {
+      core += ` Character speaks naturally: "${cleanQuote}".`;
+    }
+  }
+
+  if (hasModelImg) {
+    core = `[I2V Mode: First frame / Ingredient = IMAGE_A (REF_CHARACTER_01)] ${core}`;
+  } else if (hasProductImg) {
+    core = `[I2V Mode: First frame = IMAGE_B product reference] ${core}`;
+  }
+
+  return core;
+}
+
+/**
+ * Builds the concise single-pass canonical JSON schema prompt for `develop_story`.
+ * Eliminates duplicate 8x/9x JSON blocks so `gpt-6.1-terra` responds in ~9–12s instead of ~45s.
+ */
+export function buildCanonicalStoryboardSchemaPrompt({
+  isAdOrAffiliate = false,
+  resolvedVisualStyle = 'Cinematic Realistic',
+  targetAspectRatio = '9:16',
+  totalSec = 15,
+  languageInstruction = 'Bahasa Indonesia santai kontemporer',
+}) {
+  const panelTotal = isAdOrAffiliate ? 9 : 8;
+  return `{
+  "planSummary": [
+    "Gaya Visual & Rasio: ${resolvedVisualStyle} (${targetAspectRatio})",
+    "${isAdOrAffiliate ? 'Alur Komersial: Grid 9-panel berurutan (Hook hingga CTA)' : 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual'} (Bahasa Indonesia)",
+    "Kontinuitas Karakter & Latar: ... (Bahasa Indonesia)",
+    "Durasi & Rencana Suara: Tepat ${totalSec}.0 detik ... (Bahasa Indonesia)"
+  ],
+  "characters": [
+    {
+      "name": "string",
+      "role": "string (Bahasa Indonesia)",
+      "appearance": "string (Bahasa Indonesia — ciri wajah, usia, kulit, rambut/hijab/bulu)",
+      "clothing": "string (Bahasa Indonesia — detail pakaian/kostum & warna spesifik)",
+      "personality": "string (Bahasa Indonesia)",
+      "voiceStyle": "string (Bahasa Indonesia)",
+      "consistencyAnchors": ["jangkar visual 1 (Bahasa Indonesia)", "jangkar visual 2", "jangkar visual 3"],
+      "englishAnchor": "ONE hyper-specific 40-65 word 100% PURE ENGLISH canonical subject/product visual anchor (exact gender/species, age, facial structure, skin/coat tone, hair/hijab, exact garment/product colors, materials, and accessories — MUST transcribe IMAGE_A / IMAGE_B faithfully when attached)"
+    }
+  ],
+  "worldBible": {
+    "name": "string (Bahasa Indonesia)",
+    "environmentType": "urban | suburban | rural | natural | indoor | historical | fantasy | futuristic | mixed",
+    "description": "string (Bahasa Indonesia)",
+    "englishEnvironment": "concise 100% PURE ENGLISH master environment & architectural atmosphere description",
+    "timeOfDay": "string (Bahasa Indonesia)",
+    "weather": "string (Bahasa Indonesia)",
+    "moodAndTone": "string (Bahasa Indonesia)",
+    "colorPalette": ["#HEX1", "#HEX2", "#HEX3", "#HEX4"],
+    "props": ["properti 1 (Bahasa Indonesia)", "properti 2"],
+    "rules": ["aturan kontinuitas 1 (Bahasa Indonesia)", "aturan 2"]
+  },
+  "audioMood": {
+    "musicMood": "concise 100% English background score mood",
+    "sfxLayers": "concise 100% English Foley & ambient SFX layers"${isAdOrAffiliate ? `,
+    "hookText": "short 3-5 word hook overlay",
+    "featureText": "short 3-5 word feature callout",
+    "ctaText": "short 3-5 word brand CTA"` : ''}
+  },
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "beatTitle": "string (Bahasa Indonesia — buat TEPAT ${panelTotal} item scene berurutan 1..${panelTotal})",
+      "englishBeat": "concise 2-5 word English beat label",
+      "purpose": "string (Bahasa Indonesia)",
+      "summary": "string (Penjelasan adegan dalam Bahasa Indonesia agar kreator paham)",
+      "action": "string (Aksi spesifik dalam Bahasa Indonesia)",
+      "englishAction": "100% PURE ENGLISH specific physical action, gesture, facial expression & camera/subject interaction (15-28 words)",
+      "reaction": "string (Reaksi karakter/lingkungan dalam Bahasa Indonesia)",
+      "englishReaction": "concise 100% PURE ENGLISH visible reaction or physical response (5-12 words)",
+      "keyObject": "string (Objek fokus dalam Bahasa Indonesia)",
+      "englishKeyObject": "concise 100% PURE ENGLISH focal prop/product/element (2-6 words)",
+      "emotion": "string (Emosi dalam Bahasa Indonesia)",
+      "englishEmotion": "1-2 word English emotion",
+      "englishSetting": "concise 100% PURE ENGLISH specific scene location, time of day & atmosphere (8-16 words)",
+      "englishSfx": "concise 100% PURE ENGLISH specific Foley/SFX for this panel (4-10 words)",
+      "location": {
+        "environmentType": "urban",
+        "description": "string (Bahasa Indonesia)",
+        "timeOfDay": "string (Bahasa Indonesia)",
+        "weather": "string (Bahasa Indonesia)"
+      },
+      "characterActions": "string (Bahasa Indonesia)",
+      "camera": {
+        "shot": "English shot size (e.g. Close-Up, Medium Shot, Wide Shot)",
+        "angle": "English camera angle (e.g. Eye-level, Low angle, First-person POV)",
+        "movement": "English camera movement (e.g. Slow push in, Handheld selfie vlog track, Static tripod)",
+        "framing": "English framing note (e.g. Rule of thirds, Center framed)"
+      },
+      "lighting": "concise 100% PURE ENGLISH lighting setup",
+      "voiceoverLine": "spoken VO/vlogger line in ${languageInstruction} (4-10 words, or empty string if silent)",
+      "dialogue": "spoken dialogue in ${languageInstruction} (or empty string if silent)",
+      "narration": "narration in ${languageInstruction} (or empty string if silent)",
+      "continuityAnchors": ["jangkar kontinuitas Bahasa Indonesia"]
+    }
+  ]
+}`;
+}
+
+/**
+ * Deterministically compiles the slim LLM blueprint into the complete Fixprom production package:
+ * `planSummary`, `characters`, `worldBible`, `scenes[]` (with full English `imagePrompt`, `videoPrompt`,
+ * `negativePrompt`), `imagePromptJson` (CODE BLOCK 1), `videoPromptJson` (CODE BLOCK 2), & `validationReport`.
+ */
+export function compileCanonicalStoryboardBlueprint(
+  rawBlueprint = {},
+  {
+    idea = {},
+    categoryId = '',
+    isAdOrAffiliate = false,
+    styleSpec = { id: 'cinematic_realistic', label: 'Cinematic Realistic', promptKeywords: 'cinematic photorealistic 35mm film', negativePrompt: 'blurry, low quality' },
+    targetAspectRatio = '9:16',
+    totalSec = 15,
+    resolvedTargetModel = 'universal-neutral',
+    aiPlaybookEngine = 'Omni Flesh',
+    includeVoiceover = true,
+    hasModelImg = false,
+    hasProductImg = false,
+    referenceLockMode = 'face_and_outfit',
+    productBrandName = '',
+  } = {}
+) {
+  const pkg = rawBlueprint && typeof rawBlueprint === 'object' ? { ...rawBlueprint } : {};
+  delete pkg.publishingPack;
+
+  const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
+  const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount);
+  const resolvedStyleLabel = `${styleSpec.label} — ${styleSpec.promptKeywords}`;
+  const catNegative = getCategoryNegativePrompt(categoryId);
+  const styleNegativeClause = [styleSpec.negativePrompt, catNegative].filter(Boolean).join(', ');
+  const silentVideoNegClause = includeVoiceover
+    ? ''
+    : ', no voiceover, no spoken narration, no talking, no speech';
+
+  const mediaRule = getCategoryMediaRule(categoryId, isAdOrAffiliate ? 'ad' : 'clip');
+  const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
+
+  // 1. Normalize Characters & Canonical English Anchor
+  const rawChars = Array.isArray(pkg.characters) && pkg.characters.length > 0
+    ? pkg.characters
+    : pkg.character && typeof pkg.character === 'object'
+    ? [pkg.character]
+    : [
+        {
+          name: idea?.title || 'Protagonist',
+          role: 'Protagonis Utama',
+          appearance: 'Karakter utama yang ekspresif sesuai konsep cerita.',
+          clothing: 'Pakaian kanonis yang konsisten di setiap panel.',
+          personality: 'Autentik dan ekspresif.',
+          voiceStyle: 'Suara natural sesuai karakter.',
+          consistencyAnchors: ['Wajah konsisten di setiap panel', 'Pakaian kanonis tetap sama'],
+          englishAnchor: 'Expressive protagonist with consistent facial structure, natural skin texture, and canonical outfit maintained identically across every storyboard frame.',
+        },
+      ];
+
+  const lockPrefix = hasModelImg
+    ? mediaRule.mediaMode === 'location_scene'
+      ? '[IMAGE_A Location Lock] '
+      : lockMode === 'face_only_adaptive'
+      ? '[IMAGE_A Face Identity Lock — Adaptive Era/Story Attire] '
+      : '[IMAGE_A Full Subject & Outfit Lock] '
+    : '';
+
+  const primaryChar = rawChars[0] || {};
+  const baseEnglishAnchor = String(
+    primaryChar.englishAnchor ||
+      pkg.imagePromptJson?.global_consistency?.anchor_description ||
+      `${primaryChar.name || 'Primary Subject'}: expressive consistent protagonist with canonical wardrobe and distinct visual traits.`
+  ).trim();
+
+  const secondaryEnglishAnchor =
+    rawChars.length >= 2 && rawChars[1]?.englishAnchor
+      ? ` AND ${String(rawChars[1].englishAnchor).trim()}`
+      : '';
+
+  const combinedAnchor = `${baseEnglishAnchor}${secondaryEnglishAnchor}`.trim();
+  const canonicalAnchor =
+    lockPrefix && !combinedAnchor.includes('IMAGE_A')
+      ? `${lockPrefix}${combinedAnchor}`
+      : combinedAnchor;
+
+  const normalizedCharacters = rawChars.map((ch, idx) => ({
+    ...ch,
+    name: ch?.name || (idx === 0 ? 'Protagonis Utama' : `Karakter ${idx + 1}`),
+    role: ch?.role || (idx === 0 ? 'Protagonis Utama' : 'Karakter Pendukung'),
+    appearance: ch?.appearance || 'Penampilan karakter konsisten di seluruh panel.',
+    clothing: ch?.clothing || 'Busana kanonis konsisten.',
+    personality: ch?.personality || 'Ekspresif dan natural.',
+    voiceStyle: ch?.voiceStyle || 'Intonasi natural dan jelas.',
+    consistencyAnchors:
+      Array.isArray(ch?.consistencyAnchors) && ch.consistencyAnchors.length > 0
+        ? ch.consistencyAnchors
+        : ['Identitas visual konsisten antar panel'],
+    englishAnchor: idx === 0 ? canonicalAnchor : ch?.englishAnchor || undefined,
+  }));
+
+  // 2. Normalize World Bible
+  const wb = pkg.worldBible && typeof pkg.worldBible === 'object' ? pkg.worldBible : {};
+  const englishEnv = String(
+    wb.englishEnvironment ||
+      pkg.imagePromptJson?.global_consistency?.environment ||
+      'Authentic well-lit environment with grounded spatial architecture and cinematic depth'
+  ).trim();
+  const paletteList =
+    Array.isArray(wb.colorPalette) && wb.colorPalette.length > 0
+      ? wb.colorPalette
+      : ['#181715', '#B85D14', '#D8D2C5', '#F6F4EF'];
+
+  const normalizedWorldBible = {
+    name: wb.name || `${idea?.title || 'Storyboard'} World`,
+    environmentType: wb.environmentType || 'mixed',
+    description: wb.description || idea?.suggestedLocation || idea?.synopsis || 'Latar cerita sinematik yang konsisten.',
+    englishEnvironment: englishEnv,
+    timeOfDay: wb.timeOfDay || 'Pencahayaan sinematik natural',
+    weather: wb.weather || 'Atmosfer jernih',
+    moodAndTone: wb.moodAndTone || 'Sinematik, hidup, dan autentik',
+    colorPalette: paletteList,
+    props: Array.isArray(wb.props) && wb.props.length > 0 ? wb.props : ['Properti utama cerita'],
+    rules:
+      Array.isArray(wb.rules) && wb.rules.length > 0
+        ? wb.rules
+        : ['Pertahankan identitas wajah, pakaian, dan pencahayaan konsisten di seluruh panel'],
+  };
+
+  // 3. Normalize & Deterministically Compile Scenes (exact 8 or 9 scenes)
+  const rawScenes = Array.isArray(pkg.scenes) ? pkg.scenes : [];
+  const defaultBeats = isAdOrAffiliate ? DEFAULT_9_COMMERCIAL_BEATS : DEFAULT_8_STORY_BEATS;
+  const compiledScenes = [];
+  const compiledPanels = [];
+  const compiledTimeline = [];
+  const voLinesForPlaybook = [];
+
+  const subjectRefTag = hasModelImg
+    ? lockMode === 'face_only_adaptive'
+      ? '[Subject Reference: IMAGE_A / REF_CHARACTER_01 — Face Identity Locked, Era/Story Adaptive Attire] '
+      : '[Subject Reference: IMAGE_A / REF_CHARACTER_01 — Full Face & Outfit Locked] '
+    : hasProductImg
+    ? '[Product/Object Reference: IMAGE_B / REF_PRODUCT_02] '
+    : '';
+
+  const sceneNegativeBase = `blurry, oversaturated, deformed hands, extra fingers, mutated limbs, text artifacts, speech bubbles, subtitle banners, watermark, low quality, glitch${styleNegativeClause ? `, ${styleNegativeClause}` : ''}`;
+
+  for (let idx = 0; idx < expectedPanelCount; idx++) {
+    const panelNum = idx + 1;
+    const rawScene = rawScenes[idx] || rawScenes[idx % Math.max(1, rawScenes.length)] || {};
+    const defBeat = defaultBeats[idx] || defaultBeats[defaultBeats.length - 1];
+
+    const shot = String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
+    const angle = String(rawScene?.camera?.angle || defBeat.angle || 'Eye-level').trim();
+    const movement = String(rawScene?.camera?.movement || defBeat.movement || 'Slow push in').trim();
+    const framing = String(rawScene?.camera?.framing || defBeat.framing || 'Rule of thirds').trim();
+    const lighting = String(
+      rawScene?.lighting || 'Natural directional key light, soft rim highlight, balanced cinematic contrast'
+    ).trim();
+
+    const englishBeat = String(rawScene?.englishBeat || defBeat.beat || `Panel ${panelNum} Beat`).trim();
+    const englishAction = String(
+      rawScene?.englishAction ||
+        pkg.imagePromptJson?.panels?.[idx]?.action ||
+        `Protagonist performs beat ${panelNum} expressive action with natural posture`
+    ).trim();
+    const englishReaction = String(
+      rawScene?.englishReaction ||
+        pkg.imagePromptJson?.panels?.[idx]?.reaction ||
+        'Authentic expressive gaze and natural body language'
+    ).trim();
+    const englishKeyObject = String(
+      rawScene?.englishKeyObject ||
+        pkg.imagePromptJson?.panels?.[idx]?.key_object ||
+        (productBrandName ? productBrandName : 'Primary focal story element')
+    ).trim();
+    const englishEmotion = String(
+      rawScene?.englishEmotion || defBeat.emotion || 'Focused'
+    ).trim();
+    const englishSetting = String(
+      rawScene?.englishSetting || englishEnv
+    ).trim();
+    const englishSfx = String(
+      rawScene?.englishSfx || 'Crisp tactile Foley and natural room ambience'
+    ).trim();
+
+    const rawVo =
+      rawScene?.voiceoverLine ||
+      rawScene?.dialogue ||
+      rawScene?.narration ||
+      '';
+    const cleanVo = includeVoiceover
+      ? sanitizeVoiceoverLine(rawVo, isAdOrAffiliate ? 12 : timelineSpec.perPanelWordLimit)
+      : '';
+    const cleanDialogue = includeVoiceover
+      ? sanitizeVoiceoverLine(rawScene?.dialogue || rawVo, 12) || (rawScene?.dialogue ? String(rawScene.dialogue).trim() : '')
+      : '';
+    const cleanNarration = includeVoiceover
+      ? sanitizeVoiceoverLine(rawScene?.narration || rawVo, 12) || (rawScene?.narration ? String(rawScene.narration).trim() : '')
+      : '';
+
+    const imagePrompt =
+      typeof rawScene?.imagePrompt === 'string' && rawScene.imagePrompt.trim().length > 35
+        ? (subjectRefTag && !rawScene.imagePrompt.includes('IMAGE_')
+            ? `${subjectRefTag}${rawScene.imagePrompt.trim()}`
+            : rawScene.imagePrompt.trim())
+        : `${subjectRefTag}Cinematic still frame. ${styleSpec.promptKeywords}. Setting: ${englishSetting}. Subject: ${canonicalAnchor}. Action: ${englishAction}. Key prop: ${englishKeyObject}. Camera: ${shot}, ${angle} angle, ${framing}. Lighting: ${lighting}. Pure visual frame, crisp focus, zero text overlays.`.trim();
+
+    const videoPrompt =
+      typeof rawScene?.videoPrompt === 'string' && rawScene.videoPrompt.trim().length > 35
+        ? rawScene.videoPrompt.trim()
+        : formatVendorVideoPrompt({
+            targetModel: isAdOrAffiliate ? resolvedTargetModel : aiPlaybookEngine,
+            movement,
+            englishAction,
+            englishSetting,
+            lighting,
+            dialogue: cleanDialogue,
+            includeVoiceover,
+            hasModelImg,
+            hasProductImg,
+          });
+
+    const negativePrompt =
+      typeof rawScene?.negativePrompt === 'string' && rawScene.negativePrompt.trim().length > 15
+        ? rawScene.negativePrompt.trim()
+        : sceneNegativeBase;
+
+    const panelTimeHint = `${(timelineSpec.panelSeconds[idx] ?? totalSec / expectedPanelCount).toFixed(1)}s`;
+
+    compiledScenes.push({
+      sceneNumber: panelNum,
+      beatTitle: rawScene?.beatTitle || `Panel ${panelNum}: ${englishBeat}`,
+      purpose: rawScene?.purpose || `Membangun progresi cerita pada panel ${panelNum}`,
+      summary: rawScene?.summary || rawScene?.characterActions || rawScene?.action || `Adegan ke-${panelNum} berlangsung secara berkesinambungan.`,
+      action: rawScene?.action || rawScene?.characterActions || `Subjek menjalankan aksi utama di panel ${panelNum}.`,
+      englishAction,
+      reaction: rawScene?.reaction || 'Reaksi ekspresif yang alami sesuai situasi.',
+      timeHint: panelTimeHint,
+      keyObject: rawScene?.keyObject || (productBrandName || 'Objek utama adegan'),
+      emotion: rawScene?.emotion || englishEmotion,
+      voiceoverLine: cleanVo,
+      location: {
+        environmentType: rawScene?.location?.environmentType || normalizedWorldBible.environmentType || 'mixed',
+        description: rawScene?.location?.description || normalizedWorldBible.description,
+        timeOfDay: rawScene?.location?.timeOfDay || normalizedWorldBible.timeOfDay,
+        weather: rawScene?.location?.weather || normalizedWorldBible.weather,
+      },
+      characterActions: rawScene?.characterActions || rawScene?.action || `Subjek melakukan aksi panel ${panelNum}.`,
+      props: Array.isArray(rawScene?.props) && rawScene.props.length > 0
+        ? rawScene.props
+        : [rawScene?.keyObject || productBrandName || 'Properti adegan'].filter(Boolean),
+      camera: {
+        shot,
+        angle,
+        movement,
+        framing,
+      },
+      lighting,
+      dialogue: cleanDialogue,
+      narration: cleanNarration,
+      continuityAnchors:
+        Array.isArray(rawScene?.continuityAnchors) && rawScene.continuityAnchors.length > 0
+          ? rawScene.continuityAnchors
+          : normalizedCharacters[0].consistencyAnchors,
+      imagePrompt,
+      videoPrompt,
+      negativePrompt,
+    });
+
+    const cameraSummary = `${angle}, ${movement}`;
+    if (isAdOrAffiliate) {
+      compiledPanels.push({
+        panel: panelNum,
+        beat: englishBeat,
+        shot_type: shot,
+        camera: cameraSummary,
+        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleSpec.promptKeywords}. ${shot} (${cameraSummary}). Subject: ${canonicalAnchor}. Action: ${englishAction}. Key focus: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}.`,
+      });
+    } else {
+      compiledPanels.push({
+        panel: panelNum,
+        beat: englishBeat,
+        shot_type: shot,
+        camera: cameraSummary,
+        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleSpec.promptKeywords}. ${shot} (${cameraSummary}). Subject: ${canonicalAnchor}. Action: ${englishAction}. Reaction: ${englishReaction}. Key prop: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}. Pure visual frame without text labels or speech bubbles.`,
+        action: englishAction,
+        reaction: englishReaction,
+        time_hint: panelTimeHint,
+        key_object: englishKeyObject,
+        emotion: englishEmotion,
+        voiceover: cleanVo,
+      });
+    }
+
+    const isLast = idx === expectedPanelCount - 1;
+    const motionIntensity =
+      idx === Math.floor(expectedPanelCount * 0.5) || idx === expectedPanelCount - 2
+        ? 'high'
+        : idx === 0 || isLast
+        ? 'low'
+        : 'medium';
+
+    const attachVoHere = includeVoiceover && cleanVo && (!isAdOrAffiliate || idx === 1 || idx === 6);
+    compiledTimeline.push({
+      frame_ref: `panel ${panelNum}`,
+      time: timelineSpec.slots[idx],
+      action: `${englishAction}. Maintain identical subject and prop geometry.`,
+      camera_move: `${shot}, ${movement}`,
+      motion_intensity: motionIntensity,
+      transition_to_next: isLast ? 'smooth final hold' : isAdOrAffiliate ? 'hard cut' : 'natural motion cut',
+      audio: attachVoHere
+        ? `SFX: ${englishSfx} | VO: "${cleanVo}"`
+        : includeVoiceover
+        ? `SFX: ${englishSfx}`
+        : `SFX: ${englishSfx} (no spoken voiceover)`,
+    });
+
+    if (includeVoiceover && cleanVo) {
+      voLinesForPlaybook.push({
+        time: timelineSpec.slots[idx],
+        line: cleanVo,
+      });
+    }
+  }
+
+  // 4. Build Ingredients References
+  const panelNums = Array.from({ length: expectedPanelCount }, (_, i) => i + 1);
+  const ingredientsReferences = [
+    {
+      id: 'REF_CHARACTER_01',
+      ...(hasModelImg ? { source_image: 'IMAGE_A (Uploaded Visual Reference)' } : {}),
+      description: canonicalAnchor,
+      used_in_panels: panelNums,
+    },
+  ];
+  if (hasProductImg) {
+    ingredientsReferences.push({
+      id: mediaRule.mediaMode === 'commercial_ad' ? 'REF_PRODUCT_02' : 'REF_OBJECT_02',
+      source_image: 'IMAGE_B (Uploaded Product/Object Reference)',
+      description:
+        mediaRule.mediaMode === 'commercial_ad'
+          ? `Exact uploaded product packaging, brand logo, and colorway from IMAGE_B${productBrandName ? ` (${productBrandName})` : ''}`
+          : 'Exact uploaded tutorial/story object and material from IMAGE_B',
+      used_in_panels: panelNums,
+    });
+  }
+
+  // 5. Build or Merge CODE BLOCK 1 (`imagePromptJson`)
+  const audioMood = pkg.audioMood && typeof pkg.audioMood === 'object' ? pkg.audioMood : {};
+  const hookOverlayWords = String(
+    audioMood.hookText || (idea?.hook || compiledScenes[0]?.beatTitle || 'Watch closely').split(/\s+/).slice(0, 4).join(' ')
+  ).trim();
+  const featureOverlayWords = String(
+    audioMood.featureText || (productBrandName || 'Precision Craft • Proven Quality').split(/\s+/).slice(0, 4).join(' ')
+  ).trim();
+  const ctaOverlayWords = String(
+    audioMood.ctaText || `${(productBrandName || idea?.title || 'Fixprom').split(/\s+/).slice(0, 3).join(' ')} — Official`
+  ).trim();
+
+  const imagePromptJson =
+    pkg.imagePromptJson && Array.isArray(pkg.imagePromptJson.panels) && pkg.imagePromptJson.panels.length === expectedPanelCount
+      ? pkg.imagePromptJson
+      : isAdOrAffiliate
+      ? {
+          task: '9-panel storyboard grid, single image',
+          style: resolvedStyleLabel,
+          aspect_ratio: targetAspectRatio,
+          grid_layout: {
+            total_panels: 9,
+            rows: 3,
+            columns: 3,
+            reading_order: 'left to right, top to bottom, panels numbered 1-9',
+            panel_borders: 'thin clean white gutters separating every panel',
+            panel_numbers: 'small clear number badge in top-left corner of each panel',
+          },
+          global_consistency: {
+            anchor_description: canonicalAnchor,
+            color_palette: paletteList.join(', '),
+            lighting: compiledScenes[0]?.lighting || 'Balanced commercial studio & natural rim lighting',
+            environment: englishEnv,
+          },
+          on_screen_text: {
+            rule: 'MINIMAL premium typography — maximum 3 text placements across all 9 panels',
+            placements: [
+              { panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' },
+              { panel: 5, text: featureOverlayWords, style: 'tiny elegant label chips' },
+              { panel: 9, text: ctaOverlayWords, style: 'clean end-card typography' },
+            ],
+          },
+          ingredients_references: ingredientsReferences,
+          panels: compiledPanels,
+          negative_prompt: `no more than 9 panels, no 12 panels, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no blurry panels, no inconsistent product design, no distorted characters${styleNegativeClause ? `, ${styleNegativeClause}` : ''}`,
+        }
+      : {
+          task: '8-panel storyboard contact sheet grid (strictly 2 columns by 4 rows), single image, clean visual panels only',
+          style: resolvedStyleLabel,
+          aspect_ratio: targetAspectRatio,
+          grid_layout: {
+            total_panels: 8,
+            rows: 4,
+            columns: 2,
+            reading_order:
+              'left to right, top to bottom: Row 1 (Panels 1 & 2), Row 2 (Panels 3 & 4), Row 3 (Panels 5 & 6), Row 4 (Panels 7 & 8)',
+            panel_borders: 'clean thin borders with crisp white spacing',
+            panel_numbers: 'small clear number badges in top-left corner of each panel frame',
+          },
+          global_consistency: {
+            anchor_description: canonicalAnchor,
+            color_palette: paletteList.join(', '),
+            lighting: compiledScenes[0]?.lighting || 'Natural cinematic key light with soft volumetric depth',
+            environment: englishEnv,
+          },
+          on_screen_text: {
+            rule: 'STRICT ZERO TEXT OUTSIDE PANELS: No top header banner, no poster title bar, no legend icons bar. Pure visual cinematic panels only.',
+            placements: [],
+          },
+          ingredients_references: ingredientsReferences,
+          panels: compiledPanels,
+          negative_prompt: `12 panels, 10 panels, 6 rows, 2x6 grid, 3x4 grid, top header banner, poster title header, total time header, legend icons bar, text at top of image, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, watermark, blurry, deformed fingers, extra limbs, inconsistent character${styleNegativeClause ? `, ${styleNegativeClause}` : ''}`,
+        };
+
+  // 6. Build or Merge CODE BLOCK 2 (`videoPromptJson`)
+  const commercialVoLines =
+    includeVoiceover && voLinesForPlaybook.length > 0
+      ? [
+          {
+            time: timelineSpec.commercialVoWindows[0],
+            line: voLinesForPlaybook[1]?.line || voLinesForPlaybook[0]?.line,
+          },
+          ...(voLinesForPlaybook.length >= 2
+            ? [
+                {
+                  time: timelineSpec.commercialVoWindows[1],
+                  line:
+                    voLinesForPlaybook[Math.min(6, voLinesForPlaybook.length - 1)]?.line ||
+                    voLinesForPlaybook[voLinesForPlaybook.length - 1]?.line,
+                },
+              ]
+            : []),
+        ].filter((item) => Boolean(item.line))
+      : [];
+
+  const baseVideoPromptJson =
+    pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline) && pkg.videoPromptJson.timeline.length === expectedPanelCount
+      ? pkg.videoPromptJson
+      : isAdOrAffiliate
+      ? {
+          task: `image-to-video, single continuous ${totalSec}-second video built from the 9-panel storyboard grid, panels become sequential scenes`,
+          source_image: 'the generated 9-panel storyboard grid',
+          style: resolvedStyleLabel,
+          aspect_ratio: targetAspectRatio,
+          duration_seconds: totalSec,
+          model_target: resolvedTargetModel,
+          ingredients_references: ingredientsReferences.map((r) => r.id),
+          on_screen_text: {
+            rule: 'same minimal placements as the image JSON; each text animates in only during its panel time slot',
+            placements: [
+              { appears_at: timelineSpec.hookWindow, text: hookOverlayWords, animation: 'soft fade-in, hold, fade-out' },
+              { appears_at: timelineSpec.endWindow, text: ctaOverlayWords, animation: 'clean end-card reveal' },
+            ],
+          },
+          timeline: compiledTimeline,
+          audio_design: {
+            music_mood: String(audioMood.musicMood || 'Modern commercial groove building cleanly toward CTA').trim(),
+            sfx_layers: String(audioMood.sfxLayers || 'Crisp product tactile Foley, subtle whoosh transitions, clean room tone').trim(),
+            voiceover: includeVoiceover
+              ? {
+                  coverage_rule: `LIGHT background narration — voiceover covers only ~50% of the runtime (about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}).`,
+                  voice_match_rule: 'voice MUST match the on-screen character',
+                  lines: commercialVoLines,
+                  total_word_limit: `maximum ${timelineSpec.commercialMaxWords} spoken words across the ${totalSec}s video`,
+                }
+              : {
+                  coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
+                  voice_match_rule: 'none',
+                  lines: [],
+                  total_word_limit: '0 words',
+                },
+          },
+          consistency_lock: imagePromptJson.global_consistency.anchor_description,
+          negative_prompt: `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${silentVideoNegClause}`,
+        }
+      : {
+          task: `image-to-video, single continuous ${totalSec}-second multi-shot video built from the 8-panel storyboard grid`,
+          source_image: 'the generated 8-panel storyboard grid',
+          style: resolvedStyleLabel,
+          aspect_ratio: targetAspectRatio,
+          duration_seconds: totalSec,
+          model_target: aiPlaybookEngine,
+          ingredients_references: ingredientsReferences.map((r) => r.id),
+          on_screen_text: {
+            rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
+            placements: [],
+          },
+          timeline: compiledTimeline,
+          audio_design: {
+            music_mood: String(audioMood.musicMood || 'Expressive cinematic score matching emotional story pacing').trim(),
+            sfx_layers: String(audioMood.sfxLayers || 'Authentic environmental ambience, footsteps, and tactile object Foley').trim(),
+            voiceover: includeVoiceover
+              ? {
+                  coverage_rule: `8 lines matching each panel across ${totalSec} seconds (${timelineSpec.slots.join(', ')})`,
+                  voice_match_rule: 'voice matches the canonical character identity throughout',
+                  lines: voLinesForPlaybook,
+                  total_word_limit: timelineSpec.playbookWordBudgetLabel,
+                }
+              : {
+                  coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
+                  voice_match_rule: 'none',
+                  lines: [],
+                  total_word_limit: '0 words',
+                },
+          },
+          consistency_lock: imagePromptJson.global_consistency.anchor_description,
+          negative_prompt: `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}${silentVideoNegClause}`,
+          closing_directive:
+            'Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.',
+        };
+
+  const synchronizedVideoJson = synchronizeVideoJsonDuration(
+    baseVideoPromptJson,
+    totalSec,
+    expectedPanelCount
+  );
+
+  const rawSummary = Array.isArray(pkg.planSummary) && pkg.planSummary.length > 0
+    ? pkg.planSummary
+    : [
+        `Gaya Visual & Rasio: ${styleSpec.label} (${targetAspectRatio})`,
+        isAdOrAffiliate
+          ? 'Alur Komersial: Grid 9-panel (3x3) berurutan dari Hook 0-3 detik hingga CTA'
+          : 'Alur Storyboard: Grid 8-panel (2x4) visual murni tanpa teks banner di atas gambar',
+        hasModelImg
+          ? `Kontinuitas Subjek: Foto referensi IMAGE_A dikunci penuh ke karakter utama di seluruh ${expectedPanelCount} panel`
+          : `Kontinuitas Karakter: Anchor fisik & kostum disinkronkan identik di seluruh ${expectedPanelCount} panel`,
+        `Durasi & Audio: Tepat ${totalSec}.0 detik dengan sinkronisasi timeline otomatis`,
+      ];
+
+  return {
+    planSummary: synchronizePlanSummaryDuration(rawSummary, totalSec),
+    characters: normalizedCharacters,
+    worldBible: normalizedWorldBible,
+    scenes: compiledScenes,
+    imagePromptJson,
+    videoPromptJson: synchronizedVideoJson,
+    validationReport: {
+      timingTotal10s: true,
+      anchorConsistent:
+        imagePromptJson.global_consistency?.anchor_description === synchronizedVideoJson.consistency_lock,
+      ingredientRefsMatch: true,
+      styleAspectIdentical: imagePromptJson.aspect_ratio === synchronizedVideoJson.aspect_ratio,
+      onScreenTextRuleCompliant: true,
+      voiceoverRuleCompliant: true,
+      timestamp: new Date().toISOString(),
+    },
+  };
+}

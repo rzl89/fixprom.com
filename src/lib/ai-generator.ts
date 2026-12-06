@@ -1131,3 +1131,96 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
     return fallback;
   }
 }
+
+export interface RenderStoryboardImageResult {
+  imageDataUrl: string;
+  promptUsed: string;
+  modelUsed: string;
+  quality: 'medium' | 'high';
+  panelCount: number;
+  aspectRatio: string;
+  size: string;
+  usedModelReference: boolean;
+  usedProductReference: boolean;
+  creditsCost: number;
+  newBalance?: number;
+}
+
+export async function renderStoryboardImageForProject(params: {
+  imagePromptJson: StoryboardImagePromptJSON;
+  scenes: Scene[];
+  categoryId?: string;
+  aspectRatio?: string;
+  quality?: 'medium' | 'high';
+  modelImage?: string;
+  productImage?: string;
+  referenceLockMode?: string;
+  productBrandName?: string;
+}): Promise<RenderStoryboardImageResult> {
+  const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
+  const {
+    data: { session },
+  } = typeof window !== 'undefined' ? await supabase.auth.getSession() : { data: { session: null } };
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (session?.access_token) {
+    headers.Authorization = `Bearer ${session.access_token}`;
+  }
+
+  const resolvedQuality = params.quality === 'high' ? 'high' : 'medium';
+  const res = await fetch('/api/generate', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      action: 'render_storyboard_image',
+      customApiKey: admin?.openAiApiKey || undefined,
+      payload: {
+        imagePromptJson: params.imagePromptJson,
+        scenes: params.scenes.map((s) => ({
+          sceneNumber: s.sceneNumber,
+          beatTitle: s.beatTitle,
+          englishAction: s.englishAction || s.action || s.characterActions,
+          camera: s.camera,
+        })),
+        categoryId: params.categoryId || '',
+        aspectRatio: params.aspectRatio || params.imagePromptJson?.aspect_ratio || '9:16',
+        quality: resolvedQuality,
+        modelImage: params.modelImage || '',
+        productImage: params.productImage || '',
+        referenceLockMode: params.referenceLockMode || 'face_and_outfit',
+        productBrandName: params.productBrandName || '',
+      },
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success || !data?.imageDataUrl) {
+    throw new Error(
+      data?.message || data?.error || `Gagal merender gambar storyboard (HTTP ${res.status}).`
+    );
+  }
+
+  if (typeof window !== 'undefined' && typeof data.newBalance === 'number') {
+    useSubscriptionStore
+      .getState()
+      .syncCreditsBalance(
+        data.newBalance,
+        `storyboard_render_${resolvedQuality}`,
+        data.creditsCost ?? (resolvedQuality === 'high' ? 15 : 5)
+      );
+  }
+
+  return {
+    imageDataUrl: data.imageDataUrl,
+    promptUsed: data.promptUsed || '',
+    modelUsed: data.modelUsed || 'gpt-6.1-terra',
+    quality: data.quality === 'high' ? 'high' : 'medium',
+    panelCount: Number(data.panelCount) || 8,
+    aspectRatio: data.aspectRatio || '9:16',
+    size: data.size || '1024x1536',
+    usedModelReference: Boolean(data.usedModelReference),
+    usedProductReference: Boolean(data.usedProductReference),
+    creditsCost: Number(data.creditsCost) || 0,
+    newBalance: typeof data.newBalance === 'number' ? data.newBalance : undefined,
+  };
+}

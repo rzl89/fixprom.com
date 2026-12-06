@@ -3,7 +3,7 @@ import { AI_MODEL_UPLOAD_RULES } from '@/lib/flowstoryboard/product-ad-models.mj
 /**
  * Compress an uploaded image File into a bounded JPEG/PNG data URL in the browser.
  */
-export async function compressImageToDataUrl(file: File, maxDim = 768, quality = 0.85): Promise<string> {
+export async function compressImageToDataUrl(file: File, maxDim = 896, quality = 0.85): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));

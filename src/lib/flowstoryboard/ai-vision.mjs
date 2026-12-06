@@ -13,7 +13,7 @@ import {
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
 const PRIMARY_VISION_MODEL = 'gpt-6.1-terra';
 const DEFAULT_TIMEOUT_MS = 12000;
-const MAX_BASE64_LENGTH = 1500000;
+const MAX_BASE64_LENGTH = 2_500_000;
 
 const PRIVATE_HOST_PATTERNS = [
   /^localhost$/i,

@@ -7,7 +7,7 @@ import { useLanguageStore } from '@/stores/language-store';
 import { useByokStore } from '@/stores/byok-store';
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { getCategoryToolRecommendations } from '@/lib/category-tool-recommendations';
-import { developStoryFromIdea } from '@/lib/ai-generator';
+import { developStoryFromIdea, renderStoryboardImageForProject } from '@/lib/ai-generator';
 import {
   BentoTile,
   Button,
@@ -48,7 +48,7 @@ import {
   getCategoryMediaRule,
   normalizeReferenceLockMode,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
-import { compressImageToDataUrl } from '@/lib/image-compress';
+import { compressImageToDataUrl, compressDataUrlForMaxDim } from '@/lib/image-compress';
 import type {
   ContentIdea,
   DurationRange,
@@ -87,7 +87,10 @@ import {
   MapPin,
   Lightbulb,
   Ban,
+  ZoomIn,
 } from 'lucide-react';
+
+const sessionLosslessStoryboardPng = new Map<string, string>();
 
 const DURATION_OPTIONS: Array<{ value: DurationRange; label: string }> = [
   { value: '5s', label: '5 Detik (Micro Bump / Loop)' },
@@ -211,6 +214,11 @@ export const PromptDeskPage: React.FC = () => {
   const [voiceoverCopyMode, setVoiceoverCopyMode] = useState<'clean' | 'detailed'>('clean');
   const [isRegeneratingStoryboard, setIsRegeneratingStoryboard] = useState(false);
   const [isRegeneratingScene, setIsRegeneratingScene] = useState(false);
+  const [isRenderingStoryboardImage, setIsRenderingStoryboardImage] = useState(false);
+  const [storyboardRenderQuality, setStoryboardRenderQuality] = useState<'medium' | 'high'>('medium');
+  const [storyboardRenderError, setStoryboardRenderError] = useState<string | null>(null);
+  const [storyboardZoomOpen, setStoryboardZoomOpen] = useState(false);
+  const autoRenderGuardRef = React.useRef<string | null>(null);
   const [hasPendingAiStyleRewrite, setHasPendingAiStyleRewrite] = useState(false);
   const [hasPendingVisionRewrite, setHasPendingVisionRewrite] = useState(false);
   const [studioTab, setStudioTab] = useState<'master_image' | 'master_video' | 'scenes' | 'validation'>('master_image');
@@ -696,6 +704,10 @@ export const PromptDeskPage: React.FC = () => {
         return newScene;
       });
 
+      if (currentProject.id) {
+        sessionLosslessStoryboardPng.delete(currentProject.id);
+      }
+
       useProjectStore.getState().updateCurrentProject({
         characters: developed.characters,
         worldBible: developed.worldBible,
@@ -708,6 +720,9 @@ export const PromptDeskPage: React.FC = () => {
         modelReferenceImage: activeModelRefImg,
         productReferenceImage: activeProductRefImg,
         referenceLockMode: activeReferenceLockMode,
+        storyboardRenderedImage: undefined,
+        storyboardRenderedAt: undefined,
+        pendingAutoStoryboardRender: true,
       });
 
       incrementStoryboardCount();
@@ -959,6 +974,128 @@ export const PromptDeskPage: React.FC = () => {
   };
 
   const qc = currentProject?.qcResult;
+  const activeStoryboardImage =
+    (currentProject?.id ? sessionLosslessStoryboardPng.get(currentProject.id) : undefined) ||
+    currentProject?.storyboardRenderedImage ||
+    undefined;
+  const storyboardRenderCost = storyboardRenderQuality === 'high' ? 15 : 5;
+
+  const handleRenderStoryboardImage = async (
+    qualityOverride?: 'medium' | 'high',
+    isAutoTrigger = false
+  ) => {
+    if (!currentProject || !masterImageJson?.panels?.length) {
+      if (!isAutoTrigger) {
+        showToast({
+          type: 'warning',
+          title: 'Belum Ada Blueprint Storyboard',
+          message: 'Silakan susun storyboard terlebih dahulu di Idea Studio.',
+        });
+      }
+      return;
+    }
+
+    const chosenQuality = qualityOverride || storyboardRenderQuality;
+    const cost = chosenQuality === 'high' ? 15 : 5;
+
+    if (!hasSufficientCredits(cost)) {
+      if (!isAutoTrigger) {
+        showToast({
+          type: 'warning',
+          title: 'Saldo Kredit Tidak Mencukupi',
+          message: `Merender gambar storyboard final dgn gpt-6.1-terra membutuhkan ${cost} Kredit AI.`,
+        });
+        navigate('/pricing');
+      } else {
+        setStoryboardRenderError(
+          `Saldo kredit tersisa belum cukup untuk render gambar otomatis (${cost} Kredit). Silakan Top-Up atau Upgrade untuk merender gambar storyboard.`
+        );
+      }
+      return;
+    }
+
+    setIsRenderingStoryboardImage(true);
+    setStoryboardRenderError(null);
+    try {
+      const rendered = await renderStoryboardImageForProject({
+        imagePromptJson: masterImageJson,
+        scenes,
+        categoryId: currentProject.categoryId,
+        aspectRatio: masterImageJson.aspect_ratio,
+        quality: chosenQuality,
+        modelImage: activeModelRefImg,
+        productImage: activeProductRefImg,
+        referenceLockMode: activeReferenceLockMode,
+        productBrandName: currentProject.selectedIdea?.productBrandName || '',
+      });
+
+      sessionLosslessStoryboardPng.set(currentProject.id, rendered.imageDataUrl);
+      const compactStorageImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
+
+      useProjectStore.getState().updateCurrentProject({
+        storyboardRenderedImage: compactStorageImg,
+        storyboardRenderedAt: new Date().toISOString(),
+        storyboardRenderedModel: rendered.modelUsed,
+        storyboardRenderedSize: rendered.size,
+        pendingAutoStoryboardRender: false,
+      });
+
+      await deductCredits(
+        cost,
+        chosenQuality === 'high' ? 'storyboard_render_high' : 'storyboard_render_medium'
+      );
+
+      showToast({
+        type: 'success',
+        title: 'Gambar Storyboard Final Berhasil Dirender!',
+        message: `${rendered.panelCount}-Panel Storyboard dirender langsung dgn ${rendered.modelUsed}${rendered.usedModelReference ? ' (Wajah/Model IMAGE_A terkunci)' : ''}. (-${cost} Kredit AI)`,
+      });
+    } catch (err: any) {
+      const msg = err?.message || 'Gagal merender gambar storyboard final.';
+      setStoryboardRenderError(msg);
+      if (!isAutoTrigger) {
+        showToast({
+          type: 'error',
+          title: 'Gagal Merender Gambar Storyboard',
+          message: msg,
+        });
+      }
+    } finally {
+      setIsRenderingStoryboardImage(false);
+    }
+  };
+
+  const handleDownloadStoryboardImage = () => {
+    if (!activeStoryboardImage) return;
+    const slug = (currentProject?.name || 'fixprom_storyboard')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    const isPng = activeStoryboardImage.startsWith('data:image/png');
+    const a = document.createElement('a');
+    a.href = activeStoryboardImage;
+    a.download = `${slug || 'storyboard'}_${panelCount}panel.${isPng ? 'png' : 'jpg'}`;
+    a.click();
+    showToast({
+      type: 'success',
+      title: 'Gambar Storyboard Diunduh!',
+      message: `Contact sheet ${panelCount} panel berhasil disimpan ke perangkat Anda.`,
+    });
+  };
+
+  // Auto-render final storyboard image via gpt-6.1-terra immediately after storyboard blueprint creation
+  useEffect(() => {
+    if (!currentProject?.id || !currentProject.pendingAutoStoryboardRender) return;
+    if (isRenderingStoryboardImage || !masterImageJson?.panels?.length) return;
+
+    const guardKey = `${currentProject.id}_${scenes.length}_${currentProject.storyboardPlanSummary?.[0] || ''}`;
+    if (autoRenderGuardRef.current === guardKey) return;
+    autoRenderGuardRef.current = guardKey;
+
+    useProjectStore.getState().updateCurrentProject({ pendingAutoStoryboardRender: false });
+    void handleRenderStoryboardImage('medium', true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentProject?.id, currentProject?.pendingAutoStoryboardRender, masterImageJson?.panels?.length]);
 
   return (
     <div className="space-y-6 animate-fade-in pb-16">
@@ -1217,6 +1354,297 @@ export const PromptDeskPage: React.FC = () => {
           </div>
         )}
       </BentoTile>
+
+      {/* HERO OUTPUT: Final Rendered Storyboard Image (gpt-6.1-terra) + Active Uploaded Model */}
+      {currentProject && scenes.length > 0 && (
+        <BentoTile className="p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-paper-line">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge variant="amber">OUTPUT FINAL STORYBOARD</Badge>
+                <h3 className="font-display text-base sm:text-lg font-bold text-ink">
+                  Gambar Storyboard Contact Sheet ({panelCount} Panel · {isPlaybookFormat ? '2×4 Grid' : '3×3 Grid'})
+                </h3>
+                <Badge variant="editorial">Engine: gpt-6.1-terra</Badge>
+                {activeModelRefImg && (
+                  <Badge variant="emerald">✓ Model Upload (IMAGE_A) Aktif di Storyboard</Badge>
+                )}
+                {activeProductRefImg && (
+                  <Badge variant="emerald">✓ Produk (IMAGE_B) Aktif</Badge>
+                )}
+              </div>
+              <p className="text-xs text-ink-secondary">
+                Gambar storyboard utuh dirender langsung di Fixprom menggunakan <strong className="text-ink">gpt-6.1-terra</strong>
+                {activeModelRefImg
+                  ? ' dengan mengunci foto model yang Anda unggah (IMAGE_A) secara langsung ke dalam setiap panel.'
+                  : '. Anda juga dapat mengunggah foto model di samping kanan agar wajah & pakaian tampil persis di storyboard.'}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <div className="inline-flex rounded-lg bg-paper-subtle p-1 border border-paper-line text-xs">
+                <button
+                  type="button"
+                  disabled={isRenderingStoryboardImage}
+                  onClick={() => setStoryboardRenderQuality('medium')}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                    storyboardRenderQuality === 'medium'
+                      ? 'bg-ink text-paper font-semibold'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  Cepat (5 Kredit)
+                </button>
+                <button
+                  type="button"
+                  disabled={isRenderingStoryboardImage}
+                  onClick={() => setStoryboardRenderQuality('high')}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                    storyboardRenderQuality === 'high'
+                      ? 'bg-cinema-accent text-white font-semibold'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  Ultra HD (15 Kredit)
+                </button>
+              </div>
+
+              <Button
+                variant="ink"
+                size="sm"
+                loading={isRenderingStoryboardImage}
+                icon={<Sparkles className="w-3.5 h-3.5 text-paper" />}
+                onClick={() => void handleRenderStoryboardImage(storyboardRenderQuality, false)}
+              >
+                {activeStoryboardImage
+                  ? `Render Ulang Gambar (${storyboardRenderCost} Kredit)`
+                  : `Render Gambar Storyboard (${storyboardRenderCost} Kredit)`}
+              </Button>
+
+              {activeStoryboardImage && !isRenderingStoryboardImage && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<ZoomIn className="w-3.5 h-3.5 text-cinema-accent" />}
+                    onClick={() => setStoryboardZoomOpen(true)}
+                  >
+                    Perbesar
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<Download className="w-3.5 h-3.5" />}
+                    onClick={handleDownloadStoryboardImage}
+                  >
+                    Unduh Storyboard PNG
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left / Main Rendered Storyboard Contact Sheet Canvas */}
+            <div className="lg:col-span-8">
+              {isRenderingStoryboardImage ? (
+                <div className="space-y-3">
+                  <GenerationProgressInfographic
+                    isActive={isRenderingStoryboardImage}
+                    mode="storyboard_image"
+                    title="Merender Gambar Storyboard Final dgn gpt-6.1-terra"
+                    subtitle={
+                      activeModelRefImg
+                        ? `Menyuntikkan foto model Anda (IMAGE_A) langsung ke dalam ${panelCount} panel storyboard dengan presisi wajah & pakaian tinggi...`
+                        : `Merender contact sheet ${panelCount} panel beresolusi tinggi sesuai gaya visual "${getVisualStyleById(activeVisualStyle).name}"...`
+                    }
+                  />
+                  {activeModelRefImg && (
+                    <div className="p-3 rounded-xl bg-paper border border-paper-line flex items-center gap-3 text-xs">
+                      <img
+                        src={activeModelRefImg}
+                        alt="Model IMAGE_A sedang dirender"
+                        className="w-12 h-12 rounded-lg object-cover border border-paper-line shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <span className="font-semibold text-ink block">
+                          Referensi Model IMAGE_A Sedang Dikunci ke Canvas gpt-6.1-terra
+                        </span>
+                        <span className="text-ink-secondary">
+                          Mode: {activeReferenceLockMode === 'face_only_adaptive' ? 'Wajah Terkunci · Kostum Adaptif Cerita' : 'Wajah + Pakaian Utuh 100%'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : activeStoryboardImage ? (
+                <div className="p-3 sm:p-4 rounded-xl bg-paper border border-paper-line space-y-3">
+                  <div
+                    onClick={() => setStoryboardZoomOpen(true)}
+                    className="relative rounded-xl overflow-hidden bg-white border border-paper-line flex items-center justify-center cursor-zoom-in group"
+                  >
+                    <img
+                      src={activeStoryboardImage}
+                      alt={`Final ${panelCount}-Panel Storyboard Contact Sheet`}
+                      className="max-h-170 w-auto object-contain mx-auto"
+                    />
+                    <div className="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-ink/85 text-paper text-xs font-medium flex items-center gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
+                      <ZoomIn className="w-3.5 h-3.5" />
+                      <span>Klik untuk Perbesar Layar Penuh</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary px-1">
+                    <span>
+                      Dirender langsung di Fixprom · Model:{' '}
+                      <strong className="text-ink font-mono">
+                        {currentProject.storyboardRenderedModel || 'gpt-6.1-terra'}
+                      </strong>
+                      {currentProject.storyboardRenderedSize ? ` (${currentProject.storyboardRenderedSize})` : ''}
+                    </span>
+                    <span className="text-emerald-800 font-medium">
+                      ✓ Siap diunduh atau dijadikan referensi Image-to-Video (CODE BLOCK 2)
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 sm:p-8 rounded-xl bg-paper border border-dashed border-[#c7bfb0] flex flex-col items-center justify-center text-center min-h-65 space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-white border border-paper-line flex items-center justify-center">
+                    <ImageIcon className="w-6 h-6 text-cinema-accent" />
+                  </div>
+                  <div className="space-y-1 max-w-md">
+                    <h4 className="font-display text-sm font-bold text-ink">
+                      Siap Merender Gambar Storyboard Final ({panelCount} Panel)
+                    </h4>
+                    <p className="text-xs text-ink-secondary leading-relaxed">
+                      Klik tombol di bawah untuk merender contact sheet storyboard visual utuh langsung menggunakan{' '}
+                      <strong className="text-ink">gpt-6.1-terra</strong>
+                      {activeModelRefImg ? ' dengan wajah & penampilan foto model Anda (IMAGE_A).' : '.'}
+                    </p>
+                  </div>
+                  {storyboardRenderError && (
+                    <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 max-w-md">
+                      {storyboardRenderError}
+                    </div>
+                  )}
+                  <Button
+                    variant="ink"
+                    size="md"
+                    icon={<Sparkles className="w-4 h-4 text-paper" />}
+                    onClick={() => void handleRenderStoryboardImage(storyboardRenderQuality, false)}
+                  >
+                    Render Gambar Storyboard Sekarang ({storyboardRenderCost} Kredit)
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Right: Direct Uploaded Model & Product Showcase Card */}
+            <div className="lg:col-span-4 space-y-3">
+              <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                    <UserCheck className="w-4 h-4 text-cinema-accent shrink-0" />
+                    <span>Model di Storyboard (IMAGE_A)</span>
+                  </span>
+                  <Badge variant={activeModelRefImg ? 'emerald' : 'zinc'}>
+                    {activeModelRefImg ? 'Terkunci Aktif' : 'Belum Diupload'}
+                  </Badge>
+                </div>
+
+                {activeModelRefImg ? (
+                  <div className="space-y-3">
+                    <div className="relative rounded-xl overflow-hidden bg-white border border-paper-line">
+                      <img
+                        src={activeModelRefImg}
+                        alt="Model Referensi Aktif IMAGE_A"
+                        className="w-full h-48 object-cover"
+                      />
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-ink/85 text-paper font-mono text-[10px] font-semibold">
+                        IMAGE_A · REF_CHARACTER_01
+                      </span>
+                    </div>
+                    <div className="space-y-1 text-xs">
+                      <p className="font-semibold text-ink truncate">
+                        {currentProject.modelReferenceName || 'Foto Model Pengguna'}
+                      </p>
+                      <p className="text-emerald-800 leading-snug">
+                        ✓ Foto model ini ditampilkan langsung &amp; dikunci ke seluruh {panelCount} panel storyboard dan render <code className="font-mono">gpt-6.1-terra</code>.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <label className="px-3 py-1.5 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink cursor-pointer transition-colors">
+                        Ganti Foto Model
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (f) void handleDeskReferenceUpload('model', f);
+                          }}
+                        />
+                      </label>
+                      {hasPendingVisionRewrite && (
+                        <Button
+                          variant="ink"
+                          size="sm"
+                          loading={isRenderingStoryboardImage}
+                          icon={<Sparkles className="w-3.5 h-3.5 text-paper" />}
+                          onClick={() => {
+                            setHasPendingVisionRewrite(false);
+                            void handleRenderStoryboardImage(storyboardRenderQuality, false);
+                          }}
+                        >
+                          Render dgn Model Baru ({storyboardRenderCost} Kredit)
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <label className="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border border-dashed border-[#c7bfb0] hover:border-cinema-accent bg-white text-center cursor-pointer transition-colors">
+                    <Upload className="w-5 h-5 text-cinema-accent" />
+                    <span className="text-xs font-semibold text-ink">
+                      + Upload Foto Model / Karakter Anda
+                    </span>
+                    <span className="text-xs text-ink-secondary leading-snug">
+                      Wajah &amp; pakaian dari foto Anda akan langsung tampil di panel storyboard dan dirender oleh gpt-6.1-terra.
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) void handleDeskReferenceUpload('model', f);
+                      }}
+                    />
+                  </label>
+                )}
+
+                {activeProductRefImg && (
+                  <div className="pt-3 border-t border-paper-line flex items-center gap-3">
+                    <img
+                      src={activeProductRefImg}
+                      alt="Produk Referensi IMAGE_B"
+                      className="w-14 h-14 rounded-lg object-cover border border-paper-line shrink-0"
+                    />
+                    <div className="min-w-0 text-xs">
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[10px] font-semibold">
+                        IMAGE_B · Produk Aktif
+                      </span>
+                      <p className="text-ink font-semibold truncate mt-1">
+                        {currentProject.productReferenceName || 'Foto Produk Referensi'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </BentoTile>
+      )}
 
       {/* Kartu Visual Anchor & Character Bible (31-Category Reference Lock) */}
       {currentProject && deskMediaRule.supportsUpload && (
@@ -1760,9 +2188,21 @@ export const PromptDeskPage: React.FC = () => {
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="px-2 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 font-mono text-xs font-bold">
-                          PANEL #{p.panel}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 font-mono text-xs font-bold">
+                            PANEL #{p.panel}
+                          </span>
+                          {activeModelRefImg && (
+                            <span className="inline-flex items-center gap-1 pr-1.5 py-0.5 rounded-full bg-paper border border-paper-line text-[10px] font-semibold text-ink">
+                              <img
+                                src={activeModelRefImg}
+                                alt="IMAGE_A"
+                                className="w-4 h-4 rounded-full object-cover"
+                              />
+                              <span>IMAGE_A</span>
+                            </span>
+                          )}
+                        </div>
                         <span className="text-[11px] text-ink-muted font-mono">{p.shot_type}</span>
                         {isPlaybookFormat && p.emotion && (
                           <span className="px-1.5 py-0.5 rounded bg-paper-subtle text-ink-secondary border border-paper-line text-[10px]">{p.emotion}</span>
@@ -2019,9 +2459,19 @@ export const PromptDeskPage: React.FC = () => {
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-cinema-accent">
-                          SCENE {scene.sceneNumber}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-xs font-bold text-cinema-accent">
+                            SCENE {scene.sceneNumber}
+                          </span>
+                          {activeModelRefImg && (
+                            <img
+                              src={activeModelRefImg}
+                              alt="Model IMAGE_A"
+                              title="Model Referensi IMAGE_A aktif di adegan ini"
+                              className="w-4 h-4 rounded-full object-cover border border-paper-line"
+                            />
+                          )}
+                        </div>
                         <div className="flex items-center gap-1">
                           {scene.locked ? (
                             <Lock className="w-3 h-3 text-cinema-accent" />
@@ -2639,6 +3089,60 @@ export const PromptDeskPage: React.FC = () => {
             </div>
           </div>
         </div>
+      </Modal>
+
+      {/* Fullscreen Zoom Modal for Final Rendered Storyboard Image */}
+      <Modal
+        isOpen={storyboardZoomOpen && Boolean(activeStoryboardImage)}
+        onClose={() => setStoryboardZoomOpen(false)}
+        title={`Gambar Storyboard Final (${panelCount} Panel · ${currentProject?.storyboardRenderedModel || 'gpt-6.1-terra'})`}
+        subtitle="Pratinjau resolusi penuh contact sheet storyboard dengan kontinuitas model & gaya visual terkunci."
+        maxWidth="4xl"
+      >
+        {activeStoryboardImage && (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-paper border border-paper-line p-2 sm:p-4 flex items-center justify-center max-h-[76vh] overflow-auto">
+              <img
+                src={activeStoryboardImage}
+                alt="Full Resolution Storyboard Contact Sheet"
+                className="max-w-full h-auto rounded-lg border border-paper-line"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-paper-line">
+              <div className="flex items-center gap-2.5 text-xs text-ink-secondary">
+                {activeModelRefImg && (
+                  <img
+                    src={activeModelRefImg}
+                    alt="IMAGE_A"
+                    className="w-9 h-9 rounded-lg object-cover border border-paper-line shrink-0"
+                  />
+                )}
+                <span>
+                  {activeModelRefImg
+                    ? 'Referensi Model IMAGE_A terkunci langsung pada panel storyboard ini.'
+                    : `Contact sheet ${panelCount} panel siap digunakan untuk produksi video AI.`}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setStoryboardZoomOpen(false)}
+                >
+                  Tutup
+                </Button>
+                <Button
+                  variant="ink"
+                  size="sm"
+                  icon={<Download className="w-3.5 h-3.5" />}
+                  onClick={handleDownloadStoryboardImage}
+                >
+                  Unduh Storyboard PNG
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

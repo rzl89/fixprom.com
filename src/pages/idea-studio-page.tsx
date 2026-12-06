@@ -36,7 +36,7 @@ import {
   getCategoryToolRecommendations,
   type RecommendedStudioTool,
 } from '@/lib/category-tool-recommendations';
-import { compressImageToDataUrl } from '@/lib/image-compress';
+import { compressImageToDataUrl, compressDataUrlForMaxDim } from '@/lib/image-compress';
 import type {
   ContentIdea,
   Platform,
@@ -232,8 +232,22 @@ export const IdeaStudioPage: React.FC = () => {
   const ideaMode = 'manual_input' as const;
   const [commercialStoryboardType, setCommercialStoryboardType] = useState<'clip' | 'ad'>('ad');
   const [productBrandName, setProductBrandName] = useState<string>('');
-  const [uploadedProductImage, setUploadedProductImage] = useState<{ name: string; dataUrl: string } | null>(null);
-  const [uploadedModelImage, setUploadedModelImage] = useState<{ name: string; dataUrl: string } | null>(null);
+  const [uploadedProductImage, setUploadedProductImage] = useState<{ name: string; dataUrl: string } | null>(() =>
+    currentProject?.productReferenceImage
+      ? {
+          name: currentProject.productReferenceName || 'referensi-produk.jpg',
+          dataUrl: currentProject.productReferenceImage,
+        }
+      : null
+  );
+  const [uploadedModelImage, setUploadedModelImage] = useState<{ name: string; dataUrl: string } | null>(() =>
+    currentProject?.modelReferenceImage
+      ? {
+          name: currentProject.modelReferenceName || 'referensi-model.jpg',
+          dataUrl: currentProject.modelReferenceImage,
+        }
+      : null
+  );
   const [manualLockModeOverride, setManualLockModeOverride] = useState<{ catId: string; mode: ReferenceLockMode } | null>(null);
   const [bridgedToolBadge, setBridgedToolBadge] = useState<{ toolTitle: string; isFashion3qv?: boolean } | null>(null);
   const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
@@ -755,6 +769,8 @@ ${idea.localizationNotes}`;
         (getContentArchetype(idea.categoryId) === 'commercial' && (idea.storyboardType === 'ad' || storyboardType === 'ad'));
       const sceneCount = isAdOrAffiliate ? 9 : 8;
       const activeModel = targetModel || proj?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
+      const resolvedModelRef = activeModelImgDataUrl || idea.modelReferenceImage;
+      const resolvedProductRef = activeProductImgDataUrl || idea.productReferenceImage;
       const developed = await developStoryFromIdea(
         idea,
         sceneCount,
@@ -774,15 +790,15 @@ ${idea.localizationNotes}`;
           includeVoiceoverInVideo: dialogLanguage !== 'none',
           dialogueMode: idea.dialogueMode || dialogueMode,
           cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
-          productImage: activeProductImgDataUrl,
-          modelImage: activeModelImgDataUrl,
+          productImage: resolvedProductRef,
+          modelImage: resolvedModelRef,
           referenceLockMode: effectiveReferenceLockMode,
         }
       );
 
-      const attachedRefList = [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[];
+      const attachedRefList = [resolvedProductRef, resolvedModelRef].filter(Boolean) as string[];
 
-      // 3. Save to store atomically (overwriting old scenes & characters from previous storyboard)
+      // 3. Save to store atomically (overwriting old scenes, characters & queuing direct storyboard image render)
       useProjectStore.getState().updateCurrentProject({
         name: idea.title,
         categoryId: idea.categoryId,
@@ -790,12 +806,15 @@ ${idea.localizationNotes}`;
         platform,
         cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
         includeVoiceoverInVideo: dialogLanguage !== 'none',
-        modelReferenceImage: activeModelImgDataUrl,
-        modelReferenceName: activeModelImgDataUrl ? uploadedModelImage?.name : undefined,
-        productReferenceImage: activeProductImgDataUrl,
-        productReferenceName: activeProductImgDataUrl ? uploadedProductImage?.name : undefined,
+        modelReferenceImage: resolvedModelRef,
+        modelReferenceName: resolvedModelRef ? (uploadedModelImage?.name || 'referensi-model.jpg') : undefined,
+        productReferenceImage: resolvedProductRef,
+        productReferenceName: resolvedProductRef ? (uploadedProductImage?.name || 'referensi-produk.jpg') : undefined,
         referenceLockMode: effectiveReferenceLockMode,
         productReferenceImages: attachedRefList.length > 0 ? attachedRefList : undefined,
+        storyboardRenderedImage: undefined,
+        storyboardRenderedAt: undefined,
+        pendingAutoStoryboardRender: true,
         selectedIdea: {
           ...idea,
           platform,
@@ -804,8 +823,8 @@ ${idea.localizationNotes}`;
           storyboardType,
           productBrandName: productBrandName.trim(),
           targetModel: activeModel,
-          modelReferenceImage: activeModelImgDataUrl,
-          productReferenceImage: activeProductImgDataUrl,
+          modelReferenceImage: resolvedModelRef,
+          productReferenceImage: resolvedProductRef,
           referenceLockMode: effectiveReferenceLockMode,
           productReferenceImages: attachedRefList.length > 0 ? attachedRefList : undefined,
         },
@@ -831,8 +850,8 @@ ${idea.localizationNotes}`;
 
       showToast({
         type: 'success',
-        title: 'Storyboard Siap di Production Desk!',
-        message: `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Infographic Storyboard'}, Video Prompt, dan Karakter telah siap diproduksi. (-${storyboardCost} Kredit AI)`,
+        title: 'Blueprint Storyboard Siap — Merender Gambar Final!',
+        message: `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Storyboard'} siap, langsung merender gambar storyboard final dgn gpt-6.1-terra. (-${storyboardCost} Kredit AI)`,
       });
 
       // 5. Navigate to Prompt Desk
@@ -957,6 +976,9 @@ ${idea.localizationNotes}`;
         productReferenceName: activeProductImgDataUrl ? uploadedProductImage?.name : undefined,
         referenceLockMode: effectiveReferenceLockMode,
         productReferenceImages: manualAttachedRefs.length > 0 ? manualAttachedRefs : undefined,
+        storyboardRenderedImage: undefined,
+        storyboardRenderedAt: undefined,
+        pendingAutoStoryboardRender: true,
         selectedIdea: {
           ...manualIdea,
           modelReferenceImage: activeModelImgDataUrl,
@@ -985,8 +1007,8 @@ ${idea.localizationNotes}`;
 
       showToast({
         type: 'success',
-        title: 'Storyboard Berhasil Disusun!',
-        message: `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Cinematic Storyboard'} dan Video Prompt telah siap. (-${storyboardCost} Kredit AI)`,
+        title: 'Blueprint Storyboard Siap — Merender Gambar Final!',
+        message: `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Cinematic Storyboard'} telah disusun & langsung merender gambar final dgn gpt-6.1-terra. (-${storyboardCost} Kredit AI)`,
       });
 
       navigate('/prompt-desk');
@@ -1024,19 +1046,21 @@ ${idea.localizationNotes}`;
       asset.categoryId === 'product-story' || asset.categoryId === 'affiliate-marketing';
     const rule = getCategoryMediaRule(asset.categoryId, isCommercialTransferred ? 'ad' : 'clip');
     if (asset.dataUrl) {
-      if (asset.targetSlot === 'product' && rule.supportsProductUpload) {
-        setUploadedProductImage({ name: asset.fileName, dataUrl: asset.dataUrl });
-        setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: asset.isFashion3qv });
-      } else if (rule.supportsModelUpload) {
-        setUploadedModelImage({ name: asset.fileName, dataUrl: asset.dataUrl });
-        setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: false });
-      } else {
-        setTransferredCoverAsset({
-          name: asset.fileName,
-          dataUrl: asset.dataUrl,
-          toolTitle: asset.toolTitle,
-        });
-      }
+      void compressDataUrlForMaxDim(asset.dataUrl, 896, 0.86).then((compactUrl) => {
+        if (asset.targetSlot === 'product' && rule.supportsProductUpload) {
+          setUploadedProductImage({ name: asset.fileName, dataUrl: compactUrl });
+          setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: asset.isFashion3qv });
+        } else if (rule.supportsModelUpload) {
+          setUploadedModelImage({ name: asset.fileName, dataUrl: compactUrl });
+          setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: false });
+        } else {
+          setTransferredCoverAsset({
+            name: asset.fileName,
+            dataUrl: compactUrl,
+            toolTitle: asset.toolTitle,
+          });
+        }
+      });
     }
 
     showToast({
@@ -2310,6 +2334,9 @@ ${idea.localizationNotes}`;
                       )}
                       {idea.trendEvidence && (
                         <Badge variant="emerald">Trend-Inspired</Badge>
+                      )}
+                      {(activeModelImgDataUrl || idea.modelReferenceImage) && (
+                        <Badge variant="emerald">Model IMAGE_A Terkunci</Badge>
                       )}
                     </div>
                   </div>

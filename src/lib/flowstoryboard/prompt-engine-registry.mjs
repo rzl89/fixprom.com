@@ -352,7 +352,7 @@ let cachedGlobalPrompt = null;
 let cachedGlobalPromptAtMs = 0;
 let cachedTrendRadar = null;
 let cachedTrendRadarAtMs = 0;
-const OVERRIDE_CACHE_TTL_MS = 3_000;
+const OVERRIDE_CACHE_TTL_MS = 60_000;
 
 export function clearPromptEngineCache() {
   cachedOverrides = null;

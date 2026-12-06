@@ -57,6 +57,7 @@ function stripHeavyDataUrls(proj: Project): Project {
     ...proj,
     modelReferenceImage: isDataUrl(proj.modelReferenceImage) ? undefined : proj.modelReferenceImage,
     productReferenceImage: isDataUrl(proj.productReferenceImage) ? undefined : proj.productReferenceImage,
+    storyboardRenderedImage: isDataUrl(proj.storyboardRenderedImage) ? undefined : proj.storyboardRenderedImage,
     productReferenceImages: Array.isArray(proj.productReferenceImages)
       ? proj.productReferenceImages.filter((u) => !isDataUrl(u))
       : proj.productReferenceImages,

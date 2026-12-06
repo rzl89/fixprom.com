@@ -437,3 +437,38 @@ declare module '*/image-to-prompt-samples.mjs' {
   export const IMAGE_TO_PROMPT_SAMPLES: readonly Record<string, unknown>[];
   export function findSamplePresetByHashOrId(hashOrId?: string): Record<string, unknown> | null;
 }
+
+declare module '@/lib/flowstoryboard/storyboard-fast-compiler.mjs' {
+  export function formatVendorVideoPrompt(params?: Record<string, unknown>): string;
+  export function buildCanonicalStoryboardSchemaPrompt(params?: Record<string, unknown>): string;
+  export function compileCanonicalStoryboardBlueprint(
+    rawBlueprint?: Record<string, unknown>,
+    options?: Record<string, unknown>
+  ): Record<string, unknown>;
+}
+
+declare module '@/lib/flowstoryboard/storyboard-image-renderer.mjs' {
+  export const STORYBOARD_RENDER_CREDIT_COSTS: Readonly<{ medium: number; high: number }>;
+  export const STORYBOARD_MAX_REF_DATAURL_LEN: number;
+  export function resolveStoryboardCanvasSize(params?: {
+    panelCount?: number;
+    aspectRatio?: string;
+  }): string;
+  export function buildStoryboardRenderPrompt(params?: Record<string, unknown>): string;
+  export function generateStoryboardGridImage(params?: Record<string, unknown>): Promise<{
+    ok: boolean;
+    status?: number;
+    reason?: string;
+    error?: string;
+    imageDataUrl?: string;
+    promptUsed?: string;
+    modelUsed?: string;
+    quality?: 'medium' | 'high';
+    panelCount?: number;
+    aspectRatio?: string;
+    size?: string;
+    usedModelReference?: boolean;
+    usedProductReference?: boolean;
+    creditsCost?: number;
+  }>;
+}
