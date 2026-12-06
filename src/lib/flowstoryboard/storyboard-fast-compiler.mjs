@@ -461,8 +461,14 @@ export function compileCanonicalStoryboardBlueprint(
     const rawScene = rawScenes[idx] || rawScenes[idx % Math.max(1, rawScenes.length)] || {};
     const defBeat = defaultBeats[idx] || defaultBeats[defaultBeats.length - 1];
 
+    const rawAngle = String(rawScene?.camera?.angle || defBeat.angle || 'Eye-level').trim();
+    const angle =
+      effectiveCameraMode === 'first_person_pov' && !/pov|first-person/i.test(rawAngle)
+        ? 'First-person eye-level POV'
+        : effectiveCameraMode === 'vlog_host' && !/vlog|selfie|handheld/i.test(rawAngle)
+        ? 'Handheld selfie vlog eye-level'
+        : rawAngle;
     const shot = String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
-    const angle = String(rawScene?.camera?.angle || defBeat.angle || 'Eye-level').trim();
     const movement = String(rawScene?.camera?.movement || defBeat.movement || 'Slow push in').trim();
     const framing = String(rawScene?.camera?.framing || defBeat.framing || 'Rule of thirds').trim();
     const lighting = String(
@@ -678,7 +684,15 @@ export function compileCanonicalStoryboardBlueprint(
         ? 'low'
         : 'medium';
 
-    const attachVoHere = Boolean(includeVoiceover && cleanVo && (!isAdOrAffiliate || idx === 1 || idx === 6));
+    const commercialActiveVoIndices =
+      totalSec >= 50
+        ? new Set([0, 1, 3, 4, 6, 7])
+        : totalSec >= 25
+        ? new Set([0, 1, 4, 6])
+        : new Set([1, 6]);
+    const attachVoHere = Boolean(
+      includeVoiceover && cleanVo && (!isAdOrAffiliate || commercialActiveVoIndices.has(idx))
+    );
     const orientationActionSuffix = attachVoHere && delivery.actionSyncNote ? ` ${delivery.actionSyncNote}` : '';
     const landingHoldSuffix =
       isLast && includeVoiceover
@@ -818,24 +832,29 @@ export function compileCanonicalStoryboardBlueprint(
         };
 
   // 6. Build or Merge CODE BLOCK 2 (`videoPromptJson`)
+  const isLongMultiClipDuration = totalSec >= 25;
   const commercialVoLines =
     includeVoiceover && voLinesForPlaybook.length > 0
-      ? [
-          {
-            time: timelineSpec.commercialVoWindows[0],
-            line: voLinesForPlaybook[1]?.line || voLinesForPlaybook[0]?.line,
-          },
-          ...(voLinesForPlaybook.length >= 2
-            ? [
-                {
-                  time: timelineSpec.commercialVoWindows[1],
-                  line:
-                    voLinesForPlaybook[Math.min(6, voLinesForPlaybook.length - 1)]?.line ||
-                    voLinesForPlaybook[voLinesForPlaybook.length - 1]?.line,
-                },
-              ]
-            : []),
-        ].filter((item) => Boolean(item.line))
+      ? totalSec >= 25
+        ? voLinesForPlaybook
+            .filter((_, idx) => idx < expectedPanelCount - 1)
+            .slice(0, totalSec >= 50 ? 6 : 4)
+        : [
+            {
+              time: timelineSpec.commercialVoWindows[0],
+              line: voLinesForPlaybook[1]?.line || voLinesForPlaybook[0]?.line,
+            },
+            ...(voLinesForPlaybook.length >= 2
+              ? [
+                  {
+                    time: timelineSpec.commercialVoWindows[1],
+                    line:
+                      voLinesForPlaybook[Math.min(6, voLinesForPlaybook.length - 1)]?.line ||
+                      voLinesForPlaybook[voLinesForPlaybook.length - 1]?.line,
+                  },
+                ]
+              : []),
+          ].filter((item) => Boolean(item.line))
       : [];
 
   const baseVideoPromptJson =
@@ -843,7 +862,9 @@ export function compileCanonicalStoryboardBlueprint(
       ? pkg.videoPromptJson
       : isAdOrAffiliate
       ? {
-          task: `image-to-video, single continuous ${totalSec}-second video built from the 9-panel storyboard grid, panels become sequential scenes`,
+          task: isLongMultiClipDuration
+            ? `image-to-video, sequential 9-clip commercial video assembly (${totalSec}-second total runtime across 9 storyboard panels, ~${(totalSec / 9).toFixed(1)}s per clip), optimized for ${effectiveTargetModel}`
+            : `image-to-video, single continuous ${totalSec}-second video built from the 9-panel storyboard grid, panels become sequential scenes`,
           source_image: 'the generated 9-panel storyboard grid',
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,
@@ -883,7 +904,9 @@ export function compileCanonicalStoryboardBlueprint(
           negative_prompt: `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
         }
       : {
-          task: `image-to-video, single continuous ${totalSec}-second multi-shot video built from the 8-panel storyboard grid, optimized for ${effectiveTargetModel}`,
+          task: isLongMultiClipDuration
+            ? `image-to-video, sequential 8-clip video assembly (${totalSec}-second total runtime across 8 storyboard panels, ~${(totalSec / 8).toFixed(1)}s per clip), optimized for ${effectiveTargetModel}`
+            : `image-to-video, single continuous ${totalSec}-second multi-shot video built from the 8-panel storyboard grid, optimized for ${effectiveTargetModel}`,
           source_image: 'the generated 8-panel storyboard grid',
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,

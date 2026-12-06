@@ -357,6 +357,8 @@ export interface WorldBible {
   name: string;
   environmentType: EnvironmentType;
   description: string;
+  /** Pure English master environment description used for AI image/video execution prompts. */
+  englishEnvironment?: string;
   timeOfDay: string;
   weather: string;
   props: string[];

@@ -51,16 +51,25 @@ function normalizeSafeReferenceImage(raw) {
 
 /**
  * Resolves the optimal OpenAI native image canvas dimensions for a Storyboard Contact Sheet.
+ * Supports 9:16 vertical (1024x1536), 16:9 widescreen (1536x1024), and 1:1 square (1024x1024)
+ * across both 8-panel and 9-panel storyboard grids.
  */
 export function resolveStoryboardCanvasSize({ panelCount = 8, aspectRatio = '9:16' } = {}) {
+  void panelCount;
   const ratio = String(aspectRatio || '9:16').trim();
-  if (Number(panelCount) === 8) {
-    if (ratio === '16:9') return '1536x1024';
-    return '1024x1536';
-  }
   if (ratio === '16:9') return '1536x1024';
   if (ratio === '1:1') return '1024x1024';
   return '1024x1536';
+}
+
+function isStylizedArtStyle(styleText = '', categoryId = '') {
+  const cat = String(categoryId || '').trim();
+  if (cat === 'stickman' || cat === 'kids-animation' || cat === 'relatable-animated') {
+    return true;
+  }
+  return /\b(?:stickman|2d[\s_-]?cartoon|2d[\s_-]?animation|flat\s+2d|anime|ghibli|webtoon|manhwa|3d[\s_-]?animation|pixar|stylized\s+3d|claymation|stop-?motion|paper[\s_-]?felt|isometric\s+diorama|motion[\s_-]?explainer|kurzgesagt|spider-?verse|halftone)\b/i.test(
+    String(styleText || '')
+  );
 }
 
 function compactText(text = '', maxLen = 220) {
@@ -73,8 +82,12 @@ function compactText(text = '', maxLen = 220) {
  * Resolves Fixprom's installed AI Image Tools acting & expression principles for the active category
  * without mixing rules from unrelated categories.
  */
-export function resolveAiImageToolActingBlock(categoryId = '', referenceLockMode) {
-  const spec = getCategoryModelActingSpec(categoryId, { referenceLockMode });
+export function resolveAiImageToolActingBlock(
+  categoryId = '',
+  referenceLockMode,
+  cameraMode = 'auto'
+) {
+  const spec = getCategoryModelActingSpec(categoryId, { referenceLockMode, cameraMode });
   const matchedTool =
     NANO_BANANA_TOOLS.find((t) => t.id === spec.recommendedAiToolId) ||
     NANO_BANANA_TOOLS.find((t) => t.id === 'multi-expression-portrait-grid');
@@ -98,6 +111,7 @@ export function buildStoryboardRenderPrompt({
   scenes = [],
   categoryId = '',
   referenceLockMode,
+  cameraMode = 'auto',
   hasModelImage = false,
   hasProductImage = false,
   productBrandName = '',
@@ -142,6 +156,18 @@ export function buildStoryboardRenderPrompt({
 
   const mediaRule = getCategoryMediaRule(categoryId, isPlaybook8 ? 'clip' : 'ad');
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
+  const normCamMode = String(cameraMode || 'auto').trim().toLowerCase();
+  const isStylized = isStylizedArtStyle(style, categoryId);
+  const negativeGuardrail = compactText(imagePromptJson?.negative_prompt || '', 260);
+
+  const cameraPerspectiveLock =
+    normCamMode === 'first_person_pov'
+      ? 'CAMERA PERSPECTIVE LOCK (FIRST-PERSON EYE-LEVEL POV): Render EVERY panel strictly from first-person eye-level POV looking out through the protagonist’s own eyes (natural hands/forearms may enter the lower edge when interacting; NEVER show the POV owner from an external third-person angle!). Characters in the scene make direct eye contact with the camera lens.'
+      : normCamMode === 'vlog_host'
+      ? 'CAMERA PERSPECTIVE LOCK (ON-CAMERA SELFIE / HANDHELD VLOG HOST): Render authentic wide handheld selfie/vlog framing (20-24mm) where the main host is visible on-camera walking through the setting and actively conversing face-to-face with characters/subjects in the scene.'
+      : normCamMode === 'cinematic_third_person'
+      ? 'CAMERA PERSPECTIVE LOCK (THIRD-PERSON MULTI-ANGLE CINEMA): Use classic multi-angle cinema framing (wide establishing, medium two-shot, expressive close-ups, over-the-shoulder) without selfie-stick vlog framing.'
+      : null;
 
   const refDirectives = [];
   if (hasModelImage) {
@@ -153,21 +179,26 @@ export function buildStoryboardRenderPrompt({
       refDirectives.push(
         [
           'UPLOADED MODEL ANATOMICAL IDENTITY LOCK (INPUT IMAGE 1 = PRIMARY PROTAGONIST):',
-          '- Lock 100% recognizable facial bone structure, eye shape, nose bridge, jawline, skin tone, and hair/hijab identity from Input Image 1.',
-          '- CRITICAL ANTI-FROZEN-PORTRAIT OVERRIDE: DO NOT copy Input Image 1’s posed studio smile, closed mouth, upright catalog posture, or direct-to-camera stare! Input Image 1 is for facial identity ONLY—render authentic live-action cinema expressions, mid-dialogue open-mouth speech articulation, and real eye contact with scene characters!',
+          isStylized
+            ? `- Translate recognizable facial traits, hairstyle/hijab, glasses, and color cues from Input Image 1 faithfully into the selected stylized art style (${style}) — NEVER paste raw photorealistic human skin onto a 2D/stickman/animated frame!`
+            : '- Lock 100% recognizable facial bone structure, eye shape, nose bridge, jawline, skin tone, and hair/hijab identity from Input Image 1.',
+          `- CRITICAL ANTI-FROZEN-PORTRAIT OVERRIDE: DO NOT copy Input Image 1’s posed studio smile, closed mouth, upright catalog posture, or direct-to-camera stare! Render authentic ${isStylized ? 'expressive animated/illustrated' : 'cinematic'} expressions, mid-dialogue open-mouth speech articulation, and real eye contact with scene characters!`,
           ttLocation && lockMode === 'face_only_adaptive'
             ? `- ERA WARDROBE INTEGRATION: ${ttLocation.eraWardrobeHint}.`
             : null,
-          resolveAiImageToolActingBlock(categoryId, lockMode),
+          resolveAiImageToolActingBlock(categoryId, lockMode, normCamMode),
         ]
           .filter(Boolean)
           .join('\n')
       );
     }
   } else {
-    const specNoImg = getCategoryModelActingSpec(categoryId, { referenceLockMode: lockMode });
+    const specNoImg = getCategoryModelActingSpec(categoryId, {
+      referenceLockMode: lockMode,
+      cameraMode: normCamMode,
+    });
     refDirectives.push(
-      `ACTING & CATEGORY CONTINUITY: Render expressive, candid mid-dialogue facial expressions and accurate eye-lines in every panel without stiff posed smiles. ${specNoImg.isolationGuardrailEn}`
+      `ACTING & CATEGORY CONTINUITY: Render expressive, candid mid-dialogue facial expressions and accurate eye-lines in every panel without stiff posed smiles in full fidelity to "${style}". ${specNoImg.isolationGuardrailEn}`
     );
   }
 
@@ -227,17 +258,19 @@ export function buildStoryboardRenderPrompt({
         '- Row 1: Panel 1 | Panel 2 | Panel 3',
         '- Row 2: Panel 4 | Panel 5 | Panel 6',
         '- Row 3: Panel 7 | Panel 8 | Panel 9',
-        'CRITICAL LAYOUT RULES: Place a tiny clean number badge (1..9) in the top-left corner of each panel. Keep frames clean and photographic with zero speech bubbles, zero watermarks, and all 9 panels completely visible.',
+        'CRITICAL LAYOUT RULES: Place a tiny clean number badge (1..9) in the top-left corner of each panel. Keep frames clean and style-accurate with zero speech bubbles, zero watermarks, and all 9 panels completely visible.',
       ].join('\n');
 
   return [
     gridInstruction,
+    cameraPerspectiveLock,
     refDirectives.length > 0 ? refDirectives.join('\n\n') : null,
-    `VISUAL STYLE (${aspectRatio} framing feel): ${style}`,
+    `VISUAL STYLE (${aspectRatio} framing feel — strictly obey art medium): ${style}`,
     `GLOBAL SUBJECT CONTINUITY: ${anchor}`,
     `ENVIRONMENT & LIGHTING: ${environment} | Lighting: ${lighting} | Palette: ${palette}`,
     `SEQUENTIAL ${totalPanels}-PANEL BREAKDOWN:\n${panelLines.join('\n')}`,
-    'QUALITY GUARDRAILS: Identical protagonist facial bone-structure identity across every panel paired with DIFFERENT lifelike candid dialogue expressions per panel (strictly NO repeated studio catalog smile!), natural wind/light physics on hair and clothing, anatomically accurate hands and fingers, sharp optical focus, clean white grid borders.',
+    negativeGuardrail ? `STYLE & ARTIFACT NEGATIVE GUARDRAILS: Strictly avoid ${negativeGuardrail}` : null,
+    `QUALITY GUARDRAILS: Identical protagonist identity across every panel paired with DIFFERENT lifelike candid dialogue expressions per panel (strictly NO repeated studio catalog smile!), coherent lighting physics, accurate anatomy, sharp focus, clean white grid borders.`,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -256,6 +289,7 @@ export async function generateStoryboardGridImage({
   productImage = '',
   referenceLockMode,
   productBrandName = '',
+  cameraMode = 'auto',
   timeTravelLocationId = '',
   llmConfig = DEFAULT_LLM_CONFIG,
   apiKey = process.env.OPENAI_API_KEY || '',
@@ -297,6 +331,7 @@ export async function generateStoryboardGridImage({
     scenes,
     categoryId,
     referenceLockMode: resolvedLockMode,
+    cameraMode,
     hasModelImage: Boolean(safeModelImg),
     hasProductImage: Boolean(safeProductImg),
     productBrandName,
@@ -330,7 +365,10 @@ export async function generateStoryboardGridImage({
     return apiRes;
   }
 
-  const actingSpec = getCategoryModelActingSpec(categoryId, { referenceLockMode: resolvedLockMode });
+  const actingSpec = getCategoryModelActingSpec(categoryId, {
+    referenceLockMode: resolvedLockMode,
+    cameraMode,
+  });
 
   return {
     ok: true,

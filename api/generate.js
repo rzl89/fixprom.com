@@ -508,6 +508,31 @@ export default async function handler(req, res) {
           : rawArchetype;
 
       const resolvedCameraMode = normalizeCameraMode(rawCameraMode);
+      const ideaStyleSpec = resolveStyleSpec(visualStyle || 'cinematic_realistic');
+      const ideaTotalSec = parseDurationSeconds(duration, isProductAd ? 10 : 15);
+      const midTwistWindowLabel =
+        ideaTotalSec <= 6
+          ? 'Detik 2-3'
+          : ideaTotalSec <= 11
+          ? 'Detik 4-6'
+          : ideaTotalSec <= 18
+          ? 'Detik 7-10'
+          : `Detik ${Math.round(ideaTotalSec * 0.45)}-${Math.round(ideaTotalSec * 0.65)}`;
+      const platformNorm = String(platform || 'tiktok').toLowerCase();
+      const resolvedPlatformDescriptor =
+        platformNorm.includes('multi_platform') || platformNorm.includes('16:9') || platformNorm.includes('widescreen')
+          ? 'YouTube / Widescreen (16:9 Landscape — komposisi layar lebar horizontal)'
+          : platformNorm.includes('facebook_reels') || platformNorm.includes('1:1') || platformNorm.includes('square')
+          ? 'Facebook / Feed Square (1:1 — komposisi kotak seimbang tengah)'
+          : platformNorm.includes('instagram')
+          ? 'Instagram Reels (9:16 Vertical)'
+          : platformNorm.includes('youtube_shorts') || platformNorm.includes('shorts')
+          ? 'YouTube Shorts (9:16 Vertical)'
+          : 'TikTok (9:16 Vertical)';
+      const schemaCameraModeHint =
+        resolvedCameraMode !== 'auto'
+          ? resolvedCameraMode
+          : 'vlog_host | first_person_pov | cinematic_third_person';
       const outputLanguageInstruction =
         'ATURAN BAHASA MUTLAK (NON-NEGOTIABLE): Seluruh field output ide (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) WAJIB 100% ditulis dalam Bahasa Indonesia yang alami, hidup, dan mudah dipahami agar kreator langsung mengerti gambaran utuh storyboard yang akan dibuat. DILARANG menulis penjelasan ide dalam bahasa Inggris.';
 
@@ -621,7 +646,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
   "ideas": [
     {
       "title": "string (Judul ide dalam Bahasa Indonesia)",
-      "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
+      "cameraMode": "${schemaCameraModeHint}",
       "hook": "string (Detik 0-3 dalam Bahasa Indonesia: visual pembuka + kalimat hook tajam)",
       "premise": "string (Masalah konsumen spesifik yang diselesaikan produk ini — Bahasa Indonesia)",
       "synopsis": "string (Solusi produk, sudut jual utama / UGC spill, dan pendekatan CTA — Bahasa Indonesia)",
@@ -671,7 +696,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
   "ideas": [
     {
       "title": "string (Judul tutorial dalam Bahasa Indonesia)",
-      "cameraMode": "first_person_pov | vlog_host | cinematic_third_person",
+      "cameraMode": "${schemaCameraModeHint}",
       "hook": "string (Detik 0-3 dalam Bahasa Indonesia: tunjukkan hasil akhir memukau + kalimat pembuka singkat)",
       "premise": "string (Tujuan praktis / hasil jadi yang dicapai — Bahasa Indonesia)",
       "synopsis": "string (Alat & bahan utama + urutan transformasi langkah demi langkah — Bahasa Indonesia)",
@@ -719,16 +744,16 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
   "ideas": [
     {
       "title": "string (Judul memancing rasa ingin tahu dalam Bahasa Indonesia)",
-      "cameraMode": "cinematic_third_person | vlog_host | first_person_pov",
+      "cameraMode": "${schemaCameraModeHint}",
       "hook": "string (Detik 0-3 dalam Bahasa Indonesia: visual kejadian/anomali langsung + kalimat pembuka tajam)",
       "premise": "string (Inti fenomena, eksperimen 'Bagaimana Jika', atau misteri — Bahasa Indonesia)",
       "synopsis": "string (Alur visual & sebab-akibat dari Panel 1 hingga Panel 8 — Bahasa Indonesia)",
       "storyBeats": [
-        "Panel 1 [Hook Kejadian 0-3d]: ...",
+        "Panel 1 [Hook Kejadian]: ...",
         "Panel 2 [Kondisi Awal / Skala Nyata]: ...",
         "Panel 3 [Reaksi / Petunjuk Pertama]: ...",
         "Panel 4 [Mekanisme Dekat / Domino]: ...",
-        "Panel 5 [Twist Mengejutkan Detik 8-12]: ...",
+        "Panel 5 [Twist Mengejutkan ${midTwistWindowLabel}]: ...",
         "Panel 6 [Eskalasi Puncak]: ...",
         "Panel 7 [Bukti / Klimaks Visual]: ...",
         "Panel 8 [Kesimpulan Tajam & Loop ke Panel 1]: ..."
@@ -771,16 +796,16 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
   "ideas": [
     {
       "title": "string (Judul menarik dalam Bahasa Indonesia)",
-      "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
+      "cameraMode": "${schemaCameraModeHint}",
       "hook": "string (Detik 0-3 dalam Bahasa Indonesia: aksi/sudut kamera pembuka + kalimat sapaan/hook langsung)",
       "premise": "string (Konsep inti cerita/vlog/POV: siapa karakternya, di mana, dan interaksi unik apa yang terjadi — Bahasa Indonesia)",
       "synopsis": "string (Ringkasan alur utuh dari pembuka, interaksi tengah, kejutan/klimaks, hingga penutup — Bahasa Indonesia)",
       "storyBeats": [
-        "Panel 1 [Hook 0-3d]: [Sudut kamera VLOG/POV/Scene + aksi pembuka + VO/dialog singkat Bahasa Indonesia]",
+        "Panel 1 [Hook Pembuka]: [Sudut kamera VLOG/POV/Scene + aksi pembuka + VO/dialog singkat Bahasa Indonesia]",
         "Panel 2 [Eksplorasi Lokasi]: ...",
         "Panel 3 [Mulai Interaksi]: ...",
         "Panel 4 [Obrolan / Reaksi Unik]: ...",
-        "Panel 5 [Kejutan / Twist Detik 8-12]: ...",
+        "Panel 5 [Kejutan / Twist ${midTwistWindowLabel}]: ...",
         "Panel 6 [Eskalasi Situasi]: ...",
         "Panel 7 [Puncak Momen / Klimaks]: ...",
         "Panel 8 [Punchline Penutup / Loop]: ..."
@@ -854,12 +879,12 @@ Category: ${categoryName}
 Description: ${categoryDescription || ''}
 Content Archetype: ${contentArchetype} — ${contentArchetype === 'commercial' ? 'High-converting product commercial / affiliate ad' : contentArchetype === 'how_to' ? 'Practical step-by-step tutorial / DIY / demonstration' : contentArchetype === 'thought_experiment' ? 'Educational thought experiment / what-if / informational — NO fictional teen drama, NO romantic storylines' : 'Cinematic narrative / character-driven story / comedy / animation'}
 ${contentArchetype === 'commercial' && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${diversityInstruction}
-Target Platform: ${platform}
-Target Duration: ${duration}
-Visual Style: ${visualStyle}
+Target Platform & Framing Ratio: ${resolvedPlatformDescriptor}
+Target Duration: ${ideaTotalSec} seconds (preset: ${duration})
+Visual Style: ${ideaStyleSpec.label} (${ideaStyleSpec.id}) — ${ideaStyleSpec.promptKeywords}
 Target AI Video Model: ${payload?.targetModel || 'universal-neutral'}
 Target Audience: ${targetAudience}
-Camera & Interaction Mode: ${resolvedCameraMode}
+Camera & Interaction Mode: ${resolvedCameraMode}${resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : ''}
 Output Language for Ideas & Panel Previews: WAJIB 100% Bahasa Indonesia (agar kreator memahami utuh rencana storyboard)
 Dialogue Language: ${languageInstruction}
 ${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
@@ -2054,6 +2079,7 @@ Respond ONLY with valid JSON in this exact shape:
         productImage = '',
         referenceLockMode = '',
         productBrandName = '',
+        cameraMode = 'auto',
         timeTravelLocationId = '',
         bundleRenderToken = '',
       } = payload || {};
@@ -2089,6 +2115,7 @@ Respond ONLY with valid JSON in this exact shape:
         productImage,
         referenceLockMode,
         productBrandName,
+        cameraMode,
         timeTravelLocationId,
         llmConfig,
         apiKey: apiKey.trim(),

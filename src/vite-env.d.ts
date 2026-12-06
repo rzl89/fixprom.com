@@ -530,7 +530,8 @@ declare module '@/lib/flowstoryboard/storyboard-image-renderer.mjs' {
   }>;
   export function resolveAiImageToolActingBlock(
     categoryId?: string,
-    referenceLockMode?: string
+    referenceLockMode?: string,
+    cameraMode?: string
   ): string;
 }
 

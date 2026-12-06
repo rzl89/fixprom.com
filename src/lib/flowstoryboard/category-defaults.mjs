@@ -119,7 +119,59 @@ ${isSilent ? '' : '- Voiceover & spoken lines MUST be written in engaging First-
 === END POV FORMAT ===`;
   }
 
-  return '';
+  if (cat === 'affiliate-marketing' || cat === 'product-story') {
+    return stage === 'ideas'
+      ? `=== MODE KAMERA OTOMATIS KATEGORI KOMERSIAL & AFFILIATE (${cat}) ===
+- ${
+          cat === 'affiliate-marketing'
+            ? 'Gunakan kombinasi format UGC Creator Handheld On-Camera (kreator bicara jujur ke kamera layaknya review TikTok Shop) dipadu cut-away POV tangan saat mencoba produk dari dekat (macro).'
+            : 'Gunakan sinematografi iklan produk dinamis: perpaduan medium shot ekspresi masalah/kepuasan talent, macro extreme close-up tekstur/fitur produk, dan lifestyle shot pemakaian nyata.'
+        }
+=== AKHIR PANDUAN KAMERA ===`
+      : `=== AUTO CAMERA FORMAT FOR COMMERCIAL / AFFILIATE (${cat}) ===
+- ${
+          cat === 'affiliate-marketing'
+            ? 'Combine authentic handheld smartphone UGC creator framing on speaking beats with crisp first-person hands-on macro product demonstration shots.'
+            : 'Combine polished commercial talent framing, crisp 100mm macro product hero angles, and natural lifestyle demonstration shots.'
+        }
+=== END CAMERA FORMAT ===`;
+  }
+
+  if (cat === 'satisfying-restoration' || cat.startsWith('howto-') || cat === 'food-imagination') {
+    return stage === 'ideas'
+      ? `=== MODE KAMERA OTOMATIS TUTORIAL, KULINER & RESTORASI (${cat}) ===
+- Utamakan sudut pandang praktikal ber-retensi tinggi: kombinasi First-Person Hands POV (tangan bekerja langsung di meja/dapur), Overhead Flat-Lay (alat & bahan tertata rapi), serta Macro Close-Up tajam pada momen transformasi/tekstur objek${isSilent ? ' (fokus visual murni & ASMR benda).' : ' (disertai sapaan/tips instruktur yang ringkas).'}
+=== AKHIR PANDUAN KAMERA ===`
+      : `=== AUTO CAMERA FORMAT FOR HOW-TO, CULINARY & RESTORATION (${cat}) ===
+- Prioritize clear instructional camera angles across the 8 panels: Hero Outcome Shot (Panel 1), Overhead Flat-Lay of tools/ingredients (Panel 2), First-Person Workbench/Kitchen Hands POV and 100mm Macro Close-Ups on key physical transformations (Panels 3-7), and Clean Final Reveal Shot (Panel 8).
+=== END CAMERA FORMAT ===`;
+  }
+
+  if (cat === 'challenges-journey' || cat === 'comedy-meme' || cat === 'animal-pet') {
+    return stage === 'ideas'
+      ? `=== MODE KAMERA OTOMATIS SOSIAL, KOMEDI & VLOG HARIAN (${cat}) ===
+- ${
+          cat === 'animal-pet'
+            ? 'Gunakan sudut kamera sejajar mata hewan peliharaan (eye-level pet cam / paw-selfie vlog) yang menangkap ekspresi menggemaskan dan interaksi dekat dengan pemiliknya.'
+            : 'Variasikan antara gaya VLOG Handheld spontan on-camera dan sudut kamera observasional candid jarak dekat agar reaksi komedi atau progres tantangan terasa jujur dan organik.'
+        }
+=== AKHIR PANDUAN KAMERA ===`
+      : `=== AUTO CAMERA FORMAT FOR SOCIAL, PET & CANDID VLOG (${cat}) ===
+- ${
+          cat === 'animal-pet'
+            ? 'Use low eye-level pet perspective and intimate handheld companion framing that highlights authentic animal facial expressions, head tilts, and owner interaction.'
+            : 'Use candid smartphone/handheld vlog framing and punchy medium/close-up reaction cuts for maximum short-form relatability.'
+        }
+=== END CAMERA FORMAT ===`;
+  }
+
+  return stage === 'ideas'
+    ? `=== MODE KAMERA OTOMATIS SESUAI KATEGORI (${cat || 'storytelling'}) ===
+- Pilih sudut kamera sinematik atau interaktif paling efektif untuk kategori ini (variasikan wide establishing, medium two-shot interaksi, dan close-up ekspresi/detail krusial secara dinamis dari Panel 1 hingga Panel akhir).
+=== AKHIR PANDUAN KAMERA ===`
+    : `=== AUTO CAMERA FORMAT FOR CATEGORY (${cat || 'storytelling'}) ===
+- Apply dynamic multi-angle visual storytelling tailored to "${cat || 'storytelling'}": pair crisp establishing composition on Panel 1 with expressive medium/close-up reaction, detail shots on middle beats, and a visually decisive closing frame.
+=== END CAMERA FORMAT ===`;
 }
 
 export const DEFAULT_CATEGORY_PROMPTS = {

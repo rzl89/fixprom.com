@@ -626,12 +626,20 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     ? project.worldBible.colorPalette.join(', ')
     : '#0A0A0E, #F59E0B, #27272A, #E4E4E7';
 
-  const lighting = project.scenes?.[0]?.lighting || 'Warm key light at 45 degrees, soft volumetric rim light, balanced shadows';
-  const envDesc = project.worldBible?.description || project.scenes?.[0]?.location?.description || 'Contemporary architectural setting with ambient atmosphere';
   const existingImgJson =
     typeof project.masterStoryboardImagePrompt === 'object' && project.masterStoryboardImagePrompt
       ? project.masterStoryboardImagePrompt
       : undefined;
+  const lighting =
+    project.scenes?.[0]?.lighting ||
+    existingImgJson?.global_consistency?.lighting ||
+    'Warm key light at 45 degrees, soft volumetric rim light, balanced shadows';
+  const envDesc =
+    project.worldBible?.englishEnvironment ||
+    existingImgJson?.global_consistency?.environment ||
+    project.worldBible?.description ||
+    project.scenes?.[0]?.location?.description ||
+    'Contemporary architectural setting with ambient atmosphere';
 
   if (!isPlaybook) {
     // 9-Panel Commercial / FlowStoryboard layout
@@ -824,6 +832,21 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
     typeof project.masterStoryboardImagePrompt === 'object' && project.masterStoryboardImagePrompt
       ? project.masterStoryboardImagePrompt
       : undefined;
+  const platformVal = project.platform || project.selectedIdea?.platform;
+  const resolvedAspectRatio =
+    platformVal && ['tiktok', 'instagram_reels', 'youtube_shorts'].includes(platformVal)
+      ? '9:16'
+      : platformVal === 'facebook_reels'
+      ? '1:1'
+      : platformVal === 'multi_platform'
+      ? '16:9'
+      : existingImgJson?.aspect_ratio || (isPlaybook ? '9:16' : '16:9');
+  const ratioOrientationLabel =
+    resolvedAspectRatio === '9:16'
+      ? '9:16 vertical'
+      : resolvedAspectRatio === '1:1'
+      ? '1:1 square'
+      : '16:9 widescreen';
 
   if (isPlaybook) {
     const s = project.scenes || [];
@@ -844,24 +867,24 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
 
     return [
       `8-panel cinematic storyboard contact sheet, single high-resolution image, balanced 2x4 grid layout (exactly 2 columns across by 4 rows down = 8 rectangular panels).`,
-      `Style: ${cleanStyle}, commercial storyboard quality, clean neutral background, thin clean borders separating panels. Aspect ratio 9:16 vertical.`,
+      `Style: ${cleanStyle}, commercial storyboard quality, clean neutral background, thin clean borders separating panels. Aspect ratio ${ratioOrientationLabel}.`,
       `STRICT ZERO HEADER BANNER: 100% pure visual contact sheet without any top header bar, poster title banner, keywords bar, or legend icons. The top edge of the image must begin directly with Panel 1 and Panel 2. Optimized for Image-to-Video generation.`,
       `Consistent Subject: ${charAnchor} across all scenes with identical face and appearance.`,
       `Row 1: [Panel 1] ${p1} | [Panel 2] ${p2}`,
       `Row 2: [Panel 3] ${p3} | [Panel 4] ${p4}`,
       `Row 3: [Panel 5] ${p5} | [Panel 6] ${p6}`,
       `Row 4: [Panel 7] ${p7} | [Panel 8] ${p8}`,
-      `STRICT COMPLETENESS: All 8 panels must be fully rendered in the 2x4 grid from top to bottom. No panels may be omitted, cropped, or cut off. Do NOT print top header banners, title bars, camera technical metadata, or speech bubbles as text banners on the image. --ar 9:16 --v 6.1 --no text, header, banner, title, legend, watermark, labels${noSuffix ? `, ${noSuffix}` : ''}`
+      `STRICT COMPLETENESS: All 8 panels must be fully rendered in the 2x4 grid from top to bottom. No panels may be omitted, cropped, or cut off. Do NOT print top header banners, title bars, camera technical metadata, or speech bubbles as text banners on the image. --ar ${resolvedAspectRatio} --v 6.1 --no text, header, banner, title, legend, watermark, labels${noSuffix ? `, ${noSuffix}` : ''}`
     ].join('\n\n');
   }
 
   // 9-panel commercial grid
   return [
     `9-panel sequential storyboard contact sheet, single image, 3x3 grid layout (3 columns across by 3 rows down, panels numbered 1 to 9).`,
-    `Style: ${cleanStyle}, 35mm cinematic lens, high production commercial still frame, thin white gutters separating panels. Aspect ratio 16:9.`,
+    `Style: ${cleanStyle}, 35mm cinematic lens, high production commercial still frame, thin white gutters separating panels. Aspect ratio ${ratioOrientationLabel}.`,
     `Consistent Protagonist/Product: ${charAnchor} consistent across all 9 panels.`,
     `Panels 1-9: Hook, Pain Point, Product Reveal, Feature Demo, Benefit, Social Proof, Offer, Urgency, End-Card.`,
-    `STRICT: exactly 9 panels visible, no missing panels, minimal premium typography on panel 1 and 9 only. --ar 16:9 --v 6.1 --no missing panels, watermark${noSuffix ? `, ${noSuffix}` : ''}`
+    `STRICT: exactly 9 panels visible, no missing panels, minimal premium typography on panel 1 and 9 only. --ar ${resolvedAspectRatio} --v 6.1 --no missing panels, watermark${noSuffix ? `, ${noSuffix}` : ''}`
   ].join('\n\n');
 }
 
@@ -900,7 +923,7 @@ export function generateStoryboardVideoJson(
   if (isPlaybook) {
     const timeSlots8 = timelineSpec.slots;
     const timeline: StoryboardTimelineEntry[] = [];
-    const projectCameraMode = project.selectedIdea?.cameraMode || 'auto';
+    const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
 
     const panelInputs8 = Array.from({ length: 8 }, (_, i) => {
       const panel = imgData.panels[i] || imgData.panels[0];
@@ -1042,7 +1065,7 @@ export function generateStoryboardVideoJson(
     : '';
 
   const timeline: StoryboardTimelineEntry[] = [];
-  const projectCameraMode = project.selectedIdea?.cameraMode || 'auto';
+  const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
 
   for (let i = 0; i < 9; i++) {
     const sceneSource = project.scenes?.[i] || project.scenes?.[i % (project.scenes.length || 1)];
@@ -1201,7 +1224,7 @@ export function applyVoiceoverModeToVideoJson(
     isPlaybook ? 15 : 10
   );
   const spec = buildPanelTimelineSpec(durationSec, isPlaybook ? 8 : 9);
-  const projectCameraMode = project.selectedIdea?.cameraMode || 'auto';
+  const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
 
   if (isPlaybook) {
     const existingSlotMap = new Map<string, string>();

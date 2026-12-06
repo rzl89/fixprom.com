@@ -335,6 +335,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         productImage: activeProductRefImg,
         referenceLockMode: currentProject.referenceLockMode,
         productBrandName: currentProject.selectedIdea?.productBrandName || '',
+        cameraMode: currentProject.cameraMode || currentProject.selectedIdea?.cameraMode || 'auto',
         timeTravelLocationId:
           currentProject.categoryId === 'time-travel'
             ? currentProject.timeTravelLocationId || currentProject.selectedIdea?.timeTravelLocationId
@@ -451,6 +452,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             productImage: activeProductRefImg,
             referenceLockMode: currentProject.referenceLockMode,
             productBrandName: fallbackIdea.productBrandName || '',
+            cameraMode: currentProject.cameraMode || fallbackIdea.cameraMode || 'auto',
             timeTravelLocationId:
               currentProject.categoryId === 'time-travel'
                 ? currentProject.timeTravelLocationId || fallbackIdea.timeTravelLocationId

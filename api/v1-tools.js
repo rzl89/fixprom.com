@@ -524,6 +524,7 @@ export default async function handler(req, res) {
       imageBUrl = '',
       referenceLockMode,
       productBrandName = '',
+      cameraMode = 'auto',
       timeTravelLocationId = '',
     } = req.body || {};
 
@@ -542,6 +543,7 @@ export default async function handler(req, res) {
       productImage: resolvedProductImg,
       referenceLockMode,
       productBrandName,
+      cameraMode,
       timeTravelLocationId: categoryId === 'time-travel' ? timeTravelLocationId : '',
       llmConfig,
       apiKey: openAiKey,

@@ -229,7 +229,10 @@ export async function generateContentIdeas(
                 'Panel 7 [Klimaks]: Puncak visual dan reaksi paling kuat.',
                 'Panel 8 [Penutup / Loop]: Punchline penutup yang memicu komentar & share.',
               ],
-          cameraMode: normalizeCameraMode(raw.cameraMode || config.cameraMode || 'auto'),
+          cameraMode:
+            config.cameraMode && config.cameraMode !== 'auto'
+              ? normalizeCameraMode(config.cameraMode)
+              : normalizeCameraMode(raw.cameraMode || 'auto'),
           dialogueMode: config.dialogueMode || 'auto',
           conflict: raw.conflict || 'Konflik utama dalam narasi.',
           ending: raw.ending || 'Penyelesaian berkesan.',
@@ -572,6 +575,9 @@ export async function developStoryFromIdea(
           name: wb.name || `${idea.title} Universe`,
           environmentType: wb.environmentType || 'mixed',
           description: wb.description || idea.synopsis,
+          ...(typeof wb.englishEnvironment === 'string' && wb.englishEnvironment.trim()
+            ? { englishEnvironment: wb.englishEnvironment.trim() }
+            : {}),
           timeOfDay: wb.timeOfDay || 'Sore hari (Golden hour)',
           weather: wb.weather || 'Cerah sejuk',
           props: Array.isArray(wb.props) ? wb.props : ['Kamera ponsel', 'Buku saku'],
@@ -1196,6 +1202,7 @@ export async function renderStoryboardImageForProject(params: {
   productImage?: string;
   referenceLockMode?: string;
   productBrandName?: string;
+  cameraMode?: string;
   timeTravelLocationId?: string;
   bundleRenderToken?: string;
 }): Promise<RenderStoryboardImageResult> {
@@ -1234,6 +1241,7 @@ export async function renderStoryboardImageForProject(params: {
         productImage: params.productImage || '',
         referenceLockMode: params.referenceLockMode || '',
         productBrandName: params.productBrandName || '',
+        cameraMode: params.cameraMode || 'auto',
         ...(params.bundleRenderToken ? { bundleRenderToken: params.bundleRenderToken } : {}),
         ...(params.categoryId === 'time-travel' && params.timeTravelLocationId
           ? { timeTravelLocationId: params.timeTravelLocationId }

@@ -30,12 +30,23 @@ function computeSpeechPacingBudget(totalSeconds, panelCount) {
         : totalSeconds <= 16
         ? 18
         : Math.max(24, Math.round(totalSeconds * 1.35));
-    const perPanelWordLimit = Math.max(4, Math.min(12, Math.ceil(commercialMaxWords / 2)));
+    const maxSpokenPanels9 =
+      totalSeconds >= 50 ? 6 : totalSeconds >= 25 ? 4 : 2;
+    const recommendedSpoken9 =
+      totalSeconds >= 50
+        ? [1, 2, 4, 5, 7, 8]
+        : totalSeconds >= 25
+        ? [1, 2, 5, 7]
+        : [2, 7];
+    const perPanelWordLimit = Math.max(
+      4,
+      Math.min(12, Math.ceil(commercialMaxWords / maxSpokenPanels9))
+    );
     return {
       perPanelWordLimit,
       finalPanelWordLimit: 0,
-      maxSpokenPanels: 2,
-      recommendedSpokenPanels: [2, 7],
+      maxSpokenPanels: maxSpokenPanels9,
+      recommendedSpokenPanels: recommendedSpoken9,
       maxTotalVoWords: commercialMaxWords,
       endBufferSeconds: totalSeconds <= 10 ? 1.2 : 1.0,
       commercialMaxWords,

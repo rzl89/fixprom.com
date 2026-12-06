@@ -329,24 +329,27 @@ export const IdeaStudioPage: React.FC = () => {
   const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => savedStudioPrefs?.defaultPlatform || 'tiktok');
-  const [duration, setDuration] = useState<DurationRange>(() => savedStudioPrefs?.defaultDuration || '10s');
+  const [duration, setDuration] = useState<DurationRange>(() => savedStudioPrefs?.defaultDuration || '15s');
   const [manualVisualStyle, setManualVisualStyle] = useState<{
     style: VisualStyle;
+    forCategoryId: string;
     forRecId: VisualStyle;
-  } | null>(() =>
-    savedStudioPrefs?.defaultVisualStyle
-      ? {
-          style: savedStudioPrefs.defaultVisualStyle,
-          forRecId: recommendVisualStyle({
-            categoryId:
-              (routeState.categoryId && isCategoryAccessible(routeState.categoryId) && routeState.categoryId) ||
-              (currentProject?.categoryId && isCategoryAccessible(currentProject.categoryId) && currentProject.categoryId) ||
-              'time-travel',
-            topic: routeState.topic || '',
-          }).styleId,
-        }
-      : null
-  );
+  } | null>(() => {
+    const hydratedStyle =
+      isHydratingMatchingProject &&
+      (currentProject?.selectedIdea?.visualStyle || currentProject?.contextProfile?.visualStyle);
+    if (!hydratedStyle) return null;
+    const rec = recommendVisualStyle({
+      categoryId: initialCategoryId,
+      topic: routeState.topic || '',
+    });
+    if (hydratedStyle === rec.styleId) return null;
+    return {
+      style: hydratedStyle,
+      forCategoryId: initialCategoryId,
+      forRecId: rec.styleId,
+    };
+  });
   const [contextPreset] = useState<ContextProfilePreset>('indonesia_natural');
   const [dialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => {
     const initialCat =
@@ -389,6 +392,16 @@ export const IdeaStudioPage: React.FC = () => {
   const targetModel =
     targetModelOverride ?? matchingProjectTargetModel ?? savedStudioPrefs?.defaultModelId ?? 'universal-neutral';
 
+  const styleRecommendation = useMemo(
+    () =>
+      recommendVisualStyle({
+        categoryId: selectedCategoryId,
+        subcategoryId: selectedSubcatId,
+        topic: additionalTheme,
+      }),
+    [selectedCategoryId, selectedSubcatId, additionalTheme]
+  );
+
   // Two-way reactive sync: listen to settings updates from Settings page or external events
   useEffect(() => {
     const handlePrefsUpdated = (e: Event) => {
@@ -396,7 +409,11 @@ export const IdeaStudioPage: React.FC = () => {
       if (detail) {
         if (detail.defaultModelId) setTargetModelOverride(detail.defaultModelId);
         if (detail.defaultVisualStyle) {
-          setManualVisualStyle({ style: detail.defaultVisualStyle, forRecId: detail.defaultVisualStyle });
+          setManualVisualStyle({
+            style: detail.defaultVisualStyle,
+            forCategoryId: selectedCategoryId,
+            forRecId: styleRecommendation.styleId,
+          });
         }
         if (detail.defaultPlatform) setPlatform(detail.defaultPlatform);
         if (detail.defaultDuration) setDuration(detail.defaultDuration);
@@ -407,7 +424,7 @@ export const IdeaStudioPage: React.FC = () => {
     return () => {
       window.removeEventListener('fixprom:studio-prefs-updated', handlePrefsUpdated);
     };
-  }, []);
+  }, [selectedCategoryId, styleRecommendation.styleId]);
 
   // Instant Two-Way Handlers: automatically save parameter modifications to project & studio prefs
   const handleTargetModelChange = (newModelId: string) => {
@@ -436,18 +453,10 @@ export const IdeaStudioPage: React.FC = () => {
     } catch {}
   };
 
-  const styleRecommendation = useMemo(
-    () =>
-      recommendVisualStyle({
-        categoryId: selectedCategoryId,
-        subcategoryId: selectedSubcatId,
-        topic: additionalTheme,
-      }),
-    [selectedCategoryId, selectedSubcatId, additionalTheme]
-  );
-
   const isUsingManualOverride =
-    manualVisualStyle !== null && manualVisualStyle.forRecId === styleRecommendation.styleId;
+    manualVisualStyle !== null &&
+    manualVisualStyle.forCategoryId === selectedCategoryId &&
+    manualVisualStyle.forRecId === styleRecommendation.styleId;
   const visualStyle: VisualStyle = isUsingManualOverride
     ? manualVisualStyle.style
     : styleRecommendation.styleId;
@@ -457,13 +466,12 @@ export const IdeaStudioPage: React.FC = () => {
     if (style === styleRecommendation.styleId) {
       setManualVisualStyle(null);
     } else {
-      setManualVisualStyle({ style, forRecId: styleRecommendation.styleId });
+      setManualVisualStyle({
+        style,
+        forCategoryId: selectedCategoryId,
+        forRecId: styleRecommendation.styleId,
+      });
     }
-    try {
-      const raw = localStorage.getItem('fixprom_user_studio_prefs');
-      const current = raw ? JSON.parse(raw) : {};
-      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultVisualStyle: style }));
-    } catch {}
   };
 
   const handlePlatformChange = (p: Platform) => {
@@ -658,6 +666,7 @@ export const IdeaStudioPage: React.FC = () => {
     setTransferredCoverAsset(null);
     setBridgedToolBadge(null);
     setManualLockModeOverride(null);
+    setManualVisualStyle(null);
     setSelectedTimeTravelLocationId('');
     setIdeas([]);
     setIdeaEnhancedBadge(false);
@@ -1060,6 +1069,7 @@ ${idea.localizationNotes}`;
             productImage: resolvedProductRef,
             referenceLockMode: effectiveReferenceLockMode,
             productBrandName: productBrandName.trim(),
+            cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
             timeTravelLocationId:
               idea.categoryId === 'time-travel'
                 ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
@@ -1306,6 +1316,7 @@ ${idea.localizationNotes}`;
             productImage: activeProductImgDataUrl,
             referenceLockMode: effectiveReferenceLockMode,
             productBrandName: productBrandName.trim(),
+            cameraMode,
             timeTravelLocationId: effectiveTimeTravelLocationId,
             bundleRenderToken: developed.bundleRenderToken,
           });
@@ -2096,9 +2107,9 @@ ${idea.localizationNotes}`;
         </div>
 
         <BentoTile className="p-6 space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* 1. Gaya Visual dengan Preview Thumbnail & Galeri Contoh */}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Select
                 label="Gaya Visual"
                 value={visualStyle}
@@ -2114,14 +2125,14 @@ ${idea.localizationNotes}`;
                 const isUsingRecommended = visualStyle === styleRecommendation.styleId;
                 return (
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 p-2 rounded-lg bg-paper border border-paper-line text-xs">
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-paper border border-paper-line text-xs">
                       <img
                         src={cur.sampleImageUrl}
                         alt={cur.name}
                         className="w-10 h-10 rounded-md object-cover border border-paper-line shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-ink truncate">
                             {cur.name}
                           </span>
@@ -2139,7 +2150,7 @@ ${idea.localizationNotes}`;
                       </div>
                     </div>
                     <div
-                      className={`flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs leading-snug ${
+                      className={`flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg border text-xs leading-snug ${
                         isUsingRecommended
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                           : 'bg-[#fbf7f2] border-cinema-accent/30 text-ink'
@@ -2153,7 +2164,7 @@ ${idea.localizationNotes}`;
                               : 'Rekomendasi AI (Kategori): '
                             : `Saran AI: ${recommendedStyle.name} — `}
                         </span>
-                        <span className="text-ink-secondary">
+                        <span className={isUsingRecommended ? 'text-emerald-800' : 'text-ink-secondary'}>
                           {language === 'en' ? styleRecommendation.reasonEn : styleRecommendation.reasonId}
                         </span>
                       </div>
@@ -2181,7 +2192,7 @@ ${idea.localizationNotes}`;
                               key={altId}
                               type="button"
                               onClick={() => handleVisualStyleChange(altId)}
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer ${
                                 isAltActive
                                   ? 'bg-ink text-paper border-ink font-semibold'
                                   : 'bg-paper text-ink-secondary border-paper-line hover:border-ink/40 hover:text-ink'
@@ -2192,7 +2203,7 @@ ${idea.localizationNotes}`;
                                 alt={shortLabel}
                                 className="w-3.5 h-3.5 rounded-xs object-cover shrink-0"
                               />
-                              <span className="truncate max-w-35">{shortLabel}</span>
+                              <span>{shortLabel}</span>
                             </button>
                           );
                         })}
@@ -2204,68 +2215,97 @@ ${idea.localizationNotes}`;
             </div>
 
             {/* 2. Mode Kamera & Interaksi Visual (VLOG / POV / Sinematik) */}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Select
                 label="Mode Kamera & Interaksi"
                 value={cameraMode}
                 onChange={(e) => handleCameraModeChange(e.target.value as CameraPerspectiveMode)}
                 options={[
-                  { value: 'auto', label: 'Otomatis Variatif (Viral TikTok/Shorts)' },
+                  { value: 'auto', label: 'Otomatis Variatif (Sesuai Kategori Viral)' },
                   { value: 'vlog_host', label: 'VLOG Host On-Camera (Pegang Kamera & Ngobrol)' },
                   { value: 'first_person_pov', label: 'First-Person POV Vlogger (Mata Kamera + VO)' },
                   { value: 'cinematic_third_person', label: 'Sinematik Orang Ketiga (Multi-Angle)' },
                 ]}
               />
-              <div className="p-2 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary leading-snug">
+              <div className="p-2.5 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary leading-snug">
                 {cameraMode === 'vlog_host' ? (
                   <span>
-                    <strong className="text-ink">Mode VLOG:</strong> Karakter utama memegang kamera selfie/handheld & mengajak ngobrol langsung warga/tokoh di lokasi.
+                    <strong className="text-ink">Mode VLOG Terkunci:</strong> Karakter utama memegang kamera selfie/handheld & mengajak ngobrol langsung warga/subjek di lokasi.
                   </span>
                 ) : cameraMode === 'first_person_pov' ? (
                   <span>
-                    <strong className="text-ink">Mode POV:</strong> Sudut mata orang pertama disertai voiceover ala vlogger yang berinteraksi dengan karakter di depan kamera.
+                    <strong className="text-ink">Mode POV Terkunci:</strong> 100% sudut mata orang pertama (tanpa wajah pelaku dari luar) disertai interaksi langsung ke depan lensa.
                   </span>
                 ) : cameraMode === 'cinematic_third_person' ? (
                   <span>
-                    <strong className="text-ink">Mode Sinematik:</strong> Penceritaan film multi-angle (wide, medium, close-up) tanpa gaya kamera selfie vlog.
+                    <strong className="text-ink">Mode Sinematik Terkunci:</strong> Penceritaan film multi-angle (wide, medium, close-up) tanpa gaya kamera selfie vlog.
+                  </span>
+                ) : activeCategory.id === 'satisfying-restoration' || activeCategory.id.startsWith('howto-') || activeCategory.id === 'food-imagination' ? (
+                  <span>
+                    <strong className="text-ink">Otomatis Tutorial & ASMR:</strong> AI memadukan First-Person Hands POV, Overhead Flat-Lay alat/bahan, & lensa Macro 100mm pada momen transformasi.
+                  </span>
+                ) : activeCategory.id === 'affiliate-marketing' || activeCategory.id === 'product-story' ? (
+                  <span>
+                    <strong className="text-ink">Otomatis Komersial & UGC:</strong> AI memadukan sapaan kreator UGC on-camera dengan cut-away macro produk & bukti pemakaian nyata.
+                  </span>
+                ) : activeCategory.id === 'time-travel' || activeCategory.id === 'pov-experience' ? (
+                  <span>
+                    <strong className="text-ink">Otomatis VLOG & POV Viral:</strong> AI menyesuaikan sudut VLOG lintas zaman atau First-Person POV interaktif terbaik sesuai konsep.
                   </span>
                 ) : (
                   <span>
-                    <strong className="text-ink">Otomatis Viral:</strong> AI menyesuaikan sudut VLOG interaktif, First-Person POV, atau sinematik terbaik sesuai kategori.
+                    <strong className="text-ink">Otomatis Sesuai Kategori:</strong> AI menyusun variasi shot establishing, medium interaksi, & close-up ekspresi paling kuat untuk kategori <strong className="text-ink">{activeCategory.name}</strong>.
                   </span>
                 )}
               </div>
             </div>
 
-            {/* 4. Target Platform / Aspek Rasio */}
-            <Select
-              label="Target Platform"
-              value={platform}
-              onChange={(e) => handlePlatformChange(e.target.value as Platform)}
-              options={[
-                { value: 'tiktok', label: 'TikTok (9:16 Vertical)' },
-                { value: 'instagram_reels', label: 'Instagram Reels (9:16)' },
-                { value: 'youtube_shorts', label: 'YouTube Shorts (9:16)' },
-                { value: 'multi_platform', label: 'YouTube / Widescreen (16:9 Landscape)' },
-                { value: 'facebook_reels', label: 'Facebook / Feed Square (1:1)' },
-              ]}
-            />
+            {/* 3. Target Platform / Aspek Rasio */}
+            <div className="space-y-1.5">
+              <Select
+                label="Target Platform"
+                value={platform}
+                onChange={(e) => handlePlatformChange(e.target.value as Platform)}
+                options={[
+                  { value: 'tiktok', label: 'TikTok (9:16 Vertical)' },
+                  { value: 'instagram_reels', label: 'Instagram Reels (9:16 Vertical)' },
+                  { value: 'youtube_shorts', label: 'YouTube Shorts (9:16 Vertical)' },
+                  { value: 'multi_platform', label: 'YouTube / Widescreen (16:9 Landscape)' },
+                  { value: 'facebook_reels', label: 'Facebook / Feed Square (1:1)' },
+                ]}
+              />
+              <p className="text-xs text-ink-muted">
+                {platform === 'multi_platform'
+                  ? 'Rasio aktif: 16:9 Landscape Widescreen (Kanvas 1536×1024)'
+                  : platform === 'facebook_reels'
+                  ? 'Rasio aktif: 1:1 Square Feed (Kanvas 1024×1024)'
+                  : 'Rasio aktif: 9:16 Vertikal Penuh (Kanvas 1024×1536)'}
+              </p>
+            </div>
 
-            {/* 5. Durasi Video (Detik) */}
-            <Select
-              label="Durasi Video (Detik)"
-              value={duration}
-              onChange={(e) => handleDurationChange(e.target.value as DurationRange)}
-              options={[
-                { value: '10s', label: '10 Detik (Hook & Transisi Cepat)' },
-                { value: '15s', label: '15 Detik (Standar Short-Form Viral)' },
-                { value: '5s', label: '5 Detik (Ultra Micro Hook)' },
-                { value: '30s', label: '30 Detik (Story Hook & Eskalasi)' },
-                { value: '60s', label: '60 Detik (Alur Cerita Mendalam)' },
-                { value: '90s', label: '90 Detik (Mini Movie / Drama)' },
-                { value: '1-3min', label: '1–3 Menit (Story Series Panjang)' },
-              ]}
-            />
+            {/* 4. Durasi Video (Detik) */}
+            <div className="space-y-1.5">
+              <Select
+                label="Durasi Video (Detik)"
+                value={duration}
+                onChange={(e) => handleDurationChange(e.target.value as DurationRange)}
+                options={[
+                  { value: '10s', label: '10 Detik (Hook & Transisi Cepat)' },
+                  { value: '15s', label: '15 Detik (Standar Short-Form Viral)' },
+                  { value: '5s', label: '5 Detik (Ultra Micro Hook)' },
+                  { value: '30s', label: '30 Detik (Story Hook & Eskalasi)' },
+                  { value: '60s', label: '60 Detik (Alur Cerita Mendalam)' },
+                  { value: '90s', label: '90 Detik (Mini Movie / Drama)' },
+                  { value: '1-3min', label: '1–3 Menit (Story Series Panjang)' },
+                ]}
+              />
+              <p className="text-xs text-ink-muted">
+                {isAdOrAffiliateCategory ? '9 Panel Komersial' : '8 Panel Storyboard'} ·{' '}
+                {duration === '5s' || duration === '10s' || duration === '15s'
+                  ? '1 klip utuh berkesinambungan + buffer akhir anti-terpotong'
+                  : 'Rangkaian multi-klip berurutan per panel sesuai durasi'}
+              </p>
+            </div>
           </div>
 
           {(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
