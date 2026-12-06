@@ -115,7 +115,7 @@ export const NavigationGuardModal: React.FC = () => {
           'Berpindah menu sekarang dapat memutus tampilan hasil render yang sedang diproses.',
           'Leaving this menu right now may interrupt the live output of your active render.'
         )}
-        maxWidth="md"
+        maxWidth="lg"
         surface="light"
       >
         <div className="space-y-4">
@@ -132,21 +132,22 @@ export const NavigationGuardModal: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2 border-t border-paper-line">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-paper-line">
             <Button
               variant="ghost"
-              size="sm"
+              size="md"
               icon={<XCircle className="w-4 h-4 text-red-700" />}
               onClick={confirmLeaveAnyway}
-              className="text-red-700 hover:bg-red-50 border border-red-200"
+              className="w-full whitespace-normal text-center text-red-700 hover:bg-red-50 border border-red-200"
             >
               {t('Tetap Keluar Halaman', 'Leave Anyway')}
             </Button>
             <Button
               variant="ink"
-              size="sm"
+              size="md"
               icon={<CheckCircle2 className="w-4 h-4 text-paper" />}
               onClick={cancelPendingNavigation}
+              className="w-full whitespace-normal text-center"
             >
               {t('Tunggu Proses Selesai', 'Stay & Wait for Result')}
             </Button>
@@ -165,7 +166,7 @@ export const NavigationGuardModal: React.FC = () => {
         'Anda telah mengubah preferensi di halaman Pengaturan Model AI namun belum menyimpannya.',
         'You modified preferences on AI Model Settings without saving them yet.'
       )}
-      maxWidth="md"
+      maxWidth="lg"
       surface="light"
     >
       <div className="space-y-4">
@@ -179,7 +180,7 @@ export const NavigationGuardModal: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-paper-line">
+        <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end gap-2 pt-3 border-t border-paper-line">
           <Button variant="ghost" size="sm" onClick={cancelPendingNavigation}>
             {t('Batal', 'Stay Here')}
           </Button>

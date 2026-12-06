@@ -37,7 +37,8 @@ export const Button: React.FC<ButtonProps> = ({
     <button
       disabled={disabled || loading}
       className={clsx(
-        'inline-flex items-center justify-center font-medium rounded-xl select-none cursor-pointer whitespace-nowrap',
+        'inline-flex items-center justify-center max-w-full font-medium rounded-xl select-none cursor-pointer',
+        !className?.includes('whitespace-') && 'whitespace-nowrap',
         'transition-[transform,background-color,border-color,color,opacity] duration-150 ease-out',
         'active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none',
         // Sizes

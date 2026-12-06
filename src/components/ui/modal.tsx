@@ -75,7 +75,7 @@ export const Modal: React.FC<ModalProps> = ({
           <div className="min-w-0">
             <h3
               className={clsx(
-                'text-sm sm:text-base font-bold truncate font-display',
+                'text-sm sm:text-base font-bold leading-snug break-words font-display',
                 isLight ? 'text-ink' : 'text-zinc-100'
               )}
             >
@@ -84,7 +84,7 @@ export const Modal: React.FC<ModalProps> = ({
             {subtitle && (
               <p
                 className={clsx(
-                  'text-xs mt-0.5 line-clamp-2',
+                  'text-xs mt-1 leading-relaxed break-words',
                   isLight ? 'text-ink-secondary' : 'text-zinc-400'
                 )}
               >

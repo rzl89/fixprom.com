@@ -3005,13 +3005,23 @@ ${idea.localizationNotes}`;
               )
             : ''
         }
-        maxWidth="md"
+        maxWidth="lg"
       >
         {pendingCategorySwitch && (
           <div className="space-y-4">
+            <div className="p-3 rounded-xl bg-white border border-paper-line flex flex-wrap items-center gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-paper-subtle border border-paper-line font-semibold text-ink">
+                {activeCategory.name}
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
+              <span className="px-2.5 py-1 rounded-lg bg-cinema-accent/10 border border-cinema-accent/25 font-semibold text-cinema-accent">
+                {pendingCategorySwitch.targetCategoryName}
+              </span>
+            </div>
+
             <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 space-y-2 text-xs">
-              <div className="flex items-center gap-2 font-semibold text-ink">
-                <AlertTriangle className="w-4 h-4 text-cinema-accent shrink-0" />
+              <div className="flex items-start gap-2 font-semibold text-ink">
+                <AlertTriangle className="w-4 h-4 text-cinema-accent shrink-0 mt-0.5" />
                 <span>
                   {t(
                     'Data aktif yang akan direset agar tidak tercampur ke kategori baru:',
@@ -3033,10 +3043,10 @@ ${idea.localizationNotes}`;
               )}
             </p>
 
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2 border-t border-paper-line">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-paper-line">
               <Button
                 variant="secondary"
-                size="sm"
+                size="md"
                 icon={<RotateCcw className="w-3.5 h-3.5 text-red-700" />}
                 onClick={() => {
                   const target = pendingCategorySwitch;
@@ -3048,20 +3058,18 @@ ${idea.localizationNotes}`;
                     true
                   );
                 }}
-                className="text-red-700 hover:bg-red-50 border-red-200"
+                className="w-full whitespace-normal text-center text-red-700 hover:bg-red-50 border-red-200"
               >
-                {t(
-                  `Batalkan & Reset ke "${pendingCategorySwitch.targetCategoryName}"`,
-                  `Reset & Switch to "${pendingCategorySwitch.targetCategoryName}"`
-                )}
+                {t('Batalkan & Reset Kategori', 'Reset & Switch Category')}
               </Button>
               <Button
                 variant="ink"
-                size="sm"
+                size="md"
                 icon={<CheckCircle2 className="w-4 h-4 text-paper" />}
                 onClick={() => setPendingCategorySwitch(null)}
+                className="w-full whitespace-normal text-center"
               >
-                {t(`Lanjutkan Kategori "${activeCategory.name}"`, `Keep "${activeCategory.name}"`)}
+                {t('Lanjutkan Kategori Ini', 'Keep Current Category')}
               </Button>
             </div>
           </div>
