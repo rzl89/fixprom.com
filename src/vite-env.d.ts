@@ -490,7 +490,8 @@ declare module '@/lib/flowstoryboard/storyboard-fast-compiler.mjs' {
 }
 
 declare module '@/lib/flowstoryboard/storyboard-image-renderer.mjs' {
-  export const STORYBOARD_RENDER_CREDIT_COSTS: Readonly<{ medium: number; high: number }>;
+  export const STORYBOARD_RENDER_CREDIT_COSTS: Readonly<{ medium: number }>;
+  export const STORYBOARD_BUNDLE_CREDIT_COST: number;
   export const STORYBOARD_MAX_REF_DATAURL_LEN: number;
   export function resolveStoryboardCanvasSize(params?: {
     panelCount?: number;

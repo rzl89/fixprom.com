@@ -289,6 +289,8 @@ export interface DevelopStoryOptions {
   modelImage?: string;
   referenceLockMode?: ReferenceLockMode;
   timeTravelLocationId?: string;
+  singleSceneOnly?: boolean;
+  bundleImageRender?: boolean;
 }
 
 export interface IdeaGenerationConfig {
@@ -623,6 +625,7 @@ export interface Project {
   storyboardRenderedModel?: string;
   storyboardRenderedSize?: string;
   pendingAutoStoryboardRender?: boolean;
+  pendingStoryboardBundleToken?: string;
   timeTravelLocationId?: string;
   status: 'draft' | 'in_progress' | 'completed';
   createdAt: string; // ISO-8601

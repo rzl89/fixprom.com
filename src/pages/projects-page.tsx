@@ -1,9 +1,14 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProjectStore } from '@/stores/project-store';
+import {
+  useProjectStore,
+  MAX_HISTORY_PER_CATEGORY,
+  MAX_TOTAL_PROJECTS,
+} from '@/stores/project-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { getCategoryById, CONTEXT_PRESETS, getLocalizedCategories } from '@/context-engine';
+import { getVisualStyleById } from '@/lib/visual-styles-catalog';
 import {
   BentoTile,
   Button,
@@ -20,8 +25,11 @@ import {
   ExternalLink,
   Film,
   Calendar,
+  Clock,
+  CheckCircle2,
+  HardDrive,
 } from 'lucide-react';
-import type { ContextProfilePreset } from '@/types';
+import type { ContextProfilePreset, Project } from '@/types';
 
 export const ProjectsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -37,10 +45,47 @@ export const ProjectsPage: React.FC = () => {
     (c) => !deletedCategoryIds.includes(c.id) && !categoryVisibility[c.id]?.studio
   );
 
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [newCategoryId, setNewCategoryId] = useState('time-travel');
   const [newPreset, setNewPreset] = useState<ContextProfilePreset>('indonesia_natural');
+
+  // Group projects cleanly by categoryId (ordered by most recently updated category first)
+  const groupedByCategory = useMemo(() => {
+    const map = new Map<string, Project[]>();
+    const sorted = [...projects].sort(
+      (a, b) =>
+        new Date(b.updatedAt || b.createdAt).getTime() -
+        new Date(a.updatedAt || a.createdAt).getTime()
+    );
+    for (const proj of sorted) {
+      const catKey = proj.categoryId || 'uncategorized';
+      const bucket = map.get(catKey) || [];
+      bucket.push(proj);
+      map.set(catKey, bucket);
+    }
+    return Array.from(map.entries()).map(([categoryId, items]) => {
+      const catMeta = getCategoryById(categoryId, language) || getCategoryById(categoryId);
+      return {
+        categoryId,
+        categoryName: catMeta?.name || categoryId,
+        categoryGroup: catMeta?.group || 'Kategori',
+        items,
+      };
+    });
+  }, [projects, language]);
+
+  const activeFilterId =
+    selectedCategoryFilter === 'all' ||
+    groupedByCategory.some((g) => g.categoryId === selectedCategoryFilter)
+      ? selectedCategoryFilter
+      : 'all';
+
+  const visibleGroups =
+    activeFilterId === 'all'
+      ? groupedByCategory
+      : groupedByCategory.filter((g) => g.categoryId === activeFilterId);
 
   const handleCreateProject = () => {
     if (!newProjectName.trim()) {
@@ -61,12 +106,12 @@ export const ProjectsPage: React.FC = () => {
     navigate('/prompt-desk');
   };
 
-  const handleOpenProject = (proj: any) => {
+  const handleOpenProject = (proj: Project) => {
     setCurrentProject(proj);
     showToast({
       type: 'info',
-      title: 'Proyek Diaktifkan',
-      message: `Beralih ke "${proj.name}".`,
+      title: 'Storyboard Dibuka di Prompt Desk',
+      message: `Memuat naskah & prompt JSON untuk "${proj.name}".`,
     });
     navigate('/prompt-desk');
   };
@@ -75,131 +120,264 @@ export const ProjectsPage: React.FC = () => {
     deleteProject(id);
     showToast({
       type: 'info',
-      title: 'Proyek Dihapus',
-      message: `Proyek "${name}" telah dihapus dari ruang kerja.`,
+      title: 'Riwayat Dihapus',
+      message: `Proyek "${name}" telah dihapus dari daftar riwayat.`,
     });
+  };
+
+  const formatTimestamp = (iso: string) => {
+    try {
+      const d = new Date(iso);
+      return `${d.toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })} · ${d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
+    } catch {
+      return '';
+    }
   };
 
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
-        <div className="space-y-1">
-          <h2 className="font-display text-xl font-bold text-ink flex items-center gap-2">
-            <FolderKanban className="w-5 h-5 text-cinema-accent" />
-            <span>{t('Proyek Produksi Saya', 'My Production Projects')}</span>
-          </h2>
-          <p className="text-xs text-ink-secondary">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="font-display text-xl font-bold text-ink flex items-center gap-2">
+              <FolderKanban className="w-5 h-5 text-cinema-accent" />
+              <span>
+                {t('Proyek Produksi & Riwayat per Kategori', 'Production Projects & Category History')}
+              </span>
+            </h2>
+            <Badge variant="editorial">
+              {projects.length} / {MAX_TOTAL_PROJECTS} {t('Tersimpan', 'Saved')}
+            </Badge>
+          </div>
+          <p className="text-xs text-ink-secondary leading-relaxed max-w-3xl">
             {t(
-              'Daftar seluruh proyek produksi konten dan naskah storyboard tersimpan.',
-              'Manage all your video content ideas and compiled production storyboards.'
+              `Riwayat storyboard dikelompokkan rapi per kategori (maks. ${MAX_HISTORY_PER_CATEGORY} terbaru per kategori). Untuk menjaga ruang penyimpanan tetap ringan dan cepat, riwayat menyimpan ringkasan proyek, naskah adegan, serta CODE BLOCK 1 & 2 JSON tanpa beban file gambar.`,
+              `Storyboards are grouped cleanly by category (up to ${MAX_HISTORY_PER_CATEGORY} recent items per category). History stores lightweight project summaries, scenes, and CODE BLOCK 1 & 2 JSON without heavy image payloads.`
             )}
           </p>
         </div>
 
-        <Button
-          variant="ink"
-          size="md"
-          icon={<Plus className="w-4 h-4 text-paper" />}
-          onClick={() => setCreateModalOpen(true)}
-        >
-          {t('Buat Proyek Baru', 'Create New Project')}
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            variant="ink"
+            size="md"
+            icon={<Plus className="w-4 h-4 text-paper" />}
+            onClick={() => setCreateModalOpen(true)}
+          >
+            {t('Buat Proyek Baru', 'Create New Project')}
+          </Button>
+        </div>
       </div>
 
-      {/* Projects Grid */}
+      {/* Category Filter Bar */}
+      {groupedByCategory.length > 0 && (
+        <div className="p-3.5 rounded-xl bg-white border border-paper-line flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setSelectedCategoryFilter('all')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                activeFilterId === 'all'
+                  ? 'bg-ink text-paper'
+                  : 'bg-paper hover:bg-paper-subtle text-ink-secondary border border-paper-line'
+              }`}
+            >
+              {t('Semua Kategori', 'All Categories')} ({projects.length})
+            </button>
+            {groupedByCategory.map((group) => (
+              <button
+                key={group.categoryId}
+                type="button"
+                onClick={() => setSelectedCategoryFilter(group.categoryId)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer tabular-nums ${
+                  activeFilterId === group.categoryId
+                    ? 'bg-cinema-accent text-white font-semibold'
+                    : 'bg-paper hover:bg-paper-subtle text-ink border border-paper-line'
+                }`}
+              >
+                {group.categoryName} ({group.items.length}/{MAX_HISTORY_PER_CATEGORY})
+              </button>
+            ))}
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-ink-muted">
+            <HardDrive className="w-3.5 h-3.5 text-emerald-700" />
+            <span>Mode Ringkasan Hemat Storage (Tanpa Gambar di History)</span>
+          </span>
+        </div>
+      )}
+
+      {/* Projects Grouped per Category */}
       {projects.length === 0 ? (
         <BentoTile className="p-12 text-center space-y-3">
           <FolderKanban className="w-10 h-10 text-ink-muted mx-auto" />
           <h3 className="font-display text-base font-bold text-ink">
-            {t('Belum Ada Proyek', 'No Projects Yet')}
+            {t('Belum Ada Riwayat Storyboard', 'No Storyboard History Yet')}
           </h3>
           <p className="text-xs text-ink-secondary max-w-sm mx-auto">
             {t(
-              'Mulai dari Idea Studio untuk mencari konsep atau buat proyek kosong langsung dari sini.',
-              'Start from Idea Studio to explore concepts or create a blank project directly.'
+              'Mulai dari Idea Studio untuk merender storyboard pertama Anda atau buat proyek kosong langsung dari sini.',
+              'Start from Idea Studio to generate your first storyboard or create a blank project directly.'
             )}
           </p>
           <Button
             variant="ink"
             size="sm"
-            onClick={() => setCreateModalOpen(true)}
+            onClick={() => navigate('/studio')}
             className="mt-2"
           >
-            {t('Buat Proyek Pertama', 'Create First Project')}
+            {t('Buka Idea Studio', 'Open Idea Studio')}
           </Button>
         </BentoTile>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {projects.map((proj) => {
-            const isCurrent = currentProject?.id === proj.id;
-            return (
-              <BentoTile
-                key={proj.id}
-                className={`p-5 flex flex-col justify-between space-y-4 ${
-                  isCurrent
-                    ? 'border-ink ring-2 ring-ink/12 bg-white'
-                    : 'hover:border-ink/35'
-                }`}
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <Badge variant={isCurrent ? 'amber' : 'zinc'}>
-                      {isCurrent ? 'Active Project' : 'Project'}
-                    </Badge>
-                    <span className="text-xs text-ink-muted font-mono flex items-center gap-1 tabular-nums">
-                      <Calendar className="w-3 h-3" />
-                      {new Date(proj.createdAt).toLocaleDateString('id-ID')}
-                    </span>
-                  </div>
-
-                  <h3 className="font-display text-base font-bold text-ink line-clamp-1">{proj.name}</h3>
-
-                  <div className="flex items-center gap-2 flex-wrap text-xs">
-                    <Badge variant="blue">
-                      {getCategoryById(proj.categoryId)?.name || proj.categoryId}
-                    </Badge>
-                    <Badge variant="emerald">
-                      {CONTEXT_PRESETS[proj.contextProfile.preset]?.name || proj.contextProfile.preset}
-                    </Badge>
-                    <span className="text-ink-secondary text-xs flex items-center gap-1 font-mono tabular-nums">
-                      <Film className="w-3 h-3 text-cinema-accent" />
-                      {proj.scenes?.length || 0} {t('adegan', 'scenes')}
-                    </span>
-                  </div>
-
-                  {proj.selectedIdea && (
-                    <div className="p-2.5 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary">
-                      <span className="font-semibold text-cinema-accent block mb-0.5">
-                        Konsep Terpilih:
-                      </span>
-                      <p className="line-clamp-2">{proj.selectedIdea.premise}</p>
-                    </div>
-                  )}
+        <div className="space-y-8">
+          {visibleGroups.map((group) => (
+            <section key={group.categoryId} className="space-y-3">
+              {/* Per-Category Section Header */}
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-paper-line">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-display text-base font-bold text-ink">
+                    {group.categoryName}
+                  </h3>
+                  <Badge variant="zinc">{group.categoryGroup}</Badge>
                 </div>
+                <span className="text-xs font-mono text-ink-muted tabular-nums">
+                  {group.items.length} / {MAX_HISTORY_PER_CATEGORY}{' '}
+                  {t('riwayat tersimpan', 'saved items')}
+                </span>
+              </div>
 
-                <div className="pt-3 border-t border-paper-line flex items-center justify-between">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={<Trash2 className="w-3.5 h-3.5 text-red-600" />}
-                    onClick={() => handleDelete(proj.id, proj.name)}
-                  >
-                    Hapus
-                  </Button>
+              {/* Summary-Only Project Cards (Zero Images) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {group.items.map((proj) => {
+                  const isCurrent = currentProject?.id === proj.id;
+                  const sceneCount = proj.scenes?.length || 0;
+                  const hasMasterJson = Boolean(proj.masterStoryboardImagePrompt);
+                  const durationLabel = proj.selectedIdea?.estimatedDuration || '';
+                  const rawStyle =
+                    proj.selectedIdea?.visualStyle || proj.contextProfile?.visualStyle;
+                  const styleName = rawStyle ? getVisualStyleById(rawStyle)?.name : '';
+                  const summaryLines =
+                    Array.isArray(proj.storyboardPlanSummary) &&
+                    proj.storyboardPlanSummary.length > 0
+                      ? proj.storyboardPlanSummary.slice(0, 4)
+                      : [
+                          proj.selectedIdea?.hook ? `Hook: ${proj.selectedIdea.hook}` : '',
+                          proj.selectedIdea?.premise ? `Premis: ${proj.selectedIdea.premise}` : '',
+                        ].filter(Boolean);
 
-                  <Button
-                    variant={isCurrent ? 'ink' : 'secondary'}
-                    size="sm"
-                    icon={<ExternalLink className="w-3.5 h-3.5" />}
-                    onClick={() => handleOpenProject(proj)}
-                  >
-                    Buka Editor
-                  </Button>
-                </div>
-              </BentoTile>
-            );
-          })}
+                  return (
+                    <BentoTile
+                      key={proj.id}
+                      className={`p-5 flex flex-col justify-between space-y-4 ${
+                        isCurrent
+                          ? 'border-ink ring-2 ring-ink/12 bg-white'
+                          : 'hover:border-ink/35'
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <Badge
+                            variant={
+                              isCurrent
+                                ? 'amber'
+                                : sceneCount > 0
+                                ? 'emerald'
+                                : 'zinc'
+                            }
+                          >
+                            {isCurrent
+                              ? t('Aktif di Prompt Desk', 'Active in Prompt Desk')
+                              : sceneCount > 0
+                              ? t('Selesai Dirender', 'Completed')
+                              : 'Draft'}
+                          </Badge>
+                          <span className="text-[11px] text-ink-muted font-mono flex items-center gap-1 tabular-nums">
+                            <Calendar className="w-3 h-3" />
+                            {formatTimestamp(proj.updatedAt || proj.createdAt)}
+                          </span>
+                        </div>
+
+                        <h4 className="font-display text-base font-bold text-ink line-clamp-2 leading-snug">
+                          {proj.name}
+                        </h4>
+
+                        <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-paper border border-paper-line text-ink font-mono text-[11px] tabular-nums">
+                            <Film className="w-3 h-3 text-cinema-accent" />
+                            {sceneCount} {t('Adegan', 'Scenes')}
+                          </span>
+                          {durationLabel && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-paper border border-paper-line text-ink font-mono text-[11px] tabular-nums">
+                              <Clock className="w-3 h-3 text-cinema-accent" />
+                              {durationLabel}
+                            </span>
+                          )}
+                          {styleName && <Badge variant="blue">{styleName}</Badge>}
+                          {hasMasterJson && (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-800 font-medium">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>JSON 1 &amp; 2</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Ringkasan Proyek (Summary-Only — Zero Image Payload) */}
+                        {summaryLines.length > 0 ? (
+                          <div className="p-3 rounded-lg bg-paper border border-paper-line space-y-1 text-xs">
+                            <span className="font-semibold text-ink block text-[11px] uppercase tracking-wider">
+                              {t('Ringkasan Proyek:', 'Project Summary:')}
+                            </span>
+                            <ul className="space-y-1 text-ink-secondary leading-snug">
+                              {summaryLines.map((line, idx) => (
+                                <li key={idx} className="line-clamp-2">
+                                  • {line}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : (
+                          <div className="p-3 rounded-lg bg-paper border border-paper-line text-xs text-ink-muted italic">
+                            {t(
+                              'Proyek kosong — belum memiliki naskah storyboard.',
+                              'Blank project — no storyboard script generated yet.'
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pt-3 border-t border-paper-line flex items-center justify-between gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Trash2 className="w-3.5 h-3.5 text-red-600" />}
+                          onClick={() => handleDelete(proj.id, proj.name)}
+                        >
+                          {t('Hapus', 'Delete')}
+                        </Button>
+
+                        <Button
+                          variant={isCurrent ? 'ink' : 'secondary'}
+                          size="sm"
+                          icon={<ExternalLink className="w-3.5 h-3.5" />}
+                          onClick={() => handleOpenProject(proj)}
+                        >
+                          {isCurrent
+                            ? t('Lihat di Prompt Desk', 'View in Prompt Desk')
+                            : t('Buka Naskah & JSON', 'Open Script & JSON')}
+                        </Button>
+                      </div>
+                    </BentoTile>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       )}
 
@@ -243,7 +421,7 @@ export const ProjectsPage: React.FC = () => {
               Batal
             </Button>
             <Button variant="ink" size="sm" onClick={handleCreateProject}>
-              Buat & Buka Ruang Kerja
+              Buat &amp; Buka Ruang Kerja
             </Button>
           </div>
         </div>

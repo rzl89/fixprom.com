@@ -38,52 +38,110 @@ interface ProjectState {
   setTargetModel: (modelId: string) => void;
 }
 
+export const MAX_HISTORY_PER_CATEGORY = 5;
+export const MAX_TOTAL_PROJECTS = 30;
+
 const STORAGE_KEY = 'temporaforge_projects_v1';
+
+/**
+ * Strips all Base64 / heavy image fields from a Project when moving into History or syncing to DB,
+ * keeping 100% of project summary (`storyboardPlanSummary`), `selectedIdea` text, `scenes[]`,
+ * `CODE BLOCK 1` (`masterStoryboardImagePrompt`), and `CODE BLOCK 2` (`masterStoryboardVideoPrompt`).
+ */
+export function stripProjectImagesForHistory(proj: Project): Project {
+  return {
+    ...proj,
+    modelReferenceImage: undefined,
+    productReferenceImage: undefined,
+    storyboardRenderedImage: undefined,
+    productReferenceImages: undefined,
+    pendingAutoStoryboardRender: false,
+    pendingStoryboardBundleToken: undefined,
+    characters: Array.isArray(proj.characters)
+      ? proj.characters.map((c) =>
+          c.photoReference ? { ...c, photoReference: undefined } : c
+        )
+      : proj.characters,
+    selectedIdea: proj.selectedIdea
+      ? {
+          ...proj.selectedIdea,
+          modelReferenceImage: undefined,
+          productReferenceImage: undefined,
+          productReferenceImages: undefined,
+        }
+      : proj.selectedIdea,
+  };
+}
+
+/**
+ * Enforces:
+ *  1. Images are retained ONLY on `activeProjectId` (all other history items are 100% image-free).
+ *  2. At most `MAX_HISTORY_PER_CATEGORY` (5) projects per `categoryId`.
+ *  3. At most `MAX_TOTAL_PROJECTS` (30) projects total across all categories (newest first).
+ */
+export function pruneAndSanitizeProjectHistory(
+  projects: Project[],
+  activeProjectId: string | null
+): { kept: Project[]; evictedIds: string[] } {
+  const sorted = [...projects].sort((a, b) => {
+    if (a.id === activeProjectId) return -1;
+    if (b.id === activeProjectId) return 1;
+    return new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime();
+  });
+
+  const perCategoryCount = new Map<string, number>();
+  const kept: Project[] = [];
+  const evictedIds: string[] = [];
+
+  for (const rawProj of sorted) {
+    const catKey = rawProj.categoryId || 'uncategorized';
+    const currentCatCount = perCategoryCount.get(catKey) || 0;
+    const isActive = rawProj.id === activeProjectId;
+
+    if (!isActive && (currentCatCount >= MAX_HISTORY_PER_CATEGORY || kept.length >= MAX_TOTAL_PROJECTS)) {
+      evictedIds.push(rawProj.id);
+      continue;
+    }
+
+    perCategoryCount.set(catKey, currentCatCount + 1);
+    kept.push(isActive ? rawProj : stripProjectImagesForHistory(rawProj));
+  }
+
+  return { kept, evictedIds };
+}
 
 function loadProjectsFromStorage(): Project[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const activeId = parsed[0]?.id ?? null;
+    return pruneAndSanitizeProjectHistory(parsed, activeId).kept;
   } catch (e) {
     console.error('Failed to parse projects from storage', e);
     return [];
   }
 }
 
-function stripHeavyDataUrls(proj: Project): Project {
-  const isDataUrl = (v?: string) => typeof v === 'string' && v.startsWith('data:');
-  return {
-    ...proj,
-    modelReferenceImage: isDataUrl(proj.modelReferenceImage) ? undefined : proj.modelReferenceImage,
-    productReferenceImage: isDataUrl(proj.productReferenceImage) ? undefined : proj.productReferenceImage,
-    storyboardRenderedImage: isDataUrl(proj.storyboardRenderedImage) ? undefined : proj.storyboardRenderedImage,
-    productReferenceImages: Array.isArray(proj.productReferenceImages)
-      ? proj.productReferenceImages.filter((u) => !isDataUrl(u))
-      : proj.productReferenceImages,
-    characters: Array.isArray(proj.characters)
-      ? proj.characters.map((c) => (isDataUrl(c.photoReference) ? { ...c, photoReference: undefined } : c))
-      : proj.characters,
-  };
-}
-
-function persistProjects(projects: Project[]) {
+function persistProjects(projects: Project[], activeProjectId: string | null) {
+  const { kept, evictedIds } = pruneAndSanitizeProjectHistory(projects, activeProjectId);
+  for (const id of evictedIds) {
+    void deleteProjectFromSupabase(id);
+  }
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
-  } catch (e) {
-    // Recover gracefully from localStorage QuotaExceededError by keeping base64 photos on the newest 2 projects
+    // Store history lightweight in localStorage; if active project carries a large PNG that exceeds quota,
+    // fall back to stripping data URLs in localStorage while keeping the active PNG live in memory state.
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
+  } catch {
     try {
-      const compacted = projects.map((p, idx) => (idx < 2 ? p : stripHeavyDataUrls(p)));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(compacted));
-    } catch {
-      try {
-        const minimal = projects.map((p, idx) => (idx === 0 ? p : stripHeavyDataUrls(p)));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(minimal));
-      } catch (innerErr) {
-        console.error('Failed to save projects to storage', innerErr || e);
-      }
+      const allStripped = kept.map((p) => stripProjectImagesForHistory(p));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(allStripped));
+    } catch (innerErr) {
+      console.error('Failed to save projects to storage', innerErr);
     }
   }
+  return kept;
 }
 
 const initialProjects = loadProjectsFromStorage();
@@ -95,8 +153,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   createProject: (name, categoryId, preset = 'indonesia_natural', overrides) => {
     const resolvedProfile = resolveContextProfile(preset, overrides);
+    const newId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const newProject: Project = {
-      id: `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: newId,
       userId: 'user_local_owner',
       name: name.trim() || 'Untitled Content Project',
       categoryId,
@@ -108,14 +170,14 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       updatedAt: new Date().toISOString(),
     };
 
-    const nextProjects = [newProject, ...get().projects];
-    persistProjects(nextProjects);
+    const rawList = [newProject, ...get().projects];
+    const keptProjects = persistProjects(rawList, newProject.id);
 
-    // Sync to Supabase in background
-    syncProjectToSupabase(newProject);
+    // Sync lightweight metadata/summary to Supabase in background (zero heavy image bloat)
+    void syncProjectToSupabase(stripProjectImagesForHistory(newProject));
 
     set({
-      projects: nextProjects,
+      projects: keptProjects,
       currentProject: newProject,
     });
 
@@ -123,7 +185,21 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   setCurrentProject: (project) => {
-    set({ currentProject: project });
+    if (!project) {
+      set({ currentProject: null });
+      return;
+    }
+    // Moving away from a previous active project strips its cached Base64 image so History stays 100% image-free
+    const nextActiveId = project.id;
+    const rawList = get().projects.some((p) => p.id === nextActiveId)
+      ? get().projects
+      : [project, ...get().projects];
+    const keptProjects = persistProjects(rawList, nextActiveId);
+    const syncedTarget = keptProjects.find((p) => p.id === nextActiveId) || project;
+    set({
+      projects: keptProjects,
+      currentProject: syncedTarget,
+    });
   },
 
   updateCurrentProject: (updates) => {
@@ -136,29 +212,32 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       updatedAt: new Date().toISOString(),
     };
 
-    const nextProjects = get().projects.map((p) => (p.id === updated.id ? updated : p));
-    persistProjects(nextProjects);
+    const rawList = get().projects.some((p) => p.id === updated.id)
+      ? get().projects.map((p) => (p.id === updated.id ? updated : p))
+      : [updated, ...get().projects];
+    const keptProjects = persistProjects(rawList, updated.id);
 
-    // Sync to Supabase in background
-    syncProjectToSupabase(updated);
+    // Sync summary/JSON without heavy Base64 images to Supabase in background
+    void syncProjectToSupabase(stripProjectImagesForHistory(updated));
 
     set({
       currentProject: updated,
-      projects: nextProjects,
+      projects: keptProjects,
     });
   },
 
   deleteProject: (id) => {
-    const nextProjects = get().projects.filter((p) => p.id !== id);
-    persistProjects(nextProjects);
+    const remaining = get().projects.filter((p) => p.id !== id);
+    const current = get().currentProject;
+    const nextCurrent = current?.id === id ? (remaining[0] ?? null) : current;
+    const keptProjects = persistProjects(remaining, nextCurrent?.id ?? null);
 
     // Delete from Supabase in background
-    deleteProjectFromSupabase(id);
+    void deleteProjectFromSupabase(id);
 
-    const current = get().currentProject;
     set({
-      projects: nextProjects,
-      currentProject: current?.id === id ? (nextProjects[0] ?? null) : current,
+      projects: keptProjects,
+      currentProject: nextCurrent,
     });
   },
 

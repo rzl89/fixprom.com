@@ -29,9 +29,10 @@ import {
 } from './category-media-rules.mjs';
 
 export const STORYBOARD_RENDER_CREDIT_COSTS = Object.freeze({
-  medium: 5,
-  high: 15,
+  medium: 15,
 });
+
+export const STORYBOARD_BUNDLE_CREDIT_COST = 15;
 
 export const STORYBOARD_MAX_REF_DATAURL_LEN = 2_500_000;
 
@@ -282,7 +283,9 @@ export async function generateStoryboardGridImage({
   const resolvedAspectRatio = String(
     aspectRatio || imagePromptJson?.aspect_ratio || (panelCount === 8 ? '9:16' : '16:9')
   ).trim();
-  const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+  // Storyboard contact sheet strictly uses Medium quality (15 Credits) to protect margins & speed (High HD removed)
+  void quality;
+  const resolvedQuality = 'medium';
   const resolvedLockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
   const size = resolveStoryboardCanvasSize({
     panelCount,

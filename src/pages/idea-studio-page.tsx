@@ -478,7 +478,9 @@ export const IdeaStudioPage: React.FC = () => {
   const activeProductImgDataUrl = mediaRule.supportsProductUpload ? uploadedProductImage?.dataUrl : undefined;
   const activeModelImgDataUrl = mediaRule.supportsModelUpload ? uploadedModelImage?.dataUrl : undefined;
   const hasActiveVisionImages = Boolean(activeProductImgDataUrl || activeModelImgDataUrl);
-  const activeStoryboardCost = hasActiveVisionImages ? 4 : 3;
+  // Creator Pro & Studio Business: 15-Credit All-in-One Bundle (Naskah JSON + Otomatis Render Gambar Medium).
+  // Free Trial: 3 Credits (+1 Vision) for Naskah & JSON only (Storyboard Image Render locked to Pro/Studio).
+  const activeStoryboardCost = isPaid ? 15 : hasActiveVisionImages ? 4 : 3;
   const activeModelActingSpec = getCategoryModelActingSpec(activeCategory.id, {
     referenceLockMode: effectiveReferenceLockMode,
     cameraMode,
@@ -819,7 +821,8 @@ ${idea.localizationNotes}`;
 
   const handleDevelopIdea = async (idea: ContentIdea) => {
     const ideaWords = `${idea.title} ${idea.hook} ${idea.premise} ${idea.synopsis}`.split(/\s+/).filter(Boolean).length;
-    const creditCalculation = calculateActionCredits('generate_storyboard', ideaWords, {
+    const storyboardAction = isPaid ? 'generate_storyboard_bundle' : 'generate_storyboard';
+    const creditCalculation = calculateActionCredits(storyboardAction, ideaWords, {
       hasVisionImages: hasActiveVisionImages,
     });
     const storyboardCost = creditCalculation.totalCost;
@@ -849,19 +852,13 @@ ${idea.localizationNotes}`;
       progressInfographicRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 60);
     try {
-      // 1. Ensure project exists or create one
-      let proj = currentProject;
-      if (!proj) {
-        proj = createProject(idea.title, idea.categoryId, contextPreset);
-      }
-
-      // 2. Generate Storyboard scenes, Character Bible & World Bible with model & language alignment
+      // 1. Generate Storyboard scenes, Character Bible & World Bible first
       const isAdOrAffiliate =
         idea.categoryId === 'affiliate-marketing' ||
         idea.categoryId === 'product-story' ||
         (getContentArchetype(idea.categoryId) === 'commercial' && (idea.storyboardType === 'ad' || storyboardType === 'ad'));
       const sceneCount = isAdOrAffiliate ? 9 : 8;
-      const activeModel = targetModel || proj?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
+      const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
       const resolvedModelRef = activeModelImgDataUrl || idea.modelReferenceImage;
       const resolvedProductRef = activeProductImgDataUrl || idea.productReferenceImage;
       const developed = await developStoryFromIdea(
@@ -890,15 +887,22 @@ ${idea.localizationNotes}`;
             idea.categoryId === 'time-travel'
               ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
               : undefined,
+          bundleImageRender: isPaid,
         }
       );
 
       const attachedRefList = [resolvedProductRef, resolvedModelRef].filter(Boolean) as string[];
+      const shouldAutoRenderImage = Boolean(isPaid && developed.includedImageRender !== false);
 
-      // 3. Save to store atomically (overwriting old scenes, characters & queuing direct storyboard image render)
+      // 2. Always create a fresh isolated Project entry for this storyboard so previous category storyboards
+      // move cleanly into lightweight per-category History (and never leak cached images across categories!)
+      createProject(idea.title, idea.categoryId, contextPreset);
+
+      // 3. Populate the newly created active project atomically
       useProjectStore.getState().updateCurrentProject({
         name: idea.title,
         categoryId: idea.categoryId,
+        status: 'completed',
         targetModel: activeModel,
         platform,
         cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
@@ -911,7 +915,8 @@ ${idea.localizationNotes}`;
         productReferenceImages: attachedRefList.length > 0 ? attachedRefList : undefined,
         storyboardRenderedImage: undefined,
         storyboardRenderedAt: undefined,
-        pendingAutoStoryboardRender: true,
+        pendingAutoStoryboardRender: shouldAutoRenderImage,
+        pendingStoryboardBundleToken: shouldAutoRenderImage ? developed.bundleRenderToken : undefined,
         timeTravelLocationId:
           idea.categoryId === 'time-travel'
             ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
@@ -947,15 +952,19 @@ ${idea.localizationNotes}`;
 
       // 4. Increment usage counter & deduct credits with audit metadata
       incrementStoryboardCount();
-      await deductCredits(storyboardCost, 'generate_storyboard', {
+      await deductCredits(storyboardCost, storyboardAction, {
         wordCount: ideaWords,
         isExtended: creditCalculation.isExtended,
       });
 
       showToast({
         type: 'success',
-        title: 'Blueprint Storyboard Siap — Merender Gambar Final!',
-        message: `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Storyboard'} siap, langsung merender gambar storyboard final dgn gpt-6.1-terra. (-${storyboardCost} Kredit AI)`,
+        title: shouldAutoRenderImage
+          ? 'Bundel Storyboard Siap — Merender Gambar Visual!'
+          : 'Naskah & JSON Storyboard Siap!',
+        message: shouldAutoRenderImage
+          ? `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Storyboard'} siap, langsung merender gambar storyboard final dgn gpt-6.1-terra. (-${storyboardCost} Kredit AI)`
+          : `${isAdOrAffiliate ? '9-Panel Commercial JSON' : '8-Panel Storyboard JSON'} siap disalin di Prompt Desk. (-${storyboardCost} Kredit AI · Render Gambar tersedia di Creator Pro/Studio)`,
       });
 
       // 5. Navigate to Prompt Desk
@@ -988,7 +997,8 @@ ${idea.localizationNotes}`;
     }
 
     const inputWords = userPromptText.split(/\s+/).filter(Boolean).length;
-    const creditCalculation = calculateActionCredits('generate_storyboard', inputWords, {
+    const storyboardAction = isPaid ? 'generate_storyboard_bundle' : 'generate_storyboard';
+    const creditCalculation = calculateActionCredits(storyboardAction, inputWords, {
       hasVisionImages: hasActiveVisionImages,
     });
     const storyboardCost = creditCalculation.totalCost;
@@ -1034,17 +1044,12 @@ ${idea.localizationNotes}`;
         timeTravelLocationId: effectiveTimeTravelLocationId,
       });
 
-      let proj = currentProject;
-      if (!proj) {
-        proj = createProject(manualIdea.title, activeCategory.id, contextPreset);
-      }
-
       const isAdOrAffiliate =
         activeCategory.id === 'affiliate-marketing' ||
         activeCategory.id === 'product-story' ||
         (activeArchetype === 'commercial' && storyboardType === 'ad');
       const sceneCount = isAdOrAffiliate ? 9 : 8;
-      const activeModel = targetModel || proj?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
+      const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
       const developed = await developStoryFromIdea(
         manualIdea,
         sceneCount,
@@ -1068,14 +1073,20 @@ ${idea.localizationNotes}`;
           modelImage: activeModelImgDataUrl,
           referenceLockMode: effectiveReferenceLockMode,
           timeTravelLocationId: effectiveTimeTravelLocationId,
+          bundleImageRender: isPaid,
         }
       );
 
       const manualAttachedRefs = [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[];
+      const shouldAutoRenderManual = Boolean(isPaid && developed.includedImageRender !== false);
+
+      // Always create a fresh isolated Project entry so previous storyboards are archived cleanly per category without image bleed
+      createProject(manualIdea.title, activeCategory.id, contextPreset);
 
       useProjectStore.getState().updateCurrentProject({
         name: manualIdea.title,
         categoryId: activeCategory.id,
+        status: 'completed',
         targetModel: activeModel,
         platform,
         cameraMode,
@@ -1088,7 +1099,8 @@ ${idea.localizationNotes}`;
         productReferenceImages: manualAttachedRefs.length > 0 ? manualAttachedRefs : undefined,
         storyboardRenderedImage: undefined,
         storyboardRenderedAt: undefined,
-        pendingAutoStoryboardRender: true,
+        pendingAutoStoryboardRender: shouldAutoRenderManual,
+        pendingStoryboardBundleToken: shouldAutoRenderManual ? developed.bundleRenderToken : undefined,
         timeTravelLocationId: effectiveTimeTravelLocationId,
         selectedIdea: {
           ...manualIdea,
@@ -1111,15 +1123,19 @@ ${idea.localizationNotes}`;
       });
 
       incrementStoryboardCount();
-      await deductCredits(storyboardCost, 'generate_storyboard', {
+      await deductCredits(storyboardCost, storyboardAction, {
         wordCount: inputWords,
         isExtended: creditCalculation.isExtended,
       });
 
       showToast({
         type: 'success',
-        title: 'Blueprint Storyboard Siap — Merender Gambar Final!',
-        message: `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Cinematic Storyboard'} telah disusun & langsung merender gambar final dgn gpt-6.1-terra. (-${storyboardCost} Kredit AI)`,
+        title: shouldAutoRenderManual
+          ? 'Bundel Storyboard Siap — Merender Gambar Visual!'
+          : 'Naskah & JSON Storyboard Siap!',
+        message: shouldAutoRenderManual
+          ? `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Cinematic Storyboard'} telah disusun & langsung merender gambar final dgn gpt-6.1-terra. (-${storyboardCost} Kredit AI)`
+          : `${isAdOrAffiliate ? '9-Panel Commercial JSON' : '8-Panel Storyboard JSON'} siap disalin di Prompt Desk. (-${storyboardCost} Kredit AI · Render Gambar tersedia di Creator Pro/Studio)`,
       });
 
       navigate('/prompt-desk');
@@ -2464,10 +2480,11 @@ ${idea.localizationNotes}`;
               <div className="inline-flex items-center gap-2 text-xs text-ink font-mono bg-paper px-3 py-1 rounded-lg border border-paper-line tabular-nums">
                 <Zap className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                 <span>
-                  Generate Ide: <strong>{ideaCount} Kredit</strong> · Susun Storyboard:{' '}
+                  Generate Ide: <strong>{ideaCount} Kredit</strong> ·{' '}
+                  {isPaid ? 'Storyboard + Gambar Otomatis' : 'Susun Naskah Storyboard'}:{' '}
                   <strong>
                     {activeStoryboardCost} Kredit
-                    {hasActiveVisionImages ? ' (3 + 1 AI Vision)' : ''}
+                    {!isPaid && hasActiveVisionImages ? ' (3 + 1 AI Vision)' : ''}
                   </strong>{' '}
                   · Saldo: <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
                 </span>
@@ -2499,7 +2516,9 @@ ${idea.localizationNotes}`;
                 onClick={handleDevelopManualIdea}
                 className="w-full sm:w-auto font-semibold"
               >
-                Langsung Susun Storyboard ({activeStoryboardCost} Kredit)
+                {isPaid
+                  ? `Susun Storyboard + Gambar (${activeStoryboardCost} Kredit)`
+                  : `Susun Naskah Storyboard (${activeStoryboardCost} Kredit)`}
               </Button>
             </div>
           </div>
@@ -2598,11 +2617,17 @@ ${idea.localizationNotes}`;
                       icon={<ArrowRight className="w-4 h-4 text-paper" />}
                       onClick={() => handleDevelopIdea(idea)}
                       title={t(
-                        `Susun ${isAdOrAffiliateCategory ? '9 adegan commercial grid' : '8 adegan infographic storyboard'}, character bible, dan video prompt (-${activeStoryboardCost} Kredit AI)`,
-                        `Generate ${isAdOrAffiliateCategory ? '9 commercial storyboard scenes' : '8 infographic storyboard scenes'}, character bible, and video prompt (-${activeStoryboardCost} AI Credits)`
+                        isPaid
+                          ? `Bundel Otomatis: Susun ${isAdOrAffiliateCategory ? '9 adegan commercial grid' : '8 adegan storyboard'} + Render Gambar Visual langsung (-${activeStoryboardCost} Kredit AI)`
+                          : `Susun naskah ${isAdOrAffiliateCategory ? '9 adegan commercial' : '8 adegan storyboard'} & JSON prompt (-${activeStoryboardCost} Kredit AI · Render Gambar tersedia di Creator Pro)`,
+                        isPaid
+                          ? `Auto Bundle: Generate ${isAdOrAffiliateCategory ? '9 commercial scenes' : '8 storyboard scenes'} + Render Storyboard Image (-${activeStoryboardCost} AI Credits)`
+                          : `Generate ${isAdOrAffiliateCategory ? '9 commercial scenes' : '8 storyboard scenes'} & JSON prompts (-${activeStoryboardCost} AI Credits)`
                       )}
                     >
-                      {t(`Kembangkan ke Storyboard (${activeStoryboardCost} Kredit)`, `Develop to Storyboard (${activeStoryboardCost} Credits)`)}
+                      {isPaid
+                        ? t(`Buat Storyboard + Gambar (${activeStoryboardCost} Kredit)`, `Create Storyboard + Image (${activeStoryboardCost} Credits)`)
+                        : t(`Buat Naskah Storyboard (${activeStoryboardCost} Kredit)`, `Create Storyboard Script (${activeStoryboardCost} Credits)`)}
                     </Button>
                   </div>
                 </div>

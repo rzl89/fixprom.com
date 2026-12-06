@@ -1254,7 +1254,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <ul className="space-y-2.5 text-xs text-ink pt-4 border-t border-[#E5DFD3]">
                 {[
-                  t('350 Kredit AI / bulan (~115 storyboard atau ~23 foto studio)', '350 AI Credits / month (~115 storyboards or ~23 studio photos)'),
+                  t('350 Kredit AI / bulan (~23 paket Storyboard + Gambar Visual otomatis atau foto studio)', '350 AI Credits / month (~23 full Storyboard + Image bundles or studio photos)'),
                   t(`Semua ${activeCategoryCount} Kategori Konten Terbuka Penuh`, `All ${activeCategoryCount} Content Categories Unlocked`),
                   t('AI Image Tools (82 Tools dalam 6 Kategori, termasuk Outfit 3QV & Packshot)', 'AI Image Tools (82 Tools across 6 Categories, incl. Outfit 3QV & Packshot)'),
                   t('1 Brand Style Profile tersimpan di Packshot Studio', '1 Saved Brand Style Profile in Packshot Studio'),
@@ -1329,7 +1329,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <ul className="space-y-2.5 text-xs text-ink-secondary pt-4 border-t border-[#E5DFD3]">
                 {[
-                  t('1.000 Kredit AI / bulan (~330 storyboard atau ~66 foto studio)', '1,000 AI Credits / month (~330 storyboards or ~66 studio photos)'),
+                  t('1.000 Kredit AI / bulan (~66 paket Storyboard + Gambar Visual otomatis atau foto studio)', '1,000 AI Credits / month (~66 full Storyboard + Image bundles or studio photos)'),
                   t('Seluruh fitur Creator Pro + hemat ~25% biaya per kredit', 'Everything in Creator Pro + ~25% lower cost per credit'),
                   t('Multi-Brand Style Profile tanpa batas untuk katalog & klien', 'Unlimited Multi-Brand Style Profiles for client catalogs'),
                   t('Akses penuh API Key, MCP Server & REST API eksternal', 'Full API Key, MCP Server & external REST API'),

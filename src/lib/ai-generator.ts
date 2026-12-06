@@ -426,6 +426,8 @@ export async function developStoryFromIdea(
   planSummary: string[];
   validationReport: StoryboardValidationReport;
   publishingPack?: PublishingPack;
+  includedImageRender?: boolean;
+  bundleRenderToken?: string;
 }> {
   const projectId = `proj_${Date.now()}`;
   const isAdOrAffiliate =
@@ -516,6 +518,8 @@ export async function developStoryFromIdea(
           includeVoiceoverInVideo,
           dialogueMode: options?.dialogueMode || idea?.dialogueMode || 'auto',
           cameraMode: normalizeCameraMode(options?.cameraMode || idea?.cameraMode || 'auto'),
+          ...(typeof options?.singleSceneOnly === 'boolean' ? { singleSceneOnly: options.singleSceneOnly } : {}),
+          ...(typeof options?.bundleImageRender === 'boolean' ? { bundleImageRender: options.bundleImageRender } : {}),
         },
       }),
     });
@@ -734,6 +738,10 @@ export async function developStoryFromIdea(
             planSummary,
             validationReport,
             publishingPack,
+            includedImageRender: Boolean(data.includedImageRender),
+            ...(typeof data.bundleRenderToken === 'string' && data.bundleRenderToken
+              ? { bundleRenderToken: data.bundleRenderToken }
+              : {}),
           };
         }
       }
@@ -1167,12 +1175,13 @@ export interface RenderStoryboardImageResult {
   imageDataUrl: string;
   promptUsed: string;
   modelUsed: string;
-  quality: 'medium' | 'high';
+  quality: 'medium';
   panelCount: number;
   aspectRatio: string;
   size: string;
   usedModelReference: boolean;
   usedProductReference: boolean;
+  bundledFromStoryboard?: boolean;
   creditsCost: number;
   newBalance?: number;
 }
@@ -1182,12 +1191,13 @@ export async function renderStoryboardImageForProject(params: {
   scenes: Scene[];
   categoryId?: string;
   aspectRatio?: string;
-  quality?: 'medium' | 'high';
+  quality?: 'medium';
   modelImage?: string;
   productImage?: string;
   referenceLockMode?: string;
   productBrandName?: string;
   timeTravelLocationId?: string;
+  bundleRenderToken?: string;
 }): Promise<RenderStoryboardImageResult> {
   const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
   const {
@@ -1199,7 +1209,6 @@ export async function renderStoryboardImageForProject(params: {
     headers.Authorization = `Bearer ${session.access_token}`;
   }
 
-  const resolvedQuality = params.quality === 'high' ? 'high' : 'medium';
   const res = await fetch('/api/generate', {
     method: 'POST',
     headers,
@@ -1220,11 +1229,12 @@ export async function renderStoryboardImageForProject(params: {
         })),
         categoryId: params.categoryId || '',
         aspectRatio: params.aspectRatio || params.imagePromptJson?.aspect_ratio || '9:16',
-        quality: resolvedQuality,
+        quality: 'medium',
         modelImage: params.modelImage || '',
         productImage: params.productImage || '',
         referenceLockMode: params.referenceLockMode || '',
         productBrandName: params.productBrandName || '',
+        ...(params.bundleRenderToken ? { bundleRenderToken: params.bundleRenderToken } : {}),
         ...(params.categoryId === 'time-travel' && params.timeTravelLocationId
           ? { timeTravelLocationId: params.timeTravelLocationId }
           : {}),
@@ -1239,27 +1249,25 @@ export async function renderStoryboardImageForProject(params: {
     );
   }
 
-  if (typeof window !== 'undefined' && typeof data.newBalance === 'number') {
+  const charged = Number(data.creditsCost) || 0;
+  if (typeof window !== 'undefined' && typeof data.newBalance === 'number' && charged > 0) {
     useSubscriptionStore
       .getState()
-      .syncCreditsBalance(
-        data.newBalance,
-        `storyboard_render_${resolvedQuality}`,
-        data.creditsCost ?? (resolvedQuality === 'high' ? 15 : 5)
-      );
+      .syncCreditsBalance(data.newBalance, 'storyboard_render_medium', charged);
   }
 
   return {
     imageDataUrl: data.imageDataUrl,
     promptUsed: data.promptUsed || '',
     modelUsed: data.modelUsed || 'gpt-6.1-terra',
-    quality: data.quality === 'high' ? 'high' : 'medium',
+    quality: 'medium',
     panelCount: Number(data.panelCount) || 8,
     aspectRatio: data.aspectRatio || '9:16',
     size: data.size || '1024x1536',
     usedModelReference: Boolean(data.usedModelReference),
     usedProductReference: Boolean(data.usedProductReference),
-    creditsCost: Number(data.creditsCost) || 0,
+    bundledFromStoryboard: Boolean(data.bundledFromStoryboard),
+    creditsCost: charged,
     newBalance: typeof data.newBalance === 'number' ? data.newBalance : undefined,
   };
 }

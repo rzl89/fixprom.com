@@ -203,7 +203,7 @@ export const PRICING_PLANS = {
     popular: true,
     description: 'Pilihan utama kreator harian untuk produksi konten TikTok, Reels & YouTube Shorts.',
     features: [
-      '350 Kredit AI / bulan (hingga ~115 storyboard atau ~23 foto studio)',
+      '350 Kredit AI / bulan (hingga ~23 paket Storyboard + Gambar Visual otomatis atau foto studio)',
       'Semua Kategori Konten Terbuka Penuh',
       'AI Image Tools (82 Tools dalam 6 Kategori — termasuk Outfit 3 Quarter View & Packshot Studio)',
       '1 Brand Style Profile Tersimpan di Packshot Studio',
@@ -219,7 +219,7 @@ export const PRICING_PLANS = {
     popular: false,
     description: 'Dirancang untuk brand UMKM, katalog toko online, dan tim agensi berkapasitas tinggi.',
     features: [
-      '1.000 Kredit AI / bulan (hingga ~330 storyboard atau ~66 foto studio)',
+      '1.000 Kredit AI / bulan (hingga ~66 paket Storyboard + Gambar Visual otomatis atau foto studio)',
       'Seluruh fitur Creator Pro + lebih hemat ~25% per kredit',
       'Multi-Brand Style Profile tanpa batas untuk katalog multi-produk & klien',
       'Akses penuh Katalog Fashion 3QV, Packshot + Vision QA & 80 AI Image Tools',
@@ -235,7 +235,7 @@ export const TOPUP_PACKAGES: TopUpPackage[] = [
     name: 'Booster Mini (100 Kredit)',
     credits: 100,
     price: 25000,
-    description: 'Cukup untuk hingga ~33 storyboard lengkap atau ~6 foto studio.',
+    description: 'Cukup untuk hingga ~6 paket Storyboard + Gambar Visual otomatis atau foto studio.',
   },
   {
     id: 'topup_300',
@@ -243,7 +243,7 @@ export const TOPUP_PACKAGES: TopUpPackage[] = [
     credits: 300,
     price: 65000,
     popular: true,
-    description: 'Lebih hemat untuk tambahan produksi hingga ~100 storyboard atau ~20 foto studio.',
+    description: 'Lebih hemat untuk tambahan produksi hingga ~20 paket Storyboard + Gambar Visual otomatis.',
   },
 ];
 
@@ -265,7 +265,9 @@ export function calculateActionCredits(
     | 'generate_ideas'
     | 'enhance_idea'
     | 'generate_storyboard'
+    | 'generate_storyboard_bundle'
     | 'regenerate_storyboard'
+    | 'regenerate_storyboard_bundle'
     | 'regenerate_single_scene'
     | 'vision_analyze'
     | 'fashion_3qv_medium'
@@ -277,8 +279,7 @@ export function calculateActionCredits(
     | 'nano_banana_high'
     | 'image_to_prompt_standard'
     | 'image_to_prompt_cinema_pro'
-    | 'storyboard_render_medium'
-    | 'storyboard_render_high',
+    | 'storyboard_render_medium',
   inputWordCount = 0,
   options?: { hasVisionImages?: boolean }
 ): {
@@ -293,7 +294,9 @@ export function calculateActionCredits(
     generate_ideas: 1,
     enhance_idea: 1,
     generate_storyboard: 3,
+    generate_storyboard_bundle: 15,
     regenerate_storyboard: 3,
+    regenerate_storyboard_bundle: 15,
     regenerate_single_scene: 1,
     vision_analyze: 1,
     fashion_3qv_medium: 15,
@@ -305,17 +308,20 @@ export function calculateActionCredits(
     nano_banana_high: 40,
     image_to_prompt_standard: 1,
     image_to_prompt_cinema_pro: 2,
-    storyboard_render_medium: 5,
-    storyboard_render_high: 15,
+    storyboard_render_medium: 15,
   };
 
   const baseCost = baseCosts[action] ?? 1;
   const isExtended = inputWordCount > 1000;
   // Setiap 500 kata di atas 1000 kata dikenakan +1 kredit tambahan
   const extraCredits = isExtended ? Math.ceil((inputWordCount - 1000) / 500) : 0;
-  // Tambahan +1 kredit jika memakai analisis gambar AI Vision
-  const visionCredits =
-    options?.hasVisionImages && action !== 'vision_analyze' ? 1 : 0;
+  // Bundel 15 Kredit (Pro/Studio) sudah all-inclusive untuk kunci foto model/produk; +1 Vision hanya pada aksi teks terpisah
+  const isAllInclusiveBundle =
+    action === 'generate_storyboard_bundle' ||
+    action === 'regenerate_storyboard_bundle' ||
+    action === 'storyboard_render_medium' ||
+    action === 'vision_analyze';
+  const visionCredits = options?.hasVisionImages && !isAllInclusiveBundle ? 1 : 0;
   const totalCost = baseCost + extraCredits + visionCredits;
 
   return {
@@ -672,7 +678,11 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
       Date.now() - lastServerSyncedAction.timestamp < 8000 &&
       (lastServerSyncedAction.actionName === actionName ||
         (lastServerSyncedAction.actionName === 'develop_story' &&
-          (actionName === 'generate_storyboard' || actionName === 'regenerate_storyboard' || actionName === 'regenerate_single_scene')))
+          (actionName === 'generate_storyboard' ||
+            actionName === 'generate_storyboard_bundle' ||
+            actionName === 'regenerate_storyboard' ||
+            actionName === 'regenerate_storyboard_bundle' ||
+            actionName === 'regenerate_single_scene')))
     ) {
       const syncedBal = lastServerSyncedAction.balance;
       lastServerSyncedAction = null;

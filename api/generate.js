@@ -4,6 +4,7 @@
  * Default Model: gpt-6.1-terra (with resilient automatic fallback)
  */
 
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { createClient } from '@supabase/supabase-js';
@@ -73,6 +74,7 @@ import {
   compileCanonicalStoryboardBlueprint,
 } from '../src/lib/flowstoryboard/storyboard-fast-compiler.mjs';
 import {
+  STORYBOARD_BUNDLE_CREDIT_COST,
   STORYBOARD_RENDER_CREDIT_COSTS,
   generateStoryboardGridImage,
 } from '../src/lib/flowstoryboard/storyboard-image-renderer.mjs';
@@ -82,6 +84,60 @@ import {
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
+
+// Short-lived single-use HMAC pre-paid bundle tokens so the 15-credit Storyboard + Image bundle
+// deducts exactly 15 credits once during `develop_story` and redeems `render_storyboard_image` cleanly.
+const consumedBundleNonces = new Map();
+const BUNDLE_TOKEN_TTL_MS = 4 * 60 * 1000;
+
+function getBundleSigningSecret(fallbackSecret = '') {
+  return (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.OPENAI_API_KEY ||
+    fallbackSecret ||
+    'fixprom-bundle-hmac-secret'
+  );
+}
+
+function mintStoryboardBundleToken(userId, fallbackSecret = '') {
+  const now = Date.now();
+  for (const [nonceKey, exp] of consumedBundleNonces.entries()) {
+    if (exp <= now) consumedBundleNonces.delete(nonceKey);
+  }
+  const nonce = crypto.randomBytes(12).toString('hex');
+  const exp = now + BUNDLE_TOKEN_TTL_MS;
+  const body = `${userId}.${exp}.${nonce}`;
+  const sig = crypto
+    .createHmac('sha256', getBundleSigningSecret(fallbackSecret))
+    .update(body)
+    .digest('hex');
+  return `${body}.${sig}`;
+}
+
+function verifyAndConsumeStoryboardBundleToken(token, expectedUserId, fallbackSecret = '') {
+  if (typeof token !== 'string' || !token.trim() || !expectedUserId) return false;
+  const parts = token.trim().split('.');
+  if (parts.length !== 4) return false;
+  const [userId, expStr, nonce, sigHex] = parts;
+  if (userId !== expectedUserId) return false;
+  const exp = Number(expStr);
+  const now = Date.now();
+  if (!Number.isFinite(exp) || now > exp) return false;
+  if (consumedBundleNonces.has(nonce)) return false;
+
+  const expectedSigHex = crypto
+    .createHmac('sha256', getBundleSigningSecret(fallbackSecret))
+    .update(`${userId}.${expStr}.${nonce}`)
+    .digest('hex');
+  if (sigHex.length !== expectedSigHex.length) return false;
+  const ok = crypto.timingSafeEqual(
+    Buffer.from(sigHex, 'utf8'),
+    Buffer.from(expectedSigHex, 'utf8')
+  );
+  if (!ok) return false;
+  consumedBundleNonces.set(nonce, exp);
+  return true;
+}
 
 let cachedDisposableDomains = null;
 function isDomainDisposable(domain) {
@@ -1120,16 +1176,42 @@ Respond ONLY with valid JSON matching the schema provided.`;
         ideaCatId
       );
       const hasVisionImages = Boolean(primaryProductImg || primaryModelImg);
-      const requiredStoryCredits = 3 + (hasVisionImages ? 1 : 0);
+      const isSingleSceneOnly = Boolean(payload?.singleSceneOnly);
+      const wantsBundledImageRender = !isSingleSceneOnly && payload?.bundleImageRender !== false;
+      const minInitialCredits = isSingleSceneOnly ? 1 : 3 + (hasVisionImages ? 1 : 0);
 
       // Parallelize profile/credit check + LLM config + prompt engine + trend radar in 1 single batch
       const [storyAuthCtx, storyLlmConfig, promptOverridesStory, activeStoryTrendRadar] = await Promise.all([
-        requireAccountCredits(requiredStoryCredits, 'Generate Storyboard', false),
+        requireAccountCredits(minInitialCredits, 'Generate Storyboard', false),
         getRequestLlmConfig(),
         fetchPromptEngineOverrides(adminSbForStory),
         fetchActiveTrendRadarForPromptEngine(adminSbForStory),
       ]);
       if (!storyAuthCtx) return;
+
+      // Creator Pro & Studio Business automatically receive the 15-Credit All-in-One Bundle (Naskah JSON + Render Gambar Medium).
+      // Free Trial accounts only generate Naskah & JSON (3 Credits + 1 Vision) because Image Render is locked to Pro/Studio.
+      const isPaidBundleActive = Boolean(
+        wantsBundledImageRender && (storyAuthCtx.isPro || storyAuthCtx.isAdmin)
+      );
+      const requiredStoryCredits = isSingleSceneOnly
+        ? 1
+        : isPaidBundleActive
+        ? STORYBOARD_BUNDLE_CREDIT_COST
+        : 3 + (hasVisionImages ? 1 : 0);
+
+      if (
+        !isUsingUserByokKey &&
+        !storyAuthCtx.isAdmin &&
+        storyAuthCtx.currentBalance < requiredStoryCredits
+      ) {
+        return res.status(402).json({
+          error: 'INSUFFICIENT_CREDITS',
+          message: `Saldo kredit tidak mencukupi. Dibutuhkan ${requiredStoryCredits} Kredit untuk menyusun Storyboard + Render Gambar Visual otomatis.`,
+          requiredCredits: requiredStoryCredits,
+          currentBalance: storyAuthCtx.currentBalance,
+        });
+      }
 
       const activeStoryPromptModel = storyLlmConfig.defaultModel || 'gpt-6.1-terra';
 
@@ -1419,14 +1501,19 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
         storyAuthCtx,
         requiredStoryCredits,
         'develop_story',
-        { hasVisionImages, targetSceneCount }
+        { hasVisionImages, targetSceneCount, bundledImageRender: isPaidBundleActive }
       );
+      const bundleRenderToken = isPaidBundleActive
+        ? mintStoryboardBundleToken(authData.user.id, apiKey)
+        : undefined;
       return res.status(200).json({
         success: true,
         package: parsed,
         modelUsed,
         usage,
         visionApiUsed: hasVisionImages,
+        includedImageRender: isPaidBundleActive,
+        ...(bundleRenderToken ? { bundleRenderToken } : {}),
         creditsCost: storyCharged,
         ...(typeof storyNewBalance === 'number' ? { newBalance: storyNewBalance } : {}),
       });
@@ -1943,28 +2030,37 @@ Respond ONLY with valid JSON in this exact shape:
       });
     }
 
-    // ── render_storyboard_image (Direct Final Storyboard Contact Sheet via gpt-6.1-terra) ──
+    // ── render_storyboard_image (Direct Final Storyboard Contact Sheet via gpt-6.1-terra — Pro/Studio Only, Medium 15 Credits) ──
     if (action === 'render_storyboard_image') {
       const {
         imagePromptJson = {},
         scenes = [],
         categoryId = '',
         aspectRatio = '',
-        quality = 'medium',
         modelImage = '',
         productImage = '',
         referenceLockMode = '',
         productBrandName = '',
         timeTravelLocationId = '',
+        bundleRenderToken = '',
       } = payload || {};
 
-      const resolvedQuality = quality === 'high' ? 'high' : 'medium';
-      const requiredCredits = STORYBOARD_RENDER_CREDIT_COSTS[resolvedQuality];
+      // High HD is intentionally disabled on Storyboard to protect unit economics; Medium = 15 Credits
+      const resolvedQuality = 'medium';
+      const isRedeemedFromPaidBundle = verifyAndConsumeStoryboardBundleToken(
+        bundleRenderToken,
+        authData.user.id,
+        apiKey
+      );
+      const requiredCredits = isRedeemedFromPaidBundle
+        ? 0
+        : STORYBOARD_RENDER_CREDIT_COSTS.medium;
+
+      // Locked strictly to Creator Pro & Studio Business (plus Admin / BYOK) — Free Trial is blocked
       const [authCtx, llmConfig] = await Promise.all([
-        requireAccountCredits(
+        requireCreatorProCredits(
           requiredCredits,
-          `Render Storyboard Image (${resolvedQuality})`,
-          false
+          'Render Gambar Storyboard (15 Kredit)'
         ),
         getRequestLlmConfig(),
       ]);
@@ -1993,22 +2089,30 @@ Respond ONLY with valid JSON in this exact shape:
         });
       }
 
-      const { newBalance, chargedCredits } = await chargeAccountCredits(
-        authCtx,
-        requiredCredits,
-        `storyboard_render_${resolvedQuality}`,
-        {
-          quality: resolvedQuality,
-          panelCount: result.panelCount,
-          aspectRatio: result.aspectRatio,
-          size: result.size,
-          usedModelReference: result.usedModelReference,
-          usedProductReference: result.usedProductReference,
-          modelUsed: result.modelUsed,
-        }
-      );
+      const { newBalance, chargedCredits } =
+        requiredCredits > 0
+          ? await chargeCreatorProCredits(
+              authCtx,
+              requiredCredits,
+              'storyboard_render_medium',
+              {
+                quality: resolvedQuality,
+                panelCount: result.panelCount,
+                aspectRatio: result.aspectRatio,
+                size: result.size,
+                usedModelReference: result.usedModelReference,
+                usedProductReference: result.usedProductReference,
+                modelUsed: result.modelUsed,
+              }
+            )
+          : { newBalance: authCtx.currentBalance, chargedCredits: 0 };
 
-      if (!authCtx.isAdmin && !isUsingUserByokKey && chargedCredits !== requiredCredits) {
+      if (
+        requiredCredits > 0 &&
+        !authCtx.isAdmin &&
+        !isUsingUserByokKey &&
+        chargedCredits !== requiredCredits
+      ) {
         return res.status(402).json({
           success: false,
           error: 'CREDIT_CHARGE_FAILED',
@@ -2024,12 +2128,13 @@ Respond ONLY with valid JSON in this exact shape:
         imageDataUrl: result.imageDataUrl,
         promptUsed: result.promptUsed,
         modelUsed: result.modelUsed,
-        quality: result.quality,
+        quality: 'medium',
         panelCount: result.panelCount,
         aspectRatio: result.aspectRatio,
         size: result.size,
         usedModelReference: result.usedModelReference,
         usedProductReference: result.usedProductReference,
+        bundledFromStoryboard: isRedeemedFromPaidBundle,
         creditsCost: chargedCredits,
         newBalance,
       });

@@ -209,6 +209,7 @@ export const PromptDeskPage: React.FC = () => {
   const { isSubmitting: isDispatchingByok, dispatchVideoSceneJob } = useByokStore();
   const { startToolFromStudio } = useStudioBridgeStore();
   const byokEnabled = useAdminStore((s) => s.settings.byokEnabled !== false);
+  const isPaid = isPaidTier(subscription.tier);
 
   const [activeModelId, setActiveModelId] = useState<string>(
     currentProject?.targetModel || 'universal-neutral'
@@ -222,7 +223,6 @@ export const PromptDeskPage: React.FC = () => {
   const [isRegeneratingStoryboard, setIsRegeneratingStoryboard] = useState(false);
   const [isRegeneratingScene, setIsRegeneratingScene] = useState(false);
   const [isRenderingStoryboardImage, setIsRenderingStoryboardImage] = useState(false);
-  const [storyboardRenderQuality, setStoryboardRenderQuality] = useState<'medium' | 'high'>('medium');
   const [storyboardRenderError, setStoryboardRenderError] = useState<string | null>(null);
   const [storyboardZoomOpen, setStoryboardZoomOpen] = useState(false);
   const [isPreRenderingDeskModel, setIsPreRenderingDeskModel] = useState(false);
@@ -341,7 +341,7 @@ export const PromptDeskPage: React.FC = () => {
     currentProject?.categoryId
   );
   const hasVisionRefs = Boolean(activeModelRefImg || activeProductRefImg);
-  const regenerateStoryboardCost = hasVisionRefs ? 4 : 3;
+  const regenerateStoryboardCost = isPaid ? 15 : hasVisionRefs ? 4 : 3;
   const deskActingSpec = getCategoryModelActingSpec(currentProject?.categoryId || 'time-travel', {
     referenceLockMode: activeReferenceLockMode,
     cameraMode: currentProject?.cameraMode,
@@ -767,6 +767,7 @@ export const PromptDeskPage: React.FC = () => {
           referenceLockMode: activeReferenceLockMode,
           cameraMode: currentProject.cameraMode || idea.cameraMode,
           timeTravelLocationId: activeDeskTimeTravelLocationId,
+          bundleImageRender: isPaid,
         }
       );
 
@@ -783,6 +784,8 @@ export const PromptDeskPage: React.FC = () => {
         sessionLosslessStoryboardPng.delete(currentProject.id);
       }
 
+      const shouldAutoRenderRegen = Boolean(isPaid && developed.includedImageRender !== false);
+
       useProjectStore.getState().updateCurrentProject({
         characters: developed.characters,
         worldBible: developed.worldBible,
@@ -797,11 +800,15 @@ export const PromptDeskPage: React.FC = () => {
         referenceLockMode: activeReferenceLockMode,
         storyboardRenderedImage: undefined,
         storyboardRenderedAt: undefined,
-        pendingAutoStoryboardRender: true,
+        pendingAutoStoryboardRender: shouldAutoRenderRegen,
+        pendingStoryboardBundleToken: shouldAutoRenderRegen ? developed.bundleRenderToken : undefined,
       });
 
       incrementStoryboardCount();
-      await deductCredits(regenerateStoryboardCost, 'regenerate_storyboard');
+      await deductCredits(
+        regenerateStoryboardCost,
+        isPaid ? 'regenerate_storyboard_bundle' : 'regenerate_storyboard'
+      );
 
       const lockedCount = scenes.filter((s) => s.locked).length;
       showToast({
@@ -876,6 +883,8 @@ export const PromptDeskPage: React.FC = () => {
           referenceLockMode: activeReferenceLockMode,
           cameraMode: currentProject.cameraMode || idea.cameraMode,
           timeTravelLocationId: activeDeskTimeTravelLocationId,
+          singleSceneOnly: true,
+          bundleImageRender: false,
         }
       );
 
@@ -1050,15 +1059,29 @@ export const PromptDeskPage: React.FC = () => {
   };
 
   const qc = currentProject?.qcResult;
+  // Keep in-memory PNG cache strictly limited to the single currently active project,
+  // and ONLY read it when the active project actually has a rendered image timestamp (`storyboardRenderedAt`)!
+  useEffect(() => {
+    const activeId = currentProject?.id;
+    for (const cachedKey of Array.from(sessionLosslessStoryboardPng.keys())) {
+      if (cachedKey !== activeId) {
+        sessionLosslessStoryboardPng.delete(cachedKey);
+      }
+    }
+    if (activeId && !currentProject?.storyboardRenderedAt && !currentProject?.storyboardRenderedImage) {
+      sessionLosslessStoryboardPng.delete(activeId);
+    }
+  }, [currentProject?.id, currentProject?.storyboardRenderedAt, currentProject?.storyboardRenderedImage]);
+
   const activeStoryboardImage =
-    (currentProject?.id ? sessionLosslessStoryboardPng.get(currentProject.id) : undefined) ||
-    currentProject?.storyboardRenderedImage ||
-    undefined;
-  const storyboardRenderCost = storyboardRenderQuality === 'high' ? 15 : 5;
+    currentProject?.id && (currentProject.storyboardRenderedAt || currentProject.storyboardRenderedImage)
+      ? sessionLosslessStoryboardPng.get(currentProject.id) || currentProject.storyboardRenderedImage
+      : undefined;
+  const storyboardRenderCost = 15;
 
   const handleRenderStoryboardImage = async (
-    qualityOverride?: 'medium' | 'high',
-    isAutoTrigger = false
+    isAutoTrigger = false,
+    bundleToken?: string
   ) => {
     if (!currentProject || !masterImageJson?.panels?.length) {
       if (!isAutoTrigger) {
@@ -1071,20 +1094,32 @@ export const PromptDeskPage: React.FC = () => {
       return;
     }
 
-    const chosenQuality = qualityOverride || storyboardRenderQuality;
-    const cost = chosenQuality === 'high' ? 15 : 5;
+    if (!isPaid) {
+      if (!isAutoTrigger) {
+        showToast({
+          type: 'warning',
+          title: 'Fitur Creator Pro & Studio',
+          message:
+            'Render Gambar Storyboard Langsung khusus untuk akun Creator Pro & Studio Business. Naskah & CODE BLOCK 1/2 JSON Anda tetap gratis disalin!',
+        });
+        navigate('/pricing');
+      }
+      return;
+    }
 
-    if (!hasSufficientCredits(cost)) {
+    const isPrePaidBundle = Boolean(bundleToken);
+
+    if (!isPrePaidBundle && !hasSufficientCredits(storyboardRenderCost)) {
       if (!isAutoTrigger) {
         showToast({
           type: 'warning',
           title: 'Saldo Kredit Tidak Mencukupi',
-          message: `Merender gambar storyboard final dgn gpt-6.1-terra membutuhkan ${cost} Kredit AI.`,
+          message: `Merender ulang gambar storyboard final dgn gpt-6.1-terra membutuhkan ${storyboardRenderCost} Kredit AI.`,
         });
         navigate('/pricing');
       } else {
         setStoryboardRenderError(
-          `Saldo kredit tersisa belum cukup untuk render gambar otomatis (${cost} Kredit). Silakan Top-Up atau Upgrade untuk merender gambar storyboard.`
+          `Saldo kredit tersisa belum cukup untuk render gambar (${storyboardRenderCost} Kredit). Silakan Top-Up atau Upgrade.`
         );
       }
       return;
@@ -1098,12 +1133,13 @@ export const PromptDeskPage: React.FC = () => {
         scenes,
         categoryId: currentProject.categoryId,
         aspectRatio: masterImageJson.aspect_ratio,
-        quality: chosenQuality,
+        quality: 'medium',
         modelImage: activeModelRefImg,
         productImage: activeProductRefImg,
         referenceLockMode: activeReferenceLockMode,
         productBrandName: currentProject.selectedIdea?.productBrandName || '',
         timeTravelLocationId: activeDeskTimeTravelLocationId,
+        ...(bundleToken ? { bundleRenderToken: bundleToken } : {}),
       });
 
       sessionLosslessStoryboardPng.set(currentProject.id, rendered.imageDataUrl);
@@ -1115,17 +1151,17 @@ export const PromptDeskPage: React.FC = () => {
         storyboardRenderedModel: rendered.modelUsed,
         storyboardRenderedSize: rendered.size,
         pendingAutoStoryboardRender: false,
+        pendingStoryboardBundleToken: undefined,
       });
 
-      await deductCredits(
-        cost,
-        chosenQuality === 'high' ? 'storyboard_render_high' : 'storyboard_render_medium'
-      );
+      if (!isPrePaidBundle && !rendered.bundledFromStoryboard) {
+        await deductCredits(storyboardRenderCost, 'storyboard_render_medium');
+      }
 
       showToast({
         type: 'success',
         title: 'Gambar Storyboard Final Berhasil Dirender!',
-        message: `${rendered.panelCount}-Panel Storyboard dirender langsung dgn ${rendered.modelUsed}${rendered.usedModelReference ? ' (Wajah/Model IMAGE_A terkunci)' : ''}. (-${cost} Kredit AI)`,
+        message: `${rendered.panelCount}-Panel Storyboard dirender langsung dgn ${rendered.modelUsed}${rendered.usedModelReference ? ' (Wajah/Model IMAGE_A terkunci)' : ''}. (${isPrePaidBundle || rendered.bundledFromStoryboard ? 'Termasuk Bundel 15 Kredit' : `-${storyboardRenderCost} Kredit AI`})`,
       });
     } catch (err: any) {
       const msg = err?.message || 'Gagal merender gambar storyboard final.';
@@ -1160,19 +1196,30 @@ export const PromptDeskPage: React.FC = () => {
     });
   };
 
-  // Auto-render final storyboard image via gpt-6.1-terra immediately after storyboard blueprint creation
+  // Auto-render final storyboard image via gpt-6.1-terra immediately after Pro/Studio 15-credit storyboard bundle creation
   useEffect(() => {
     if (!currentProject?.id || !currentProject.pendingAutoStoryboardRender) return;
+    if (!isPaid) {
+      useProjectStore.getState().updateCurrentProject({
+        pendingAutoStoryboardRender: false,
+        pendingStoryboardBundleToken: undefined,
+      });
+      return;
+    }
     if (isRenderingStoryboardImage || !masterImageJson?.panels?.length) return;
 
     const guardKey = `${currentProject.id}_${scenes.length}_${currentProject.storyboardPlanSummary?.[0] || ''}`;
     if (autoRenderGuardRef.current === guardKey) return;
     autoRenderGuardRef.current = guardKey;
 
-    useProjectStore.getState().updateCurrentProject({ pendingAutoStoryboardRender: false });
-    void handleRenderStoryboardImage('medium', true);
+    const tokenToRedeem = currentProject.pendingStoryboardBundleToken;
+    useProjectStore.getState().updateCurrentProject({
+      pendingAutoStoryboardRender: false,
+      pendingStoryboardBundleToken: undefined,
+    });
+    void handleRenderStoryboardImage(true, tokenToRedeem);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentProject?.id, currentProject?.pendingAutoStoryboardRender, masterImageJson?.panels?.length]);
+  }, [currentProject?.id, currentProject?.pendingAutoStoryboardRender, masterImageJson?.panels?.length, isPaid]);
 
   return (
     <div className="space-y-6 animate-fade-in pb-16">
@@ -1462,41 +1509,20 @@ export const PromptDeskPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap shrink-0">
-              <div className="inline-flex rounded-lg bg-paper-subtle p-1 border border-paper-line text-xs">
-                <button
-                  type="button"
-                  disabled={isRenderingStoryboardImage}
-                  onClick={() => setStoryboardRenderQuality('medium')}
-                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                    storyboardRenderQuality === 'medium'
-                      ? 'bg-ink text-paper font-semibold'
-                      : 'text-ink-secondary hover:text-ink'
-                  }`}
-                >
-                  Cepat (5 Kredit)
-                </button>
-                <button
-                  type="button"
-                  disabled={isRenderingStoryboardImage}
-                  onClick={() => setStoryboardRenderQuality('high')}
-                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                    storyboardRenderQuality === 'high'
-                      ? 'bg-cinema-accent text-white font-semibold'
-                      : 'text-ink-secondary hover:text-ink'
-                  }`}
-                >
-                  Ultra HD (15 Kredit)
-                </button>
-              </div>
+              {!isPaid && (
+                <Badge variant="amber">Khusus Creator Pro &amp; Studio</Badge>
+              )}
 
               <Button
                 variant="ink"
                 size="sm"
                 loading={isRenderingStoryboardImage}
-                icon={<Sparkles className="w-3.5 h-3.5 text-paper" />}
-                onClick={() => void handleRenderStoryboardImage(storyboardRenderQuality, false)}
+                icon={isPaid ? <Sparkles className="w-3.5 h-3.5 text-paper" /> : <Lock className="w-3.5 h-3.5 text-paper" />}
+                onClick={() => void handleRenderStoryboardImage(false)}
               >
-                {activeStoryboardImage
+                {!isPaid
+                  ? 'Buka Render Gambar di Creator Pro'
+                  : activeStoryboardImage
                   ? `Render Ulang Gambar (${storyboardRenderCost} Kredit)`
                   : `Render Gambar Storyboard (${storyboardRenderCost} Kredit)`}
               </Button>
@@ -1593,12 +1619,24 @@ export const PromptDeskPage: React.FC = () => {
                   </div>
                   <div className="space-y-1 max-w-md">
                     <h4 className="font-display text-sm font-bold text-ink">
-                      Siap Merender Gambar Storyboard Final ({panelCount} Panel)
+                      {isPaid
+                        ? `Siap Merender Gambar Storyboard Final (${panelCount} Panel)`
+                        : `Render Gambar Storyboard Langsung (${panelCount} Panel · Creator Pro & Studio)`}
                     </h4>
                     <p className="text-xs text-ink-secondary leading-relaxed">
-                      Klik tombol di bawah untuk merender contact sheet storyboard visual utuh langsung menggunakan{' '}
-                      <strong className="text-ink">gpt-6.1-terra</strong>
-                      {activeModelRefImg ? ' dengan wajah & penampilan foto model Anda (IMAGE_A).' : '.'}
+                      {isPaid ? (
+                        <>
+                          Klik tombol di bawah untuk merender contact sheet storyboard visual utuh langsung menggunakan{' '}
+                          <strong className="text-ink">gpt-6.1-terra</strong>
+                          {activeModelRefImg ? ' dengan wajah & penampilan foto model Anda (IMAGE_A).' : '.'}
+                        </>
+                      ) : (
+                        <>
+                          Naskah &amp; prompt JSON (CODE BLOCK 1 &amp; 2) di bawah sudah siap Anda salin. Tingkatkan ke{' '}
+                          <strong className="text-ink">Creator Pro</strong> atau{' '}
+                          <strong className="text-ink">Studio Business</strong> untuk merender gambar storyboard 8/9 panel secara otomatis di Fixprom!
+                        </>
+                      )}
                     </p>
                   </div>
                   {storyboardRenderError && (
@@ -1609,10 +1647,12 @@ export const PromptDeskPage: React.FC = () => {
                   <Button
                     variant="ink"
                     size="md"
-                    icon={<Sparkles className="w-4 h-4 text-paper" />}
-                    onClick={() => void handleRenderStoryboardImage(storyboardRenderQuality, false)}
+                    icon={isPaid ? <Sparkles className="w-4 h-4 text-paper" /> : <Lock className="w-4 h-4 text-paper" />}
+                    onClick={() => void handleRenderStoryboardImage(false)}
                   >
-                    Render Gambar Storyboard Sekarang ({storyboardRenderCost} Kredit)
+                    {isPaid
+                      ? `Render Gambar Storyboard Sekarang (${storyboardRenderCost} Kredit)`
+                      : 'Upgrade ke Creator Pro untuk Render Gambar'}
                   </Button>
                 </div>
               )}
@@ -1678,7 +1718,7 @@ export const PromptDeskPage: React.FC = () => {
                       >
                         Pre-Render Ekspresi (AI Tool · 15 Kredit)
                       </Button>
-                      {hasPendingVisionRewrite && (
+                      {isPaid && hasPendingVisionRewrite && (
                         <Button
                           variant="ink"
                           size="sm"
@@ -1686,7 +1726,7 @@ export const PromptDeskPage: React.FC = () => {
                           icon={<Sparkles className="w-3.5 h-3.5 text-paper" />}
                           onClick={() => {
                             setHasPendingVisionRewrite(false);
-                            void handleRenderStoryboardImage(storyboardRenderQuality, false);
+                            void handleRenderStoryboardImage(false);
                           }}
                         >
                           Render dgn Model Baru ({storyboardRenderCost} Kredit)

@@ -76,19 +76,40 @@ export async function syncProjectToSupabase(project: Project): Promise<{ success
 
     // Ensure project id is a valid UUID (Postgres uuid column rejects string slugs)
     const dbId = UUID_REGEX.test(project.id) ? project.id : crypto.randomUUID();
+    // Never upload heavy Base64 images into the projects JSONB column so History sync stays < 20 KB
+    const lightweightProject: Project = {
+      ...project,
+      modelReferenceImage: undefined,
+      productReferenceImage: undefined,
+      storyboardRenderedImage: undefined,
+      productReferenceImages: undefined,
+      pendingAutoStoryboardRender: false,
+      pendingStoryboardBundleToken: undefined,
+      characters: Array.isArray(project.characters)
+        ? project.characters.map((c) => (c.photoReference ? { ...c, photoReference: undefined } : c))
+        : project.characters,
+      selectedIdea: project.selectedIdea
+        ? {
+            ...project.selectedIdea,
+            modelReferenceImage: undefined,
+            productReferenceImage: undefined,
+            productReferenceImages: undefined,
+          }
+        : project.selectedIdea,
+    };
 
     const { error } = await supabase.from('projects').upsert(
       {
         id: dbId,
         user_id: userId,
-        name: project.name,
-        description: project.description || '',
-        category_id: project.categoryId,
-        status: project.status,
-        target_model: project.targetModel || 'universal-neutral',
-        updated_at: project.updatedAt,
-        // Store full project document payload in metadata jsonb column
-        data: project,
+        name: lightweightProject.name,
+        description: lightweightProject.description || '',
+        category_id: lightweightProject.categoryId,
+        status: lightweightProject.status,
+        target_model: lightweightProject.targetModel || 'universal-neutral',
+        updated_at: lightweightProject.updatedAt,
+        // Store lightweight summary + scenes + JSON prompts in metadata jsonb column (zero Base64 images)
+        data: lightweightProject,
       },
       { onConflict: 'id' }
     );

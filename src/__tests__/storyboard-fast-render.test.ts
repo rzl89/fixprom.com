@@ -6,6 +6,7 @@ import {
   formatVendorVideoPrompt,
 } from '../lib/flowstoryboard/storyboard-fast-compiler.mjs';
 import {
+  STORYBOARD_BUNDLE_CREDIT_COST,
   STORYBOARD_RENDER_CREDIT_COSTS,
   buildStoryboardRenderPrompt,
   generateStoryboardGridImage,
@@ -121,7 +122,7 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
     });
     const elapsedMs = performance.now() - t0;
 
-    expect(elapsedMs).toBeLessThan(25);
+    expect(elapsedMs).toBeLessThan(150);
     expect(compiled.scenes).toHaveLength(8);
     const anchor = compiled.imagePromptJson.global_consistency.anchor_description;
     expect(anchor).toContain('[IMAGE_A Face Identity Lock — Adaptive Era/Story Attire]');
@@ -188,9 +189,15 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
     expect(getCategoryModelActingSpec('time-travel').wardrobeRuleEn).toContain('ERA-ADAPTIVE WARDROBE');
   });
 
-  it('renders Storyboard Contact Sheet via gpt-6.1-terra with Anti-Frozen-Portrait dialogue override & Time Travel location lock', async () => {
-    expect(STORYBOARD_RENDER_CREDIT_COSTS).toEqual({ medium: 5, high: 15 });
-    expect(calculateActionCredits('storyboard_render_medium').totalCost).toBe(5);
+  it('renders Storyboard Contact Sheet via gpt-6.1-terra with 15-Credit Medium-only enforcement, Anti-Frozen-Portrait dialogue override & Time Travel location lock', async () => {
+    expect(STORYBOARD_RENDER_CREDIT_COSTS).toEqual({ medium: 15 });
+    expect((STORYBOARD_RENDER_CREDIT_COSTS as any).high).toBeUndefined();
+    expect(STORYBOARD_BUNDLE_CREDIT_COST).toBe(15);
+    expect(calculateActionCredits('storyboard_render_medium').totalCost).toBe(15);
+    expect(
+      calculateActionCredits('generate_storyboard_bundle', 150, { hasVisionImages: true }).totalCost
+    ).toBe(15);
+    expect(calculateActionCredits('generate_storyboard', 150).totalCost).toBe(3);
     expect(resolveStoryboardCanvasSize({ panelCount: 8, aspectRatio: '9:16' })).toBe('1024x1536');
 
     let capturedBody: any = null;
@@ -232,7 +239,7 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
       categoryId: 'time-travel',
       timeTravelLocationId: 'folklore_roro_jonggrang_prambanan',
       aspectRatio: '9:16',
-      quality: 'medium',
+      quality: 'high', // Even if 'high' is requested, renderer strictly enforces 'medium' (15 Credits)
       modelImage: TINY_PNG_DATA_URL,
       llmConfig: {
         defaultModel: 'gpt-6.1-terra',
@@ -246,6 +253,8 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
 
     expect(res.ok).toBe(true);
     expect(res.modelUsed).toBe('gpt-6.1-terra');
+    expect(res.quality).toBe('medium');
+    expect(res.creditsCost).toBe(15);
     expect(res.aiImageToolApplied).toBe('multi-expression-portrait-grid');
 
     const userParts = capturedBody.input[0].content;

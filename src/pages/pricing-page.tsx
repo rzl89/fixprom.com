@@ -655,8 +655,8 @@ export const PricingPage: React.FC = () => {
                 </p>
                 {[
                   t(
-                    '350 Kredit AI / bulan (~115 storyboard atau ~23 foto studio)',
-                    '350 AI Credits / month (~115 storyboards or ~23 studio images)'
+                    '350 Kredit AI / bulan (~23 paket Storyboard + Gambar Visual otomatis atau foto studio)',
+                    '350 AI Credits / month (~23 full Storyboard + Image bundles or studio images)'
                   ),
                   t(
                     `Semua ${activeCategoryCount} Kategori Konten Terbuka Penuh`,
@@ -757,8 +757,8 @@ export const PricingPage: React.FC = () => {
                 </p>
                 {[
                   t(
-                    '1.000 Kredit AI / bulan (~330 storyboard atau ~66 foto studio)',
-                    '1,000 AI Credits / month (~330 storyboards or ~66 studio images)'
+                    '1.000 Kredit AI / bulan (~66 paket Storyboard + Gambar Visual otomatis atau foto studio)',
+                    '1,000 AI Credits / month (~66 full Storyboard + Image bundles or studio images)'
                   ),
                   t(
                     'Seluruh fitur Creator Pro + lebih hemat ~25% biaya per kredit',
