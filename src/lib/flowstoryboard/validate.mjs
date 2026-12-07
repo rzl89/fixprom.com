@@ -12,6 +12,25 @@ const BASE_VID_CLAUSES = BASE_VID.split(',').map((c) => c.trim()).filter(Boolean
 export const DISCLAIMER =
   'Laporan ini memvalidasi struktur prompt dan konsistensi internal; tidak dapat memverifikasi hasil visual dari generator gambar atau video eksternal.';
 
+export const SCENIC_SMOOTH_TRANSITIONS = [
+  'soft cross-dissolve with matched atmospheric mist and continuous forward camera drift',
+  'gentle rack-focus dissolve bridging foreground warmth into mid-ground scenery',
+  'seamless slow-dissolve camera glide maintaining identical horizon and light temperature',
+  'fluid optical dissolve through drifting light and natural depth parallax',
+  'velvet atmospheric cross-fade preserving unidirectional camera momentum',
+  'gradual golden-to-ambient light-bleed dissolve into wide panorama',
+  'soft floating gimbal dissolve with continuous ambient soundscape bridge',
+  'gentle lingering dissolve settling smoothly into final comfort frame',
+];
+
+export const SCENIC_VIDEO_NEGATIVE_EXTRAS = [
+  'no abrupt jump cuts',
+  'no harsh cut transitions',
+  'no jarring camera direction reversals',
+  'no white gutter flashes between panels',
+  'no sudden exposure jumps',
+];
+
 const isObj = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 const str = (x) => (typeof x === 'string' ? x : '');
 const nonEmpty = (x) => typeof x === 'string' && x.trim().length > 0;
@@ -256,24 +275,55 @@ export function canonicalizeStoryboardPair({
     vid.source_image = 'the generated 9-panel storyboard grid';
   }
 
+  const isScenicAesthetic = str(category_id).trim().toLowerCase() === 'scenic-aesthetic';
+
   if (Array.isArray(vid.timeline)) {
     vid.timeline = vid.timeline.slice(0, 9).map((t, idx) => {
       const rawAct = norm(t?.action || '').replace(/\.{3}|…/g, '');
-      const finalAct = rawAct.includes(anchor)
+      let finalAct = rawAct.includes(anchor)
         ? rawAct
         : rawAct
           ? `${anchor} — ${rawAct}`
           : `${anchor} — smooth natural motion across panel ${idx + 1}.`;
       const rawMi = str(t?.motion_intensity).toLowerCase().trim();
-      const motionIntensity = ['low', 'medium', 'high'].includes(rawMi) ? rawMi : 'medium';
+      let motionIntensity = ['low', 'medium', 'high'].includes(rawMi) ? rawMi : 'medium';
+      let cameraMove = norm(t?.camera_move || 'subtle controlled push-in');
+      let transitionToNext = idx === 8 ? 'end' : norm(t?.transition_to_next || 'smooth match-cut');
+
+      if (isScenicAesthetic) {
+        // Soften erratic motion intensity & harsh camera movements exclusively for scenic-aesthetic
+        if (idx <= 1 || idx >= 7) {
+          motionIntensity = 'low';
+        } else if (motionIntensity === 'high') {
+          motionIntensity = 'medium';
+        }
+        if (/\b(whip|erratic|shaky|shake|fast|snap|jerk)\b/i.test(cameraMove) || !nonEmpty(t?.camera_move)) {
+          cameraMove = 'ultra-slow floating gimbal push-in with continuous unidirectional glide';
+        }
+        if (idx < 8) {
+          const defaultSmooth = SCENIC_SMOOTH_TRANSITIONS[idx] || 'soft cross-dissolve with continuous camera glide';
+          if (
+            !nonEmpty(t?.transition_to_next) ||
+            /\b(cut|hard|jump|quick|smash|whip|abrupt)\b/i.test(transitionToNext)
+          ) {
+            transitionToNext = defaultSmooth;
+          }
+          if (!/continuous|seamless|dissolve|glide/i.test(finalAct)) {
+            finalAct = `${finalAct.replace(/\.$/, '')}, maintaining continuous directional motion and matched light temperature into panel ${idx + 2}.`;
+          }
+        } else if (!/seamless|lingering|loop/i.test(finalAct)) {
+          finalAct = `${finalAct.replace(/\.$/, '')}, settling into a gentle lingering hold that loops seamlessly back into panel 1 atmosphere.`;
+        }
+      }
+
       return {
         ...t,
         frame_ref: `panel ${idx + 1}`,
         time: T.slots[idx] || t?.time,
         action: finalAct,
-        camera_move: norm(t?.camera_move || 'subtle controlled push-in'),
+        camera_move: cameraMove,
         motion_intensity: motionIntensity,
-        transition_to_next: idx === 8 ? 'end' : norm(t?.transition_to_next || 'smooth match-cut'),
+        transition_to_next: transitionToNext,
         audio: norm(t?.audio || 'Clean ambient room tone and natural Foley').replace(/\.{3}|…/g, ''),
       };
     });
@@ -417,8 +467,12 @@ export function canonicalizeStoryboardPair({
     return [...baseParts, ...extras].join(', ');
   };
 
+  const scenicVideoNegSuffix = isScenicAesthetic
+    ? `${vid.negative_prompt ? `${vid.negative_prompt}, ` : ''}${SCENIC_VIDEO_NEGATIVE_EXTRAS.join(', ')}`
+    : vid.negative_prompt;
+
   img.negative_prompt = mergeNegativeClauses(composed.image_negative_prompt, img.negative_prompt);
-  vid.negative_prompt = mergeNegativeClauses(composed.video_negative_prompt, vid.negative_prompt);
+  vid.negative_prompt = mergeNegativeClauses(composed.video_negative_prompt, scenicVideoNegSuffix);
 
   const voice_profile = isSilent
     ? null

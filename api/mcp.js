@@ -37,6 +37,8 @@ import {
   validateStoryboard,
   canonicalizeStoryboardPair,
   normalizeStyleCode,
+  SCENIC_SMOOTH_TRANSITIONS,
+  SCENIC_VIDEO_NEGATIVE_EXTRAS,
 } from '../src/lib/flowstoryboard/validate.mjs';
 import { inferVoiceProfile } from '../src/lib/flowstoryboard/voice.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
@@ -259,6 +261,10 @@ const TOOLS = [
           type: 'string',
           enum: ['ad', 'cinematic'],
           description: 'Jenis proyek',
+        },
+        category_id: {
+          type: 'string',
+          description: 'Opsional: ID kategori dari 31 kategori Fixprom (misal: "scenic-aesthetic" untuk mengaktifkan aturan transisi lembut antar-panel otomatis)',
         },
         user_dialogue_supplied: {
           type: 'boolean',
@@ -715,6 +721,7 @@ async function executeTool(toolName, args, auth) {
           include_voiceover: args.include_voiceover,
           panel_durations: durations,
           voiceover_windows: args.voiceover_windows,
+          category_id: args.category_id || '',
           user_dialogue_supplied: args.user_dialogue_supplied,
         })
       : null;
@@ -936,29 +943,6 @@ async function executeTool(toolName, args, auth) {
     }
     const fsb = json.flowstoryboard;
     const sb = json.storyboard || {};
-    const clipData =
-      Array.isArray(fsb?.clipPrompts) && fsb.clipPrompts.length > 0
-        ? { clipPrompts: fsb.clipPrompts, copyAllVideoPrompts: fsb.copyAllVideoPrompts }
-        : buildPerClipVideoPrompts(fsb, {
-          visualStyle: sb.visualStyle,
-          aspectRatio: args?.aspectRatio || '9:16',
-          targetModel: args?.targetModel || 'universal-neutral',
-          characterAnchor: sb.characterAnchor,
-        });
-
-    const perClipSections = (clipData.clipPrompts || [])
-      .map(
-        (clip) =>
-          `#### ${clip.sceneCode} — ${clip.beatTitle} (${clip.timeSlot})\n` +
-          `\`\`\`text\n${clip.videoPrompt}\n\`\`\`\n` +
-          `- **Audio / ASMR:** ${clip.audioDesign}\n` +
-          `- **Continuity:** ${clip.continuity}`
-      )
-      .join('\n\n');
-
-    const copyAllSection = clipData.copyAllVideoPrompts
-      ? `\n\n### 📋 COPY ALL VIDEO GENERATION PROMPTS\n\`\`\`text\n${clipData.copyAllVideoPrompts}\n\`\`\``
-      : '';
 
     const pubPack = fsb?.publishingPack;
     const publishingSection = pubPack
@@ -1032,8 +1016,53 @@ async function executeTool(toolName, args, auth) {
       voiceover_windows: canonicalBundle.voiceover_windows,
     });
 
+    const clipData = buildPerClipVideoPrompts(
+      {
+        imageJson: finalImageJson,
+        videoJson: finalVideoJson,
+        panelVoiceovers: fsb?.panelVoiceovers || [],
+        categoryId: args?.categoryId || '',
+      },
+      {
+        visualStyle: sb.visualStyle || finalImageJson.style,
+        aspectRatio: finalImageJson.aspect_ratio || args?.aspectRatio || '9:16',
+        targetModel: args?.targetModel || 'universal-neutral',
+        characterAnchor: finalImageJson.global_consistency?.anchor_description || sb.characterAnchor,
+        categoryId: args?.categoryId || '',
+        voiceoverLanguage: appliedVo,
+        panelVoiceovers: fsb?.panelVoiceovers || [],
+      }
+    );
+
+    const perPanelSections = (clipData.panelPrompts || clipData.clipPrompts || [])
+      .map(
+        (panel) =>
+          `#### ${panel.panelCode} — ${panel.beatTitle} (${panel.timeSlot})\n` +
+          `**1. Prompt Gambar (${panel.panelCode} — Single Frame Konsisten):**\n` +
+          `\`\`\`text\n${panel.imagePrompt}\n\`\`\`\n` +
+          `**2. Negative Prompt Gambar (${panel.panelCode}):**\n` +
+          `\`\`\`text\n${panel.imageNegativePrompt}\n\`\`\`\n` +
+          `**3. Prompt Video I2V (${panel.panelCode} — Source: Gambar ${panel.panelCode}):**\n` +
+          `\`\`\`text\n${panel.videoPrompt}\n\`\`\`\n` +
+          `**4. Voiceover & Audio SFX (${panel.panelCode}):**\n` +
+          `- **Voiceover:** ${panel.voiceoverDisplay}\n` +
+          `- **Audio / SFX:** ${panel.audioDesign}\n` +
+          `**5. Negative Prompt Video (${panel.panelCode}):**\n` +
+          `\`\`\`text\n${panel.videoNegativePrompt}\n\`\`\`\n` +
+          `**6. Transisi & Kontinuitas Cerita:** ${panel.continuity}`
+      )
+      .join('\n\n---\n\n');
+
+    const copyAllImageSection = clipData.copyAllImagePrompts
+      ? `\n\n### 📋 COPY ALL PER-PANEL IMAGE PROMPTS (PANEL 01–09)\n\`\`\`text\n${clipData.copyAllImagePrompts}\n\`\`\``
+      : '';
+
+    const copyAllSection = clipData.copyAllVideoPrompts
+      ? `\n\n### 📋 COPY ALL PER-PANEL VIDEO GENERATION PROMPTS (PANEL 01–09)\n\`\`\`text\n${clipData.copyAllVideoPrompts}\n\`\`\``
+      : '';
+
     const assistantPromptRule =
-      `\n\n---\n*(Panduan untuk Asisten: KODE BLOK 1 & KODE BLOK 2 di atas sudah **100% lulus validator deterministik** (${prevalidatedReport.summary.passed} Lolos, ${prevalidatedReport.summary.errors} Gagal, ${prevalidatedReport.summary.warnings} Peringatan) pada durasi **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**, \`anchor_description\` verbatim di seluruh 9 panel & timeline, \`negative_prompt\` lengkap, serta \`voice_profile\` terverifikasi. Jika memanggil \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\`, \`style_code: "${canonicalBundle.style_code}"\`, dan \`voiceover_language: "${appliedVo}"\`. Untuk Product Ads, tampilkan seluruh master KODE BLOK 1 (Image JSON grid 3×3), sembilan JSON gambar mandiri IMAGE_PANEL_01–09, master KODE BLOK 2 (Video JSON), dan sembilan JSON IMAGE-TO-VIDEO mandiri VIDEO_PANEL_01–09 yang dipasangkan sesuai nomor panel; sertakan prompt video per klip, strict negative prompts, dan panduan penggunaan lengkap. Semua JSON harus lengkap dan valid, bukan ringkasan. Jangan tampilkan KODE BLOK 0 terpisah. Referensi foto produk/model bersifat opsional dan dideteksi otomatis dari lampiran yang sudah tersedia; jangan meminta upload atau konfirmasi tambahan. Instruksikan pengguna menyalin setiap JSON panel ke Gemini, Google Flow, atau ChatGPT bersama lampiran asli produk/model; REF_ IDs adalah label teks, bukan file gambar. Untuk I2V, gunakan still panel bernomor sama sebagai source image. Jika foto tidak tersedia, labeli subjek sebagai konsep AI, bukan produk asli pengguna. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
+      `\n\n---\n*(Panduan untuk Asisten: KODE BLOK 1 & KODE BLOK 2 di atas sudah **100% lulus validator deterministik** (${prevalidatedReport.summary.passed} Lolos, ${prevalidatedReport.summary.errors} Gagal, ${prevalidatedReport.summary.warnings} Peringatan) pada durasi **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**, \`anchor_description\` verbatim di seluruh 9 panel & timeline, \`negative_prompt\` lengkap, serta \`voice_profile\` terverifikasi. Jika memanggil \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\`, \`style_code: "${canonicalBundle.style_code}"\`, \`voiceover_language: "${appliedVo}"\`, dan \`category_id: "${args?.categoryId || ''}"\`. WAJIB tampilkan secara utuh kepada pengguna: (1) Master **KODE BLOK 1** (Image JSON grid 9-panel), (2) Master **KODE BLOK 2** (Video JSON), serta (3) **PROMPT PER PANEL (PANEL 01 s/d PANEL 09)** yang masing-masing memuat **Prompt Gambar Mandiri (Single-Frame)**, **Negative Prompt Gambar**, **Prompt Video (Image-to-Video)**, **Voiceover & SFX**, dan **Negative Prompt Video** agar pengguna dapat meng-generate tiap gambar/panel satu per satu dengan konsistensi karakter penuh untuk durasi cerita yang lebih panjang. Jangan tampilkan KODE BLOK 0 terpisah. Untuk I2V per-panel, gunakan gambar hasil generate PANEL bernomor sama sebagai source image. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — tetap tampilkan seluruh prompt gambar & prompt video lengkapnya untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
 
     const renderedImgNote = fsb?.renderedStoryboardImage?.imageDataUrl
       ? `\n\n### 🖼️ GAMBAR STORYBOARD VISUAL TER-RENDER (${fsb.renderedStoryboardImage.panelCount} Panel · ${fsb.renderedStoryboardImage.size})\nGambar grid storyboard berhasil dirender dengan ekspresi natural (\`${fsb.renderedStoryboardImage.aiImageToolApplied}\`).`
@@ -1047,11 +1076,12 @@ async function executeTool(toolName, args, auth) {
         text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration} | VO: ${appliedVo} | ${json.meta?.creditsCharged ?? 3} Kredit)\n\n` +
           `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(finalImageJson, null, 2)}\n\`\`\`\n\n` +
           `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(finalVideoJson, null, 2)}\n\`\`\`\n\n` +
-          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${renderedImgNote}${validationNote}${assistantPromptRule}`,
+          `### 🖼️🎞️ PROMPT PER PANEL (GAMBAR + VIDEO + VOICEOVER + NEGATIVE PROMPT — PANEL 01 s/d 09)\n${perPanelSections}${copyAllImageSection}${copyAllSection}${publishingSection}${renderedImgNote}${validationNote}${assistantPromptRule}`,
       }],
       structuredContent: {
         view: 'storyboard',
         projectTitle: sb.projectTitle || 'Storyboard',
+        categoryId: args?.categoryId || '',
         duration: appliedDuration,
         voiceoverLanguage: appliedVo,
         creditsCharged: json.meta?.creditsCharged ?? 3,
@@ -1061,7 +1091,9 @@ async function executeTool(toolName, args, auth) {
         videoJson: finalVideoJson,
         validationReport: prevalidatedReport,
         voiceProfile: canonicalBundle.voice_profile,
+        panelPrompts: clipData.panelPrompts || clipData.clipPrompts || [],
         clipPrompts: clipData.clipPrompts || [],
+        copyAllImagePrompts: clipData.copyAllImagePrompts || '',
         copyAllVideoPrompts: clipData.copyAllVideoPrompts || '',
         publishingPack: pubPack || null,
       },
@@ -1240,6 +1272,19 @@ async function executeTool(toolName, args, auth) {
       imageJsonTemplate.global_consistency.anchor_description = resolvedAnchorHint;
     }
 
+    const isScenicBlueprint = String(args?.categoryId || '').trim().toLowerCase() === 'scenic-aesthetic';
+    if (isScenicBlueprint) {
+      negatives = {
+        ...negatives,
+        video_negative_prompt: [
+          negatives.video_negative_prompt,
+          ...SCENIC_VIDEO_NEGATIVE_EXTRAS,
+        ]
+          .filter(Boolean)
+          .join(', '),
+      };
+    }
+
     // Keep the JSON templates synchronized with this blueprint's weighted
     // timeline, style, references, language, and negative_prompt so the client
     // never misses a required validator phrase.
@@ -1252,13 +1297,24 @@ async function executeTool(toolName, args, auth) {
     if (resolvedAnchorHint) {
       videoJsonTemplate.consistency_lock = resolvedAnchorHint;
     }
-    videoJsonTemplate.task =
-      `image-to-video, single continuous ${timeline.total_seconds}-second video built from the 9-panel storyboard grid; panels become sequential scenes`;
+    videoJsonTemplate.task = isScenicBlueprint
+      ? `image-to-video, single continuous ${timeline.total_seconds}-second video built from the 9-panel storyboard grid; panels flow sequentially via soft cross-dissolves and seamless floating camera glides`
+      : `image-to-video, single continuous ${timeline.total_seconds}-second video built from the 9-panel storyboard grid; panels become sequential scenes`;
 
     if (Array.isArray(videoJsonTemplate.timeline) && Array.isArray(timeline.slots)) {
       videoJsonTemplate.timeline = videoJsonTemplate.timeline.map((panel, index) => ({
         ...panel,
         time: timeline.slots[index] || panel.time,
+        ...(isScenicBlueprint
+          ? {
+              motion_intensity: index >= 2 && index <= 6 ? 'medium' : 'low',
+              camera_move: 'ultra-slow floating gimbal push-in with continuous unidirectional glide',
+              transition_to_next:
+                index === 8
+                  ? 'end'
+                  : SCENIC_SMOOTH_TRANSITIONS[index] || 'soft cross-dissolve with continuous camera glide',
+            }
+          : {}),
       }));
     }
 
@@ -1303,7 +1359,13 @@ async function executeTool(toolName, args, auth) {
         'Copy global_consistency.anchor_description VERBATIM at the start of all 9 image_json.panels[].description entries.',
         'Copy global_consistency.anchor_description VERBATIM into video_json.consistency_lock AND at the start of all 9 video_json.timeline[].action entries.',
         'Keep image_json.negative_prompt and video_json.negative_prompt verbatim from templates (do not remove base or style clauses).',
-        `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${timeline.total_seconds}s", and voiceover_language="${voLang}".`,
+        `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${timeline.total_seconds}s", voiceover_language="${voLang}", and category_id="${args?.categoryId || ''}".`,
+        'After CODE BLOCK 1 (image_json) and CODE BLOCK 2 (video_json), ALWAYS output paired per-panel blocks PANEL 01..PANEL 09 containing: (1) Single-Frame Image Prompt with verbatim anchor & continuity bridge, (2) Image Negative Prompt, (3) Image-to-Video Prompt, (4) Voiceover & Audio SFX, and (5) Video Negative Prompt.',
+        ...(isScenicBlueprint
+          ? [
+              'SCENIC-AESTHETIC SMOOTH TRANSITION LOCK: Keep timeline[0..7].transition_to_next strictly as soft cross-dissolves / gentle rack-focus dissolves / seamless floating camera glides (NEVER use "cut", "hard cut", "jump cut", or "match-cut"); keep timeline[8].transition_to_next = "end" with a gentle lingering loop hold.',
+            ]
+          : []),
       ],
       outfit3QuarterView: isFashionAd ? (adDir.outfit3QuarterView || null) : null,
       productAdDirective: isAd ? (adDir.directiveText || '') : '',

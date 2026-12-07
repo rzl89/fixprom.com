@@ -1176,6 +1176,12 @@ Target Durasi: ${duration}`;
       effStoryVisual ? `VISUAL GUIDANCE:\n${effStoryVisual}` : null,
       effStoryGlobal ? `GLOBAL GUIDANCE:\n${effStoryGlobal}` : null,
       effStoryCustom ? `CUSTOM DIRECTIVE:\n${effStoryCustom}` : null,
+      categoryId === 'scenic-aesthetic'
+        ? `SCENIC-AESTHETIC SEAMLESS PANEL-TO-PANEL TRANSITION DIRECTIVE (CRITICAL):
+- Design Panels 1-9 in image_json with matched horizon height, coherent directional lighting, unified color temperature, and bridging atmospheric elements (drifting mist, gentle rain, warm bokeh, water reflections) so consecutive panels connect smoothly without visual shock.
+- In video_json.timeline[0..7], "transition_to_next" MUST strictly use gentle liquid transitions ("soft cross-dissolve with matched atmospheric mist and continuous forward drift", "gentle rack-focus dissolve", "seamless slow-dissolve camera glide") — NEVER write "cut", "hard cut", "jump cut", "whip pan", or "match-cut"! Keep Panel 9 "transition_to_next": "end" with a gentle lingering hold that loops seamlessly into Panel 1.
+- Keep "motion_intensity" calm ("low" on Panels 1-2 and 8-9; gentle "low" or "medium" on vista reveals, NEVER erratic "high") and maintain continuous unidirectional floating camera momentum across consecutive panels.`
+        : null,
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -1295,7 +1301,7 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
 ${timelineSlots
   .map(
     (slot, idx) =>
-      `      { "frame_ref": "panel ${idx + 1}", "time": "${slot}", "action": "...", "camera_move": "...", "motion_intensity": "${idx === 0 ? 'low/medium/high' : '...'}", "transition_to_next": "${idx === 8 ? 'end' : idx === 0 ? 'cut/match-cut' : '...'}", "audio": "..." }`
+      `      { "frame_ref": "panel ${idx + 1}", "time": "${slot}", "action": "...", "camera_move": "...", "motion_intensity": "${idx === 0 ? (categoryId === 'scenic-aesthetic' ? 'low' : 'low/medium/high') : '...'}", "transition_to_next": "${idx === 8 ? 'end' : idx === 0 ? (categoryId === 'scenic-aesthetic' ? 'soft cross-dissolve with continuous slow push-in' : 'cut/match-cut') : '...'}", "audio": "..." }`
   )
   .join(',\n')}
     ],
@@ -1321,6 +1327,21 @@ ${timelineSlots
     "video_duration_check": "${totalDurationSeconds.toFixed(1)} seconds exact",
     "voiceover_word_count": "N words (<= 15 words limit)",
     "aspect_ratio_match": "${validAspectRatio}"
+  },
+  "panel_voiceovers": ${
+    includeVo
+      ? `[
+    "Spoken voiceover/dialogue for Panel 1 in ${voLang === 'ID' ? 'natural Bahasa Indonesia' : 'natural English'} (5-12 words, pure spoken words only, NO stage directions — used when creator generates standalone per-panel clips for longer stories)",
+    "Spoken line for Panel 2...",
+    "Spoken line for Panel 3...",
+    "Spoken line for Panel 4...",
+    "Spoken line for Panel 5...",
+    "Spoken line for Panel 6...",
+    "Spoken line for Panel 7...",
+    "Spoken line for Panel 8...",
+    "Spoken closing line for Panel 9..."
+  ]`
+      : `[]`
   }${pilotPublishingSchema}
 }`;
 
@@ -1522,8 +1543,29 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         parsed.self_validation.anchor_verbatim_check = deterministicValidation.valid ? 'passed (100% verbatim across 9 panels & timeline)' : 'checked';
         parsed.self_validation.validator_summary = deterministicValidation.summary;
       }
+      const sanitizedPanelVoiceovers = !includeVo
+        ? []
+        : Array.from({ length: 9 }, (_, idx) => {
+            const rawCandidate = Array.isArray(parsed.panel_voiceovers)
+              ? String(parsed.panel_voiceovers[idx] || '').trim()
+              : '';
+            if (!rawCandidate) return '';
+            const cleaned = isStageDirectionNotDialogue(rawCandidate)
+              ? extractQuotedDialogueOrNull(rawCandidate) || ''
+              : rawCandidate;
+            return sanitizeVoiceoverLine(cleaned, 14) || '';
+          });
+
       const panels = (imageJson.panels || []).map((p, idx) => {
         const timelineSlot = videoJson.timeline?.[idx] || {};
+        const perPanelVo = !includeVo
+          ? '—'
+          : sanitizedPanelVoiceovers[idx] ||
+            (idx === 1
+              ? videoJson.audio_design?.voiceover?.lines?.[0]?.line || '—'
+              : idx === 6
+                ? videoJson.audio_design?.voiceover?.lines?.[1]?.line || '—'
+                : '—');
         return {
           panelNumber: p.panel || idx + 1,
           timing: timelineSlot.time || `${(idx * 1.1).toFixed(1)}s - ${((idx + 1) * 1.1).toFixed(1)}s`,
@@ -1533,13 +1575,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           imagePrompt: `${mergedPromptKeywords}, ${p.description || ''}`,
           videoPrompt: timelineSlot.action || p.description || '',
           dialogue: '—',
-          voiceover: !includeVo
-            ? '—'
-            : idx === 1
-              ? videoJson.audio_design?.voiceover?.lines?.[0]?.line || '—'
-              : idx === 6
-                ? videoJson.audio_design?.voiceover?.lines?.[1]?.line || '—'
-                : '—',
+          voiceover: perPanelVo,
           soundEffect: timelineSlot.audio || 'Ambient room tone',
         };
       });
@@ -1553,12 +1589,15 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       };
 
       const clipBundle = buildPerClipVideoPrompts(
-        { imageJson, videoJson },
+        { imageJson, videoJson, panelVoiceovers: sanitizedPanelVoiceovers, categoryId },
         {
           visualStyle: selectedStyle.name,
           aspectRatio: validAspectRatio,
           targetModel,
           characterAnchor: legacyStoryboard.characterAnchor,
+          categoryId,
+          voiceoverLanguage: includeVo ? voLang : 'NONE',
+          panelVoiceovers: sanitizedPanelVoiceovers,
         }
       );
 
@@ -1631,7 +1670,10 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           videoJson,
           ...(productAdDir.outfit3QuarterView ? { outfit3QuarterView: productAdDir.outfit3QuarterView } : {}),
           ...(renderedStoryboardImage ? { renderedStoryboardImage } : {}),
+          panelVoiceovers: sanitizedPanelVoiceovers,
+          panelPrompts: clipBundle.panelPrompts,
           clipPrompts: clipBundle.clipPrompts,
+          copyAllImagePrompts: clipBundle.copyAllImagePrompts,
           copyAllVideoPrompts: clipBundle.copyAllVideoPrompts,
           ...(publishingPack ? { publishingPack } : {}),
           selfValidation: parsed.self_validation || {},

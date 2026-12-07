@@ -17,23 +17,47 @@ export declare const KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT: string;
 export declare const KIDS_ANIMATION_STORY_SYSTEM_PROMPT: string;
 
 export interface ClipPrompt {
+  panelNumber: number;
   sceneNumber: number;
+  panelCode: string;
   sceneCode: string;
   beatTitle: string;
   timeSlot: string;
+  imagePrompt: string;
+  imageNegativePrompt: string;
   videoPrompt: string;
+  videoNegativePrompt: string;
+  voiceover: string;
+  voiceoverDisplay: string;
+  voiceoverLanguage: string;
+  transitionToNext: string;
   audioDesign: string;
   continuity: string;
 }
 
 export interface ClipBundle {
   clipPrompts: ClipPrompt[];
+  panelPrompts: ClipPrompt[];
+  copyAllImagePrompts: string;
   copyAllVideoPrompts: string;
 }
 
 export declare function buildPerClipVideoPrompts(
-  flowstoryboard?: { imageJson?: Record<string, unknown>; videoJson?: Record<string, unknown> },
-  meta?: { visualStyle?: string; aspectRatio?: string; targetModel?: string; characterAnchor?: string }
+  flowstoryboard?: {
+    imageJson?: Record<string, unknown>;
+    videoJson?: Record<string, unknown>;
+    panelVoiceovers?: string[];
+    categoryId?: string;
+  },
+  meta?: {
+    visualStyle?: string;
+    aspectRatio?: string;
+    targetModel?: string;
+    characterAnchor?: string;
+    categoryId?: string;
+    voiceoverLanguage?: string;
+    panelVoiceovers?: string[];
+  }
 ): ClipBundle;
 
 export declare const PILOT_VIRAL_CATEGORY_IDS: Set<string>;

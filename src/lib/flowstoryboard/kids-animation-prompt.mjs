@@ -88,15 +88,103 @@ MANDATORY SCENE, VISUAL & ASMR + DIALOGUE REQUIREMENTS:
    - Every scene's videoPrompt / action description MUST be independently understandable by AI video generators (Google Flow Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2).
    - Repeat the relevant character consistency appearance (Baby Elephant's blue-grey skin/pink ears, Baby Duck's fluffy yellow feathers/orange beak, etc.), selected 3D visual style, environment, camera angle/movement, lighting, ASMR audio + dialogue cue, and exact aspect ratio inside each scene prompt so every clip can be generated cleanly with 100% continuity.`;
 
+function buildSingleFrameImageNegativePrompt(gridImageNegative = '', categoryId = '') {
+  const gridOnlyPatterns = [
+    /^no more than \d+ panels$/i,
+    /^no \d+ panels$/i,
+    /^no missing panels$/i,
+    /^no merged panels$/i,
+    /^\d+ panels$/i,
+    /^\d+ rows$/i,
+    /^\dx\d grid$/i,
+    /^dropped panels.*$/i,
+    /^fewer than \d+ panels$/i,
+    /^truncated poster$/i,
+    /^cropped grid$/i,
+  ];
+  const preserved = String(gridImageNegative || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s && !gridOnlyPatterns.some((re) => re.test(s)));
+
+  const singleFrameGuards = [
+    'no multi-panel grid',
+    'no split-screen collage',
+    'no comic panel borders',
+    'no white gutters',
+    'no panel number badges',
+  ];
+  if (String(categoryId || '').trim().toLowerCase() === 'scenic-aesthetic') {
+    singleFrameGuards.push('no harsh lighting jump from adjacent scenes', 'no cluttered text overlays');
+  }
+  const seen = new Set();
+  const merged = [];
+  for (const item of [...singleFrameGuards, ...preserved]) {
+    const key = item.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(item);
+    }
+  }
+  return merged.join(', ');
+}
+
+function buildSingleClipVideoNegativePrompt(gridVideoNegative = '', categoryId = '') {
+  const baseParts = String(gridVideoNegative || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s && !/^no new panels appearing$/i.test(s));
+
+  const singleClipGuards = [
+    'no multi-panel split screen',
+    'no character identity drift',
+    'no abrupt outfit or anatomy morphing',
+  ];
+  if (String(categoryId || '').trim().toLowerCase() === 'scenic-aesthetic') {
+    singleClipGuards.push(
+      'no abrupt jump cuts',
+      'no harsh flash transitions',
+      'no jarring camera direction reversals',
+      'no white gutter flashes between panels'
+    );
+  }
+  const seen = new Set();
+  const merged = [];
+  for (const item of [...singleClipGuards, ...baseParts]) {
+    const key = item.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(item);
+    }
+  }
+  return merged.join(', ');
+}
+
+function extractSpokenVoFromAudioText(audioText = '') {
+  const raw = String(audioText || '').trim();
+  if (!raw || /no spoken voiceover|breathing pause, no spoken/i.test(raw)) return '';
+  const m = raw.match(/(?:\bVO\b|\bDialogue\b)[^:]*:\s*["“]([^"”]+)["”]/i);
+  return m && m[1] ? m[1].trim() : '';
+}
+
 /**
- * Builds standalone per-clip AI video prompts (SCENE 01..0N) and a consolidated
- * COPY ALL block from any generated FlowStoryboard package.
+ * Builds standalone per-panel AI Image + Video + Voiceover + Negative Prompts (PANEL 01..0N)
+ * and consolidated COPY ALL blocks from any generated FlowStoryboard package so creators on MCP
+ * can generate each panel individually with 100% character consistency and longer story pacing.
  */
 export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
   const imageJson = flowstoryboard?.imageJson || {};
   const videoJson = flowstoryboard?.videoJson || {};
   const panels = Array.isArray(imageJson.panels) ? imageJson.panels : [];
   const timeline = Array.isArray(videoJson.timeline) ? videoJson.timeline : [];
+  const panelVoiceovers = Array.isArray(flowstoryboard?.panelVoiceovers)
+    ? flowstoryboard.panelVoiceovers
+    : Array.isArray(meta?.panelVoiceovers)
+      ? meta.panelVoiceovers
+      : [];
+
+  const categoryId = String(meta.categoryId || flowstoryboard?.categoryId || '').trim();
+  const isScenicAesthetic = categoryId.toLowerCase() === 'scenic-aesthetic';
 
   const anchor =
     imageJson.global_consistency?.anchor_description ||
@@ -107,19 +195,42 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
   const aspectRatio = meta.aspectRatio || videoJson.aspect_ratio || imageJson.aspect_ratio || '9:16';
   const targetModel = meta.targetModel || videoJson.model_target || 'universal-neutral';
   const lighting = imageJson.global_consistency?.lighting || 'soft natural lighting';
+  const colorPalette = imageJson.global_consistency?.color_palette || 'cohesive cinematic color palette';
   const environment = imageJson.global_consistency?.environment || 'cohesive atmospheric setting';
+  const ingredientsRefs = Array.isArray(imageJson.ingredients_references)
+    ? imageJson.ingredients_references
+    : [];
+  const refIdsLabel = ingredientsRefs.length > 0
+    ? ingredientsRefs.map((r) => `${r.id}${r.description ? ` (${r.description})` : ''}`).join('; ')
+    : '';
+
+  const imageNegativePrompt = buildSingleFrameImageNegativePrompt(
+    imageJson.negative_prompt || 'no watermark, no blurry details, no distorted anatomy',
+    categoryId
+  );
+  const videoNegativePrompt = buildSingleClipVideoNegativePrompt(
+    videoJson.negative_prompt || 'no morphing, no style drift, no extra limbs, no watermark',
+    categoryId
+  );
 
   const voLines = Array.isArray(videoJson.audio_design?.voiceover?.lines)
     ? videoJson.audio_design.voiceover.lines
     : [];
   const voLangLabel = videoJson.audio_design?.voiceover?.language || '';
-  const voEnabled = voLines.length > 0 && !/none/i.test(voLangLabel);
-  const isIndonesianVo = /indonesia/i.test(voLangLabel);
+  const explicitSilent =
+    meta.voiceoverLanguage === 'NONE' ||
+    /none|visual\s*&\s*sfx/i.test(voLangLabel) ||
+    (voLines.length === 0 && panelVoiceovers.filter(Boolean).length === 0);
+  const voEnabled = !explicitSilent;
+  const isIndonesianVo =
+    meta.voiceoverLanguage === 'ID' ||
+    (/indonesia/i.test(voLangLabel) && meta.voiceoverLanguage !== 'EN');
+  const voLangShort = isIndonesianVo ? 'Bahasa Indonesia' : 'English';
   const voLangDirective = voEnabled
     ? isIndonesianVo
-      ? 'Bahasa Indonesia ONLY (native Indonesian narrator, do NOT speak English)'
-      : `${voLangLabel} ONLY`
-    : 'None (Visual & SFX only — no spoken voiceover)';
+      ? 'Bahasa Indonesia ONLY (native Indonesian speaker, natural ~130 WPM pacing, do NOT speak English)'
+      : 'English ONLY (natural ~130 WPM pacing)'
+    : 'None (Visual & Ambient SFX only — no spoken voiceover)';
 
   const count = Math.max(panels.length, timeline.length);
   const clipPrompts = [];
@@ -127,60 +238,166 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
   for (let i = 0; i < count; i++) {
     const p = panels[i] || {};
     const t = timeline[i] || {};
-    const sceneCode = `SCENE ${String(i + 1).padStart(2, '0')}`;
-    const beatTitle = p.beat || t.frame_ref || `Scene ${i + 1}`;
-    const timeSlot = t.time || p.time_hint || `${i * 1.1}s`;
-    const visualAction = [p.description, t.action].filter(Boolean).join(' — ');
-    const camera = [p.shot_type, t.camera_move || p.camera].filter(Boolean).join(', ');
-    let audioCue = t.audio || 'Natural synchronized ASMR SFX and dialogue/narration';
-    if (voEnabled && !/\bVO\b/i.test(audioCue) && !/breathing pause, no spoken VO/i.test(audioCue)) {
-      const slotMatchedVo = t.time ? voLines.find((ln) => ln?.time === t.time)?.line : '';
-      const matchedVo =
-        slotMatchedVo ||
-        (voLines.length >= count
-          ? voLines[i]?.line
-          : voLines.length <= 2 && count === 9
-          ? i === 1
-            ? voLines[0]?.line
-            : i === 6
-            ? voLines[1]?.line
-            : ''
-          : '');
-      if (matchedVo) {
-        audioCue = `${audioCue} (-8 dB ducked under speech) | VO (${isIndonesianVo ? 'Bahasa Indonesia' : voLangLabel || 'Spoken'}): "${matchedVo}"`;
-      }
-    }
-    const transition = t.transition_to_next || (i === count - 1 ? 'final settle / end' : 'smooth natural cut');
+    const prevPanel = i > 0 ? panels[i - 1] : null;
+    const nextPanel = i < count - 1 ? panels[i + 1] : null;
+    const numPad = String(i + 1).padStart(2, '0');
+    const sceneCode = `SCENE ${numPad}`;
+    const panelCode = `PANEL ${numPad}`;
+    const beatTitle = p.beat || t.frame_ref || `Panel ${i + 1}`;
+    const timeSlot = t.time || p.time_hint || `${(i * 1.5).toFixed(1)}s-${((i + 1) * 1.5).toFixed(1)}s`;
+    const shotAndCamera = [p.shot_type, p.camera || t.camera_move].filter(Boolean).join(', ');
+    const videoCamera = [p.shot_type, t.camera_move || p.camera].filter(Boolean).join(', ');
 
-    const promptText = [
-      `[${sceneCode} — ${beatTitle} | Aspect Ratio: ${aspectRatio} | Target Model: ${targetModel}]`,
+    // Strip redundant verbatim anchor prefix from panel description when composing clean structured fields
+    const cleanPanelAction = String(p.description || '')
+      .replace(anchor, '')
+      .replace(/^[\s.—:-]+/, '')
+      .trim();
+    const cleanTimelineAction = String(t.action || '')
+      .replace(anchor, '')
+      .replace(/^[\s.—:-]+/, '')
+      .trim();
+
+    // Resolve per-panel spoken voiceover line (supports full 9-panel extended storytelling!)
+    let panelVoLine = '';
+    if (voEnabled) {
+      const fromDedicatedArray = String(panelVoiceovers[i] || '').trim();
+      const fromPanelField = String(p.voiceover || '').trim();
+      const fromTimelineAudio = extractSpokenVoFromAudioText(t.audio);
+      const fromSlotMatch = t.time ? (voLines.find((ln) => ln?.time === t.time)?.line || '') : '';
+      const fromWindowIndex =
+        voLines.length >= count
+          ? voLines[i]?.line || ''
+          : voLines.length <= 2 && count === 9
+            ? i === 1
+              ? voLines[0]?.line || ''
+              : i === 6
+                ? voLines[1]?.line || ''
+                : ''
+            : '';
+      panelVoLine = (
+        fromDedicatedArray ||
+        fromPanelField ||
+        fromTimelineAudio ||
+        fromSlotMatch ||
+        fromWindowIndex
+      ).trim();
+    }
+
+    let rawSfx = String(t.audio || 'Natural synchronized environmental ambience & tactile Foley')
+      .replace(/\|\s*(?:VO|Dialogue)[^:]*:.*$/i, '')
+      .replace(/\s*—\s*breathing pause, no spoken (?:VO|dialogue)/gi, '')
+      .trim();
+    if (!rawSfx) rawSfx = 'Natural environmental ambience & tactile Foley';
+
+    const audioCue = voEnabled && panelVoLine
+      ? `${rawSfx} (-8 dB ducked under speech) | VO (${voLangShort}): "${panelVoLine}"`
+      : voEnabled
+        ? `${rawSfx} — natural breathing/action beat (no spoken VO on this panel)`
+        : `${rawSfx} (Visual & Ambient SFX only — no voiceover)`;
+
+    const voiceoverDisplay = !voEnabled
+      ? 'Tanpa Voiceover (Visual & Ambient SFX Murni)'
+      : panelVoLine
+        ? `(${voLangShort}) "${panelVoLine}"`
+        : `(Jeda Napas / Fokus Aksi & SFX — Tanpa Dialog Lisan di Panel ${i + 1})`;
+
+    const defaultTransition = isScenicAesthetic
+      ? i === count - 1
+        ? 'gentle lingering hold looping seamlessly back into Panel 01 atmosphere'
+        : 'soft cross-dissolve with matched horizon, continuous light temperature, and floating camera glide'
+      : i === count - 1
+        ? 'final settle / clean story payoff hold'
+        : 'smooth motion-matched continuity bridge';
+    const rawTransition = String(t.transition_to_next || '').trim();
+    const transition =
+      !rawTransition || rawTransition.toLowerCase() === 'end'
+        ? defaultTransition
+        : isScenicAesthetic && /\b(cut|hard|jump|quick|smash|whip)\b/i.test(rawTransition)
+          ? defaultTransition
+          : rawTransition;
+
+    const continuityFromPrev = prevPanel
+      ? `Seamless continuation from Panel ${String(i).padStart(2, '0')} (${prevPanel.beat || `Beat ${i}`})${
+          isScenicAesthetic ? ' preserving identical horizon height, atmospheric mist/light temperature, and gentle camera flow' : ' preserving exact character appearance, wardrobe state, and spatial logic'
+        }.`
+      : `Opening anchor frame establishing canonical subject identity, world architecture, and lighting palette for Panels 01-${String(count).padStart(2, '0')}.`;
+
+    const leadInToNext = nextPanel
+      ? `End composition & motion vector bridge smoothly into Panel ${String(i + 2).padStart(2, '0')} (${nextPanel.beat || `Beat ${i + 2}`}) via ${transition}.`
+      : isScenicAesthetic
+        ? 'Closing composition settles gently to form a seamless comfort loop back into Panel 01.'
+        : 'Decisive narrative resolution frame maintaining 100% canonical subject & world fidelity.';
+
+    const imagePromptText = [
+      `[${panelCode} — ${beatTitle} | Single Full-Frame Still Image | Aspect Ratio: ${aspectRatio}]`,
+      `Visual Style: ${style}.`,
+      `Character & Subject Consistency Lock: ${anchor}.`,
+      refIdsLabel ? `Reference Assets: ${refIdsLabel}.` : '',
+      `Scene Composition & Action: ${cleanPanelAction || p.description || `Expressive single-frame visual storytelling for ${beatTitle}`}`,
+      shotAndCamera ? `Camera & Framing: ${shotAndCamera}.` : '',
+      `Environment & Lighting: ${environment}; ${lighting}; Color Palette: ${colorPalette}.`,
+      `Story Continuity: ${continuityFromPrev}`,
+      `Single-Frame Rule: Render as ONE standalone full-bleed high-resolution frame (NOT a grid or split screen), crisp focus, pure visual storytelling without unintended text banners.`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const visualAction = [cleanPanelAction, cleanTimelineAction].filter(Boolean).join(' — ');
+    const videoPromptText = [
+      `[${sceneCode} / ${panelCode} — ${beatTitle} | Image-to-Video (Source: Generated ${panelCode} Image) | Aspect Ratio: ${aspectRatio} | Target Model: ${targetModel}]`,
       `Visual Style: ${style}. Lighting: ${lighting}. Environment: ${environment}.`,
       `Character Consistency Lock: ${anchor}.`,
-      `Action & Composition: ${visualAction || 'Expressive scene action continuing the story naturally.'}`,
-      camera ? `Camera Direction: ${camera}.` : '',
+      `Motion & Action: ${visualAction || 'Expressive continuous scene motion advancing the narrative naturally.'}`,
+      videoCamera ? `Camera Direction: ${videoCamera}${isScenicAesthetic ? ' (ultra-smooth floating momentum, zero sudden jerks)' : ''}.` : '',
+      `Transition to Next Panel: ${transition}. ${leadInToNext}`,
       `Audio & ASMR SFX: ${audioCue}.`,
       `Spoken Voiceover Language: ${voLangDirective}.`,
-      `Motion Rules: Smooth natural motion, accurate physics, consistent anatomy, no morphing or duplicate characters.`,
+      `Motion Rules: Smooth natural temporal motion, accurate physics, consistent facial & outfit anatomy, zero morphing or duplicate characters.`,
     ]
       .filter(Boolean)
       .join(' ');
 
     clipPrompts.push({
+      panelNumber: i + 1,
       sceneNumber: i + 1,
+      panelCode,
       sceneCode,
       beatTitle,
       timeSlot,
-      videoPrompt: promptText,
+      imagePrompt: imagePromptText,
+      imageNegativePrompt,
+      videoPrompt: videoPromptText,
+      videoNegativePrompt,
+      voiceover: panelVoLine,
+      voiceoverDisplay,
+      voiceoverLanguage: voEnabled ? voLangShort : 'NONE',
+      transitionToNext: transition,
       audioDesign: audioCue,
-      continuity: `Transition: ${transition}. Keep character proportions, colors, and props identical (${anchor}).`,
+      continuity: `${continuityFromPrev} ${leadInToNext}`,
     });
   }
 
-  const copyAllVideoPrompts = clipPrompts
-    .map((c) => `${c.sceneCode} — ${c.beatTitle}\n${c.videoPrompt}`)
+  const copyAllImagePrompts = clipPrompts
+    .map(
+      (c) =>
+        `${c.panelCode} — ${c.beatTitle} [IMAGE PROMPT]\n${c.imagePrompt}\nNegative Prompt (Image): ${c.imageNegativePrompt}`
+    )
     .join('\n\n');
 
-  return { clipPrompts, copyAllVideoPrompts };
+  const copyAllVideoPrompts = clipPrompts
+    .map(
+      (c) =>
+        `${c.sceneCode} — ${c.beatTitle} (${c.panelCode}) [VIDEO I2V PROMPT | VO: ${c.voiceoverDisplay}]\n${c.videoPrompt}\nNegative Prompt (Video): ${c.videoNegativePrompt}`
+    )
+    .join('\n\n');
+
+  return {
+    clipPrompts,
+    panelPrompts: clipPrompts,
+    copyAllImagePrompts,
+    copyAllVideoPrompts,
+  };
 }
 
 export const PILOT_VIRAL_CATEGORY_IDS = new Set(['kids-animation', 'stickman']);

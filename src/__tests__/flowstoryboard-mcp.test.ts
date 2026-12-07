@@ -2,7 +2,13 @@
 import { describe, it, expect } from 'vitest';
 import { buildTimeline } from '../lib/flowstoryboard/timing.mjs';
 import { composeNegativePrompts, spec } from '../lib/flowstoryboard/spec.mjs';
-import { validateStoryboard, canonicalizeStoryboardPair } from '../lib/flowstoryboard/validate.mjs';
+import {
+  validateStoryboard,
+  canonicalizeStoryboardPair,
+  SCENIC_SMOOTH_TRANSITIONS,
+  SCENIC_VIDEO_NEGATIVE_EXTRAS,
+} from '../lib/flowstoryboard/validate.mjs';
+import { buildPerClipVideoPrompts } from '../lib/flowstoryboard/kids-animation-prompt.mjs';
 import { pkceS256, signJwt, verifyJwt, safeEqual } from '../lib/flowstoryboard/crypto.mjs';
 import {
   AI_MODEL_GALLERY,
@@ -813,6 +819,165 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(devToolsSource).toContain('GeminiTab');
       expect(geminiRunnerSource).toContain('Pilih Parameter 1-Klik');
       expect(geminiRunnerSource).toContain('Alur Pilihan Singkat 3 Langkah');
+    });
+  });
+
+  describe('8. Per-Panel Paired Prompts (Image + Video + VO + Negatives) & Scenic-Aesthetic Smooth Transitions', () => {
+    const sampleAnchor =
+      'Young Indonesian female traveler Nadia, 25 years old, warm olive skin, shoulder-length dark hair, wearing terracotta batik kebaya shawl with brass brooch across all nine frames';
+
+    const makeSamplePair = () => {
+      const img = structuredClone(spec.templates.image_json);
+      img.style = 'Ultra photorealistic cinematic — natural golden hour volumetric lighting and 35mm depth';
+      img.aspect_ratio = '9:16';
+      img.global_consistency = {
+        anchor_description: sampleAnchor,
+        color_palette: '#FAF8F5, #B85D14, #2D3A2E',
+        lighting: 'Warm misty sunrise golden-hour rays',
+        environment: 'Misty highland wooden tea terrace overlooking volcanic valley',
+      };
+      img.ingredients_references = [
+        {
+          id: 'REF_CHARACTER_01',
+          description: sampleAnchor,
+          used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        },
+      ];
+      img.panels = Array.from({ length: 9 }, (_, i) => ({
+        panel: i + 1,
+        beat: `Story Beat ${i + 1}`,
+        shot_type: i % 2 === 0 ? 'Wide Shot' : 'Medium Close-Up',
+        camera: '35mm eye-level slow glide',
+        description: `Scene moment ${i + 1} overlooking the misty terrace.`,
+      }));
+
+      const vid = structuredClone(spec.templates.video_json);
+      vid.style = img.style;
+      vid.aspect_ratio = '9:16';
+      vid.timeline = vid.timeline.map((t, i) => ({
+        ...t,
+        frame_ref: `panel ${i + 1}`,
+        action: `Gentle movement across beat ${i + 1}.`,
+        camera_move: i === 2 ? 'fast whip pan right' : 'hard handheld shake',
+        motion_intensity: 'high',
+        transition_to_next: i === 8 ? 'end' : 'hard cut',
+        audio: 'SFX: Gentle morning mountain wind and distant birds',
+      }));
+      return { img, vid };
+    };
+
+    it('generates paired per-panel Image + Video + Voiceover + Negative prompts for all 9 panels with character & story continuity', () => {
+      const { img, vid } = makeSamplePair();
+      const synced = canonicalizeStoryboardPair({
+        image_json: img,
+        video_json: vid,
+        style_code: '01',
+        voiceover_language: 'ID',
+        include_voiceover: true,
+        panel_durations: [1.5, 1.5, 1.8, 1.8, 1.8, 1.8, 1.8, 1.5, 1.5],
+      });
+
+      const panelVos = Array.from(
+        { length: 9 },
+        (_, i) => `Kalimat narasi cerita panjang bagian ke-${i + 1} yang konsisten.`
+      );
+
+      const bundle = buildPerClipVideoPrompts(
+        {
+          imageJson: synced.image_json,
+          videoJson: synced.video_json,
+          panelVoiceovers: panelVos,
+        },
+        {
+          visualStyle: synced.image_json.style,
+          aspectRatio: '9:16',
+          targetModel: 'google-veo-3-1',
+          characterAnchor: sampleAnchor,
+          voiceoverLanguage: 'ID',
+        }
+      );
+
+      expect(bundle.panelPrompts).toHaveLength(9);
+      expect(bundle.copyAllImagePrompts).toContain('PANEL 01');
+      expect(bundle.copyAllImagePrompts).toContain('PANEL 09');
+      expect(bundle.copyAllVideoPrompts).toContain('PANEL 01');
+      expect(bundle.copyAllVideoPrompts).toContain('PANEL 09');
+
+      bundle.panelPrompts.forEach((p, idx) => {
+        expect(p.panelCode).toBe(`PANEL 0${idx + 1}`);
+        // 1. Standalone Single-Frame Image Prompt with verbatim anchor & continuity bridge
+        expect(p.imagePrompt).toContain('Single Full-Frame Still Image');
+        expect(p.imagePrompt).toContain(sampleAnchor);
+        expect(p.imagePrompt).toContain('REF_CHARACTER_01');
+        if (idx > 0) {
+          expect(p.imagePrompt).toContain(`Seamless continuation from Panel 0${idx}`);
+        }
+        // 2. Single-Frame Image Negative Prompt (strips grid-only rules, forbids split-screen/grids)
+        expect(p.imageNegativePrompt).toContain('no multi-panel grid');
+        expect(p.imageNegativePrompt).toContain('no split-screen collage');
+        expect(p.imageNegativePrompt).not.toContain('no more than 9 panels');
+        // 3. Paired I2V Video Prompt + Per-Panel Voiceover + Video Negative Prompt
+        expect(p.videoPrompt).toContain(`Source: Generated PANEL 0${idx + 1} Image`);
+        expect(p.videoPrompt).toContain(sampleAnchor);
+        expect(p.voiceover).toBe(panelVos[idx]);
+        expect(p.voiceoverDisplay).toContain(panelVos[idx]);
+        expect(p.videoPrompt).toContain(panelVos[idx]);
+        expect(p.videoNegativePrompt).toContain('no multi-panel split screen');
+        expect(p.videoNegativePrompt).toContain('no morphing product shape');
+      });
+    });
+
+    it('enforces smooth cross-dissolve & floating camera glide transitions strictly for scenic-aesthetic while passing validator with 0 errors & 0 warnings', () => {
+      const { img, vid } = makeSamplePair();
+
+      // 1. Category = scenic-aesthetic -> upgrades harsh cuts/whip-pans to smooth dissolves & floating glides
+      const scenicSynced = canonicalizeStoryboardPair({
+        image_json: img,
+        video_json: vid,
+        style_code: '01',
+        voiceover_language: 'NONE',
+        include_voiceover: false,
+        panel_durations: [1.5, 1.5, 1.8, 1.8, 1.8, 1.8, 1.8, 1.5, 1.5],
+        category_id: 'scenic-aesthetic',
+      });
+
+      for (let i = 0; i < 8; i++) {
+        const tr = scenicSynced.video_json.timeline[i].transition_to_next;
+        expect(tr).toBe(SCENIC_SMOOTH_TRANSITIONS[i]);
+        expect(tr).not.toMatch(/\b(hard cut|jump cut|whip)\b/i);
+        expect(scenicSynced.video_json.timeline[i].camera_move).toContain('floating gimbal');
+        expect(scenicSynced.video_json.timeline[i].motion_intensity).not.toBe('high');
+      }
+      expect(scenicSynced.video_json.timeline[8].transition_to_next).toBe('end');
+      for (const negExtra of SCENIC_VIDEO_NEGATIVE_EXTRAS) {
+        expect(scenicSynced.video_json.negative_prompt).toContain(negExtra);
+      }
+
+      const report = validateStoryboard({
+        image_json: scenicSynced.image_json,
+        video_json: scenicSynced.video_json,
+        style_code: scenicSynced.style_code,
+        voiceover_language: 'NONE',
+        include_voiceover: false,
+        panel_durations: scenicSynced.panel_durations,
+        voiceover_windows: scenicSynced.voiceover_windows,
+      });
+      expect(report.valid).toBe(true);
+      expect(report.summary.errors).toBe(0);
+      expect(report.summary.warnings).toBe(0);
+
+      // 2. Category != scenic-aesthetic (e.g. stickman) -> strictly isolated, keeps original cut transitions untouched
+      const nonScenicSynced = canonicalizeStoryboardPair({
+        image_json: img,
+        video_json: vid,
+        style_code: '11',
+        voiceover_language: 'NONE',
+        include_voiceover: false,
+        panel_durations: [1.5, 1.5, 1.8, 1.8, 1.8, 1.8, 1.8, 1.5, 1.5],
+        category_id: 'stickman',
+      });
+      expect(nonScenicSynced.video_json.timeline[0].transition_to_next).toBe('hard cut');
+      expect(nonScenicSynced.video_json.negative_prompt).not.toContain('no white gutter flashes between panels');
     });
   });
 });
