@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildTimeline } from '../lib/flowstoryboard/timing.mjs';
 import { composeNegativePrompts, spec } from '../lib/flowstoryboard/spec.mjs';
-import { validateStoryboard } from '../lib/flowstoryboard/validate.mjs';
+import { validateStoryboard, canonicalizeStoryboardPair } from '../lib/flowstoryboard/validate.mjs';
 import { pkceS256, signJwt, verifyJwt, safeEqual } from '../lib/flowstoryboard/crypto.mjs';
 import {
   AI_MODEL_GALLERY,
@@ -253,6 +253,122 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
         include_voiceover: false,
       });
       expect(resSilent.valid).toBe(true);
+    });
+
+    it('passes 30s human-character storyboard with 0 errors and 0 warnings even when voice_profile and panel_durations are omitted', () => {
+      const humanAnchor =
+        'Young Indonesian woman in her twenties wearing sage-green linen blazer over white silk camisole holding frosted 30ml glass serum bottle with gold dropper';
+      const tl30 = buildTimeline([3.0, 3.0, 3.6, 3.6, 3.6, 3.6, 3.6, 3.0, 3.0]);
+      const neg24 = composeNegativePrompts({ styleCode: '24', voiceoverLanguage: 'ID' });
+      const sb = buildValidStoryboard('24', 'ID');
+
+      sb.image_json.global_consistency.anchor_description = humanAnchor;
+      sb.image_json.panels = sb.image_json.panels.map((p, i) => ({
+        ...p,
+        description: `${humanAnchor}. Scene ${i + 1}: ${p.beat} in sunlit editorial studio.`,
+      }));
+      sb.image_json.negative_prompt = `${neg24.image_negative_prompt}, no added, fabricated, garbled, misspelled, or unintended overlay text`;
+
+      sb.video_json.duration_seconds = 30;
+      sb.video_json.task = 'image-to-video, single continuous 30-second video built from the 9-panel storyboard grid; panels become sequential scenes';
+      sb.video_json.consistency_lock = humanAnchor;
+      sb.video_json.timeline = tl30.slots.map((slot, i) => ({
+        frame_ref: `panel ${i + 1}`,
+        time: slot,
+        action: `${humanAnchor} — graceful natural hand motion showcasing serum bottle in beat ${i + 1}.`,
+        camera_move: 'subtle dolly push-in',
+        motion_intensity: 'medium',
+        transition_to_next: i === 8 ? 'end' : 'smooth cut',
+        audio: 'SFX: delicate glass clink',
+      }));
+      sb.video_json.on_screen_text.placements = [
+        { appears_at: tl30.slots[0], text: 'Segar Setiap Pagi', animation: 'fade' },
+      ];
+      sb.video_json.audio_design.voiceover.lines = [
+        { time: tl30.voiceover_windows[0], line: 'Kulit cerah lembap alami sejak tetes pertama' },
+        { time: tl30.voiceover_windows[1], line: 'Saatnya rawat wajahmu dengan kemewahan lembut' },
+      ];
+      sb.video_json.negative_prompt = `${neg24.video_negative_prompt}, no newly generated text artifacts, no product morphing`;
+
+      // Call validateStoryboard WITHOUT voice_profile and WITHOUT panel_durations (exact ChatGPT MCP call pattern)
+      const res30 = validateStoryboard({
+        image_json: sb.image_json,
+        video_json: sb.video_json,
+        style_code: '24_quiet_luxury_editorial',
+        voiceover_language: 'ID',
+      });
+      expect(res30.valid).toBe(true);
+      expect(res30.summary.errors).toBe(0);
+      expect(res30.summary.warnings).toBe(0);
+    });
+
+    it('canonicalizeStoryboardPair auto-locks verbatim anchor_description, REF_OUTFIT_3QV_01 IDs, negative_prompt, and voice_profile to 0 errors & 0 warnings', () => {
+      const tl30 = buildTimeline([3.0, 3.0, 3.6, 3.6, 3.6, 3.6, 3.6, 3.0, 3.0]);
+      const base = buildValidStoryboard('01', 'ID');
+      const fullAnchor =
+        'Indonesian hijab female model in her twenties with warm olive skin wearing emerald silk gamis dress with pearl cuff buttons';
+
+      // Simulate imperfect LLM output: paraphrased/missing anchor in panels & timeline, object refs in video, missing style/lang negatives
+      base.image_json.style = 'Ultra photorealistic cinematic'; // bare label that previously failed image.style
+      base.image_json.global_consistency.anchor_description = fullAnchor;
+      base.image_json.ingredients_references = [
+        { id: 'REF_OUTFIT_3QV_01', description: '3QV fused reference sheet', used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+        { id: 'REF_PRODUCT_01', description: 'Emerald silk gamis photo', used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+      ];
+      base.image_json.panels = base.image_json.panels.map((p, idx) => ({
+        ...p,
+        description: `Model walks gracefully in sunlit courtyard for beat ${idx + 1}.`, // missing verbatim anchor!
+      }));
+      base.image_json.negative_prompt = 'no blurry panels'; // incomplete negative prompt!
+
+      base.video_json.duration_seconds = 30;
+      base.video_json.consistency_lock = 'Emerald gamis model'; // mismatched consistency_lock!
+      base.video_json.ingredients_references = base.image_json.ingredients_references; // objects instead of string IDs!
+      base.video_json.on_screen_text.placements = []; // un-synced overlays!
+      base.video_json.timeline = tl30.slots.map((slot, idx) => ({
+        frame_ref: `panel ${idx + 1}`,
+        time: slot,
+        action: `Silk fabric sways gently in slow motion during beat ${idx + 1}.`, // missing verbatim anchor!
+        camera_move: 'tracking shot',
+        motion_intensity: 'medium',
+        transition_to_next: idx === 8 ? 'end' : 'dissolve',
+        audio: 'SFX: soft silk rustle',
+      }));
+      base.video_json.audio_design.voiceover.language =
+        'Bahasa Indonesia (Indonesian ONLY — native Indonesian speaker, do NOT speak English)';
+      base.video_json.audio_design.voiceover.lines = [
+        { time: '1.1s-3.3s', line: 'Anggun berkilau lembut di setiap langkahmu' },
+        { time: '6.6s-8.8s', line: 'Miliki koleksi eksklusif kami hari ini' },
+      ];
+      base.video_json.negative_prompt = 'no watermark'; // incomplete video negative prompt!
+
+      const synced = canonicalizeStoryboardPair({
+        image_json: base.image_json,
+        video_json: base.video_json,
+        style_code: '01_cinematic_realistic',
+        style_description: '35mm ARRI Alexa lens, natural skin texture, volumetric daylight',
+        voiceover_language: 'ID',
+        panel_durations: tl30.panel_durations,
+      });
+
+      // Existing scene descriptions are preserved AFTER the verbatim anchor
+      expect(synced.image_json.panels.every((p) => p.description.startsWith(fullAnchor))).toBe(true);
+      expect(synced.image_json.panels[0].description).toContain('Model walks gracefully in sunlit courtyard');
+      expect(synced.video_json.consistency_lock).toBe(fullAnchor);
+      expect(synced.video_json.timeline.every((t) => t.action.startsWith(fullAnchor))).toBe(true);
+      expect(synced.video_json.ingredients_references).toEqual(['REF_OUTFIT_3QV_01', 'REF_PRODUCT_01']);
+
+      const report = validateStoryboard({
+        image_json: synced.image_json,
+        video_json: synced.video_json,
+        style_code: synced.style_code,
+        voiceover_language: synced.voiceover_language,
+        voice_profile: synced.voice_profile,
+        panel_durations: synced.panel_durations,
+      });
+      expect(report.valid).toBe(true);
+      expect(report.summary.errors).toBe(0);
+      expect(report.summary.warnings).toBe(0);
     });
   });
 

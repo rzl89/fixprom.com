@@ -59,6 +59,12 @@ import {
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { VISUAL_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
+import { composeNegativePrompts } from '../src/lib/flowstoryboard/spec.mjs';
+import {
+  canonicalizeStoryboardPair,
+  normalizeStyleCode,
+  validateStoryboard,
+} from '../src/lib/flowstoryboard/validate.mjs';
 import {
   listProductAdModels,
   recommendProductAdModels,
@@ -1041,55 +1047,24 @@ Target Durasi: ${duration}`;
       });
     }
 
-    // Style-specific negative prompt mapping
-    const styleNegativesMap = {
-      '01_cinematic_realistic': 'no cartoon look, no illustration look, no plastic or over-smoothed skin, no CGI look, no oversaturated colors',
-      'cinematic_realistic': 'no cartoon look, no illustration look, no plastic or over-smoothed skin, no CGI look, no oversaturated colors',
-      '02_anime_ghibli': 'no photorealism, no 3D render look, no glossy plastic shading, no neon lighting, no harsh digital gradients, no western comic style',
-      'anime_ghibli': 'no photorealism, no 3D render look, no glossy plastic shading, no neon lighting, no harsh digital gradients, no western comic style',
-      '03_3d_animation': 'no photorealism, no flat 2D look, no uncanny realistic skin, no anime shading, no gritty textures',
-      '3d_animation': 'no photorealism, no flat 2D look, no uncanny realistic skin, no anime shading, no gritty textures',
-      '04_2d_cartoon': 'no 3D rendering, no photorealism, no soft gradient shading, no realistic textures, no inconsistent outline thickness',
-      '2d_cartoon': 'no 3D rendering, no photorealism, no soft gradient shading, no realistic textures, no inconsistent outline thickness',
-      '05_modern_anime': 'no photorealism, no 3D render look, no western cartoon style, no off-model faces, no inconsistent line weight',
-      'anime': 'no photorealism, no 3D render look, no western cartoon style, no off-model faces, no inconsistent line weight',
-      '06_claymation': 'no smooth CGI motion, no glossy digital shading, no photorealistic skin, no hand-drawn 2D look, no perfectly clean geometry',
-      'claymation': 'no smooth CGI motion, no glossy digital shading, no photorealistic skin, no hand-drawn 2D look, no perfectly clean geometry',
-      '07_3d_product_commercial': 'no cartoon look, no cluttered background, no flat dull lighting, no dirty or scratched surfaces, no distorted product proportions',
-      '3d_product_commercial': 'no cartoon look, no cluttered background, no flat dull lighting, no dirty or scratched surfaces, no distorted product proportions',
-      '08_vintage_35mm': 'no clean digital sharpness, no modern HDR look, no oversaturated modern colors, no anachronistic modern props, no flat digital video look',
-      'vintage_35mm': 'no clean digital sharpness, no modern HDR look, no oversaturated modern colors, no anachronistic modern props, no flat digital video look',
-      '09_neon_music_video': 'no dull muted colors, no flat daylight look, no documentary realism, no washed-out neon, no unlit scenes',
-      'neon_cyberpunk': 'no dull muted colors, no flat daylight look, no documentary realism, no washed-out neon, no unlit scenes',
-      '10_documentary_realism': 'no stylized color grading, no glamour lighting, no staged posing, no fantasy or neon elements, no overly polished look',
-      'documentary': 'no stylized color grading, no glamour lighting, no staged posing, no fantasy or neon elements, no overly polished look',
-      'ugc_handheld': 'no studio softbox lighting, no airbrushed skin, no cinematic color grading, no tripod perfection, no CGI look',
-      'spiderverse_halftone': 'no photorealism, no smooth gradients without halftone, no muted flat lighting, no generic 3D corporate look',
-      'y2k_minidv': 'no modern 4K razor sharpness, no HDR tone mapping, no clean studio lighting, no modern flat vector look',
-      'dark_editorial_3d': 'no bright daylight, no cluttered pastel background, no hand-drawn sketch look, no noisy film grain',
-      'isometric_diorama': 'no wide flat horizon, no gritty harsh shadows, no photorealistic human close-ups, no dark horror lighting',
-      'paper_felt_craft': 'no glossy metallic reflections, no photorealistic human skin, no digital neon glow, no smooth plastic CGI',
-      'motion_explainer': 'no photorealistic human skin, no messy cluttered backgrounds, no film grain, no handheld camera shake',
-      'dark_noir_mystery': 'no bright pastel colors, no cheerful cartoon look, no flat daylight studio lighting, no comedic doodles',
-    };
+    // Official 26-style negative prompt composition synchronized with FlowStoryboard-Pro validator (spec.mjs)
+    const resolvedStyleCode = normalizeStyleCode(visualStyleId || selectedStyle.id, selectedStyle.name) || '01';
+    const composedNegatives = composeNegativePrompts({
+      styleCode: resolvedStyleCode,
+      voiceoverLanguage: !includeVo ? 'NONE' : voLang,
+      categoryId: categoryId || '',
+      includeVoiceover: includeVo,
+    });
     const styleNegative =
-      styleNegativesMap[visualStyleId] ||
-      styleNegativesMap[selectedStyle.id] ||
+      composedNegatives.image_negative_prompt.replace(
+        /^no more than 9 panels[\s\S]*?no distorted characters(?:,\s*)?/i,
+        ''
+      ) ||
       resolvedSpec.negativePrompt ||
       'no blurry panels, no distorted geometry';
 
-    const langNegative = !includeVo
-      ? 'no voiceover, no spoken narration, no talking, no speech, no subtitles or auto-generated captions'
-      : voLang === 'ID'
-        ? 'no voiceover in any language other than Indonesian, no mixed-language voiceover, no English voiceover, no foreign accent, no mispronounced Indonesian words, no mispronounced brand names, no auto-generated subtitles or captions beyond the specified on_screen_text placements, no extra or altered voiceover lines'
-        : 'no voiceover in any language other than English, no mixed-language voiceover, no Indonesian voiceover, no foreign accent, no mispronounced English words, no mispronounced brand names, no auto-generated subtitles or captions beyond the specified on_screen_text placements, no extra or altered voiceover lines';
-
-    const catNegative = getCategoryNegativePrompt(categoryId);
-    const baseImageNegative = 'no more than 9 panels, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no long paragraphs of text, no misspelled brand names, no blurry panels, no inconsistent product design, no distorted characters';
-    const finalImageNegative = [baseImageNegative, styleNegative, catNegative].filter(Boolean).join(', ');
-
-    const baseVideoNegative = 'no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration';
-    const finalVideoNegative = [baseVideoNegative, styleNegative, langNegative, catNegative].filter(Boolean).join(', ');
+    const finalImageNegative = composedNegatives.image_negative_prompt;
+    const finalVideoNegative = composedNegatives.video_negative_prompt;
 
     // Build archetype-specific beat structure for the system prompt
     const archetypeBeatStructure = isAd
@@ -1445,60 +1420,48 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         return res.status(500).json({ success: false, error: 'PARSE_ERROR', message: 'Respons AI tidak valid, coba lagi.' });
       }
 
-      // Format legacy panels compatibility for existing clients & enforce clean/silent VO policy + exact duration sync
-      const imageJson = parsed.image_json || {};
-      const videoJson = parsed.video_json || {};
+      // Format legacy panels compatibility for existing clients & enforce clean/silent VO policy + exact duration + canonical validator sync
+      const rawImageJson = parsed.image_json || {};
+      const rawVideoJson = parsed.video_json || {};
       if (productAdDir.kodeBlok1PrecisionRules) {
-        imageJson.global_consistency = {
-          ...(imageJson.global_consistency && typeof imageJson.global_consistency === 'object' ? imageJson.global_consistency : {}),
-          pixel_exact_lock: imageJson.global_consistency?.pixel_exact_lock || productAdDir.kodeBlok1PrecisionRules.pixel_exact_lock,
+        rawImageJson.global_consistency = {
+          ...(rawImageJson.global_consistency && typeof rawImageJson.global_consistency === 'object' ? rawImageJson.global_consistency : {}),
+          pixel_exact_lock: rawImageJson.global_consistency?.pixel_exact_lock || productAdDir.kodeBlok1PrecisionRules.pixel_exact_lock,
           anti_obstruction_label_bpom_logo:
-            imageJson.global_consistency?.anti_obstruction_label_bpom_logo ||
+            rawImageJson.global_consistency?.anti_obstruction_label_bpom_logo ||
             productAdDir.kodeBlok1PrecisionRules.anti_obstruction_label_bpom_logo,
           real_world_physical_scale:
-            imageJson.global_consistency?.real_world_physical_scale ||
+            rawImageJson.global_consistency?.real_world_physical_scale ||
             productAdDir.kodeBlok1PrecisionRules.real_world_physical_scale,
           ...(productAdDir.styleProductCalibration?.kodeBlok1Rule
             ? {
                 style_product_calibration:
-                  imageJson.global_consistency?.style_product_calibration ||
+                  rawImageJson.global_consistency?.style_product_calibration ||
                   productAdDir.styleProductCalibration.kodeBlok1Rule,
               }
             : {}),
         };
       }
       if (effectiveIngredientsRefs.length > 0) {
-        if (!Array.isArray(imageJson.ingredients_references) || imageJson.ingredients_references.length === 0) {
-          imageJson.ingredients_references = effectiveIngredientsRefs;
-        }
-        if (!Array.isArray(videoJson.ingredients_references) || videoJson.ingredients_references.length === 0) {
-          videoJson.ingredients_references = effectiveIngredientsRefs;
+        if (!Array.isArray(rawImageJson.ingredients_references) || rawImageJson.ingredients_references.length === 0) {
+          rawImageJson.ingredients_references = effectiveIngredientsRefs;
         }
       }
-      videoJson.duration_seconds = totalDurationSeconds;
-      videoJson.task = `image-to-video, single continuous ${totalDurationSeconds}-second video built from the 9-panel storyboard grid, panels become sequential scenes`;
-      if (Array.isArray(videoJson.timeline)) {
-        videoJson.timeline = videoJson.timeline.map((t, idx) => ({
+      rawVideoJson.duration_seconds = totalDurationSeconds;
+      rawVideoJson.task = `image-to-video, single continuous ${totalDurationSeconds}-second video built from the 9-panel storyboard grid, panels become sequential scenes`;
+      if (Array.isArray(rawVideoJson.timeline)) {
+        rawVideoJson.timeline = rawVideoJson.timeline.map((t, idx) => ({
           ...t,
           frame_ref: t?.frame_ref || `panel ${idx + 1}`,
           time: timelineSlots[idx] || t?.time,
         }));
       }
-      if (includeVo && Array.isArray(videoJson.audio_design?.voiceover?.lines)) {
-        videoJson.audio_design.voiceover.lines = videoJson.audio_design.voiceover.lines.map((l, idx) => ({
-          ...l,
-          time: voWindows[idx] || l?.time,
-        }));
-      }
-      if (parsed.self_validation && typeof parsed.self_validation === 'object') {
-        parsed.self_validation.video_duration_check = `${totalDurationSeconds.toFixed(1)} seconds exact`;
-      }
-      if (!isAd && videoJson.on_screen_text) {
-        videoJson.on_screen_text.placements = [];
+      if (!isAd && rawImageJson.on_screen_text) {
+        rawImageJson.on_screen_text.placements = [];
       }
       if (!includeVo) {
-        if (Array.isArray(videoJson.timeline)) {
-          videoJson.timeline = videoJson.timeline.map((t) => ({
+        if (Array.isArray(rawVideoJson.timeline)) {
+          rawVideoJson.timeline = rawVideoJson.timeline.map((t) => ({
             ...t,
             audio:
               String(t?.audio || '')
@@ -1507,29 +1470,57 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
                 .trim() || 'SFX: Tactile Foley & ambient environment sound (no spoken voiceover)',
           }));
         }
-        if (videoJson.audio_design?.voiceover) {
-          videoJson.audio_design.voiceover.language = 'None (Visual & SFX only)';
-          videoJson.audio_design.voiceover.lines = [];
+        if (rawVideoJson.audio_design?.voiceover) {
+          rawVideoJson.audio_design.voiceover.language = 'None (Visual & SFX only)';
+          rawVideoJson.audio_design.voiceover.lines = [];
         }
-      } else if (videoJson.audio_design?.voiceover) {
-        videoJson.audio_design.voiceover.language =
-          voLang === 'ID'
-            ? 'Bahasa Indonesia (Indonesian ONLY — native Indonesian speaker, do NOT speak English)'
-            : 'English (English ONLY)';
-        if (Array.isArray(videoJson.audio_design.voiceover.lines)) {
-          videoJson.audio_design.voiceover.lines = videoJson.audio_design.voiceover.lines
-            .map((l) => {
+      } else if (rawVideoJson.audio_design?.voiceover) {
+        if (Array.isArray(rawVideoJson.audio_design.voiceover.lines)) {
+          rawVideoJson.audio_design.voiceover.lines = rawVideoJson.audio_design.voiceover.lines
+            .map((l, idx) => {
               const rawLine = String(l?.line || '').trim();
               const candidate = isStageDirectionNotDialogue(rawLine)
                 ? extractQuotedDialogueOrNull(rawLine) || ''
                 : rawLine;
               return {
                 ...l,
-                line: sanitizeVoiceoverLine(candidate, 10) || '',
+                time: voWindows[idx] || l?.time,
+                line: sanitizeVoiceoverLine(candidate, 8) || '',
               };
             })
             .filter((l) => Boolean(l.line));
         }
+      }
+
+      // Deterministically lock anchor_description verbatim across all 9 panels, consistency_lock, and 9 timeline actions
+      const canonicalSynced = canonicalizeStoryboardPair({
+        image_json: rawImageJson,
+        video_json: rawVideoJson,
+        style_code: resolvedStyleCode,
+        style_description: selectedStyle.description || mergedPromptKeywords,
+        voiceover_language: includeVo ? voLang : 'NONE',
+        include_voiceover: includeVo,
+        panel_durations: activeTimeline.panel_durations,
+        voiceover_windows: voWindows,
+        category_id: categoryId || '',
+      });
+      const imageJson = canonicalSynced.image_json;
+      const videoJson = canonicalSynced.video_json;
+      const deterministicValidation = validateStoryboard({
+        image_json: imageJson,
+        video_json: videoJson,
+        style_code: canonicalSynced.style_code,
+        voiceover_language: canonicalSynced.voiceover_language,
+        include_voiceover: includeVo,
+        voice_profile: canonicalSynced.voice_profile,
+        project_type: isAd ? 'ad' : 'cinematic',
+        panel_durations: canonicalSynced.panel_durations,
+        voiceover_windows: canonicalSynced.voiceover_windows,
+      });
+      if (parsed.self_validation && typeof parsed.self_validation === 'object') {
+        parsed.self_validation.video_duration_check = `${totalDurationSeconds.toFixed(1)} seconds exact`;
+        parsed.self_validation.anchor_verbatim_check = deterministicValidation.valid ? 'passed (100% verbatim across 9 panels & timeline)' : 'checked';
+        parsed.self_validation.validator_summary = deterministicValidation.summary;
       }
       const panels = (imageJson.panels || []).map((p, idx) => {
         const timelineSlot = videoJson.timeline?.[idx] || {};

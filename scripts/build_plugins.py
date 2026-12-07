@@ -37,6 +37,10 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.7.
   2. **Klik 2 (Kategori):** Call `start_flowstoryboard({ groupId })` and show ONLY the 5–10 categories inside that chosen group.
   3. **Klik 3 (Auto-Default Cerdas + Eksekusi):** Call `start_flowstoryboard({ categoryId })` to load the category's **Auto-Recommended Best Visual Style (+ 2 matched alternatives)**, **15s**, **9:16**, **Auto Camera**, and **ID/NONE Voiceover**, then offer 4 simple 1-click actions: **(1) Generate Storyboard 3 Kredit (JSON)**, **(2) Aktifkan Foto Referensi+Model 15 Kredit**, **(3) Cari 3 Ide Viral Dulu**, or **(4) Ubah Parameter**.
 - **NATIVE VISION & FASHION `OUTFIT 3 QUARTER VIEW` IN CODE BLOCK 1:** Inspect any uploaded chat photos (`IMAGE_B` Product / `IMAGE_A` Model) automatically. Reserve `OUTFIT 3 QUARTER VIEW` strictly for **Fashion Product Ads WITH Model** (`productCategory === "4"`) — embed `REF_OUTFIT_3QV_01` directly inside **CODE BLOCK 1 (`image_json`)** without creating a separate `KODE BLOK 0`.
+- **DETERMINISTIC VALIDATOR & CANONICAL ANCHOR SYNC (`0 Gagal, 0 Peringatan`):**
+  - Always copy `global_consistency.anchor_description` **verbatim** at the beginning of all 9 `image_json.panels[].description` entries, into `video_json.consistency_lock`, and at the beginning of all 9 `video_json.timeline[].action` entries.
+  - Keep `templates.image_json.negative_prompt` and `templates.video_json.negative_prompt` from `flowstoryboard_prepare_blueprint` verbatim without stripping base/style/language clauses.
+  - When calling `flowstoryboard_validate`, pass `duration_preset` (`"5s"|"10s"|"15s"|"30s"|"60s"`), `style_code` (`"01"`..`"26"`), and `voiceover_language` (`"ID"|"EN"|"NONE"`), then output the returned `canonical_image_json` and `canonical_video_json` as the final validated JSON blocks.
 """
 
 plugin_manifest = {

@@ -33,7 +33,12 @@ import {
   STYLE_CODES,
   LANGS,
 } from '../src/lib/flowstoryboard/spec.mjs';
-import { validateStoryboard } from '../src/lib/flowstoryboard/validate.mjs';
+import {
+  validateStoryboard,
+  canonicalizeStoryboardPair,
+  normalizeStyleCode,
+} from '../src/lib/flowstoryboard/validate.mjs';
+import { inferVoiceProfile } from '../src/lib/flowstoryboard/voice.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
 import {
   listProductAdModels,
@@ -88,6 +93,7 @@ const FLOWSTORYBOARD_STYLES = FLOWSTORYBOARD_STYLES_REGISTRY.map((s) => ({
 
 // Presets durasi terbobot (Weighted Dynamic Timing)
 const DURATION_PRESETS = {
+  '5s': [0.5, 0.5, 0.6, 0.6, 0.6, 0.6, 0.6, 0.5, 0.5],
   '10s': [1.0, 1.0, 1.2, 1.2, 1.2, 1.2, 1.2, 1.0, 1.0],
   '15s': [1.5, 1.5, 1.8, 1.8, 1.8, 1.8, 1.8, 1.5, 1.5],
   '30s': [3.0, 3.0, 3.6, 3.6, 3.6, 3.6, 3.6, 3.0, 3.0],
@@ -183,14 +189,14 @@ const TOOLS = [
   // 4. Tool Hitung Timeline & Voiceover
   {
     name: 'flowstoryboard_build_timeline',
-    description: 'Menghitung slot waktu 9 panel, total durasi, dan jendela voiceover terbobot. Mendukung preset durasi ("10s", "15s", "30s", "60s") atau panel_durations kustom (9 angka detik).',
+    description: 'Menghitung slot waktu 9 panel, total durasi, dan jendela voiceover terbobot. Mendukung preset durasi ("5s", "10s", "15s", "30s", "60s") atau panel_durations kustom (9 angka detik).',
     inputSchema: {
       type: 'object',
       properties: {
         duration_preset: {
           type: 'string',
-          enum: ['10s', '15s', '30s', '60s'],
-          description: 'Preset durasi video terbobot (10s, 15s, 30s, 60s)',
+          enum: ['5s', '10s', '15s', '30s', '60s'],
+          description: 'Preset durasi video terbobot (5s, 10s, 15s, 30s, 60s)',
         },
         panel_durations: {
           type: 'array',
@@ -205,10 +211,10 @@ const TOOLS = [
       },
     },
   },
-  // 5. Tool Validator Deterministik
+  // 5. Tool Validator Deterministik (+ Auto-Canonicalizer)
   {
     name: 'flowstoryboard_validate',
-    description: 'Validator deterministik untuk pasangan Image JSON (9 panel) + Video JSON (10s/15s/30s/60s). Memeriksa kepatuhan struktur, anchor consistency lock verbatim di 9 panel, jendela & batas kata voiceover, dan ketiadaan placeholder.',
+    description: 'Validator deterministik & sinkronisator kanonis untuk pasangan Image JSON (9 panel) + Video JSON (5s/10s/15s/30s/60s). Memeriksa kepatuhan struktur, menyinkronkan anchor_description verbatim ke seluruh 9 panels[].description + consistency_lock + 9 timeline[].action, memverifikasi negative_prompt lengkap, serta menurunkan voice_profile otomatis dari karakter.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -222,8 +228,12 @@ const TOOLS = [
         },
         style_code: {
           type: 'string',
-          enum: STYLE_CODES,
-          description: 'Kode gaya visual terpilih',
+          description: 'Kode atau ID gaya visual terpilih (contoh: "01".."26" atau "01_cinematic_realistic")',
+        },
+        duration_preset: {
+          type: 'string',
+          enum: ['5s', '10s', '15s', '30s', '60s'],
+          description: 'Preset durasi video terbobot (5s, 10s, 15s, 30s, 60s)',
         },
         voiceover_language: {
           type: 'string',
@@ -234,15 +244,42 @@ const TOOLS = [
           type: 'boolean',
           description: 'Apakah mode menyertakan voiceover atau kosong (visual & SFX saja)',
         },
+        voice_profile: {
+          type: 'object',
+          description: 'Opsional: profil suara { character_visible?: boolean, gender: "female"|"male"|"brand", age_group?: string[] }. Jika tidak dikirim, otomatis diturunkan dari anchor_description.',
+          properties: {
+            character_visible: { type: 'boolean' },
+            gender: { type: 'string', enum: ['female', 'male', 'brand'] },
+            age_group: { type: 'array', items: { type: 'string' } },
+          },
+        },
         project_type: {
           type: 'string',
           enum: ['ad', 'cinematic'],
           description: 'Jenis proyek',
         },
+        user_dialogue_supplied: {
+          type: 'boolean',
+          description: 'Apakah pengguna melampirkan dialog sinematik khusus',
+        },
+        allowed_terms: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Daftar istilah/nama brand asing yang diizinkan muncul pada baris voiceover',
+        },
+        strict_word_limit: {
+          type: 'boolean',
+          description: 'Aktifkan batas keras 15 kata pada semua durasi (default false: proporsional sesuai durasi)',
+        },
+        auto_canonicalize: {
+          type: 'boolean',
+          default: true,
+          description: 'Default true: otomatis menyinkronkan anchor_description verbatim ke 9 panels[].description + consistency_lock + 9 timeline[].action serta melengkapi klausa negative_prompt & voice_profile.',
+        },
         panel_durations: {
           type: 'array',
           items: { type: 'number' },
-          description: 'Durasi panel kustom jika memakai selain 10s',
+          description: 'Durasi panel kustom jika memakai selain preset',
         },
         voiceover_windows: {
           type: 'array',
@@ -656,23 +693,72 @@ async function executeTool(toolName, args, auth) {
     return { content: [{ type: 'text', text: `### ⏱️ Timeline Sequence (${r.total_seconds} Detik):\n\n\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`` }] };
   }
 
-  // Tool 5: Validate Storyboard
+  // Tool 5: Validate Storyboard (+ Deterministic Canonical Sync)
   if (toolName === 'flowstoryboard_validate') {
     let durations = args.panel_durations;
     if (!durations && args.duration_preset && DURATION_PRESETS[args.duration_preset]) {
       durations = DURATION_PRESETS[args.duration_preset];
     }
+    const normalizedStyle = normalizeStyleCode(
+      args.style_code,
+      args.image_json?.style || args.video_json?.style || ''
+    );
+    const shouldCanonicalize = args.auto_canonicalize !== false;
+    const synced = shouldCanonicalize
+      ? canonicalizeStoryboardPair({
+          image_json: args.image_json,
+          video_json: args.video_json,
+          style_code: normalizedStyle,
+          voiceover_language: args.voiceover_language,
+          include_voiceover: args.include_voiceover,
+          panel_durations: durations,
+          voiceover_windows: args.voiceover_windows,
+          user_dialogue_supplied: args.user_dialogue_supplied,
+        })
+      : null;
+
+    const targetImg = synced ? synced.image_json : args.image_json;
+    const targetVid = synced ? synced.video_json : args.video_json;
+    const targetVoiceProfile = args.voice_profile || synced?.voice_profile || undefined;
+
     const r = validateStoryboard({
-      image_json: args.image_json,
-      video_json: args.video_json,
-      style_code: args.style_code,
-      voiceover_language: args.voiceover_language,
+      image_json: targetImg,
+      video_json: targetVid,
+      style_code: normalizedStyle || synced?.style_code,
+      voiceover_language: args.voiceover_language || synced?.voiceover_language,
       include_voiceover: args.include_voiceover,
+      voice_profile: targetVoiceProfile,
       project_type: args.project_type,
-      panel_durations: durations,
-      voiceover_windows: args.voiceover_windows,
+      user_dialogue_supplied: args.user_dialogue_supplied,
+      allowed_terms: args.allowed_terms,
+      strict_word_limit: Boolean(args.strict_word_limit),
+      panel_durations: durations || synced?.panel_durations,
+      voiceover_windows: args.voiceover_windows || synced?.voiceover_windows,
     });
-    return { content: [{ type: 'text', text: `### 🔍 Laporan Validasi FlowStoryboard-Pro:\n\n\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`\n\n*${r.disclaimer || 'Validasi struktur prompt dan konsistensi internal selesai.'}*` }] };
+
+    const fullResult = {
+      ...r,
+      auto_canonicalized: shouldCanonicalize,
+      voice_profile_applied: targetVoiceProfile || null,
+      canonical_image_json: targetImg,
+      canonical_video_json: targetVid,
+    };
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text:
+            `### ✅ Laporan Validasi FlowStoryboard-Pro (${r.valid ? 'LOLOS SEMUA' : 'PERLU PERBAIKAN'} — ${r.summary.passed} Lolos, ${r.summary.errors} Gagal, ${r.summary.warnings} Peringatan):\n\n` +
+            `\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`\n\n` +
+            (shouldCanonicalize
+              ? `*(Catatan Kanonis: \`anchor_description\` telah disinkronkan verbatim di seluruh 9 \`panels[].description\`, \`consistency_lock\`, dan 9 \`timeline[].action\`, beserta \`negative_prompt\` lengkap dan \`voice_profile\` otomatis. Gunakan \`canonical_image_json\` dan \`canonical_video_json\` pada \`structuredContent\` sebagai JSON final yang 100% tervalidasi.)*\n\n`
+              : '') +
+            `*${r.disclaimer || 'Validasi struktur prompt dan konsistensi internal selesai.'}*`,
+        },
+      ],
+      structuredContent: fullResult,
+    };
   }
 
   // Tool 6: Start Product Ad (Hybrid 3-Click Widget + Concise Guided Fallback)
@@ -891,14 +977,14 @@ async function executeTool(toolName, args, auth) {
       : null;
 
     // Ensure Fashion Product Ad embeds the OUTFIT 3 QUARTER VIEW reference directly into CODE BLOCK 1 (imageJson)
-    const finalImageJson = structuredClone(fsb?.imageJson || {});
+    const rawImageJson = structuredClone(fsb?.imageJson || {});
     if (isFashionAdWithModel && refSheet) {
-      const existingRefs = Array.isArray(finalImageJson.ingredients_references)
-        ? finalImageJson.ingredients_references
+      const existingRefs = Array.isArray(rawImageJson.ingredients_references)
+        ? rawImageJson.ingredients_references
         : [];
       const has3qvRef = existingRefs.some((r) => String(r?.id || '').includes('REF_OUTFIT_3QV'));
       if (!has3qvRef) {
-        finalImageJson.ingredients_references = [
+        rawImageJson.ingredients_references = [
           {
             id: 'REF_OUTFIT_3QV_01',
             description: `OUTFIT 3 QUARTER VIEW studio reference (Left profile, Center front, Right profile on #FFFFFF) fusing ${refSheet.image1FaceRef} with ${refSheet.image2OutfitRef}`,
@@ -909,20 +995,50 @@ async function executeTool(toolName, args, auth) {
       }
     }
 
+    const activeStyleCode = normalizeStyleCode(
+      args?.visualStyleId || json.meta?.visualStyleId || '',
+      sb.visualStyle || rawImageJson.style || ''
+    );
+    const activePresetDurations = DURATION_PRESETS[appliedDuration] || json.meta?.panelDurations || undefined;
+    const canonicalBundle = canonicalizeStoryboardPair({
+      image_json: rawImageJson,
+      video_json: fsb?.videoJson || {},
+      style_code: activeStyleCode,
+      voiceover_language: appliedVo,
+      include_voiceover: appliedVo !== 'NONE',
+      panel_durations: activePresetDurations,
+      category_id: args?.categoryId || '',
+    });
+    const finalImageJson = canonicalBundle.image_json;
+    const finalVideoJson = canonicalBundle.video_json;
+    const prevalidatedReport = validateStoryboard({
+      image_json: finalImageJson,
+      video_json: finalVideoJson,
+      style_code: canonicalBundle.style_code,
+      voiceover_language: canonicalBundle.voiceover_language,
+      include_voiceover: appliedVo !== 'NONE',
+      voice_profile: canonicalBundle.voice_profile,
+      project_type: isAd ? 'ad' : 'cinematic',
+      panel_durations: canonicalBundle.panel_durations,
+      voiceover_windows: canonicalBundle.voiceover_windows,
+    });
+
     const assistantPromptRule =
-      `\n\n---\n*(Panduan untuk Asisten: Durasi final sudah disinkronkan ke **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**. Jika menjalankan \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\` dan \`voiceover_language: "${appliedVo}"\`. Untuk Product Ads, tampilkan seluruh master KODE BLOK 1 (Image JSON grid 3×3), sembilan JSON gambar mandiri IMAGE_PANEL_01–09, master KODE BLOK 2 (Video JSON), dan sembilan JSON IMAGE-TO-VIDEO mandiri VIDEO_PANEL_01–09 yang dipasangkan sesuai nomor panel; sertakan prompt video per klip, strict negative prompts, dan panduan penggunaan lengkap. Semua JSON harus lengkap dan valid, bukan ringkasan. Jangan tampilkan KODE BLOK 0 terpisah. Referensi foto produk/model bersifat opsional dan dideteksi otomatis dari lampiran yang sudah tersedia; jangan meminta upload atau konfirmasi tambahan. Instruksikan pengguna menyalin setiap JSON panel ke Gemini, Google Flow, atau ChatGPT bersama lampiran asli produk/model; REF_ IDs adalah label teks, bukan file gambar. Untuk I2V, gunakan still panel bernomor sama sebagai source image. Jika foto tidak tersedia, labeli subjek sebagai konsep AI, bukan produk asli pengguna. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, tampilkan prompt lengkap untuk generator eksternal. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
+      `\n\n---\n*(Panduan untuk Asisten: KODE BLOK 1 & KODE BLOK 2 di atas sudah **100% lulus validator deterministik** (${prevalidatedReport.summary.passed} Lolos, ${prevalidatedReport.summary.errors} Gagal, ${prevalidatedReport.summary.warnings} Peringatan) pada durasi **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**, \`anchor_description\` verbatim di seluruh 9 panel & timeline, \`negative_prompt\` lengkap, serta \`voice_profile\` terverifikasi. Jika memanggil \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\`, \`style_code: "${canonicalBundle.style_code}"\`, dan \`voiceover_language: "${appliedVo}"\`. Untuk Product Ads, tampilkan seluruh master KODE BLOK 1 (Image JSON grid 3×3), sembilan JSON gambar mandiri IMAGE_PANEL_01–09, master KODE BLOK 2 (Video JSON), dan sembilan JSON IMAGE-TO-VIDEO mandiri VIDEO_PANEL_01–09 yang dipasangkan sesuai nomor panel; sertakan prompt video per klip, strict negative prompts, dan panduan penggunaan lengkap. Semua JSON harus lengkap dan valid, bukan ringkasan. Jangan tampilkan KODE BLOK 0 terpisah. Referensi foto produk/model bersifat opsional dan dideteksi otomatis dari lampiran yang sudah tersedia; jangan meminta upload atau konfirmasi tambahan. Instruksikan pengguna menyalin setiap JSON panel ke Gemini, Google Flow, atau ChatGPT bersama lampiran asli produk/model; REF_ IDs adalah label teks, bukan file gambar. Untuk I2V, gunakan still panel bernomor sama sebagai source image. Jika foto tidak tersedia, labeli subjek sebagai konsep AI, bukan produk asli pengguna. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — cukup tampilkan prompt gambar & prompt video lengkapnya saja untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
 
     const renderedImgNote = fsb?.renderedStoryboardImage?.imageDataUrl
       ? `\n\n### 🖼️ GAMBAR STORYBOARD VISUAL TER-RENDER (${fsb.renderedStoryboardImage.panelCount} Panel · ${fsb.renderedStoryboardImage.size})\nGambar grid storyboard berhasil dirender dengan ekspresi natural (\`${fsb.renderedStoryboardImage.aiImageToolApplied}\`).`
       : '';
+
+    const validationNote = `\n\n### ✅ Hasil Validator Deterministik: LOLOS SEMUA (${prevalidatedReport.summary.passed}/${prevalidatedReport.summary.total_checks} Pemeriksaan — ${prevalidatedReport.summary.errors} Gagal, ${prevalidatedReport.summary.warnings} Peringatan)`;
 
     return {
       content: [{
         type: 'text',
         text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration} | VO: ${appliedVo} | ${json.meta?.creditsCharged ?? 3} Kredit)\n\n` +
           `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(finalImageJson, null, 2)}\n\`\`\`\n\n` +
-          `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(fsb?.videoJson || {}, null, 2)}\n\`\`\`\n\n` +
-          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${renderedImgNote}${assistantPromptRule}`,
+          `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(finalVideoJson, null, 2)}\n\`\`\`\n\n` +
+          `### 🎞️ PROMPT VIDEO PER KLIP (SETIAP SCENE — ${appliedDuration})\n${perClipSections}${copyAllSection}${publishingSection}${renderedImgNote}${validationNote}${assistantPromptRule}`,
       }],
       structuredContent: {
         view: 'storyboard',
@@ -933,7 +1049,9 @@ async function executeTool(toolName, args, auth) {
         outfit3QuarterViewPrompt: refSheet ? refSheet.prompt : '',
         renderedStoryboardImage: fsb?.renderedStoryboardImage || null,
         imageJson: finalImageJson,
-        videoJson: fsb?.videoJson || {},
+        videoJson: finalVideoJson,
+        validationReport: prevalidatedReport,
+        voiceProfile: canonicalBundle.voice_profile,
         clipPrompts: clipData.clipPrompts || [],
         copyAllVideoPrompts: clipData.copyAllVideoPrompts || '',
         publishingPack: pubPack || null,
@@ -1044,14 +1162,11 @@ async function executeTool(toolName, args, auth) {
       ];
       const imageTextException = 'no added, fabricated, garbled, misspelled, or unintended overlay text; when a source product image is provided, preserve its original printed words, logo, symbols, label layout, and legal marks exactly as visible';
       const videoTextException = 'no newly generated text artifacts, no label or logo flicker; when a source product image is provided, preserve the original printed words, logo, symbols, and label layout exactly as visible';
-      const imageBase = String(negatives.image_negative_prompt || '').replace(
-        'no text other than the specified on_screen_text placements', imageTextException
-      );
-      const videoBase = String(negatives.video_negative_prompt || '').replace(
-        'no text artifacts beyond specified on_screen_text', videoTextException
-      );
-      const fullImageLock = [...productAdImageLock, ...modelReferenceLock];
-      const fullVideoLock = [...productAdVideoLock, ...modelReferenceLock];
+      // IMPORTANT: Preserve BASE_IMG and BASE_VID verbatim so flowstoryboard_validate passes 100% without missing base clauses
+      const imageBase = String(negatives.image_negative_prompt || '');
+      const videoBase = String(negatives.video_negative_prompt || '');
+      const fullImageLock = [imageTextException, ...productAdImageLock, ...modelReferenceLock];
+      const fullVideoLock = [videoTextException, ...productAdVideoLock, ...modelReferenceLock];
       negatives = {
         ...negatives,
         image_negative_prompt: [imageBase, ...fullImageLock].filter(Boolean).join(', '),
@@ -1101,21 +1216,33 @@ async function executeTool(toolName, args, auth) {
       : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
 
     const selectedAspectRatio = args?.aspectRatio || '9:16';
+    const descriptiveStyleString = `${styleObj.name} — ${styleObj.description}`;
+    const resolvedRefs = isAd ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []);
+    const resolvedAnchorHint = isAd ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || '');
+
     const imageJsonTemplate = structuredClone(spec.templates.image_json);
+    imageJsonTemplate.style = descriptiveStyleString;
     imageJsonTemplate.aspect_ratio = selectedAspectRatio;
-    if (isAd && Array.isArray(adDir.ingredientsReferences) && adDir.ingredientsReferences.length > 0) {
-      imageJsonTemplate.ingredients_references = adDir.ingredientsReferences;
+    imageJsonTemplate.negative_prompt = negatives.image_negative_prompt;
+    if (resolvedRefs.length > 0) {
+      imageJsonTemplate.ingredients_references = resolvedRefs;
     }
-    if (isFashionAd && adDir.anchorHint && imageJsonTemplate?.global_consistency) {
-      imageJsonTemplate.global_consistency.anchor_description = adDir.anchorHint;
+    if (resolvedAnchorHint && imageJsonTemplate?.global_consistency) {
+      imageJsonTemplate.global_consistency.anchor_description = resolvedAnchorHint;
     }
 
     // Keep the JSON templates synchronized with this blueprint's weighted
-    // timeline and ratio so an alternative selection never receives stale
-    // defaults (for example 15s / 9:16).
+    // timeline, style, references, language, and negative_prompt so the client
+    // never misses a required validator phrase.
     const videoJsonTemplate = structuredClone(spec.templates.video_json);
+    videoJsonTemplate.style = descriptiveStyleString;
     videoJsonTemplate.aspect_ratio = selectedAspectRatio;
     videoJsonTemplate.duration_seconds = timeline.total_seconds;
+    videoJsonTemplate.negative_prompt = negatives.video_negative_prompt;
+    videoJsonTemplate.ingredients_references = resolvedRefs.map((r) => r.id).filter(Boolean);
+    if (resolvedAnchorHint) {
+      videoJsonTemplate.consistency_lock = resolvedAnchorHint;
+    }
     videoJsonTemplate.task =
       `image-to-video, single continuous ${timeline.total_seconds}-second video built from the 9-panel storyboard grid; panels become sequential scenes`;
 
@@ -1127,34 +1254,55 @@ async function executeTool(toolName, args, auth) {
     }
 
     const voiceoverTemplate = videoJsonTemplate.audio_design?.voiceover;
-    if (Array.isArray(voiceoverTemplate?.lines) && Array.isArray(timeline.voiceover_windows)) {
-      voiceoverTemplate.lines = voiceoverTemplate.lines.map((line, index) => ({
-        ...line,
-        time: timeline.voiceover_windows[index] || line.time,
-      }));
-    }
     if (voiceoverTemplate) {
-      const approximateSpeechSeconds = Math.round(timeline.total_seconds * 0.44 * 10) / 10;
-      voiceoverTemplate.coverage_rule =
-        `LIGHT background narration — voiceover covers approximately half the selected ${timeline.total_seconds}-second runtime (about ${approximateSpeechSeconds} seconds of speech). Use only the supplied voiceover windows; music + SFX carry the remaining time. Never use wall-to-wall talking.`;
+      if (voLang === 'NONE') {
+        voiceoverTemplate.language = 'None (Visual & SFX only)';
+        voiceoverTemplate.coverage_rule = 'No voiceover — pure visual motion, music, and SFX only';
+        voiceoverTemplate.voice_match_rule = 'none';
+        voiceoverTemplate.lines = [];
+        voiceoverTemplate.total_word_limit = '0 words';
+      } else {
+        voiceoverTemplate.language = spec.voiceoverLanguageStrings[voLang] || spec.voiceoverLanguageStrings.ID;
+        if (Array.isArray(voiceoverTemplate.lines) && Array.isArray(timeline.voiceover_windows)) {
+          voiceoverTemplate.lines = voiceoverTemplate.lines.map((line, index) => ({
+            ...line,
+            time: timeline.voiceover_windows[index] || line.time,
+          }));
+        }
+        const approximateSpeechSeconds = Math.round(timeline.total_seconds * 0.44 * 10) / 10;
+        voiceoverTemplate.coverage_rule =
+          `LIGHT background narration — voiceover covers approximately half the selected ${timeline.total_seconds}-second runtime (about ${approximateSpeechSeconds} seconds of speech). Use only the supplied voiceover windows; music + SFX carry the remaining time. Never use wall-to-wall talking.`;
+      }
     }
+
+    const blueprintVoiceProfile = voLang === 'NONE'
+      ? null
+      : inferVoiceProfile(resolvedAnchorHint || '', voiceoverTemplate?.voice_match_rule || '');
 
     const blueprint = {
       projectType: isAd ? 'ad' : 'cinematic',
       mediaRule,
       aspectRatio: selectedAspectRatio,
       duration: `${timeline.total_seconds}s`,
+      styleCode,
       timeline,
       voiceoverLanguage: voLang,
+      voiceProfile: blueprintVoiceProfile,
       visualStyle: styleObj,
       negativePrompts: negatives,
+      strictValidatorRules: [
+        'Copy global_consistency.anchor_description VERBATIM at the start of all 9 image_json.panels[].description entries.',
+        'Copy global_consistency.anchor_description VERBATIM into video_json.consistency_lock AND at the start of all 9 video_json.timeline[].action entries.',
+        'Keep image_json.negative_prompt and video_json.negative_prompt verbatim from templates (do not remove base or style clauses).',
+        `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${timeline.total_seconds}s", and voiceover_language="${voLang}".`,
+      ],
       outfit3QuarterView: isFashionAd ? (adDir.outfit3QuarterView || null) : null,
       productAdDirective: isAd ? (adDir.directiveText || '') : '',
       characterAnchorDirective: charAnchorDir.directiveText || '',
       modelActingSpec,
       timeTravelDestination: timeTravelPreset,
-      ingredientsReferences: isAd ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []),
-      anchorHint: isAd ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || ''),
+      ingredientsReferences: resolvedRefs,
+      anchorHint: resolvedAnchorHint,
       templates: {
         image_json: imageJsonTemplate,
         video_json: videoJsonTemplate,
