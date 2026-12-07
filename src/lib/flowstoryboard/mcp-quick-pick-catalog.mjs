@@ -7,6 +7,40 @@
 import { SILENT_BY_DEFAULT_CATEGORIES } from './category-defaults.mjs';
 import { FLOWSTORYBOARD_STYLES_REGISTRY } from './visual-styles-registry.mjs';
 
+export const MCP_ALL_31_CATEGORIES = [
+  { id: 'product-story', name: 'Cerita Produk & Iklan AI', groupId: 'commercial_ad' },
+  { id: 'affiliate-marketing', name: 'Affiliate & Review Produk TikTok/Shopee', groupId: 'commercial_ad' },
+  { id: 'time-travel', name: 'Perjalanan Waktu & POV Sejarah', groupId: 'storytelling' },
+  { id: 'stickman', name: 'Animasi Stickman', groupId: 'storytelling' },
+  { id: 'pov-experience', name: 'Pengalaman POV', groupId: 'storytelling' },
+  { id: 'relatable-animated', name: 'Cerita Animasi Relatable', groupId: 'storytelling' },
+  { id: 'microdrama', name: 'Microdrama & Mini Seri', groupId: 'storytelling' },
+  { id: 'what-if', name: 'Bagaimana Jika & Realitas Alternatif', groupId: 'storytelling' },
+  { id: 'satisfying-restoration', name: 'Video Satisfying & Restorasi', groupId: 'visual_ai' },
+  { id: 'miniature-giant', name: 'Dunia Miniatur & Raksasa', groupId: 'visual_ai' },
+  { id: 'fantasy-mythology', name: 'Fantasi & Mitologi', groupId: 'visual_ai' },
+  { id: 'ai-transformation', name: 'Transformasi AI & Before-After', groupId: 'visual_ai' },
+  { id: 'scenic-aesthetic', name: 'Visual Scenic & Estetik', groupId: 'visual_ai' },
+  { id: 'kids-animation', name: 'Animasi Edukasi & Cerita Anak', groupId: 'visual_ai' },
+  { id: 'educational-facts', name: 'Fakta Edukatif & Rasa Ingin Tahu', groupId: 'education_mystery' },
+  { id: 'mystery-horror', name: 'Misteri, Horor & Tak Terjelaskan', groupId: 'education_mystery' },
+  { id: 'animal-pet', name: 'Hewan & POV Peliharaan', groupId: 'social_life' },
+  { id: 'comedy-meme', name: 'Komedi, Meme & Reaksi', groupId: 'social_life' },
+  { id: 'social-relationship', name: 'Kehidupan Sosial & Hubungan', groupId: 'social_life' },
+  { id: 'challenges-journey', name: 'Tantangan & Perjalanan Pribadi', groupId: 'social_life' },
+  { id: 'food-imagination', name: 'Makanan & Imajinasi', groupId: 'social_life' },
+  { id: 'howto-cooking', name: 'Memasak & Resep Viral', groupId: 'howto' },
+  { id: 'howto-diy', name: 'DIY & Kerajinan Kreatif', groupId: 'howto' },
+  { id: 'howto-repair', name: 'Reparasi & Perawatan Mandiri', groupId: 'howto' },
+  { id: 'howto-home-hacks', name: 'Home Hacks & Trik Rumah Tangga', groupId: 'howto' },
+  { id: 'howto-gardening', name: 'Berkebun & Tanaman Hijau', groupId: 'howto' },
+  { id: 'howto-survival', name: 'Survival & Alam Terbuka', groupId: 'howto' },
+  { id: 'howto-outdoor', name: 'Keterampilan Outdoor & Petualangan', groupId: 'howto' },
+  { id: 'howto-science', name: 'Sains & Eksperimen Visual', groupId: 'howto' },
+  { id: 'howto-art', name: 'Seni, Ilustrasi & Gambar Kreatif', groupId: 'howto' },
+  { id: 'howto-productivity', name: 'Produktivitas & Alur Kerja Efisien', groupId: 'howto' },
+];
+
 export const MCP_CATEGORY_GROUPS = [
   {
     id: 'commercial_ad',
@@ -363,9 +397,44 @@ export function resolveMcpCategorySmartDefaults(categoryId = 'time-travel', prod
   };
 }
 
+export function buildGrouped31CategoriesCatalog(categories = []) {
+  const catLookup = new Map();
+  for (const base of MCP_ALL_31_CATEGORIES) {
+    catLookup.set(base.id, base);
+  }
+  for (const dynamicCat of Array.isArray(categories) ? categories : []) {
+    if (dynamicCat?.id) {
+      catLookup.set(dynamicCat.id, { ...catLookup.get(dynamicCat.id), ...dynamicCat });
+    }
+  }
+
+  let runningNumber = 1;
+  return MCP_CATEGORY_GROUPS.map((grp) => ({
+    id: grp.id,
+    code: grp.code,
+    icon: grp.icon,
+    title: grp.title,
+    shortDesc: grp.shortDesc,
+    isCommercialGroup: grp.isCommercialGroup,
+    productSubcategories: grp.isCommercialGroup ? MCP_PRODUCT_AD_SUBCATEGORIES : [],
+    categories: grp.categoryIds.map((cid) => {
+      const meta = catLookup.get(cid);
+      const smart = resolveMcpCategorySmartDefaults(cid);
+      const num = runningNumber++;
+      return {
+        number: num,
+        id: cid,
+        name: meta?.name || cid,
+        autoVisualStyleId: smart.visualStyleId,
+        autoVisualStyleName: smart.visualStyleName,
+      };
+    }),
+  }));
+}
+
 /**
- * Builds concise, non-overwhelming guided step-by-step quick-choice text for chat environments
- * where iframe widgets are not rendered (or when an AI assistant uses native AskUserQuestion buttons).
+ * Builds structured grouped 31-category quick-choice menu for chat & Generative UI hosts (ChatGPT, Claude, Gemini).
+ * NEVER hides the 31 categories and NEVER auto-selects a category before the user explicitly picks one!
  */
 export function buildGuidedQuickPickStepText({
   groupId = '',
@@ -373,11 +442,12 @@ export function buildGuidedQuickPickStepText({
   productCategory = '',
   categories = [],
 } = {}) {
-  const catLookup = new Map(
-    (Array.isArray(categories) ? categories : []).map((c) => [c.id, c])
-  );
+  const catLookup = new Map(MCP_ALL_31_CATEGORIES.map((c) => [c.id, c]));
+  for (const c of Array.isArray(categories) ? categories : []) {
+    if (c?.id) catLookup.set(c.id, { ...catLookup.get(c.id), ...c });
+  }
 
-  // STEP 3: Category already picked -> Show Auto-Defaults + 1-Click Execute / Optional Customize!
+  // STEP 2 (Confirmation & Execute): User has explicitly selected 1 of the 31 categories (or 1-6 product ad subcategory)!
   if (categoryId || productCategory) {
     const defaults = resolveMcpCategorySmartDefaults(
       categoryId || 'product-story',
@@ -392,69 +462,62 @@ export function buildGuidedQuickPickStepText({
       : catMeta?.name || defaults.categoryId;
 
     return (
-      `# ✅ Kategori Terpilih: **${displayCatName}**\n\n` +
+      `# ✅ Kategori Terpilih: **${displayCatName}** (\`${defaults.categoryId}\`)\n\n` +
       `Seluruh parameter teknis sudah **diatur otomatis paling optimal** untuk kategori ini:\n` +
       `- 🎨 **Gaya Visual Otomatis:** \`${defaults.visualStyleId}\` — **${defaults.visualStyleName}** *(${defaults.styleReason})*\n` +
-      `  - *Alternatif cocok:* ${defaults.alternatives.map((a) => `\`${a.id}\` (${a.name})`).join(' • ')}\n` +
+      `  - *Alternatif cocok (1-klik):* ${defaults.alternatives.map((a) => `\`${a.id}\` (${a.name})`).join(' • ')}\n` +
       `- 🎥 **Kamera & Rasio:** Kamera \`Otomatis Sesuai Kategori\` • Durasi \`15s\` • Rasio \`9:16\`\n` +
       `- 🎙️ **Suara & Engine:** Voiceover \`${defaults.voiceoverLanguage}\` • Engine Video \`Universal AI\`\n\n` +
       `### Pilih 1 Aksi Cepat Berikut:\n` +
       `1. **⚡ Langsung Buat Storyboard (3 Kredit — Prompt JSON Cepat)** *(atau sertakan topik singkat Anda)*\n` +
       `2. **🖼️ Aktifkan Foto Referensi + Model & Render Visual (15 Kredit)** *(lampirkan foto \`IMAGE_B\` / \`IMAGE_A\` di chat atau pilih model \`f_01..f_07, m_01..m_02\`)*\n` +
       `3. **💡 Carikan 3 Ide Konten Viral Dulu (3 Kredit)**\n` +
-      `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif, ubah Durasi \`10s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, Bahasa \`EN/Jawa/Sunda/Campuran/NONE\`, atau Engine Video AI)*\n\n` +
-      `*(Panduan Asisten: Jika platform mendukung tombol pilihan cepat / AskUserQuestion, tampilkan 4 opsi di atas sebagai tombol 1-klik.)*`
+      `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif/26 gaya, ubah Durasi \`5s/10s/15s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, Bahasa \`EN/Jawa/Sunda/Campuran/NONE\`, atau 12 Engine Video AI)*\n` +
+      `5. **🔄 Ganti ke Salah Satu dari 31 Kategori Lainnya**\n\n` +
+      `*(Panduan Asisten: Tampilkan 5 aksi cepat di atas sebagai tombol 1-klik. Jangan menanyakan parameter panjang secara manual.)*`
     );
   }
 
-  // STEP 2: Group picked -> Show ONLY the 5-10 categories inside that group!
-  const matchedGroup = MCP_CATEGORY_GROUPS.find(
-    (g) =>
-      g.id === String(groupId).toLowerCase() ||
-      g.code.toLowerCase() === String(groupId).toLowerCase()
-  );
+  // STEP 1 (Category Selection): ALWAYS show ALL 31 categories grouped cleanly by their 6 groups!
+  // If `groupId` was clicked (e.g. user clicked "Storytelling"), highlight that group at the very top AND keep all remaining groups visible right below so all 31 categories remain accessible!
+  const groupedCatalog = buildGrouped31CategoriesCatalog(categories);
+  const cleanGroup = String(groupId || '').trim().toLowerCase();
+  const focusedGroup = cleanGroup
+    ? groupedCatalog.find(
+        (g) => g.id.toLowerCase() === cleanGroup || g.code.toLowerCase() === cleanGroup
+      )
+    : null;
 
-  if (matchedGroup) {
-    if (matchedGroup.isCommercialGroup) {
-      const prodLines = MCP_PRODUCT_AD_SUBCATEGORIES.map(
-        (p) => `- **\`${p.id}\` ${p.name}** — *${p.desc}* (Gaya otomatis: *${p.styleId.slice(3).replace(/_/g, ' ')}*)`
-      ).join('\n');
-      return (
-        `# ${matchedGroup.icon} ${matchedGroup.title} — Pilih Kategori Produk\n\n` +
-        `Pilih **1 kategori produk** di bawah ini *(dan pilih apakah **Dengan Model** atau **Tanpa Model**)*:\n\n` +
-        `${prodLines}\n` +
-        `- **\`affiliate-marketing\` Affiliate & Review Jujur TikTok/Shopee** — *Format UGC spill tangan pertama*\n\n` +
-        `**Mode Kredit:** Default **3 Kredit** (Prompt JSON) • atau lampirkan foto produk \`IMAGE_B\` + model \`IMAGE_A\` untuk **15 Kredit** (Kunci Referensi + Render Visual, termasuk *OUTFIT 3 QUARTER VIEW* otomatis di CODE BLOCK 1 khusus Fashion dengan Model).\n\n` +
-        `*(Panduan Asisten: Sajikan pilihan kategori di atas sebagai tombol klik singkat; begitu user memilih 1 kategori, Gaya Visual, Durasi 15s, Rasio 9:16, & VO ID otomatis terisi tanpa menanyakan ulang semua parameter.)*`
-      );
-    }
+  const orderedGroups = focusedGroup
+    ? [focusedGroup, ...groupedCatalog.filter((g) => g.id !== focusedGroup.id)]
+    : groupedCatalog;
 
-    const catLines = matchedGroup.categoryIds
-      .map((cid, idx) => {
-        const meta = catLookup.get(cid);
-        const smart = resolveMcpCategorySmartDefaults(cid);
-        return `- **\`${idx + 1}\` ${meta?.name || cid}** (\`${cid}\`) — *Gaya otomatis: ${smart.visualStyleName.replace(/^\d+\s*—\s*/, '')}*`;
-      })
-      .join('\n');
+  const sectionsMd = orderedGroups
+    .map((grp) => {
+      const isFocused = focusedGroup && grp.id === focusedGroup.id;
+      const focusBadge = isFocused ? ' ⭐ *(Grup yang Anda Klik — Pilih 1 Kategori di Bawah)*' : '';
+      const catBullets = grp.categories
+        .map(
+          (c) =>
+            `  - **${c.number}. ${c.name}** (\`${c.id}\`) — *Gaya otomatis: ${c.autoVisualStyleName.replace(/^\d+\s*—\s*/, '')}*`
+        )
+        .join('\n');
+      const prodSubNote = grp.isCommercialGroup
+        ? `\n  - *Sub-fokus Iklan Produk (\`product-story\`):* ${MCP_PRODUCT_AD_SUBCATEGORIES.map((p) => `\`${p.id}\` ${p.name}`).join(' • ')}`
+        : '';
+      return `### ${grp.code}. ${grp.icon} ${grp.title} (${grp.categories.length} Kategori)${focusBadge}\n${catBullets}${prodSubNote}`;
+    })
+    .join('\n\n');
 
-    return (
-      `# ${matchedGroup.icon} ${matchedGroup.title} — Pilih Kategori\n\n` +
-      `Pilih **1 kategori** di bawah ini *(Gaya Visual terbaik, Kamera, Durasi 15s, & Rasio 9:16 akan langsung terisi otomatis)*:\n\n` +
-      `${catLines}\n\n` +
-      `*(Panduan Asisten: Tampilkan daftar ringkas ${matchedGroup.categoryIds.length} kategori ini saja sebagai tombol pilihan 1-klik. Setelah user memilih kategori, panggil \`start_flowstoryboard\` dengan \`categoryId\` tersebut atau langsung proses sesuai instruksi user.)*`
-    );
-  }
-
-  // STEP 1 (Initial Home): Show ONLY 6 clean Top-Level Group Buttons (never dump 31 categories + 26 styles at once!)
-  const groupLines = MCP_CATEGORY_GROUPS.map(
-    (g) => `- **\`${g.code}\` ${g.icon} ${g.title}** — *${g.shortDesc}*`
-  ).join('\n');
+  const headingTitle = focusedGroup
+    ? `# ${focusedGroup.icon} Pilih 1 Kategori Spesifik (${focusedGroup.title} + Seluruh 31 Kategori Fixprom)`
+    : `# ⚡ FlowStoryboard-Pro — Pilih 1 dari 31 Kategori Konten (Dikelompokkan per Grup)`;
 
   return (
-    `# ⚡ FlowStoryboard-Pro Studio — Mulai dalam 3 Klik\n\n` +
-    `Pilih **1 kelompok konten** yang ingin Anda buat sekarang:\n\n` +
-    `${groupLines}\n\n` +
-    `💡 *Atau langsung ketik 1 kalimat ide / unggah foto produk di chat—AI akan otomatis memilihkan kategori & gaya visual terbaik untuk Anda!*\n\n` +
-    `*(Panduan untuk Asisten di ChatGPT, Claude & Gemini: Jika widget interaktif \`ui://widget/flowstoryboard-quick-studio.html\` tampil di layar, biarkan user mengklik tombol langsung di dalam widget tanpa mengulang daftar panjang di teks. Jika di lingkungan teks tanpa widget, tampilkan HANYA 6 pilihan kelompok di atas menggunakan fitur tombol pilihan cepat / AskUserQuestion agar user tinggal 1 kali klik — DILARANG menumpuk 31 kategori dan 26 gaya visual sekaligus dalam satu pesan teks.)*`
+    `${headingTitle}\n\n` +
+    `Klik atau sebutkan **1 kategori** dari **31 kategori resmi** di bawah ini *(begitu dipilih, Gaya Visual terbaik, Kamera, Durasi 15s, & Rasio 9:16 langsung terisi otomatis)*:\n\n` +
+    `${sectionsMd}\n\n` +
+    `---\n` +
+    `*(⛔ ATURAN WAJIB ASISTEN — DILARANG KERAS AUTO-SKIP KATEGORI: User **BELUM** memilih \`categoryId\` spesifik! Walaupun user baru mengeklik nama grup seperti "Storytelling", Anda **DILARANG** menebak/memilihkan 1 kategori sendiri (seperti \`time-travel\` atau \`relatable-animated\`), dan **DILARANG** langsung memanggil \`generate_viral_ideas\` atau \`flowstoryboard_pro\`. Tampilkan **seluruh 31 kategori yang dikelompokkan dalam 6 grup di atas** sebagai kartu/tombol pilihan klik yang rapi dan TUNGGU sampai user memilih 1 kategori spesifik!)*`
   );
 }

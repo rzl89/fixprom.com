@@ -61,10 +61,12 @@ import {
 } from '../src/data/time-travel-locations.mjs';
 import { FLOWSTORYBOARD_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 import {
+  MCP_ALL_31_CATEGORIES,
   MCP_CATEGORY_GROUPS,
   MCP_PRODUCT_AD_SUBCATEGORIES,
   MCP_TARGET_VIDEO_MODELS,
   resolveMcpCategorySmartDefaults,
+  buildGrouped31CategoriesCatalog,
   buildGuidedQuickPickStepText,
 } from '../src/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 import {
@@ -339,10 +341,10 @@ const TOOLS = [
       required: ['productCategory'],
     },
   },
-  // 7. Tool Menu Awal FlowStoryboard (Hybrid 3-Klik MCP App Widget + Guided Step Fallback)
+  // 7. Tool Menu Awal FlowStoryboard (All 31 Categories Grouped + Smart Auto-Defaults)
   {
     name: 'start_flowstoryboard',
-    description: 'Membuka Studio Pilihan 3-Klik FlowStoryboard-Pro (Hybrid: menampilkan kartu tombol interaktif 1-klik di ChatGPT & Claude + fallback pertanyaan bertahap 5 kelompok kategori -> kategori spesifik -> Auto-Default Cerdas dengan Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan opsi 3 Kredit JSON vs 15 Kredit Foto+Render Visual).',
+    description: 'Membuka katalog lengkap 31 Kategori Resmi FlowStoryboard-Pro yang dikelompokkan rapi dalam 6 grup (Hybrid MCP App Widget + tampilan pilihan klik 31 kategori). DILARANG auto-skip/menebak 1 kategori sendiri saat user baru mengeklik nama grup (mis. Storytelling) — wajib tampilkan pilihan seluruh 31 kategori dan tunggu user memilih 1 kategori sebelum memuat Auto-Default Cerdas (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan opsi 3 vs 15 Kredit).',
     _meta: getMcpQuickStudioToolMeta(),
     inputSchema: {
       type: 'object',
@@ -876,15 +878,22 @@ async function executeTool(toolName, args, auth) {
     const smartDefaults = args?.categoryId || args?.productCategory
       ? resolveMcpCategorySmartDefaults(args?.categoryId || 'product-story', args?.productCategory || '')
       : null;
+    const grouped31Categories = buildGrouped31CategoriesCatalog(categories);
+    const awaitingCategorySelection = !args?.categoryId && !args?.productCategory;
 
     return {
       content: [{ type: 'text', text: guidedText }],
       structuredContent: {
         view: 'quick_studio_3click',
+        awaitingCategorySelection,
+        initialGroupId: args?.groupId || '',
+        selectedCategoryId: args?.categoryId || '',
+        grouped31Categories,
+        all31Categories: MCP_ALL_31_CATEGORIES,
         groups: MCP_CATEGORY_GROUPS,
         productSubcategories: MCP_PRODUCT_AD_SUBCATEGORIES,
         smartDefaults,
-        categories,
+        categories: categories.length ? categories : MCP_ALL_31_CATEGORIES,
         styles: FLOWSTORYBOARD_STYLES.map((style) => ({
           id: style.id,
           name: style.name,
@@ -1510,11 +1519,13 @@ export default async function handler(req, res) {
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.7 (Hybrid 3-Click Interactive Widget + 2-Level Category Groups + Auto-Default Smart Style Recommender + 3 vs 15 Credit Modes across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.7 (OAuth / Creator Pro Authorized — Hybrid 3-Click Interactive Mode):
-- HYBRID 3-CLICK INTERACTIVE UX (ChatGPT, Claude, Gemini):
-  1. Always start a new workflow by calling \`start_flowstoryboard\` (or \`start_product_ad\` directly for Product Ads).
-  2. When the host renders the interactive MCP App Widget (\`ui://widget/flowstoryboard-quick-studio.html\`), keep your chat message super concise (1–2 sentences) and let the user click directly on the widget buttons (**1. Kelompok Konten -> 2. Kategori -> 3. Generate dengan Auto-Default Cerdas**).
-  3. In non-widget / pure-chat clients, NEVER dump all 31 categories and 26 styles in one giant wall of text! Follow the 2-level guided flow: Step 1 ask ONLY the **6 Category Groups** (using native clickable quick-reply / AskUserQuestion buttons if available); Step 2 call \`start_flowstoryboard({ groupId })\` to show ONLY that group's 5–10 categories; Step 3 once a category is chosen, automatically fill the optimal **Visual Style (+ 2 matched alternatives)**, **15s**, **9:16**, **Auto Camera**, and **ID/NONE Voiceover**, so the user can click **Generate (3 Credits JSON or 15 Credits Photo+Visual)** immediately or optionally click **Ubah Parameter**.
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.7 (OAuth / Creator Pro Authorized — Complete 31-Category Grouped Picker + Smart Auto-Defaults):
+- COMPLETE 31-CATEGORY GROUPED PICKER (NEVER AUTO-SKIP CATEGORY SELECTION):
+  1. Always start a new workflow by calling \`start_flowstoryboard\` (or \`start_product_ad\` when user specifically requests a Product Ad).
+  2. When the host renders the interactive MCP App Widget (\`ui://widget/flowstoryboard-quick-studio.html\`), keep your chat message super concise (1–2 sentences) and let the user click directly on **any of the 31 categories grouped under the 6 category groups** inside the widget.
+  3. In Generative UI cards or chat mode, ALWAYS display **ALL 31 official Fixprom categories** organized cleanly under the **6 Category Groups** (using clickable cards, group tabs, or quick-reply buttons) so the user sees and chooses from all 31 categories.
+  4. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name (such as \`B. Storytelling & Hiburan Viral\`, \`C. Visual AI\`, etc.) and has NOT selected a specific \`categoryId\` yet, you are **STRICTLY FORBIDDEN** from auto-selecting or guessing a single category (such as \`time-travel\` or \`relatable-animated\`), and FORBIDDEN from calling \`generate_viral_ideas\` or \`flowstoryboard_pro\` prematurely! Show the clickable categories (highlighting that group while keeping all 31 categories accessible) and WAIT for the user to click 1 specific category.
+  5. Only AFTER the user picks 1 of the 31 categories, automatically apply its Smart Auto-Defaults (**Best Visual Style + 2 matched alternatives**, **15s**, **9:16**, **Auto Camera**, and **ID/NONE Voiceover**) so the user can click **Generate (3 Credits JSON or 15 Credits Photo+Visual)** immediately or optionally click **Ubah Parameter**.
 - CATEGORY ISOLATION, NATURAL ACTING & TIME TRAVEL DESTINATIONS: Never mix rules from one category into another. When \`categoryId === "time-travel"\`, prioritize Indonesian historical/folklore/future milestones (use \`list_time_travel_locations\`) and discard frozen studio smiles on \`IMAGE_A\` in favor of candid mid-dialogue expressions.
 - VOICEOVER & AUDIO QUALITY RULES: Spoken VO lines must be 100% pure natural speech (~2.0 words/sec pacing with final-panel landing buffer, zero camera/stage directions inside VO, use "selfie" instead of stiff "swafoto", -14 LUFS vocal headroom, and -8 dB ambient SFX ducking).
 - DETERMINISTIC FIXPROM RULES & FASHION OUTFIT 3 QUARTER VIEW: Reserve \`OUTFIT 3 QUARTER VIEW\` STRICTLY for **Fashion Product Ads WITH Model** (\`productCategory === "4"\` / fashion apparel). Do NOT output a separate \`KODE BLOK 0\`; automatically embed \`REF_OUTFIT_3QV_01\` directly inside **CODE BLOCK 1 (Image JSON)**.`,

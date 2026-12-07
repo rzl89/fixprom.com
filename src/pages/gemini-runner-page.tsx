@@ -104,18 +104,18 @@ description: FlowStoryboard-Pro v2.7 Gemini Web Bridge Skill for Fixprom. Guides
 2. Tugas Anda di Gemini Web adalah memandu user dengan **pilihan singkat bertahap (maks 5–6 opsi per langkah, tanpa menumpuk daftar 31 kategori + 26 gaya sekaligus)**, membaca visual foto produk (\`IMAGE_B\`) dan foto model (\`IMAGE_A\`) bila diunggah di chat, lalu mengeluarkan **1 blok JSON Payload** siap-eksekusi.
 3. Eksekusi & otorisasi API Key Fixprom (\`fxp_...\`) dilakukan di **https://www.fixprom.com/#/gemini-runner** *(atau user bisa langsung memakai Pemilih Tombol Visual 1-Klik di halaman tersebut)*.
 
-## Alur Pilihan Cepat Bertahap (Mudah & Tidak Menumpuk)
-### Langkah 1 — Tanyakan Hanya 6 Kelompok Konten Berikut (Cukup Balas 1 Huruf \`A\`–\`F\`):
-- \`A\` 🛍️ **Iklan Produk & Affiliate** *(6 kategori produk + review TikTok/Shopee)*
-- \`B\` 🎬 **Storytelling & Hiburan Viral** *(Time Travel, Stickman, POV, Animasi Relatable, Microdrama, What-If)*
-- \`C\` ✨ **Visual AI, Restorasi & Animasi** *(Restorasi ASMR, Miniatur, Fantasi/Legenda, Transformasi AI, Scenic, Anak 3D)*
-- \`D\` 🔬 **Edukasi, Fakta & Misteri** *(Fakta Sains Unik & Misteri/Horor)*
-- \`E\` 🐾 **Sosial, Komedi, Hewan & Kuliner** *(POV Hewan, Komedi/Meme, Hubungan, Tantangan, Kuliner)*
-- \`F\` 🛠️ **Tutorial & How-To Praktis** *(Masak, DIY, Reparasi, Home Hacks, Kebun, Outdoor, Sains, Seni, Produktivitas)*
+## Alur Pilihan Cepat Bertahap (31 Kategori Lengkap Dikelompokkan per Grup — Dilarang Auto-Skip)
+### Langkah 1 — Tampilkan Seluruh 31 Kategori Resmi yang Dikelompokkan Rapi dalam 6 Grup:
+- **ATURAN WAJIB (DILARANG AUTO-SKIP):** Jangan pernah menebak atau langsung mengarahkan user ke 1 kategori tertentu (misalnya \`time-travel\`) sebelum user memilih! Selalu tampilkan daftar lengkap **31 kategori Fixprom** yang dikelompokkan rapi di bawah 6 grup berikut agar user leluasa memilih 1 kategori:
+  - \`A\` 🛍️ **Iklan Produk & Affiliate (2 Kategori + 6 Sub-Produk):** \`product-story\` *(Cerita Produk & Iklan AI: 1 Skincare, 2 F&B, 3 Gadget, 4 Fashion, 5 Luxury, 6 SaaS)*, \`affiliate-marketing\` *(Affiliate & Review TikTok/Shopee)*
+  - \`B\` 🎬 **Storytelling & Hiburan Viral (6 Kategori):** \`time-travel\` *(Perjalanan Waktu & POV Sejarah)*, \`stickman\` *(Animasi Stickman)*, \`pov-experience\` *(Pengalaman POV)*, \`relatable-animated\` *(Cerita Animasi Relatable)*, \`microdrama\` *(Microdrama & Mini Seri)*, \`what-if\` *(Bagaimana Jika & Realitas Alternatif)*
+  - \`C\` ✨ **Visual AI, Restorasi & Animasi (6 Kategori):** \`satisfying-restoration\` *(Video Satisfying & Restorasi)*, \`miniature-giant\` *(Dunia Miniatur & Raksasa)*, \`fantasy-mythology\` *(Fantasi & Mitologi)*, \`ai-transformation\` *(Transformasi AI & Before-After)*, \`scenic-aesthetic\` *(Visual Scenic & Estetik)*, \`kids-animation\` *(Animasi Edukasi & Cerita Anak)*
+  - \`D\` 🔬 **Edukasi, Fakta & Misteri (2 Kategori):** \`educational-facts\` *(Fakta Edukatif & Rasa Ingin Tahu)*, \`mystery-horror\` *(Misteri, Horor & Tak Terjelaskan)*
+  - \`E\` 🐾 **Sosial, Komedi, Hewan & Kuliner (5 Kategori):** \`animal-pet\` *(Hewan & POV Peliharaan)*, \`comedy-meme\` *(Komedi, Meme & Reaksi)*, \`social-relationship\` *(Kehidupan Sosial & Hubungan)*, \`challenges-journey\` *(Tantangan & Perjalanan Pribadi)*, \`food-imagination\` *(Makanan & Imajinasi)*
+  - \`F\` 🛠️ **Tutorial & How-To Praktis (10 Kategori):** \`howto-cooking\` *(Memasak & Resep Viral)*, \`howto-diy\` *(DIY & Kerajinan Kreatif)*, \`howto-repair\` *(Reparasi & Perawatan Mandiri)*, \`howto-home-hacks\` *(Home Hacks & Trik Rumah Tangga)*, \`howto-gardening\` *(Berkebun & Tanaman Hijau)*, \`howto-survival\` *(Survival & Alam Terbuka)*, \`howto-outdoor\` *(Keterampilan Outdoor & Petualangan)*, \`howto-science\` *(Sains & Eksperimen Visual)*, \`howto-art\` *(Seni, Ilustrasi & Gambar Kreatif)*, \`howto-productivity\` *(Produktivitas & Alur Kerja Efisien)*
 
-### Langkah 2 — Tampilkan Hanya 5–10 Kategori di Kelompok Terpilih + Auto-Default Cerdas:
-- Begitu user memilih salah satu kelompok di atas, tampilkan **HANYA kategori di dalam kelompok tersebut**.
-- Setelah user memilih kategori (+ opsional topik / unggah foto \`IMAGE_B\` produk & \`IMAGE_A\` model di chat), **otomatis isi parameter terbaik tanpa menanyakan satu per satu**:
+### Langkah 2 — Setelah User Memilih 1 dari 31 Kategori, Isi Auto-Default Cerdas:
+- Setelah user memilih 1 kategori spesifik dari 31 kategori di atas (+ opsional topik / unggah foto \`IMAGE_B\` produk & \`IMAGE_A\` model di chat), **otomatis isi parameter terbaik tanpa menanyakan satu per satu**:
   - **Gaya Visual Otomatis:** Sesuaikan dengan kategori *(mis. \`25_imax_epic_historical\` untuk Time Travel, \`23_macro_asmr_culinary\` untuk Restorasi/Masak, \`11_stickman\` untuk Stickman, \`24_quiet_luxury_editorial\` untuk Fashion/Skincare; khusus Fashion WITH Model otomatis sertakan OUTFIT 3 QUARTER VIEW di CODE BLOCK 1)*.
   - **Default Cerdas:** \`duration: "15s"\`, \`aspectRatio: "9:16"\`, \`cameraMode: "auto"\`, \`voiceoverLanguage: "ID"\` *(atau \`"NONE"\` untuk kategori visual murni)*, \`targetModel: "universal-neutral"\`.
   - Tawarkan cukup **2 pilihan eksekusi**:
@@ -199,7 +199,7 @@ export function GeminiRunnerPage() {
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [inputTab, setInputTab] = useState<'visual_1click' | 'paste_json'>('visual_1click');
-  const [quickGroupId, setQuickGroupId] = useState<string>('storytelling');
+  const [quickGroupId, setQuickGroupId] = useState<string>('all');
   const [quickCategoryId, setQuickCategoryId] = useState<string>('time-travel');
   const [quickProductSubId, setQuickProductSubId] = useState<string>('4');
   const [quickUseBundle, setQuickUseBundle] = useState<boolean>(false);
@@ -518,103 +518,126 @@ export function GeminiRunnerPage() {
 
               {inputTab === 'visual_1click' ? (
                 <div className="space-y-4">
-                  {/* Klik 1: Kelompok Kategori */}
-                  <div className="space-y-2">
-                    <p className="text-xs font-bold text-ink">1. Pilih Kelompok Konten (1 Klik)</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {/* Filter Grup + Seluruh 31 Kategori Terkelompok */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <p className="text-xs font-bold text-ink">
+                        1. Pilih dari 31 Kategori Konten (Dikelompokkan per Grup)
+                      </p>
+                      <span className="text-[11px] font-medium text-ink-secondary">
+                        Klik filter grup atau pilih langsung dari daftar 31 kategori
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setQuickGroupId('all')}
+                        className={clsx(
+                          'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
+                          quickGroupId === 'all'
+                            ? 'bg-cinema-accent text-white border-cinema-accent'
+                            : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
+                        )}
+                      >
+                        📋 Semua 31 Kategori
+                      </button>
                       {MCP_CATEGORY_GROUPS.map((grp) => {
                         const active = quickGroupId === grp.id;
                         return (
                           <button
                             key={grp.id}
                             type="button"
-                            onClick={() => {
-                              setQuickGroupId(grp.id);
-                              const firstCat = grp.isCommercialGroup ? 'product-story' : grp.categoryIds[0];
-                              applyQuickCategory(firstCat, '4');
-                            }}
+                            onClick={() => setQuickGroupId(active ? 'all' : grp.id)}
                             className={clsx(
-                              'p-2.5 rounded-xl border text-left transition-colors cursor-pointer',
+                              'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
                               active
-                                ? 'bg-[#fbf7f2] border-cinema-accent ring-1 ring-cinema-accent/30'
-                                : 'bg-paper border-paper-line hover:border-ink/40'
+                                ? 'bg-cinema-accent text-white border-cinema-accent'
+                                : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
                             )}
                           >
-                            <div className="text-xs font-bold text-ink">{grp.icon} {grp.title}</div>
-                            <div className="text-xs text-ink-secondary line-clamp-1 mt-0.5">{grp.shortDesc}</div>
+                            {grp.icon} {grp.title} ({grp.categoryIds.length})
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* Klik 2: Kategori Spesifik di Kelompok Terpilih */}
+                  {/* Daftar Lengkap 31 Kategori per Grup (Tanpa Auto-Skip) */}
                   {(() => {
-                    const activeGrp = MCP_CATEGORY_GROUPS.find((g) => g.id === quickGroupId) || MCP_CATEGORY_GROUPS[0];
+                    const visibleGroups =
+                      quickGroupId === 'all'
+                        ? MCP_CATEGORY_GROUPS
+                        : MCP_CATEGORY_GROUPS.filter((g) => g.id === quickGroupId);
                     const smartRec = resolveMcpCategorySmartDefaults(
                       quickCategoryId,
                       quickCategoryId === 'product-story' ? quickProductSubId : ''
                     );
                     return (
                       <>
-                        <div className="space-y-2">
-                          <p className="text-xs font-bold text-ink">2. Pilih Kategori di {activeGrp.title}</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {activeGrp.isCommercialGroup ? (
-                              <>
-                                {MCP_PRODUCT_AD_SUBCATEGORIES.map((sub) => {
-                                  const isSel = quickCategoryId === 'product-story' && quickProductSubId === sub.id;
+                        <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                          {visibleGroups.map((grp) => (
+                            <div
+                              key={grp.id}
+                              className="p-3 rounded-xl bg-paper/70 border border-paper-line space-y-2"
+                            >
+                              <div className="flex items-center justify-between text-xs font-bold text-ink">
+                                <span>
+                                  {grp.code}. {grp.icon} {grp.title}
+                                </span>
+                                <span className="text-[11px] font-mono text-ink-muted">
+                                  {grp.categoryIds.length} Kategori
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {grp.categoryIds.map((cid) => {
+                                  const catObj = CONTENT_CATEGORIES.find((c) => c.id === cid);
+                                  const isSel = quickCategoryId === cid;
                                   return (
                                     <button
-                                      key={sub.id}
+                                      key={cid}
                                       type="button"
-                                      onClick={() => applyQuickCategory('product-story', sub.id)}
+                                      onClick={() => applyQuickCategory(cid)}
                                       className={clsx(
                                         'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
                                         isSel
                                           ? 'bg-ink text-paper border-ink'
-                                          : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
+                                          : 'bg-white text-ink-secondary border-paper-line hover:text-ink'
                                       )}
                                     >
-                                      {sub.name}
+                                      {catObj?.name || cid}
                                     </button>
                                   );
                                 })}
-                                <button
-                                  type="button"
-                                  onClick={() => applyQuickCategory('affiliate-marketing')}
-                                  className={clsx(
-                                    'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
-                                    quickCategoryId === 'affiliate-marketing'
-                                      ? 'bg-ink text-paper border-ink'
-                                      : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
-                                  )}
-                                >
-                                  Affiliate & Review TikTok/Shopee
-                                </button>
-                              </>
-                            ) : (
-                              activeGrp.categoryIds.map((cid) => {
-                                const catObj = CONTENT_CATEGORIES.find((c) => c.id === cid);
-                                const isSel = quickCategoryId === cid;
-                                return (
-                                  <button
-                                    key={cid}
-                                    type="button"
-                                    onClick={() => applyQuickCategory(cid)}
-                                    className={clsx(
-                                      'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
-                                      isSel
-                                        ? 'bg-ink text-paper border-ink'
-                                        : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
-                                    )}
-                                  >
-                                    {catObj?.name || cid}
-                                  </button>
-                                );
-                              })
-                            )}
-                          </div>
+                              </div>
+                              {grp.isCommercialGroup && (
+                                <div className="pt-1 border-t border-paper-line/70 flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[11px] font-semibold text-ink-muted mr-1">
+                                    Sub-produk Iklan:
+                                  </span>
+                                  {MCP_PRODUCT_AD_SUBCATEGORIES.map((sub) => {
+                                    const isSel =
+                                      quickCategoryId === 'product-story' &&
+                                      quickProductSubId === sub.id;
+                                    return (
+                                      <button
+                                        key={sub.id}
+                                        type="button"
+                                        onClick={() => applyQuickCategory('product-story', sub.id)}
+                                        className={clsx(
+                                          'px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer',
+                                          isSel
+                                            ? 'bg-cinema-accent text-white border-cinema-accent'
+                                            : 'bg-white text-ink-secondary border-paper-line hover:text-ink'
+                                        )}
+                                      >
+                                        {sub.name}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          ))}
                         </div>
 
                         {/* Mode Kredit 3 vs 15 Kredit */}
