@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <!-- Homepage / Main Landing Page -->
+  <!-- Homepage / Main Editorial Studio Landing Page -->
   <url>
     <loc>https://www.fixprom.com/</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://www.fixprom.com/" />
@@ -12,75 +12,67 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.fixprom.com/" />
   </url>
 
-  <!-- Fitur & Capability -->
+  <!-- Pillar Guide 1: AI Video Prompt Generator (Google Veo 3.1, Google Flow, Kling 3.0, Seedance 2.5, Sora 2) -->
   <url>
-    <loc>https://www.fixprom.com/fitur</loc>
-    <lastmod>2026-11-28</lastmod>
+    <loc>https://www.fixprom.com/panduan/prompt-video-ai</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.95</priority>
   </url>
 
-  <!-- 31 Kategori Ide Konten Viral -->
+  <!-- Pillar Guide 2: Character Face & Outfit Consistency Lock in AI Video -->
   <url>
-    <loc>https://www.fixprom.com/kategori</loc>
-    <lastmod>2026-11-28</lastmod>
+    <loc>https://www.fixprom.com/panduan/konsistensi-karakter-ai</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.95</priority>
   </url>
 
-  <!-- Trend Radar Studio (Live Platform Observation) -->
+  <!-- Pillar Guide 3: Viral AI Time-Travel & Nusantara Historical Vlog Prompts -->
   <url>
-    <loc>https://www.fixprom.com/trends</loc>
-    <lastmod>2026-11-28</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-  </url>
-
-  <!-- Prompt Production Desk (Storyboard & Model-Specific Compiler) -->
-  <url>
-    <loc>https://www.fixprom.com/prompt-desk</loc>
-    <lastmod>2026-11-28</lastmod>
+    <loc>https://www.fixprom.com/panduan/prompt-time-travel-sejarah-ai</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
+    <priority>0.92</priority>
   </url>
 
-  <!-- Idea Studio -->
+  <!-- Pillar Guide 4: 3D Pixar Kids Animation, Stickman Storytime & First-Person POV Prompts -->
   <url>
-    <loc>https://www.fixprom.com/studio</loc>
-    <lastmod>2026-12-06</lastmod>
+    <loc>https://www.fixprom.com/panduan/prompt-animasi-3d-stickman-pov</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
+    <priority>0.92</priority>
   </url>
 
-  <!-- AI Image Tools (82 Visual Studio Tools across 6 Categories) -->
+  <!-- Public Directory: 31 Viral Content Categories & 26 Cinematic Visual Styles -->
   <url>
-    <loc>https://www.fixprom.com/tools</loc>
-    <lastmod>2026-12-06</lastmod>
+    <loc>https://www.fixprom.com/katalog-kategori</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.88</priority>
+    <priority>0.90</priority>
   </url>
 
-  <!-- Image-to-Prompt Visual Decoder (6-Layer Reverse Engineering & 4 Prompt Formats) -->
-  <url>
-    <loc>https://www.fixprom.com/tools/image-to-prompt</loc>
-    <lastmod>2026-12-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-
-  <!-- BYOK Video Connect (Security & Direct Provider Sync) -->
-  <url>
-    <loc>https://www.fixprom.com/byok</loc>
-    <lastmod>2026-11-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-
-  <!-- Pricing & Subscription -->
+  <!-- Public Pricing & Credit Plans -->
   <url>
     <loc>https://www.fixprom.com/pricing</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
+  </url>
+
+  <!-- Public Help Center & Support -->
+  <url>
+    <loc>https://www.fixprom.com/help</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+
+  <!-- Privacy Policy -->
+  <url>
+    <loc>https://www.fixprom.com/privacy</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.50</priority>
   </url>
 </urlset>

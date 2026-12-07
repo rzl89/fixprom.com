@@ -1,15 +1,20 @@
-# Fixprom — Generator Prompt Video AI & 9-Panel Storyboard Studio (TikTok, Reels, YouTube Shorts)
+# Fixprom — Generator Prompt Video AI Konsisten Karakter & Storyboard Studio (Veo 3.1, Kling 3.0, Sora 2)
 
-> Fixprom (https://www.fixprom.com) is an AI video prompt generator, 9-panel storyboard studio, and short-form content ideation platform for digital creators, marketers, and AI filmmakers. It connects via Remote MCP & OpenAPI to ChatGPT, Claude, Cursor, and Windsurf to produce structured prompts for Google Veo, Kling, MiniMax Hailuo, OpenAI Sora, and Runway.
+> Fixprom (https://www.fixprom.com) is an AI video prompt generator, 8/9-panel visual storyboard studio, and character-consistency workflow platform for TikTok, YouTube Shorts, and Instagram Reels creators (primary market: Indonesia & global bilingual creators). Last updated: 2026-12-07.
 
 ## Core Capabilities
-- **31 Viral Content Categories & 4 Global Engines v2.1**: Generates non-repetitive, retention-engineered ideas with AI viralMetrics across 31 specialized short-form categories (Educational Facts, How-To, Stickman, POV, Microdrama, Product Story, Affiliate Marketing, and more).
-- **FlowStoryboard-Pro (9-Panel Storyboard & 22 Visual Styles)**: Compiles Image JSON (9-panel 3x3 grid) and synchronized Video JSON (10s, 15s, 30s, or 60s) with Indonesian/English/NONE voiceover controls and verbatim character consistency anchors.
-- **Remote MCP Server & Skills**: Native integration at `https://www.fixprom.com/api/mcp` (OAuth 2.1 & API Key) for ChatGPT, Claude, Cursor, and Windsurf.
-- **Bring-Your-Own-Key (BYOK) Video Connect**: Client-side AES-256-GCM encryption for direct AI video generation.
+- **Model-Native AI Video Prompt Compiler (12 Engines)**: Compiles synchronized Image JSON, Video + Voiceover JSON (10s, 15s, 30s, 60s), and standalone per-panel prompts for **Google Veo 3.1 (Google Flow)**, **Kling 3.0 Omni**, **ByteDance Seedance 2.5**, **OpenAI Sora 2**, **Runway Gen-4.5**, **Alibaba Wan 2.2**, **Luma Ray 3.2**, **MiniMax Hailuo 2.3**, **PixVerse v4**, **Pika 2.2**, **Midjourney v6.1 (`--cref`)**, and **Flux**.
+- **3-Layer Character & Face Consistency Lock (`IMAGE_A` / `REF_CHARACTER_01`)**: Eliminates AI video character drift using verbatim 45–65 word Canonical English Character Anchors, uploaded face identity locking (Full Outfit Lock vs Adaptive Historical/Story Wardrobe), and single-canvas 8/9-panel visual storyboard contact sheets.
+- **31 Viral Short-Form Content Categories & 26 Visual Styles**: Includes Historical Time-Travel Selfie Vlogs & First-Person POV (Majapahit 1350, Sunda Kelapa 1527, Borobudur), Stylized 3D Pixar Kids Animation with ASMR, Relatable Stickman Storytime Comedy, Interactive POV, Vertical Microdrama, 3D Science What-If Explainers, Satisfying ASMR Restoration, Scenic Aesthetic Loops, and UGC Product Ads.
+- **Natural Bahasa Indonesia & Multilingual Dialogue Sync**: Supports on-camera character lip-sync dialogue and narrator voiceover in Bahasa Indonesia, English, Javanese, Sundanese, or pure silent ASMR/SFX mode with automatic ~2.0 words/sec anti-cutoff budgeting.
+- **Official Remote MCP Server (OAuth 2.1)**: Connects directly to **ChatGPT**, **Claude**, and **Gemini** at `https://www.fixprom.com/api/mcp`.
 
-## Key Links & Resources
+## Public Guides & Directories
 - Homepage: https://www.fixprom.com/
-- MCP Endpoint: https://www.fixprom.com/api/mcp
-- OpenAPI Schema: https://www.fixprom.com/fixprom-openapi.json
-- Full Technical Documentation for LLMs: https://www.fixprom.com/llms-full.txt
+- AI Video Prompt Guide (Veo 3.1, Flow, Kling 3.0, Seedance 2.5, Sora 2): https://www.fixprom.com/panduan/prompt-video-ai
+- Character & Face Consistency Lock Guide: https://www.fixprom.com/panduan/konsistensi-karakter-ai
+- Viral AI Time-Travel & Nusantara Historical Vlog Prompts: https://www.fixprom.com/panduan/prompt-time-travel-sejarah-ai
+- 3D Pixar Kids Animation, Stickman Storytime & POV Prompts: https://www.fixprom.com/panduan/prompt-animasi-3d-stickman-pov
+- Directory of 31 Viral Categories & 26 Visual Styles: https://www.fixprom.com/katalog-kategori
+- Pricing & Plans: https://www.fixprom.com/pricing
+- Full Technical Knowledge Base for LLMs: https://www.fixprom.com/llms-full.txt

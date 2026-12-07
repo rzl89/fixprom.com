@@ -14,6 +14,8 @@ import {
   Film,
   ScanFace,
   Grid3X3,
+  BookOpen,
+  ChevronDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
@@ -27,6 +29,7 @@ import {
   type LandingShowcaseItem,
 } from '@/lib/category-tool-recommendations';
 import { shouldRedirectAuthenticatedLanding } from '@/lib/studio-ux-guards';
+import { LANDING_FAQ_ITEMS, SEO_TOPIC_GUIDES } from '@/data/seo-topic-clusters.mjs';
 
 interface LandingPageProps {
   scrollToSection?: string;
@@ -1375,6 +1378,109 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
         </div>
       </section>
 
+      {/* Topic-Cluster Guides & 31-Category Public Hub (SEO & Creator Education) */}
+      <section
+        id="panduan"
+        className="px-4 sm:px-6 py-14 sm:py-16 bg-paper border-t border-paper-line"
+      >
+        <div className="max-w-6xl mx-auto space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-2 max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cinema-accent">
+                <BookOpen className="w-3.5 h-3.5" />
+                {t(
+                  'Panduan Prompt Video AI & Format Kreator Viral',
+                  'AI Video Prompt & Viral Creator Format Guides'
+                )}
+              </span>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+                {t(
+                  'Rumus Konsistensi Karakter & Prompt Siap Salin untuk Veo 3.1, Kling 3.0 & Sora 2',
+                  'Character Consistency Formulas & Copyable Prompts for Veo 3.1, Kling 3.0 & Sora 2'
+                )}
+              </h2>
+            </div>
+
+            <NavLink
+              to="/katalog-kategori"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-ink bg-white hover:bg-paper-subtle border border-paper-line px-4 py-2.5 rounded-xl shrink-0 transition-colors"
+            >
+              <Grid3X3 className="w-3.5 h-3.5 text-cinema-accent" />
+              {t('Jelajahi Katalog 31 Kategori & 26 Gaya', 'Browse All 31 Categories & 26 Styles')}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </NavLink>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {SEO_TOPIC_GUIDES.map((guide) => (
+              <NavLink
+                key={guide.slug}
+                to={guide.path}
+                className="p-5 rounded-2xl bg-white border border-paper-line hover:border-cinema-accent/60 transition-colors flex flex-col justify-between gap-4 group shadow-2xs"
+              >
+                <div className="space-y-2">
+                  <span className="text-[11px] font-bold text-cinema-accent block">
+                    {language === 'en' ? guide.clusterBadgeEn : guide.clusterBadgeId}
+                  </span>
+                  <h3 className="font-display font-bold text-sm sm:text-[15px] text-ink group-hover:text-cinema-accent transition-colors leading-snug">
+                    {language === 'en' ? guide.titleEn : guide.titleId}
+                  </h3>
+                  <p className="text-xs text-ink-secondary leading-relaxed line-clamp-3">
+                    {language === 'en' ? guide.metaDescriptionEn : guide.metaDescriptionId}
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-ink inline-flex items-center gap-1 pt-2 border-t border-paper-line">
+                  {t('Baca Panduan & Contoh Prompt', 'Read Guide & Sample Prompts')}
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Visible FAQ Section (100% Synchronized with Schema.org FAQPage JSON-LD) */}
+      <section
+        id="faq"
+        aria-labelledby="faq-heading"
+        className="px-4 sm:px-6 py-14 sm:py-16 bg-[#F6F3EC] border-t border-paper-line"
+      >
+        <div className="max-w-4xl mx-auto space-y-8">
+          <div className="space-y-2 text-center max-w-2xl mx-auto">
+            <span className="text-xs font-bold uppercase tracking-wider text-cinema-accent">
+              {t('Pertanyaan Umum (FAQ)', 'Frequently Asked Questions')}
+            </span>
+            <h2
+              id="faq-heading"
+              className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight"
+            >
+              {t(
+                'Seputar Generator Prompt Video AI, Konsistensi Wajah & Format Viral',
+                'About AI Video Prompt Generation, Face Consistency & Viral Formats'
+              )}
+            </h2>
+          </div>
+
+          <div className="space-y-3">
+            {LANDING_FAQ_ITEMS.map((item, idx) => (
+              <details
+                key={item.id}
+                open={idx === 0}
+                className="group rounded-2xl bg-white border border-paper-line px-5 py-4 shadow-2xs"
+              >
+                <summary className="list-none flex items-center justify-between gap-4 cursor-pointer font-display font-bold text-sm sm:text-base text-ink">
+                  <span>{language === 'en' ? item.questionEn : item.questionId}</span>
+                  <ChevronDown className="w-4 h-4 text-ink-secondary shrink-0 group-open:rotate-180 transition-transform" />
+                </summary>
+                <p className="mt-3 pt-3 border-t border-paper-line text-xs sm:text-sm text-ink-secondary leading-relaxed">
+                  {language === 'en' ? item.answerEn : item.answerId}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Bottom Closing Strip */}
       <section className="px-4 sm:px-6 py-14 sm:py-16 bg-[#EFECE4] border-t border-paper-line">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
@@ -1418,11 +1524,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             <NavLink to={user ? '/studio' : '/signup'} className="hover:text-ink transition-colors">
               {t('Buka Studio', 'Studio')}
             </NavLink>
+            <NavLink to="/katalog-kategori" className="hover:text-ink transition-colors">
+              {t('31 Kategori Viral', '31 Categories')}
+            </NavLink>
+            <NavLink to="/panduan/prompt-video-ai" className="hover:text-ink transition-colors">
+              {t('Panduan Prompt Veo 3.1 & Kling', 'Veo 3.1 & Kling Guide')}
+            </NavLink>
+            <NavLink to="/panduan/konsistensi-karakter-ai" className="hover:text-ink transition-colors">
+              {t('Konsistensi Karakter AI', 'Character Lock')}
+            </NavLink>
             <NavLink to="/pricing" className="hover:text-ink transition-colors">
               {t('Harga & Paket', 'Pricing')}
-            </NavLink>
-            <NavLink to={user ? '/byok' : '/login'} className="hover:text-ink transition-colors">
-              {t('Konektor BYOK', 'BYOK Connect')}
             </NavLink>
             <NavLink to="/help" className="hover:text-ink transition-colors">
               {t('Bantuan & Kontak', 'Support')}

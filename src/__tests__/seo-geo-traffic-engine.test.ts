@@ -1,0 +1,111 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  LANDING_FAQ_ITEMS,
+  SEO_TOPIC_GUIDES,
+  SITE_ORIGIN,
+  getSeoGuideBySlug,
+  resolveRouteSeoMeta,
+} from '@/data/seo-topic-clusters.mjs';
+
+describe('Fixprom SEO, GEO & Topic-Cluster Traffic Engine', () => {
+  const rootDir = process.cwd();
+
+  it('keeps public/sitemap.xml 100% free of login-walled ProtectedRoute URLs and includes all Topic-Cluster pillar URLs', () => {
+    const sitemap = fs.readFileSync(path.join(rootDir, 'public/sitemap.xml'), 'utf8');
+    const locMatches = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+    expect(locMatches.length).toBeGreaterThanOrEqual(9);
+
+    // Must never contain login-walled routes that trigger redirects to /login
+    const forbiddenProtectedPaths = [
+      '/studio',
+      '/tools',
+      '/tools/image-to-prompt',
+      '/prompt-desk',
+      '/trends',
+      '/byok',
+      '/projects',
+      '/settings',
+      '/developer-tools',
+    ];
+    for (const forbidden of forbiddenProtectedPaths) {
+      expect(locMatches).not.toContain(`${SITE_ORIGIN}${forbidden}`);
+    }
+
+    // Must contain homepage, 31-category directory, and all 4 Topic-Cluster pillar guides
+    expect(locMatches).toContain(`${SITE_ORIGIN}/`);
+    expect(locMatches).toContain(`${SITE_ORIGIN}/katalog-kategori`);
+    for (const guide of SEO_TOPIC_GUIDES) {
+      expect(locMatches).toContain(`${SITE_ORIGIN}${guide.path}`);
+    }
+  });
+
+  it('maintains 100% question-and-answer parity between index.html JSON-LD FAQPage and visible LANDING_FAQ_ITEMS', () => {
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    expect(indexHtml).toContain('background-color: #FAF8F5');
+    expect(indexHtml).not.toContain('background-color: #09090b');
+
+    const jsonLdMatch = indexHtml.match(
+      /<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/i
+    );
+    expect(jsonLdMatch).toBeTruthy();
+    const parsed = JSON.parse(jsonLdMatch![1]);
+    const faqNode = parsed['@graph'].find((n: { '@type': string }) => n['@type'] === 'FAQPage');
+    expect(faqNode).toBeTruthy();
+    expect(faqNode.mainEntity).toHaveLength(LANDING_FAQ_ITEMS.length);
+
+    LANDING_FAQ_ITEMS.forEach((item, idx) => {
+      expect(faqNode.mainEntity[idx].name).toBe(item.questionId);
+      expect(faqNode.mainEntity[idx].acceptedAnswer.text).toBe(item.answerId);
+    });
+  });
+
+  it('upgrades public/llms.txt and public/llms-full.txt for 2026 GEO citations without stale Cursor/Windsurf or 22-style claims', () => {
+    const llmsTxt = fs.readFileSync(path.join(rootDir, 'public/llms.txt'), 'utf8');
+    const llmsFullTxt = fs.readFileSync(path.join(rootDir, 'public/llms-full.txt'), 'utf8');
+
+    for (const doc of [llmsTxt, llmsFullTxt]) {
+      expect(doc).not.toMatch(/Cursor|Windsurf|22 Visual Styles/i);
+      expect(doc).toContain('Google Veo 3.1');
+      expect(doc).toContain('Kling 3.0');
+      expect(doc).toContain('Seedance 2.5');
+      expect(doc).toContain('OpenAI Sora 2');
+      expect(doc).toContain('/panduan/prompt-video-ai');
+      expect(doc).toContain('/panduan/konsistensi-karakter-ai');
+      expect(doc).toContain('/panduan/prompt-time-travel-sejarah-ai');
+      expect(doc).toContain('/panduan/prompt-animasi-3d-stickman-pov');
+      expect(doc).toContain('/katalog-kategori');
+    }
+  });
+
+  it('resolves unique bilingual titles, descriptions, and self-referencing canonical URLs across all public routes', () => {
+    const seenTitlesId = new Set<string>();
+    const seenCanonicals = new Set<string>();
+
+    const routesToCheck = [
+      '/',
+      '/katalog-kategori',
+      '/pricing',
+      '/help',
+      '/privacy',
+      ...SEO_TOPIC_GUIDES.map((g) => g.path),
+    ];
+
+    for (const route of routesToCheck) {
+      const metaId = resolveRouteSeoMeta(route, 'id');
+      const metaEn = resolveRouteSeoMeta(route, 'en');
+      expect(metaId.title.length).toBeGreaterThan(25);
+      expect(metaEn.title.length).toBeGreaterThan(25);
+      expect(metaId.title).not.toBe(metaEn.title);
+      expect(metaId.canonicalUrl).toBe(`${SITE_ORIGIN}${route === '/' ? '/' : route}`);
+      seenTitlesId.add(metaId.title);
+      seenCanonicals.add(metaId.canonicalUrl);
+    }
+
+    expect(seenTitlesId.size).toBe(routesToCheck.length);
+    expect(seenCanonicals.size).toBe(routesToCheck.length);
+    expect(getSeoGuideBySlug('prompt-video-ai')?.samplePrompts.length).toBeGreaterThanOrEqual(2);
+    expect(getSeoGuideBySlug('prompt-time-travel-sejarah-ai')?.samplePrompts.length).toBeGreaterThanOrEqual(1);
+  });
+});

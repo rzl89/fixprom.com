@@ -15,6 +15,9 @@ import { NotFoundPage } from '@/pages/not-found-page';
 import { PricingPage } from '@/pages/pricing-page';
 import { HelpPage } from '@/pages/help-page';
 import { PrivacyPage } from '@/pages/privacy-page';
+import { SeoGuidePage } from '@/pages/seo-guide-page';
+import { PublicCategoriesCatalogPage } from '@/pages/public-categories-catalog-page';
+import { DynamicSeoHead } from '@/components/seo/DynamicSeoHead';
 
 // Protected studio pages
 import { IdeaStudioPage } from '@/pages/idea-studio-page';
@@ -83,6 +86,7 @@ export function App() {
   return (
     <ToastProvider>
       <Router>
+        <DynamicSeoHead />
         <RouteScrollReset />
         <Routes>
           {/* ── Public Routes ──────────────────────────────────────────── */}
@@ -91,6 +95,9 @@ export function App() {
           <Route path="/fitur" element={<LandingPage scrollToSection="fitur" />} />
           <Route path="/kategori" element={<LandingPage scrollToSection="kategori" />} />
           <Route path="/harga" element={<LandingPage scrollToSection="harga" />} />
+          <Route path="/katalog-kategori" element={<PublicCategoriesCatalogPage />} />
+          <Route path="/panduan" element={<SeoGuidePage />} />
+          <Route path="/panduan/:slug" element={<SeoGuidePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/auth/confirm" element={<EmailConfirmPage />} />
