@@ -30,6 +30,12 @@ import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCredit
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useAuthStore } from '@/stores/auth-store';
+import {
+  readLocalStudioPreferences,
+  hydrateStudioPreferencesFromCloudUser,
+  mergeAndSaveLocalStudioPreferences,
+} from '@/lib/studio-preferences';
 import {
   generateContentIdeas,
   developStoryFromIdea,
@@ -278,14 +284,11 @@ export const IdeaStudioPage: React.FC = () => {
     dirtyItems: string[];
   } | null>(null);
 
-  const savedStudioPrefs = (() => {
-    try {
-      const raw = localStorage.getItem('fixprom_user_studio_prefs');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  })();
+  const authUser = useAuthStore((s) => s.user);
+  const savedStudioPrefs = useMemo(
+    () => hydrateStudioPreferencesFromCloudUser(authUser) || readLocalStudioPreferences(),
+    [authUser]
+  );
 
   // ideaMode is locked to manual_input — user always types their own idea
   const ideaMode = 'manual_input' as const;
@@ -338,14 +341,20 @@ export const IdeaStudioPage: React.FC = () => {
     const hydratedStyle =
       isHydratingMatchingProject &&
       (currentProject?.selectedIdea?.visualStyle || currentProject?.contextProfile?.visualStyle);
-    if (!hydratedStyle) return null;
+    const preferredFixedStyle =
+      savedStudioPrefs?.defaultVisualStyle &&
+      savedStudioPrefs.defaultVisualStyle !== 'auto_category'
+        ? (savedStudioPrefs.defaultVisualStyle as VisualStyle)
+        : null;
+    const initialStyleCandidate = hydratedStyle || preferredFixedStyle;
+    if (!initialStyleCandidate) return null;
     const rec = recommendVisualStyle({
       categoryId: initialCategoryId,
       topic: routeState.topic || '',
     });
-    if (hydratedStyle === rec.styleId) return null;
+    if (initialStyleCandidate === rec.styleId) return null;
     return {
-      style: hydratedStyle,
+      style: initialStyleCandidate,
       forCategoryId: initialCategoryId,
       forRecId: rec.styleId,
     };
@@ -409,15 +418,29 @@ export const IdeaStudioPage: React.FC = () => {
       if (detail) {
         if (detail.defaultModelId) setTargetModelOverride(detail.defaultModelId);
         if (detail.defaultVisualStyle) {
-          setManualVisualStyle({
-            style: detail.defaultVisualStyle,
-            forCategoryId: selectedCategoryId,
-            forRecId: styleRecommendation.styleId,
-          });
+          if (detail.defaultVisualStyle === 'auto_category') {
+            setManualVisualStyle(null);
+          } else {
+            setManualVisualStyle({
+              style: detail.defaultVisualStyle,
+              forCategoryId: selectedCategoryId,
+              forRecId: styleRecommendation.styleId,
+            });
+          }
         }
+        if (detail.defaultCameraMode) setCameraMode(detail.defaultCameraMode);
         if (detail.defaultPlatform) setPlatform(detail.defaultPlatform);
         if (detail.defaultDuration) setDuration(detail.defaultDuration);
-        if (detail.defaultDialogLanguage) setDialogLanguage(detail.defaultDialogLanguage);
+        if (detail.defaultDialogLanguage && !SILENT_BY_DEFAULT_CATEGORIES.has(selectedCategoryId)) {
+          setDialogLanguage(detail.defaultDialogLanguage);
+        }
+        if (detail.defaultDialogueMode) setDialogueMode(detail.defaultDialogueMode);
+        if (detail.defaultIdeaCount) {
+          const nextCount = Number(detail.defaultIdeaCount);
+          if (Number.isFinite(nextCount) && nextCount >= 1 && nextCount <= 5) {
+            setIdeaCount(Math.round(nextCount));
+          }
+        }
       }
     };
     window.addEventListener('fixprom:studio-prefs-updated', handlePrefsUpdated);
@@ -426,31 +449,19 @@ export const IdeaStudioPage: React.FC = () => {
     };
   }, [selectedCategoryId, styleRecommendation.styleId]);
 
-  // Instant Two-Way Handlers: automatically save parameter modifications to project & studio prefs
+  // Instant Two-Way Handlers: automatically save parameter modifications to project & studio prefs without overwriting sibling keys
   const handleTargetModelChange = (newModelId: string) => {
     setTargetModelOverride(newModelId);
     if (currentProject?.categoryId === selectedCategoryId) {
       useProjectStore.getState().updateCurrentProject({ targetModel: newModelId });
     }
-    try {
-      const raw = localStorage.getItem('fixprom_user_studio_prefs');
-      const current = raw ? JSON.parse(raw) : {};
-      const updated = { ...current, defaultModelId: newModelId };
-      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify(updated));
-      window.dispatchEvent(new CustomEvent('fixprom:studio-prefs-updated', { detail: updated }));
-    } catch (e) {
-      console.warn('Could not auto-save target model preference', e);
-    }
+    mergeAndSaveLocalStudioPreferences({ defaultModelId: newModelId });
   };
 
   const handleIdeaCountChange = (rawVal: number) => {
     const nextCount = Math.min(Math.max(Math.round(Number(rawVal) || 1), 1), 5);
     setIdeaCount(nextCount);
-    try {
-      const raw = localStorage.getItem('fixprom_user_studio_prefs');
-      const current = raw ? JSON.parse(raw) : {};
-      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultIdeaCount: nextCount }));
-    } catch {}
+    mergeAndSaveLocalStudioPreferences({ defaultIdeaCount: nextCount }, { dispatchEvent: false });
   };
 
   const isUsingManualOverride =
@@ -476,47 +487,27 @@ export const IdeaStudioPage: React.FC = () => {
 
   const handlePlatformChange = (p: Platform) => {
     setPlatform(p);
-    try {
-      const raw = localStorage.getItem('fixprom_user_studio_prefs');
-      const current = raw ? JSON.parse(raw) : {};
-      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultPlatform: p }));
-    } catch {}
+    mergeAndSaveLocalStudioPreferences({ defaultPlatform: p }, { dispatchEvent: false });
   };
 
   const handleDurationChange = (d: DurationRange) => {
     setDuration(d);
-    try {
-      const raw = localStorage.getItem('fixprom_user_studio_prefs');
-      const current = raw ? JSON.parse(raw) : {};
-      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultDuration: d }));
-    } catch {}
+    mergeAndSaveLocalStudioPreferences({ defaultDuration: d }, { dispatchEvent: false });
   };
 
   const handleDialogLanguageChange = (l: DialogLanguage) => {
     setDialogLanguage(l);
-    try {
-      const raw = localStorage.getItem('fixprom_user_studio_prefs');
-      const current = raw ? JSON.parse(raw) : {};
-      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultDialogLanguage: l }));
-    } catch {}
+    mergeAndSaveLocalStudioPreferences({ defaultDialogLanguage: l }, { dispatchEvent: false });
   };
 
   const handleDialogueModeChange = (m: DialogueMode) => {
     setDialogueMode(m);
-    try {
-      const raw = localStorage.getItem('fixprom_user_studio_prefs');
-      const current = raw ? JSON.parse(raw) : {};
-      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultDialogueMode: m }));
-    } catch {}
+    mergeAndSaveLocalStudioPreferences({ defaultDialogueMode: m }, { dispatchEvent: false });
   };
 
   const handleCameraModeChange = (m: CameraPerspectiveMode) => {
     setCameraMode(m);
-    try {
-      const raw = localStorage.getItem('fixprom_user_studio_prefs');
-      const current = raw ? JSON.parse(raw) : {};
-      localStorage.setItem('fixprom_user_studio_prefs', JSON.stringify({ ...current, defaultCameraMode: m }));
-    } catch {}
+    mergeAndSaveLocalStudioPreferences({ defaultCameraMode: m }, { dispatchEvent: false });
   };
 
   // Visual gallery & progressive disclosure state

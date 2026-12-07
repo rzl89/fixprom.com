@@ -136,7 +136,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
         },
         {
           to: '/settings',
-          label: t('Pengaturan Model AI', 'AI Model Settings'),
+          label: t('Pengaturan & Akun', 'Settings & Account'),
           icon: <Settings className="w-4 h-4" />,
           badge: hasUnsavedSettings ? t('Ubah*', 'Edit*') : undefined,
         },
@@ -240,25 +240,46 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
         ))}
       </nav>
 
-      {/* Account Row */}
+      {/* Clickable Account Profile Row -> /settings */}
       {!collapsed && user && (
-        <div className="px-3.5 py-2.5 border-t border-paper-line bg-paper/60">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-md bg-ink text-paper flex items-center justify-center shrink-0 font-semibold text-xs uppercase">
-                {displayName ? (
-                  displayName.charAt(0).toUpperCase()
-                ) : (
-                  <UserCircle2 className="w-4 h-4 text-paper" />
-                )}
-              </div>
+        <div className="px-3 py-2.5 border-t border-paper-line bg-paper/60">
+          <div className="flex items-center justify-between gap-1.5">
+            <GuardedNavLink
+              to="/settings"
+              onClick={onNavigate}
+              title={t('Buka Pengaturan & Akun', 'Open Settings & Account')}
+              className={({ isActive }) =>
+                clsx(
+                  'flex items-center gap-2.5 min-w-0 flex-1 px-2 py-1.5 rounded-lg transition-colors group',
+                  isActive
+                    ? 'bg-white border border-paper-line shadow-2xs'
+                    : 'hover:bg-white/70 border border-transparent'
+                )
+              }
+            >
+              {profile?.avatar_url ? (
+                <img
+                  src={profile.avatar_url}
+                  alt={displayName || 'Avatar'}
+                  className="w-7 h-7 rounded-md object-cover shrink-0 border border-paper-line"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-md bg-ink text-paper flex items-center justify-center shrink-0 font-semibold text-xs uppercase">
+                  {displayName ? (
+                    displayName.charAt(0).toUpperCase()
+                  ) : (
+                    <UserCircle2 className="w-4 h-4 text-paper" />
+                  )}
+                </div>
+              )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-ink truncate leading-tight">
+                <p className="text-xs font-semibold text-ink group-hover:text-cinema-accent transition-colors truncate leading-tight">
                   {displayName || user.email}
                 </p>
-                <p className="text-xs text-ink-muted truncate leading-tight">{user.email}</p>
+                <p className="text-[11px] text-ink-muted truncate leading-tight">{user.email}</p>
               </div>
-            </div>
+            </GuardedNavLink>
             <button
               type="button"
               onClick={handleSignOut}

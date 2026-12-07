@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { useSubscriptionStore } from './subscription-store';
+import { useLanguageStore } from './language-store';
+import { hydrateStudioPreferencesFromCloudUser } from '@/lib/studio-preferences';
 import { validateEmailAddress } from '@/lib/disposable-email-validator';
 import {
   checkTrialDeviceEligibility,
@@ -449,6 +451,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setSession: (session) => {
     set({ session, user: session?.user ?? null });
     if (session?.user) {
+      hydrateStudioPreferencesFromCloudUser(session.user);
+      const cloudLang = session.user.user_metadata?.ui_language;
+      if (cloudLang === 'id' || cloudLang === 'en') {
+        useLanguageStore.getState().setLanguage(cloudLang);
+      }
       void get().fetchProfile();
     } else {
       set({ profile: null });
