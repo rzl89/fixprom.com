@@ -1187,7 +1187,6 @@ export const AdminPanelPage: React.FC = () => {
                   <div className="relative">
                     <input
                       type={showPin ? 'text' : 'password'}
-                      inputMode="numeric"
                       value={pinInput}
                       onChange={(e) => {
                         setPinInput(e.target.value);
@@ -1195,7 +1194,7 @@ export const AdminPanelPage: React.FC = () => {
                       }}
                       onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(); }}
                       placeholder="••••••"
-                      maxLength={12}
+                      maxLength={64}
                       className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white text-center text-xl font-mono tracking-widest placeholder-zinc-600 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all"
                     />
                     <button
@@ -1225,11 +1224,15 @@ export const AdminPanelPage: React.FC = () => {
                   variant="primary"
                   size="lg"
                   onClick={handleLogin}
-                  disabled={loginLoading || !pinInput}
+                  disabled={loginLoading || (!pinInput.trim() && !authUser)}
                   className="w-full"
                   icon={loginLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ChevronRight className="w-4 h-4" />}
                 >
-                  {loginLoading ? 'Memverifikasi...' : 'Masuk Admin Panel'}
+                  {loginLoading
+                    ? 'Memverifikasi...'
+                    : !pinInput.trim() && authUser
+                      ? 'Masuk dengan Sesi Akun Superadmin'
+                      : 'Masuk Admin Panel'}
                 </Button>
               </>
             )}
@@ -4112,14 +4115,14 @@ export const AdminPanelPage: React.FC = () => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Input
-                  label="PIN Saat Ini"
+                  label={authUser ? 'PIN Saat Ini (Opsional via Superadmin)' : 'PIN Saat Ini'}
                   type="password"
                   value={currentPinForChange}
                   onChange={(e) => setCurrentPinForChange(e.target.value)}
                   placeholder="••••••"
                 />
                 <Input
-                  label="PIN Baru (min. 6 digit)"
+                  label="PIN / Password Baru (min. 6 karakter)"
                   type="password"
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value)}
