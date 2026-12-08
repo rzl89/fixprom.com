@@ -144,10 +144,10 @@ export const SignupPage: React.FC = () => {
       setGoogleLoading(false);
       setError(
         googleErr.message ||
-          t(
-            'Gagal mendaftar dengan Google. Silakan coba lagi.',
-            'Failed to sign up with Google. Please try again.'
-          )
+        t(
+          'Gagal mendaftar dengan Google. Silakan coba lagi.',
+          'Failed to sign up with Google. Please try again.'
+        )
       );
     }
   };
@@ -331,11 +331,10 @@ export const SignupPage: React.FC = () => {
                   placeholder={t('Contoh: Rizal Studio', 'e.g. Rizal Studio')}
                   maxLength={50}
                   autoComplete="name"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
-                    fieldErrors.fullName
-                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
-                  }`}
+                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${fieldErrors.fullName
+                    ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                    : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
+                    }`}
                 />
               </div>
               {fieldErrors.fullName && (
@@ -360,11 +359,10 @@ export const SignupPage: React.FC = () => {
                   }}
                   placeholder="nama@email.com"
                   autoComplete="email"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
-                    fieldErrors.email
-                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
-                  }`}
+                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${fieldErrors.email
+                    ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                    : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
+                    }`}
                 />
               </div>
               {fieldErrors.email && <p className="text-xs text-[#B91C1C]">{fieldErrors.email}</p>}
@@ -387,11 +385,10 @@ export const SignupPage: React.FC = () => {
                   }}
                   placeholder={t('Minimal 6 karakter', 'At least 6 characters')}
                   autoComplete="new-password"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
-                    fieldErrors.password
-                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
-                  }`}
+                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${fieldErrors.password
+                    ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                    : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
+                    }`}
                 />
                 <button
                   type="button"
@@ -408,17 +405,16 @@ export const SignupPage: React.FC = () => {
                     {[1, 2, 3, 4].map((i) => (
                       <div
                         key={i}
-                        className={`h-1 flex-1 rounded-full transition-colors duration-150 ${
-                          i <= strength.score
-                            ? strength.score <= 1
-                              ? 'bg-[#B91C1C]'
-                              : strength.score === 2
+                        className={`h-1 flex-1 rounded-full transition-colors duration-150 ${i <= strength.score
+                          ? strength.score <= 1
+                            ? 'bg-[#B91C1C]'
+                            : strength.score === 2
                               ? 'bg-cinema-accent'
                               : strength.score === 3
-                              ? 'bg-[#C4841D]'
-                              : 'bg-[#1F6F4A]'
-                            : 'bg-[#E5DFD3]'
-                        }`}
+                                ? 'bg-[#C4841D]'
+                                : 'bg-[#1F6F4A]'
+                          : 'bg-[#E5DFD3]'
+                          }`}
                       />
                     ))}
                   </div>
@@ -447,13 +443,12 @@ export const SignupPage: React.FC = () => {
                   }}
                   placeholder={t('Ulangi password', 'Repeat password')}
                   autoComplete="new-password"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
-                    fieldErrors.confirm
-                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : confirmPassword && confirmPassword === password
+                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${fieldErrors.confirm
+                    ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                    : confirmPassword && confirmPassword === password
                       ? 'border-[#1F6F4A] focus:border-[#1F6F4A]'
                       : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
-                  }`}
+                    }`}
                 />
                 <button
                   type="button"

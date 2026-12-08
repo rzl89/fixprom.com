@@ -291,11 +291,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <button
                 type="button"
                 onClick={() => setLanguage('id')}
-                className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                  language === 'id'
-                    ? 'bg-white text-ink shadow-2xs'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
+                className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${language === 'id'
+                  ? 'bg-white text-ink shadow-2xs'
+                  : 'text-ink-secondary hover:text-ink'
+                  }`}
                 title="Bahasa Indonesia"
               >
                 ID
@@ -303,11 +302,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                  language === 'en'
-                    ? 'bg-white text-ink shadow-2xs'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
+                className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${language === 'en'
+                  ? 'bg-white text-ink shadow-2xs'
+                  : 'text-ink-secondary hover:text-ink'
+                  }`}
                 title="English"
               >
                 EN
@@ -504,11 +502,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   <button
                     type="button"
                     onClick={() => setHeroStage('identity')}
-                    className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${
-                      heroStage === 'identity'
-                        ? 'bg-white text-ink font-semibold'
-                        : 'text-ink-secondary hover:text-ink'
-                    }`}
+                    className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${heroStage === 'identity'
+                      ? 'bg-white text-ink font-semibold'
+                      : 'text-ink-secondary hover:text-ink'
+                      }`}
                   >
                     <ScanFace className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{t('1. IMAGE_A', '1. IMAGE_A')}</span>
@@ -516,11 +513,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   <button
                     type="button"
                     onClick={() => setHeroStage('storyboard')}
-                    className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${
-                      heroStage === 'storyboard'
-                        ? 'bg-white text-ink font-semibold'
-                        : 'text-ink-secondary hover:text-ink'
-                    }`}
+                    className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${heroStage === 'storyboard'
+                      ? 'bg-white text-ink font-semibold'
+                      : 'text-ink-secondary hover:text-ink'
+                      }`}
                   >
                     <Grid3X3 className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{t('2. 9-Panel', '2. 9-Panel')}</span>
@@ -528,11 +524,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   <button
                     type="button"
                     onClick={() => setHeroStage('timeline')}
-                    className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${
-                      heroStage === 'timeline'
-                        ? 'bg-white text-ink font-semibold'
-                        : 'text-ink-secondary hover:text-ink'
-                    }`}
+                    className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${heroStage === 'timeline'
+                      ? 'bg-white text-ink font-semibold'
+                      : 'text-ink-secondary hover:text-ink'
+                      }`}
                   >
                     <Film className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{t('3. Video 30s', '3. 30s Video')}</span>
@@ -744,11 +739,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 key={tab.id}
                 type="button"
                 onClick={() => setShowcaseFilter(tab.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
-                  showcaseFilter === tab.id
-                    ? 'bg-ink text-paper border-ink font-semibold'
-                    : 'bg-white text-ink-secondary border-paper-line hover:border-[#B8B0A0] hover:text-ink'
-                }`}
+                className={`px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors duration-150 active:scale-[0.98] cursor-pointer ${showcaseFilter === tab.id
+                  ? 'bg-ink text-paper border-ink font-semibold'
+                  : 'bg-white text-ink-secondary border-paper-line hover:border-[#B8B0A0] hover:text-ink'
+                  }`}
               >
                 {language === 'en' ? tab.labelEn : tab.labelId}
               </button>
@@ -839,11 +833,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <button
                 type="button"
                 onClick={() => setActiveTab('fixprom')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition-colors duration-150 cursor-pointer ${
-                  activeTab === 'fixprom'
-                    ? 'bg-ink text-paper'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition-colors duration-150 cursor-pointer ${activeTab === 'fixprom'
+                  ? 'bg-ink text-paper'
+                  : 'text-ink-secondary hover:text-ink'
+                  }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span>{t('Spesifikasi Fixprom', 'Fixprom Spec')}</span>
@@ -851,11 +844,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <button
                 type="button"
                 onClick={() => setActiveTab('generic')}
-                className={`px-3 py-1.5 rounded-md font-semibold transition-colors duration-150 cursor-pointer ${
-                  activeTab === 'generic'
-                    ? 'bg-[#B91C1C] text-white'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
+                className={`px-3 py-1.5 rounded-md font-semibold transition-colors duration-150 cursor-pointer ${activeTab === 'generic'
+                  ? 'bg-[#B91C1C] text-white'
+                  : 'text-ink-secondary hover:text-ink'
+                  }`}
               >
                 {t('Prompt AI Biasa', 'Generic Prompt')}
               </button>
@@ -867,11 +859,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             <div className="px-4 sm:px-6 py-3.5 bg-[#EFECE4] border-b border-paper-line flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2.5 text-xs">
                 <span
-                  className={`font-mono font-semibold px-2.5 py-0.5 rounded-md border ${
-                    activeTab === 'fixprom'
-                      ? 'bg-white text-ink border-[#CFC7B8]'
-                      : 'bg-red-50 text-[#B91C1C] border-red-200'
-                  }`}
+                  className={`font-mono font-semibold px-2.5 py-0.5 rounded-md border ${activeTab === 'fixprom'
+                    ? 'bg-white text-ink border-[#CFC7B8]'
+                    : 'bg-red-50 text-[#B91C1C] border-red-200'
+                    }`}
                 >
                   {samplePrompt[activeTab].model}
                 </span>
@@ -1078,11 +1069,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 key={tab.id}
                 type="button"
                 onClick={() => setCategoryTab(tab.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors duration-150 active:scale-[0.98] cursor-pointer tabular-nums ${
-                  categoryTab === tab.id
-                    ? 'bg-ink text-paper border-ink font-semibold'
-                    : 'bg-white text-ink-secondary border-paper-line hover:border-[#B8B0A0] hover:text-ink'
-                }`}
+                className={`px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors duration-150 active:scale-[0.98] cursor-pointer tabular-nums ${categoryTab === tab.id
+                  ? 'bg-ink text-paper border-ink font-semibold'
+                  : 'bg-white text-ink-secondary border-paper-line hover:border-[#B8B0A0] hover:text-ink'
+                  }`}
               >
                 {language === 'en' ? tab.labelEn : tab.labelId}
               </button>
@@ -1099,11 +1089,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                     if (isMaintenance) return;
                     navigate('/studio', { state: { categoryId: cat.id } });
                   }}
-                  className={`p-3.5 rounded-xl border transition-colors duration-150 flex flex-col justify-between overflow-hidden ${
-                    isMaintenance
-                      ? 'bg-paper-subtle border-[#D5CEC0] opacity-70 cursor-not-allowed'
-                      : 'bg-white border-paper-line hover:border-cinema-accent cursor-pointer group'
-                  }`}
+                  className={`p-3.5 rounded-xl border transition-colors duration-150 flex flex-col justify-between overflow-hidden ${isMaintenance
+                    ? 'bg-paper-subtle border-[#D5CEC0] opacity-70 cursor-not-allowed'
+                    : 'bg-white border-paper-line hover:border-cinema-accent cursor-pointer group'
+                    }`}
                 >
                   <div>
                     {cat.thumbnailUrl && (
@@ -1112,9 +1101,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                           src={cat.thumbnailUrl}
                           alt={cat.name}
                           loading="lazy"
-                          className={`w-full h-full object-cover transition-transform duration-300 ease-out ${
-                            isMaintenance ? 'grayscale opacity-60' : 'group-hover:scale-[1.03]'
-                          }`}
+                          className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-60' : 'group-hover:scale-[1.03]'
+                            }`}
                         />
                         {isMaintenance && (
                           <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-ink/90 text-white">
@@ -1132,9 +1120,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                       <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
                         {isMaintenance
                           ? t(
-                              'Sedang dalam pemeliharaan terjadwal untuk peningkatan kualitas.',
-                              'Temporarily locked for scheduled quality maintenance.'
-                            )
+                            'Sedang dalam pemeliharaan terjadwal untuk peningkatan kualitas.',
+                            'Temporarily locked for scheduled quality maintenance.'
+                          )
                           : cat.description}
                       </p>
                     </div>
@@ -1180,22 +1168,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             <button
               type="button"
               onClick={() => setBillingCycle('monthly')}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
-                billingCycle === 'monthly'
-                  ? 'bg-white text-ink'
-                  : 'text-ink-secondary hover:text-ink'
-              }`}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors duration-150 cursor-pointer ${billingCycle === 'monthly'
+                ? 'bg-white text-ink'
+                : 'text-ink-secondary hover:text-ink'
+                }`}
             >
               {t('Bulanan', 'Monthly')}
             </button>
             <button
               type="button"
               onClick={() => setBillingCycle('yearly')}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors duration-150 flex items-center gap-1.5 cursor-pointer tabular-nums ${
-                billingCycle === 'yearly'
-                  ? 'bg-white text-ink'
-                  : 'text-ink-secondary hover:text-ink'
-              }`}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors duration-150 flex items-center gap-1.5 cursor-pointer tabular-nums ${billingCycle === 'yearly'
+                ? 'bg-white text-ink'
+                : 'text-ink-secondary hover:text-ink'
+                }`}
             >
               <span>{t('Tahunan', 'Yearly')}</span>
               <span className="bg-[#1F6F4A] text-white text-xs font-semibold px-1.5 py-0.5 rounded">
@@ -1362,9 +1348,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                     <p className="text-xs text-[#1F6F4A] mt-1 font-medium">
                       {studioYearlySavings > 0
                         ? t(
-                            `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${studioYearlySavings.toLocaleString('id-ID')})`,
-                            `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/mo (Save Rp ${studioYearlySavings.toLocaleString('id-ID')})`
-                          )
+                          `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${studioYearlySavings.toLocaleString('id-ID')})`,
+                          `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/mo (Save Rp ${studioYearlySavings.toLocaleString('id-ID')})`
+                        )
                         : `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln`}
                     </p>
                   </div>

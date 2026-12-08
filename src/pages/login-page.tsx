@@ -287,11 +287,10 @@ export const LoginPage: React.FC = () => {
                   }}
                   placeholder="nama@email.com"
                   autoComplete="email"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
-                    fieldErrors.email
-                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
-                  }`}
+                  className={`w-full bg-white border rounded-lg pl-10 pr-4 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${fieldErrors.email
+                    ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                    : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
+                    }`}
                 />
               </div>
               {fieldErrors.email && <p className="text-xs text-[#B91C1C]">{fieldErrors.email}</p>}
@@ -316,11 +315,10 @@ export const LoginPage: React.FC = () => {
                   }}
                   placeholder="Minimal 6 karakter"
                   autoComplete="current-password"
-                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${
-                    fieldErrors.password
-                      ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                      : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
-                  }`}
+                  className={`w-full bg-white border rounded-lg pl-10 pr-10 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none transition-[border-color,box-shadow] duration-150 ${fieldErrors.password
+                    ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                    : 'border-[#CFC7B8] focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15'
+                    }`}
                 />
                 <button
                   type="button"
