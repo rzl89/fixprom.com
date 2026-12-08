@@ -286,7 +286,7 @@ function buildGuideJsonLd(guide, canonicalUrl) {
 function buildCatalogSemanticShell() {
   const catItems = MCP_ALL_31_CATEGORIES.map(
     (c, idx) =>
-      `<li><strong>#${String(idx + 1).padStart(2, '0')} ${escapeHtml(c.name)} (${escapeHtml(c.id)})</strong> — ${escapeHtml(c.desc)} <em>(Gaya Rekomendasi: ${escapeHtml(c.defaultStyleName)})</em></li>`
+      `<li><strong>#${String(idx + 1).padStart(2, '0')} ${escapeHtml(c.name)}</strong> (<code>${escapeHtml(c.id)}</code>)</li>`
   ).join('');
 
   const styleItems = VISUAL_STYLES_REGISTRY.map(

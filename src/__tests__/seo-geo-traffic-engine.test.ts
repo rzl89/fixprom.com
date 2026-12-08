@@ -135,7 +135,7 @@ describe('Fixprom SEO, GEO & Topic-Cluster Traffic Engine', () => {
     }
 
     const vercelCfg = JSON.parse(fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8'));
-    expect(vercelCfg.cleanUrls).toBe(true);
+    expect(vercelCfg.cleanUrls).toBeUndefined();
     expect(vercelCfg.trailingSlash).toBe(false);
 
     const redirectMap = new Map(
