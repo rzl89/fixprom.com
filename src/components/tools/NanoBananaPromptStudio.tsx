@@ -81,7 +81,7 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     tabTarget: 'fashion_3qv',
     category: 'Photography',
     inputMode: 'image_required',
-    previewUrl: '/previews/ai-image-tools/tools/model-reference-fashion-campaign.jpg',
+    previewUrl: '/previews/fashion-3qv/outfit-3-quarter-view.jpg',
     fallbackUrl: '/previews/ai-image-tools/photography.jpg',
     titleId: 'Outfit 3 Quarter View Studio',
     titleEn: 'Outfit 3 Quarter View Studio',
@@ -600,7 +600,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
               if (item.kind === 'flagship') {
                 const catMeta = getAiImageCategoryMeta(item.category);
                 const title = lang === 'id' ? item.titleId : item.titleEn;
-                const badge = lang === 'id' ? item.badgeId : item.badgeEn;
                 const desc = lang === 'id' ? item.descId : item.descEn;
                 return (
                   <button
@@ -622,14 +621,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
                           }}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
-                        <span className="absolute top-2.5 right-2.5 rounded-md border border-white/20 bg-cinema-accent px-2 py-0.5 text-[11px] font-semibold text-white">
-                          {t('Studio Unggulan', 'Flagship Studio')}
-                        </span>
-                        <div className="absolute bottom-2 left-3 right-3 flex items-center gap-1.5">
-                          <span className="truncate rounded-md border border-white/15 bg-ink/85 px-2 py-0.5 text-[11px] font-semibold text-paper backdrop-blur-xs">
-                            {badge}
-                          </span>
-                        </div>
                       </div>
 
                       <div className="p-4">
@@ -676,25 +667,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
                             e.currentTarget.src = preview.fallbackUrl;
                           }
                         }}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
-                      <span
-                        className={
-                          'absolute top-2.5 right-2.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold backdrop-blur-xs ' +
-                          (tool.inputMode === 'image_required'
-                            ? 'border-white/20 bg-ink/85 text-paper'
-                            : 'border-emerald-200 bg-emerald-700/90 text-white')
-                        }
-                      >
-                        {tool.inputMode === 'image_required'
-                          ? t('Foto Referensi', 'Image-to-Image')
-                          : t('Foto Opsional', 'Optional Photo')}
-                      </span>
-                      <div className="absolute bottom-2 left-3 right-3 flex items-center gap-1.5">
-                        <span className="truncate rounded-md border border-white/15 bg-ink/85 px-2 py-0.5 text-[11px] font-semibold text-paper backdrop-blur-xs">
-                          {display.functionBadge}
-                        </span>
-                      </div>
                     </div>
 
                     <div className="p-4">

@@ -92,7 +92,7 @@ function buildFashion3qvPrimary(lang: 'id' | 'en'): RecommendedStudioTool {
       lang === 'id'
         ? 'Gabungkan foto wajah model + baju/gamis/blazer menjadi lembar 3 sudut (Kiri, Depan, Kanan) yang otomatis masuk ke struktur OUTFIT 3 QUARTER VIEW pada CODE BLOCK 1.'
         : 'Combine a model face + garment into a 3-angle sheet that automatically feeds OUTFIT 3 QUARTER VIEW in CODE BLOCK 1.',
-    previewUrl: '/previews/ai-image-tools/tools/model-reference-fashion-campaign.jpg',
+    previewUrl: '/previews/fashion-3qv/outfit-3-quarter-view.jpg',
     fallbackPreviewUrl: '/previews/ai-image-tools/photography.jpg',
     targetSlot: 'product',
     inputMode: 'multi_ref',
@@ -832,7 +832,7 @@ export const LANDING_SHOWCASE_ITEMS: LandingShowcaseItem[] = [
     descEn: 'Combine model face + garment into a 3-angle catalog reference sheet ready for video ads.',
     badgeId: 'Fashion Studio · 3 Sudut',
     badgeEn: 'Fashion Studio · 3 Angles',
-    imageUrl: '/previews/ai-image-tools/tools/model-reference-fashion-campaign.jpg',
+    imageUrl: '/previews/fashion-3qv/outfit-3-quarter-view.jpg',
     studioTab: 'fashion_3qv',
   },
   {
