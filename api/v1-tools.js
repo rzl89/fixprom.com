@@ -87,7 +87,7 @@ import {
   getTimeTravelLocationById,
 } from '../src/data/time-travel-locations.mjs';
 import {
-  renderStoryboardGridImage,
+  generateStoryboardGridImage as renderStoryboardGridImage,
   STORYBOARD_BUNDLE_CREDIT_COST,
 } from '../src/lib/flowstoryboard/storyboard-image-renderer.mjs';
 import {
@@ -213,26 +213,81 @@ const CONTENT_CATEGORIES = [
  * FIX #2: Periksa service role key TERLEBIH DAHULU sebelum query DB
  * FIX #3: Return plan 'unknown' jika token ada tapi tidak ditemukan di DB
  */
-async function authenticateUser(authHeader, req) {
+const FREE_TRIAL_ALLOWED_CATEGORY_IDS = new Set([
+  'time-travel',
+  'stickman',
+  'pov-experience',
+]);
+const FREE_TRIAL_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
+
+async function deductGatewayCredits(userId, creditsCharged, actionName, reason) {
+  if (!userId || creditsCharged <= 0) return { ok: true, charged: 0 };
+  const { data: deductRes, error: deductErr } = await supabase.rpc('deduct_user_credits', {
+    deduct_amount: creditsCharged,
+    action_name: actionName,
+    meta: { reason, source: 'v1_tools' },
+    target_user_id: userId,
+  });
+  if (!deductErr && deductRes?.success) {
+    return { ok: true, charged: creditsCharged, balance: deductRes.balance };
+  }
+  const { data: grantRes, error: grantErr } = await supabase.rpc('grant_user_credits', {
+    target_user_id: userId,
+    grant_amount: -creditsCharged,
+    reason,
+  });
+  if (!grantErr && grantRes?.success !== false) {
+    return { ok: true, charged: creditsCharged };
+  }
+  return {
+    ok: false,
+    charged: 0,
+    error: deductErr?.message || grantErr?.message || 'CREDIT_DEDUCTION_FAILED',
+  };
+}
+
+export async function authenticateUser(authHeader, req, options = {}) {
+  const dbClient = options.supabaseClient || supabase;
+  const rawCustomKey =
+    typeof req?.body?.customApiKey === 'string' ? req.body.customApiKey.trim() : '';
+  const hasCustomKey = rawCustomKey.length > 20;
+
   // 1. Cryptographically signed internal call from /api/mcp (no hardcoded 'admin' token)
   const internalUserId = verifyInternalMcpHeaders(req);
   if (internalUserId) {
-    const { data: userProfile, error: dbError } = await supabase
+    const { data: userProfile, error: dbError } = await dbClient
       .from('profiles')
-      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at')
+      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at, trial_started_at, created_at')
       .eq('id', internalUserId)
       .maybeSingle();
 
     if (dbError || !userProfile) {
       return { ok: false, status: 404, error: 'USER_NOT_FOUND', message: 'Akun pengguna MCP tidak ditemukan.' };
     }
-    const isPro = (userProfile.plan_tier === 'pro' || userProfile.plan_tier === 'studio') &&
+    const isPro =
+      (userProfile.plan_tier === 'pro' || userProfile.plan_tier === 'studio') &&
+      userProfile.subscription_status !== 'expired' &&
       (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
     const hasCredits = (userProfile.credits_balance || 0) > 0;
-    if (!isPro && !hasCredits) {
-      return { ok: false, status: 402, error: 'SUBSCRIPTION_REQUIRED', message: 'Kredit Fixprom habis atau langganan Pro telah berakhir.' };
+    if (!isPro) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'CREATOR_PRO_REQUIRED',
+        message: 'Akses MCP dan Developer API membutuhkan langganan Creator Pro atau Studio Business aktif.',
+      };
     }
-    return { ok: true, user: userProfile, isPro, credits: userProfile.credits_balance };
+    if (!hasCredits && !hasCustomKey) {
+      return { ok: false, status: 402, error: 'SUBSCRIPTION_REQUIRED', message: 'Kredit Fixprom habis. Silakan top up kredit terlebih dahulu.' };
+    }
+    return {
+      ok: true,
+      user: userProfile,
+      isPro,
+      isByok: Boolean(isPro && hasCustomKey),
+      authSource: 'internal_mcp',
+      credits: userProfile.credits_balance,
+    };
   }
 
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
@@ -252,11 +307,12 @@ async function authenticateUser(authHeader, req) {
 
   try {
     let targetUserId = null;
+    let authSource = 'unknown';
 
     // 2. Official Fixprom API Key (fxp_<64-hex>)
     if (KEY_RE.test(token)) {
       const hashed = createHash('sha256').update(token).digest('hex');
-      const { data: keyRow, error: keyErr } = await supabase
+      const { data: keyRow, error: keyErr } = await dbClient
         .from('api_keys')
         .select('id, user_id, is_active')
         .eq('key_hash', hashed)
@@ -272,9 +328,10 @@ async function authenticateUser(authHeader, req) {
         };
       }
 
-      recordApiKeyUse(supabase, keyRow);
+      recordApiKeyUse(dbClient, keyRow);
 
       targetUserId = keyRow.user_id;
+      authSource = 'api_key';
     } else if (looksLikeJwt(token)) {
       // 3. Signed Fixprom OAuth JWT OR verified Supabase session JWT
       const signingSecret = getSigningSecret();
@@ -283,7 +340,7 @@ async function authenticateUser(authHeader, req) {
         try {
           const payload = verifyJwt(token, signingSecret, 'access');
           if (payload.kid) {
-            const { data: keyRow } = await supabase
+            const { data: keyRow } = await dbClient
               .from('api_keys')
               .select('id, user_id, is_active')
               .eq('id', payload.kid)
@@ -292,17 +349,18 @@ async function authenticateUser(authHeader, req) {
             if (!keyRow) {
               return { ok: false, status: 401, error: 'REVOKED_KEY', message: 'API Key asal token telah dicabut.' };
             }
-            recordApiKeyUse(supabase, keyRow);
+            recordApiKeyUse(dbClient, keyRow);
           }
           targetUserId = payload.sub;
           oauthVerified = true;
+          authSource = 'oauth_jwt';
         } catch {
           // Fall through to Supabase user JWT verification
         }
       }
 
       if (!oauthVerified) {
-        const userSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const userSupabase = options.userClient || createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         const { data: authData, error: authErr } = await userSupabase.auth.getUser(token);
         if (authErr || !authData?.user) {
           return {
@@ -313,6 +371,7 @@ async function authenticateUser(authHeader, req) {
           };
         }
         targetUserId = authData.user.id;
+        authSource = 'supabase_jwt';
       }
     } else {
       // Tolak token email, UUID polos, admin literal, atau format tidak resmi
@@ -324,9 +383,9 @@ async function authenticateUser(authHeader, req) {
       };
     }
 
-    const { data: userProfile, error: dbError } = await supabase
+    const { data: userProfile, error: dbError } = await dbClient
       .from('profiles')
-      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at')
+      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at, trial_started_at, created_at')
       .eq('id', targetUserId)
       .maybeSingle();
 
@@ -336,12 +395,52 @@ async function authenticateUser(authHeader, req) {
     }
 
     if (userProfile) {
-      const isPro = (userProfile.plan_tier === 'pro' || userProfile.plan_tier === 'studio') &&
+      const isPro =
+        (userProfile.plan_tier === 'pro' || userProfile.plan_tier === 'studio') &&
+        userProfile.subscription_status !== 'expired' &&
         (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
       const hasCredits = (userProfile.credits_balance || 0) > 0;
+      const isByok = Boolean(isPro && hasCustomKey);
 
-      if (isPro || hasCredits) {
-        return { ok: true, user: userProfile, isPro, credits: userProfile.credits_balance };
+      // External Developer API Keys (`fxp_`) and OAuth 2.1 tokens strictly require active Creator Pro / Studio Business
+      if ((authSource === 'api_key' || authSource === 'oauth_jwt') && !isPro) {
+        return {
+          ok: false,
+          status: 403,
+          error: 'CREATOR_PRO_REQUIRED',
+          message:
+            'Developer API & MCP Connector khusus untuk pelanggan aktif Creator Pro atau Studio Business.',
+        };
+      }
+
+      if (!isPro) {
+        const trialAnchorRaw = userProfile.trial_started_at || userProfile.created_at;
+        const trialStartMs = trialAnchorRaw ? Date.parse(trialAnchorRaw) : 0;
+        const isTrialExpired =
+          userProfile.subscription_status === 'expired' ||
+          (userProfile.plan_tier === 'free' &&
+            trialStartMs > 0 &&
+            Date.now() - trialStartMs > FREE_TRIAL_MAX_DURATION_MS);
+
+        if (isTrialExpired) {
+          return {
+            ok: false,
+            status: 402,
+            error: 'TRIAL_EXPIRED',
+            message: 'Masa berlaku Free Trial 24 jam Anda telah berakhir. Silakan upgrade ke Creator Pro.',
+          };
+        }
+      }
+
+      if (hasCredits || isByok) {
+        return {
+          ok: true,
+          user: userProfile,
+          isPro,
+          isByok,
+          authSource,
+          credits: userProfile.credits_balance || 0,
+        };
       }
 
       return {
@@ -449,6 +548,20 @@ export default async function handler(req, res) {
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
     }
+    if (!auth.isPro && !auth.isAdmin) {
+      return res.status(403).json({
+        success: false,
+        error: 'CREATOR_PRO_REQUIRED',
+        message: 'Analisis referensi gambar AI Vision khusus pelanggan Creator Pro & Studio Business.',
+      });
+    }
+    if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < 1) {
+      return res.status(402).json({
+        success: false,
+        error: 'INSUFFICIENT_CREDITS',
+        message: 'Saldo kredit tidak mencukupi. Dibutuhkan 1 Kredit untuk analisis AI Vision.',
+      });
+    }
 
     const {
       productImage = '',
@@ -459,10 +572,10 @@ export default async function handler(req, res) {
       imageAUrl = '',
       categoryId = '',
       storyboardType = '',
-      customApiKey = '',
+      customApiKey: visionCustomKey = '',
     } = req.body || {};
 
-    const openAiKey = customApiKey || process.env.OPENAI_API_KEY || '';
+    const openAiKey = (auth.isByok && visionCustomKey ? visionCustomKey : process.env.OPENAI_API_KEY) || '';
     const resolvedProductImg =
       [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedModelImg =
@@ -479,12 +592,19 @@ export default async function handler(req, res) {
     const creditsCharged =
       vision.used && auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? 1 : 0;
     if (creditsCharged > 0) {
-      const { error: creditErr } = await supabase.rpc('grant_user_credits', {
-        target_user_id: auth.user.id,
-        grant_amount: -creditsCharged,
-        reason: 'Analisis gambar AI Vision via MCP/API',
-      });
-      if (creditErr) console.warn('[Fixprom] Credit deduction failed (vision):', creditErr.message);
+      const chargeRes = await deductGatewayCredits(
+        auth.user.id,
+        creditsCharged,
+        'analyze_vision_assets',
+        'Analisis gambar AI Vision via MCP/API'
+      );
+      if (!chargeRes.ok) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit analisis AI Vision tidak dapat dikonfirmasi.',
+        });
+      }
     }
 
     return res.status(200).json({
@@ -534,7 +654,7 @@ export default async function handler(req, res) {
       timeTravelLocationId = '',
     } = req.body || {};
 
-    const openAiKey = customApiKey || process.env.OPENAI_API_KEY || '';
+    const openAiKey = (auth.isByok && customApiKey ? customApiKey : process.env.OPENAI_API_KEY) || '';
     const resolvedModelImg = [modelImage, imageADataUrl, imageAUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedProductImg = [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const llmConfig = await fetchLlmConfig(supabase);
@@ -565,12 +685,19 @@ export default async function handler(req, res) {
 
     const creditsCharged = auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? STORYBOARD_BUNDLE_CREDIT_COST : 0;
     if (creditsCharged > 0) {
-      const { error: creditErr } = await supabase.rpc('grant_user_credits', {
-        target_user_id: auth.user.id,
-        grant_amount: -creditsCharged,
-        reason: 'Render gambar visual storyboard via MCP/API',
-      });
-      if (creditErr) console.warn('[Fixprom] Credit deduction failed (render_storyboard_image):', creditErr.message);
+      const chargeRes = await deductGatewayCredits(
+        auth.user.id,
+        creditsCharged,
+        'render_storyboard_image',
+        'Render gambar visual storyboard via MCP/API'
+      );
+      if (!chargeRes.ok) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit render storyboard tidak dapat dikonfirmasi.',
+        });
+      }
     }
 
     return res.status(200).json({
@@ -615,6 +742,15 @@ export default async function handler(req, res) {
         ? getTimeTravelLocationById(rawIdeaTimeTravelLoc)
         : null;
 
+    if (!auth.isPro && !auth.isAdmin && !FREE_TRIAL_ALLOWED_CATEGORY_IDS.has(category)) {
+      return res.status(403).json({
+        success: false,
+        error: 'CATEGORY_LOCKED_FOR_TRIAL',
+        message:
+          'Kategori ini khusus pelanggan Creator Pro & Studio Business. Akun Free Trial hanya dapat mengakses time-travel, stickman, dan pov-experience.',
+      });
+    }
+
     const hiddenSet = await getHiddenCategoryIdsSet();
     if (hiddenSet.has(category)) {
       return res.status(403).json({
@@ -637,7 +773,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
+    const openAiKey = auth.isByok && customApiKey ? customApiKey : process.env.OPENAI_API_KEY;
     if (!openAiKey) {
       return res.status(500).json({
         success: false,
@@ -794,14 +930,20 @@ Target Durasi: ${duration}`;
           ? Math.min(safeCount, Math.max(1, finalIdeasArray.length))
           : 0;
 
-      // FIX #6: Tangkap error debit kredit (1 ide = 1 kredit) — jangan silent fail
       if (creditsCharged > 0) {
-        const { error: creditErr } = await supabase.rpc('grant_user_credits', {
-          target_user_id: auth.user.id,
-          grant_amount: -creditsCharged,
-          reason: `Penggunaan tool generate_viral_ideas (${creditsCharged} ide) via API/Skill`,
-        });
-        if (creditErr) console.warn('[Fixprom] Credit deduction failed (ideas):', creditErr.message);
+        const chargeRes = await deductGatewayCredits(
+          auth.user.id,
+          creditsCharged,
+          'generate_viral_ideas',
+          `Penggunaan tool generate_viral_ideas (${creditsCharged} ide) via API/Skill`
+        );
+        if (!chargeRes.ok) {
+          return res.status(402).json({
+            success: false,
+            error: 'CREDIT_CHARGE_FAILED',
+            message: 'Pemotongan kredit ide tidak dapat dikonfirmasi. Periksa saldo kredit Anda.',
+          });
+        }
       }
 
       return res.status(200).json({
@@ -882,6 +1024,14 @@ Target Durasi: ${duration}`;
     } = req.body || {};
 
     if (categoryId) {
+      if (!auth.isPro && !auth.isAdmin && !FREE_TRIAL_ALLOWED_CATEGORY_IDS.has(categoryId)) {
+        return res.status(403).json({
+          success: false,
+          error: 'CATEGORY_LOCKED_FOR_TRIAL',
+          message:
+            'Kategori ini khusus pelanggan Creator Pro & Studio Business. Akun Free Trial hanya dapat mengakses time-travel, stickman, dan pov-experience.',
+        });
+      }
       const hiddenSet = await getHiddenCategoryIdsSet();
       if (hiddenSet.has(categoryId)) {
         return res.status(403).json({
@@ -1038,7 +1188,7 @@ Target Durasi: ${duration}`;
     const voLang = rawVoLang === 'EN' ? 'EN' : 'ID';
     const validAspectRatio = ['16:9', '9:16', '4:5', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
 
-    const openAiKey = customApiKey || process.env.OPENAI_API_KEY;
+    const openAiKey = auth.isByok && customApiKey ? customApiKey : process.env.OPENAI_API_KEY;
     if (!openAiKey) {
       return res.status(500).json({
         success: false,
@@ -1634,14 +1784,21 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
       // Deduct 3 credits (Toggle OFF: JSON-only across all 31 categories) or 15 credits (Toggle ON: Reference+Model + Visual Bundle)
       if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
-        const { error: creditErr } = await supabase.rpc('grant_user_credits', {
-          target_user_id: auth.user.id,
-          grant_amount: -storyboardCreditCost,
-          reason: isReferenceBundleActive
+        const chargeRes = await deductGatewayCredits(
+          auth.user.id,
+          storyboardCreditCost,
+          'generate_storyboard',
+          isReferenceBundleActive
             ? 'Penggunaan FlowStoryboard Pro (Bundel Foto Referensi+Model / Render Visual 15 Kredit) via MCP/API'
-            : 'Penggunaan FlowStoryboard Pro (Prompt JSON 3 Kredit) via MCP/API',
-        });
-        if (creditErr) console.warn('[Fixprom] Credit deduction failed (storyboard):', creditErr.message);
+            : 'Penggunaan FlowStoryboard Pro (Prompt JSON 3 Kredit) via MCP/API'
+        );
+        if (!chargeRes.ok) {
+          return res.status(402).json({
+            success: false,
+            error: 'CREDIT_CHARGE_FAILED',
+            message: 'Pemotongan kredit storyboard tidak dapat dikonfirmasi. Periksa saldo kredit Anda.',
+          });
+        }
       }
 
       const rawPub = parsed.publishing_pack || parsed.publishingPack;

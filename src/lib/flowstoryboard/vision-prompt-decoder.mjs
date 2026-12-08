@@ -38,6 +38,57 @@ function rememberHotCache(cacheKey, entry) {
   hotDecodeCache.set(cacheKey, entry);
 }
 
+export function clearHotDecodeCacheForTests() {
+  hotDecodeCache.clear();
+}
+
+async function sha256BytesToHex(bytes) {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function decodeBase64ToUint8Array(base64Str) {
+  const clean = String(base64Str || '').replace(/\s+/g, '');
+  if (typeof Buffer !== 'undefined') {
+    return new Uint8Array(Buffer.from(clean, 'base64'));
+  }
+  const binary = globalThis.atob(clean);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+/**
+ * Computes authoritative SHA-256 hex directly from the decoded binary payload of a validated image data URL,
+ * preventing client-supplied `imageHash` spoofing or cross-image cache poisoning.
+ */
+export async function computeImageDataUrlSha256(imageDataUrl) {
+  const safeImg = extractSafeImageDataUrl(imageDataUrl, MAX_DECODER_DATA_URL_LENGTH);
+  if (!safeImg) return '';
+  const commaIdx = safeImg.dataUrl.indexOf(',');
+  if (commaIdx === -1) return '';
+  const rawBytes = decodeBase64ToUint8Array(safeImg.dataUrl.slice(commaIdx + 1));
+  if (rawBytes.byteLength === 0) return '';
+  return sha256BytesToHex(rawBytes);
+}
+
+/**
+ * Derives a user-scoped 64-char SHA-256 cache key so `image_prompt_decodes` entries and warm memory cache
+ * are cryptographically isolated per tenant (`userId`), preventing cross-tenant OCR/prompt disclosure.
+ */
+export async function deriveTenantScopedImageHash(rawImageHash, userId) {
+  const cleanHash = String(rawImageHash || '').trim().toLowerCase();
+  if (!SHA256_HEX_REGEX.test(cleanHash)) return '';
+  const cleanUser = String(userId || '').trim();
+  if (!cleanUser) return cleanHash;
+  const scopedBytes = new TextEncoder().encode(`tenant:${cleanUser}:${cleanHash}`);
+  return sha256BytesToHex(scopedBytes);
+}
+
 export function checkDecoderRateLimit(actorKey, maxPerMinute = 20, nowMs = Date.now()) {
   const key = String(actorKey || 'anon').slice(0, 120);
   const windowMs = 60_000;
@@ -260,6 +311,8 @@ export async function findCachedImageDecode({
   sampleId = '',
   imageHash = '',
   analysisDepth = 'standard',
+  userId = null,
+  requireTenantScope = false,
   supabaseClient = null,
 } = {}) {
   const sample = findSamplePresetByHashOrId(sampleId || imageHash);
@@ -276,13 +329,23 @@ export async function findCachedImageDecode({
     };
   }
 
+  if (requireTenantScope && !userId) {
+    return { hit: false };
+  }
+
   if (!imageHash || !SHA256_HEX_REGEX.test(imageHash)) {
     return { hit: false };
   }
 
-  const cacheKey = `${imageHash}:${analysisDepth}`;
+  const scopedHash = userId
+    ? await deriveTenantScopedImageHash(imageHash, userId)
+    : imageHash.toLowerCase();
+  const cacheKey = `${scopedHash}:${analysisDepth}`;
   const warmHit = hotDecodeCache.get(cacheKey);
   if (warmHit) {
+    if (userId && warmHit.userId && warmHit.userId !== userId) {
+      return { hit: false };
+    }
     warmHit.hitCount = (warmHit.hitCount || 1) + 1;
     // Best-effort DB hit_count bump if Supabase is attached
     if (supabaseClient && warmHit.id) {
@@ -299,6 +362,7 @@ export async function findCachedImageDecode({
       hit: true,
       source: 'memory_cache',
       ...warmHit,
+      imageHash,
     };
   }
 
@@ -307,12 +371,19 @@ export async function findCachedImageDecode({
   }
 
   try {
-    const { data: row, error } = await supabaseClient
+    let query = supabaseClient
       .from('image_prompt_decodes')
-      .select('id, image_hash, analysis_depth, aspect_ratio, dominant_colors, decoded_layers, hit_count, created_at')
-      .eq('image_hash', imageHash)
-      .eq('analysis_depth', analysisDepth)
-      .maybeSingle();
+      .select('id, image_hash, analysis_depth, aspect_ratio, dominant_colors, decoded_layers, hit_count, created_at, user_id')
+      .eq('image_hash', scopedHash)
+      .eq('analysis_depth', analysisDepth);
+
+    if (userId) {
+      query = query.eq('user_id', userId);
+    } else if (requireTenantScope) {
+      return { hit: false };
+    }
+
+    const { data: row, error } = await query.maybeSingle();
 
     if (error || !row) {
       return { hit: false };
@@ -335,7 +406,8 @@ export async function findCachedImageDecode({
 
     const entry = {
       id: row.id,
-      imageHash: row.image_hash,
+      userId: row.user_id || userId || null,
+      imageHash,
       analysisDepth: row.analysis_depth,
       aspectRatio: row.aspect_ratio || '16:9',
       dominantColors: Array.isArray(row.dominant_colors) ? row.dominant_colors : [],
@@ -366,10 +438,12 @@ export async function decodeImageVisualLayers({
   aspectRatio = '16:9',
   dominantColors = ['#141413', '#57534E', '#A8A29E', '#DDD6C9', '#F6F4EE'],
   userId = null,
+  isByok = false,
+  enforceServerHash = false,
   supabaseClient = null,
   llmConfig = DEFAULT_LLM_CONFIG,
-  apiKey = process.env.VISION_API_KEY || process.env.OPENAI_API_KEY || '',
-  replicateApiToken = process.env.REPLICATE_API_TOKEN || '',
+  apiKey = '',
+  replicateApiToken,
   fetchImpl = globalThis.fetch,
 } = {}) {
   const safeImg = extractSafeImageDataUrl(imageDataUrl, MAX_DECODER_DATA_URL_LENGTH);
@@ -382,7 +456,14 @@ export async function decodeImageVisualLayers({
     };
   }
 
-  if (!imageHash || !SHA256_HEX_REGEX.test(imageHash)) {
+  // Always compute authoritative SHA-256 on the server when userId or enforceServerHash is set
+  const computedHash =
+    userId || enforceServerHash || !imageHash
+      ? await computeImageDataUrlSha256(safeImg.dataUrl)
+      : imageHash;
+  const effectiveImageHash = String(computedHash || '').trim().toLowerCase();
+
+  if (!effectiveImageHash || !SHA256_HEX_REGEX.test(effectiveImageHash)) {
     return {
       ok: false,
       status: 400,
@@ -390,6 +471,10 @@ export async function decodeImageVisualLayers({
       error: 'Digest SHA-256 gambar tidak valid.',
     };
   }
+
+  const scopedStorageHash = userId
+    ? await deriveTenantScopedImageHash(effectiveImageHash, userId)
+    : effectiveImageHash;
 
   const resolvedDepth = analysisDepth === 'cinema_pro' ? 'cinema_pro' : 'standard';
   const effectiveLlmConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
@@ -402,7 +487,12 @@ export async function decodeImageVisualLayers({
   const fallbackModel = process.env.VISION_MODEL_FALLBACK || '';
   const baseUrl = process.env.VISION_API_BASE_URL || 'https://api.openai.com/v1';
   const provider = process.env.VISION_PROVIDER || 'openai_compatible';
-  const effectiveKey = (process.env.VISION_API_KEY || apiKey || '').trim();
+  // Never override a caller-supplied BYOK key with operator's VISION_API_KEY / OPENAI_API_KEY
+  const effectiveKey = (
+    isByok
+      ? String(apiKey || '')
+      : String(apiKey || process.env.VISION_API_KEY || process.env.OPENAI_API_KEY || '')
+  ).trim();
 
   if (!effectiveKey || effectiveKey.length < 5) {
     return {
@@ -421,9 +511,14 @@ export async function decodeImageVisualLayers({
     'Return ONLY the strict 8-key JSON object matching DecodedVisualSchema.',
   ].join('\n');
 
-  // Launch `pharmapsychotic/clip-interrogator` (Replicate Cloud GPU) in parallel with Forensic Vision 1:1
+  // Launch `pharmapsychotic/clip-interrogator` (Replicate Cloud GPU) ONLY when operator credits are charged
+  // or when the caller explicitly passes their own `replicateApiToken` (never spend operator Replicate GPU on 0-credit BYOK calls).
   const effectiveReplicateToken = String(
-    replicateApiToken || process.env.REPLICATE_API_TOKEN || llmConfig?.replicateApiToken || ''
+    replicateApiToken !== undefined
+      ? replicateApiToken
+      : isByok
+        ? ''
+        : process.env.REPLICATE_API_TOKEN || llmConfig?.replicateApiToken || ''
   ).trim();
 
   const clipPromise = runClipInterrogator({
@@ -524,7 +619,7 @@ export async function decodeImageVisualLayers({
         .from('image_prompt_decodes')
         .upsert(
           {
-            image_hash: imageHash,
+            image_hash: scopedStorageHash,
             analysis_depth: resolvedDepth,
             aspect_ratio: aspectRatio,
             dominant_colors: dominantColors,
@@ -544,7 +639,8 @@ export async function decodeImageVisualLayers({
 
   const cacheEntry = {
     id: savedId,
-    imageHash,
+    userId: userId || null,
+    imageHash: effectiveImageHash,
     analysisDepth: resolvedDepth,
     aspectRatio,
     dominantColors,
@@ -553,12 +649,12 @@ export async function decodeImageVisualLayers({
     hitCount: 1,
     createdAt,
   };
-  rememberHotCache(`${imageHash}:${resolvedDepth}`, cacheEntry);
+  rememberHotCache(`${scopedStorageHash}:${resolvedDepth}`, cacheEntry);
 
   return {
     ok: true,
     id: savedId,
-    imageHash,
+    imageHash: effectiveImageHash,
     analysisDepth: resolvedDepth,
     aspectRatio,
     dominantColors,

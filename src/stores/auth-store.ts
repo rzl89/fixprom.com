@@ -305,6 +305,33 @@ function cleanupProfileSyncListeners() {
   profileSyncListenersAttached = false;
 }
 
+const USER_LOCAL_CACHE_KEYS = [
+  'temporaforge_projects_v1',
+  'fixprom_recent_visual_decodes_v2',
+  'fixprom_recent_ideas_v1',
+  'fixprom_packshot_style_profiles_v1',
+  'temporaforge_byok_credentials_v1',
+];
+
+function clearUserBrowserCachesOnSignOut() {
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    for (const k of USER_LOCAL_CACHE_KEYS) {
+      try {
+        localStorage.removeItem(k);
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new CustomEvent('fixprom:auth-signout'));
+    } catch {
+      // ignore event dispatch errors in restricted environments
+    }
+  }
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   session: null,
@@ -335,12 +362,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           cleanupProfileSyncListeners();
           void supabase.auth.signOut();
           useSubscriptionStore.getState().resetSubscriptionOnSignOut();
+          clearUserBrowserCachesOnSignOut();
           set({ session: null, user: null, profile: null });
           return;
         }
 
         if (session?.user) {
           const nextUser = session.user;
+          const prevUserId = get().user?.id;
+          if (prevUserId && prevUserId !== nextUser.id) {
+            clearUserBrowserCachesOnSignOut();
+          }
           const isSameHydratedUser =
             get().user?.id === nextUser.id &&
             useSubscriptionStore.getState().syncedUserId === nextUser.id;
@@ -376,6 +408,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           cleanupProfileRealtime();
           cleanupProfileSyncListeners();
           useSubscriptionStore.getState().resetSubscriptionOnSignOut();
+          clearUserBrowserCachesOnSignOut();
           set({ session: null, user: null, profile: null });
         }
       });
@@ -597,6 +630,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ loading: true });
     await supabase.auth.signOut();
     useSubscriptionStore.getState().resetSubscriptionOnSignOut();
+    clearUserBrowserCachesOnSignOut();
     set({ user: null, session: null, profile: null, loading: false });
   },
 
@@ -625,6 +659,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       void get().fetchProfile();
     } else {
       useSubscriptionStore.getState().resetSubscriptionOnSignOut();
+      clearUserBrowserCachesOnSignOut();
       set({ profile: null });
     }
   },

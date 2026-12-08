@@ -43,26 +43,98 @@ const SUPABASE_KEY = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// ── PIN verification for settings updates ────────────────────────────────────
+// ── PIN verification, server-stored rotation & brute-force rate limiting ─────
 const PIN_SALT = 'temporaforge_salt_v1';
-const DEFAULT_PIN_HASH = '7af3c32180c6309402473ca09c997b9327646b5e8c20b13e312ca04b6a943f7b';
+const ADMIN_AUTH_CONFIG_KEY = 'admin_auth_config';
+// Known historical weak PIN hash ("112233" + PIN_SALT) — permanently rejected
+const FORBIDDEN_WEAK_PIN_HASH =
+  '7af3c32180c6309402473ca09c997b9327646b5e8c20b13e312ca04b6a943f7b';
 
-function hashPin(pin) {
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_WINDOW_MS = 15 * 60 * 1000;
+const PIN_LOCKOUT_MS = 10 * 60 * 1000;
+const pinAttemptTracker = new Map();
+
+let cachedDbPinHash = { value: null, fetchedAt: 0 };
+let cronRefreshInFlight = false;
+
+export function hashAdminPin(pin) {
   return createHash('sha256')
-    .update(pin + PIN_SALT)
+    .update(String(pin || '') + PIN_SALT)
     .digest('hex');
 }
 
-function verifyPin(pin) {
-  if (!pin || typeof pin !== 'string') return false;
-  const expected = String(process.env.ADMIN_PIN_HASH || DEFAULT_PIN_HASH).trim().toLowerCase();
-  const actual = hashPin(pin.trim()).toLowerCase();
+export function resetAdminAuthRateLimitForTests() {
+  pinAttemptTracker.clear();
+  cachedDbPinHash = { value: null, fetchedAt: 0 };
+  cronRefreshInFlight = false;
+}
+
+function getTrustedClientIp(req) {
+  const vercelIp = String(req.headers?.['x-vercel-forwarded-for'] || '').split(',')[0].trim();
+  if (vercelIp) return vercelIp;
+  const cfIp = String(req.headers?.['cf-connecting-ip'] || '').trim();
+  if (cfIp) return cfIp;
+  const realIp = String(req.headers?.['x-real-ip'] || '').trim();
+  if (realIp) return realIp;
+  const xff = String(req.headers?.['x-forwarded-for'] || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (xff.length > 0) return xff[xff.length - 1];
+  return String(req.socket?.remoteAddress || 'unknown').trim() || 'unknown';
+}
+
+function isValidConfiguredPinHash(candidate) {
+  if (typeof candidate !== 'string') return false;
+  const normalized = candidate.trim().toLowerCase();
+  return /^[a-f0-9]{64}$/.test(normalized) && normalized !== FORBIDDEN_WEAK_PIN_HASH;
+}
+
+async function resolveExpectedAdminPinHash(dbClient = supabase) {
+  const envHash = String(process.env.ADMIN_PIN_HASH || '').trim().toLowerCase();
+  const hasValidEnvHash = isValidConfiguredPinHash(envHash);
+
+  if (process.env.ADMIN_PIN_OVERRIDE_DB === 'true' && hasValidEnvHash) {
+    return envHash;
+  }
+
+  const now = Date.now();
+  if (cachedDbPinHash.fetchedAt > 0 && now - cachedDbPinHash.fetchedAt < 15_000) {
+    if (cachedDbPinHash.value) return cachedDbPinHash.value;
+    return hasValidEnvHash ? envHash : '';
+  }
+
+  try {
+    const { data, error } = await dbClient
+      .from('system_settings')
+      .select('value')
+      .eq('key', ADMIN_AUTH_CONFIG_KEY)
+      .maybeSingle();
+    const dbHash = String(data?.value?.pinHash || '').trim().toLowerCase();
+    if (!error && isValidConfiguredPinHash(dbHash)) {
+      cachedDbPinHash = { value: dbHash, fetchedAt: now };
+      return dbHash;
+    }
+    cachedDbPinHash = { value: '', fetchedAt: now };
+  } catch {
+    // Fall back exclusively to ADMIN_PIN_HASH env if configured (never to a hardcoded default)
+  }
+
+  return hasValidEnvHash ? envHash : '';
+}
+
+function comparePinConstantTime(pin, expectedHash) {
+  if (!pin || typeof pin !== 'string' || !isValidConfiguredPinHash(expectedHash)) {
+    return false;
+  }
+  const actual = hashAdminPin(pin.trim()).toLowerCase();
   const bufA = Buffer.from(actual, 'utf8');
-  const bufB = Buffer.from(expected, 'utf8');
+  const bufB = Buffer.from(expectedHash.toLowerCase(), 'utf8');
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
 }
 
-function isAuthorizedVercelCron(req) {
+export function isAuthorizedVercelCron(req) {
   const cronSecret = String(process.env.CRON_SECRET || '').trim();
   if (!cronSecret) return false;
   const authHeader = String(req.headers?.authorization || '').trim();
@@ -72,22 +144,28 @@ function isAuthorizedVercelCron(req) {
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
 }
 
-async function verifyAdminRequest(req) {
-  const candidatePin =
-    req.headers?.['x-admin-pin'] ||
-    req.body?.pin ||
-    req.query?.pin ||
-    '';
-  if (candidatePin && verifyPin(String(candidatePin))) {
-    return { ok: true, method: 'pin' };
+export async function verifyAdminRequest(req, options = {}) {
+  const dbClient = options.supabaseClient || supabase;
+
+  // Never accept PIN via URL query parameters (`?pin=...`) to prevent access-log / Referer leakage
+  if (req.query?.pin) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'QUERY_PIN_FORBIDDEN',
+      message: 'Pengiriman PIN melalui URL query tidak diizinkan. Gunakan header x-admin-pin.',
+    };
   }
 
+  // 1. Check Supabase JWT admin role first (`public.is_admin()`)
   const bearerToken = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '').trim();
-  if (bearerToken) {
+  if (bearerToken && !isAuthorizedVercelCron(req)) {
     try {
-      const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        global: { headers: { Authorization: `Bearer ${bearerToken}` } },
-      });
+      const userClient =
+        options.userClient ||
+        createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          global: { headers: { Authorization: `Bearer ${bearerToken}` } },
+        });
       const { data: authData, error: authErr } = await userClient.auth.getUser(bearerToken);
       if (!authErr && authData?.user) {
         const { data: isAdminFlag, error: rpcErr } = await userClient.rpc('is_admin');
@@ -96,11 +174,87 @@ async function verifyAdminRequest(req) {
         }
       }
     } catch {
-      // ignore invalid bearer token
+      // ignore invalid bearer token and proceed to PIN check if provided
     }
   }
 
-  return { ok: false };
+  // 2. Check header / POST body PIN with IP-based brute-force lockout
+  const candidatePin = String(
+    req.headers?.['x-admin-pin'] || (req.method === 'POST' ? req.body?.pin : '') || ''
+  ).trim();
+
+  if (!candidatePin) {
+    return { ok: false, status: 401, error: 'ADMIN_AUTH_REQUIRED' };
+  }
+
+  const clientIp = getTrustedClientIp(req);
+  const now = Date.now();
+  if (pinAttemptTracker.size > 2000) {
+    for (const [ip, rec] of pinAttemptTracker.entries()) {
+      if ((rec.lockedUntil && rec.lockedUntil < now) || now - rec.firstAttemptAt > PIN_WINDOW_MS) {
+        pinAttemptTracker.delete(ip);
+      }
+    }
+  }
+
+  const existingAttempt = pinAttemptTracker.get(clientIp);
+  if (existingAttempt?.lockedUntil && existingAttempt.lockedUntil > now) {
+    const retryAfterSec = Math.max(1, Math.ceil((existingAttempt.lockedUntil - now) / 1000));
+    return {
+      ok: false,
+      status: 429,
+      error: 'ADMIN_PIN_LOCKED',
+      retryAfterSec,
+      message: `Terlalu banyak percobaan PIN gagal. Coba lagi dalam ${retryAfterSec} detik.`,
+    };
+  }
+
+  const expectedHash = await resolveExpectedAdminPinHash(dbClient);
+  if (!expectedHash) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'ADMIN_PIN_NOT_CONFIGURED',
+      message:
+        'ADMIN_PIN_HASH belum dikonfigurasi di server. Set variabel environment ADMIN_PIN_HASH atau masuk dengan sesi akun Supabase Admin.',
+    };
+  }
+
+  if (comparePinConstantTime(candidatePin, expectedHash)) {
+    pinAttemptTracker.delete(clientIp);
+    return { ok: true, method: 'pin' };
+  }
+
+  const baseCount =
+    existingAttempt && now - existingAttempt.firstAttemptAt <= PIN_WINDOW_MS
+      ? existingAttempt.count
+      : 0;
+  const nextCount = baseCount + 1;
+  const lockedUntil = nextCount >= PIN_MAX_ATTEMPTS ? now + PIN_LOCKOUT_MS : 0;
+  pinAttemptTracker.set(clientIp, {
+    count: nextCount,
+    firstAttemptAt: baseCount === 0 ? now : existingAttempt.firstAttemptAt,
+    lockedUntil,
+  });
+
+  if (lockedUntil) {
+    return {
+      ok: false,
+      status: 429,
+      error: 'ADMIN_PIN_LOCKED',
+      retryAfterSec: Math.ceil(PIN_LOCKOUT_MS / 1000),
+      remainingAttempts: 0,
+      message: 'PIN salah 5x. Akses PIN dikunci selama 10 menit.',
+    };
+  }
+
+  return {
+    ok: false,
+    status: 401,
+    error: 'ADMIN_INVALID_PIN',
+    remainingAttempts: Math.max(0, PIN_MAX_ATTEMPTS - nextCount),
+    message: `PIN salah. Sisa percobaan: ${Math.max(0, PIN_MAX_ATTEMPTS - nextCount)}x.`,
+  };
 }
 
 async function upsertSetting(key, value) {
@@ -151,8 +305,6 @@ export default async function handler(req, res) {
           'support_config',
           'hidden_categories',
           'deleted_categories',
-          'system_prompt_override',
-          'prompt_engine_overrides',
           LLM_CONFIG_SETTINGS_KEY,
           AI_MODEL_GALLERY_SETTINGS_KEY,
           TREND_RADAR_SETTINGS_KEY,
@@ -173,6 +325,26 @@ export default async function handler(req, res) {
               environment: d.environment === 'production' ? 'production' : 'sandbox',
               expiryPeriod: Number(d.expiryPeriod) || 1440,
             };
+          } else if (row.key === 'support_config') {
+            const s = row.value && typeof row.value === 'object' ? row.value : {};
+            const showWhatsapp = Boolean(s.showWhatsapp);
+            const showEmail = s.showEmail !== false;
+            map.support_config = {
+              ...s,
+              whatsapp: showWhatsapp ? String(s.whatsapp || '') : '',
+              phone: showWhatsapp ? String(s.phone || '') : '',
+              email: showEmail ? String(s.email || '') : '',
+            };
+          } else if (row.key === 'pricing_config') {
+            const p = row.value && typeof row.value === 'object' ? row.value : {};
+            map.pricing_config = {
+              proPriceMonthly: Number(p.proPriceMonthly) || 69000,
+              proPriceYearly: Number(p.proPriceYearly) || 599000,
+              studioPriceMonthly: Number(p.studioPriceMonthly) || 149000,
+              studioPriceYearly: Number(p.studioPriceYearly) || 1290000,
+              trialDurationHours: Math.max(1, Number(p.trialDurationHours) || 24),
+              ...(typeof p.adminWhatsApp === 'string' ? { adminWhatsApp: p.adminWhatsApp } : {}),
+            };
           } else {
             map[row.key] = row.value;
           }
@@ -185,6 +357,29 @@ export default async function handler(req, res) {
     }
 
     if (action === 'cron_refresh_trends') {
+      const isCron = isAuthorizedVercelCron(req);
+      const adminAuth = isCron ? { ok: false } : await verifyAdminRequest(req);
+      const isAdmin = adminAuth.ok;
+
+      if (!isCron && !isAdmin) {
+        return res.status(401).json({
+          ok: false,
+          skipped: true,
+          error: 'UNAUTHORIZED_CRON',
+          reason: 'unauthorized',
+          message: 'Akses cron refresh hanya diizinkan untuk Vercel Cron resmi atau Admin.',
+        });
+      }
+
+      if (cronRefreshInFlight) {
+        return res.status(200).json({
+          ok: true,
+          skipped: true,
+          reason: 'refresh_already_in_flight',
+        });
+      }
+
+      cronRefreshInFlight = true;
       try {
         const { data: settingsRows } = await supabase
           .from('system_settings')
@@ -199,7 +394,7 @@ export default async function handler(req, res) {
           SEED_EVERGREEN_TRENDS
         );
 
-        if (currentConfig.autoRefreshEnabled === false) {
+        if (currentConfig.autoRefreshEnabled === false && !isAdmin) {
           return res.status(200).json({
             ok: true,
             skipped: true,
@@ -208,15 +403,24 @@ export default async function handler(req, res) {
           });
         }
 
-        const isCron = isAuthorizedVercelCron(req);
-        const isAdmin = (await verifyAdminRequest(req)).ok;
         const isDue = isTrendRadarDueForWeeklyRefresh(currentConfig);
-
-        if (!isCron && !isAdmin && !isDue) {
+        if (!isAdmin && !isDue) {
           return res.status(200).json({
             ok: true,
             skipped: true,
             reason: 'not_due_yet',
+            config: currentConfig,
+          });
+        }
+
+        const lastAttemptMs = currentConfig.lastRefreshAttemptAt
+          ? Date.parse(currentConfig.lastRefreshAttemptAt)
+          : 0;
+        if (!isAdmin && lastAttemptMs > 0 && Date.now() - lastAttemptMs < 5 * 60 * 1000) {
+          return res.status(200).json({
+            ok: true,
+            skipped: true,
+            reason: 'recent_attempt_cooldown',
             config: currentConfig,
           });
         }
@@ -269,15 +473,21 @@ export default async function handler(req, res) {
       } catch (err) {
         console.error('[admin-users API] cron_refresh_trends error:', err);
         return res.status(500).json({ ok: false, error: err.message });
+      } finally {
+        cronRefreshInFlight = false;
       }
     }
 
     const adminAuth = await verifyAdminRequest(req);
     if (!adminAuth.ok) {
-      return res.status(401).json({
+      if (adminAuth.retryAfterSec) {
+        res.setHeader('Retry-After', String(adminAuth.retryAfterSec));
+      }
+      return res.status(adminAuth.status || 401).json({
         success: false,
-        error: 'ADMIN_AUTH_REQUIRED',
-        message: 'Akses ditolak. Diperlukan PIN Admin atau sesi akun Administrator.',
+        error: adminAuth.error || 'ADMIN_AUTH_REQUIRED',
+        message:
+          adminAuth.message || 'Akses ditolak. Diperlukan PIN Admin atau sesi akun Administrator.',
       });
     }
 
@@ -326,12 +536,142 @@ export default async function handler(req, res) {
 
       const adminAuth = await verifyAdminRequest(req);
       if (!adminAuth.ok) {
-        return res.status(401).json({
+        if (adminAuth.retryAfterSec) {
+          res.setHeader('Retry-After', String(adminAuth.retryAfterSec));
+        }
+        return res.status(adminAuth.status || 401).json({
           ok: false,
           success: false,
-          error: 'ADMIN_AUTH_REQUIRED',
-          message: 'PIN Admin tidak valid atau sesi Administrator tidak terautentikasi.',
+          error: adminAuth.error || 'ADMIN_AUTH_REQUIRED',
+          ...(typeof adminAuth.remainingAttempts === 'number'
+            ? { remainingAttempts: adminAuth.remainingAttempts }
+            : {}),
+          ...(adminAuth.retryAfterSec ? { retryAfterSec: adminAuth.retryAfterSec } : {}),
+          message:
+            adminAuth.message ||
+            'PIN Admin tidak valid atau sesi Administrator tidak terautentikasi.',
         });
+      }
+
+      if (action === 'verify_admin_session') {
+        return res.status(200).json({
+          ok: true,
+          success: true,
+          method: adminAuth.method,
+          expiresInMs: 30 * 60 * 1000,
+        });
+      }
+
+      if (action === 'rotate_admin_pin') {
+        const nextPin = String(payload?.newPin || body?.newPin || '').trim();
+        if (nextPin.length < 6 || nextPin.length > 64) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'WEAK_ADMIN_PIN',
+            message: 'PIN baru harus terdiri dari minimal 6 karakter.',
+          });
+        }
+        const nextPinHash = hashAdminPin(nextPin).toLowerCase();
+        if (nextPinHash === FORBIDDEN_WEAK_PIN_HASH || /^(.)\1+$/.test(nextPin)) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'WEAK_ADMIN_PIN',
+            message: 'PIN terlalu lemah atau menggunakan PIN default lama. Pilih kombinasi PIN yang unik.',
+          });
+        }
+        const nowIso = new Date().toISOString();
+        await upsertSetting(ADMIN_AUTH_CONFIG_KEY, {
+          pinHash: nextPinHash,
+          updatedAt: nowIso,
+          rotatedBy: adminAuth.method || 'admin',
+        });
+        cachedDbPinHash = { value: nextPinHash, fetchedAt: Date.now() };
+        return res.status(200).json({
+          ok: true,
+          success: true,
+          updatedAt: nowIso,
+          message: 'PIN Admin berhasil diperbarui dan disimpan terenkripsi di server.',
+        });
+      }
+
+      if (action === 'get_admin_settings') {
+        const requestedKeys = Array.isArray(payload?.keys) && payload.keys.length > 0
+          ? payload.keys.filter((k) => typeof k === 'string' && k !== ADMIN_AUTH_CONFIG_KEY)
+          : [
+              'duitku_config',
+              'notification_config',
+              'system_prompt_override',
+              PROMPT_ENGINE_SETTINGS_KEY,
+            ];
+        const { data: rows, error: settingsErr } = await supabase
+          .from('system_settings')
+          .select('key, value, updated_at')
+          .in('key', requestedKeys);
+        if (settingsErr) {
+          return res.status(500).json({ ok: false, success: false, error: settingsErr.message });
+        }
+        const settingsMap = {};
+        for (const r of rows || []) {
+          if (r?.key && r.key !== ADMIN_AUTH_CONFIG_KEY) {
+            settingsMap[r.key] = r.value;
+          }
+        }
+        return res.status(200).json({ ok: true, success: true, settings: settingsMap });
+      }
+
+      if (action === 'list_contact_messages') {
+        const limitVal = Math.min(Math.max(Number(payload?.limit) || 200, 1), 500);
+        const { data: msgs, error: msgErr } = await supabase
+          .from('contact_messages')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(limitVal);
+        if (msgErr) {
+          return res.status(500).json({ ok: false, success: false, error: msgErr.message });
+        }
+        return res.status(200).json({ ok: true, success: true, messages: msgs || [] });
+      }
+
+      if (action === 'update_contact_message') {
+        const messageId = String(payload?.id || '').trim();
+        if (!messageId) {
+          return res.status(400).json({ ok: false, success: false, error: 'Message ID wajib diisi.' });
+        }
+        const patch = {};
+        if (payload?.status && ['unread', 'read', 'replied'].includes(String(payload.status))) {
+          patch.status = String(payload.status);
+          if (patch.status === 'replied') {
+            patch.replied_at = new Date().toISOString();
+          }
+        }
+        if (typeof payload?.admin_notes === 'string') {
+          patch.admin_notes = payload.admin_notes;
+        }
+        const { error: updErr } = await supabase
+          .from('contact_messages')
+          .update(patch)
+          .eq('id', messageId);
+        if (updErr) {
+          return res.status(500).json({ ok: false, success: false, error: updErr.message });
+        }
+        return res.status(200).json({ ok: true, success: true });
+      }
+
+      if (action === 'delete_contact_message') {
+        const messageId = String(payload?.id || '').trim();
+        if (!messageId) {
+          return res.status(400).json({ ok: false, success: false, error: 'Message ID wajib diisi.' });
+        }
+        const { error: delErr } = await supabase
+          .from('contact_messages')
+          .delete()
+          .eq('id', messageId);
+        if (delErr) {
+          return res.status(500).json({ ok: false, success: false, error: delErr.message });
+        }
+        return res.status(200).json({ ok: true, success: true });
       }
 
       // ── Settings actions (RLS bypass with Admin check) ─────────────────────

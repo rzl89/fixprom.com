@@ -268,18 +268,23 @@ const SESSION_KEY = 'temporaforge_admin_session_v1'; // sessionStorage
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 10 * 60 * 1000; // 10 min lockout after 5 wrong tries
-const PIN_SALT = 'temporaforge_salt_v1';
 
-// Default PIN hash = sha256("112233" + salt) — computed offline
-const DEFAULT_PIN_HASH = '7af3c32180c6309402473ca09c997b9327646b5e8c20b13e312ca04b6a943f7b';
-
-// ─── PIN Hashing (Web Crypto API — browser-safe) ──────────────────────────────
-async function hashPin(pin: string): Promise<string> {
-  const data = new TextEncoder().encode(pin + PIN_SALT);
-  const buf = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+function sanitizeSettingsForLocalStorage(settings: AdminSettings): AdminSettings {
+  const safeDuitku: DuitkuConfig = {
+    ...(settings.duitkuConfig || DEFAULT_DUITKU_CONFIG),
+    prodMerchantCode: '',
+    prodApiKey: '',
+    sandboxMerchantCode: '',
+    sandboxApiKey: '',
+    merchantCode: '',
+    apiKey: '',
+  };
+  return {
+    ...settings,
+    duitkuConfig: safeDuitku,
+    systemPromptOverride: '',
+    promptEngineOverrides: { engines: {}, categories: {} },
+  };
 }
 
 // ─── Default Payment Accounts ────────────────────────────────────────────────
@@ -581,7 +586,13 @@ function loadSettings(): AdminSettings {
           : DEFAULT_ADMIN_SETTINGS.customPaymentMethods,
       duitkuConfig: {
         ...DEFAULT_DUITKU_CONFIG,
-        ...(parsed.duitkuConfig || {}),
+        isEnabled:
+          typeof parsed.duitkuConfig?.isEnabled === 'boolean'
+            ? parsed.duitkuConfig.isEnabled
+            : DEFAULT_DUITKU_CONFIG.isEnabled,
+        environment:
+          parsed.duitkuConfig?.environment === 'production' ? 'production' : 'sandbox',
+        expiryPeriod: Number(parsed.duitkuConfig?.expiryPeriod) || DEFAULT_DUITKU_CONFIG.expiryPeriod,
       },
       supportConfig: {
         ...DEFAULT_SUPPORT_CONFIG,
@@ -606,13 +617,12 @@ function loadSettings(): AdminSettings {
   }
 }
 
-function loadStoredPinHash(): string {
+function purgeLegacyPinHashFromStorage(): void {
   try {
-    return localStorage.getItem(PIN_HASH_KEY) || DEFAULT_PIN_HASH;
-  } catch {
-    return DEFAULT_PIN_HASH;
-  }
+    localStorage.removeItem(PIN_HASH_KEY);
+  } catch { /* noop */ }
 }
+purgeLegacyPinHashFromStorage();
 
 function loadAttemptState(): { failedAttempts: number; lockedUntil: number | null } {
   try {
@@ -742,53 +752,81 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     const now = Date.now();
     const { lockedUntil, failedAttempts } = get();
 
-    // Check lockout
     if (lockedUntil && now < lockedUntil) return 'locked';
 
-    // Reset expired lockout
     if (lockedUntil && now >= lockedUntil) {
       set({ lockedUntil: null, failedAttempts: 0 });
       saveAttemptState(0, null);
     }
 
-    // Verify PIN asynchronously by comparing hash
-    // We use sync comparison for UX (hash is precomputed via async in updateAdminPin)
-    // For the initial check, we compare against stored hash synchronously
-    const storedHash = loadStoredPinHash();
+    const cleanPin = String(pin || '').trim();
+    if (!cleanPin) return 'wrong_pin';
 
-    // We need to hash the input — use a temporary sync-like approach
-    // by running the async hash and storing result
-    // For security: use Web Crypto async properly
-    hashPin(pin).then((inputHash) => {
-      if (inputHash === storedHash) {
-        const expiresAt = Date.now() + SESSION_TIMEOUT_MS;
-        saveSession(expiresAt);
-        saveAttemptState(0, null);
-        try { sessionStorage.setItem('fixprom_admin_raw_pin', pin.trim()); } catch { /* noop */ }
-        set({ isAuthenticated: true, sessionExpiresAt: expiresAt, failedAttempts: 0, lockedUntil: null });
-      } else {
-        const newAttempts = failedAttempts + 1;
-        const newLocked = newAttempts >= MAX_ATTEMPTS ? Date.now() + LOCKOUT_MS : null;
-        saveAttemptState(newAttempts, newLocked);
-        set({ failedAttempts: newAttempts, lockedUntil: newLocked });
+    // Always verify PIN server-side via /api/admin-users (zero client-bundle PIN hash)
+    void (async () => {
+      try {
+        const headers = await getAdminAuthHeaders();
+        headers['x-admin-pin'] = cleanPin;
+        const res = await fetch('/api/admin-users', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ action: 'verify_admin_session', pin: cleanPin }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          retryAfterSec?: number;
+        };
+        if (res.ok && data?.ok) {
+          const expiresAt = Date.now() + SESSION_TIMEOUT_MS;
+          saveSession(expiresAt);
+          saveAttemptState(0, null);
+          try { sessionStorage.setItem('fixprom_admin_raw_pin', cleanPin); } catch { /* noop */ }
+          set({ isAuthenticated: true, sessionExpiresAt: expiresAt, failedAttempts: 0, lockedUntil: null });
+        } else {
+          const newAttempts = failedAttempts + 1;
+          const serverLockMs =
+            res.status === 429 && data?.retryAfterSec ? data.retryAfterSec * 1000 : 0;
+          const newLocked =
+            serverLockMs > 0
+              ? Date.now() + serverLockMs
+              : newAttempts >= MAX_ATTEMPTS
+              ? Date.now() + LOCKOUT_MS
+              : null;
+          saveAttemptState(newAttempts, newLocked);
+          set({ failedAttempts: newAttempts, lockedUntil: newLocked });
+        }
+      } catch {
+        // Network failure — remain unauthenticated (fail closed)
       }
-    });
+    })();
 
-    // We return a pending state; the UI handles async result via store subscription
-    return 'success'; // actual result comes via state update
+    return 'success';
   },
 
   logout: () => {
     clearSession();
     try { sessionStorage.removeItem('fixprom_admin_raw_pin'); } catch { /* noop */ }
-    set({ isAuthenticated: false, sessionExpiresAt: null });
+    try { localStorage.removeItem(SETTINGS_KEY); } catch { /* noop */ }
+    try { localStorage.removeItem(PIN_HASH_KEY); } catch { /* noop */ }
+    set((state) => ({
+      isAuthenticated: false,
+      sessionExpiresAt: null,
+      contactMessages: [],
+      settings: sanitizeSettingsForLocalStorage(state.settings),
+    }));
   },
 
   checkSession: () => {
     const { sessionExpiresAt } = get();
     if (!sessionExpiresAt || Date.now() >= sessionExpiresAt) {
       clearSession();
-      set({ isAuthenticated: false, sessionExpiresAt: null });
+      try { sessionStorage.removeItem('fixprom_admin_raw_pin'); } catch { /* noop */ }
+      set((state) => ({
+        isAuthenticated: false,
+        sessionExpiresAt: null,
+        contactMessages: [],
+        settings: sanitizeSettingsForLocalStorage(state.settings),
+      }));
       return false;
     }
     return true;
@@ -801,19 +839,15 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   updateAdminPin: (_currentPin: string, newPin: string) => {
-    // Hash and store new PIN
-    hashPin(newPin).then((hash) => {
-      try {
-        localStorage.setItem(PIN_HASH_KEY, hash);
-      } catch { /* noop */ }
-    });
+    void adminApiPost('rotate_admin_pin', { newPin: String(newPin || '').trim() });
     return true;
   },
 
   updateSettings: (partial) => {
     const next = { ...get().settings, ...partial };
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      // Never write raw merchant API keys or proprietary prompt overrides to persistent localStorage
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitizeSettingsForLocalStorage(next)));
     } catch { /* noop */ }
     set({ settings: next });
   },
@@ -932,21 +966,42 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   fetchDuitkuConfig: async () => {
+    if (!get().isAuthenticated) {
+      if (typeof window !== 'undefined' && typeof fetch === 'function') {
+        try {
+          const pubRes = await fetch(`/api/admin-users?action=get_public_settings&_t=${Date.now()}`, {
+            cache: 'no-store',
+          });
+          if (pubRes.ok) {
+            const pubJson = (await pubRes.json()) as {
+              ok?: boolean;
+              settings?: { duitku_public?: Partial<DuitkuConfig> };
+            };
+            if (pubJson?.ok && pubJson.settings?.duitku_public) {
+              const mergedPub: DuitkuConfig = {
+                ...(get().settings.duitkuConfig || DEFAULT_DUITKU_CONFIG),
+                ...pubJson.settings.duitku_public,
+              };
+              get().updateSettings({ duitkuConfig: mergedPub });
+              return mergedPub;
+            }
+          }
+        } catch {
+          // Use cached public state when offline
+        }
+      }
+      return get().settings.duitkuConfig || DEFAULT_DUITKU_CONFIG;
+    }
     try {
-      const { data, error } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'duitku_config')
-        .maybeSingle();
-
-      if (!error && data && data.value) {
-        const remote = data.value as DuitkuConfig;
+      const res = await adminApiPost('get_admin_settings', { keys: ['duitku_config'] });
+      const remote = res.settings?.duitku_config as DuitkuConfig | undefined;
+      if (res.ok && remote && typeof remote === 'object') {
         const merged: DuitkuConfig = { ...DEFAULT_DUITKU_CONFIG, ...remote };
         get().updateSettings({ duitkuConfig: merged });
         return merged;
       }
     } catch (e) {
-      console.warn('Failed to fetch duitku_config from Supabase', e);
+      console.warn('Failed to fetch duitku_config from Admin API', e);
     }
     return get().settings.duitkuConfig || DEFAULT_DUITKU_CONFIG;
   },
@@ -967,20 +1022,18 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   fetchSystemPrompt: async () => {
+    if (!get().isAuthenticated) {
+      return get().settings.systemPromptOverride || '';
+    }
     try {
-      const { data, error } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'system_prompt_override')
-        .maybeSingle();
-
-      if (!error && data && data.value && typeof data.value.prompt === 'string') {
-        const prompt = data.value.prompt;
-        get().updateSettings({ systemPromptOverride: prompt });
-        return prompt;
+      const res = await adminApiPost('get_admin_settings', { keys: ['system_prompt_override'] });
+      const remote = res.settings?.system_prompt_override as { prompt?: string } | undefined;
+      if (res.ok && remote && typeof remote.prompt === 'string') {
+        get().updateSettings({ systemPromptOverride: remote.prompt });
+        return remote.prompt;
       }
     } catch (e) {
-      console.warn('Failed to fetch system_prompt_override from Supabase', e);
+      console.warn('Failed to fetch system_prompt_override from Admin API', e);
     }
     return get().settings.systemPromptOverride || '';
   },
@@ -998,15 +1051,13 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   fetchPromptEngineOverrides: async () => {
+    if (!get().isAuthenticated) {
+      return get().settings.promptEngineOverrides || { engines: {}, categories: {} };
+    }
     try {
-      const { data, error } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', PROMPT_ENGINE_SETTINGS_KEY)
-        .maybeSingle();
-
-      if (!error && data?.value && typeof data.value === 'object') {
-        const val = data.value as Partial<PromptEngineOverrides>;
+      const res = await adminApiPost('get_admin_settings', { keys: [PROMPT_ENGINE_SETTINGS_KEY] });
+      const val = res.settings?.[PROMPT_ENGINE_SETTINGS_KEY] as Partial<PromptEngineOverrides> | undefined;
+      if (res.ok && val && typeof val === 'object') {
         const { cleaned, changed } = stripLegacyEngineOverrides(val);
         get().updateSettings({ promptEngineOverrides: cleaned });
         if (changed) {
@@ -1015,7 +1066,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         return cleaned;
       }
     } catch (e) {
-      console.warn('Failed to fetch prompt_engine_overrides from Supabase', e);
+      console.warn('Failed to fetch prompt_engine_overrides from Admin API', e);
     }
     return get().settings.promptEngineOverrides || { engines: {}, categories: {} };
   },
@@ -1283,9 +1334,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
     await Promise.allSettled([
       get().fetchPaymentMethods(),
-      get().fetchDuitkuConfig(),
-      get().fetchSystemPrompt(),
-      get().fetchPromptEngineOverrides(),
       get().fetchPricingConfig(),
       get().fetchByokConfig(),
       get().fetchLlmConfig(),
@@ -1705,40 +1753,38 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   fetchContactMessages: async (statusFilter?: string) => {
+    if (!get().isAuthenticated) {
+      return [];
+    }
     try {
-      let query = supabase
-        .from('contact_messages')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (statusFilter && statusFilter !== 'all') {
-        query = query.eq('status', statusFilter);
-      }
-
-      const { data, error } = await query;
-      if (!error && data) {
-        set({ contactMessages: data as ContactMessage[] });
-        return data as ContactMessage[];
+      const res = await adminApiPost('list_contact_messages', { limit: 200 });
+      if (res.ok && Array.isArray(res.messages)) {
+        const allMsgs = res.messages as ContactMessage[];
+        const filtered =
+          statusFilter && statusFilter !== 'all'
+            ? allMsgs.filter((m) => m.status === statusFilter)
+            : allMsgs;
+        set({ contactMessages: filtered });
+        return filtered;
       }
     } catch (e) {
-      console.warn('Failed to fetch contact messages', e);
+      console.warn('Failed to fetch contact messages via Admin API', e);
     }
     return get().contactMessages;
   },
 
   updateContactMessageStatus: async (id, status, adminNotes) => {
+    if (!get().isAuthenticated) return;
     try {
-      const updatePayload: Record<string, any> = {
+      const res = await adminApiPost('update_contact_message', {
+        id,
         status,
-        updated_at: new Date().toISOString(),
-      };
-      if (adminNotes !== undefined) {
-        updatePayload.admin_notes = adminNotes;
+        ...(adminNotes !== undefined ? { admin_notes: adminNotes } : {}),
+      });
+      if (!res.ok) {
+        console.warn('Failed to update contact message status:', res.error);
+        return;
       }
-      await supabase
-        .from('contact_messages')
-        .update(updatePayload)
-        .eq('id', id);
 
       set((state) => ({
         contactMessages: state.contactMessages.map((m) =>
@@ -1752,11 +1798,13 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   deleteContactMessage: async (id) => {
+    if (!get().isAuthenticated) return;
     try {
-      await supabase
-        .from('contact_messages')
-        .delete()
-        .eq('id', id);
+      const res = await adminApiPost('delete_contact_message', { id });
+      if (!res.ok) {
+        console.warn('Failed to delete contact message:', res.error);
+        return;
+      }
 
       set((state) => ({
         contactMessages: state.contactMessages.filter((m) => m.id !== id),
@@ -1768,9 +1816,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   initRealtimeSync: () => {
-    // 1. Initial sync from remote Supabase / public settings API
+    // 1. Initial sync from public settings API (never fetches contact_messages or secrets on public boot)
     void get().syncAllRemoteSettings();
-    void get().fetchContactMessages();
 
     // 2. Auto-resync on tab focus / visibilitychange (throttled every 5 seconds)
     let lastFocusSyncAt = Date.now();
@@ -1844,31 +1891,19 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             } else {
               void get().fetchPaymentMethods();
             }
-          } else if (rec?.key === 'duitku_config') {
-            if (rec.value) {
-              get().updateSettings({
-                duitkuConfig: { ...DEFAULT_DUITKU_CONFIG, ...rec.value },
-              });
-            } else {
-              void get().fetchDuitkuConfig();
+          } else if (
+            rec?.key === 'duitku_config' ||
+            rec?.key === 'notification_config' ||
+            rec?.key === 'admin_auth_config' ||
+            rec?.key === 'system_prompt_override' ||
+            rec?.key === PROMPT_ENGINE_SETTINGS_KEY
+          ) {
+            if (get().isAuthenticated) {
+              if (rec?.key === 'duitku_config') void get().fetchDuitkuConfig();
+              if (rec?.key === 'system_prompt_override') void get().fetchSystemPrompt();
+              if (rec?.key === PROMPT_ENGINE_SETTINGS_KEY) void get().fetchPromptEngineOverrides();
             }
-          } else if (rec?.key === 'system_prompt_override') {
-            if (rec.value && typeof rec.value.prompt === 'string') {
-              get().updateSettings({ systemPromptOverride: rec.value.prompt });
-            } else {
-              void get().fetchSystemPrompt();
-            }
-          } else if (rec?.key === PROMPT_ENGINE_SETTINGS_KEY) {
-            if (rec.value && typeof rec.value === 'object') {
-              get().updateSettings({
-                promptEngineOverrides: {
-                  engines: rec.value.engines || {},
-                  categories: rec.value.categories || {},
-                },
-              });
-            } else {
-              void get().fetchPromptEngineOverrides();
-            }
+            void get().syncAllRemoteSettings();
           } else if (rec?.key === 'pricing_config') {
             if (rec.value) {
               const val = rec.value as {
@@ -1949,22 +1984,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       )
       .subscribe();
 
-    // 5. Supabase Realtime postgres_changes subscription (contact_messages)
-    const contactChannel = supabase
-      .channel('contact_messages_realtime')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'contact_messages',
-        },
-        () => {
-          void get().fetchContactMessages();
-        }
-      )
-      .subscribe();
-
     return () => {
       if (typeof window !== 'undefined') {
         window.removeEventListener('focus', handleFocusOrVisibility);
@@ -1974,7 +1993,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         bc.removeEventListener('message', handleBroadcast);
       }
       void supabase.removeChannel(channel);
-      void supabase.removeChannel(contactChannel);
     };
   },
 }));

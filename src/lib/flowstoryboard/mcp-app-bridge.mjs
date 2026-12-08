@@ -29,6 +29,8 @@ export function buildMcpAppBridgeSnippet() {
 function initFixpromMcpBridge(appName, onData) {
   var inFrame = typeof window !== 'undefined' && window.parent && window.parent !== window;
   var rpcSeq = 1;
+  var rpcPrefix = 'fxp_' + Math.random().toString(36).slice(2, 10) + '_';
+  var trustedParentOrigin = null;
   var pending = Object.create(null);
   var state = {
     initialized: false,
@@ -37,10 +39,19 @@ function initFixpromMcpBridge(appName, onData) {
     toolOutput: {},
   };
 
+  function isTrustedMcpHostOrigin(origin) {
+    if (!origin || origin === 'null') return true;
+    return (
+      /^https:\\/\\/([a-z0-9-]+\\.)*(chatgpt\\.com|openai\\.com|oaistatic\\.com|oaiusercontent\\.com|claude\\.ai|claude\\.com|anthropic\\.com|fixprom\\.com)$/i.test(origin) ||
+      /^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/i.test(origin)
+    );
+  }
+
   function postToParent(payload) {
     if (!inFrame) return;
     try {
-      window.parent.postMessage(payload, '*');
+      var targetOrigin = trustedParentOrigin && trustedParentOrigin !== 'null' ? trustedParentOrigin : '*';
+      window.parent.postMessage(payload, targetOrigin);
     } catch (_) {}
   }
 
@@ -57,7 +68,7 @@ function initFixpromMcpBridge(appName, onData) {
       return Promise.reject(new Error('Not embedded inside an iframe host'));
     }
     return new Promise(function (resolve, reject) {
-      var id = rpcSeq++;
+      var id = rpcPrefix + (rpcSeq++);
       var timer = setTimeout(function () {
         if (pending[id]) {
           delete pending[id];
@@ -119,9 +130,17 @@ function initFixpromMcpBridge(appName, onData) {
   }
 
   window.addEventListener('message', function (event) {
-    var msg = event && event.data;
+    if (!inFrame || !event || event.source !== window.parent) return;
+    if (!isTrustedMcpHostOrigin(event.origin)) return;
+    if (trustedParentOrigin && trustedParentOrigin !== 'null' && event.origin && event.origin !== trustedParentOrigin) {
+      return;
+    }
+    var msg = event.data;
     if (!msg || typeof msg !== 'object') return;
     if (msg.jsonrpc !== '2.0') return;
+    if (!trustedParentOrigin && event.origin && event.origin !== 'null') {
+      trustedParentOrigin = event.origin;
+    }
 
     if (msg.id !== undefined && msg.id !== null && pending[msg.id]) {
       var handlers = pending[msg.id];

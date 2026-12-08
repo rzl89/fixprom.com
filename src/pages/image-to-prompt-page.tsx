@@ -173,6 +173,17 @@ export const ImageToPromptPage: React.FC = () => {
     readLocalRecentDecodes()
   );
 
+  useEffect(() => {
+    const handleAuthSignOut = () => {
+      setSessionDecodeCache({});
+      setRecentDecodes([]);
+      setDecodedLayers(null);
+      setPreviewUrl('');
+    };
+    window.addEventListener('fixprom:auth-signout', handleAuthSignOut);
+    return () => window.removeEventListener('fixprom:auth-signout', handleAuthSignOut);
+  }, []);
+
   // Dynamic SEO Metadata, OpenGraph & WebApplication JSON-LD Schema
   useEffect(() => {
     const prevTitle = document.title;

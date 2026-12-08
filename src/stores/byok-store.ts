@@ -37,6 +37,7 @@ interface ByokState {
   createJob: (projectId: string, sceneNumber: number, modelId: string) => VideoGenerationJob;
   updateJobStatus: (jobId: string, status: VideoJobStatus, outputUrl?: string, error?: string) => void;
   clearCompletedJobs: () => void;
+  resetVaultOnSignOut: () => void;
 }
 
 const LEGACY_STORAGE_KEYS = ['temporaforge_byok_credentials_v1'];
@@ -333,4 +334,22 @@ export const useByokStore = create<ByokState>((set, get) => ({
       ),
     });
   },
+
+  resetVaultOnSignOut: () => {
+    scrubLegacyBrowserSecrets();
+    set({
+      isKmsConfigured: false,
+      kmsMode: 'unauthenticated',
+      isLoadingVault: false,
+      credentials: DEFAULT_BYOK_CREDENTIALS,
+      jobs: [],
+      isSubmitting: false,
+    });
+  },
 }));
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('fixprom:auth-signout', () => {
+    useByokStore.getState().resetVaultOnSignOut();
+  });
+}

@@ -117,7 +117,15 @@
       ]
     },
     {
-      "source": "/(login|signup|studio|tools|trends|byok|projects|settings|developer-tools|gemini-runner|runner|admin)",
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+      ]
+    },
+    {
+      "source": "/(login|signup|studio|tools|trends|byok|projects|settings|developer-tools|gemini-runner|runner|admin|mstr-ype9-91ek)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]

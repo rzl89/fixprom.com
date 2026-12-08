@@ -339,26 +339,11 @@ export const useTrendStore = create<TrendState>((set, get) => ({
   },
 
   triggerBackgroundAutoRefreshIfDue: async () => {
-    if (hasTriggeredSessionAutoRefresh) return;
-    if (typeof window === 'undefined' || typeof fetch !== 'function') return;
-
-    const currentConfig = get().config;
-    if (!isTrendRadarDueForWeeklyRefresh(currentConfig)) return;
-
+    // Scheduled weekly Trend Radar refresh is now strictly restricted to authorized
+    // Vercel Cron (`CRON_SECRET`) or authenticated Admin Panel actions (`refresh_trend_radar_now`)
+    // so public visitor browsers never invoke unauthenticated OpenAI web_search calls.
+    void hasTriggeredSessionAutoRefresh;
     hasTriggeredSessionAutoRefresh = true;
-    try {
-      const res = await fetch('/api/admin-users?action=cron_refresh_trends', {
-        method: 'GET',
-        cache: 'no-store',
-      });
-      if (!res.ok) return;
-      const json = (await res.json()) as { ok?: boolean; skipped?: boolean; config?: TrendRadarConfig };
-      if (json?.ok && !json.skipped && json.config) {
-        get().applyTrendRadarConfig(json.config);
-      }
-    } catch {
-      // Silent non-blocking fallback when offline or in local Vite dev without serverless API
-    }
   },
 
   getFilteredTrends: () => {

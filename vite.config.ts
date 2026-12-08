@@ -3,6 +3,57 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
+
+const MAX_DEV_API_BODY_BYTES = 15 * 1024 * 1024;
+const SAFE_API_ROUTE_RE = /^[a-z0-9-]+$/i;
+
+export function resolveSafeApiDevFilePath(
+  rootDir: string,
+  rawUrl: string
+): { filePath: string; urlPath: string } | null {
+  if (!rawUrl || !rawUrl.startsWith('/api/')) return null;
+
+  let decodedPath = '';
+  try {
+    decodedPath = decodeURIComponent(rawUrl.split('?')[0]);
+  } catch {
+    return null;
+  }
+
+  if (!decodedPath.startsWith('/api/')) return null;
+  let routeName = decodedPath.slice('/api/'.length);
+  if (routeName === 'admin-settings') routeName = 'admin-users';
+  if (routeName === 'byok') routeName = 'manage-apikey';
+  if (routeName === 'image-to-prompt') routeName = 'generate';
+  if (
+    routeName === 'duitku-create-invoice' ||
+    routeName === 'duitku-callback' ||
+    routeName === 'duitku-return'
+  ) {
+    routeName = 'duitku';
+  }
+  if (
+    routeName === 'check-email' ||
+    routeName === 'check-device' ||
+    routeName === 'verify-turnstile'
+  ) {
+    routeName = 'auth-shield';
+  }
+
+  // Strict single-segment alphanumeric/hyphen allowlist + resolved directory containment
+  if (!SAFE_API_ROUTE_RE.test(routeName)) {
+    return null;
+  }
+
+  const apiDir = path.resolve(rootDir, 'api');
+  const filePath = path.resolve(apiDir, `${routeName}.js`);
+  if (!filePath.startsWith(apiDir + path.sep)) {
+    return null;
+  }
+
+  return { filePath, urlPath: decodedPath };
+}
 
 function syncToolPreviewsManifest(rootDir: string) {
   const toolsDir = path.resolve(rootDir, 'public/previews/ai-image-tools/tools');
@@ -55,24 +106,38 @@ function apiDevPlugin(): Plugin {
           return next();
         }
 
-        const urlPath = req.url.split('?')[0];
-        let routeName = urlPath.replace('/api/', '');
-        if (routeName === 'admin-settings') routeName = 'admin-users';
-        if (routeName === 'byok') routeName = 'manage-apikey';
-        const filePath = path.resolve(import.meta.dirname, `./api/${routeName}.js`);
+        const resolved = resolveSafeApiDevFilePath(import.meta.dirname, req.url);
+        if (!resolved) {
+          return next();
+        }
+        const { filePath, urlPath } = resolved;
 
         try {
-          const fs = await import('fs');
           if (!fs.existsSync(filePath)) {
             return next();
           }
 
-          // Parse body if POST/PUT/PATCH
-          let body: any = {};
+          // Parse body if POST/PUT/PATCH with strict byte limit
+          let body: unknown = {};
           if (['POST', 'PUT', 'PATCH'].includes(req.method || '')) {
             const chunks: Buffer[] = [];
+            let totalBytes = 0;
             for await (const chunk of req) {
-              chunks.push(chunk as Buffer);
+              const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+              totalBytes += buf.byteLength;
+              if (totalBytes > MAX_DEV_API_BODY_BYTES) {
+                res.statusCode = 413;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(
+                  JSON.stringify({
+                    success: false,
+                    error: 'PAYLOAD_TOO_LARGE',
+                    message: 'Ukuran request melebihi batas maksimum server dev.',
+                  })
+                );
+                return;
+              }
+              chunks.push(buf);
             }
             const rawBody = Buffer.concat(chunks).toString();
             if (rawBody) {
@@ -96,28 +161,34 @@ function apiDevPlugin(): Plugin {
               res.statusCode = code;
               return this;
             },
-            json(data: any) {
+            json(data: unknown) {
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify(data));
               return this;
             },
-            send(data: any) {
-              res.end(data);
+            send(data: unknown) {
+              res.end(data as string | Buffer);
               return this;
             },
           });
 
-          const mod = await import(`${filePath}?t=${Date.now()}`);
+          const fileUrl = `${pathToFileURL(filePath).href}?t=${Date.now()}`;
+          const mod = await import(fileUrl);
           if (typeof mod.default === 'function') {
             await mod.default(enhancedReq, enhancedRes);
           } else {
             next();
           }
-        } catch (err: any) {
+        } catch (err: unknown) {
           console.error('[API Dev Server Error]', err);
           res.statusCode = 500;
           res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ success: false, message: err.message }));
+          res.end(
+            JSON.stringify({
+              success: false,
+              message: err instanceof Error ? err.message : 'Internal Dev Server Error',
+            })
+          );
         }
       });
     },

@@ -226,8 +226,73 @@ CREATE TABLE IF NOT EXISTS public.subscription_orders (
   CONSTRAINT subscription_orders_invoice_number_key UNIQUE (invoice_number),
   CONSTRAINT subscription_orders_pkey PRIMARY KEY (id),
   CONSTRAINT subscription_orders_plan_tier_check CHECK (plan_tier = ANY (ARRAY['pro'::text, 'studio'::text])),
-  CONSTRAINT subscription_orders_status_check CHECK (status = ANY (ARRAY['pending'::text, 'verified'::text, 'rejected'::text])),
+  CONSTRAINT subscription_orders_status_check CHECK (status = ANY (ARRAY['pending'::text, 'paid'::text, 'verified'::text, 'rejected'::text])),
   CONSTRAINT subscription_orders_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public.system_settings (
+  key text NOT NULL,
+  value jsonb DEFAULT '{}'::jsonb NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT system_settings_pkey PRIMARY KEY (key)
+);
+
+CREATE TABLE IF NOT EXISTS public.contact_messages (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  name text NOT NULL,
+  email text NOT NULL,
+  whatsapp text,
+  category text DEFAULT 'general'::text NOT NULL,
+  subject text NOT NULL,
+  message text NOT NULL,
+  status text DEFAULT 'unread'::text NOT NULL,
+  user_id uuid,
+  admin_notes text,
+  replied_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT contact_messages_pkey PRIMARY KEY (id),
+  CONSTRAINT contact_messages_status_check CHECK (status = ANY (ARRAY['unread'::text, 'read'::text, 'replied'::text])),
+  CONSTRAINT contact_messages_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.api_keys (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  user_id uuid NOT NULL,
+  name text DEFAULT 'Fixprom Developer Key'::text NOT NULL,
+  key_prefix text NOT NULL,
+  key_hash text NOT NULL,
+  is_active boolean DEFAULT true NOT NULL,
+  usage_count integer DEFAULT 0 NOT NULL,
+  last_used_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT api_keys_pkey PRIMARY KEY (id),
+  CONSTRAINT api_keys_key_hash_key UNIQUE (key_hash),
+  CONSTRAINT api_keys_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public.credit_transactions (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  user_id uuid NOT NULL,
+  amount integer NOT NULL,
+  balance_after integer,
+  action_type text,
+  reason text,
+  metadata jsonb DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT credit_transactions_pkey PRIMARY KEY (id),
+  CONSTRAINT credit_transactions_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public.device_trial_fingerprints (
+  device_hash text NOT NULL,
+  hardware_hash text,
+  first_email text,
+  ip_address text,
+  claim_count integer DEFAULT 1 NOT NULL,
+  trial_claimed_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT device_trial_fingerprints_pkey PRIMARY KEY (device_hash)
 );
 
 CREATE TABLE IF NOT EXISTS public.image_prompt_decodes (

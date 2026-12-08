@@ -491,7 +491,11 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
       subscription: fresh.subscription,
       isSyncingProfile: false,
       syncedUserId: null,
+      orders: [],
       activeOrder: null,
+      storyboardGenerationsCount: 0,
+      manualActivations: [],
+      auditLogs: [],
     });
   },
 

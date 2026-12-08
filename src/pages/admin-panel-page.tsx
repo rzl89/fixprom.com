@@ -82,21 +82,7 @@ import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
 import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
 import { TrendRadarAdminEditor } from '@/components/admin/TrendRadarAdminEditor';
 
-const PIN_SALT = 'temporaforge_salt_v1';
-const PIN_HASH_KEY = 'temporaforge_admin_pin_hash_v2';
-const DEFAULT_PIN_HASH = '7af3c32180c6309402473ca09c997b9327646b5e8c20b13e312ca04b6a943f7b';
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
-
-async function computeHash(pin: string): Promise<string> {
-  const data = new TextEncoder().encode(pin + PIN_SALT);
-  const buf = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-function getStoredHash(): string {
-  try { return localStorage.getItem(PIN_HASH_KEY) || DEFAULT_PIN_HASH; }
-  catch { return DEFAULT_PIN_HASH; }
-}
 
 // ─── Admin Panel — Completely separate from main AppLayout ────────────────────
 export const AdminPanelPage: React.FC = () => {
@@ -318,8 +304,9 @@ export const AdminPanelPage: React.FC = () => {
 
   // ── Login handler ─────────────────────────────────────────────────────────
   const handleLogin = async () => {
-    if (!pinInput.trim()) {
-      setLoginError('Masukkan PIN Anda.');
+    const cleanPin = pinInput.trim();
+    if (!cleanPin && !authUser) {
+      setLoginError('Masukkan PIN Admin Anda.');
       return;
     }
     if (lockedUntil && Date.now() < lockedUntil) {
@@ -331,32 +318,65 @@ export const AdminPanelPage: React.FC = () => {
     setLoginLoading(true);
     setLoginError('');
 
-    const inputHash = await computeHash(pinInput);
-    const storedHash = getStoredHash();
-
-    if (inputHash === storedHash) {
-      // Update store state directly
-      const expiresAt = Date.now() + SESSION_TIMEOUT_MS;
-      try { sessionStorage.setItem('temporaforge_admin_session_v1', JSON.stringify({ expiresAt })); } catch { /* noop */ }
-      try { sessionStorage.setItem('fixprom_admin_raw_pin', pinInput.trim()); } catch { /* noop */ }
-      try { localStorage.setItem('temporaforge_admin_attempts_v1', JSON.stringify({ failedAttempts: 0, lockedUntil: null })); } catch { /* noop */ }
-      useAdminStore.setState({ isAuthenticated: true, sessionExpiresAt: expiresAt, failedAttempts: 0, lockedUntil: null });
-      setSessionLeft(Math.floor(SESSION_TIMEOUT_MS / 1000));
-      setPinInput('');
-    } else {
-      const newAttempts = failedAttempts + 1;
-      const newLocked = newAttempts >= 5 ? Date.now() + 10 * 60 * 1000 : null;
-      try { localStorage.setItem('temporaforge_admin_attempts_v1', JSON.stringify({ failedAttempts: newAttempts, lockedUntil: newLocked })); } catch { /* noop */ }
-      useAdminStore.setState({ failedAttempts: newAttempts, lockedUntil: newLocked });
-      if (newLocked) {
-        setLockLeft(10 * 60);
-        setLoginError(`PIN salah ${newAttempts}x. Akun dikunci 10 menit.`);
-      } else {
-        setLoginError(`PIN salah. Sisa percobaan: ${5 - newAttempts}x`);
+    try {
+      const headers = await getAdminAuthHeaders();
+      if (cleanPin) {
+        headers['x-admin-pin'] = cleanPin;
       }
-      setPinInput('');
+      const res = await fetch('/api/admin-users', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'verify_admin_session',
+          ...(cleanPin ? { pin: cleanPin } : {}),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        message?: string;
+        remainingAttempts?: number;
+        retryAfterSec?: number;
+      };
+
+      if (res.ok && data?.ok) {
+        const expiresAt = Date.now() + SESSION_TIMEOUT_MS;
+        try { sessionStorage.setItem('temporaforge_admin_session_v1', JSON.stringify({ expiresAt })); } catch { /* noop */ }
+        if (cleanPin) {
+          try { sessionStorage.setItem('fixprom_admin_raw_pin', cleanPin); } catch { /* noop */ }
+        }
+        try { localStorage.setItem('temporaforge_admin_attempts_v1', JSON.stringify({ failedAttempts: 0, lockedUntil: null })); } catch { /* noop */ }
+        useAdminStore.setState({ isAuthenticated: true, sessionExpiresAt: expiresAt, failedAttempts: 0, lockedUntil: null });
+        setSessionLeft(Math.floor(SESSION_TIMEOUT_MS / 1000));
+        setPinInput('');
+      } else if (res.status === 503 && data?.error === 'ADMIN_PIN_NOT_CONFIGURED') {
+        setLoginError(
+          data.message ||
+            'ADMIN_PIN_HASH belum dikonfigurasi pada environment server. Set ADMIN_PIN_HASH di Vercel atau login dengan akun Supabase Admin.'
+        );
+      } else {
+        const newAttempts = failedAttempts + 1;
+        const lockSec = res.status === 429 ? Number(data?.retryAfterSec) || 600 : newAttempts >= 5 ? 600 : 0;
+        const newLocked = lockSec > 0 ? Date.now() + lockSec * 1000 : null;
+        try { localStorage.setItem('temporaforge_admin_attempts_v1', JSON.stringify({ failedAttempts: newAttempts, lockedUntil: newLocked })); } catch { /* noop */ }
+        useAdminStore.setState({ failedAttempts: newAttempts, lockedUntil: newLocked });
+        if (newLocked) {
+          setLockLeft(lockSec);
+          setLoginError(data?.message || `PIN salah ${newAttempts}x. Akun dikunci 10 menit.`);
+        } else {
+          const left =
+            typeof data?.remainingAttempts === 'number'
+              ? data.remainingAttempts
+              : Math.max(0, 5 - newAttempts);
+          setLoginError(data?.message || `PIN salah. Sisa percobaan: ${left}x`);
+        }
+        setPinInput('');
+      }
+    } catch {
+      setLoginError('Gagal menghubungi server verifikasi Admin. Periksa koneksi Anda.');
+    } finally {
+      setLoginLoading(false);
     }
-    setLoginLoading(false);
   };
 
   const handleLogout = () => {
@@ -741,7 +761,7 @@ export const AdminPanelPage: React.FC = () => {
   };
 
   const handleChangePin = async () => {
-    if (!currentPinForChange || !newPin || !confirmPin) {
+    if (!newPin || !confirmPin || (!currentPinForChange && !authUser)) {
       showToast({ type: 'error', title: 'Error', message: 'Semua field PIN harus diisi.' });
       return;
     }
@@ -749,28 +769,58 @@ export const AdminPanelPage: React.FC = () => {
       showToast({ type: 'error', title: 'PIN Tidak Cocok', message: 'PIN baru dan konfirmasi berbeda.' });
       return;
     }
-    if (newPin.length < 6) {
-      showToast({ type: 'error', title: 'PIN Terlalu Pendek', message: 'PIN minimal 6 digit.' });
+    if (newPin.trim().length < 6) {
+      showToast({ type: 'error', title: 'PIN Terlalu Pendek', message: 'PIN minimal 6 karakter.' });
       return;
     }
 
-    // Verify current PIN
-    const inputHash = await computeHash(currentPinForChange);
-    const storedHash = getStoredHash();
+    try {
+      const headers = await getAdminAuthHeaders();
+      if (currentPinForChange.trim()) {
+        headers['x-admin-pin'] = currentPinForChange.trim();
+      }
+      const res = await fetch('/api/admin-users', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'rotate_admin_pin',
+          ...(currentPinForChange.trim() ? { pin: currentPinForChange.trim() } : {}),
+          payload: { newPin: newPin.trim() },
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
 
-    if (inputHash !== storedHash) {
-      showToast({ type: 'error', title: 'PIN Lama Salah', message: 'PIN saat ini tidak cocok.' });
-      return;
+      if (!res.ok || !data?.ok) {
+        showToast({
+          type: 'error',
+          title: 'Gagal Mengubah PIN',
+          message: data?.message || data?.error || 'PIN saat ini tidak cocok atau terlalu lemah.',
+        });
+        return;
+      }
+
+      try { sessionStorage.setItem('fixprom_admin_raw_pin', newPin.trim()); } catch { /* noop */ }
+      try { localStorage.removeItem('temporaforge_admin_pin_hash_v2'); } catch { /* noop */ }
+
+      setCurrentPinForChange('');
+      setNewPin('');
+      setConfirmPin('');
+      showToast({
+        type: 'success',
+        title: 'PIN Diperbarui di Server',
+        message: data.message || 'PIN Admin berhasil diperbarui dan disimpan di server.',
+      });
+    } catch {
+      showToast({
+        type: 'error',
+        title: 'Kesalahan Jaringan',
+        message: 'Tidak dapat menghubungi server untuk memperbarui PIN.',
+      });
     }
-
-    // Hash new PIN and save
-    const newHash = await computeHash(newPin);
-    try { localStorage.setItem(PIN_HASH_KEY, newHash); } catch { /* noop */ }
-
-    setCurrentPinForChange('');
-    setNewPin('');
-    setConfirmPin('');
-    showToast({ type: 'success', title: 'PIN Diubah', message: 'PIN admin berhasil diperbarui.' });
   };
 
   // ── Manual Subscription Activation Handlers ──────────────────────────────

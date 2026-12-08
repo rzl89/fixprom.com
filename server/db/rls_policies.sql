@@ -199,3 +199,54 @@ DROP POLICY IF EXISTS "Users can create own subscription orders" ON public.subsc
 DROP POLICY IF EXISTS "Public read for verified trends" ON public.trend_observations;
 CREATE POLICY "Public read for verified trends" ON public.trend_observations
   FOR SELECT TO anon, authenticated USING (true);
+
+-- Operational & billing tables added after initial snapshot (hardened 2026-12-08).
+ALTER TABLE public.system_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.api_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.credit_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.device_trial_fingerprints ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.image_prompt_decodes ENABLE ROW LEVEL SECURITY;
+
+GRANT SELECT ON TABLE public.system_settings TO anon, authenticated;
+DROP POLICY IF EXISTS "Public read non-secret system_settings" ON public.system_settings;
+CREATE POLICY "Public read non-secret system_settings" ON public.system_settings
+  FOR SELECT TO anon, authenticated
+  USING (
+    key NOT IN (
+      'duitku_config',
+      'notification_config',
+      'admin_auth_config',
+      'system_prompt_override',
+      'prompt_engine_overrides'
+    )
+  );
+
+GRANT INSERT ON TABLE public.contact_messages TO anon, authenticated;
+DROP POLICY IF EXISTS "Anyone can submit contact messages" ON public.contact_messages;
+CREATE POLICY "Anyone can submit contact messages" ON public.contact_messages
+  FOR INSERT TO anon, authenticated
+  WITH CHECK (
+    char_length(coalesce(name, '')) BETWEEN 1 AND 120
+    AND char_length(coalesce(email, '')) BETWEEN 3 AND 180
+    AND char_length(coalesce(subject, '')) BETWEEN 1 AND 200
+    AND char_length(coalesce(message, '')) BETWEEN 1 AND 5000
+    AND coalesce(status, 'unread') = 'unread'
+  );
+
+GRANT SELECT ON TABLE public.api_keys, public.credit_transactions, public.image_prompt_decodes TO authenticated;
+DROP POLICY IF EXISTS "Users can view own api_keys" ON public.api_keys;
+CREATE POLICY "Users can view own api_keys" ON public.api_keys
+  FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can view own credit_transactions" ON public.credit_transactions;
+CREATE POLICY "Users can view own credit_transactions" ON public.credit_transactions
+  FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can view own image_prompt_decodes" ON public.image_prompt_decodes;
+CREATE POLICY "Users can view own image_prompt_decodes" ON public.image_prompt_decodes
+  FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "No direct client access to device_trial_fingerprints" ON public.device_trial_fingerprints;
+CREATE POLICY "No direct client access to device_trial_fingerprints" ON public.device_trial_fingerprints
+  FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);

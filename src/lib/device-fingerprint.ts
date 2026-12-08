@@ -370,19 +370,22 @@ export async function markDeviceTrialClaimed(email?: string): Promise<void> {
   markDeviceTrialClaimedLocally(deviceHash);
   markDeviceTrialClaimedLocally(hardwareHash);
 
-  // Sync to Supabase table
-  if (isSupabaseConfigured()) {
+  // Server-side registration is handled via /api/check-device (service_role) so
+  // browser clients never require direct table write access to device_trial_fingerprints.
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
     try {
-      await supabase.from('device_trial_fingerprints').upsert(
-        {
-          device_hash: deviceHash,
-          hardware_hash: hardwareHash,
-          first_email: email || null,
-          trial_claimed_at: new Date().toISOString(),
-        },
-        { onConflict: 'device_hash' }
-      );
-    } catch { }
+      await fetch('/api/check-device', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceHash,
+          hardwareHash,
+          email: email || '',
+        }),
+      });
+    } catch {
+      // Ignore offline/unit-test environments where serverless route is unavailable
+    }
   }
 }
 

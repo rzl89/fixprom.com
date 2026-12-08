@@ -393,10 +393,18 @@ declare module '@/lib/flowstoryboard/vision-prompt-decoder.mjs' {
     nowMs?: number
   ): { allowed: boolean; retryAfterSeconds: number };
   export function normalizeDecoderInput(payload?: Record<string, unknown>): Record<string, unknown>;
+  export function clearHotDecodeCacheForTests(): void;
+  export function computeImageDataUrlSha256(imageDataUrl?: string): Promise<string>;
+  export function deriveTenantScopedImageHash(
+    rawImageHash?: string,
+    userId?: string | null
+  ): Promise<string>;
   export function findCachedImageDecode(params?: {
     sampleId?: string;
     imageHash?: string;
     analysisDepth?: string;
+    userId?: string | null;
+    requireTenantScope?: boolean;
     supabaseClient?: unknown;
   }): Promise<{
     hit: boolean;
@@ -415,6 +423,8 @@ declare module '@/lib/flowstoryboard/vision-prompt-decoder.mjs' {
     aspectRatio?: string;
     dominantColors?: string[];
     userId?: string | null;
+    isByok?: boolean;
+    enforceServerHash?: boolean;
     supabaseClient?: unknown;
     llmConfig?: unknown;
     apiKey?: string;

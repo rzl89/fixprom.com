@@ -5,71 +5,140 @@
  * Implements:
  * 1. GET  /.well-known/oauth-protected-resource
  * 2. GET  /.well-known/oauth-authorization-server & openid-configuration
- * 3. POST /api/oauth/register   → RFC 7591 Dynamic Client Registration with strict redirect allowlist
- * 4. GET  /api/oauth/authorize  → Secure Authorize form (Requires Fixprom Pro API Key fxp_...)
- * 5. POST /api/oauth/authorize  → Verifies API key, binds PKCE S256 code_challenge, issues signed 120s code
- * 6. POST /api/oauth/token      → Verifies PKCE S256 code_verifier, issues signed HS256 access & refresh tokens
+ * 3. POST /api/oauth/register   → RFC 7591 Dynamic Client Registration with strict callback allowlist
+ * 4. GET  /api/oauth/authorize  → Secure Authorize form (Requires Fixprom Pro API Key fxp_... + PKCE S256)
+ * 5. POST /api/oauth/authorize  → Verifies API key, binds client_id + redirect_uri + PKCE S256 code_challenge, issues single-use 120s code
+ * 6. POST /api/oauth/token      → Enforces single-use jti, redirect_uri, client_id & PKCE S256 code_verifier, issues signed HS256 access & refresh tokens
  */
 
-import { createClient } from '@supabase/supabase-js';
 import {
   signJwt,
   verifyJwt,
   pkceS256,
   safeEqual,
   randomId,
-  sha256hex,
   PKCE_VERIFIER_RE,
 } from '../src/lib/flowstoryboard/crypto.mjs';
 import { getSigningSecret } from '../src/lib/flowstoryboard/security.mjs';
 import { verifyDeveloperApiKey } from '../src/lib/flowstoryboard/developer-apikey.mjs';
 
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
-
-const adminSupabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY);
-
 const ISSUER = 'https://www.fixprom.com';
 const RESOURCE = 'https://www.fixprom.com/api/mcp';
-const SIGNING_SECRET = getSigningSecret();
 
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
+export const PKCE_CHALLENGE_RE = /^[A-Za-z0-9_-]{43,128}$/;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+// Strict callback path allowlist (no broad root wildcards like https://chatgpt.com/* or https://claude.ai/*)
 const DEFAULT_ALLOWED_REDIRECTS = [
+  'https://chatgpt.com/connector_platform_oauth_redirect',
   'https://chatgpt.com/aip/plugin-*/oauth/callback',
   'https://chatgpt.com/api/v1/plugins/*/oauth/callback',
   'https://chatgpt.com/aip/*/oauth/callback',
-  'https://chatgpt.com/*',
+  'https://chatgpt.com/backend-api/aip/*/oauth/callback',
+  'https://claude.ai/api/mcp/auth_callback',
   'https://claude.ai/api/mcp/oauth/callback',
-  'https://claude.ai/*',
+  'https://claude.com/api/mcp/auth_callback',
+  'https://claude.com/api/mcp/oauth/callback',
 ];
 
+// Single-use authorization code replay tracker (jti -> expiryMs)
+const consumedAuthCodes = new Map();
+
+export function resetConsumedOAuthCodesForTests() {
+  consumedAuthCodes.clear();
+}
+
+function pruneConsumedAuthCodes(nowMs = Date.now()) {
+  for (const [jti, expMs] of consumedAuthCodes.entries()) {
+    if (expMs <= nowMs) consumedAuthCodes.delete(jti);
+  }
+}
+
+function patternToStrictRegex(pattern) {
+  const escaped = pattern
+    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '[^/?#]+');
+  return new RegExp(`^${escaped}$`);
+}
+
+const COMPILED_ALLOWED_REDIRECTS = DEFAULT_ALLOWED_REDIRECTS.map(patternToStrictRegex);
+
 export function isAllowedRedirect(uri) {
+  if (typeof uri !== 'string' || !uri.trim()) return false;
   let u;
-  try { u = new URL(uri); } catch { return false; }
+  try {
+    u = new URL(uri);
+  } catch {
+    return false;
+  }
   if (u.username || u.password || u.hash) return false;
-  if (u.protocol === 'http:' && LOOPBACK.has(u.hostname)) return true; // dev/inspector
+  if (u.pathname.includes('..') || /%2e%2e/i.test(u.pathname)) return false;
+
+  if (u.protocol === 'http:' && LOOPBACK.has(u.hostname)) {
+    return true; // Local MCP inspector / loopback CLI dev
+  }
   if (u.protocol !== 'https:') return false;
 
-  for (const p of DEFAULT_ALLOWED_REDIRECTS) {
-    if (p.endsWith('*')) {
-      const prefix = p.slice(0, -1);
-      if (u.href.startsWith(prefix) && u.href.length >= prefix.length) return true;
-    } else if (u.href === p) return true;
+  const candidateWithoutQuery = `${u.origin}${u.pathname}`;
+  return COMPILED_ALLOWED_REDIRECTS.some((re) => re.test(candidateWithoutQuery));
+}
+
+function looksLikeRegisteredClientJwt(clientId) {
+  return typeof clientId === 'string' && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(clientId.trim());
+}
+
+export function resolveRegisteredClient(clientId, signingSecret) {
+  const cleanId = String(clientId || '').trim();
+  if (!cleanId) return { ok: true, isRegisteredJwt: false, clientName: '', redirectUris: null };
+  if (!looksLikeRegisteredClientJwt(cleanId)) {
+    // Non-DCR static client identifier (e.g. manual OAuth config in ChatGPT / Claude)
+    return {
+      ok: cleanId.length <= 160,
+      isRegisteredJwt: false,
+      clientName: cleanId.slice(0, 64),
+      redirectUris: null,
+    };
   }
-  return false;
+  try {
+    const payload = verifyJwt(cleanId, signingSecret, 'client');
+    return {
+      ok: true,
+      isRegisteredJwt: true,
+      clientName: String(payload.name || 'MCP Connector').slice(0, 80),
+      redirectUris: Array.isArray(payload.ru) ? payload.ru : [],
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      isRegisteredJwt: true,
+      error: `client_id tidak valid atau kedaluwarsa (${err.message}).`,
+    };
+  }
 }
 
 function cors(req, res) {
-  const origin = String(req.headers.origin || '');
-  if (/^https:\/\/(chatgpt\.com|claude\.ai|claude\.com)$/.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+  const origin = String(req.headers?.origin || '');
+  if (
+    /^https:\/\/(chatgpt\.com|claude\.ai|claude\.com)$/.test(origin) ||
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+  ) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-ID');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-ID'
+    );
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate');
   }
+}
+
+function setConsentSecurityHeaders(res) {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
 }
 
 function getParsedBody(req) {
@@ -95,10 +164,30 @@ async function verifyApiKey(rawKey) {
   if (!KEY_RE.test(rawKey)) return { error: 'Format API Key Fixprom tidak valid.' };
   const verified = await verifyDeveloperApiKey({ key: rawKey });
   if (!verified.ok) return { error: verified.reason || 'API Key Fixprom tidak valid.' };
-  if (!verified.planActive) return { error: 'Akses FlowStoryboard Pro hanya tersedia selama langganan Creator Pro aktif.' };
-  return { userId: verified.userId, keyId: verified.keyId, keyPrefix: verified.keyPrefix, planTier: verified.planTier, isPro: true, authMethod: 'apikey' };
+  if (!verified.planActive) {
+    return { error: 'Akses FlowStoryboard Pro hanya tersedia selama langganan Creator Pro atau Studio Business aktif.' };
+  }
+  return {
+    userId: verified.userId,
+    keyId: verified.keyId,
+    keyPrefix: verified.keyPrefix,
+    planTier: verified.planTier,
+    isPro: true,
+    authMethod: 'apikey',
+  };
 }
-export function renderForm(params, error = '') {
+
+export function renderForm(params = {}, error = '', clientMeta = {}) {
+  let redirectHost = '';
+  try {
+    if (params.redirect_uri) {
+      redirectHost = new URL(params.redirect_uri).host;
+    }
+  } catch {
+    redirectHost = '';
+  }
+  const clientName = String(clientMeta?.clientName || '').trim();
+
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -143,21 +232,18 @@ export function renderForm(params, error = '') {
     .logo-text h1 { font-size: 18px; font-weight: 700; color: #fff; }
     .logo-text p { font-size: 12px; color: #71717a; margin-top: 1px; }
     h2 { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #f4f4f5; }
-    .desc { font-size: 13px; color: #a1a1aa; margin-bottom: 24px; line-height: 1.6; }
-    label { display: block; font-size: 12px; font-weight: 500; color: #a1a1aa; margin-bottom: 8px; }
-    input[type="text"] {
-      width: 100%;
-      background: #09090c;
-      border: 1px solid rgba(255,255,255,0.12);
+    .desc { font-size: 13px; color: #a1a1aa; margin-bottom: 18px; line-height: 1.6; }
+    .client-badge {
+      background: rgba(245,158,11,0.08);
+      border: 1px solid rgba(245,158,11,0.24);
       border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 13px;
-      color: #f4f4f5;
-      font-family: 'SF Mono', 'Fira Code', monospace;
-      outline: none;
-      transition: border-color 0.15s;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      color: #fde68a;
+      margin-bottom: 18px;
+      line-height: 1.5;
     }
-    input[type="text"]:focus { border-color: rgba(245,158,11,0.6); }
+    label { display: block; font-size: 12px; font-weight: 500; color: #a1a1aa; margin-bottom: 8px; }
     .error {
       background: rgba(239,68,68,0.12);
       border: 1px solid rgba(239,68,68,0.3);
@@ -204,6 +290,14 @@ export function renderForm(params, error = '') {
       Masukkan API Key <strong>fxp_...</strong> yang sudah diterbitkan di <strong>Developer Tools → API Key</strong>. API Key dan status langganan Creator Pro akan diverifikasi melalui endpoint Developer Tools yang sama.
     </p>
 
+    ${
+      redirectHost || clientName
+        ? `<div class="client-badge">Aplikasi Peminta: <strong>${escapeHtml(clientName || redirectHost)}</strong>${
+            redirectHost ? ` &middot; Tujuan Callback: <code>${escapeHtml(redirectHost)}</code>` : ''
+          } &middot; Scope: <code>mcp</code></div>`
+        : ''
+    }
+
     ${error ? `<div class="error">⚠ ${escapeHtml(error)}</div>` : ''}
 
     <form method="POST" action="/api/oauth/authorize" id="oauth-form">
@@ -246,7 +340,8 @@ export function renderForm(params, error = '') {
 export default async function handler(req, res) {
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (!SIGNING_SECRET) {
+  const signingSecret = getSigningSecret();
+  if (!signingSecret) {
     return res.status(503).json({
       error: 'server_misconfigured',
       error_description: 'OAUTH_SIGNING_SECRET / SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi di server.',
@@ -254,7 +349,7 @@ export default async function handler(req, res) {
   }
 
   const url = req.url || '';
-  const action = req.query.action || '';
+  const action = req.query?.action || '';
   const now = Math.floor(Date.now() / 1000);
 
   // ── 0. Discovery: ChatGPT Plugin Manifest /.well-known/ai-plugin.json ───────
@@ -264,8 +359,10 @@ export default async function handler(req, res) {
       schema_version: 'v1',
       name_for_human: 'Fixprom - FlowStoryboard Pro',
       name_for_model: 'flowstoryboard_pro',
-      description_for_human: '9-panel storyboard image & dynamic video prompt generator for Google Flow, Veo 2 & Kling',
-      description_for_model: 'Generate professional 9-panel storyboard image prompts and dynamic continuous video sequences for Google Flow & Veo 2.',
+      description_for_human:
+        '9-panel storyboard image & dynamic video prompt generator for Google Flow, Veo 2 & Kling',
+      description_for_model:
+        'Generate professional 9-panel storyboard image prompts and dynamic continuous video sequences for Google Flow & Veo 2.',
       auth: { type: 'oauth' },
       api: { type: 'openapi', url: `${ISSUER}/fixprom-openapi.json` },
       logo_url: `${ISSUER}/fixprom-icon.png`,
@@ -288,7 +385,11 @@ export default async function handler(req, res) {
   }
 
   // ── 2. Discovery: RFC 8414 Authorization Server ───────────────────────────
-  if (url.includes('authorization-server') || url.includes('openid-configuration') || action === 'discovery') {
+  if (
+    url.includes('authorization-server') ||
+    url.includes('openid-configuration') ||
+    action === 'discovery'
+  ) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
     return res.status(200).json({
@@ -314,15 +415,20 @@ export default async function handler(req, res) {
 
     const body = getParsedBody(req);
     const uris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
-    if (!uris.length || !uris.every(u => typeof u === 'string' && isAllowedRedirect(u))) {
+    if (!uris.length || uris.length > 10 || !uris.every((u) => typeof u === 'string' && isAllowedRedirect(u))) {
       return res.status(400).json({
         error: 'invalid_redirect_uri',
-        error_description: 'redirect_uri tidak terdaftar pada allowlist resmi ChatGPT / Claude / Loopback.',
+        error_description:
+          'redirect_uri tidak terdaftar pada allowlist callback resmi ChatGPT / Claude / Loopback.',
       });
     }
 
     const name = String(body.client_name || 'ChatGPT Custom MCP').slice(0, 80);
-    const clientId = signJwt({ typ: 'client', ru: uris, name, iat: now, exp: now + 365 * 86400 }, SIGNING_SECRET, 'client');
+    const clientId = signJwt(
+      { typ: 'client', ru: uris, name, iat: now, exp: now + 365 * 86400 },
+      signingSecret,
+      'client'
+    );
 
     return res.status(201).json({
       client_id: clientId,
@@ -340,71 +446,136 @@ export default async function handler(req, res) {
   if (url.includes('/token') || action === 'token') {
     if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
 
     const body = getParsedBody(req);
-    const grantType = body.grant_type || req.query.grant_type;
+    const grantType = body.grant_type || req.query?.grant_type;
 
-    // Grant 1: authorization_code
+    // Grant 1: authorization_code (OAuth 2.1 mandatory PKCE S256 + single-use jti + redirect_uri & client_id binding)
     if (grantType === 'authorization_code') {
-      const codeStr = body.code || req.query.code;
-      const verifier = body.code_verifier || req.query.code_verifier;
-      const redirectUri = body.redirect_uri || req.query.redirect_uri;
+      const codeStr = body.code || req.query?.code;
+      const verifier = body.code_verifier || req.query?.code_verifier;
+      const redirectUri = body.redirect_uri || req.query?.redirect_uri;
+      const tokenClientId = String(body.client_id || req.query?.client_id || '').trim();
 
-      if (!codeStr) return res.status(400).json({ error: 'invalid_request', error_description: 'Missing code.' });
+      if (!codeStr) {
+        return res.status(400).json({ error: 'invalid_request', error_description: 'Missing code.' });
+      }
 
       let codePayload;
       try {
-        codePayload = verifyJwt(codeStr, SIGNING_SECRET, 'code');
+        codePayload = verifyJwt(codeStr, signingSecret, 'code');
       } catch (err) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: `Kode otorisasi tidak valid atau telah kedaluwarsa (${err.message}).` });
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: `Kode otorisasi tidak valid atau telah kedaluwarsa (${err.message}).`,
+        });
       }
 
-      // Strict redirect_uri check
-      if (codePayload.ru && redirectUri && codePayload.ru !== redirectUri) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: 'redirect_uri tidak cocok dengan pendaftaran.' });
+      // Single-use authorization code enforcement (RFC 6749 §4.1.2 / OAuth 2.1)
+      pruneConsumedAuthCodes();
+      if (!codePayload.jti || consumedAuthCodes.has(codePayload.jti)) {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Kode otorisasi sudah pernah digunakan (replay ditolak).',
+        });
       }
 
-      // PKCE S256 Verification
-      if (codePayload.cc) {
-        if (!verifier || !PKCE_VERIFIER_RE.test(verifier)) {
-          return res.status(400).json({ error: 'invalid_grant', error_description: 'code_verifier wajib ada dan sesuai standar PKCE RFC 7636.' });
+      // Mandatory redirect_uri match when bound in authorization code
+      if (!redirectUri || !codePayload.ru || codePayload.ru !== redirectUri) {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'redirect_uri wajib disertakan dan harus persis cocok dengan permintaan authorize.',
+        });
+      }
+
+      // Enforce client_id binding when bound in authorization code
+      if (codePayload.cid) {
+        if (
+          (looksLikeRegisteredClientJwt(codePayload.cid) && tokenClientId !== codePayload.cid) ||
+          (tokenClientId && tokenClientId !== codePayload.cid)
+        ) {
+          return res.status(400).json({
+            error: 'invalid_grant',
+            error_description: 'client_id tidak cocok dengan pemilik kode otorisasi.',
+          });
         }
-        const computedChallenge = pkceS256(verifier);
-        if (!safeEqual(computedChallenge, codePayload.cc)) {
-          return res.status(400).json({ error: 'invalid_grant', error_description: 'PKCE verification failed: code_verifier tidak cocok dengan code_challenge.' });
-        }
+      }
+
+      // Mandatory OAuth 2.1 PKCE S256 verification (never optional)
+      if (!codePayload.cc || !PKCE_CHALLENGE_RE.test(String(codePayload.cc))) {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Kode otorisasi tidak memiliki code_challenge PKCE S256 yang valid.',
+        });
+      }
+      if (!verifier || !PKCE_VERIFIER_RE.test(String(verifier))) {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'code_verifier wajib ada dan sesuai standar PKCE RFC 7636.',
+        });
+      }
+      const computedChallenge = pkceS256(String(verifier));
+      if (!safeEqual(computedChallenge, codePayload.cc)) {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'PKCE verification failed: code_verifier tidak cocok dengan code_challenge.',
+        });
       }
 
       if (!codePayload.kid) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: 'Token OAuth tidak terikat ke API Key Developer Tools.' });
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Token OAuth tidak terikat ke API Key Developer Tools.',
+        });
       }
+
+      // Mark code jti consumed BEFORE issuing tokens
+      consumedAuthCodes.set(codePayload.jti, (Number(codePayload.exp) || now + 120) * 1000);
+
       const codeKey = await verifyDeveloperApiKey({ keyId: String(codePayload.kid) });
       if (!codeKey.ok || codeKey.userId !== String(codePayload.sub)) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: codeKey.reason || 'API Key asal kode otorisasi tidak aktif.' });
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: codeKey.reason || 'API Key asal kode otorisasi tidak aktif.',
+        });
       }
       if (!codeKey.planActive) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: 'Langganan Creator Pro tidak aktif atau telah berakhir.' });
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Langganan Creator Pro / Studio Business tidak aktif atau telah berakhir.',
+        });
       }
 
-      const access_token = signJwt({
-        typ: 'access',
-        sub: codePayload.sub,
-        kid: codePayload.kid,
-        key_type: codePayload.key_type || 'fixprom',
-        scope: 'mcp',
-        iat: now,
-        exp: now + 3600, // 1 jam
-      }, SIGNING_SECRET, 'access');
+      const access_token = signJwt(
+        {
+          typ: 'access',
+          sub: codePayload.sub,
+          kid: codePayload.kid,
+          aud: RESOURCE,
+          key_type: codePayload.key_type || 'fixprom',
+          scope: 'mcp',
+          iat: now,
+          exp: now + 3600,
+        },
+        signingSecret,
+        'access'
+      );
 
-      const refresh_token = signJwt({
-        typ: 'refresh',
-        sub: codePayload.sub,
-        kid: codePayload.kid,
-        key_type: codePayload.key_type || 'fixprom',
-        scope: 'mcp',
-        iat: now,
-        exp: now + 30 * 86400, // 30 hari
-      }, SIGNING_SECRET, 'refresh');
+      const refresh_token = signJwt(
+        {
+          typ: 'refresh',
+          sub: codePayload.sub,
+          kid: codePayload.kid,
+          cid: codePayload.cid || null,
+          key_type: codePayload.key_type || 'fixprom',
+          scope: 'mcp',
+          iat: now,
+          exp: now + 30 * 86400,
+        },
+        signingSecret,
+        'refresh'
+      );
 
       return res.status(200).json({
         access_token,
@@ -417,46 +588,78 @@ export default async function handler(req, res) {
 
     // Grant 2: refresh_token
     if (grantType === 'refresh_token') {
-      const refreshStr = body.refresh_token || req.query.refresh_token;
-      if (!refreshStr) return res.status(400).json({ error: 'invalid_request', error_description: 'Missing refresh_token.' });
+      const refreshStr = body.refresh_token || req.query?.refresh_token;
+      const tokenClientId = String(body.client_id || req.query?.client_id || '').trim();
+      if (!refreshStr) {
+        return res.status(400).json({ error: 'invalid_request', error_description: 'Missing refresh_token.' });
+      }
 
       let refreshPayload;
       try {
-        refreshPayload = verifyJwt(refreshStr, SIGNING_SECRET, 'refresh');
+        refreshPayload = verifyJwt(refreshStr, signingSecret, 'refresh');
       } catch {
-        return res.status(400).json({ error: 'invalid_grant', error_description: 'Refresh token tidak valid atau kedaluwarsa.' });
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Refresh token tidak valid atau kedaluwarsa.',
+        });
+      }
+
+      if (refreshPayload.cid && tokenClientId && tokenClientId !== refreshPayload.cid) {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'client_id tidak cocok dengan refresh token.',
+        });
       }
 
       if (!refreshPayload.kid) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: 'Refresh token tidak terikat ke API Key Developer Tools.' });
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Refresh token tidak terikat ke API Key Developer Tools.',
+        });
       }
       const refreshKey = await verifyDeveloperApiKey({ keyId: String(refreshPayload.kid) });
       if (!refreshKey.ok || refreshKey.userId !== String(refreshPayload.sub)) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: refreshKey.reason || 'API Key asal refresh token tidak aktif.' });
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: refreshKey.reason || 'API Key asal refresh token tidak aktif.',
+        });
       }
       if (!refreshKey.planActive) {
-        return res.status(400).json({ error: 'invalid_grant', error_description: 'Langganan Creator Pro tidak aktif atau telah berakhir.' });
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Langganan Creator Pro / Studio Business tidak aktif atau telah berakhir.',
+        });
       }
 
-      const newAccessToken = signJwt({
-        typ: 'access',
-        sub: refreshPayload.sub,
-        kid: refreshPayload.kid,
-        key_type: refreshPayload.key_type || 'fixprom',
-        scope: 'mcp',
-        iat: now,
-        exp: now + 3600,
-      }, SIGNING_SECRET, 'access');
+      const newAccessToken = signJwt(
+        {
+          typ: 'access',
+          sub: refreshPayload.sub,
+          kid: refreshPayload.kid,
+          aud: RESOURCE,
+          key_type: refreshPayload.key_type || 'fixprom',
+          scope: 'mcp',
+          iat: now,
+          exp: now + 3600,
+        },
+        signingSecret,
+        'access'
+      );
 
-      const newRefreshToken = signJwt({
-        typ: 'refresh',
-        sub: refreshPayload.sub,
-        kid: refreshPayload.kid,
-        key_type: refreshPayload.key_type || 'fixprom',
-        scope: 'mcp',
-        iat: now,
-        exp: now + 30 * 86400,
-      }, SIGNING_SECRET, 'refresh');
+      const newRefreshToken = signJwt(
+        {
+          typ: 'refresh',
+          sub: refreshPayload.sub,
+          kid: refreshPayload.kid,
+          cid: refreshPayload.cid || null,
+          key_type: refreshPayload.key_type || 'fixprom',
+          scope: 'mcp',
+          iat: now,
+          exp: now + 30 * 86400,
+        },
+        signingSecret,
+        'refresh'
+      );
 
       return res.status(200).json({
         access_token: newAccessToken,
@@ -467,67 +670,110 @@ export default async function handler(req, res) {
       });
     }
 
-    return res.status(400).json({ error: 'unsupported_grant_type', error_description: 'Hanya authorization_code dan refresh_token yang didukung.' });
+    return res.status(400).json({
+      error: 'unsupported_grant_type',
+      error_description: 'Hanya authorization_code dan refresh_token yang didukung.',
+    });
   }
 
   // ── 5. Authorize Endpoint: GET / POST /api/oauth/authorize ─────────────────
   const params = {
-    client_id: req.query.client_id || '',
-    redirect_uri: req.query.redirect_uri || '',
-    state: req.query.state || '',
-    code_challenge: req.query.code_challenge || '',
-    code_challenge_method: req.query.code_challenge_method || 'S256',
+    client_id: req.query?.client_id || '',
+    redirect_uri: req.query?.redirect_uri || '',
+    state: req.query?.state || '',
+    code_challenge: req.query?.code_challenge || '',
+    code_challenge_method: req.query?.code_challenge_method || 'S256',
   };
 
   if (req.method === 'POST') {
     const body = getParsedBody(req);
-    const rawKey = String(body.api_key || req.query.api_key || '').trim();
+    const rawKey = String(body.api_key || '').trim();
+    const clientId = String(body.client_id || params.client_id || '').trim();
     const redirectUri = String(body.redirect_uri || params.redirect_uri || '').trim();
     const stateParam = String(body.state || params.state || '').trim();
     const codeChallenge = String(body.code_challenge || params.code_challenge || '').trim();
+    const codeChallengeMethod = String(
+      body.code_challenge_method || params.code_challenge_method || 'S256'
+    ).trim();
+
     const formParams = {
-      client_id: String(body.client_id || params.client_id || ''),
+      client_id: clientId,
       redirect_uri: redirectUri,
       state: stateParam,
       code_challenge: codeChallenge,
-      code_challenge_method: String(body.code_challenge_method || params.code_challenge_method || 'S256'),
+      code_challenge_method: codeChallengeMethod,
     };
 
     if (!isAllowedRedirect(redirectUri)) {
       res.statusCode = 400;
-      return res.end('redirect_uri tidak terdaftar pada allowlist resmi ChatGPT / Claude.');
+      return res.end('redirect_uri tidak terdaftar pada allowlist callback resmi ChatGPT / Claude.');
+    }
+
+    const clientCheck = resolveRegisteredClient(clientId, signingSecret);
+    if (!clientCheck.ok) {
+      res.statusCode = 400;
+      return res.end(clientCheck.error || 'client_id tidak valid.');
+    }
+    if (
+      clientCheck.isRegisteredJwt &&
+      Array.isArray(clientCheck.redirectUris) &&
+      !clientCheck.redirectUris.includes(redirectUri)
+    ) {
+      res.statusCode = 400;
+      return res.end('redirect_uri tidak cocok dengan daftar redirect_uris pada client_id terdaftar.');
+    }
+
+    // OAuth 2.1 requires PKCE S256 on all authorization code requests
+    if (codeChallengeMethod !== 'S256' || !PKCE_CHALLENGE_RE.test(codeChallenge)) {
+      res.statusCode = 400;
+      return res.end('OAuth 2.1 mewajibkan code_challenge PKCE dengan metode S256 yang valid.');
     }
 
     let verified;
     if (KEY_RE.test(rawKey)) {
       verified = await verifyApiKey(rawKey);
     } else {
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).end(renderForm(formParams, 'Format API Key salah. Salin API Key fxp_... lengkap (68 karakter) dari Developer Tools → API Key Fixprom.'));
+      setConsentSecurityHeaders(res);
+      return res
+        .status(200)
+        .end(
+          renderForm(
+            formParams,
+            'Format API Key salah. Salin API Key fxp_... lengkap (68 karakter) dari Developer Tools → API Key Fixprom.',
+            clientCheck
+          )
+        );
     }
 
     if (!verified || verified.error) {
       const safeError = String(verified?.error || '');
       const cleanError = /vercel authentication/i.test(safeError)
         ? 'Verifikasi ke server Fixprom gagal sementara, silakan coba lagi atau cek konfigurasi server.'
-        : safeError || 'API Key Fixprom salah atau sudah dicabut — buat key baru di Developer Tools → API Key.';
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).end(renderForm(formParams, cleanError));
+        : safeError ||
+          'API Key Fixprom salah atau sudah dicabut — buat key baru di Developer Tools → API Key.';
+      setConsentSecurityHeaders(res);
+      return res.status(200).end(renderForm(formParams, cleanError, clientCheck));
     }
 
-    // Generate signed 120-second authorization code
-    const code = signJwt({
-      typ: 'code',
-      jti: randomId(),
-      sub: verified.userId,
-      kid: verified.keyId || null,
-      auth_method: verified.authMethod || 'password',
-      key_type: 'fixprom',
-      ru: redirectUri,
-      cc: codeChallenge || null,
-      iat: now,
-      exp: now + 120, // 120 detik
-    }, SIGNING_SECRET, 'code');
+    // Generate signed single-use 120-second authorization code bound to client_id, redirect_uri & PKCE S256
+    const code = signJwt(
+      {
+        typ: 'code',
+        jti: randomId(),
+        sub: verified.userId,
+        kid: verified.keyId || null,
+        cid: clientId || null,
+        auth_method: verified.authMethod || 'apikey',
+        key_type: 'fixprom',
+        ru: redirectUri,
+        cc: codeChallenge,
+        ccm: 'S256',
+        iat: now,
+        exp: now + 120,
+      },
+      signingSecret,
+      'code'
+    );
 
     const cb = new URL(redirectUri);
     cb.searchParams.set('code', code);
@@ -537,12 +783,34 @@ export default async function handler(req, res) {
     return res.redirect(302, cb.toString());
   }
 
-  // GET: Tampilkan Form Otorisasi
-  if (params.redirect_uri && !isAllowedRedirect(params.redirect_uri)) {
+  // GET: Validate redirect_uri, registered client_id & PKCE before rendering consent form
+  if (!params.redirect_uri || !isAllowedRedirect(params.redirect_uri)) {
     res.statusCode = 400;
-    return res.end('redirect_uri tidak diizinkan.');
+    return res.end('redirect_uri wajib disertakan dan terdaftar pada allowlist resmi.');
   }
 
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  return res.status(200).end(renderForm(params));
+  const getClientCheck = resolveRegisteredClient(params.client_id, signingSecret);
+  if (!getClientCheck.ok) {
+    res.statusCode = 400;
+    return res.end(getClientCheck.error || 'client_id tidak valid.');
+  }
+  if (
+    getClientCheck.isRegisteredJwt &&
+    Array.isArray(getClientCheck.redirectUris) &&
+    !getClientCheck.redirectUris.includes(params.redirect_uri)
+  ) {
+    res.statusCode = 400;
+    return res.end('redirect_uri tidak cocok dengan client_id yang terdaftar.');
+  }
+
+  if (
+    params.code_challenge_method !== 'S256' ||
+    !PKCE_CHALLENGE_RE.test(String(params.code_challenge || ''))
+  ) {
+    res.statusCode = 400;
+    return res.end('OAuth 2.1 mewajibkan parameter code_challenge (S256) yang valid.');
+  }
+
+  setConsentSecurityHeaders(res);
+  return res.status(200).end(renderForm(params, '', getClientCheck));
 }

@@ -10,6 +10,8 @@
 import fs from 'fs';
 import path from 'path';
 import { createClient } from '@supabase/supabase-js';
+import { applyRestrictedCors, getSigningSecret } from '../src/lib/flowstoryboard/security.mjs';
+import { signJwt, verifyJwt } from '../src/lib/flowstoryboard/crypto.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -19,8 +21,74 @@ const SUPABASE_ANON_KEY =
 const SUPABASE_KEY = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const TURNSTILE_SECRET_KEY =
-  process.env.TURNSTILE_SECRET_KEY || '0x4AAAAAAGNQoouFeoqYe6eigCl37Mt1Kdk';
+const ALLOWED_TURNSTILE_HOST_PATTERNS = [
+  /^fixprom\.com$/i,
+  /^www\.fixprom\.com$/i,
+  /^localhost$/i,
+  /^127\.0\.0\.1$/i,
+  /^[a-z0-9-]+-fixprom[a-z0-9-]*\.vercel\.app$/i,
+  /^contentfinder[a-z0-9-]*\.vercel\.app$/i,
+];
+
+export function isAllowedTurnstileHostname(hostname) {
+  if (!hostname || typeof hostname !== 'string') return false;
+  const clean = hostname.trim().toLowerCase();
+  return ALLOWED_TURNSTILE_HOST_PATTERNS.some((re) => re.test(clean));
+}
+
+export function extractTrustedClientIp(req) {
+  const vercelIp = String(req.headers?.['x-vercel-forwarded-for'] || '').split(',')[0].trim();
+  if (vercelIp) return vercelIp;
+  const cfIp = String(req.headers?.['cf-connecting-ip'] || '').trim();
+  if (cfIp) return cfIp;
+  const realIp = String(req.headers?.['x-real-ip'] || '').trim();
+  if (realIp) return realIp;
+  const xffParts = String(req.headers?.['x-forwarded-for'] || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (xffParts.length > 0) {
+    // Use rightmost entry appended by nearest proxy rather than spoofable leftmost entry
+    return xffParts[xffParts.length - 1];
+  }
+  return String(req.socket?.remoteAddress || '').trim();
+}
+
+export function mintTurnstileProofToken({ action = 'submit', hostname = '', ip = '' } = {}) {
+  const secret = getSigningSecret();
+  if (!secret) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  return signJwt(
+    {
+      sub: 'turnstile_verified',
+      act: String(action || 'submit'),
+      host: String(hostname || ''),
+      ip: String(ip || ''),
+      iat: nowSec,
+      exp: nowSec + 300,
+    },
+    secret,
+    'turnstile'
+  );
+}
+
+export function verifyTurnstileProofToken(proofToken, expectedAction = '') {
+  if (!proofToken || typeof proofToken !== 'string') return { ok: false, error: 'missing_proof' };
+  const secret = getSigningSecret();
+  if (!secret) return { ok: false, error: 'missing_signing_secret' };
+  try {
+    const decoded = verifyJwt(proofToken, secret, 'turnstile');
+    if (expectedAction && decoded.act !== expectedAction) {
+      return { ok: false, error: 'action_mismatch' };
+    }
+    if (decoded.host && !isAllowedTurnstileHostname(decoded.host)) {
+      return { ok: false, error: 'hostname_mismatch' };
+    }
+    return { ok: true, payload: decoded };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'invalid_proof' };
+  }
+}
 
 let cachedDomainsSet = null;
 function getDomainsSet() {
@@ -39,6 +107,18 @@ function getDomainsSet() {
   return new Set();
 }
 
+export function isDisposableEmailServer(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  const parts = clean.split('@');
+  if (parts.length !== 2 || !parts[1]) return false;
+  const domain = parts[1];
+  const domainsSet = getDomainsSet();
+  if (domainsSet.has(domain)) return true;
+  return /temp-?mail|disposable|throwaway|trash-?mail|10minute|burner|guerrilla|mailinator|yopmail|sharklaser|chuwel/i.test(
+    domain
+  );
+}
+
 function parseBodySafe(rawBody) {
   if (!rawBody) return {};
   if (typeof rawBody === 'string') {
@@ -55,7 +135,7 @@ function parseBodySafe(rawBody) {
  * 1) Disposable Email Check (/api/check-email)
  */
 export async function handleCheckEmail(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  applyRestrictedCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
@@ -84,14 +164,7 @@ export async function handleCheckEmail(req, res) {
   }
 
   const domain = parts[1];
-  const domainsSet = getDomainsSet();
-  const isMatch = domainsSet.has(domain);
-  const isPatternMatch =
-    /temp-?mail|disposable|throwaway|trash-?mail|10minute|burner|guerrilla|mailinator|yopmail|sharklaser|chuwel/i.test(
-      domain
-    );
-
-  if (isMatch || isPatternMatch) {
+  if (isDisposableEmailServer(email)) {
     return res.status(200).json({
       valid: true,
       disposable: true,
@@ -113,8 +186,8 @@ export async function handleCheckEmail(req, res) {
 /**
  * 2) Device & IP Trial Eligibility Check (/api/check-device)
  */
-export async function handleCheckDevice(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+export async function handleCheckDevice(req, res, options = {}) {
+  applyRestrictedCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
@@ -122,17 +195,14 @@ export async function handleCheckDevice(req, res) {
     return res.status(200).end();
   }
 
-  const forwarded = req.headers?.['x-forwarded-for'];
-  const clientIp = forwarded
-    ? forwarded.split(',')[0].trim()
-    : (req.socket?.remoteAddress || '').trim();
+  const clientIp = extractTrustedClientIp(req);
 
   const body = parseBodySafe(req.body);
   const deviceHash = String(req.query?.deviceHash || body?.deviceHash || '').trim();
   const hardwareHash = String(req.query?.hardwareHash || body?.hardwareHash || '').trim();
   const email = String(req.query?.email || body?.email || '').trim().toLowerCase();
 
-  if (!deviceHash || deviceHash.length < 16) {
+  if (!deviceHash || deviceHash.length < 16 || deviceHash.length > 128) {
     return res.status(400).json({
       eligible: false,
       reason: 'INVALID_DEVICE_FINGERPRINT',
@@ -140,8 +210,20 @@ export async function handleCheckDevice(req, res) {
     });
   }
 
+  if (email && isDisposableEmailServer(email)) {
+    return res.status(200).json({
+      eligible: false,
+      reason: 'DISPOSABLE_EMAIL_BLOCKED',
+      messageId:
+        'Penyedia email sementara (disposable email) tidak diizinkan mengklaim kuota Free Trial.',
+      messageEn: 'Disposable email providers are not eligible for Free Trial quota.',
+    });
+  }
+
+  const dbClient = options.supabaseClient || supabase;
+
   try {
-    const { data, error } = await supabase.rpc('check_or_register_trial_device', {
+    const { data, error } = await dbClient.rpc('check_or_register_trial_device', {
       p_device_hash: deviceHash,
       p_email: email || null,
       p_ip: clientIp || null,
@@ -150,10 +232,13 @@ export async function handleCheckDevice(req, res) {
 
     if (error) {
       console.warn('RPC check_or_register_trial_device error', error);
-      return res.status(200).json({
-        eligible: true,
-        reason: 'FALLBACK_ALLOWED',
-        clientIp,
+      // Fail closed against multi-account trial abuse when verification backend errors
+      return res.status(503).json({
+        eligible: false,
+        reason: 'VERIFICATION_UNAVAILABLE',
+        messageId:
+          'Layanan verifikasi kuota perangkat sedang tidak tersedia. Silakan coba sesaat lagi.',
+        messageEn: 'Device trial verification service is temporarily unavailable. Please retry shortly.',
       });
     }
 
@@ -161,7 +246,6 @@ export async function handleCheckDevice(req, res) {
       return res.status(200).json({
         eligible: false,
         reason: data.reason || 'DEVICE_ALREADY_USED_TRIAL',
-        clientIp,
         messageId:
           'Perangkat atau jaringan internet Anda telah menggunakan kuota Free Trial. Silakan upgrade ke Creator Pro untuk melanjutkan.',
         messageEn:
@@ -172,14 +256,15 @@ export async function handleCheckDevice(req, res) {
     return res.status(200).json({
       eligible: true,
       reason: data?.reason || 'NEW_DEVICE_REGISTERED',
-      clientIp,
     });
   } catch (err) {
     console.error('Error verifying device eligibility', err);
-    return res.status(200).json({
-      eligible: true,
-      reason: 'RPC_ERROR_FALLBACK',
-      clientIp,
+    return res.status(503).json({
+      eligible: false,
+      reason: 'VERIFICATION_UNAVAILABLE',
+      messageId:
+        'Layanan verifikasi kuota perangkat sedang tidak tersedia. Silakan coba sesaat lagi.',
+      messageEn: 'Device trial verification service is temporarily unavailable. Please retry shortly.',
     });
   }
 }
@@ -187,8 +272,8 @@ export async function handleCheckDevice(req, res) {
 /**
  * 3) Cloudflare Turnstile Bot Verification (/api/verify-turnstile)
  */
-export async function handleVerifyTurnstile(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+export async function handleVerifyTurnstile(req, res, options = {}) {
+  applyRestrictedCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
@@ -203,9 +288,9 @@ export async function handleVerifyTurnstile(req, res) {
   try {
     const body = parseBodySafe(req.body);
     const token = body?.token || body?.['cf-turnstile-response'];
-    const action = body?.action || 'submit';
+    const action = String(body?.action || 'submit').trim();
 
-    if (!token) {
+    if (!token || typeof token !== 'string') {
       return res.status(400).json({
         success: false,
         message:
@@ -213,19 +298,26 @@ export async function handleVerifyTurnstile(req, res) {
       });
     }
 
-    const clientIp =
-      req.headers?.['x-forwarded-for']?.split(',')[0]?.trim() ||
-      req.socket?.remoteAddress ||
-      '';
+    const secretKey = String(process.env.TURNSTILE_SECRET_KEY || '').trim();
+    if (!secretKey) {
+      return res.status(503).json({
+        success: false,
+        error: 'TURNSTILE_NOT_CONFIGURED',
+        message: 'TURNSTILE_SECRET_KEY belum dikonfigurasi pada environment server.',
+      });
+    }
+
+    const clientIp = extractTrustedClientIp(req);
 
     const formData = new URLSearchParams();
-    formData.append('secret', TURNSTILE_SECRET_KEY);
+    formData.append('secret', secretKey);
     formData.append('response', token);
     if (clientIp) {
       formData.append('remoteip', clientIp);
     }
 
-    const cfRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    const fetchFn = options.fetchImpl || globalThis.fetch;
+    const cfRes = await fetchFn('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -245,11 +337,34 @@ export async function handleVerifyTurnstile(req, res) {
       });
     }
 
+    if (cfData.hostname && !isAllowedTurnstileHostname(cfData.hostname)) {
+      return res.status(403).json({
+        success: false,
+        error: 'TURNSTILE_HOSTNAME_MISMATCH',
+        message: 'Hostname verifikasi Turnstile tidak sesuai dengan domain Fixprom.',
+      });
+    }
+
+    if (cfData.action && action && cfData.action !== action) {
+      return res.status(403).json({
+        success: false,
+        error: 'TURNSTILE_ACTION_MISMATCH',
+        message: 'Konteks aksi Turnstile tidak sesuai.',
+      });
+    }
+
+    const turnstileProof = mintTurnstileProofToken({
+      action: cfData.action || action,
+      hostname: cfData.hostname || '',
+      ip: clientIp,
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Verifikasi bot berhasil.',
       hostname: cfData.hostname,
       action: cfData.action || action,
+      ...(turnstileProof ? { turnstileProof } : {}),
     });
   } catch (err) {
     console.error('Turnstile verification server error:', err);

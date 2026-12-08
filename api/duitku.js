@@ -84,23 +84,97 @@ async function fetchPricingConfig() {
   };
 }
 
-async function fetchDuitkuApiKeys() {
+export function resolveActiveDuitkuCredentials(rawConfig = null) {
+  const cfg = rawConfig && typeof rawConfig === 'object' ? rawConfig : {};
+  const environment = cfg.environment === 'production' ? 'production' : 'sandbox';
   const keys = new Set();
-  try {
-    const val = await fetchDuitkuConfig();
-    if (val) {
-      if (val.apiKey) keys.add(val.apiKey.trim());
-      if (val.sandboxApiKey) keys.add(val.sandboxApiKey.trim());
-      if (val.prodApiKey) keys.add(val.prodApiKey.trim());
+  let merchantCode = '';
+
+  if (environment === 'production') {
+    merchantCode = String(
+      cfg.prodMerchantCode || cfg.merchantCode || process.env.DUITKU_MERCHANT_CODE || ''
+    ).trim();
+    for (const candidate of [cfg.prodApiKey, cfg.apiKey, process.env.DUITKU_API_KEY]) {
+      if (typeof candidate === 'string' && candidate.trim()) {
+        keys.add(candidate.trim());
+      }
     }
-  } catch (err) {
-    console.error('Failed to query duitku_config in webhook:', err);
+  } else {
+    merchantCode = String(
+      cfg.sandboxMerchantCode ||
+        process.env.DUITKU_SANDBOX_MERCHANT_CODE ||
+        cfg.merchantCode ||
+        process.env.DUITKU_MERCHANT_CODE ||
+        ''
+    ).trim();
+    for (const candidate of [
+      cfg.sandboxApiKey,
+      process.env.DUITKU_SANDBOX_API_KEY,
+      cfg.apiKey,
+    ]) {
+      if (typeof candidate === 'string' && candidate.trim()) {
+        keys.add(candidate.trim());
+      }
+    }
+    if (keys.size === 0 && process.env.DUITKU_API_KEY) {
+      keys.add(process.env.DUITKU_API_KEY.trim());
+    }
   }
 
-  if (process.env.DUITKU_API_KEY) keys.add(process.env.DUITKU_API_KEY.trim());
-  if (process.env.DUITKU_SANDBOX_API_KEY) keys.add(process.env.DUITKU_SANDBOX_API_KEY.trim());
+  const apiKeys = Array.from(keys);
+  return {
+    environment,
+    merchantCode,
+    primaryApiKey: apiKeys[0] || '',
+    apiKeys,
+  };
+}
 
-  return Array.from(keys).filter(Boolean);
+export function isSafeOutboundWebhookUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === '::1' ||
+    host === '[::1]' ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^0\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+const ALLOWED_RETURN_HOSTS = [
+  /^fixprom\.com$/i,
+  /^www\.fixprom\.com$/i,
+  /^localhost(?::\d{2,5})?$/i,
+  /^127\.0\.0\.1(?::\d{2,5})?$/i,
+  /^contentfinder[a-z0-9-]*\.vercel\.app$/i,
+];
+
+function resolveSafeReturnOrigin(req) {
+  const rawHost = String(req.headers?.host || '').trim();
+  const isAllowed = ALLOWED_RETURN_HOSTS.some((re) => re.test(rawHost));
+  if (!isAllowed) {
+    return 'https://www.fixprom.com';
+  }
+  const isLocal = /^(localhost|127\.0\.0\.1)(?::\d+)?$/i.test(rawHost);
+  return `${isLocal ? 'http' : 'https'}://${rawHost}`;
 }
 
 async function fetchNotificationConfig() {
@@ -137,13 +211,18 @@ async function sendAdminWhatsAppNotification({
   const n8nWebhookSecret = (notifConfig?.n8nWebhookSecret || process.env.N8N_PAYMENT_WEBHOOK_SECRET || '').trim();
   const n8nHeaderName = (notifConfig?.n8nWebhookHeaderName || process.env.N8N_PAYMENT_WEBHOOK_HEADER || 'Authorization').trim();
 
-  if (n8nWebhookUrl && n8nWebhookSecret) {
+  const safeHeaderName = /^[A-Za-z0-9-]{1,64}$/.test(n8nHeaderName) &&
+    !/^(host|content-length|transfer-encoding|connection)$/i.test(n8nHeaderName)
+    ? n8nHeaderName
+    : 'Authorization';
+
+  if (n8nWebhookUrl && n8nWebhookSecret && isSafeOutboundWebhookUrl(n8nWebhookUrl)) {
     try {
       const n8nRes = await fetch(n8nWebhookUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          [n8nHeaderName]: n8nWebhookSecret,
+          [safeHeaderName]: n8nWebhookSecret,
         },
         body: JSON.stringify({
           invoiceNumber,
@@ -243,12 +322,10 @@ export function handleDuitkuReturn(req, res) {
 
   const qs = params.toString();
   const queryString = qs ? `?${qs}` : '';
-  const host = req.headers?.host || 'www.fixprom.com';
-  const protocol =
-    req.headers?.['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
+  const safeOrigin = resolveSafeReturnOrigin(req);
 
   res.writeHead(302, {
-    Location: `${protocol}://${host}/#/pricing${queryString}`,
+    Location: `${safeOrigin}/#/pricing${queryString}`,
   });
   return res.end();
 }
@@ -329,28 +406,10 @@ export async function handleDuitkuCreateInvoice(req, res) {
       });
     }
 
-    const environment = config.environment === 'production' ? 'production' : 'sandbox';
-    let merchantCode = '';
-    let apiKey = '';
-
-    if (environment === 'production') {
-      merchantCode =
-        config.prodMerchantCode || config.merchantCode || process.env.DUITKU_MERCHANT_CODE || '';
-      apiKey = config.prodApiKey || config.apiKey || process.env.DUITKU_API_KEY || '';
-    } else {
-      merchantCode =
-        config.sandboxMerchantCode ||
-        config.merchantCode ||
-        process.env.DUITKU_SANDBOX_MERCHANT_CODE ||
-        process.env.DUITKU_MERCHANT_CODE ||
-        '';
-      apiKey =
-        config.sandboxApiKey ||
-        config.apiKey ||
-        process.env.DUITKU_SANDBOX_API_KEY ||
-        process.env.DUITKU_API_KEY ||
-        '';
-    }
+    const activeCreds = resolveActiveDuitkuCredentials(config);
+    const environment = activeCreds.environment;
+    const merchantCode = activeCreds.merchantCode;
+    const apiKey = activeCreds.primaryApiKey;
 
     if (!merchantCode || !apiKey) {
       return res.status(400).json({
@@ -380,8 +439,8 @@ export async function handleDuitkuCreateInvoice(req, res) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
         },
         body: JSON.stringify({
           p_invoice_number: merchantOrderId,
@@ -533,10 +592,25 @@ export async function handleDuitkuCallback(req, res) {
       return res.status(400).send('Bad Parameter');
     }
 
-    const candidateKeys = await fetchDuitkuApiKeys();
+    const config = await fetchDuitkuConfig();
+    const activeCreds = resolveActiveDuitkuCredentials(config);
+    const candidateKeys = activeCreds.apiKeys;
     if (candidateKeys.length === 0) {
-      console.error('No Duitku API keys found to verify signature.');
+      console.error('No Duitku API keys found for active environment to verify signature.');
       return res.status(500).send('API Key not configured');
+    }
+
+    if (
+      activeCreds.merchantCode &&
+      String(merchantCode).trim() !== String(activeCreds.merchantCode).trim()
+    ) {
+      console.error('Duitku callback merchantCode mismatch against active environment:', {
+        environment: activeCreds.environment,
+        expectedMerchantCode: activeCreds.merchantCode,
+        receivedMerchantCode: merchantCode,
+        merchantOrderId,
+      });
+      return res.status(400).send('Invalid Merchant Code');
     }
 
     let isSignatureValid = false;
@@ -561,16 +635,16 @@ export async function handleDuitkuCallback(req, res) {
 
     if (!isSignatureValid) {
       console.error('Duitku callback signature mismatch:', {
+        environment: activeCreds.environment,
         merchantCode,
         amount,
         merchantOrderId,
-        receivedSignature: signature,
       });
       return res.status(400).send('Bad Signature');
     }
 
     console.info(
-      `Duitku Webhook Verified: Order ${merchantOrderId}, ResultCode ${resultCode}, Reference ${reference}`
+      `Duitku Webhook Verified (${activeCreds.environment}): Order ${merchantOrderId}, ResultCode ${resultCode}, Reference ${reference}`
     );
 
     if (resultCode === '00') {
@@ -597,6 +671,16 @@ export async function handleDuitkuCallback(req, res) {
         console.warn('Could not pre-fetch order details:', errFetchOrder);
       }
 
+      // Idempotency short-circuit: never re-grant credits or overwrite balances on duplicate/replayed callbacks
+      if (orderData && (orderData.status === 'paid' || orderData.status === 'verified')) {
+        return res.status(200).json({
+          status: 'SUCCESS',
+          idempotent: true,
+          message: 'Order already processed.',
+          orderId: merchantOrderId,
+        });
+      }
+
       if (orderData?.total_amount && paidAmount < Math.round(Number(orderData.total_amount))) {
         console.error('Duitku callback paid amount below recorded order total:', {
           merchantOrderId,
@@ -616,6 +700,10 @@ export async function handleDuitkuCallback(req, res) {
         if (paidAmount < expectedMin) {
           return res.status(400).send('TopUp Amount Mismatch');
         }
+        if (!orderData) {
+          console.error('Top-Up callback rejected: order record not found for', merchantOrderId);
+          return res.status(404).send('Order Not Found');
+        }
         let targetUserId = orderData?.user_id || null;
         if (!targetUserId && orderData?.user_email) {
           const profRes = await fetch(
@@ -627,37 +715,59 @@ export async function handleDuitkuCallback(req, res) {
             if (profRows?.[0]?.id) targetUserId = profRows[0].id;
           }
         }
-        if (targetUserId && orderData?.status !== 'paid') {
-          const grantRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/grant_user_credits`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              apikey: SUPABASE_KEY,
-              Authorization: `Bearer ${SUPABASE_KEY}`,
-            },
-            body: JSON.stringify({
-              target_user_id: targetUserId,
-              grant_amount: topUpCredits,
-              reason: `Duitku Top-Up ${merchantOrderId} (+${topUpCredits} kredit)`,
-            }),
-          });
-          alreadyActivated = grantRes.ok;
-          await fetch(
-            `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}`,
+        if (targetUserId) {
+          // Atomic pending -> paid claim first so concurrent callbacks cannot double-grant Top-Up credits
+          const claimRes = await fetch(
+            `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}&status=eq.pending`,
             {
               method: 'PATCH',
               headers: {
                 'Content-Type': 'application/json',
+                Prefer: 'return=representation',
                 apikey: SUPABASE_KEY,
                 Authorization: `Bearer ${SUPABASE_KEY}`,
               },
               body: JSON.stringify({ status: 'paid', duitku_reference: reference || null }),
             }
-          ).catch(() => {});
-        } else if (orderData?.status === 'paid') {
-          alreadyActivated = true;
+          );
+          const claimedRows = claimRes.ok ? await claimRes.json().catch(() => []) : [];
+          if (Array.isArray(claimedRows) && claimedRows.length > 0) {
+            const grantRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/grant_user_credits`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                apikey: SUPABASE_KEY,
+                Authorization: `Bearer ${SUPABASE_KEY}`,
+              },
+              body: JSON.stringify({
+                target_user_id: targetUserId,
+                grant_amount: topUpCredits,
+                reason: `Duitku Top-Up ${merchantOrderId} (+${topUpCredits} kredit)`,
+              }),
+            });
+            alreadyActivated = grantRes.ok;
+            if (!grantRes.ok) {
+              // Roll back status to pending so Duitku retry can re-attempt credit grant cleanly
+              await fetch(
+                `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}`,
+                {
+                  method: 'PATCH',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    apikey: SUPABASE_KEY,
+                    Authorization: `Bearer ${SUPABASE_KEY}`,
+                  },
+                  body: JSON.stringify({ status: 'pending' }),
+                }
+              ).catch(() => {});
+            }
+          } else {
+            // Concurrent worker already transitioned order out of pending
+            alreadyActivated = true;
+          }
         }
       } else {
+        const wasOrderPending = !orderData || orderData.status === 'pending';
         const activateRes = await fetch(
           `${SUPABASE_URL}/rest/v1/rpc/activate_subscription_from_payment`,
           {
@@ -681,8 +791,12 @@ export async function handleDuitkuCallback(req, res) {
           activateRes.ok && activateData && activateData.success !== false
         );
         const isStudioInvoice = String(merchantOrderId).startsWith('FIXPROM-STUDIO-');
-        if (alreadyActivated && isStudioInvoice && orderData?.user_id) {
-          const studioCredits = orderData?.billing_cycle === 'yearly' ? 12000 : 1000;
+        const wasNewlyActivated =
+          wasOrderPending && !activateData?.already_activated && !activateData?.idempotent;
+        if (alreadyActivated && isStudioInvoice && wasNewlyActivated && orderData?.user_id) {
+          // activate_subscription_from_payment grants Pro baseline (350 monthly / 4200 yearly);
+          // grant only the Studio delta (+650 monthly / +7800 yearly) so existing non-expiring Top-Up balance is preserved!
+          const studioDeltaCredits = orderData?.billing_cycle === 'yearly' ? 7800 : 650;
           await fetch(
             `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(orderData.user_id)}`,
             {
@@ -694,12 +808,24 @@ export async function handleDuitkuCallback(req, res) {
               },
               body: JSON.stringify({
                 plan_tier: 'studio',
-                credits_balance: studioCredits,
                 monthly_credits_allowance: 1000,
                 updated_at: new Date().toISOString(),
               }),
             }
           ).catch(() => {});
+          await fetch(`${SUPABASE_URL}/rest/v1/rpc/grant_user_credits`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+            },
+            body: JSON.stringify({
+              target_user_id: orderData.user_id,
+              grant_amount: studioDeltaCredits,
+              reason: `Alokasi kuota Studio Business ${merchantOrderId} (+${studioDeltaCredits} kredit tambahan di atas Pro)`,
+            }),
+          }).catch(() => {});
         }
         if (!alreadyActivated) {
           console.error(
@@ -712,9 +838,8 @@ export async function handleDuitkuCallback(req, res) {
         }
       }
 
-      let waResult = { success: false };
       try {
-        waResult = await sendAdminWhatsAppNotification({
+        await sendAdminWhatsAppNotification({
           invoiceNumber: merchantOrderId,
           amount: Math.round(Number(amount)),
           paymentCode: paymentCode || orderData?.payment_method || 'Duitku',
@@ -726,7 +851,7 @@ export async function handleDuitkuCallback(req, res) {
         console.error('Error invoking sendAdminWhatsAppNotification:', errWA);
       }
 
-      if (!alreadyActivated && waResult?.provider !== 'n8n') {
+      if (!alreadyActivated) {
         return res.status(500).json({
           status: 'ERROR',
           message: 'Failed to activate subscription.',

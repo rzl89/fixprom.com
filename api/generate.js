@@ -8,7 +8,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { createClient } from '@supabase/supabase-js';
-import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
+import { applyRestrictedCors, getSigningSecret } from '../src/lib/flowstoryboard/security.mjs';
 import {
   resolveStyleSpec,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
@@ -59,6 +59,7 @@ import {
   IMAGE_TO_PROMPT_CREDIT_COSTS,
   checkDecoderRateLimit,
   normalizeDecoderInput,
+  computeImageDataUrlSha256,
   findCachedImageDecode,
   decodeImageVisualLayers,
   fetchRecentUserDecodes,
@@ -90,16 +91,25 @@ const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI
 const consumedBundleNonces = new Map();
 const BUNDLE_TOKEN_TTL_MS = 4 * 60 * 1000;
 
-function getBundleSigningSecret(fallbackSecret = '') {
+const FREE_TRIAL_ALLOWED_CATEGORY_IDS = new Set([
+  'time-travel',
+  'stickman',
+  'pov-experience',
+]);
+const FREE_TRIAL_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
+
+function getBundleSigningSecret() {
   return (
+    getSigningSecret() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.OPENAI_API_KEY ||
-    fallbackSecret ||
-    'fixprom-bundle-hmac-secret'
+    ''
   );
 }
 
-function mintStoryboardBundleToken(userId, fallbackSecret = '') {
+export function mintStoryboardBundleToken(userId) {
+  const secret = getBundleSigningSecret();
+  if (!secret || !userId) return undefined;
   const now = Date.now();
   for (const [nonceKey, exp] of consumedBundleNonces.entries()) {
     if (exp <= now) consumedBundleNonces.delete(nonceKey);
@@ -107,15 +117,14 @@ function mintStoryboardBundleToken(userId, fallbackSecret = '') {
   const nonce = crypto.randomBytes(12).toString('hex');
   const exp = now + BUNDLE_TOKEN_TTL_MS;
   const body = `${userId}.${exp}.${nonce}`;
-  const sig = crypto
-    .createHmac('sha256', getBundleSigningSecret(fallbackSecret))
-    .update(body)
-    .digest('hex');
+  const sig = crypto.createHmac('sha256', secret).update(body).digest('hex');
   return `${body}.${sig}`;
 }
 
-function verifyAndConsumeStoryboardBundleToken(token, expectedUserId, fallbackSecret = '') {
+export function verifyAndConsumeStoryboardBundleToken(token, expectedUserId) {
   if (typeof token !== 'string' || !token.trim() || !expectedUserId) return false;
+  const secret = getBundleSigningSecret();
+  if (!secret) return false;
   const parts = token.trim().split('.');
   if (parts.length !== 4) return false;
   const [userId, expStr, nonce, sigHex] = parts;
@@ -126,7 +135,7 @@ function verifyAndConsumeStoryboardBundleToken(token, expectedUserId, fallbackSe
   if (consumedBundleNonces.has(nonce)) return false;
 
   const expectedSigHex = crypto
-    .createHmac('sha256', getBundleSigningSecret(fallbackSecret))
+    .createHmac('sha256', secret)
     .update(`${userId}.${expStr}.${nonce}`)
     .digest('hex');
   if (sigHex.length !== expectedSigHex.length) return false;
@@ -201,10 +210,14 @@ export default async function handler(req, res) {
     });
   }
 
-  // Anti-Abuse: Block disposable / temporary emails (108,000+ domain database)
-  const userEmail = req.body?.email || req.body?.payload?.userEmail;
-  if (userEmail && typeof userEmail === 'string') {
-    const domain = userEmail.trim().toLowerCase().split('@')[1];
+  // Anti-Abuse: Block disposable / temporary emails (check verified JWT email + any body email)
+  const candidateEmails = [
+    authData.user?.email,
+    req.body?.email,
+    req.body?.payload?.userEmail,
+  ].filter((e) => typeof e === 'string' && e.includes('@'));
+  for (const candidateEmail of candidateEmails) {
+    const domain = candidateEmail.trim().toLowerCase().split('@')[1];
     if (isDomainDisposable(domain)) {
       return res.status(403).json({
         error: 'DISPOSABLE_EMAIL_BLOCKED',
@@ -214,7 +227,10 @@ export default async function handler(req, res) {
     }
   }
 
-  const apiKey = req.body?.customApiKey || process.env.OPENAI_API_KEY;
+  const rawCustomApiKey =
+    typeof req.body?.customApiKey === 'string' ? req.body.customApiKey.trim() : '';
+  const hasProvidedCustomKey = rawCustomApiKey.length > 20;
+  let apiKey = hasProvidedCustomKey ? rawCustomApiKey : process.env.OPENAI_API_KEY;
 
   if (!apiKey || apiKey.trim().length < 5) {
     return res.status(500).json({
@@ -294,9 +310,15 @@ export default async function handler(req, res) {
 
   try {
     // Shared credit authorization & atomic deduction helpers for all billable actions
-    const isUsingUserByokKey = Boolean(req.body?.customApiKey && String(req.body.customApiKey).trim().length > 10);
+    // Note: BYOK credit waiver is strictly limited to active Creator Pro / Studio Business / Admin accounts.
+    let isUsingUserByokKey = false;
 
-    async function requireAccountCredits(requiredCredits, featureLabel = 'Fixprom AI', requireProOnly = false) {
+    async function requireAccountCredits(
+      requiredCredits,
+      featureLabel = 'Fixprom AI',
+      requireProOnly = false,
+      requestedCategoryId = ''
+    ) {
       const userJwtSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         global: { headers: { Authorization: `Bearer ${bearerToken}` } },
       });
@@ -307,7 +329,9 @@ export default async function handler(req, res) {
       const [{ data: profile, error: profErr }, adminRpcRes] = await Promise.all([
         authedSupabase
           .from('profiles')
-          .select('id, plan_tier, subscription_status, subscription_expires_at, credits_balance, created_at')
+          .select(
+            'id, plan_tier, subscription_status, subscription_expires_at, trial_started_at, credits_balance, created_at'
+          )
           .eq('id', authData.user.id)
           .maybeSingle(),
         userJwtSupabase.rpc('is_admin').then(
@@ -336,7 +360,23 @@ export default async function handler(req, res) {
 
       const isPro =
         (profile?.plan_tier === 'pro' || profile?.plan_tier === 'studio') &&
+        profile?.subscription_status !== 'expired' &&
         (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
+
+      // BYOK key waiver is honored ONLY for active Creator Pro / Studio Business / Admin
+      const isByok = Boolean(hasProvidedCustomKey && (isPro || isAdmin));
+      isUsingUserByokKey = isByok;
+      if (hasProvidedCustomKey && !isByok) {
+        // Free trial accounts cannot inject customApiKey to bypass Fixprom credit & category gates
+        apiKey = process.env.OPENAI_API_KEY || '';
+        if (!apiKey || apiKey.trim().length < 5) {
+          res.status(403).json({
+            error: 'PRO_REQUIRED_FOR_BYOK',
+            message: 'Fitur BYOK Custom API Key khusus untuk pelanggan Creator Pro & Studio Business.',
+          });
+          return null;
+        }
+      }
 
       if (requireProOnly && !isPro && !isAdmin) {
         res.status(403).json({
@@ -346,7 +386,37 @@ export default async function handler(req, res) {
         return null;
       }
 
-      if (!isUsingUserByokKey && !isAdmin) {
+      // Enforce 24-hour Free Trial expiry and 3-category trial sandbox server-side
+      if (!isPro && !isAdmin) {
+        const trialAnchorRaw = profile?.trial_started_at || profile?.created_at;
+        const trialStartMs = trialAnchorRaw ? Date.parse(trialAnchorRaw) : 0;
+        const isTrialWindowExpired =
+          profile?.subscription_status === 'expired' ||
+          (profile?.plan_tier === 'free' &&
+            trialStartMs > 0 &&
+            Date.now() - trialStartMs > FREE_TRIAL_MAX_DURATION_MS);
+
+        if (isTrialWindowExpired) {
+          res.status(402).json({
+            error: 'TRIAL_EXPIRED',
+            message:
+              'Masa berlaku Free Trial 24 jam akun Anda telah berakhir. Silakan upgrade ke Creator Pro untuk melanjutkan.',
+          });
+          return null;
+        }
+
+        const cleanCatId = String(requestedCategoryId || '').trim();
+        if (cleanCatId && !FREE_TRIAL_ALLOWED_CATEGORY_IDS.has(cleanCatId)) {
+          res.status(403).json({
+            error: 'CATEGORY_LOCKED_FOR_TRIAL',
+            message:
+              'Kategori ini khusus pelanggan Creator Pro & Studio Business. Akun Free Trial dapat mencoba kategori Perjalanan Waktu, Animasi Stickman, dan Pengalaman POV.',
+          });
+          return null;
+        }
+      }
+
+      if (!isByok && !isAdmin) {
         const currentBalance = profile?.credits_balance ?? 0;
         if (currentBalance < requiredCredits) {
           res.status(402).json({
@@ -364,12 +434,13 @@ export default async function handler(req, res) {
         profile,
         isAdmin,
         isPro,
+        isByok,
         currentBalance: profile?.credits_balance ?? (isAdmin ? requiredCredits : 0),
       };
     }
 
     async function chargeAccountCredits(authCtx, requiredCredits, actionName, meta = {}) {
-      if (!authCtx || isUsingUserByokKey) {
+      if (!authCtx || authCtx.isByok) {
         return { newBalance: authCtx?.currentBalance, chargedCredits: 0 };
       }
       let newBalance = authCtx.currentBalance;
@@ -398,6 +469,19 @@ export default async function handler(req, res) {
     }
 
     if (action === 'test_connection') {
+      if (!hasProvidedCustomKey) {
+        const adminCtx = await requireAccountCredits(0, 'Test Connection', true);
+        if (!adminCtx) return;
+        if (!adminCtx.isAdmin) {
+          return res.status(403).json({
+            error: 'CUSTOM_API_KEY_REQUIRED',
+            message: 'Sertakan customApiKey milik Anda sendiri untuk menguji koneksi BYOK.',
+          });
+        }
+      } else {
+        const proCtx = await requireCreatorProCredits(0, 'BYOK Connection Test');
+        if (!proCtx) return;
+      }
       const result = await callOpenAI(
         [
           { role: 'system', content: 'You are an AI assistant.' },
@@ -481,7 +565,7 @@ export default async function handler(req, res) {
         process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
       );
       const [ideaAuthCtx, promptOverrides, activeTrendRadar] = await Promise.all([
-        requireAccountCredits(requiredIdeaCredits, 'Generate Content Ideas', false),
+        requireAccountCredits(requiredIdeaCredits, 'Generate Content Ideas', false, categoryId),
         fetchPromptEngineOverrides(adminSbForEngine),
         fetchActiveTrendRadarForPromptEngine(adminSbForEngine),
         getRequestLlmConfig(),
@@ -993,6 +1077,14 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         'generate_ideas',
         { count: finalList.length, requestedCount: count, wordCount: inputWordCount }
       );
+      if (!ideaAuthCtx.isAdmin && !ideaAuthCtx.isByok && ideaCharged !== effectiveIdeaCredits) {
+        return res.status(402).json({
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit tidak dapat dikonfirmasi. Silakan periksa saldo kredit Anda.',
+          requiredCredits: effectiveIdeaCredits,
+          currentBalance: ideaNewBalance,
+        });
+      }
       const topMatchedTrend = matchedTrends?.[0]
         ? `${matchedTrends[0].title} (${matchedTrends[0].platform === 'tiktok' ? 'TikTok' : matchedTrends[0].platform === 'youtube_shorts' ? 'YouTube Shorts' : matchedTrends[0].platform === 'instagram_reels' ? 'Instagram Reels' : 'Multi-Platform'})`
         : null;
@@ -1216,7 +1308,7 @@ Respond ONLY with valid JSON matching the schema provided.`;
 
       // Parallelize profile/credit check + LLM config + prompt engine + trend radar in 1 single batch
       const [storyAuthCtx, storyLlmConfig, promptOverridesStory, activeStoryTrendRadar] = await Promise.all([
-        requireAccountCredits(minInitialCredits, 'Generate Storyboard', false),
+        requireAccountCredits(minInitialCredits, 'Generate Storyboard', false, ideaCatId),
         getRequestLlmConfig(),
         fetchPromptEngineOverrides(adminSbForStory),
         fetchActiveTrendRadarForPromptEngine(adminSbForStory),
@@ -1235,7 +1327,7 @@ Respond ONLY with valid JSON matching the schema provided.`;
         : 3 + (hasVisionImages ? 1 : 0);
 
       if (
-        !isUsingUserByokKey &&
+        !storyAuthCtx.isByok &&
         !storyAuthCtx.isAdmin &&
         storyAuthCtx.currentBalance < requiredStoryCredits
       ) {
@@ -1541,8 +1633,23 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
         'develop_story',
         { hasVisionImages, targetSceneCount, bundledImageRender: isPaidBundleActive }
       );
-      const bundleRenderToken = isPaidBundleActive
-        ? mintStoryboardBundleToken(authData.user.id, apiKey)
+      if (
+        !storyAuthCtx.isAdmin &&
+        !storyAuthCtx.isByok &&
+        storyCharged !== requiredStoryCredits
+      ) {
+        return res.status(402).json({
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit storyboard tidak dapat dikonfirmasi. Silakan periksa saldo kredit Anda.',
+          requiredCredits: requiredStoryCredits,
+          currentBalance: storyNewBalance,
+        });
+      }
+      const canIssueBundleToken =
+        isPaidBundleActive &&
+        (storyAuthCtx.isAdmin || storyAuthCtx.isByok || storyCharged === requiredStoryCredits);
+      const bundleRenderToken = canIssueBundleToken
+        ? mintStoryboardBundleToken(authData.user.id)
         : undefined;
       return res.status(200).json({
         success: true,
@@ -1574,7 +1681,12 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
 
       const rawIdeaWords = rawIdea.trim().split(/\s+/).filter(Boolean).length;
       const requiredEnhanceCredits = 1 + (rawIdeaWords > 1000 ? Math.ceil((rawIdeaWords - 1000) / 500) : 0);
-      const enhanceAuthCtx = await requireAccountCredits(requiredEnhanceCredits, 'Enhance Idea', false);
+      const enhanceAuthCtx = await requireAccountCredits(
+        requiredEnhanceCredits,
+        'Enhance Idea',
+        false,
+        categoryId
+      );
       if (!enhanceAuthCtx) return;
 
       const enhanceCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
@@ -1629,6 +1741,18 @@ Respond ONLY with valid JSON in this exact shape:
         'enhance_idea',
         { wordCount: rawIdeaWords }
       );
+      if (
+        !enhanceAuthCtx.isAdmin &&
+        !enhanceAuthCtx.isByok &&
+        enhanceCharged !== requiredEnhanceCredits
+      ) {
+        return res.status(402).json({
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit optimasi ide tidak dapat dikonfirmasi.',
+          requiredCredits: requiredEnhanceCredits,
+          currentBalance: enhanceNewBalance,
+        });
+      }
       return res.status(200).json({
         success: true,
         modelUsed,
@@ -1918,7 +2042,7 @@ Respond ONLY with valid JSON in this exact shape:
 
       // Never return a billable image unless the credit deduction was confirmed.
       // Admin accounts without a profile remain exempt, matching existing tool access rules.
-      if (!authCtx.isAdmin && chargedCredits !== requiredCredits) {
+      if (!authCtx.isAdmin && !authCtx.isByok && chargedCredits !== requiredCredits) {
         return res.status(402).json({
           success: false,
           error: 'CREDIT_CHARGE_FAILED',
@@ -1973,11 +2097,18 @@ Respond ONLY with valid JSON in this exact shape:
       const tierCtx = await requireCreatorProCredits(0, 'Image-to-Prompt Visual Decoder');
       if (!tierCtx) return;
 
-      // Step 2: Check SHA-256 + analysis_depth cache or pre-seeded sample preset (0 Vision calls, 0 credits)
+      // Always compute authoritative SHA-256 on the server from actual binary image bytes (never trust client imageHash)
+      const serverImageHash = normalized.sampleId
+        ? normalized.imageHash
+        : await computeImageDataUrlSha256(normalized.imageDataUrl);
+
+      // Step 2: Check tenant-scoped SHA-256 + analysis_depth cache or pre-seeded sample preset (0 Vision calls, 0 credits)
       const cached = await findCachedImageDecode({
         sampleId: normalized.sampleId,
-        imageHash: normalized.imageHash,
+        imageHash: serverImageHash,
         analysisDepth: normalized.analysisDepth,
+        userId: authData.user.id,
+        requireTenantScope: !normalized.sampleId,
         supabaseClient: tierCtx.authedSupabase,
       });
 
@@ -2011,11 +2142,13 @@ Respond ONLY with valid JSON in this exact shape:
       const llmConfig = await getRequestLlmConfig();
       const decoded = await decodeImageVisualLayers({
         imageDataUrl: normalized.imageDataUrl,
-        imageHash: normalized.imageHash,
+        imageHash: serverImageHash,
         analysisDepth: normalized.analysisDepth,
         aspectRatio: normalized.aspectRatio,
         dominantColors: normalized.dominantColors,
         userId: authData.user.id,
+        isByok: Boolean(creditCtx.isByok),
+        enforceServerHash: true,
         supabaseClient: creditCtx.authedSupabase,
         llmConfig,
         apiKey: apiKey.trim(),
@@ -2088,8 +2221,7 @@ Respond ONLY with valid JSON in this exact shape:
       const resolvedQuality = 'medium';
       const isRedeemedFromPaidBundle = verifyAndConsumeStoryboardBundleToken(
         bundleRenderToken,
-        authData.user.id,
-        apiKey
+        authData.user.id
       );
       const requiredCredits = isRedeemedFromPaidBundle
         ? 0

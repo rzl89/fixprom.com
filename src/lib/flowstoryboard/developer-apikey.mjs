@@ -63,7 +63,7 @@ async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey }) {
   }
 
   const planActive =
-    profile?.plan_tier === 'pro' &&
+    (profile?.plan_tier === 'pro' || profile?.plan_tier === 'studio') &&
     (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
   const hasCredits = (profile?.credits_balance || 0) > 0;
 

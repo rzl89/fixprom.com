@@ -37,6 +37,7 @@ interface ProjectState {
   updateScene: (sceneNumber: number, updates: Partial<Scene>) => void;
   setQCResult: (result: QCResult) => void;
   setTargetModel: (modelId: string) => void;
+  resetProjectsOnSignOut: () => void;
 }
 
 export const MAX_HISTORY_PER_CATEGORY = 5;
@@ -348,4 +349,32 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   setTargetModel: (modelId) => {
     get().updateCurrentProject({ targetModel: modelId });
   },
+
+  resetProjectsOnSignOut: () => {
+    if (hasWorkingLocalStorage()) {
+      for (const key of [
+        STORAGE_KEY,
+        'fixprom_recent_visual_decodes_v2',
+        'fixprom_recent_ideas_v1',
+        'fixprom_packshot_style_profiles_v1',
+      ]) {
+        try {
+          localStorage.removeItem(key);
+        } catch {
+          // ignore storage restrictions
+        }
+      }
+    }
+    set({
+      projects: [],
+      currentProject: null,
+      isLoading: false,
+    });
+  },
 }));
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('fixprom:auth-signout', () => {
+    useProjectStore.getState().resetProjectsOnSignOut();
+  });
+}

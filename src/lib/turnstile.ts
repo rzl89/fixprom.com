@@ -9,6 +9,7 @@ export const TURNSTILE_SITE_KEY =
 export interface VerifyTurnstileResult {
   success: boolean;
   message: string;
+  turnstileProof?: string;
   errorCodes?: string[];
 }
 
@@ -39,12 +40,12 @@ export async function verifyTurnstileToken(
     return {
       success: Boolean(data?.success),
       message: data?.message || (data?.success ? 'Verifikasi sukses' : 'Verifikasi bot gagal'),
+      turnstileProof: typeof data?.turnstileProof === 'string' ? data.turnstileProof : undefined,
       errorCodes: data?.errorCodes,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.warn('Network error during Turnstile verification:', err);
-    // Graceful offline fallback in dev mode if api is unreachable
-    if (import.meta.env.DEV) {
+    if (import.meta.env.DEV && import.meta.env.VITE_ALLOW_DEV_TURNSTILE_BYPASS === 'true') {
       return { success: true, message: 'Dev bypass' };
     }
     return {
