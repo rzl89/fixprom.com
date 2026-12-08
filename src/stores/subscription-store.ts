@@ -336,6 +336,8 @@ export function calculateActionCredits(
 
 interface SubscriptionState {
   subscription: UserSubscription;
+  isSyncingProfile: boolean;
+  syncedUserId: string | null;
   orders: SubscriptionOrder[];
   activeOrder: SubscriptionOrder | null;
   adminWhatsApp: string;
@@ -344,6 +346,8 @@ interface SubscriptionState {
   auditLogs: TokenAuditLog[];
 
   // Actions
+  setProfileSyncing: (syncing: boolean) => void;
+  resetSubscriptionOnSignOut: () => void;
   initializeTrial: () => void;
   createOrder: (planTier: PlanTier, billingCycle: BillingCycle, paymentMethod: PaymentMethodType) => SubscriptionOrder;
   generateWhatsAppLink: (order: SubscriptionOrder) => string;
@@ -376,7 +380,7 @@ interface SubscriptionState {
     notes?: string
   ) => Promise<{ success: boolean; message: string }>;
   deactivateUserSubscription: (idOrEmail: string) => Promise<{ success: boolean; message: string }>;
-  syncSubscriptionWithProfile: (userId?: string) => Promise<void>;
+  syncSubscriptionWithProfile: (userId?: string, userEmail?: string) => Promise<void>;
   listUserProfilesFromSupabase: (searchQuery?: string) => Promise<Array<{
     id: string;
     email: string;
@@ -460,12 +464,36 @@ let lastServerSyncedAction: { actionName: string; timestamp: number; balance: nu
 
 export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   subscription: initial.subscription,
+  isSyncingProfile: false,
+  syncedUserId: null,
   orders: initial.orders,
   activeOrder: null,
   adminWhatsApp: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '', // Nomor WhatsApp konfirmasi admin
   storyboardGenerationsCount: initial.storyboardGenerationsCount,
   manualActivations: initial.manualActivations,
   auditLogs: initial.auditLogs || [],
+
+  setProfileSyncing: (syncing: boolean) => {
+    set({ isSyncingProfile: syncing });
+  },
+
+  resetSubscriptionOnSignOut: () => {
+    lastServerSyncedAction = null;
+    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+    const fresh = loadInitialState();
+    set({
+      subscription: fresh.subscription,
+      isSyncingProfile: false,
+      syncedUserId: null,
+      activeOrder: null,
+    });
+  },
 
   initializeTrial: () => {
     const current = get().subscription;
@@ -974,15 +1002,24 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
     return { success: true, message: `Langganan untuk ${idOrEmail} telah dinonaktifkan.` };
   },
 
-  syncSubscriptionWithProfile: async (userId?: string) => {
-    if (!isSupabaseConfigured()) return;
+  syncSubscriptionWithProfile: async (userId?: string, userEmail?: string) => {
+    if (!isSupabaseConfigured()) {
+      set({ isSyncingProfile: false });
+      return;
+    }
+
+    const shouldMarkInitialSync = !userId || get().syncedUserId !== userId;
+    if (shouldMarkInitialSync && !get().isSyncingProfile) {
+      set({ isSyncingProfile: true });
+    }
+
     try {
       let uid = userId;
-      let email: string | undefined;
+      let email: string | undefined = userEmail;
       if (!uid) {
         const { data: authData } = await supabase.auth.getUser();
         uid = authData.user?.id;
-        email = authData.user?.email;
+        email = email || authData.user?.email;
       }
       if (!uid) return;
 
@@ -1011,7 +1048,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
             trialStartedAt: get().subscription.trialStartedAt || new Date().toISOString(),
             trialEndsAt: get().subscription.trialEndsAt || new Date().toISOString(),
           };
-          set({ subscription: activeSub });
+          set({ subscription: activeSub, syncedUserId: uid, isSyncingProfile: false });
           saveState({
             subscription: activeSub,
             orders: get().orders,
@@ -1031,7 +1068,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
             trialStartedAt: get().subscription.trialStartedAt || new Date().toISOString(),
             trialEndsAt: get().subscription.trialEndsAt || new Date().toISOString(),
           };
-          set({ subscription: expiredSub });
+          set({ subscription: expiredSub, syncedUserId: uid, isSyncingProfile: false });
           saveState({
             subscription: expiredSub,
             orders: get().orders,
@@ -1042,13 +1079,20 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
         } else {
           // Free tier or trial account — sync credits and status from DB
           const isExpired = profile.subscription_status === 'expired' || (profile.credits_balance ?? 0) <= 0;
+          const currentTrialEndMs = new Date(get().subscription.trialEndsAt || 0).getTime();
+          const resolvedTrialEndsAt = isExpired
+            ? new Date(Date.now() - 1000).toISOString()
+            : currentTrialEndMs > Date.now()
+              ? get().subscription.trialEndsAt
+              : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
           const updatedSub: UserSubscription = {
             ...get().subscription,
             tier: 'free',
             status: isExpired ? 'expired' : 'trial',
+            trialEndsAt: resolvedTrialEndsAt,
             creditsBalance: profile.credits_balance ?? (isExpired ? 0 : 20),
           };
-          set({ subscription: updatedSub });
+          set({ subscription: updatedSub, syncedUserId: uid, isSyncingProfile: false });
           saveState({
             subscription: updatedSub,
             orders: get().orders,
@@ -1074,7 +1118,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
             trialStartedAt: get().subscription.trialStartedAt || new Date().toISOString(),
             trialEndsAt: get().subscription.trialEndsAt || new Date().toISOString(),
           };
-          set({ subscription: activeSub });
+          set({ subscription: activeSub, syncedUserId: uid, isSyncingProfile: false });
           saveState({
             subscription: activeSub,
             orders: get().orders,
@@ -1083,8 +1127,16 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
           });
         }
       }
+
+      if (get().syncedUserId !== uid) {
+        set({ syncedUserId: uid });
+      }
     } catch (e) {
       console.warn('Failed to sync subscription with profile:', e);
+    } finally {
+      if (get().isSyncingProfile) {
+        set({ isSyncingProfile: false });
+      }
     }
   },
 

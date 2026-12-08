@@ -77,7 +77,68 @@ function cleanupProfileRealtime() {
 }
 
 let profileSyncListenersAttached = false;
+let interactiveAuthInFlightCount = 0;
+let initializeInFlight: Promise<void> | null = null;
+let authStateSubscription: { unsubscribe: () => void } | null = null;
+const PROFILE_HYDRATION_TIMEOUT_MS = 2500;
 const POST_OAUTH_REDIRECT_KEY = 'fixprom_post_oauth_redirect';
+
+async function withHydrationTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), PROFILE_HYDRATION_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function fetchProfileForUser(userId: string): Promise<UserProfile | null> {
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, display_name, avatar_url, plan_tier, subscription_status, credits_balance, created_at, updated_at')
+      .eq('id', userId)
+      .single();
+    if (!error && data) {
+      return data as UserProfile;
+    }
+  } catch (err) {
+    console.warn('Failed to fetch profile', err);
+  }
+  return null;
+}
+
+async function hydrateAuthenticatedUser(user: User): Promise<UserProfile | null> {
+  const subStore = useSubscriptionStore.getState();
+  const isInitialUserHydration = subStore.syncedUserId !== user.id;
+  if (isInitialUserHydration) {
+    subStore.setProfileSyncing(true);
+  }
+  try {
+    hydrateStudioPreferencesFromCloudUser(user);
+    const cloudLang = user.user_metadata?.ui_language;
+    if (cloudLang === 'id' || cloudLang === 'en') {
+      useLanguageStore.getState().setLanguage(cloudLang);
+    }
+    const [, fetchedProfile] = await withHydrationTimeout(
+      Promise.all([
+        useSubscriptionStore.getState().syncSubscriptionWithProfile(user.id, user.email),
+        fetchProfileForUser(user.id),
+      ]),
+      [undefined, null] as [void, UserProfile | null]
+    );
+    return fetchedProfile;
+  } finally {
+    if (isInitialUserHydration) {
+      useSubscriptionStore.getState().setProfileSyncing(false);
+    }
+  }
+}
 const HAD_OAUTH_CALLBACK_ON_BOOT =
   typeof window !== 'undefined' &&
   (window.location.search.includes('code=') || window.location.href.includes('access_token='));
@@ -192,9 +253,9 @@ async function handleGoogleSignInSecurity(user: User): Promise<void> {
 
 function syncActiveUserProfile() {
   const state = useAuthStore.getState();
-  const userId = state.user?.id;
-  if (!userId) return;
-  void useSubscriptionStore.getState().syncSubscriptionWithProfile(userId);
+  const user = state.user;
+  if (!user?.id) return;
+  void useSubscriptionStore.getState().syncSubscriptionWithProfile(user.id, user.email);
   void state.fetchProfile();
 }
 
@@ -225,139 +286,208 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   initialized: false,
 
   initialize: async () => {
-    // ── 1. Email confirmation deep-link: access_token + refresh_token in URL hash ──
-    // This handles Supabase "magic link" / email confirmation callbacks.
-    // Guard: only do this if URL does NOT contain ?code= (which is the PKCE OAuth callback).
-    try {
-      const fullUrl = window.location.href;
-      const hasPkceCode = fullUrl.includes('?code=') || fullUrl.includes('&code=');
-      if (!hasPkceCode && fullUrl.includes('access_token=') && fullUrl.includes('refresh_token=')) {
-        const tokenMatch = fullUrl.match(/access_token=([^&]+)/);
-        const refreshMatch = fullUrl.match(/refresh_token=([^&]+)/);
-        if (tokenMatch && refreshMatch) {
-          const { data, error } = await supabase.auth.setSession({
-            access_token: tokenMatch[1],
-            refresh_token: refreshMatch[1],
-          });
-          if (!error && data.session) {
-            set({
-              session: data.session,
-              user: data.session.user,
-              initialized: true,
-            });
-            setupProfileRealtime(data.session.user.id);
-            ensureProfileSyncListeners();
-            void useSubscriptionStore.getState().syncSubscriptionWithProfile(data.session.user.id);
+    if (initializeInFlight) {
+      return initializeInFlight;
+    }
+
+    const ensureAuthStateListener = () => {
+      if (authStateSubscription) return;
+      const { data: listenerData } = supabase.auth.onAuthStateChange((event, session) => {
+        // When signIn() or signUp() is actively awaiting profile/subscription hydration,
+        // let that action commit { session, user, profile } atomically so UI never flashes stale state.
+        if (
+          interactiveAuthInFlightCount > 0 &&
+          (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')
+        ) {
+          return;
+        }
+
+        const email = session?.user?.email;
+        if (email && validateEmailAddress(email).isDisposable) {
+          cleanupProfileRealtime();
+          cleanupProfileSyncListeners();
+          void supabase.auth.signOut();
+          useSubscriptionStore.getState().resetSubscriptionOnSignOut();
+          set({ session: null, user: null, profile: null });
+          return;
+        }
+
+        if (session?.user) {
+          const nextUser = session.user;
+          const isSameHydratedUser =
+            get().user?.id === nextUser.id &&
+            useSubscriptionStore.getState().syncedUserId === nextUser.id;
+
+          setupProfileRealtime(nextUser.id);
+          ensureProfileSyncListeners();
+
+          if (isSameHydratedUser) {
+            set({ session, user: nextUser });
+            void useSubscriptionStore.getState().syncSubscriptionWithProfile(nextUser.id, nextUser.email);
             void get().fetchProfile();
-            if (window.location.hash.includes('access_token')) {
-              redirectHashToStudioTarget('/studio');
-            }
             return;
           }
+
+          void (async () => {
+            if (event === 'SIGNED_IN' && nextUser.app_metadata?.provider === 'google') {
+              await withHydrationTimeout(handleGoogleSignInSecurity(nextUser), undefined);
+            }
+            const fetchedProfile = await hydrateAuthenticatedUser(nextUser);
+            set({
+              session,
+              user: nextUser,
+              profile: fetchedProfile ?? get().profile,
+            });
+            if (event === 'SIGNED_IN' && nextUser.app_metadata?.provider === 'google') {
+              const oauthTarget = consumePostOAuthRedirectTarget();
+              if (oauthTarget || (typeof window !== 'undefined' && window.location.search.includes('code='))) {
+                redirectHashToStudioTarget(oauthTarget || '/studio');
+              }
+            }
+          })();
+        } else {
+          cleanupProfileRealtime();
+          cleanupProfileSyncListeners();
+          useSubscriptionStore.getState().resetSubscriptionOnSignOut();
+          set({ session: null, user: null, profile: null });
         }
-      }
-    } catch (e) {
-      console.warn('Token recovery error', e);
-    }
-
-    // ── 2. PKCE OAuth callback: Supabase exchanged ?code= for session automatically ──
-    // detectSessionInUrl: true in createClient handles the exchange.
-    // We just need to call getSession() to retrieve it.
-    const { data } = await supabase.auth.getSession();
-    const sessionEmail = data.session?.user?.email;
-    if (sessionEmail && validateEmailAddress(sessionEmail).isDisposable) {
-      await supabase.auth.signOut();
-      set({ session: null, user: null, initialized: true });
-      return;
-    }
-
-    set({
-      session: data.session,
-      user: data.session?.user ?? null,
-      initialized: true,
-    });
-
-    if (data.session?.user) {
-      const user = data.session.user;
-      const isGoogleProvider = user.app_metadata?.provider === 'google';
-
-      setupProfileRealtime(user.id);
-      ensureProfileSyncListeners();
-      void useSubscriptionStore.getState().syncSubscriptionWithProfile(user.id);
-
-      // If session was freshly established from Google OAuth callback, handle profile upsert
-      if (isGoogleProvider) {
-        void handleGoogleSignInSecurity(user);
-      }
-
-      void get().fetchProfile();
-
-      // Always redirect OAuth callback (even if Supabase SDK already stripped ?code= from URL) to /studio
-      const oauthTarget = consumePostOAuthRedirectTarget();
-      if (oauthTarget || (typeof window !== 'undefined' && window.location.search.includes('code='))) {
-        redirectHashToStudioTarget(oauthTarget || '/studio');
-      }
-    }
-
-    // ── 3. Listen for future auth state changes (login, logout, token refresh) ──
-    supabase.auth.onAuthStateChange((event, session) => {
-      const email = session?.user?.email;
-      if (email && validateEmailAddress(email).isDisposable) {
-        cleanupProfileRealtime();
-        cleanupProfileSyncListeners();
-        void supabase.auth.signOut();
-        set({ session: null, user: null, profile: null });
-        return;
-      }
-
-      set({
-        session,
-        user: session?.user ?? null,
       });
+      authStateSubscription = listenerData?.subscription ?? null;
+    };
 
-      if (session?.user) {
-        setupProfileRealtime(session.user.id);
-        ensureProfileSyncListeners();
-        void useSubscriptionStore.getState().syncSubscriptionWithProfile(session.user.id);
+    initializeInFlight = (async () => {
+      try {
+        // ── 1. Email confirmation deep-link: access_token + refresh_token in URL hash ──
+        // This handles Supabase "magic link" / email confirmation callbacks.
+        // Guard: only do this if URL does NOT contain ?code= (which is the PKCE OAuth callback).
+        try {
+          const fullUrl = typeof window !== 'undefined' ? window.location.href : '';
+          const hasPkceCode = fullUrl.includes('?code=') || fullUrl.includes('&code=');
+          if (!hasPkceCode && fullUrl.includes('access_token=') && fullUrl.includes('refresh_token=')) {
+            const tokenMatch = fullUrl.match(/access_token=([^&]+)/);
+            const refreshMatch = fullUrl.match(/refresh_token=([^&]+)/);
+            if (tokenMatch && refreshMatch) {
+              const { data, error } = await supabase.auth.setSession({
+                access_token: tokenMatch[1],
+                refresh_token: refreshMatch[1],
+              });
+              if (!error && data.session?.user) {
+                const user = data.session.user;
+                setupProfileRealtime(user.id);
+                ensureProfileSyncListeners();
+                const fetchedProfile = await hydrateAuthenticatedUser(user);
+                if (typeof window !== 'undefined' && window.location.hash.includes('access_token')) {
+                  redirectHashToStudioTarget('/studio');
+                }
+                set({
+                  session: data.session,
+                  user,
+                  profile: fetchedProfile,
+                  initialized: true,
+                });
+                ensureAuthStateListener();
+                return;
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Token recovery error', e);
+        }
 
-        // Handle Google OAuth SIGNED_IN event: upsert profile + device fingerprint + guaranteed /studio redirect
-        if (event === 'SIGNED_IN' && session.user.app_metadata?.provider === 'google') {
-          void handleGoogleSignInSecurity(session.user);
+        // ── 2. PKCE OAuth callback or existing persisted session ──
+        const { data } = await supabase.auth.getSession();
+        const sessionEmail = data.session?.user?.email;
+        if (sessionEmail && validateEmailAddress(sessionEmail).isDisposable) {
+          await supabase.auth.signOut();
+          useSubscriptionStore.getState().resetSubscriptionOnSignOut();
+          set({ session: null, user: null, profile: null, initialized: true });
+          ensureAuthStateListener();
+          return;
+        }
+
+        if (data.session?.user) {
+          const user = data.session.user;
+          const isGoogleProvider = user.app_metadata?.provider === 'google';
+          let hasPendingOAuthRedirect = HAD_OAUTH_CALLBACK_ON_BOOT;
+          try {
+            hasPendingOAuthRedirect =
+              hasPendingOAuthRedirect ||
+              Boolean(typeof window !== 'undefined' && sessionStorage.getItem(POST_OAUTH_REDIRECT_KEY));
+          } catch {
+            // ignore sessionStorage restrictions
+          }
+
+          setupProfileRealtime(user.id);
+          ensureProfileSyncListeners();
+
+          // On fresh Google OAuth callback, ensure profile row exists before reading subscription/credits
+          if (isGoogleProvider && hasPendingOAuthRedirect) {
+            await withHydrationTimeout(handleGoogleSignInSecurity(user), undefined);
+          } else if (isGoogleProvider) {
+            void handleGoogleSignInSecurity(user);
+          }
+
+          const fetchedProfile = await hydrateAuthenticatedUser(user);
+
           const oauthTarget = consumePostOAuthRedirectTarget();
           if (oauthTarget || (typeof window !== 'undefined' && window.location.search.includes('code='))) {
             redirectHashToStudioTarget(oauthTarget || '/studio');
           }
+
+          set({
+            session: data.session,
+            user,
+            profile: fetchedProfile,
+            initialized: true,
+          });
+        } else {
+          set({
+            session: null,
+            user: null,
+            profile: null,
+            initialized: true,
+          });
         }
 
-        void get().fetchProfile();
-      } else {
-        cleanupProfileRealtime();
-        cleanupProfileSyncListeners();
-        set({ profile: null });
+        // ── 3. Listen for future auth state changes (login, logout, token refresh) ──
+        ensureAuthStateListener();
+      } finally {
+        initializeInFlight = null;
       }
-    });
+    })();
+
+    return initializeInFlight;
   },
 
   signUp: async (email: string, password: string, metadata?: Record<string, any>) => {
     set({ loading: true });
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: metadata || {},
-        // Redirect after email confirmation (HashRouter: /#/studio)
-        emailRedirectTo: `${window.location.origin}/#/studio`,
-      },
-    });
-    if (!error && data?.session) {
-      set({ session: data.session, user: data.session.user });
-      if (data.session.user) {
-        void useSubscriptionStore.getState().syncSubscriptionWithProfile(data.session.user.id);
-        void get().fetchProfile();
+    interactiveAuthInFlightCount += 1;
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: metadata || {},
+          emailRedirectTo: `${window.location.origin}/studio`,
+        },
+      });
+      if (!error && data?.session?.user) {
+        setupProfileRealtime(data.session.user.id);
+        ensureProfileSyncListeners();
+        const fetchedProfile = await hydrateAuthenticatedUser(data.session.user);
+        set({
+          session: data.session,
+          user: data.session.user,
+          profile: fetchedProfile,
+          loading: false,
+        });
+        return { error, session: data.session };
       }
+      set({ loading: false });
+      return { error, session: data?.session ?? null };
+    } finally {
+      interactiveAuthInFlightCount = Math.max(0, interactiveAuthInFlightCount - 1);
     }
-    set({ loading: false });
-    return { error, session: data?.session ?? null };
   },
 
   signIn: async (email: string, password: string) => {
@@ -376,16 +506,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       };
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (!error && data.session) {
-      set({ session: data.session, user: data.session.user });
-      if (data.session.user) {
-        void useSubscriptionStore.getState().syncSubscriptionWithProfile(data.session.user.id);
-        void get().fetchProfile();
+    interactiveAuthInFlightCount += 1;
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (!error && data.session?.user) {
+        setupProfileRealtime(data.session.user.id);
+        ensureProfileSyncListeners();
+        const fetchedProfile = await hydrateAuthenticatedUser(data.session.user);
+        set({
+          session: data.session,
+          user: data.session.user,
+          profile: fetchedProfile,
+          loading: false,
+        });
+        return { error: null };
       }
+      set({ loading: false });
+      return { error };
+    } finally {
+      interactiveAuthInFlightCount = Math.max(0, interactiveAuthInFlightCount - 1);
     }
-    set({ loading: false });
-    return { error };
   },
 
   signInWithGoogle: async (redirectTarget = '/studio') => {
@@ -429,6 +569,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     cleanupProfileSyncListeners();
     set({ loading: true });
     await supabase.auth.signOut();
+    useSubscriptionStore.getState().resetSubscriptionOnSignOut();
     set({ user: null, session: null, profile: null, loading: false });
   },
 
@@ -438,7 +579,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       type: 'signup',
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/#/studio`,
+        emailRedirectTo: `${window.location.origin}/studio`,
       },
     });
     set({ loading: false });
@@ -453,8 +594,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (cloudLang === 'id' || cloudLang === 'en') {
         useLanguageStore.getState().setLanguage(cloudLang);
       }
+      void useSubscriptionStore.getState().syncSubscriptionWithProfile(session.user.id, session.user.email);
       void get().fetchProfile();
     } else {
+      useSubscriptionStore.getState().resetSubscriptionOnSignOut();
       set({ profile: null });
     }
   },
@@ -465,17 +608,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ profile: null });
       return;
     }
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, display_name, avatar_url, plan_tier, subscription_status, credits_balance, created_at, updated_at')
-        .eq('id', user.id)
-        .single();
-      if (!error && data) {
-        set({ profile: data as UserProfile });
-      }
-    } catch (err) {
-      console.warn('Failed to fetch profile', err);
+    const fetched = await fetchProfileForUser(user.id);
+    if (fetched) {
+      set({ profile: fetched });
     }
   },
 

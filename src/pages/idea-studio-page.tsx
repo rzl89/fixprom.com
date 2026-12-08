@@ -232,6 +232,7 @@ export const IdeaStudioPage: React.FC = () => {
   const { currentProject, createProject } = useProjectStore();
   const {
     subscription,
+    isSyncingProfile,
     isCategoryAccessible,
     incrementStoryboardCount,
     hasSufficientCredits,
@@ -1625,7 +1626,9 @@ ${idea.localizationNotes}`;
           </div>
 
           {/* Clean Upgrade Notice Banner when Free Trial is exhausted */}
-          {subscription.tier === 'free' && (subscription.status === 'expired' || (subscription.creditsBalance ?? 0) <= 0) && (
+          {!isSyncingProfile &&
+            subscription.tier === 'free' &&
+            (subscription.status === 'expired' || (subscription.creditsBalance ?? 0) <= 0) && (
             <div className="p-4 rounded-xl border border-cinema-accent/35 bg-[#fbf7f2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-cinema-accent/12 flex items-center justify-center shrink-0 mt-0.5">
@@ -1689,7 +1692,7 @@ ${idea.localizationNotes}`;
                       {t('Kategori', 'Categories')})
                     </span>
                   </h3>
-                  {!isPaid ? (
+                  {isSyncingProfile ? null : !isPaid ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-cinema-accent/10 border border-cinema-accent/25 text-xs font-medium text-cinema-accent tabular-nums">
                       <Zap className="w-3 h-3 text-cinema-accent" />
                       Free Trial: 3 Kategori Aktif · Saldo: {subscription.creditsBalance ?? 20} Kredit
@@ -1740,7 +1743,7 @@ ${idea.localizationNotes}`;
             </div>
 
             {/* Pro Banner for Free Trial Users */}
-            {!isPaid && (
+            {!isSyncingProfile && !isPaid && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/25 text-xs">
                 <div className="flex items-center gap-2 text-ink-secondary">
                   <Lock className="w-4 h-4 text-cinema-accent shrink-0" />
@@ -1763,7 +1766,7 @@ ${idea.localizationNotes}`;
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
               {filteredCategories.map((cat) => {
                 const isSelected = selectedCategoryId === cat.id && (hasActiveDraftInCurrentCategory || showStoryboardResultPanel);
-                const isAccessible = isCategoryAccessible(cat.id);
+                const isAccessible = isSyncingProfile || isCategoryAccessible(cat.id);
                 const isMaintenance = Boolean(categoryVisibility[cat.id]?.studio);
                 return (
                   <div

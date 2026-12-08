@@ -202,6 +202,7 @@ export const PromptDeskPage: React.FC = () => {
   } = useProjectStore();
   const {
     subscription,
+    isSyncingProfile,
     hasSufficientCredits,
     deductCredits,
     incrementStoryboardCount,
@@ -1224,7 +1225,9 @@ export const PromptDeskPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Polite Account Quota Notice Banner for secondary / exhausted trial accounts */}
-      {subscription.tier === 'free' && (subscription.status === 'expired' || (subscription.creditsBalance ?? 0) <= 0) && (
+      {!isSyncingProfile &&
+        subscription.tier === 'free' &&
+        (subscription.status === 'expired' || (subscription.creditsBalance ?? 0) <= 0) && (
         <div className="p-4 rounded-xl border border-cinema-accent/35 bg-[#fbf7f2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-cinema-accent/12 flex items-center justify-center shrink-0 mt-0.5">

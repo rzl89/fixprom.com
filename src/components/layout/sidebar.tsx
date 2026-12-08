@@ -41,7 +41,7 @@ interface SidebarNavItem {
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate }) => {
   const guardedNavigate = useGuardedNavigate();
   const hasUnsavedSettings = useNavigationGuardStore((s) => s.unsavedSettings.isDirty);
-  const { subscription, getRemainingTrialHours } = useSubscriptionStore();
+  const { subscription, isSyncingProfile, getRemainingTrialHours } = useSubscriptionStore();
   const { user, profile, signOut } = useAuthStore();
   const { t } = useLanguageStore();
   const remainingHours = getRemainingTrialHours();
@@ -125,8 +125,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           to: '/pricing',
           label: t('Langganan & Paket', 'Plans & Pricing'),
           icon: <CreditCard className="w-4 h-4" />,
-          badge:
-            subscription.tier === 'studio'
+          badge: isSyncingProfile
+            ? undefined
+            : subscription.tier === 'studio'
               ? 'Business'
               : subscription.tier === 'pro'
                 ? 'Pro'
@@ -296,7 +297,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
       {/* Compact Subscription Status Footer */}
       {!collapsed && (
         <div className="p-3.5 border-t border-paper-line">
-          {isPaidTier(subscription.tier) ? (
+          {isSyncingProfile ? (
+            <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2 animate-pulse">
+              <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
+                <span>{t('Menyinkronkan paket...', 'Syncing plan...')}</span>
+                <span className="font-mono text-xs text-ink-muted">···</span>
+              </div>
+              <div className="h-7 rounded-md bg-paper-subtle border border-paper-line" />
+            </div>
+          ) : isPaidTier(subscription.tier) ? (
             <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-emerald-800">
                 <span className="flex items-center gap-1.5">

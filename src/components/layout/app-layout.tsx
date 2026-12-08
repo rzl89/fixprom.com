@@ -16,6 +16,7 @@ export const AppLayout: React.FC = () => {
   const currentProject = useProjectStore((s) => s.currentProject);
   const projects = useProjectStore((s) => s.projects);
   const subscription = useSubscriptionStore((s) => s.subscription);
+  const isSyncingProfile = useSubscriptionStore((s) => s.isSyncingProfile);
 
   const rawProjectName = currentProject?.name?.trim() || '';
   const isDefaultUnnamed =
@@ -99,14 +100,16 @@ export const AppLayout: React.FC = () => {
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-medium text-ink transition-colors tabular-nums"
               title={t('Saldo Kredit AI — Klik untuk Top Up atau Paket', 'AI Credits Balance — Click for Plans')}
             >
-              {isPaidTier(subscription.tier) && (
+              {!isSyncingProfile && isPaidTier(subscription.tier) && (
                 <span className="hidden md:inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold mr-0.5">
                   {subscription.tier === 'studio' ? 'Studio' : 'Pro'}
                 </span>
               )}
               <Zap className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
               <span className="font-semibold text-ink">
-                {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}
+                {isSyncingProfile
+                  ? '···'
+                  : (subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier))}
                 <span className="hidden sm:inline font-normal text-ink-secondary">
                   {' '}
                   {t('Kredit', 'Credits')}

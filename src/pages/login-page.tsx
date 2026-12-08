@@ -46,8 +46,10 @@ export const LoginPage: React.FC = () => {
   );
   const [isEmailUnconfirmed, setIsEmailUnconfirmed] = useState(false);
   const [resending, setResending] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const isBusy = loading || submitting;
 
   const destination = resolvePostLoginDestination((location.state as any)?.from?.pathname);
 
@@ -83,34 +85,39 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
-    const onlineValidation = await validateEmailOnline(email);
-    if (!onlineValidation.isValid && onlineValidation.isDisposable) {
-      setError(
-        'Akun dengan penyedia email sementara (disposable/temp email) dinonaktifkan. Silakan gunakan akun dengan email resmi.'
-      );
-      return;
-    }
-
-    const { error: authError } = await signIn(email.trim().toLowerCase(), password);
-
-    if (authError) {
-      const msg = authError.message || '';
-      if (
-        msg.includes('Invalid login credentials') ||
-        msg.includes('invalid_grant') ||
-        msg.includes('Invalid email or password')
-      ) {
-        setError('Email atau password salah. Periksa kembali dan coba lagi.');
-      } else if (msg.includes('Email not confirmed') || msg.includes('email_not_confirmed')) {
-        setError('Email belum dikonfirmasi. Silakan periksa inbox atau spam email Anda.');
-        setIsEmailUnconfirmed(true);
-      } else if (msg.includes('rate limit') || msg.includes('over_email_send_rate_limit')) {
-        setError('Terlalu banyak percobaan. Silakan tunggu beberapa saat sebelum mencoba lagi.');
-      } else {
-        setError(msg || 'Terjadi kesalahan saat masuk. Coba lagi.');
+    setSubmitting(true);
+    try {
+      const onlineValidation = await validateEmailOnline(email);
+      if (!onlineValidation.isValid && onlineValidation.isDisposable) {
+        setError(
+          'Akun dengan penyedia email sementara (disposable/temp email) dinonaktifkan. Silakan gunakan akun dengan email resmi.'
+        );
+        return;
       }
-    } else {
-      navigate(destination, { replace: true });
+
+      const { error: authError } = await signIn(email.trim().toLowerCase(), password);
+
+      if (authError) {
+        const msg = authError.message || '';
+        if (
+          msg.includes('Invalid login credentials') ||
+          msg.includes('invalid_grant') ||
+          msg.includes('Invalid email or password')
+        ) {
+          setError('Email atau password salah. Periksa kembali dan coba lagi.');
+        } else if (msg.includes('Email not confirmed') || msg.includes('email_not_confirmed')) {
+          setError('Email belum dikonfirmasi. Silakan periksa inbox atau spam email Anda.');
+          setIsEmailUnconfirmed(true);
+        } else if (msg.includes('rate limit') || msg.includes('over_email_send_rate_limit')) {
+          setError('Terlalu banyak percobaan. Silakan tunggu beberapa saat sebelum mencoba lagi.');
+        } else {
+          setError(msg || 'Terjadi kesalahan saat masuk. Coba lagi.');
+        }
+      } else {
+        navigate(destination, { replace: true });
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -209,7 +216,7 @@ export const LoginPage: React.FC = () => {
           <GoogleAuthButton
             label="Lanjutkan dengan Google"
             loading={googleLoading}
-            disabled={loading}
+            disabled={isBusy}
             surface="light"
             onClick={handleGoogleLogin}
           />
@@ -234,7 +241,7 @@ export const LoginPage: React.FC = () => {
                   id="login-email"
                   type="email"
                   value={email}
-                  disabled={loading}
+                  disabled={isBusy}
                   onChange={(e) => {
                     setEmail(e.target.value);
                     if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
@@ -262,7 +269,7 @@ export const LoginPage: React.FC = () => {
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
-                  disabled={loading}
+                  disabled={isBusy}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     if (fieldErrors.password)
@@ -294,7 +301,7 @@ export const LoginPage: React.FC = () => {
               type="submit"
               variant="ink"
               size="md"
-              loading={loading}
+              loading={isBusy}
               icon={<LogIn className="w-4 h-4" />}
               className="w-full"
             >
