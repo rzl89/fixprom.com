@@ -396,13 +396,6 @@ export const IdeaStudioPage: React.FC = () => {
   });
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
   const [ideaEnhancedBadge, setIdeaEnhancedBadge] = useState(false);
-  const [enhancedMetrics, setEnhancedMetrics] = useState<{
-    viralScore: number;
-    hookScore?: number;
-    retentionScore?: number;
-    visualFitScore?: number;
-    rationale: string;
-  } | null>(null);
   const [generationPhase, setGenerationPhase] = useState<'ideas' | 'enhance' | 'storyboard' | null>(null);
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
   const matchingProjectTargetModel =
@@ -676,7 +669,6 @@ export const IdeaStudioPage: React.FC = () => {
     setManualLockModeOverride(null);
     setIdeas([]);
     setIdeaEnhancedBadge(false);
-    setEnhancedMetrics(null);
 
     if (location.search.includes('view=result')) {
       navigate('/studio?step=params', { replace: true });
@@ -744,7 +736,6 @@ export const IdeaStudioPage: React.FC = () => {
     setSelectedTimeTravelLocationId('');
     setIdeas([]);
     setIdeaEnhancedBadge(false);
-    setEnhancedMetrics(null);
 
     if (location.search.includes('view=result')) {
       navigate('/studio?step=params', { replace: true });
@@ -3019,20 +3010,11 @@ ${idea.localizationNotes}`;
                       if (result.enhancedText && result.enhancedText !== additionalTheme.trim()) {
                         setAdditionalTheme(result.enhancedText);
                         setIdeaEnhancedBadge(true);
-                        setEnhancedMetrics({
-                          viralScore: result.viralScore || 85,
-                          hookScore: result.hookScore,
-                          retentionScore: result.retentionScore,
-                          visualFitScore: result.visualFitScore,
-                          rationale: result.rationale || '',
-                        });
                         await deductCredits(enhanceCost, 'enhance_idea', { wordCount: rawWords });
                         showToast({
                           type: 'success',
                           title: 'Ide Dioptimalkan (-1 Kredit AI)',
-                          message: result.viralScore
-                            ? `Viral Score: ${result.viralScore}% — ${result.rationale || 'Ide Anda telah ditingkatkan untuk potensi viral lebih tinggi.'}`
-                            : 'Ide Anda telah diperkuat untuk potensi viral lebih tinggi.',
+                          message: result.rationale || 'Ide Anda telah diperkuat untuk potensi viral lebih tinggi.',
                         });
                       }
                     } catch {
@@ -3085,35 +3067,14 @@ ${idea.localizationNotes}`;
                   }
                   setAdditionalTheme(nextText);
                   if (ideaEnhancedBadge) setIdeaEnhancedBadge(false);
-                  if (enhancedMetrics) setEnhancedMetrics(null);
                 }}
               />
               {ideaEnhancedBadge && (
                 <div className="absolute top-2 right-2 inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold px-2 py-0.5 rounded-md pointer-events-none">
-                  <Check className="w-3 h-3" /> Ide dioptimalkan ({enhancedMetrics?.viralScore ?? 85}%)
+                  <Check className="w-3 h-3" /> {t('Ide dioptimalkan', 'Idea optimized')}
                 </div>
               )}
             </div>
-
-            {enhancedMetrics && (
-              <ScoreInfographicCard
-                compact
-                title="Infografis Optimasi Ide Mandiri"
-                overallPercent={Math.round(
-                  (enhancedMetrics.viralScore +
-                    (enhancedMetrics.hookScore ?? enhancedMetrics.viralScore) +
-                    (enhancedMetrics.retentionScore ?? enhancedMetrics.viralScore) +
-                    (enhancedMetrics.visualFitScore ?? enhancedMetrics.viralScore)) /
-                    4
-                )}
-                metrics={[
-                  { label: 'Potensi Viral', value: enhancedMetrics.viralScore, color: 'emerald' },
-                  { label: 'Kekuatan Hook', value: enhancedMetrics.hookScore ?? enhancedMetrics.viralScore, color: 'amber' },
-                  { label: 'Retensi Penonton', value: enhancedMetrics.retentionScore ?? enhancedMetrics.viralScore, color: 'violet' },
-                  { label: 'Kesesuaian Visual', value: enhancedMetrics.visualFitScore ?? enhancedMetrics.viralScore, color: 'cyan' },
-                ]}
-              />
-            )}
           </div>
 
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pt-4 border-t border-paper-line">
