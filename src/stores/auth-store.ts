@@ -105,13 +105,10 @@ function consumePostOAuthRedirectTarget(): string | null {
 function redirectHashToStudioTarget(targetRoute = '/studio') {
   if (typeof window === 'undefined') return;
   oauthBootRedirectHandled = true;
-  if (window.location.search.includes('code=')) {
-    const cleanUrl = window.location.origin + window.location.pathname;
-    window.history.replaceState(null, '', cleanUrl);
-  }
   const normalized = targetRoute.startsWith('/') ? targetRoute : `/${targetRoute}`;
-  if (window.location.hash !== `#${normalized}`) {
-    window.location.hash = `#${normalized}`;
+  if (window.location.pathname + window.location.search !== normalized || window.location.hash) {
+    window.history.replaceState(null, '', normalized);
+    window.dispatchEvent(new PopStateEvent('popstate'));
   }
 }
 
@@ -253,7 +250,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             void useSubscriptionStore.getState().syncSubscriptionWithProfile(data.session.user.id);
             void get().fetchProfile();
             if (window.location.hash.includes('access_token')) {
-              window.location.hash = '#/studio';
+              redirectHashToStudioTarget('/studio');
             }
             return;
           }

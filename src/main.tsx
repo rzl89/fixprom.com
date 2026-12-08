@@ -3,17 +3,15 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
 
-// Synchronously bridge clean SEO URLs (e.g. /panduan/prompt-video-ai, /katalog-kategori, /pricing)
-// into HashRouter BEFORE React mounts so clean Search Engine & Social links render the exact route on frame 0.
-if (
-  typeof window !== 'undefined' &&
-  !window.location.hash &&
-  window.location.pathname &&
-  window.location.pathname !== '/' &&
-  !window.location.search.includes('code=')
-) {
-  const cleanTarget = window.location.pathname.replace(/\/+$/, '') + window.location.search;
-  window.history.replaceState(null, '', `/#${cleanTarget}`);
+// Upgrade legacy HashRouter links (e.g. /#/studio, /#/pricing?status=duitku_return..., /?code=...#/studio)
+// cleanly into BrowserRouter paths BEFORE React mounts, while keeping OAuth token hashes (#access_token=...) intact.
+if (typeof window !== 'undefined' && window.location.hash.startsWith('#/')) {
+  const rawHashRoute = window.location.hash.slice(1);
+  const [hashPath, hashQuery] = rawHashRoute.split('?');
+  const existingSearch = window.location.search.replace(/^\?/, '');
+  const mergedQuery = [existingSearch, hashQuery].filter(Boolean).join('&');
+  const cleanDestination = `${hashPath || '/'}${mergedQuery ? `?${mergedQuery}` : ''}`;
+  window.history.replaceState(null, '', cleanDestination);
 }
 
 createRoot(document.getElementById('root')!).render(

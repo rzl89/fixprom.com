@@ -8,8 +8,11 @@
  *  - Language Priority: Bahasa Indonesia Primary + English International Support
  */
 
-export const SEO_LAST_UPDATED = '2026-12-07';
+export const SEO_LAST_UPDATED = '2026-12-08';
 export const SITE_ORIGIN = 'https://www.fixprom.com';
+export const DEFAULT_INDEX_ROBOTS =
+  'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+export const NOINDEX_ROBOTS = 'noindex, nofollow';
 
 export const LANDING_FAQ_ITEMS = [
   {
@@ -490,10 +493,24 @@ export function getSeoGuideBySlug(slug = '') {
   return SEO_TOPIC_GUIDES.find((g) => g.slug === clean) || null;
 }
 
+const ROUTE_ALIAS_CANONICAL_MAP = {
+  '/kategori': '/katalog-kategori',
+  '/harga': '/pricing',
+  '/fitur': '/',
+  '/demo': '/',
+  '/contact': '/help',
+  '/kontak': '/help',
+  '/bantuan': '/help',
+  '/privacy-policy': '/privacy',
+  '/kebijakan-privasi': '/privacy',
+  '/panduan': '/panduan/prompt-video-ai',
+};
+
 export function resolveRouteSeoMeta(pathname = '/', lang = 'id') {
   const cleanPath = ('/' + String(pathname || '/').replace(/^\/+/, '').replace(/\/+$/, '')) || '/';
   const normalized = cleanPath === '//' ? '/' : cleanPath;
 
+  // 1. Topic-Cluster Guide Pages (/panduan/:slug)
   if (normalized.startsWith('/panduan/')) {
     const slug = normalized.replace('/panduan/', '').split('/')[0];
     const guide = getSeoGuideBySlug(slug);
@@ -503,16 +520,63 @@ export function resolveRouteSeoMeta(pathname = '/', lang = 'id') {
         title: lang === 'en' ? guide.metaTitleEn : guide.metaTitleId,
         description: lang === 'en' ? guide.metaDescriptionEn : guide.metaDescriptionId,
         keywords: guide.keywords,
+        robots: DEFAULT_INDEX_ROBOTS,
+        isIndexable: true,
       };
     }
+    // Unknown /panduan/* slug -> 404 (noindex, self-canonical so Google never treats it as homepage duplicate)
+    return {
+      canonicalUrl: `${SITE_ORIGIN}${normalized}`,
+      title: lang === 'en' ? 'Page Not Found — Fixprom' : 'Halaman Tidak Ditemukan — Fixprom',
+      description:
+        lang === 'en'
+          ? 'The requested guide page could not be found on Fixprom.'
+          : 'Halaman panduan yang Anda cari tidak ditemukan di Fixprom.',
+      keywords: SEO_ROUTE_META['/'].keywords,
+      robots: NOINDEX_ROBOTS,
+      isIndexable: false,
+    };
   }
 
-  const direct = SEO_ROUTE_META[normalized] || SEO_ROUTE_META['/'];
-  const canonicalPath = SEO_ROUTE_META[normalized] ? direct.path : '/';
+  // 2. Canonical Indexable Public SEO Pages (/, /katalog-kategori, /pricing, /help, /privacy)
+  if (SEO_ROUTE_META[normalized]) {
+    const direct = SEO_ROUTE_META[normalized];
+    return {
+      canonicalUrl: `${SITE_ORIGIN}${direct.path === '/' ? '/' : direct.path}`,
+      title: lang === 'en' ? direct.titleEn : direct.titleId,
+      description: lang === 'en' ? direct.descriptionEn : direct.descriptionId,
+      keywords: direct.keywords,
+      robots: DEFAULT_INDEX_ROBOTS,
+      isIndexable: true,
+    };
+  }
+
+  // 3. Known Public Route Aliases (redirected 301 at edge, mapped cleanly if hit client-side)
+  if (ROUTE_ALIAS_CANONICAL_MAP[normalized]) {
+    const targetPath = ROUTE_ALIAS_CANONICAL_MAP[normalized];
+    return resolveRouteSeoMeta(targetPath, lang);
+  }
+
+  // 4. Auth, Protected Studio Workspace, Admin & 404 Routes -> strict noindex + self-referencing URL
+  // Never point canonical back to https://www.fixprom.com/ to prevent GSC "Alternate page with proper canonical tag"
+  const fallback = SEO_ROUTE_META['/'];
   return {
-    canonicalUrl: `${SITE_ORIGIN}${canonicalPath === '/' ? '/' : canonicalPath}`,
-    title: lang === 'en' ? direct.titleEn : direct.titleId,
-    description: lang === 'en' ? direct.descriptionEn : direct.descriptionId,
-    keywords: direct.keywords,
+    canonicalUrl: `${SITE_ORIGIN}${normalized}`,
+    title:
+      normalized === '/login'
+        ? lang === 'en'
+          ? 'Sign In — Fixprom Studio'
+          : 'Masuk Akun Kreator — Fixprom Studio'
+        : normalized === '/signup'
+          ? lang === 'en'
+            ? 'Create Free Account — Fixprom Studio'
+            : 'Daftar Akun Kreator — Fixprom Studio'
+          : lang === 'en'
+            ? fallback.titleEn
+            : fallback.titleId,
+    description: lang === 'en' ? fallback.descriptionEn : fallback.descriptionId,
+    keywords: fallback.keywords,
+    robots: NOINDEX_ROBOTS,
+    isIndexable: false,
   };
 }

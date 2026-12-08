@@ -1,5 +1,12 @@
 import React, { useEffect } from 'react';
-import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { ToastProvider } from '@/components/ui/toast';
 import { AppLayout } from '@/components/layout';
 import { ProtectedRoute } from '@/components/auth/protected-route';
@@ -37,7 +44,7 @@ import { GeminiRunnerPage } from '@/pages/gemini-runner-page';
 
 // Secret admin path — not linked anywhere in the UI
 const ADMIN_SECRET_PATH = 'mstr-ype9-91ek';
-const SECTION_SCROLL_PATHS = new Set(['/demo', '/fitur', '/kategori', '/harga']);
+const SECTION_SCROLL_PATHS = new Set(['/demo', '/fitur']);
 
 function RouteScrollReset() {
   const { pathname } = useLocation();
@@ -49,6 +56,31 @@ function RouteScrollReset() {
   return null;
 }
 
+function LegacyHashBridge() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const syncLegacyHash = () => {
+      if (typeof window === 'undefined' || !window.location.hash.startsWith('#/')) {
+        return;
+      }
+      const rawHashRoute = window.location.hash.slice(1);
+      const [hashPath, hashQuery] = rawHashRoute.split('?');
+      const existingSearch = window.location.search.replace(/^\?/, '');
+      const mergedQuery = [existingSearch, hashQuery].filter(Boolean).join('&');
+      const cleanDestination = `${hashPath || '/'}${mergedQuery ? `?${mergedQuery}` : ''}`;
+      window.history.replaceState(null, '', cleanDestination);
+      navigate(cleanDestination, { replace: true });
+    };
+
+    syncLegacyHash();
+    window.addEventListener('hashchange', syncLegacyHash);
+    return () => window.removeEventListener('hashchange', syncLegacyHash);
+  }, [navigate]);
+
+  return null;
+}
+
 export function App() {
   const { initialize, initialized } = useAuthStore();
   const isOAuthCallback =
@@ -56,17 +88,6 @@ export function App() {
 
   // Initialize Supabase auth session & Admin realtime sync on app mount
   useEffect(() => {
-    // Direct clean-URL SEO bridge into HashRouter when landing on /tools/image-to-prompt
-    if (
-      typeof window !== 'undefined' &&
-      !window.location.hash &&
-      window.location.pathname &&
-      window.location.pathname !== '/' &&
-      !window.location.search.includes('code=')
-    ) {
-      const targetPath = window.location.pathname + window.location.search;
-      window.history.replaceState(null, '', `/#${targetPath}`);
-    }
     initialize();
     const cleanupRealtime = useAdminStore.getState().initRealtimeSync();
     return () => {
@@ -86,33 +107,34 @@ export function App() {
   return (
     <ToastProvider>
       <Router>
+        <LegacyHashBridge />
         <DynamicSeoHead />
         <RouteScrollReset />
         <Routes>
-          {/* ── Public Routes ──────────────────────────────────────────── */}
+          {/* ── Public Canonical SEO Routes ────────────────────────────── */}
           <Route path="/" element={<LandingPage />} />
-          <Route path="/demo" element={<LandingPage scrollToSection="demo" />} />
-          <Route path="/fitur" element={<LandingPage scrollToSection="fitur" />} />
-          <Route path="/kategori" element={<LandingPage scrollToSection="kategori" />} />
-          <Route path="/harga" element={<LandingPage scrollToSection="harga" />} />
           <Route path="/katalog-kategori" element={<PublicCategoriesCatalogPage />} />
-          <Route path="/panduan" element={<SeoGuidePage />} />
           <Route path="/panduan/:slug" element={<SeoGuidePage />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/help" element={<HelpPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+
+          {/* ── Public Alias Redirects (synced with 301 redirects in vercel.json) ── */}
+          <Route path="/panduan" element={<Navigate to="/panduan/prompt-video-ai" replace />} />
+          <Route path="/kategori" element={<Navigate to="/katalog-kategori" replace />} />
+          <Route path="/harga" element={<Navigate to="/pricing" replace />} />
+          <Route path="/fitur" element={<Navigate to="/" replace />} />
+          <Route path="/demo" element={<Navigate to="/" replace />} />
+          <Route path="/contact" element={<Navigate to="/help" replace />} />
+          <Route path="/kontak" element={<Navigate to="/help" replace />} />
+          <Route path="/bantuan" element={<Navigate to="/help" replace />} />
+          <Route path="/privacy-policy" element={<Navigate to="/privacy" replace />} />
+          <Route path="/kebijakan-privasi" element={<Navigate to="/privacy" replace />} />
+
+          {/* ── Auth & Tool Utility Routes (noindex) ───────────────────── */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/auth/confirm" element={<EmailConfirmPage />} />
-
-          {/* Public pricing page (viewable without login) */}
-          <Route path="/pricing" element={<PricingPage />} />
-
-          {/* Public Help & Contact Page */}
-          <Route path="/help" element={<HelpPage />} />
-          <Route path="/contact" element={<HelpPage />} />
-          <Route path="/kontak" element={<HelpPage />} />
-          <Route path="/bantuan" element={<HelpPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/privacy-policy" element={<PrivacyPage />} />
-          <Route path="/kebijakan-privasi" element={<PrivacyPage />} />
           <Route path="/gemini-runner" element={<GeminiRunnerPage />} />
           <Route path="/runner" element={<GeminiRunnerPage />} />
 
@@ -122,7 +144,7 @@ export function App() {
           {/* ── Old /admin path → 404 (stealth) ───────────────────────── */}
           <Route path="/admin" element={<NotFoundPage />} />
 
-          {/* ── Protected Studio Routes (login required) ───────────────── */}
+          {/* ── Protected Studio Routes (login required, noindex) ──────── */}
           <Route
             element={
               <ProtectedRoute>
@@ -133,18 +155,16 @@ export function App() {
             <Route path="studio" element={<IdeaStudioPage />} />
             <Route path="tools" element={<ToolsPage />} />
             <Route path="tools/image-to-prompt" element={<ImageToPromptPage />} />
-            {/* Redirect legacy /prompt-desk cleanly into unified Content Idea Studio result view */}
             <Route path="prompt-desk" element={<Navigate to="/studio?view=result" replace />} />
             <Route path="trends" element={<TrendRadarPage />} />
             <Route path="byok" element={<ByokPage />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="developer-tools" element={<DeveloperToolsPage />} />
-            {/* Redirect legacy /index → /studio */}
             <Route path="index" element={<Navigate to="/studio" replace />} />
           </Route>
 
-          {/* ── Catch-all 404 ──────────────────────────────────────────── */}
+          {/* ── Catch-all 404 (noindex) ────────────────────────────────── */}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Router>

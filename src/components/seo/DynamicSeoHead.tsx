@@ -25,6 +25,28 @@ function upsertCanonical(href: string) {
   link.setAttribute('href', href);
 }
 
+function syncHreflangAlternates(href: string, isIndexable: boolean) {
+  if (typeof document === 'undefined') return;
+  const langs = ['id', 'en', 'x-default'] as const;
+  for (const hl of langs) {
+    const existing = document.querySelector(
+      `link[rel="alternate"][hreflang="${hl}"]`
+    ) as HTMLLinkElement | null;
+    if (!isIndexable) {
+      existing?.remove();
+      continue;
+    }
+    let link = existing;
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'alternate');
+      link.setAttribute('hreflang', hl);
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', href);
+  }
+}
+
 export function DynamicSeoHead() {
   const { pathname } = useLocation();
   const { language } = useLanguageStore();
@@ -37,6 +59,7 @@ export function DynamicSeoHead() {
     upsertMetaTag('name', 'title', meta.title);
     upsertMetaTag('name', 'description', meta.description);
     upsertMetaTag('name', 'keywords', meta.keywords);
+    upsertMetaTag('name', 'robots', meta.robots);
 
     upsertMetaTag('property', 'og:title', meta.title);
     upsertMetaTag('property', 'og:description', meta.description);
@@ -47,6 +70,7 @@ export function DynamicSeoHead() {
     upsertMetaTag('name', 'twitter:url', meta.canonicalUrl);
 
     upsertCanonical(meta.canonicalUrl);
+    syncHreflangAlternates(meta.canonicalUrl, meta.isIndexable);
   }, [pathname, language]);
 
   return null;

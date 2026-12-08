@@ -69,6 +69,8 @@ export interface SeoTopicGuide {
 
 export declare const SEO_LAST_UPDATED: string;
 export declare const SITE_ORIGIN: string;
+export declare const DEFAULT_INDEX_ROBOTS: string;
+export declare const NOINDEX_ROBOTS: string;
 export declare const LANDING_FAQ_ITEMS: LandingFaqItem[];
 export declare const SEO_ROUTE_META: Record<string, SeoRouteMetaEntry>;
 export declare const SEO_TOPIC_GUIDES: SeoTopicGuide[];
@@ -82,4 +84,6 @@ export declare function resolveRouteSeoMeta(
   title: string;
   description: string;
   keywords: string;
+  robots: string;
+  isIndexable: boolean;
 };

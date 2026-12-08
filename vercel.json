@@ -2,6 +2,8 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
   "functions": {
     "api/generate.js": {
       "maxDuration": 60
@@ -11,6 +13,63 @@
     {
       "path": "/api/admin-users?action=cron_refresh_trends",
       "schedule": "0 1 * * 1"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/kategori",
+      "destination": "/katalog-kategori",
+      "statusCode": 301
+    },
+    {
+      "source": "/fitur",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/harga",
+      "destination": "/pricing",
+      "statusCode": 301
+    },
+    {
+      "source": "/demo",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/panduan",
+      "destination": "/panduan/prompt-video-ai",
+      "statusCode": 301
+    },
+    {
+      "source": "/contact",
+      "destination": "/help",
+      "statusCode": 301
+    },
+    {
+      "source": "/kontak",
+      "destination": "/help",
+      "statusCode": 301
+    },
+    {
+      "source": "/bantuan",
+      "destination": "/help",
+      "statusCode": 301
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/privacy",
+      "statusCode": 301
+    },
+    {
+      "source": "/kebijakan-privasi",
+      "destination": "/privacy",
+      "statusCode": 301
+    },
+    {
+      "source": "/prompt-desk",
+      "destination": "/studio",
+      "statusCode": 301
     }
   ],
   "headers": [
@@ -56,6 +115,18 @@
         { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, OPTIONS" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
+      ]
+    },
+    {
+      "source": "/(login|signup|studio|tools|trends|byok|projects|settings|developer-tools|gemini-runner|runner|admin)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/(auth|tools)/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]
     }
   ],

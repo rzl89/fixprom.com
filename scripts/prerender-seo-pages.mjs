@@ -33,7 +33,10 @@ function escapeHtml(str = '') {
     .replace(/"/g, '&quot;');
 }
 
-function applyHeadMeta(baseHtml, { title, description, keywords, canonicalUrl, jsonLdObj }) {
+function applyHeadMeta(
+  baseHtml,
+  { title, description, keywords, canonicalUrl, robots, isIndexable = true, jsonLdObj }
+) {
   let html = baseHtml;
 
   html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
@@ -51,24 +54,34 @@ function applyHeadMeta(baseHtml, { title, description, keywords, canonicalUrl, j
       `<meta name="keywords" content="${escapeHtml(keywords)}" />`
     );
   }
+  if (robots) {
+    html = html.replace(
+      /<meta\s+name="robots"[\s\S]*?content="[^"]*"\s*\/?>/i,
+      `<meta name="robots" content="${escapeHtml(robots)}" />`
+    );
+  }
 
-  // Self-referencing canonical + hreflang
+  // Self-referencing canonical + hreflang (strip hreflang on noindex pages)
   html = html.replace(
     /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
     `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`
   );
-  html = html.replace(
-    /<link\s+rel="alternate"\s+hreflang="id"\s+href="[^"]*"\s*\/?>/i,
-    `<link rel="alternate" hreflang="id" href="${escapeHtml(canonicalUrl)}" />`
-  );
-  html = html.replace(
-    /<link\s+rel="alternate"\s+hreflang="en"\s+href="[^"]*"\s*\/?>/i,
-    `<link rel="alternate" hreflang="en" href="${escapeHtml(canonicalUrl)}" />`
-  );
-  html = html.replace(
-    /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/i,
-    `<link rel="alternate" hreflang="x-default" href="${escapeHtml(canonicalUrl)}" />`
-  );
+  if (isIndexable) {
+    html = html.replace(
+      /<link\s+rel="alternate"\s+hreflang="id"\s+href="[^"]*"\s*\/?>/i,
+      `<link rel="alternate" hreflang="id" href="${escapeHtml(canonicalUrl)}" />`
+    );
+    html = html.replace(
+      /<link\s+rel="alternate"\s+hreflang="en"\s+href="[^"]*"\s*\/?>/i,
+      `<link rel="alternate" hreflang="en" href="${escapeHtml(canonicalUrl)}" />`
+    );
+    html = html.replace(
+      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/i,
+      `<link rel="alternate" hreflang="x-default" href="${escapeHtml(canonicalUrl)}" />`
+    );
+  } else {
+    html = html.replace(/\s*<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>/gi, '');
+  }
 
   // OpenGraph & Twitter
   html = html.replace(
@@ -389,8 +402,15 @@ function run() {
     writeRouteHtml(r.path, pageHtml);
   }
 
+  // 5. Pre-render Auth Entry Pages (/login, /signup) with explicit noindex, nofollow & self-canonical
+  for (const authPath of ['/login', '/signup']) {
+    const authMeta = resolveRouteSeoMeta(authPath, 'id');
+    const authHtml = applyHeadMeta(rawTemplate, authMeta);
+    writeRouteHtml(authPath, authHtml);
+  }
+
   console.log(
-    `[prerender-seo] Pre-rendered ${1 + SEO_TOPIC_GUIDES.length + 1 + simplePublicRoutes.length} static SEO pages into dist/!`
+    `[prerender-seo] Pre-rendered ${1 + SEO_TOPIC_GUIDES.length + 1 + simplePublicRoutes.length} indexable SEO pages (+ 2 noindex auth shells) into dist/!`
   );
 }
 

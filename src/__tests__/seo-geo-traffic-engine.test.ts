@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   LANDING_FAQ_ITEMS,
+  NOINDEX_ROBOTS,
   SEO_TOPIC_GUIDES,
   SITE_ORIGIN,
   getSeoGuideBySlug,
@@ -79,7 +80,7 @@ describe('Fixprom SEO, GEO & Topic-Cluster Traffic Engine', () => {
     }
   });
 
-  it('resolves unique bilingual titles, descriptions, and self-referencing canonical URLs across all public routes', () => {
+  it('resolves unique bilingual titles, descriptions, indexable robots, and self-referencing canonical URLs across all public routes', () => {
     const seenTitlesId = new Set<string>();
     const seenCanonicals = new Set<string>();
 
@@ -99,6 +100,8 @@ describe('Fixprom SEO, GEO & Topic-Cluster Traffic Engine', () => {
       expect(metaEn.title.length).toBeGreaterThan(25);
       expect(metaId.title).not.toBe(metaEn.title);
       expect(metaId.canonicalUrl).toBe(`${SITE_ORIGIN}${route === '/' ? '/' : route}`);
+      expect(metaId.isIndexable).toBe(true);
+      expect(metaId.robots).toContain('index, follow');
       seenTitlesId.add(metaId.title);
       seenCanonicals.add(metaId.canonicalUrl);
     }
@@ -107,5 +110,47 @@ describe('Fixprom SEO, GEO & Topic-Cluster Traffic Engine', () => {
     expect(seenCanonicals.size).toBe(routesToCheck.length);
     expect(getSeoGuideBySlug('prompt-video-ai')?.samplePrompts.length).toBeGreaterThanOrEqual(2);
     expect(getSeoGuideBySlug('prompt-time-travel-sejarah-ai')?.samplePrompts.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('eliminates GSC "Alternate page with proper canonical tag" by enforcing root-absolute Vite base, BrowserRouter clean URLs, 301 legacy redirects, and noindex on non-public/404 paths', () => {
+    const viteConfig = fs.readFileSync(path.join(rootDir, 'vite.config.ts'), 'utf8');
+    expect(viteConfig).toContain("base: '/'");
+    expect(viteConfig).not.toContain("base: './'");
+
+    const appTsx = fs.readFileSync(path.join(rootDir, 'src/App.tsx'), 'utf8');
+    expect(appTsx).toContain('BrowserRouter as Router');
+    expect(appTsx).not.toContain('HashRouter');
+
+    const mainTsx = fs.readFileSync(path.join(rootDir, 'src/main.tsx'), 'utf8');
+    expect(mainTsx).not.toContain('`/#${');
+    expect(mainTsx).toContain("window.location.hash.startsWith('#/')");
+
+    // Non-indexable auth, protected studio, and 404 paths must get noindex, nofollow and NEVER point canonical back to root /
+    for (const nonPublic of ['/login', '/signup', '/studio', '/tools', '/trends', '/byok', '/panduan/unknown-404-slug', '/halaman-tidak-ada']) {
+      const meta = resolveRouteSeoMeta(nonPublic, 'id');
+      expect(meta.isIndexable).toBe(false);
+      expect(meta.robots).toBe(NOINDEX_ROBOTS);
+      expect(meta.canonicalUrl).toBe(`${SITE_ORIGIN}${nonPublic}`);
+      expect(meta.canonicalUrl).not.toBe(`${SITE_ORIGIN}/`);
+    }
+
+    const vercelCfg = JSON.parse(fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8'));
+    expect(vercelCfg.cleanUrls).toBe(true);
+    expect(vercelCfg.trailingSlash).toBe(false);
+
+    const redirectMap = new Map(
+      (vercelCfg.redirects || []).map((r: { source: string; destination: string; statusCode: number }) => [
+        r.source,
+        r,
+      ])
+    );
+    expect(redirectMap.get('/kategori')).toMatchObject({
+      destination: '/katalog-kategori',
+      statusCode: 301,
+    });
+    expect(redirectMap.get('/fitur')).toMatchObject({
+      destination: '/',
+      statusCode: 301,
+    });
   });
 });

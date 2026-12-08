@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { Button } from '@/components/ui/button';
+import { NotFoundPage } from '@/pages/not-found-page';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 import {
@@ -29,6 +30,9 @@ export const SeoGuidePage: React.FC = () => {
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
 
   const guide = slug ? getSeoGuideBySlug(slug) : SEO_TOPIC_GUIDES[0];
+  if (slug && !guide) {
+    return <NotFoundPage />;
+  }
   const activeGuide = guide || SEO_TOPIC_GUIDES[0];
   const otherGuides = SEO_TOPIC_GUIDES.filter((g) => g.slug !== activeGuide.slug);
 

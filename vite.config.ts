@@ -125,7 +125,7 @@ function apiDevPlugin(): Plugin {
 }
 
 export default defineConfig({
-  base: './',
+  base: '/',
   plugins: [react(), tailwindcss(), aiImageToolPreviewsPlugin(), apiDevPlugin()],
   resolve: {
     alias: {

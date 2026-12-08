@@ -4,7 +4,7 @@
   <!-- Homepage / Main Editorial Studio Landing Page -->
   <url>
     <loc>https://www.fixprom.com/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://www.fixprom.com/" />
@@ -15,7 +15,7 @@
   <!-- Pillar Guide 1: AI Video Prompt Generator (Google Veo 3.1, Google Flow, Kling 3.0, Seedance 2.5, Sora 2) -->
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-video-ai</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
@@ -23,7 +23,7 @@
   <!-- Pillar Guide 2: Character Face & Outfit Consistency Lock in AI Video -->
   <url>
     <loc>https://www.fixprom.com/panduan/konsistensi-karakter-ai</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
@@ -31,7 +31,7 @@
   <!-- Pillar Guide 3: Viral AI Time-Travel & Nusantara Historical Vlog Prompts -->
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-time-travel-sejarah-ai</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.92</priority>
   </url>
@@ -39,7 +39,7 @@
   <!-- Pillar Guide 4: 3D Pixar Kids Animation, Stickman Storytime & First-Person POV Prompts -->
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-animasi-3d-stickman-pov</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.92</priority>
   </url>
@@ -47,7 +47,7 @@
   <!-- Public Directory: 31 Viral Content Categories & 26 Cinematic Visual Styles -->
   <url>
     <loc>https://www.fixprom.com/katalog-kategori</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
@@ -55,7 +55,7 @@
   <!-- Public Pricing & Credit Plans -->
   <url>
     <loc>https://www.fixprom.com/pricing</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -63,7 +63,7 @@
   <!-- Public Help Center & Support -->
   <url>
     <loc>https://www.fixprom.com/help</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -71,7 +71,7 @@
   <!-- Privacy Policy -->
   <url>
     <loc>https://www.fixprom.com/privacy</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.50</priority>
   </url>

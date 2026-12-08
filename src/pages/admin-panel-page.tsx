@@ -1457,7 +1457,7 @@ export const AdminPanelPage: React.FC = () => {
 
             <div className="flex items-center gap-3 shrink-0">
               <a
-                href="#/"
+                href="/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 border border-white/10 transition-colors"
@@ -3483,7 +3483,7 @@ export const AdminPanelPage: React.FC = () => {
               </div>
 
               <a
-                href="#/help"
+                href="/help"
                 target="_blank"
                 rel="noreferrer"
                 className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1"
