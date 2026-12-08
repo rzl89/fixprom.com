@@ -25,6 +25,7 @@ interface ProjectState {
     overrides?: Partial<ContextProfile>
   ) => Project;
   setCurrentProject: (project: Project | null) => void;
+  archiveCurrentProjectToHistory: () => void;
   updateCurrentProject: (updates: Partial<Project>) => void;
   deleteProject: (id: string) => void;
   setSelectedIdea: (idea: ContentIdea) => void;
@@ -197,7 +198,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   setCurrentProject: (project) => {
     if (!project) {
-      set({ currentProject: null });
+      const keptProjects = persistProjects(get().projects, null);
+      set({ projects: keptProjects, currentProject: null });
       return;
     }
     // Moving away from a previous active project strips its cached Base64 image so History stays 100% image-free
@@ -210,6 +212,14 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({
       projects: keptProjects,
       currentProject: syncedTarget,
+    });
+  },
+
+  archiveCurrentProjectToHistory: () => {
+    const keptProjects = persistProjects(get().projects, null);
+    set({
+      projects: keptProjects,
+      currentProject: null,
     });
   },
 

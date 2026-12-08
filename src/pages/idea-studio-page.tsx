@@ -45,6 +45,7 @@ import {
 import {
   StoryboardResultPanel,
   setSessionStoryboardLosslessPng,
+  clearSessionStoryboardLosslessPngExcept,
 } from '@/components/studio/StoryboardResultPanel';
 import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
 import {
@@ -65,6 +66,8 @@ import { compressImageToDataUrl, compressDataUrlForMaxDim } from '@/lib/image-co
 import {
   evaluateCategorySwitchGuard,
   shouldShowStudioStoryboardResult,
+  isExplicitProjectResultRoute,
+  shouldAutoArchiveStoryboardOnTopicChange,
   resolveStoryboardCreditMode,
   resolveInitialStudioStep,
 } from '@/lib/studio-ux-guards';
@@ -254,12 +257,17 @@ export const IdeaStudioPage: React.FC = () => {
   const [categorySearch, setCategorySearch] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
 
-  // Generator form state — initialized from route state or current project if available
+  // Generator form state — only hydrate saved project data when explicitly opened via Proyek Saya (?view=result)
+  const isExplicitResultView = isExplicitProjectResultRoute(location.search);
   const initialCategoryId =
     (routeState.categoryId && isCategoryAccessible(routeState.categoryId) && routeState.categoryId) ||
-    (currentProject?.categoryId && isCategoryAccessible(currentProject.categoryId) && currentProject.categoryId) ||
+    (isExplicitResultView &&
+      currentProject?.categoryId &&
+      isCategoryAccessible(currentProject.categoryId) &&
+      currentProject.categoryId) ||
     'time-travel';
   const isHydratingMatchingProject =
+    isExplicitResultView &&
     Boolean(currentProject) &&
     currentProject?.categoryId === initialCategoryId &&
     !routeState.categoryId;
@@ -271,12 +279,12 @@ export const IdeaStudioPage: React.FC = () => {
       search: location.search,
     })
   );
+  const [activeSessionStoryboardId, setActiveSessionStoryboardId] = useState<string | null>(() =>
+    isExplicitResultView && currentProject?.id ? currentProject.id : null
+  );
   const [dismissedStoryboardProjectId, setDismissedStoryboardProjectId] = useState<string | null>(() => {
-    if (location.search.includes('view=result')) return null;
-    if (routeState.categoryId && currentProject && currentProject.categoryId !== routeState.categoryId) {
-      return currentProject.id;
-    }
-    return null;
+    if (isExplicitResultView) return null;
+    return currentProject?.id ?? null;
   });
   const [pendingCategorySwitch, setPendingCategorySwitch] = useState<{
     targetCategoryId: string;
@@ -522,6 +530,7 @@ export const IdeaStudioPage: React.FC = () => {
   const [developingIdeaId, setDevelopingIdeaId] = useState<string | null>(null);
   const progressInfographicRef = useRef<HTMLDivElement>(null);
   const storyboardResultRef = useRef<HTMLDivElement>(null);
+  const ideaInputSectionRef = useRef<HTMLDivElement>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const rawLocalizedCategories = getLocalizedCategories(language);
@@ -574,11 +583,24 @@ export const IdeaStudioPage: React.FC = () => {
     ? getTimeTravelLocationById(effectiveTimeTravelLocationId)
     : null;
 
+  // Start clean when entering /studio normally (keeping finished storyboards safely archived in Proyek Saya)
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      !isExplicitProjectResultRoute(window.location.search) &&
+      useProjectStore.getState().currentProject
+    ) {
+      clearSessionStoryboardLosslessPngExcept();
+      useProjectStore.getState().archiveCurrentProjectToHistory();
+    }
+  }, []);
+
   // Auto-scroll & sync category when unified Storyboard Result Panel is opened from /projects (/studio?view=result)
   useEffect(() => {
     if (location.search.includes('view=result') && currentProject?.scenes?.length) {
       setStudioStep('configure_params');
       setDismissedStoryboardProjectId(null);
+      setActiveSessionStoryboardId(currentProject.id);
       if (currentProject.categoryId && isCategoryAccessible(currentProject.categoryId)) {
         setSelectedCategoryId(currentProject.categoryId);
       }
@@ -609,6 +631,7 @@ export const IdeaStudioPage: React.FC = () => {
     currentProject,
     selectedCategoryId: activeCategory.id,
     dismissedProjectId: dismissedStoryboardProjectId,
+    activeSessionProjectId: activeSessionStoryboardId,
   });
 
   const hasActiveDraftInCurrentCategory = evaluateCategorySwitchGuard({
@@ -625,6 +648,58 @@ export const IdeaStudioPage: React.FC = () => {
     language: language === 'en' ? 'en' : 'id',
   }).isDirty;
 
+  /**
+   * Clears previous storyboard output (Code Block 1, Code Block 2, rendered grid, generated idea cards)
+   * and topic-specific fields in the SAME category while keeping parameter preferences (Visual Style,
+   * Duration, Platform, Dialog Language) intact and keeping the finished storyboard saved in Proyek Saya.
+   */
+  const resetTopicInSameCategory = (options?: {
+    nextIdeaText?: string;
+    nextBrandName?: string;
+    nextTimeTravelLocationId?: string;
+    showNotice?: boolean;
+    scrollToInput?: boolean;
+  }) => {
+    clearSessionStoryboardLosslessPngExcept();
+    useProjectStore.getState().archiveCurrentProjectToHistory();
+    setActiveSessionStoryboardId(null);
+    setDismissedStoryboardProjectId(null);
+
+    setAdditionalTheme(options?.nextIdeaText ?? '');
+    setProductBrandName(options?.nextBrandName ?? '');
+    setSelectedTimeTravelLocationId(options?.nextTimeTravelLocationId ?? '');
+    setIsReferenceBundleEnabled(false);
+    setUploadedModelImage(null);
+    setUploadedProductImage(null);
+    setTransferredCoverAsset(null);
+    setBridgedToolBadge(null);
+    setManualLockModeOverride(null);
+    setIdeas([]);
+    setIdeaEnhancedBadge(false);
+    setEnhancedMetrics(null);
+
+    if (location.search.includes('view=result')) {
+      navigate('/studio?step=params', { replace: true });
+    }
+
+    if (options?.showNotice) {
+      showToast({
+        type: 'info',
+        title: t('Sesi Topik Baru Siap', 'New Topic Session Ready'),
+        message: t(
+          'Hasil storyboard sebelumnya telah dibersihkan dari layar dan tetap tersimpan aman di menu Proyek Saya.',
+          'Previous storyboard output was cleared from screen and remains safely saved in My Projects.'
+        ),
+      });
+    }
+
+    if (options?.scrollToInput) {
+      setTimeout(() => {
+        ideaInputSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    }
+  };
+
   const enterCategoryParametersView = () => {
     setStudioStep('configure_params');
     if (typeof window !== 'undefined') {
@@ -633,6 +708,9 @@ export const IdeaStudioPage: React.FC = () => {
   };
 
   const handleReturnToCategoryGallery = () => {
+    if (showStoryboardResultPanel) {
+      resetTopicInSameCategory({ showNotice: false });
+    }
     setStudioStep('select_category');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -650,6 +728,10 @@ export const IdeaStudioPage: React.FC = () => {
     enterCategoryParametersView();
 
     // Cleanly reset all Category-1 draft inputs & generated ideas so nothing leaks into Category-2
+    clearSessionStoryboardLosslessPngExcept();
+    useProjectStore.getState().archiveCurrentProjectToHistory();
+    setActiveSessionStoryboardId(null);
+    setDismissedStoryboardProjectId(null);
     setAdditionalTheme('');
     setProductBrandName('');
     setIsReferenceBundleEnabled(false);
@@ -664,9 +746,8 @@ export const IdeaStudioPage: React.FC = () => {
     setIdeaEnhancedBadge(false);
     setEnhancedMetrics(null);
 
-    // Hide previous category's storyboard result panel from Idea Studio (remains safely saved in Proyek Saya)
-    if (currentProject?.id) {
-      setDismissedStoryboardProjectId(currentProject.id);
+    if (location.search.includes('view=result')) {
+      navigate('/studio?step=params', { replace: true });
     }
 
     if (SILENT_BY_DEFAULT_CATEGORIES.has(nextCategoryId)) {
@@ -930,6 +1011,11 @@ ${idea.localizationNotes}`;
         productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[],
       });
 
+      if (showStoryboardResultPanel) {
+        clearSessionStoryboardLosslessPngExcept();
+        useProjectStore.getState().archiveCurrentProjectToHistory();
+        setActiveSessionStoryboardId(null);
+      }
       setIdeas(generated);
 
       const actualChargedCredits = Math.min(ideaCreditsCost, Math.max(1, generated.length));
@@ -1083,6 +1169,7 @@ ${idea.localizationNotes}`;
       // 2. Always create a fresh isolated Project entry for this storyboard so previous category storyboards
       // move cleanly into lightweight per-category History (and never leak cached images across categories!)
       const createdProj = createProject(idea.title, idea.categoryId, contextPreset);
+      setActiveSessionStoryboardId(createdProj.id);
       setDismissedStoryboardProjectId(null);
       if (losslessPng) {
         setSessionStoryboardLosslessPng(createdProj.id, losslessPng);
@@ -1326,6 +1413,7 @@ ${idea.localizationNotes}`;
 
       // Always create a fresh isolated Project entry so previous storyboards are archived cleanly per category without image bleed
       const createdManualProj = createProject(manualIdea.title, activeCategory.id, contextPreset);
+      setActiveSessionStoryboardId(createdManualProj.id);
       setDismissedStoryboardProjectId(null);
       if (losslessPng) {
         setSessionStoryboardLosslessPng(createdManualProj.id, losslessPng);
@@ -1656,8 +1744,8 @@ ${idea.localizationNotes}`;
             </div>
           )}
 
-          {/* Resume Active Draft Bar when returning to gallery with unsaved category work */}
-          {(hasActiveDraftInCurrentCategory || showStoryboardResultPanel) && (
+          {/* Resume Active Unrendered Draft Bar when returning to gallery with unsaved category work */}
+          {hasActiveDraftInCurrentCategory && !showStoryboardResultPanel && (
             <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-ink">
                 <CheckCircle2 className="w-4 h-4 text-cinema-accent shrink-0" />
@@ -1818,6 +1906,7 @@ ${idea.localizationNotes}`;
                       });
 
                       if (guard.isSameCategory) {
+                        resetTopicInSameCategory({ showNotice: false });
                         enterCategoryParametersView();
                         return;
                       }
@@ -1916,14 +2005,33 @@ ${idea.localizationNotes}`;
           {/* Top Focused Parameter Header Bar with Instant "← Ganti Kategori" Action */}
           <BentoTile className="p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-paper-line">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<ArrowLeft className="w-3.5 h-3.5" />}
-                onClick={handleReturnToCategoryGallery}
-              >
-                {t('Ganti Kategori', 'Change Category')}
-              </Button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<ArrowLeft className="w-3.5 h-3.5" />}
+                  onClick={handleReturnToCategoryGallery}
+                >
+                  {t('Ganti Kategori', 'Change Category')}
+                </Button>
+
+                {(showStoryboardResultPanel || hasActiveDraftInCurrentCategory) && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isStudioBusy}
+                    icon={<RotateCcw className="w-3.5 h-3.5 text-cinema-accent" />}
+                    onClick={() =>
+                      resetTopicInSameCategory({
+                        showNotice: true,
+                        scrollToInput: true,
+                      })
+                    }
+                  >
+                    {t('Topik Baru / Reset', 'New Topic / Reset')}
+                  </Button>
+                )}
+              </div>
 
               <GuardedNavLink
                 to="/pricing"
@@ -2319,7 +2427,20 @@ ${idea.localizationNotes}`;
                   label="Nama Produk / Brand (Opsional)"
                   placeholder="Contoh: Lumina Smart Glasses, Kopi Senja, GlowSkin Serum..."
                   value={productBrandName}
-                  onChange={(e) => setProductBrandName(e.target.value)}
+                  onChange={(e) => {
+                    const nextBrand = e.target.value;
+                    if (
+                      shouldAutoArchiveStoryboardOnTopicChange({
+                        hasActiveStoryboardResult: showStoryboardResultPanel,
+                        previousValue: productBrandName,
+                        nextValue: nextBrand,
+                      })
+                    ) {
+                      resetTopicInSameCategory({ nextBrandName: nextBrand, showNotice: true });
+                      return;
+                    }
+                    setProductBrandName(nextBrand);
+                  }}
                 />
               )}
             </div>
@@ -2720,7 +2841,13 @@ ${idea.localizationNotes}`;
                 {activeTimeTravelPreset && (
                   <button
                     type="button"
-                    onClick={() => setSelectedTimeTravelLocationId('')}
+                    onClick={() => {
+                      if (showStoryboardResultPanel) {
+                        resetTopicInSameCategory({ nextTimeTravelLocationId: '', showNotice: true });
+                        return;
+                      }
+                      setSelectedTimeTravelLocationId('');
+                    }}
                     className="px-2.5 py-1 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink-secondary hover:text-ink shrink-0 cursor-pointer"
                   >
                     Reset ke Otomatis AI
@@ -2756,9 +2883,23 @@ ${idea.localizationNotes}`;
                     <button
                       key={loc.id}
                       type="button"
-                      onClick={() =>
-                        setSelectedTimeTravelLocationId((prev) => (prev === loc.id ? '' : loc.id))
-                      }
+                      onClick={() => {
+                        const nextLoc = selectedTimeTravelLocationId === loc.id ? '' : loc.id;
+                        if (
+                          shouldAutoArchiveStoryboardOnTopicChange({
+                            hasActiveStoryboardResult: showStoryboardResultPanel,
+                            previousValue: selectedTimeTravelLocationId,
+                            nextValue: nextLoc,
+                          })
+                        ) {
+                          resetTopicInSameCategory({
+                            nextTimeTravelLocationId: nextLoc,
+                            showNotice: true,
+                          });
+                          return;
+                        }
+                        setSelectedTimeTravelLocationId(nextLoc);
+                      }}
                       className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
                         isSelected
                           ? 'bg-white border-ink ring-2 ring-ink/12'
@@ -2822,11 +2963,29 @@ ${idea.localizationNotes}`;
           )}
 
           {/* Kolom Ide / Topik */}
-          <div className="pt-2 space-y-3">
+          <div ref={ideaInputSectionRef} className="pt-2 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label className="text-xs font-semibold text-ink">
-                {t('Tulis Ide / Topik Anda (Opsional untuk Generate Ide AI)', 'Write Your Idea / Topic (Optional for AI Idea Gen)')}
-              </label>
+              <div className="flex items-center gap-2 flex-wrap">
+                <label className="text-xs font-semibold text-ink">
+                  {t('Tulis Ide / Topik Anda (Opsional untuk Generate Ide AI)', 'Write Your Idea / Topic (Optional for AI Idea Gen)')}
+                </label>
+                {showStoryboardResultPanel && (
+                  <button
+                    type="button"
+                    disabled={isStudioBusy}
+                    onClick={() =>
+                      resetTopicInSameCategory({
+                        showNotice: true,
+                        scrollToInput: false,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-cinema-accent/10 hover:bg-cinema-accent/20 border border-cinema-accent/30 text-cinema-accent text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>{t('Topik Baru / Reset', 'New Topic / Reset')}</span>
+                  </button>
+                )}
+              </div>
 
               {additionalTheme.trim().length > 0 && (
                 <button
@@ -2913,7 +3072,18 @@ ${idea.localizationNotes}`;
                 }
                 value={additionalTheme}
                 onChange={(e) => {
-                  setAdditionalTheme(e.target.value);
+                  const nextText = e.target.value;
+                  if (
+                    shouldAutoArchiveStoryboardOnTopicChange({
+                      hasActiveStoryboardResult: showStoryboardResultPanel,
+                      previousValue: additionalTheme,
+                      nextValue: nextText,
+                    })
+                  ) {
+                    resetTopicInSameCategory({ nextIdeaText: nextText, showNotice: true });
+                    return;
+                  }
+                  setAdditionalTheme(nextText);
                   if (ideaEnhancedBadge) setIdeaEnhancedBadge(false);
                   if (enhancedMetrics) setEnhancedMetrics(null);
                 }}
@@ -3029,7 +3199,15 @@ ${idea.localizationNotes}`;
       {/* Unified Storyboard Image + Copy-Paste JSON Output Section (Visible only for active matching category) */}
       <div ref={storyboardResultRef}>
         {showStoryboardResultPanel && (
-          <StoryboardResultPanel isVisualBundleEnabled={activeReferenceBundleMode} />
+          <StoryboardResultPanel
+            isVisualBundleEnabled={activeReferenceBundleMode}
+            onStartNewTopic={() =>
+              resetTopicInSameCategory({
+                showNotice: true,
+                scrollToInput: true,
+              })
+            }
+          />
         )}
       </div>
 

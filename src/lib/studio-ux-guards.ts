@@ -110,17 +110,42 @@ export function evaluateCategorySwitchGuard(
 }
 
 /**
+ * Checks whether the current URL query explicitly asks to inspect a saved storyboard result
+ * opened from the "Proyek Saya" (My Projects) page (`/studio?view=result`).
+ */
+export function isExplicitProjectResultRoute(search?: string): boolean {
+  return Boolean(search && search.includes('view=result'));
+}
+
+/**
+ * Determines whether editing a topic input in the same category should automatically archive
+ * the previously rendered storyboard result from the Studio screen (while keeping it saved in Proyek Saya).
+ */
+export function shouldAutoArchiveStoryboardOnTopicChange(params: {
+  hasActiveStoryboardResult: boolean;
+  previousValue: string;
+  nextValue: string;
+}): boolean {
+  if (!params.hasActiveStoryboardResult) return false;
+  return params.previousValue !== params.nextValue;
+}
+
+/**
  * Determines whether the bottom `<StoryboardResultPanel />` should be visible inside Content Idea Studio.
- * Hides previous category's storyboard when the user switches/resets to a different category, while keeping
- * the project safely stored in `Proyek Saya`.
+ * Hides previous storyboards unless the project belongs to the active Studio generation session
+ * (or was explicitly opened from `Proyek Saya`), and matches `selectedCategoryId`.
  */
 export function shouldShowStudioStoryboardResult(params: {
   currentProject: Project | null;
   selectedCategoryId: string;
   dismissedProjectId: string | null;
+  activeSessionProjectId?: string | null;
 }): boolean {
-  const { currentProject, selectedCategoryId, dismissedProjectId } = params;
+  const { currentProject, selectedCategoryId, dismissedProjectId, activeSessionProjectId } = params;
   if (!currentProject || !Array.isArray(currentProject.scenes) || currentProject.scenes.length === 0) {
+    return false;
+  }
+  if (activeSessionProjectId !== undefined && currentProject.id !== activeSessionProjectId) {
     return false;
   }
   if (dismissedProjectId && currentProject.id === dismissedProjectId) {

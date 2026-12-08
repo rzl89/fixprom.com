@@ -3,12 +3,15 @@ import { CONTENT_CATEGORIES, CONTEXT_PRESETS } from '@/context-engine';
 import {
   evaluateCategorySwitchGuard,
   shouldShowStudioStoryboardResult,
+  isExplicitProjectResultRoute,
+  shouldAutoArchiveStoryboardOnTopicChange,
   shouldShowHeaderProjectBadge,
   resolveStoryboardCreditMode,
   resolvePostLoginDestination,
   shouldRedirectAuthenticatedLanding,
   resolveInitialStudioStep,
 } from '@/lib/studio-ux-guards';
+import { useProjectStore } from '@/stores/project-store';
 import { getCategoryMediaRule } from '@/lib/flowstoryboard/category-media-rules.mjs';
 import { calculateActionCredits } from '@/stores/subscription-store';
 import { useNavigationGuardStore } from '@/stores/navigation-guard-store';
@@ -327,6 +330,81 @@ describe('Studio UX & Cross-Menu Navigation Guards', () => {
       expect(resolveInitialStudioStep({ hasRouteCategoryId: false, search: '?view=result' })).toBe(
         'configure_params'
       );
+    });
+  });
+
+  describe('Same-Category New Description Auto-Clear & Proyek Saya Archive', () => {
+    it('only hydrates existing project results when explicitly opened from Proyek Saya (?view=result)', () => {
+      expect(isExplicitProjectResultRoute('')).toBe(false);
+      expect(isExplicitProjectResultRoute('?step=params')).toBe(false);
+      expect(isExplicitProjectResultRoute('?view=result')).toBe(true);
+
+      const proj = createMockProject({ id: 'proj_same_cat', categoryId: 'time-travel' });
+
+      // Fresh /studio entry or after reset (activeSessionProjectId = null) must NOT leak old Code Block 1 & 2
+      expect(
+        shouldShowStudioStoryboardResult({
+          currentProject: proj,
+          selectedCategoryId: 'time-travel',
+          dismissedProjectId: null,
+          activeSessionProjectId: null,
+        })
+      ).toBe(false);
+
+      // Active generation session or explicit ?view=result from Proyek Saya shows the result panel
+      expect(
+        shouldShowStudioStoryboardResult({
+          currentProject: proj,
+          selectedCategoryId: 'time-travel',
+          dismissedProjectId: null,
+          activeSessionProjectId: 'proj_same_cat',
+        })
+      ).toBe(true);
+    });
+
+    it('auto-archives completed storyboard when user types a new description in the same category, without clearing while composing', () => {
+      // Composing before storyboard exists -> do NOT clear other fields
+      expect(
+        shouldAutoArchiveStoryboardOnTopicChange({
+          hasActiveStoryboardResult: false,
+          previousValue: 'Majapahit',
+          nextValue: 'Majapahit 1350',
+        })
+      ).toBe(false);
+
+      // Completed storyboard exists on screen & user modifies description -> clear old Code Block 1 & 2 immediately
+      expect(
+        shouldAutoArchiveStoryboardOnTopicChange({
+          hasActiveStoryboardResult: true,
+          previousValue: 'Pasar Majapahit 1350',
+          nextValue: 'Pelabuhan Sunda Kelapa 1527',
+        })
+      ).toBe(true);
+    });
+
+    it('archiveCurrentProjectToHistory clears active Studio currentProject while keeping Code Block 1 & 2 saved in Proyek Saya', () => {
+      useProjectStore.setState({ projects: [], currentProject: null });
+      const created = useProjectStore
+        .getState()
+        .createProject('Pasar Majapahit 1350', 'time-travel', 'indonesia_natural');
+      useProjectStore.getState().updateCurrentProject({
+        status: 'completed',
+        scenes: createMockProject().scenes,
+        masterStoryboardImagePrompt: { task: 'code_block_1_image_json' } as any,
+        masterStoryboardVideoPrompt: { task: 'code_block_2_video_json' } as any,
+      });
+
+      expect(useProjectStore.getState().currentProject?.id).toBe(created.id);
+
+      // User starts a new description in the same category -> archives active Studio project
+      useProjectStore.getState().archiveCurrentProjectToHistory();
+
+      expect(useProjectStore.getState().currentProject).toBeNull();
+      const savedInProjects = useProjectStore.getState().projects.find((p) => p.id === created.id);
+      expect(savedInProjects).toBeDefined();
+      expect((savedInProjects?.masterStoryboardImagePrompt as any)?.task).toBe('code_block_1_image_json');
+      expect((savedInProjects?.masterStoryboardVideoPrompt as any)?.task).toBe('code_block_2_video_json');
+      expect(savedInProjects?.scenes).toHaveLength(1);
     });
   });
 });

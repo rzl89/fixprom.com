@@ -38,6 +38,7 @@ import {
   Image as ImageIcon,
   Lock,
   Mic,
+  RotateCcw,
   RotateCw,
   Sparkles,
   UserCheck,
@@ -82,10 +83,12 @@ const QUICK_DURATION_OPTIONS: Array<{ value: DurationRange; label: string }> = [
 
 interface StoryboardResultPanelProps {
   isVisualBundleEnabled?: boolean;
+  onStartNewTopic?: () => void;
 }
 
 export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   isVisualBundleEnabled,
+  onStartNewTopic,
 }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -545,6 +548,16 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {onStartNewTopic && (
+              <Button
+                variant="ink"
+                size="sm"
+                icon={<RotateCcw className="w-3.5 h-3.5 text-paper" />}
+                onClick={onStartNewTopic}
+              >
+                {t('Topik Baru / Reset', 'New Topic / Reset')}
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
