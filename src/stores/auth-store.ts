@@ -139,10 +139,37 @@ async function hydrateAuthenticatedUser(user: User): Promise<UserProfile | null>
     }
   }
 }
-const HAD_OAUTH_CALLBACK_ON_BOOT =
+export const HAD_OAUTH_CALLBACK_ON_BOOT =
   typeof window !== 'undefined' &&
   (window.location.search.includes('code=') || window.location.href.includes('access_token='));
 let oauthBootRedirectHandled = false;
+
+/**
+ * Synchronously checks (<1ms) whether localStorage already holds a persisted Supabase auth session token,
+ * allowing public entry routes (/, /login, /signup) to show a calm studio loader instead of flashing
+ * marketing/login UI while `initialize()` hydrates the profile from Supabase.
+ */
+export function hasPersistedAuthSessionHint(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (HAD_OAUTH_CALLBACK_ON_BOOT) return true;
+  try {
+    if (typeof localStorage === 'undefined' || !localStorage || typeof localStorage.key !== 'function') {
+      return false;
+    }
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('sb-') && k.includes('-auth-token') && !k.includes('code-verifier')) {
+        const val = localStorage.getItem(k);
+        if (val && val.includes('access_token')) {
+          return true;
+        }
+      }
+    }
+  } catch {
+    // ignore storage access restrictions
+  }
+  return false;
+}
 
 function consumePostOAuthRedirectTarget(): string | null {
   if (typeof window === 'undefined') return null;

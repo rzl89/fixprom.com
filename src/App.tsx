@@ -10,7 +10,7 @@ import {
 import { ToastProvider } from '@/components/ui/toast';
 import { AppLayout } from '@/components/layout';
 import { ProtectedRoute } from '@/components/auth/protected-route';
-import { useAuthStore } from '@/stores/auth-store';
+import { useAuthStore, HAD_OAUTH_CALLBACK_ON_BOOT } from '@/stores/auth-store';
 import { useAdminStore } from '@/stores/admin-store';
 
 // Public pages
@@ -83,8 +83,6 @@ function LegacyHashBridge() {
 
 export function App() {
   const { initialize, initialized } = useAuthStore();
-  const isOAuthCallback =
-    typeof window !== 'undefined' && window.location.search.includes('code=');
 
   // Initialize Supabase auth session & Admin realtime sync on app mount
   useEffect(() => {
@@ -95,7 +93,7 @@ export function App() {
     };
   }, [initialize]);
 
-  if (isOAuthCallback && !initialized) {
+  if (HAD_OAUTH_CALLBACK_ON_BOOT && !initialized) {
     return (
       <div className="min-h-screen bg-paper flex flex-col items-center justify-center gap-3 text-ink">
         <div className="w-7 h-7 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin" />

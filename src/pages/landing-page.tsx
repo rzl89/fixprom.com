@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
@@ -20,7 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
-import { useAuthStore } from '@/stores/auth-store';
+import { useAuthStore, hasPersistedAuthSessionHint } from '@/stores/auth-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { CONTENT_CATEGORIES, getLocalizedCategories } from '@/context-engine';
@@ -63,6 +63,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const navigate = useNavigate();
   const location = useLocation();
   const { user, initialized } = useAuthStore();
+  const allowLandingExplicitly =
+    location.search.includes('home=1') ||
+    Boolean(scrollToSection) ||
+    Boolean((location.state as { allowLanding?: boolean } | null)?.allowLanding);
+
   const shouldAutoRedirectToStudio = shouldRedirectAuthenticatedLanding({
     isAuthenticated: Boolean(user),
     initialized,
@@ -71,11 +76,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
     allowLandingState: Boolean((location.state as { allowLanding?: boolean } | null)?.allowLanding),
   });
 
-  useEffect(() => {
-    if (shouldAutoRedirectToStudio) {
-      navigate('/studio', { replace: true });
-    }
-  }, [shouldAutoRedirectToStudio, navigate]);
+  const isBootingExistingSessionToStudio =
+    !initialized && !allowLandingExplicitly && hasPersistedAuthSessionHint();
   const { syncAllRemoteSettings } = useAdminStore();
   const {
     proPriceMonthly = 69000,
@@ -196,7 +198,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   };
 
   if (shouldAutoRedirectToStudio) {
-    return null;
+    return (
+      <>
+        <div className="min-h-screen bg-paper flex items-center justify-center">
+          <div className="text-center space-y-3">
+            <FixpromLogo className="w-10 h-10 mx-auto" />
+            <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
+            <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+          </div>
+        </div>
+        <Navigate to="/studio" replace />
+      </>
+    );
+  }
+
+  if (isBootingExistingSessionToStudio) {
+    return (
+      <div className="min-h-screen bg-paper flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <FixpromLogo className="w-10 h-10 mx-auto" />
+          <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+        </div>
+      </div>
+    );
   }
 
   return (

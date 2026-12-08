@@ -61,7 +61,7 @@ export const ByokPage: React.FC = () => {
 
   if (!byokEnabled) {
     return (
-      <div className="min-h-[65vh] flex items-center justify-center animate-fade-in p-4">
+      <div className="min-h-[65vh] flex items-center justify-center p-4">
         <div className="max-w-md w-full text-center space-y-4 p-6 rounded-xl bg-white border border-paper-line">
           <div className="w-14 h-14 rounded-xl bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-7 h-7 text-cinema-accent" />
@@ -80,7 +80,7 @@ export const ByokPage: React.FC = () => {
 
   if (!isPro) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center animate-fade-in p-4">
+      <div className="min-h-[70vh] flex items-center justify-center p-4">
         <div className="max-w-md w-full text-center space-y-6 p-6 sm:p-8 rounded-xl bg-white border border-paper-line">
           <div className="w-14 h-14 rounded-xl bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center mx-auto">
             <Lock className="w-7 h-7 text-cinema-accent" />
@@ -239,7 +239,7 @@ export const ByokPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-16">
+    <div className="space-y-6 pb-16">
       {/* Top Banner */}
       <div className="p-5 sm:p-6 rounded-xl bg-white border border-paper-line space-y-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

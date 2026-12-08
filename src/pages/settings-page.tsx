@@ -440,7 +440,7 @@ export const SettingsPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-5 animate-fade-in pb-16 max-w-4xl mx-auto">
+    <div className="space-y-5 pb-16 max-w-4xl mx-auto">
       {/* Header */}
       <div className="p-5 sm:p-6 rounded-xl bg-white border border-paper-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">

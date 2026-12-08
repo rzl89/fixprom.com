@@ -728,7 +728,7 @@ export function DeveloperToolsPage() {
   const isPro = isFeatureAccessible('pro');
 
   return (
-    <div className="space-y-6 animate-fade-in pb-16">
+    <div className="space-y-6 pb-16">
       {/* Header */}
       <div className="bg-white border border-paper-line rounded-xl p-5 sm:p-6 flex flex-wrap items-start justify-between gap-4">
         <div>

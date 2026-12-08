@@ -1223,7 +1223,7 @@ export const PromptDeskPage: React.FC = () => {
   }, [currentProject?.id, currentProject?.pendingAutoStoryboardRender, masterImageJson?.panels?.length, isPaid]);
 
   return (
-    <div className="space-y-6 animate-fade-in pb-16">
+    <div className="space-y-6 pb-16">
       {/* Polite Account Quota Notice Banner for secondary / exhausted trial accounts */}
       {!isSyncingProfile &&
         subscription.tier === 'free' &&

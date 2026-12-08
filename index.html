@@ -217,7 +217,34 @@
         color: #181715;
         margin: 0;
       }
+      html[data-auth-boot="1"] [data-seo-prerender-shell] {
+        display: none !important;
+      }
     </style>
+    <script>
+      (function() {
+        try {
+          var p = window.location.pathname || '/';
+          var s = window.location.search || '';
+          var h = window.location.hash || '';
+          var isOAuth = s.indexOf('code=') !== -1 || h.indexOf('access_token=') !== -1;
+          var hasAuthToken = false;
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (k && k.indexOf('sb-') === 0 && k.indexOf('-auth-token') !== -1 && k.indexOf('code-verifier') === -1) {
+              var v = localStorage.getItem(k);
+              if (v && v.indexOf('access_token') !== -1) {
+                hasAuthToken = true;
+                break;
+              }
+            }
+          }
+          if (isOAuth || (p === '/' && hasAuthToken && s.indexOf('home=1') === -1)) {
+            document.documentElement.setAttribute('data-auth-boot', '1');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-[#FAF8F5] text-[#181715] antialiased selection:bg-amber-500/20 selection:text-amber-950">
     <!-- Google Tag Manager (noscript) -->

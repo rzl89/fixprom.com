@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import {
   Mail,
   Lock,
@@ -10,7 +10,8 @@ import {
   CheckCircle2,
   RefreshCw,
 } from 'lucide-react';
-import { useAuthStore } from '@/stores/auth-store';
+import { useAuthStore, hasPersistedAuthSessionHint } from '@/stores/auth-store';
+import { CONTENT_CATEGORIES } from '@/context-engine';
 import { Button } from '@/components/ui/button';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { GoogleAuthButton } from '@/components/auth/google-auth-button';
@@ -49,15 +50,22 @@ export const LoginPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
-  const isBusy = loading || submitting;
+  const isBusy = loading || submitting || Boolean(user);
 
   const destination = resolvePostLoginDestination((location.state as any)?.from?.pathname);
 
+  // Warm above-the-fold /studio category thumbnails in idle background while user types credentials
   useEffect(() => {
-    if (initialized && user) {
-      navigate(destination, { replace: true });
-    }
-  }, [initialized, user, navigate, destination]);
+    const timer = setTimeout(() => {
+      for (const cat of CONTENT_CATEGORIES.slice(0, 8)) {
+        if (cat.thumbnailUrl) {
+          const img = new Image();
+          img.src = cat.thumbnailUrl;
+        }
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, []);
 
   const validate = (): boolean => {
     const errors: { email?: string; password?: string } = {};
@@ -92,12 +100,14 @@ export const LoginPage: React.FC = () => {
         setError(
           'Akun dengan penyedia email sementara (disposable/temp email) dinonaktifkan. Silakan gunakan akun dengan email resmi.'
         );
+        setSubmitting(false);
         return;
       }
 
       const { error: authError } = await signIn(email.trim().toLowerCase(), password);
 
       if (authError) {
+        setSubmitting(false);
         const msg = authError.message || '';
         if (
           msg.includes('Invalid login credentials') ||
@@ -114,10 +124,12 @@ export const LoginPage: React.FC = () => {
           setError(msg || 'Terjadi kesalahan saat masuk. Coba lagi.');
         }
       } else {
+        // Keep submitting=true through navigation so spinner never snaps off for 1 frame before /studio paints
         navigate(destination, { replace: true });
       }
-    } finally {
+    } catch (err: any) {
       setSubmitting(false);
+      setError(err?.message || 'Terjadi kesalahan saat masuk. Coba lagi.');
     }
   };
 
@@ -152,6 +164,33 @@ export const LoginPage: React.FC = () => {
       setError(googleErr.message || 'Gagal masuk dengan Google. Silakan coba lagi.');
     }
   };
+
+  if (initialized && user && !submitting) {
+    return (
+      <>
+        <div className="min-h-screen bg-paper flex items-center justify-center">
+          <div className="text-center space-y-3">
+            <FixpromLogo className="w-10 h-10 mx-auto" />
+            <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
+            <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+          </div>
+        </div>
+        <Navigate to={destination} replace />
+      </>
+    );
+  }
+
+  if (!initialized && hasPersistedAuthSessionHint()) {
+    return (
+      <div className="min-h-screen bg-paper flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <FixpromLogo className="w-10 h-10 mx-auto" />
+          <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen theme-editorial bg-paper text-ink flex items-center justify-center px-4 py-14">

@@ -139,7 +139,7 @@ export const ProjectsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-16">
+    <div className="space-y-6 pb-16">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
         <div className="space-y-1.5">

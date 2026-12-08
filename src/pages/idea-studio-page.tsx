@@ -1489,7 +1489,7 @@ ${idea.localizationNotes}`;
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-12">
+    <div className="space-y-6 pb-12">
       {studioStep === 'select_category' ? (
         <>
           {/* Studio Header (Warm Editorial Paper) */}
@@ -1764,7 +1764,7 @@ ${idea.localizationNotes}`;
 
             {/* Categories Grid (Natural full-page flow — zero nested scroll trap) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-              {filteredCategories.map((cat) => {
+              {filteredCategories.map((cat, catIdx) => {
                 const isSelected = selectedCategoryId === cat.id && (hasActiveDraftInCurrentCategory || showStoryboardResultPanel);
                 const isAccessible = isSyncingProfile || isCategoryAccessible(cat.id);
                 const isMaintenance = Boolean(categoryVisibility[cat.id]?.studio);
@@ -1851,7 +1851,8 @@ ${idea.localizationNotes}`;
                           <img
                             src={cat.thumbnailUrl}
                             alt={cat.name}
-                            loading="lazy"
+                            loading={catIdx < 8 ? 'eager' : 'lazy'}
+                            decoding={catIdx < 8 ? 'sync' : 'async'}
                             className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-50' : 'group-hover:scale-105'}`}
                           />
                           <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-ink/85 text-paper border border-white/15 backdrop-blur-xs">

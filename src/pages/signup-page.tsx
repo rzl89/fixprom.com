@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { NavLink, Navigate, useNavigate } from 'react-router-dom';
 import {
   User,
   Mail,
@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   Info,
 } from 'lucide-react';
-import { useAuthStore } from '@/stores/auth-store';
+import { useAuthStore, hasPersistedAuthSessionHint } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { Button } from '@/components/ui/button';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
@@ -41,12 +41,6 @@ export const SignupPage: React.FC = () => {
   const [isTrialExhaustedAccount, setIsTrialExhaustedAccount] = useState(false);
   const [deviceWarning, setDeviceWarning] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
-
-  useEffect(() => {
-    if (initialized && user) {
-      navigate('/studio', { replace: true });
-    }
-  }, [initialized, user, navigate]);
 
   const passwordStrength = (p: string): { score: number; label: string; color: string } => {
     let score = 0;
@@ -157,6 +151,33 @@ export const SignupPage: React.FC = () => {
       );
     }
   };
+
+  if (initialized && user) {
+    return (
+      <>
+        <div className="min-h-screen bg-paper flex items-center justify-center">
+          <div className="text-center space-y-3">
+            <FixpromLogo className="w-10 h-10 mx-auto" />
+            <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
+            <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+          </div>
+        </div>
+        <Navigate to="/studio" replace />
+      </>
+    );
+  }
+
+  if (!initialized && hasPersistedAuthSessionHint()) {
+    return (
+      <div className="min-h-screen bg-paper flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <FixpromLogo className="w-10 h-10 mx-auto" />
+          <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (submitted) {
     return (

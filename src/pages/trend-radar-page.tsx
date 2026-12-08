@@ -102,7 +102,7 @@ export const TrendRadarPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-16">
+    <div className="space-y-6 pb-16">
       {/* Header Banner */}
       <div className="p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

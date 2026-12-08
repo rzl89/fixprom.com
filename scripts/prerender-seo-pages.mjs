@@ -138,7 +138,7 @@ function buildHomepageSemanticShell() {
       `<details><summary><strong>${escapeHtml(f.questionId)}</strong></summary><p>${escapeHtml(f.answerId)}</p></details>`
   ).join('');
 
-  return `<main style="max-width:1080px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
+  return `<main data-seo-prerender-shell="1" style="max-width:1080px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
     <header>
       <h1>Fixprom — Generator Prompt Video AI Konsisten Karakter &amp; Storyboard Visual 8/9 Panel</h1>
       <p>Studio pembuatan ide konten viral, kunci konsistensi wajah karakter (IMAGE_A), dan compiler prompt JSON siap tempel untuk Google Veo 3.1 (Google Flow), Kling 3.0 Omni, ByteDance Seedance 2.5, OpenAI Sora 2, dan Runway Gen-4.5.</p>
@@ -200,7 +200,7 @@ function buildGuideSemanticShell(guide) {
     .map((g) => `<li><a href="${escapeHtml(g.path)}">${escapeHtml(g.titleId)}</a></li>`)
     .join('');
 
-  return `<main style="max-width:920px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
+  return `<main data-seo-prerender-shell="1" style="max-width:920px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
     <article>
       <nav><a href="/">Beranda Fixprom</a> / <a href="/katalog-kategori">31 Kategori Viral</a> / <span>${escapeHtml(guide.slug)}</span></nav>
       <header>
@@ -309,7 +309,7 @@ function buildCatalogSemanticShell() {
     (g) => `<li><a href="${escapeHtml(g.path)}">${escapeHtml(g.titleId)}</a></li>`
   ).join('');
 
-  return `<main style="max-width:1080px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
+  return `<main data-seo-prerender-shell="1" style="max-width:1080px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
     <nav><a href="/">Beranda Fixprom</a> / <span>Katalog 31 Kategori &amp; 26 Gaya Visual</span></nav>
     <h1>31 Kategori Ide Konten TikTok, Reels &amp; YouTube Shorts Viral + 26 Gaya Visual Video AI</h1>
     <p>Direktori resmi Fixprom Studio: setiap kategori memiliki struktur hook 0–3 detik, pengunci wajah karakter IMAGE_A, dan output JSON untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, serta OpenAI Sora 2.</p>
@@ -412,7 +412,7 @@ function run() {
 
   for (const r of simplePublicRoutes) {
     const meta = resolveRouteSeoMeta(r.path, 'id');
-    const shell = `<main style="max-width:860px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
+    const shell = `<main data-seo-prerender-shell="1" style="max-width:860px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
       <nav><a href="/">Beranda Fixprom</a> / <span>${escapeHtml(r.path.slice(1))}</span></nav>
       <h1>${escapeHtml(r.heading)}</h1>
       <p>${escapeHtml(r.summary)}</p>
@@ -422,15 +422,30 @@ function run() {
     writeRouteHtml(r.path, pageHtml);
   }
 
-  // 5. Pre-render Auth Entry Pages (/login, /signup) with explicit noindex, nofollow & self-canonical
-  for (const authPath of ['/login', '/signup']) {
-    const authMeta = resolveRouteSeoMeta(authPath, 'id');
-    const authHtml = applyHeadMeta(rawTemplate, authMeta);
-    writeRouteHtml(authPath, authHtml);
+  // 5. Pre-render Auth & Protected App Shells with clean empty #root and explicit noindex, nofollow & self-canonical
+  const nonIndexableAppRoutes = [
+    '/login',
+    '/signup',
+    '/auth/confirm',
+    '/studio',
+    '/tools',
+    '/tools/image-to-prompt',
+    '/trends',
+    '/byok',
+    '/projects',
+    '/settings',
+    '/developer-tools',
+    '/gemini-runner',
+    '/runner',
+  ];
+  for (const appPath of nonIndexableAppRoutes) {
+    const appMeta = resolveRouteSeoMeta(appPath, 'id');
+    const appHtml = applyHeadMeta(rawTemplate, appMeta);
+    writeRouteHtml(appPath, appHtml);
   }
 
   console.log(
-    `[prerender-seo] Pre-rendered ${1 + SEO_TOPIC_GUIDES.length + 1 + simplePublicRoutes.length} indexable SEO pages (+ 2 noindex auth shells) into dist/!`
+    `[prerender-seo] Pre-rendered ${1 + SEO_TOPIC_GUIDES.length + 1 + simplePublicRoutes.length} indexable SEO pages (+ ${nonIndexableAppRoutes.length} clean noindex app shells) into dist/!`
   );
 }
 
