@@ -29,7 +29,11 @@ import {
   type LandingShowcaseItem,
 } from '@/lib/category-tool-recommendations';
 import { shouldRedirectAuthenticatedLanding } from '@/lib/studio-ux-guards';
-import { LANDING_FAQ_ITEMS, SEO_TOPIC_GUIDES } from '@/data/seo-topic-clusters.mjs';
+import {
+  LANDING_FAQ_ITEMS,
+  LONGTAIL_SEO_GUIDES,
+  PILLAR_SEO_GUIDES,
+} from '@/data/seo-topic-clusters.mjs';
 
 interface LandingPageProps {
   scrollToSection?: string;
@@ -1412,7 +1416,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {SEO_TOPIC_GUIDES.map((guide) => (
+            {PILLAR_SEO_GUIDES.map((guide) => (
               <NavLink
                 key={guide.slug}
                 to={guide.path}
@@ -1435,6 +1439,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 </span>
               </NavLink>
             ))}
+          </div>
+
+          {/* 14 Long-Tail Viral Format & Category Guides Directory (Click-Depth 1 SEO Hub) */}
+          <div className="pt-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="font-display text-sm sm:text-base font-bold text-ink">
+                {t(
+                  ' Rumus & Contoh Prompt Spesifik Format Konten Viral Populer:',
+                  'Copyable Prompt Formulas by Viral Short-Form Category:'
+                )}
+              </h3>
+              <span className="text-xs text-ink-muted">
+                {t('14 panduan kategori siap copy-paste', '14 ready-to-copy category guides')}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {LONGTAIL_SEO_GUIDES.map((guide) => (
+                <NavLink
+                  key={guide.slug}
+                  to={guide.path}
+                  className="px-4 py-3.5 rounded-xl bg-white border border-paper-line hover:border-cinema-accent/60 transition-colors flex items-start justify-between gap-3 group"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-cinema-accent block truncate">
+                      {language === 'en' ? guide.clusterBadgeEn : guide.clusterBadgeId}
+                    </span>
+                    <span className="font-display font-bold text-xs sm:text-[13px] text-ink group-hover:text-cinema-accent transition-colors leading-snug line-clamp-2 block">
+                      {language === 'en' ? guide.titleEn : guide.titleId}
+                    </span>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-cinema-accent shrink-0 mt-1 group-hover:translate-x-0.5 transition-all" />
+                </NavLink>
+              ))}
+            </div>
           </div>
         </div>
       </section>

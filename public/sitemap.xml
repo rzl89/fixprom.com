@@ -12,36 +12,116 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.fixprom.com/" />
   </url>
 
-  <!-- Pillar Guide 1: AI Video Prompt Generator (Google Veo 3.1, Google Flow, Kling 3.0, Seedance 2.5, Sora 2) -->
+  <!-- 4 Flagship Pillar Guides -->
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-video-ai</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
-
-  <!-- Pillar Guide 2: Character Face & Outfit Consistency Lock in AI Video -->
   <url>
     <loc>https://www.fixprom.com/panduan/konsistensi-karakter-ai</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
-
-  <!-- Pillar Guide 3: Viral AI Time-Travel & Nusantara Historical Vlog Prompts -->
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-time-travel-sejarah-ai</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.92</priority>
+    <priority>0.93</priority>
   </url>
-
-  <!-- Pillar Guide 4: 3D Pixar Kids Animation, Stickman Storytime & First-Person POV Prompts -->
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-animasi-3d-stickman-pov</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
+    <priority>0.93</priority>
+  </url>
+
+  <!-- 14 High-Intent Long-Tail Viral Format & Category Guides -->
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-video-affiliate-tiktok-shopee</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>0.92</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-iklan-produk-komersial-ai</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.91</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-microdrama-cerita-pendek-ai</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.91</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-video-asmr-satisfying-restorasi</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-cerita-horor-misteri-ai</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-fakta-unik-edukasi-sains-3d</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-dunia-miniatur-tilt-shift-ai</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.89</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-kuliner-masak-makanan-asmr-ai</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.89</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-hewan-lucu-pov-kucing-ai</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.89</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-fantasi-mitologi-legenda-nusantara</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.89</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-visual-scenic-estetik-transisi-halus</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-komedi-meme-relatable-harian-ai</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-transformasi-before-after-renovasi-ai</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://www.fixprom.com/panduan/prompt-tutorial-diy-lifehacks-howto-ai</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
   </url>
 
   <!-- Public Directory: 31 Viral Content Categories & 26 Cinematic Visual Styles -->
@@ -49,26 +129,22 @@
     <loc>https://www.fixprom.com/katalog-kategori</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
+    <priority>0.92</priority>
   </url>
 
-  <!-- Public Pricing & Credit Plans -->
+  <!-- Public Pricing, Help Center & Privacy Policy -->
   <url>
     <loc>https://www.fixprom.com/pricing</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
-
-  <!-- Public Help Center & Support -->
   <url>
     <loc>https://www.fixprom.com/help</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
-
-  <!-- Privacy Policy -->
   <url>
     <loc>https://www.fixprom.com/privacy</loc>
     <lastmod>2026-12-08</lastmod>

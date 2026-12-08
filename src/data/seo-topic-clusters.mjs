@@ -8,6 +8,8 @@
  *  - Language Priority: Bahasa Indonesia Primary + English International Support
  */
 
+import { LONGTAIL_VIRAL_CATEGORY_GUIDES } from './seo-longtail-category-guides.mjs';
+
 export const SEO_LAST_UPDATED = '2026-12-08';
 export const SITE_ORIGIN = 'https://www.fixprom.com';
 export const DEFAULT_INDEX_ROBOTS =
@@ -131,7 +133,7 @@ export const SEO_ROUTE_META = {
   },
 };
 
-export const SEO_TOPIC_GUIDES = [
+export const PILLAR_SEO_GUIDES = [
   {
     slug: 'prompt-video-ai',
     path: '/panduan/prompt-video-ai',
@@ -488,9 +490,40 @@ export const SEO_TOPIC_GUIDES = [
   },
 ];
 
+export const LONGTAIL_SEO_GUIDES = LONGTAIL_VIRAL_CATEGORY_GUIDES;
+
+export const SEO_TOPIC_GUIDES = [...PILLAR_SEO_GUIDES, ...LONGTAIL_SEO_GUIDES];
+
 export function getSeoGuideBySlug(slug = '') {
   const clean = String(slug || '').trim().toLowerCase();
   return SEO_TOPIC_GUIDES.find((g) => g.slug === clean) || null;
+}
+
+const CATEGORY_TO_GUIDE_OVERRIDE = {
+  'stickman': 'prompt-animasi-3d-stickman-pov',
+  'pov-experience': 'prompt-animasi-3d-stickman-pov',
+  'relatable-animated': 'prompt-komedi-meme-relatable-harian-ai',
+  'educational-facts': 'prompt-fakta-unik-edukasi-sains-3d',
+  'howto-science': 'prompt-fakta-unik-edukasi-sains-3d',
+  'howto-cooking': 'prompt-kuliner-masak-makanan-asmr-ai',
+  'howto-diy': 'prompt-tutorial-diy-lifehacks-howto-ai',
+  'howto-repair': 'prompt-tutorial-diy-lifehacks-howto-ai',
+  'howto-gardening': 'prompt-tutorial-diy-lifehacks-howto-ai',
+  'howto-productivity': 'prompt-tutorial-diy-lifehacks-howto-ai',
+};
+
+export function getSeoGuideByCategoryId(categoryId = '') {
+  const clean = String(categoryId || '').trim().toLowerCase();
+  if (!clean) return null;
+  if (CATEGORY_TO_GUIDE_OVERRIDE[clean]) {
+    return getSeoGuideBySlug(CATEGORY_TO_GUIDE_OVERRIDE[clean]);
+  }
+  // Prefer specific long-tail category guide first, then pillar guide
+  return (
+    LONGTAIL_SEO_GUIDES.find((g) => g.recommendedCategoryId === clean) ||
+    PILLAR_SEO_GUIDES.find((g) => g.recommendedCategoryId === clean) ||
+    null
+  );
 }
 
 const ROUTE_ALIAS_CANONICAL_MAP = {

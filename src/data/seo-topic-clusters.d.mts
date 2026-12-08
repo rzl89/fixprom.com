@@ -73,9 +73,12 @@ export declare const DEFAULT_INDEX_ROBOTS: string;
 export declare const NOINDEX_ROBOTS: string;
 export declare const LANDING_FAQ_ITEMS: LandingFaqItem[];
 export declare const SEO_ROUTE_META: Record<string, SeoRouteMetaEntry>;
+export declare const PILLAR_SEO_GUIDES: SeoTopicGuide[];
+export declare const LONGTAIL_SEO_GUIDES: SeoTopicGuide[];
 export declare const SEO_TOPIC_GUIDES: SeoTopicGuide[];
 
 export declare function getSeoGuideBySlug(slug?: string): SeoTopicGuide | null;
+export declare function getSeoGuideByCategoryId(categoryId?: string): SeoTopicGuide | null;
 export declare function resolveRouteSeoMeta(
   pathname?: string,
   lang?: 'id' | 'en' | string

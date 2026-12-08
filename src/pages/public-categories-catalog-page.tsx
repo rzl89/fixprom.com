@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { getLocalizedCategories } from '@/context-engine';
 import { VISUAL_STYLES } from '@/lib/visual-styles-catalog';
-import { SEO_TOPIC_GUIDES } from '@/data/seo-topic-clusters.mjs';
+import { SEO_TOPIC_GUIDES, getSeoGuideByCategoryId } from '@/data/seo-topic-clusters.mjs';
 import { resolveMcpCategorySmartDefaults } from '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 
 export const PublicCategoriesCatalogPage: React.FC = () => {
@@ -41,8 +41,11 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
     });
   }, [categories, searchQuery, selectedGroup]);
 
-  const handleTryCategory = () => {
-    navigate(user ? '/studio' : '/signup');
+  const handleTryCategory = (categoryId?: string) => {
+    navigate(
+      user ? '/studio' : '/signup',
+      categoryId ? { state: { categoryId } } : undefined
+    );
   };
 
   return (
@@ -82,7 +85,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
               </button>
             </div>
 
-            <Button variant="ink" size="sm" onClick={handleTryCategory} icon={<ArrowRight className="w-3.5 h-3.5" />}>
+            <Button variant="ink" size="sm" onClick={() => handleTryCategory()} icon={<ArrowRight className="w-3.5 h-3.5" />}>
               {user ? t('Buka Studio', 'Open Studio') : t('Daftar Gratis', 'Sign Up Free')}
             </Button>
           </div>
@@ -171,6 +174,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
           <section aria-label="31 Kategori Konten" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredCategories.map((cat, index) => {
               const smart = resolveMcpCategorySmartDefaults(cat.id);
+              const matchingGuide = getSeoGuideByCategoryId(cat.id);
               return (
                 <article
                   key={cat.id}
@@ -198,13 +202,23 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="pt-3 border-t border-paper-line flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-ink-muted">
-                      {cat.subcategories?.length || 4} {t('sub-format viral', 'viral sub-formats')}
-                    </span>
+                  <div className="pt-3 border-t border-paper-line flex items-center justify-between gap-2 flex-wrap">
+                    {matchingGuide ? (
+                      <NavLink
+                        to={matchingGuide.path}
+                        className="text-[11px] font-semibold text-ink-secondary hover:text-cinema-accent inline-flex items-center gap-1"
+                      >
+                        <BookOpen className="w-3 h-3 text-cinema-accent" />
+                        {t('Contoh Prompt', 'Prompt Guide')}
+                      </NavLink>
+                    ) : (
+                      <span className="text-[11px] text-ink-muted">
+                        {cat.subcategories?.length || 4} {t('sub-format viral', 'viral sub-formats')}
+                      </span>
+                    )}
                     <button
                       type="button"
-                      onClick={handleTryCategory}
+                      onClick={() => handleTryCategory(cat.id)}
                       className="text-xs font-bold text-cinema-accent hover:text-ink inline-flex items-center gap-1 cursor-pointer"
                     >
                       {t('Buat Storyboard', 'Build Storyboard')}

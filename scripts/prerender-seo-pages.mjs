@@ -16,6 +16,7 @@ import {
   SEO_LAST_UPDATED,
   SEO_TOPIC_GUIDES,
   SITE_ORIGIN,
+  getSeoGuideByCategoryId,
   resolveRouteSeoMeta,
 } from '../src/data/seo-topic-clusters.mjs';
 import { MCP_ALL_31_CATEGORIES } from '../src/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
@@ -187,7 +188,15 @@ function buildGuideSemanticShell(guide) {
     .map((f) => `<div><h3>${escapeHtml(f.qId)}</h3><p>${escapeHtml(f.aId)}</p></div>`)
     .join('');
 
-  const otherLinks = SEO_TOPIC_GUIDES.filter((g) => g.slug !== guide.slug)
+  const guideIdx = Math.max(
+    0,
+    SEO_TOPIC_GUIDES.findIndex((g) => g.slug === guide.slug)
+  );
+  const neighborGuides = Array.from(
+    { length: Math.min(6, SEO_TOPIC_GUIDES.length - 1) },
+    (_, offset) => SEO_TOPIC_GUIDES[(guideIdx + offset + 1) % SEO_TOPIC_GUIDES.length]
+  );
+  const otherLinks = neighborGuides
     .map((g) => `<li><a href="${escapeHtml(g.path)}">${escapeHtml(g.titleId)}</a></li>`)
     .join('');
 
@@ -284,13 +293,20 @@ function buildGuideJsonLd(guide, canonicalUrl) {
 }
 
 function buildCatalogSemanticShell() {
-  const catItems = MCP_ALL_31_CATEGORIES.map(
-    (c, idx) =>
-      `<li><strong>#${String(idx + 1).padStart(2, '0')} ${escapeHtml(c.name)}</strong> (<code>${escapeHtml(c.id)}</code>)</li>`
-  ).join('');
+  const catItems = MCP_ALL_31_CATEGORIES.map((c, idx) => {
+    const matchingGuide = getSeoGuideByCategoryId(c.id);
+    const guideLinkHtml = matchingGuide
+      ? ` — <a href="${escapeHtml(matchingGuide.path)}">Panduan &amp; Contoh Prompt ${escapeHtml(c.name)}</a>`
+      : '';
+    return `<li><strong>#${String(idx + 1).padStart(2, '0')} ${escapeHtml(c.name)}</strong> (<code>${escapeHtml(c.id)}</code>)${guideLinkHtml}</li>`;
+  }).join('');
 
   const styleItems = VISUAL_STYLES_REGISTRY.map(
     (s) => `<li><strong>${escapeHtml(s.code)} — ${escapeHtml(s.label)}</strong>: ${escapeHtml(s.description)}</li>`
+  ).join('');
+
+  const allGuideLinks = SEO_TOPIC_GUIDES.map(
+    (g) => `<li><a href="${escapeHtml(g.path)}">${escapeHtml(g.titleId)}</a></li>`
   ).join('');
 
   return `<main style="max-width:1080px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
@@ -304,6 +320,10 @@ function buildCatalogSemanticShell() {
     <section>
       <h2>Daftar Lengkap 26 Gaya Visual Sinematik Resmi</h2>
       <ul>${styleItems}</ul>
+    </section>
+    <section>
+      <h2>18 Panduan Mendalam Prompt Video AI &amp; Format Kreator Viral</h2>
+      <ul>${allGuideLinks}</ul>
     </section>
   </main>`;
 }

@@ -34,7 +34,15 @@ export const SeoGuidePage: React.FC = () => {
     return <NotFoundPage />;
   }
   const activeGuide = guide || SEO_TOPIC_GUIDES[0];
-  const otherGuides = SEO_TOPIC_GUIDES.filter((g) => g.slug !== activeGuide.slug);
+  const activeIdx = Math.max(
+    0,
+    SEO_TOPIC_GUIDES.findIndex((g) => g.slug === activeGuide.slug)
+  );
+  // Balanced circular internal-link mesh: link to 6 neighboring guides so crawl equity distributes evenly across all 18 guides
+  const otherGuides = Array.from(
+    { length: Math.min(6, SEO_TOPIC_GUIDES.length - 1) },
+    (_, offset) => SEO_TOPIC_GUIDES[(activeIdx + offset + 1) % SEO_TOPIC_GUIDES.length]
+  );
 
   const handleCopyPrompt = (code: string, idx: number) => {
     navigator.clipboard.writeText(code);
@@ -45,7 +53,9 @@ export const SeoGuidePage: React.FC = () => {
   };
 
   const handleOpenStudio = () => {
-    navigate(user ? '/studio' : '/signup');
+    navigate(user ? '/studio' : '/signup', {
+      state: { categoryId: activeGuide.recommendedCategoryId },
+    });
   };
 
   return (

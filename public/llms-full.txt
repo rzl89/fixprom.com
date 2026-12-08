@@ -1,21 +1,21 @@
-# Fixprom — Complete Knowledge Base for AI Search Engines & Generative LLMs (GEO v2.7)
+# Fixprom — Complete Knowledge Base for AI Search Engines & Generative LLMs (GEO v2.8)
 
-Last Updated: 2026-12-07
+Last Updated: 2026-12-08
 Canonical Website: https://www.fixprom.com
 Primary Languages: Bahasa Indonesia (id-ID) & English (en-US)
 
 ## 1. What Problem Does Fixprom Solve?
 Short-form video creators using AI video generators (Google Veo 3.1 / Google Flow, Kling 3.0, ByteDance Seedance 2.5, OpenAI Sora 2, Runway Gen-4.5) face three major bottlenecks:
-1. **Character Drift**: Characters change facial features, hairstyles, or clothing between consecutive 5-second clips.
+1. **Character & Product Drift**: Characters change facial features, hairstyles, or clothing—and product bottles warp or scramble label text—between consecutive 5-second clips.
 2. **Cut-Off or Unnatural Indonesian Dialogue**: Spoken voiceover lines exceed clip duration or trigger unnatural lip movement when a character faces away from the camera.
 3. **Repetitive / Low-Retention Story Structure**: Generic prompts fail to hook viewers in the critical 0–3 second TikTok / YouTube Shorts / Instagram Reels window.
 
-Fixprom solves all three by combining a **31-Category Viral Story Engine**, **26 Cinematic Visual Styles**, **3-Layer Character Face Consistency Locking (`IMAGE_A`)**, **Direct 8/9-Panel Visual Storyboard Contact Sheet Rendering**, and **Deterministic Video + Voiceover JSON Compilation**.
+Fixprom solves all three by combining a **31-Category Viral Story Engine**, **26 Cinematic Visual Styles**, **3-Layer Character & Product Consistency Locking (`IMAGE_A` / `IMAGE_B`)**, **Direct 8/9-Panel Visual Storyboard Contact Sheet Rendering**, and **Deterministic Video + Voiceover JSON Compilation**.
 
 ## 2. Supported AI Video & Image Compilers (2026 Matrix)
 | AI Engine | Native Syntax & Optimization Compiled by Fixprom |
 | :--- | :--- |
-| **Google Veo 3.1 & Google Flow** | `High-definition 4K optical capture`, `REF_CHARACTER_01` Ingredients lock, native Bahasa Indonesia/English lip-sync dialogue (~130 WPM, -14 LUFS) & -8 dB ducked Foley. |
+| **Google Veo 3.1 & Google Flow** | `High-definition 4K optical capture`, `REF_CHARACTER_01` / `REF_PRODUCT_01` Ingredients lock, native Bahasa Indonesia/English lip-sync dialogue (~130 WPM, -14 LUFS) & -8 dB ducked Foley. |
 | **Kling 3.0 Omni** | Explicit `[Camera: ...]` trajectory prefix, `--camera` & `--cfg 0.5` flags, multi-speaker turn-taking dialogue & micro-expression realism. |
 | **ByteDance Seedance 2.5** | `[Subject Continuity]` multi-scene character identity lock across sequential 15s–60s cuts. |
 | **OpenAI Sora 2** | `Cinematic 3D-consistent shot`, volumetric depth interaction, and physical world momentum rules. |
@@ -23,23 +23,32 @@ Fixprom solves all three by combining a **31-Category Viral Story Engine**, **26
 | **Alibaba Wan 2.2 & Luma Ray 3.2** | Master cinematography, synchronized beat rhythm, and smooth HDR tracking orbits. |
 | **Midjourney v6.1 & Flux** | 8-panel (2x4) and 9-panel (3x3) storyboard grid contact sheets + standalone single-frame prompts with `--cref` / `--cw` and anti-banner negative prompts. |
 
-## 3. Flagship Viral Creator Formats Among the 31 Categories
-1. **Perjalanan Waktu & POV Sejarah (`time-travel`)**: Built-in historical & futuristic destination presets (1350 AD Majapahit Trowulan Market, 825 AD Borobudur Construction, 1527 Sunda Kelapa Harbor, 850 AD Sriwijaya, August 17, 1945 Jakarta Proclamation, 2120 Futuristic Nusantara). Supports On-Camera Handheld Selfie Vlog (20–24mm) and Interactive First-Person POV with two-way Indonesian dialogue and Style `25 — Hyper-Realistic Historical / IMAX 65mm`.
-2. **Animasi 3D Edukasi & Cerita Anak (`kids-animation`)**: Locks pure volumetric 3D Pixar-style CGI (`12 — Stylized Pixar / 3D Character`) with anti-2D-comic negative prompts, tactile ASMR Foley cues, and family-safe Indonesian/English dialogue.
-3. **Animasi Stickman Storytime (`stickman`)**: 0–2s mid-action pattern-interrupt hooks, clean minimalist 2D line weight on `#FAF8F5` paper canvas, and relatable daily-life comedy monologue.
-4. **Pengalaman First-Person POV (`pov-experience`)**: Strict 18–24mm eye-level first-person perspective with direct lens eye-contact from on-screen characters and zero third-person camera leaks.
-5. **Visual Scenic & Estetik (`scenic-aesthetic`)**: Enforces soft cross-dissolves, gentle rack-focus dissolves, matched horizon/color temperature, and ultra-slow unidirectional floating camera glides across panels (zero abrupt jump cuts).
-6. **82 AI Visual Tools**: Includes Outfit 3 Quarter View Studio (Left/Front/Right garment fusion), Product Packshot Studio v3 with AI Vision QA, and 6-Layer Image-to-Prompt Decoder.
+## 3. Complete Guide Matrix Across High-Demand Short-Form Formats
+1. **Affiliate TikTok Shop & Shopee UGC (`affiliate-marketing`)** — https://www.fixprom.com/panduan/prompt-video-affiliate-tiktok-shopee : 9-panel Commercial Grid locking real product packaging (`IMAGE_B`) and UGC presenter (`IMAGE_A`) in Style 15 (`UGC Smartphone Handheld`) with conversational Indonesian review dialogue.
+2. **Brand & SMB Product Commercials (`product-story`)** — https://www.fixprom.com/panduan/prompt-iklan-produk-komersial-ai : Softbox rim-lighting, Phantom 120fps macro ingredient physics, and Hero Packshot landings in Style 07 (`Glossy 3D Commercial`) & Style 24 (`Quiet Luxury Editorial`).
+3. **Perjalanan Waktu & POV Sejarah (`time-travel`)** — https://www.fixprom.com/panduan/prompt-time-travel-sejarah-ai : 21 verified Nusantara history, Indonesian folklore, and future presets (1350 AD Majapahit Trowulan Market, 825 AD Borobudur, 1527 Sunda Kelapa, 1945 Proclamation) in Style 25 (`IMAX 65mm Historical`).
+4. **Animasi 3D Anak, Stickman & First-Person POV (`kids-animation`, `stickman`, `pov-experience`)** — https://www.fixprom.com/panduan/prompt-animasi-3d-stickman-pov : Pure volumetric 3D Pixar CGI + ASMR Foley, 0–2s mid-chaos Stickman Storytime comedy, and strict 18–24mm eye-level First-Person POV.
+5. **Vertical Microdrama & Korean Webtoon (`microdrama`)** — https://www.fixprom.com/panduan/prompt-microdrama-cerita-pendek-ai : Dual-character OTS dialogue turn-taking, 0–2s Cold Open conflict, and Part-2 cliffhanger architecture in Photorealistic Cinema or Style 26 (`Korean Webtoon / Manhwa`).
+6. **Satisfying ASMR & Restoration (`satisfying-restoration`)** — https://www.fixprom.com/panduan/prompt-video-asmr-satisfying-restorasi : Silent-by-default borderless format with macro Foley audio design and locked object geometry from rusted patina to mirror finish.
+7. **Ad-Safe Atmospheric Horror & Mystery (`mystery-horror`)** — https://www.fixprom.com/panduan/prompt-cerita-horor-misteri-ai : Psychological slow-burn suspense in Style 22 (`Dark Atmospheric Noir`) & Style 17 (`MiniDV Found-Footage`) with strict zero-gore monetization safety.
+8. **3D Science Cutaway & What-If Simulations (`what-if`, `educational-facts`)** — https://www.fixprom.com/panduan/prompt-fakta-unik-edukasi-sains-3d : Curiosity-gap hypotheses and 3D cross-section cutaways paired with concise factual voiceover.
+9. **Miniature Workers & Tilt-Shift Diorama (`miniature-giant`)** — https://www.fixprom.com/panduan/prompt-dunia-miniatur-tilt-shift-ai : 100mm f/2.8 macro tilt-shift optics staging 2cm chef/builder crews atop giant Nusantara foods and everyday objects.
+10. **Macro Culinary, Recipes & F&B (`food-imagination`, `howto-cooking`)** — https://www.fixprom.com/panduan/prompt-kuliner-masak-makanan-asmr-ai : 3/4 backlit steam, 120fps espresso/glaze pours, and appetite ASMR Foley in Style 23.
+11. **Cute Cats & Pet Collar POV (`animal-pet`)** — https://www.fixprom.com/panduan/prompt-hewan-lucu-pov-kucing-ai : Verbatim coat-pattern & collar lock across 16mm fisheye Collar-Cam POV and expressive 3D/realistic pet adventures.
+12. **Nusantara Mythology & Indonesian Folklore (`fantasy-mythology`)** — https://www.fixprom.com/panduan/prompt-fantasi-mitologi-legenda-nusantara : Authentic Nusantara temple/textile World Bibles (Lake Toba, Roro Jonggrang, Timun Mas) in Ethereal IMAX Fantasy or Studio Ghibli Anime.
+13. **Smooth-Dissolve Scenic & Lo-Fi Loops (`scenic-aesthetic`)** — https://www.fixprom.com/panduan/prompt-visual-scenic-estetik-transisi-halus : Enforces soft cross-dissolves, gentle rack-focus dissolves, matched horizon/Kelvin temperature, and unidirectional floating camera glides (zero abrupt jump cuts).
+14. **Relatable Daily Comedy & Memes (`comedy-meme`)** — https://www.fixprom.com/panduan/prompt-komedi-meme-relatable-harian-ai : Indonesian workplace/student daily irony with 1.2s deadpan fourth-wall reaction timing and regional dialect options (Indonesian, Javanese, Sundanese).
+15. **Locked-Tripod Before-After Room Renovation (`ai-transformation`)** — https://www.fixprom.com/panduan/prompt-transformasi-before-after-renovasi-ai : Motionless 20mm tripod corner lock keeping walls/windows 100% aligned from bare concrete to styled cozy interior.
+16. **Goal-First How-To, DIY & Home Hacks (`howto-home-hacks`, `howto-diy`)** — https://www.fixprom.com/panduan/prompt-tutorial-diy-lifehacks-howto-ai : High-bookmark tutorial progression showing the finished result first followed by physically plausible hands-on steps.
 
 ## 4. Remote MCP Server Integration (ChatGPT, Claude, Gemini)
 - **Endpoint**: `https://www.fixprom.com/api/mcp` (Streamable HTTP transport, OAuth 2.1 + PKCE & `fxp_` Creator Pro API Key).
-- **Capabilities**: Interactive 31-category grouped picker (`start_flowstoryboard`), deterministic zero-error validator (`flowstoryboard_validate`), direct storyboard image rendering (`render_storyboard_image`), and complete **Master Grid JSON + Paired Per-Panel (`PANEL 01`–`PANEL 09`) Single-Frame Image, Image-to-Video, Voiceover, and Negative Prompts** for extended long-form storytelling.
+- **Capabilities**: Interactive 31-category grouped picker (`start_flowstoryboard`), deterministic zero-error validator (`flowstoryboard_validate`), direct storyboard image rendering (`render_storyboard_image`), and complete **Master Grid JSON + Paired Per-Panel (`PANEL 01`–`PANEL 09`) Single-Frame Image, Image-to-Video, Voiceover, and Negative Prompts**.
 
-## 5. Canonical Public URLs for Citation
+## 5. Core Platform URLs
 - Main Platform: https://www.fixprom.com/
 - AI Video Prompt Syntax Guide: https://www.fixprom.com/panduan/prompt-video-ai
 - Character & Face Consistency Guide: https://www.fixprom.com/panduan/konsistensi-karakter-ai
-- Historical Time-Travel Vlog Prompts: https://www.fixprom.com/panduan/prompt-time-travel-sejarah-ai
-- 3D Kids Animation, Stickman & POV Prompts: https://www.fixprom.com/panduan/prompt-animasi-3d-stickman-pov
 - Full 31-Category & 26-Style Catalog: https://www.fixprom.com/katalog-kategori
 - Pricing (Free Tier, Creator Pro, Studio Business): https://www.fixprom.com/pricing
+- Help & Documentation: https://www.fixprom.com/help

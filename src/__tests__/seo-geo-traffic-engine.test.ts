@@ -3,9 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   LANDING_FAQ_ITEMS,
+  LONGTAIL_SEO_GUIDES,
   NOINDEX_ROBOTS,
+  PILLAR_SEO_GUIDES,
   SEO_TOPIC_GUIDES,
   SITE_ORIGIN,
+  getSeoGuideByCategoryId,
   getSeoGuideBySlug,
   resolveRouteSeoMeta,
 } from '@/data/seo-topic-clusters.mjs';
@@ -16,7 +19,10 @@ describe('Fixprom SEO, GEO & Topic-Cluster Traffic Engine', () => {
   it('keeps public/sitemap.xml 100% free of login-walled ProtectedRoute URLs and includes all Topic-Cluster pillar URLs', () => {
     const sitemap = fs.readFileSync(path.join(rootDir, 'public/sitemap.xml'), 'utf8');
     const locMatches = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-    expect(locMatches.length).toBeGreaterThanOrEqual(9);
+    expect(PILLAR_SEO_GUIDES).toHaveLength(4);
+    expect(LONGTAIL_SEO_GUIDES).toHaveLength(14);
+    expect(SEO_TOPIC_GUIDES).toHaveLength(18);
+    expect(locMatches).toHaveLength(23);
 
     // Must never contain login-walled routes that trigger redirects to /login
     const forbiddenProtectedPaths = [
@@ -77,6 +83,9 @@ describe('Fixprom SEO, GEO & Topic-Cluster Traffic Engine', () => {
       expect(doc).toContain('/panduan/prompt-time-travel-sejarah-ai');
       expect(doc).toContain('/panduan/prompt-animasi-3d-stickman-pov');
       expect(doc).toContain('/katalog-kategori');
+      for (const guide of LONGTAIL_SEO_GUIDES) {
+        expect(doc).toContain(guide.path);
+      }
     }
   });
 
@@ -108,8 +117,18 @@ describe('Fixprom SEO, GEO & Topic-Cluster Traffic Engine', () => {
 
     expect(seenTitlesId.size).toBe(routesToCheck.length);
     expect(seenCanonicals.size).toBe(routesToCheck.length);
-    expect(getSeoGuideBySlug('prompt-video-ai')?.samplePrompts.length).toBeGreaterThanOrEqual(2);
-    expect(getSeoGuideBySlug('prompt-time-travel-sejarah-ai')?.samplePrompts.length).toBeGreaterThanOrEqual(1);
+
+    // Every single pillar & long-tail guide must avoid thin-content: rich TL;DR, comparison table, copy-paste prompt & FAQ
+    for (const guide of SEO_TOPIC_GUIDES) {
+      expect(guide.tldrId.length).toBeGreaterThan(120);
+      expect(guide.comparisonRows.length).toBeGreaterThanOrEqual(2);
+      expect(guide.sections.length).toBeGreaterThanOrEqual(1);
+      expect(guide.samplePrompts.length).toBeGreaterThanOrEqual(1);
+      expect(guide.faqs.length).toBeGreaterThanOrEqual(1);
+    }
+    expect(getSeoGuideByCategoryId('affiliate-marketing')?.slug).toBe('prompt-video-affiliate-tiktok-shopee');
+    expect(getSeoGuideByCategoryId('scenic-aesthetic')?.slug).toBe('prompt-visual-scenic-estetik-transisi-halus');
+    expect(getSeoGuideByCategoryId('ai-transformation')?.slug).toBe('prompt-transformasi-before-after-renovasi-ai');
   });
 
   it('eliminates GSC "Alternate page with proper canonical tag" by enforcing root-absolute Vite base, BrowserRouter clean URLs, 301 legacy redirects, and noindex on non-public/404 paths', () => {
