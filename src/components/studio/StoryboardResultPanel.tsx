@@ -30,9 +30,13 @@ import {
   renderStoryboardImageForProject,
 } from '@/lib/ai-generator';
 import {
+  buildCharacterTurnaroundSheetPrompts,
   buildEpisodeStoryboardSnapshot,
+  buildIndividualSceneVideoPromptsBatch,
   buildPreviousEpisodeBridgeContext,
   isEpisodicCategorySupported,
+  isPrimaryMicrodramaCategory,
+  normalizeMicrodramaCulturalStylePreset,
   normalizeSeriesBible,
   resolveEpisodeNarrativeRole,
 } from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
@@ -118,7 +122,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     useSubscriptionStore();
   const isPaid = isPaidTier(subscription.tier);
 
-  const [activeTab, setActiveTab] = useState<'image_json' | 'video_json' | 'panels_id'>('image_json');
+  const [activeTab, setActiveTab] = useState<
+    'image_json' | 'video_json' | 'panels_id' | 'char_sheets_clips'
+  >('image_json');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [isReRenderingImage, setIsReRenderingImage] = useState(false);
@@ -530,6 +536,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   episodeNumber: activeEpisodeNumber,
                   tropeArchetype: currentProject.episodicConfig?.tropeArchetype || activeSeriesBible.tropeArchetype,
                   cliffhangerStyle: currentProject.episodicConfig?.cliffhangerStyle || 'auto',
+                  ...(isPrimaryMicrodramaCategory(currentProject.categoryId)
+                    ? {
+                        culturalStylePreset: normalizeMicrodramaCulturalStylePreset(
+                          currentProject.episodicConfig?.culturalStylePreset,
+                          currentProject.categoryId
+                        ),
+                      }
+                    : {}),
                   seriesBible: activeSeriesBible,
                   previousEpisodeContext:
                     activeEpisodeNumber >= 2
@@ -865,6 +879,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             tropeArchetype:
               currentProject.episodicConfig?.tropeArchetype || activeSeriesBible.tropeArchetype,
             cliffhangerStyle: currentProject.episodicConfig?.cliffhangerStyle || 'auto',
+            ...(isPrimaryMicrodramaCategory(currentProject.categoryId)
+              ? {
+                  culturalStylePreset: normalizeMicrodramaCulturalStylePreset(
+                    currentProject.episodicConfig?.culturalStylePreset,
+                    currentProject.categoryId
+                  ),
+                }
+              : {}),
             seriesBible: activeSeriesBible,
             previousEpisodeContext: prevBridge,
           },
@@ -991,6 +1013,37 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     (masterVideoJson.audio_design?.voiceover?.lines || [])
       .map((ln, idx) => `${idx + 1}. [${ln.time}] "${ln.line}"`)
       .join('\n') || 'Mode Tanpa Voiceover (Murni Visual & SFX)';
+
+  const activeCulturalPreset = normalizeMicrodramaCulturalStylePreset(
+    currentProject.episodicConfig?.culturalStylePreset ||
+      currentProject.selectedIdea?.episodicConfig?.culturalStylePreset,
+    currentProject.categoryId
+  );
+  const activeStyleMeta = getVisualStyleById(activeVisualStyle);
+  const characterSheetPack = isPlaybook
+    ? buildCharacterTurnaroundSheetPrompts({
+        characters: currentProject.characters || [],
+        categoryId: currentProject.categoryId,
+        culturalStylePreset: activeCulturalPreset,
+        visualStyleLabel: activeStyleMeta.name,
+        hasModelImg: Boolean(activeModelRefImg),
+        hasCoStarImg: Boolean(activeCoStarRefImg),
+      })
+    : { items: [], copyAllText: '' };
+  const individualClipsPack = isPlaybook
+    ? buildIndividualSceneVideoPromptsBatch({
+        scenes,
+        characters: currentProject.characters || [],
+        worldBible: currentProject.worldBible || null,
+        aspectRatio: masterImageJson.aspect_ratio || '9:16',
+        totalSeconds: expectedDurationSec,
+        categoryId: currentProject.categoryId,
+        culturalStylePreset: activeCulturalPreset,
+        visualStyleKeywords: activeStyleMeta.promptKeywords,
+        targetModel: currentProject.targetModel || 'universal-neutral',
+        includeVoiceover: includeVo,
+      })
+    : { clipDurationSeconds: 6, items: [], copyAllBatchText: '' };
 
   return (
     <section className="space-y-4 pt-2 animate-fade-in">
@@ -1392,6 +1445,19 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               >
                 3. Ringkasan {panelCount} Panel (ID)
               </button>
+              {isPlaybook && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('char_sheets_clips')}
+                  className={`flex-1 min-w-38 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    activeTab === 'char_sheets_clips'
+                      ? 'bg-cinema-accent text-white shadow-2xs'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  4. Character Sheets &amp; Klip
+                </button>
+              )}
             </div>
 
             {activeTab === 'image_json' && (
@@ -1574,6 +1640,168 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {isPlaybook && activeTab === 'char_sheets_clips' && (
+              <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-4 max-h-140 overflow-y-auto">
+                {/* Part A: Character Turnaround & Multi-Expression Design Sheet Prompts */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold text-ink">
+                        A. Character Design Sheet Prompts (Turnaround + 4 Ekspresi · 0 Kredit)
+                      </h4>
+                      <p className="text-[11px] text-ink-secondary">
+                        Tempel ke Gemini / ChatGPT / Flux / Midjourney untuk membuat gambar referensi tokoh (Depan, Belakang, Kiri, Kanan + 4 Ekspresi) sebelum masuk ke Kling Elements / Veo Ingredients.
+                      </p>
+                    </div>
+                    {characterSheetPack.items.length > 0 && (
+                      <Button
+                        variant="ink"
+                        size="sm"
+                        icon={
+                          copiedKey === 'char_sheets_all' ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-300" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-paper" />
+                          )
+                        }
+                        onClick={() =>
+                          copyWithFeedback(
+                            'char_sheets_all',
+                            characterSheetPack.copyAllText,
+                            'Semua Prompt Character Design Sheet'
+                          )
+                        }
+                      >
+                        {copiedKey === 'char_sheets_all'
+                          ? 'Semua Sheet Tersalin!'
+                          : `Salin Semua (${characterSheetPack.items.length} Tokoh)`}
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    {characterSheetPack.items.map((sheet) => (
+                      <div
+                        key={`char_sheet_${sheet.index}`}
+                        className="p-3 rounded-lg bg-white border border-paper-line space-y-1.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="px-1.5 py-0.5 rounded bg-[#fbf7f2] border border-cinema-accent/30 font-mono text-[11px] font-bold text-cinema-accent">
+                              {sheet.slotLabel}
+                            </span>
+                            <span className="font-bold text-ink">{sheet.characterName}</span>
+                            <span className="text-[11px] text-ink-secondary">({sheet.role})</span>
+                            {sheet.hasPhotoLock && (
+                              <Badge variant="emerald">Wajah Upload Terkunci</Badge>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyWithFeedback(
+                                `char_sheet_${sheet.index}`,
+                                sheet.promptText,
+                                `Character Sheet — ${sheet.characterName}`
+                              )
+                            }
+                            className="px-2.5 py-1 rounded bg-paper hover:bg-paper-subtle border border-paper-line text-[11px] font-semibold text-ink cursor-pointer"
+                          >
+                            {copiedKey === `char_sheet_${sheet.index}`
+                              ? '✓ Sheet Tersalin'
+                              : 'Salin Character Sheet'}
+                          </button>
+                        </div>
+                        <pre className="p-2.5 rounded-lg bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words">
+                          {sheet.promptText}
+                        </pre>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Part B: Individual Per-Scene 6-8s Video Prompts with Speaker → Listener & Anti-Wrong-LipSync */}
+                <div className="space-y-2.5 pt-3 border-t border-paper-line">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold text-ink">
+                        B. Prompt Video Individual Per-Scene (~{individualClipsPack.clipDurationSeconds}d/Klip · Pembicara → Lawan Bicara)
+                      </h4>
+                      <p className="text-[11px] text-ink-secondary">
+                        Setiap scene berdiri sendiri, hanya memuat karakter yang terlihat di frame, dan mengunci lip-sync hanya pada pembicara aktif agar lawan bicara tidak ikut komat-kamit.
+                      </p>
+                    </div>
+                    <Button
+                      variant="ink"
+                      size="sm"
+                      icon={
+                        copiedKey === 'clips_batch_all' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-300" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5 text-paper" />
+                        )
+                      }
+                      onClick={() =>
+                        copyWithFeedback(
+                          'clips_batch_all',
+                          individualClipsPack.copyAllBatchText,
+                          `Batch ${individualClipsPack.items.length} Scene Video Prompts`
+                        )
+                      }
+                    >
+                      {copiedKey === 'clips_batch_all'
+                        ? 'Batch Klip Tersalin!'
+                        : `Salin Semua ${individualClipsPack.items.length} Klip`}
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {individualClipsPack.items.map((clip) => (
+                      <div
+                        key={`clip_prompt_${clip.sceneNumber}`}
+                        className="p-3 rounded-lg bg-white border border-paper-line space-y-1.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="px-1.5 py-0.5 rounded bg-ink text-paper font-mono text-[11px] font-bold">
+                              {clip.headerLabel}
+                            </span>
+                            <span className="font-semibold text-ink">{clip.beatTitle}</span>
+                            <span className="font-mono text-[11px] text-ink-muted">
+                              ~{clip.durationHintSeconds}s · Visible: {clip.visibleCharacters.join(', ') || 'Lead'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyWithFeedback(
+                                `clip_prompt_${clip.sceneNumber}`,
+                                clip.promptText,
+                                clip.headerLabel
+                              )
+                            }
+                            className="px-2.5 py-1 rounded bg-paper hover:bg-paper-subtle border border-paper-line text-[11px] font-semibold text-ink cursor-pointer"
+                          >
+                            {copiedKey === `clip_prompt_${clip.sceneNumber}`
+                              ? '✓ Klip Tersalin'
+                              : `Copy Scene ${clip.sceneNumber}`}
+                          </button>
+                        </div>
+                        {clip.speakerAttribution && (
+                          <div className="px-2.5 py-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-900 font-medium text-[11px]">
+                            Dialog &amp; Lip-Sync Aktif: {clip.speakerAttribution}
+                          </div>
+                        )}
+                        <pre className="p-2.5 rounded-lg bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words">
+                          {clip.promptText}
+                        </pre>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
           </div>

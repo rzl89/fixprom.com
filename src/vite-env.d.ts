@@ -638,13 +638,19 @@ declare module '@/lib/flowstoryboard/mcp-quick-studio-widget.mjs' {
 
 declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
   import type {
+    CharacterBible,
+    CharacterTurnaroundSheetPromptItem,
     EpisodeCountPreset,
     EpisodeStoryboardSnapshot,
     EpisodicProductionConfig,
+    IndividualSceneVideoPromptItem,
     MicrodramaCliffhangerStyle,
+    MicrodramaCulturalStylePreset,
     MicrodramaSeriesBible,
     MicrodramaTropeArchetype,
     PreviousEpisodeBridgeContext,
+    Scene,
+    WorldBible,
   } from '@/types';
 
   export const EPISODIC_CAPABLE_CATEGORY_IDS: Set<string>;
@@ -670,16 +676,45 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
     labelEn: string;
     promptRuleEn: string;
   }>;
+  export const MICRODRAMA_CULTURAL_STYLE_PRESETS: ReadonlyArray<{
+    id: MicrodramaCulturalStylePreset;
+    labelId: string;
+    labelEn: string;
+    shortLabelId: string;
+    badgeId: string;
+    descriptionId: string;
+  }>;
 
   export function isEpisodicCategorySupported(categoryId?: string): boolean;
   export function isPrimaryMicrodramaCategory(categoryId?: string): boolean;
   export function normalizeEpisodeCountPreset(rawCount?: unknown, categoryId?: string): EpisodeCountPreset;
   export function normalizeTropeArchetype(rawTrope?: string): MicrodramaTropeArchetype;
   export function normalizeCliffhangerStyle(rawStyle?: string): MicrodramaCliffhangerStyle;
+  export function normalizeMicrodramaCulturalStylePreset(
+    rawPreset?: string,
+    categoryId?: string
+  ): MicrodramaCulturalStylePreset;
+  export function buildMicrodramaCulturalStyleDirective(params?: {
+    categoryId?: string;
+    culturalStylePreset?: string;
+    hasModelImg?: boolean;
+    hasCoStarImg?: boolean;
+    stage?: 'ideas' | 'storyboard';
+  }): string;
   export function normalizeEpisodicConfig(
     raw?: Partial<EpisodicProductionConfig> | Record<string, unknown>,
     categoryId?: string
-  ): Required<Pick<EpisodicProductionConfig, 'enabled' | 'totalEpisodes' | 'episodeNumber' | 'tropeArchetype' | 'cliffhangerStyle'>>;
+  ): Required<
+    Pick<
+      EpisodicProductionConfig,
+      | 'enabled'
+      | 'totalEpisodes'
+      | 'episodeNumber'
+      | 'tropeArchetype'
+      | 'cliffhangerStyle'
+      | 'culturalStylePreset'
+    >
+  >;
   export function resolveEpisodeNarrativeRole(
     episodeNumberInput?: number,
     totalEpisodesInput?: number
@@ -718,6 +753,7 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
     categoryId?: string;
     totalEpisodes?: number;
     tropeArchetype?: string;
+    culturalStylePreset?: string;
     hasModelImg?: boolean;
     hasCoStarImg?: boolean;
   }): string;
@@ -727,6 +763,7 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
     totalEpisodes?: number;
     tropeArchetype?: string;
     cliffhangerStyle?: string;
+    culturalStylePreset?: string;
     seriesBible?: MicrodramaSeriesBible | null;
     previousEpisodeContext?: PreviousEpisodeBridgeContext | null;
     hasModelImg?: boolean;
@@ -736,4 +773,31 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
   export function buildPreviousEpisodeBridgeContext(
     snapshot?: EpisodeStoryboardSnapshot | null
   ): PreviousEpisodeBridgeContext | null;
+  export function buildCharacterTurnaroundSheetPrompts(params?: {
+    characters?: CharacterBible[];
+    categoryId?: string;
+    culturalStylePreset?: string;
+    visualStyleLabel?: string;
+    hasModelImg?: boolean;
+    hasCoStarImg?: boolean;
+  }): {
+    items: CharacterTurnaroundSheetPromptItem[];
+    copyAllText: string;
+  };
+  export function buildIndividualSceneVideoPromptsBatch(params?: {
+    scenes?: Scene[];
+    characters?: CharacterBible[];
+    worldBible?: WorldBible | null;
+    aspectRatio?: string;
+    totalSeconds?: number;
+    categoryId?: string;
+    culturalStylePreset?: string;
+    visualStyleKeywords?: string;
+    targetModel?: string;
+    includeVoiceover?: boolean;
+  }): {
+    clipDurationSeconds: number;
+    items: IndividualSceneVideoPromptItem[];
+    copyAllBatchText: string;
+  };
 }

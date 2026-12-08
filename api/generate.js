@@ -953,6 +953,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
         categoryId,
         totalEpisodes: normIdeaEpisodic.totalEpisodes,
         tropeArchetype: normIdeaEpisodic.tropeArchetype,
+        culturalStylePreset: normIdeaEpisodic.culturalStylePreset,
         hasModelImg: Boolean(ideaModelImg),
         hasCoStarImg: Boolean(ideaCoStarImg),
       });
@@ -1565,6 +1566,7 @@ Required Render Keywords: ${styleSpec.promptKeywords}
             totalEpisodes: normStoryEpisodic.totalEpisodes,
             tropeArchetype: normStoryEpisodic.tropeArchetype,
             cliffhangerStyle: normStoryEpisodic.cliffhangerStyle,
+            culturalStylePreset: normStoryEpisodic.culturalStylePreset,
             seriesBible: activeStorySeriesBible,
             previousEpisodeContext: activePrevEpisodeCtx,
             hasModelImg: Boolean(primaryModelImg),

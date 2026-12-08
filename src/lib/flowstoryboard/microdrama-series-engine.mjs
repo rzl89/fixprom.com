@@ -171,6 +171,78 @@ export const MICRODRAMA_CLIFFHANGER_STYLES = Object.freeze([
   },
 ]);
 
+/**
+ * Strictly scoped to `categoryId === 'microdrama'`.
+ * Gives creators a 1-click toggle between Contemporary Indonesian Realistic Drama (Default)
+ * and Authentic Live-Action Korean Drama (K-Drama Seoul / Netflix Production Standard).
+ */
+export const MICRODRAMA_CULTURAL_STYLE_PRESETS = Object.freeze([
+  {
+    id: 'indonesia_modern',
+    labelId: 'Indonesia Modern (Realita Lokal & Drama Kontemporer)',
+    labelEn: 'Modern Indonesia (Authentic Contemporary Local Drama)',
+    shortLabelId: 'Indonesia Modern',
+    badgeId: 'Default Lokal',
+    descriptionId:
+      'Aktor, nama tokoh, busana, dan interior lokasi modern Indonesia yang realistis sesuai profesi & ekonomi karakter.',
+  },
+  {
+    id: 'korean_drama_realistic',
+    labelId: 'Korean Drama Realistic (K-Drama Seoul / Netflix Live-Action)',
+    labelEn: 'Korean Drama Realistic (Seoul / Netflix Live-Action K-Drama)',
+    shortLabelId: 'K-Drama Realistic',
+    badgeId: 'Gaya K-Drama Seoul',
+    descriptionId:
+      'Estetika K-Drama live-action profesional ala Netflix: aktor/nama Korea realistis, fashion & latar Seoul autentik, lensa 35/50mm lembut.',
+  },
+]);
+
+export function normalizeMicrodramaCulturalStylePreset(rawPreset = '', categoryId = '') {
+  if (!isPrimaryMicrodramaCategory(categoryId)) return 'indonesia_modern';
+  const clean = String(rawPreset || '').trim();
+  return MICRODRAMA_CULTURAL_STYLE_PRESETS.some((p) => p.id === clean)
+    ? clean
+    : 'indonesia_modern';
+}
+
+/**
+ * Builds the Cultural & Visual Production Identity directive strictly for `microdrama`
+ * (integrating the 30-page Korean-Style Realistic Micro Drama production rules when
+ * `korean_drama_realistic` is chosen, or grounded Indonesian live-action realism when
+ * `indonesia_modern` is chosen — while honoring uploaded face photos as Priority #1).
+ */
+export function buildMicrodramaCulturalStyleDirective({
+  categoryId = '',
+  culturalStylePreset = 'indonesia_modern',
+  hasModelImg = false,
+  hasCoStarImg = false,
+  stage = 'storyboard',
+} = {}) {
+  if (!isPrimaryMicrodramaCategory(categoryId)) return '';
+  const preset = normalizeMicrodramaCulturalStylePreset(culturalStylePreset, categoryId);
+
+  if (preset === 'korean_drama_realistic') {
+    return [
+      '=== KOREAN-STYLE REALISTIC LIVE-ACTION MICRODRAMA PRODUCTION STANDARD (MANDATORY) ===',
+      '- VISUAL & ACTOR IDENTITY: Achieve the exact visual standard of a professionally filmed contemporary South Korean television / Netflix live-action K-drama (35mm & 50mm cinema lenses, soft HDR color grading, shallow depth of field, natural skin texture, detailed expressive eyes, convincing hair strands). Strictly EXCLUDE anime, cartoon, 2D illustration, doll-like plastic CGI, or exaggerated fantasy faces.',
+      hasModelImg || hasCoStarImg
+        ? `- UPLOADED ACTOR FACE PRIORITY + K-DRAMA STYLING: Preserve 100% of the uploaded reference photo facial identity (${[hasModelImg ? 'IMAGE_A for Lead 1' : null, hasCoStarImg ? 'IMAGE_COSTAR for Lead 2' : null].filter(Boolean).join(' & ')}) while styling hair, contemporary South Korean fashion/tailoring, acting micro-expressions, and surrounding cast/environment in authentic live-action K-drama aesthetics.`
+        : '- KOREAN CAST & NAMING CONSISTENCY: Present every character as a credible real Korean drama actor with natural Korean facial proportions, natural Korean skin tone, well-groomed contemporary Korean drama hairstyles, and natural Korean names (e.g., Ji-eun, Joon-ho, Seo-yeon, Min-jun, Ha-neul) kept 100% unchanged from Scene 1 to final scene.',
+      '- AUTHENTIC KOREAN ENVIRONMENTAL CONSISTENCY & SOCIOECONOMIC REALISM: Set scenes in realistic South Korean locations (modern Seoul streets, Korean apartments/family homes, Seoul cafes, corporate offices, hospitals, university campuses, subway stations, wedding venues). Match locations honestly to each character’s actual finances, occupation, and story needs—DO NOT default every story to a billionaire luxury penthouse, and DO NOT blend unrelated foreign cultural aesthetics!',
+      stage === 'ideas'
+        ? '- K-DRAMA EMOTIONAL ENGINE: Prioritize high-chemistry K-drama tension—office/CEO romance, contract/arranged marriage twists, wedding-day revelations, misunderstood sacrifice, hidden heir/owner karma, in-law/family truth, or emotional 5-year reunions (keeping creator-facing idea explanations in Bahasa Indonesia so the creator reads the plan effortlessly).'
+        : '- SUBTLE K-DRAMA PERFORMANCE: Convey emotion through believable micro-expressions, natural blinking, eye contact, restrained pauses, and authentic body language rather than exaggerated theatrical gestures.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  return [
+    '=== INDONESIAN CONTEMPORARY REALISTIC MICRODRAMA STANDARD (MANDATORY) ===',
+    '- LIVE-ACTION REALISM & SOCIOECONOMIC LOCATION INTEGRITY: Present characters with authentic contemporary Indonesian appearance, natural Indonesian names, realistic skin texture, and natural expressive acting (unless stylized art style was explicitly chosen by user). Select locations strictly matching each character’s real finances, occupation, and story stakes (modest family dining room, rumah kontrakan/kos, modern corporate office, hospital corridor, cafe, wedding hall)—DO NOT default every story to an unrealistic luxury mansion, and DO NOT blend unrelated cultural aesthetics!',
+  ].join('\n');
+}
+
 export function isEpisodicCategorySupported(categoryId = '') {
   return EPISODIC_CAPABLE_CATEGORY_IDS.has(String(categoryId || '').trim());
 }
@@ -208,6 +280,7 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
       episodeNumber: 1,
       tropeArchetype: 'auto',
       cliffhangerStyle: 'auto',
+      culturalStylePreset: 'indonesia_modern',
     };
   }
   const totalEpisodes = normalizeEpisodeCountPreset(raw?.totalEpisodes ?? 1, categoryId);
@@ -218,6 +291,10 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
       : 1;
   const tropeArchetype = normalizeTropeArchetype(raw?.tropeArchetype);
   const cliffhangerStyle = normalizeCliffhangerStyle(raw?.cliffhangerStyle);
+  const culturalStylePreset = normalizeMicrodramaCulturalStylePreset(
+    raw?.culturalStylePreset,
+    categoryId
+  );
 
   return {
     enabled: totalEpisodes > 1 || isPrimaryMicrodramaCategory(categoryId),
@@ -225,6 +302,7 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
     episodeNumber,
     tropeArchetype,
     cliffhangerStyle,
+    culturalStylePreset,
   };
 }
 
@@ -502,6 +580,7 @@ export function buildEpisodicIdeasDirective({
   categoryId = '',
   totalEpisodes = 1,
   tropeArchetype = 'auto',
+  culturalStylePreset = 'indonesia_modern',
   hasModelImg = false,
   hasCoStarImg = false,
 } = {}) {
@@ -513,14 +592,30 @@ export function buildEpisodicIdeasDirective({
   const tropeEntry =
     MICRODRAMA_TROPE_ARCHETYPES.find((t) => t.id === normalizeTropeArchetype(tropeArchetype)) ||
     MICRODRAMA_TROPE_ARCHETYPES[0];
+  const culturalBlock = isMicrodrama
+    ? buildMicrodramaCulturalStyleDirective({
+        categoryId,
+        culturalStylePreset,
+        hasModelImg,
+        hasCoStarImg,
+        stage: 'ideas',
+      })
+    : '';
 
   const lines = [
     `=== VIRAL MICRODRAMA & ${normTotal > 1 ? `${normTotal}-EPISODE MINI-SERIES` : 'HIGH-RETENTION VERTICAL DRAMA'} ARCHITECTURE (MANDATORY) ===`,
     `- CONFLICT ENGINE: ${tropeEntry.promptRuleEn}`,
     '- RULE 1 (0-3s IN MEDIAS RES COLD OPEN): Every idea MUST open at peak tension or an immediate visual anomaly/confrontation within the first 3 seconds. NEVER start with waking up, slow walking entrances, weather intros, or polite "Halo semuanya" greetings!',
-    '- RULE 2 (MUTE-PROOF VISUAL PROP SIGNIFIER): Anchor the conflict around a clear physical visual prop (envelope, transfer receipt, heirloom ring, phone screen message, key, contract, mysterious note) that communicates stakes instantly even when watched muted on mobile feeds.',
-    '- RULE 3 (STRICT CAST & LOCATION DISCIPLINE FOR AI CONSISTENCY): Limit each concept to MAXIMUM 2–3 named recurring characters and 1–2 contiguous locations so AI image/video character identity remains 100% locked.',
-  ];
+    '- RULE 2 (MUTE-PROOF VISUAL PROP SIGNIFIER): Anchor the conflict around a clear physical visual prop (envelope, transfer receipt, heirloom ring, phone screen message, key, contract, medical/last letter) that communicates stakes instantly even when watched muted on mobile feeds.',
+    '- RULE 3 (STRICT CAST & LOCATION DISCIPLINE FOR AI CONSISTENCY): Limit each concept to MAXIMUM 2–3 named recurring characters and 1–2 contiguous locations matched honestly to the characters’ socioeconomic status so AI image/video character identity remains 100% locked.',
+    isMicrodrama
+      ? '- RULE 3B (TWO-BEAT HIGH-CTR CLICKABLE TITLE FORMULA — MANDATORY FOR MICRODRAMA): Format every idea "title" in Bahasa Indonesia using the viral 2-beat curiosity gap formula: "[Situasi Emosional / Penghinaan / Momen Sakral Spesifik]... [tapi / ternyata / mengapa + Kejutan Pembalik!]" (e.g., "Diremehkan Seluruh Kantor karena Dikira Pegawai Magang... Ternyata Dialah Pemilik Baru Perusahaan!", "Di Hari Pernikahannya Ia Melepas Tangan Mempelai Pria... karena Mengenali Wajah di Kursi Tamu!", "Ia Membuka Surat Terakhir Ibunya... dan Kebenaran Seluruh Keluarganya Berubah!").'
+      : null,
+    isMicrodrama
+      ? '- RULE 3C (PURE DIALOGUE & SUBTEXT — ZERO OFF-SCREEN NARRATOR): Design microdrama beats around direct character-to-character spoken dialogue, tense pauses, eye contact, and facial reactions—DO NOT rely on a third-person storyteller narrator!'
+      : null,
+    culturalBlock || null,
+  ].filter(Boolean);
 
   if (hasModelImg || hasCoStarImg) {
     lines.push(
@@ -577,6 +672,7 @@ export function buildEpisodicStoryboardDirective({
   totalEpisodes = 1,
   tropeArchetype = 'auto',
   cliffhangerStyle = 'auto',
+  culturalStylePreset = 'indonesia_modern',
   seriesBible = null,
   previousEpisodeContext = null,
   hasModelImg = false,
@@ -584,10 +680,20 @@ export function buildEpisodicStoryboardDirective({
 } = {}) {
   if (!isEpisodicCategorySupported(categoryId)) return '';
   const normConfig = normalizeEpisodicConfig(
-    { episodeNumber, totalEpisodes, tropeArchetype, cliffhangerStyle },
+    { episodeNumber, totalEpisodes, tropeArchetype, cliffhangerStyle, culturalStylePreset },
     categoryId
   );
   if (!normConfig.enabled) return '';
+  const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
+  const culturalBlock = isMicrodrama
+    ? buildMicrodramaCulturalStyleDirective({
+        categoryId,
+        culturalStylePreset: normConfig.culturalStylePreset,
+        hasModelImg,
+        hasCoStarImg,
+        stage: 'storyboard',
+      })
+    : '';
 
   const role = resolveEpisodeNarrativeRole(normConfig.episodeNumber, normConfig.totalEpisodes);
   const tropeEntry =
@@ -693,9 +799,12 @@ export function buildEpisodicStoryboardDirective({
   }
 
   lines.push(
-    '--- VERTICAL MICRODRAMA CINEMATOGRAPHY & DIALOGUE RULES ---',
-    '• SHOT-REVERSE-SHOT & OFF-AXIS EYE-LINE: Use intimate 50-85mm f/1.8 vertical framing (tight reaction close-ups, over-the-shoulder pressure shots, macro prop inserts). Unless First-Person POV or Vlog mode was explicitly requested, characters in third-person drama MUST look at their conversation partner or focal prop—NEVER stare or smile into the camera lens!',
-    '• LIP-SYNC DIALOGUE CLARITY: Keep spoken lines punchy (4–10 words per speaking beat), emotionally charged, subtext-rich, and 100% free of stage directions.'
+    culturalBlock || null,
+    '--- VERTICAL MICRODRAMA CINEMATOGRAPHY, SPEAKER→LISTENER DIALOGUE & ANTI-WRONG-LIPSYNC RULES ---',
+    '• SHOT-REVERSE-SHOT & PURPOSE-DRIVEN CAMERA: Let each scene’s emotional purpose determine its framing (slow cinematic push-in on realization, over-the-shoulder confrontation framing, tight emotional close-up on micro-expressions, medium two-shot showing body language, or rack focus to key prop—do NOT apply every camera move to every scene!). Unless First-Person POV or Vlog mode was explicitly requested, characters MUST look at their conversation partner or focal prop—NEVER stare blankly into the camera lens!',
+    '• DIRECTED DIALOGUE ATTRIBUTION (`Speaker → Listener: "..."`) & 6–8s SCENE PACING: Keep each spoken line concise (4–10 words) so it fits naturally inside a 6–8 second clip without rushing. When attributing dialogue between characters, make speaker-to-listener direction crystal clear (e.g., `Alya → Raka: "..."`) and exclude third-person storyteller narration unless Narration mode was explicitly selected.',
+    '• ACTIVE SPEAKER LIP-SYNC vs SILENT LISTENER MICRO-REACTION (CRITICAL AI VIDEO GUARDRAIL): In every two-character scene (`englishAction` & `englishReaction`), state explicitly WHICH single character is actively speaking with realistic lip synchronization, and mandate that all other visible listener character(s) keep their lips closed/unmoving while responding through natural eye contact, blinking, pauses, and subtle facial/body reactions—NEVER let a listener mistakenly mouth the speaker’s line!',
+    '• SCENE-VISIBLE CHARACTER REPETITION & CONTROLLED COSTUME CONTINUITY: Keep every character’s face, apparent age, hairstyle, skin tone, proportions, and costume 100% unchanged across scenes unless the plot explicitly requires a motivated clothing change (which must then stay locked for remaining scenes in that setting). In each scene, include ONLY characters who are actually visible in that frame.'
   );
 
   return lines.filter(Boolean).join('\n');
@@ -787,5 +896,297 @@ export function buildPreviousEpisodeBridgeContext(snapshot) {
     lockedLocationName: snapshot.worldBible?.name || '',
     lockedEnglishEnvironment: snapshot.worldBible?.englishEnvironment || '',
     lockedCharacters,
+  };
+}
+
+/**
+ * Deterministically compiles Phase 3 Production-Ready Character Turnaround & Multi-Expression
+ * Design Sheet Prompts (100% Pure English, 1 copyable prompt per important character — 0 Credits).
+ * Ready for Midjourney, Flux, Gemini, ChatGPT Image, Kling Elements, or Veo 3.1 Ingredients.
+ */
+export function buildCharacterTurnaroundSheetPrompts({
+  characters = [],
+  categoryId = '',
+  culturalStylePreset = 'indonesia_modern',
+  visualStyleLabel = '',
+  hasModelImg = false,
+  hasCoStarImg = false,
+} = {}) {
+  const safeChars = Array.isArray(characters) && characters.length > 0 ? characters.slice(0, 4) : [];
+  const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
+  const normCultural = normalizeMicrodramaCulturalStylePreset(culturalStylePreset, categoryId);
+  const isKDrama = isMicrodrama && normCultural === 'korean_drama_realistic';
+  const isStylizedMedium = /\b(?:stickman|2d|anime|cartoon|3d[\s_-]?animation|pixar|claymation|webtoon|manhwa|ghibli)\b/i.test(
+    `${categoryId} ${visualStyleLabel}`
+  );
+
+  const items = safeChars.map((ch, idx) => {
+    const name = String(ch?.name || `Character ${idx + 1}`).trim();
+    const role = String(ch?.role || (idx === 0 ? 'Lead Protagonist' : 'Co-Star / Supporting')).trim();
+    const hasPhotoLock = (idx === 0 && Boolean(hasModelImg)) || (idx === 1 && Boolean(hasCoStarImg));
+    const slotLabel =
+      idx === 0
+        ? 'REF_CHARACTER_01 (Pemeran Utama)'
+        : idx === 1
+        ? 'REF_CHARACTER_02 (Lawan Main / Antagonis)'
+        : `REF_CHARACTER_0${idx + 1} (Pendukung)`;
+
+    const rawAnchor = String(ch?.englishAnchor || '')
+      .replace(/^\[IMAGE_[^\]]+\]\s*/i, '')
+      .split(/\s+AND\s+\[?IMAGE_COSTAR/i)[0]
+      .trim();
+
+    const identitySpec =
+      rawAnchor ||
+      [
+        name,
+        ch?.age ? `approximate age ${ch.age}` : '',
+        ch?.gender ? String(ch.gender) : '',
+        ch?.appearance ? `Visual traits: ${ch.appearance}` : '',
+        ch?.clothing ? `Canonical costume: ${ch.clothing}` : '',
+        Array.isArray(ch?.consistencyAnchors) && ch.consistencyAnchors.length > 0
+          ? `Signature accessories & anchors: ${ch.consistencyAnchors.join(', ')}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+
+    const mediumPrefix = isStylizedMedium
+      ? `Consistent stylized character turnaround reference sheet (${visualStyleLabel || 'expressive animation style'})`
+      : isKDrama
+      ? 'Ultra-realistic human, photorealistic contemporary South Korean live-action drama actor, authentic Korean facial proportions and natural Korean skin texture (strictly no anime, no cartoon, no plastic CGI)'
+      : 'Ultra-realistic human, photorealistic live-action cinema actor, natural human facial proportions and realistic skin texture (strictly no anime, no cartoon, no plastic CGI)';
+
+    const photoNote = hasPhotoLock
+      ? ` [Attached Reference Photo Identity Lock: preserve 100% exact facial bone structure, eye shape, skin tone, and hair/hijab identity from ${idx === 0 ? 'IMAGE_A' : 'IMAGE_COSTAR'} across every turnaround view and facial expression.]`
+      : '';
+
+    const promptText = [
+      `${mediumPrefix}, full-body character turnaround sheet, front view, back view, left side view, right side view, walking pose, professional portrait, and 4 distinct facial expression callouts (happy facial expression, sad facial expression, angry facial expression, surprised facial expression).`,
+      `Character Identity (${name}): ${identitySpec}.${photoNote}`,
+      'Mandatory Turnaround Continuity: natural human anatomy, 100% consistent facial identity across all angles and expressions, consistent hairstyle and hair color, consistent skin tone, consistent height and body proportions, consistent canonical costume and accessories, personality expressed naturally through posture.',
+      'Studio Presentation: clean solid white studio background, even professional studio key and rim lighting, neutral standing turnaround poses alongside expression portraits, highly detailed natural texture, realistic expressive eyes, 8K production-ready character design reference sheet, zero text watermarks.',
+    ].join(' ');
+
+    return {
+      index: idx + 1,
+      characterName: name,
+      role,
+      slotLabel,
+      hasPhotoLock,
+      promptText,
+    };
+  });
+
+  const copyAllText = items
+    .map(
+      (it) =>
+        `=== CHARACTER ${it.index} DESIGN SHEET — ${it.characterName.toUpperCase()} (${it.slotLabel}) ===\n${it.promptText}`
+    )
+    .join('\n\n');
+
+  return { items, copyAllText };
+}
+
+/**
+ * Deterministically compiles Phase 5 Individual Scene AI Video Prompts (~6–8s per clip, 0 Credits).
+ * Repeats ONLY visible characters' full visual identities per scene, formats directed dialogue
+ * attribution (`Speaker → Listener: "..."`), and enforces Active Speaker Lip-Sync vs Silent Listener Reaction.
+ */
+export function buildIndividualSceneVideoPromptsBatch({
+  scenes = [],
+  characters = [],
+  worldBible = null,
+  aspectRatio = '9:16',
+  totalSeconds = 60,
+  categoryId = '',
+  culturalStylePreset = 'indonesia_modern',
+  visualStyleKeywords = 'cinematic photorealistic 35mm live-action drama',
+  targetModel = 'universal-neutral',
+  includeVoiceover = true,
+} = {}) {
+  const safeScenes = Array.isArray(scenes) ? scenes : [];
+  const safeChars = Array.isArray(characters) ? characters : [];
+  const sceneCount = Math.max(1, safeScenes.length || 8);
+  const rawPerScene = Number(totalSeconds) > 0 ? Number(totalSeconds) / sceneCount : 7;
+  // Clamp standalone multi-clip pacing hint into natural AI video generator clip range (6–8s when >=40s, or proportional)
+  const clipDurationSeconds =
+    Number(totalSeconds) >= 40
+      ? Math.min(8, Math.max(6, Math.round(rawPerScene)))
+      : Math.max(2, Number(rawPerScene.toFixed(1)));
+
+  const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
+  const normCultural = normalizeMicrodramaCulturalStylePreset(culturalStylePreset, categoryId);
+  const isKDrama = isMicrodrama && normCultural === 'korean_drama_realistic';
+  const isStylizedMedium = /\b(?:stickman|2d|anime|cartoon|3d[\s_-]?animation|pixar|claymation|webtoon|manhwa|ghibli)\b/i.test(
+    `${categoryId} ${visualStyleKeywords}`
+  );
+
+  const envAnchor = String(
+    worldBible?.englishEnvironment ||
+      worldBible?.description ||
+      (isKDrama
+        ? 'Authentic contemporary South Korean interior/exterior location with cohesive architectural detail'
+        : 'Grounded, realistic contemporary environment with consistent spatial continuity')
+  ).trim();
+
+  const charProfiles = safeChars.map((c, idx) => {
+    const cleanName = String(c?.name || `Character ${idx + 1}`).trim();
+    const singleAnchor = String(c?.englishAnchor || '')
+      .split(/\s+AND\s+\[?IMAGE_COSTAR/i)[0]
+      .replace(/^\[IMAGE_[^\]]+\]\s*/i, '')
+      .trim();
+    return {
+      name: cleanName,
+      anchor:
+        singleAnchor ||
+        `${cleanName} (consistent facial structure, apparent age, hairstyle, skin tone, proportions, and canonical outfit matching approved Character Sheet)`,
+    };
+  });
+
+  const items = safeScenes.map((sc, idx) => {
+    const sceneNum = Number(sc?.sceneNumber) || idx + 1;
+    const beatTitle = String(sc?.beatTitle || `Scene ${sceneNum}`).trim();
+    const combinedSceneText = `${sc?.englishAction || ''} ${sc?.action || ''} ${sc?.summary || ''} ${sc?.characterActions || ''} ${sc?.dialogue || ''} ${sc?.voiceoverLine || ''}`;
+
+    // Scene-Visible Character Filtering: include ONLY characters mentioned in this scene (fallback to primary lead, or both leads on two-shot)
+    let matchedChars = charProfiles.filter((cp) => {
+      if (!cp.name) return false;
+      const escaped = cp.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`\\b${escaped}\\b`, 'i').test(combinedSceneText);
+    });
+    if (matchedChars.length === 0) {
+      const isTwoShot = /\b(?:two-?shot|over-the-shoulder|both|confront|facing each other|across)\b/i.test(
+        `${sc?.camera?.shot || ''} ${sc?.camera?.angle || ''} ${sc?.camera?.framing || ''} ${sc?.englishAction || ''}`
+      );
+      matchedChars =
+        isTwoShot && charProfiles.length >= 2
+          ? charProfiles.slice(0, 2)
+          : charProfiles.slice(0, 1);
+    }
+
+    const rawSpoken = includeVoiceover
+      ? String(sc?.dialogue || sc?.voiceoverLine || '').trim()
+      : '';
+
+    // Parse Speaker → Listener attribution cleanly
+    let speakerName = '';
+    let listenerName = '';
+    let cleanSpokenQuote = '';
+    if (rawSpoken) {
+      const arrowMatch = rawSpoken.match(/^([^:→]{1,32})\s*(?:→|->)\s*([^:]{1,32}):\s*(.+)$/);
+      const colonMatch = rawSpoken.match(/^([^:]{1,32}):\s*(.+)$/);
+      if (arrowMatch) {
+        speakerName = arrowMatch[1].trim();
+        listenerName = arrowMatch[2].trim();
+        cleanSpokenQuote = arrowMatch[3].trim().replace(/^["“”']+|["“”']+$/g, '');
+      } else if (colonMatch) {
+        speakerName = colonMatch[1].trim();
+        cleanSpokenQuote = colonMatch[2].trim().replace(/^["“”']+|["“”']+$/g, '');
+      } else {
+        speakerName = matchedChars[0]?.name || charProfiles[0]?.name || 'Lead Character';
+        cleanSpokenQuote = rawSpoken.replace(/^["“”']+|["“”']+$/g, '');
+      }
+
+      if (!listenerName && matchedChars.length >= 2) {
+        const other = matchedChars.find(
+          (c) => c.name.toLowerCase() !== speakerName.toLowerCase()
+        );
+        if (other) listenerName = other.name;
+      } else if (!listenerName && charProfiles.length >= 2) {
+        const other = charProfiles.find(
+          (c) => c.name.toLowerCase() !== speakerName.toLowerCase()
+        );
+        if (other) listenerName = other.name;
+      }
+    }
+
+    // Ensure active speaker is always listed among visible characters unless explicitly off-screen phone call
+    if (
+      speakerName &&
+      !matchedChars.some((c) => c.name.toLowerCase() === speakerName.toLowerCase())
+    ) {
+      const foundSpeaker = charProfiles.find(
+        (c) => c.name.toLowerCase() === speakerName.toLowerCase()
+      );
+      if (foundSpeaker) matchedChars = [foundSpeaker, ...matchedChars];
+    }
+
+    const speakerAttribution = cleanSpokenQuote
+      ? `${speakerName}${listenerName ? ` → ${listenerName}` : ''}: "${cleanSpokenQuote}"`
+      : '';
+
+    const shot = String(sc?.camera?.shot || 'Medium Close-Up').trim();
+    const angle = String(sc?.camera?.angle || 'Eye-level').trim();
+    const movement = String(sc?.camera?.movement || 'Slow cinematic push-in').trim();
+    const framing = String(sc?.camera?.framing || 'Vertical 9:16 composition keeping key faces centered').trim();
+    const lighting = String(
+      sc?.lighting || 'Professional dramatic film lighting, soft HDR color grading, shallow depth of field'
+    ).trim();
+    const actionEn = String(
+      sc?.englishAction || sc?.videoPrompt || 'Expressive dramatic character performance with subtle realistic micro-expressions'
+    )
+      .trim()
+      .replace(/\.$/, '');
+    const keyPropEn = sc?.keyObject ? ` Focal visual prop: ${String(sc.keyObject).trim()}.` : '';
+
+    const realismHeader = isStylizedMedium
+      ? `Stylized animated sequence (${visualStyleKeywords}), ${aspectRatio} aspect ratio, ~${clipDurationSeconds}s single-scene clip.`
+      : isKDrama
+      ? `Ultra-realistic live-action Korean drama footage shot on professional cinema cameras (35mm/50mm prime lens, shallow depth of field, Netflix-style K-drama color grading, 8K photorealistic detail, strictly no anime or CGI doll look), vertical ${aspectRatio} framing, ~${clipDurationSeconds} seconds screen time.`
+      : `Ultra-realistic live-action cinema drama footage shot on professional 35mm/50mm prime lens (shallow depth of field, natural skin texture, detailed expressive eyes, 8K photorealistic film quality), ${aspectRatio} framing, ~${clipDurationSeconds} seconds screen time.`;
+
+    const visibleCastBlock =
+      matchedChars.length > 0
+        ? `Visible Character Identity Lock (matches approved Character Design Sheets): ${matchedChars
+            .map((c) => c.anchor)
+            .join(' | ')}.`
+        : '';
+
+    const dialogueAndLipSyncBlock = cleanSpokenQuote
+      ? [
+          `Dialogue Delivery (${speakerName}${listenerName ? ` → ${listenerName}` : ''}): ${speakerName} speaks with realistic natural lip synchronization (~${clipDurationSeconds}s pacing): "${cleanSpokenQuote}".`,
+          matchedChars.length >= 2 || listenerName
+            ? `Active-Speaker Lip-Sync Guardrail: ONLY ${speakerName} moves their lips to deliver this line; ${listenerName || 'the listening character'} responds naturally through eye contact, blinking, subtle facial micro-expressions, and body language with closed/unmoving lips (never mistakenly mouthing ${speakerName}’s dialogue).`
+            : 'Believable facial micro-expressions, natural blinking, and authentic eye-line.',
+        ].join(' ')
+      : 'Silent dramatic beat: zero spoken narration—convey tension purely through natural pauses, eye contact, subtle facial micro-expressions, breathing, and body language.';
+
+    const restrictionsFooter = `Target Engine: ${targetModel}. Generate strictly ONE continuous scene (~${clipDurationSeconds}s) keeping costumes, apparent age, facial bone structure, and time-of-day 100% unchanged. Strictly NO voice-over narrator, NO subtitles, NO captions, and NO on-screen dialogue text overlays.`;
+
+    const promptText = [
+      realismHeader,
+      `Environment: ${envAnchor}.`,
+      visibleCastBlock,
+      `Camera & Optics: ${shot}, ${angle}, ${movement} (${framing}). Lighting: ${lighting}.`,
+      `Action & Performance: ${actionEn}.${keyPropEn}`,
+      dialogueAndLipSyncBlock,
+      restrictionsFooter,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    return {
+      sceneNumber: sceneNum,
+      headerLabel: `SCENE ${sceneNum} VIDEO PROMPT`,
+      beatTitle,
+      durationHintSeconds: clipDurationSeconds,
+      visibleCharacters: matchedChars.map((c) => c.name),
+      ...(speakerAttribution ? { speakerAttribution } : {}),
+      promptText,
+    };
+  });
+
+  const copyAllBatchText = items
+    .map(
+      (it) =>
+        `${it.headerLabel}${it.speakerAttribution ? `\n[Dialogue: ${it.speakerAttribution}]` : ''}\n${it.promptText}`
+    )
+    .join('\n\n');
+
+  return {
+    clipDurationSeconds,
+    items,
+    copyAllBatchText,
   };
 }

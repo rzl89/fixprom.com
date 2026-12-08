@@ -5,9 +5,12 @@ import {
   EPISODE_COUNT_PRESETS,
   MICRODRAMA_TROPE_ARCHETYPES,
   MICRODRAMA_CLIFFHANGER_STYLES,
+  MICRODRAMA_CULTURAL_STYLE_PRESETS,
   isEpisodicCategorySupported,
   isPrimaryMicrodramaCategory,
   normalizeEpisodeCountPreset,
+  normalizeMicrodramaCulturalStylePreset,
+  buildMicrodramaCulturalStyleDirective,
   normalizeEpisodicConfig,
   resolveEpisodeNarrativeRole,
   normalizeSeriesBible,
@@ -15,6 +18,8 @@ import {
   buildEpisodicStoryboardDirective,
   buildEpisodeStoryboardSnapshot,
   buildPreviousEpisodeBridgeContext,
+  buildCharacterTurnaroundSheetPrompts,
+  buildIndividualSceneVideoPromptsBatch,
 } from '../lib/flowstoryboard/microdrama-series-engine.mjs';
 import {
   getCategoryMediaRule,
@@ -421,5 +426,193 @@ describe('Microdrama & Multi-Episode Mini-Series Engine (TikTok / Shorts / FB Re
     expect(stripped.completedEpisodes?.[1]?.masterStoryboardVideoPrompt).toEqual({
       task: 'ep1_vid_json',
     });
+  });
+
+  it('provides 10 curated viral microdrama subcategories, 2 cultural presets (Indonesia Modern & Korean Drama Realistic), and 2-Beat clickable title directives strictly isolated to microdrama', () => {
+    const microdramaCat = CONTENT_CATEGORIES.find((c) => c.id === 'microdrama');
+    expect(microdramaCat).toBeDefined();
+    expect(microdramaCat.subcategories).toHaveLength(10);
+    const subIds = microdramaCat.subcategories.map((s) => s.id);
+    expect(subIds).toEqual([
+      'microdrama-romance',
+      'microdrama-thriller',
+      'microdrama-family',
+      'microdrama-social',
+      'microdrama-betrayal',
+      'microdrama-ceo-office',
+      'microdrama-contract-wedding',
+      'microdrama-inlaws-household',
+      'microdrama-sacrifice-letter',
+      'microdrama-reunion-secondchance',
+    ]);
+
+    expect(MICRODRAMA_CULTURAL_STYLE_PRESETS.map((p) => p.id)).toEqual([
+      'indonesia_modern',
+      'korean_drama_realistic',
+    ]);
+    expect(normalizeMicrodramaCulturalStylePreset('korean_drama_realistic', 'microdrama')).toBe(
+      'korean_drama_realistic'
+    );
+    // Strict category isolation: non-microdrama categories never activate K-drama preset
+    expect(normalizeMicrodramaCulturalStylePreset('korean_drama_realistic', 'time-travel')).toBe(
+      'indonesia_modern'
+    );
+    expect(
+      buildMicrodramaCulturalStyleDirective({
+        categoryId: 'time-travel',
+        culturalStylePreset: 'korean_drama_realistic',
+      })
+    ).toBe('');
+
+    const kdramaIdeasDir = buildEpisodicIdeasDirective({
+      categoryId: 'microdrama',
+      totalEpisodes: 3,
+      culturalStylePreset: 'korean_drama_realistic',
+    });
+    expect(kdramaIdeasDir).toContain('KOREAN-STYLE REALISTIC LIVE-ACTION MICRODRAMA PRODUCTION STANDARD');
+    expect(kdramaIdeasDir).toContain('TWO-BEAT HIGH-CTR CLICKABLE TITLE FORMULA');
+    expect(kdramaIdeasDir).toContain('PURE DIALOGUE & SUBTEXT — ZERO OFF-SCREEN NARRATOR');
+    expect(kdramaIdeasDir).toContain('DO NOT default every story to a billionaire luxury penthouse');
+  });
+
+  it('compiles Phase 3 Character Turnaround Sheet Prompts and Phase 5 Per-Scene 6-8s Video Prompts with Speaker→Listener attribution, visible-only character filtering, and anti-wrong-lipsync', () => {
+    const characters = [
+      {
+        id: 'ch_1',
+        projectId: 'p1',
+        name: 'Ji-eun',
+        role: 'Protagonis',
+        appearance: '26-year-old Korean woman, oval face, shoulder-length dark brown hair',
+        clothing: 'Tailored cream trench coat and black blouse',
+        personality: 'Tenang namun tegas',
+        consistencyAnchors: ['Silver wristwatch'],
+        englishAnchor:
+          'Ji-eun, a 26-year-old Korean woman with a soft oval face, natural fair Korean skin tone, neat shoulder-length dark brown hair, wearing a tailored cream trench coat over a black silk blouse',
+      },
+      {
+        id: 'ch_2',
+        projectId: 'p1',
+        name: 'Joon-ho',
+        role: 'Lawan Main / CEO',
+        appearance: '29-year-old Korean man, sharp jawline, side-parted black hair',
+        clothing: 'Charcoal business suit',
+        personality: 'Dingin dan penuh rahasia',
+        consistencyAnchors: ['Platinum cufflinks'],
+        englishAnchor:
+          'Joon-ho, a 29-year-old Korean man with a defined oval face, natural fair-to-medium Korean skin tone, neat black side-parted hair, wearing a charcoal tailored business suit',
+      },
+    ];
+
+    const sheets = buildCharacterTurnaroundSheetPrompts({
+      characters,
+      categoryId: 'microdrama',
+      culturalStylePreset: 'korean_drama_realistic',
+      hasModelImg: true,
+      hasCoStarImg: true,
+    });
+
+    expect(sheets.items).toHaveLength(2);
+    expect(sheets.items[0].promptText).toContain('full-body character turnaround sheet');
+    expect(sheets.items[0].promptText).toContain('front view, back view, left side view, right side view');
+    expect(sheets.items[0].promptText).toContain('happy facial expression, sad facial expression, angry facial expression, surprised facial expression');
+    expect(sheets.items[0].promptText).toContain('South Korean live-action drama actor');
+    expect(sheets.items[0].promptText).toContain('IMAGE_A');
+    expect(sheets.items[1].promptText).toContain('IMAGE_COSTAR');
+    expect(sheets.copyAllText).toContain('CHARACTER 1 DESIGN SHEET');
+    expect(sheets.copyAllText).toContain('CHARACTER 2 DESIGN SHEET');
+
+    const scenes = [
+      {
+        id: 's1',
+        projectId: 'p1',
+        sceneNumber: 1,
+        beatTitle: 'Konfrontasi di Koridor Kantor',
+        purpose: 'Hook pembuka',
+        summary: 'Joon-ho menghadang Ji-eun di koridor kantor Seoul.',
+        englishAction:
+          'Medium two-shot in modern Seoul glass office corridor as Joon-ho steps in front of Ji-eun holding a sealed resignation envelope',
+        dialogue: 'Joon-ho → Ji-eun: "Mengapa kau menyembunyikan identitas aslimu dariku?"',
+        camera: {
+          shot: 'Medium Two-Shot',
+          angle: 'Over-the-shoulder',
+          movement: 'Slow cinematic push-in',
+          framing: 'Vertical 9:16 composition',
+        },
+        lighting: 'Soft evening office corridor key light',
+        location: { environmentType: 'urban', description: 'Seoul office', timeOfDay: 'Evening', weather: 'Clear' },
+        characterActions: 'Joon-ho berbicara pada Ji-eun',
+        props: ['Sealed envelope'],
+        continuityAnchors: [],
+        imagePrompt: '',
+        videoPrompt: '',
+        negativePrompt: '',
+        locked: false,
+      },
+      {
+        id: 's2',
+        projectId: 'p1',
+        sceneNumber: 2,
+        beatTitle: 'Reaksi Diam Ji-eun Sendirian',
+        purpose: 'Solo close-up tanpa Joon-ho',
+        summary: 'Close-up wajah Ji-eun menatap surat itu sendirian di dalam lift.',
+        englishAction:
+          'Tight emotional close-up on Ji-eun alone inside elevator looking down at the stamped seal with restrained tears',
+        dialogue: '',
+        camera: {
+          shot: 'Tight Close-Up',
+          angle: 'Eye-level',
+          movement: 'Controlled static hold',
+          framing: 'Vertical 9:16 center portrait',
+        },
+        lighting: 'Warm overhead elevator light',
+        location: { environmentType: 'urban', description: 'Elevator', timeOfDay: 'Evening', weather: 'Clear' },
+        characterActions: 'Ji-eun menatap amplop sendirian',
+        props: ['Sealed envelope'],
+        continuityAnchors: [],
+        imagePrompt: '',
+        videoPrompt: '',
+        negativePrompt: '',
+        locked: false,
+      },
+    ];
+
+    const clipsBatch = buildIndividualSceneVideoPromptsBatch({
+      scenes,
+      characters,
+      worldBible: {
+        id: 'wb1',
+        projectId: 'p1',
+        name: 'Seoul Corporate Tower',
+        environmentType: 'urban',
+        description: 'Kantor modern Seoul',
+        englishEnvironment: 'Modern Seoul corporate headquarters with glass corridors and warm architectural lighting',
+        timeOfDay: 'Evening',
+        weather: 'Clear',
+        props: ['Envelope'],
+        rules: [],
+        moodAndTone: 'Suspenseful romantic drama',
+        colorPalette: ['#111827', '#F59E0B'],
+      },
+      aspectRatio: '9:16',
+      totalSeconds: 60,
+      categoryId: 'microdrama',
+      culturalStylePreset: 'korean_drama_realistic',
+      targetModel: 'kling-3-0',
+      includeVoiceover: true,
+    });
+
+    expect(clipsBatch.clipDurationSeconds).toBe(8);
+    expect(clipsBatch.items).toHaveLength(2);
+    // Scene 1: both Joon-ho & Ji-eun visible, Joon-ho → Ji-eun active speaker lip-sync + silent listener guardrail!
+    expect(clipsBatch.items[0].visibleCharacters).toEqual(['Ji-eun', 'Joon-ho']);
+    expect(clipsBatch.items[0].speakerAttribution).toContain('Joon-ho → Ji-eun');
+    expect(clipsBatch.items[0].promptText).toContain('Active-Speaker Lip-Sync Guardrail: ONLY Joon-ho moves their lips');
+    expect(clipsBatch.items[0].promptText).toContain('Ji-eun responds naturally through eye contact');
+    expect(clipsBatch.items[0].promptText).toContain('NO voice-over narrator, NO subtitles');
+
+    // Scene 2: ONLY Ji-eun is visible (Joon-ho is NOT injected into solo elevator shot!)
+    expect(clipsBatch.items[1].visibleCharacters).toEqual(['Ji-eun']);
+    expect(clipsBatch.items[1].promptText).toContain('Ji-eun, a 26-year-old Korean woman');
+    expect(clipsBatch.items[1].promptText).not.toContain('Joon-ho, a 29-year-old Korean man');
   });
 });

@@ -61,11 +61,13 @@ import {
 import {
   EPISODE_COUNT_PRESETS,
   MICRODRAMA_CLIFFHANGER_STYLES,
+  MICRODRAMA_CULTURAL_STYLE_PRESETS,
   MICRODRAMA_TROPE_ARCHETYPES,
   buildEpisodeStoryboardSnapshot,
   isEpisodicCategorySupported,
   isPrimaryMicrodramaCategory,
   normalizeEpisodeCountPreset,
+  normalizeMicrodramaCulturalStylePreset,
   normalizeSeriesBible,
 } from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
 import {
@@ -95,6 +97,7 @@ import type {
   EpisodeCountPreset,
   EpisodicProductionConfig,
   MicrodramaCliffhangerStyle,
+  MicrodramaCulturalStylePreset,
   MicrodramaSeriesBible,
   MicrodramaTropeArchetype,
 } from '@/types';
@@ -382,6 +385,15 @@ export const IdeaStudioPage: React.FC = () => {
       ? currentProject.episodicConfig.cliffhangerStyle
       : 'auto'
   );
+  const [selectedCulturalStylePreset, setSelectedCulturalStylePreset] =
+    useState<MicrodramaCulturalStylePreset>(() =>
+      isHydratingMatchingProject && currentProject?.episodicConfig?.culturalStylePreset
+        ? normalizeMicrodramaCulturalStylePreset(
+            currentProject.episodicConfig.culturalStylePreset,
+            initialCategoryId
+          )
+        : 'indonesia_modern'
+    );
   const [manualLockModeOverride, setManualLockModeOverride] = useState<{ catId: string; mode: ReferenceLockMode } | null>(null);
   const [selectedTimeTravelLocationId, setSelectedTimeTravelLocationId] = useState<string>(() =>
     isHydratingMatchingProject && initialCategoryId === 'time-travel'
@@ -396,8 +408,24 @@ export const IdeaStudioPage: React.FC = () => {
   const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
   const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
-  const [platform, setPlatform] = useState<Platform>(() => savedStudioPrefs?.defaultPlatform || 'tiktok');
-  const [duration, setDuration] = useState<DurationRange>(() => savedStudioPrefs?.defaultDuration || '15s');
+  const [platform, setPlatform] = useState<Platform>(() => {
+    if (!isHydratingMatchingProject && initialCategoryId === 'microdrama') {
+      const prefPlat = savedStudioPrefs?.defaultPlatform;
+      return prefPlat && ['tiktok', 'instagram_reels', 'youtube_shorts'].includes(prefPlat)
+        ? prefPlat
+        : 'tiktok';
+    }
+    return savedStudioPrefs?.defaultPlatform || 'tiktok';
+  });
+  const [duration, setDuration] = useState<DurationRange>(() => {
+    if (isHydratingMatchingProject && currentProject?.selectedIdea?.estimatedDuration) {
+      return currentProject.selectedIdea.estimatedDuration;
+    }
+    if (initialCategoryId === 'microdrama') {
+      return '60s';
+    }
+    return savedStudioPrefs?.defaultDuration || '15s';
+  });
   const [manualVisualStyle, setManualVisualStyle] = useState<{
     style: VisualStyle;
     forCategoryId: string;
@@ -406,6 +434,9 @@ export const IdeaStudioPage: React.FC = () => {
     const hydratedStyle =
       isHydratingMatchingProject &&
       (currentProject?.selectedIdea?.visualStyle || currentProject?.contextProfile?.visualStyle);
+    if (!hydratedStyle && initialCategoryId === 'microdrama') {
+      return null;
+    }
     const preferredFixedStyle =
       savedStudioPrefs?.defaultVisualStyle &&
       savedStudioPrefs.defaultVisualStyle !== 'auto_category'
@@ -439,6 +470,9 @@ export const IdeaStudioPage: React.FC = () => {
   const [dialogueMode, setDialogueMode] = useState<DialogueMode>(() => {
     if (isHydratingMatchingProject && currentProject?.dialogueMode) {
       return currentProject.dialogueMode;
+    }
+    if (initialCategoryId === 'microdrama') {
+      return 'character_dialogue';
     }
     return savedStudioPrefs?.defaultDialogueMode || 'auto';
   });
@@ -632,6 +666,7 @@ export const IdeaStudioPage: React.FC = () => {
         episodeNumber: 1,
         tropeArchetype: selectedTropeArchetype,
         cliffhangerStyle: selectedCliffhangerStyle,
+        ...(isMicrodramaCategory ? { culturalStylePreset: selectedCulturalStylePreset } : {}),
       }
     : undefined;
   const activeStoryboardCost = storyboardCreditMode.creditCost;
@@ -811,6 +846,18 @@ export const IdeaStudioPage: React.FC = () => {
     setSelectedEpisodeCount(nextCategoryId === 'microdrama' ? 3 : 1);
     setSelectedTropeArchetype('auto');
     setSelectedCliffhangerStyle('auto');
+    setSelectedCulturalStylePreset('indonesia_modern');
+    if (nextCategoryId === 'microdrama') {
+      setDuration('60s');
+      setDialogueMode('character_dialogue');
+      setPlatform((prev) =>
+        ['tiktok', 'instagram_reels', 'youtube_shorts'].includes(prev) ? prev : 'tiktok'
+      );
+    } else {
+      setDuration(savedStudioPrefs?.defaultDuration || '15s');
+      setDialogueMode(savedStudioPrefs?.defaultDialogueMode || 'auto');
+      setPlatform(savedStudioPrefs?.defaultPlatform || 'tiktok');
+    }
     setIdeas([]);
     setIdeaEnhancedBadge(false);
 
@@ -1213,6 +1260,14 @@ ${idea.localizationNotes}${
                 idea.episodicConfig?.tropeArchetype || selectedTropeArchetype,
               cliffhangerStyle:
                 idea.episodicConfig?.cliffhangerStyle || selectedCliffhangerStyle,
+              ...(isPrimaryMicrodramaCategory(idea.categoryId)
+                ? {
+                    culturalStylePreset: normalizeMicrodramaCulturalStylePreset(
+                      idea.episodicConfig?.culturalStylePreset || selectedCulturalStylePreset,
+                      idea.categoryId
+                    ),
+                  }
+                : {}),
               ...(resolvedIdeaSeriesBible ? { seriesBible: resolvedIdeaSeriesBible } : {}),
             }
           : undefined;
@@ -3089,29 +3144,100 @@ ${idea.localizationNotes}${
               </div>
 
               {(isMicrodramaCategory || effectiveTotalEpisodes > 1) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <Select
-                    label="Arketipe Alur Konflik Viral"
-                    value={selectedTropeArchetype}
-                    onChange={(e) =>
-                      setSelectedTropeArchetype(e.target.value as MicrodramaTropeArchetype)
-                    }
-                    options={MICRODRAMA_TROPE_ARCHETYPES.map((tr) => ({
-                      value: tr.id,
-                      label: language === 'en' ? tr.labelEn : tr.labelId,
-                    }))}
-                  />
-                  <Select
-                    label="Gaya Cliffhanger & Penutup Episode"
-                    value={selectedCliffhangerStyle}
-                    onChange={(e) =>
-                      setSelectedCliffhangerStyle(e.target.value as MicrodramaCliffhangerStyle)
-                    }
-                    options={MICRODRAMA_CLIFFHANGER_STYLES.map((cl) => ({
-                      value: cl.id,
-                      label: language === 'en' ? cl.labelEn : cl.labelId,
-                    }))}
-                  />
+                <div className="space-y-3 pt-1">
+                  {isMicrodramaCategory && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-semibold text-ink">
+                          Preset Dunia &amp; Estetika Budaya Microdrama
+                        </span>
+                        <span className="text-[11px] font-mono text-ink-muted">
+                          Smart-Default aktif: Dialog Antar Karakter · 60 Detik (~7.5d/panel) · 9:16
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {MICRODRAMA_CULTURAL_STYLE_PRESETS.map((cult) => {
+                          const isSelectedCult = selectedCulturalStylePreset === cult.id;
+                          return (
+                            <button
+                              key={cult.id}
+                              type="button"
+                              onClick={() =>
+                                setSelectedCulturalStylePreset(
+                                  cult.id as MicrodramaCulturalStylePreset
+                                )
+                              }
+                              className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
+                                isSelectedCult
+                                  ? 'bg-ink text-paper border-ink shadow-xs'
+                                  : 'bg-white text-ink border-paper-line hover:border-cinema-accent/60'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="text-xs font-bold">{cult.shortLabelId}</span>
+                                <span
+                                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                                    isSelectedCult
+                                      ? 'bg-cinema-accent text-white'
+                                      : 'bg-paper text-ink-secondary border border-paper-line'
+                                  }`}
+                                >
+                                  {cult.badgeId}
+                                </span>
+                              </div>
+                              <p
+                                className={`text-[11px] leading-snug ${
+                                  isSelectedCult ? 'text-paper/85' : 'text-ink-secondary'
+                                }`}
+                              >
+                                {cult.descriptionId}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div
+                    className={`grid grid-cols-1 ${
+                      isMicrodramaCategory ? 'lg:grid-cols-3' : 'sm:grid-cols-2'
+                    } gap-3`}
+                  >
+                    {isMicrodramaCategory && (
+                      <Select
+                        label="Tema Spesifik Microdrama (10 Subkategori Viral)"
+                        value={validSubcatId}
+                        onChange={(e) => setSelectedSubcatId(e.target.value)}
+                        options={activeCategory.subcategories.map((sub) => ({
+                          value: sub.id,
+                          label: sub.name,
+                        }))}
+                      />
+                    )}
+                    <Select
+                      label="Arketipe Alur Konflik Viral"
+                      value={selectedTropeArchetype}
+                      onChange={(e) =>
+                        setSelectedTropeArchetype(e.target.value as MicrodramaTropeArchetype)
+                      }
+                      options={MICRODRAMA_TROPE_ARCHETYPES.map((tr) => ({
+                        value: tr.id,
+                        label: language === 'en' ? tr.labelEn : tr.labelId,
+                      }))}
+                    />
+                    <Select
+                      label="Gaya Cliffhanger & Penutup Episode"
+                      value={selectedCliffhangerStyle}
+                      onChange={(e) =>
+                        setSelectedCliffhangerStyle(e.target.value as MicrodramaCliffhangerStyle)
+                      }
+                      options={MICRODRAMA_CLIFFHANGER_STYLES.map((cl) => ({
+                        value: cl.id,
+                        label: language === 'en' ? cl.labelEn : cl.labelId,
+                      }))}
+                    />
+                  </div>
                 </div>
               )}
             </div>

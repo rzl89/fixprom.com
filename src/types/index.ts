@@ -124,6 +124,30 @@ export type MicrodramaCliffhangerStyle =
   | 'moral_dilemma_debate'
   | 'cathartic_finale_payoff';
 
+/** Strictly scoped to categoryId === 'microdrama' */
+export type MicrodramaCulturalStylePreset =
+  | 'indonesia_modern'
+  | 'korean_drama_realistic';
+
+export interface CharacterTurnaroundSheetPromptItem {
+  index: number;
+  characterName: string;
+  role: string;
+  slotLabel: string;
+  hasPhotoLock: boolean;
+  promptText: string;
+}
+
+export interface IndividualSceneVideoPromptItem {
+  sceneNumber: number;
+  headerLabel: string;
+  beatTitle: string;
+  durationHintSeconds: number;
+  visibleCharacters: string[];
+  speakerAttribution?: string;
+  promptText: string;
+}
+
 export interface MicrodramaEpisodeOutlineItem {
   episodeNumber: number;
   title: string;
@@ -179,6 +203,8 @@ export interface EpisodicProductionConfig {
   episodeNumber: number;
   tropeArchetype?: MicrodramaTropeArchetype;
   cliffhangerStyle?: MicrodramaCliffhangerStyle;
+  /** Strictly used ONLY when categoryId === 'microdrama' */
+  culturalStylePreset?: MicrodramaCulturalStylePreset;
   seriesBible?: MicrodramaSeriesBible;
   previousEpisodeContext?: PreviousEpisodeBridgeContext | null;
 }
