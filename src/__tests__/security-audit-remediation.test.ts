@@ -279,7 +279,7 @@ describe('Security Audit Remediation Suite (Run-1 — Priorities 1 to 4)', () =>
       const migrationSql = fs.readFileSync(
         path.resolve(
           process.cwd(),
-          'supabase/migrations/20261208203000_security_audit_rls_rpc_hardening.sql'
+          'supabase/migrations/20261208144430_security_audit_rls_rpc_hardening.sql'
         ),
         'utf-8'
       );
