@@ -29,13 +29,22 @@ import {
   developStoryFromIdea,
   renderStoryboardImageForProject,
 } from '@/lib/ai-generator';
+import {
+  buildEpisodeStoryboardSnapshot,
+  buildPreviousEpisodeBridgeContext,
+  isEpisodicCategorySupported,
+  normalizeSeriesBible,
+  resolveEpisodeNarrativeRole,
+} from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
 import { compressDataUrlForMaxDim } from '@/lib/image-compress';
 import {
+  ArrowRight,
   Check,
   Copy,
   Download,
   Film,
   Image as ImageIcon,
+  Layers,
   Lock,
   Mic,
   RotateCcw,
@@ -48,6 +57,7 @@ import {
 import type {
   ContentIdea,
   DurationRange,
+  EpisodeStoryboardSnapshot,
   StoryboardImagePromptJSON,
   StoryboardVideoPromptJSON,
   VisualStyle,
@@ -56,16 +66,26 @@ import type {
 // Keep lossless PNG in session RAM ONLY for the single active project so downloads stay 100% crisp
 const activeSessionLosslessPng = new Map<string, string>();
 
-export function setSessionStoryboardLosslessPng(projectId: string, dataUrl: string) {
-  activeSessionLosslessPng.clear();
+export function setSessionStoryboardLosslessPng(
+  projectId: string,
+  dataUrl: string,
+  episodeNumber?: number
+) {
+  if (!episodeNumber || episodeNumber <= 1) {
+    activeSessionLosslessPng.clear();
+  }
   if (projectId && dataUrl) {
-    activeSessionLosslessPng.set(projectId, dataUrl);
+    const key = episodeNumber && episodeNumber > 0 ? `${projectId}__ep_${episodeNumber}` : projectId;
+    activeSessionLosslessPng.set(key, dataUrl);
+    if (!episodeNumber || episodeNumber === 1) {
+      activeSessionLosslessPng.set(projectId, dataUrl);
+    }
   }
 }
 
 export function clearSessionStoryboardLosslessPngExcept(keepProjectId?: string) {
   for (const key of Array.from(activeSessionLosslessPng.keys())) {
-    if (key !== keepProjectId) {
+    if (!keepProjectId || (key !== keepProjectId && !key.startsWith(`${keepProjectId}__ep_`))) {
       activeSessionLosslessPng.delete(key);
     }
   }
@@ -103,15 +123,20 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const [zoomOpen, setZoomOpen] = useState(false);
   const [isReRenderingImage, setIsReRenderingImage] = useState(false);
   const [isRegeneratingBundle, setIsRegeneratingBundle] = useState(false);
+  const [generatingEpisodeNumber, setGeneratingEpisodeNumber] = useState<number | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
 
   useRegisterActiveRenderTask(
     'storyboard-result-panel-render',
-    isReRenderingImage || isRegeneratingBundle,
-    isRegeneratingBundle
+    isReRenderingImage || isRegeneratingBundle || generatingEpisodeNumber !== null,
+    generatingEpisodeNumber !== null
+      ? `Menyusun Storyboard Episode ${generatingEpisodeNumber}...`
+      : isRegeneratingBundle
       ? 'Menyusun ulang storyboard & gambar bundel...'
       : 'Merender ulang gambar visual storyboard...',
-    isRegeneratingBundle
+    generatingEpisodeNumber !== null
+      ? `Generating Episode ${generatingEpisodeNumber} storyboard...`
+      : isRegeneratingBundle
       ? 'Regenerating storyboard & image bundle...'
       : 'Re-rendering storyboard image...'
   );
@@ -193,16 +218,62 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     'cinematic_realistic') as VisualStyle;
   const includeVo = shouldIncludeVoiceoverInVideo(currentProject);
 
+  const activeEpisodeNumber = Math.max(
+    1,
+    Number(currentProject.activeEpisodeNumber || currentProject.episodicConfig?.episodeNumber || 1)
+  );
+  const totalSeriesEpisodes = isEpisodicCategorySupported(currentProject.categoryId)
+    ? Math.max(
+        1,
+        Number(
+          currentProject.seriesBible?.totalEpisodes ||
+            currentProject.episodicConfig?.totalEpisodes ||
+            currentProject.selectedIdea?.seriesBible?.totalEpisodes ||
+            1
+        )
+      )
+    : 1;
+  const isMultiEpisodeSeries = totalSeriesEpisodes > 1;
+  const activeSeriesBible = isMultiEpisodeSeries
+    ? normalizeSeriesBible(
+        currentProject.seriesBible ||
+          currentProject.selectedIdea?.seriesBible ||
+          currentProject.episodicConfig?.seriesBible,
+        {
+          title: currentProject.selectedIdea?.title || currentProject.name,
+          hook: currentProject.selectedIdea?.hook,
+          premise: currentProject.selectedIdea?.premise,
+          conflict: currentProject.selectedIdea?.conflict,
+          ending: currentProject.selectedIdea?.ending,
+          suggestedLocation: currentProject.selectedIdea?.suggestedLocation,
+          totalEpisodes: totalSeriesEpisodes,
+          tropeArchetype: currentProject.episodicConfig?.tropeArchetype || 'auto',
+        }
+      )
+    : null;
+  const activeEpisodeRole = resolveEpisodeNarrativeRole(activeEpisodeNumber, totalSeriesEpisodes);
+
+  const activeLosslessKey =
+    currentProject.id && isMultiEpisodeSeries
+      ? `${currentProject.id}__ep_${activeEpisodeNumber}`
+      : currentProject.id;
   const activeStoryboardImage =
     currentProject.id &&
     (currentProject.storyboardRenderedAt || currentProject.storyboardRenderedImage)
-      ? activeSessionLosslessPng.get(currentProject.id) || currentProject.storyboardRenderedImage
+      ? activeSessionLosslessPng.get(activeLosslessKey) ||
+        (!isMultiEpisodeSeries ? activeSessionLosslessPng.get(currentProject.id) : undefined) ||
+        currentProject.storyboardRenderedImage
       : undefined;
 
   const activeModelRefImg =
     currentProject.modelReferenceImage ||
     currentProject.selectedIdea?.modelReferenceImage ||
     currentProject.characters?.[0]?.photoReference ||
+    undefined;
+  const activeCoStarRefImg =
+    currentProject.coStarReferenceImage ||
+    currentProject.selectedIdea?.coStarReferenceImage ||
+    currentProject.characters?.[1]?.photoReference ||
     undefined;
   const activeProductRefImg =
     currentProject.productReferenceImage ||
@@ -213,7 +284,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     isPaid &&
     (typeof isVisualBundleEnabled === 'boolean'
       ? isVisualBundleEnabled
-      : Boolean(activeStoryboardImage || activeModelRefImg || activeProductRefImg));
+      : Boolean(activeStoryboardImage || activeModelRefImg || activeCoStarRefImg || activeProductRefImg));
   const regenerateCost = effectiveBundleMode ? 15 : 3;
 
   const copyWithFeedback = (key: string, text: string, label: string) => {
@@ -335,6 +406,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         aspectRatio: masterImageJson.aspect_ratio,
         quality: 'medium',
         modelImage: activeModelRefImg,
+        coStarImage: activeCoStarRefImg,
         productImage: activeProductRefImg,
         referenceLockMode: currentProject.referenceLockMode,
         productBrandName: currentProject.selectedIdea?.productBrandName || '',
@@ -345,13 +417,32 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             : undefined,
       });
 
-      setSessionStoryboardLosslessPng(currentProject.id, rendered.imageDataUrl);
+      setSessionStoryboardLosslessPng(currentProject.id, rendered.imageDataUrl, activeEpisodeNumber);
       const compactImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
+      const renderedNow = new Date().toISOString();
+      const existingCompleted = currentProject.completedEpisodes || {};
+      const updatedActiveSnap = existingCompleted[activeEpisodeNumber]
+        ? {
+            ...existingCompleted[activeEpisodeNumber],
+            storyboardRenderedImage: compactImg,
+            storyboardRenderedAt: renderedNow,
+            storyboardRenderedModel: rendered.modelUsed,
+            storyboardRenderedSize: rendered.size,
+          }
+        : undefined;
       useProjectStore.getState().updateCurrentProject({
         storyboardRenderedImage: compactImg,
-        storyboardRenderedAt: new Date().toISOString(),
+        storyboardRenderedAt: renderedNow,
         storyboardRenderedModel: rendered.modelUsed,
         storyboardRenderedSize: rendered.size,
+        ...(updatedActiveSnap
+          ? {
+              completedEpisodes: {
+                ...existingCompleted,
+                [activeEpisodeNumber]: updatedActiveSnap,
+              },
+            }
+          : {}),
       });
 
       await deductCredits(15, 'storyboard_render_medium');
@@ -427,9 +518,28 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           includeVoiceoverInVideo: activeIncludeVo,
           dialogueMode: activeDialogueMode,
           modelImage: effectiveBundleMode ? activeModelRefImg : undefined,
+          coStarImage: effectiveBundleMode ? activeCoStarRefImg : undefined,
           productImage: effectiveBundleMode ? activeProductRefImg : undefined,
           referenceLockMode: currentProject.referenceLockMode,
           cameraMode: currentProject.cameraMode || fallbackIdea.cameraMode,
+          ...(isMultiEpisodeSeries && activeSeriesBible
+            ? {
+                episodicConfig: {
+                  enabled: true,
+                  totalEpisodes: activeSeriesBible.totalEpisodes,
+                  episodeNumber: activeEpisodeNumber,
+                  tropeArchetype: currentProject.episodicConfig?.tropeArchetype || activeSeriesBible.tropeArchetype,
+                  cliffhangerStyle: currentProject.episodicConfig?.cliffhangerStyle || 'auto',
+                  seriesBible: activeSeriesBible,
+                  previousEpisodeContext:
+                    activeEpisodeNumber >= 2
+                      ? buildPreviousEpisodeBridgeContext(
+                          currentProject.completedEpisodes?.[activeEpisodeNumber - 1] || null
+                        )
+                      : null,
+                },
+              }
+            : {}),
           timeTravelLocationId:
             currentProject.categoryId === 'time-travel'
               ? currentProject.timeTravelLocationId || fallbackIdea.timeTravelLocationId
@@ -452,6 +562,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             aspectRatio: developed.imagePromptJson.aspect_ratio,
             quality: 'medium',
             modelImage: activeModelRefImg,
+            coStarImage: activeCoStarRefImg,
             productImage: activeProductRefImg,
             referenceLockMode: currentProject.referenceLockMode,
             productBrandName: fallbackIdea.productBrandName || '',
@@ -462,7 +573,11 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 : undefined,
             bundleRenderToken: developed.bundleRenderToken,
           });
-          setSessionStoryboardLosslessPng(currentProject.id, rendered.imageDataUrl);
+          setSessionStoryboardLosslessPng(
+            currentProject.id,
+            rendered.imageDataUrl,
+            activeEpisodeNumber
+          );
           compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
           renderedAtIso = new Date().toISOString();
           renderedModelName = rendered.modelUsed;
@@ -474,6 +589,30 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           );
         }
       }
+
+      const refreshedSnap =
+        isMultiEpisodeSeries && activeSeriesBible
+          ? buildEpisodeStoryboardSnapshot({
+              episodeNumber: activeEpisodeNumber,
+              totalEpisodes: activeSeriesBible.totalEpisodes,
+              episodeTitle:
+                activeSeriesBible.episodesOutline[activeEpisodeNumber - 1]?.title ||
+                `Episode ${activeEpisodeNumber}`,
+              scenes: developed.scenes,
+              characters: developed.characters,
+              worldBible: developed.worldBible,
+              imagePromptJson: developed.imagePromptJson,
+              videoPromptJson: developed.videoPromptJson,
+              planSummary: developed.planSummary,
+              validationReport: developed.validationReport,
+              publishingPack: developed.publishingPack,
+              storyboardRenderedImage: compactRenderedImg,
+              storyboardRenderedAt: renderedAtIso,
+              storyboardRenderedModel: renderedModelName,
+              storyboardRenderedSize: renderedCanvasSize,
+              seriesBible: activeSeriesBible,
+            })
+          : undefined;
 
       useProjectStore.getState().updateCurrentProject({
         status: 'completed',
@@ -491,6 +630,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
         pendingStoryboardBundleToken: undefined,
+        ...(refreshedSnap
+          ? {
+              completedEpisodes: {
+                ...(currentProject.completedEpisodes || {}),
+                [activeEpisodeNumber]: refreshedSnap,
+              },
+            }
+          : {}),
       });
 
       incrementStoryboardCount();
@@ -517,6 +664,329 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     }
   };
 
+  /**
+   * 0-Credit instant tab switch between already-generated episodes (`Ep 1`, `Ep 2`, ..., `Ep N`).
+   * Preserves any 0-credit style/duration/voiceover edits on the current episode before loading the target episode.
+   */
+  const handleSwitchCompletedEpisode = (targetEpNum: number) => {
+    if (!isMultiEpisodeSeries || !activeSeriesBible || targetEpNum === activeEpisodeNumber) return;
+    const targetSnap = currentProject.completedEpisodes?.[targetEpNum];
+    if (!targetSnap) return;
+
+    const currentSnapSynced: EpisodeStoryboardSnapshot = buildEpisodeStoryboardSnapshot({
+      episodeNumber: activeEpisodeNumber,
+      totalEpisodes: activeSeriesBible.totalEpisodes,
+      episodeTitle:
+        currentProject.completedEpisodes?.[activeEpisodeNumber]?.episodeTitle ||
+        activeSeriesBible.episodesOutline[activeEpisodeNumber - 1]?.title ||
+        `Episode ${activeEpisodeNumber}`,
+      scenes: currentProject.scenes,
+      characters: currentProject.characters,
+      worldBible: currentProject.worldBible,
+      imagePromptJson: masterImageJson,
+      videoPromptJson: masterVideoJson,
+      planSummary: currentProject.storyboardPlanSummary,
+      validationReport: currentProject.storyboardValidationReport,
+      publishingPack: currentProject.publishingPack,
+      storyboardRenderedImage: currentProject.storyboardRenderedImage,
+      storyboardRenderedAt: currentProject.storyboardRenderedAt,
+      storyboardRenderedModel: currentProject.storyboardRenderedModel,
+      storyboardRenderedSize: currentProject.storyboardRenderedSize,
+      seriesBible: activeSeriesBible,
+    });
+
+    useProjectStore.getState().updateCurrentProject({
+      activeEpisodeNumber: targetEpNum,
+      episodicConfig: {
+        ...(currentProject.episodicConfig || {
+          totalEpisodes: activeSeriesBible.totalEpisodes,
+          episodeNumber: targetEpNum,
+        }),
+        enabled: true,
+        totalEpisodes: activeSeriesBible.totalEpisodes,
+        episodeNumber: targetEpNum,
+        seriesBible: activeSeriesBible,
+      },
+      characters: targetSnap.characters,
+      worldBible: targetSnap.worldBible,
+      scenes: targetSnap.scenes,
+      masterStoryboardImagePrompt: targetSnap.masterStoryboardImagePrompt,
+      masterStoryboardVideoPrompt: targetSnap.masterStoryboardVideoPrompt,
+      storyboardPlanSummary: targetSnap.storyboardPlanSummary,
+      storyboardValidationReport: targetSnap.storyboardValidationReport,
+      publishingPack: targetSnap.publishingPack,
+      storyboardRenderedImage: targetSnap.storyboardRenderedImage,
+      storyboardRenderedAt: targetSnap.storyboardRenderedAt,
+      storyboardRenderedModel: targetSnap.storyboardRenderedModel,
+      storyboardRenderedSize: targetSnap.storyboardRenderedSize,
+      completedEpisodes: {
+        ...(currentProject.completedEpisodes || {}),
+        [activeEpisodeNumber]: currentSnapSynced,
+        [targetEpNum]: targetSnap,
+      },
+    });
+
+    showToast({
+      type: 'info',
+      title: `Berpindah ke Episode ${targetEpNum}/${activeSeriesBible.totalEpisodes} (0 Kredit)`,
+      message: `${targetSnap.episodeTitle} dimuat lengkap beserta Prompt JSON & Character Bible.`,
+    });
+  };
+
+  /**
+   * Generates the next (or chosen ungenerated) episode in the locked multi-episode Series Bible,
+   * automatically locking Episode 1's Character Bible + uploaded faces (`REF_CHARACTER_01` + `REF_CHARACTER_02`)
+   * and bridging the previous episode's Panel 8 cliffhanger 1 second into Panel 1 Cold Open!
+   */
+  const handleGenerateSeriesEpisode = async (targetEpNum: number) => {
+    if (!isMultiEpisodeSeries || !activeSeriesBible) return;
+    if (!hasSufficientCredits(regenerateCost)) {
+      showToast({
+        type: 'warning',
+        title: 'Saldo Kredit Tidak Mencukupi',
+        message: `Dibutuhkan ${regenerateCost} Kredit AI untuk menyusun Storyboard Episode ${targetEpNum}.`,
+      });
+      navigate('/pricing');
+      return;
+    }
+
+    // Ensure current episode snapshot is saved before advancing
+    const currentSnap: EpisodeStoryboardSnapshot = buildEpisodeStoryboardSnapshot({
+      episodeNumber: activeEpisodeNumber,
+      totalEpisodes: activeSeriesBible.totalEpisodes,
+      episodeTitle:
+        currentProject.completedEpisodes?.[activeEpisodeNumber]?.episodeTitle ||
+        activeSeriesBible.episodesOutline[activeEpisodeNumber - 1]?.title ||
+        `Episode ${activeEpisodeNumber}`,
+      scenes: currentProject.scenes,
+      characters: currentProject.characters,
+      worldBible: currentProject.worldBible,
+      imagePromptJson: masterImageJson,
+      videoPromptJson: masterVideoJson,
+      planSummary: currentProject.storyboardPlanSummary,
+      validationReport: currentProject.storyboardValidationReport,
+      publishingPack: currentProject.publishingPack,
+      storyboardRenderedImage: currentProject.storyboardRenderedImage,
+      storyboardRenderedAt: currentProject.storyboardRenderedAt,
+      storyboardRenderedModel: currentProject.storyboardRenderedModel,
+      storyboardRenderedSize: currentProject.storyboardRenderedSize,
+      seriesBible: activeSeriesBible,
+    });
+
+    const mergedCompleted: Record<number, EpisodeStoryboardSnapshot> = {
+      ...(currentProject.completedEpisodes || {}),
+      [activeEpisodeNumber]: currentSnap,
+    };
+
+    const prevSnap =
+      mergedCompleted[targetEpNum - 1] ||
+      mergedCompleted[1] ||
+      currentSnap;
+    const ep1AnchorSnap = mergedCompleted[1] || currentSnap;
+    const prevBridge = buildPreviousEpisodeBridgeContext({
+      ...prevSnap,
+      // Always lock canonical character anchors from Episode 1 so faces/wardrobe never drift by Episode 5-8!
+      characters: ep1AnchorSnap.characters?.length ? ep1AnchorSnap.characters : prevSnap.characters,
+    });
+
+    const targetOutline =
+      activeSeriesBible.episodesOutline[targetEpNum - 1] ||
+      activeSeriesBible.episodesOutline[0];
+
+    const baseIdea = currentProject.selectedIdea;
+    const episodeIdea: ContentIdea = {
+      ...(baseIdea || {
+        id: `idea_ep_${Date.now()}_${targetEpNum}`,
+        estimatedDuration: activeDurationPreset,
+        visualStyle: activeVisualStyle,
+        suggestedLocation: activeSeriesBible.locationLock,
+        localizationNotes: 'Bahasa Indonesia natural',
+        creativeRationale: `Episode ${targetEpNum}/${activeSeriesBible.totalEpisodes} — ${activeSeriesBible.seriesTitle}`,
+        categoryId: currentProject.categoryId,
+        saved: false,
+        createdAt: new Date().toISOString(),
+      }),
+      title: `${activeSeriesBible.seriesTitle} — ${targetOutline.title}`,
+      hook: targetOutline.hook0to3s,
+      premise: `${activeSeriesBible.logline} | Fokus Episode ${targetEpNum}/${activeSeriesBible.totalEpisodes}: ${targetOutline.coreConflict}`,
+      synopsis: `Cold Open: ${targetOutline.hook0to3s}. Konflik: ${targetOutline.coreConflict}. Objek Bukti: ${targetOutline.keyVisualProp}. Mid-Twist: ${targetOutline.midTwist}. Penutup Episode ${targetEpNum}: ${targetOutline.endingCliffhanger}`,
+      storyBeats: [
+        `Panel 1 [Cold Open 0-3d]: ${targetOutline.hook0to3s}`,
+        `Panel 2 [Tekanan Awal]: ${targetOutline.coreConflict}`,
+        `Panel 3 [Konfrontasi]: Ketegangan meningkat di ${activeSeriesBible.locationLock}`,
+        `Panel 4 [Objek Kunci]: Fokus pada ${targetOutline.keyVisualProp}`,
+        `Panel 5 [Mid-Episode Twist]: ${targetOutline.midTwist}`,
+        `Panel 6 [Eskalasi Puncak]: Reaksi tajam antar tokoh utama yang terkunci`,
+        `Panel 7 [Klimaks Episode ${targetEpNum}]: Keputusan krusial sebelum penutup`,
+        `Panel 8 [${targetEpNum < activeSeriesBible.totalEpisodes ? 'Hard Cliffhanger' : 'Finale Payoff'}]: ${targetOutline.endingCliffhanger}`,
+      ],
+      conflict: targetOutline.coreConflict,
+      ending: targetOutline.endingCliffhanger,
+      suggestedLocation: activeSeriesBible.locationLock || baseIdea?.suggestedLocation || 'Lokasi utama seri',
+      seriesBible: activeSeriesBible,
+    };
+
+    setGeneratingEpisodeNumber(targetEpNum);
+    setRenderError(null);
+    try {
+      const activeDialogLang =
+        currentProject.contextProfile?.dialogLanguage ||
+        (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
+      const activeIncludeVo = shouldIncludeVoiceoverInVideo(currentProject);
+      const activeDialogueMode =
+        currentProject.dialogueMode || baseIdea?.dialogueMode || 'auto';
+
+      const developed = await developStoryFromIdea(
+        episodeIdea,
+        panelCount,
+        currentProject.targetModel || baseIdea?.targetModel || 'universal-neutral',
+        activeDialogLang,
+        {
+          platform: currentProject.platform || baseIdea?.platform,
+          visualStyle: activeVisualStyle,
+          duration: activeDurationPreset,
+          storyboardType: baseIdea?.storyboardType,
+          productBrandName: baseIdea?.productBrandName,
+          targetModel: currentProject.targetModel || baseIdea?.targetModel || 'universal-neutral',
+          creativeFramework: currentProject.creativeFramework || baseIdea?.creativeFramework,
+          hookStyle: currentProject.hookStyle || baseIdea?.hookStyle,
+          globalGuidance: currentProject.globalGuidance || baseIdea?.globalGuidance,
+          includeVoiceoverInVideo: activeIncludeVo,
+          dialogueMode: activeDialogueMode,
+          modelImage: effectiveBundleMode ? activeModelRefImg : undefined,
+          coStarImage: effectiveBundleMode ? activeCoStarRefImg : undefined,
+          productImage: effectiveBundleMode ? activeProductRefImg : undefined,
+          referenceLockMode: currentProject.referenceLockMode,
+          cameraMode: currentProject.cameraMode || baseIdea?.cameraMode,
+          episodicConfig: {
+            enabled: true,
+            totalEpisodes: activeSeriesBible.totalEpisodes,
+            episodeNumber: targetEpNum,
+            tropeArchetype:
+              currentProject.episodicConfig?.tropeArchetype || activeSeriesBible.tropeArchetype,
+            cliffhangerStyle: currentProject.episodicConfig?.cliffhangerStyle || 'auto',
+            seriesBible: activeSeriesBible,
+            previousEpisodeContext: prevBridge,
+          },
+          timeTravelLocationId:
+            currentProject.categoryId === 'time-travel'
+              ? currentProject.timeTravelLocationId || baseIdea?.timeTravelLocationId
+              : undefined,
+          bundleImageRender: effectiveBundleMode,
+        }
+      );
+
+      let compactRenderedImg: string | undefined;
+      let renderedAtIso: string | undefined;
+      let renderedModelName: string | undefined;
+      let renderedCanvasSize: string | undefined;
+
+      if (effectiveBundleMode && developed.includedImageRender !== false) {
+        try {
+          const rendered = await renderStoryboardImageForProject({
+            imagePromptJson: developed.imagePromptJson,
+            scenes: developed.scenes,
+            categoryId: currentProject.categoryId,
+            aspectRatio: developed.imagePromptJson.aspect_ratio,
+            quality: 'medium',
+            modelImage: activeModelRefImg,
+            coStarImage: activeCoStarRefImg,
+            productImage: activeProductRefImg,
+            referenceLockMode: currentProject.referenceLockMode,
+            productBrandName: baseIdea?.productBrandName || '',
+            cameraMode: currentProject.cameraMode || baseIdea?.cameraMode || 'auto',
+            timeTravelLocationId:
+              currentProject.categoryId === 'time-travel'
+                ? currentProject.timeTravelLocationId || baseIdea?.timeTravelLocationId
+                : undefined,
+            bundleRenderToken: developed.bundleRenderToken,
+          });
+          setSessionStoryboardLosslessPng(currentProject.id, rendered.imageDataUrl, targetEpNum);
+          compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
+          renderedAtIso = new Date().toISOString();
+          renderedModelName = rendered.modelUsed;
+          renderedCanvasSize = rendered.size;
+        } catch (imgErr: any) {
+          setRenderError(
+            imgErr?.message ||
+              `Naskah & JSON Episode ${targetEpNum} siap, namun render gambar gagal sementara. Silakan klik Render Ulang Gambar.`
+          );
+        }
+      }
+
+      const newEpSnapshot = buildEpisodeStoryboardSnapshot({
+        episodeNumber: targetEpNum,
+        totalEpisodes: activeSeriesBible.totalEpisodes,
+        episodeTitle: targetOutline.title,
+        scenes: developed.scenes,
+        characters: developed.characters,
+        worldBible: developed.worldBible,
+        imagePromptJson: developed.imagePromptJson,
+        videoPromptJson: developed.videoPromptJson,
+        planSummary: developed.planSummary,
+        validationReport: developed.validationReport,
+        publishingPack: developed.publishingPack,
+        storyboardRenderedImage: compactRenderedImg,
+        storyboardRenderedAt: renderedAtIso,
+        storyboardRenderedModel: renderedModelName,
+        storyboardRenderedSize: renderedCanvasSize,
+        seriesBible: activeSeriesBible,
+      });
+
+      useProjectStore.getState().updateCurrentProject({
+        status: 'completed',
+        activeEpisodeNumber: targetEpNum,
+        seriesBible: activeSeriesBible,
+        episodicConfig: {
+          ...(currentProject.episodicConfig || {}),
+          enabled: true,
+          totalEpisodes: activeSeriesBible.totalEpisodes,
+          episodeNumber: targetEpNum,
+          seriesBible: activeSeriesBible,
+          previousEpisodeContext: prevBridge,
+        },
+        characters: developed.characters,
+        worldBible: developed.worldBible,
+        scenes: developed.scenes,
+        masterStoryboardImagePrompt: developed.imagePromptJson,
+        masterStoryboardVideoPrompt: developed.videoPromptJson,
+        storyboardPlanSummary: developed.planSummary,
+        storyboardValidationReport: developed.validationReport,
+        publishingPack: developed.publishingPack,
+        storyboardRenderedImage: compactRenderedImg,
+        storyboardRenderedAt: renderedAtIso,
+        storyboardRenderedModel: renderedModelName,
+        storyboardRenderedSize: renderedCanvasSize,
+        pendingAutoStoryboardRender: false,
+        pendingStoryboardBundleToken: undefined,
+        completedEpisodes: {
+          ...mergedCompleted,
+          [targetEpNum]: newEpSnapshot,
+        },
+      });
+
+      incrementStoryboardCount();
+      await deductCredits(
+        regenerateCost,
+        effectiveBundleMode ? 'develop_story_with_render_bundle' : 'develop_story'
+      );
+
+      showToast({
+        type: 'success',
+        title: `Episode ${targetEpNum}/${activeSeriesBible.totalEpisodes} Berhasil Disusun!`,
+        message: `${targetOutline.title} siap digunakan dengan kontinuitas karakter terkunci. (-${regenerateCost} Kredit AI)`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: `Gagal Menyusun Episode ${targetEpNum}`,
+        message: err?.message || 'Terjadi gangguan saat menyusun episode berikutnya.',
+      });
+    } finally {
+      setGeneratingEpisodeNumber(null);
+    }
+  };
+
   const voScriptCleanText =
     (masterVideoJson.audio_design?.voiceover?.lines || [])
       .map((ln, idx) => `${idx + 1}. [${ln.time}] "${ln.line}"`)
@@ -530,12 +1000,24 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="px-2 py-0.5 rounded bg-ink text-paper font-mono text-[11px] font-bold uppercase tracking-wider">
-                Hasil Storyboard Siap Pakai
+                {isMultiEpisodeSeries
+                  ? `Episode ${activeEpisodeNumber} dari ${totalSeriesEpisodes}`
+                  : 'Hasil Storyboard Siap Pakai'}
               </span>
-              <h3 className="font-display text-lg font-bold text-ink">{currentProject.name}</h3>
+              <h3 className="font-display text-lg font-bold text-ink">
+                {isMultiEpisodeSeries && activeSeriesBible
+                  ? `${activeSeriesBible.seriesTitle} · ${
+                      activeSeriesBible.episodesOutline[activeEpisodeNumber - 1]?.title ||
+                      `Ep ${activeEpisodeNumber}`
+                    }`
+                  : currentProject.name}
+              </h3>
               <Badge variant="amber">
                 {panelCount} Panel ({isPlaybook ? 'Grid 2×4' : 'Grid 3×3'})
               </Badge>
+              {isMultiEpisodeSeries && (
+                <Badge variant="emerald">{activeEpisodeRole.roleCode.replace(/_/g, ' ')}</Badge>
+              )}
               <Badge variant="blue">{masterImageJson.aspect_ratio}</Badge>
               {activeCategory && <Badge variant="zinc">{activeCategory.name}</Badge>}
             </div>
@@ -579,6 +1061,138 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             </Button>
           </div>
         </div>
+
+        {/* Multi-Episode Series Navigator & 1-Click Next Episode Continuity Bar */}
+        {isMultiEpisodeSeries && activeSeriesBible && (
+          <div className="p-4 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Layers className="w-4 h-4 text-cinema-accent shrink-0" />
+                  <span className="text-xs font-bold text-ink">
+                    Navigator Mini-Seri ({Object.keys(currentProject.completedEpisodes || {}).length || 1}/
+                    {activeSeriesBible.totalEpisodes} Episode Tersusun)
+                  </span>
+                  <Badge variant="amber">{activeEpisodeRole.roleLabelId}</Badge>
+                </div>
+                <p className="text-xs text-ink-secondary">
+                  Klik episode yang sudah tersusun untuk berpindah instan (<strong>0 Kredit</strong>), atau lanjut susun episode berikutnya dengan <strong>Character Bible &amp; Cliffhanger</strong> terkunci otomatis.
+                </p>
+              </div>
+
+              {activeEpisodeNumber < activeSeriesBible.totalEpisodes && (
+                <Button
+                  variant="ink"
+                  size="sm"
+                  loading={generatingEpisodeNumber === activeEpisodeNumber + 1}
+                  disabled={generatingEpisodeNumber !== null || isRegeneratingBundle || isReRenderingImage}
+                  icon={<ArrowRight className="w-4 h-4 text-paper" />}
+                  onClick={() => {
+                    if (currentProject.completedEpisodes?.[activeEpisodeNumber + 1]) {
+                      handleSwitchCompletedEpisode(activeEpisodeNumber + 1);
+                    } else {
+                      void handleGenerateSeriesEpisode(activeEpisodeNumber + 1);
+                    }
+                  }}
+                >
+                  {currentProject.completedEpisodes?.[activeEpisodeNumber + 1]
+                    ? `Buka Episode ${activeEpisodeNumber + 1}/${activeSeriesBible.totalEpisodes} (0 Kredit)`
+                    : `Lanjut Susun Episode ${activeEpisodeNumber + 1}/${activeSeriesBible.totalEpisodes} (${regenerateCost} Kredit)`}
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {activeSeriesBible.episodesOutline.map((epItem) => {
+                const epNum = epItem.episodeNumber;
+                const isCurrent = epNum === activeEpisodeNumber;
+                const isDone = Boolean(currentProject.completedEpisodes?.[epNum]) || isCurrent;
+                const isNextToGenerate =
+                  !isDone &&
+                  (Boolean(currentProject.completedEpisodes?.[epNum - 1]) || epNum - 1 === activeEpisodeNumber);
+                return (
+                  <button
+                    key={epNum}
+                    type="button"
+                    disabled={
+                      generatingEpisodeNumber !== null ||
+                      (!isDone && !isNextToGenerate)
+                    }
+                    onClick={() => {
+                      if (isCurrent) return;
+                      if (currentProject.completedEpisodes?.[epNum]) {
+                        handleSwitchCompletedEpisode(epNum);
+                      } else if (isNextToGenerate) {
+                        void handleGenerateSeriesEpisode(epNum);
+                      }
+                    }}
+                    className={`p-2.5 rounded-lg border text-left transition-colors flex flex-col justify-between gap-1.5 ${
+                      isCurrent
+                        ? 'bg-ink text-paper border-ink shadow-xs cursor-default'
+                        : isDone
+                        ? 'bg-white text-ink border-emerald-300 hover:border-emerald-600 cursor-pointer'
+                        : isNextToGenerate
+                        ? 'bg-white text-ink border-cinema-accent/60 hover:border-cinema-accent cursor-pointer'
+                        : 'bg-paper/70 text-ink-muted border-paper-line opacity-70 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-mono text-[11px] font-bold">
+                        EP {epNum}/{activeSeriesBible.totalEpisodes}
+                      </span>
+                      <span
+                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                          isCurrent
+                            ? 'bg-cinema-accent text-white'
+                            : isDone
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : isNextToGenerate
+                            ? 'bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25'
+                            : 'bg-paper text-ink-muted'
+                        }`}
+                      >
+                        {isCurrent
+                          ? 'Aktif'
+                          : isDone
+                          ? 'Siap (0 Kr)'
+                          : isNextToGenerate
+                          ? `+ Susun (${regenerateCost} Kr)`
+                          : 'Menunggu'}
+                      </span>
+                    </div>
+                    <div className="text-xs font-semibold line-clamp-1">{epItem.title}</div>
+                    <p
+                      className={`text-[11px] line-clamp-2 leading-snug ${
+                        isCurrent ? 'text-paper/80' : 'text-ink-secondary'
+                      }`}
+                    >
+                      {epItem.endingCliffhanger}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeEpisodeNumber < activeSeriesBible.totalEpisodes &&
+              activeSeriesBible.episodesOutline[activeEpisodeNumber] && (
+                <div className="p-2.5 rounded-lg bg-white border border-paper-line text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="text-ink-secondary leading-relaxed">
+                    <strong className="text-cinema-accent">
+                      Jembatan Match-Cut ke Episode {activeEpisodeNumber + 1}:
+                    </strong>{' '}
+                    Panel 8 berakhir pada{' '}
+                    <span className="italic text-ink">
+                      &ldquo;{activeSeriesBible.episodesOutline[activeEpisodeNumber - 1]?.endingCliffhanger}&rdquo;
+                    </span>{' '}
+                    → lanjut 1 detik tanpa rekap ke Cold Open Ep {activeEpisodeNumber + 1}:{' '}
+                    <span className="font-medium text-ink">
+                      {activeSeriesBible.episodesOutline[activeEpisodeNumber]?.hook0to3s}
+                    </span>
+                  </div>
+                </div>
+              )}
+          </div>
+        )}
 
         {/* Instant 0-Credit Sync Bar (Visual Style, Duration, Voiceover) */}
         <div className="p-3 rounded-xl bg-paper border border-paper-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -636,12 +1250,20 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   <ImageIcon className="w-4 h-4 text-cinema-accent shrink-0" />
                   <span>Gambar Storyboard ({panelCount} Panel)</span>
                 </span>
-                {activeModelRefImg && (
-                  <Badge variant="emerald">
-                    <UserCheck className="w-3 h-3 mr-1 inline" />
-                    Wajah IMAGE_A Terkunci
-                  </Badge>
-                )}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {activeModelRefImg && (
+                    <Badge variant="emerald">
+                      <UserCheck className="w-3 h-3 mr-1 inline" />
+                      Wajah IMAGE_A Terkunci
+                    </Badge>
+                  )}
+                  {activeCoStarRefImg && (
+                    <Badge variant="emerald">
+                      <UserCheck className="w-3 h-3 mr-1 inline" />
+                      Lawan Main CHARACTER_2 Terkunci
+                    </Badge>
+                  )}
+                </div>
               </div>
 
               {activeStoryboardImage ? (

@@ -51,14 +51,36 @@ const STORAGE_KEY = 'temporaforge_projects_v1';
  * `CODE BLOCK 1` (`masterStoryboardImagePrompt`), and `CODE BLOCK 2` (`masterStoryboardVideoPrompt`).
  */
 export function stripProjectImagesForHistory(proj: Project): Project {
+  const strippedCompletedEpisodes =
+    proj.completedEpisodes && typeof proj.completedEpisodes === 'object'
+      ? Object.fromEntries(
+          Object.entries(proj.completedEpisodes).map(([epKey, snap]) => [
+            epKey,
+            snap
+              ? {
+                  ...snap,
+                  storyboardRenderedImage: undefined,
+                  characters: Array.isArray(snap.characters)
+                    ? snap.characters.map((c) =>
+                        c.photoReference ? { ...c, photoReference: undefined } : c
+                      )
+                    : snap.characters,
+                }
+              : snap,
+          ])
+        )
+      : proj.completedEpisodes;
+
   return {
     ...proj,
     modelReferenceImage: undefined,
+    coStarReferenceImage: undefined,
     productReferenceImage: undefined,
     storyboardRenderedImage: undefined,
     productReferenceImages: undefined,
     pendingAutoStoryboardRender: false,
     pendingStoryboardBundleToken: undefined,
+    completedEpisodes: strippedCompletedEpisodes,
     characters: Array.isArray(proj.characters)
       ? proj.characters.map((c) =>
           c.photoReference ? { ...c, photoReference: undefined } : c
@@ -68,6 +90,7 @@ export function stripProjectImagesForHistory(proj: Project): Project {
       ? {
           ...proj.selectedIdea,
           modelReferenceImage: undefined,
+          coStarReferenceImage: undefined,
           productReferenceImage: undefined,
           productReferenceImages: undefined,
         }

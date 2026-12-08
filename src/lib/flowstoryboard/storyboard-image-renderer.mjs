@@ -113,6 +113,7 @@ export function buildStoryboardRenderPrompt({
   referenceLockMode,
   cameraMode = 'auto',
   hasModelImage = false,
+  hasCoStarImage = false,
   hasProductImage = false,
   productBrandName = '',
   timeTravelLocationId = '',
@@ -202,8 +203,24 @@ export function buildStoryboardRenderPrompt({
     );
   }
 
+  if (hasCoStarImage && mediaRule.mediaMode !== 'commercial_ad') {
+    const coStarImgIdx = hasModelImage ? 2 : 1;
+    refDirectives.push(
+      [
+        `UPLOADED CO-STAR / 2ND CHARACTER ANATOMICAL IDENTITY LOCK (INPUT IMAGE ${coStarImgIdx} = SECONDARY LEAD / ANTAGONIST / SCENE PARTNER — REF_CHARACTER_02):`,
+        isStylized
+          ? `- Translate recognizable facial traits, hairstyle/hijab, glasses, and color cues from Input Image ${coStarImgIdx} faithfully into the selected stylized art style (${style}) for Character 2.`
+          : `- Lock 100% recognizable facial bone structure, eye shape, nose bridge, jawline, skin tone, and hair/hijab identity from Input Image ${coStarImgIdx} for Character 2.`,
+        `- STRICT ANTI-FACE-MERGE & ANTI-SWAP GUARDRAIL: Whenever Character 1 (Protagonist) and Character 2 (Input Image ${coStarImgIdx}) appear in the same two-shot or across shot-reverse-shot panels, keep BOTH facial identities 100% anatomically distinct—NEVER blend, average, or swap faces between Character 1 and Character 2!`,
+      ].join('\n')
+    );
+  }
+
   if (hasProductImage) {
-    const prodImgIdx = hasModelImage ? 2 : 1;
+    const prodImgIdx =
+      (hasModelImage ? 1 : 0) +
+      (hasCoStarImage && mediaRule.mediaMode !== 'commercial_ad' ? 1 : 0) +
+      1;
     refDirectives.push(
       `UPLOADED PRODUCT/OBJECT LOCK (INPUT IMAGE ${prodImgIdx}): Render the exact product packaging, shape, material, colors, and brand silhouette from Input Image ${prodImgIdx}${productBrandName ? ` (${productBrandName})` : ''} consistently without distorting proportions.`
     );
@@ -286,6 +303,7 @@ export async function generateStoryboardGridImage({
   aspectRatio = '',
   quality = 'medium',
   modelImage = '',
+  coStarImage = '',
   productImage = '',
   referenceLockMode,
   productBrandName = '',
@@ -306,8 +324,9 @@ export async function generateStoryboardGridImage({
   }
 
   const safeModelImg = normalizeSafeReferenceImage(modelImage);
+  const safeCoStarImg = normalizeSafeReferenceImage(coStarImage);
   const safeProductImg = normalizeSafeReferenceImage(productImage);
-  const imageDataUrls = [safeModelImg, safeProductImg].filter(Boolean);
+  const imageDataUrls = [safeModelImg, safeCoStarImg, safeProductImg].filter(Boolean);
 
   const panelCount =
     Number(imagePromptJson?.grid_layout?.total_panels) === 9 ||
@@ -333,6 +352,7 @@ export async function generateStoryboardGridImage({
     referenceLockMode: resolvedLockMode,
     cameraMode,
     hasModelImage: Boolean(safeModelImg),
+    hasCoStarImage: Boolean(safeCoStarImg),
     hasProductImage: Boolean(safeProductImg),
     productBrandName,
     timeTravelLocationId,
@@ -381,6 +401,7 @@ export async function generateStoryboardGridImage({
     aspectRatio: resolvedAspectRatio,
     size,
     usedModelReference: Boolean(safeModelImg),
+    usedCoStarReference: Boolean(safeCoStarImg),
     usedProductReference: Boolean(safeProductImg),
     creditsCost: STORYBOARD_RENDER_CREDIT_COSTS[resolvedQuality],
   };

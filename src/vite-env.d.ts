@@ -293,12 +293,14 @@ declare module '@/lib/flowstoryboard/category-media-rules.mjs' {
     supportsUpload: boolean;
     supportsProductUpload: boolean;
     supportsModelUpload: boolean;
+    supportsCoStarUpload: boolean;
     usesOutfit3QuarterView: boolean;
     allowProductCta: boolean;
     supportsLockModeToggle: boolean;
     defaultLockMode: ReferenceLockMode;
     uploadTitle: string;
     modelSlotLabel: string;
+    coStarSlotLabel: string;
     productSlotLabel: string;
     helperText: string;
   }
@@ -334,6 +336,7 @@ declare module '@/lib/flowstoryboard/category-media-rules.mjs' {
     categoryId?: string;
     modelDescription?: string;
     imageARef?: string;
+    imageCoStarRef?: string;
     imageBRef?: string;
     visionNotes?: string;
     characters?: string;
@@ -346,6 +349,7 @@ declare module '@/lib/flowstoryboard/category-media-rules.mjs' {
   export function buildVisionIdeasDirective(params?: {
     categoryId?: string;
     hasModelImg?: boolean;
+    hasCoStarImg?: boolean;
     hasProductImg?: boolean;
     referenceLockMode?: ReferenceLockMode;
   }): string;
@@ -353,6 +357,7 @@ declare module '@/lib/flowstoryboard/category-media-rules.mjs' {
     categoryId?: string;
     isAdOrAffiliate?: boolean;
     hasModelImg?: boolean;
+    hasCoStarImg?: boolean;
     hasProductImg?: boolean;
     referenceLockMode?: ReferenceLockMode;
   }): string;
@@ -360,6 +365,7 @@ declare module '@/lib/flowstoryboard/category-media-rules.mjs' {
     parsedPkg: T,
     options?: {
       hasModelImg?: boolean;
+      hasCoStarImg?: boolean;
       hasProductImg?: boolean;
       categoryId?: string;
       referenceLockMode?: ReferenceLockMode;
@@ -535,6 +541,7 @@ declare module '@/lib/flowstoryboard/storyboard-image-renderer.mjs' {
     aspectRatio?: string;
     size?: string;
     usedModelReference?: boolean;
+    usedCoStarReference?: boolean;
     usedProductReference?: boolean;
     creditsCost?: number;
   }>;
@@ -627,4 +634,106 @@ declare module '@/lib/flowstoryboard/mcp-quick-studio-widget.mjs' {
     invoked?: string
   ): Record<string, unknown>;
   export function buildMcpQuickStudioHtml(params?: Record<string, unknown>): string;
+}
+
+declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
+  import type {
+    EpisodeCountPreset,
+    EpisodeStoryboardSnapshot,
+    EpisodicProductionConfig,
+    MicrodramaCliffhangerStyle,
+    MicrodramaSeriesBible,
+    MicrodramaTropeArchetype,
+    PreviousEpisodeBridgeContext,
+  } from '@/types';
+
+  export const EPISODIC_CAPABLE_CATEGORY_IDS: Set<string>;
+  export const VALID_EPISODE_COUNTS: readonly EpisodeCountPreset[];
+  export const EPISODE_COUNT_PRESETS: ReadonlyArray<{
+    count: EpisodeCountPreset;
+    id: string;
+    shortId: string;
+    labelId: string;
+    labelEn: string;
+    badgeId: string;
+    descriptionId: string;
+  }>;
+  export const MICRODRAMA_TROPE_ARCHETYPES: ReadonlyArray<{
+    id: MicrodramaTropeArchetype;
+    labelId: string;
+    labelEn: string;
+    promptRuleEn: string;
+  }>;
+  export const MICRODRAMA_CLIFFHANGER_STYLES: ReadonlyArray<{
+    id: MicrodramaCliffhangerStyle;
+    labelId: string;
+    labelEn: string;
+    promptRuleEn: string;
+  }>;
+
+  export function isEpisodicCategorySupported(categoryId?: string): boolean;
+  export function isPrimaryMicrodramaCategory(categoryId?: string): boolean;
+  export function normalizeEpisodeCountPreset(rawCount?: unknown, categoryId?: string): EpisodeCountPreset;
+  export function normalizeTropeArchetype(rawTrope?: string): MicrodramaTropeArchetype;
+  export function normalizeCliffhangerStyle(rawStyle?: string): MicrodramaCliffhangerStyle;
+  export function normalizeEpisodicConfig(
+    raw?: Partial<EpisodicProductionConfig> | Record<string, unknown>,
+    categoryId?: string
+  ): Required<Pick<EpisodicProductionConfig, 'enabled' | 'totalEpisodes' | 'episodeNumber' | 'tropeArchetype' | 'cliffhangerStyle'>>;
+  export function resolveEpisodeNarrativeRole(
+    episodeNumberInput?: number,
+    totalEpisodesInput?: number
+  ): {
+    episodeNumber: number;
+    totalEpisodes: number;
+    roleCode:
+      | 'STANDALONE_TWIST'
+      | 'PILOT_HARD_HOOK'
+      | 'ESCALATION_PRESSURE'
+      | 'MID_SERIES_REVERSAL'
+      | 'PRE_FINALE_CRISIS'
+      | 'FINALE_CATHARTIC_PAYOFF';
+    roleLabelId: string;
+    roleLabelEn: string;
+    allowsFullResolution: boolean;
+    coldOpenRuleEn: string;
+    pacingCurveEn: string;
+    endingRuleEn: string;
+  };
+  export function buildFallbackSeriesBible(params?: {
+    title?: string;
+    hook?: string;
+    premise?: string;
+    conflict?: string;
+    ending?: string;
+    suggestedLocation?: string;
+    totalEpisodes?: number;
+    tropeArchetype?: string;
+  }): MicrodramaSeriesBible;
+  export function normalizeSeriesBible(
+    rawBible?: unknown,
+    fallbackOpts?: Record<string, unknown>
+  ): MicrodramaSeriesBible;
+  export function buildEpisodicIdeasDirective(params?: {
+    categoryId?: string;
+    totalEpisodes?: number;
+    tropeArchetype?: string;
+    hasModelImg?: boolean;
+    hasCoStarImg?: boolean;
+  }): string;
+  export function buildEpisodicStoryboardDirective(params?: {
+    categoryId?: string;
+    episodeNumber?: number;
+    totalEpisodes?: number;
+    tropeArchetype?: string;
+    cliffhangerStyle?: string;
+    seriesBible?: MicrodramaSeriesBible | null;
+    previousEpisodeContext?: PreviousEpisodeBridgeContext | null;
+    hasModelImg?: boolean;
+    hasCoStarImg?: boolean;
+  }): string;
+  export function buildEpisodeStoryboardSnapshot(params?: Record<string, unknown>): EpisodeStoryboardSnapshot;
+  export function buildPreviousEpisodeBridgeContext(
+    snapshot?: EpisodeStoryboardSnapshot | null
+  ): PreviousEpisodeBridgeContext | null;
 }

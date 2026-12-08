@@ -57,6 +57,11 @@ import {
   normalizeReferenceLockMode,
   synchronizeReferenceLocksOnPackage,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import {
+  isEpisodicCategorySupported,
+  normalizeEpisodicConfig,
+  normalizeSeriesBible,
+} from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
 import { NANO_BANANA_TOOLS } from '@/data/nano-banana-tools.mjs';
 import { useTrendStore } from '@/stores/trend-store';
 import { getCategoryById } from '@/context-engine';
@@ -166,7 +171,9 @@ export async function generateContentIdeas(
           customDirective: category.customDirective,
           productImage: config.productImage || undefined,
           modelImage: config.modelImage || undefined,
+          coStarImage: config.coStarImage || undefined,
           referenceLockMode: normalizeReferenceLockMode(config.referenceLockMode, config.categoryId),
+          ...(config.episodicConfig ? { episodicConfig: config.episodicConfig } : {}),
           ...(config.categoryId === 'time-travel' && config.timeTravelLocationId
             ? { timeTravelLocationId: config.timeTravelLocationId }
             : {}),
@@ -262,8 +269,25 @@ export async function generateContentIdeas(
           subcategoryId: subcat?.id,
           productReferenceImages: config.productReferenceImages,
           modelReferenceImage: config.modelImage,
+          coStarReferenceImage: config.coStarImage,
           productReferenceImage: config.productImage,
           referenceLockMode: normalizeReferenceLockMode(config.referenceLockMode, category.id),
+          ...(isEpisodicCategorySupported(category.id) &&
+          ((config.episodicConfig?.totalEpisodes ?? 1) > 1 || raw.seriesBible)
+            ? {
+                episodicConfig: config.episodicConfig,
+                seriesBible: normalizeSeriesBible(raw.seriesBible, {
+                  title: raw.title || `${category.name} #${idx + 1}`,
+                  hook: raw.hook,
+                  premise: raw.premise,
+                  conflict: raw.conflict,
+                  ending: raw.ending,
+                  suggestedLocation: raw.suggestedLocation,
+                  totalEpisodes: config.episodicConfig?.totalEpisodes ?? 1,
+                  tropeArchetype: config.episodicConfig?.tropeArchetype ?? 'auto',
+                }),
+              }
+            : {}),
           viralMetrics: raw.viralMetrics && typeof raw.viralMetrics === 'object'
             ? {
                 viralScore: Math.max(0, Math.min(100, Math.round(Number(raw.viralMetrics.viralScore) || 82))),
@@ -398,6 +422,21 @@ export async function generateContentIdeas(
         : undefined,
       categoryId: category.id,
       subcategoryId: subcatItem.id,
+      ...(isEpisodicCategorySupported(category.id) && (config.episodicConfig?.totalEpisodes ?? 1) > 1
+        ? {
+            episodicConfig: config.episodicConfig,
+            seriesBible: normalizeSeriesBible(null, {
+              title: `${topicHeading}${category.name}: Sudut ${angle.name} #${i + 1}`,
+              hook: `[Detik 0-3] "${angle.hookPattern}"`,
+              premise: `Pendekatan ${angle.angleDescription.toLowerCase()} menguji ${angle.conflictType.toLowerCase()}`,
+              conflict: angle.conflictType,
+              ending: 'Penyelesaian emosional autentik yang memicu diskusi di kolom komentar.',
+              suggestedLocation: setting,
+              totalEpisodes: config.episodicConfig?.totalEpisodes ?? 1,
+              tropeArchetype: config.episodicConfig?.tropeArchetype ?? 'auto',
+            }),
+          }
+        : {}),
       saved: false,
       createdAt: new Date().toISOString(),
     };
@@ -448,7 +487,9 @@ export async function developStoryFromIdea(
   const effectiveDuration = options?.duration || idea.estimatedDuration || (isAdOrAffiliate ? '15s' : '15s');
   const effectiveDurationSeconds = parseDurationSeconds(effectiveDuration, isAdOrAffiliate ? 10 : 15);
   const effectiveModelImage = options?.modelImage || idea?.modelReferenceImage || undefined;
+  const effectiveCoStarImage = options?.coStarImage || idea?.coStarReferenceImage || undefined;
   const effectiveProductImage = options?.productImage || idea?.productReferenceImage || undefined;
+  const effectiveEpisodicConfig = options?.episodicConfig || idea?.episodicConfig || undefined;
   const effectiveLockMode = normalizeReferenceLockMode(
     options?.referenceLockMode || idea?.referenceLockMode,
     idea?.categoryId
@@ -456,12 +497,14 @@ export async function developStoryFromIdea(
   const effectiveRefImages = [
     effectiveProductImage,
     effectiveModelImage,
+    effectiveCoStarImage,
     ...(idea?.productReferenceImages || []),
   ].filter(Boolean) as string[];
   const ideaWithEffectiveDuration: ContentIdea = {
     ...idea,
     estimatedDuration: formatDurationPreset(effectiveDurationSeconds) as DurationRange,
     modelReferenceImage: effectiveModelImage,
+    coStarReferenceImage: effectiveCoStarImage,
     productReferenceImage: effectiveProductImage,
     referenceLockMode: effectiveLockMode,
   };
@@ -506,7 +549,9 @@ export async function developStoryFromIdea(
           customTopic: options?.customTopic,
           productImage: effectiveProductImage,
           modelImage: effectiveModelImage,
+          coStarImage: effectiveCoStarImage,
           referenceLockMode: effectiveLockMode,
+          ...(effectiveEpisodicConfig ? { episodicConfig: effectiveEpisodicConfig } : {}),
           ...(idea?.categoryId === 'time-travel' && (options?.timeTravelLocationId || idea?.timeTravelLocationId)
             ? { timeTravelLocationId: options?.timeTravelLocationId || idea?.timeTravelLocationId }
             : {}),
@@ -553,7 +598,11 @@ export async function developStoryFromIdea(
           clothing: c.clothing || 'Kostum kanonis karakter.',
           personality: c.personality || 'Ekspresif dan berkarakter kuat.',
           voiceStyle: c.voiceStyle || 'Bicara alami dan ekspresif.',
-          ...(idx === 0 && effectiveModelImage ? { photoReference: effectiveModelImage } : {}),
+          ...(idx === 0 && effectiveModelImage
+            ? { photoReference: effectiveModelImage }
+            : idx === 1 && effectiveCoStarImage
+            ? { photoReference: effectiveCoStarImage }
+            : {}),
           consistencyAnchors: Array.isArray(c.consistencyAnchors)
             ? c.consistencyAnchors
             : [`Karakter ${idx + 1} kanonis`, 'Kostum konsisten antar panel'],
@@ -674,6 +723,7 @@ export async function developStoryFromIdea(
           worldBible,
           scenes,
           modelReferenceImage: effectiveModelImage,
+          coStarReferenceImage: effectiveCoStarImage,
           productReferenceImage: effectiveProductImage,
           referenceLockMode: effectiveLockMode,
           productReferenceImages: effectiveRefImages.length > 0 ? effectiveRefImages : undefined,
@@ -1186,6 +1236,7 @@ export interface RenderStoryboardImageResult {
   aspectRatio: string;
   size: string;
   usedModelReference: boolean;
+  usedCoStarReference?: boolean;
   usedProductReference: boolean;
   bundledFromStoryboard?: boolean;
   creditsCost: number;
@@ -1199,6 +1250,7 @@ export async function renderStoryboardImageForProject(params: {
   aspectRatio?: string;
   quality?: 'medium';
   modelImage?: string;
+  coStarImage?: string;
   productImage?: string;
   referenceLockMode?: string;
   productBrandName?: string;
@@ -1238,6 +1290,7 @@ export async function renderStoryboardImageForProject(params: {
         aspectRatio: params.aspectRatio || params.imagePromptJson?.aspect_ratio || '9:16',
         quality: 'medium',
         modelImage: params.modelImage || '',
+        coStarImage: params.coStarImage || '',
         productImage: params.productImage || '',
         referenceLockMode: params.referenceLockMode || '',
         productBrandName: params.productBrandName || '',
@@ -1273,6 +1326,7 @@ export async function renderStoryboardImageForProject(params: {
     aspectRatio: data.aspectRatio || '9:16',
     size: data.size || '1024x1536',
     usedModelReference: Boolean(data.usedModelReference),
+    usedCoStarReference: Boolean(data.usedCoStarReference),
     usedProductReference: Boolean(data.usedProductReference),
     bundledFromStoryboard: Boolean(data.bundledFromStoryboard),
     creditsCost: charged,

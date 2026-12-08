@@ -3,6 +3,8 @@
  * Shared across MCP widgets, api/mcp.js, api/v1-tools.js, api/generate.js, and Web Studio.
  */
 
+import { EPISODIC_CAPABLE_CATEGORY_IDS } from './microdrama-series-engine.mjs';
+
 export const COMMERCIAL_CATEGORY_IDS = new Set([
   'product-story',
   'affiliate-marketing',
@@ -376,6 +378,44 @@ export function getCategoryModelActingSpec(
   };
 }
 
+function resolveCoStarSlotConfig(categoryId = '', isCommercial = false) {
+  const id = String(categoryId || '').trim();
+  if (isCommercial || !EPISODIC_CAPABLE_CATEGORY_IDS.has(id)) {
+    return {
+      supportsCoStarUpload: false,
+      coStarSlotLabel: '',
+    };
+  }
+  if (id === 'microdrama' || id === 'social-relationship' || id === 'comedy-meme') {
+    return {
+      supportsCoStarUpload: true,
+      coStarSlotLabel: 'Foto Wajah Lawan Main / Antagonis (CHARACTER_2 — Opsional)',
+    };
+  }
+  if (id === 'animal-pet') {
+    return {
+      supportsCoStarUpload: true,
+      coStarSlotLabel: 'Foto Hewan / Karakter Pendamping Ke-2 (CHARACTER_2 — Opsional)',
+    };
+  }
+  if (id === 'stickman') {
+    return {
+      supportsCoStarUpload: true,
+      coStarSlotLabel: 'Foto Ciri Khas Stickman Ke-2 / Lawan Bicara (CHARACTER_2 — Opsional)',
+    };
+  }
+  if (id === 'kids-animation') {
+    return {
+      supportsCoStarUpload: true,
+      coStarSlotLabel: 'Foto Karakter Animasi 3D Ke-2 / Sahabat (CHARACTER_2 — Opsional)',
+    };
+  }
+  return {
+    supportsCoStarUpload: true,
+    coStarSlotLabel: 'Foto Wajah Lawan Main / Karakter Ke-2 (CHARACTER_2 — Opsional)',
+  };
+}
+
 /**
  * Determine upload slots, lock modes, and labels for ANY of the 31 categories.
  * @param {string} categoryId
@@ -387,6 +427,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
     COMMERCIAL_CATEGORY_IDS.has(id) ||
     (COMMERCIAL_CATEGORY_IDS.has(id) && String(storyboardType || '').toLowerCase() === 'ad') ||
     (String(storyboardType || '').toLowerCase() === 'ad' && COMMERCIAL_CATEGORY_IDS.has(id));
+  const coStarCfg = resolveCoStarSlotConfig(id, isCommercial);
 
   if (isCommercial) {
     return {
@@ -395,6 +436,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       supportsUpload: true,
       supportsProductUpload: true,
       supportsModelUpload: true,
+      ...coStarCfg,
       usesOutfit3QuarterView: true,
       allowProductCta: true,
       supportsLockModeToggle: true,
@@ -414,6 +456,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       supportsUpload: true,
       supportsProductUpload: true,
       supportsModelUpload: true,
+      ...coStarCfg,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: false,
@@ -433,6 +476,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       supportsUpload: true,
       supportsProductUpload: true,
       supportsModelUpload: true,
+      ...coStarCfg,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: false,
@@ -452,6 +496,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       supportsUpload: true,
       supportsProductUpload: true,
       supportsModelUpload: true,
+      ...coStarCfg,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: false,
@@ -472,6 +517,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       supportsUpload: true,
       supportsProductUpload: true,
       supportsModelUpload: true,
+      ...coStarCfg,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: true,
@@ -491,6 +537,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       supportsUpload: true,
       supportsProductUpload: true,
       supportsModelUpload: true,
+      ...coStarCfg,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: true,
@@ -510,6 +557,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       supportsUpload: true,
       supportsProductUpload: true,
       supportsModelUpload: true,
+      ...coStarCfg,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: true,
@@ -529,6 +577,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       supportsUpload: true,
       supportsProductUpload: true,
       supportsModelUpload: true,
+      ...coStarCfg,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
       supportsLockModeToggle: true,
@@ -549,6 +598,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
     supportsUpload: true,
     supportsProductUpload: true,
     supportsModelUpload: true,
+    ...coStarCfg,
     usesOutfit3QuarterView: false,
     allowProductCta: false,
     supportsLockModeToggle: true,
@@ -572,6 +622,7 @@ export function buildCharacterAnchorDirective({
   categoryId = '',
   modelDescription = '',
   imageARef = '',
+  imageCoStarRef = '',
   imageBRef = '',
   visionNotes = '',
   characters = '',
@@ -587,7 +638,7 @@ export function buildCharacterAnchorDirective({
   }
 
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
-  const combined = [modelDescription, imageARef, imageBRef, visionNotes, characters]
+  const combined = [modelDescription, imageARef, imageCoStarRef, imageBRef, visionNotes, characters]
     .map((s) => String(s || '').trim())
     .filter(Boolean)
     .join(' | ');
@@ -638,7 +689,12 @@ export function buildCharacterAnchorDirective({
     modeSpecificRule,
     '2. PRIORITY #1 VISUAL OVERRIDE: Whenever the attached photo IMAGE_A differs in gender, age, appearance, or species from generic placeholder text in the story premise, ALWAYS override the character appearance to match IMAGE_A!',
     '3. STRICT NON-COMMERCIAL RULE: Do NOT generate OUTFIT 3 QUARTER VIEW, do NOT insert commercial product packaging/brand logos, and do NOT include sales CTAs.',
-  ].join('\n');
+    imageCoStarRef
+      ? '4. SECONDARY CHARACTER / CO-STAR FACE LOCK (IMAGE_COSTAR / REF_CHARACTER_02): Lock the exact facial identity, gender, age, hair/hijab, and distinct styling of the second attached character photo into characters[1], keeping Character 1 and Character 2 100% anatomically distinct without merging or swapping faces!'
+      : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const refs = [
     {
@@ -646,6 +702,15 @@ export function buildCharacterAnchorDirective({
       description: combined,
       used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
     },
+    ...(imageCoStarRef
+      ? [
+          {
+            id: 'REF_CHARACTER_02 (IMAGE_COSTAR)',
+            description: String(imageCoStarRef).trim(),
+            used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          },
+        ]
+      : []),
   ];
 
   return {
@@ -661,10 +726,11 @@ export function buildCharacterAnchorDirective({
 export function buildVisionIdeasDirective({
   categoryId = '',
   hasModelImg = false,
+  hasCoStarImg = false,
   hasProductImg = false,
   referenceLockMode,
 } = {}) {
-  if (!hasModelImg && !hasProductImg) return '';
+  if (!hasModelImg && !hasCoStarImg && !hasProductImg) return '';
   const rule = getCategoryMediaRule(categoryId);
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
   const actingSpec = getCategoryModelActingSpec(categoryId, { referenceLockMode: lockMode });
@@ -702,6 +768,12 @@ export function buildVisionIdeasDirective({
     }
   }
 
+  if (hasCoStarImg && rule.mediaMode !== 'commercial_ad') {
+    lines.push(
+      `- IMAGE_COSTAR (Uploaded 2nd Character / Co-Star / Antagonist Photo — REF_CHARACTER_02): Inspect the attached second character photo carefully (gender/species, approximate age, hairstyle/hijab, vibe, ${lockMode === 'face_only_adaptive' ? 'facial identity with story-adaptive wardrobe' : 'exact outfit & look'}) and make this EXACT second subject the Co-Star, Antagonist, or Scene Partner interacting directly with the Protagonist in every generated idea!`
+    );
+  }
+
   if (hasProductImg) {
     lines.push(
       rule.mediaMode === 'commercial_ad'
@@ -720,10 +792,11 @@ export function buildVisionStoryDirective({
   categoryId = '',
   isAdOrAffiliate = false,
   hasModelImg = false,
+  hasCoStarImg = false,
   hasProductImg = false,
   referenceLockMode,
 } = {}) {
-  if (!hasModelImg && !hasProductImg) return '';
+  if (!hasModelImg && !hasCoStarImg && !hasProductImg) return '';
   const rule = getCategoryMediaRule(categoryId, isAdOrAffiliate ? 'ad' : 'clip');
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
   const actingSpec = getCategoryModelActingSpec(categoryId, { referenceLockMode: lockMode });
@@ -747,6 +820,9 @@ export function buildVisionStoryDirective({
   const baseDirective = buildCharacterAnchorDirective({
     categoryId,
     imageARef: hasModelImg ? 'Attached high-res photo IMAGE_A (inspect directly via AI Vision)' : '',
+    imageCoStarRef: hasCoStarImg
+      ? 'Attached high-res 2nd character/co-star photo IMAGE_COSTAR (inspect directly via AI Vision)'
+      : '',
     imageBRef: hasProductImg ? 'Attached high-res object/material photo IMAGE_B (inspect directly via AI Vision)' : '',
     referenceLockMode: lockMode,
   });
@@ -760,6 +836,9 @@ export function buildVisionStoryDirective({
       : null,
     hasModelImg && rule.mediaMode !== 'location_scene'
       ? '  1) characters[0].appearance, characters[0].clothing, and characters[0].consistencyAnchors\n  2) imagePromptJson.global_consistency.anchor_description (MUST start with "[IMAGE_A Subject Lock]" followed by the detailed visual traits from IMAGE_A)\n  3) imagePromptJson.ingredients_references[0].description\n  4) EVERY scene\'s imagePrompt & videoPrompt AND EVERY imagePromptJson.panels[1..8].description\n  5) videoPromptJson.consistency_lock (exact match with anchor_description).'
+      : null,
+    hasCoStarImg && rule.mediaMode !== 'location_scene'
+      ? `- Inspect IMAGE_COSTAR (2nd Character / Co-Star / Antagonist — REF_CHARACTER_02) directly and write a hyper-specific English visual description (exact gender/species, age, face shape, skin/coat tone, hair/hijab/fur details, and ${lockMode === 'face_only_adaptive' ? 'canonical facial identity + story-appropriate attire' : 'exact clothing, fabric, and colors'}) into:\n  1) characters[1].appearance, characters[1].clothing, characters[1].consistencyAnchors, and characters[1].englishAnchor (MUST start with "[IMAGE_COSTAR Co-Star Lock]")\n  2) imagePromptJson.ingredients_references (as REF_CHARACTER_02)\n  3) EVERY two-shot / shot-reverse-shot panel where Character 2 appears.\n  - ANTI-FACE-MERGE GUARDRAIL: Keep Character 1 (IMAGE_A) and Character 2 (IMAGE_COSTAR) 100% anatomically distinct—NEVER swap, blend, or merge their facial identities!`
       : null,
     hasProductImg
       ? '- Inspect IMAGE_B directly and lock the exact physical object/tool/ingredient shape, material, color, and texture across key_object, panels[1..8].description, and scenes[1..8].props (strictly non-commercial, zero ad CTAs).'
@@ -782,10 +861,16 @@ export function buildVisionStoryDirective({
  */
 export function synchronizeReferenceLocksOnPackage(
   parsedPkg,
-  { hasModelImg = false, hasProductImg = false, categoryId = '', referenceLockMode } = {}
+  {
+    hasModelImg = false,
+    hasCoStarImg = false,
+    hasProductImg = false,
+    categoryId = '',
+    referenceLockMode,
+  } = {}
 ) {
   if (!parsedPkg || typeof parsedPkg !== 'object') return parsedPkg;
-  if (!hasModelImg && !hasProductImg) return parsedPkg;
+  if (!hasModelImg && !hasCoStarImg && !hasProductImg) return parsedPkg;
 
   const rule = getCategoryMediaRule(categoryId);
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
@@ -795,6 +880,32 @@ export function synchronizeReferenceLocksOnPackage(
 
   const rawChars = Array.isArray(parsedPkg.characters) ? parsedPkg.characters : [];
   const primaryChar = rawChars[0] || parsedPkg.character || null;
+  const secondaryChar = rawChars[1] || null;
+
+  const coStarDerivedAnchor =
+    hasCoStarImg && secondaryChar
+      ? [
+          '[IMAGE_COSTAR Co-Star Lock]',
+          secondaryChar.name ? `${secondaryChar.name}:` : 'Character 2:',
+          secondaryChar.englishAnchor
+            ? String(secondaryChar.englishAnchor).replace(/^\[IMAGE_COSTAR[^\]]*\]\s*/i, '')
+            : [
+                secondaryChar.appearance || '',
+                secondaryChar.clothing
+                  ? lockMode === 'face_only_adaptive'
+                    ? `(Story Adaptive Attire: ${secondaryChar.clothing})`
+                    : `Wearing: ${secondaryChar.clothing}.`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' '),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .trim()
+      : hasCoStarImg
+      ? '[IMAGE_COSTAR Co-Star Lock] Secondary lead / scene partner with distinct locked facial identity from uploaded Character 2 photo.'
+      : '';
 
   // Build fallback anchor from CharacterBible if LLM left anchor_description generic
   const charDerivedAnchor = primaryChar
@@ -825,10 +936,14 @@ export function synchronizeReferenceLocksOnPackage(
       : '[IMAGE_A Full Subject & Outfit Lock] '
     : '';
 
-  const finalAnchor =
+  const primaryLockedAnchor =
     baseAnchor && !baseAnchor.includes('IMAGE_A') && hasModelImg
       ? `${refPrefix}${baseAnchor}`
       : baseAnchor;
+  const finalAnchor =
+    hasCoStarImg && coStarDerivedAnchor && !primaryLockedAnchor.includes('IMAGE_COSTAR')
+      ? [primaryLockedAnchor, coStarDerivedAnchor].filter(Boolean).join(' AND ')
+      : primaryLockedAnchor;
 
   imgJson.global_consistency = {
     ...(imgJson.global_consistency || {}),
@@ -853,6 +968,17 @@ export function synchronizeReferenceLocksOnPackage(
     nextRefs.push({
       id: 'REF_CHARACTER_01',
       description: finalAnchor || 'Canonical protagonist reference',
+      used_in_panels: panelNums,
+    });
+  }
+
+  if (hasCoStarImg && rule.mediaMode !== 'commercial_ad') {
+    nextRefs.push({
+      id: 'REF_CHARACTER_02',
+      source_image: 'IMAGE_COSTAR (Uploaded 2nd Character / Co-Star Reference)',
+      description:
+        coStarDerivedAnchor ||
+        'Uploaded secondary character / co-star facial identity reference photo (IMAGE_COSTAR)',
       used_in_panels: panelNums,
     });
   }

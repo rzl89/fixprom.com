@@ -305,10 +305,12 @@ export function compileCanonicalStoryboardBlueprint(
     dialogLanguage = 'indonesian',
     dialogueMode = 'auto',
     hasModelImg = false,
+    hasCoStarImg = false,
     hasProductImg = false,
     referenceLockMode = 'face_and_outfit',
     productBrandName = '',
     cameraMode = 'auto',
+    episodicConfig = null,
   } = {}
 ) {
   const pkg = rawBlueprint && typeof rawBlueprint === 'object' ? { ...rawBlueprint } : {};
@@ -354,17 +356,43 @@ export function compileCanonicalStoryboardBlueprint(
         },
       ];
 
-  if (isCharacterDialogueMode && baseRawChars.length < 2) {
+  if ((isCharacterDialogueMode || (hasCoStarImg && !isAdOrAffiliate)) && baseRawChars.length < 2) {
     baseRawChars.push({
       name: 'Lawan Bicara',
-      role: 'Karakter Pendamping / Lawan Dialog',
+      role: 'Karakter Pendamping / Lawan Main',
       appearance: 'Karakter lawan bicara ekspresif yang kontras secara visual dengan protagonis utama.',
       clothing: 'Busana kasual kontekstual sesuai latar cerita.',
       personality: 'Responsif dan komunikatif.',
       voiceStyle: 'Warna suara kontras dengan karakter utama untuk dialog dua arah yang jelas.',
       consistencyAnchors: ['Identitas wajah & busana lawan bicara konsisten di seluruh panel interaksi'],
-      englishAnchor: 'Distinct secondary conversation partner with contrasting wardrobe and consistent facial traits across every shared dialogue shot.',
+      englishAnchor:
+        hasCoStarImg && !isAdOrAffiliate
+          ? '[IMAGE_COSTAR Co-Star Lock] Distinct secondary lead / scene partner matching uploaded second character photo with consistent facial identity and wardrobe across every shared frame.'
+          : 'Distinct secondary conversation partner with contrasting wardrobe and consistent facial traits across every shared dialogue shot.',
     });
+  }
+
+  // Carry over verbatim locked multi-episode Character Bible anchors from Episode 1 when continuing Episode 2..N
+  const prevLockedChars = Array.isArray(episodicConfig?.previousEpisodeContext?.lockedCharacters)
+    ? episodicConfig.previousEpisodeContext.lockedCharacters
+    : [];
+  if (prevLockedChars.length > 0 && Number(episodicConfig?.episodeNumber) >= 2) {
+    for (let cIdx = 0; cIdx < prevLockedChars.length; cIdx++) {
+      const locked = prevLockedChars[cIdx];
+      if (!locked) continue;
+      if (!baseRawChars[cIdx]) {
+        baseRawChars[cIdx] = { ...locked };
+      } else {
+        baseRawChars[cIdx] = {
+          ...baseRawChars[cIdx],
+          name: locked.name || baseRawChars[cIdx].name,
+          role: locked.role || baseRawChars[cIdx].role,
+          appearance: locked.appearance || baseRawChars[cIdx].appearance,
+          clothing: locked.clothing || baseRawChars[cIdx].clothing,
+          englishAnchor: locked.englishAnchor || baseRawChars[cIdx].englishAnchor,
+        };
+      }
+    }
   }
   const rawChars = baseRawChars;
 
@@ -383,10 +411,19 @@ export function compileCanonicalStoryboardBlueprint(
       `${primaryChar.name || 'Primary Subject'}: expressive consistent protagonist with canonical wardrobe and distinct visual traits.`
   ).trim();
 
-  const secondaryEnglishAnchor =
+  const rawSecondAnchor =
     rawChars.length >= 2 && rawChars[1]?.englishAnchor
-      ? ` AND ${String(rawChars[1].englishAnchor).trim()}`
+      ? String(rawChars[1].englishAnchor).trim()
+      : hasCoStarImg && !isAdOrAffiliate
+      ? `${rawChars[1]?.name || 'Co-Star'}: distinct secondary lead with locked facial identity from IMAGE_COSTAR`
       : '';
+  const secondaryEnglishAnchor = rawSecondAnchor
+    ? ` AND ${
+        hasCoStarImg && !isAdOrAffiliate && !rawSecondAnchor.includes('IMAGE_COSTAR')
+          ? `[IMAGE_COSTAR Co-Star Lock] ${rawSecondAnchor}`
+          : rawSecondAnchor
+      }`
+    : '';
 
   const combinedAnchor = `${baseEnglishAnchor}${secondaryEnglishAnchor}`.trim();
   const canonicalAnchor =
@@ -745,6 +782,16 @@ export function compileCanonicalStoryboardBlueprint(
       used_in_panels: panelNums,
     },
   ];
+  if (hasCoStarImg && !isAdOrAffiliate) {
+    ingredientsReferences.push({
+      id: 'REF_CHARACTER_02',
+      source_image: 'IMAGE_COSTAR (Uploaded 2nd Character / Co-Star Reference)',
+      description:
+        rawSecondAnchor ||
+        'Uploaded secondary character / co-star facial identity reference photo (IMAGE_COSTAR)',
+      used_in_panels: panelNums,
+    });
+  }
   if (hasProductImg) {
     ingredientsReferences.push({
       id: mediaRule.mediaMode === 'commercial_ad' ? 'REF_PRODUCT_02' : 'REF_OBJECT_02',

@@ -103,6 +103,87 @@ export type CameraPerspectiveMode =
   | 'cinematic_third_person'; // Kamera sinematik orang ketiga multi-angle
 
 // ---------------------------------------------------------------------------
+// Microdrama & Multi-Episode Mini-Series Types
+// ---------------------------------------------------------------------------
+
+export type EpisodeCountPreset = 1 | 3 | 5 | 8;
+
+export type MicrodramaTropeArchetype =
+  | 'auto'
+  | 'hidden_identity_karma'
+  | 'betrayal_comeback'
+  | 'family_inheritance_sandwich'
+  | 'secret_past_romance'
+  | 'psychological_evidence_mystery';
+
+export type MicrodramaCliffhangerStyle =
+  | 'auto'
+  | 'identity_reveal_cut'
+  | 'shock_arrival'
+  | 'evidence_exposed'
+  | 'moral_dilemma_debate'
+  | 'cathartic_finale_payoff';
+
+export interface MicrodramaEpisodeOutlineItem {
+  episodeNumber: number;
+  title: string;
+  roleLabel?: string;
+  hook0to3s: string;
+  coreConflict: string;
+  keyVisualProp: string;
+  midTwist: string;
+  endingCliffhanger: string;
+}
+
+export interface MicrodramaCastSummaryItem {
+  slot: 'REF_CHARACTER_01' | 'REF_CHARACTER_02' | 'SUPPORTING_03';
+  name: string;
+  role: string;
+  visualAnchor: string;
+  hiddenSecretOrGoal: string;
+}
+
+export interface MicrodramaSeriesBible {
+  seriesTitle: string;
+  logline: string;
+  totalEpisodes: EpisodeCountPreset;
+  tropeArchetype: MicrodramaTropeArchetype;
+  locationLock: string;
+  signatureProp: string;
+  castSummary: MicrodramaCastSummaryItem[];
+  episodesOutline: MicrodramaEpisodeOutlineItem[];
+}
+
+export interface PreviousEpisodeBridgeContext {
+  fromEpisodeNumber: number;
+  episodeTitle?: string;
+  endingCliffhanger: string;
+  panel8Summary?: string;
+  panel8EnglishAction?: string;
+  lockedLocationName?: string;
+  lockedEnglishEnvironment?: string;
+  lockedCharacters?: Array<{
+    name: string;
+    role: string;
+    appearance: string;
+    clothing: string;
+    voiceStyle?: string;
+    consistencyAnchors?: string[];
+    englishAnchor?: string;
+  }>;
+}
+
+export interface EpisodicProductionConfig {
+  enabled?: boolean;
+  totalEpisodes: EpisodeCountPreset;
+  episodeNumber: number;
+  tropeArchetype?: MicrodramaTropeArchetype;
+  cliffhangerStyle?: MicrodramaCliffhangerStyle;
+  seriesBible?: MicrodramaSeriesBible;
+  previousEpisodeContext?: PreviousEpisodeBridgeContext | null;
+}
+
+// ---------------------------------------------------------------------------
 // Context Profile
 // ---------------------------------------------------------------------------
 
@@ -254,12 +335,16 @@ export interface ContentIdea {
   };
   productReferenceImages?: string[];
   modelReferenceImage?: string;
+  coStarReferenceImage?: string;
   productReferenceImage?: string;
   referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
   cameraMode?: CameraPerspectiveMode;
   /** Strictly used ONLY when categoryId === 'time-travel' */
   timeTravelLocationId?: string;
+  /** Multi-episode Series Bible (1, 3, 5, or 8 episodes) for Microdrama & Storytelling categories */
+  seriesBible?: MicrodramaSeriesBible;
+  episodicConfig?: EpisodicProductionConfig;
   createdAt: string; // ISO-8601
 }
 
@@ -287,8 +372,10 @@ export interface DevelopStoryOptions {
   cameraMode?: CameraPerspectiveMode;
   productImage?: string;
   modelImage?: string;
+  coStarImage?: string;
   referenceLockMode?: ReferenceLockMode;
   timeTravelLocationId?: string;
+  episodicConfig?: EpisodicProductionConfig;
   singleSceneOnly?: boolean;
   bundleImageRender?: boolean;
 }
@@ -322,10 +409,12 @@ export interface IdeaGenerationConfig {
   productReferenceImages?: string[];
   productImage?: string;
   modelImage?: string;
+  coStarImage?: string;
   referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
   cameraMode?: CameraPerspectiveMode;
   timeTravelLocationId?: string;
+  episodicConfig?: EpisodicProductionConfig;
 }
 
 // ---------------------------------------------------------------------------
@@ -588,6 +677,28 @@ export interface PublishingPack {
   loopCue: string;
 }
 
+export interface EpisodeStoryboardSnapshot {
+  episodeNumber: number;
+  totalEpisodes: number;
+  episodeTitle: string;
+  endingCliffhanger: string;
+  panel8Summary?: string;
+  panel8EnglishAction?: string;
+  characters: CharacterBible[];
+  worldBible?: WorldBible;
+  scenes: Scene[];
+  masterStoryboardImagePrompt?: StoryboardImagePromptJSON | string;
+  masterStoryboardVideoPrompt?: StoryboardVideoPromptJSON | string;
+  storyboardPlanSummary?: string[];
+  storyboardValidationReport?: StoryboardValidationReport;
+  publishingPack?: PublishingPack;
+  storyboardRenderedImage?: string;
+  storyboardRenderedAt?: string;
+  storyboardRenderedModel?: string;
+  storyboardRenderedSize?: string;
+  generatedAt: string;
+}
+
 export interface Project {
   id: string;
   userId: string;
@@ -616,6 +727,8 @@ export interface Project {
   productReferenceImages?: string[];
   modelReferenceImage?: string;
   modelReferenceName?: string;
+  coStarReferenceImage?: string;
+  coStarReferenceName?: string;
   productReferenceImage?: string;
   productReferenceName?: string;
   referenceLockMode?: ReferenceLockMode;
@@ -633,6 +746,10 @@ export interface Project {
   pendingAutoStoryboardRender?: boolean;
   pendingStoryboardBundleToken?: string;
   timeTravelLocationId?: string;
+  episodicConfig?: EpisodicProductionConfig;
+  seriesBible?: MicrodramaSeriesBible;
+  activeEpisodeNumber?: number;
+  completedEpisodes?: Record<number, EpisodeStoryboardSnapshot>;
   status: 'draft' | 'in_progress' | 'completed';
   createdAt: string; // ISO-8601
   updatedAt: string; // ISO-8601

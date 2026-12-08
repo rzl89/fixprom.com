@@ -565,6 +565,11 @@ function buildProjectIngredientsReferences(
       project.selectedIdea?.modelReferenceImage ||
       project.characters?.[0]?.photoReference
   );
+  const hasCoStarPhoto = Boolean(
+    project.coStarReferenceImage ||
+      project.selectedIdea?.coStarReferenceImage ||
+      project.characters?.[1]?.photoReference
+  );
   const hasProductPhoto = Boolean(
     project.productReferenceImage || project.selectedIdea?.productReferenceImage
   );
@@ -578,6 +583,20 @@ function buildProjectIngredientsReferences(
       used_in_panels: panelNums,
     },
   ];
+
+  if (hasCoStarPhoto && mediaRule.mediaMode !== 'commercial_ad') {
+    const secondary = project.characters?.[1];
+    refs.push({
+      id: 'REF_CHARACTER_02',
+      source_image: 'IMAGE_COSTAR (Uploaded 2nd Character / Co-Star Reference)',
+      description:
+        secondary?.englishAnchor ||
+        (secondary
+          ? `[IMAGE_COSTAR Co-Star Lock] ${secondary.name}: ${secondary.appearance}. Wearing: ${secondary.clothing}.`
+          : `Uploaded secondary character / co-star facial identity lock (${project.coStarReferenceName || 'IMAGE_COSTAR'})`),
+      used_in_panels: panelNums,
+    });
+  }
 
   if (hasProductPhoto) {
     refs.push({

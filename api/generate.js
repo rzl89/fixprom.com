@@ -82,6 +82,13 @@ import {
 import {
   buildTimeTravelLocationDirective,
 } from '../src/data/time-travel-locations.mjs';
+import {
+  isEpisodicCategorySupported,
+  normalizeEpisodicConfig,
+  normalizeSeriesBible,
+  buildEpisodicIdeasDirective,
+  buildEpisodicStoryboardDirective,
+} from '../src/lib/flowstoryboard/microdrama-series-engine.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -914,7 +921,11 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       const ideaRefImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
       const explicitIdeaProd = isSafeVisionImageSource(payload?.productImage) ? payload.productImage : '';
       const explicitIdeaModel = isSafeVisionImageSource(payload?.modelImage) ? payload.modelImage : '';
-      const hasExplicitIdeaSlots = Boolean(explicitIdeaProd || explicitIdeaModel);
+      const explicitIdeaCoStar =
+        contentArchetype !== 'commercial' && isSafeVisionImageSource(payload?.coStarImage)
+          ? payload.coStarImage
+          : '';
+      const hasExplicitIdeaSlots = Boolean(explicitIdeaProd || explicitIdeaModel || explicitIdeaCoStar);
       const ideaProductImg =
         explicitIdeaProd ||
         (!hasExplicitIdeaSlots && contentArchetype === 'commercial' && isSafeVisionImageSource(ideaRefImgs[0])
@@ -927,12 +938,23 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
               (u) => isSafeVisionImageSource(u) && u !== ideaProductImg
             ) || ''
           : '');
+      const ideaCoStarImg = explicitIdeaCoStar;
       const ideaLockMode = normalizeReferenceLockMode(payload?.referenceLockMode, categoryId);
       const visionIdeasBlock = buildVisionIdeasDirective({
         categoryId,
         hasModelImg: Boolean(ideaModelImg),
+        hasCoStarImg: Boolean(ideaCoStarImg),
         hasProductImg: Boolean(ideaProductImg),
         referenceLockMode: ideaLockMode,
+      });
+
+      const normIdeaEpisodic = normalizeEpisodicConfig(payload?.episodicConfig || {}, categoryId);
+      const episodicIdeasDirective = buildEpisodicIdeasDirective({
+        categoryId,
+        totalEpisodes: normIdeaEpisodic.totalEpisodes,
+        tropeArchetype: normIdeaEpisodic.tropeArchetype,
+        hasModelImg: Boolean(ideaModelImg),
+        hasCoStarImg: Boolean(ideaCoStarImg),
       });
 
       const cameraModeIdeasDirective = buildCameraModeDirective({
@@ -947,7 +969,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
         stage: 'ideas',
       });
       const coreEngineIdeasBlock = `\n=== CORE ENGINE v3.0 (${contentArchetype.toUpperCase()}) ===\n${effectiveEngine.ideasPrompt}\n`;
-      const systemPrompt = `${coreEngineIdeasBlock}\n${VIRAL_ENGAGEMENT_RUBRIC_V3}${liveTrendDirective}${cameraModeIdeasDirective ? `\n\n${cameraModeIdeasDirective}` : ''}${timeTravelIdeasLocationDirective ? `\n\n${timeTravelIdeasLocationDirective}` : ''}${visionIdeasBlock ? `\n\n${visionIdeasBlock}` : ''}\n\n${archetypeSystemPrompt}`.trim();
+      const systemPrompt = `${coreEngineIdeasBlock}\n${VIRAL_ENGAGEMENT_RUBRIC_V3}${liveTrendDirective}${cameraModeIdeasDirective ? `\n\n${cameraModeIdeasDirective}` : ''}${timeTravelIdeasLocationDirective ? `\n\n${timeTravelIdeasLocationDirective}` : ''}${episodicIdeasDirective ? `\n\n${episodicIdeasDirective}` : ''}${visionIdeasBlock ? `\n\n${visionIdeasBlock}` : ''}\n\n${archetypeSystemPrompt}`.trim();
 
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -980,8 +1002,9 @@ ${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
 Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a different title, different hook angle, and different core concept from each other AND from any history listed above.`;
 
       const ideaVisionParts = [
-        ideaProductImg ? { type: 'image_url', image_url: { url: ideaProductImg, detail: 'low' } } : null,
         ideaModelImg ? { type: 'image_url', image_url: { url: ideaModelImg, detail: 'low' } } : null,
+        ideaCoStarImg ? { type: 'image_url', image_url: { url: ideaCoStarImg, detail: 'low' } } : null,
+        ideaProductImg ? { type: 'image_url', image_url: { url: ideaProductImg, detail: 'low' } } : null,
       ].filter(Boolean);
 
       const finalIdeasUserContent =
@@ -1069,7 +1092,26 @@ Generate EXACTLY ${count} uniquely distinct video ideas. Every idea must have a 
         }
       }
 
-      const finalList = (filteredList.length > 0 ? filteredList : list).slice(0, count);
+      const rawFinalList = (filteredList.length > 0 ? filteredList : list).slice(0, count);
+      const finalList = rawFinalList.map((item) => {
+        if (!isEpisodicCategorySupported(categoryId)) return item;
+        if (normIdeaEpisodic.totalEpisodes > 1 || (item && typeof item.seriesBible === 'object')) {
+          return {
+            ...item,
+            seriesBible: normalizeSeriesBible(item?.seriesBible, {
+              title: item?.title,
+              hook: item?.hook,
+              premise: item?.premise,
+              conflict: item?.conflict,
+              ending: item?.ending,
+              suggestedLocation: item?.suggestedLocation,
+              totalEpisodes: normIdeaEpisodic.totalEpisodes,
+              tropeArchetype: normIdeaEpisodic.tropeArchetype,
+            }),
+          };
+        }
+        return item;
+      });
       const effectiveIdeaCredits = Math.min(count, Math.max(1, finalList.length)) + extraIdeaCredits;
       const { newBalance: ideaNewBalance, chargedCredits: ideaCharged } = await chargeAccountCredits(
         ideaAuthCtx,
@@ -1286,7 +1328,9 @@ Respond ONLY with valid JSON matching the schema provided.`;
       const refImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
       const explicitStoryProd = isSafeVisionImageSource(payload?.productImage) ? payload.productImage : '';
       const explicitStoryModel = isSafeVisionImageSource(payload?.modelImage) ? payload.modelImage : '';
-      const hasExplicitStorySlots = Boolean(explicitStoryProd || explicitStoryModel);
+      const explicitStoryCoStar =
+        !isAdOrAffiliate && isSafeVisionImageSource(payload?.coStarImage) ? payload.coStarImage : '';
+      const hasExplicitStorySlots = Boolean(explicitStoryProd || explicitStoryModel || explicitStoryCoStar);
       const primaryProductImg =
         explicitStoryProd ||
         (!hasExplicitStorySlots && isAdOrAffiliate && isSafeVisionImageSource(refImgs[0]) ? refImgs[0] : '');
@@ -1297,11 +1341,12 @@ Respond ONLY with valid JSON matching the schema provided.`;
               (u) => isSafeVisionImageSource(u) && u !== primaryProductImg
             ) || ''
           : '');
+      const primaryCoStarImg = explicitStoryCoStar;
       const resolvedLockMode = normalizeReferenceLockMode(
         payload?.referenceLockMode || idea?.referenceLockMode,
         ideaCatId
       );
-      const hasVisionImages = Boolean(primaryProductImg || primaryModelImg);
+      const hasVisionImages = Boolean(primaryProductImg || primaryModelImg || primaryCoStarImg);
       const isSingleSceneOnly = Boolean(payload?.singleSceneOnly);
       const wantsBundledImageRender = !isSingleSceneOnly && payload?.bundleImageRender !== false;
       const minInitialCredits = isSingleSceneOnly ? 1 : 3 + (hasVisionImages ? 1 : 0);
@@ -1498,6 +1543,7 @@ Required Render Keywords: ${styleSpec.promptKeywords}
         categoryId: ideaCatId,
         isAdOrAffiliate,
         hasModelImg: Boolean(primaryModelImg),
+        hasCoStarImg: Boolean(primaryCoStarImg),
         hasProductImg: Boolean(primaryProductImg),
         referenceLockMode: resolvedLockMode,
       });
@@ -1506,11 +1552,30 @@ Required Render Keywords: ${styleSpec.promptKeywords}
         locationId: payload?.timeTravelLocationId || idea?.timeTravelLocationId || '',
         stage: 'storyboard',
       });
+      const rawStoryEpisodic = payload?.episodicConfig || idea?.episodicConfig || {};
+      const normStoryEpisodic = normalizeEpisodicConfig(rawStoryEpisodic, ideaCatId);
+      const activeStorySeriesBible =
+        rawStoryEpisodic?.seriesBible || idea?.seriesBible || null;
+      const activePrevEpisodeCtx =
+        rawStoryEpisodic?.previousEpisodeContext || null;
+      const episodicStoryDirective = !isAdOrAffiliate
+        ? buildEpisodicStoryboardDirective({
+            categoryId: ideaCatId,
+            episodeNumber: normStoryEpisodic.episodeNumber,
+            totalEpisodes: normStoryEpisodic.totalEpisodes,
+            tropeArchetype: normStoryEpisodic.tropeArchetype,
+            cliffhangerStyle: normStoryEpisodic.cliffhangerStyle,
+            seriesBible: activeStorySeriesBible,
+            previousEpisodeContext: activePrevEpisodeCtx,
+            hasModelImg: Boolean(primaryModelImg),
+            hasCoStarImg: Boolean(primaryCoStarImg),
+          })
+        : '';
 
       // Choose prompt based on category
       const activeBasePrompt = isAdOrAffiliate
         ? `${flowStoryboardAdPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`
-        : `${aiPlaybookPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${timeTravelStoryLocationDirective ? `\n\n${timeTravelStoryLocationDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`;
+        : `${aiPlaybookPrompt}${storyOverrideDirective}${storyCameraModeDirective ? `\n\n${storyCameraModeDirective}` : ''}${timeTravelStoryLocationDirective ? `\n\n${timeTravelStoryLocationDirective}` : ''}${episodicStoryDirective ? `\n\n${episodicStoryDirective}` : ''}${visionDirectives ? `\n\n${visionDirectives}` : ''}\n${strictStyleDirective}`;
 
       // Single-Pass Canonical Blueprint Schema (~70% faster token generation; server compiles CODE BLOCK 1 & 2 deterministically)
       const targetJsonSchema = buildCanonicalStoryboardSchemaPrompt({
@@ -1558,6 +1623,7 @@ ${includeVoiceover
     }`
   : `- Dialogue & Voiceover Mode: SILENT / TANPA VOICEOVER (VISUAL & SFX ONLY) — MANDATORY. Set "voiceoverLine": "", "dialogue": "", and "narration": "" on EVERY scene. Zero spoken words.`}
 ${resolvedAudience ? `- Target Audience: ${resolvedAudience}` : ''}
+${!isAdOrAffiliate && normStoryEpisodic.totalEpisodes > 1 ? `- Multi-Episode Series Mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'MUST END ON UNRESOLVED CLIFFHANGER IN PANEL 8' : 'SERIES FINALE — DELIVER FULL CATHARTIC PAYOFF IN PANEL 8'})` : ''}
 
 === STORY IDEA TO DEVELOP ===
 Title: ${idea.title}
@@ -1574,8 +1640,9 @@ Ensure every panel in imagePromptJson and every timeline shot in videoPromptJson
 CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible, global_consistency.anchor_description, ingredients_references, all panels, and consistency_lock (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt the exact characters, setting, conflict, story beats, and ending — NEVER invent unrelated characters or change the core story!'}`;
 
       const visionImageParts = [
-        primaryProductImg ? { type: 'image_url', image_url: { url: primaryProductImg, detail: 'high' } } : null,
         primaryModelImg ? { type: 'image_url', image_url: { url: primaryModelImg, detail: 'high' } } : null,
+        primaryCoStarImg ? { type: 'image_url', image_url: { url: primaryCoStarImg, detail: 'high' } } : null,
+        primaryProductImg ? { type: 'image_url', image_url: { url: primaryProductImg, detail: 'high' } } : null,
       ].filter(Boolean);
 
       const finalStoryUserContent =
@@ -1583,7 +1650,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
           ? [
               {
                 type: 'text',
-                text: `${userPrompt}\n\n[ATTACHED VISUAL REFERENCES — PRIORITY #1 SUBJECT LOCK]: ${isAdOrAffiliate ? 'Analyze IMAGE_B (Product) and/or IMAGE_A (Model) via AI Vision and lock exact brand/label OCR text, hex colors, packaging, and model identity across all 9 panels.' : `Analyze IMAGE_A${primaryProductImg ? ' and IMAGE_B' : ''} directly via AI Vision (${resolvedLockMode === 'face_only_adaptive' ? 'Face Identity Lock + Era/Story Adaptive Wardrobe' : 'Full Face + Wardrobe/Subject Continuity Lock'}) and transcribe exact visual traits into characters[0], global_consistency.anchor_description, ingredients_references, all 8 panels, and videoPromptJson.consistency_lock.`}`,
+                text: `${userPrompt}\n\n[ATTACHED VISUAL REFERENCES — PRIORITY #1 SUBJECT LOCK]: ${isAdOrAffiliate ? 'Analyze IMAGE_B (Product) and/or IMAGE_A (Model) via AI Vision and lock exact brand/label OCR text, hex colors, packaging, and model identity across all 9 panels.' : `Analyze ${[primaryModelImg ? 'IMAGE_A (Protagonist / Character 1)' : null, primaryCoStarImg ? 'IMAGE_COSTAR (Co-Star / Character 2 — keep anatomically distinct from Character 1!)' : null, primaryProductImg ? 'IMAGE_B (Story Object/Setting)' : null].filter(Boolean).join(' and ')} directly via AI Vision (${resolvedLockMode === 'face_only_adaptive' ? 'Face Identity Lock + Era/Story Adaptive Wardrobe' : 'Full Face + Wardrobe/Subject Continuity Lock'}) and transcribe exact visual traits into Character Bible, global_consistency.anchor_description, ingredients_references, all 8 panels, and videoPromptJson.consistency_lock.`}`,
               },
               ...visionImageParts,
             ]
@@ -1613,15 +1680,24 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
         dialogLanguage: includeVoiceover ? dialogLanguage : 'none',
         dialogueMode: includeVoiceover ? requestedDialogueMode : 'auto',
         hasModelImg: Boolean(primaryModelImg),
+        hasCoStarImg: Boolean(primaryCoStarImg),
         hasProductImg: Boolean(primaryProductImg),
         referenceLockMode: resolvedLockMode,
         productBrandName: resolvedProductBrand,
         cameraMode: resolvedStoryCameraMode,
+        episodicConfig: !isAdOrAffiliate
+          ? {
+              ...normStoryEpisodic,
+              seriesBible: activeStorySeriesBible,
+              previousEpisodeContext: activePrevEpisodeCtx,
+            }
+          : null,
       });
 
       if (hasVisionImages) {
         synchronizeReferenceLocksOnPackage(parsed, {
           hasModelImg: Boolean(primaryModelImg),
+          hasCoStarImg: Boolean(primaryCoStarImg),
           hasProductImg: Boolean(primaryProductImg),
           categoryId: ideaCatId,
           referenceLockMode: resolvedLockMode,
@@ -2209,6 +2285,7 @@ Respond ONLY with valid JSON in this exact shape:
         categoryId = '',
         aspectRatio = '',
         modelImage = '',
+        coStarImage = '',
         productImage = '',
         referenceLockMode = '',
         productBrandName = '',
@@ -2244,6 +2321,7 @@ Respond ONLY with valid JSON in this exact shape:
         aspectRatio,
         quality: resolvedQuality,
         modelImage,
+        coStarImage,
         productImage,
         referenceLockMode,
         productBrandName,
@@ -2273,6 +2351,7 @@ Respond ONLY with valid JSON in this exact shape:
                 aspectRatio: result.aspectRatio,
                 size: result.size,
                 usedModelReference: result.usedModelReference,
+                usedCoStarReference: result.usedCoStarReference,
                 usedProductReference: result.usedProductReference,
                 modelUsed: result.modelUsed,
               }
@@ -2305,6 +2384,7 @@ Respond ONLY with valid JSON in this exact shape:
         aspectRatio: result.aspectRatio,
         size: result.size,
         usedModelReference: result.usedModelReference,
+        usedCoStarReference: result.usedCoStarReference,
         usedProductReference: result.usedProductReference,
         bundledFromStoryboard: isRedeemedFromPaidBundle,
         creditsCost: chargedCredits,

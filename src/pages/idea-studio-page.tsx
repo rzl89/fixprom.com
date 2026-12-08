@@ -59,6 +59,16 @@ import {
   getTimeTravelLocationById,
 } from '@/data/time-travel-locations.mjs';
 import {
+  EPISODE_COUNT_PRESETS,
+  MICRODRAMA_CLIFFHANGER_STYLES,
+  MICRODRAMA_TROPE_ARCHETYPES,
+  buildEpisodeStoryboardSnapshot,
+  isEpisodicCategorySupported,
+  isPrimaryMicrodramaCategory,
+  normalizeEpisodeCountPreset,
+  normalizeSeriesBible,
+} from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
+import {
   getCategoryToolRecommendations,
   type RecommendedStudioTool,
 } from '@/lib/category-tool-recommendations';
@@ -82,6 +92,11 @@ import type {
   DialogLanguage,
   DialogueMode,
   CameraPerspectiveMode,
+  EpisodeCountPreset,
+  EpisodicProductionConfig,
+  MicrodramaCliffhangerStyle,
+  MicrodramaSeriesBible,
+  MicrodramaTropeArchetype,
 } from '@/types';
 import {
   Sparkles,
@@ -128,9 +143,12 @@ function buildManualIdea(params: {
   globalGuidance?: string;
   productImage?: string;
   modelImage?: string;
+  coStarImage?: string;
   referenceLockMode?: ReferenceLockMode;
   productReferenceImages?: string[];
   timeTravelLocationId?: string;
+  episodicConfig?: EpisodicProductionConfig;
+  seriesBible?: MicrodramaSeriesBible;
 }): ContentIdea {
   const {
     userPromptText,
@@ -149,9 +167,12 @@ function buildManualIdea(params: {
     globalGuidance,
     productImage,
     modelImage,
+    coStarImage,
     referenceLockMode,
     productReferenceImages,
     timeTravelLocationId,
+    episodicConfig,
+    seriesBible,
   } = params;
 
   const isAd = storyboardType === 'ad' && archetype === 'commercial';
@@ -220,9 +241,12 @@ function buildManualIdea(params: {
     globalGuidance,
     productReferenceImage: productImage,
     modelReferenceImage: modelImage,
+    coStarReferenceImage: coStarImage,
     referenceLockMode,
     productReferenceImages,
     ...(categoryId === 'time-travel' && timeTravelLocationId ? { timeTravelLocationId } : {}),
+    ...(episodicConfig ? { episodicConfig } : {}),
+    ...(seriesBible ? { seriesBible } : {}),
     createdAt: new Date().toISOString(),
   };
 }
@@ -307,7 +331,9 @@ export const IdeaStudioPage: React.FC = () => {
     Boolean(
       isPaid &&
         isHydratingMatchingProject &&
-        (currentProject?.modelReferenceImage || currentProject?.productReferenceImage)
+        (currentProject?.modelReferenceImage ||
+          currentProject?.coStarReferenceImage ||
+          currentProject?.productReferenceImage)
     )
   );
   const [uploadedProductImage, setUploadedProductImage] = useState<{ name: string; dataUrl: string } | null>(() =>
@@ -325,6 +351,36 @@ export const IdeaStudioPage: React.FC = () => {
           dataUrl: currentProject.modelReferenceImage,
         }
       : null
+  );
+  const [uploadedCoStarImage, setUploadedCoStarImage] = useState<{ name: string; dataUrl: string } | null>(() =>
+    isHydratingMatchingProject && currentProject?.coStarReferenceImage
+      ? {
+          name: currentProject.coStarReferenceName || 'referensi-lawan-main.jpg',
+          dataUrl: currentProject.coStarReferenceImage,
+        }
+      : null
+  );
+  const [selectedEpisodeCount, setSelectedEpisodeCount] = useState<EpisodeCountPreset>(() => {
+    if (
+      isHydratingMatchingProject &&
+      (currentProject?.seriesBible?.totalEpisodes || currentProject?.episodicConfig?.totalEpisodes)
+    ) {
+      return normalizeEpisodeCountPreset(
+        currentProject.seriesBible?.totalEpisodes || currentProject.episodicConfig?.totalEpisodes,
+        initialCategoryId
+      );
+    }
+    return initialCategoryId === 'microdrama' ? 3 : 1;
+  });
+  const [selectedTropeArchetype, setSelectedTropeArchetype] = useState<MicrodramaTropeArchetype>(() =>
+    isHydratingMatchingProject && currentProject?.episodicConfig?.tropeArchetype
+      ? currentProject.episodicConfig.tropeArchetype
+      : 'auto'
+  );
+  const [selectedCliffhangerStyle, setSelectedCliffhangerStyle] = useState<MicrodramaCliffhangerStyle>(() =>
+    isHydratingMatchingProject && currentProject?.episodicConfig?.cliffhangerStyle
+      ? currentProject.episodicConfig.cliffhangerStyle
+      : 'auto'
   );
   const [manualLockModeOverride, setManualLockModeOverride] = useState<{ catId: string; mode: ReferenceLockMode } | null>(null);
   const [selectedTimeTravelLocationId, setSelectedTimeTravelLocationId] = useState<string>(() =>
@@ -562,6 +618,22 @@ export const IdeaStudioPage: React.FC = () => {
     activeReferenceBundleMode && mediaRule.supportsModelUpload
       ? uploadedModelImage?.dataUrl
       : undefined;
+  const activeCoStarImgDataUrl =
+    activeReferenceBundleMode && mediaRule.supportsCoStarUpload
+      ? uploadedCoStarImage?.dataUrl
+      : undefined;
+  const isEpisodicSupported = isEpisodicCategorySupported(activeCategory.id);
+  const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);
+  const effectiveTotalEpisodes: EpisodeCountPreset = isEpisodicSupported ? selectedEpisodeCount : 1;
+  const activeEpisodicConfig: EpisodicProductionConfig | undefined = isEpisodicSupported
+    ? {
+        enabled: effectiveTotalEpisodes > 1 || isMicrodramaCategory,
+        totalEpisodes: effectiveTotalEpisodes,
+        episodeNumber: 1,
+        tropeArchetype: selectedTropeArchetype,
+        cliffhangerStyle: selectedCliffhangerStyle,
+      }
+    : undefined;
   const activeStoryboardCost = storyboardCreditMode.creditCost;
   const activeModelActingSpec = getCategoryModelActingSpec(activeCategory.id, {
     referenceLockMode: effectiveReferenceLockMode,
@@ -632,7 +704,7 @@ export const IdeaStudioPage: React.FC = () => {
     nextCategoryId: '__probe_other_category__',
     additionalTheme,
     productBrandName,
-    hasUploadedModelImage: Boolean(uploadedModelImage),
+    hasUploadedModelImage: Boolean(uploadedModelImage || uploadedCoStarImage),
     hasUploadedProductImage: Boolean(uploadedProductImage),
     hasTransferredCoverAsset: Boolean(transferredCoverAsset),
     selectedTimeTravelLocationId,
@@ -663,6 +735,7 @@ export const IdeaStudioPage: React.FC = () => {
     setSelectedTimeTravelLocationId(options?.nextTimeTravelLocationId ?? '');
     setIsReferenceBundleEnabled(false);
     setUploadedModelImage(null);
+    setUploadedCoStarImage(null);
     setUploadedProductImage(null);
     setTransferredCoverAsset(null);
     setBridgedToolBadge(null);
@@ -728,12 +801,16 @@ export const IdeaStudioPage: React.FC = () => {
     setProductBrandName('');
     setIsReferenceBundleEnabled(false);
     setUploadedModelImage(null);
+    setUploadedCoStarImage(null);
     setUploadedProductImage(null);
     setTransferredCoverAsset(null);
     setBridgedToolBadge(null);
     setManualLockModeOverride(null);
     setManualVisualStyle(null);
     setSelectedTimeTravelLocationId('');
+    setSelectedEpisodeCount(nextCategoryId === 'microdrama' ? 3 : 1);
+    setSelectedTropeArchetype('auto');
+    setSelectedCliffhangerStyle('auto');
     setIdeas([]);
     setIdeaEnhancedBadge(false);
 
@@ -789,6 +866,10 @@ export const IdeaStudioPage: React.FC = () => {
       'time-travel': {
         id: 'Contoh: VLOG jalan pagi di Pasar Majapahit tahun 1350 pegang kamera selfie sambil ngobrol & menawar jajanan kuno ke pedagang lokal, atau POV mata orang pertama menyapa prajurit di Sunda Kelapa 1527',
         en: 'Example: Historical selfie VLOG strolling through 1350 Majapahit market chatting with local vendors, or interactive first-person POV vlogger in 1527 Sunda Kelapa',
+      },
+      microdrama: {
+        id: 'Contoh: Anak sulung yang diremehkan saat pembagian warisan keluarga ternyata diam-diam melunasi seluruh cicilan rumah orang tua — amplop bukti lunas jatuh di meja makan tepat sebelum diusir',
+        en: 'Example: An underestimated eldest sibling blamed at a family dinner quietly paid off the parents’ entire mortgage — the stamped bank deed drops onto the table right before eviction',
       },
       'educational-facts': {
         id: 'Contoh: Fakta psikologi "revenge bedtime procrastination" — mengapa orang tetap scroll HP jam 2 pagi padahal besok kerja',
@@ -905,7 +986,17 @@ LOKASI & SETTING:
 ${idea.suggestedLocation}
 
 CATATAN LOKALISASI:
-${idea.localizationNotes}`;
+${idea.localizationNotes}${
+        idea.seriesBible && idea.seriesBible.totalEpisodes > 1
+          ? `\n\nPETA ALUR MINI-SERI (${idea.seriesBible.totalEpisodes} EPISODE — ${idea.seriesBible.seriesTitle}):\n` +
+            idea.seriesBible.episodesOutline
+              .map(
+                (ep) =>
+                  `• [Ep ${ep.episodeNumber}/${idea.seriesBible?.totalEpisodes}] ${ep.title}\n  Hook 0-3d: ${ep.hook0to3s}\n  Objek Kunci: ${ep.keyVisualProp} | Twist: ${ep.midTwist}\n  Cliffhanger/Akhir: ${ep.endingCliffhanger}`
+              )
+              .join('\n')
+          : ''
+      }`;
 
       await navigator.clipboard.writeText(formatted);
       setCopiedKey(`full_${idea.id}`);
@@ -997,9 +1088,11 @@ ${idea.localizationNotes}`;
         globalGuidance: activeCategory.globalGuidance,
         productImage: activeProductImgDataUrl,
         modelImage: activeModelImgDataUrl,
+        coStarImage: activeCoStarImgDataUrl,
         referenceLockMode: effectiveReferenceLockMode,
         timeTravelLocationId: effectiveTimeTravelLocationId,
-        productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[],
+        episodicConfig: activeEpisodicConfig,
+        productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[],
       });
 
       if (showStoryboardResultPanel) {
@@ -1080,9 +1173,50 @@ ${idea.localizationNotes}`;
       const resolvedModelRef = activeReferenceBundleMode
         ? activeModelImgDataUrl || idea.modelReferenceImage
         : undefined;
+      const resolvedCoStarRef =
+        activeReferenceBundleMode && mediaRule.supportsCoStarUpload
+          ? activeCoStarImgDataUrl || idea.coStarReferenceImage
+          : undefined;
       const resolvedProductRef = activeReferenceBundleMode
         ? activeProductImgDataUrl || idea.productReferenceImage
         : undefined;
+      const ideaTotalEpisodes = isEpisodicCategorySupported(idea.categoryId)
+        ? normalizeEpisodeCountPreset(
+            idea.seriesBible?.totalEpisodes ||
+              idea.episodicConfig?.totalEpisodes ||
+              effectiveTotalEpisodes,
+            idea.categoryId
+          )
+        : 1;
+      const resolvedIdeaSeriesBible =
+        ideaTotalEpisodes > 1
+          ? normalizeSeriesBible(idea.seriesBible, {
+              title: idea.title,
+              hook: idea.hook,
+              premise: idea.premise,
+              conflict: idea.conflict,
+              ending: idea.ending,
+              suggestedLocation: idea.suggestedLocation,
+              totalEpisodes: ideaTotalEpisodes,
+              tropeArchetype:
+                idea.episodicConfig?.tropeArchetype || selectedTropeArchetype,
+            })
+          : undefined;
+      const resolvedIdeaEpisodicCfg: EpisodicProductionConfig | undefined =
+        isEpisodicCategorySupported(idea.categoryId) &&
+        (ideaTotalEpisodes > 1 || isPrimaryMicrodramaCategory(idea.categoryId))
+          ? {
+              enabled: true,
+              totalEpisodes: ideaTotalEpisodes,
+              episodeNumber: 1,
+              tropeArchetype:
+                idea.episodicConfig?.tropeArchetype || selectedTropeArchetype,
+              cliffhangerStyle:
+                idea.episodicConfig?.cliffhangerStyle || selectedCliffhangerStyle,
+              ...(resolvedIdeaSeriesBible ? { seriesBible: resolvedIdeaSeriesBible } : {}),
+            }
+          : undefined;
+
       const developed = await developStoryFromIdea(
         idea,
         sceneCount,
@@ -1104,7 +1238,9 @@ ${idea.localizationNotes}`;
           cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
           productImage: resolvedProductRef,
           modelImage: resolvedModelRef,
+          coStarImage: resolvedCoStarRef,
           referenceLockMode: effectiveReferenceLockMode,
+          episodicConfig: resolvedIdeaEpisodicCfg,
           timeTravelLocationId:
             idea.categoryId === 'time-travel'
               ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
@@ -1113,7 +1249,7 @@ ${idea.localizationNotes}`;
         }
       );
 
-      const attachedRefList = [resolvedProductRef, resolvedModelRef].filter(Boolean) as string[];
+      const attachedRefList = [resolvedProductRef, resolvedModelRef, resolvedCoStarRef].filter(Boolean) as string[];
       const shouldAutoRenderImage = Boolean(
         activeReferenceBundleMode && developed.includedImageRender !== false
       );
@@ -1135,6 +1271,7 @@ ${idea.localizationNotes}`;
             aspectRatio: developed.imagePromptJson.aspect_ratio,
             quality: 'medium',
             modelImage: resolvedModelRef,
+            coStarImage: resolvedCoStarRef,
             productImage: resolvedProductRef,
             referenceLockMode: effectiveReferenceLockMode,
             productBrandName: productBrandName.trim(),
@@ -1163,8 +1300,29 @@ ${idea.localizationNotes}`;
       setActiveSessionStoryboardId(createdProj.id);
       setDismissedStoryboardProjectId(null);
       if (losslessPng) {
-        setSessionStoryboardLosslessPng(createdProj.id, losslessPng);
+        setSessionStoryboardLosslessPng(createdProj.id, losslessPng, 1);
       }
+
+      const initialEp1Snapshot = resolvedIdeaSeriesBible
+        ? buildEpisodeStoryboardSnapshot({
+            episodeNumber: 1,
+            totalEpisodes: resolvedIdeaSeriesBible.totalEpisodes,
+            episodeTitle: resolvedIdeaSeriesBible.episodesOutline[0]?.title || 'Episode 1',
+            scenes: developed.scenes,
+            characters: developed.characters,
+            worldBible: developed.worldBible,
+            imagePromptJson: developed.imagePromptJson,
+            videoPromptJson: developed.videoPromptJson,
+            planSummary: developed.planSummary,
+            validationReport: developed.validationReport,
+            publishingPack: developed.publishingPack,
+            storyboardRenderedImage: compactRenderedImg,
+            storyboardRenderedAt: renderedAtIso,
+            storyboardRenderedModel: renderedModelName,
+            storyboardRenderedSize: renderedCanvasSize,
+            seriesBible: resolvedIdeaSeriesBible,
+          })
+        : undefined;
 
       // 3. Populate BOTH Rendered Storyboard Image + Prompt JSONs simultaneously on the active project
       const resolvedStoryDialogueMode: DialogueMode =
@@ -1185,6 +1343,8 @@ ${idea.localizationNotes}`;
         },
         modelReferenceImage: resolvedModelRef,
         modelReferenceName: resolvedModelRef ? (uploadedModelImage?.name || 'referensi-model.jpg') : undefined,
+        coStarReferenceImage: resolvedCoStarRef,
+        coStarReferenceName: resolvedCoStarRef ? (uploadedCoStarImage?.name || 'referensi-lawan-main.jpg') : undefined,
         productReferenceImage: resolvedProductRef,
         productReferenceName: resolvedProductRef ? (uploadedProductImage?.name || 'referensi-produk.jpg') : undefined,
         referenceLockMode: effectiveReferenceLockMode,
@@ -1195,6 +1355,14 @@ ${idea.localizationNotes}`;
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
         pendingStoryboardBundleToken: undefined,
+        ...(resolvedIdeaEpisodicCfg ? { episodicConfig: resolvedIdeaEpisodicCfg } : {}),
+        ...(resolvedIdeaSeriesBible
+          ? {
+              seriesBible: resolvedIdeaSeriesBible,
+              activeEpisodeNumber: 1,
+              completedEpisodes: initialEp1Snapshot ? { 1: initialEp1Snapshot } : undefined,
+            }
+          : {}),
         timeTravelLocationId:
           idea.categoryId === 'time-travel'
             ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
@@ -1209,9 +1377,12 @@ ${idea.localizationNotes}`;
           targetModel: activeModel,
           dialogueMode: resolvedStoryDialogueMode,
           modelReferenceImage: resolvedModelRef,
+          coStarReferenceImage: resolvedCoStarRef,
           productReferenceImage: resolvedProductRef,
           referenceLockMode: effectiveReferenceLockMode,
           productReferenceImages: attachedRefList.length > 0 ? attachedRefList : undefined,
+          ...(resolvedIdeaSeriesBible ? { seriesBible: resolvedIdeaSeriesBible } : {}),
+          ...(resolvedIdeaEpisodicCfg ? { episodicConfig: resolvedIdeaEpisodicCfg } : {}),
           ...(idea.categoryId === 'time-travel' && (effectiveTimeTravelLocationId || idea.timeTravelLocationId)
             ? { timeTravelLocationId: effectiveTimeTravelLocationId || idea.timeTravelLocationId }
             : {}),
@@ -1307,6 +1478,26 @@ ${idea.localizationNotes}`;
     setIsGenerating(true);
     setGenerationPhase('storyboard');
     try {
+      const manualSeriesBible =
+        isEpisodicSupported && effectiveTotalEpisodes > 1
+          ? normalizeSeriesBible(null, {
+              title: userPromptText.slice(0, 60),
+              hook: userPromptText,
+              premise: userPromptText,
+              conflict: userPromptText,
+              totalEpisodes: effectiveTotalEpisodes,
+              tropeArchetype: selectedTropeArchetype,
+            })
+          : undefined;
+      const manualEpisodicCfg: EpisodicProductionConfig | undefined =
+        activeEpisodicConfig
+          ? {
+              ...activeEpisodicConfig,
+              episodeNumber: 1,
+              ...(manualSeriesBible ? { seriesBible: manualSeriesBible } : {}),
+            }
+          : undefined;
+
       const manualIdea = buildManualIdea({
         userPromptText,
         archetype: activeArchetype,
@@ -1324,9 +1515,12 @@ ${idea.localizationNotes}`;
         globalGuidance: activeCategory.globalGuidance,
         productImage: activeProductImgDataUrl,
         modelImage: activeModelImgDataUrl,
+        coStarImage: activeCoStarImgDataUrl,
         referenceLockMode: effectiveReferenceLockMode,
-        productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[],
+        productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[],
         timeTravelLocationId: effectiveTimeTravelLocationId,
+        episodicConfig: manualEpisodicCfg,
+        seriesBible: manualSeriesBible,
       });
 
       const isAdOrAffiliate =
@@ -1356,13 +1550,15 @@ ${idea.localizationNotes}`;
           cameraMode,
           productImage: activeProductImgDataUrl,
           modelImage: activeModelImgDataUrl,
+          coStarImage: activeCoStarImgDataUrl,
           referenceLockMode: effectiveReferenceLockMode,
+          episodicConfig: manualEpisodicCfg,
           timeTravelLocationId: effectiveTimeTravelLocationId,
           bundleImageRender: storyboardCreditMode.bundleImageRender,
         }
       );
 
-      const manualAttachedRefs = [activeProductImgDataUrl, activeModelImgDataUrl].filter(Boolean) as string[];
+      const manualAttachedRefs = [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[];
       const shouldAutoRenderManual = Boolean(
         activeReferenceBundleMode && developed.includedImageRender !== false
       );
@@ -1383,6 +1579,7 @@ ${idea.localizationNotes}`;
             aspectRatio: developed.imagePromptJson.aspect_ratio,
             quality: 'medium',
             modelImage: activeModelImgDataUrl,
+            coStarImage: activeCoStarImgDataUrl,
             productImage: activeProductImgDataUrl,
             referenceLockMode: effectiveReferenceLockMode,
             productBrandName: productBrandName.trim(),
@@ -1407,8 +1604,29 @@ ${idea.localizationNotes}`;
       setActiveSessionStoryboardId(createdManualProj.id);
       setDismissedStoryboardProjectId(null);
       if (losslessPng) {
-        setSessionStoryboardLosslessPng(createdManualProj.id, losslessPng);
+        setSessionStoryboardLosslessPng(createdManualProj.id, losslessPng, 1);
       }
+
+      const manualEp1Snapshot = manualSeriesBible
+        ? buildEpisodeStoryboardSnapshot({
+            episodeNumber: 1,
+            totalEpisodes: manualSeriesBible.totalEpisodes,
+            episodeTitle: manualSeriesBible.episodesOutline[0]?.title || 'Episode 1',
+            scenes: developed.scenes,
+            characters: developed.characters,
+            worldBible: developed.worldBible,
+            imagePromptJson: developed.imagePromptJson,
+            videoPromptJson: developed.videoPromptJson,
+            planSummary: developed.planSummary,
+            validationReport: developed.validationReport,
+            publishingPack: developed.publishingPack,
+            storyboardRenderedImage: compactRenderedImg,
+            storyboardRenderedAt: renderedAtIso,
+            storyboardRenderedModel: renderedModelName,
+            storyboardRenderedSize: renderedCanvasSize,
+            seriesBible: manualSeriesBible,
+          })
+        : undefined;
 
       useProjectStore.getState().updateCurrentProject({
         name: manualIdea.title,
@@ -1426,6 +1644,8 @@ ${idea.localizationNotes}`;
         },
         modelReferenceImage: activeModelImgDataUrl,
         modelReferenceName: activeModelImgDataUrl ? uploadedModelImage?.name : undefined,
+        coStarReferenceImage: activeCoStarImgDataUrl,
+        coStarReferenceName: activeCoStarImgDataUrl ? uploadedCoStarImage?.name : undefined,
         productReferenceImage: activeProductImgDataUrl,
         productReferenceName: activeProductImgDataUrl ? uploadedProductImage?.name : undefined,
         referenceLockMode: effectiveReferenceLockMode,
@@ -1436,10 +1656,19 @@ ${idea.localizationNotes}`;
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
         pendingStoryboardBundleToken: undefined,
+        ...(manualEpisodicCfg ? { episodicConfig: manualEpisodicCfg } : {}),
+        ...(manualSeriesBible
+          ? {
+              seriesBible: manualSeriesBible,
+              activeEpisodeNumber: 1,
+              completedEpisodes: manualEp1Snapshot ? { 1: manualEp1Snapshot } : undefined,
+            }
+          : {}),
         timeTravelLocationId: effectiveTimeTravelLocationId,
         selectedIdea: {
           ...manualIdea,
           modelReferenceImage: activeModelImgDataUrl,
+          coStarReferenceImage: activeCoStarImgDataUrl,
           productReferenceImage: activeProductImgDataUrl,
           referenceLockMode: effectiveReferenceLockMode,
           productReferenceImages: manualAttachedRefs.length > 0 ? manualAttachedRefs : undefined,
@@ -1794,7 +2023,7 @@ ${idea.localizationNotes}`;
                         nextCategoryId: cat.id,
                         additionalTheme,
                         productBrandName,
-                        hasUploadedModelImage: Boolean(uploadedModelImage),
+                        hasUploadedModelImage: Boolean(uploadedModelImage || uploadedCoStarImage),
                         hasUploadedProductImage: Boolean(uploadedProductImage),
                         hasTransferredCoverAsset: Boolean(transferredCoverAsset),
                         selectedTimeTravelLocationId,
@@ -2510,7 +2739,15 @@ ${idea.localizationNotes}`;
 
               {activeReferenceBundleMode && (
                 <>
-                  <div className={`grid grid-cols-1 ${mediaRule.supportsProductUpload ? 'sm:grid-cols-2' : ''} gap-3 pt-1 border-t border-paper-line`}>
+                  <div
+                    className={`grid grid-cols-1 ${
+                      mediaRule.supportsCoStarUpload && mediaRule.supportsProductUpload
+                        ? 'sm:grid-cols-2 lg:grid-cols-3'
+                        : mediaRule.supportsProductUpload || mediaRule.supportsCoStarUpload
+                        ? 'sm:grid-cols-2'
+                        : ''
+                    } gap-3 pt-1 border-t border-paper-line`}
+                  >
                     {mediaRule.supportsProductUpload && (
                       <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
                         <div className="text-xs font-semibold text-ink">{mediaRule.productSlotLabel}</div>
@@ -2648,6 +2885,70 @@ ${idea.localizationNotes}`;
                         )}
                       </div>
                     )}
+                    {mediaRule.supportsCoStarUpload && (
+                      <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
+                        <div className="text-xs font-semibold text-ink">{mediaRule.coStarSlotLabel}</div>
+                        {uploadedCoStarImage ? (
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setZoomPreviewAsset(uploadedCoStarImage)}
+                                className="relative group shrink-0 rounded-lg overflow-hidden border border-paper-line cursor-zoom-in"
+                                title="Klik untuk memperbesar foto lawan main"
+                              >
+                                <img
+                                  src={uploadedCoStarImage.dataUrl}
+                                  alt="Preview lawan main"
+                                  className="w-20 h-20 object-cover"
+                                />
+                                <span className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                  <ZoomIn className="w-4 h-4" />
+                                </span>
+                              </button>
+                              <div className="min-w-0 space-y-1">
+                                <span className="text-xs text-ink truncate font-semibold block">
+                                  {uploadedCoStarImage.name}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setZoomPreviewAsset(uploadedCoStarImage)}
+                                  className="inline-flex items-center gap-1 text-[11px] text-cinema-accent font-semibold hover:underline cursor-pointer"
+                                >
+                                  <ZoomIn className="w-3 h-3" />
+                                  <span>Lihat Foto Utuh</span>
+                                </button>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setUploadedCoStarImage(null)}
+                              className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer shrink-0"
+                              aria-label="Hapus foto lawan main"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex items-center justify-center gap-2 px-3 py-3 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
+                            <Upload className="w-3.5 h-3.5 text-cinema-accent" />
+                            <span>Pilih Foto Wajah Lawan Main / Karakter Ke-2</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!f) return;
+                                const dataUrl = await compressImageToDataUrl(f);
+                                setUploadedCoStarImage({ name: f.name, dataUrl });
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Mode Kunci Wajah & Adaptasi Kategori Otomatis */}
@@ -2711,6 +3012,107 @@ ${idea.localizationNotes}`;
                     </div>
                   )}
                 </>
+              )}
+            </div>
+          )}
+
+          {/* STRUKTUR MICRODRAMA & MINI-SERI MULTI-EPISODE (Aktif utama di Microdrama + Opsional di semua kategori Storytelling & Misteri) */}
+          {isEpisodicSupported && (
+            <div
+              className={`p-4 rounded-xl border space-y-3.5 ${
+                isMicrodramaCategory || effectiveTotalEpisodes > 1
+                  ? 'bg-[#fbf7f2] border-cinema-accent/35'
+                  : 'bg-paper border-paper-line'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Layers className="w-4 h-4 text-cinema-accent shrink-0" />
+                    <span className="text-xs font-bold text-ink">
+                      {isMicrodramaCategory
+                        ? 'Struktur Microdrama & Mini-Seri (1 / 3 / 5 / 8 Episode)'
+                        : 'Mode Mini-Seri / Multi-Episode Bersambung (Opsional)'}
+                    </span>
+                    <Badge variant={effectiveTotalEpisodes > 1 ? 'amber' : 'zinc'}>
+                      {effectiveTotalEpisodes > 1
+                        ? `Aktif · ${effectiveTotalEpisodes} Episode (Series Bible Terkunci)`
+                        : '1 Ep Standalone (1 Video Tuntas)'}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-ink-secondary">
+                    {effectiveTotalEpisodes > 1
+                      ? `AI menyusun Peta Alur ${effectiveTotalEpisodes} Episode (Series Bible) terlebih dahulu, memulai Storyboard dari Episode 1, lalu Anda dapat klik "Lanjut Susun Episode 2..${effectiveTotalEpisodes}" dengan wajah aktor & cliffhanger tersambung otomatis.`
+                      : isMicrodramaCategory
+                      ? 'Mode 1 Video Tuntas: Cold Open 0–3d → Eskalasi → Twist Tengah → Payoff / Dilema Komentar.'
+                      : 'Pilih 3, 5, atau 8 Episode jika ingin membuat cerita bersambung (Mini-Seri) dengan karakter & lokasi yang terkunci lintas episode.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                {EPISODE_COUNT_PRESETS.map((preset) => {
+                  const isSelected = effectiveTotalEpisodes === preset.count;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setSelectedEpisodeCount(preset.count)}
+                      className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
+                        isSelected
+                          ? 'bg-ink text-paper border-ink shadow-xs'
+                          : 'bg-white text-ink border-paper-line hover:border-cinema-accent/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-mono text-xs font-bold">{preset.shortId}</span>
+                        <span
+                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                            isSelected
+                              ? 'bg-cinema-accent text-white'
+                              : 'bg-paper text-ink-secondary border border-paper-line'
+                          }`}
+                        >
+                          {preset.badgeId}
+                        </span>
+                      </div>
+                      <p
+                        className={`text-[11px] leading-snug line-clamp-2 ${
+                          isSelected ? 'text-paper/85' : 'text-ink-secondary'
+                        }`}
+                      >
+                        {preset.descriptionId}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(isMicrodramaCategory || effectiveTotalEpisodes > 1) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <Select
+                    label="Arketipe Alur Konflik Viral"
+                    value={selectedTropeArchetype}
+                    onChange={(e) =>
+                      setSelectedTropeArchetype(e.target.value as MicrodramaTropeArchetype)
+                    }
+                    options={MICRODRAMA_TROPE_ARCHETYPES.map((tr) => ({
+                      value: tr.id,
+                      label: language === 'en' ? tr.labelEn : tr.labelId,
+                    }))}
+                  />
+                  <Select
+                    label="Gaya Cliffhanger & Penutup Episode"
+                    value={selectedCliffhangerStyle}
+                    onChange={(e) =>
+                      setSelectedCliffhangerStyle(e.target.value as MicrodramaCliffhangerStyle)
+                    }
+                    options={MICRODRAMA_CLIFFHANGER_STYLES.map((cl) => ({
+                      value: cl.id,
+                      label: language === 'en' ? cl.labelEn : cl.labelId,
+                    }))}
+                  />
+                </div>
               )}
             </div>
           )}
@@ -3036,7 +3438,11 @@ ${idea.localizationNotes}`;
                 className="w-full sm:w-auto font-semibold"
               >
                 {activeReferenceBundleMode
-                  ? `Susun Storyboard + Gambar (${activeStoryboardCost} Kredit)`
+                  ? effectiveTotalEpisodes > 1
+                    ? `Susun Ep 1/${effectiveTotalEpisodes} + Gambar (${activeStoryboardCost} Kredit)`
+                    : `Susun Storyboard + Gambar (${activeStoryboardCost} Kredit)`
+                  : effectiveTotalEpisodes > 1
+                  ? `Susun Storyboard Ep 1/${effectiveTotalEpisodes} (${activeStoryboardCost} Kredit)`
                   : `Susun Storyboard (${activeStoryboardCost} Kredit)`}
               </Button>
             </div>
@@ -3126,6 +3532,14 @@ ${idea.localizationNotes}`;
                       {(activeModelImgDataUrl || idea.modelReferenceImage) && (
                         <Badge variant="emerald">Model IMAGE_A Terkunci</Badge>
                       )}
+                      {(activeCoStarImgDataUrl || idea.coStarReferenceImage) && (
+                        <Badge variant="emerald">Lawan Main CHARACTER_2 Terkunci</Badge>
+                      )}
+                      {idea.seriesBible && idea.seriesBible.totalEpisodes > 1 && (
+                        <Badge variant="amber">
+                          Mini-Seri {idea.seriesBible.totalEpisodes} Episode
+                        </Badge>
+                      )}
                     </div>
                   </div>
 
@@ -3162,7 +3576,17 @@ ${idea.localizationNotes}`;
                       )}
                     >
                       {activeReferenceBundleMode
-                        ? t(`Buat Storyboard + Gambar (${activeStoryboardCost} Kredit)`, `Create Storyboard + Image (${activeStoryboardCost} Credits)`)
+                        ? idea.seriesBible && idea.seriesBible.totalEpisodes > 1
+                          ? t(
+                              `Buat Ep 1/${idea.seriesBible.totalEpisodes} + Gambar (${activeStoryboardCost} Kredit)`,
+                              `Create Ep 1/${idea.seriesBible.totalEpisodes} + Image (${activeStoryboardCost} Credits)`
+                            )
+                          : t(`Buat Storyboard + Gambar (${activeStoryboardCost} Kredit)`, `Create Storyboard + Image (${activeStoryboardCost} Credits)`)
+                        : idea.seriesBible && idea.seriesBible.totalEpisodes > 1
+                        ? t(
+                            `Buat Storyboard Ep 1/${idea.seriesBible.totalEpisodes} (${activeStoryboardCost} Kredit)`,
+                            `Create Ep 1/${idea.seriesBible.totalEpisodes} Storyboard (${activeStoryboardCost} Credits)`
+                          )
                         : t(`Buat Storyboard (${activeStoryboardCost} Kredit)`, `Create Storyboard (${activeStoryboardCost} Credits)`)}
                     </Button>
                   </div>
@@ -3194,6 +3618,67 @@ ${idea.localizationNotes}`;
                     <span className="text-ink-secondary leading-relaxed">{idea.synopsis}</span>
                   </div>
                 </div>
+
+                {/* Multi-Episode Series Bible Outline (When 3 / 5 / 8 Episodes Active) */}
+                {idea.seriesBible && idea.seriesBible.totalEpisodes > 1 && (
+                  <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-2.5 text-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Layers className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
+                        <span className="font-bold text-ink">
+                          Peta Alur Mini-Seri ({idea.seriesBible.totalEpisodes} Episode Terkunci):{' '}
+                          {idea.seriesBible.seriesTitle}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-cinema-accent">
+                        Properti Kunci: {idea.seriesBible.signatureProp}
+                      </span>
+                    </div>
+
+                    {idea.seriesBible.castSummary?.length > 0 && (
+                      <div className="flex items-center gap-2 flex-wrap text-[11px] text-ink-secondary">
+                        {idea.seriesBible.castSummary.map((cast, cIdx) => (
+                          <span
+                            key={cIdx}
+                            className="px-2 py-0.5 rounded-md bg-white border border-paper-line text-ink"
+                          >
+                            <strong>{cast.name}</strong> ({cast.role})
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {idea.seriesBible.episodesOutline.map((ep) => (
+                        <div
+                          key={ep.episodeNumber}
+                          className="p-2.5 rounded-lg bg-white border border-paper-line space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="font-mono text-[11px] font-bold text-cinema-accent">
+                              EP {ep.episodeNumber}/{idea.seriesBible?.totalEpisodes}
+                            </span>
+                            <span className="text-xs font-bold text-ink truncate">{ep.title}</span>
+                          </div>
+                          <p className="text-[11px] text-ink-secondary leading-snug">
+                            <strong className="text-ink">Hook 0–3d:</strong> {ep.hook0to3s}
+                          </p>
+                          <p className="text-[11px] text-ink-secondary leading-snug">
+                            <strong className="text-ink">Mid-Twist:</strong> {ep.midTwist}
+                          </p>
+                          <p className="text-[11px] text-emerald-900 leading-snug">
+                            <strong>
+                              {ep.episodeNumber < (idea.seriesBible?.totalEpisodes || 1)
+                                ? 'Cliffhanger:'
+                                : 'Finale Payoff:'}
+                            </strong>{' '}
+                            {ep.endingCliffhanger}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Story Beats — 8/9-Panel Indonesian Storyboard Preview */}
                 <div className="space-y-2 pt-2.5 border-t border-paper-line">
