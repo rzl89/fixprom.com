@@ -27,6 +27,9 @@ import {
   buildCameraModeDirective,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import {
+  buildCategoryViralArcDirective,
+} from '../src/lib/flowstoryboard/category-viral-presets.mjs';
+import {
   isSafeVisionImageSource,
 } from '../src/lib/flowstoryboard/ai-vision.mjs';
 import {
@@ -1362,7 +1365,24 @@ export default async function handler(req, res) {
         referenceLockMode: ideaLockMode,
       });
 
-      const normIdeaEpisodic = normalizeEpisodicConfig(payload?.episodicConfig || {}, categoryId);
+      const requestedIdeaTrope =
+        payload?.tropeArchetype || payload?.episodicConfig?.tropeArchetype || 'auto';
+      const requestedIdeaClosing =
+        payload?.cliffhangerStyle || payload?.episodicConfig?.cliffhangerStyle || 'auto';
+      const normIdeaEpisodic = normalizeEpisodicConfig(
+        {
+          ...(payload?.episodicConfig || {}),
+          tropeArchetype: requestedIdeaTrope,
+          cliffhangerStyle: requestedIdeaClosing,
+        },
+        categoryId
+      );
+      const viralArcIdeasDirective = buildCategoryViralArcDirective({
+        categoryId,
+        tropeArchetype: requestedIdeaTrope,
+        cliffhangerStyle: requestedIdeaClosing,
+        stage: 'ideas',
+      });
       const episodicIdeasDirective = buildEpisodicIdeasDirective({
         categoryId,
         totalEpisodes: normIdeaEpisodic.totalEpisodes,
@@ -1477,7 +1497,7 @@ ${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
     ? `Dialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — Use a clear storyteller/narrator voiceover format to guide the video.`
     : ''}${historyContext}${slotAnglesBlock}
 ${conciseIdeaDensityRule}
-${ideaStoryBeatsFormatRule}
+${ideaStoryBeatsFormatRule}${viralArcIdeasDirective ? `\n${viralArcIdeasDirective}` : ''}
 Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea' : 'ideas'} in the JSON "ideas" array. Every idea must have a different title, different hook angle, and different core concept from each other AND from any history listed above.`;
 
         return ideaVisionParts.length > 0
@@ -1664,6 +1684,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           return {
             ...withPanelHint,
             seriesBible: normalizeSeriesBible(item?.seriesBible, {
+              categoryId,
               title: item?.title,
               hook: item?.hook,
               premise: item?.premise,
@@ -1844,7 +1865,30 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         isAdOrAffiliate ? 10 : 15
       );
       const rawStoryEpisodic = payload?.episodicConfig || idea?.episodicConfig || {};
-      const normStoryEpisodic = normalizeEpisodicConfig(rawStoryEpisodic, ideaCatId);
+      const requestedStoryTrope =
+        payload?.tropeArchetype ||
+        rawStoryEpisodic?.tropeArchetype ||
+        idea?.tropeArchetype ||
+        'auto';
+      const requestedStoryClosing =
+        payload?.cliffhangerStyle ||
+        rawStoryEpisodic?.cliffhangerStyle ||
+        idea?.cliffhangerStyle ||
+        'auto';
+      const normStoryEpisodic = normalizeEpisodicConfig(
+        {
+          ...rawStoryEpisodic,
+          tropeArchetype: requestedStoryTrope,
+          cliffhangerStyle: requestedStoryClosing,
+        },
+        ideaCatId
+      );
+      const viralArcStoryDirective = buildCategoryViralArcDirective({
+        categoryId: ideaCatId,
+        tropeArchetype: requestedStoryTrope,
+        cliffhangerStyle: requestedStoryClosing,
+        stage: 'storyboard',
+      });
       const storyPanelSpec = resolveEffectivePanelSpec({
         mode: payload?.panelMode || (payload?.singleSceneOnly ? '1' : 'auto'),
         explicitPanelCount: payload?.singleSceneOnly
@@ -2043,7 +2087,7 @@ ${idea.ending ? `Ending / Payoff / CTA: ${idea.ending}` : ''}
 ${idea.suggestedLocation ? `Location Cue: ${idea.suggestedLocation}` : ''}
 ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 
-Ensure all ${expectedPanelCount} ${expectedPanelCount === 1 ? 'master scene' : 'scenes'} strictly reflect Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), and Duration (${totalSec}s).${adaptivePanelDirective ? `\n${adaptivePanelDirective}` : ''}
+Ensure all ${expectedPanelCount} ${expectedPanelCount === 1 ? 'master scene' : 'scenes'} strictly reflect Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), and Duration (${totalSec}s).${adaptivePanelDirective ? `\n${adaptivePanelDirective}` : ''}${viralArcStoryDirective ? `\n${viralArcStoryDirective}` : ''}
 HIGH-SPEED BLUEPRINT DENSITY (MANDATORY — ZERO QUALITY LOSS): Write Bahasa Indonesia creator explanation fields ("purpose", "summary", "action", "reaction", "characterActions", "location.description") in 1 crisp, vivid sentence (10-18 words each, without duplicating prose between "action" and "characterActions"), while keeping 100% full 40-65 word precision on "characters[].englishAnchor" and 18-32 word precision on "scenes[].englishAction".
 CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_COSTAR / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible and characters[].englishAnchor (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt the exact characters, setting, conflict, story beats, and ending — NEVER invent unrelated characters or change the core story!'}`;
 

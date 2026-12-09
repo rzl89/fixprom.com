@@ -16,6 +16,12 @@
  * Pure ES module (zero Node-only imports) — safe for both Vercel serverless `api/` and Vite browser bundle.
  */
 
+import {
+  getCategoryNarrativeTaxonomy,
+  normalizeCategoryTropeId,
+  normalizeCategoryClosingId,
+} from './category-viral-presets.mjs';
+
 export const EPISODIC_CAPABLE_CATEGORY_IDS = new Set([
   // Primary episodic category (expanded by default in Studio)
   'microdrama',
@@ -261,14 +267,12 @@ export function normalizeEpisodeCountPreset(rawCount, categoryId = '') {
   return 1;
 }
 
-export function normalizeTropeArchetype(rawTrope = '') {
-  const clean = String(rawTrope || '').trim();
-  return MICRODRAMA_TROPE_ARCHETYPES.some((t) => t.id === clean) ? clean : 'auto';
+export function normalizeTropeArchetype(rawTrope = '', categoryId = '') {
+  return normalizeCategoryTropeId(rawTrope, categoryId);
 }
 
-export function normalizeCliffhangerStyle(rawStyle = '') {
-  const clean = String(rawStyle || '').trim();
-  return MICRODRAMA_CLIFFHANGER_STYLES.some((c) => c.id === clean) ? clean : 'auto';
+export function normalizeCliffhangerStyle(rawStyle = '', categoryId = '') {
+  return normalizeCategoryClosingId(rawStyle, categoryId);
 }
 
 export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
@@ -289,8 +293,8 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
     Number.isFinite(rawEp) && rawEp >= 1
       ? Math.min(Math.round(rawEp), totalEpisodes)
       : 1;
-  const tropeArchetype = normalizeTropeArchetype(raw?.tropeArchetype);
-  const cliffhangerStyle = normalizeCliffhangerStyle(raw?.cliffhangerStyle);
+  const tropeArchetype = normalizeTropeArchetype(raw?.tropeArchetype, categoryId);
+  const cliffhangerStyle = normalizeCliffhangerStyle(raw?.cliffhangerStyle, categoryId);
   const culturalStylePreset = normalizeMicrodramaCulturalStylePreset(
     raw?.culturalStylePreset,
     categoryId
@@ -424,6 +428,7 @@ export function resolveEpisodeNarrativeRole(episodeNumberInput = 1, totalEpisode
  * or an LLM response omits/truncates `seriesBible`.
  */
 export function buildFallbackSeriesBible({
+  categoryId = '',
   title = 'Mini-Seri Drama Vertikal',
   hook = '',
   premise = '',
@@ -434,7 +439,8 @@ export function buildFallbackSeriesBible({
   tropeArchetype = 'auto',
 } = {}) {
   const normTotal = VALID_EPISODE_COUNTS.includes(Number(totalEpisodes)) ? Number(totalEpisodes) : 1;
-  const normTrope = normalizeTropeArchetype(tropeArchetype);
+  const normTrope = normalizeTropeArchetype(tropeArchetype, categoryId);
+  const taxonomy = getCategoryNarrativeTaxonomy(categoryId || 'microdrama');
   const cleanTitle = String(title || 'Mini-Seri Drama Vertikal').trim();
 
   const episodesOutline = Array.from({ length: normTotal }, (_, idx) => {
@@ -464,15 +470,15 @@ export function buildFallbackSeriesBible({
       coreConflict: String(
         conflict ||
           premise ||
-          `Benturan kepentingan dan rahasia tersembunyi antara Pemeran Utama dan Lawan Main di Episode ${epNum}.`
+          `Benturan kepentingan dan tantangan utama antara Tokoh Utama dan Lawan Interaksi di Episode ${epNum}.`
       ).trim(),
-      keyVisualProp: 'Bukti fisik kunci (amplop dokumen / layar pesan HP / tanda identitas) yang terlihat jelas tanpa suara',
+      keyVisualProp: taxonomy.signaturePropDefaultId,
       midTwist: isLast
-        ? 'Bukti penentu terakhir membalikkan seluruh tuduhan sejak Episode 1'
-        : `Fakta tersembunyi lapis ke-${epNum} terungkap di Panel 5 dan mengubah posisi tawar tokoh`,
+        ? 'Titik balik penentu terakhir menjawab inti ketegangan sejak Episode 1'
+        : `Kejutan tersembunyi lapis ke-${epNum} terungkap di Panel 5 dan mengubah arah cerita`,
       endingCliffhanger: isLast
         ? String(ending || 'Resolusi tuntas yang memuaskan sekaligus memancing diskusi penonton di komentar.').trim()
-        : `Tepat saat kebenaran hampir terucap di Panel 8, bukti/saksi mengejutkan muncul—bersambung ke Episode ${epNum + 1}!`,
+        : `Tepat di puncak ketegangan Panel 8, kejutan baru muncul—bersambung ke Episode ${epNum + 1}!`,
     };
   });
 
@@ -508,11 +514,13 @@ export function buildFallbackSeriesBible({
  * whose `episodesOutline` length strictly equals `totalEpisodes`.
  */
 export function normalizeSeriesBible(rawBible, fallbackOpts = {}) {
+  const catId = String(fallbackOpts.categoryId || '').trim();
   const normTotal = VALID_EPISODE_COUNTS.includes(Number(fallbackOpts.totalEpisodes || rawBible?.totalEpisodes))
     ? Number(fallbackOpts.totalEpisodes || rawBible?.totalEpisodes)
     : 1;
   const fallback = buildFallbackSeriesBible({
     ...fallbackOpts,
+    categoryId: catId,
     totalEpisodes: normTotal,
     tropeArchetype: rawBible?.tropeArchetype || fallbackOpts.tropeArchetype || 'auto',
   });
@@ -564,7 +572,7 @@ export function normalizeSeriesBible(rawBible, fallbackOpts = {}) {
     seriesTitle: String(rawBible.seriesTitle || fallback.seriesTitle).trim(),
     logline: String(rawBible.logline || fallback.logline).trim(),
     totalEpisodes: normTotal,
-    tropeArchetype: normalizeTropeArchetype(rawBible.tropeArchetype || fallback.tropeArchetype),
+    tropeArchetype: normalizeTropeArchetype(rawBible.tropeArchetype || fallback.tropeArchetype, catId),
     locationLock: String(rawBible.locationLock || fallback.locationLock).trim(),
     signatureProp: String(rawBible.signatureProp || normalizedOutline[0]?.keyVisualProp || fallback.signatureProp).trim(),
     castSummary: normalizedCast,
@@ -589,9 +597,11 @@ export function buildEpisodicIdeasDirective({
   const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
   if (normTotal <= 1 && !isMicrodrama) return '';
 
+  const taxonomy = getCategoryNarrativeTaxonomy(categoryId);
+  const normTrope = normalizeTropeArchetype(tropeArchetype, categoryId);
   const tropeEntry =
-    MICRODRAMA_TROPE_ARCHETYPES.find((t) => t.id === normalizeTropeArchetype(tropeArchetype)) ||
-    MICRODRAMA_TROPE_ARCHETYPES[0];
+    taxonomy.tropes.find((t) => t.id === normTrope) ||
+    taxonomy.tropes[0];
   const culturalBlock = isMicrodrama
     ? buildMicrodramaCulturalStyleDirective({
         categoryId,
@@ -603,10 +613,12 @@ export function buildEpisodicIdeasDirective({
     : '';
 
   const lines = [
-    `=== VIRAL MICRODRAMA & ${normTotal > 1 ? `${normTotal}-EPISODE MINI-SERIES` : 'HIGH-RETENTION VERTICAL DRAMA'} ARCHITECTURE (MANDATORY) ===`,
+    `=== ${isMicrodrama ? 'VIRAL MICRODRAMA' : `VIRAL EPISODIC STORYTELLING (${String(categoryId).toUpperCase()})`} & ${normTotal > 1 ? `${normTotal}-EPISODE MINI-SERIES` : 'HIGH-RETENTION VERTICAL DRAMA'} ARCHITECTURE (MANDATORY) ===`,
     `- CONFLICT ENGINE: ${tropeEntry.promptRuleEn}`,
     '- RULE 1 (0-3s IN MEDIAS RES COLD OPEN): Every idea MUST open at peak tension or an immediate visual anomaly/confrontation within the first 3 seconds. NEVER start with waking up, slow walking entrances, weather intros, or polite "Halo semuanya" greetings!',
-    '- RULE 2 (MUTE-PROOF VISUAL PROP SIGNIFIER): Anchor the conflict around a clear physical visual prop (envelope, transfer receipt, heirloom ring, phone screen message, key, contract, medical/last letter) that communicates stakes instantly even when watched muted on mobile feeds.',
+    isMicrodrama
+      ? '- RULE 2 (MUTE-PROOF VISUAL PROP SIGNIFIER): Anchor the conflict around a clear physical visual prop (envelope, transfer receipt, heirloom ring, phone screen message, key, contract, medical/last letter) that communicates stakes instantly even when watched muted on mobile feeds.'
+      : `- RULE 2 (MUTE-PROOF CATEGORY VISUAL PROP SIGNIFIER): ${taxonomy.signaturePropRuleEn} Ensure the visual focal object communicates stakes immediately even when watched muted on mobile feeds.`,
     '- RULE 3 (STRICT CAST & LOCATION DISCIPLINE FOR AI CONSISTENCY): Limit each concept to MAXIMUM 2–3 named recurring characters and 1–2 contiguous locations matched honestly to the characters’ socioeconomic status so AI image/video character identity remains 100% locked.',
     isMicrodrama
       ? '- RULE 3B (TWO-BEAT HIGH-CTR CLICKABLE TITLE FORMULA — MANDATORY FOR MICRODRAMA): Format every idea "title" in Bahasa Indonesia using the viral 2-beat curiosity gap formula: "[Situasi Emosional / Penghinaan / Momen Sakral Spesifik]... [tapi / ternyata / mengapa + Kejutan Pembalik!]" (e.g., "Diremehkan Seluruh Kantor karena Dikira Pegawai Magang... Ternyata Dialah Pemilik Baru Perusahaan!", "Di Hari Pernikahannya Ia Melepas Tangan Mempelai Pria... karena Mengenali Wajah di Kursi Tamu!", "Ia Membuka Surat Terakhir Ibunya... dan Kebenaran Seluruh Keluarganya Berubah!").'
@@ -696,16 +708,18 @@ export function buildEpisodicStoryboardDirective({
     : '';
 
   const role = resolveEpisodeNarrativeRole(normConfig.episodeNumber, normConfig.totalEpisodes);
+  const taxonomy = getCategoryNarrativeTaxonomy(categoryId);
   const tropeEntry =
-    MICRODRAMA_TROPE_ARCHETYPES.find((t) => t.id === normConfig.tropeArchetype) ||
-    MICRODRAMA_TROPE_ARCHETYPES[0];
+    taxonomy.tropes.find((t) => t.id === normConfig.tropeArchetype) ||
+    taxonomy.tropes[0];
   const cliffEntry =
-    MICRODRAMA_CLIFFHANGER_STYLES.find((c) => c.id === normConfig.cliffhangerStyle) ||
-    MICRODRAMA_CLIFFHANGER_STYLES[0];
+    taxonomy.closings.find((c) => c.id === normConfig.cliffhangerStyle) ||
+    taxonomy.closings[0];
 
   const normalizedBible =
     seriesBible && typeof seriesBible === 'object'
       ? normalizeSeriesBible(seriesBible, {
+          categoryId,
           totalEpisodes: normConfig.totalEpisodes,
           tropeArchetype: normConfig.tropeArchetype,
         })

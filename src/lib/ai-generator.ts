@@ -175,6 +175,8 @@ export async function generateContentIdeas(
           referenceLockMode: normalizeReferenceLockMode(config.referenceLockMode, config.categoryId),
           ...(config.panelMode ? { panelMode: config.panelMode } : {}),
           ...(typeof config.targetSceneCount === 'number' ? { targetSceneCount: config.targetSceneCount } : {}),
+          ...(config.tropeArchetype ? { tropeArchetype: config.tropeArchetype } : {}),
+          ...(config.cliffhangerStyle ? { cliffhangerStyle: config.cliffhangerStyle } : {}),
           ...(config.episodicConfig ? { episodicConfig: config.episodicConfig } : {}),
           ...(config.categoryId === 'time-travel' && config.timeTravelLocationId
             ? { timeTravelLocationId: config.timeTravelLocationId }
@@ -285,11 +287,18 @@ export async function generateContentIdeas(
             : typeof config.targetSceneCount === 'number'
             ? { recommendedPanelCount: config.targetSceneCount }
             : {}),
+          ...(config.tropeArchetype || config.episodicConfig?.tropeArchetype
+            ? { tropeArchetype: config.tropeArchetype || config.episodicConfig?.tropeArchetype }
+            : {}),
+          ...(config.cliffhangerStyle || config.episodicConfig?.cliffhangerStyle
+            ? { cliffhangerStyle: config.cliffhangerStyle || config.episodicConfig?.cliffhangerStyle }
+            : {}),
           ...(isEpisodicCategorySupported(category.id) &&
           ((config.episodicConfig?.totalEpisodes ?? 1) > 1 || raw.seriesBible)
             ? {
                 episodicConfig: config.episodicConfig,
                 seriesBible: normalizeSeriesBible(raw.seriesBible, {
+                  categoryId: category.id,
                   title: raw.title || `${category.name} #${idx + 1}`,
                   hook: raw.hook,
                   premise: raw.premise,
@@ -435,10 +444,17 @@ export async function generateContentIdeas(
         : undefined,
       categoryId: category.id,
       subcategoryId: subcatItem.id,
+      ...(config.tropeArchetype || config.episodicConfig?.tropeArchetype
+        ? { tropeArchetype: config.tropeArchetype || config.episodicConfig?.tropeArchetype }
+        : {}),
+      ...(config.cliffhangerStyle || config.episodicConfig?.cliffhangerStyle
+        ? { cliffhangerStyle: config.cliffhangerStyle || config.episodicConfig?.cliffhangerStyle }
+        : {}),
       ...(isEpisodicCategorySupported(category.id) && (config.episodicConfig?.totalEpisodes ?? 1) > 1
         ? {
             episodicConfig: config.episodicConfig,
             seriesBible: normalizeSeriesBible(null, {
+              categoryId: category.id,
               title: `${topicHeading}${category.name}: Sudut ${angle.name} #${i + 1}`,
               hook: `[Detik 0-3] "${angle.hookPattern}"`,
               premise: `Pendekatan ${angle.angleDescription.toLowerCase()} menguji ${angle.conflictType.toLowerCase()}`,
@@ -612,6 +628,18 @@ export async function developStoryFromIdea(
           coStarImage: effectiveCoStarImage,
           referenceLockMode: effectiveLockMode,
           ...(effectiveEpisodicConfig ? { episodicConfig: effectiveEpisodicConfig } : {}),
+          ...(options?.tropeArchetype || idea?.tropeArchetype || effectiveEpisodicConfig?.tropeArchetype
+            ? {
+                tropeArchetype:
+                  options?.tropeArchetype || idea?.tropeArchetype || effectiveEpisodicConfig?.tropeArchetype,
+              }
+            : {}),
+          ...(options?.cliffhangerStyle || idea?.cliffhangerStyle || effectiveEpisodicConfig?.cliffhangerStyle
+            ? {
+                cliffhangerStyle:
+                  options?.cliffhangerStyle || idea?.cliffhangerStyle || effectiveEpisodicConfig?.cliffhangerStyle,
+              }
+            : {}),
           ...(idea?.categoryId === 'time-travel' && (options?.timeTravelLocationId || idea?.timeTravelLocationId)
             ? { timeTravelLocationId: options?.timeTravelLocationId || idea?.timeTravelLocationId }
             : {}),

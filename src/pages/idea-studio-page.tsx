@@ -64,9 +64,7 @@ import {
 } from '@/data/time-travel-locations.mjs';
 import {
   EPISODE_COUNT_PRESETS,
-  MICRODRAMA_CLIFFHANGER_STYLES,
   MICRODRAMA_CULTURAL_STYLE_PRESETS,
-  MICRODRAMA_TROPE_ARCHETYPES,
   buildEpisodeStoryboardSnapshot,
   isEpisodicCategorySupported,
   isPrimaryMicrodramaCategory,
@@ -74,6 +72,12 @@ import {
   normalizeMicrodramaCulturalStylePreset,
   normalizeSeriesBible,
 } from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
+import {
+  getCategoryNarrativeTaxonomy,
+  getCategoryViralPreset,
+  normalizeCategoryClosingId,
+  normalizeCategoryTropeId,
+} from '@/lib/flowstoryboard/category-viral-presets.mjs';
 import {
   getCategoryToolRecommendations,
   type RecommendedStudioTool,
@@ -157,6 +161,8 @@ function buildManualIdea(params: {
   timeTravelLocationId?: string;
   episodicConfig?: EpisodicProductionConfig;
   seriesBible?: MicrodramaSeriesBible;
+  tropeArchetype?: MicrodramaTropeArchetype;
+  cliffhangerStyle?: MicrodramaCliffhangerStyle;
 }): ContentIdea {
   const {
     userPromptText,
@@ -181,6 +187,8 @@ function buildManualIdea(params: {
     timeTravelLocationId,
     episodicConfig,
     seriesBible,
+    tropeArchetype,
+    cliffhangerStyle,
   } = params;
 
   const isAd = storyboardType === 'ad' && archetype === 'commercial';
@@ -255,6 +263,8 @@ function buildManualIdea(params: {
     ...(categoryId === 'time-travel' && timeTravelLocationId ? { timeTravelLocationId } : {}),
     ...(episodicConfig ? { episodicConfig } : {}),
     ...(seriesBible ? { seriesBible } : {}),
+    ...(tropeArchetype ? { tropeArchetype } : {}),
+    ...(cliffhangerStyle ? { cliffhangerStyle } : {}),
     createdAt: new Date().toISOString(),
   };
 }
@@ -333,7 +343,12 @@ export const IdeaStudioPage: React.FC = () => {
 
   // ideaMode is locked to manual_input — user always types their own idea
   const ideaMode = 'manual_input' as const;
-  const [commercialStoryboardType, setCommercialStoryboardType] = useState<'clip' | 'ad'>('ad');
+  const initialViralPreset = useMemo(() => getCategoryViralPreset(initialCategoryId), [initialCategoryId]);
+  const [commercialStoryboardType, setCommercialStoryboardType] = useState<'clip' | 'ad'>(() =>
+    isHydratingMatchingProject && currentProject?.selectedIdea?.storyboardType
+      ? currentProject.selectedIdea.storyboardType
+      : initialViralPreset.storyboardType
+  );
   const [productBrandName, setProductBrandName] = useState<string>('');
   const [isReferenceBundleEnabled, setIsReferenceBundleEnabled] = useState<boolean>(() =>
     Boolean(
@@ -378,18 +393,24 @@ export const IdeaStudioPage: React.FC = () => {
         initialCategoryId
       );
     }
-    return initialCategoryId === 'microdrama' ? 3 : 1;
+    return initialViralPreset.defaultEpisodes;
   });
-  const [selectedTropeArchetype, setSelectedTropeArchetype] = useState<MicrodramaTropeArchetype>(() =>
-    isHydratingMatchingProject && currentProject?.episodicConfig?.tropeArchetype
-      ? currentProject.episodicConfig.tropeArchetype
-      : 'auto'
-  );
-  const [selectedCliffhangerStyle, setSelectedCliffhangerStyle] = useState<MicrodramaCliffhangerStyle>(() =>
-    isHydratingMatchingProject && currentProject?.episodicConfig?.cliffhangerStyle
-      ? currentProject.episodicConfig.cliffhangerStyle
-      : 'auto'
-  );
+  const [selectedTropeArchetype, setSelectedTropeArchetype] = useState<MicrodramaTropeArchetype>(() => {
+    const hydratedTrope =
+      isHydratingMatchingProject &&
+      (currentProject?.selectedIdea?.tropeArchetype || currentProject?.episodicConfig?.tropeArchetype);
+    return hydratedTrope
+      ? (normalizeCategoryTropeId(hydratedTrope, initialCategoryId) as MicrodramaTropeArchetype)
+      : 'auto';
+  });
+  const [selectedCliffhangerStyle, setSelectedCliffhangerStyle] = useState<MicrodramaCliffhangerStyle>(() => {
+    const hydratedClosing =
+      isHydratingMatchingProject &&
+      (currentProject?.selectedIdea?.cliffhangerStyle || currentProject?.episodicConfig?.cliffhangerStyle);
+    return hydratedClosing
+      ? (normalizeCategoryClosingId(hydratedClosing, initialCategoryId) as MicrodramaCliffhangerStyle)
+      : 'auto';
+  });
   const [selectedCulturalStylePreset, setSelectedCulturalStylePreset] =
     useState<MicrodramaCulturalStylePreset>(() =>
       isHydratingMatchingProject && currentProject?.episodicConfig?.culturalStylePreset
@@ -415,22 +436,16 @@ export const IdeaStudioPage: React.FC = () => {
   const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => {
-    if (!isHydratingMatchingProject && initialCategoryId === 'microdrama') {
-      const prefPlat = savedStudioPrefs?.defaultPlatform;
-      return prefPlat && ['tiktok', 'instagram_reels', 'youtube_shorts'].includes(prefPlat)
-        ? prefPlat
-        : 'tiktok';
+    if (isHydratingMatchingProject && currentProject?.platform) {
+      return currentProject.platform;
     }
-    return savedStudioPrefs?.defaultPlatform || 'tiktok';
+    return initialViralPreset.platform;
   });
   const [duration, setDuration] = useState<DurationRange>(() => {
     if (isHydratingMatchingProject && currentProject?.selectedIdea?.estimatedDuration) {
       return currentProject.selectedIdea.estimatedDuration;
     }
-    if (initialCategoryId === 'microdrama') {
-      return '60s';
-    }
-    return savedStudioPrefs?.defaultDuration || '15s';
+    return initialViralPreset.duration;
   });
   const [manualVisualStyle, setManualVisualStyle] = useState<{
     style: VisualStyle;
@@ -440,64 +455,49 @@ export const IdeaStudioPage: React.FC = () => {
     const hydratedStyle =
       isHydratingMatchingProject &&
       (currentProject?.selectedIdea?.visualStyle || currentProject?.contextProfile?.visualStyle);
-    if (!hydratedStyle && initialCategoryId === 'microdrama') {
-      return null;
-    }
-    const preferredFixedStyle =
-      savedStudioPrefs?.defaultVisualStyle &&
-      savedStudioPrefs.defaultVisualStyle !== 'auto_category'
-        ? (savedStudioPrefs.defaultVisualStyle as VisualStyle)
-        : null;
-    const initialStyleCandidate = hydratedStyle || preferredFixedStyle;
-    if (!initialStyleCandidate) return null;
+    if (!hydratedStyle) return null;
     const rec = recommendVisualStyle({
       categoryId: initialCategoryId,
       topic: routeState.topic || '',
     });
-    if (initialStyleCandidate === rec.styleId) return null;
+    if (hydratedStyle === rec.styleId) return null;
     return {
-      style: initialStyleCandidate,
+      style: hydratedStyle,
       forCategoryId: initialCategoryId,
       forRecId: rec.styleId,
     };
   });
   const [contextPreset] = useState<ContextProfilePreset>('indonesia_natural');
   const [dialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => {
-    const initialCat =
-      (routeState.categoryId && isCategoryAccessible(routeState.categoryId) && routeState.categoryId) ||
-      (currentProject?.categoryId && isCategoryAccessible(currentProject.categoryId) && currentProject.categoryId) ||
-      'time-travel';
     if (isHydratingMatchingProject && currentProject?.contextProfile?.dialogLanguage) {
       return currentProject.contextProfile.dialogLanguage;
     }
-    if (SILENT_BY_DEFAULT_CATEGORIES.has(initialCat)) return 'none';
-    return savedStudioPrefs?.defaultDialogLanguage || 'indonesian';
+    return initialViralPreset.dialogLanguage;
   });
   const [dialogueMode, setDialogueMode] = useState<DialogueMode>(() => {
     if (isHydratingMatchingProject && currentProject?.dialogueMode) {
       return currentProject.dialogueMode;
     }
-    if (initialCategoryId === 'microdrama') {
-      return 'character_dialogue';
-    }
-    return savedStudioPrefs?.defaultDialogueMode || 'auto';
+    return initialViralPreset.dialogueMode;
   });
   const [cameraMode, setCameraMode] = useState<CameraPerspectiveMode>(() => {
-    return savedStudioPrefs?.defaultCameraMode || 'auto';
+    if (isHydratingMatchingProject && currentProject?.cameraMode) {
+      return currentProject.cameraMode;
+    }
+    return initialViralPreset.cameraMode;
   });
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
-  const [ideaCount, setIdeaCount] = useState<number>(() => {
-    const savedCount = Number(savedStudioPrefs?.defaultIdeaCount);
-    return Number.isFinite(savedCount) && savedCount >= 1 && savedCount <= 5 ? Math.round(savedCount) : 3;
-  });
+  const [ideaCount, setIdeaCount] = useState<number>(() => initialViralPreset.defaultIdeaCount);
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
   const [ideaEnhancedBadge, setIdeaEnhancedBadge] = useState(false);
   const [generationPhase, setGenerationPhase] = useState<'ideas' | 'enhance' | 'storyboard' | null>(null);
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
   const matchingProjectTargetModel =
-    currentProject?.categoryId === selectedCategoryId ? currentProject?.targetModel : undefined;
+    isHydratingMatchingProject && currentProject?.categoryId === selectedCategoryId
+      ? currentProject?.targetModel
+      : undefined;
   const targetModel =
-    targetModelOverride ?? matchingProjectTargetModel ?? savedStudioPrefs?.defaultModelId ?? 'universal-neutral';
+    targetModelOverride ?? matchingProjectTargetModel ?? initialViralPreset.defaultTargetModel;
 
   const styleRecommendation = useMemo(
     () =>
@@ -664,14 +664,27 @@ export const IdeaStudioPage: React.FC = () => {
       : undefined;
   const isEpisodicSupported = isEpisodicCategorySupported(activeCategory.id);
   const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);
+  const activeViralPreset = useMemo(() => getCategoryViralPreset(activeCategory.id), [activeCategory.id]);
+  const activeNarrativeTaxonomy = useMemo(
+    () => getCategoryNarrativeTaxonomy(activeCategory.id),
+    [activeCategory.id]
+  );
+  const effectiveTropeArchetype = normalizeCategoryTropeId(
+    selectedTropeArchetype,
+    activeCategory.id
+  ) as MicrodramaTropeArchetype;
+  const effectiveCliffhangerStyle = normalizeCategoryClosingId(
+    selectedCliffhangerStyle,
+    activeCategory.id
+  ) as MicrodramaCliffhangerStyle;
   const effectiveTotalEpisodes: EpisodeCountPreset = isEpisodicSupported ? selectedEpisodeCount : 1;
   const activeEpisodicConfig: EpisodicProductionConfig | undefined = isEpisodicSupported
     ? {
         enabled: effectiveTotalEpisodes > 1 || isMicrodramaCategory,
         totalEpisodes: effectiveTotalEpisodes,
         episodeNumber: 1,
-        tropeArchetype: selectedTropeArchetype,
-        cliffhangerStyle: selectedCliffhangerStyle,
+        tropeArchetype: effectiveTropeArchetype,
+        cliffhangerStyle: effectiveCliffhangerStyle,
         ...(isMicrodramaCategory ? { culturalStylePreset: selectedCulturalStylePreset } : {}),
       }
     : undefined;
@@ -695,6 +708,30 @@ export const IdeaStudioPage: React.FC = () => {
     totalEpisodes: effectiveTotalEpisodes,
     aspectRatio: activeAspectRatio,
   });
+  const isUsingCalibratedViralPreset =
+    duration === activeViralPreset.duration &&
+    platform === activeViralPreset.platform &&
+    cameraMode === activeViralPreset.cameraMode &&
+    dialogLanguage === activeViralPreset.dialogLanguage &&
+    (dialogLanguage === 'none' || dialogueMode === activeViralPreset.dialogueMode) &&
+    (!isEpisodicSupported || effectiveTotalEpisodes === activeViralPreset.defaultEpisodes) &&
+    activePanelMode === 'auto' &&
+    isAutoRecommendedStyle;
+  const handleReapplyCategoryViralPreset = () => {
+    setDuration(activeViralPreset.duration);
+    setPlatform(activeViralPreset.platform);
+    setCameraMode(activeViralPreset.cameraMode);
+    setDialogLanguage(activeViralPreset.dialogLanguage);
+    setDialogueMode(activeViralPreset.dialogueMode);
+    setCommercialStoryboardType(activeViralPreset.storyboardType);
+    setSelectedEpisodeCount(activeViralPreset.defaultEpisodes);
+    setIdeaCount(activeViralPreset.defaultIdeaCount);
+    setTargetModelOverride(null);
+    setPanelModeOverride(null);
+    setManualVisualStyle(null);
+    setSelectedTropeArchetype('auto');
+    setSelectedCliffhangerStyle('auto');
+  };
   const activeModelActingSpec = getCategoryModelActingSpec(activeCategory.id, {
     referenceLockMode: effectiveReferenceLockMode,
     cameraMode,
@@ -865,36 +902,28 @@ export const IdeaStudioPage: React.FC = () => {
     setUploadedProductImage(null);
     setTransferredCoverAsset(null);
     setBridgedToolBadge(null);
+    const nextPreset = getCategoryViralPreset(nextCategoryId);
     setManualLockModeOverride(null);
     setManualVisualStyle(null);
+    setPanelModeOverride(null);
+    setTargetModelOverride(null);
     setSelectedTimeTravelLocationId('');
-    setSelectedEpisodeCount(nextCategoryId === 'microdrama' ? 3 : 1);
+    setCommercialStoryboardType(nextPreset.storyboardType);
+    setSelectedEpisodeCount(nextPreset.defaultEpisodes);
     setSelectedTropeArchetype('auto');
     setSelectedCliffhangerStyle('auto');
     setSelectedCulturalStylePreset('indonesia_modern');
-    if (nextCategoryId === 'microdrama') {
-      setDuration('60s');
-      setDialogueMode('character_dialogue');
-      setPlatform((prev) =>
-        ['tiktok', 'instagram_reels', 'youtube_shorts'].includes(prev) ? prev : 'tiktok'
-      );
-    } else {
-      setDuration(savedStudioPrefs?.defaultDuration || '15s');
-      setDialogueMode(savedStudioPrefs?.defaultDialogueMode || 'auto');
-      setPlatform(savedStudioPrefs?.defaultPlatform || 'tiktok');
-    }
+    setDuration(nextPreset.duration);
+    setPlatform(nextPreset.platform);
+    setCameraMode(nextPreset.cameraMode);
+    setDialogLanguage(nextPreset.dialogLanguage);
+    setDialogueMode(nextPreset.dialogueMode);
+    setIdeaCount(nextPreset.defaultIdeaCount);
     setIdeas([]);
     setIdeaEnhancedBadge(false);
 
     if (location.search.includes('view=result')) {
       navigate('/studio?step=params', { replace: true });
-    }
-
-    if (SILENT_BY_DEFAULT_CATEGORIES.has(nextCategoryId)) {
-      setDialogLanguage('none');
-    } else {
-      const prefLang = savedStudioPrefs?.defaultDialogLanguage;
-      setDialogLanguage(prefLang && prefLang !== 'none' ? prefLang : 'indonesian');
     }
 
     if (showResetToast) {
@@ -1165,6 +1194,8 @@ ${idea.localizationNotes}${
         panelMode: activePanelMode,
         targetSceneCount: activePanelSpec.panelCount,
         timeTravelLocationId: effectiveTimeTravelLocationId,
+        tropeArchetype: effectiveTropeArchetype,
+        cliffhangerStyle: effectiveCliffhangerStyle,
         episodicConfig: activeEpisodicConfig,
         productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[],
       });
@@ -1282,9 +1313,18 @@ ${idea.localizationNotes}${
             idea.categoryId
           )
         : 1;
+      const resolvedIdeaTrope = normalizeCategoryTropeId(
+        idea.tropeArchetype || idea.episodicConfig?.tropeArchetype || effectiveTropeArchetype,
+        idea.categoryId
+      ) as MicrodramaTropeArchetype;
+      const resolvedIdeaClosing = normalizeCategoryClosingId(
+        idea.cliffhangerStyle || idea.episodicConfig?.cliffhangerStyle || effectiveCliffhangerStyle,
+        idea.categoryId
+      ) as MicrodramaCliffhangerStyle;
       const resolvedIdeaSeriesBible =
         ideaTotalEpisodes > 1
           ? normalizeSeriesBible(idea.seriesBible, {
+              categoryId: idea.categoryId,
               title: idea.title,
               hook: idea.hook,
               premise: idea.premise,
@@ -1292,8 +1332,7 @@ ${idea.localizationNotes}${
               ending: idea.ending,
               suggestedLocation: idea.suggestedLocation,
               totalEpisodes: ideaTotalEpisodes,
-              tropeArchetype:
-                idea.episodicConfig?.tropeArchetype || selectedTropeArchetype,
+              tropeArchetype: resolvedIdeaTrope,
             })
           : undefined;
       const resolvedIdeaEpisodicCfg: EpisodicProductionConfig | undefined =
@@ -1303,10 +1342,8 @@ ${idea.localizationNotes}${
               enabled: true,
               totalEpisodes: ideaTotalEpisodes,
               episodeNumber: 1,
-              tropeArchetype:
-                idea.episodicConfig?.tropeArchetype || selectedTropeArchetype,
-              cliffhangerStyle:
-                idea.episodicConfig?.cliffhangerStyle || selectedCliffhangerStyle,
+              tropeArchetype: resolvedIdeaTrope,
+              cliffhangerStyle: resolvedIdeaClosing,
               ...(isPrimaryMicrodramaCategory(idea.categoryId)
                 ? {
                     culturalStylePreset: normalizeMicrodramaCulturalStylePreset(
@@ -1344,6 +1381,8 @@ ${idea.localizationNotes}${
           modelImage: resolvedModelRef,
           coStarImage: resolvedCoStarRef,
           referenceLockMode: effectiveReferenceLockMode,
+          tropeArchetype: resolvedIdeaTrope,
+          cliffhangerStyle: resolvedIdeaClosing,
           episodicConfig: resolvedIdeaEpisodicCfg,
           timeTravelLocationId:
             idea.categoryId === 'time-travel'
@@ -1485,6 +1524,8 @@ ${idea.localizationNotes}${
           productReferenceImage: resolvedProductRef,
           referenceLockMode: effectiveReferenceLockMode,
           productReferenceImages: attachedRefList.length > 0 ? attachedRefList : undefined,
+          tropeArchetype: resolvedIdeaTrope,
+          cliffhangerStyle: resolvedIdeaClosing,
           ...(resolvedIdeaSeriesBible ? { seriesBible: resolvedIdeaSeriesBible } : {}),
           ...(resolvedIdeaEpisodicCfg ? { episodicConfig: resolvedIdeaEpisodicCfg } : {}),
           ...(idea.categoryId === 'time-travel' && (effectiveTimeTravelLocationId || idea.timeTravelLocationId)
@@ -1585,12 +1626,13 @@ ${idea.localizationNotes}${
       const manualSeriesBible =
         isEpisodicSupported && effectiveTotalEpisodes > 1
           ? normalizeSeriesBible(null, {
+              categoryId: activeCategory.id,
               title: userPromptText.slice(0, 60),
               hook: userPromptText,
               premise: userPromptText,
               conflict: userPromptText,
               totalEpisodes: effectiveTotalEpisodes,
-              tropeArchetype: selectedTropeArchetype,
+              tropeArchetype: effectiveTropeArchetype,
             })
           : undefined;
       const manualEpisodicCfg: EpisodicProductionConfig | undefined =
@@ -1625,6 +1667,8 @@ ${idea.localizationNotes}${
         timeTravelLocationId: effectiveTimeTravelLocationId,
         episodicConfig: manualEpisodicCfg,
         seriesBible: manualSeriesBible,
+        tropeArchetype: effectiveTropeArchetype,
+        cliffhangerStyle: effectiveCliffhangerStyle,
       });
 
       const isAdOrAffiliate =
@@ -1667,6 +1711,8 @@ ${idea.localizationNotes}${
           modelImage: activeModelImgDataUrl,
           coStarImage: activeCoStarImgDataUrl,
           referenceLockMode: effectiveReferenceLockMode,
+          tropeArchetype: effectiveTropeArchetype,
+          cliffhangerStyle: effectiveCliffhangerStyle,
           episodicConfig: manualEpisodicCfg,
           timeTravelLocationId: effectiveTimeTravelLocationId,
           bundleImageRender: storyboardCreditMode.bundleImageRender,
@@ -1841,8 +1887,20 @@ ${idea.localizationNotes}${
 
     const targetCat = getCategoryById(asset.categoryId);
     if (targetCat && isCategoryAccessible(targetCat.id)) {
+      const transferredPreset = getCategoryViralPreset(targetCat.id);
       setSelectedCategoryId(targetCat.id);
       setSelectedSubcatId(targetCat.subcategories[0]?.id || '');
+      setDuration(transferredPreset.duration);
+      setPlatform(transferredPreset.platform);
+      setCameraMode(transferredPreset.cameraMode);
+      setDialogLanguage(transferredPreset.dialogLanguage);
+      setDialogueMode(transferredPreset.dialogueMode);
+      setCommercialStoryboardType(transferredPreset.storyboardType);
+      setSelectedEpisodeCount(transferredPreset.defaultEpisodes);
+      setSelectedTropeArchetype('auto');
+      setSelectedCliffhangerStyle('auto');
+      setPanelModeOverride(null);
+      setTargetModelOverride(null);
     }
     setStudioStep('configure_params');
     if (asset.categoryId === 'product-story' || asset.categoryId === 'affiliate-marketing') {
@@ -2443,12 +2501,28 @@ ${idea.localizationNotes}${
             <Wand2 className="w-4 h-4 text-cinema-accent" />
             <span>{t('Konfigurasi Parameter Produksi Konten', 'Production Parameter Configuration')}</span>
           </h3>
-          {!(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-paper-line bg-white text-ink text-xs font-semibold self-start sm:self-auto">
-              <span className="text-cinema-accent">{archetypeLabels.badge}</span>
-              <span className="text-ink-muted font-normal">· {language === 'en' ? 'Auto by category' : 'Otomatis sesuai kategori'}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs font-semibold">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <span>{activeViralPreset.viralPresetBadgeId}</span>
             </div>
-          )}
+            {!isUsingCalibratedViralPreset && (
+              <button
+                type="button"
+                onClick={handleReapplyCategoryViralPreset}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-paper-line bg-white hover:bg-paper-subtle text-xs font-semibold text-ink-secondary hover:text-ink transition-colors cursor-pointer"
+                title={t('Kembalikan seluruh parameter ke rekomendasi viral terbaik kategori ini', 'Restore all parameters to this category’s calibrated viral preset')}
+              >
+                <RotateCcw className="w-3 h-3 text-cinema-accent" />
+                <span>{t('Reset Preset Viral', 'Reset Viral Preset')}</span>
+              </button>
+            )}
+            {!(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-paper-line bg-white text-ink text-xs font-semibold">
+                <span className="text-cinema-accent">{archetypeLabels.badge}</span>
+              </div>
+            )}
+          </div>
         </div>
 
         <BentoTile className="p-6 space-y-6">
@@ -2772,12 +2846,25 @@ ${idea.localizationNotes}${
               onClick={() => setShowAdvancedParams((v) => !v)}
               className="w-full flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-lg bg-paper hover:bg-paper-subtle border border-paper-line text-xs transition-colors cursor-pointer"
             >
-              <div className="flex items-center gap-2 text-ink font-semibold">
+              <div className="flex items-center gap-2 text-ink font-semibold text-left">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
-                <span>{t('Parameter Lanjutan (Bahasa, Suara, Jumlah Ide & Engine AI)', 'Advanced Parameters (Language, Voice, Idea Count & Engine)')}</span>
+                <span>
+                  {isMicrodramaCategory
+                    ? t(
+                        'Parameter Lanjutan (Bahasa, Suara, Jumlah Ide & Rekomendasi Engine AI)',
+                        'Advanced Parameters (Language, Voice, Idea Count & Recommended AI Engine)'
+                      )
+                    : t(
+                        `Parameter Lanjutan (${activeNarrativeTaxonomy.tropeFieldLabelId}, Bahasa, Suara & Engine AI)`,
+                        `Advanced Parameters (${activeNarrativeTaxonomy.tropeFieldLabelEn}, Language, Voice & AI Engine)`
+                      )}
+                </span>
               </div>
               <div className="flex items-center gap-2 text-ink-secondary shrink-0">
                 <span className="hidden md:inline font-mono text-xs">
+                  {!isMicrodramaCategory && (effectiveTropeArchetype !== 'auto' || effectiveCliffhangerStyle !== 'auto')
+                    ? 'Alur Kustom · '
+                    : ''}
                   {dialogLanguage === 'none'
                     ? 'Tanpa VO'
                     : dialogLanguage === 'english'
@@ -2799,58 +2886,131 @@ ${idea.localizationNotes}${
             </button>
 
             {showAdvancedParams && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
-                <Select
-                  label="Bahasa Dialog & Narasi"
-                  value={dialogLanguage}
-                  onChange={(e) => handleDialogLanguageChange(e.target.value as DialogLanguage)}
-                  options={[
-                    { value: 'indonesian', label: 'Bahasa Indonesia (Natural Santai)' },
-                    { value: 'english', label: 'English' },
-                    { value: 'javanese', label: 'Bahasa Jawa' },
-                    { value: 'sundanese', label: 'Bahasa Sunda' },
-                    { value: 'mixed', label: 'Campuran / Code-switching (ID + EN)' },
-                    { value: 'none', label: 'Tanpa Voiceover / Dialog (Visual & SFX Saja)' },
-                  ]}
-                />
+              <div className="space-y-4 pt-4">
+                {/* Category-Specific Viral Arc/Hook & Closing/CTA Selectors for all 30 non-Microdrama categories */}
+                {!isMicrodramaCategory && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/25">
+                    <Select
+                      label={
+                        language === 'en'
+                          ? activeNarrativeTaxonomy.tropeFieldLabelEn
+                          : activeNarrativeTaxonomy.tropeFieldLabelId
+                      }
+                      value={effectiveTropeArchetype}
+                      onChange={(e) =>
+                        setSelectedTropeArchetype(e.target.value as MicrodramaTropeArchetype)
+                      }
+                      options={activeNarrativeTaxonomy.tropes.map((tr) => ({
+                        value: tr.id,
+                        label: language === 'en' ? tr.labelEn : tr.labelId,
+                      }))}
+                    />
+                    <Select
+                      label={
+                        language === 'en'
+                          ? activeNarrativeTaxonomy.closingFieldLabelEn
+                          : activeNarrativeTaxonomy.closingFieldLabelId
+                      }
+                      value={effectiveCliffhangerStyle}
+                      onChange={(e) =>
+                        setSelectedCliffhangerStyle(e.target.value as MicrodramaCliffhangerStyle)
+                      }
+                      options={activeNarrativeTaxonomy.closings.map((cl) => ({
+                        value: cl.id,
+                        label: language === 'en' ? cl.labelEn : cl.labelId,
+                      }))}
+                    />
+                  </div>
+                )}
 
-                <Select
-                  label="Format Dialog & Suara"
-                  value={dialogLanguage === 'none' ? 'auto' : dialogueMode}
-                  disabled={dialogLanguage === 'none'}
-                  onChange={(e) => handleDialogueModeChange(e.target.value as DialogueMode)}
-                  options={[
-                    { value: 'auto', label: 'Otomatis (Sesuai Kategori)' },
-                    { value: 'character_dialogue', label: 'Dialog Antar Karakter (Tanpa Narasi)' },
-                    { value: 'narration', label: 'Narasi / Voiceover Pencerita' },
-                  ]}
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Select
+                    label="Bahasa Dialog & Narasi"
+                    value={dialogLanguage}
+                    onChange={(e) => handleDialogLanguageChange(e.target.value as DialogLanguage)}
+                    options={[
+                      { value: 'indonesian', label: 'Bahasa Indonesia (Natural Santai)' },
+                      { value: 'english', label: 'English' },
+                      { value: 'javanese', label: 'Bahasa Jawa' },
+                      { value: 'sundanese', label: 'Bahasa Sunda' },
+                      { value: 'mixed', label: 'Campuran / Code-switching (ID + EN)' },
+                      { value: 'none', label: 'Tanpa Voiceover / Dialog (Visual & SFX Saja)' },
+                    ]}
+                  />
 
-                <Select
-                  label="Jumlah Ide AI (1 Ide = 1 Kredit)"
-                  value={String(ideaCount)}
-                  onChange={(e) => handleIdeaCountChange(Number(e.target.value))}
-                  options={[
-                    { value: '1', label: '1 Ide AI (1 Kredit)' },
-                    { value: '2', label: '2 Ide AI (2 Kredit)' },
-                    { value: '3', label: '3 Ide AI (3 Kredit)' },
-                    { value: '4', label: '4 Ide AI (4 Kredit)' },
-                    { value: '5', label: '5 Ide AI (5 Kredit)' },
-                  ]}
-                />
+                  <Select
+                    label="Format Dialog & Suara"
+                    value={dialogLanguage === 'none' ? 'auto' : dialogueMode}
+                    disabled={dialogLanguage === 'none'}
+                    onChange={(e) => handleDialogueModeChange(e.target.value as DialogueMode)}
+                    options={[
+                      { value: 'auto', label: 'Otomatis (Sesuai Kategori)' },
+                      { value: 'character_dialogue', label: 'Dialog Antar Karakter (Tanpa Narasi)' },
+                      { value: 'narration', label: 'Narasi / Voiceover Pencerita' },
+                    ]}
+                  />
 
-                <Select
-                  label="Target Model AI (Prompt Video)"
-                  value={targetModel}
-                  onChange={(e) => handleTargetModelChange(e.target.value)}
-                  options={MODEL_CAPABILITIES.map((m) => ({
-                    value: m.modelId,
-                    label:
-                      m.modelId === 'universal-neutral'
-                        ? 'Universal AI Prompt (Semua Engine Video) · Default'
-                        : m.displayName,
-                  }))}
-                />
+                  <Select
+                    label="Jumlah Ide AI (1 Ide = 1 Kredit)"
+                    value={String(ideaCount)}
+                    onChange={(e) => handleIdeaCountChange(Number(e.target.value))}
+                    options={[
+                      { value: '1', label: '1 Ide AI (1 Kredit)' },
+                      { value: '2', label: '2 Ide AI (2 Kredit) · Default Cepat' },
+                      { value: '3', label: '3 Ide AI (3 Kredit)' },
+                      { value: '4', label: '4 Ide AI (4 Kredit)' },
+                      { value: '5', label: '5 Ide AI (5 Kredit)' },
+                    ]}
+                  />
+
+                  <div className="space-y-1.5">
+                    <Select
+                      label="Target Model AI (Prompt Video)"
+                      value={targetModel}
+                      onChange={(e) => handleTargetModelChange(e.target.value)}
+                      options={MODEL_CAPABILITIES.map((m) => ({
+                        value: m.modelId,
+                        label:
+                          m.modelId === 'universal-neutral'
+                            ? 'Universal AI Prompt (Semua Engine Video) · Default'
+                            : m.modelId === activeViralPreset.recommendedVideoModelId
+                            ? `★ ${m.displayName} (Rekomendasi Kategori)`
+                            : m.displayName,
+                      }))}
+                    />
+                    <div
+                      className={`flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg border text-xs leading-snug ${
+                        targetModel === activeViralPreset.recommendedVideoModelId
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : 'bg-paper border-paper-line text-ink-secondary'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="font-semibold text-ink">
+                          Rekomendasi Engine Video ({activeViralPreset.recommendedVideoModelLabel}):{' '}
+                        </span>
+                        <span>{activeViralPreset.recommendedVideoModelReasonId}</span>
+                      </div>
+                      {targetModel !== activeViralPreset.recommendedVideoModelId ? (
+                        <button
+                          type="button"
+                          onClick={() => handleTargetModelChange(activeViralPreset.recommendedVideoModelId)}
+                          className="shrink-0 font-semibold text-cinema-accent hover:underline cursor-pointer"
+                        >
+                          Pakai
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleTargetModelChange('universal-neutral')}
+                          className="shrink-0 font-semibold text-emerald-800 hover:underline cursor-pointer"
+                        >
+                          Universal AI
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -3280,96 +3440,96 @@ ${idea.localizationNotes}${
                 })}
               </div>
 
-              {(isMicrodramaCategory || effectiveTotalEpisodes > 1) && (
+              {isMicrodramaCategory && (
                 <div className="space-y-3 pt-1">
-                  {isMicrodramaCategory && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="text-xs font-semibold text-ink">
-                          Preset Dunia &amp; Estetika Budaya Microdrama
-                        </span>
-                        <span className="text-[11px] font-mono text-ink-muted">
-                          Smart-Default aktif: Dialog Antar Karakter · 60 Detik (~7.5d/panel) · 9:16
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {MICRODRAMA_CULTURAL_STYLE_PRESETS.map((cult) => {
-                          const isSelectedCult = selectedCulturalStylePreset === cult.id;
-                          return (
-                            <button
-                              key={cult.id}
-                              type="button"
-                              onClick={() =>
-                                setSelectedCulturalStylePreset(
-                                  cult.id as MicrodramaCulturalStylePreset
-                                )
-                              }
-                              className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
-                                isSelectedCult
-                                  ? 'bg-ink text-paper border-ink shadow-xs'
-                                  : 'bg-white text-ink border-paper-line hover:border-cinema-accent/60'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span className="text-xs font-bold">{cult.shortLabelId}</span>
-                                <span
-                                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-                                    isSelectedCult
-                                      ? 'bg-cinema-accent text-white'
-                                      : 'bg-paper text-ink-secondary border border-paper-line'
-                                  }`}
-                                >
-                                  {cult.badgeId}
-                                </span>
-                              </div>
-                              <p
-                                className={`text-[11px] leading-snug ${
-                                  isSelectedCult ? 'text-paper/85' : 'text-ink-secondary'
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-semibold text-ink">
+                        Preset Dunia &amp; Estetika Budaya Microdrama
+                      </span>
+                      <span className="text-[11px] font-mono text-ink-muted">
+                        Smart-Default aktif: Dialog Antar Karakter · 60 Detik (~7.5d/panel) · 9:16
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {MICRODRAMA_CULTURAL_STYLE_PRESETS.map((cult) => {
+                        const isSelectedCult = selectedCulturalStylePreset === cult.id;
+                        return (
+                          <button
+                            key={cult.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedCulturalStylePreset(
+                                cult.id as MicrodramaCulturalStylePreset
+                              )
+                            }
+                            className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
+                              isSelectedCult
+                                ? 'bg-ink text-paper border-ink shadow-xs'
+                                : 'bg-white text-ink border-paper-line hover:border-cinema-accent/60'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-bold">{cult.shortLabelId}</span>
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                                  isSelectedCult
+                                    ? 'bg-cinema-accent text-white'
+                                    : 'bg-paper text-ink-secondary border border-paper-line'
                                 }`}
                               >
-                                {cult.descriptionId}
-                              </p>
-                            </button>
-                          );
-                        })}
-                      </div>
+                                {cult.badgeId}
+                              </span>
+                            </div>
+                            <p
+                              className={`text-[11px] leading-snug ${
+                                isSelectedCult ? 'text-paper/85' : 'text-ink-secondary'
+                              }`}
+                            >
+                              {cult.descriptionId}
+                            </p>
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
+                  </div>
 
-                  <div
-                    className={`grid grid-cols-1 ${
-                      isMicrodramaCategory ? 'lg:grid-cols-3' : 'sm:grid-cols-2'
-                    } gap-3`}
-                  >
-                    {isMicrodramaCategory && (
-                      <Select
-                        label="Tema Spesifik Microdrama (10 Subkategori Viral)"
-                        value={validSubcatId}
-                        onChange={(e) => setSelectedSubcatId(e.target.value)}
-                        options={activeCategory.subcategories.map((sub) => ({
-                          value: sub.id,
-                          label: sub.name,
-                        }))}
-                      />
-                    )}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                     <Select
-                      label="Arketipe Alur Konflik Viral"
-                      value={selectedTropeArchetype}
+                      label="Tema Spesifik Microdrama (10 Subkategori Viral)"
+                      value={validSubcatId}
+                      onChange={(e) => setSelectedSubcatId(e.target.value)}
+                      options={activeCategory.subcategories.map((sub) => ({
+                        value: sub.id,
+                        label: sub.name,
+                      }))}
+                    />
+                    <Select
+                      label={
+                        language === 'en'
+                          ? activeNarrativeTaxonomy.tropeFieldLabelEn
+                          : activeNarrativeTaxonomy.tropeFieldLabelId
+                      }
+                      value={effectiveTropeArchetype}
                       onChange={(e) =>
                         setSelectedTropeArchetype(e.target.value as MicrodramaTropeArchetype)
                       }
-                      options={MICRODRAMA_TROPE_ARCHETYPES.map((tr) => ({
+                      options={activeNarrativeTaxonomy.tropes.map((tr) => ({
                         value: tr.id,
                         label: language === 'en' ? tr.labelEn : tr.labelId,
                       }))}
                     />
                     <Select
-                      label="Gaya Cliffhanger & Penutup Episode"
-                      value={selectedCliffhangerStyle}
+                      label={
+                        language === 'en'
+                          ? activeNarrativeTaxonomy.closingFieldLabelEn
+                          : activeNarrativeTaxonomy.closingFieldLabelId
+                      }
+                      value={effectiveCliffhangerStyle}
                       onChange={(e) =>
                         setSelectedCliffhangerStyle(e.target.value as MicrodramaCliffhangerStyle)
                       }
-                      options={MICRODRAMA_CLIFFHANGER_STYLES.map((cl) => ({
+                      options={activeNarrativeTaxonomy.closings.map((cl) => ({
                         value: cl.id,
                         label: language === 'en' ? cl.labelEn : cl.labelId,
                       }))}

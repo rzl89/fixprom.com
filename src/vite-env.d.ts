@@ -713,8 +713,8 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
   export function isEpisodicCategorySupported(categoryId?: string): boolean;
   export function isPrimaryMicrodramaCategory(categoryId?: string): boolean;
   export function normalizeEpisodeCountPreset(rawCount?: unknown, categoryId?: string): EpisodeCountPreset;
-  export function normalizeTropeArchetype(rawTrope?: string): MicrodramaTropeArchetype;
-  export function normalizeCliffhangerStyle(rawStyle?: string): MicrodramaCliffhangerStyle;
+  export function normalizeTropeArchetype(rawTrope?: string, categoryId?: string): MicrodramaTropeArchetype;
+  export function normalizeCliffhangerStyle(rawStyle?: string, categoryId?: string): MicrodramaCliffhangerStyle;
   export function normalizeMicrodramaCulturalStylePreset(
     rawPreset?: string,
     categoryId?: string
@@ -761,6 +761,7 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
     endingRuleEn: string;
   };
   export function buildFallbackSeriesBible(params?: {
+    categoryId?: string;
     title?: string;
     hook?: string;
     premise?: string;
@@ -875,4 +876,70 @@ declare module '@/lib/flowstoryboard/llm-config.mjs' {
   };
   export function clearLlmConfigCache(): void;
   export function fetchLlmConfig(supabaseClient: unknown): Promise<LlmConfigShape>;
+}
+
+declare module '@/lib/flowstoryboard/category-viral-presets.mjs' {
+  import type {
+    CameraPerspectiveMode,
+    DialogLanguage,
+    DialogueMode,
+    DurationRange,
+    Platform,
+  } from '@/types';
+
+  export interface CategoryTropeOption {
+    id: string;
+    labelId: string;
+    labelEn: string;
+    promptRuleEn: string;
+  }
+
+  export interface CategoryClosingOption {
+    id: string;
+    labelId: string;
+    labelEn: string;
+    promptRuleEn: string;
+  }
+
+  export interface CategoryNarrativeTaxonomy {
+    tropeFieldLabelId: string;
+    tropeFieldLabelEn: string;
+    closingFieldLabelId: string;
+    closingFieldLabelEn: string;
+    signaturePropDefaultId: string;
+    signaturePropRuleEn: string;
+    tropes: readonly CategoryTropeOption[];
+    closings: readonly CategoryClosingOption[];
+  }
+
+  export interface CategoryViralPreset {
+    duration: DurationRange;
+    platform: Platform;
+    cameraMode: CameraPerspectiveMode;
+    dialogLanguage: DialogLanguage;
+    dialogueMode: DialogueMode;
+    defaultEpisodes: 1 | 3 | 5 | 8;
+    storyboardType: 'clip' | 'ad';
+    defaultIdeaCount: number;
+    defaultTargetModel: string;
+    recommendedVideoModelId: string;
+    recommendedVideoModelLabel: string;
+    recommendedVideoModelReasonId: string;
+    viralPresetBadgeId: string;
+  }
+
+  export const MICRODRAMA_CANONICAL_TROPES: readonly CategoryTropeOption[];
+  export const MICRODRAMA_CANONICAL_CLIFFHANGERS: readonly CategoryClosingOption[];
+  export const CATEGORY_VIRAL_PRESETS: Readonly<Record<string, CategoryViralPreset>>;
+
+  export function getCategoryNarrativeTaxonomy(categoryId?: string): CategoryNarrativeTaxonomy;
+  export function normalizeCategoryTropeId(rawTrope?: unknown, categoryId?: string): string;
+  export function normalizeCategoryClosingId(rawClosing?: unknown, categoryId?: string): string;
+  export function getCategoryViralPreset(categoryId?: string): CategoryViralPreset;
+  export function buildCategoryViralArcDirective(params?: {
+    categoryId?: string;
+    tropeArchetype?: string;
+    cliffhangerStyle?: string;
+    stage?: 'ideas' | 'storyboard';
+  }): string;
 }

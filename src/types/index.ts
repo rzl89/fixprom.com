@@ -114,7 +114,8 @@ export type MicrodramaTropeArchetype =
   | 'betrayal_comeback'
   | 'family_inheritance_sandwich'
   | 'secret_past_romance'
-  | 'psychological_evidence_mystery';
+  | 'psychological_evidence_mystery'
+  | (string & {});
 
 export type MicrodramaCliffhangerStyle =
   | 'auto'
@@ -122,7 +123,8 @@ export type MicrodramaCliffhangerStyle =
   | 'shock_arrival'
   | 'evidence_exposed'
   | 'moral_dilemma_debate'
-  | 'cathartic_finale_payoff';
+  | 'cathartic_finale_payoff'
+  | (string & {});
 
 /** Strictly scoped to categoryId === 'microdrama' */
 export type MicrodramaCulturalStylePreset =
@@ -372,6 +374,8 @@ export interface ContentIdea {
   /** Multi-episode Series Bible (1, 3, 5, or 8 episodes) for Microdrama & Storytelling categories */
   seriesBible?: MicrodramaSeriesBible;
   episodicConfig?: EpisodicProductionConfig;
+  tropeArchetype?: MicrodramaTropeArchetype;
+  cliffhangerStyle?: MicrodramaCliffhangerStyle;
   recommendedPanelCount?: number;
   createdAt: string; // ISO-8601
 }
@@ -406,6 +410,8 @@ export interface DevelopStoryOptions {
   referenceLockMode?: ReferenceLockMode;
   timeTravelLocationId?: string;
   episodicConfig?: EpisodicProductionConfig;
+  tropeArchetype?: MicrodramaTropeArchetype;
+  cliffhangerStyle?: MicrodramaCliffhangerStyle;
   singleSceneOnly?: boolean;
   bundleImageRender?: boolean;
 }
@@ -445,6 +451,8 @@ export interface IdeaGenerationConfig {
   cameraMode?: CameraPerspectiveMode;
   timeTravelLocationId?: string;
   episodicConfig?: EpisodicProductionConfig;
+  tropeArchetype?: MicrodramaTropeArchetype;
+  cliffhangerStyle?: MicrodramaCliffhangerStyle;
   panelMode?: AdaptivePanelMode;
   targetSceneCount?: number;
 }
