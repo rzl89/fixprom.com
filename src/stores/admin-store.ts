@@ -284,6 +284,7 @@ function sanitizeSettingsForLocalStorage(settings: AdminSettings): AdminSettings
   };
   return {
     ...settings,
+    openAiApiKey: '',
     duitkuConfig: safeDuitku,
     systemPromptOverride: '',
     promptEngineOverrides: { engines: {}, categories: {} },
@@ -584,6 +585,7 @@ function loadSettings(): AdminSettings {
     return {
       ...DEFAULT_ADMIN_SETTINGS,
       ...parsed,
+      openAiApiKey: '',
       customPaymentMethods:
         parsed.customPaymentMethods && Array.isArray(parsed.customPaymentMethods) && parsed.customPaymentMethods.length > 0
           ? parsed.customPaymentMethods

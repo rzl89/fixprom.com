@@ -50,6 +50,7 @@ import {
   buildOpenAIPromptCacheKey,
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
+  hashApiKeyFingerprint,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
 import {
   fetchGalleryModels,
@@ -642,6 +643,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  const requestStartedAt = Date.now();
+
   // Enforce authenticated Supabase user session before consuming OPENAI_API_KEY
   const bearerToken = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!bearerToken) {
@@ -732,41 +735,97 @@ export default async function handler(req, res) {
       ...(options.promptCacheKey ? { prompt_cache_key: options.promptCacheKey } : {}),
     };
 
-    const sendChatCompletion = (bodyObj) =>
-      fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey.trim()}`,
-        },
-        body: JSON.stringify(bodyObj),
-      });
+    const OPENAI_BUDGET_MS = 54_000;
+    const remaining = OPENAI_BUDGET_MS - (Date.now() - requestStartedAt);
+    const timeoutMs = Math.max(8_000, remaining);
+    const deadline = Date.now() + timeoutMs;
+    const callStartedAt = Date.now();
+    const keySource = hasProvidedCustomKey && apiKey === rawCustomApiKey ? 'client_custom' : 'server_env';
+    const keyFp = hashApiKeyFingerprint(apiKey);
+    let retriedWithoutCacheKey = false;
+    let logStatus = 'UNKNOWN';
+    let logPromptTokens = 0;
+    let logCachedTokens = 0;
 
-    let response = await sendChatCompletion(requestBody);
+    const sendChatCompletion = async (bodyObj) => {
+      const ctrl = new AbortController();
+      const sliceMs = Math.max(1_000, deadline - Date.now());
+      const timer = setTimeout(() => ctrl.abort(), sliceMs);
+      try {
+        return await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey.trim()}`,
+          },
+          body: JSON.stringify(bodyObj),
+          signal: ctrl.signal,
+        });
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          logStatus = 'TIMEOUT';
+          const timeoutErr = new Error(
+            `OpenAI tidak merespons dalam ${Math.round(timeoutMs / 1000)} detik. Silakan coba lagi beberapa saat lagi.`
+          );
+          timeoutErr.status = 504;
+          timeoutErr.code = 'OPENAI_TIMEOUT';
+          throw timeoutErr;
+        }
+        logStatus = 'NETWORK_ERROR';
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
 
-    if (!response.ok && requestBody.prompt_cache_key) {
-      const firstErrData = await response.json().catch(() => ({}));
-      const firstErrMsg = firstErrData.error?.message || `OpenAI API returned status ${response.status}`;
-      if (shouldRetryWithoutPromptCacheKey(response.status, firstErrMsg)) {
-        const fallbackBody = { ...requestBody };
-        delete fallbackBody.prompt_cache_key;
-        response = await sendChatCompletion(fallbackBody);
+    try {
+      let response = await sendChatCompletion(requestBody);
+      logStatus = response.status;
+
+      if (!response.ok && requestBody.prompt_cache_key) {
+        const firstErrData = await response.json().catch(() => ({}));
+        const firstErrMsg = firstErrData.error?.message || `OpenAI API returned status ${response.status}`;
+        if (shouldRetryWithoutPromptCacheKey(response.status, firstErrMsg)) {
+          retriedWithoutCacheKey = true;
+          const fallbackBody = { ...requestBody };
+          delete fallbackBody.prompt_cache_key;
+          response = await sendChatCompletion(fallbackBody);
+          logStatus = response.status;
+        } else {
+          const httpErr = new Error(firstErrMsg);
+          httpErr.status = response.status === 429 ? 429 : 502;
+          httpErr.code = `OPENAI_HTTP_${response.status}`;
+          throw httpErr;
+        }
+      }
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        const errMsg = errorData.error?.message || `OpenAI API returned status ${response.status}`;
+        const httpErr = new Error(errMsg);
+        httpErr.status = response.status === 429 ? 429 : 502;
+        httpErr.code = `OPENAI_HTTP_${response.status}`;
+        throw httpErr;
+      }
+
+      const completion = await response.json();
+      const normalizedUsage = extractOpenAIUsageWithCacheMetrics(completion.usage);
+      logPromptTokens = normalizedUsage.prompt_tokens;
+      logCachedTokens = normalizedUsage.cached_tokens;
+      return {
+        content: completion.choices?.[0]?.message?.content,
+        modelUsed: activeModel,
+        usage: normalizedUsage,
+      };
+    } finally {
+      const elapsedMs = Date.now() - callStartedAt;
+      const logLine = `[openai] action=${action || 'unknown'} status=${logStatus} ms=${elapsedMs} model=${activeModel} keySource=${keySource} keyFp=${keyFp} cacheKey=${options.promptCacheKey ? 'yes' : 'no'} retriedWithoutCacheKey=${retriedWithoutCacheKey} promptTokens=${logPromptTokens} cachedTokens=${logCachedTokens}`;
+      if (logStatus === 200) {
+        console.log(logLine);
       } else {
-        throw new Error(firstErrMsg);
+        console.error(logLine);
       }
     }
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error?.message || `OpenAI API returned status ${response.status}`);
-    }
-
-    const completion = await response.json();
-    return {
-      content: completion.choices?.[0]?.message?.content,
-      modelUsed: activeModel,
-      usage: extractOpenAIUsageWithCacheMetrics(completion.usage),
-    };
   }
 
   try {
@@ -2509,9 +2568,10 @@ Category Directives (${categoryId}):
     return res.status(400).json({ error: 'INVALID_ACTION', message: `Unknown action: ${action}` });
   } catch (error) {
     console.error('AI Gateway Error:', error);
-    return res.status(500).json({
-      error: 'AI_GATEWAY_FAILED',
-      message: error.message || 'Internal error in AI proxy',
+    const status = Number.isInteger(error?.status) ? error.status : 500;
+    return res.status(status).json({
+      error: error?.code || 'AI_GATEWAY_FAILED',
+      message: error?.message || 'Internal error in AI proxy',
     });
   }
 }
