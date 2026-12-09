@@ -3,6 +3,11 @@
  * Strictly follows configured defaultModel (gpt-6.1-terra) without silent legacy fallbacks.
  */
 
+import {
+  shouldRetryWithoutPromptCacheKey,
+  extractOpenAIUsageWithCacheMetrics,
+} from './llm-config.mjs';
+
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
 const MAX_IMAGE_DATAURL_LEN = 2_500_000;
 const DEFAULT_IMAGE_TIMEOUT_MS = 55_000;
@@ -203,6 +208,7 @@ export async function callOpenAIResponsesJson({
   systemPrompt = '',
   userContentParts = [],
   maxOutputTokens = 700,
+  promptCacheKey,
   apiKey = '',
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_VISION_TIMEOUT_MS,
@@ -230,6 +236,7 @@ export async function callOpenAIResponsesJson({
   const requestBody = {
     model,
     ...samplingParams,
+    ...(promptCacheKey ? { prompt_cache_key: promptCacheKey } : {}),
     max_output_tokens: maxOutputTokens,
     text: { format: { type: 'json_object' } },
     input,
@@ -239,17 +246,25 @@ export async function callOpenAIResponsesJson({
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    const response = await fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${key}`,
-      },
-      ...(controller ? { signal: controller.signal } : {}),
-      body: JSON.stringify(requestBody),
-    });
+    const sendReq = (bodyObj) =>
+      fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`,
+        },
+        ...(controller ? { signal: controller.signal } : {}),
+        body: JSON.stringify(bodyObj),
+      });
 
-    const payload = await response.json().catch(() => ({}));
+    let response = await sendReq(requestBody);
+    let payload = await response.json().catch(() => ({}));
+    if (!response.ok && requestBody.prompt_cache_key && shouldRetryWithoutPromptCacheKey(response.status, payload?.error?.message)) {
+      const retryBody = { ...requestBody };
+      delete retryBody.prompt_cache_key;
+      response = await sendReq(retryBody);
+      payload = await response.json().catch(() => ({}));
+    }
     if (!response.ok) {
       return {
         ok: false,
@@ -271,7 +286,12 @@ export async function callOpenAIResponsesJson({
 
     const cleanedJson = rawText.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
     const parsed = JSON.parse(cleanedJson);
-    return { ok: true, data: parsed, rawText };
+    return {
+      ok: true,
+      data: parsed,
+      rawText,
+      usage: extractOpenAIUsageWithCacheMetrics(payload?.usage),
+    };
   } catch (err) {
     return {
       ok: false,

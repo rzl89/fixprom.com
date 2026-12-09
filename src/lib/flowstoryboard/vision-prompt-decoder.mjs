@@ -9,6 +9,9 @@ import {
   DEFAULT_LLM_CONFIG,
   buildLlmSamplingParams,
   normalizeLlmConfig,
+  buildOpenAIPromptCacheKey,
+  shouldRetryWithoutPromptCacheKey,
+  extractOpenAIUsageWithCacheMetrics,
 } from './llm-config.mjs';
 import { extractSafeImageDataUrl } from './responses-image-client.mjs';
 import { DecodedVisualSchema } from './decoded-visual-schema.mjs';
@@ -157,6 +160,7 @@ export async function callVisionDecoderModel({
   userPrompt,
   imageDataUrl,
   analysisDepth: _analysisDepth = 'standard',
+  isByok = false,
   apiKey,
   baseUrl = 'https://api.openai.com/v1',
   provider = 'openai_compatible',
@@ -236,34 +240,56 @@ export async function callVisionDecoderModel({
 
     // Always inspect at high visual resolution so micro-textures, pose, and OCR text stay accurate
     const imageDetail = 'high';
-    const response = await fetchImpl(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: userPrompt },
-              {
-                type: 'image_url',
-                image_url: {
-                  url: imageDataUrl,
-                  detail: imageDetail,
-                },
-              },
-            ],
-          },
-        ],
-        response_format: { type: 'json_object' },
-        ...sampling,
-      }),
-      ...(controller ? { signal: controller.signal } : {}),
-    });
+    const promptCacheKey = isStandardOpenAI
+      ? buildOpenAIPromptCacheKey({
+          scope: 'decoder',
+          variant: _analysisDepth,
+          isByok: Boolean(isByok),
+          apiKey,
+          endpointUrl: cleanBase,
+          llmConfig,
+        })
+      : undefined;
 
-    const body = await response.json().catch(() => ({}));
+    const decoderBody = {
+      model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: userPrompt },
+            {
+              type: 'image_url',
+              image_url: {
+                url: imageDataUrl,
+                detail: imageDetail,
+              },
+            },
+          ],
+        },
+      ],
+      response_format: { type: 'json_object' },
+      ...sampling,
+      ...(promptCacheKey ? { prompt_cache_key: promptCacheKey } : {}),
+    };
+
+    const sendDecoderReq = (bodyObj) =>
+      fetchImpl(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(bodyObj),
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+
+    let response = await sendDecoderReq(decoderBody);
+    let body = await response.json().catch(() => ({}));
+    if (!response.ok && decoderBody.prompt_cache_key && shouldRetryWithoutPromptCacheKey(response.status, body?.error?.message)) {
+      const retryBody = { ...decoderBody };
+      delete retryBody.prompt_cache_key;
+      response = await sendDecoderReq(retryBody);
+      body = await response.json().catch(() => ({}));
+    }
     if (!response.ok) {
       throw new Error(body?.error?.message || `Vision API returned HTTP ${response.status}`);
     }
@@ -271,7 +297,7 @@ export async function callVisionDecoderModel({
     return {
       rawContent,
       modelUsed: body?.model || model,
-      usage: body?.usage || null,
+      usage: body?.usage ? extractOpenAIUsageWithCacheMetrics(body.usage) : null,
     };
   } finally {
     if (timer) clearTimeout(timer);
@@ -536,6 +562,7 @@ export async function decodeImageVisualLayers({
       userPrompt,
       imageDataUrl: safeImg.dataUrl,
       analysisDepth: resolvedDepth,
+      isByok: Boolean(isByok),
       apiKey: effectiveKey,
       baseUrl,
       provider,
@@ -552,6 +579,7 @@ export async function decodeImageVisualLayers({
           userPrompt,
           imageDataUrl: safeImg.dataUrl,
           analysisDepth: resolvedDepth,
+          isByok: Boolean(isByok),
           apiKey: effectiveKey,
           baseUrl,
           provider,

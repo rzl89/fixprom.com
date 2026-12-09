@@ -30,6 +30,7 @@ describe('Centralized LLM & Vision Config (llm-config.mjs)', () => {
       temperature: 2,
       visionTemperature: 0,
       visionReasoningEffort: 'low',
+      enablePromptCaching: true,
     });
 
     expect(
@@ -42,6 +43,7 @@ describe('Centralized LLM & Vision Config (llm-config.mjs)', () => {
       temperature: 0.9,
       visionTemperature: 0.25,
       visionReasoningEffort: 'none',
+      enablePromptCaching: true,
     });
   });
 
@@ -171,6 +173,7 @@ describe('Centralized LLM & Vision Config (llm-config.mjs)', () => {
       temperature: 0.85,
       visionTemperature: 0.1,
       visionReasoningEffort: 'none',
+      enablePromptCaching: true,
     });
 
     clearLlmConfigCache();

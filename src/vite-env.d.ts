@@ -393,6 +393,31 @@ declare module '@/lib/flowstoryboard/vision-prompt-decoder.mjs' {
   export const IMAGE_TO_PROMPT_CREDIT_COSTS: Readonly<{ standard: number; cinema_pro: number }>;
   export const MAX_DECODER_DATA_URL_LENGTH: number;
   export function buildVisionDecoderSystemPrompt(analysisDepth?: string): string;
+  export function callVisionDecoderModel(params?: {
+    model?: string;
+    systemPrompt?: string;
+    userPrompt?: string;
+    imageDataUrl?: string;
+    analysisDepth?: string;
+    isByok?: boolean;
+    apiKey?: string;
+    baseUrl?: string;
+    provider?: string;
+    llmConfig?: unknown;
+    fetchImpl?: typeof fetch;
+    timeoutMs?: number;
+  }): Promise<{
+    rawContent: string;
+    modelUsed: string;
+    usage?: {
+      prompt_tokens: number;
+      completion_tokens: number;
+      total_tokens: number;
+      cached_tokens: number;
+      uncached_prompt_tokens: number;
+      cache_hit_percent: number;
+    } | null;
+  }>;
   export function checkDecoderRateLimit(
     actorKey?: string,
     maxPerMinute?: number,
@@ -800,4 +825,54 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
     items: IndividualSceneVideoPromptItem[];
     copyAllBatchText: string;
   };
+}
+
+declare module '@/lib/flowstoryboard/llm-config.mjs' {
+  export const LLM_CONFIG_SETTINGS_KEY: string;
+  export type VisionReasoningEffort = 'none' | 'low' | 'medium';
+
+  export interface LlmConfigShape {
+    defaultModel: string;
+    temperature: number;
+    visionTemperature: number;
+    visionReasoningEffort: VisionReasoningEffort;
+    enablePromptCaching: boolean;
+  }
+
+  export const DEFAULT_LLM_CONFIG: LlmConfigShape;
+  export function normalizeLlmConfig(raw?: Partial<LlmConfigShape> | Record<string, unknown>): LlmConfigShape;
+  export function resolveImageEditFidelity(visionTemperature?: number): 'high' | 'low';
+  export function buildLlmSamplingParams(params?: {
+    model?: string;
+    temperature?: number;
+    hasVisionImages?: boolean;
+    llmConfig?: Partial<LlmConfigShape>;
+    apiSurface?: 'chat' | 'responses';
+  }): Record<string, unknown>;
+  export function hashApiKeyFingerprint(apiKey?: string): string;
+  export function buildOpenAIPromptCacheKey(params?: {
+    scope?: string;
+    archetype?: string;
+    categoryId?: string;
+    variant?: string;
+    isByok?: boolean;
+    apiKey?: string;
+    endpointUrl?: string;
+    llmConfig?: Partial<LlmConfigShape>;
+  }): string | undefined;
+  export function shouldRetryWithoutPromptCacheKey(status?: number, errorMessage?: string): boolean;
+  export function extractOpenAIUsageWithCacheMetrics(rawUsage?: unknown): {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+    cached_tokens: number;
+    uncached_prompt_tokens: number;
+    cache_hit_percent: number;
+    prompt_tokens_details?: Record<string, unknown>;
+    input_tokens_details?: Record<string, unknown>;
+    completion_tokens_details?: Record<string, unknown>;
+    output_tokens_details?: Record<string, unknown>;
+  };
+  export function clearLlmConfigCache(): void;
+  export function fetchLlmConfig(supabaseClient: unknown): Promise<LlmConfigShape>;
 }

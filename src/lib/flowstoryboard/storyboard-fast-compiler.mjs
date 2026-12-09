@@ -186,8 +186,89 @@ export function buildCanonicalStoryboardSchemaPrompt({
   languageInstruction = 'Bahasa Indonesia santai kontemporer',
   includeVoiceover = true,
   dialogueMode = 'auto',
+  staticPrefixFriendly = false,
 }) {
   const panelTotal = isAdOrAffiliate ? 9 : 8;
+
+  if (staticPrefixFriendly) {
+    return `{
+  "planSummary": [
+    "Gaya Visual & Rasio: <Sesuai Gaya Visual & Rasio Aspek Sesi Aktif> (Bahasa Indonesia)",
+    "${isAdOrAffiliate ? 'Alur Komersial: Grid 9-panel berurutan (Hook hingga CTA)' : 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual'} (Bahasa Indonesia)",
+    "Kontinuitas Karakter & Latar: ... (Bahasa Indonesia)",
+    "Durasi & Rencana Suara: <Sesuai Durasi Detik & Mode Suara Sesi Aktif> ... (Bahasa Indonesia)"
+  ],
+  "characters": [
+    {
+      "name": "string (buat minimal 2 karakter berbeda jika mode Dialog Antar Karakter aktif)",
+      "role": "string (Bahasa Indonesia)",
+      "appearance": "string (Bahasa Indonesia — ciri wajah, usia, kulit, rambut/hijab/bulu)",
+      "clothing": "string (Bahasa Indonesia — detail pakaian/kostum & warna spesifik)",
+      "personality": "string (Bahasa Indonesia)",
+      "voiceStyle": "string (Bahasa Indonesia)",
+      "consistencyAnchors": ["jangkar visual 1 (Bahasa Indonesia)", "jangkar visual 2", "jangkar visual 3"],
+      "englishAnchor": "ONE hyper-specific 40-65 word 100% PURE ENGLISH canonical subject/product visual anchor (exact gender/species, age, facial structure, skin/coat tone, hair/hijab, exact garment/product colors, materials, and accessories — MUST transcribe IMAGE_A / IMAGE_COSTAR / IMAGE_B faithfully when attached)"
+    }
+  ],
+  "worldBible": {
+    "name": "string (Bahasa Indonesia)",
+    "environmentType": "urban | suburban | rural | natural | historical | fantasy | futuristic | mixed",
+    "description": "string (Bahasa Indonesia)",
+    "englishEnvironment": "concise 100% PURE ENGLISH master environment & architectural atmosphere description",
+    "timeOfDay": "string (Bahasa Indonesia)",
+    "weather": "string (Bahasa Indonesia)",
+    "moodAndTone": "string (Bahasa Indonesia)",
+    "colorPalette": ["#HEX1", "#HEX2", "#HEX3", "#HEX4"],
+    "props": ["properti 1 (Bahasa Indonesia)", "properti 2"],
+    "rules": ["aturan kontinuitas 1 (Bahasa Indonesia)", "aturan 2"]
+  },
+  "audioMood": {
+    "musicMood": "concise 100% English background score mood",
+    "sfxLayers": "concise 100% English Foley & ambient SFX layers"${isAdOrAffiliate ? `,
+    "hookText": "short 3-5 word hook overlay",
+    "featureText": "short 3-5 word feature callout",
+    "ctaText": "short 3-5 word brand CTA"` : ''}
+  },
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "beatTitle": "string (Bahasa Indonesia — buat TEPAT ${panelTotal} item scene berurutan 1..${panelTotal})",
+      "englishBeat": "concise 2-5 word English beat label",
+      "purpose": "string (Bahasa Indonesia)",
+      "summary": "string (Penjelasan adegan dalam Bahasa Indonesia agar kreator paham)",
+      "action": "string (Aksi spesifik dalam Bahasa Indonesia)",
+      "englishAction": "100% PURE ENGLISH specific physical action, mid-dialogue parted-lip speech articulation ONLY on front-facing active-speaker panels (neutral closed lips on silent listener or facing-away panels; NEVER a static studio smile!), exact eye-line gaze toward local conversation partner or focal object, and body/hair interaction with environment (18-32 words)",
+      "reaction": "string (Reaksi karakter/lingkungan dalam Bahasa Indonesia)",
+      "englishReaction": "concise 100% PURE ENGLISH authentic unposed facial micro-expression & silent listener reaction (6-14 words)",
+      "keyObject": "string (Objek fokus dalam Bahasa Indonesia)",
+      "englishKeyObject": "concise 100% PURE ENGLISH focal prop/product/element (2-6 words)",
+      "emotion": "string (Emosi dalam Bahasa Indonesia)",
+      "englishEmotion": "1-2 word English emotion",
+      "englishSetting": "concise 100% PURE ENGLISH specific scene location, time of day & atmosphere (8-16 words)",
+      "englishSfx": "concise 100% PURE ENGLISH specific Foley/SFX for this panel (4-10 words)",
+      "location": {
+        "environmentType": "urban",
+        "description": "string (Bahasa Indonesia)",
+        "timeOfDay": "string (Bahasa Indonesia)",
+        "weather": "string (Bahasa Indonesia)"
+      },
+      "characterActions": "string (Bahasa Indonesia)",
+      "camera": {
+        "shot": "English shot size (e.g. Close-Up, Medium Shot, Wide Shot)",
+        "angle": "English camera angle (e.g. Eye-level, Low angle, First-person POV)",
+        "movement": "English camera movement (e.g. Slow push in, Handheld selfie vlog track, Static tripod)",
+        "framing": "English framing note (e.g. Rule of thirds, Center framed)"
+      },
+      "lighting": "concise 100% PURE ENGLISH lighting setup",
+      "voiceoverLine": "spoken words strictly following SESSION RUNTIME & VOICEOVER RULES (or \\"\\" on silent/SFX panels; NEVER stage directions)",
+      "dialogue": "spoken dialogue strictly following SESSION RUNTIME & VOICEOVER RULES (or \\"\\" on silent/SFX panels; NEVER stage directions)",
+      "narration": "spoken narration strictly following SESSION RUNTIME & VOICEOVER RULES (or \\"\\" on silent/character-dialogue panels; NEVER stage directions)",
+      "continuityAnchors": ["jangkar kontinuitas Bahasa Indonesia"]
+    }
+  ]
+}`;
+  }
+
   const spec = buildPanelTimelineSpec(totalSec, panelTotal);
   const isCharacterDialogue = includeVoiceover && dialogueMode === 'character_dialogue';
   const isNarrationOnly = includeVoiceover && dialogueMode === 'narration';

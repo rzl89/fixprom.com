@@ -93,6 +93,9 @@ import {
 import {
   fetchLlmConfig,
   buildLlmSamplingParams,
+  buildOpenAIPromptCacheKey,
+  shouldRetryWithoutPromptCacheKey,
+  extractOpenAIUsageWithCacheMetrics,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
 
 const DURATION_PRESETS = {
@@ -788,7 +791,7 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
 - CATEGORY-TRUE AUTHENTICITY: Strictly obey the selected category's v3.0 Creative Framework, Hook Style, Visual Guidance, Global Guidance, and Custom Directive. Anchor realistic categories in authentic human psychology, and fully embrace stylized/imaginative worlds for animation, mythology, miniature/giant, or speculative what-if categories without forcing unrelated soap-opera drama.
 - RESEARCH-BACKED VIRALITY: Base each idea on proven 2026 viral triggers (0-3s curiosity gap, 8-12s mid-video re-hook, DM-share social currency, bookmark-save utility, or balanced two-sided comment debate).
 - Hook (0-3 detik) MUST START MID-ACTION, MID-TENSION, or OUTCOME-FIRST with concrete visual details. No generic greetings or slow intros.
-- Return output strictly as a JSON object with a key "ideas" containing an array of ${safeCount} distinct concepts.`;
+- Return output strictly as a JSON object with a key "ideas" containing an array of distinct concepts matching the requested count.`;
 
     const [promptOverrides, activeTrendRadar] = await Promise.all([
       fetchPromptEngineOverrides(supabase),
@@ -814,22 +817,22 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
       dialogLanguage: rawIdeaDialogLang,
       stage: 'ideas',
     });
-    const ideaAdminBlock = [
+    const ideaStaticBlock = [
       `CORE ENGINE v3.0 (${ideaArchetype}):\n${effectiveIdeaEngine.ideasPrompt}`,
       VIRAL_ENGAGEMENT_RUBRIC_V3,
-      mcpTrendDirective ? mcpTrendDirective.trim() : null,
-      ideaCameraDir ? ideaCameraDir.trim() : null,
+      baseIdeaPrompt,
       effIdeaFramework ? `CREATIVE FRAMEWORK:\n${effIdeaFramework}` : null,
       effIdeaHook ? `HOOK STYLE:\n${effIdeaHook}` : null,
       effIdeaVisual ? `VISUAL GUIDANCE:\n${effIdeaVisual}` : null,
       effIdeaGlobal ? `GLOBAL GUIDANCE:\n${effIdeaGlobal}` : null,
       effIdeaCustom ? `CUSTOM DIRECTIVE:\n${effIdeaCustom}` : null,
+      mcpTrendDirective ? mcpTrendDirective.trim() : null,
     ]
       .filter(Boolean)
       .join('\n\n');
 
     const panelTargetCount = ideaArchetype === 'commercial' ? 9 : 8;
-    const systemPrompt = `${ideaAdminBlock ? `${ideaAdminBlock}\n\n` : ''}${baseIdeaPrompt}
+    const systemPrompt = `${ideaStaticBlock}
 
 MANDATORY INDONESIAN CREATOR LANGUAGE RULE:
 All fields ("title", "hook", "premise", "storyBeats", "realWorldBasis", "emotionalPayoff", "callToAction") MUST be written 100% in natural, clear Bahasa Indonesia so the creator clearly understands the full ${panelTargetCount}-panel storyboard before rendering!
@@ -856,7 +859,7 @@ Each concept item in "ideas" must follow this structure:
     "retentionScore": 84,
     "visualFitScore": 86
   }
-}`;
+}${ideaCameraDir ? `\n\n${ideaCameraDir.trim()}` : ''}`;
 
     const userPrompt = `Generate ${safeCount} konsep ide video pendek viral (100% dalam Bahasa Indonesia) dengan parameter:
 Topik: ${topic}
@@ -886,24 +889,44 @@ Target Durasi: ${duration}`;
         apiSurface: 'chat',
       });
 
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${openAiKey}`,
-        },
-        body: JSON.stringify({
-          model: activeIdeaModel,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          response_format: { type: 'json_object' },
-          ...ideaSampling,
-        }),
+      const ideaCacheKey = buildOpenAIPromptCacheKey({
+        scope: 'mcp_ideas',
+        archetype: ideaArchetype,
+        categoryId: category,
+        isByok: Boolean(auth.isByok),
+        apiKey: openAiKey,
+        llmConfig,
       });
 
-      const json = await response.json();
+      const ideaReqBody = {
+        model: activeIdeaModel,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        response_format: { type: 'json_object' },
+        ...ideaSampling,
+        ...(ideaCacheKey ? { prompt_cache_key: ideaCacheKey } : {}),
+      };
+
+      const sendIdeaReq = (bodyObj) =>
+        fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${openAiKey}`,
+          },
+          body: JSON.stringify(bodyObj),
+        });
+
+      let response = await sendIdeaReq(ideaReqBody);
+      let json = await response.json().catch(() => ({}));
+      if (!response.ok && ideaReqBody.prompt_cache_key && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
+        const retryBody = { ...ideaReqBody };
+        delete retryBody.prompt_cache_key;
+        response = await sendIdeaReq(retryBody);
+        json = await response.json().catch(() => ({}));
+      }
       if (!response.ok) {
         return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
       }
@@ -958,6 +981,7 @@ Target Durasi: ${duration}`;
           dialogLanguage: rawIdeaDialogLang,
           dialogueMode: rawIdeaDialogueMode,
           targetModel: rawIdeaTargetModel,
+          tokenUsage: extractOpenAIUsageWithCacheMetrics(json.usage),
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },
       });
@@ -1550,7 +1574,17 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
     try {
       const llmConfig = await fetchLlmConfig(supabase);
       const activeStoryModel = resolveOpenAIModel(llmConfig.defaultModel);
-      const buildChatPayload = (targetModelId) => {
+      const storyCacheKey = buildOpenAIPromptCacheKey({
+        scope: 'mcp_story',
+        archetype: storyArchetype,
+        categoryId: categoryId || 'general',
+        variant: isAd ? 'ad9' : 'cin9',
+        isByok: Boolean(auth.isByok),
+        apiKey: openAiKey,
+        llmConfig,
+      });
+
+      const buildChatPayload = (targetModelId, includeCacheKey = true) => {
         const samplingParams = buildLlmSamplingParams({
           model: targetModelId,
           temperature: llmConfig.temperature ?? 0.7,
@@ -1566,19 +1600,26 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           ],
           response_format: { type: 'json_object' },
           ...samplingParams,
+          ...(includeCacheKey && storyCacheKey ? { prompt_cache_key: storyCacheKey } : {}),
         };
       };
 
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${openAiKey}`,
-        },
-        body: JSON.stringify(buildChatPayload(activeStoryModel)),
-      });
+      const sendStoryReq = (bodyObj) =>
+        fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${openAiKey}`,
+          },
+          body: JSON.stringify(bodyObj),
+        });
 
-      const json = await response.json();
+      let response = await sendStoryReq(buildChatPayload(activeStoryModel, true));
+      let json = await response.json().catch(() => ({}));
+      if (!response.ok && storyCacheKey && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
+        response = await sendStoryReq(buildChatPayload(activeStoryModel, false));
+        json = await response.json().catch(() => ({}));
+      }
       if (!response.ok) {
         return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
       }
@@ -1851,7 +1892,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           modelId: productAdDir.activeModel?.id || modelId || (productAdDir.useModel ? 'custom_or_auto' : 'none'),
           visionApiUsed: hasVisionImages,
           imageRendered: Boolean(renderedStoryboardImage),
-          tokenUsage: json.usage || null,
+          tokenUsage: extractOpenAIUsageWithCacheMetrics(json.usage),
           creditsCharged: auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? storyboardCreditCost : 0,
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },

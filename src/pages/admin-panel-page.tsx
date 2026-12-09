@@ -402,6 +402,7 @@ export const AdminPanelPage: React.FC = () => {
         temperature: cleanSettings.temperature,
         visionTemperature: cleanSettings.visionTemperature ?? DEFAULT_LLM_CONFIG.visionTemperature,
         visionReasoningEffort: cleanSettings.visionReasoningEffort || DEFAULT_LLM_CONFIG.visionReasoningEffort,
+        enablePromptCaching: cleanSettings.enablePromptCaching ?? DEFAULT_LLM_CONFIG.enablePromptCaching,
       });
     } catch (e) {
       console.warn('Failed cloud sync for llm_config', e);
@@ -1979,6 +1980,41 @@ export const AdminPanelPage: React.FC = () => {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* OpenAI Prompt Caching (gpt-6.1-terra Static-First KV Cache) */}
+              <div className="p-3.5 rounded-xl bg-cyan-950/20 border border-cyan-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-semibold text-cyan-200">
+                      OpenAI Prompt Caching (gpt-6.1-terra Static-First KV Prefix Cache)
+                    </p>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      0% Penurunan Kualitas · Hemat Input Token 50–90%
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    Mengaktifkan routing <code className="text-cyan-300">prompt_cache_key</code> (terisolasi per kunci BYOK) dan prefix statis &ge; 1.400–2.500 token pada Generate Ide, Storyboard (termasuk multi-episode Microdrama), AI Vision, dan MCP beserta auto-fallback otomatis.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={localSettings.enablePromptCaching !== false}
+                  onClick={() =>
+                    setLocalSettings({
+                      ...localSettings,
+                      enablePromptCaching: localSettings.enablePromptCaching === false,
+                    })
+                  }
+                  className={`shrink-0 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all ${
+                    localSettings.enablePromptCaching !== false
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/25'
+                      : 'bg-zinc-900/80 border-white/10 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {localSettings.enablePromptCaching !== false ? 'Aktif (Direkomendasikan)' : 'Nonaktif'}
+                </button>
               </div>
 
               <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-500/20 text-xs text-amber-300 flex items-start gap-2">

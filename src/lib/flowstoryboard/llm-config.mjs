@@ -11,6 +11,7 @@ export const DEFAULT_LLM_CONFIG = {
   temperature: 0.9,
   visionTemperature: 0.15,
   visionReasoningEffort: 'none', // 'none' enables temperature on gpt-6.1-terra; 'low' | 'medium' omits temperature
+  enablePromptCaching: true,
 };
 
 const VALID_VISION_EFFORTS = new Set(['none', 'low', 'medium']);
@@ -38,6 +39,10 @@ export function normalizeLlmConfig(raw = {}) {
     visionReasoningEffort: VALID_VISION_EFFORTS.has(effort)
       ? effort
       : DEFAULT_LLM_CONFIG.visionReasoningEffort,
+    enablePromptCaching:
+      typeof raw?.enablePromptCaching === 'boolean'
+        ? raw.enablePromptCaching
+        : DEFAULT_LLM_CONFIG.enablePromptCaching,
   };
 }
 
@@ -98,6 +103,115 @@ export function buildLlmSamplingParams({
     ? normalized.visionTemperature
     : clampNumber(temperature, 0, 2, normalized.temperature);
   return { temperature: chosenTemp };
+}
+
+function sanitizeCacheSegment(raw = '', maxLen = 15) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, maxLen);
+}
+
+/**
+ * Computes a short, deterministic, non-reversible 8-char hex fingerprint for BYOK tenant cache-key isolation.
+ * Pure JS (zero node:* dependencies) so Vite browser bundles and serverless runtimes share the same module.
+ */
+export function hashApiKeyFingerprint(apiKey = '') {
+  const clean = String(apiKey || '').trim();
+  if (!clean) return 'server00';
+  let h1 = 0x811c9dc5;
+  let h2 = 5381;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 = (Math.imul(h2, 33) ^ ch) >>> 0;
+  }
+  const mixed = ((h1 >>> 0) ^ (h2 >>> 0)) >>> 0;
+  return mixed.toString(16).padStart(8, '0').slice(0, 8);
+}
+
+/**
+ * Builds an OpenAI-compliant `prompt_cache_key` (max 64 chars) to maximize KV prefix cache hit rates
+ * on `gpt-6.1-terra` while strictly isolating BYOK custom API keys per tenant fingerprint.
+ * Returns `undefined` when prompt caching is disabled or when targeting a non-OpenAI base URL.
+ */
+export function buildOpenAIPromptCacheKey({
+  scope = 'general',
+  archetype = '',
+  categoryId = '',
+  variant = '',
+  isByok = false,
+  apiKey = '',
+  endpointUrl = 'https://api.openai.com',
+  llmConfig = DEFAULT_LLM_CONFIG,
+} = {}) {
+  const normalized = normalizeLlmConfig(llmConfig);
+  if (!normalized.enablePromptCaching) {
+    return undefined;
+  }
+  if (endpointUrl && !String(endpointUrl).toLowerCase().includes('api.openai.com')) {
+    return undefined;
+  }
+
+  const tenantPart = isByok ? `byok_${hashApiKeyFingerprint(apiKey)}` : 'srv';
+  const scopePart = sanitizeCacheSegment(scope, 10) || 'gen';
+  const archPart = sanitizeCacheSegment(archetype, 10);
+  const catPart = sanitizeCacheSegment(categoryId, 15);
+  const varPart = sanitizeCacheSegment(variant, 8);
+
+  const key = ['fp3', tenantPart, scopePart, archPart, catPart, varPart]
+    .filter(Boolean)
+    .join('_')
+    .slice(0, 64);
+
+  return key || undefined;
+}
+
+/**
+ * Detects whether an upstream HTTP 400 error was caused by an OpenAI-compatible proxy/gateway
+ * rejecting `prompt_cache_key`, enabling a seamless zero-downtime retry without the field.
+ */
+export function shouldRetryWithoutPromptCacheKey(status, errorMessage = '') {
+  if (Number(status) !== 400) return false;
+  const msg = String(errorMessage || '');
+  return /prompt_cache_key|unknown[_\s-]*parameter|unrecognized[_\s-]*(request[_\s-]*)?argument|extra[_\s-]*forbidden|additional[_\s-]*properties/i.test(
+    msg
+  );
+}
+
+/**
+ * Normalizes token usage from OpenAI Chat Completions or Responses API, surfacing Prompt Cache hit metrics.
+ */
+export function extractOpenAIUsageWithCacheMetrics(rawUsage = null) {
+  const u = rawUsage && typeof rawUsage === 'object' ? rawUsage : {};
+  const promptTokens = Math.max(0, Number(u.prompt_tokens ?? u.input_tokens ?? 0) || 0);
+  const completionTokens = Math.max(0, Number(u.completion_tokens ?? u.output_tokens ?? 0) || 0);
+  const totalTokens = Math.max(0, Number(u.total_tokens ?? promptTokens + completionTokens) || 0);
+  const rawCached =
+    u?.prompt_tokens_details?.cached_tokens ??
+    u?.input_tokens_details?.cached_tokens ??
+    u?.cached_tokens ??
+    0;
+  const cachedTokens = Math.min(promptTokens, Math.max(0, Number(rawCached) || 0));
+  const uncachedPromptTokens = Math.max(0, promptTokens - cachedTokens);
+  const cacheHitPercent =
+    promptTokens > 0 ? Math.round((cachedTokens / promptTokens) * 1000) / 10 : 0;
+
+  return {
+    prompt_tokens: promptTokens,
+    completion_tokens: completionTokens,
+    total_tokens: totalTokens,
+    cached_tokens: cachedTokens,
+    uncached_prompt_tokens: uncachedPromptTokens,
+    cache_hit_percent: cacheHitPercent,
+    ...(u.prompt_tokens_details ? { prompt_tokens_details: u.prompt_tokens_details } : {}),
+    ...(u.input_tokens_details ? { input_tokens_details: u.input_tokens_details } : {}),
+    ...(u.completion_tokens_details ? { completion_tokens_details: u.completion_tokens_details } : {}),
+    ...(u.output_tokens_details ? { output_tokens_details: u.output_tokens_details } : {}),
+  };
 }
 
 let cachedLlmConfig = null;

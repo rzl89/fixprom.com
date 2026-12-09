@@ -83,6 +83,7 @@ export interface AdminSettings {
   temperature: number;
   visionTemperature: number;
   visionReasoningEffort: VisionReasoningEffort;
+  enablePromptCaching?: boolean;
   openAiApiKey: string;
   systemPromptOverride: string;
   promptEngineOverrides?: PromptEngineOverrides;
@@ -196,12 +197,14 @@ interface AdminState {
     temperature: number;
     visionTemperature: number;
     visionReasoningEffort: VisionReasoningEffort;
+    enablePromptCaching: boolean;
   }>;
   saveLlmConfig: (config: {
     defaultModel?: string;
     temperature?: number;
     visionTemperature?: number;
     visionReasoningEffort?: VisionReasoningEffort;
+    enablePromptCaching?: boolean;
   }) => Promise<void>;
 
   // 8 AI Model Gallery Overrides Cloud Sync
@@ -439,6 +442,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   temperature: DEFAULT_LLM_CONFIG.temperature,
   visionTemperature: DEFAULT_LLM_CONFIG.visionTemperature,
   visionReasoningEffort: DEFAULT_LLM_CONFIG.visionReasoningEffort,
+  enablePromptCaching: DEFAULT_LLM_CONFIG.enablePromptCaching,
   openAiApiKey: '',
   systemPromptOverride: '',
   promptEngineOverrides: { engines: {}, categories: {} },
@@ -1367,6 +1371,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       temperature: current.temperature,
       visionTemperature: current.visionTemperature,
       visionReasoningEffort: current.visionReasoningEffort,
+      enablePromptCaching: current.enablePromptCaching,
     });
   },
 
@@ -1377,6 +1382,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       temperature: config.temperature ?? current.temperature,
       visionTemperature: config.visionTemperature ?? current.visionTemperature,
       visionReasoningEffort: config.visionReasoningEffort ?? current.visionReasoningEffort,
+      enablePromptCaching: config.enablePromptCaching ?? current.enablePromptCaching,
     });
 
     get().updateSettings(normalized);

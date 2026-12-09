@@ -8,6 +8,9 @@ import {
   DEFAULT_LLM_CONFIG,
   buildLlmSamplingParams,
   normalizeLlmConfig,
+  buildOpenAIPromptCacheKey,
+  shouldRetryWithoutPromptCacheKey,
+  extractOpenAIUsageWithCacheMetrics,
 } from './llm-config.mjs';
 
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
@@ -108,6 +111,7 @@ async function requestVisionAnalysis({
   userText,
   images,
   apiKey,
+  isByok = false,
   fetchImpl,
   timeoutMs,
   llmConfig = DEFAULT_LLM_CONFIG,
@@ -122,12 +126,19 @@ async function requestVisionAnalysis({
     llmConfig: normalizedConfig,
     apiSurface: 'responses',
   });
+  const promptCacheKey = buildOpenAIPromptCacheKey({
+    scope: 'vision',
+    isByok: Boolean(isByok),
+    apiKey,
+    llmConfig: normalizedConfig,
+  });
 
   try {
     // OpenAI Responses API with gpt-6.1-terra (detail: "high" caps patch budget at 2,500)
     const responsesBody = {
       model: visionModel,
       ...responsesSampling,
+      ...(promptCacheKey ? { prompt_cache_key: promptCacheKey } : {}),
       max_output_tokens: 550,
       text: { format: { type: 'json_object' } },
       input: [
@@ -149,31 +160,60 @@ async function requestVisionAnalysis({
       ],
     };
 
-    const response = await fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      ...(controller ? { signal: controller.signal } : {}),
-      body: JSON.stringify(responsesBody),
-    });
+    const sendVisionReq = (bodyObj) =>
+      fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        ...(controller ? { signal: controller.signal } : {}),
+        body: JSON.stringify(bodyObj),
+      });
+
+    let response = await sendVisionReq(responsesBody);
 
     if (response.ok) {
       const payload = await response.json().catch(() => ({}));
       const rawText = extractResponsesOutputText(payload);
+      const normUsage = extractOpenAIUsageWithCacheMetrics(payload?.usage);
       return {
         ok: true,
         rawText,
         usage: {
-          inputTokens: payload?.usage?.input_tokens || 0,
-          outputTokens: payload?.usage?.output_tokens || 0,
-          totalTokens: payload?.usage?.total_tokens || 0,
+          inputTokens: normUsage.prompt_tokens,
+          outputTokens: normUsage.completion_tokens,
+          totalTokens: normUsage.total_tokens,
+          cachedTokens: normUsage.cached_tokens,
+          cacheHitPercent: normUsage.cache_hit_percent,
         },
       };
     }
 
-    const errPayload = await response.json().catch(() => ({}));
+    let errPayload = await response.json().catch(() => ({}));
+    if (responsesBody.prompt_cache_key && shouldRetryWithoutPromptCacheKey(response.status, errPayload?.error?.message)) {
+      const retryBody = { ...responsesBody };
+      delete retryBody.prompt_cache_key;
+      response = await sendVisionReq(retryBody);
+      if (response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        const rawText = extractResponsesOutputText(payload);
+        const normUsage = extractOpenAIUsageWithCacheMetrics(payload?.usage);
+        return {
+          ok: true,
+          rawText,
+          usage: {
+            inputTokens: normUsage.prompt_tokens,
+            outputTokens: normUsage.completion_tokens,
+            totalTokens: normUsage.total_tokens,
+            cachedTokens: normUsage.cached_tokens,
+            cacheHitPercent: normUsage.cache_hit_percent,
+          },
+        };
+      }
+      errPayload = await response.json().catch(() => ({}));
+    }
+
     return {
       ok: false,
       reason: `VISION_HTTP_${response.status}`,
