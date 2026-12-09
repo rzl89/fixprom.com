@@ -35,6 +35,12 @@ import {
   getCategoryMediaRule,
   normalizeReferenceLockMode,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import {
+  buildContinuousShotSpec,
+  buildKeyframeInterpolationSpec,
+  normalizeSupportedPanelCount,
+  resolveEffectivePanelSpec,
+} from '@/lib/flowstoryboard/adaptive-panel-engine.mjs';
 
 export {
   SILENT_BY_DEFAULT_CATEGORIES,
@@ -660,6 +666,117 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     project.scenes?.[0]?.location?.description ||
     'Contemporary architectural setting with ambient atmosphere';
 
+  const explicitGridTotal = existingImgJson?.grid_layout?.total_panels;
+  const explicitRecTotal = project.selectedIdea?.recommendedPanelCount;
+  const adaptiveCountCandidate =
+    explicitGridTotal && [1, 2, 4, 6].includes(explicitGridTotal)
+      ? explicitGridTotal
+      : explicitRecTotal && [1, 2, 4, 6].includes(explicitRecTotal)
+      ? explicitRecTotal
+      : project.scenes && [2, 4, 6].includes(project.scenes.length)
+      ? project.scenes.length
+      : null;
+
+  if (adaptiveCountCandidate) {
+    const adaptiveSpec = resolveEffectivePanelSpec({
+      explicitPanelCount: adaptiveCountCandidate,
+      categoryId: project.categoryId,
+      subcategoryId: project.selectedIdea?.subcategoryId || '',
+      duration: project.selectedIdea?.estimatedDuration || '15s',
+      isAdOrAffiliate,
+      aspectRatio,
+    });
+    const includeVo = shouldIncludeVoiceoverInVideo(project);
+    const adaptiveDurationSec = parseDurationSeconds(project.selectedIdea?.estimatedDuration, 15);
+    const adaptiveTimelineSpec = buildPanelTimelineSpec(adaptiveDurationSec, adaptiveCountCandidate);
+    const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
+    const defBeats = adaptiveSpec.defaultBeats || DEFAULT_8_STORY_BEATS;
+
+    const preparedAdaptive = Array.from({ length: adaptiveCountCandidate }, (_, idx) => {
+      const dBeat = defBeats[idx] || defBeats[defBeats.length - 1];
+      const sceneSource = project.scenes?.[idx] || project.scenes?.[idx % (project.scenes.length || 1)];
+      const existingPanel = existingImgJson?.panels?.[idx];
+      const beatName = existingPanel?.beat || sceneSource?.beatTitle || dBeat.beat;
+      const shotType = sceneSource?.camera?.shot || existingPanel?.shot_type || (dBeat as any).shot || (dBeat as any).shot_type || 'Medium Shot';
+      const cameraInfo = sceneSource?.camera
+        ? `${sceneSource.camera.angle}, ${sceneSource.camera.movement}`
+        : existingPanel?.camera || `${(dBeat as any).angle || 'Eye-level'}, ${(dBeat as any).movement || 'Smooth push in'}`;
+      const actionDesc =
+        sceneSource?.englishAction ||
+        existingPanel?.action ||
+        sceneSource?.action ||
+        sceneSource?.characterActions ||
+        `Scene action for panel ${idx + 1}`;
+      const emotion = existingPanel?.emotion || sceneSource?.emotion || (dBeat as any).emotion || 'Focused';
+      const keyObj = existingPanel?.key_object || sceneSource?.keyObject || sceneSource?.props?.[0] || 'Focal Element';
+      const rawVo =
+        sceneSource?.voiceoverLine ||
+        sceneSource?.dialogue ||
+        sceneSource?.narration ||
+        existingPanel?.voiceover ||
+        '';
+      const delivery = classifyPanelVoiceoverDelivery({
+        shot: shotType,
+        angle: cameraInfo,
+        actionText: `${actionDesc} ${sceneSource?.action || ''} ${sceneSource?.characterActions || ''}`,
+        cameraMode: projectCameraMode,
+      });
+      return {
+        panelNum: idx + 1,
+        sceneSource,
+        beatName,
+        shotType,
+        cameraInfo,
+        actionDesc,
+        emotion,
+        keyObj,
+        rawVo,
+        delivery,
+      };
+    });
+
+    const allocatedAdaptiveVo = includeVo
+      ? allocateVoiceoverAcrossPanels(
+          preparedAdaptive.map((p) => ({ rawVo: p.rawVo, faceVisible: p.delivery.faceVisible })),
+          adaptiveTimelineSpec
+        )
+      : { panelLines: Array(adaptiveCountCandidate).fill('') };
+
+    const adaptivePanels: StoryboardPanelItem[] = preparedAdaptive.map((item, idx) => ({
+      panel: item.panelNum,
+      beat: item.beatName,
+      shot_type: item.shotType,
+      camera: item.cameraInfo,
+      description: `[Panel ${item.panelNum}: ${item.beatName}] Render Style: ${styleSpec.promptKeywords}. ${item.shotType} (${item.cameraInfo}). Subject: ${charAnchor}. Action: ${item.actionDesc}. Key prop: ${item.keyObj}. Setting: ${envDesc}. Lighting: ${lighting}. Pure visual frame without text labels or speech bubbles.`,
+      action: item.actionDesc,
+      reaction: item.sceneSource?.reaction || 'Natural expressive focus',
+      time_hint: `${(adaptiveTimelineSpec.panelSeconds[idx] ?? adaptiveDurationSec / adaptiveCountCandidate).toFixed(1)}s`,
+      key_object: item.keyObj,
+      emotion: item.emotion,
+      voiceover: includeVo ? allocatedAdaptiveVo.panelLines[idx] || '' : '',
+    }));
+
+    return {
+      task: adaptiveSpec.taskDescription,
+      style: cleanStyle,
+      aspect_ratio: aspectRatio,
+      grid_layout: adaptiveSpec.gridLayout,
+      global_consistency: {
+        anchor_description: charAnchor,
+        color_palette: palette,
+        lighting,
+        environment: envDesc,
+      },
+      on_screen_text: {
+        rule: 'STRICT ZERO TEXT OUTSIDE PANELS: Pure visual frames only. Zero top header banner, zero subtitles, zero watermarks.',
+        placements: [],
+      },
+      ingredients_references: buildProjectIngredientsReferences(project, charAnchor, adaptiveCountCandidate),
+      panels: adaptivePanels,
+      negative_prompt: `${adaptiveSpec.negativeGridGuardrails}, top header banner, poster title bar, text banners, camera instructions printed as text, speech bubbles, watermark, blurry, deformed fingers, extra limbs, inconsistent character, ${styleNegative}${extraCategoryNegative}`,
+    };
+  }
+
   if (!isPlaybook) {
     // 9-Panel Commercial / FlowStoryboard layout
     const hookWords = (project.selectedIdea?.hook || project.scenes?.[0]?.beatTitle || 'Discover the secret').split(/\s+/).slice(0, 5).join(' ');
@@ -916,8 +1033,11 @@ export function generateStoryboardVideoJson(
   const charAnchor = imgData.global_consistency.anchor_description;
   const style = imgData.style;
   const aspectRatio = imgData.aspect_ratio;
-  const isPlaybook = imgData.grid_layout?.total_panels === 8;
-  const panelCount = isPlaybook ? 8 : 9;
+  const isAdOrAffiliate =
+    project.categoryId === 'affiliate-marketing' || project.categoryId === 'product-story';
+  const rawTotalPanels = Number(imgData.grid_layout?.total_panels) || (isAdOrAffiliate ? 9 : 8);
+  const panelCount = normalizeSupportedPanelCount(rawTotalPanels, rawTotalPanels === 9);
+  const isPlaybook = panelCount !== 9;
   const categoryNegative = getCategoryNegativePrompt(project.categoryId);
   const includeVo =
     typeof options?.includeVoiceover === 'boolean'
@@ -940,11 +1060,11 @@ export function generateStoryboardVideoJson(
   const endcardWords = imgData.on_screen_text.placements[2]?.text || `${project.name} — Official Clip`;
 
   if (isPlaybook) {
-    const timeSlots8 = timelineSpec.slots;
+    const timeSlotsN = timelineSpec.slots;
     const timeline: StoryboardTimelineEntry[] = [];
     const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
 
-    const panelInputs8 = Array.from({ length: 8 }, (_, i) => {
+    const panelInputsN = Array.from({ length: panelCount }, (_, i) => {
       const panel = imgData.panels[i] || imgData.panels[0];
       const sceneSource = project.scenes?.[i];
       // NEVER fall back to sceneSource?.summary!
@@ -960,19 +1080,21 @@ export function generateStoryboardVideoJson(
         actionText: `${panel?.action || ''} ${sceneSource?.action || ''} ${sceneSource?.characterActions || ''}`,
         cameraMode: projectCameraMode,
       });
-      return { panel, isLast: i === 7, rawVo, delivery };
+      return { panel, isLast: i === panelCount - 1, rawVo, delivery };
     });
 
     const allocated = includeVo
       ? allocateVoiceoverAcrossPanels(
-          panelInputs8.map((p) => ({ rawVo: p.rawVo, faceVisible: p.delivery.faceVisible })),
+          panelInputsN.map((p) => ({ rawVo: p.rawVo, faceVisible: p.delivery.faceVisible })),
           timelineSpec,
           { preserveSpeakerPrefix: isCharacterDialogue }
         )
-      : { panelLines: Array(8).fill(''), voTimelineLines: [] };
+      : { panelLines: Array(panelCount).fill(''), voTimelineLines: [] };
 
-    for (let i = 0; i < 8; i++) {
-      const { panel, isLast, delivery } = panelInputs8[i];
+    const isScenicLoopSingle = panelCount === 1 && project.categoryId === 'scenic-aesthetic';
+
+    for (let i = 0; i < panelCount; i++) {
+      const { panel, isLast, delivery } = panelInputsN[i];
       const voSentence = includeVo ? allocated.panelLines[i] || '' : '';
       const syncNote = voSentence && delivery.actionSyncNote ? ` ${delivery.actionSyncNote}` : '';
       const landingNote =
@@ -992,11 +1114,21 @@ export function generateStoryboardVideoJson(
 
       timeline.push({
         frame_ref: `panel ${i + 1}`,
-        time: timeSlots8[i],
+        time: timeSlotsN[i],
         action: vendorShot.action,
         camera_move: vendorShot.cameraMove,
-        motion_intensity: i === 3 || i === 7 ? 'high' : 'medium',
-        transition_to_next: isLast ? 'smooth final hold' : 'natural motion cut',
+        motion_intensity: isScenicLoopSingle
+          ? 'low'
+          : i === Math.floor(panelCount / 2) || i === panelCount - 1
+          ? 'high'
+          : 'medium',
+        transition_to_next: isScenicLoopSingle
+          ? 'seamless loop bridge back to 0.0s opening frame'
+          : isLast
+          ? 'smooth final hold'
+          : panelCount === 2 && project.categoryId === 'ai-transformation'
+          ? 'continuous keyframe morph transition'
+          : 'natural motion cut',
         audio:
           includeVo && voSentence
             ? `SFX: Tactile Foley & ambient room sound (-8 dB ducked under speech) | ${speechLabel}: "${voSentence}"`
@@ -1006,9 +1138,51 @@ export function generateStoryboardVideoJson(
       });
     }
 
+    const panelSpecForVid = resolveEffectivePanelSpec({
+      explicitPanelCount: panelCount,
+      categoryId: project.categoryId,
+      subcategoryId: project.selectedIdea?.subcategoryId || '',
+      duration: durationSec,
+      aspectRatio,
+    });
+
+    const continuousShotSpec =
+      panelCount === 1
+        ? buildContinuousShotSpec({
+            categoryId: project.categoryId,
+            totalSec: durationSec,
+            aspectRatio,
+            targetModel: targetEngine,
+            scene: project.scenes?.[0] || {},
+            anchor: charAnchor,
+            styleLabel: style,
+            includeVoiceover: includeVo,
+            voLine: allocated.voTimelineLines[0]?.line || '',
+          })
+        : undefined;
+
+    const keyframeInterpolationSpec =
+      panelCount === 2
+        ? buildKeyframeInterpolationSpec({
+            categoryId: project.categoryId,
+            subcategoryId: project.selectedIdea?.subcategoryId || '',
+            totalSec: durationSec,
+            aspectRatio,
+            targetModel: targetEngine,
+            scenes: project.scenes || [],
+            anchor: charAnchor,
+            styleLabel: style,
+          })
+        : undefined;
+
     return {
-      task: `image-to-video, single continuous ${durationSec}-second video built from the 8-panel infographic storyboard poster, optimized for ${targetEngine}`,
-      source_image: 'the generated 8-panel infographic storyboard poster',
+      task:
+        panelCount === 1
+          ? `image-to-video, single continuous ${durationSec}-second ${isScenicLoopSingle ? 'seamless ambient loop' : 'single-take shot'} animated from the 1x1 master frame, optimized for ${targetEngine}`
+          : panelCount === 2
+          ? `image-to-video, ${durationSec}-second Start-Frame to End-Frame keyframe transition built from the 2-panel keyframe pair, optimized for ${targetEngine}`
+          : `image-to-video, single continuous ${durationSec}-second video built from the ${panelCount}-panel storyboard grid, optimized for ${targetEngine}`,
+      source_image: panelSpecForVid.sourceImageLabel,
       style,
       aspect_ratio: aspectRatio,
       duration_seconds: durationSec,
@@ -1021,6 +1195,8 @@ export function generateStoryboardVideoJson(
         placements: [],
       },
       timeline,
+      ...(continuousShotSpec ? { continuous_shot_spec: continuousShotSpec } : {}),
+      ...(keyframeInterpolationSpec ? { keyframe_interpolation_spec: keyframeInterpolationSpec } : {}),
       audio_design: {
         music_mood: 'Upbeat, expressive background score matching story pacing',
         sfx_layers:
@@ -1182,7 +1358,11 @@ export function applyVoiceoverModeToVideoJson(
   project: Project,
   includeVoiceover: boolean
 ): StoryboardVideoPromptJSON {
-  const isPlaybook = (videoJson.timeline?.length || 0) === 8;
+  const activePanelTotal = normalizeSupportedPanelCount(
+    videoJson.timeline?.length || project.scenes?.length || 8,
+    (videoJson.timeline?.length || 0) === 9
+  );
+  const isPlaybook = activePanelTotal !== 9;
   const silentTokens = ['no voiceover', 'no spoken narration', 'no talking', 'no speech'];
   const voQualityNegTokens = [
     'rushed fast-talking voiceover',
@@ -1242,7 +1422,7 @@ export function applyVoiceoverModeToVideoJson(
     videoJson.duration_seconds ?? project.selectedIdea?.estimatedDuration,
     isPlaybook ? 15 : 10
   );
-  const spec = buildPanelTimelineSpec(durationSec, isPlaybook ? 8 : 9);
+  const spec = buildPanelTimelineSpec(durationSec, activePanelTotal);
   const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
 
   if (isPlaybook) {
@@ -1387,7 +1567,11 @@ export function validateStoryboardPackage(
   imageJson: StoryboardImagePromptJSON,
   videoJson: StoryboardVideoPromptJSON
 ): StoryboardValidationReport {
-  const isPlaybook = imageJson.grid_layout?.total_panels === 8;
+  const totalPanels = normalizeSupportedPanelCount(
+    imageJson.grid_layout?.total_panels || videoJson.timeline?.length || 8,
+    imageJson.grid_layout?.total_panels === 9
+  );
+  const isPlaybook = totalPanels !== 9;
 
   // 1. Timing: check if duration_seconds (5..180s) matches the closing timestamp of the last timeline slot
   const durSec = Number(videoJson.duration_seconds) || 0;
@@ -1416,7 +1600,7 @@ export function validateStoryboardPackage(
     (imageJson.on_screen_text?.placements?.length || 0) <= 3;
 
   // 6. Voiceover rule compliance: realistic human speech word budget, zero stage-direction leak, and anti-cutoff tail buffer
-  const spec = buildPanelTimelineSpec(durSec || 15, isPlaybook ? 8 : 9);
+  const spec = buildPanelTimelineSpec(durSec || 15, totalPanels);
   const voLines = videoJson.audio_design?.voiceover?.lines || [];
   const voWords = voLines
     .map((l) => stripSpeakerPrefix(l.line))
@@ -1426,7 +1610,7 @@ export function validateStoryboardPackage(
   const maxAllowedWords = isPlaybook ? spec.maxTotalVoWords : spec.commercialMaxWords;
   const hasStageDirectionLeak = voLines.some((l) => isStageDirectionNotDialogue(stripSpeakerPrefix(l.line)));
   const hasLateCutoffRisk =
-    isPlaybook && spec.finalPanelWordLimit === 0 && voLines.some((l) => l.time === spec.endWindow);
+    isPlaybook && totalPanels > 1 && spec.finalPanelWordLimit === 0 && voLines.some((l) => l.time === spec.endWindow);
   const voiceoverRuleCompliant =
     voWords <= maxAllowedWords && !hasStageDirectionLeak && !hasLateCutoffRisk;
 
@@ -1521,15 +1705,18 @@ export function applyDurationToProject(
           ...(updatedSelectedIdea ? { selectedIdea: updatedSelectedIdea } : {}),
         });
 
-  const panelCount = rawImageJson.grid_layout?.total_panels === 8 ? 8 : 9;
+  const panelCount = normalizeSupportedPanelCount(
+    rawImageJson.grid_layout?.total_panels || project.scenes?.length || 8,
+    rawImageJson.grid_layout?.total_panels === 9
+  );
   const spec = buildPanelTimelineSpec(totalSec, panelCount);
   const nextImageJson: StoryboardImagePromptJSON =
-    panelCount === 8
+    panelCount !== 9
       ? {
           ...rawImageJson,
           panels: rawImageJson.panels.map((p: StoryboardPanelItem, idx: number) => ({
             ...p,
-            time_hint: `${(spec.panelSeconds[idx] ?? totalSec / 8).toFixed(1)}s`,
+            time_hint: `${(spec.panelSeconds[idx] ?? totalSec / panelCount).toFixed(1)}s`,
           })),
         }
       : rawImageJson;

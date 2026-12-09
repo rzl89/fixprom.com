@@ -173,6 +173,8 @@ export async function generateContentIdeas(
           modelImage: config.modelImage || undefined,
           coStarImage: config.coStarImage || undefined,
           referenceLockMode: normalizeReferenceLockMode(config.referenceLockMode, config.categoryId),
+          ...(config.panelMode ? { panelMode: config.panelMode } : {}),
+          ...(typeof config.targetSceneCount === 'number' ? { targetSceneCount: config.targetSceneCount } : {}),
           ...(config.episodicConfig ? { episodicConfig: config.episodicConfig } : {}),
           ...(config.categoryId === 'time-travel' && config.timeTravelLocationId
             ? { timeTravelLocationId: config.timeTravelLocationId }
@@ -278,6 +280,11 @@ export async function generateContentIdeas(
           coStarReferenceImage: config.coStarImage,
           productReferenceImage: config.productImage,
           referenceLockMode: normalizeReferenceLockMode(config.referenceLockMode, category.id),
+          ...(typeof raw.recommendedPanelCount === 'number'
+            ? { recommendedPanelCount: raw.recommendedPanelCount }
+            : typeof config.targetSceneCount === 'number'
+            ? { recommendedPanelCount: config.targetSceneCount }
+            : {}),
           ...(isEpisodicCategorySupported(category.id) &&
           ((config.episodicConfig?.totalEpisodes ?? 1) > 1 || raw.seriesBible)
             ? {
@@ -525,7 +532,12 @@ export async function developStoryFromIdea(
   const resolvedCategoryNeg = getCategoryNegativePrompt(idea.categoryId);
   const isKidsAnimationCategory = idea.categoryId === 'kids-animation';
   const defaultSceneCount = isAdOrAffiliate ? 9 : 8;
-  const effectiveCount = targetSceneCount && targetSceneCount >= 4 ? targetSceneCount : defaultSceneCount;
+  const effectiveCount =
+    typeof options?.targetSceneCount === 'number' && options.targetSceneCount >= 1
+      ? options.targetSceneCount
+      : targetSceneCount && targetSceneCount >= 1
+      ? targetSceneCount
+      : defaultSceneCount;
   const effectiveDuration = options?.duration || idea.estimatedDuration || (isAdOrAffiliate ? '15s' : '15s');
   const effectiveDurationSeconds = parseDurationSeconds(effectiveDuration, isAdOrAffiliate ? 10 : 15);
   const effectiveModelImage = options?.modelImage || idea?.modelReferenceImage || undefined;
@@ -614,6 +626,7 @@ export async function developStoryFromIdea(
           includeVoiceoverInVideo,
           dialogueMode: options?.dialogueMode || idea?.dialogueMode || 'auto',
           cameraMode: normalizeCameraMode(options?.cameraMode || idea?.cameraMode || 'auto'),
+          ...(options?.panelMode ? { panelMode: options.panelMode } : {}),
           ...(typeof options?.singleSceneOnly === 'boolean' ? { singleSceneOnly: options.singleSceneOnly } : {}),
           ...(typeof options?.bundleImageRender === 'boolean' ? { bundleImageRender: options.bundleImageRender } : {}),
         },
@@ -796,7 +809,10 @@ export async function developStoryFromIdea(
           includeVoiceoverInVideo
         );
 
-        const panelCountForSync = imagePromptJson.grid_layout?.total_panels === 8 ? 8 : 9;
+        const panelCountForSync =
+          imagePromptJson.grid_layout?.total_panels ||
+          scenes.length ||
+          (isAdOrAffiliate ? 9 : 8);
         const videoPromptJson: StoryboardVideoPromptJSON = synchronizeVideoJsonDuration(
           voSyncedVideoJson,
           effectiveDurationSeconds,
@@ -1013,7 +1029,7 @@ export async function developStoryFromIdea(
   };
 
   // Idea-derived beat titles — use idea.storyBeats if available, otherwise generic narrative arc
-  const beats = idea.storyBeats && idea.storyBeats.length >= 4
+  const beats = idea.storyBeats && idea.storyBeats.length >= 1
     ? idea.storyBeats.map((b: string, i: number) => ({ title: `Scene ${i + 1} Beat`, purpose: b }))
     : [
         { title: 'Opening Hook (0-2s)', purpose: 'Menghentikan scroll penonton dalam 2 detik pertama' },

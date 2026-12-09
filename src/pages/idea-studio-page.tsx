@@ -54,6 +54,10 @@ import {
   normalizeReferenceLockMode,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
 import {
+  ADAPTIVE_PANEL_MODE_OPTIONS,
+  resolveEffectivePanelSpec,
+} from '@/lib/flowstoryboard/adaptive-panel-engine.mjs';
+import {
   TIME_TRAVEL_LOCATION_GROUPS,
   TIME_TRAVEL_LOCATIONS,
   getTimeTravelLocationById,
@@ -90,6 +94,7 @@ import type {
   DurationRange,
   VisualStyle,
   ReferenceLockMode,
+  AdaptivePanelMode,
   ContextProfilePreset,
   DialogLanguage,
   DialogueMode,
@@ -395,6 +400,7 @@ export const IdeaStudioPage: React.FC = () => {
         : 'indonesia_modern'
     );
   const [manualLockModeOverride, setManualLockModeOverride] = useState<{ catId: string; mode: ReferenceLockMode } | null>(null);
+  const [panelModeOverride, setPanelModeOverride] = useState<{ catId: string; mode: AdaptivePanelMode } | null>(null);
   const [selectedTimeTravelLocationId, setSelectedTimeTravelLocationId] = useState<string>(() =>
     isHydratingMatchingProject && initialCategoryId === 'time-travel'
       ? currentProject?.timeTravelLocationId || ''
@@ -670,6 +676,25 @@ export const IdeaStudioPage: React.FC = () => {
       }
     : undefined;
   const activeStoryboardCost = storyboardCreditMode.creditCost;
+  const activeAspectRatio =
+    platform === 'multi_platform'
+      ? '16:9'
+      : platform === 'facebook_reels'
+      ? '1:1'
+      : '9:16';
+  const activePanelMode: AdaptivePanelMode =
+    panelModeOverride && panelModeOverride.catId === activeCategory.id
+      ? panelModeOverride.mode
+      : 'auto';
+  const activePanelSpec = resolveEffectivePanelSpec({
+    mode: activePanelMode,
+    categoryId: activeCategory.id,
+    subcategoryId: validSubcatId,
+    duration,
+    isAdOrAffiliate: isAdOrAffiliateCategory,
+    totalEpisodes: effectiveTotalEpisodes,
+    aspectRatio: activeAspectRatio,
+  });
   const activeModelActingSpec = getCategoryModelActingSpec(activeCategory.id, {
     referenceLockMode: effectiveReferenceLockMode,
     cameraMode,
@@ -1137,6 +1162,8 @@ ${idea.localizationNotes}${
         modelImage: activeModelImgDataUrl,
         coStarImage: activeCoStarImgDataUrl,
         referenceLockMode: effectiveReferenceLockMode,
+        panelMode: activePanelMode,
+        targetSceneCount: activePanelSpec.panelCount,
         timeTravelLocationId: effectiveTimeTravelLocationId,
         episodicConfig: activeEpisodicConfig,
         productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[],
@@ -1215,7 +1242,27 @@ ${idea.localizationNotes}${
         idea.categoryId === 'affiliate-marketing' ||
         idea.categoryId === 'product-story' ||
         (getContentArchetype(idea.categoryId) === 'commercial' && (idea.storyboardType === 'ad' || storyboardType === 'ad'));
-      const sceneCount = isAdOrAffiliate ? 9 : 8;
+      const resolvedIdeaPanelSpec = resolveEffectivePanelSpec({
+        mode: activePanelMode,
+        explicitPanelCount:
+          activePanelMode === 'auto' && typeof idea.recommendedPanelCount === 'number'
+            ? idea.recommendedPanelCount
+            : undefined,
+        categoryId: idea.categoryId,
+        subcategoryId: idea.subcategoryId || validSubcatId,
+        duration,
+        isAdOrAffiliate,
+        totalEpisodes: isEpisodicCategorySupported(idea.categoryId)
+          ? normalizeEpisodeCountPreset(
+              idea.seriesBible?.totalEpisodes ||
+                idea.episodicConfig?.totalEpisodes ||
+                effectiveTotalEpisodes,
+              idea.categoryId
+            )
+          : 1,
+        aspectRatio: activeAspectRatio,
+      });
+      const sceneCount = resolvedIdeaPanelSpec.panelCount;
       const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
       const resolvedModelRef = activeReferenceBundleMode
         ? activeModelImgDataUrl || idea.modelReferenceImage
@@ -1282,6 +1329,8 @@ ${idea.localizationNotes}${
           visualStyle,
           duration,
           storyboardType,
+          panelMode: activePanelMode,
+          targetSceneCount: sceneCount,
           productBrandName: productBrandName.trim(),
           targetAudience: 'Audiens umum & kreator konten digital',
           customTopic: additionalTheme.trim(),
@@ -1582,7 +1631,16 @@ ${idea.localizationNotes}${
         activeCategory.id === 'affiliate-marketing' ||
         activeCategory.id === 'product-story' ||
         (activeArchetype === 'commercial' && storyboardType === 'ad');
-      const sceneCount = isAdOrAffiliate ? 9 : 8;
+      const manualPanelSpec = resolveEffectivePanelSpec({
+        mode: activePanelMode,
+        categoryId: activeCategory.id,
+        subcategoryId: validSubcatId,
+        duration,
+        isAdOrAffiliate,
+        totalEpisodes: effectiveTotalEpisodes,
+        aspectRatio: activeAspectRatio,
+      });
+      const sceneCount = manualPanelSpec.panelCount;
       const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
       const developed = await developStoryFromIdea(
         manualIdea,
@@ -1594,6 +1652,8 @@ ${idea.localizationNotes}${
           visualStyle,
           duration,
           storyboardType,
+          panelMode: activePanelMode,
+          targetSceneCount: sceneCount,
           productBrandName: productBrandName.trim(),
           targetAudience: 'Audiens umum & kreator konten digital',
           customTopic: userPromptText,
@@ -2585,11 +2645,88 @@ ${idea.localizationNotes}${
                 ]}
               />
               <p className="text-xs text-ink-muted">
-                {isAdOrAffiliateCategory ? '9 Panel Komersial' : '8 Panel Storyboard'} ·{' '}
-                {duration === '5s' || duration === '10s' || duration === '15s'
+                {activePanelSpec.badgeId} ·{' '}
+                {activePanelSpec.panelCount === 1
+                  ? '1 frame master penuh + koreografi continuous / seamless loop'
+                  : activePanelSpec.panelCount === 2
+                  ? 'Pasangan Start-Frame → End-Frame siap morphing AI Video'
+                  : duration === '5s' || duration === '10s' || duration === '15s'
                   ? '1 klip utuh berkesinambungan + buffer akhir anti-terpotong'
                   : 'Rangkaian multi-klip berurutan per panel sesuai durasi'}
               </p>
+            </div>
+          </div>
+
+          {/* 5. Format Visual & Jumlah Panel Adaptif (Smart Auto-Default + Manual Override) */}
+          <div className="p-3.5 rounded-xl bg-paper border border-paper-line space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Layers className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
+                  <span className="text-xs font-bold text-ink">
+                    {t('Format Visual & Jumlah Panel', 'Visual Format & Panel Count')}
+                  </span>
+                  <Badge variant={activePanelMode === 'auto' ? 'emerald' : 'amber'}>
+                    {activePanelMode === 'auto'
+                      ? `Rekomendasi AI · ${activePanelSpec.badgeId}`
+                      : `Pilihan Manual · ${activePanelSpec.badgeId}`}
+                  </Badge>
+                </div>
+                <p className="text-xs text-ink-secondary">
+                  {activePanelMode === 'auto'
+                    ? language === 'en'
+                      ? activePanelSpec.recommendationReasonEn
+                      : activePanelSpec.recommendationReasonId
+                    : language === 'en'
+                    ? ADAPTIVE_PANEL_MODE_OPTIONS.find((o) => o.id === activePanelMode)?.descriptionEn
+                    : ADAPTIVE_PANEL_MODE_OPTIONS.find((o) => o.id === activePanelMode)?.descriptionId}
+                </p>
+              </div>
+              {activePanelMode !== 'auto' && (
+                <button
+                  type="button"
+                  onClick={() => setPanelModeOverride(null)}
+                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink-secondary hover:text-ink shrink-0 cursor-pointer"
+                >
+                  {t('Reset ke Rekomendasi AI', 'Reset to Smart Auto')}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              {ADAPTIVE_PANEL_MODE_OPTIONS.map((opt) => {
+                const isSelected = activePanelMode === opt.id;
+                const fullCount = isAdOrAffiliateCategory ? 9 : 8;
+                const pillLabel =
+                  opt.id === 'auto'
+                    ? `${language === 'en' ? opt.shortLabelEn : opt.shortLabelId} (${activePanelSpec.recommendedPanelCount}P)`
+                    : opt.id === 'full'
+                    ? `${fullCount} Panel (${fullCount === 9 ? '3×3' : '2×4'})`
+                    : language === 'en'
+                    ? opt.shortLabelEn
+                    : opt.shortLabelId;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      setPanelModeOverride(
+                        opt.id === 'auto'
+                          ? null
+                          : { catId: activeCategory.id, mode: opt.id as AdaptivePanelMode }
+                      )
+                    }
+                    className={`px-2.5 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer text-center ${
+                      isSelected
+                        ? 'bg-ink text-paper border-ink shadow-2xs'
+                        : 'bg-white text-ink-secondary border-paper-line hover:text-ink hover:border-cinema-accent/60'
+                    }`}
+                    title={language === 'en' ? opt.descriptionEn : opt.descriptionId}
+                  >
+                    {pillLabel}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -3518,12 +3655,12 @@ ${idea.localizationNotes}${
                 Engine:{' '}
                 <span className="text-ink font-semibold">
                   {isAdOrAffiliateCategory
-                    ? 'Commercial Ad Engine (9-Panel Grid)'
+                    ? `Commercial Ad Engine (${activePanelSpec.badgeId})`
                     : activeArchetype === 'how_to'
-                    ? 'How-To Tutorial Engine (8-Panel Grid)'
+                    ? `How-To Tutorial Engine (${activePanelSpec.badgeId})`
                     : activeArchetype === 'thought_experiment'
-                    ? 'Explanatory Science Engine (8-Panel Grid)'
-                    : 'Cinematic Story Engine (8-Panel Grid)'}
+                    ? `Explanatory Science Engine (${activePanelSpec.badgeId})`
+                    : `Cinematic Story Engine (${activePanelSpec.badgeId})`}
                 </span>
                 . Prompt teknis visual otomatis siap pakai.
               </div>
@@ -3589,8 +3726,8 @@ ${idea.localizationNotes}${
                 : generationPhase === 'enhance'
                 ? 'Menganalisis hook, premis, alur emosional, dan skor probabilitas viral dari ide Anda.'
                 : activeReferenceBundleMode
-                ? 'Menyusun Prompt JSON 8/9 Panel sekaligus Merender Gambar Storyboard Final dgn ekspresi natural secara bersamaan (15 Kredit)...'
-                : 'Menyusun Character Bible, World Bible, panel storyboard, dan prompt video JSON siap pakai (3 Kredit)...'
+                ? `Menyusun Prompt JSON (${activePanelSpec.badgeId}) sekaligus Merender Gambar Storyboard Final secara bersamaan (15 Kredit)...`
+                : `Menyusun Character Bible, World Bible, ${activePanelSpec.badgeId}, dan prompt video JSON siap pakai (3 Kredit)...`
             }
           />
         )}

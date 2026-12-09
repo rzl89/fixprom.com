@@ -27,6 +27,10 @@ import {
   getCategoryModelActingSpec,
   normalizeReferenceLockMode,
 } from './category-media-rules.mjs';
+import {
+  buildAdaptiveImageRenderGridInstruction,
+  normalizeSupportedPanelCount,
+} from './adaptive-panel-engine.mjs';
 
 export const STORYBOARD_RENDER_CREDIT_COSTS = Object.freeze({
   medium: 15,
@@ -55,8 +59,13 @@ function normalizeSafeReferenceImage(raw) {
  * across both 8-panel and 9-panel storyboard grids.
  */
 export function resolveStoryboardCanvasSize({ panelCount = 8, aspectRatio = '9:16' } = {}) {
-  void panelCount;
   const ratio = String(aspectRatio || '9:16').trim();
+  // For 2-Keyframe diptychs: 1x2 side-by-side on 1536x1024 produces two vertical portrait (768x1024) keyframes for 9:16,
+  // while 2x1 top-bottom on 1024x1536 produces two horizontal widescreen (1024x768) keyframes for 16:9!
+  if (Number(panelCount) === 2) {
+    if (ratio === '16:9') return '1024x1536';
+    return '1536x1024';
+  }
   if (ratio === '16:9') return '1536x1024';
   if (ratio === '1:1') return '1024x1024';
   return '1024x1536';
@@ -119,9 +128,10 @@ export function buildStoryboardRenderPrompt({
   timeTravelLocationId = '',
 } = {}) {
   const rawPanels = Array.isArray(imagePromptJson?.panels) ? imagePromptJson.panels : [];
-  const totalPanels =
-    Number(imagePromptJson?.grid_layout?.total_panels) === 9 || rawPanels.length === 9 ? 9 : 8;
-  const isPlaybook8 = totalPanels === 8;
+  const rawTotalPanels =
+    Number(imagePromptJson?.grid_layout?.total_panels) || rawPanels.length || 8;
+  const totalPanels = normalizeSupportedPanelCount(rawTotalPanels, rawTotalPanels === 9);
+  const isPlaybook8 = totalPanels !== 9;
 
   const style = compactText(
     imagePromptJson?.style || 'Cinematic Realistic — high-craft 35mm film still photography, crisp detail',
@@ -261,22 +271,16 @@ export function buildStoryboardRenderPrompt({
     panelLines.push(`Panel ${pNum} (${shot}, ${cam} — ${beat}): ${act}. [${actingTag}]`);
   }
 
-  const gridInstruction = isPlaybook8
-    ? [
-        'TASK: Render ONE high-resolution 8-panel cinematic storyboard contact sheet arranged in a strict 2-column by 4-row grid (2x4 = EXACTLY 8 rectangular frames separated by thin crisp white gutters):',
-        '- Row 1 (top): Panel 1 (left) | Panel 2 (right)',
-        '- Row 2 (upper-mid): Panel 3 (left) | Panel 4 (right)',
-        '- Row 3 (lower-mid): Panel 5 (left) | Panel 6 (right)',
-        '- Row 4 (bottom): Panel 7 (left) | Panel 8 (right)',
-        'CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top title header banner, poster title bar, legend icons bar, subtitle captions, speech bubbles, or camera labels. Place only a tiny discreet number (1..8) in each panel’s top-left corner. ALL 8 panels must be 100% visible without cropping Row 4.',
-      ].join('\n')
-    : [
-        'TASK: Render ONE high-resolution 9-panel commercial storyboard contact sheet arranged in a strict 3-column by 3-row grid (3x3 = EXACTLY 9 rectangular frames separated by thin crisp white gutters, reading left-to-right, top-to-bottom from Panel 1 to Panel 9):',
-        '- Row 1: Panel 1 | Panel 2 | Panel 3',
-        '- Row 2: Panel 4 | Panel 5 | Panel 6',
-        '- Row 3: Panel 7 | Panel 8 | Panel 9',
-        'CRITICAL LAYOUT RULES: Place a tiny clean number badge (1..9) in the top-left corner of each panel. Keep frames clean and style-accurate with zero speech bubbles, zero watermarks, and all 9 panels completely visible.',
-      ].join('\n');
+  const gridInstruction = buildAdaptiveImageRenderGridInstruction({
+    panelCount: totalPanels,
+    aspectRatio,
+    categoryId,
+  });
+
+  const qualityGuardrails =
+    totalPanels === 1
+      ? 'QUALITY GUARDRAILS: Cohesive single-frame master composition, authentic unposed expression (strictly NO stiff studio catalog smile!), coherent lighting physics, accurate anatomy, sharp edge-to-edge focus, zero grid borders, zero text.'
+      : `QUALITY GUARDRAILS: Identical protagonist identity across all ${totalPanels} panels paired with DIFFERENT lifelike candid dialogue expressions per panel (strictly NO repeated studio catalog smile!), coherent lighting physics, accurate anatomy, sharp focus, clean white grid borders.`;
 
   return [
     gridInstruction,
@@ -285,9 +289,11 @@ export function buildStoryboardRenderPrompt({
     `VISUAL STYLE (${aspectRatio} framing feel — strictly obey art medium): ${style}`,
     `GLOBAL SUBJECT CONTINUITY: ${anchor}`,
     `ENVIRONMENT & LIGHTING: ${environment} | Lighting: ${lighting} | Palette: ${palette}`,
-    `SEQUENTIAL ${totalPanels}-PANEL BREAKDOWN:\n${panelLines.join('\n')}`,
+    totalPanels === 1
+      ? `SINGLE MASTER FRAME SPECIFICATION:\n${panelLines.join('\n')}`
+      : `SEQUENTIAL ${totalPanels}-PANEL BREAKDOWN:\n${panelLines.join('\n')}`,
     negativeGuardrail ? `STYLE & ARTIFACT NEGATIVE GUARDRAILS: Strictly avoid ${negativeGuardrail}` : null,
-    `QUALITY GUARDRAILS: Identical protagonist identity across every panel paired with DIFFERENT lifelike candid dialogue expressions per panel (strictly NO repeated studio catalog smile!), coherent lighting physics, accurate anatomy, sharp focus, clean white grid borders.`,
+    qualityGuardrails,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -328,13 +334,13 @@ export async function generateStoryboardGridImage({
   const safeProductImg = normalizeSafeReferenceImage(productImage);
   const imageDataUrls = [safeModelImg, safeCoStarImg, safeProductImg].filter(Boolean);
 
-  const panelCount =
-    Number(imagePromptJson?.grid_layout?.total_panels) === 9 ||
-    (Array.isArray(imagePromptJson?.panels) && imagePromptJson.panels.length === 9)
-      ? 9
-      : 8;
+  const rawPanelCount =
+    Number(imagePromptJson?.grid_layout?.total_panels) ||
+    (Array.isArray(imagePromptJson?.panels) ? imagePromptJson.panels.length : 0) ||
+    8;
+  const panelCount = normalizeSupportedPanelCount(rawPanelCount, rawPanelCount === 9);
   const resolvedAspectRatio = String(
-    aspectRatio || imagePromptJson?.aspect_ratio || (panelCount === 8 ? '9:16' : '16:9')
+    aspectRatio || imagePromptJson?.aspect_ratio || (panelCount === 9 ? '16:9' : '9:16')
   ).trim();
   // Storyboard contact sheet strictly uses Medium quality (15 Credits) to protect margins & speed (High HD removed)
   void quality;

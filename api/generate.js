@@ -89,6 +89,10 @@ import {
   generateStoryboardGridImage,
 } from '../src/lib/flowstoryboard/storyboard-image-renderer.mjs';
 import {
+  buildAdaptivePanelPromptDirective,
+  resolveEffectivePanelSpec,
+} from '../src/lib/flowstoryboard/adaptive-panel-engine.mjs';
+import {
   buildTimeTravelLocationDirective,
 } from '../src/data/time-travel-locations.mjs';
 import {
@@ -459,9 +463,11 @@ export function buildStaticFirstStorySystemPrompt({
   timeTravelStoryLocationDirective = '',
   episodicStoryDirective = '',
   visionDirectives = '',
+  adaptivePanelDirective = '',
 } = {}) {
   const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
   const spec = timelineSpec || buildPanelTimelineSpec(totalSec, expectedPanelCount);
+  const activeSlotCount = spec.panelCount || expectedPanelCount;
 
   const staticMasterPrompt = isAdOrAffiliate
     ? `You are "FlowStoryboard-Pro", a veteran commercial director and ad-film engineer with 10+ years of hands-on experience crafting high-conversion short-form commercials and product ads.
@@ -596,25 +602,26 @@ ${staticBlueprintSchema}`;
   const runtimeVoiceoverBlock = isAdOrAffiliate
     ? `=== SESSION RUNTIME, VOICEOVER & VISUAL STYLE PARAMETERS (MANDATORY) ===
 - Category ID: ${categoryId || 'commercial'} | Aspect Ratio: ${targetAspectRatio} | Target AI Video Engine: ${resolvedTargetModel}
-- Total Video Duration: EXACTLY ${totalSec}.0 SECONDS across 9 sequential time slots: ${spec.slots.join(', ')}.
+- Total Video Duration: EXACTLY ${totalSec}.0 SECONDS across ${activeSlotCount} sequential time ${activeSlotCount === 1 ? 'slot' : 'slots'}: ${spec.slots.join(', ')}.
 - ${
         includeVoiceover
-          ? `Voiceover & Dialogue Active (${languageInstruction}): Light commercial/UGC spoken lines (~50% runtime coverage across windows ${spec.commercialVoWindows[0]} and ${spec.commercialVoWindows[1]}, max ${spec.commercialMaxWords} spoken words total; Panel 9 reserved as >= ${spec.endBufferSeconds.toFixed(1)}s clean CTA landing buffer). Write ALL spoken lines strictly in ${languageInstruction}.${dialogueModeDirective}`
-          : `VOICEOVER DISABLED (SILENT / VISUAL & SFX ONLY): Set "voiceoverLine": "", "dialogue": "", and "narration": "" on ALL 9 scenes (0 spoken words).`
+          ? `Voiceover & Dialogue Active (${languageInstruction}): Light commercial/UGC spoken lines (~50% runtime coverage across windows ${spec.commercialVoWindows[0]} and ${spec.commercialVoWindows[1]}, max ${spec.commercialMaxWords} spoken words total; final frame reserved as >= ${spec.endBufferSeconds.toFixed(1)}s clean CTA landing buffer). Write ALL spoken lines strictly in ${languageInstruction}.${dialogueModeDirective}`
+          : `VOICEOVER DISABLED (SILENT / VISUAL & SFX ONLY): Set "voiceoverLine": "", "dialogue": "", and "narration": "" on ALL ${activeSlotCount} ${activeSlotCount === 1 ? 'scene' : 'scenes'} (0 spoken words).`
       }
 - Selected Visual Style Lock: ${styleSpec.label} (${styleSpec.id}) — Required Render Keywords: ${styleSpec.promptKeywords}`
     : `=== SESSION RUNTIME, VOICEOVER & VISUAL STYLE PARAMETERS (MANDATORY) ===
 - Category ID: ${categoryId || 'storytelling'} | Aspect Ratio: ${targetAspectRatio} | Target AI Video Engine: ${resolvedTargetModel}
-- Total Video Duration: EXACTLY ${totalSec}.0 SECONDS across 8 sequential time slots: ${spec.slots.join(', ')}.
+- Total Video Duration: EXACTLY ${totalSec}.0 SECONDS across ${activeSlotCount} sequential time ${activeSlotCount === 1 ? 'slot' : 'slots'}: ${spec.slots.join(', ')}.
 - ${
         includeVoiceover
-          ? `NATURAL SPEECH BUDGET (${totalSec}s VIDEO · Bahasa Dialog: ${languageInstruction}): Speak ONLY on up to ${spec.maxSpokenPanels} key panels (recommended panels: [${spec.recommendedSpokenPanels.join(', ')}]), 3-${spec.perPanelWordLimit} words per spoken beat, total ${spec.playbookWordBudgetLabel}. Leave remaining non-speaking panels (especially action/running/hiding shots and ${spec.finalPanelWordLimit === 0 ? 'Panel 8 final landing shot' : 'heavy Foley moments'}) with "voiceoverLine": "" and "dialogue": "" so environmental SFX breathes naturally and speech NEVER gets cut off at ${totalSec}.0s!${spec.finalPanelWordLimit > 0 ? ` On Panel 8, keep any closing remark ultra-short (max ${spec.finalPanelWordLimit} words) so speech finishes >= ${spec.endBufferSeconds.toFixed(1)}s before the end.` : ''} Write ALL spoken dialogue/VO strictly in ${languageInstruction}.${dialogueModeDirective}`
-          : `VOICEOVER DISABLED (SILENT / VISUAL & SFX ONLY): Set "voiceoverLine": "", "dialogue": "", and "narration": "" on ALL 8 scenes (0 spoken words).`
+          ? `NATURAL SPEECH BUDGET (${totalSec}s VIDEO · Bahasa Dialog: ${languageInstruction}): Speak ONLY on up to ${spec.maxSpokenPanels} key ${spec.maxSpokenPanels === 1 ? 'panel' : 'panels'} (recommended panels: [${spec.recommendedSpokenPanels.join(', ')}]), 3-${spec.perPanelWordLimit} words per spoken beat, total ${spec.playbookWordBudgetLabel}. Leave remaining non-speaking panels (especially action/running/hiding shots and ${spec.finalPanelWordLimit === 0 && activeSlotCount > 1 ? `Panel ${activeSlotCount} final landing shot` : 'heavy Foley moments'}) with "voiceoverLine": "" and "dialogue": "" so environmental SFX breathes naturally and speech NEVER gets cut off at ${totalSec}.0s!${spec.finalPanelWordLimit > 0 ? ` On Panel ${activeSlotCount}, keep any closing remark concise (max ${spec.finalPanelWordLimit} words) so speech finishes >= ${spec.endBufferSeconds.toFixed(1)}s before the end.` : ''} Write ALL spoken dialogue/VO strictly in ${languageInstruction}.${dialogueModeDirective}`
+          : `VOICEOVER DISABLED (SILENT / VISUAL & SFX ONLY): Set "voiceoverLine": "", "dialogue": "", and "narration": "" on ALL ${activeSlotCount} ${activeSlotCount === 1 ? 'scene' : 'scenes'} (0 spoken words).`
       }
-- Selected Visual Style Lock: ${styleSpec.label} (${styleSpec.id}) — Required Render Keywords: ${styleSpec.promptKeywords} (If 3D/Pixar/Animation, NEVER output photorealistic live-action or 2D comic outlines; strictly 8 panels 2x4 grid, NEVER 12 panels).`;
+- Selected Visual Style Lock: ${styleSpec.label} (${styleSpec.id}) — Required Render Keywords: ${styleSpec.promptKeywords} (If 3D/Pixar/Animation, NEVER output photorealistic live-action or 2D comic outlines; NEVER output 12 panels).`;
 
   const dynamicTail = [
     runtimeVoiceoverBlock,
+    adaptivePanelDirective ? adaptivePanelDirective.trim() : null,
     storyCameraModeDirective ? storyCameraModeDirective.trim() : null,
     timeTravelStoryLocationDirective ? timeTravelStoryLocationDirective.trim() : null,
     episodicStoryDirective ? episodicStoryDirective.trim() : null,
@@ -1395,8 +1402,30 @@ export default async function handler(req, res) {
         ? `Specific Concept / Keywords: "${effectiveTopic}" — explore a fresh angle not yet covered in history below.`
         : `No specific topic given — freely explore DIVERSE, UNEXPECTED sub-angles across the full spectrum of this category. Each idea MUST differ in premise, setting, and emotional tone.`;
 
+      const ideaPanelSpec = resolveEffectivePanelSpec({
+        mode: payload?.panelMode || 'auto',
+        explicitPanelCount:
+          typeof payload?.targetSceneCount === 'number' &&
+          [1, 2, 4, 6, 8, 9].includes(Math.round(payload.targetSceneCount)) &&
+          payload?.panelMode &&
+          payload.panelMode !== 'auto'
+            ? Math.round(payload.targetSceneCount)
+            : undefined,
+        categoryId,
+        subcategoryId: payload?.subcategoryId || '',
+        duration,
+        isAdOrAffiliate: contentArchetype === 'commercial',
+        totalEpisodes: normIdeaEpisodic.totalEpisodes,
+      });
+
       const conciseIdeaDensityRule =
         'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO QUALITY LOSS): Keep every field sharp, dramatic, and zero-filler — "hook" 14-24 words; "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 12-20 words (camera + concrete action + short quote); "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.';
+
+      const ideaStoryBeatsFormatRule = `Storyboard Format for This Session: ${ideaPanelSpec.badgeEn} — Write EXACTLY ${ideaPanelSpec.panelCount} concise Indonesian beat ${
+        ideaPanelSpec.panelCount === 1 ? 'preview' : 'previews'
+      } in "storyBeats" (Panel 1${
+        ideaPanelSpec.panelCount > 1 ? `..Panel ${ideaPanelSpec.panelCount}` : ' Master Continuous Shot / Loop'
+      }).`;
 
       const SHARD_SUB_LENSES = [
         'SUDUT DRAMATIK A — Konflik Status / Rahasia Terbongkar di Ruang Publik atau Momen Krusial',
@@ -1448,6 +1477,7 @@ ${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
     ? `Dialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — Use a clear storyteller/narrator voiceover format to guide the video.`
     : ''}${historyContext}${slotAnglesBlock}
 ${conciseIdeaDensityRule}
+${ideaStoryBeatsFormatRule}
 Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea' : 'ideas'} in the JSON "ideas" array. Every idea must have a different title, different hook angle, and different core concept from each other AND from any history listed above.`;
 
         return ideaVisionParts.length > 0
@@ -1625,10 +1655,14 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 
       const rawFinalList = (filteredList.length > 0 ? filteredList : list).slice(0, count);
       const finalList = rawFinalList.map((item) => {
-        if (!isEpisodicCategorySupported(categoryId)) return item;
+        const withPanelHint = {
+          ...item,
+          recommendedPanelCount: ideaPanelSpec.panelCount,
+        };
+        if (!isEpisodicCategorySupported(categoryId)) return withPanelHint;
         if (normIdeaEpisodic.totalEpisodes > 1 || (item && typeof item.seriesBible === 'object')) {
           return {
-            ...item,
+            ...withPanelHint,
             seriesBible: normalizeSeriesBible(item?.seriesBible, {
               title: item?.title,
               hook: item?.hook,
@@ -1641,7 +1675,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
             }),
           };
         }
-        return item;
+        return withPanelHint;
       });
       const effectiveIdeaCredits = Math.min(count, Math.max(1, finalList.length)) + extraIdeaCredits;
       const { newBalance: ideaNewBalance, chargedCredits: ideaCharged } = await chargeAccountCredits(
@@ -1809,8 +1843,32 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         payload?.duration || idea?.estimatedDuration,
         isAdOrAffiliate ? 10 : 15
       );
-      const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
+      const rawStoryEpisodic = payload?.episodicConfig || idea?.episodicConfig || {};
+      const normStoryEpisodic = normalizeEpisodicConfig(rawStoryEpisodic, ideaCatId);
+      const storyPanelSpec = resolveEffectivePanelSpec({
+        mode: payload?.panelMode || (payload?.singleSceneOnly ? '1' : 'auto'),
+        explicitPanelCount: payload?.singleSceneOnly
+          ? 1
+          : typeof payload?.targetSceneCount === 'number' &&
+            [1, 2, 4, 6, 8, 9].includes(Math.round(payload.targetSceneCount)) &&
+            (!payload?.panelMode || payload.panelMode !== 'auto')
+          ? Math.round(payload.targetSceneCount)
+          : undefined,
+        categoryId: ideaCatId,
+        subcategoryId: payload?.subcategoryId || idea?.subcategoryId || '',
+        duration: payload?.duration || idea?.estimatedDuration || (isAdOrAffiliate ? '10s' : '15s'),
+        isAdOrAffiliate,
+        totalEpisodes: normStoryEpisodic.totalEpisodes,
+        aspectRatio: targetAspectRatio,
+      });
+      const expectedPanelCount = storyPanelSpec.panelCount;
       const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount);
+      const adaptivePanelDirective = buildAdaptivePanelPromptDirective({
+        panelSpec: storyPanelSpec,
+        totalSec,
+        categoryId: ideaCatId,
+        isAdOrAffiliate,
+      });
 
       // Visual Style & Target Model resolution (full render keywords + style & category negative prompts)
       const styleSpec = resolveStyleSpec(payload?.visualStyle || idea?.visualStyle || 'cinematic_realistic');
@@ -1907,8 +1965,6 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         locationId: payload?.timeTravelLocationId || idea?.timeTravelLocationId || '',
         stage: 'storyboard',
       });
-      const rawStoryEpisodic = payload?.episodicConfig || idea?.episodicConfig || {};
-      const normStoryEpisodic = normalizeEpisodicConfig(rawStoryEpisodic, ideaCatId);
       const activeStorySeriesBible =
         rawStoryEpisodic?.seriesBible || idea?.seriesBible || null;
       const activePrevEpisodeCtx =
@@ -1948,12 +2004,13 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         timeTravelStoryLocationDirective,
         episodicStoryDirective,
         visionDirectives,
+        adaptivePanelDirective,
       });
 
       const userPrompt = `Develop complete production package strictly aligned with user-selected parameters:
 === USER PRODUCTION PARAMETERS ===
 - Category: ${idea.categoryId || 'General'}
-- Storyboard Type: ${isAdOrAffiliate ? 'Product Commercial / Ad (9 Panels)' : 'Infographic Playbook / Short-Form Clip (8 Panels)'}
+- Storyboard Format: ${storyPanelSpec.badgeEn} (EXACTLY ${expectedPanelCount} ${expectedPanelCount === 1 ? 'Master Scene' : 'Sequential Panels'})
 ${isAdOrAffiliate && resolvedProductBrand ? `- Product / Brand Name: ${resolvedProductBrand}` : ''}
 - Target Platform: ${platformRaw || 'Standard'} (Aspect Ratio: ${targetAspectRatio})
 - Visual Style: ${resolvedVisualStyle}${styleNegativeClause ? `\n- Visual Negative Guardrails (Avoid): ${styleNegativeClause}` : ''}
@@ -1986,7 +2043,7 @@ ${idea.ending ? `Ending / Payoff / CTA: ${idea.ending}` : ''}
 ${idea.suggestedLocation ? `Location Cue: ${idea.suggestedLocation}` : ''}
 ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 
-Ensure all ${expectedPanelCount} scenes strictly reflect Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), and Duration (${totalSec}s).
+Ensure all ${expectedPanelCount} ${expectedPanelCount === 1 ? 'master scene' : 'scenes'} strictly reflect Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), and Duration (${totalSec}s).${adaptivePanelDirective ? `\n${adaptivePanelDirective}` : ''}
 HIGH-SPEED BLUEPRINT DENSITY (MANDATORY — ZERO QUALITY LOSS): Write Bahasa Indonesia creator explanation fields ("purpose", "summary", "action", "reaction", "characterActions", "location.description") in 1 crisp, vivid sentence (10-18 words each, without duplicating prose between "action" and "characterActions"), while keeping 100% full 40-65 word precision on "characters[].englishAnchor" and 18-32 word precision on "scenes[].englishAction".
 CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_COSTAR / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible and characters[].englishAnchor (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt the exact characters, setting, conflict, story beats, and ending — NEVER invent unrelated characters or change the core story!'}`;
 
@@ -2049,6 +2106,8 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending fr
         referenceLockMode: resolvedLockMode,
         productBrandName: resolvedProductBrand,
         cameraMode: resolvedStoryCameraMode,
+        targetPanelCount: expectedPanelCount,
+        panelMode: storyPanelSpec.mode,
         episodicConfig: !isAdOrAffiliate
           ? {
               ...normStoryEpisodic,

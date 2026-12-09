@@ -326,6 +326,7 @@ export interface ContentCategory {
 // ---------------------------------------------------------------------------
 
 export type ReferenceLockMode = 'face_and_outfit' | 'face_only_adaptive';
+export type AdaptivePanelMode = 'auto' | '1' | '2' | '4' | '6' | 'full';
 
 export interface ContentIdea {
   id: string;
@@ -371,6 +372,7 @@ export interface ContentIdea {
   /** Multi-episode Series Bible (1, 3, 5, or 8 episodes) for Microdrama & Storytelling categories */
   seriesBible?: MicrodramaSeriesBible;
   episodicConfig?: EpisodicProductionConfig;
+  recommendedPanelCount?: number;
   createdAt: string; // ISO-8601
 }
 
@@ -380,6 +382,8 @@ export interface DevelopStoryOptions {
   visualStyle?: VisualStyle;
   duration?: DurationRange | string;
   storyboardType?: 'clip' | 'ad';
+  panelMode?: AdaptivePanelMode;
+  targetSceneCount?: number;
   productBrandName?: string;
   targetModel?: string;
   targetAudience?: string;
@@ -441,6 +445,8 @@ export interface IdeaGenerationConfig {
   cameraMode?: CameraPerspectiveMode;
   timeTravelLocationId?: string;
   episodicConfig?: EpisodicProductionConfig;
+  panelMode?: AdaptivePanelMode;
+  targetSceneCount?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -583,6 +589,7 @@ export interface StoryboardImagePromptJSON {
     reading_order: string;
     panel_borders: string;
     panel_numbers: string;
+    format_mode?: string;
   };
   global_consistency: {
     anchor_description: string;
@@ -637,6 +644,30 @@ export interface StoryboardVideoPromptJSON {
   };
   consistency_lock: string;
   negative_prompt: string;
+  closing_directive?: string;
+  continuous_shot_spec?: {
+    shot_mode: 'seamless_ambient_loop' | 'single_take_continuous_choreography';
+    is_seamless_loop: boolean;
+    recommended_engines: string[];
+    camera_arc: string;
+    loop_bridge_instruction: string;
+    ready_to_paste_i2v_prompt: string;
+  };
+  keyframe_interpolation_spec?: {
+    interpolation_mode: 'first_to_last_frame_morph' | 'two_beat_contrast_cut';
+    supported_workflows: string[];
+    first_frame_keyframe: {
+      panel_ref: string;
+      crop_region: string;
+      state_summary: string;
+    };
+    last_frame_keyframe: {
+      panel_ref: string;
+      crop_region: string;
+      state_summary: string;
+    };
+    morph_transition_prompt: string;
+  };
 }
 
 export interface StoryboardValidationReport {

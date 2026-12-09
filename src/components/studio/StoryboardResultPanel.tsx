@@ -183,7 +183,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       : generateStoryboardImageJson(currentProject);
 
   const panelCount = rawImageJson.grid_layout?.total_panels || scenes.length || 8;
-  const isPlaybook = panelCount === 8;
+  const isPlaybook = panelCount !== 9;
   const expectedDurationSec = parseDurationSeconds(
     currentProject.selectedIdea?.estimatedDuration ||
       (typeof currentProject.masterStoryboardVideoPrompt === 'object'
@@ -199,7 +199,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         ...rawImageJson,
         panels: rawImageJson.panels.map((p, idx) => ({
           ...p,
-          time_hint: `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / 8).toFixed(1)}s`,
+          time_hint: `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / panelCount).toFixed(1)}s`,
         })),
       }
     : rawImageJson;
@@ -1066,7 +1066,17 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   : currentProject.name}
               </h3>
               <Badge variant="amber">
-                {panelCount} Panel ({isPlaybook ? 'Grid 2×4' : 'Grid 3×3'})
+                {panelCount === 1
+                  ? '1-Shot Master / Loop (1×1)'
+                  : panelCount === 2
+                  ? `2-Keyframe (${masterImageJson.grid_layout?.rows === 2 ? '2×1' : '1×2'})`
+                  : panelCount === 4
+                  ? '4 Panel (Grid 2×2)'
+                  : panelCount === 6
+                  ? '6 Panel (Grid 2×3)'
+                  : panelCount === 8
+                  ? '8 Panel (Grid 2×4)'
+                  : '9 Panel (Grid 3×3)'}
               </Badge>
               {isMultiEpisodeSeries && (
                 <Badge variant="emerald">{activeEpisodeRole.roleCode.replace(/_/g, ' ')}</Badge>
@@ -1571,6 +1581,99 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </Button>
                   </div>
                 </div>
+
+                {masterVideoJson.continuous_shot_spec && (
+                  <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-2 text-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Film className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
+                        <span className="font-bold text-ink">
+                          {masterVideoJson.continuous_shot_spec.is_seamless_loop
+                            ? 'Mode 1-Shot Seamless Ambient Loop (Veo 3 / Sora 2 / Kling / Luma)'
+                            : 'Mode 1-Shot Single Continuous Take (Veo 3 / Sora 2 / Kling)'}
+                        </span>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={
+                          copiedKey === 'single_i2v' ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-700" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-cinema-accent" />
+                          )
+                        }
+                        onClick={() =>
+                          copyWithFeedback(
+                            'single_i2v',
+                            masterVideoJson.continuous_shot_spec!.ready_to_paste_i2v_prompt,
+                            'Prompt I2V Single-Shot / Seamless Loop'
+                          )
+                        }
+                      >
+                        {copiedKey === 'single_i2v'
+                          ? 'Prompt I2V Tersalin!'
+                          : 'Salin Prompt I2V Langsung'}
+                      </Button>
+                    </div>
+                    <p className="text-[11px] text-ink-secondary leading-relaxed">
+                      {masterVideoJson.continuous_shot_spec.loop_bridge_instruction}
+                    </p>
+                  </div>
+                )}
+
+                {masterVideoJson.keyframe_interpolation_spec && (
+                  <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-2.5 text-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Layers className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
+                        <span className="font-bold text-ink">
+                          Mode 2-Keyframe Start-Frame → End-Frame (Kling 3.0 / Runway / Luma / Veo)
+                        </span>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={
+                          copiedKey === 'morph_i2v' ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-700" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-cinema-accent" />
+                          )
+                        }
+                        onClick={() =>
+                          copyWithFeedback(
+                            'morph_i2v',
+                            masterVideoJson.keyframe_interpolation_spec!.morph_transition_prompt,
+                            'Prompt Transisi Start-to-End Keyframe'
+                          )
+                        }
+                      >
+                        {copiedKey === 'morph_i2v'
+                          ? 'Prompt Morph Tersalin!'
+                          : 'Salin Prompt Morphing'}
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                      <div className="p-2 rounded-lg bg-white border border-paper-line">
+                        <strong className="text-ink block">
+                          Start Frame ({masterVideoJson.keyframe_interpolation_spec.first_frame_keyframe.crop_region}):
+                        </strong>
+                        <span className="text-ink-secondary">
+                          {masterVideoJson.keyframe_interpolation_spec.first_frame_keyframe.state_summary}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-white border border-paper-line">
+                        <strong className="text-ink block">
+                          End Frame ({masterVideoJson.keyframe_interpolation_spec.last_frame_keyframe.crop_region}):
+                        </strong>
+                        <span className="text-ink-secondary">
+                          {masterVideoJson.keyframe_interpolation_spec.last_frame_keyframe.state_summary}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20">
                   {JSON.stringify(masterVideoJson, null, 2)}

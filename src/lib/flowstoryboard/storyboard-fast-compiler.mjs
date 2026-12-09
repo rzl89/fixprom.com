@@ -29,6 +29,12 @@ import {
   synchronizeVideoJsonDuration,
   synchronizePlanSummaryDuration,
 } from './video-duration.mjs';
+import {
+  buildContinuousShotSpec,
+  buildKeyframeInterpolationSpec,
+  normalizeSupportedPanelCount,
+  resolveEffectivePanelSpec,
+} from './adaptive-panel-engine.mjs';
 
 const DEFAULT_9_COMMERCIAL_BEATS = [
   { beat: 'Opening Scroll-Stop Hook (0-2s)', shot: 'Close-Up / Dynamic Hook', angle: 'Eye-level', movement: 'Slow push in', framing: 'Center framed' },
@@ -392,6 +398,8 @@ export function compileCanonicalStoryboardBlueprint(
     productBrandName = '',
     cameraMode = 'auto',
     episodicConfig = null,
+    targetPanelCount,
+    panelMode,
   } = {}
 ) {
   const pkg = rawBlueprint && typeof rawBlueprint === 'object' ? { ...rawBlueprint } : {};
@@ -406,7 +414,24 @@ export function compileCanonicalStoryboardBlueprint(
   const isNarrationMode = Boolean(includeVoiceover && dialogueMode === 'narration');
   const effectiveDialogLanguage = includeVoiceover ? (dialogLanguage || 'indonesian') : 'none';
 
-  const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
+  const hasExplicitAdaptiveSelection =
+    (typeof targetPanelCount === 'number' && Number.isFinite(targetPanelCount)) ||
+    (typeof panelMode === 'string' && panelMode.trim() !== '');
+  const panelSpec = resolveEffectivePanelSpec({
+    mode: hasExplicitAdaptiveSelection ? panelMode || 'auto' : 'full',
+    explicitPanelCount:
+      typeof targetPanelCount === 'number'
+        ? normalizeSupportedPanelCount(targetPanelCount, isAdOrAffiliate)
+        : undefined,
+    categoryId,
+    subcategoryId: idea?.subcategoryId || '',
+    duration: totalSec,
+    isAdOrAffiliate,
+    totalEpisodes: episodicConfig?.totalEpisodes || 1,
+    aspectRatio: targetAspectRatio,
+  });
+  const expectedPanelCount = panelSpec.panelCount;
+  const isCommercialNineGrid = isAdOrAffiliate && expectedPanelCount === 9;
   const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount);
   const resolvedStyleLabel = `${styleSpec.label} — ${styleSpec.promptKeywords}`;
   const catNegative = getCategoryNegativePrompt(categoryId);
@@ -555,9 +580,10 @@ export function compileCanonicalStoryboardBlueprint(
         : ['Pertahankan identitas wajah, pakaian, dan pencahayaan konsisten di seluruh panel'],
   };
 
-  // 3. Normalize & Deterministically Compile Scenes (exact 8 or 9 scenes)
+  // 3. Normalize & Deterministically Compile Scenes (supports 1, 2, 4, 6, 8, or 9 scenes)
   const rawScenes = Array.isArray(pkg.scenes) ? pkg.scenes : [];
-  const defaultBeats = isAdOrAffiliate ? DEFAULT_9_COMMERCIAL_BEATS : DEFAULT_8_STORY_BEATS;
+  const defaultBeats =
+    panelSpec.defaultBeats || (isAdOrAffiliate ? DEFAULT_9_COMMERCIAL_BEATS : DEFAULT_8_STORY_BEATS);
   const compiledScenes = [];
   const compiledPanels = [];
   const compiledTimeline = [];
@@ -651,7 +677,7 @@ export function compileCanonicalStoryboardBlueprint(
   });
 
   const playbookVoAllocation =
-    includeVoiceover && !isAdOrAffiliate
+    includeVoiceover && !isCommercialNineGrid
       ? allocateVoiceoverAcrossPanels(
           preparedPanels.map((p) => ({
             rawVo: p.rawVo,
@@ -684,7 +710,7 @@ export function compileCanonicalStoryboardBlueprint(
 
     const adWordCap = Math.max(4, Math.floor(timelineSpec.commercialMaxWords / 2));
     let cleanVo = includeVoiceover
-      ? isAdOrAffiliate
+      ? isCommercialNineGrid
         ? sanitizeVoiceoverLine(rawVo, adWordCap, { preserveSpeakerPrefix: isCharacterDialogueMode })
         : playbookVoAllocation.panelLines[idx] || ''
       : '';
@@ -809,7 +835,7 @@ export function compileCanonicalStoryboardBlueprint(
         ? new Set([0, 1, 4, 6])
         : new Set([1, 6]);
     const attachVoHere = Boolean(
-      includeVoiceover && cleanVo && (!isAdOrAffiliate || commercialActiveVoIndices.has(idx))
+      includeVoiceover && cleanVo && (!isCommercialNineGrid || commercialActiveVoIndices.has(idx))
     );
     const orientationActionSuffix = attachVoHere && delivery.actionSyncNote ? ` ${delivery.actionSyncNote}` : '';
     const landingHoldSuffix =
@@ -831,13 +857,23 @@ export function compileCanonicalStoryboardBlueprint(
       ? 'VO [Storyteller Narration, ~130 WPM]'
       : delivery.audioVoLabel;
 
+    const isScenicLoopSingle =
+      expectedPanelCount === 1 && String(categoryId || '').toLowerCase() === 'scenic-aesthetic';
     compiledTimeline.push({
       frame_ref: `panel ${panelNum}`,
       time: timelineSpec.slots[idx],
       action: vendorTimelineShot.action,
       camera_move: vendorTimelineShot.cameraMove,
-      motion_intensity: motionIntensity,
-      transition_to_next: isLast ? 'smooth final hold' : isAdOrAffiliate ? 'hard cut' : 'natural motion cut',
+      motion_intensity: isScenicLoopSingle ? 'low' : motionIntensity,
+      transition_to_next: isScenicLoopSingle
+        ? 'seamless loop bridge back to 0.0s opening frame'
+        : isLast
+        ? 'smooth final hold'
+        : expectedPanelCount === 2 && String(categoryId || '').toLowerCase() === 'ai-transformation'
+        ? 'continuous keyframe morph transition'
+        : isAdOrAffiliate
+        ? 'hard cut'
+        : 'natural motion cut',
       audio: attachVoHere
         ? `SFX: ${englishSfx} (-8 dB ducked under speech) | ${speechAudioLabel}: "${cleanVo}"`
         : includeVoiceover
@@ -897,22 +933,30 @@ export function compileCanonicalStoryboardBlueprint(
     audioMood.ctaText || `${(productBrandName || idea?.title || 'Fixprom').split(/\s+/).slice(0, 3).join(' ')} — Official`
   ).trim();
 
+  const midTextPanel = Math.max(1, Math.ceil(expectedPanelCount / 2));
+  const adPlacements =
+    expectedPanelCount === 1
+      ? [{ panel: 1, text: ctaOverlayWords, style: 'tiny clean sans-serif, bottom corner' }]
+      : expectedPanelCount === 2
+      ? [
+          { panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' },
+          { panel: 2, text: ctaOverlayWords, style: 'clean end-card typography' },
+        ]
+      : [
+          { panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' },
+          { panel: midTextPanel, text: featureOverlayWords, style: 'tiny elegant label chips' },
+          { panel: expectedPanelCount, text: ctaOverlayWords, style: 'clean end-card typography' },
+        ];
+
   const imagePromptJson =
     pkg.imagePromptJson && Array.isArray(pkg.imagePromptJson.panels) && pkg.imagePromptJson.panels.length === expectedPanelCount
       ? pkg.imagePromptJson
       : isAdOrAffiliate
       ? {
-          task: '9-panel storyboard grid, single image',
+          task: panelSpec.taskDescription,
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,
-          grid_layout: {
-            total_panels: 9,
-            rows: 3,
-            columns: 3,
-            reading_order: 'left to right, top to bottom, panels numbered 1-9',
-            panel_borders: 'thin clean white gutters separating every panel',
-            panel_numbers: 'small clear number badge in top-left corner of each panel',
-          },
+          grid_layout: panelSpec.gridLayout,
           global_consistency: {
             anchor_description: canonicalAnchor,
             color_palette: paletteList.join(', '),
@@ -920,30 +964,18 @@ export function compileCanonicalStoryboardBlueprint(
             environment: englishEnv,
           },
           on_screen_text: {
-            rule: 'MINIMAL premium typography — maximum 3 text placements across all 9 panels',
-            placements: [
-              { panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' },
-              { panel: 5, text: featureOverlayWords, style: 'tiny elegant label chips' },
-              { panel: 9, text: ctaOverlayWords, style: 'clean end-card typography' },
-            ],
+            rule: `MINIMAL premium typography — maximum ${adPlacements.length} text placements across all ${expectedPanelCount} ${expectedPanelCount === 1 ? 'frame' : 'panels'}`,
+            placements: adPlacements,
           },
           ingredients_references: ingredientsReferences,
           panels: compiledPanels,
-          negative_prompt: `no more than 9 panels, no 12 panels, no missing panels, no merged panels, no watermark, no text other than the specified on_screen_text placements, no blurry panels, no inconsistent product design, no distorted characters${styleNegativeClause ? `, ${styleNegativeClause}` : ''}`,
+          negative_prompt: `${panelSpec.negativeGridGuardrails}, no watermark, no text other than the specified on_screen_text placements, no blurry panels, no inconsistent product design, no distorted characters${styleNegativeClause ? `, ${styleNegativeClause}` : ''}`,
         }
       : {
-          task: '8-panel storyboard contact sheet grid (strictly 2 columns by 4 rows), single image, clean visual panels only',
+          task: panelSpec.taskDescription,
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,
-          grid_layout: {
-            total_panels: 8,
-            rows: 4,
-            columns: 2,
-            reading_order:
-              'left to right, top to bottom: Row 1 (Panels 1 & 2), Row 2 (Panels 3 & 4), Row 3 (Panels 5 & 6), Row 4 (Panels 7 & 8)',
-            panel_borders: 'clean thin borders with crisp white spacing',
-            panel_numbers: 'small clear number badges in top-left corner of each panel frame',
-          },
+          grid_layout: panelSpec.gridLayout,
           global_consistency: {
             anchor_description: canonicalAnchor,
             color_palette: paletteList.join(', '),
@@ -956,14 +988,16 @@ export function compileCanonicalStoryboardBlueprint(
           },
           ingredients_references: ingredientsReferences,
           panels: compiledPanels,
-          negative_prompt: `12 panels, 10 panels, 6 rows, 2x6 grid, 3x4 grid, top header banner, poster title header, total time header, legend icons bar, text at top of image, missing panels, fewer than 8 panels, dropped panels 5 6 7 8, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, watermark, blurry, deformed fingers, extra limbs, inconsistent character${styleNegativeClause ? `, ${styleNegativeClause}` : ''}`,
+          negative_prompt: `${panelSpec.negativeGridGuardrails}, top header banner, poster title header, total time header, legend icons bar, text at top of image, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, watermark, blurry, deformed fingers, extra limbs, inconsistent character${styleNegativeClause ? `, ${styleNegativeClause}` : ''}`,
         };
 
   // 6. Build or Merge CODE BLOCK 2 (`videoPromptJson`)
-  const isLongMultiClipDuration = totalSec >= 25;
+  const isLongMultiClipDuration = totalSec >= 25 && expectedPanelCount > 1;
   const commercialVoLines =
     includeVoiceover && voLinesForPlaybook.length > 0
-      ? totalSec >= 25
+      ? !isCommercialNineGrid
+        ? voLinesForPlaybook
+        : totalSec >= 25
         ? voLinesForPlaybook
             .filter((_, idx) => idx < expectedPanelCount - 1)
             .slice(0, totalSec >= 50 ? 6 : 4)
@@ -985,15 +1019,55 @@ export function compileCanonicalStoryboardBlueprint(
           ].filter((item) => Boolean(item.line))
       : [];
 
+  const continuousShotSpec =
+    expectedPanelCount === 1
+      ? buildContinuousShotSpec({
+          categoryId,
+          totalSec,
+          aspectRatio: targetAspectRatio,
+          targetModel: effectiveTargetModel,
+          scene: compiledScenes[0],
+          anchor: canonicalAnchor,
+          styleLabel: resolvedStyleLabel,
+          includeVoiceover,
+          voLine: voLinesForPlaybook[0]?.line || '',
+        })
+      : undefined;
+
+  const keyframeInterpolationSpec =
+    expectedPanelCount === 2
+      ? buildKeyframeInterpolationSpec({
+          categoryId,
+          subcategoryId: idea?.subcategoryId || '',
+          totalSec,
+          aspectRatio: targetAspectRatio,
+          targetModel: effectiveTargetModel,
+          scenes: compiledScenes,
+          anchor: canonicalAnchor,
+          styleLabel: resolvedStyleLabel,
+        })
+      : undefined;
+
+  const videoTaskDescription =
+    expectedPanelCount === 1
+      ? continuousShotSpec?.is_seamless_loop
+        ? `image-to-video, single continuous ${totalSec}-second seamless ambient loop animated from the 1x1 master frame, optimized for ${effectiveTargetModel}`
+        : `image-to-video, single unbroken ${totalSec}-second continuous single-take shot animated from the 1x1 master frame, optimized for ${effectiveTargetModel}`
+      : expectedPanelCount === 2
+      ? `image-to-video, ${totalSec}-second Start-Frame to End-Frame keyframe transition built from the 2-panel keyframe pair, optimized for ${effectiveTargetModel}`
+      : isLongMultiClipDuration
+      ? `image-to-video, sequential ${expectedPanelCount}-clip ${isAdOrAffiliate ? 'commercial ' : ''}video assembly (${totalSec}-second total runtime across ${expectedPanelCount} storyboard panels, ~${(totalSec / expectedPanelCount).toFixed(1)}s per clip), optimized for ${effectiveTargetModel}`
+      : isAdOrAffiliate
+      ? `image-to-video, single continuous ${totalSec}-second video built from the ${expectedPanelCount}-panel storyboard grid, panels become sequential scenes`
+      : `image-to-video, single continuous ${totalSec}-second multi-shot video built from the ${expectedPanelCount}-panel storyboard grid, optimized for ${effectiveTargetModel}`;
+
   const baseVideoPromptJson =
     pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline) && pkg.videoPromptJson.timeline.length === expectedPanelCount
       ? pkg.videoPromptJson
       : isAdOrAffiliate
       ? {
-          task: isLongMultiClipDuration
-            ? `image-to-video, sequential 9-clip commercial video assembly (${totalSec}-second total runtime across 9 storyboard panels, ~${(totalSec / 9).toFixed(1)}s per clip), optimized for ${effectiveTargetModel}`
-            : `image-to-video, single continuous ${totalSec}-second video built from the 9-panel storyboard grid, panels become sequential scenes`,
-          source_image: 'the generated 9-panel storyboard grid',
+          task: videoTaskDescription,
+          source_image: panelSpec.sourceImageLabel,
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,
           duration_seconds: totalSec,
@@ -1003,12 +1077,17 @@ export function compileCanonicalStoryboardBlueprint(
           ingredients_references: ingredientsReferences.map((r) => r.id),
           on_screen_text: {
             rule: 'same minimal placements as the image JSON; each text animates in only during its panel time slot',
-            placements: [
-              { appears_at: timelineSpec.hookWindow, text: hookOverlayWords, animation: 'soft fade-in, hold, fade-out' },
-              { appears_at: timelineSpec.endWindow, text: ctaOverlayWords, animation: 'clean end-card reveal' },
-            ],
+            placements:
+              expectedPanelCount === 1
+                ? [{ appears_at: timelineSpec.hookWindow, text: ctaOverlayWords, animation: 'clean reveal' }]
+                : [
+                    { appears_at: timelineSpec.hookWindow, text: hookOverlayWords, animation: 'soft fade-in, hold, fade-out' },
+                    { appears_at: timelineSpec.endWindow, text: ctaOverlayWords, animation: 'clean end-card reveal' },
+                  ],
           },
           timeline: compiledTimeline,
+          ...(continuousShotSpec ? { continuous_shot_spec: continuousShotSpec } : {}),
+          ...(keyframeInterpolationSpec ? { keyframe_interpolation_spec: keyframeInterpolationSpec } : {}),
           audio_design: {
             music_mood: String(audioMood.musicMood || 'Modern commercial groove building cleanly toward CTA').trim(),
             sfx_layers: `${String(audioMood.sfxLayers || 'Crisp product tactile Foley, subtle whoosh transitions, clean room tone').trim()} — Dynamic mix: foreground Foley in pauses; duck ambient bed -8 dB under speech.`,
@@ -1019,7 +1098,9 @@ export function compileCanonicalStoryboardBlueprint(
                     ? 'Multi-character commercial dialogue: distinct voices matching each named character in characters[] with crisp ~130 WPM lip-sync; zero off-screen narrator'
                     : 'voice MUST match the on-screen character with crisp conversational articulation (~130 WPM)',
                   lines: commercialVoLines,
-                  total_word_limit: `maximum ${timelineSpec.commercialMaxWords} spoken words across the ${totalSec}s video`,
+                  total_word_limit: isCommercialNineGrid
+                    ? `maximum ${timelineSpec.commercialMaxWords} spoken words across the ${totalSec}s video`
+                    : timelineSpec.playbookWordBudgetLabel,
                 }
               : {
                   coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
@@ -1032,10 +1113,8 @@ export function compileCanonicalStoryboardBlueprint(
           negative_prompt: `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
         }
       : {
-          task: isLongMultiClipDuration
-            ? `image-to-video, sequential 8-clip video assembly (${totalSec}-second total runtime across 8 storyboard panels, ~${(totalSec / 8).toFixed(1)}s per clip), optimized for ${effectiveTargetModel}`
-            : `image-to-video, single continuous ${totalSec}-second multi-shot video built from the 8-panel storyboard grid, optimized for ${effectiveTargetModel}`,
-          source_image: 'the generated 8-panel storyboard grid',
+          task: videoTaskDescription,
+          source_image: panelSpec.sourceImageLabel,
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,
           duration_seconds: totalSec,
@@ -1048,6 +1127,8 @@ export function compileCanonicalStoryboardBlueprint(
             placements: [],
           },
           timeline: compiledTimeline,
+          ...(continuousShotSpec ? { continuous_shot_spec: continuousShotSpec } : {}),
+          ...(keyframeInterpolationSpec ? { keyframe_interpolation_spec: keyframeInterpolationSpec } : {}),
           audio_design: {
             music_mood: String(audioMood.musicMood || 'Expressive cinematic score matching emotional story pacing').trim(),
             sfx_layers: `${String(audioMood.sfxLayers || 'Authentic environmental ambience, footsteps, and tactile object Foley').trim()} — Dynamic mix: foreground crisp environmental Foley during speech pauses; duck background bed -8 dB beneath spoken VO.`,
@@ -1087,10 +1168,11 @@ export function compileCanonicalStoryboardBlueprint(
     .join(' ')
     .split(/\s+/)
     .filter(Boolean).length;
-  const maxAllowedVoWords = isAdOrAffiliate ? timelineSpec.commercialMaxWords : timelineSpec.maxTotalVoWords;
+  const maxAllowedVoWords = isCommercialNineGrid ? timelineSpec.commercialMaxWords : timelineSpec.maxTotalVoWords;
   const hasStageLeak = syncedVoLines.some((l) => isStageDirectionNotDialogue(stripSpeakerPrefix(l?.line || '')));
   const hasLateCutoffRisk =
-    !isAdOrAffiliate &&
+    !isCommercialNineGrid &&
+    expectedPanelCount > 1 &&
     timelineSpec.finalPanelWordLimit === 0 &&
     syncedVoLines.some((l) => l?.time === timelineSpec.endWindow);
 
@@ -1098,9 +1180,7 @@ export function compileCanonicalStoryboardBlueprint(
     ? pkg.planSummary
     : [
         `Gaya Visual & Rasio: ${styleSpec.label} (${targetAspectRatio})`,
-        isAdOrAffiliate
-          ? 'Alur Komersial: Grid 9-panel (3x3) berurutan dari Hook 0-3 detik hingga CTA'
-          : 'Alur Storyboard: Grid 8-panel (2x4) visual murni tanpa teks banner di atas gambar',
+        `Format Visual: ${panelSpec.badgeId}`,
         hasModelImg
           ? `Kontinuitas Subjek: Foto referensi IMAGE_A dikunci penuh ke karakter utama di seluruh ${expectedPanelCount} panel`
           : `Kontinuitas Karakter: Anchor fisik & kostum disinkronkan identik di seluruh ${expectedPanelCount} panel`,

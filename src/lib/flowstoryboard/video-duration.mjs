@@ -21,6 +21,73 @@ const fmtTenths = (tenths) => `${(tenths / 10).toFixed(1)}s`;
  * landing buffer so voiceover NEVER sounds rushed or gets chopped off at the final frame.
  */
 function computeSpeechPacingBudget(totalSeconds, panelCount) {
+  if (panelCount === 1) {
+    const maxWords1 = Math.max(6, Math.min(140, Math.round(totalSeconds * 1.7)));
+    return {
+      perPanelWordLimit: maxWords1,
+      finalPanelWordLimit: maxWords1,
+      maxSpokenPanels: 1,
+      recommendedSpokenPanels: [1],
+      maxTotalVoWords: maxWords1,
+      endBufferSeconds: totalSeconds <= 10 ? 1.0 : 1.2,
+      commercialMaxWords: Math.max(6, Math.round(totalSeconds * 1.4)),
+      playbookWordBudgetLabel: `${Math.max(4, Math.round(maxWords1 * 0.65))}-${maxWords1} words total across the single continuous ${totalSeconds}-second shot (~1.7 words/sec with >= 1.0s final landing buffer)`,
+    };
+  }
+
+  if (panelCount === 2) {
+    const maxWords2 = Math.max(8, Math.min(150, Math.round(totalSeconds * 1.75)));
+    const maxSpoken2 = totalSeconds <= 6 ? 1 : 2;
+    const perPanel2 = Math.max(4, Math.ceil(maxWords2 / maxSpoken2));
+    return {
+      perPanelWordLimit: perPanel2,
+      finalPanelWordLimit: totalSeconds <= 6 ? 0 : Math.max(4, perPanel2 - 2),
+      maxSpokenPanels: maxSpoken2,
+      recommendedSpokenPanels: maxSpoken2 === 1 ? [1] : [1, 2],
+      maxTotalVoWords: maxWords2,
+      endBufferSeconds: 1.0,
+      commercialMaxWords: Math.max(7, Math.round(totalSeconds * 1.4)),
+      playbookWordBudgetLabel: `${Math.max(5, Math.round(maxWords2 * 0.65))}-${maxWords2} words total across the 2-keyframe ${totalSeconds}-second video (~1.75 words/sec with >= 1.0s final landing buffer)`,
+    };
+  }
+
+  if (panelCount === 4 || panelCount === 6) {
+    const maxWordsCompact = Math.max(8, Math.min(155, Math.round(totalSeconds * 1.8)));
+    const maxSpokenCompact =
+      totalSeconds <= 6
+        ? Math.min(2, panelCount)
+        : totalSeconds <= 11
+        ? Math.min(panelCount - 1, 3)
+        : totalSeconds <= 18
+        ? Math.max(2, panelCount - 1)
+        : panelCount;
+    const recCompact =
+      panelCount === 4
+        ? maxSpokenCompact <= 2
+          ? [1, 3]
+          : maxSpokenCompact === 3
+          ? [1, 2, 3]
+          : [1, 2, 3, 4]
+        : maxSpokenCompact <= 3
+        ? [1, 3, 5]
+        : maxSpokenCompact <= 5
+        ? [1, 2, 3, 4, 5]
+        : [1, 2, 3, 4, 5, 6];
+    const perPanelCompact = Math.max(4, Math.min(22, Math.ceil(maxWordsCompact / maxSpokenCompact)));
+    const finalLimitCompact =
+      totalSeconds <= 11 ? 0 : Math.max(3, Math.min(perPanelCompact - 1, 10));
+    return {
+      perPanelWordLimit: perPanelCompact,
+      finalPanelWordLimit: finalLimitCompact,
+      maxSpokenPanels: maxSpokenCompact,
+      recommendedSpokenPanels: recCompact,
+      maxTotalVoWords: maxWordsCompact,
+      endBufferSeconds: 1.0,
+      commercialMaxWords: Math.max(8, Math.round(totalSeconds * 1.4)),
+      playbookWordBudgetLabel: `${Math.max(6, Math.round(maxWordsCompact * 0.7))}-${maxWordsCompact} words total across the ${panelCount}-panel ${totalSeconds}-second video (~1.8 words/sec with >= 1.0s final landing buffer)`,
+    };
+  }
+
   if (panelCount === 9) {
     const commercialMaxWords =
       totalSeconds <= 6
@@ -191,7 +258,10 @@ export function formatDurationPreset(seconds) {
  */
 export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput = 8) {
   const totalSeconds = parseDurationSeconds(totalSecondsInput, 15);
-  const panelCount = panelCountInput === 9 ? 9 : Math.max(4, Math.round(Number(panelCountInput) || 8));
+  const panelCount =
+    panelCountInput === 9
+      ? 9
+      : Math.max(1, Math.min(9, Math.round(Number(panelCountInput) || 8)));
 
   // Preserve exact canonical presets expected by FlowStoryboard-Pro spec
   if (panelCount === 9 && totalSeconds === 10) {
@@ -448,7 +518,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
   const existingTimeline = Array.isArray(videoJson.timeline) ? videoJson.timeline : [];
   const resolvedPanelCount =
     panelCountInput ||
-    (existingTimeline.length >= 4 ? existingTimeline.length : 8);
+    (existingTimeline.length >= 1 ? existingTimeline.length : 8);
   const spec = buildPanelTimelineSpec(totalSecondsInput, resolvedPanelCount);
   const { totalSeconds, panelCount, slots } = spec;
 
