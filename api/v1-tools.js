@@ -97,6 +97,10 @@ import {
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
+import {
+  resolvePlatformOpenAIKey,
+  isPlatformKeyAuthFailure,
+} from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
 
 const DURATION_PRESETS = {
   '10s': [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.2],
@@ -578,7 +582,8 @@ export default async function handler(req, res) {
       customApiKey: visionCustomKey = '',
     } = req.body || {};
 
-    const openAiKey = (auth.isByok && visionCustomKey ? visionCustomKey : process.env.OPENAI_API_KEY) || '';
+    const platformVisionCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
+    const openAiKey = (auth.isByok && visionCustomKey ? visionCustomKey : platformVisionCtx.apiKey) || '';
     const resolvedProductImg =
       [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedModelImg =
@@ -657,12 +662,13 @@ export default async function handler(req, res) {
       timeTravelLocationId = '',
     } = req.body || {};
 
-    const openAiKey = (auth.isByok && customApiKey ? customApiKey : process.env.OPENAI_API_KEY) || '';
+    const platformImgCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
+    const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformImgCtx.apiKey) || '';
     const resolvedModelImg = [modelImage, imageADataUrl, imageAUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedProductImg = [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const llmConfig = await fetchLlmConfig(supabase);
 
-    const rendered = await renderStoryboardGridImage({
+    let rendered = await renderStoryboardGridImage({
       imagePromptJson: imagePromptJson || imageJson || {},
       scenes,
       categoryId,
@@ -677,6 +683,29 @@ export default async function handler(req, res) {
       llmConfig,
       apiKey: openAiKey,
     });
+    if (
+      !rendered.ok &&
+      !auth.isByok &&
+      String(platformImgCtx.source).startsWith('admin_') &&
+      platformImgCtx.fallbackApiKey &&
+      isPlatformKeyAuthFailure(rendered.status, rendered.error || rendered.reason)
+    ) {
+      rendered = await renderStoryboardGridImage({
+        imagePromptJson: imagePromptJson || imageJson || {},
+        scenes,
+        categoryId,
+        aspectRatio,
+        quality: 'medium',
+        modelImage: resolvedModelImg,
+        productImage: resolvedProductImg,
+        referenceLockMode,
+        productBrandName,
+        cameraMode,
+        timeTravelLocationId: categoryId === 'time-travel' ? timeTravelLocationId : '',
+        llmConfig,
+        apiKey: platformImgCtx.fallbackApiKey,
+      });
+    }
 
     if (!rendered.ok) {
       return res.status(rendered.status || 502).json({
@@ -776,7 +805,8 @@ export default async function handler(req, res) {
       });
     }
 
-    const openAiKey = auth.isByok && customApiKey ? customApiKey : process.env.OPENAI_API_KEY;
+    const platformCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
+    const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformCtx.apiKey) || '';
     if (!openAiKey) {
       return res.status(500).json({
         success: false,
@@ -909,22 +939,34 @@ Target Durasi: ${duration}`;
         ...(ideaCacheKey ? { prompt_cache_key: ideaCacheKey } : {}),
       };
 
-      const sendIdeaReq = (bodyObj) =>
+      const sendIdeaReq = (bodyObj, keyOverride = openAiKey) =>
         fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${openAiKey}`,
+            Authorization: `Bearer ${keyOverride}`,
           },
           body: JSON.stringify(bodyObj),
         });
 
-      let response = await sendIdeaReq(ideaReqBody);
+      let activeIdeaBody = ideaReqBody;
+      let response = await sendIdeaReq(activeIdeaBody, openAiKey);
       let json = await response.json().catch(() => ({}));
-      if (!response.ok && ideaReqBody.prompt_cache_key && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
-        const retryBody = { ...ideaReqBody };
+      if (!response.ok && activeIdeaBody.prompt_cache_key && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
+        const retryBody = { ...activeIdeaBody };
         delete retryBody.prompt_cache_key;
-        response = await sendIdeaReq(retryBody);
+        activeIdeaBody = retryBody;
+        response = await sendIdeaReq(activeIdeaBody, openAiKey);
+        json = await response.json().catch(() => ({}));
+      }
+      if (
+        !response.ok &&
+        !auth.isByok &&
+        String(platformCtx.source).startsWith('admin_') &&
+        platformCtx.fallbackApiKey &&
+        isPlatformKeyAuthFailure(response.status, json?.error?.message)
+      ) {
+        response = await sendIdeaReq(activeIdeaBody, platformCtx.fallbackApiKey);
         json = await response.json().catch(() => ({}));
       }
       if (!response.ok) {
@@ -1212,7 +1254,8 @@ Target Durasi: ${duration}`;
     const voLang = rawVoLang === 'EN' ? 'EN' : 'ID';
     const validAspectRatio = ['16:9', '9:16', '4:5', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
 
-    const openAiKey = auth.isByok && customApiKey ? customApiKey : process.env.OPENAI_API_KEY;
+    const platformCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
+    const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformCtx.apiKey) || '';
     if (!openAiKey) {
       return res.status(500).json({
         success: false,
@@ -1604,20 +1647,32 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         };
       };
 
-      const sendStoryReq = (bodyObj) =>
+      const sendStoryReq = (bodyObj, keyOverride = openAiKey) =>
         fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${openAiKey}`,
+            Authorization: `Bearer ${keyOverride}`,
           },
           body: JSON.stringify(bodyObj),
         });
 
-      let response = await sendStoryReq(buildChatPayload(activeStoryModel, true));
+      let activeStoryBody = buildChatPayload(activeStoryModel, true);
+      let response = await sendStoryReq(activeStoryBody, openAiKey);
       let json = await response.json().catch(() => ({}));
       if (!response.ok && storyCacheKey && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
-        response = await sendStoryReq(buildChatPayload(activeStoryModel, false));
+        activeStoryBody = buildChatPayload(activeStoryModel, false);
+        response = await sendStoryReq(activeStoryBody, openAiKey);
+        json = await response.json().catch(() => ({}));
+      }
+      if (
+        !response.ok &&
+        !auth.isByok &&
+        String(platformCtx.source).startsWith('admin_') &&
+        platformCtx.fallbackApiKey &&
+        isPlatformKeyAuthFailure(response.status, json?.error?.message)
+      ) {
+        response = await sendStoryReq(activeStoryBody, platformCtx.fallbackApiKey);
         json = await response.json().catch(() => ({}));
       }
       if (!response.ok) {
@@ -1795,6 +1850,8 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       // Optional Simultaneous Storyboard Grid Image Render inside the 15-Credit Bundle when `renderImage: true`
       let renderedStoryboardImage = null;
       if (renderImage && (auth.isPro || auth.isByok || auth.isAdmin)) {
+        const imageCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
+        const imageOpenAiKey = auth.isByok && customApiKey ? customApiKey : imageCtx.apiKey || openAiKey;
         const renderOut = await renderStoryboardGridImage({
           imagePromptJson: imageJson,
           scenes: panels.map((p) => ({
@@ -1811,7 +1868,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           productBrandName: brandName || productName || '',
           timeTravelLocationId: categoryId === 'time-travel' ? rawStoryTimeTravelLoc : '',
           llmConfig,
-          apiKey: openAiKey,
+          apiKey: imageOpenAiKey,
         });
         if (renderOut.ok) {
           renderedStoryboardImage = {

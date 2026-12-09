@@ -81,6 +81,7 @@ import {
 import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
 import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
 import { TrendRadarAdminEditor } from '@/components/admin/TrendRadarAdminEditor';
+import { PlatformLlmKeyManager } from '@/components/admin/PlatformLlmKeyManager';
 
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -2016,6 +2017,8 @@ export const AdminPanelPage: React.FC = () => {
                   {localSettings.enablePromptCaching !== false ? 'Aktif (Direkomendasikan)' : 'Nonaktif'}
                 </button>
               </div>
+
+              <PlatformLlmKeyManager />
 
               <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-500/20 text-xs text-amber-300 flex items-start gap-2">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />

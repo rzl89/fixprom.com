@@ -53,6 +53,11 @@ import {
   hashApiKeyFingerprint,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
 import {
+  resolvePlatformOpenAIKey,
+  isPlatformKeyAuthFailure,
+  markPlatformKeyUsage,
+} from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
+import {
   fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
@@ -682,12 +687,21 @@ export default async function handler(req, res) {
   const rawCustomApiKey =
     typeof req.body?.customApiKey === 'string' ? req.body.customApiKey.trim() : '';
   const hasProvidedCustomKey = rawCustomApiKey.length > 20;
-  let apiKey = hasProvidedCustomKey ? rawCustomApiKey : process.env.OPENAI_API_KEY;
+  const vaultSupabase = createClient(
+    SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
+  );
+  const platformKeyCtx = await resolvePlatformOpenAIKey({
+    supabaseClient: vaultSupabase,
+    purpose: 'text',
+  });
+  let apiKey = hasProvidedCustomKey ? rawCustomApiKey : platformKeyCtx.apiKey;
+  let apiKeySource = hasProvidedCustomKey ? 'client_custom' : platformKeyCtx.source;
 
   if (!apiKey || apiKey.trim().length < 5) {
     return res.status(500).json({
       error: 'OPENAI_API_KEY_MISSING',
-      message: 'Server OpenAI API Key belum dikonfigurasi di Vercel Environment Variables.',
+      message: 'OpenAI API Key belum dikonfigurasi. Isi di Panel Admin › Kunci API LLM atau env OPENAI_API_KEY di Vercel.',
     });
   }
 
@@ -740,14 +754,15 @@ export default async function handler(req, res) {
     const timeoutMs = Math.max(8_000, remaining);
     const deadline = Date.now() + timeoutMs;
     const callStartedAt = Date.now();
-    const keySource = hasProvidedCustomKey && apiKey === rawCustomApiKey ? 'client_custom' : 'server_env';
+    const keySource = apiKeySource;
     const keyFp = hashApiKeyFingerprint(apiKey);
     let retriedWithoutCacheKey = false;
+    let failoverToEnv = false;
     let logStatus = 'UNKNOWN';
     let logPromptTokens = 0;
     let logCachedTokens = 0;
 
-    const sendChatCompletion = async (bodyObj) => {
+    const sendChatCompletion = async (bodyObj, keyOverride = apiKey) => {
       const ctrl = new AbortController();
       const sliceMs = Math.max(1_000, deadline - Date.now());
       const timer = setTimeout(() => ctrl.abort(), sliceMs);
@@ -756,7 +771,7 @@ export default async function handler(req, res) {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey.trim()}`,
+            Authorization: `Bearer ${String(keyOverride || apiKey).trim()}`,
           },
           body: JSON.stringify(bodyObj),
           signal: ctrl.signal,
@@ -779,33 +794,69 @@ export default async function handler(req, res) {
     };
 
     try {
-      let response = await sendChatCompletion(requestBody);
+      let activeBody = requestBody;
+      let response = await sendChatCompletion(activeBody, apiKey);
       logStatus = response.status;
 
-      if (!response.ok && requestBody.prompt_cache_key) {
+      let errMsgFromCacheCheck = '';
+      if (!response.ok && activeBody.prompt_cache_key) {
         const firstErrData = await response.json().catch(() => ({}));
         const firstErrMsg = firstErrData.error?.message || `OpenAI API returned status ${response.status}`;
         if (shouldRetryWithoutPromptCacheKey(response.status, firstErrMsg)) {
           retriedWithoutCacheKey = true;
-          const fallbackBody = { ...requestBody };
+          const fallbackBody = { ...activeBody };
           delete fallbackBody.prompt_cache_key;
-          response = await sendChatCompletion(fallbackBody);
+          activeBody = fallbackBody;
+          response = await sendChatCompletion(activeBody, apiKey);
           logStatus = response.status;
         } else {
-          const httpErr = new Error(firstErrMsg);
+          errMsgFromCacheCheck = firstErrMsg;
+        }
+      }
+
+      if (!response.ok) {
+        let errMsg = errMsgFromCacheCheck;
+        if (!errMsg) {
+          const errorData = await response.json().catch(() => ({}));
+          errMsg = errorData.error?.message || `OpenAI API returned status ${response.status}`;
+        }
+
+        if (
+          String(apiKeySource).startsWith('admin_') &&
+          platformKeyCtx.fallbackApiKey &&
+          isPlatformKeyAuthFailure(response.status, errMsg)
+        ) {
+          markPlatformKeyUsage({
+            supabaseClient: vaultSupabase,
+            slot: apiKeySource === 'admin_image' ? 'image' : 'primary',
+            status: response.status,
+          });
+          failoverToEnv = true;
+          apiKey = platformKeyCtx.fallbackApiKey;
+          apiKeySource = 'server_env_failover';
+          response = await sendChatCompletion(activeBody, apiKey);
+          logStatus = response.status;
+          errMsg = '';
+        }
+
+        if (!response.ok) {
+          if (!errMsg) {
+            const errorData = await response.json().catch(() => ({}));
+            errMsg = errorData.error?.message || `OpenAI API returned status ${response.status}`;
+          }
+          const httpErr = new Error(errMsg);
           httpErr.status = response.status === 429 ? 429 : 502;
           httpErr.code = `OPENAI_HTTP_${response.status}`;
           throw httpErr;
         }
       }
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        const errMsg = errorData.error?.message || `OpenAI API returned status ${response.status}`;
-        const httpErr = new Error(errMsg);
-        httpErr.status = response.status === 429 ? 429 : 502;
-        httpErr.code = `OPENAI_HTTP_${response.status}`;
-        throw httpErr;
+      if (String(apiKeySource).startsWith('admin_')) {
+        markPlatformKeyUsage({
+          supabaseClient: vaultSupabase,
+          slot: apiKeySource === 'admin_image' ? 'image' : 'primary',
+          status: 200,
+        });
       }
 
       const completion = await response.json();
@@ -819,7 +870,7 @@ export default async function handler(req, res) {
       };
     } finally {
       const elapsedMs = Date.now() - callStartedAt;
-      const logLine = `[openai] action=${action || 'unknown'} status=${logStatus} ms=${elapsedMs} model=${activeModel} keySource=${keySource} keyFp=${keyFp} cacheKey=${options.promptCacheKey ? 'yes' : 'no'} retriedWithoutCacheKey=${retriedWithoutCacheKey} promptTokens=${logPromptTokens} cachedTokens=${logCachedTokens}`;
+      const logLine = `[openai] action=${action || 'unknown'} status=${logStatus} ms=${elapsedMs} model=${activeModel} keySource=${keySource} keyFp=${keyFp} cacheKey=${options.promptCacheKey ? 'yes' : 'no'} retriedWithoutCacheKey=${retriedWithoutCacheKey} failoverToEnv=${failoverToEnv} promptTokens=${logPromptTokens} cachedTokens=${logCachedTokens}`;
       if (logStatus === 200) {
         console.log(logLine);
       } else {
@@ -888,7 +939,8 @@ export default async function handler(req, res) {
       isUsingUserByokKey = isByok;
       if (hasProvidedCustomKey && !isByok) {
         // Free trial accounts cannot inject customApiKey to bypass Fixprom credit & category gates
-        apiKey = process.env.OPENAI_API_KEY || '';
+        apiKey = platformKeyCtx.apiKey || '';
+        apiKeySource = platformKeyCtx.source;
         if (!apiKey || apiKey.trim().length < 5) {
           res.status(403).json({
             error: 'PRO_REQUIRED_FOR_BYOK',
@@ -986,6 +1038,36 @@ export default async function handler(req, res) {
 
     async function chargeCreatorProCredits(authCtx, requiredCredits, actionName, meta = {}) {
       return chargeAccountCredits(authCtx, requiredCredits, actionName, meta);
+    }
+
+    async function runToolWithKeyFailover(purpose, run) {
+      const ctx =
+        apiKeySource === 'client_custom'
+          ? { apiKey: apiKey.trim(), source: 'client_custom', fallbackApiKey: '' }
+          : purpose === 'image'
+            ? await resolvePlatformOpenAIKey({ supabaseClient: vaultSupabase, purpose: 'image' })
+            : { ...platformKeyCtx, apiKey: apiKey.trim(), source: apiKeySource };
+      const activeSlot = ctx.source === 'admin_image' ? 'image' : 'primary';
+      let result = await run(ctx.apiKey);
+      if (result?.ok && String(ctx.source).startsWith('admin_')) {
+        markPlatformKeyUsage({ supabaseClient: vaultSupabase, slot: activeSlot, status: 200 });
+      } else if (
+        !result?.ok &&
+        String(ctx.source).startsWith('admin_') &&
+        ctx.fallbackApiKey &&
+        isPlatformKeyAuthFailure(result?.status, result?.error || result?.reason)
+      ) {
+        markPlatformKeyUsage({
+          supabaseClient: vaultSupabase,
+          slot: activeSlot,
+          status: result?.status || 401,
+        });
+        console.error(
+          `[openai] tool_failover action=${action} purpose=${purpose} fromSource=${ctx.source} status=${result?.status}`
+        );
+        result = await run(ctx.fallbackApiKey);
+      }
+      return result;
     }
 
     if (action === 'test_connection') {
@@ -2037,23 +2119,25 @@ Category Directives (${categoryId}):
 
       const llmConfig = await getRequestLlmConfig();
       const galleryModels = faceMode === 'gallery' ? await fetchGalleryModels(authCtx.authedSupabase) : undefined;
-      const result = await generateFashion3QuarterViewImage({
-        faceImage,
-        outfitImage,
-        faceMode,
-        galleryModelId,
-        outfitNotes,
-        productCategory,
-        productName,
-        backgroundId,
-        poseStyleId,
-        aspectRatio,
-        quality: resolvedQuality,
-        visionTemperature: llmConfig.visionTemperature,
-        llmConfig,
-        models: galleryModels,
-        apiKey: apiKey.trim(),
-      });
+      const result = await runToolWithKeyFailover('image', (key) =>
+        generateFashion3QuarterViewImage({
+          faceImage,
+          outfitImage,
+          faceMode,
+          galleryModelId,
+          outfitNotes,
+          productCategory,
+          productName,
+          backgroundId,
+          poseStyleId,
+          aspectRatio,
+          quality: resolvedQuality,
+          visionTemperature: llmConfig.visionTemperature,
+          llmConfig,
+          models: galleryModels,
+          apiKey: key,
+        })
+      );
 
       if (!result.ok) {
         return res.status(result.status || 500).json({
@@ -2121,23 +2205,25 @@ Category Directives (${categoryId}):
       if (!authCtx) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const result = await generatePackshotImage({
-        referenceImages,
-        productName,
-        productCategory,
-        materialId,
-        dimensionsCm,
-        brandColorsHex,
-        regulatoryMarks,
-        presetId,
-        overrides,
-        styleProfile,
-        fixHint,
-        quality: resolvedQuality,
-        visionTemperature: llmConfig.visionTemperature,
-        llmConfig,
-        apiKey: apiKey.trim(),
-      });
+      const result = await runToolWithKeyFailover('image', (key) =>
+        generatePackshotImage({
+          referenceImages,
+          productName,
+          productCategory,
+          materialId,
+          dimensionsCm,
+          brandColorsHex,
+          regulatoryMarks,
+          presetId,
+          overrides,
+          styleProfile,
+          fixHint,
+          quality: resolvedQuality,
+          visionTemperature: llmConfig.visionTemperature,
+          llmConfig,
+          apiKey: key,
+        })
+      );
 
       if (!result.ok) {
         return res.status(result.status || 500).json({
@@ -2192,17 +2278,19 @@ Category Directives (${categoryId}):
       if (!authCtx) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const result = await inspectPackshotWithVisionQa({
-        referenceImages,
-        packshotImage,
-        presetId,
-        overrides,
-        styleProfile,
-        brandColorsHex,
-        visionTemperature: llmConfig.visionTemperature,
-        llmConfig,
-        apiKey: apiKey.trim(),
-      });
+      const result = await runToolWithKeyFailover('text', (key) =>
+        inspectPackshotWithVisionQa({
+          referenceImages,
+          packshotImage,
+          presetId,
+          overrides,
+          styleProfile,
+          brandColorsHex,
+          visionTemperature: llmConfig.visionTemperature,
+          llmConfig,
+          apiKey: key,
+        })
+      );
 
       if (!result.ok) {
         return res.status(result.status || 500).json({
@@ -2257,15 +2345,17 @@ Category Directives (${categoryId}):
       if (!authCtx) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const result = await generateNanoBananaImage({
-        toolId,
-        userBrief,
-        referenceImages,
-        quality: resolvedQuality,
-        aspectRatio,
-        llmConfig,
-        apiKey: apiKey.trim(),
-      });
+      const result = await runToolWithKeyFailover('image', (key) =>
+        generateNanoBananaImage({
+          toolId,
+          userBrief,
+          referenceImages,
+          quality: resolvedQuality,
+          aspectRatio,
+          llmConfig,
+          apiKey: key,
+        })
+      );
 
       if (!result.ok) {
         return res.status(result.status || 500).json({
@@ -2389,19 +2479,21 @@ Category Directives (${categoryId}):
       if (!creditCtx) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const decoded = await decodeImageVisualLayers({
-        imageDataUrl: normalized.imageDataUrl,
-        imageHash: serverImageHash,
-        analysisDepth: normalized.analysisDepth,
-        aspectRatio: normalized.aspectRatio,
-        dominantColors: normalized.dominantColors,
-        userId: authData.user.id,
-        isByok: Boolean(creditCtx.isByok),
-        enforceServerHash: true,
-        supabaseClient: creditCtx.authedSupabase,
-        llmConfig,
-        apiKey: apiKey.trim(),
-      });
+      const decoded = await runToolWithKeyFailover('text', (key) =>
+        decodeImageVisualLayers({
+          imageDataUrl: normalized.imageDataUrl,
+          imageHash: serverImageHash,
+          analysisDepth: normalized.analysisDepth,
+          aspectRatio: normalized.aspectRatio,
+          dominantColors: normalized.dominantColors,
+          userId: authData.user.id,
+          isByok: Boolean(creditCtx.isByok),
+          enforceServerHash: true,
+          supabaseClient: creditCtx.authedSupabase,
+          llmConfig,
+          apiKey: key,
+        })
+      );
 
       if (!decoded.ok) {
         return res.status(decoded.status || 502).json({
@@ -2487,22 +2579,24 @@ Category Directives (${categoryId}):
       ]);
       if (!authCtx) return;
 
-      const result = await generateStoryboardGridImage({
-        imagePromptJson,
-        scenes,
-        categoryId,
-        aspectRatio,
-        quality: resolvedQuality,
-        modelImage,
-        coStarImage,
-        productImage,
-        referenceLockMode,
-        productBrandName,
-        cameraMode,
-        timeTravelLocationId,
-        llmConfig,
-        apiKey: apiKey.trim(),
-      });
+      const result = await runToolWithKeyFailover('image', (key) =>
+        generateStoryboardGridImage({
+          imagePromptJson,
+          scenes,
+          categoryId,
+          aspectRatio,
+          quality: resolvedQuality,
+          modelImage,
+          coStarImage,
+          productImage,
+          referenceLockMode,
+          productBrandName,
+          cameraMode,
+          timeTravelLocationId,
+          llmConfig,
+          apiKey: key,
+        })
+      );
 
       if (!result.ok) {
         return res.status(result.status || 500).json({

@@ -33,6 +33,17 @@ import {
   isTrendRadarDueForWeeklyRefresh,
   curateWeeklyTrendsWithAi,
 } from '../src/lib/flowstoryboard/trend-radar-curator.mjs';
+import {
+  PLATFORM_LLM_SLOTS,
+  PLATFORM_LLM_TABLE,
+  PLATFORM_LLM_AUDIT_TABLE,
+  resolvePlatformMasterKey,
+  validateOpenAiKeyFormat,
+  encryptPlatformApiKey,
+  clearPlatformLlmKeyCache,
+  resolvePlatformOpenAIKey,
+  getPlatformLlmKeyStatus,
+} from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -144,49 +155,7 @@ export function isAuthorizedVercelCron(req) {
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
 }
 
-export async function verifyAdminRequest(req, options = {}) {
-  const dbClient = options.supabaseClient || supabase;
-
-  // Never accept PIN via URL query parameters (`?pin=...`) to prevent access-log / Referer leakage
-  if (req.query?.pin) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'QUERY_PIN_FORBIDDEN',
-      message: 'Pengiriman PIN melalui URL query tidak diizinkan. Gunakan header x-admin-pin.',
-    };
-  }
-
-  // 1. Check Supabase JWT admin role first (`public.is_admin()`)
-  const bearerToken = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '').trim();
-  if (bearerToken && !isAuthorizedVercelCron(req)) {
-    try {
-      const userClient =
-        options.userClient ||
-        createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-          global: { headers: { Authorization: `Bearer ${bearerToken}` } },
-        });
-      const { data: authData, error: authErr } = await userClient.auth.getUser(bearerToken);
-      if (!authErr && authData?.user) {
-        const { data: isAdminFlag, error: rpcErr } = await userClient.rpc('is_admin');
-        if (!rpcErr && Boolean(isAdminFlag)) {
-          return { ok: true, method: 'jwt_admin', userId: authData.user.id };
-        }
-      }
-    } catch {
-      // ignore invalid bearer token and proceed to PIN check if provided
-    }
-  }
-
-  // 2. Check header / POST body PIN with IP-based brute-force lockout
-  const candidatePin = String(
-    req.headers?.['x-admin-pin'] || (req.method === 'POST' ? req.body?.pin : '') || ''
-  ).trim();
-
-  if (!candidatePin) {
-    return { ok: false, status: 401, error: 'ADMIN_AUTH_REQUIRED' };
-  }
-
+async function checkAdminPinWithRateLimit(req, candidatePin, dbClient = supabase) {
   const clientIp = getTrustedClientIp(req);
   const now = Date.now();
   if (pinAttemptTracker.size > 2000) {
@@ -255,6 +224,52 @@ export async function verifyAdminRequest(req, options = {}) {
     remainingAttempts: Math.max(0, PIN_MAX_ATTEMPTS - nextCount),
     message: `PIN salah. Sisa percobaan: ${Math.max(0, PIN_MAX_ATTEMPTS - nextCount)}x.`,
   };
+}
+
+export async function verifyAdminRequest(req, options = {}) {
+  const dbClient = options.supabaseClient || supabase;
+
+  // Never accept PIN via URL query parameters (`?pin=...`) to prevent access-log / Referer leakage
+  if (req.query?.pin) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'QUERY_PIN_FORBIDDEN',
+      message: 'Pengiriman PIN melalui URL query tidak diizinkan. Gunakan header x-admin-pin.',
+    };
+  }
+
+  // 1. Check Supabase JWT admin role first (`public.is_admin()`)
+  const bearerToken = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  if (bearerToken && !isAuthorizedVercelCron(req)) {
+    try {
+      const userClient =
+        options.userClient ||
+        createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          global: { headers: { Authorization: `Bearer ${bearerToken}` } },
+        });
+      const { data: authData, error: authErr } = await userClient.auth.getUser(bearerToken);
+      if (!authErr && authData?.user) {
+        const { data: isAdminFlag, error: rpcErr } = await userClient.rpc('is_admin');
+        if (!rpcErr && Boolean(isAdminFlag)) {
+          return { ok: true, method: 'jwt_admin', userId: authData.user.id };
+        }
+      }
+    } catch {
+      // ignore invalid bearer token and proceed to PIN check if provided
+    }
+  }
+
+  // 2. Check header / POST body PIN with IP-based brute-force lockout
+  const candidatePin = String(
+    req.headers?.['x-admin-pin'] || (req.method === 'POST' ? req.body?.pin : '') || ''
+  ).trim();
+
+  if (!candidatePin) {
+    return { ok: false, status: 401, error: 'ADMIN_AUTH_REQUIRED' };
+  }
+
+  return checkAdminPinWithRateLimit(req, candidatePin, dbClient);
 }
 
 async function upsertSetting(key, value) {
@@ -425,7 +440,7 @@ export default async function handler(req, res) {
           });
         }
 
-        const apiKey = process.env.OPENAI_API_KEY || '';
+        const { apiKey } = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
         if (!apiKey) {
           return res.status(200).json({
             ok: false,
@@ -674,6 +689,181 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, success: true });
       }
 
+      // ── Platform LLM API Key Vault (write-only AES-256-GCM + re-auth PIN) ──
+      if (action === 'get_platform_llm_keys') {
+        res.setHeader('Cache-Control', 'no-store');
+        const status = await getPlatformLlmKeyStatus({ supabaseClient: supabase });
+        return res.status(200).json({ ok: true, success: true, ...status });
+      }
+
+      if (action === 'save_platform_llm_key') {
+        res.setHeader('Cache-Control', 'no-store');
+        const slot = String(payload?.slot || '').trim();
+        if (!PLATFORM_LLM_SLOTS.includes(slot)) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVALID_SLOT',
+            message: 'Slot kunci harus "primary" atau "image".',
+          });
+        }
+
+        const reauthPin = String(payload?.reauthPin || '').trim();
+        if (!reauthPin) {
+          return res.status(401).json({
+            ok: false,
+            success: false,
+            error: 'REAUTH_REQUIRED',
+            message: 'Wajib memasukkan ulang PIN Admin untuk menyimpan kunci API.',
+          });
+        }
+        const reauth = await checkAdminPinWithRateLimit(req, reauthPin, supabase);
+        if (!reauth.ok) {
+          if (reauth.retryAfterSec) {
+            res.setHeader('Retry-After', String(reauth.retryAfterSec));
+          }
+          return res.status(reauth.status || 401).json({
+            ok: false,
+            success: false,
+            error: reauth.error || 'REAUTH_FAILED',
+            ...(typeof reauth.remainingAttempts === 'number'
+              ? { remainingAttempts: reauth.remainingAttempts }
+              : {}),
+            ...(reauth.retryAfterSec ? { retryAfterSec: reauth.retryAfterSec } : {}),
+            message: 'Verifikasi ulang PIN Admin gagal.',
+          });
+        }
+
+        const keyValidation = validateOpenAiKeyFormat(payload?.apiKey);
+        if (!keyValidation.ok) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVALID_API_KEY_FORMAT',
+            message: keyValidation.message,
+          });
+        }
+
+        if (!resolvePlatformMasterKey().configured) {
+          return res.status(503).json({
+            ok: false,
+            success: false,
+            error: 'PLATFORM_LLM_MASTER_KEY_MISSING',
+            message:
+              'Env PLATFORM_LLM_MASTER_KEY (min. 32 karakter) belum diatur di Vercel. Tambahkan lalu redeploy sebelum menyimpan kunci.',
+          });
+        }
+
+        let plainKey = keyValidation.value;
+        try {
+          const encryptedRow = encryptPlatformApiKey(plainKey, slot);
+          const nowIso = new Date().toISOString();
+          const { error: upsertErr } = await supabase
+            .from(PLATFORM_LLM_TABLE)
+            .upsert(
+              {
+                ...encryptedRow,
+                updated_at: nowIso,
+                updated_by: adminAuth.method || 'admin',
+              },
+              { onConflict: 'slot' }
+            );
+          if (upsertErr) {
+            return res.status(500).json({ ok: false, success: false, error: upsertErr.message });
+          }
+
+          await supabase.from(PLATFORM_LLM_AUDIT_TABLE).insert({
+            slot,
+            action: 'save',
+            actor_method: adminAuth.method || null,
+            actor_user_id: adminAuth.userId || null,
+            client_ip: getTrustedClientIp(req),
+            user_agent: String(req.headers['user-agent'] || '').slice(0, 200),
+            key_fingerprint: encryptedRow.key_fingerprint,
+            masked_suffix: encryptedRow.masked_suffix,
+          });
+
+          clearPlatformLlmKeyCache();
+          return res.status(200).json({
+            ok: true,
+            success: true,
+            slot,
+            maskedSuffix: encryptedRow.masked_suffix,
+            fingerprint: encryptedRow.key_fingerprint,
+            updatedAt: nowIso,
+          });
+        } finally {
+          plainKey = '';
+        }
+      }
+
+      if (action === 'delete_platform_llm_key') {
+        res.setHeader('Cache-Control', 'no-store');
+        const slot = String(payload?.slot || '').trim();
+        if (!PLATFORM_LLM_SLOTS.includes(slot)) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVALID_SLOT',
+            message: 'Slot kunci harus "primary" atau "image".',
+          });
+        }
+
+        const reauthPin = String(payload?.reauthPin || '').trim();
+        if (!reauthPin) {
+          return res.status(401).json({
+            ok: false,
+            success: false,
+            error: 'REAUTH_REQUIRED',
+            message: 'Wajib memasukkan ulang PIN Admin untuk menghapus kunci API.',
+          });
+        }
+        const reauth = await checkAdminPinWithRateLimit(req, reauthPin, supabase);
+        if (!reauth.ok) {
+          if (reauth.retryAfterSec) {
+            res.setHeader('Retry-After', String(reauth.retryAfterSec));
+          }
+          return res.status(reauth.status || 401).json({
+            ok: false,
+            success: false,
+            error: reauth.error || 'REAUTH_FAILED',
+            ...(typeof reauth.remainingAttempts === 'number'
+              ? { remainingAttempts: reauth.remainingAttempts }
+              : {}),
+            ...(reauth.retryAfterSec ? { retryAfterSec: reauth.retryAfterSec } : {}),
+            message: 'Verifikasi ulang PIN Admin gagal.',
+          });
+        }
+
+        const { data: existingRow } = await supabase
+          .from(PLATFORM_LLM_TABLE)
+          .select('masked_suffix, key_fingerprint')
+          .eq('slot', slot)
+          .maybeSingle();
+
+        const { error: delErr } = await supabase
+          .from(PLATFORM_LLM_TABLE)
+          .delete()
+          .eq('slot', slot);
+        if (delErr) {
+          return res.status(500).json({ ok: false, success: false, error: delErr.message });
+        }
+
+        await supabase.from(PLATFORM_LLM_AUDIT_TABLE).insert({
+          slot,
+          action: 'delete',
+          actor_method: adminAuth.method || null,
+          actor_user_id: adminAuth.userId || null,
+          client_ip: getTrustedClientIp(req),
+          user_agent: String(req.headers['user-agent'] || '').slice(0, 200),
+          key_fingerprint: existingRow?.key_fingerprint || null,
+          masked_suffix: existingRow?.masked_suffix || null,
+        });
+
+        clearPlatformLlmKeyCache();
+        return res.status(200).json({ ok: true, success: true, slot });
+      }
+
       // ── Settings actions (RLS bypass with Admin check) ─────────────────────
       const settingsActions = [
         'save_category_visibility',
@@ -804,12 +994,12 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: true, success: true, config: normalized });
           }
           case 'refresh_trend_radar_now': {
-            const apiKey = process.env.OPENAI_API_KEY || '';
+            const { apiKey } = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
             if (!apiKey) {
               return res.status(400).json({
                 ok: false,
                 success: false,
-                error: 'OPENAI_API_KEY belum dikonfigurasi pada environment server.',
+                error: 'Kunci OpenAI belum dikonfigurasi (Panel Admin › Kunci API LLM atau env OPENAI_API_KEY).',
               });
             }
 
@@ -861,12 +1051,12 @@ export default async function handler(req, res) {
             });
           }
           case 'optimize_category_prompt_ai': {
-            const apiKey = process.env.OPENAI_API_KEY || '';
+            const { apiKey } = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
             if (!apiKey) {
               return res.status(400).json({
                 ok: false,
                 success: false,
-                error: 'OPENAI_API_KEY belum dikonfigurasi pada environment server.',
+                error: 'Kunci OpenAI belum dikonfigurasi (Panel Admin › Kunci API LLM atau env OPENAI_API_KEY).',
               });
             }
 

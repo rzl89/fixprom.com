@@ -1,0 +1,385 @@
+/**
+ * Fixprom — Server-only Platform OpenAI Credential Vault (AES-256-GCM Envelope Encryption)
+ *
+ * Security design (OWASP ASVS / NIST SP 800-38D):
+ * - Separate dedicated KEK derived via HKDF-SHA256 from `PLATFORM_LLM_MASTER_KEY` (>= 32 chars).
+ * - Per-record random 256-bit DEK + 96-bit IV + GCM AAD binding (`fixprom-platform-llm|<slot>|openai|v1`).
+ * - Write-only storage: plaintext API keys never leave the server and are never returned to the browser.
+ * - Automatic failover to `process.env.OPENAI_API_KEY` if admin slot is empty, fails decryption, or hits 401/403/quota.
+ */
+
+import crypto from 'node:crypto';
+
+export const PLATFORM_LLM_SLOTS = Object.freeze(['primary', 'image']);
+export const PLATFORM_LLM_TABLE = 'platform_llm_credentials';
+export const PLATFORM_LLM_AUDIT_TABLE = 'platform_llm_credential_audit';
+
+const KEY_CACHE_TTL_MS = 60_000;
+const USAGE_MARK_THROTTLE_MS = 5 * 60 * 1000;
+
+let cachedCredentialRows = null;
+let cachedAtMs = 0;
+const lastUsageMarkedAtMs = new Map();
+
+export function clearPlatformLlmKeyCache() {
+  cachedCredentialRows = null;
+  cachedAtMs = 0;
+}
+
+/**
+ * Derives a 256-bit Key Encryption Key (KEK) from `PLATFORM_LLM_MASTER_KEY` using HKDF-SHA256.
+ */
+export function resolvePlatformMasterKey(env = process.env) {
+  const raw = String(env?.PLATFORM_LLM_MASTER_KEY || '').trim();
+  if (raw.length < 32) {
+    return { configured: false, keyBuffer: null, kekId: '' };
+  }
+  const derived = crypto.hkdfSync(
+    'sha256',
+    Buffer.from(raw, 'utf8'),
+    Buffer.from('fixprom_platform_llm_salt_v1', 'utf8'),
+    Buffer.from('platform-llm-kek-v1', 'utf8'),
+    32
+  );
+  const keyBuffer = Buffer.from(derived);
+  const kekId = crypto.createHash('sha256').update(keyBuffer).digest('hex').slice(0, 12);
+  return { configured: true, keyBuffer, kekId };
+}
+
+/**
+ * Validates that a supplied OpenAI API key conforms to `sk-...` format with no whitespace.
+ */
+export function validateOpenAiKeyFormat(apiKey = '') {
+  const clean = String(apiKey || '').trim();
+  if (!clean) {
+    return { ok: false, value: '', message: 'API key OpenAI wajib diisi.' };
+  }
+  if (!/^sk-[A-Za-z0-9_-]{20,300}$/.test(clean)) {
+    return {
+      ok: false,
+      value: '',
+      message: 'Format API key OpenAI tidak valid. Harus diawali "sk-", tanpa spasi, dan minimal 23 karakter.',
+    };
+  }
+  return { ok: true, value: clean };
+}
+
+export function maskOpenAiKey(key = '') {
+  const clean = String(key || '').trim();
+  if (!clean) return '';
+  if (clean.length <= 8) return 'sk-…';
+  const prefix = clean.startsWith('sk-proj-') ? 'sk-proj-' : clean.slice(0, 3);
+  return `${prefix}…${clean.slice(-4)}`;
+}
+
+export function fingerprintApiKey(key = '') {
+  const clean = String(key || '').trim();
+  if (!clean) return '';
+  return crypto.createHash('sha256').update(clean, 'utf8').digest('hex').slice(0, 12);
+}
+
+function buildEnvelopeAad(slot) {
+  return Buffer.from(`fixprom-platform-llm|${slot}|openai|v1`, 'utf8');
+}
+
+/**
+ * Encrypts a platform OpenAI API key using AES-256-GCM Envelope Encryption with AAD bound to `slot`.
+ */
+export function encryptPlatformApiKey(apiKey, slot = 'primary', env = process.env) {
+  if (!PLATFORM_LLM_SLOTS.includes(slot)) {
+    throw new Error('INVALID_PLATFORM_LLM_SLOT');
+  }
+  const kms = resolvePlatformMasterKey(env);
+  if (!kms.configured || !kms.keyBuffer) {
+    throw new Error('PLATFORM_LLM_MASTER_KEY_MISSING');
+  }
+
+  const cleanKey = String(apiKey || '').trim();
+  if (!cleanKey) {
+    kms.keyBuffer.fill(0);
+    throw new Error('EMPTY_PLATFORM_API_KEY');
+  }
+
+  const aad = buildEnvelopeAad(slot);
+  const dataKey = crypto.randomBytes(32);
+  const dataIv = crypto.randomBytes(12);
+  const plaintextBuf = Buffer.from(cleanKey, 'utf8');
+
+  try {
+    const dataCipher = crypto.createCipheriv('aes-256-gcm', dataKey, dataIv);
+    dataCipher.setAAD(aad);
+    const encryptedData = Buffer.concat([dataCipher.update(plaintextBuf), dataCipher.final()]);
+    const authTag = dataCipher.getAuthTag();
+
+    const kekIv = crypto.randomBytes(12);
+    const kekCipher = crypto.createCipheriv('aes-256-gcm', kms.keyBuffer, kekIv);
+    kekCipher.setAAD(aad);
+    const wrappedKey = Buffer.concat([kekCipher.update(dataKey), kekCipher.final()]);
+    const kekTag = kekCipher.getAuthTag();
+    const encryptedDataKey = Buffer.concat([kekIv, kekTag, wrappedKey]);
+
+    return {
+      slot,
+      provider: 'openai',
+      key_version: 'v1',
+      kek_id: kms.kekId,
+      iv: dataIv.toString('hex'),
+      auth_tag: authTag.toString('hex'),
+      encrypted_data: encryptedData.toString('hex'),
+      encrypted_data_key: encryptedDataKey.toString('hex'),
+      masked_suffix: maskOpenAiKey(cleanKey),
+      key_fingerprint: fingerprintApiKey(cleanKey),
+    };
+  } finally {
+    dataKey.fill(0);
+    plaintextBuf.fill(0);
+    kms.keyBuffer.fill(0);
+  }
+}
+
+/**
+ * Decrypts a stored `platform_llm_credentials` row. Fails closed on key mismatch or tampered AAD/ciphertext.
+ */
+export function decryptPlatformApiKey(row, env = process.env) {
+  if (!row || typeof row !== 'object') {
+    throw new Error('INVALID_CREDENTIAL_ROW');
+  }
+  const slot = String(row.slot || '').trim();
+  if (!PLATFORM_LLM_SLOTS.includes(slot)) {
+    throw new Error('INVALID_PLATFORM_LLM_SLOT');
+  }
+  const kms = resolvePlatformMasterKey(env);
+  if (!kms.configured || !kms.keyBuffer) {
+    throw new Error('PLATFORM_LLM_MASTER_KEY_MISSING');
+  }
+  if (String(row.kek_id || '') !== kms.kekId) {
+    kms.keyBuffer.fill(0);
+    throw new Error('PLATFORM_LLM_MASTER_KEY_MISMATCH');
+  }
+
+  const aad = buildEnvelopeAad(slot);
+  let dataKey = null;
+  let plainBuf = null;
+  try {
+    const wrappedBuf = Buffer.from(String(row.encrypted_data_key || ''), 'hex');
+    if (wrappedBuf.length <= 28) {
+      throw new Error('MALFORMED_WRAPPED_KEY');
+    }
+    const kekIv = wrappedBuf.subarray(0, 12);
+    const kekTag = wrappedBuf.subarray(12, 28);
+    const wrappedKey = wrappedBuf.subarray(28);
+
+    const kekDecipher = crypto.createDecipheriv('aes-256-gcm', kms.keyBuffer, kekIv);
+    kekDecipher.setAAD(aad);
+    kekDecipher.setAuthTag(kekTag);
+    dataKey = Buffer.concat([kekDecipher.update(wrappedKey), kekDecipher.final()]);
+
+    const dataDecipher = crypto.createDecipheriv(
+      'aes-256-gcm',
+      dataKey,
+      Buffer.from(String(row.iv || ''), 'hex')
+    );
+    dataDecipher.setAAD(aad);
+    dataDecipher.setAuthTag(Buffer.from(String(row.auth_tag || ''), 'hex'));
+    plainBuf = Buffer.concat([
+      dataDecipher.update(Buffer.from(String(row.encrypted_data || ''), 'hex')),
+      dataDecipher.final(),
+    ]);
+
+    return plainBuf.toString('utf8');
+  } finally {
+    if (dataKey) dataKey.fill(0);
+    if (plainBuf) plainBuf.fill(0);
+    kms.keyBuffer.fill(0);
+  }
+}
+
+/**
+ * Returns true if an OpenAI HTTP failure indicates credential rejection / exhausted quota
+ * so callers can fail over from Admin vault key to server env fallback safely.
+ */
+export function isPlatformKeyAuthFailure(status, message = '') {
+  const code = Number(status);
+  if (code === 401 || code === 403) return true;
+  if (code === 429 && /insufficient_quota|exceeded your current quota|billing/i.test(String(message || ''))) {
+    return true;
+  }
+  return false;
+}
+
+async function fetchStoredCredentialRows(supabaseClient, bypassCache = false) {
+  const now = Date.now();
+  if (!bypassCache && Array.isArray(cachedCredentialRows) && now - cachedAtMs < KEY_CACHE_TTL_MS) {
+    return cachedCredentialRows;
+  }
+  if (!supabaseClient) return [];
+  try {
+    const { data, error } = await supabaseClient
+      .from(PLATFORM_LLM_TABLE)
+      .select(
+        'slot, provider, key_version, kek_id, iv, auth_tag, encrypted_data, encrypted_data_key, masked_suffix, key_fingerprint, last_used_at, last_status, updated_at, updated_by'
+      )
+      .in('slot', PLATFORM_LLM_SLOTS);
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+    cachedCredentialRows = data;
+    cachedAtMs = now;
+    return data;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Resolves the active OpenAI API key for a given purpose (`'text'` | `'image'`).
+ * Priority: Admin vault slot -> Admin primary (for `'image'`) -> Vercel `OPENAI_API_KEY` env fallback.
+ */
+export async function resolvePlatformOpenAIKey({
+  supabaseClient,
+  purpose = 'text',
+  env = process.env,
+  bypassCache = false,
+} = {}) {
+  const envKey = String(env?.OPENAI_API_KEY || '').trim();
+  const rows = await fetchStoredCredentialRows(supabaseClient, bypassCache);
+  const bySlot = new Map(rows.map((r) => [r?.slot, r]));
+  const candidateSlots = purpose === 'image' ? ['image', 'primary'] : ['primary'];
+
+  for (const slot of candidateSlots) {
+    const row = bySlot.get(slot);
+    if (!row) continue;
+    try {
+      const apiKey = decryptPlatformApiKey(row, env).trim();
+      if (!apiKey) continue;
+      return {
+        apiKey,
+        source: slot === 'image' ? 'admin_image' : 'admin_primary',
+        fingerprint: row.key_fingerprint || fingerprintApiKey(apiKey),
+        maskedSuffix: row.masked_suffix || maskOpenAiKey(apiKey),
+        fallbackApiKey: envKey && envKey !== apiKey ? envKey : '',
+      };
+    } catch (err) {
+      console.error(`[platform-llm-vault] decrypt failed slot=${slot} reason=${err?.message || 'unknown'}`);
+    }
+  }
+
+  return {
+    apiKey: envKey,
+    source: envKey ? 'server_env' : 'none',
+    fingerprint: envKey ? fingerprintApiKey(envKey) : '',
+    maskedSuffix: envKey ? maskOpenAiKey(envKey) : '',
+    fallbackApiKey: '',
+  };
+}
+
+/**
+ * Throttled fire-and-forget usage telemetry updater (never throws, max 1 write per 5 min per slot).
+ */
+export function markPlatformKeyUsage({ supabaseClient, slot = 'primary', status = '200' } = {}) {
+  if (!supabaseClient || !PLATFORM_LLM_SLOTS.includes(slot)) return;
+  const now = Date.now();
+  const lastMarked = lastUsageMarkedAtMs.get(slot) || 0;
+  if (String(status) === '200' && now - lastMarked < USAGE_MARK_THROTTLE_MS) {
+    return;
+  }
+  lastUsageMarkedAtMs.set(slot, now);
+
+  try {
+    const query = supabaseClient
+      .from(PLATFORM_LLM_TABLE)
+      .update({
+        last_used_at: new Date(now).toISOString(),
+        last_status: String(status).slice(0, 64),
+      })
+      .eq('slot', slot);
+
+    if (query && typeof query.then === 'function') {
+      query.then(
+        () => {},
+        () => {}
+      );
+    }
+  } catch {
+    // Non-fatal telemetry failure
+  }
+}
+
+/**
+ * Returns write-only metadata, decryptability health, active sources, and last 20 audit rows for Admin UI.
+ * Never returns plaintext secrets.
+ */
+export async function getPlatformLlmKeyStatus({ supabaseClient, env = process.env } = {}) {
+  const envKey = String(env?.OPENAI_API_KEY || '').trim();
+  const master = resolvePlatformMasterKey(env);
+  if (master.keyBuffer) master.keyBuffer.fill(0);
+
+  const rows = await fetchStoredCredentialRows(supabaseClient, true);
+  const bySlot = new Map(rows.map((r) => [r?.slot, r]));
+
+  const slots = PLATFORM_LLM_SLOTS.map((slot) => {
+    const row = bySlot.get(slot);
+    if (!row) {
+      return {
+        slot,
+        configured: false,
+        maskedSuffix: '',
+        fingerprint: '',
+        updatedAt: null,
+        lastUsedAt: null,
+        lastStatus: null,
+        decryptable: false,
+      };
+    }
+    let decryptable = false;
+    try {
+      const decrypted = decryptPlatformApiKey(row, env);
+      decryptable = Boolean(decrypted && decrypted.trim().length > 0);
+    } catch {
+      decryptable = false;
+    }
+    return {
+      slot,
+      configured: true,
+      maskedSuffix: row.masked_suffix || '',
+      fingerprint: row.key_fingerprint || '',
+      updatedAt: row.updated_at || null,
+      lastUsedAt: row.last_used_at || null,
+      lastStatus: row.last_status || null,
+      decryptable,
+    };
+  });
+
+  const [textResolved, imageResolved] = await Promise.all([
+    resolvePlatformOpenAIKey({ supabaseClient, purpose: 'text', env, bypassCache: false }),
+    resolvePlatformOpenAIKey({ supabaseClient, purpose: 'image', env, bypassCache: false }),
+  ]);
+
+  let audit = [];
+  if (supabaseClient) {
+    try {
+      const { data: auditRows, error: auditErr } = await supabaseClient
+        .from(PLATFORM_LLM_AUDIT_TABLE)
+        .select('id, slot, action, actor_method, client_ip, user_agent, key_fingerprint, masked_suffix, created_at')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (!auditErr && Array.isArray(auditRows)) {
+        audit = auditRows;
+      }
+    } catch {
+      audit = [];
+    }
+  }
+
+  return {
+    masterKeyConfigured: master.configured,
+    envFallbackConfigured: Boolean(envKey),
+    envFallbackMasked: envKey ? maskOpenAiKey(envKey) : '',
+    activeSource: {
+      text: textResolved.source,
+      image: imageResolved.source,
+    },
+    slots,
+    audit,
+  };
+}

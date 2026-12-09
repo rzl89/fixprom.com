@@ -77,6 +77,46 @@ export interface CategoryDeleteTargets {
 
 export type CategoryDeleteTargetOption = 'web' | 'mcp' | 'both';
 
+export type PlatformLlmKeySlot = 'primary' | 'image';
+
+export interface PlatformLlmKeySlotStatus {
+  slot: PlatformLlmKeySlot;
+  configured: boolean;
+  maskedSuffix: string;
+  fingerprint: string;
+  updatedAt: string | null;
+  lastUsedAt: string | null;
+  lastStatus: string | null;
+  decryptable: boolean;
+}
+
+export interface PlatformLlmAuditEntry {
+  id: number;
+  slot: PlatformLlmKeySlot;
+  action: 'save' | 'delete';
+  actor_method: string | null;
+  client_ip: string | null;
+  user_agent: string | null;
+  key_fingerprint: string | null;
+  masked_suffix: string | null;
+  created_at: string;
+}
+
+export interface PlatformLlmKeysStatusResponse {
+  ok: boolean;
+  error?: string;
+  message?: string;
+  masterKeyConfigured?: boolean;
+  envFallbackConfigured?: boolean;
+  envFallbackMasked?: string;
+  activeSource?: {
+    text: string;
+    image: string;
+  };
+  slots?: PlatformLlmKeySlotStatus[];
+  audit?: PlatformLlmAuditEntry[];
+}
+
 export interface AdminSettings {
   // LLM Config
   defaultModel: string;
@@ -206,6 +246,31 @@ interface AdminState {
     visionReasoningEffort?: VisionReasoningEffort;
     enablePromptCaching?: boolean;
   }) => Promise<void>;
+
+  // Platform LLM API Key Vault (write-only AES-256-GCM; never persisted in client state/localStorage)
+  fetchPlatformLlmKeys: () => Promise<PlatformLlmKeysStatusResponse>;
+  savePlatformLlmKey: (
+    slot: PlatformLlmKeySlot,
+    apiKey: string,
+    reauthPin: string
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    message?: string;
+    slot?: PlatformLlmKeySlot;
+    maskedSuffix?: string;
+    fingerprint?: string;
+    updatedAt?: string;
+  }>;
+  deletePlatformLlmKey: (
+    slot: PlatformLlmKeySlot,
+    reauthPin: string
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    message?: string;
+    slot?: PlatformLlmKeySlot;
+  }>;
 
   // 8 AI Model Gallery Overrides Cloud Sync
   fetchAiModelGalleryOverrides: () => Promise<GalleryModelOverrides>;
@@ -1395,6 +1460,18 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }
 
     notifyAdminSync(LLM_CONFIG_SETTINGS_KEY);
+  },
+
+  fetchPlatformLlmKeys: async () => {
+    return (await adminApiPost('get_platform_llm_keys', {})) as PlatformLlmKeysStatusResponse;
+  },
+
+  savePlatformLlmKey: async (slot, apiKey, reauthPin) => {
+    return await adminApiPost('save_platform_llm_key', { slot, apiKey, reauthPin });
+  },
+
+  deletePlatformLlmKey: async (slot, reauthPin) => {
+    return await adminApiPost('delete_platform_llm_key', { slot, reauthPin });
   },
 
   fetchAiModelGalleryOverrides: async () => {
