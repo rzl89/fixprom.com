@@ -936,6 +936,7 @@ Target Durasi: ${duration}`;
         ],
         response_format: { type: 'json_object' },
         ...ideaSampling,
+        ...((activeIdeaModel.startsWith('gpt-6.') || activeIdeaModel.startsWith('gpt-5.')) ? { verbosity: 'low' } : {}),
         ...(ideaCacheKey ? { prompt_cache_key: ideaCacheKey } : {}),
       };
 
@@ -952,9 +953,19 @@ Target Durasi: ${duration}`;
       let activeIdeaBody = ideaReqBody;
       let response = await sendIdeaReq(activeIdeaBody, openAiKey);
       let json = await response.json().catch(() => ({}));
-      if (!response.ok && activeIdeaBody.prompt_cache_key && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
+      if (
+        !response.ok &&
+        (activeIdeaBody.prompt_cache_key || activeIdeaBody.verbosity) &&
+        (shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message) ||
+          (response.status === 400 && /verbosity/i.test(String(json?.error?.message || ''))))
+      ) {
         const retryBody = { ...activeIdeaBody };
-        delete retryBody.prompt_cache_key;
+        if (shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
+          delete retryBody.prompt_cache_key;
+        }
+        if (response.status === 400 && /verbosity/i.test(String(json?.error?.message || ''))) {
+          delete retryBody.verbosity;
+        }
         activeIdeaBody = retryBody;
         response = await sendIdeaReq(activeIdeaBody, openAiKey);
         json = await response.json().catch(() => ({}));
@@ -1627,7 +1638,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         llmConfig,
       });
 
-      const buildChatPayload = (targetModelId, includeCacheKey = true) => {
+      const buildChatPayload = (targetModelId, includeCacheKey = true, includeVerbosity = true) => {
         const samplingParams = buildLlmSamplingParams({
           model: targetModelId,
           temperature: llmConfig.temperature ?? 0.7,
@@ -1643,6 +1654,9 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           ],
           response_format: { type: 'json_object' },
           ...samplingParams,
+          ...(includeVerbosity && (targetModelId.startsWith('gpt-6.') || targetModelId.startsWith('gpt-5.'))
+            ? { verbosity: 'low' }
+            : {}),
           ...(includeCacheKey && storyCacheKey ? { prompt_cache_key: storyCacheKey } : {}),
         };
       };
@@ -1657,11 +1671,17 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           body: JSON.stringify(bodyObj),
         });
 
-      let activeStoryBody = buildChatPayload(activeStoryModel, true);
+      let activeStoryBody = buildChatPayload(activeStoryModel, true, true);
       let response = await sendStoryReq(activeStoryBody, openAiKey);
       let json = await response.json().catch(() => ({}));
-      if (!response.ok && storyCacheKey && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
-        activeStoryBody = buildChatPayload(activeStoryModel, false);
+      if (
+        !response.ok &&
+        ((storyCacheKey && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) ||
+          (response.status === 400 && /verbosity/i.test(String(json?.error?.message || ''))))
+      ) {
+        const keepCacheKey = !(storyCacheKey && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message));
+        const keepVerbosity = !(response.status === 400 && /verbosity/i.test(String(json?.error?.message || '')));
+        activeStoryBody = buildChatPayload(activeStoryModel, keepCacheKey, keepVerbosity);
         response = await sendStoryReq(activeStoryBody, openAiKey);
         json = await response.json().catch(() => ({}));
       }

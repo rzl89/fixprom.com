@@ -10,8 +10,8 @@ import {
 
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
 const MAX_IMAGE_DATAURL_LEN = 2_500_000;
-const DEFAULT_IMAGE_TIMEOUT_MS = 55_000;
-const DEFAULT_VISION_TIMEOUT_MS = 25_000;
+const DEFAULT_IMAGE_TIMEOUT_MS = 150_000;
+const DEFAULT_VISION_TIMEOUT_MS = 60_000;
 
 /**
  * Validate and normalize a safe base64 image data URL.

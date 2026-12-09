@@ -3,9 +3,16 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "trailingSlash": false,
+  "fluid": true,
   "functions": {
     "api/generate.js": {
-      "maxDuration": 60
+      "maxDuration": 300
+    },
+    "api/v1-tools.js": {
+      "maxDuration": 300
+    },
+    "api/admin-users.js": {
+      "maxDuration": 120
     }
   },
   "crons": [

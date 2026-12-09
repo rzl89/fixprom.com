@@ -741,15 +741,20 @@ export default async function handler(req, res) {
       apiSurface: 'chat',
     });
 
+    const supportsLowVerbosity =
+      (activeModel.startsWith('gpt-6.') || activeModel.startsWith('gpt-5.')) &&
+      options.verbosity !== 'default';
+
     const requestBody = {
       model: activeModel,
       messages,
       response_format: { type: 'json_object' },
       ...primarySampling,
+      ...(supportsLowVerbosity ? { verbosity: 'low' } : {}),
       ...(options.promptCacheKey ? { prompt_cache_key: options.promptCacheKey } : {}),
     };
 
-    const OPENAI_BUDGET_MS = 54_000;
+    const OPENAI_BUDGET_MS = 270_000;
     const remaining = OPENAI_BUDGET_MS - (Date.now() - requestStartedAt);
     const timeoutMs = Math.max(8_000, remaining);
     const deadline = Date.now() + timeoutMs;
@@ -799,19 +804,31 @@ export default async function handler(req, res) {
       logStatus = response.status;
 
       let errMsgFromCacheCheck = '';
-      if (!response.ok && activeBody.prompt_cache_key) {
+      for (
+        let optRetry = 0;
+        optRetry < 2 && !response.ok && (activeBody.prompt_cache_key || activeBody.verbosity);
+        optRetry++
+      ) {
         const firstErrData = await response.json().catch(() => ({}));
         const firstErrMsg = firstErrData.error?.message || `OpenAI API returned status ${response.status}`;
-        if (shouldRetryWithoutPromptCacheKey(response.status, firstErrMsg)) {
-          retriedWithoutCacheKey = true;
-          const fallbackBody = { ...activeBody };
-          delete fallbackBody.prompt_cache_key;
-          activeBody = fallbackBody;
-          response = await sendChatCompletion(activeBody, apiKey);
-          logStatus = response.status;
-        } else {
+        const stripCacheKey = Boolean(
+          activeBody.prompt_cache_key && shouldRetryWithoutPromptCacheKey(response.status, firstErrMsg)
+        );
+        const stripVerbosity = Boolean(
+          activeBody.verbosity && response.status === 400 && /verbosity/i.test(firstErrMsg)
+        );
+        if (!stripCacheKey && !stripVerbosity) {
           errMsgFromCacheCheck = firstErrMsg;
+          break;
         }
+        if (stripCacheKey) retriedWithoutCacheKey = true;
+        const fallbackBody = { ...activeBody };
+        if (stripCacheKey) delete fallbackBody.prompt_cache_key;
+        if (stripVerbosity) delete fallbackBody.verbosity;
+        activeBody = fallbackBody;
+        response = await sendChatCompletion(activeBody, apiKey);
+        logStatus = response.status;
+        errMsgFromCacheCheck = '';
       }
 
       if (!response.ok) {
@@ -1378,7 +1395,39 @@ export default async function handler(req, res) {
         ? `Specific Concept / Keywords: "${effectiveTopic}" — explore a fresh angle not yet covered in history below.`
         : `No specific topic given — freely explore DIVERSE, UNEXPECTED sub-angles across the full spectrum of this category. Each idea MUST differ in premise, setting, and emotional tone.`;
 
-      const userPrompt = `GENERATION SESSION: #${entropyNum} | Timestamp: ${entropyVal}
+      const conciseIdeaDensityRule =
+        'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO QUALITY LOSS): Keep every field sharp, dramatic, and zero-filler — "hook" 14-24 words; "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 12-20 words (camera + concrete action + short quote); "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.';
+
+      const SHARD_SUB_LENSES = [
+        'SUDUT DRAMATIK A — Konflik Status / Rahasia Terbongkar di Ruang Publik atau Momen Krusial',
+        'SUDUT DRAMATIK B — Ironi Takdir / Pembalikan Kekuasaan & Bukti Fisik Tak Terbantahkan',
+        'SUDUT DRAMATIK C — Dilema Moral Mendesak / Pengkhianatan Orang Terdekat dengan Twist Tak Terduga',
+        'SUDUT DRAMATIK D — Eksperimen / Situasi Ekstrem Kontras Tinggi dengan Payoff Emosional Tajam',
+        'SUDUT DRAMATIK E — Perspektif Karakter Tak Terduga / Misteri Objek Kunci yang Mengubah Segalanya',
+      ];
+
+      const ideaVisionParts = [
+        ideaModelImg ? { type: 'image_url', image_url: { url: ideaModelImg, detail: 'low' } } : null,
+        ideaCoStarImg ? { type: 'image_url', image_url: { url: ideaCoStarImg, detail: 'low' } } : null,
+        ideaProductImg ? { type: 'image_url', image_url: { url: ideaProductImg, detail: 'low' } } : null,
+      ].filter(Boolean);
+
+      const buildIdeasPromptForSlot = ({ slotCount = count, shardIdx = 0 } = {}) => {
+        const slotSeed = entropyNum + shardIdx * 7919;
+        const isParallelShard = count > 1 && slotCount === 1;
+        const slotAnglesBlock = isParallelShard
+          ? `\nASSIGNED CREATIVE ANGLE FOR THIS IDEA (Variant #${shardIdx + 1} of ${count}):\n- Primary Angle: ${
+              assignedAngles[shardIdx] || assignedAngles[0] || 'Fresh high-retention viral angle'
+            }\n- Mandatory Distinct Sub-Lens: ${SHARD_SUB_LENSES[shardIdx % SHARD_SUB_LENSES.length]}${
+              assignedAngles.length > 1
+                ? `\n- Other parallel variants cover: ${assignedAngles
+                    .filter((_, idx) => idx !== shardIdx)
+                    .join(' | ')} — DO NOT overlap with their premise, setting, or protagonist occupation!`
+                : ''
+            }\n`
+          : anglesContext;
+
+        const promptText = `GENERATION SESSION: #${slotSeed} | Timestamp: ${entropyVal}${isParallelShard ? `_v${shardIdx + 1}` : ''}
 ⚠️ UNIQUENESS MANDATE: These ideas MUST be completely different from any previous generation. Use the session number above as a creative seed — start from an unexpected angle that you would not choose by default.
 
 Category: ${categoryName}
@@ -1397,25 +1446,49 @@ ${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
   ? `Dialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — Design every idea as a direct back-and-forth spoken conversation between at least 2 distinct characters interacting with each other. DO NOT use a storyteller/narrator voiceover or narration-based storytelling concept.`
   : dialogueMode === 'narration' && dialogLanguage !== 'none'
     ? `Dialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — Use a clear storyteller/narrator voiceover format to guide the video.`
-    : ''}${historyContext}${anglesContext}
-Generate EXACTLY ${count} uniquely distinct video ideas in the JSON "ideas" array. Every idea must have a different title, different hook angle, and different core concept from each other AND from any history listed above.`;
+    : ''}${historyContext}${slotAnglesBlock}
+${conciseIdeaDensityRule}
+Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea' : 'ideas'} in the JSON "ideas" array. Every idea must have a different title, different hook angle, and different core concept from each other AND from any history listed above.`;
 
-      const ideaVisionParts = [
-        ideaModelImg ? { type: 'image_url', image_url: { url: ideaModelImg, detail: 'low' } } : null,
-        ideaCoStarImg ? { type: 'image_url', image_url: { url: ideaCoStarImg, detail: 'low' } } : null,
-        ideaProductImg ? { type: 'image_url', image_url: { url: ideaProductImg, detail: 'low' } } : null,
-      ].filter(Boolean);
-
-      const finalIdeasUserContent =
-        ideaVisionParts.length > 0
+        return ideaVisionParts.length > 0
           ? [
               {
                 type: 'text',
-                text: `${userPrompt}\n\n[ATTACHED VISUAL REFERENCE PHOTO(S)]: Inspect the attached photo(s) and ensure every generated idea's character/pet/host/location/product aligns 100% with the visual subject shown in the image(s).`,
+                text: `${promptText}\n\n[ATTACHED VISUAL REFERENCE PHOTO(S)]: Inspect the attached photo(s) and ensure every generated idea's character/pet/host/location/product aligns 100% with the visual subject shown in the image(s).`,
               },
               ...ideaVisionParts,
             ]
-          : userPrompt;
+          : promptText;
+      };
+
+      function parseIdeasListFromContent(rawContent) {
+        if (!rawContent) return [];
+        const parsed = JSON.parse(rawContent);
+        let extracted = [];
+        if (Array.isArray(parsed)) {
+          extracted = parsed;
+        } else if (parsed && Array.isArray(parsed.ideas)) {
+          extracted = parsed.ideas;
+        } else if (parsed && typeof parsed === 'object') {
+          for (const val of Object.values(parsed)) {
+            if (Array.isArray(val) && val.length > 0) {
+              extracted = val;
+              break;
+            }
+          }
+          if (extracted.length === 0) {
+            const objVals = Object.values(parsed).filter(
+              (v) => v && typeof v === 'object' && (v.title || v.hook)
+            );
+            if (objVals.length > 0) {
+              extracted = objVals;
+            } else if (parsed.title) {
+              extracted = [parsed];
+            }
+          }
+        }
+        return extracted;
+      }
 
       const ideaLlmConfig = await getRequestLlmConfig();
       const ideaPromptCacheKey = buildOpenAIPromptCacheKey({
@@ -1427,43 +1500,89 @@ Generate EXACTLY ${count} uniquely distinct video ideas in the JSON "ideas" arra
         llmConfig: ideaLlmConfig,
       });
 
-      const { content, modelUsed, usage } = await callOpenAI(
-        [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: finalIdeasUserContent },
-        ],
-        temperature,
-        '',
-        {
-          hasVisionImages: ideaVisionParts.length > 0,
-          promptCacheKey: ideaPromptCacheKey,
-        }
-      );
-
-      let parsed = JSON.parse(content);
       let list = [];
+      let modelUsed = ideaLlmConfig.defaultModel || 'gpt-6.1-terra';
+      let usage = {
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        total_tokens: 0,
+        cached_tokens: 0,
+        uncached_prompt_tokens: 0,
+        cache_hit_percent: 0,
+      };
 
-      if (Array.isArray(parsed)) {
-        list = parsed;
-      } else if (parsed && Array.isArray(parsed.ideas)) {
-        list = parsed.ideas;
-      } else if (parsed && typeof parsed === 'object') {
-        for (const val of Object.values(parsed)) {
-          if (Array.isArray(val) && val.length > 0) {
-            list = val;
-            break;
+      if (count <= 1) {
+        const singleRes = await callOpenAI(
+          [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: buildIdeasPromptForSlot({ slotCount: 1, shardIdx: 0 }) },
+          ],
+          temperature,
+          '',
+          {
+            hasVisionImages: ideaVisionParts.length > 0,
+            promptCacheKey: ideaPromptCacheKey,
+          }
+        );
+        list = parseIdeasListFromContent(singleRes.content);
+        modelUsed = singleRes.modelUsed;
+        usage = singleRes.usage;
+      } else {
+        // Parallel 1-idea sharding cuts multi-idea wall-clock latency by ~2x-3x while preserving Static-First KV caching
+        const shardResults = await Promise.allSettled(
+          Array.from({ length: count }, (_, shardIdx) => {
+            const shardTemp = Math.min(
+              1.0,
+              Math.max(0.55, Number((temperature + (shardIdx - (count - 1) / 2) * 0.04).toFixed(2)))
+            );
+            return callOpenAI(
+              [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: buildIdeasPromptForSlot({ slotCount: 1, shardIdx }) },
+              ],
+              shardTemp,
+              '',
+              {
+                hasVisionImages: ideaVisionParts.length > 0,
+                promptCacheKey: ideaPromptCacheKey,
+              }
+            );
+          })
+        );
+
+        let fulfilledCount = 0;
+        let firstParseOrCallError = null;
+        for (const resItem of shardResults) {
+          if (resItem.status === 'fulfilled') {
+            try {
+              const shardIdeas = parseIdeasListFromContent(resItem.value.content);
+              if (shardIdeas.length > 0) {
+                list.push(shardIdeas[0]);
+                fulfilledCount++;
+              }
+              modelUsed = resItem.value.modelUsed || modelUsed;
+              const u = resItem.value.usage || {};
+              usage.prompt_tokens += Number(u.prompt_tokens || 0);
+              usage.completion_tokens += Number(u.completion_tokens || 0);
+              usage.total_tokens += Number(u.total_tokens || 0);
+              usage.cached_tokens += Number(u.cached_tokens || 0);
+              usage.uncached_prompt_tokens += Number(u.uncached_prompt_tokens || 0);
+            } catch (parseErr) {
+              if (!firstParseOrCallError) firstParseOrCallError = parseErr;
+            }
+          } else if (!firstParseOrCallError) {
+            firstParseOrCallError = resItem.reason;
           }
         }
-        if (list.length === 0) {
-          const objVals = Object.values(parsed).filter(
-            (v) => v && typeof v === 'object' && (v.title || v.hook)
-          );
-          if (objVals.length > 0) {
-            list = objVals;
-          } else if (parsed.title) {
-            list = [parsed];
-          }
+
+        if (fulfilledCount === 0 || list.length === 0) {
+          throw firstParseOrCallError || new Error('Server AI gagal merumuskan ide konten. Silakan coba lagi.');
         }
+
+        usage.cache_hit_percent =
+          usage.prompt_tokens > 0
+            ? Number(((usage.cached_tokens / usage.prompt_tokens) * 100).toFixed(1))
+            : 0;
       }
 
       // Ensure distinctness
@@ -1868,6 +1987,7 @@ ${idea.suggestedLocation ? `Location Cue: ${idea.suggestedLocation}` : ''}
 ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 
 Ensure all ${expectedPanelCount} scenes strictly reflect Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), and Duration (${totalSec}s).
+HIGH-SPEED BLUEPRINT DENSITY (MANDATORY — ZERO QUALITY LOSS): Write Bahasa Indonesia creator explanation fields ("purpose", "summary", "action", "reaction", "characterActions", "location.description") in 1 crisp, vivid sentence (10-18 words each, without duplicating prose between "action" and "characterActions"), while keeping 100% full 40-65 word precision on "characters[].englishAnchor" and 18-32 word precision on "scenes[].englishAction".
 CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_COSTAR / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible and characters[].englishAnchor (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt the exact characters, setting, conflict, story beats, and ending — NEVER invent unrelated characters or change the core story!'}`;
 
       const visionImageParts = [

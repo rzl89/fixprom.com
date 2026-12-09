@@ -196,7 +196,7 @@ export async function generateContentIdeas(
         errBody?.message ||
         errBody?.error ||
         (res.status === 504
-          ? 'Server AI melebihi batas waktu 60 detik karena OpenAI lambat merespons. Silakan coba lagi beberapa saat lagi.'
+          ? 'Server AI melebihi batas waktu respons karena OpenAI sedang antre/lambat merespons. Silakan coba lagi.'
           : `Server AI mengembalikan status ${res.status}.`);
       throw new Error(errMsg);
     }
