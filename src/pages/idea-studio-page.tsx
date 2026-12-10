@@ -194,13 +194,14 @@ function buildManualIdea(params: {
     cliffhangerStyle,
   } = params;
 
+  const cleanUserBrief = userPromptText.trim();
   const isAd = storyboardType === 'ad' && archetype === 'commercial';
   const generatedTitle =
     isAd && productBrandName.trim()
       ? `${productBrandName.trim()} Commercial`
-      : userPromptText.slice(0, 50) + (userPromptText.length > 50 ? '...' : '');
+      : cleanUserBrief.slice(0, 50) + (cleanUserBrief.length > 50 ? '...' : '');
 
-  const storyBeats = isAd
+  const fallbackStoryBeats = isAd
     ? [
         'Beat 1 (Hook): Masalah nyata konsumen langsung menarik perhatian di 3 detik pertama.',
         'Beat 2 (Reveal & Demo): Produk diperkenalkan sebagai solusi konkret lewat demonstrasi fitur.',
@@ -228,19 +229,26 @@ function buildManualIdea(params: {
         'Beat 4 (Resolusi): Akibat akhir dan makna cerita yang terasa manusiawi.',
       ];
 
+  const storyBeats = cleanUserBrief ? [] : fallbackStoryBeats;
+
   return {
     id: `idea_manual_${Date.now()}`,
     title: generatedTitle,
-    hook: `[Detik 0-3] Pembuka visual: ${userPromptText.slice(0, 80)}`,
-    premise: userPromptText,
-    synopsis: userPromptText,
+    hook: cleanUserBrief || `[Detik 0-3] Pembuka visual: ${userPromptText.slice(0, 80)}`,
+    premise: cleanUserBrief,
+    synopsis: cleanUserBrief,
     storyBeats,
-    conflict: isAd
+    conflict: cleanUserBrief
+      ? ''
+      : isAd
       ? 'Hambatan atau kebutuhan nyata konsumen sebelum memakai produk'
       : 'Konflik, tantangan nyata, atau titik kritis utama dalam cerita',
-    ending: isAd
+    ending: cleanUserBrief
+      ? ''
+      : isAd
       ? 'Ajakan bertindak (CTA) dan identitas brand penutup'
       : 'Resolusi logis dan dampak emosional atau pengetahuan penutup',
+    ...(cleanUserBrief ? { userBrief: cleanUserBrief, isDirectUserBrief: true } : {}),
     estimatedDuration: duration,
     visualStyle,
     suggestedLocation: 'Latar nyata yang konsisten dengan tema cerita',
@@ -1446,7 +1454,7 @@ ${idea.localizationNotes}${
           targetSceneCount: sceneCount,
           productBrandName: productBrandName.trim(),
           targetAudience: 'Audiens umum & kreator konten digital',
-          customTopic: additionalTheme.trim(),
+          customTopic: (additionalTheme.trim() || idea.userBrief || '').trim(),
           creativeFramework: idea.creativeFramework || activeCategory.creativeFramework,
           hookStyle: idea.hookStyle || activeCategory.hookStyle,
           globalGuidance: idea.globalGuidance || activeCategory.globalGuidance,
@@ -1598,8 +1606,14 @@ ${idea.localizationNotes}${
           idea.categoryId === 'time-travel'
             ? activeCustomTimeTravelLocation || idea.customTimeTravelLocation
             : undefined,
+        ...((additionalTheme.trim() || idea.userBrief)
+          ? { userBrief: (additionalTheme.trim() || idea.userBrief || '').trim() }
+          : {}),
         selectedIdea: {
           ...idea,
+          ...((additionalTheme.trim() || idea.userBrief)
+            ? { userBrief: (additionalTheme.trim() || idea.userBrief || '').trim() }
+            : {}),
           platform,
           visualStyle,
           estimatedDuration: duration,
@@ -1918,6 +1932,7 @@ ${idea.localizationNotes}${
           : {}),
         timeTravelLocationId: effectiveTimeTravelLocationId,
         customTimeTravelLocation: activeCustomTimeTravelLocation,
+        ...(userPromptText.trim() ? { userBrief: userPromptText.trim() } : {}),
         selectedIdea: {
           ...manualIdea,
           modelReferenceImage: activeModelImgDataUrl,

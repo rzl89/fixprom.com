@@ -350,12 +350,14 @@ export function buildTimeTravelLocationDirective({
   categoryId = '',
   locationId = '',
   customLocation = null,
+  userBrief = '',
   stage = 'ideas', // 'ideas' | 'storyboard'
 } = {}) {
   if (String(categoryId || '').trim() !== 'time-travel') {
     return '';
   }
 
+  const cleanUserBrief = String(userBrief || '').trim();
   const chosen =
     (customLocation &&
     typeof customLocation === 'object' &&
@@ -364,20 +366,38 @@ export function buildTimeTravelLocationDirective({
       ? customLocation
       : null) || getTimeTravelLocationById(locationId);
   if (chosen) {
+    const hybridBlendNote = cleanUserBrief
+      ? `\n- PADUKAN DENGAN DESKRIPSI USER (WAJIB HARMONIS): Gabungkan cerita, subjek, & aksi dari deskripsi user ("${cleanUserBrief}") agar berlangsung nyata di dalam latar "${stage === 'ideas' ? chosen.titleId : chosen.titleEn}" (${chosen.eraBadge}) dengan detail fakta sejarah & sains akurat.`
+      : '';
     if (stage === 'ideas') {
       return `=== LOKASI & PERISTIWA TIME TRAVEL PILIHAN USER (WAJIB DIPATUHI 100%) ===
 - Lokasi / Peristiwa Terpilih: "${chosen.titleId}" (${chosen.eraBadge})
 - Fakta Riset / Konteks Legenda: ${chosen.researchFactId}
-- INSTRUKSI MUTLAK: Seluruh ide yang dihasilkan WAJIB berlatar langsung di "${chosen.titleId}" dengan detail arsitektur, suasana alam, pakaian warga lokal, dan momen ikonik yang akurat sesuai fakta riset/cerita rakyat di atas! DILARANG memindahkan cerita ke lokasi Eropa/negara lain yang tidak relevan.
+- INSTRUKSI MUTLAK: Seluruh ide yang dihasilkan WAJIB berlatar langsung di "${chosen.titleId}" dengan detail arsitektur, suasana alam, pakaian warga lokal, dan momen ikonik yang akurat sesuai fakta riset/cerita rakyat di atas! DILARANG memindahkan cerita ke lokasi Eropa/negara lain yang tidak relevan.${hybridBlendNote}
 === AKHIR LOKASI TERPILIH ===`;
     }
     return `=== MANDATORY SELECTED TIME-TRAVEL LOCATION & HISTORICAL/FOLKLORE ACCURACY ===
 - Selected Destination: "${chosen.titleEn}" (${chosen.eraBadge})
 - Historical / Folklore Research Basis: ${chosen.researchFactId}
-- Canonical English Setting Anchor (inject across worldBible.englishEnvironment & all 8 panels): ${chosen.englishSettingAnchor}
+- Canonical English Setting Anchor (inject across worldBible.englishEnvironment & all panels): ${chosen.englishSettingAnchor}
 - Traveler Wardrobe Integration Cue (when adaptive attire is active): ${chosen.eraWardrobeHint}
-- STRICT RULE: Set ALL 8 panels authentically inside this exact era/location. Do NOT drift into generic European streets!
+- STRICT RULE: Set ALL panels authentically inside this exact era/location and seamlessly blend in the user's primary story brief${cleanUserBrief ? ` ("${cleanUserBrief}")` : ''}. Do NOT drift into generic unrelated locations!
 === END SELECTED LOCATION ===`;
+  }
+
+  if (cleanUserBrief) {
+    if (stage === 'ideas') {
+      return `=== ATURAN RISET ILMIAH & SEJARAH TIME TRAVEL BERDASARKAN DESKRIPSI USER ===
+- Deskripsi Utama User: "${cleanUserBrief}"
+- INSTRUKSI MUTLAK: Kunci 100% latar era, periode geologi (mis. Kapur Akhir vs Jura), peradaban, flora/fauna, bahasa visual, arsitektur, hingga proyeksi masa depan SESUAI yang diminta/tersirat dalam deskripsi user di atas — JANGAN menggeser ke lokasi katalog default lain!
+- VALIDASI FAKTA & RISET TERBARU: Kembangkan latar tersebut berdasarkan konsensus riset paleontologi, arkeologi, sejarah, atau rekayasa sains terbaru (anatomi makhluk/spesies akurat, material alat & pakaian sesuai zamannya, kondisi iklim & ekosistem nyata, tanpa anakronisme).
+=== AKHIR ATURAN LOKASI DESKRIPSI USER ===`;
+    }
+    return `=== USER-BRIEF TIME-TRAVEL EPOCH & SCIENTIFIC/HISTORICAL RESEARCH LOCK ===
+- User Primary Description: "${cleanUserBrief}"
+- MANDATORY EPOCH LOCK: Ground ALL panels strictly inside the exact historical era, geological epoch (e.g., accurate Cretaceous/Jurassic ecosystem & species biomechanics), civilization, or future science setting specified in "${cleanUserBrief}" — ZERO drift into unrelated presets.
+- LATEST RESEARCH ACCURACY: Base every architectural texture, vegetation, fauna anatomy, weather condition, and period attire/tool on verified paleontological, archaeological, historical, or futures-science research.
+=== END USER-BRIEF LOCATION LOCK ===`;
   }
 
   // Default `auto` mode for `time-travel` when user hasn't picked a specific card and didn't specify a foreign country:

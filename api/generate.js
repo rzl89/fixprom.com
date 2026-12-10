@@ -30,6 +30,10 @@ import {
   buildCategoryViralArcDirective,
 } from '../src/lib/flowstoryboard/category-viral-presets.mjs';
 import {
+  STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
+  buildUserPrimaryBriefDirective,
+} from '../src/lib/flowstoryboard/user-brief-grounding.mjs';
+import {
   isSafeVisionImageSource,
 } from '../src/lib/flowstoryboard/ai-vision.mjs';
 import {
@@ -235,6 +239,7 @@ GOLDEN RULES (STRICT):
 4. SEQUENTIAL 9-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 9 sequential strings in Bahasa Indonesia ("Panel 1 [0-2d · Hook]: ...", ..., "Panel 9 [End-Card & CTA]: ...") describing camera angle (UGC VLOG, POV, or Macro), visual action, and — when spoken — wrap ONLY the actual spoken UGC/brand quote inside double quotes ("...") clearly separated from camera/visual notes!
 5. DIVERSITY: Every concept must target a distinct angle, audience segment, or emotional trigger, and MUST NOT duplicate any previous ideas listed in the user prompt.
 6. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
+7. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
 
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
@@ -283,6 +288,7 @@ GOLDEN RULES (STRICT):
 4. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [Hook Hasil Akhir]: ...", ..., "Panel 8 [Reveal & Tips]: ...") clearly describing what appears on camera and wrapping any spoken instructor tip inside double quotes ("...") separated from visual/camera notes.
 5. DIVERSITY: Each concept must have a distinct technique angle or visual hook, and MUST NOT duplicate any previous ideas listed in the user prompt.
 6. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
+7. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
 
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
@@ -328,6 +334,7 @@ CORE CONCEPT REQUIREMENTS (MANDATORY — NON-NEGOTIABLE):
 2. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [Hook 0-3d]: ...", ..., "Panel 8 [Konklusi & Loop]: ...") clearly describing the visual simulation/camera perspective and wrapping any spoken narrator quote inside double quotes ("...") separated from camera notes!
 3. Output ONLY valid JSON matching the schema below, and NEVER duplicate any previous ideas listed in the user prompt.
 4. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
+5. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
 
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
@@ -378,6 +385,7 @@ GOLDEN RULES (STRICT):
 3. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [0-3d · Hook ...]: ...", ..., "Panel 8 [Penutup / Loop]: ...") clearly stating the camera view (VLOG Selfie / POV Mata Kamera / Sinematik), character interaction, and — if spoken — wrap ONLY the actual spoken vlogger/character quote inside double quotes ("...") clearly separated from camera notes!
 4. DIVERSITY: Every concept must have a distinct setting, interaction dynamic, and twist, and MUST NOT duplicate any previous ideas listed in the user prompt.
 5. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
+6. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
 
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
@@ -487,7 +495,8 @@ CRITICAL COMMERCIAL RULES (FOLLOW STRICTLY):
 4. SCENE DIALOGUE & ZERO STAGE LEAKAGE:
    - Write concise, natural spoken lines ONLY on speaking beats (NEVER write camera/blocking notes like "Model memperlihatkan produk...", "Macro shot...", or "End-card..." inside dialogue/voiceoverLine, and NEVER force lip-sync on macro product-only shots!).
    - Balanced -14 LUFS vocal mix headroom with -8 dB SFX ducking and a clean Panel 9 CTA landing buffer so spoken VO never cuts off abruptly.
-5. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}`
+5. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}
+6. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}`
     : (() => {
         const archetypePanelsDirective =
           storyArchetype === 'thought_experiment'
@@ -560,7 +569,8 @@ ${archetypePanelsDirective}
    - ORIENTATION & ACTIVE-SPEAKER LIP-SYNC: Parted-lip speech articulation is ONLY allowed on front/3-quarter active-speaker beats; keep silent listeners in micro-reaction closed-lip listening posture, and on back-turned, hiding, or First-Person POV shots prefer empty "" (pure environmental SFX beat) or off-camera VO with zero front-facing lip-sync!
    - CRITICAL: NEVER include panel numbers ("Panel 1"), timestamps ("detik 0-2"), or beat labels ("Hook:") inside voiceoverLine, dialogue, or narration!
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field, maintaining perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.
-7. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}`;
+7. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}
+8. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}`;
       })();
 
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
@@ -1277,7 +1287,11 @@ export default async function handler(req, res) {
       const anglesContext =
         assignedAngles.length > 0
           ? `\nASSIGNED CREATIVE ANGLES:\n${assignedAngles
-              .map((ang, idx) => `- Idea #${idx + 1} angle: ${ang}`)
+              .map((ang, idx) =>
+                effectiveTopic
+                  ? `- Idea #${idx + 1} hook/pacing lens: ${ang} (Keep 100% faithful to the user's primary subject & premise; differentiate hook 0-3s, insight highlighted & climax only)`
+                  : `- Idea #${idx + 1} angle: ${ang}`
+              )
               .join('\n')}\n`
           : '';
 
@@ -1404,6 +1418,7 @@ export default async function handler(req, res) {
         categoryId,
         locationId: payload?.timeTravelLocationId || '',
         customLocation: payload?.customTimeTravelLocation || null,
+        userBrief: effectiveTopic,
         stage: 'ideas',
       });
 
@@ -1421,9 +1436,17 @@ export default async function handler(req, res) {
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       const entropyNum = parseInt(entropyVal.toString().replace(/\D/g, '').substring(0, 6), 10) || Math.floor(Math.random() * 999999);
+      const userBriefIdeasDirective = buildUserPrimaryBriefDirective({
+        userBrief: effectiveTopic,
+        categoryId,
+        stage: 'ideas',
+        ideaCount: count,
+      });
       const diversityInstruction = effectiveTopic
-        ? `Specific Concept / Keywords: "${effectiveTopic}" — explore a fresh angle not yet covered in history below.`
-        : `No specific topic given — freely explore DIVERSE, UNEXPECTED sub-angles across the full spectrum of this category. Each idea MUST differ in premise, setting, and emotional tone.`;
+        ? userBriefIdeasDirective
+        : `No specific topic given — freely explore DIVERSE, UNEXPECTED sub-angles across the full spectrum of this category. Each idea MUST differ in premise, setting, and emotional tone.${
+            userBriefIdeasDirective ? `\n${userBriefIdeasDirective}` : ''
+          }`;
 
       const ideaPanelSpec = resolveEffectivePanelSpec({
         mode: payload?.panelMode || 'auto',
@@ -1468,13 +1491,17 @@ export default async function handler(req, res) {
         const slotSeed = entropyNum + shardIdx * 7919;
         const isParallelShard = count > 1 && slotCount === 1;
         const slotAnglesBlock = isParallelShard
-          ? `\nASSIGNED CREATIVE ANGLE FOR THIS IDEA (Variant #${shardIdx + 1} of ${count}):\n- Primary Angle: ${
+          ? `\nASSIGNED CREATIVE ANGLE FOR THIS IDEA (Variant #${shardIdx + 1} of ${count}):\n- Primary ${effectiveTopic ? 'Hook / Pacing Lens' : 'Angle'}: ${
               assignedAngles[shardIdx] || assignedAngles[0] || 'Fresh high-retention viral angle'
             }\n- Mandatory Distinct Sub-Lens: ${SHARD_SUB_LENSES[shardIdx % SHARD_SUB_LENSES.length]}${
               assignedAngles.length > 1
-                ? `\n- Other parallel variants cover: ${assignedAngles
-                    .filter((_, idx) => idx !== shardIdx)
-                    .join(' | ')} — DO NOT overlap with their premise, setting, or protagonist occupation!`
+                ? effectiveTopic
+                  ? `\n- Other parallel variants cover: ${assignedAngles
+                      .filter((_, idx) => idx !== shardIdx)
+                      .join(' | ')} — KEEP 100% fidelity to the user's core subject & premise; differentiate ONLY via the 0-3s opening hook, highlighted research/creative insight, and climax!`
+                  : `\n- Other parallel variants cover: ${assignedAngles
+                      .filter((_, idx) => idx !== shardIdx)
+                      .join(' | ')} — DO NOT overlap with their premise, setting, or protagonist occupation!`
                 : ''
             }\n`
           : anglesContext;
@@ -1664,7 +1691,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
             if (prev.has(t)) overlap++;
           }
           const jaccard = overlap / (itemTokens.size + prev.size - overlap || 1);
-          if (jaccard > 0.65) {
+          const similarityCap = effectiveTopic ? 0.9 : 0.65;
+          if (jaccard > similarityCap) {
             isTooSimilar = true;
             break;
           }
@@ -1680,6 +1708,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const finalList = rawFinalList.map((item) => {
         const withPanelHint = {
           ...item,
+          ...(effectiveTopic ? { userBrief: effectiveTopic } : {}),
           recommendedPanelCount: ideaPanelSpec.panelCount,
         };
         if (!isEpisodicCategorySupported(categoryId)) return withPanelHint;
@@ -1747,7 +1776,10 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         includeVoiceoverInVideo: requestedIncludeVoiceover,
         dialogueMode: requestedDialogueMode = 'auto',
         cameraMode: requestedCameraMode,
+        customTopic = '',
       } = payload || {};
+
+      const resolvedUserBrief = String(customTopic || idea?.userBrief || '').trim();
 
       // Also pull from idea object & 31-category default registry as fallback
       const storyCatDefault = DEFAULT_CATEGORY_PROMPTS[idea?.categoryId || ''] || {};
@@ -2011,6 +2043,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         categoryId: ideaCatId,
         locationId: payload?.timeTravelLocationId || idea?.timeTravelLocationId || '',
         customLocation: payload?.customTimeTravelLocation || idea?.customTimeTravelLocation || null,
+        userBrief: resolvedUserBrief,
         stage: 'storyboard',
       });
       const activeStorySeriesBible =
@@ -2055,6 +2088,17 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         adaptivePanelDirective,
       });
 
+      const userPrimaryBriefStoryBlock = buildUserPrimaryBriefDirective({
+        userBrief: resolvedUserBrief,
+        categoryId: ideaCatId,
+        stage: 'storyboard',
+        ideaCount: 1,
+      });
+
+      const hasStoryBeats = Array.isArray(idea?.storyBeats)
+        ? idea.storyBeats.length > 0
+        : Boolean(String(idea?.storyBeats || '').trim());
+
       const userPrompt = `Develop complete production package strictly aligned with user-selected parameters:
 === USER PRODUCTION PARAMETERS ===
 - Category: ${idea.categoryId || 'General'}
@@ -2081,12 +2125,12 @@ ${includeVoiceover
 ${resolvedAudience ? `- Target Audience: ${resolvedAudience}` : ''}
 ${!isAdOrAffiliate && normStoryEpisodic.totalEpisodes > 1 ? `- Multi-Episode Series Mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'MUST END ON UNRESOLVED CLIFFHANGER IN PANEL 8' : 'SERIES FINALE — DELIVER FULL CATHARTIC PAYOFF IN PANEL 8'})` : ''}
 
-=== STORY IDEA TO DEVELOP ===
+${userPrimaryBriefStoryBlock ? `${userPrimaryBriefStoryBlock}\n\n` : ''}=== STORY IDEA TO DEVELOP ===
 Title: ${idea.title}
 Hook: ${idea.hook}
 Premise: ${idea.premise}
 Synopsis: ${idea.synopsis}
-${idea.storyBeats ? `Story Beats:\n${Array.isArray(idea.storyBeats) ? idea.storyBeats.join('\n') : idea.storyBeats}` : ''}
+${hasStoryBeats ? `Story Beats:\n${Array.isArray(idea.storyBeats) ? idea.storyBeats.join('\n') : idea.storyBeats}` : ''}
 ${idea.conflict ? `Central Conflict: ${idea.conflict}` : ''}
 ${idea.ending ? `Ending / Payoff / CTA: ${idea.ending}` : ''}
 ${idea.suggestedLocation ? `Location Cue: ${idea.suggestedLocation}` : ''}
@@ -2094,7 +2138,7 @@ ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 
 Ensure all ${expectedPanelCount} ${expectedPanelCount === 1 ? 'master scene' : 'scenes'} strictly reflect Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), and Duration (${totalSec}s).${adaptivePanelDirective ? `\n${adaptivePanelDirective}` : ''}${viralArcStoryDirective ? `\n${viralArcStoryDirective}` : ''}
 HIGH-SPEED BLUEPRINT DENSITY (MANDATORY — ZERO QUALITY LOSS): Write Bahasa Indonesia creator explanation fields ("purpose", "summary", "action", "reaction", "characterActions", "location.description") in 1 crisp, vivid sentence (10-18 words each, without duplicating prose between "action" and "characterActions"), while keeping 100% full 40-65 word precision on "characters[].englishAnchor" and 18-32 word precision on "scenes[].englishAction".
-CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending from "STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_COSTAR / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible and characters[].englishAnchor (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt the exact characters, setting, conflict, story beats, and ending — NEVER invent unrelated characters or change the core story!'}`;
+CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending seamlessly from ${resolvedUserBrief ? '"USER PRIMARY IDEA & DESCRIPTION BRIEF" and ' : ''}"STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_COSTAR / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible and characters[].englishAnchor (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt and develop the user’s core characters, setting, conflict, story beats, and ending without inventing unrelated premises!'}`;
 
       const visionImageParts = [
         primaryModelImg ? { type: 'image_url', image_url: { url: primaryModelImg, detail: 'high' } } : null,
@@ -2267,7 +2311,13 @@ Category Directives (${categoryId}):
 - Framework: ${enhanceCatDef.creativeFramework || ''}
 - Hook Rule: ${enhanceCatDef.hookStyle || ''}${enhanceCamDir ? `\n\n${enhanceCamDir}` : ''}`;
 
-      const userMsg = `Ide mentah pengguna:\n"${rawIdea}"\n\nKategori: ${categoryId} | Platform: ${platform} | Gaya Visual: ${visualStyle} | Bahasa Dialog: ${dialogLanguage}\nKembangkan menjadi konsep viral yang tajam dan mudah dipahami dalam Bahasa Indonesia.`;
+      const enhanceBriefDirective = buildUserPrimaryBriefDirective({
+        userBrief: rawIdea,
+        categoryId,
+        stage: 'ideas',
+        ideaCount: 1,
+      });
+      const userMsg = `Ide mentah pengguna:\n"${rawIdea}"\n\nKategori: ${categoryId} | Platform: ${platform} | Gaya Visual: ${visualStyle} | Bahasa Dialog: ${dialogLanguage}\nKembangkan menjadi konsep viral yang tajam dan mudah dipahami dalam Bahasa Indonesia.${enhanceBriefDirective ? `\n\n${enhanceBriefDirective}` : ''}`;
 
       const enhanceLlmConfig = await getRequestLlmConfig();
       const enhancePromptCacheKey = buildOpenAIPromptCacheKey({

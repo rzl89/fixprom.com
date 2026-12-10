@@ -621,7 +621,26 @@ declare module '@/data/time-travel-locations.mjs' {
     categoryId?: string;
     locationId?: string;
     customLocation?: TimeTravelLocationPreset | null;
+    userBrief?: string;
     stage?: 'ideas' | 'storyboard';
+  }): string;
+}
+
+declare module '@/lib/flowstoryboard/user-brief-grounding.mjs' {
+  export const SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES: ReadonlySet<string>;
+  export const STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT: string;
+  export function isScientificResearchCategory(categoryId?: string): boolean;
+  export function classifyUserBriefDepth(rawText?: string): {
+    cleanBrief: string;
+    wordCount: number;
+    depth: 'none' | 'seed_keywords' | 'detailed_brief';
+  };
+  export function getCategoryScientificResearchLens(categoryId?: string): string;
+  export function buildUserPrimaryBriefDirective(params?: {
+    userBrief?: string;
+    categoryId?: string;
+    stage?: 'ideas' | 'storyboard';
+    ideaCount?: number;
   }): string;
 }
 

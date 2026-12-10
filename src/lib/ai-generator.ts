@@ -281,6 +281,9 @@ export async function generateContentIdeas(
             ? resolvedTrendEvidence
             : undefined,
           categoryId: category.id,
+          ...((config.additionalTheme?.trim() || raw?.userBrief)
+            ? { userBrief: (config.additionalTheme?.trim() || String(raw.userBrief)).trim() }
+            : {}),
           ...(category.id === 'time-travel' && config.timeTravelLocationId
             ? {
                 timeTravelLocationId: config.timeTravelLocationId,
@@ -335,8 +338,12 @@ export async function generateContentIdeas(
           createdAt: new Date().toISOString(),
         }));
 
-        // Filter duplicates within this batch
-        const diverseAccepted = filterDiverseBatch(candidateIdeas, targetCount, 0.65);
+        // Filter duplicates within this batch (preserve premise-faithful user-brief variants up to 0.90 Jaccard)
+        const diverseAccepted = filterDiverseBatch(
+          candidateIdeas,
+          targetCount,
+          config.additionalTheme?.trim() ? 0.9 : 0.65
+        );
 
         // If filtering removed duplicates and left fewer than targetCount, pad with distinct angle variations
         if (diverseAccepted.length < targetCount) {
@@ -375,14 +382,17 @@ export async function generateContentIdeas(
                 config.globalGuidance ||
                 category.globalGuidance,
               categoryId: category.id,
-          ...(category.id === 'time-travel' && config.timeTravelLocationId
-            ? {
-                timeTravelLocationId: config.timeTravelLocationId,
-                ...(config.customTimeTravelLocation
-                  ? { customTimeTravelLocation: config.customTimeTravelLocation }
-                  : {}),
-              }
-            : {}),
+              ...(config.additionalTheme?.trim()
+                ? { userBrief: config.additionalTheme.trim() }
+                : {}),
+              ...(category.id === 'time-travel' && config.timeTravelLocationId
+                ? {
+                    timeTravelLocationId: config.timeTravelLocationId,
+                    ...(config.customTimeTravelLocation
+                      ? { customTimeTravelLocation: config.customTimeTravelLocation }
+                      : {}),
+                  }
+                : {}),
               subcategoryId: subcatItem.id,
               saved: false,
               createdAt: new Date().toISOString(),
@@ -460,6 +470,7 @@ export async function generateContentIdeas(
       trendEvidence: config.trendApproach === 'trend_first'
         ? 'Format hook tervalidasi dari pola retensi tinggi short-form.'
         : undefined,
+      ...(config.additionalTheme?.trim() ? { userBrief: config.additionalTheme.trim() } : {}),
       categoryId: category.id,
       subcategoryId: subcatItem.id,
       ...(config.tropeArchetype || config.episodicConfig?.tropeArchetype
@@ -619,6 +630,7 @@ export async function developStoryFromIdea(
       modelImage: effectiveModelImage,
       coStarImage: effectiveCoStarImage,
     });
+    const resolvedCustomTopic = (options?.customTopic || idea?.userBrief || '').trim();
     const res = await fetch('/api/generate', {
       method: 'POST',
       headers: storyAuthHeaders,
@@ -640,7 +652,7 @@ export async function developStoryFromIdea(
           storyboardType: options?.storyboardType || idea.storyboardType,
           productBrandName: options?.productBrandName || idea.productBrandName,
           targetAudience: options?.targetAudience || idea.targetAudience,
-          customTopic: options?.customTopic,
+          customTopic: resolvedCustomTopic || undefined,
           productImage: effectiveProductImage,
           modelImage: effectiveModelImage,
           coStarImage: effectiveCoStarImage,

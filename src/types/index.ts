@@ -390,6 +390,9 @@ export interface ContentIdea {
   tropeArchetype?: MicrodramaTropeArchetype;
   cliffhangerStyle?: MicrodramaCliffhangerStyle;
   recommendedPanelCount?: number;
+  /** Original verbatim idea/description typed by the user (Priority #1 story reference) */
+  userBrief?: string;
+  isDirectUserBrief?: boolean;
   createdAt: string; // ISO-8601
 }
 
@@ -423,6 +426,7 @@ export interface DevelopStoryOptions {
   referenceLockMode?: ReferenceLockMode;
   timeTravelLocationId?: string;
   customTimeTravelLocation?: TimeTravelLocationItem;
+  userBrief?: string;
   episodicConfig?: EpisodicProductionConfig;
   tropeArchetype?: MicrodramaTropeArchetype;
   cliffhangerStyle?: MicrodramaCliffhangerStyle;
@@ -465,6 +469,7 @@ export interface IdeaGenerationConfig {
   cameraMode?: CameraPerspectiveMode;
   timeTravelLocationId?: string;
   customTimeTravelLocation?: TimeTravelLocationItem;
+  userBrief?: string;
   episodicConfig?: EpisodicProductionConfig;
   tropeArchetype?: MicrodramaTropeArchetype;
   cliffhangerStyle?: MicrodramaCliffhangerStyle;
@@ -833,6 +838,7 @@ export interface Project {
   pendingStoryboardBundleToken?: string;
   timeTravelLocationId?: string;
   customTimeTravelLocation?: TimeTravelLocationItem;
+  userBrief?: string;
   episodicConfig?: EpisodicProductionConfig;
   seriesBible?: MicrodramaSeriesBible;
   activeEpisodeNumber?: number;
