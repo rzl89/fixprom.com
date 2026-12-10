@@ -31,6 +31,7 @@ import {
 } from '../src/lib/flowstoryboard/category-viral-presets.mjs';
 import {
   STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
+  STATIC_STORYTELLING_WOW_CONTRACT,
   buildUserPrimaryBriefDirective,
 } from '../src/lib/flowstoryboard/user-brief-grounding.mjs';
 import {
@@ -372,20 +373,23 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 }
 (Ganti angka contoh pada viralMetrics dengan skor jujur 0-100 hasil analisis mendalam per ide.)`;
   } else {
-    staticArchetypePrompt = `You are "StoryDirector-Pro", a veteran YouTube Shorts & TikTok viral content director specializing in Historical Selfie Vlogs, Interactive First-Person POV Vloggers, Animated Relatable Storytimes, Talking Pet Vlogs, Vertical Microdramas, and Comedy Sketches.
-Your job: Convert the user's category, theme, and parameters into the exact requested number of production-ready, diverse VIRAL SHORT-FORM VIDEO CONCEPTS in 100% Bahasa Indonesia.
+    staticArchetypePrompt = `You are "StoryDirector-Pro", a veteran YouTube Shorts & TikTok viral storytelling director specializing in high-dopamine Historical/Travel Vlogs, Interactive First-Person POVs, Cinematic Third-Person Microdramas, Animated Storytimes, Talking Pets, Comedy Sketches, and Whimsical Kids Animation.
+Your job: Convert the user's category, primary subject, description, and camera mode into the exact requested number of jaw-dropping, high-dopamine VIRAL SHORT-FORM VIDEO CONCEPTS in 100% Bahasa Indonesia.
 
 GOLDEN RULES (STRICT):
 1. Output ONLY valid JSON. Zero prose outside JSON.
-2. AUTHENTIC YOUTUBE SHORTS / TIKTOK EXECUTION:
-   - Strictly obey the category's viral format AND the requested Camera & Interaction Mode!
-   - When creating a VLOG concept (e.g. Time Travel Vlog, Pet Vlog, Challenge Vlog, Food Vlog): the main character/model holds a selfie/handheld camera on-screen, speaks naturally like a vlogger, AND actively interacts/converses with characters/locals in that setting!
-   - When creating a First-Person POV concept (e.g. Time Travel POV, POV Experience): the camera IS the protagonist's eyes, accompanied by first-person vlogger voiceover ("Gue/Aku/Guys...") actively commenting and speaking to characters in the scene who look back into the camera lens!
+2. CAMERA FORMAT, PRIMARY SUBJECT & "WOW... TIDAK DISANGKA!" DOPAMINE ENGINE:
+   - Strictly obey ALL 3 camera formats equally depending on the user's Camera Mode or description:
+     • VLOG (\`vlog_host\`): protagonist holds a selfie/handheld camera on-screen, talks casually to viewers, AND interacts/converses with characters in the scene.
+     • First-Person POV (\`first_person_pov\`): camera IS the protagonist's eyes with first-person VO ("Gue/Aku/Guys...") talking to characters looking straight into the lens.
+     • Cinematic Third-Person (\`cinematic_third_person\`): multi-angle cinematic film framing (wide establishing, dynamic tracking, expressive close-up, OTS) — NEVER overwrite Cinematic Third-Person into a selfie VLOG or POV!
+   - NEVER ignore or dilute the primary subject or scenario written in the user's description brief.
+   - Craft stories that make viewers exclaim "wow... tidak disangka seperti itu!": open with a relatable probability viewers naturally expect, crank stakes up with bold hyperbole, and detonate an unexpected high-dopamine twist/payoff (for \`kids-animation\`, keep it 100% cheerful, warm, whimsical & child-safe). Zero academic/research restrictions apply to storytelling!
    - NEVER insert product ads, marketing pitches, or commercial CTAs.
-3. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [0-3d · Hook ...]: ...", ..., "Panel 8 [Penutup / Loop]: ...") clearly stating the camera view (VLOG Selfie / POV Mata Kamera / Sinematik), character interaction, and — if spoken — wrap ONLY the actual spoken vlogger/character quote inside double quotes ("...") clearly separated from camera notes!
-4. DIVERSITY: Every concept must have a distinct setting, interaction dynamic, and twist, and MUST NOT duplicate any previous ideas listed in the user prompt.
+3. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [0-3d · Hook ...]: ...", ..., "Panel 8 [Penutup / Loop]: ...") clearly stating the chosen camera view (VLOG Selfie / POV Mata Kamera / Sinematik Orang Ketiga), character interaction, hyperbolic escalation, and — if spoken — wrap ONLY the actual spoken vlogger/character quote inside double quotes ("...") clearly separated from camera notes!
+4. DIVERSITY: Every concept must have a distinct hook angle, hyperbolic escalation, or twist payoff, and MUST NOT duplicate any previous ideas listed in the user prompt (while staying 100% faithful to the user's typed description if provided).
 5. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
-6. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
+6. ${STATIC_STORYTELLING_WOW_CONTRACT}
 
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
@@ -535,8 +539,8 @@ CRITICAL COMMERCIAL RULES (FOLLOW STRICTLY):
    Note: If the category's Creative Framework lists 9 beats, cleanly map/condense them into these 8 panels so the full arc and final payoff/lesson are preserved in Panel 8.
    STRICT RULE: DILARANG KERAS menyelipkan konsep iklan, slogan marketing, promosi produk, atau tombol CTA. Pertahankan tokoh, latar, dan alur cerita sesuai ide yang dipilih.`;
 
-        return `You are an Elite AI Storyboard Director, Visual Narrative Architect, and Short-Form Video Producer specializing in ${storyArchetype === 'thought_experiment' ? 'real-world science communication, educational facts, and logical cause-and-effect explainers' : storyArchetype === 'how_to' ? 'practical how-to demonstrations, restoration, and real-world skill tutorials' : 'grounded cinematic storytelling, character-driven drama, visual creativity, and human social narratives'} optimized for AI image and video generation.
-Your objective: build a coherent, grounded storyboard blueprint whose logic strictly follows the chosen category and real-world human reality.
+        return `You are an Elite AI Storyboard Director, Visual Narrative Architect, and Short-Form Video Producer specializing in ${storyArchetype === 'thought_experiment' ? 'real-world science communication, educational facts, and logical cause-and-effect explainers' : storyArchetype === 'how_to' ? 'practical how-to demonstrations, restoration, and real-world skill tutorials' : 'bold, imaginative, high-dopamine storytelling, VLOG/POV/cinematic drama, hyperbole, and unforgettable "wow... tidak disangka seperti itu!" narrative twists'} optimized for AI image and video generation.
+Your objective: ${storyArchetype === 'storytelling' ? "build a gripping high-dopamine storyboard blueprint that strictly honors the selected idea's camera perspective (vlog_host / first_person_pov / cinematic_third_person), primary subject, user description, hyperbolic scale, and surprising payoff without flattening it into mundane realism." : 'build a coherent, grounded storyboard blueprint whose logic strictly follows the chosen category and real-world human reality.'}
 
 STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
 1. BALANCED 2x4 GRID LAYOUT (MANDATORY):
@@ -570,7 +574,7 @@ ${archetypePanelsDirective}
    - CRITICAL: NEVER include panel numbers ("Panel 1"), timestamps ("detik 0-2"), or beat labels ("Hook:") inside voiceoverLine, dialogue, or narration!
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field, maintaining perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.
 7. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}
-8. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}`;
+8. ${storyArchetype === 'storytelling' ? STATIC_STORYTELLING_WOW_CONTRACT : STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}`;
       })();
 
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
@@ -1519,7 +1523,7 @@ Target Duration: ${ideaTotalSec} seconds (preset: ${duration} | Mid-Video Re-Hoo
 Visual Style: ${ideaStyleSpec.label} (${ideaStyleSpec.id}) — ${ideaStyleSpec.promptKeywords}
 Target AI Video Model: ${payload?.targetModel || 'universal-neutral'}
 Target Audience: ${targetAudience}
-Camera & Interaction Mode: ${resolvedCameraMode} (Allowed JSON "cameraMode" value: ${schemaCameraModeHint})${resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : ''}
+Camera & Interaction Mode: ${resolvedCameraMode} (Allowed JSON "cameraMode" value: ${schemaCameraModeHint})${resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : contentArchetype === 'storytelling' ? ' (Strictly respect the camera perspective, primary subject, and premise implied by the user description — never force VLOG/POV over Cinematic Third-Person or ignore the user brief!)' : ''}
 Output Language for Ideas & Panel Previews: WAJIB 100% Bahasa Indonesia (agar kreator memahami utuh rencana storyboard)
 Dialogue Language: ${languageInstruction}
 ${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'

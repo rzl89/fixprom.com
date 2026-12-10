@@ -14,7 +14,6 @@ import {
   applyVisualStyleToProject,
   exportProductionSheetMarkdown,
   generateStoryboardImageJson,
-  generateStoryboardNaturalPrompt,
   generateStoryboardVideoJson,
   shouldIncludeVoiceoverInVideo,
   validateStoryboardPackage,
@@ -229,7 +228,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     panelCount
   );
 
-  const naturalImagePrompt = generateStoryboardNaturalPrompt(currentProject);
   const activeVisualStyle = (currentProject.selectedIdea?.visualStyle ||
     currentProject.contextProfile?.visualStyle ||
     'cinematic_realistic') as VisualStyle;
@@ -1593,7 +1591,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       Prompt Gambar Storyboard {panelCount}-Panel (Siap Copy-Paste)
                     </h4>
                     <p className="text-[11px] text-ink-secondary">
-                      Tempel langsung ke Gemini, ChatGPT, Google Flow, Flux, atau Midjourney.
+                      Tempel langsung ke Gemini, ChatGPT, atau Google Flow.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -1616,26 +1614,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       }
                     >
                       {copiedKey === 'img_json' ? 'JSON Gambar Tersalin!' : 'Salin JSON Gambar'}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      icon={
-                        copiedKey === 'img_nat' ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-700" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )
-                      }
-                      onClick={() =>
-                        copyWithFeedback(
-                          'img_nat',
-                          naturalImagePrompt,
-                          'Prompt Gambar Teks Natural (Midjourney/Flux)'
-                        )
-                      }
-                    >
-                      {copiedKey === 'img_nat' ? 'Teks Tersalin!' : 'Salin Teks (Midjourney/Flux)'}
                     </Button>
                   </div>
                 </div>

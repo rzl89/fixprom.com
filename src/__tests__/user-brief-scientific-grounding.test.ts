@@ -1,13 +1,18 @@
 // @ts-nocheck
+import fs from 'fs';
+import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import {
   SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES,
+  STORYTELLING_DOPAMINE_CATEGORIES,
+  STATIC_STORYTELLING_WOW_CONTRACT,
   STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
   buildUserPrimaryBriefDirective,
   classifyUserBriefDepth,
   getCategoryScientificResearchLens,
   isScientificResearchCategory,
+  isStorytellingCategory,
 } from '@/lib/flowstoryboard/user-brief-grounding.mjs';
 import { buildTimeTravelLocationDirective } from '@/data/time-travel-locations.mjs';
 import {
@@ -16,10 +21,9 @@ import {
 } from '../../api/generate.js';
 import { buildPanelTimelineSpec } from '@/lib/flowstoryboard/video-duration.mjs';
 
-const EXPECTED_14_SCIENTIFIC_CATEGORIES = [
+const EXPECTED_13_SCIENTIFIC_CATEGORIES = [
   'what-if',
   'educational-facts',
-  'time-travel',
   'satisfying-restoration',
   'howto-science',
   'howto-cooking',
@@ -33,7 +37,24 @@ const EXPECTED_14_SCIENTIFIC_CATEGORIES = [
   'howto-productivity',
 ];
 
-describe('Priority #1 User Primary Brief & Domain-Scoped Scientific Research Grounding (A1–A4)', () => {
+const EXPECTED_14_STORYTELLING_CATEGORIES = [
+  'time-travel',
+  'stickman',
+  'pov-experience',
+  'relatable-animated',
+  'microdrama',
+  'ai-transformation',
+  'miniature-giant',
+  'fantasy-mythology',
+  'kids-animation',
+  'animal-pet',
+  'comedy-meme',
+  'social-relationship',
+  'challenges-journey',
+  'food-imagination',
+];
+
+describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dopamine Engine (A1–A4)', () => {
   it('classifies empty, short seed keywords, and detailed user descriptions accurately', () => {
     expect(classifyUserBriefDepth('   ').depth).toBe('none');
     expect(classifyUserBriefDepth('Restorasi jam tangan').depth).toBe('seed_keywords');
@@ -44,12 +65,16 @@ describe('Priority #1 User Primary Brief & Domain-Scoped Scientific Research Gro
     ).toBe('detailed_brief');
   });
 
-  it('scopes scientific & latest research grounding STRICTLY to the 14 eligible categories and exempts the other 17 creative categories (A3)', () => {
+  it('scopes scientific & latest research strictly to 13 non-storytelling categories and exempts all 18 creative categories including all 14 storytelling categories (A1/A3)', () => {
     expect(CONTENT_CATEGORIES.length).toBe(31);
-    expect(SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES.size).toBe(14);
+    expect(SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES.size).toBe(13);
+    expect(STORYTELLING_DOPAMINE_CATEGORIES.size).toBe(14);
+    expect(isScientificResearchCategory('time-travel')).toBe(false);
+    expect(isStorytellingCategory('time-travel')).toBe(true);
 
-    for (const id of EXPECTED_14_SCIENTIFIC_CATEGORIES) {
+    for (const id of EXPECTED_13_SCIENTIFIC_CATEGORIES) {
       expect(isScientificResearchCategory(id)).toBe(true);
+      expect(isStorytellingCategory(id)).toBe(false);
       expect(getCategoryScientificResearchLens(id).length).toBeGreaterThan(35);
 
       const emptyDirective = buildUserPrimaryBriefDirective({
@@ -69,29 +94,63 @@ describe('Priority #1 User Primary Brief & Domain-Scoped Scientific Research Gro
     }
 
     const exemptCategories = CONTENT_CATEGORIES.map((c) => c.id).filter(
-      (id) => !EXPECTED_14_SCIENTIFIC_CATEGORIES.includes(id)
+      (id) => !EXPECTED_13_SCIENTIFIC_CATEGORIES.includes(id)
     );
-    expect(exemptCategories.length).toBe(17);
+    expect(exemptCategories.length).toBe(18);
 
     for (const exemptId of exemptCategories) {
       expect(isScientificResearchCategory(exemptId)).toBe(false);
       expect(getCategoryScientificResearchLens(exemptId)).toBe('');
 
-      // Empty brief on exempt categories emits ZERO academic/scientific constraints
-      expect(
-        buildUserPrimaryBriefDirective({ userBrief: '', categoryId: exemptId, stage: 'ideas' })
-      ).toBe('');
+      const emptyDirective = buildUserPrimaryBriefDirective({
+        userBrief: '',
+        categoryId: exemptId,
+        stage: 'ideas',
+      });
+      expect(emptyDirective).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
 
-      // Typed user brief on exempt categories locks Priority #1 story reference WITHOUT academic mandates
       const exemptWithBrief = buildUserPrimaryBriefDirective({
         userBrief: 'Bos kantor tiba-tiba menyamar menjadi kurir paket demi menguji kejujuran karyawan baru',
         categoryId: exemptId,
         stage: 'storyboard',
       });
       expect(exemptWithBrief).toContain('PRIORITY #1 USER PRIMARY IDEA & DESCRIPTION BRIEF');
-      expect(exemptWithBrief).toContain('CREATIVE STORYTELLING FIDELITY');
       expect(exemptWithBrief).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT');
     }
+  });
+
+  it('activates Storytelling Wow/Hyperbole/Dopamine & Camera/Subject lock across all 14 storytelling categories with child-safe whimsical register on kids-animation (A1–A3)', () => {
+    for (const storyId of EXPECTED_14_STORYTELLING_CATEGORIES) {
+      expect(isStorytellingCategory(storyId)).toBe(true);
+
+      const emptyIdeas = buildUserPrimaryBriefDirective({
+        userBrief: '',
+        categoryId: storyId,
+        stage: 'ideas',
+      });
+      expect(emptyIdeas).toContain('STORYTELLING WOW-FACTOR, HYPERBOLE & DOPAMINE ENGINE');
+      expect(emptyIdeas).toContain('tidak disangka seperti itu');
+      expect(emptyIdeas).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+
+      const withBriefStory = buildUserPrimaryBriefDirective({
+        userBrief: 'Kucing kampung memakai kacamata hitam menjadi manajer kafe rahasia tengah malam',
+        categoryId: storyId,
+        stage: 'storyboard',
+      });
+      expect(withBriefStory).toContain('STORYTELLING WOW-FACTOR, CAMERA/SUBJECT LOCK & DOPAMINE AMPLIFICATION');
+      expect(withBriefStory).toContain('wow... tidak disangka seperti itu!');
+      expect(withBriefStory).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+
+      if (storyId === 'kids-animation') {
+        expect(emptyIdeas).toContain('child-safe');
+        expect(withBriefStory).toContain('child-safe');
+      }
+    }
+
+    // Commercial & non-storytelling exempt categories keep empty directive on blank brief
+    expect(
+      buildUserPrimaryBriefDirective({ userBrief: '', categoryId: 'product-story', stage: 'ideas' })
+    ).toBe('');
   });
 
   it('enforces A2 100% multi-card premise fidelity when generating 2-5 ideas from a user description', () => {
@@ -106,8 +165,7 @@ describe('Priority #1 User Primary Brief & Domain-Scoped Scientific Research Gro
     expect(directive).toContain('0-3s opening Hook angle');
   });
 
-  it('supports A1 hybrid preset blending when Time Travel locationId is selected, and 100% user epoch lock when locationId is empty', () => {
-    // 1. Chosen Time Travel preset + user brief -> seamlessly blend both (Padukan Keduanya)
+  it('supports A1 hybrid preset blending when Time Travel locationId is selected, and 100% creative user epoch lock without rigid research constraints when locationId is empty', () => {
     const blended = buildTimeTravelLocationDirective({
       categoryId: 'time-travel',
       locationId: 'majapahit_trowulan_1350',
@@ -118,48 +176,73 @@ describe('Priority #1 User Primary Brief & Domain-Scoped Scientific Research Gro
     expect(blended).toContain('PADUKAN DENGAN DESKRIPSI USER');
     expect(blended).toContain('uang kepeng');
 
-    // 2. Auto/unselected Time Travel preset + user brief -> lock 100% onto user's custom epoch with scientific research
     const customEpoch = buildTimeTravelLocationDirective({
       categoryId: 'time-travel',
       locationId: '',
       userBrief: 'Vlogger bertemu kelompok pemburu zaman es Plesistosen dekat mammuth berbulu',
       stage: 'storyboard',
     });
-    expect(customEpoch).toContain('USER-BRIEF TIME-TRAVEL EPOCH & SCIENTIFIC/HISTORICAL RESEARCH LOCK');
+    expect(customEpoch).toContain('USER-BRIEF TIME-TRAVEL ERA, SUBJECT & WOW-IMAGINATION LOCK');
     expect(customEpoch).toContain('mammuth berbulu');
-    expect(customEpoch).toContain('paleontological');
+    expect(customEpoch).not.toContain('paleontological');
   });
 
-  it('embeds STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT inside Static-First Prefixes without breaking byte-identity', () => {
-    const ideasA = buildStaticFirstIdeasSystemPrompt({
+  it('embeds STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT for science/thought_experiment and STATIC_STORYTELLING_WOW_CONTRACT for storytelling with byte-identical KV prefixes', () => {
+    const sciIdeasA = buildStaticFirstIdeasSystemPrompt({
       contentArchetype: 'thought_experiment',
       effectiveIdeasPrompt: 'Explore realistic physics and Earth systems.',
     });
-    const ideasB = buildStaticFirstIdeasSystemPrompt({
+    const sciIdeasB = buildStaticFirstIdeasSystemPrompt({
       contentArchetype: 'thought_experiment',
       effectiveIdeasPrompt: 'Explore realistic physics and Earth systems.',
       timeTravelIdeasLocationDirective: 'Dynamic tail change A',
     });
-    expect(ideasA.staticPrefix).toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
-    expect(ideasA.staticPrefix).toBe(ideasB.staticPrefix);
+    expect(sciIdeasA.staticPrefix).toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
+    expect(sciIdeasA.staticPrefix).toBe(sciIdeasB.staticPrefix);
 
-    const storyA = buildStaticFirstStorySystemPrompt({
+    const storyIdeasA = buildStaticFirstIdeasSystemPrompt({
+      contentArchetype: 'storytelling',
+      effectiveIdeasPrompt: 'Craft high-dopamine storytelling.',
+    });
+    const storyIdeasB = buildStaticFirstIdeasSystemPrompt({
+      contentArchetype: 'storytelling',
+      effectiveIdeasPrompt: 'Craft high-dopamine storytelling.',
+      cameraModeIdeasDirective: 'Dynamic camera tail B',
+    });
+    expect(storyIdeasA.staticPrefix).toContain(STATIC_STORYTELLING_WOW_CONTRACT);
+    expect(storyIdeasA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(storyIdeasA.staticPrefix).toBe(storyIdeasB.staticPrefix);
+
+    const storyBoardA = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'thought_experiment',
-      categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Science visual storyboard.',
+      storyArchetype: 'storytelling',
+      categoryId: 'microdrama',
+      effectiveStoryboardPrompt: 'High-dopamine storytelling storyboard.',
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 8),
     });
-    const storyB = buildStaticFirstStorySystemPrompt({
+    const storyBoardB = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'thought_experiment',
-      categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Science visual storyboard.',
+      storyArchetype: 'storytelling',
+      categoryId: 'microdrama',
+      effectiveStoryboardPrompt: 'High-dopamine storytelling storyboard.',
       totalSec: 30,
       timelineSpec: buildPanelTimelineSpec(30, 8),
     });
-    expect(storyA.staticPrefix).toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
-    expect(storyA.staticPrefix).toBe(storyB.staticPrefix);
+    expect(storyBoardA.staticPrefix).toContain(STATIC_STORYTELLING_WOW_CONTRACT);
+    expect(storyBoardA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(storyBoardA.staticPrefix).toBe(storyBoardB.staticPrefix);
+  });
+
+  it('removes the Salin Teks (Midjourney/Flux) button and subtitle reference while preserving Salin JSON Gambar (A4)', () => {
+    const uiSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/studio/StoryboardResultPanel.tsx'),
+      'utf-8'
+    );
+    expect(uiSource).not.toContain('Salin Teks (Midjourney/Flux)');
+    expect(uiSource).not.toContain('Flux, atau Midjourney');
+    expect(uiSource).not.toContain('generateStoryboardNaturalPrompt');
+    expect(uiSource).toContain('Salin JSON Gambar');
+    expect(uiSource).toContain('Tempel langsung ke Gemini, ChatGPT, atau Google Flow.');
   });
 });

@@ -628,8 +628,11 @@ declare module '@/data/time-travel-locations.mjs' {
 
 declare module '@/lib/flowstoryboard/user-brief-grounding.mjs' {
   export const SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES: ReadonlySet<string>;
+  export const STORYTELLING_DOPAMINE_CATEGORIES: ReadonlySet<string>;
   export const STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT: string;
+  export const STATIC_STORYTELLING_WOW_CONTRACT: string;
   export function isScientificResearchCategory(categoryId?: string): boolean;
+  export function isStorytellingCategory(categoryId?: string): boolean;
   export function classifyUserBriefDepth(rawText?: string): {
     cleanBrief: string;
     wordCount: number;

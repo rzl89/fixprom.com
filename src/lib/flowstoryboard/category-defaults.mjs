@@ -85,27 +85,29 @@ ${isSilent ? '' : '- Voiceover & spoken lines MUST be written in engaging First-
   if (mode === 'cinematic_third_person') {
     return stage === 'ideas'
       ? `=== MODE KAMERA WAJIB: SINEMATIK ORANG KETIGA (MULTI-ANGLE STORYTELLING) ===
-- Gunakan penceritaan kamera sinematik orang ketiga (kombinasi wide establishing, medium two-shot, close-up ekspresi, dan over-the-shoulder) tanpa gaya kamera selfie vlog atau POV tangan orang pertama.
-=== AKHIR MODE SINEMATIK ===`
-      : `=== MANDATORY CAMERA MODE: THIRD-PERSON CINEMATIC MULTI-ANGLE ===
-- Use classic third-person cinema framing (wide, medium, close-up, over-the-shoulder) with motivated lighting and smooth dolly/tracking camera moves. Do NOT use selfie-stick vlog framing or first-person disembodied POV hands.
+- WAJIB memakai penceritaan kamera sinematik orang ketiga (kombinasi wide establishing, medium two-shot, dramatic close-up ekspresi, dan over-the-shoulder).
+- DILARANG menggeser menjadi kamera selfie VLOG atau tangan First-Person POV — patuhi penuh pilihan kamera sinematik orang ketiga ini!`
+      : `=== MANDATORY CAMERA MODE: THIRD-PERSON CINEMATIC MULTI-ANGLE (HARD OVERRIDE) ===
+- Strictly use classic third-person cinema framing (wide, medium, dramatic close-up, over-the-shoulder) with motivated lighting and smooth dolly/tracking camera moves. NEVER override into selfie-stick vlog framing or first-person disembodied POV hands!
 === END CINEMATIC MODE ===`;
   }
 
   // mode === 'auto': Category-intelligent viral defaults!
   if (cat === 'time-travel') {
     return stage === 'ideas'
-      ? `=== MODE OTOMATIS KATEGORI TIME TRAVEL (FORMAT VIRAL TIKTOK & YOUTUBE SHORTS) ===
+      ? `=== MODE OTOMATIS KATEGORI TIME TRAVEL (FLEKSIBEL SESUAI DESKRIPSI USER) ===
 - JANGAN membuat konsep klise "tangan menyentuh cermin/jam lalu portal cahaya berubah tanpa interaksi"!
-- Gunakan format AI Time Travel yang benar-benar VIRAL di TikTok & YouTube Shorts, yaitu variasi antara:
-  1. [MODE VLOG LINTAS ZAMAN]: Karakter utama / model tampil memegang kamera selfie/handheld layaknya vlogger traveling modern yang sedang jalan-jalan di era sejarah/masa depan dan BERINTERAKSI / MENGAJAK NGOBROL langsung warga, pedagang, atau prajurit di zaman tersebut!
-  2. [MODE FIRST-PERSON POV VLOGGER]: Kamera menjadi mata orang pertama yang menyusuri lokasi sejarah, diiringi voiceover orang pertama ala vlogger ("Guys, pagi ini gue baru nyampe di...") yang mengomentari detail unik zaman itu sambil menyapa/bertanya ke warga lokal yang menatap ke arah kamera!
-- Bila menghasilkan lebih dari 1 ide, variasikan kedua pendekatan VLOG dan POV Interaktif ini agar kreator bisa memilih gaya favoritnya.
+- Pilih format kamera paling kuat yang SELALU patuh pada subjek & deskripsi yang diketik user:
+  1. [MODE VLOG LINTAS ZAMAN]: Karakter utama / model tampil memegang kamera selfie/handheld sebagai vlogger modern yang jalan-jalan di era tersebut dan berinteraksi langsung dengan tokoh/warga lokal.
+  2. [MODE FIRST-PERSON POV VLOGGER]: Kamera menjadi mata orang pertama dengan voiceover interaktif ("Guys, barusan gue...") yang mengajak ngobrol atau bereaksi langsung ke subjek depan lensa.
+  3. [MODE SINEMATIK ORANG KETIGA]: Jika deskripsi user atau kekuatan dramanya lebih cocok difilmkan secara sinematik (wide epic, tracking shot, dramatic close-up), gunakan penceritaan kamera orang ketiga penuh — jangan memaksakan format selfie/POV jika tidak cocok dengan cerita user!
+- Bila menghasilkan lebih dari 1 ide dan user tidak mengunci format kamera tertentu, boleh memvariasikan VLOG, POV Interaktif, atau Sinematik Orang Ketiga.
 === AKHIR PANDUAN TIME TRAVEL ===`
-      : `=== AUTO VIRAL FORMAT FOR TIME TRAVEL (HISTORICAL VLOG OR INTERACTIVE FIRST-PERSON POV) ===
-- Match the camera perspective established in the selected idea:
-  • If the idea is a VLOG ("vlog", "selfie", on-camera host/character): shoot as an authentic handheld selfie/walk-and-talk travel vlog (20-24mm wide) where the protagonist is visible on-camera exploring the historical/future era and conversing face-to-face with period locals who react to the camera!
-  • If the idea is First-Person POV ("POV"): shoot strictly from eye-level first-person perspective (hands/sleeves visible at bottom edge) with active first-person vlogger voiceover/speech interacting directly with period locals looking into the lens!
+      : `=== AUTO VIRAL FORMAT FOR TIME TRAVEL (VLOG, INTERACTIVE POV, OR CINEMATIC THIRD-PERSON) ===
+- Match the camera perspective established in the selected idea & user description:
+  • If the idea is a VLOG ("vlog", "selfie", on-camera host/character): shoot as an authentic handheld selfie/walk-and-talk travel vlog (20-24mm wide) where the protagonist is visible on-camera interacting face-to-face with characters in that world.
+  • If the idea is First-Person POV ("POV"): shoot strictly from eye-level first-person perspective (hands/sleeves visible at bottom edge) with active first-person vlogger speech interacting directly with subjects looking into the lens.
+  • If the idea is Cinematic Third-Person: shoot with epic multi-angle third-person cinema framing (wide establishing, dynamic tracking, expressive close-ups) without forcing handheld selfie or POV hands.
 === END TIME TRAVEL FORMAT ===`;
   }
 

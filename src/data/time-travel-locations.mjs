@@ -367,36 +367,36 @@ export function buildTimeTravelLocationDirective({
       : null) || getTimeTravelLocationById(locationId);
   if (chosen) {
     const hybridBlendNote = cleanUserBrief
-      ? `\n- PADUKAN DENGAN DESKRIPSI USER (WAJIB HARMONIS): Gabungkan cerita, subjek, & aksi dari deskripsi user ("${cleanUserBrief}") agar berlangsung nyata di dalam latar "${stage === 'ideas' ? chosen.titleId : chosen.titleEn}" (${chosen.eraBadge}) dengan detail fakta sejarah & sains akurat.`
+      ? `\n- PADUKAN DENGAN DESKRIPSI USER (WAJIB HARMONIS): Gabungkan subjek utama, karakter, format kamera & premis dari deskripsi user ("${cleanUserBrief}") agar berlangsung hidup di dalam latar "${stage === 'ideas' ? chosen.titleId : chosen.titleEn}" (${chosen.eraBadge}) dengan kreativitas dramatis yang memukau ("wow... tidak disangka seperti itu!") tanpa mengabaikan detail user!`
       : '';
     if (stage === 'ideas') {
       return `=== LOKASI & PERISTIWA TIME TRAVEL PILIHAN USER (WAJIB DIPATUHI 100%) ===
 - Lokasi / Peristiwa Terpilih: "${chosen.titleId}" (${chosen.eraBadge})
-- Fakta Riset / Konteks Legenda: ${chosen.researchFactId}
-- INSTRUKSI MUTLAK: Seluruh ide yang dihasilkan WAJIB berlatar langsung di "${chosen.titleId}" dengan detail arsitektur, suasana alam, pakaian warga lokal, dan momen ikonik yang akurat sesuai fakta riset/cerita rakyat di atas! DILARANG memindahkan cerita ke lokasi Eropa/negara lain yang tidak relevan.${hybridBlendNote}
+- Konteks Latar / Cerita Rakyat: ${chosen.researchFactId}
+- INSTRUKSI MUTLAK: Berlatar langsung di "${chosen.titleId}" dengan atmosfer era, arsitektur, pakaian, dan momen visual yang kuat — bebaskan alur cerita menjadi pengalaman "wow... tidak disangka seperti itu!" dengan hiperbola dramatis & kejutan dopamin tinggi tanpa terikat aturan riset kaku!${hybridBlendNote}
 === AKHIR LOKASI TERPILIH ===`;
     }
-    return `=== MANDATORY SELECTED TIME-TRAVEL LOCATION & HISTORICAL/FOLKLORE ACCURACY ===
+    return `=== MANDATORY SELECTED TIME-TRAVEL LOCATION & CREATIVE SETTING ANCHOR ===
 - Selected Destination: "${chosen.titleEn}" (${chosen.eraBadge})
-- Historical / Folklore Research Basis: ${chosen.researchFactId}
+- Setting & Cultural Context: ${chosen.researchFactId}
 - Canonical English Setting Anchor (inject across worldBible.englishEnvironment & all panels): ${chosen.englishSettingAnchor}
 - Traveler Wardrobe Integration Cue (when adaptive attire is active): ${chosen.eraWardrobeHint}
-- STRICT RULE: Set ALL panels authentically inside this exact era/location and seamlessly blend in the user's primary story brief${cleanUserBrief ? ` ("${cleanUserBrief}")` : ''}. Do NOT drift into generic unrelated locations!
+- STRICT RULE: Stage ALL panels inside this iconic era/location while preserving 100% of the user's primary story brief${cleanUserBrief ? ` ("${cleanUserBrief}")` : ''}, chosen camera perspective, dramatic hyperbole, and "wow" payoff!
 === END SELECTED LOCATION ===`;
   }
 
   if (cleanUserBrief) {
     if (stage === 'ideas') {
-      return `=== ATURAN RISET ILMIAH & SEJARAH TIME TRAVEL BERDASARKAN DESKRIPSI USER ===
+      return `=== KUNCI ERA, SUBJEK & IMAJINASI TIME TRAVEL BERDASARKAN DESKRIPSI USER ===
 - Deskripsi Utama User: "${cleanUserBrief}"
-- INSTRUKSI MUTLAK: Kunci 100% latar era, periode geologi (mis. Kapur Akhir vs Jura), peradaban, flora/fauna, bahasa visual, arsitektur, hingga proyeksi masa depan SESUAI yang diminta/tersirat dalam deskripsi user di atas — JANGAN menggeser ke lokasi katalog default lain!
-- VALIDASI FAKTA & RISET TERBARU: Kembangkan latar tersebut berdasarkan konsensus riset paleontologi, arkeologi, sejarah, atau rekayasa sains terbaru (anatomi makhluk/spesies akurat, material alat & pakaian sesuai zamannya, kondisi iklim & ekosistem nyata, tanpa anakronisme).
-=== AKHIR ATURAN LOKASI DESKRIPSI USER ===`;
+- INSTRUKSI MUTLAK: Kunci 100% latar era, tokoh/subjek utama, format kamera, dan premis SESUAI yang ditulis atau tersirat pada deskripsi user di atas — JANGAN menggeser ke lokasi katalog default lain!
+- BEBAS DARI BATASAN RISET KAKU — MODE "WOW, TIDAK DISANGKA SEPERTI ITU!": Jangan membatasi cerita dengan aturan riset akademis; kembangkan latar pilihan user tersebut menjadi cerita berhiperbola kuat yang memancing prediksi wajar penonton lalu membalikkannya menjadi kejutan dopamin tinggi!
+=== AKHIR KUNCI LOKASI DESKRIPSI USER ===`;
     }
-    return `=== USER-BRIEF TIME-TRAVEL EPOCH & SCIENTIFIC/HISTORICAL RESEARCH LOCK ===
+    return `=== USER-BRIEF TIME-TRAVEL ERA, SUBJECT & WOW-IMAGINATION LOCK ===
 - User Primary Description: "${cleanUserBrief}"
-- MANDATORY EPOCH LOCK: Ground ALL panels strictly inside the exact historical era, geological epoch (e.g., accurate Cretaceous/Jurassic ecosystem & species biomechanics), civilization, or future science setting specified in "${cleanUserBrief}" — ZERO drift into unrelated presets.
-- LATEST RESEARCH ACCURACY: Base every architectural texture, vegetation, fauna anatomy, weather condition, and period attire/tool on verified paleontological, archaeological, historical, or futures-science research.
+- MANDATORY EPOCH & SUBJECT LOCK: Keep ALL panels 100% faithful to the exact era, world, primary subject, camera framing, and premise written in "${cleanUserBrief}" — ZERO drift into unrelated presets.
+- IMAGINATIVE HYPERBOLE & DOPAMINE PAYOFF: Do NOT flatten or restrict scenes with rigid academic rules; faithfully preserve bold dramatic scale, unexpected visual surprises, and high-dopamine "wow" payoffs matching the user's concept.
 === END USER-BRIEF LOCATION LOCK ===`;
   }
 

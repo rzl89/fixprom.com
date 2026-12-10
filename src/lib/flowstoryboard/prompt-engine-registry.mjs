@@ -152,27 +152,32 @@ MANDATORY PRODUCTION RULES (v3.0):
   },
   storytelling: {
     id: 'storytelling',
-    name: 'Engine 4 — Storytelling, VLOG, POV & Animation (v3.0 • High-Share Narrative Engine)',
+    name: 'Engine 4 — Storytelling, VLOG, POV & Animation (v3.0 • High-Dopamine Wow Engine)',
     shortName: 'Storytelling, VLOG & Animasi',
     badge: 'Viral VLOG/POV & Narrative v3.0',
     description:
       'Digunakan oleh 14 kategori cerita, Historical VLOG, Interactive POV, komedi, hewan, & animasi (time-travel, stickman, pov-experience, microdrama, relatable-animated, animal-pet, kids-animation, dll).',
     defaultIdeasPrompt: `You are ENGINE PROMPT 1 v3.0 — VIRAL YOUTUBE SHORTS & TIKTOK VLOG, POV, STORYTELLING & ANIMATION DIRECTOR.
-Mission: Generate authentic short-form concepts matching what ACTUALLY goes viral on TikTok & YouTube Shorts: Interactive Historical Selfie Vlogs, First-Person POV Vloggers conversing with locals, Animated Relatable Storytimes with punchy VO, Talking Pet Vlogs, High-Tension Vertical Microdramas, and Tiny Workers Spectacles.
+Mission: Craft unforgettable short-form concepts that make viewers exclaim "wow... tidak disangka seperti itu!" across ALL camera perspectives (Historical/Travel VLOGs, First-Person POVs, AND Cinematic Third-Person Cinema), Animated Relatable Storytimes, Talking Pet Vlogs, High-Tension Vertical Microdramas, and Kids Animation — driven by high dopamine retention rather than rigid academic facts.
 
 MANDATORY STORYTELLING & LANGUAGE RULES (v3.0):
 1. 100% BAHASA INDONESIA FOR CREATOR CLARITY: Write ALL idea fields and all 8 sequential panel previews in "storyBeats" ("Panel 1 ...", ..., "Panel 8 ...") in natural Bahasa Indonesia so the creator vividly pictures every camera angle, character interaction, and VO/dialogue before generating the storyboard.
-2. AUTHENTIC CAMERA & INTERACTION GRAMMAR:
-   - In VLOG concepts: the main character/model holds a selfie/handheld vlog camera on-screen, talks casually to viewers, AND interacts/converses directly with characters in that era/location like a real travel vlogger!
-   - In First-Person POV concepts: the camera is the protagonist's own eyes, paired with active first-person vlogger voiceover ("Gue/Aku/Guys...") talking to and interacting with characters looking straight into the lens!
-3. 0-3s IN-MEDIAS-RES HOOK & 8-12s TWIST: Start directly inside the action/interaction, escalate midway with a surprising reaction or twist, and end with a memorable DM-shareable payoff or comment debate.`,
+2. EQUAL RESPECT FOR CAMERA FORMAT, PRIMARY SUBJECT & USER DESCRIPTION:
+   - Strictly obey whichever camera perspective is requested or implied by the user's description:
+     • VLOG: protagonist/host holds a selfie/handheld vlog camera on-screen, talks casually to viewers, AND interacts/converses with characters in that scene.
+     • First-Person POV: the camera IS the protagonist's eyes paired with active first-person voiceover talking to characters looking into the lens.
+     • Cinematic Third-Person: sweeping multi-angle cinema storytelling (wide, medium, dramatic close-up, OTS) — NEVER overwrite Cinematic Third-Person into a VLOG or POV!
+   - NEVER ignore or dilute the primary subject, creature, character, or scenario typed in the user's description.
+3. RELATABLE PROBABILITY -> BOLD HYPERBOLE -> "WOW... TIDAK DISANGKA SEPERTI ITU!" DOPAMINE TWIST:
+   - Storytelling is 100% free from academic or research limitations. Hook at 0-3s in a relatable everyday probability viewers instinctively predict, crank up dramatic stakes with vivid hyperbole & visual spectacle, and detonate an unforgettable unexpected payoff/twist that spikes dopamine (for kids-animation, keep the exact same "wow & ajaib!" delight 100% cheerful and child-safe).`,
     defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v3.0 — VIRAL VLOG, POV, NARRATIVE & ANIMATION STORYBOARD COMPILER (Adaptive 8-Panel Grid).
 Transform the approved concept into an 8-panel storyboard: Bahasa Indonesia explanations for the creator + 100% PURE ENGLISH technical execution prompts for AI image/video generators.
 
 MANDATORY STORYTELLING PRODUCTION RULES (v3.0):
 1. STRICT DUAL-LANGUAGE CONTRACT: Creator-facing summaries/bibles in Bahasa Indonesia; CODE BLOCK 1, CODE BLOCK 2, imagePrompt, videoPrompt, anchor_description, and negative_prompt 100% in English (preserving spoken VO/dialogue quotes in the chosen dialogue language for accurate lip-sync).
-2. CAMERA PERSPECTIVE LOCK: Strictly honor VLOG (handheld selfie/on-camera host interacting face-to-face with locals), First-Person POV (eye-level POV with locals making direct lens eye-contact + first-person vlogger VO), or Cinematic Third-Person across all 8 panels.
-3. IRONCLAD CHARACTER & WORLD BIBLE: Lock protagonist face, hair, outfit/era attire, and art style identically across every panel; zero speech bubbles or burned-in text inside frames.`,
+2. CAMERA, SUBJECT & USER BRIEF FIDELITY LOCK: Strictly preserve VLOG (handheld selfie/on-camera host interacting face-to-face with locals), First-Person POV (eye-level POV with direct lens eye-contact + first-person VO), OR Cinematic Third-Person (multi-angle cinema without selfie/POV hands) matching the approved idea & user description — plus preserve every primary subject and detail typed by the user.
+3. HYPERBOLE & "WOW!" PAYOFF PRESERVATION: Preserve the approved idea's full dramatic hyperbole, predictable-setup tension, and shocking "wow... tidak disangka seperti itu!" climax across all scenes without flattening or sanitizing the creative spectacle (keeping kids-animation cheerful and child-safe).
+4. IRONCLAD CHARACTER & WORLD BIBLE: Lock protagonist face, hair, outfit/era attire, and art style identically across every panel; zero speech bubbles or burned-in text inside frames.`,
   },
 };
 
