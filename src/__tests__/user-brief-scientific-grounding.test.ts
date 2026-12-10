@@ -399,6 +399,10 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(systemPrompt).toContain('manusia mungil');
     expect(systemPrompt).toContain('tamu kecil');
     expect(systemPrompt).toContain('butiran kehilangan sentuhan');
+    expect(systemPrompt).toContain('ATURAN ALUR BICARA NARATOR MENGALIR');
+    expect(systemPrompt).toContain('Cahayanya membangunkan hutan.');
+    expect(systemPrompt).toContain('Itu makhluk hidup.');
+    expect(systemPrompt).toContain('Bayangin kalau...');
 
     const labels = getArchetypeLabels('thought_experiment', 'id');
     expect(labels.primaryLabel).toBe('Premis Utama');
@@ -414,5 +418,7 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(studioSource).toContain("t('Ikut Tren', 'Trend-Inspired')");
     expect(studioSource).toContain('VISUAL_STYLES.find((v) => v.id === idea.visualStyle)?.name');
     expect(studioSource).not.toContain('>Trend-Inspired<');
+    expect(studioSource).not.toContain('Saran Lokasi &amp; Latar');
+    expect(studioSource).not.toContain('Gaya &amp; Audiens Indonesia');
   });
 });

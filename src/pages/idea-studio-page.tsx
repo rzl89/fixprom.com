@@ -4226,28 +4226,6 @@ ${idea.localizationNotes}${
                     })}
                   </div>
                 </div>
-
-                {/* Conflict, Payoff, Location & Notes */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs border-t border-paper-line">
-                  <div className="p-2.5 rounded-lg bg-paper border border-paper-line space-y-0.5">
-                    <span className="text-[11px] uppercase tracking-wider text-cinema-accent font-semibold">
-                      {archetypeLabels.endingLabel}
-                    </span>
-                    <p className="text-ink-secondary text-xs">{idea.ending}</p>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-paper border border-paper-line space-y-0.5">
-                    <span className="text-[11px] uppercase tracking-wider text-ink font-semibold">
-                      Saran Lokasi &amp; Latar
-                    </span>
-                    <p className="text-ink-secondary text-xs">{idea.suggestedLocation}</p>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-paper border border-paper-line space-y-0.5">
-                    <span className="text-[11px] uppercase tracking-wider text-emerald-800 font-semibold">
-                      Gaya &amp; Audiens Indonesia
-                    </span>
-                    <p className="text-ink-secondary text-xs">{idea.localizationNotes}</p>
-                  </div>
-                </div>
               </BentoTile>
             ))}
           </div>
