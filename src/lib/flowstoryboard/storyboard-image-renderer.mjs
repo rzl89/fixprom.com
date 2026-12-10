@@ -260,7 +260,9 @@ export function buildStoryboardRenderPrompt({
     );
     const actingTag = [
       emotionCue ? `Emotion: ${emotionCue}` : null,
-      hasSpokenLine
+      totalPanels === 2
+        ? 'Keyframe still state: mouth naturally relaxed (no mid-speech mouth shape) with authentic eye-line — matched camera angle & subject placement across both frames'
+        : hasSpokenLine
         ? 'Mouth naturally slightly parted speaking mid-dialogue with expressive brows & authentic eye-line on partner/scene (NO static camera smile)'
         : 'Candid unposed reaction & natural eye-line',
       reactCue ? `Reaction: ${reactCue}` : null,
@@ -280,6 +282,8 @@ export function buildStoryboardRenderPrompt({
   const qualityGuardrails =
     totalPanels === 1
       ? 'QUALITY GUARDRAILS: Cohesive single-frame master composition, authentic unposed expression (strictly NO stiff studio catalog smile!), coherent lighting physics, accurate anatomy, sharp edge-to-edge focus, zero grid borders, zero text.'
+      : totalPanels === 2
+      ? 'QUALITY GUARDRAILS: Identical subject identity, camera angle, lens, and framing in both keyframes (only the transformed state changes), coherent lighting physics, accurate anatomy, sharp focus, one thin white center divider, strictly zero numbers, badges, or text.'
       : `QUALITY GUARDRAILS: Identical protagonist identity across all ${totalPanels} panels paired with DIFFERENT lifelike candid dialogue expressions per panel (strictly NO repeated studio catalog smile!), coherent lighting physics, accurate anatomy, sharp focus, clean white grid borders.`;
 
   return [

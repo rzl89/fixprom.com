@@ -40,10 +40,18 @@ import {
   normalizeSeriesBible,
   resolveEpisodeNarrativeRole,
 } from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
+import {
+  KEYFRAME_MORPH_MAX_SECONDS,
+  buildKeyframeInterpolationSpec,
+} from '@/lib/flowstoryboard/adaptive-panel-engine.mjs';
+import { downloadDataUrl, splitKeyframeSheetImage } from '@/lib/keyframe-splitter';
 import { compressDataUrlForMaxDim } from '@/lib/image-compress';
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   Film,
@@ -131,6 +139,8 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const [isRegeneratingBundle, setIsRegeneratingBundle] = useState(false);
   const [generatingEpisodeNumber, setGeneratingEpisodeNumber] = useState<number | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const [splittingKeyframe, setSplittingKeyframe] = useState<'start' | 'end' | null>(null);
+  const [showMorphGuide, setShowMorphGuide] = useState(false);
 
   useRegisterActiveRenderTask(
     'storyboard-result-panel-render',
@@ -363,6 +373,49 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     a.href = activeStoryboardImage;
     a.download = `${slug || 'storyboard'}_${panelCount}panel.${isPng ? 'png' : 'jpg'}`;
     a.click();
+  };
+
+  const handleDownloadKeyframe = async (which: 'start' | 'end') => {
+    if (!activeStoryboardImage) {
+      showToast({
+        type: 'warning',
+        title: 'Gambar Storyboard Belum Dirender',
+        message:
+          'Render gambar 2-Keyframe terlebih dahulu (tombol Render Gambar di panel ini), lalu unduh Start Frame & End Frame.',
+      });
+      return;
+    }
+    setSplittingKeyframe(which);
+    try {
+      const result = await splitKeyframeSheetImage(
+        activeStoryboardImage,
+        masterImageJson.aspect_ratio || '9:16'
+      );
+      const slug =
+        (currentProject.name || 'fixprom_keyframe')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '') || 'keyframe';
+      downloadDataUrl(
+        which === 'start' ? result.startFrame : result.endFrame,
+        `${slug}_${which === 'start' ? '1_start_frame' : '2_end_frame'}.png`
+      );
+      showToast({
+        type: 'success',
+        title: which === 'start' ? 'Start Frame Terunduh (0 Kredit)' : 'End Frame Terunduh (0 Kredit)',
+        message: result.dividerDetected
+          ? 'Garis pembatas & margin putih sudah dipotong otomatis. Unggah ke slot frame yang sesuai di engine video.'
+          : 'Gambar dipotong tepat di tengah. Periksa tepi gambar sebelum diunggah ke engine video.',
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Memotong Gambar',
+        message: err?.message || 'Silakan unduh gambar utuh dan potong secara manual.',
+      });
+    } finally {
+      setSplittingKeyframe(null);
+    }
   };
 
   const handleDownloadMarkdown = () => {
@@ -1622,58 +1675,177 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   </div>
                 )}
 
-                {masterVideoJson.keyframe_interpolation_spec && (
-                  <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-2.5 text-xs">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Layers className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
-                        <span className="font-bold text-ink">
-                          Mode 2-Keyframe Start-Frame → End-Frame (Kling 3.0 / Runway / Luma / Veo)
-                        </span>
+                {masterVideoJson.keyframe_interpolation_spec && (() => {
+                  const liveMorphSpec = buildKeyframeInterpolationSpec({
+                    categoryId: currentProject.categoryId,
+                    subcategoryId: currentProject.selectedIdea?.subcategoryId || '',
+                    totalSec: expectedDurationSec,
+                    aspectRatio: masterImageJson.aspect_ratio || '9:16',
+                    targetModel: masterVideoJson.model_target || currentProject.targetModel || 'universal-neutral',
+                    scenes,
+                    anchor: masterVideoJson.consistency_lock || '',
+                    styleLabel: masterVideoJson.style || '',
+                    voLines: includeVo ? masterVideoJson.audio_design?.voiceover?.lines || [] : [],
+                  });
+                  const isStacked = (masterImageJson.aspect_ratio || '9:16') === '16:9';
+                  const exceedsLimit = expectedDurationSec > KEYFRAME_MORPH_MAX_SECONDS;
+                  const voForEditing = liveMorphSpec.voiceover_for_editing;
+                  return (
+                    <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-3 text-xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Layers className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
+                          <span className="font-bold text-ink">
+                            Mode 2-Keyframe Start-Frame → End-Frame (Kling 3.0 / Runway / Luma / Veo)
+                          </span>
+                          <Badge variant="zinc">Klip {liveMorphSpec.clip_duration_seconds} detik · Visual &amp; SFX</Badge>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={
+                            copiedKey === 'morph_i2v' ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-700" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5 text-cinema-accent" />
+                            )
+                          }
+                          onClick={() =>
+                            copyWithFeedback(
+                              'morph_i2v',
+                              liveMorphSpec.morph_transition_prompt,
+                              'Prompt Transisi Start-to-End Keyframe'
+                            )
+                          }
+                        >
+                          {copiedKey === 'morph_i2v'
+                            ? 'Prompt Morph Tersalin!'
+                            : 'Salin Prompt Morphing'}
+                        </Button>
                       </div>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={
-                          copiedKey === 'morph_i2v' ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-700" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5 text-cinema-accent" />
-                          )
-                        }
-                        onClick={() =>
-                          copyWithFeedback(
-                            'morph_i2v',
-                            masterVideoJson.keyframe_interpolation_spec!.morph_transition_prompt,
-                            'Prompt Transisi Start-to-End Keyframe'
-                          )
-                        }
-                      >
-                        {copiedKey === 'morph_i2v'
-                          ? 'Prompt Morph Tersalin!'
-                          : 'Salin Prompt Morphing'}
-                      </Button>
+
+                      {exceedsLimit && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+                          <div className="flex items-start gap-2">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <span>
+                              Durasi storyboard ini {expectedDurationSec} detik, melebihi batas {KEYFRAME_MORPH_MAX_SECONDS} detik untuk 1 klip Start → End Frame. Prompt morphing otomatis disesuaikan ke {KEYFRAME_MORPH_MAX_SECONDS} detik. Untuk video lebih panjang, susun ulang dengan format 4 atau 6 Panel.
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickDurationChange('10s')}
+                            className="shrink-0 px-2.5 py-1 rounded-md bg-white border border-amber-300 font-semibold hover:bg-amber-100 cursor-pointer"
+                          >
+                            Ubah ke 10 Detik (0 Kredit)
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                        {[
+                          {
+                            key: 'start' as const,
+                            title: `Start Frame (${isStacked ? 'bagian atas' : 'bagian kiri'} gambar)`,
+                            summary: liveMorphSpec.first_frame_keyframe.state_summary,
+                            buttonLabel: 'Unduh Start Frame',
+                          },
+                          {
+                            key: 'end' as const,
+                            title: `End Frame (${isStacked ? 'bagian bawah' : 'bagian kanan'} gambar)`,
+                            summary: liveMorphSpec.last_frame_keyframe.state_summary,
+                            buttonLabel: 'Unduh End Frame',
+                          },
+                        ].map((frame) => (
+                          <div
+                            key={frame.key}
+                            className="p-2.5 rounded-lg bg-white border border-paper-line flex flex-col justify-between gap-2"
+                          >
+                            <div>
+                              <strong className="text-ink block">{frame.title}:</strong>
+                              <span className="text-ink-secondary">{frame.summary}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadKeyframe(frame.key)}
+                              disabled={splittingKeyframe !== null}
+                              title={
+                                activeStoryboardImage
+                                  ? 'Potong otomatis dari gambar 2-Keyframe (0 kredit)'
+                                  : 'Render gambar storyboard terlebih dahulu'
+                              }
+                              className={`self-start inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-semibold transition-colors ${
+                                activeStoryboardImage
+                                  ? 'bg-paper border-paper-line text-ink hover:border-cinema-accent/60 cursor-pointer'
+                                  : 'bg-paper border-paper-line text-ink-muted cursor-not-allowed'
+                              }`}
+                            >
+                              <Download className="w-3 h-3 text-cinema-accent" />
+                              <span>
+                                {splittingKeyframe === frame.key ? 'Memotong gambar...' : frame.buttonLabel}
+                              </span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      {voForEditing.length > 0 && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-paper-line">
+                          <span className="text-ink-secondary">
+                            <strong className="text-ink">Dialog / voiceover dipisahkan dari prompt morphing</strong> agar wajah tidak rusak saat transisi. Rekam atau generate suaranya terpisah, lalu tempel saat editing.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyWithFeedback(
+                                'morph_vo',
+                                voForEditing.join('\n'),
+                                'Naskah Dialog / Voiceover untuk Editing'
+                              )
+                            }
+                            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-paper border border-paper-line font-semibold text-ink hover:border-cinema-accent/60 cursor-pointer"
+                          >
+                            {copiedKey === 'morph_vo' ? (
+                              <Check className="w-3 h-3 text-emerald-700" />
+                            ) : (
+                              <Mic className="w-3 h-3 text-cinema-accent" />
+                            )}
+                            <span>{copiedKey === 'morph_vo' ? 'Tersalin!' : 'Salin Dialog untuk Editing'}</span>
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="rounded-lg bg-white border border-paper-line">
+                        <button
+                          type="button"
+                          onClick={() => setShowMorphGuide((v) => !v)}
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-2 font-semibold text-ink cursor-pointer"
+                        >
+                          <span>Cara Pakai Mode 2-Keyframe (4 Langkah)</span>
+                          {showMorphGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </button>
+                        {showMorphGuide && (
+                          <ol className="list-decimal pl-7 pr-3 pb-3 space-y-1.5 text-ink-secondary leading-relaxed">
+                            <li>
+                              Pastikan gambar storyboard 2-Keyframe sudah dirender, lalu klik <strong className="text-ink">Unduh Start Frame</strong> dan <strong className="text-ink">Unduh End Frame</strong> (dipotong otomatis, 0 kredit).
+                            </li>
+                            <li>
+                              Buka engine video yang mendukung First &amp; Last Frame (Kling 3.0, Runway, Luma, Veo, atau Wan), lalu unggah Start Frame ke slot <em>Start / First Frame</em> dan End Frame ke slot <em>End / Last Frame</em>.
+                            </li>
+                            <li>
+                              Klik <strong className="text-ink">Salin Prompt Morphing</strong>, tempel ke kolom prompt, atur durasi klip {liveMorphSpec.clip_duration_seconds} detik dengan rasio {masterImageJson.aspect_ratio || '9:16'}, lalu generate.
+                            </li>
+                            <li>
+                              {voForEditing.length > 0
+                                ? 'Tambahkan dialog/voiceover hasil "Salin Dialog untuk Editing" beserta musik di aplikasi editing (CapCut, VN, dsb.).'
+                                : 'Tambahkan musik atau efek suara di aplikasi editing (CapCut, VN, dsb.) jika diperlukan.'}
+                            </li>
+                          </ol>
+                        )}
+                      </div>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                      <div className="p-2 rounded-lg bg-white border border-paper-line">
-                        <strong className="text-ink block">
-                          Start Frame ({masterVideoJson.keyframe_interpolation_spec.first_frame_keyframe.crop_region}):
-                        </strong>
-                        <span className="text-ink-secondary">
-                          {masterVideoJson.keyframe_interpolation_spec.first_frame_keyframe.state_summary}
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-lg bg-white border border-paper-line">
-                        <strong className="text-ink block">
-                          End Frame ({masterVideoJson.keyframe_interpolation_spec.last_frame_keyframe.crop_region}):
-                        </strong>
-                        <span className="text-ink-secondary">
-                          {masterVideoJson.keyframe_interpolation_spec.last_frame_keyframe.state_summary}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20">
                   {JSON.stringify(masterVideoJson, null, 2)}

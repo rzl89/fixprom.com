@@ -2767,6 +2767,21 @@ ${idea.localizationNotes}${
               )}
             </div>
 
+            {activePanelSpec.keyframeDurationLimited && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                <span>
+                  {language === 'en' ? activePanelSpec.keyframeLimitNoticeEn : activePanelSpec.keyframeLimitNoticeId}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleDurationChange('10s')}
+                  className="shrink-0 px-2.5 py-1 rounded-md bg-white border border-amber-300 font-semibold hover:bg-amber-100 cursor-pointer"
+                >
+                  {t('Ubah Durasi ke 10 Detik', 'Set Duration to 10s')}
+                </button>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
               {ADAPTIVE_PANEL_MODE_OPTIONS.map((opt) => {
                 const isSelected = activePanelMode === opt.id;

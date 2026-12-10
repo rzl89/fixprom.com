@@ -1172,6 +1172,7 @@ export function generateStoryboardVideoJson(
             scenes: project.scenes || [],
             anchor: charAnchor,
             styleLabel: style,
+            voLines: includeVo ? allocated.voTimelineLines : [],
           })
         : undefined;
 
@@ -1205,7 +1206,9 @@ export function generateStoryboardVideoJson(
           ? {
               coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
               voice_match_rule:
-                'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
+                panelCount === 2
+                  ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
+                  : 'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
               lines: allocated.voTimelineLines,
               total_word_limit: timelineSpec.playbookWordBudgetLabel,
             }

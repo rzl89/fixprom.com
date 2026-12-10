@@ -516,7 +516,7 @@ export const CATEGORY_VIRAL_PRESETS = Object.freeze({
     viralPresetBadgeId: 'Preset Viral: Simulasi Sains 30d · Narasi Eksplanatori',
   },
   'ai-transformation': {
-    duration: '15s',
+    duration: '10s',
     platform: 'tiktok',
     cameraMode: 'cinematic_third_person',
     dialogLanguage: 'none',
@@ -528,7 +528,7 @@ export const CATEGORY_VIRAL_PRESETS = Object.freeze({
     recommendedVideoModelId: 'kling-3-0',
     recommendedVideoModelLabel: 'Kling 3.0 Omni',
     recommendedVideoModelReasonId: 'Fitur Start-Frame ke End-Frame Keyframe Morphing paling mulus untuk Before-After 4K.',
-    viralPresetBadgeId: 'Preset Viral: 2-Keyframe Morphing 15d · Visual & SFX',
+    viralPresetBadgeId: 'Preset Viral: 2-Keyframe Morphing 10d · Visual & SFX',
   },
   'miniature-giant': {
     duration: '15s',

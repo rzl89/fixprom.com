@@ -42,10 +42,13 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
       resolveRecommendedPanelCount({ categoryId: 'scenic-aesthetic', duration: '30s' }).panelCount
     ).toBe(4);
 
-    // AI Transformation: <=15s -> 2-Keyframe Morph; >=30s -> 4-Panel Evolution
+    // AI Transformation: <=10s -> 2-Keyframe Morph (one First & Last Frame clip); >10s -> 4-Panel Evolution
+    expect(
+      resolveRecommendedPanelCount({ categoryId: 'ai-transformation', duration: '10s' }).panelCount
+    ).toBe(2);
     expect(
       resolveRecommendedPanelCount({ categoryId: 'ai-transformation', duration: '15s' }).panelCount
-    ).toBe(2);
+    ).toBe(4);
     expect(
       resolveRecommendedPanelCount({ categoryId: 'ai-transformation', duration: '30s' }).panelCount
     ).toBe(4);

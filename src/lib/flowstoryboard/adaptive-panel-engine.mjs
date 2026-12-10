@@ -14,6 +14,12 @@ import { parseDurationSeconds } from './video-duration.mjs';
 
 export const SUPPORTED_PANEL_COUNTS = Object.freeze([1, 2, 4, 6, 8, 9]);
 
+/**
+ * First & Last Frame interpolation engines (Kling / Runway / Luma / Veo / Wan) generate a single
+ * keyframe-to-keyframe clip of roughly 5–10 seconds per run, so 2-Keyframe mode is capped at 10s.
+ */
+export const KEYFRAME_MORPH_MAX_SECONDS = 10;
+
 export const ADAPTIVE_PANEL_MODE_OPTIONS = Object.freeze([
   {
     id: 'auto',
@@ -35,8 +41,8 @@ export const ADAPTIVE_PANEL_MODE_OPTIONS = Object.freeze([
     panelCount: 2,
     shortLabelId: '2 Keyframe',
     shortLabelEn: '2 Keyframes',
-    descriptionId: 'Start-Frame → End-Frame (Before/After Morphing & Ekspektasi vs Realita)',
-    descriptionEn: 'Start-Frame → End-Frame Keyframe Pair (Morphing & Split Contrast)',
+    descriptionId: 'Start-Frame → End-Frame (Before/After Morphing — maksimal 10 detik)',
+    descriptionEn: 'Start-Frame → End-Frame Keyframe Pair (Morphing — max 10 seconds)',
   },
   {
     id: '4',
@@ -146,23 +152,23 @@ export function resolveRecommendedPanelCount({
 
   // 2. AI Transformation & Before-After
   if (cat === 'ai-transformation') {
-    if (sec <= 16) {
+    if (sec <= KEYFRAME_MORPH_MAX_SECONDS) {
       return {
         panelCount: 2,
-        reasonId: 'Transformasi <=15 detik optimal menggunakan 2-Keyframe (Start Before → End After) siap morphing AI Video.',
-        reasonEn: 'Transformations <=15s work best as a 2-Keyframe Start (Before) → End (After) morphing pair.',
+        reasonId: 'Transformasi <=10 detik optimal menggunakan 2-Keyframe (Start Before → End After) siap morphing AI Video dalam 1 klip.',
+        reasonEn: 'Transformations <=10s work best as a 2-Keyframe Start (Before) → End (After) morphing pair in one clip.',
       };
     }
     return {
       panelCount: 4,
-      reasonId: 'Evolusi bertahap >15 detik jauh lebih bersih dalam 4 tahap terukur (2×2) dengan sudut kamera terkunci.',
-      reasonEn: 'Multi-stage AI transformations >15s stay crisp across 4 distinct stages (2×2) with locked camera framing.',
+      reasonId: 'Transformasi >10 detik melebihi batas 1 klip morphing, sehingga lebih bersih dalam 4 tahap terukur (2×2) dengan sudut kamera terkunci.',
+      reasonEn: 'Transformations >10s exceed a single morph clip, so they stay crisp across 4 distinct stages (2×2) with locked framing.',
     };
   }
 
   // 3. Comedy, Memes & Reactions
   if (cat === 'comedy-meme') {
-    if (sub === 'comedy-reaction' && sec <= 16) {
+    if (sub === 'comedy-reaction' && sec <= KEYFRAME_MORPH_MAX_SECONDS) {
       return {
         panelCount: 2,
         reasonId: 'Format Ekspektasi vs Realita <=15 detik paling kontras & lucu dalam 2-Keyframe Split.',
@@ -201,7 +207,7 @@ export function resolveRecommendedPanelCount({
 
   // 5. Affiliate & TikTok/Shopee Reviews (Short-Form Fast UGC vs Full Commercial)
   if (cat === 'affiliate-marketing') {
-    if (sub === 'affiliate-before-after' && sec <= 11) {
+    if (sub === 'affiliate-before-after' && sec <= KEYFRAME_MORPH_MAX_SECONDS) {
       return {
         panelCount: 2,
         reasonId: 'Bukti Affiliate Before vs After <=10 detik paling konversif dalam 2-Keyframe kontras langsung.',
@@ -397,6 +403,21 @@ export function resolveEffectivePanelSpec({
     panelCount = normalizeSupportedPanelCount(Number(cleanMode), isAdOrAffiliate);
   }
 
+  // 2-Keyframe morphing is capped at KEYFRAME_MORPH_MAX_SECONDS (one First & Last Frame clip).
+  // Longer durations are automatically downgraded to a 4/6-panel format with a visible notice.
+  const durationSec = parseDurationSeconds(duration, isAdOrAffiliate ? 10 : 15);
+  let keyframeDurationLimited = false;
+  let keyframeLimitNoticeId = '';
+  let keyframeLimitNoticeEn = '';
+  if (panelCount === 2 && durationSec > KEYFRAME_MORPH_MAX_SECONDS) {
+    const fallbackCount = durationSec <= 16 ? 4 : 6;
+    keyframeDurationLimited = true;
+    keyframeLimitNoticeId = `Mode 2-Keyframe hanya mendukung video maksimal ${KEYFRAME_MORPH_MAX_SECONDS} detik (batas 1 klip Start → End Frame di Kling / Runway / Luma / Veo). Durasi ${durationSec} detik otomatis memakai ${fallbackCount}-Panel. Ubah durasi ke ${KEYFRAME_MORPH_MAX_SECONDS} detik jika tetap ingin morphing.`;
+    keyframeLimitNoticeEn = `2-Keyframe mode supports videos up to ${KEYFRAME_MORPH_MAX_SECONDS}s (one Start → End Frame clip in Kling / Runway / Luma / Veo). ${durationSec}s automatically uses ${fallbackCount} panels. Set duration to ${KEYFRAME_MORPH_MAX_SECONDS}s to keep morphing.`;
+    panelCount = fallbackCount;
+    isAutoRecommended = false;
+  }
+
   const ratio = String(aspectRatio || '9:16').trim();
   const isWidescreen = ratio === '16:9';
 
@@ -445,7 +466,7 @@ export function resolveEffectivePanelSpec({
       ? 'top to bottom: Top Frame = Panel 1 (Start / Before Keyframe), Bottom Frame = Panel 2 (End / After Keyframe)'
       : 'left to right: Left Frame = Panel 1 (Start / Before Keyframe), Right Frame = Panel 2 (End / After Keyframe)';
     panelBorders = 'one thin crisp white divider line cleanly separating Panel 1 and Panel 2';
-    panelNumbers = 'tiny discreet number badge (1 and 2) in the top-left corner of each frame';
+    panelNumbers = 'strictly NONE — zero numbers, badges, or labels inside either keyframe (each half is cropped and used directly as a video Start/End Frame)';
     taskDescription = isWidescreen
       ? '2-panel keyframe diptych (strictly 1 column by 2 stacked widescreen rows: Top = Panel 1 Start/Before, Bottom = Panel 2 End/After), single image'
       : '2-panel keyframe diptych (strictly 2 side-by-side vertical columns in 1 row: Left = Panel 1 Start/Before, Right = Panel 2 End/After), single image';
@@ -453,7 +474,7 @@ export function resolveEffectivePanelSpec({
     badgeId = '2-Keyframe Start → End (1×2)';
     badgeEn = '2-Keyframe Start → End (1×2)';
     negativeGridGuardrails =
-      '3 panels, 4 panels, 6 panels, 8 panels, 9 panels, 2x2 grid, 3x3 grid, merged frames without divider, missing second frame';
+      '3 panels, 4 panels, 6 panels, 8 panels, 9 panels, 2x2 grid, 3x3 grid, merged frames without divider, missing second frame, panel numbers, number badges, corner labels, text';
   } else if (panelCount === 4) {
     rows = 2;
     columns = 2;
@@ -505,6 +526,9 @@ export function resolveEffectivePanelSpec({
     recommendedPanelCount: recommendation.panelCount,
     recommendationReasonId: recommendation.reasonId,
     recommendationReasonEn: recommendation.reasonEn,
+    keyframeDurationLimited,
+    keyframeLimitNoticeId,
+    keyframeLimitNoticeEn,
     formatMode,
     badgeId,
     badgeEn,
@@ -560,7 +584,9 @@ export function buildAdaptivePanelPromptDirective({
         : 'Scene 1 = START KEYFRAME (BEFORE / INITIAL STATE); Scene 2 = END KEYFRAME (AFTER / TRANSFORMED FINAL REVEAL) with matched camera angle, subject placement, and spatial geometry optimized for AI Video First-to-Last Frame Morphing (Kling / Runway / Luma / Veo).';
     return `=== ADAPTIVE FORMAT OVERRIDE (PRIORITY #1 — EXACTLY 2 KEYFRAME SCENES / START -> END PAIR) ===
 - OVERRIDE SCENE COUNT: Output EXACTLY 2 items in the JSON "scenes" array (sceneNumber: 1 and 2 ONLY — DO NOT output 8 or 9 scenes!).
-- ${pairFocus}`;
+- ${pairFocus}
+- KEYFRAMES ARE STILL VISUAL STATES (MANDATORY): Each scene's "englishAction" MUST describe one frozen visual state (pose, facial expression, wardrobe, materials, environment, lighting) — NEVER describe speaking, lip-sync, alternating dialogue turns, or multi-step action sequences, because AI video engines interpolate smoothly between exactly these two still frames in ONE clip of at most ${KEYFRAME_MORPH_MAX_SECONDS} seconds.
+- AUDIO SEPARATION: If dialogue or narration is enabled, put the spoken words ONLY in "voiceoverLine" / "dialogue" (delivered later as off-camera voiceover in editing) and keep every character's mouth naturally relaxed in both keyframes.`;
   }
 
   if (count === 4) {
@@ -637,7 +663,25 @@ export function buildContinuousShotSpec({
 }
 
 /**
+ * Removes speech / lip-sync / turn-taking clauses from a keyframe action so the morph prompt stays
+ * a pure visual & SFX transition (dialogue is delivered separately as off-camera voiceover in editing).
+ */
+export function stripDialogueFromKeyframeAction(rawText = '', fallback = 'Natural expressive still pose with relaxed mouth') {
+  const SPEECH_RE =
+    /\b(?:speak|speaks|speaking|spoke|say|says|said|saying|talk|talks|talking|lip|lips|lip-?sync(?:ed|hronized)?|listen|listens|listening|repl(?:y|ies|ied)|ask|asks|asked|whisper(?:s|ed)?|shout(?:s|ed)?|yell(?:s|ed)?|alternate|alternating|dialogue|conversation|voice|voiceover|mouths?|closed-lipped|narrat(?:es|ing|ion))\b/i;
+  const clauses = String(rawText || '')
+    .replace(/["“”][^"“”]*["“”]/g, ' ')
+    .split(/[;.]|,\s*(?:then|while|as)\s+/i)
+    .map((c) => c.trim())
+    .filter((c) => c.length > 2 && !SPEECH_RE.test(c));
+  const cleaned = clauses.join('; ').replace(/\s{2,}/g, ' ').trim();
+  return cleaned || fallback;
+}
+
+/**
  * Builds specialized `keyframe_interpolation_spec` for CODE BLOCK 2 (`videoPromptJson`) when `panelCount === 2`.
+ * The morph prompt is strictly visual & SFX (zero lip-sync), capped at KEYFRAME_MORPH_MAX_SECONDS, and any
+ * spoken lines are returned separately in `voiceover_for_editing` for post-production.
  */
 export function buildKeyframeInterpolationSpec({
   categoryId = '',
@@ -648,23 +692,49 @@ export function buildKeyframeInterpolationSpec({
   scenes = [],
   anchor = '',
   styleLabel = '',
+  voLines = [],
 } = {}) {
   const cat = String(categoryId || '').trim().toLowerCase();
   const sub = String(subcategoryId || '').trim().toLowerCase();
   const isContrastCut = cat === 'comedy-meme' || sub === 'comedy-reaction';
   const isWidescreen = String(aspectRatio || '9:16').trim() === '16:9';
+  const requestedSec = Math.max(1, Number(totalSec) || 10);
+  const clipSec = Math.min(requestedSec, KEYFRAME_MORPH_MAX_SECONDS);
+  const holdSec = Math.min(1.2, clipSec * 0.15).toFixed(1);
 
   const s1 = scenes[0] || {};
   const s2 = scenes[1] || scenes[0] || {};
-  const act1 = String(s1.englishAction || s1.summary || 'Initial starting state established clearly').trim().replace(/\.$/, '');
-  const act2 = String(s2.englishAction || s2.summary || 'Final transformed reveal state achieved').trim().replace(/\.$/, '');
+  const act1 = stripDialogueFromKeyframeAction(
+    String(s1.englishAction || s1.summary || 'Initial starting state established clearly').trim().replace(/\.$/, ''),
+    'Initial starting state established clearly'
+  );
+  const act2 = stripDialogueFromKeyframeAction(
+    String(s2.englishAction || s2.summary || 'Final transformed reveal state achieved').trim().replace(/\.$/, ''),
+    'Final transformed reveal state achieved'
+  );
+
+  const fromVoLines = Array.isArray(voLines)
+    ? voLines.map((l) => String(l?.line || '').trim()).filter(Boolean)
+    : [];
+  const fromScenes = [s1, scenes[1]]
+    .filter(Boolean)
+    .map((sc) => String(sc?.voiceoverLine || sc?.dialogue || '').trim())
+    .filter(Boolean);
+  const voiceoverForEditing = Array.from(new Set(fromVoLines.length > 0 ? fromVoLines : fromScenes));
+
+  const audioRule =
+    'Pure visual & SFX transition: zero spoken dialogue, zero lip-sync mouth movement (keep every mouth naturally relaxed), ambient Foley & music bed only — any voiceover is added separately during editing.';
 
   const morphPrompt = isContrastCut
-    ? `[2-Beat Split/Contrast Video • ${totalSec}s • ${aspectRatio}] Beat 1 (0.0s-${(totalSec / 2).toFixed(1)}s, Start Frame = Panel 1): ${act1}. Crisp comedic timing transition at ${(totalSec / 2).toFixed(1)}s into Beat 2 (${(totalSec / 2).toFixed(1)}s-${totalSec.toFixed(1)}s, End Frame = Panel 2): ${act2}. Style: ${styleLabel}. Subject Lock: ${anchor}.`
-    : `[First-to-Last Frame Keyframe Morph • ${totalSec}s • ${aspectRatio} • Target: ${targetModel}] Anchor Lock: ${anchor}. Style: ${styleLabel}. Begin seamlessly from START_FRAME (Panel 1: ${act1}), maintain locked camera perspective and subject alignment while smoothly transforming/evolving materials, lighting, and details across ${totalSec}.0 seconds to arrive cleanly at END_FRAME (Panel 2: ${act2}) with a 1.2s final reveal hold.`;
+    ? `[2-Beat Split/Contrast Video • ${clipSec}s • ${aspectRatio}] Beat 1 (0.0s-${(clipSec / 2).toFixed(1)}s, Start Frame = Panel 1): ${act1}. Crisp comedic timing transition at ${(clipSec / 2).toFixed(1)}s into Beat 2 (${(clipSec / 2).toFixed(1)}s-${clipSec.toFixed(1)}s, End Frame = Panel 2): ${act2}. Style: ${styleLabel}. Subject Lock: ${anchor}. ${audioRule}`
+    : `[First-to-Last Frame Keyframe Morph • ${clipSec}s • ${aspectRatio} • Target: ${targetModel}] Anchor Lock: ${anchor}. Style: ${styleLabel}. Begin seamlessly from START_FRAME (Panel 1: ${act1}), maintain locked camera perspective and subject alignment while smoothly transforming/evolving materials, lighting, and details across ${clipSec}.0 seconds to arrive cleanly at END_FRAME (Panel 2: ${act2}) with a ${holdSec}s final reveal hold. ${audioRule}`;
 
   return {
     interpolation_mode: isContrastCut ? 'two_beat_contrast_cut' : 'first_to_last_frame_morph',
+    clip_duration_seconds: clipSec,
+    max_supported_seconds: KEYFRAME_MORPH_MAX_SECONDS,
+    exceeds_clip_limit: requestedSec > KEYFRAME_MORPH_MAX_SECONDS,
+    audio_rule: audioRule,
     supported_workflows: [
       'Kling 3.0 (Start Frame + End Frame Keyframes)',
       'Runway Gen-4 (First & Last Keyframe Interpolation)',
@@ -686,6 +756,7 @@ export function buildKeyframeInterpolationSpec({
       state_summary: act2,
     },
     morph_transition_prompt: morphPrompt,
+    voiceover_for_editing: voiceoverForEditing,
   };
 }
 
@@ -714,16 +785,18 @@ export function buildAdaptiveImageRenderGridInstruction({
   if (count === 2) {
     return isWidescreen
       ? [
-          'TASK: Render ONE high-resolution 2-panel widescreen keyframe diptych arranged in a strict 1-column by 2-row stacked layout (EXACTLY 2 frames separated by one thin crisp white horizontal divider):',
+          'TASK: Render ONE high-resolution 2-panel widescreen keyframe diptych arranged in a strict 1-column by 2-row stacked layout (EXACTLY 2 frames separated by one thin crisp white horizontal divider exactly at the vertical center):',
           '- Top Frame: Panel 1 (START / BEFORE Keyframe)',
           '- Bottom Frame: Panel 2 (END / AFTER Keyframe — maintain matched camera perspective and subject alignment with Panel 1)',
-          'CRITICAL LAYOUT & ZERO-TEXT RULES: Place only a tiny discreet number (1 and 2) in each panel’s top-left corner. DO NOT print words like "BEFORE", "AFTER", headers, subtitles, or watermarks inside the frames!',
+          'CRITICAL CROP-READY & ZERO-TEXT RULES: Each half is cropped and uploaded directly as a video Start/End Frame, so fill each frame edge-to-edge and DO NOT draw any panel numbers, number badges, corner labels, words like "BEFORE"/"AFTER", headers, subtitles, or watermarks anywhere!',
+          'KEYFRAME STILL STATE: Characters keep mouths naturally relaxed (no mid-speech mouth shapes) so the AI video morph stays clean.',
         ].join('\n')
       : [
-          'TASK: Render ONE high-resolution 2-panel vertical keyframe diptych arranged in a strict 2-column by 1-row side-by-side layout (EXACTLY 2 vertical portrait frames separated by one thin crisp white vertical divider):',
+          'TASK: Render ONE high-resolution 2-panel vertical keyframe diptych arranged in a strict 2-column by 1-row side-by-side layout (EXACTLY 2 vertical portrait frames separated by one thin crisp white vertical divider exactly at the horizontal center):',
           '- Left Frame: Panel 1 (START / BEFORE Keyframe)',
           '- Right Frame: Panel 2 (END / AFTER Keyframe — maintain matched camera perspective and subject alignment with Panel 1)',
-          'CRITICAL LAYOUT & ZERO-TEXT RULES: Place only a tiny discreet number (1 and 2) in each panel’s top-left corner. DO NOT print words like "BEFORE", "AFTER", headers, subtitles, or watermarks inside the frames!',
+          'CRITICAL CROP-READY & ZERO-TEXT RULES: Each half is cropped and uploaded directly as a video Start/End Frame, so fill each frame edge-to-edge and DO NOT draw any panel numbers, number badges, corner labels, words like "BEFORE"/"AFTER", headers, subtitles, or watermarks anywhere!',
+          'KEYFRAME STILL STATE: Characters keep mouths naturally relaxed (no mid-speech mouth shapes) so the AI video morph stays clean.',
         ].join('\n');
   }
 

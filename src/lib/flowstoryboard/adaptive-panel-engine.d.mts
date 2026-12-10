@@ -11,6 +11,7 @@ export interface AdaptivePanelModeOption {
 }
 
 export const SUPPORTED_PANEL_COUNTS: readonly SupportedPanelCount[];
+export const KEYFRAME_MORPH_MAX_SECONDS: number;
 export const ADAPTIVE_PANEL_MODE_OPTIONS: readonly AdaptivePanelModeOption[];
 
 export function normalizeSupportedPanelCount(
@@ -39,6 +40,9 @@ export interface EffectivePanelSpec {
   recommendedPanelCount: SupportedPanelCount;
   recommendationReasonId: string;
   recommendationReasonEn: string;
+  keyframeDurationLimited: boolean;
+  keyframeLimitNoticeId: string;
+  keyframeLimitNoticeEn: string;
   formatMode: string;
   badgeId: string;
   badgeEn: string;
@@ -101,6 +105,8 @@ export function buildContinuousShotSpec(params?: {
   ready_to_paste_i2v_prompt: string;
 };
 
+export function stripDialogueFromKeyframeAction(rawText?: string, fallback?: string): string;
+
 export function buildKeyframeInterpolationSpec(params?: {
   categoryId?: string;
   subcategoryId?: string;
@@ -110,8 +116,13 @@ export function buildKeyframeInterpolationSpec(params?: {
   scenes?: Array<Record<string, any>>;
   anchor?: string;
   styleLabel?: string;
+  voLines?: Array<{ time?: string; line?: string }>;
 }): {
   interpolation_mode: 'first_to_last_frame_morph' | 'two_beat_contrast_cut';
+  clip_duration_seconds: number;
+  max_supported_seconds: number;
+  exceeds_clip_limit: boolean;
+  audio_rule: string;
   supported_workflows: string[];
   first_frame_keyframe: {
     panel_ref: string;
@@ -124,6 +135,7 @@ export function buildKeyframeInterpolationSpec(params?: {
     state_summary: string;
   };
   morph_transition_prompt: string;
+  voiceover_for_editing: string[];
 };
 
 export function buildAdaptiveImageRenderGridInstruction(params?: {

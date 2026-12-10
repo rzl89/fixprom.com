@@ -1045,6 +1045,7 @@ export function compileCanonicalStoryboardBlueprint(
           scenes: compiledScenes,
           anchor: canonicalAnchor,
           styleLabel: resolvedStyleLabel,
+          voLines: includeVoiceover ? voLinesForPlaybook : [],
         })
       : undefined;
 
@@ -1094,7 +1095,9 @@ export function compileCanonicalStoryboardBlueprint(
             voiceover: includeVoiceover
               ? {
                   coverage_rule: `LIGHT background ${isCharacterDialogueMode ? 'character dialogue' : 'narration'} (~50% runtime coverage, about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}s; -14 LUFS vocal mix, -3 dBTP headroom, >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
-                  voice_match_rule: isCharacterDialogueMode
+                  voice_match_rule: expectedPanelCount === 2
+                    ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
+                    : isCharacterDialogueMode
                     ? 'Multi-character commercial dialogue: distinct voices matching each named character in characters[] with crisp ~130 WPM lip-sync; zero off-screen narrator'
                     : 'voice MUST match the on-screen character with crisp conversational articulation (~130 WPM)',
                   lines: commercialVoLines,
@@ -1135,7 +1138,9 @@ export function compileCanonicalStoryboardBlueprint(
             voiceover: includeVoiceover
               ? {
                   coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${totalSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${totalSec}.0s so final word never cuts off).`,
-                  voice_match_rule: isCharacterDialogueMode
+                  voice_match_rule: expectedPanelCount === 2
+                    ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
+                    : isCharacterDialogueMode
                     ? 'Multi-character dialogue: distinct voices matching each named character in characters[] with accurate turn-taking lip-sync (~125-135 WPM); zero off-screen storyteller narration'
                     : isNarrationMode
                     ? 'Coherent storyteller/narrator voiceover (~125-135 WPM) guiding the visual sequence cleanly'

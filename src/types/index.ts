@@ -663,6 +663,11 @@ export interface StoryboardVideoPromptJSON {
   };
   keyframe_interpolation_spec?: {
     interpolation_mode: 'first_to_last_frame_morph' | 'two_beat_contrast_cut';
+    clip_duration_seconds?: number;
+    max_supported_seconds?: number;
+    exceeds_clip_limit?: boolean;
+    audio_rule?: string;
+    voiceover_for_editing?: string[];
     supported_workflows: string[];
     first_frame_keyframe: {
       panel_ref: string;

@@ -73,9 +73,9 @@ describe('31-Category Viral Social Media Presets & Isolated Narrative/Hook Taxon
     });
     expect(scenicPanels.panelCount).toBe(1);
 
-    // AI Transformation: 15s, silent SFX, 2-Keyframe Morphing, Kling 3.0
+    // AI Transformation: 10s (one First & Last Frame clip), silent SFX, 2-Keyframe Morphing, Kling 3.0
     const morph = getCategoryViralPreset('ai-transformation');
-    expect(morph.duration).toBe('15s');
+    expect(morph.duration).toBe('10s');
     expect(morph.dialogLanguage).toBe('none');
     const morphPanels = resolveEffectivePanelSpec({
       mode: 'auto',
