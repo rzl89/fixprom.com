@@ -1008,10 +1008,12 @@ export function buildCategoryViralArcDirective({
     taxonomy.panel1GenreHookRuleEn
       ? `- MANDATORY 3-SECOND CATEGORY HOOK (PANEL 1 · 0–3s): ${taxonomy.panel1GenreHookRuleEn}`
       : null,
-    `- SELECTED VIRAL ARC / HOOK ARCHETYPE (${tropeEntry.labelEn}): ${tropeEntry.promptRuleEn}`,
+    normTrope === 'auto'
+      ? `- VIRAL ARC GUIDANCE (Auto): ${tropeEntry.promptRuleEn}`
+      : `- SELECTED VIRAL ARC / HOOK ARCHETYPE (${tropeEntry.labelEn}): ${tropeEntry.promptRuleEn}`,
     `- AUTHENTIC VISUAL ANCHOR PROP RULE: ${taxonomy.signaturePropRuleEn}`,
     normClosing !== 'auto'
-      ? `- SELECTED ${stage === 'ideas' ? 'ENDING / PAYOFF / CLIFFHANGER' : 'FINAL PANEL EXECUTION'} (${closingEntry.labelEn}): ${closingEntry.promptRuleEn}`
+      ? `- ${normTrope === 'auto' ? 'MANDATORY USER-SELECTED' : 'SELECTED'} ${stage === 'ideas' ? 'ENDING / PAYOFF / CLIFFHANGER' : 'FINAL PANEL EXECUTION'} (${closingEntry.labelEn}): ${closingEntry.promptRuleEn}`
       : null,
   ]
     .filter(Boolean)

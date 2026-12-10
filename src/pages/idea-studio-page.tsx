@@ -575,9 +575,6 @@ export const IdeaStudioPage: React.FC = () => {
   // Instant Two-Way Handlers: automatically save parameter modifications to project & studio prefs without overwriting sibling keys
   const handleTargetModelChange = (newModelId: string) => {
     setTargetModelOverride(newModelId);
-    if (currentProject?.categoryId === selectedCategoryId) {
-      useProjectStore.getState().updateCurrentProject({ targetModel: newModelId });
-    }
     mergeAndSaveLocalStudioPreferences({ defaultModelId: newModelId });
   };
 
@@ -1398,13 +1395,29 @@ ${idea.localizationNotes}${
           )
         : 1;
       const resolvedIdeaTrope = normalizeCategoryTropeId(
-        idea.tropeArchetype || idea.episodicConfig?.tropeArchetype || effectiveTropeArchetype,
+        effectiveTropeArchetype !== 'auto'
+          ? effectiveTropeArchetype
+          : idea.categoryId === activeCategory.id
+          ? effectiveTropeArchetype
+          : idea.tropeArchetype || idea.episodicConfig?.tropeArchetype || 'auto',
         idea.categoryId
       ) as MicrodramaTropeArchetype;
       const resolvedIdeaClosing = normalizeCategoryClosingId(
-        idea.cliffhangerStyle || idea.episodicConfig?.cliffhangerStyle || effectiveCliffhangerStyle,
+        effectiveCliffhangerStyle !== 'auto'
+          ? effectiveCliffhangerStyle
+          : idea.categoryId === activeCategory.id
+          ? effectiveCliffhangerStyle
+          : idea.cliffhangerStyle || idea.episodicConfig?.cliffhangerStyle || 'auto',
         idea.categoryId
       ) as MicrodramaCliffhangerStyle;
+      const resolvedStoryDialogueMode: DialogueMode =
+        dialogLanguage === 'none'
+          ? 'auto'
+          : dialogueMode !== 'auto'
+          ? dialogueMode
+          : idea.categoryId === activeCategory.id
+          ? dialogueMode
+          : idea.dialogueMode || 'auto';
       const resolvedIdeaSeriesBible =
         ideaTotalEpisodes > 1
           ? normalizeSeriesBible(idea.seriesBible, {
@@ -1459,7 +1472,7 @@ ${idea.localizationNotes}${
           hookStyle: idea.hookStyle || activeCategory.hookStyle,
           globalGuidance: idea.globalGuidance || activeCategory.globalGuidance,
           includeVoiceoverInVideo: dialogLanguage !== 'none',
-          dialogueMode: idea.dialogueMode || dialogueMode,
+          dialogueMode: resolvedStoryDialogueMode,
           cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
           productImage: resolvedProductRef,
           modelImage: resolvedModelRef,
@@ -1560,8 +1573,6 @@ ${idea.localizationNotes}${
         : undefined;
 
       // 3. Populate BOTH Rendered Storyboard Image + Prompt JSONs simultaneously on the active project
-      const resolvedStoryDialogueMode: DialogueMode =
-        dialogLanguage === 'none' ? 'auto' : (idea.dialogueMode || dialogueMode);
       useProjectStore.getState().updateCurrentProject({
         name: idea.title,
         categoryId: idea.categoryId,

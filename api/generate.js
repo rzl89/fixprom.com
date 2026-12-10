@@ -1403,6 +1403,7 @@ export default async function handler(req, res) {
         categoryId,
         totalEpisodes: normIdeaEpisodic.totalEpisodes,
         tropeArchetype: normIdeaEpisodic.tropeArchetype,
+        cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
         culturalStylePreset: normIdeaEpisodic.culturalStylePreset,
         hasModelImg: Boolean(ideaModelImg),
         hasCoStarImg: Boolean(ideaCoStarImg),

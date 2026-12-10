@@ -587,6 +587,18 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           productImage: effectiveBundleMode ? activeProductRefImg : undefined,
           referenceLockMode: currentProject.referenceLockMode,
           cameraMode: currentProject.cameraMode || fallbackIdea.cameraMode,
+          ...(currentProject.episodicConfig?.tropeArchetype || fallbackIdea.tropeArchetype
+            ? {
+                tropeArchetype:
+                  currentProject.episodicConfig?.tropeArchetype || fallbackIdea.tropeArchetype,
+              }
+            : {}),
+          ...(currentProject.episodicConfig?.cliffhangerStyle || fallbackIdea.cliffhangerStyle
+            ? {
+                cliffhangerStyle:
+                  currentProject.episodicConfig?.cliffhangerStyle || fallbackIdea.cliffhangerStyle,
+              }
+            : {}),
           ...(isMultiEpisodeSeries && activeSeriesBible
             ? {
                 episodicConfig: {
@@ -940,6 +952,18 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           productImage: effectiveBundleMode ? activeProductRefImg : undefined,
           referenceLockMode: currentProject.referenceLockMode,
           cameraMode: currentProject.cameraMode || baseIdea?.cameraMode,
+          ...(currentProject.episodicConfig?.tropeArchetype || activeSeriesBible.tropeArchetype
+            ? {
+                tropeArchetype:
+                  currentProject.episodicConfig?.tropeArchetype || activeSeriesBible.tropeArchetype,
+              }
+            : {}),
+          ...(currentProject.episodicConfig?.cliffhangerStyle || baseIdea?.cliffhangerStyle
+            ? {
+                cliffhangerStyle:
+                  currentProject.episodicConfig?.cliffhangerStyle || baseIdea?.cliffhangerStyle,
+              }
+            : {}),
           episodicConfig: {
             enabled: true,
             totalEpisodes: activeSeriesBible.totalEpisodes,

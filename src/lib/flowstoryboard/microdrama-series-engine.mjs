@@ -588,6 +588,7 @@ export function buildEpisodicIdeasDirective({
   categoryId = '',
   totalEpisodes = 1,
   tropeArchetype = 'auto',
+  cliffhangerStyle = 'auto',
   culturalStylePreset = 'indonesia_modern',
   hasModelImg = false,
   hasCoStarImg = false,
@@ -602,6 +603,10 @@ export function buildEpisodicIdeasDirective({
   const tropeEntry =
     taxonomy.tropes.find((t) => t.id === normTrope) ||
     taxonomy.tropes[0];
+  const normClosing = normalizeCliffhangerStyle(cliffhangerStyle, categoryId);
+  const cliffEntry =
+    taxonomy.closings.find((c) => c.id === normClosing) ||
+    taxonomy.closings[0];
   const culturalBlock = isMicrodrama
     ? buildMicrodramaCulturalStyleDirective({
         categoryId,
@@ -615,6 +620,9 @@ export function buildEpisodicIdeasDirective({
   const lines = [
     `=== ${isMicrodrama ? 'VIRAL MICRODRAMA' : `VIRAL EPISODIC STORYTELLING (${String(categoryId).toUpperCase()})`} & ${normTotal > 1 ? `${normTotal}-EPISODE MINI-SERIES` : 'HIGH-RETENTION VERTICAL DRAMA'} ARCHITECTURE (MANDATORY) ===`,
     `- CONFLICT ENGINE: ${tropeEntry.promptRuleEn}`,
+    normClosing !== 'auto'
+      ? `- MANDATORY USER-SELECTED ENDING / CLIFFHANGER STYLE (${cliffEntry.labelEn}): ${cliffEntry.promptRuleEn}`
+      : null,
     '- RULE 1 (0-3s IN MEDIAS RES COLD OPEN): Every idea MUST open at peak tension or an immediate visual anomaly/confrontation within the first 3 seconds. NEVER start with waking up, slow walking entrances, weather intros, or polite "Halo semuanya" greetings!',
     isMicrodrama
       ? '- RULE 2 (MUTE-PROOF VISUAL PROP SIGNIFIER): Anchor the conflict around a clear physical visual prop (envelope, transfer receipt, heirloom ring, phone screen message, key, contract, medical/last letter) that communicates stakes instantly even when watched muted on mobile feeds.'
@@ -645,7 +653,9 @@ export function buildEpisodicIdeasDirective({
     lines.push(
       `- RULE 4 (BACKWARD HOOK-CHAINED ${normTotal}-EPISODE SERIES BIBLE — REQUIRED IN JSON):`,
       `  • Because the creator selected a **${normTotal}-Episode Mini-Series**, EVERY idea object in "ideas[]" MUST include a complete "seriesBible" object in Bahasa Indonesia AND align "storyBeats" (8 panels) as the detailed preview of **Episode 1 (Pilot)**!`,
-      `  • Plot backward from Episode ${normTotal}’s ultimate payoff so every earlier episode (Ep 1 .. Ep ${normTotal - 1}) ends on a sharp, unresolved cliffhanger where Episode K+1’s "hook0to3s" resumes literally 1 second after Episode K’s "endingCliffhanger" (ZERO recap!).`,
+      `  • Plot backward from Episode ${normTotal}’s ultimate payoff so every earlier episode (Ep 1 .. Ep ${normTotal - 1}) ends on a sharp, unresolved cliffhanger${
+        normClosing !== 'auto' ? ` executed in the user-selected style (${cliffEntry.labelEn})` : ''
+      } where Episode K+1’s "hook0to3s" resumes literally 1 second after Episode K’s "endingCliffhanger" (ZERO recap!).`,
       `  • Required "seriesBible" JSON shape inside each idea:`,
       `    "seriesBible": {`,
       `      "seriesTitle": "Judul Utama Mini-Seri (${normTotal} Episode — Bahasa Indonesia)",`,

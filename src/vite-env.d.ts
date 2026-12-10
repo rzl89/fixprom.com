@@ -819,6 +819,7 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
     categoryId?: string;
     totalEpisodes?: number;
     tropeArchetype?: string;
+    cliffhangerStyle?: string;
     culturalStylePreset?: string;
     hasModelImg?: boolean;
     hasCoStarImg?: boolean;

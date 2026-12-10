@@ -231,4 +231,28 @@ describe('31-Category Viral Social Media Presets & Isolated Narrative/Hook Taxon
     expect(kidsStoryDirective).toContain('GENTLE ADVENTURE TEASER');
     expect(kidsStoryDirective).not.toMatch(/transfer receipt|heirloom ring/i);
   });
+
+  it('respects mixed Auto-Trope + Manual-Closing combinations and forwards cliffhangerStyle cleanly across episodic & 1-episode flows', () => {
+    const ttDirective = buildCategoryViralArcDirective({
+      categoryId: 'time-travel',
+      tropeArchetype: 'auto',
+      cliffhangerStyle: 'historic_spectacle_erupts',
+      stage: 'storyboard',
+    });
+    expect(ttDirective).toContain('VIRAL ARC GUIDANCE (Auto):');
+    expect(ttDirective).toContain(
+      'MANDATORY USER-SELECTED FINAL PANEL EXECUTION (Iconic Historical Spectacle Unfolds Behind Camera)'
+    );
+
+    const ttEpisodicIdeas = buildEpisodicIdeasDirective({
+      categoryId: 'time-travel',
+      totalEpisodes: 3,
+      tropeArchetype: 'auto',
+      cliffhangerStyle: 'historic_spectacle_erupts',
+    });
+    expect(ttEpisodicIdeas).toContain(
+      'MANDATORY USER-SELECTED ENDING / CLIFFHANGER STYLE (Iconic Historical Spectacle Unfolds Behind Camera)'
+    );
+    expect(ttEpisodicIdeas).toContain('executed in the user-selected style');
+  });
 });
