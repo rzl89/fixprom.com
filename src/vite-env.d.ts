@@ -631,8 +631,11 @@ declare module '@/lib/flowstoryboard/user-brief-grounding.mjs' {
   export const STORYTELLING_DOPAMINE_CATEGORIES: ReadonlySet<string>;
   export const STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT: string;
   export const STATIC_STORYTELLING_WOW_CONTRACT: string;
+  export const STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT: string;
+  export const CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT: string;
   export function isScientificResearchCategory(categoryId?: string): boolean;
   export function isStorytellingCategory(categoryId?: string): boolean;
+  export function isInfiniteProbabilityWhatIfCategory(categoryId?: string): boolean;
   export function classifyUserBriefDepth(rawText?: string): {
     cleanBrief: string;
     wordCount: number;

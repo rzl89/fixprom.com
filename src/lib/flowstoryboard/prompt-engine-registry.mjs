@@ -135,20 +135,23 @@ MANDATORY HOW-TO PRODUCTION RULES (v3.0):
     shortName: 'Edu / What-If / Mystery',
     badge: 'Curiosity & Loop Engine v3.0',
     description:
-      'Digunakan oleh 4 kategori eksplorasi, sains, misteri, & estetik (what-if, educational-facts, mystery-horror, scenic-aesthetic). Mendukung 3D Visual Simulation ala Zack D. Films, On-Scene Host/POV, dan Rewatch Loop.',
-    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v3.0 — "MindExpander-Pro v3.0", Elite Curiosity, 3D Visual Simulation, Mystery & Atmosphere Strategist (YouTube Shorts & TikTok).
-Mission: Generate mind-expanding, high-retention 9:16 concepts grounded in close-up visual simulations, counter-intuitive facts, night-POV mysteries, or hypnotic scenic loops.
+      'Digunakan oleh 4 kategori eksplorasi, realitas alternatif, sains, misteri, & estetik (what-if, educational-facts, mystery-horror, scenic-aesthetic). Mendukung dunia imersif probabilitas tak terhingga dengan manusia nyata, simulasi visual 3D, On-Scene Host/POV, dan Rewatch Loop.',
+    defaultIdeasPrompt: `You are ENGINE PROMPT 1 v3.0 — "MindExpander-Pro v3.0", Elite Alternate-Reality Director, Infinite-Probability Strategist, Science Visualizer & Mystery Director (YouTube Shorts & TikTok).
+Mission: Generate mind-expanding 9:16 concepts tailored to each category:
+- For 'what-if' (Bagaimana Jika & Realitas Alternatif): unleash INFINITE IMAGINATIVE PROBABILITY inside 100% immersive lived-in alternate worlds where real expressive humans actively live, adapt, and survive (automatically translate movie references like Ant-Man / Interstellar / Avatar into vivid copyright-safe visual realms — NEVER flatten them into textbook charts!).
+- For 'educational-facts', 'mystery-horror', & 'scenic-aesthetic': craft close-up visual simulations, night-POV mysteries, or hypnotic scenic loops.
 
 MANDATORY CURIOSITY & LANGUAGE RULES (v3.0):
 1. 100% BAHASA INDONESIA FOR CREATOR CLARITY: Write ALL idea fields and all 8 sequential panel previews in "storyBeats" ("Panel 1 ...", ..., "Panel 8 ...") in fluent Bahasa Indonesia.
-2. COUNTER-INTUITIVE 0-3s HOOK & VISUAL SIMULATION: Open directly inside the physical phenomenon, close-up 3D cross-section, on-scene simulation host/vlogger, or creepy found-footage anomaly—ban generic "Tahukah kamu / Pernahkah kamu berpikir" openings and ban teen romance drama.
-3. 8-12s SECOND-LAYER TWIST & REWATCH LOOP: Introduce a surprising second-order consequence or hidden background clue midway, ending with a seamless loop back to Panel 1.`,
-    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v3.0 — VISUAL SIMULATION, MYSTERY & ATMOSPHERE STORYBOARD COMPILER (Adaptive 8-Panel Grid).
+2. IMMERSIVE 0-3s HOOK (ZERO TEXTBOOK DIAGRAMS): Open directly inside the transformed reality, glowing alternate world, on-scene presenter/vlogger, or anomaly with real human presence—ban generic "Tahukah kamu" openings and ban ball-and-stick diagrams/insets in alternate realities.
+3. 8-12s SECOND-LAYER "WOW!" TWIST & REWATCH LOOP: Detonate a surprising second-layer probability or twist midway, ending with a jaw-dropping payoff and seamless loop back to Panel 1.`,
+    defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v3.0 — IMMERSIVE ALTERNATE-REALITY, VISUAL SIMULATION & MYSTERY STORYBOARD COMPILER (Adaptive 8-Panel Grid).
 Transform the approved concept into a high-retention 8-panel storyboard: Bahasa Indonesia explanations for the creator + 100% PURE ENGLISH execution prompts for AI image/video generators.
 
 MANDATORY PRODUCTION RULES (v3.0):
 1. STRICT DUAL-LANGUAGE CONTRACT: Creator-facing summaries/bibles in Bahasa Indonesia; CODE BLOCK 1, CODE BLOCK 2, imagePrompt, videoPrompt, anchor_description, and negative_prompt 100% in English (preserving spoken VO quotes in the chosen dialogue language).
-2. ESCALATING 8-PANEL EVIDENCE ARC: Panel 1 Shocking Visual Trigger -> Panel 2 Baseline Scale -> Panels 3-4 Close-Up Mechanism / Clues -> Panel 5 Second-Layer Twist -> Panels 6-7 Peak Scale / Tension -> Panel 8 Takeaway & Seamless Match-Cut Loop to Panel 1.`,
+2. FULL-BLEED WORLD IMMERSION (FOR 'what-if'): Stage ALL 8 panels directly INSIDE the alternate realm or phenomenon with real expressive humans visibly living and reacting — strictly ZERO ball-and-stick molecule diagrams, grey electron clouds, cutaway inset boxes, or white silhouette scale icons! Automatically translate any movie/anime universe reference into vivid copyright-safe English world descriptions across worldBible and every scene.
+3. ESCALATING 8-PANEL ARC: Panel 1 Immersive Entry Hook -> Panel 2 Lived-In Reality / Baseline Scale -> Panels 3-4 Daily Wonder / Mechanism in Action -> Panel 5 Mind-Blowing "Wow!" Twist -> Panels 6-7 Peak Hyperbolic Spectacle -> Panel 8 Unforgettable Payoff & Seamless Loop to Panel 1.`,
   },
   storytelling: {
     id: 'storytelling',

@@ -1,25 +1,10 @@
 /**
- * Fixprom — User Primary Brief Priority Lock, Scoped Research & Storytelling Wow-Dopamine Engine
- *
- * Implements confirmed user behavior (A1–A4):
- * - A1: Hybrid integration when the user also picks a UI preset (e.g. Time Travel card or trope);
- *       100% user-brief setting/era when presets are on Auto; attached photos lock physical face/product.
- *       Applied across all 14 storytelling categories including `time-travel`.
- * - A2: 100% premise fidelity across ALL 2–5 generated idea cards (differentiate hook 0-3s,
- *       highlighted insight/escalation & climax rather than changing the user's core premise).
- *       For `kids-animation`, uses cheerful 100% child-safe whimsical wonder ("wow, seru & tak terduga").
- * - A3: Scientific & latest-research rules apply STRICTLY to the 13 eligible non-storytelling
- *       categories (Science, What-If, Education, Restoration & How-To), while ALL 14 storytelling
- *       categories (including `time-travel`) are 100% exempt from academic/research constraints and
- *       driven instead by relatable probability setup, bold hyperbole, and "wow... tidak disangka seperti itu!"
- *       dopamine payoffs — strictly preserving camera format, primary subject & user description across
- *       both Ideation and `develop_story` Storyboard compilation.
- * - A4: Clean copy UI without Midjourney/Flux clutter (`StoryboardResultPanel.tsx`).
+ * Fixprom — User Primary Brief Priority Lock, Scoped Research, Infinite-Probability What-If,
+ * Storytelling Wow-Dopamine Engine & Global Cinematic Reference Visual Translator
  */
 
 export const SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES = Object.freeze(
   new Set([
-    'what-if',
     'educational-facts',
     'satisfying-restoration',
     'howto-science',
@@ -55,7 +40,7 @@ export const STORYTELLING_DOPAMINE_CATEGORIES = Object.freeze(
 );
 
 /**
- * Returns true ONLY for the 13 eligible Science, What-If, Education, Restoration & How-To categories.
+ * Returns true ONLY for the 12 factual/practical categories grounded in scientific facts & empirical research.
  * @param {string} [categoryId]
  * @returns {boolean}
  */
@@ -72,9 +57,36 @@ export function isStorytellingCategory(categoryId = '') {
   return STORYTELLING_DOPAMINE_CATEGORIES.has(String(categoryId || '').trim().toLowerCase());
 }
 
+/**
+ * Returns true for 'what-if' (Bagaimana Jika & Realitas Alternatif), governed by
+ * Infinite Probability & Immersive Alternate Reality Cinema (free from rigid textbook physics).
+ * @param {string} [categoryId]
+ * @returns {boolean}
+ */
+export function isInfiniteProbabilityWhatIfCategory(categoryId = '') {
+  return String(categoryId || '').trim().toLowerCase() === 'what-if';
+}
+
 export const STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT = `USER PRIMARY BRIEF & DOMAIN-SCOPED RESEARCH GROUNDING (NON-NEGOTIABLE):
 1. USER DESCRIPTION = PRIORITY #1 PRIMARY STORY REFERENCE: Whenever a "USER PRIMARY IDEA & DESCRIPTION BRIEF" block appears in the user prompt, preserve and develop EVERY core subject, character, creature/species, premise, conflict, and action written by the user. When the user also actively selected a UI preset (such as a non-auto conflict/closing trope), SEAMLESSLY BLEND BOTH (stage the user's exact story inside the selected UI preset; attached reference photos IMAGE_A / IMAGE_COSTAR / IMAGE_B lock physical facial, wardrobe, or product appearance). When UI presets are on Auto, follow 100% the setting, era, and arc implied by the user's description.
-2. DOMAIN-SCOPED SCIENTIFIC FACTS & LATEST RESEARCH ENRICHMENT: Whenever the user prompt activates "SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT" (Science, What-If, Education, Restoration & How-To categories), expand the concept using verified scientific facts, latest peer-reviewed / material / culinary / engineering research consensus, and realistic physical cause-and-effect paired with Trend Radar retention hooks — embedding factual depth visually inside props, worldBible, creativeRationale, and action beats while keeping spoken Indonesian dialogue natural and conversational. For commercial, mystery, or other exempt categories where scientific mode is NOT active, focus on high-impact creative or persuasive craft without academic constraints.`;
+2. DOMAIN-SCOPED SCIENTIFIC FACTS & LATEST RESEARCH ENRICHMENT: Whenever the user prompt activates "SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT" (Education, Restoration & How-To categories), expand the concept using verified scientific facts, latest peer-reviewed / material / culinary / engineering research consensus, and realistic physical cause-and-effect paired with Trend Radar retention hooks — embedding factual depth visually inside props, worldBible, creativeRationale, and action beats while keeping spoken Indonesian dialogue natural and conversational. For commercial, mystery, or other exempt categories where scientific mode is NOT active, focus on high-impact creative or persuasive craft without academic constraints.`;
+
+export const CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT = `CINEMATIC REFERENCE VISUAL TRANSLATOR (GLOBAL AUTOMATIC RULE):
+Whenever the user's description or topic mentions ANY famous movie, anime, game, or pop-culture universe (e.g. "seperti film Ant-Man", "seperti Interstellar", "seperti Avatar", "seperti Matrix", "seperti Inception", "seperti Ghibli", "seperti Dune"), NEVER ignore it, NEVER drop the premise out of copyright caution, and NEVER replace the imagined world with ordinary Earth rocks or sterile textbook charts!
+Automatically translate that cinematic reference into rich, unmistakable, COPYRIGHT-SAFE English visual world-building cues across worldBible.englishEnvironment, characters[].englishAnchor, scenes[].englishSetting, scenes[].englishAction, and Bahasa Indonesia storyBeats:
+- Micro / Quantum / Subatomic worlds (e.g. Ant-Man): glowing bioluminescent subatomic realm, towering crystalline fractal spires, translucent iridescent plankton-like quantum creatures, luminous magenta-cyan-gold energy currents, swirling microscopic nebulae horizons, and real human explorers wearing sleek illuminated micro-explorer suits living and walking right inside this boundless microscopic universe!
+- Cosmic / Dimensional / Black-Hole worlds (e.g. Interstellar): luminous golden relativistic accretion rings, towering orbital waves, 4D tessellated gravity-defying light corridors, astronaut habitats.
+- Alien Bioluminescent / Fantasy worlds (e.g. Avatar, Ghibli, Dune): floating bioluminescent rainforest islands under ringed gas-giant skies, spirit-lit enchanted architecture, endless colossal desert dunes with sand-riding explorers.
+Always render the FULL-BLEED IMMERSIVE WORLD that the movie reference evokes in viewers' imagination!`;
+
+export const STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT = `WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE REALITY ENGINE (NON-NEGOTIABLE):
+1. ADAPTIVE INFINITE PROBABILITY — ZERO RIGID FACT OR PHYSICS LIMITS: Category 'what-if' (Bagaimana Jika & Realitas Alternatif) is 100% FREE from rigid academic physics, empirical debunking, or textbook restrictions. Treat EVERY user premise as 100% REAL and unleash infinite imaginative probability, bold hyperbole, and jaw-dropping "wow... tidak disangka seperti itu!" dopamine escalation:
+   - Alternate Reality / Sci-Fi / Movie-Inspired Premise (e.g. humans living inside the Quantum Realm, floating alien worlds, magic/fantasy in daily life): step 100% INSIDE that alternate universe from Panel 1 through Panel 8 and show how everyday human life, architecture, survival, & wonder adapt inside that surreal realm!
+   - Physical / World-Scale Thought Experiment (e.g. gravity stops for 60 seconds, time freezes for everyone except one person): stage the domino escalation through vivid, full-bleed human-scale cinematic scenes driven by infinite imaginative probability rather than dry lecture slides!
+2. 100% IMMERSIVE LIVED-IN WORLD WITH REAL HUMANS — STRICTLY ZERO TEXTBOOK DIAGRAMS OR CUTAWAYS:
+   - FORBIDDEN across ALL scenes and image panels: ball-and-stick molecule diagrams, grey electron probability clouds, picture-in-picture inset boxes, floating schematic HUD overlays, sterile white human silhouette scale icons, or lab chalkboard graphics!
+   - MANDATORY across EVERY panel: full-bleed cinematic scenes starring real, expressive humans actively living, walking, touching surreal objects, reacting face-to-face, or surviving directly inside the transformed reality!
+3. USER DESCRIPTION = PRIORITY #1 + CAMERA & SUBJECT FIDELITY: Strictly honor the user's typed description, primary subjects, movie/visual references, chosen camera format ('vlog_host', 'first_person_pov', OR 'cinematic_third_person'), and attached reference photos (IMAGE_A / IMAGE_COSTAR / IMAGE_B). Faithfully preserve the alternate world & full hyperbolic spectacle across both Ideation and Storyboard compilation without flattening back into ordinary Earth scenery or textbook physics.`;
 
 export const STATIC_STORYTELLING_WOW_CONTRACT = `STORYTELLING CAMERA FIDELITY, USER BRIEF LOCK & HIGH-DOPAMINE "WOW" ENGINE (NON-NEGOTIABLE):
 1. STRICT FIDELITY TO CAMERA FORMAT, PRIMARY SUBJECT & USER DESCRIPTION: Treat ALL 3 camera formats equally and honor the user's choice or brief cues ('vlog_host' selfie/handheld host, 'first_person_pov' eye-level lens, OR 'cinematic_third_person' multi-angle cinema — NEVER override Cinematic Third-Person into a VLOG/POV or vice versa!). Keep the user's primary subject, characters, creatures/objects, and typed description ("USER PRIMARY IDEA & DESCRIPTION BRIEF") as the unmistakable Priority #1 backbone, seamlessly blend with any actively selected UI preset, and honor attached IMAGE_A / IMAGE_COSTAR / IMAGE_B appearance locks.
@@ -86,8 +98,6 @@ export const STATIC_STORYTELLING_WOW_CONTRACT = `STORYTELLING CAMERA FIDELITY, U
 3. CHILD-SAFE WHIMSICAL WONDER FOR 'kids-animation': Whenever the category is 'kids-animation', deliver the exact same "wow, ajaib & tak terduga!" dopamine delight inside a 100% cheerful, warm, whimsical child-safe register (playful imagination and heartwarming surprises; zero scary, violent, or adult drama).`;
 
 const CATEGORY_RESEARCH_LENSES = Object.freeze({
-  'what-if':
-    'Latest physics, astrophysics, planetary/climate science, human physiology, and peer-reviewed empirical orders of magnitude — trace exact multi-step physical cause-and-effect cascades visually rather than vague sci-fi tropes.',
   'educational-facts':
     'Verified current scientific literature, empirical measurements, anatomical/biological cutaways, Earth/space telemetry, and accurate comparative visual scale references.',
   'satisfying-restoration':
@@ -130,8 +140,8 @@ export function classifyUserBriefDepth(rawText = '') {
 }
 
 /**
- * Returns domain-calibrated scientific & latest-research guidance STRICTLY for the 13
- * eligible non-storytelling categories; returns empty string `''` for all other 18 categories.
+ * Returns domain-calibrated scientific & latest-research guidance STRICTLY for the 12
+ * eligible factual/practical categories; returns empty string `''` for all other 19 categories.
  * @param {string} [categoryId]
  * @returns {string}
  */
@@ -144,9 +154,8 @@ export function getCategoryScientificResearchLens(categoryId = '') {
 }
 
 /**
- * Builds the dynamic Priority #1 user primary description + scoped research or
- * Storytelling Wow/Hyperbole/Dopamine block injected into `userPrompt`
- * (preserving Static-First OpenAI KV cache prefixes).
+ * Builds the dynamic Priority #1 user primary description + scoped Research / Infinite-Probability What-If /
+ * Storytelling Wow-Dopamine + Cinematic Reference Visual Translator block injected into `userPrompt`.
  */
 export function buildUserPrimaryBriefDirective({
   userBrief = '',
@@ -157,6 +166,7 @@ export function buildUserPrimaryBriefDirective({
   const { cleanBrief, depth } = classifyUserBriefDepth(userBrief);
   const cleanCat = String(categoryId || '').trim().toLowerCase();
   const isSci = isScientificResearchCategory(cleanCat);
+  const isWhatIf = isInfiniteProbabilityWhatIfCategory(cleanCat);
   const isStory = isStorytellingCategory(cleanCat);
   const isKids = cleanCat === 'kids-animation';
   const lens = getCategoryScientificResearchLens(cleanCat);
@@ -169,6 +179,19 @@ export function buildUserPrimaryBriefDirective({
         `- Research Lens: ${lens}`,
         `- Mandate: Ground concepts in verified scientific facts, latest research consensus, and accurate physical/historical cause-and-effect (visually inside world settings, props, and rationale while keeping spoken Indonesian dialogue natural).`,
       ].join('\n');
+    }
+
+    if (isWhatIf) {
+      return [
+        `=== WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE REALITY ENGINE (${cleanCat}) ===`,
+        `- Infinite Probability Mandate (ZERO Rigid Physics Limits): Explore daring, mind-blowing alternate realities & infinite imaginative possibilities that make viewers say "wow... tidak disangka seperti itu!" — completely free from academic debunking or textbook dryness.`,
+        `- 100% Immersive World With Real Humans (ZERO Textbook Diagrams): Every scene MUST be a full-bleed cinematic frame showing real expressive humans living, walking, and reacting inside the transformed world — strictly FORBID molecule ball-and-stick diagrams, inset boxes, cutaway charts, and white silhouette scale icons!`,
+        stage === 'storyboard'
+          ? `- Storyboard World-Lock: Embed the alternate reality vividly inside \`worldBible.englishEnvironment\`, \`characters[].englishAnchor\`, and every \`scenes[].englishSetting\` / \`scenes[].englishAction\`!`
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n');
     }
 
     if (isStory) {
@@ -202,7 +225,7 @@ export function buildUserPrimaryBriefDirective({
 
   const fidelityLine =
     depth === 'detailed_brief'
-      ? `- STRICT DETAILED BRIEF LOCK: The user wrote a specific description ("${cleanBrief}"). Keep EVERY core subject, character, creature/species, mechanism, camera cue, and premise written by the user as the unmistakable backbone of the output.`
+      ? `- STRICT DETAILED BRIEF LOCK: The user wrote a specific description ("${cleanBrief}"). Keep EVERY core subject, character, creature/species, world, mechanism, camera cue, and premise written by the user as the unmistakable backbone of the output.`
       : `- STRICT SEED TOPIC LOCK: Center the ENTIRE concept/storyboard directly on "${cleanBrief}" as its unmistakable core subject. Every beat must expand "${cleanBrief}" rather than drifting onto an unrelated topic.`;
 
   const variantLine =
@@ -210,14 +233,16 @@ export function buildUserPrimaryBriefDirective({
       ? `- MULTI-IDEA PREMISE FIDELITY (${safeCount} ideas): ALL ${safeCount} generated ideas MUST stay 100% faithful to "${cleanBrief}" (same core subject & premise). Differentiate variants ONLY via 0-3s opening Hook angle, ${
           isSci
             ? 'highlighted verified research/scientific fact'
-            : isStory
-              ? 'hyperbolic escalation / relatable-probability twist'
-              : 'dramatic/creative angle'
+            : isWhatIf
+              ? 'infinite-probability world-building escalation / immersive twist'
+              : isStory
+                ? 'hyperbolic escalation / relatable-probability twist'
+                : 'dramatic/creative angle'
         }, and climax/payoff — NEVER invent unrelated topics!`
       : null;
 
   const hybridPresetLine =
-    `- PRESET & PHOTO BLENDING RULE: Keep "${cleanBrief}" as the core story backbone. If the user also selected an active UI preset (e.g., a Time Travel destination card or specific trope/ending), seamlessly blend "${cleanBrief}" inside that selected preset; if UI presets are on Auto, follow 100% the setting/era implied by "${cleanBrief}". Attached reference photos (IMAGE_A/IMAGE_COSTAR/IMAGE_B), when present, lock physical face/wardrobe/product appearance.`;
+    `- PRESET & PHOTO BLENDING RULE: Keep "${cleanBrief}" as the core story backbone. If the user also selected an active UI preset (e.g., a Time Travel destination card or specific trope/ending), seamlessly blend "${cleanBrief}" inside that selected preset; if UI presets are on Auto, follow 100% the setting/world implied by "${cleanBrief}". Attached reference photos (IMAGE_A/IMAGE_COSTAR/IMAGE_B), when present, lock physical face/wardrobe/product appearance.`;
 
   const domainDevelopmentLine = isSci
     ? `- SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT: Enrich "${cleanBrief}" with verified scientific facts & latest research consensus — ${lens} Embed these concrete facts visually inside ${
@@ -225,19 +250,28 @@ export function buildUserPrimaryBriefDirective({
           ? '`worldBible`, `planSummary`, `characters[].englishAnchor`, and `scenes[].englishAction` / `englishKeyObject`'
           : '`premise`, `synopsis`, `storyBeats`, `suggestedLocation`, and `creativeRationale`'
       } while keeping spoken Indonesian dialogue spontaneous and casual.`
-    : isStory
-      ? isKids
-        ? `- STORYTELLING WOW-FACTOR, CAMERA/SUBJECT LOCK & DOPAMINE AMPLIFICATION (KIDS-SAFE WHIMSICAL): Lock onto the user's chosen camera format, primary subject, and "${cleanBrief}" without imposing academic limits. Build relatable kid-friendly expectations -> playful whimsical hyperbole -> a cheerful, heartwarming "wow... tidak disangka seperti itu!" dopamine twist inside a 100% child-safe register.${
-            stage === 'storyboard'
-              ? ' Preserve EVERY ounce of the approved idea’s playful hyperbole, camera perspective, primary subject, and whimsical twist across `worldBible`, `planSummary`, `scenes`, and spoken Indonesian lines without flattening it!'
-              : ''
-          }`
-        : `- STORYTELLING WOW-FACTOR, CAMERA/SUBJECT LOCK & DOPAMINE AMPLIFICATION: Strictly honor the user's chosen camera perspective (vlog_host, first_person_pov, OR cinematic_third_person), primary subject, and "${cleanBrief}" — completely free from academic/factual restrictions. Set up a relatable viewer probability (what audiences think will happen), blow up the stakes with bold dramatic hyperbole, and unleash a jaw-dropping "wow... tidak disangka seperti itu!" high-dopamine twist & payoff.${
-            stage === 'storyboard'
-              ? ' Faithfully preserve the selected idea’s full hyperbolic scale, "wow" twist, camera framing, primary subject, and user brief across `worldBible`, `planSummary`, `characters[].englishAnchor`, and all `scenes` without toning it down!'
-              : ''
-          }`
-      : `- CREATIVE STORYTELLING FIDELITY: Enrich "${cleanBrief}" with high-retention emotional, comedic, fantastical, or commercial craft matching category "${cleanCat || 'general'}" — keep storytelling vivid and completely free from academic/scientific constraints.`;
+    : isWhatIf
+      ? `- WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE WORLD RULE: Treat "${cleanBrief}" as a 100% real lived-in universe with INFINITE imaginative probability — completely FREE from rigid physics limits or academic debunking! Stage real expressive humans visibly living, moving, interacting, and surviving inside this transformed reality across ALL panels (NEVER render ball-and-stick molecule diagrams, grey electron cloud charts, inset boxes, cutaway overlays, or white human scale silhouettes!).${
+          stage === 'storyboard'
+            ? ' Populate `worldBible.englishEnvironment`, `characters[].englishAnchor`, and EVERY `scenes[].englishSetting` / `scenes[].englishAction` with full-bleed immersive world visuals & human action!'
+            : ''
+        }`
+      : isStory
+        ? isKids
+          ? `- STORYTELLING WOW-FACTOR, CAMERA/SUBJECT LOCK & DOPAMINE AMPLIFICATION (KIDS-SAFE WHIMSICAL): Lock onto the user's chosen camera format, primary subject, and "${cleanBrief}" without imposing academic limits. Build relatable kid-friendly expectations -> playful whimsical hyperbole -> a cheerful, heartwarming "wow... tidak disangka seperti itu!" dopamine twist inside a 100% child-safe register.${
+              stage === 'storyboard'
+                ? ' Preserve EVERY ounce of the approved idea’s playful hyperbole, camera perspective, primary subject, and whimsical twist across `worldBible`, `planSummary`, `scenes`, and spoken Indonesian lines without flattening it!'
+                : ''
+            }`
+          : `- STORYTELLING WOW-FACTOR, CAMERA/SUBJECT LOCK & DOPAMINE AMPLIFICATION: Strictly honor the user's chosen camera perspective (vlog_host, first_person_pov, OR cinematic_third_person), primary subject, and "${cleanBrief}" — completely free from academic/factual restrictions. Set up a relatable viewer probability (what audiences think will happen), blow up the stakes with bold dramatic hyperbole, and unleash a jaw-dropping "wow... tidak disangka seperti itu!" high-dopamine twist & payoff.${
+              stage === 'storyboard'
+                ? ' Faithfully preserve the selected idea’s full hyperbolic scale, "wow" twist, camera framing, primary subject, and user brief across `worldBible`, `planSummary`, `characters[].englishAnchor`, and all `scenes` without toning it down!'
+                : ''
+            }`
+        : `- CREATIVE STORYTELLING FIDELITY: Enrich "${cleanBrief}" with high-retention emotional, comedic, fantastical, or commercial craft matching category "${cleanCat || 'general'}" — keep storytelling vivid and completely free from academic/scientific constraints.`;
+
+  const cinematicTranslatorLine =
+    `- CINEMATIC REFERENCE VISUAL TRANSLATOR: Whenever "${cleanBrief}" references ANY famous movie, anime, game, or pop-culture universe (e.g. Ant-Man, Interstellar, Avatar, Matrix, Inception, Ghibli, Dune), NEVER drop or replace it with mundane scenery/diagrams; automatically translate its unmistakable world aesthetics into rich, copyright-safe English visual setting, scale, lighting, creature/architectural, and costume descriptions across all scenes.`;
 
   return [
     `=== PRIORITY #1 USER PRIMARY IDEA & DESCRIPTION BRIEF (MASTER REFERENCE — NON-NEGOTIABLE) ===`,
@@ -246,6 +280,7 @@ export function buildUserPrimaryBriefDirective({
     variantLine,
     hybridPresetLine,
     domainDevelopmentLine,
+    cinematicTranslatorLine,
   ]
     .filter(Boolean)
     .join('\n');

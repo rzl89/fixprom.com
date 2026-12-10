@@ -6,14 +6,18 @@ import { CONTENT_CATEGORIES } from '@/context-engine';
 import {
   SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES,
   STORYTELLING_DOPAMINE_CATEGORIES,
+  CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
   STATIC_STORYTELLING_WOW_CONTRACT,
   STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
+  STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT,
   buildUserPrimaryBriefDirective,
   classifyUserBriefDepth,
   getCategoryScientificResearchLens,
+  isInfiniteProbabilityWhatIfCategory,
   isScientificResearchCategory,
   isStorytellingCategory,
 } from '@/lib/flowstoryboard/user-brief-grounding.mjs';
+import { DEFAULT_CATEGORY_PROMPTS } from '@/lib/flowstoryboard/category-defaults.mjs';
 import {
   TIME_TRAVEL_LOCATIONS,
   buildTimeTravelLocationDirective,
@@ -26,8 +30,7 @@ import {
 } from '../../api/generate.js';
 import { buildPanelTimelineSpec } from '@/lib/flowstoryboard/video-duration.mjs';
 
-const EXPECTED_13_SCIENTIFIC_CATEGORIES = [
-  'what-if',
+const EXPECTED_12_SCIENTIFIC_CATEGORIES = [
   'educational-facts',
   'satisfying-restoration',
   'howto-science',
@@ -70,14 +73,16 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     ).toBe('detailed_brief');
   });
 
-  it('scopes scientific & latest research strictly to 13 non-storytelling categories and exempts all 18 creative categories including all 14 storytelling categories (A1/A3)', () => {
+  it('scopes scientific & latest research strictly to 12 factual categories and exempts all 19 creative/what-if categories (A1/A3)', () => {
     expect(CONTENT_CATEGORIES.length).toBe(31);
-    expect(SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES.size).toBe(13);
+    expect(SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES.size).toBe(12);
     expect(STORYTELLING_DOPAMINE_CATEGORIES.size).toBe(14);
     expect(isScientificResearchCategory('time-travel')).toBe(false);
+    expect(isScientificResearchCategory('what-if')).toBe(false);
+    expect(isInfiniteProbabilityWhatIfCategory('what-if')).toBe(true);
     expect(isStorytellingCategory('time-travel')).toBe(true);
 
-    for (const id of EXPECTED_13_SCIENTIFIC_CATEGORIES) {
+    for (const id of EXPECTED_12_SCIENTIFIC_CATEGORIES) {
       expect(isScientificResearchCategory(id)).toBe(true);
       expect(isStorytellingCategory(id)).toBe(false);
       expect(getCategoryScientificResearchLens(id).length).toBeGreaterThan(35);
@@ -99,9 +104,9 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     }
 
     const exemptCategories = CONTENT_CATEGORIES.map((c) => c.id).filter(
-      (id) => !EXPECTED_13_SCIENTIFIC_CATEGORIES.includes(id)
+      (id) => !EXPECTED_12_SCIENTIFIC_CATEGORIES.includes(id)
     );
-    expect(exemptCategories.length).toBe(18);
+    expect(exemptCategories.length).toBe(19);
 
     for (const exemptId of exemptCategories) {
       expect(isScientificResearchCategory(exemptId)).toBe(false);
@@ -158,16 +163,28 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     ).toBe('');
   });
 
-  it('enforces A2 100% multi-card premise fidelity when generating 2-5 ideas from a user description', () => {
-    const directive = buildUserPrimaryBriefDirective({
+  it('enforces A2 100% multi-card premise fidelity on both scientific and what-if categories', () => {
+    const sciDirective = buildUserPrimaryBriefDirective({
       userBrief: 'Ekspedisi lubang biru terdalam di laut dan tekanan hidrostatik ekstrem pada penyelam',
+      categoryId: 'educational-facts',
+      stage: 'ideas',
+      ideaCount: 3,
+    });
+    expect(sciDirective).toContain('MULTI-IDEA PREMISE FIDELITY (3 ideas)');
+    expect(sciDirective).toContain('ALL 3 generated ideas MUST stay 100% faithful');
+    expect(sciDirective).toContain('0-3s opening Hook angle');
+
+    const whatIfDirective = buildUserPrimaryBriefDirective({
+      userBrief: 'Manusia membangun peradaban di dalam dimensi kuantum ala Ant-Man',
       categoryId: 'what-if',
       stage: 'ideas',
       ideaCount: 3,
     });
-    expect(directive).toContain('MULTI-IDEA PREMISE FIDELITY (3 ideas)');
-    expect(directive).toContain('ALL 3 generated ideas MUST stay 100% faithful');
-    expect(directive).toContain('0-3s opening Hook angle');
+    expect(whatIfDirective).toContain('MULTI-IDEA PREMISE FIDELITY (3 ideas)');
+    expect(whatIfDirective).toContain('infinite-probability world-building escalation');
+    expect(whatIfDirective).toContain('WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE WORLD RULE');
+    expect(whatIfDirective).toContain('CINEMATIC REFERENCE VISUAL TRANSLATOR');
+    expect(whatIfDirective).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
   });
 
   it('supports A1 hybrid preset blending when Time Travel locationId is selected, and 100% creative user epoch lock without rigid research constraints when locationId is empty', () => {
@@ -283,11 +300,65 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(storyEnhance.userMsg).toContain('cinematic_third_person');
 
     const sciEnhance = buildEnhanceIdeaPrompts({
-      rawIdea: 'Apa jadinya kalau gravitasi Bumi melemah setengahnya selama 10 detik',
-      categoryId: 'what-if',
+      rawIdea: 'Apa jadinya kalau gravitasi Bumi melemah setengahnya selama 10 detik dan penjelasannya secara sains',
+      categoryId: 'educational-facts',
     });
     expect(sciEnhance.systemPrompt).toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
+    expect(sciEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
     expect(sciEnhance.userMsg).toContain('SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT');
+
+    const quantumEnhance = buildEnhanceIdeaPrompts({
+      rawIdea: 'bagaimana jika manusia hidup dalam dunia kuantum seperti pada film antman',
+      categoryId: 'what-if',
+    });
+    expect(quantumEnhance.systemPrompt).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
+    expect(quantumEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(quantumEnhance.systemPrompt).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(quantumEnhance.userMsg).toContain('WHAT-IF INFINITE PROBABILITY');
+  });
+
+  it('unlocks infinite-probability alternate realities on what-if Static-First prefixes, removes infographic cutaways & translates cinematic film references', () => {
+    const whatIfIdeasA = buildStaticFirstIdeasSystemPrompt({
+      contentArchetype: 'thought_experiment',
+      categoryId: 'what-if',
+      effectiveIdeasPrompt: 'Explore infinite probability alternate realities.',
+    });
+    const whatIfIdeasB = buildStaticFirstIdeasSystemPrompt({
+      contentArchetype: 'thought_experiment',
+      categoryId: 'what-if',
+      effectiveIdeasPrompt: 'Explore infinite probability alternate realities.',
+      cameraModeIdeasDirective: 'Dynamic camera tail C',
+    });
+    expect(whatIfIdeasA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
+    expect(whatIfIdeasA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(whatIfIdeasA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(whatIfIdeasA.staticPrefix).toBe(whatIfIdeasB.staticPrefix);
+
+    const whatIfStoryA = buildStaticFirstStorySystemPrompt({
+      isAdOrAffiliate: false,
+      storyArchetype: 'thought_experiment',
+      categoryId: 'what-if',
+      effectiveStoryboardPrompt: 'Immersive alternate reality storyboard.',
+      totalSec: 15,
+      timelineSpec: buildPanelTimelineSpec(15, 8),
+    });
+    const whatIfStoryB = buildStaticFirstStorySystemPrompt({
+      isAdOrAffiliate: false,
+      storyArchetype: 'thought_experiment',
+      categoryId: 'what-if',
+      effectiveStoryboardPrompt: 'Immersive alternate reality storyboard.',
+      totalSec: 30,
+      timelineSpec: buildPanelTimelineSpec(30, 8),
+    });
+    expect(whatIfStoryA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
+    expect(whatIfStoryA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(whatIfStoryA.staticPrefix).toContain('8-PANEL IMMERSIVE ALTERNATE REALITY');
+    expect(whatIfStoryA.staticPrefix).not.toContain('(Infographic / cutaway)');
+    expect(whatIfStoryA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(whatIfStoryA.staticPrefix).toBe(whatIfStoryB.staticPrefix);
+
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('textbook molecule diagram');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('picture-in-picture inset box');
   });
 
   it('aligns buildTimeTravelLocationsPrompt & TIME_TRAVEL_LOCATIONS with mega-iconic, unexpected curiosity events and >= 70% Indonesia ratio', () => {

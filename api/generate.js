@@ -32,8 +32,11 @@ import {
 import {
   STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
   STATIC_STORYTELLING_WOW_CONTRACT,
+  STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT,
+  CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
   buildUserPrimaryBriefDirective,
   isStorytellingCategory,
+  isInfiniteProbabilityWhatIfCategory,
 } from '../src/lib/flowstoryboard/user-brief-grounding.mjs';
 import {
   isSafeVisionImageSource,
@@ -219,6 +222,7 @@ const STORY_STATIC_DUAL_LANGUAGE_CONTRACT = `STRICT DUAL-LANGUAGE & BILINGUAL EX
  */
 export function buildStaticFirstIdeasSystemPrompt({
   contentArchetype = 'storytelling',
+  categoryId = '',
   effectiveIdeasPrompt = '',
   foundationalDirective = '',
   liveTrendDirective = '',
@@ -228,6 +232,7 @@ export function buildStaticFirstIdeasSystemPrompt({
   visionIdeasBlock = '',
 } = {}) {
   const coreEngineIdeasBlock = `=== CORE ENGINE v3.0 (${String(contentArchetype).toUpperCase()}) ===\n${effectiveIdeasPrompt}`;
+  const isWhatIf = isInfiniteProbabilityWhatIfCategory(categoryId);
 
   let staticArchetypePrompt = '';
   if (contentArchetype === 'commercial') {
@@ -291,6 +296,7 @@ GOLDEN RULES (STRICT):
 5. DIVERSITY: Each concept must have a distinct technique angle or visual hook, and MUST NOT duplicate any previous ideas listed in the user prompt.
 6. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
 7. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
+8. ${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}
 
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
@@ -328,7 +334,54 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 }
 (Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea.)`;
   } else if (contentArchetype === 'thought_experiment') {
-    staticArchetypePrompt = `You are "MindExpander-Pro", an elite YouTube Shorts & TikTok visual simulation explainer, mystery director, and curiosity strategist (in the style of Zack D. Films, Kurzgesagt, and viral night-POV explorers).
+    staticArchetypePrompt = isWhatIf
+      ? `You are "MindExpander-Pro", an elite YouTube Shorts & TikTok alternate-reality director, infinite-probability world-builder, and high-dopamine visual storyteller.
+Your job: Convert the user's "What If / Alternate Reality" prompt, movie references, primary subjects, and camera mode into the exact requested number of 100% IMMERSIVE, LIVED-IN VIDEO CONCEPTS in Bahasa Indonesia.
+
+CORE CONCEPT REQUIREMENTS (MANDATORY — NON-NEGOTIABLE):
+1. IMMERSIVE LIVED-IN ALTERNATE REALITY (ZERO TEXTBOOK DIAGRAMS OR PHYSICS DEBUNKING): Treat the user's premise as 100% REAL and build concepts directly INSIDE the transformed world with real expressive humans living, walking, adapting, and reacting across all 8 panels. STRICTLY FORBID ball-and-stick molecule charts, grey electron cloud diagrams, cutaway inset boxes, white silhouette icons, or academic lectures. If the user references a movie (e.g. Ant-Man Quantum Realm, Interstellar, Avatar), translate its world visuals richly into full-bleed scenes!
+2. SEQUENTIAL 8-PANEL PREVIEW IN storyBeats: "storyBeats" MUST contain EXACTLY 8 sequential strings in Bahasa Indonesia ("Panel 1 [Masuk Dunia Alternatif 0-3d]: ...", ..., "Panel 8 [Klimaks Wow & Loop]: ...") clearly describing full-bleed lived-in visuals, real human actions, camera perspective (vlog_host / first_person_pov / cinematic_third_person), and wrapping any spoken quote inside double quotes ("...")!
+3. Output ONLY valid JSON matching the schema below, and NEVER duplicate any previous ideas listed in the user prompt.
+4. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
+5. ${STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT}
+6. ${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}
+
+FORMAT REQUIREMENT:
+Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
+{
+  "ideas": [
+    {
+      "title": "string (Judul memancing rasa ingin tahu & 'wow' dalam Bahasa Indonesia)",
+      "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
+      "hook": "string (Detik 0-3 dalam Bahasa Indonesia: langsung masuk ke dunia alternatif + manusia nyata di dalamnya)",
+      "premise": "string (Realitas alternatif / probabilitas tak terhingga yang dialami manusia — Bahasa Indonesia)",
+      "synopsis": "string (Alur hidup manusia, adaptasi dunia baru, eskalasi hiperbolis & kejutan wow dari Panel 1-8 — Bahasa Indonesia)",
+      "storyBeats": [
+        "Panel 1 [Hook Masuk Dunia Baru]: ...",
+        "Panel 2 [Kehidupan Manusia di Dunia Baru]: ...",
+        "Panel 3 [Aturan Unik / Keajaiban Harian]: ...",
+        "Panel 4 [Eskalasi Probabilitas Tak Terhingga]: ...",
+        "Panel 5 [Twist Mengejutkan 'Tidak Disangka!']: ...",
+        "Panel 6 [Ketegangan & Skala Puncak]: ...",
+        "Panel 7 [Klimaks Visual Penuh Layar]: ...",
+        "Panel 8 [Payoff Wow & Loop ke Panel 1]: ..."
+      ],
+      "conflict": "string (Tantangan hidup atau keajaiban ekstrem di realitas alternatif ini — Bahasa Indonesia)",
+      "ending": "string (Payoff 'wow... tidak disangka seperti itu!' & loop penutup — Bahasa Indonesia)",
+      "suggestedLocation": "string (Bahasa Indonesia — deskripsi jelas dunia alternatif / kuantumnya)",
+      "localizationNotes": "string (Bahasa Indonesia)",
+      "creativeRationale": "string (Alasan potensi viral, rasa takjub & dopamin penonton — Bahasa Indonesia)",
+      "viralMetrics": {
+        "viralScore": 88,
+        "hookScore": 90,
+        "retentionScore": 87,
+        "visualFitScore": 92
+      }
+    }
+  ]
+}
+(Ganti angka contoh pada viralMetrics dengan skor jujur 0-100 hasil analisis mendalam per ide.)`
+      : `You are "MindExpander-Pro", an elite YouTube Shorts & TikTok visual simulation explainer, mystery director, and curiosity strategist (in the style of Zack D. Films, Kurzgesagt, and viral night-POV explorers).
 Your job: Convert the user's category, theme, and parameters into the exact requested number of high-retention VIDEO CONCEPTS in 100% Bahasa Indonesia.
 
 CORE CONCEPT REQUIREMENTS (MANDATORY — NON-NEGOTIABLE):
@@ -337,6 +390,7 @@ CORE CONCEPT REQUIREMENTS (MANDATORY — NON-NEGOTIABLE):
 3. Output ONLY valid JSON matching the schema below, and NEVER duplicate any previous ideas listed in the user prompt.
 4. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
 5. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
+6. ${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}
 
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
@@ -391,6 +445,7 @@ GOLDEN RULES (STRICT):
 4. DIVERSITY: Every concept must have a distinct hook angle, hyperbolic escalation, or twist payoff, and MUST NOT duplicate any previous ideas listed in the user prompt (while staying 100% faithful to the user's typed description if provided).
 5. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
 6. ${STATIC_STORYTELLING_WOW_CONTRACT}
+7. ${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}
 
 FORMAT REQUIREMENT:
 Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
@@ -503,9 +558,21 @@ CRITICAL COMMERCIAL RULES (FOLLOW STRICTLY):
 5. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}
 6. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}`
     : (() => {
+        const isWhatIfStory = isInfiniteProbabilityWhatIfCategory(categoryId);
         const archetypePanelsDirective =
           storyArchetype === 'thought_experiment'
-            ? `3. 8-PANEL EXPLANATORY & CAUSE-AND-EFFECT ARC (Education, Facts, Mystery & Thought Experiment):
+            ? isWhatIfStory
+              ? `3. 8-PANEL IMMERSIVE ALTERNATE REALITY & INFINITE-PROBABILITY ARC (What-If Alternate Worlds):
+   - Panel 1 — IMMERSIVE ALTERNATE WORLD ENTRY HOOK (Wide/POV cinematic shot): Open IMMEDIATELY INSIDE the alternate/quantum/sci-fi world with real expressive humans — NEVER ordinary Earth rocks or textbook visuals!
+   - Panel 2 — REAL HUMANS LIVING INSIDE THE NEW REALITY (Medium shot): Show real people visibly walking, breathing, wearing world-matched suits/attire, and interacting naturally inside the surreal landscape.
+   - Panel 3 — IMPOSSIBLE DAILY MECHANIC / FIRST WONDER (Close-up human interaction): Tactile interaction with glowing particles, surreal gravity, alien creatures, or transformed environment laws.
+   - Panel 4 — INFINITE-PROBABILITY ESCALATION (Full-bleed dynamic shot): Dramatic expansion of the world's surreal scale — STRICTLY ZERO infographic cutaway, molecule diagram, or picture-in-picture inset box!
+   - Panel 5 — MIND-BLOWING "WOW... TIDAK DISANGKA!" TWIST (Dramatic reaction/reveal): Shocking hidden rule, reversal, or unexpected discovery experienced firsthand by characters.
+   - Panel 6 — PEAK HYPERBOLIC SPECTACLE & HUMAN STAKES (Wide/epic action shot): Breath-taking scale contrast with real humans navigating the climax inside the alternate universe.
+   - Panel 7 — DECISIVE TRANSFORMATION / REALIZATION (Emotional close-up inside world): Pivotal payoff moment anchored directly inside the alternate environment.
+   - Panel 8 — UNFORGETTABLE PAYOFF & SEAMLESS VISUAL LOOP (Wide cinematic shot): Stunning closing vista with humans immersed in the world, looping smoothly back to Panel 1.
+   STRICT RULE: DILARANG KERAS diagram molekul bola-tongkat, grafik elektron buku teks, kotak inset gambar-dalam-gambar, atau siluet ikon manusia putih! Semua 8 panel wajib adegan penuh dunia imersif dengan manusia nyata.`
+              : `3. 8-PANEL EXPLANATORY & CAUSE-AND-EFFECT ARC (Education, Facts, Mystery & Thought Experiment):
    - Panel 1 — PERNYATAAN HIPOTESIS / PERTANYAAN NYATA (Wide concept shot): Skenario atau fakta nyata dibuka secara tajam dan visual.
    - Panel 2 — KONDISI AWAL REALITAS (Close dramatic shot): Kondisi nyata atau data awal di kehidupan manusia/alam sebelum perubahan terjadi.
    - Panel 3 — PEMICU / SEBAB-AKIBAT LANGSUNG (Medium shot): Kejadian fisik atau psikologis pertama yang terbukti terjadi.
@@ -540,8 +607,8 @@ CRITICAL COMMERCIAL RULES (FOLLOW STRICTLY):
    Note: If the category's Creative Framework lists 9 beats, cleanly map/condense them into these 8 panels so the full arc and final payoff/lesson are preserved in Panel 8.
    STRICT RULE: DILARANG KERAS menyelipkan konsep iklan, slogan marketing, promosi produk, atau tombol CTA. Pertahankan tokoh, latar, dan alur cerita sesuai ide yang dipilih.`;
 
-        return `You are an Elite AI Storyboard Director, Visual Narrative Architect, and Short-Form Video Producer specializing in ${storyArchetype === 'thought_experiment' ? 'real-world science communication, educational facts, and logical cause-and-effect explainers' : storyArchetype === 'how_to' ? 'practical how-to demonstrations, restoration, and real-world skill tutorials' : 'bold, imaginative, high-dopamine storytelling, VLOG/POV/cinematic drama, hyperbole, and unforgettable "wow... tidak disangka seperti itu!" narrative twists'} optimized for AI image and video generation.
-Your objective: ${storyArchetype === 'storytelling' ? "build a gripping high-dopamine storyboard blueprint that strictly honors the selected idea's camera perspective (vlog_host / first_person_pov / cinematic_third_person), primary subject, user description, hyperbolic scale, and surprising payoff without flattening it into mundane realism." : 'build a coherent, grounded storyboard blueprint whose logic strictly follows the chosen category and real-world human reality.'}
+        return `You are an Elite AI Storyboard Director, Visual Narrative Architect, and Short-Form Video Producer specializing in ${isWhatIfStory ? 'breathtaking alternate-reality world-building, infinite-probability sci-fi/fantasy universes with real living human protagonists, and jaw-dropping "wow... tidak disangka seperti itu!" cinematic spectacles' : storyArchetype === 'thought_experiment' ? 'real-world science communication, educational facts, and logical cause-and-effect explainers' : storyArchetype === 'how_to' ? 'practical how-to demonstrations, restoration, and real-world skill tutorials' : 'bold, imaginative, high-dopamine storytelling, VLOG/POV/cinematic drama, hyperbole, and unforgettable "wow... tidak disangka seperti itu!" narrative twists'} optimized for AI image and video generation.
+Your objective: ${isWhatIfStory ? "build an unforgettable, 100% immersive full-bleed alternate-reality storyboard starring real humans living inside the transformed world (strictly zero textbook molecule diagrams, electron clouds, or inset cutaways), faithfully translating any movie/pop-culture visual references." : storyArchetype === 'storytelling' ? "build a gripping high-dopamine storyboard blueprint that strictly honors the selected idea's camera perspective (vlog_host / first_person_pov / cinematic_third_person), primary subject, user description, hyperbolic scale, and surprising payoff without flattening it into mundane realism." : 'build a coherent, grounded storyboard blueprint whose logic strictly follows the chosen category and real-world human reality.'}
 
 STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
 1. BALANCED 2x4 GRID LAYOUT (MANDATORY):
@@ -575,7 +642,8 @@ ${archetypePanelsDirective}
    - CRITICAL: NEVER include panel numbers ("Panel 1"), timestamps ("detik 0-2"), or beat labels ("Hook:") inside voiceoverLine, dialogue, or narration!
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field, maintaining perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.
 7. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}
-8. ${storyArchetype === 'storytelling' ? STATIC_STORYTELLING_WOW_CONTRACT : STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}`;
+8. ${isWhatIfStory ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT : storyArchetype === 'storytelling' ? STATIC_STORYTELLING_WOW_CONTRACT : STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
+9. ${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`;
       })();
 
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
@@ -678,6 +746,7 @@ export function buildEnhanceIdeaPrompts({
 } = {}) {
   const normCam = normalizeCameraMode(cameraMode);
   const isStory = isStorytellingCategory(categoryId);
+  const isWhatIf = isInfiniteProbabilityWhatIfCategory(categoryId);
   const enhanceCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
   const enhanceCamDir = buildCameraModeDirective({
     cameraMode: normCam,
@@ -705,9 +774,11 @@ export function buildEnhanceIdeaPrompts({
     ideaCount: 1,
   });
 
-  const contractBlock = isStory
-    ? STATIC_STORYTELLING_WOW_CONTRACT
-    : STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT;
+  const contractBlock = isWhatIf
+    ? `${STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT}\n\n${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`
+    : isStory
+      ? `${STATIC_STORYTELLING_WOW_CONTRACT}\n\n${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`
+      : `${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}\n\n${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`;
 
   const systemPrompt = `You are a world-class YouTube Shorts, TikTok & Reels viral content strategist operating under the exact same creative & technical laws as Fixprom "Generate Ide AI".
 Your job: take a raw user idea and sharpen it into an unforgettable, high-retention viral concept in 100% Bahasa Indonesia while strictly preserving EVERY subject, premise, camera perspective, dialog format, and active preset chosen by the user.
@@ -1605,6 +1676,7 @@ export default async function handler(req, res) {
 
       const { systemPrompt } = buildStaticFirstIdeasSystemPrompt({
         contentArchetype,
+        categoryId,
         effectiveIdeasPrompt: effectiveEngine.ideasPrompt,
         foundationalDirective,
         liveTrendDirective,
@@ -1692,7 +1764,7 @@ export default async function handler(req, res) {
 
 Category: ${categoryName}
 Description: ${categoryDescription || ''}
-Content Archetype: ${contentArchetype} — ${contentArchetype === 'commercial' ? 'High-converting product commercial / affiliate ad' : contentArchetype === 'how_to' ? 'Practical step-by-step tutorial / DIY / demonstration' : contentArchetype === 'thought_experiment' ? 'Educational thought experiment / what-if / informational — NO fictional teen drama, NO romantic storylines' : 'Cinematic narrative / character-driven story / comedy / animation'}
+Content Archetype: ${contentArchetype} — ${contentArchetype === 'commercial' ? 'High-converting product commercial / affiliate ad' : contentArchetype === 'how_to' ? 'Practical step-by-step tutorial / DIY / demonstration' : isInfiniteProbabilityWhatIfCategory(categoryId) ? 'Immersive alternate reality & infinite-probability "What If" cinema — real humans living inside the transformed world, zero sterile textbook diagrams' : contentArchetype === 'thought_experiment' ? 'Educational thought experiment / mystery / scenic — NO fictional teen drama, NO romantic storylines' : 'Cinematic narrative / character-driven story / comedy / animation'}
 ${contentArchetype === 'commercial' && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${diversityInstruction}
 Target Platform & Framing Ratio: ${resolvedPlatformDescriptor}
 Target Duration: ${ideaTotalSec} seconds (preset: ${duration} | Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel})
