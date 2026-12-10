@@ -2,7 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { CONTENT_CATEGORIES } from '@/context-engine';
+import { CONTENT_CATEGORIES, getArchetypeLabels } from '@/context-engine';
 import {
   SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES,
   STORYTELLING_DOPAMINE_CATEGORIES,
@@ -386,5 +386,33 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'majapahit_trowulan_1350')).toBe(true);
     expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'world_titanic_1912')).toBe(true);
     expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'world_apollo11_1969')).toBe(true);
+  });
+
+  it('enforces natural Indonesian anti-translationese in IDEAS_OUTPUT_LANGUAGE_CONTRACT and plain readable UI labels/cards', () => {
+    const { systemPrompt } = buildStaticFirstIdeasSystemPrompt({
+      contentArchetype: 'thought_experiment',
+      categoryId: 'what-if',
+      effectiveIdeasPrompt: 'Explore alternate worlds.',
+    });
+    expect(systemPrompt).toContain('kamera lebar');
+    expect(systemPrompt).toContain('selang waktu');
+    expect(systemPrompt).toContain('manusia mungil');
+    expect(systemPrompt).toContain('tamu kecil');
+    expect(systemPrompt).toContain('butiran kehilangan sentuhan');
+
+    const labels = getArchetypeLabels('thought_experiment', 'id');
+    expect(labels.primaryLabel).toBe('Premis Utama');
+    expect(labels.secondaryLabel).toBe('Alur Singkat');
+    expect(labels.endingLabel).toBe('Penutup & Kesimpulan');
+    expect(labels.endingLabel).not.toContain('Konklusi & Kesimpulan Ilmiah');
+
+    const studioSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'),
+      'utf-8'
+    );
+    expect(studioSource).toContain('parseStoryBeatForDisplay');
+    expect(studioSource).toContain("t('Ikut Tren', 'Trend-Inspired')");
+    expect(studioSource).toContain('VISUAL_STYLES.find((v) => v.id === idea.visualStyle)?.name');
+    expect(studioSource).not.toContain('>Trend-Inspired<');
   });
 });

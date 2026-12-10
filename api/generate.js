@@ -208,12 +208,12 @@ function isDomainDisposable(domain) {
 }
 
 const IDEAS_OUTPUT_LANGUAGE_CONTRACT =
-  'ATURAN BAHASA & HOOK MUTLAK (NON-NEGOTIABLE): Seluruh field output ide (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) WAJIB 100% ditulis dalam Bahasa Indonesia lisan yang alami, spontan, dan akrab di telinga (seperti obrolan kreator/percakapan sehari-hari). DILARANG KERAS memakai kata kaku atau terjemahan harfiah/teks buku seperti "swafoto" (gunakan "selfie" atau langsung aksi kamera), "Ke sisi terbuka!" (gunakan "Lari ke tempat lapang!" atau "Awas, lari ke lapangan!"), "Mereka menuju sini!" (gunakan "Mereka lari ke sini!" atau "Waduh, mereka ngejar ke sini!"), atau "kerucut retak" (deskripsikan langsung wujud spesifiknya, misal "puncak gunung berapi yang mulai retak"). WAJIB: storyBeats[0] (Panel 1 · 0-3d) HARUS langsung memunculkan ciri khas kategori/era/genre sejak detik pertama — baik lewat detail visual maupun ucapan pembuka — jangan terasa seperti vlog biasa sampai akhir video. DILARANG menulis penjelasan ide dalam bahasa Inggris.';
+  'ATURAN BAHASA & HOOK MUTLAK (NON-NEGOTIABLE): Seluruh field output ide (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) WAJIB 100% ditulis dalam Bahasa Indonesia lisan yang alami, spontan, mengalir, dan langsung dipahami orang awam (seperti obrolan kreator TikTok/Shorts Indonesia, BUKAN gaya terjemahan mesin atau buku teks kaku!). DILARANG KERAS memakai istilah terjemahan harfiah/kaku seperti: "tamu kecil" atau "manusia mungil" untuk menyebut orang di kejauhan (tulis saja "para pengunjung", "warga di lokasi", atau "orang-orang yang tampak dari jauh"), "kamera lebar" (gunakan "sorotan luas" atau "wide shot"), "kamera rendah" (gunakan "sudut kamera dari bawah"), "selang waktu" (gunakan "rekaman dipercepat (time-lapse)"), "bingkai vertikal tanpa tulisan" (gunakan "format vertikal 9:16 tanpa teks di layar"), "butiran kehilangan sentuhan" (gunakan "butiran pasir lepas dan tak lagi menopang"), "swafoto" (gunakan "selfie"), "Ke sisi terbuka!" (gunakan "Lari ke tempat lapang!"), "Mereka menuju sini!" (gunakan "Mereka lari ke sini!"), atau "kerucut retak" (deskripsikan wujud nyatanya). Larang juga judul metafora terjemahan Inggris yang janggal (seperti "Saat Lantai Kota Jujur soal Beban") dan larang kalimat narator terpotong/tanpa kata depan (seperti "Istana megah pun bergantung tanah." atau kalimat kaku "Tekanan air naik.") — pastikan kalimat ucapan/narator utuh, hidup, dan memancing rasa penasaran! Pada "localizationNotes", tulis saran gaya bahasa, nada suara, dan adaptasi audiens Indonesia yang praktis (bukan jargon teknis bingkai kamera). WAJIB: storyBeats[0] (Panel 1 · 0-3d) HARUS langsung memunculkan ciri khas kategori/era/genre sejak detik pertama — jangan terasa seperti video biasa sampai akhir. DILARANG menulis penjelasan ide dalam bahasa Inggris.';
 
 const STORY_STATIC_DUAL_LANGUAGE_CONTRACT = `STRICT DUAL-LANGUAGE & BILINGUAL EXECUTION LOCK (NON-NEGOTIABLE):
-1. BAHASA INDONESIA UNTUK PEMAHAMAN KREATOR: Seluruh field penjelasan untuk manusia ("planSummary", "characters[].role", "characters[].appearance", "characters[].clothing", "characters[].personality", "characters[].voiceStyle", "characters[].consistencyAnchors", "worldBible.name", "worldBible.description", "worldBible.timeOfDay", "worldBible.weather", "worldBible.moodAndTone", "worldBible.props", "worldBible.rules", serta di setiap scene: "beatTitle", "purpose", "summary", "action", "reaction", "keyObject", "emotion", "characterActions", "location.description", "location.timeOfDay", "location.weather") WAJIB ditulis 100% dalam Bahasa Indonesia yang alami dan jelas.
+1. BAHASA INDONESIA UNTUK PEMAHAMAN KREATOR: Seluruh field penjelasan untuk manusia ("planSummary", "characters[].role", "characters[].appearance", "characters[].clothing", "characters[].personality", "characters[].voiceStyle", "characters[].consistencyAnchors", "worldBible.name", "worldBible.description", "worldBible.timeOfDay", "worldBible.weather", "worldBible.moodAndTone", "worldBible.props", "worldBible.rules", serta di setiap scene: "beatTitle", "purpose", "summary", "action", "reaction", "keyObject", "emotion", "characterActions", "location.description", "location.timeOfDay", "location.weather") WAJIB ditulis 100% dalam Bahasa Indonesia yang alami, utuh, dan bebas terjemahan harfiah kaku (larang keras "kamera lebar", "selang waktu", "manusia mungil", "tamu kecil", "kehilangan sentuhan", atau klausa terpotong).
 2. 100% PURE ENGLISH FOR AI VISUAL & VIDEO EXECUTION PROMPTS: Seluruh field eksekusi mesin generator gambar/video AI ("characters[].englishAnchor", "worldBible.englishEnvironment", "audioMood.musicMood", "audioMood.sfxLayers", "scenes[].englishBeat", "scenes[].englishAction", "scenes[].englishReaction", "scenes[].englishKeyObject", "scenes[].englishEmotion", "scenes[].englishSetting", "scenes[].englishSfx", "scenes[].camera.*", dan "scenes[].lighting") WAJIB 100% dalam BAHASA INGGRIS MURNI tanpa satu kata Indonesia pun — HANYA deskripsi visual, kamera, pencahayaan, aksi fisik, dan environment yang berada di field English ini.
-3. BILINGUAL AUDIO PRESERVATION LOCK ("voiceTag", "dialogue", "narration", "voiceoverLine"): Saat mengeksekusi prompt visual ke Bahasa Inggris, JANGAN PERNAH ikut menerjemahkan teks dialog/voiceover Bahasa Indonesia ke Bahasa Inggris (kecuali user secara eksplisit memilih bahasa audio English/Jaksel di SESSION RUNTIME). Wajib memakai Bahasa Indonesia lisan sehari-hari yang spontan & natural (bukan terjemahan harfiah), lengkap dengan "voiceTag" Inggris terpisah (mis. "[breathless]", "[gasps, whispering]") dan tanda baca napas alami ("...", "—", "?!"), atau string "" pada panel hening / mode tanpa suara.`;
+3. BILINGUAL AUDIO PRESERVATION LOCK ("voiceTag", "dialogue", "narration", "voiceoverLine"): Saat mengeksekusi prompt visual ke Bahasa Inggris, JANGAN PERNAH ikut menerjemahkan teks dialog/voiceover Bahasa Indonesia ke Bahasa Inggris (kecuali user secara eksplisit memilih bahasa audio English/Jaksel di SESSION RUNTIME). Wajib memakai Bahasa Indonesia lisan sehari-hari yang spontan, utuh & natural (bukan terjemahan harfiah atau kalimat buku teks kaku), lengkap dengan "voiceTag" Inggris terpisah (mis. "[breathless]", "[gasps, whispering]") dan tanda baca napas alami ("...", "—", "?!"), atau string "" pada panel hening / mode tanpa suara.`;
 
 /**
  * Static-First Prefix builder for `generate_ideas`.
@@ -272,7 +272,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "conflict": "string (Keraguan/masalah utama konsumen sebelum memakai produk — Bahasa Indonesia)",
       "ending": "string (CTA spesifik dan penutupan visual — Bahasa Indonesia)",
       "suggestedLocation": "string (Bahasa Indonesia)",
-      "localizationNotes": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Catatan adaptasi gaya bahasa, budaya, & selera audiens Indonesia — Bahasa Indonesia natural)",
       "creativeRationale": "string (Alasan strategi konversi & viral dalam Bahasa Indonesia)",
       "viralMetrics": {
         "viralScore": 85,
@@ -321,7 +321,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "conflict": "string (Kesalahan umum pemula atau tantangan teknis yang diatasi — Bahasa Indonesia)",
       "ending": "string (Payoff visual hasil akhir + saran praktis — Bahasa Indonesia)",
       "suggestedLocation": "string (Bahasa Indonesia)",
-      "localizationNotes": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Catatan adaptasi gaya bahasa, budaya, & selera audiens Indonesia — Bahasa Indonesia natural)",
       "creativeRationale": "string (Bahasa Indonesia)",
       "viralMetrics": {
         "viralScore": 85,
@@ -369,7 +369,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "conflict": "string (Tantangan hidup atau keajaiban ekstrem di realitas alternatif ini — Bahasa Indonesia)",
       "ending": "string (Payoff 'wow... tidak disangka seperti itu!' & loop penutup — Bahasa Indonesia)",
       "suggestedLocation": "string (Bahasa Indonesia — deskripsi jelas dunia alternatif / kuantumnya)",
-      "localizationNotes": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Catatan adaptasi gaya bahasa, budaya, & selera audiens Indonesia — Bahasa Indonesia natural)",
       "creativeRationale": "string (Alasan potensi viral, rasa takjub & dopamin penonton — Bahasa Indonesia)",
       "viralMetrics": {
         "viralScore": 88,
@@ -415,7 +415,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "conflict": "string (Paradoks ilmiah atau teka-teki utama — Bahasa Indonesia)",
       "ending": "string (Kesimpulan mencengangkan / loop penutup — Bahasa Indonesia)",
       "suggestedLocation": "string (Bahasa Indonesia)",
-      "localizationNotes": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Catatan adaptasi gaya bahasa, budaya, & selera audiens Indonesia — Bahasa Indonesia natural)",
       "creativeRationale": "string (Alasan potensi viral, rewatch, & komentar — Bahasa Indonesia)",
       "viralMetrics": {
         "viralScore": 85,
@@ -470,7 +470,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "conflict": "string (Kejutan, keunikan interaksi, atau konflik utama — Bahasa Indonesia)",
       "ending": "string (Ending / punchline / payoff yang memancing komentar & share — Bahasa Indonesia)",
       "suggestedLocation": "string (Bahasa Indonesia)",
-      "localizationNotes": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Catatan adaptasi gaya bahasa, budaya, & selera audiens Indonesia — Bahasa Indonesia natural)",
       "creativeRationale": "string (Alasan mengapa format ini kuat di TikTok/YouTube Shorts — Bahasa Indonesia)",
       "viralMetrics": {
         "viralScore": 85,

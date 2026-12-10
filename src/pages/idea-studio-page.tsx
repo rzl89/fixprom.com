@@ -138,6 +138,47 @@ import {
   Loader2,
 } from 'lucide-react';
 
+function parseStoryBeatForDisplay(rawBeat: string): {
+  timeBadge: string;
+  visualDesc: string;
+  speakerLabel: string;
+  spokenLine: string;
+} {
+  let text = String(rawBeat || '').trim().replace(/^Panel\s*\d+\s*[:.-]?\s*/i, '');
+  let timeBadge = '';
+  const timeMatch = text.match(/^\[([^\]]+)\]\s*:?\s*(.*)$/);
+  if (timeMatch) {
+    timeBadge = timeMatch[1].trim();
+    text = timeMatch[2].trim();
+  }
+
+  let visualDesc = text;
+  let speakerLabel = '';
+  let spokenLine = '';
+
+  const speakerQuoteMatch = text.match(
+    /^(.*?)(?:[;.–—]\s*|\s+)(narator|vlogger|host|dialog|tokoh|suara|ucapan|vo)\s*:\s*["“]([^"”]+)["”]\s*$/i
+  );
+  if (speakerQuoteMatch) {
+    visualDesc = speakerQuoteMatch[1].replace(/[;\s]+$/, '').trim();
+    const rawSpeaker = speakerQuoteMatch[2].trim().toLowerCase();
+    speakerLabel =
+      rawSpeaker === 'vo'
+        ? 'Narasi'
+        : rawSpeaker.charAt(0).toUpperCase() + rawSpeaker.slice(1);
+    spokenLine = speakerQuoteMatch[3].trim();
+  } else {
+    const trailingQuoteMatch = text.match(/^(.*?)(?:[;:.–—]\s*|\s+)["“]([^"”]{4,})["”]\s*$/);
+    if (trailingQuoteMatch && trailingQuoteMatch[1].trim()) {
+      visualDesc = trailingQuoteMatch[1].replace(/[;\s]+$/, '').trim();
+      speakerLabel = 'Ucapan';
+      spokenLine = trailingQuoteMatch[2].trim();
+    }
+  }
+
+  return { timeBadge, visualDesc, speakerLabel, spokenLine };
+}
+
 function buildManualIdea(params: {
   userPromptText: string;
   archetype: ReturnType<typeof getContentArchetype>;
@@ -219,7 +260,7 @@ function buildManualIdea(params: {
         'Beat 1 (Hipotesis/Fakta): Pertanyaan atau fenomena nyata yang langsung memicu rasa ingin tahu.',
         'Beat 2 (Kondisi Awal & Pemicu): Situasi awal dan efek langsung berbasis logika nyata.',
         'Beat 3 (Kaskade Sebab-Akibat): Rantai dampak sistemik pada manusia atau lingkungan.',
-        'Beat 4 (Konklusi): Wawasan nyata dan kesimpulan berbasis informasi faktual.',
+        'Beat 4 (Penutup): Wawasan nyata dan kesimpulan yang mudah dipahami.',
       ]
     : [
         'Beat 1 (Establishing & Tokoh): Latar nyata dan situasi keseharian tokoh utama.',
@@ -3979,18 +4020,23 @@ ${idea.localizationNotes}${
                       </span>
                       <h4 className="font-display text-base font-bold text-ink">{idea.title}</h4>
                       <Badge variant="zinc">{idea.estimatedDuration}</Badge>
-                      <Badge variant="blue">{idea.visualStyle.replace(/_/g, ' ')}</Badge>
+                      <Badge variant="blue">
+                        {VISUAL_STYLES.find((v) => v.id === idea.visualStyle)?.name ||
+                          idea.visualStyle
+                            .replace(/[_-]+/g, ' ')
+                            .replace(/\b\w/g, (ch) => ch.toUpperCase())}
+                      </Badge>
                       {idea.cameraMode === 'vlog_host' && (
                         <Badge variant="amber">VLOG Host Interaktif</Badge>
                       )}
                       {idea.cameraMode === 'first_person_pov' && (
-                        <Badge variant="amber">First-Person POV Vlogger</Badge>
+                        <Badge variant="amber">Sudut Pandang POV</Badge>
                       )}
                       {idea.cameraMode === 'cinematic_third_person' && (
                         <Badge variant="editorial">Sinematik Multi-Angle</Badge>
                       )}
                       {idea.trendEvidence && (
-                        <Badge variant="emerald">Trend-Inspired</Badge>
+                        <Badge variant="emerald">{t('Ikut Tren', 'Trend-Inspired')}</Badge>
                       )}
                       {(activeModelImgDataUrl || idea.modelReferenceImage) && (
                         <Badge variant="emerald">Model IMAGE_A Terkunci</Badge>
@@ -4147,17 +4193,37 @@ ${idea.localizationNotes}${
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                    {idea.storyBeats.map((beat, bIdx) => (
-                      <div
-                        key={bIdx}
-                        className="flex items-start gap-2.5 p-2.5 rounded-lg bg-paper border border-paper-line text-ink-secondary text-xs leading-relaxed"
-                      >
-                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-white border border-paper-line font-mono text-[11px] font-bold text-cinema-accent tabular-nums">
-                          P{bIdx + 1}
-                        </span>
-                        <span className="text-ink/90">{beat.replace(/^Panel\s*\d+\s*/i, '')}</span>
-                      </div>
-                    ))}
+                    {idea.storyBeats.map((beat, bIdx) => {
+                      const parsedBeat = parseStoryBeatForDisplay(beat);
+                      return (
+                        <div
+                          key={bIdx}
+                          className="flex items-start gap-2.5 p-2.5 rounded-lg bg-paper border border-paper-line text-ink-secondary text-xs leading-relaxed"
+                        >
+                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-white border border-paper-line font-mono text-[11px] font-bold text-cinema-accent tabular-nums">
+                            P{bIdx + 1}
+                          </span>
+                          <div className="min-w-0 space-y-1">
+                            {parsedBeat.timeBadge && (
+                              <span className="inline-block font-mono text-[10px] font-semibold px-1.5 py-0.2 rounded bg-white border border-paper-line text-ink-muted mr-1.5">
+                                {parsedBeat.timeBadge}
+                              </span>
+                            )}
+                            <span className="text-ink/90">
+                              {parsedBeat.visualDesc || beat.replace(/^Panel\s*\d+\s*/i, '')}
+                            </span>
+                            {parsedBeat.spokenLine && (
+                              <p className="text-[11px] text-cinema-accent font-medium leading-snug pt-0.5 border-t border-paper-line/70">
+                                <span className="font-semibold text-ink">
+                                  {parsedBeat.speakerLabel}:
+                                </span>{' '}
+                                &ldquo;{parsedBeat.spokenLine}&rdquo;
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -4171,13 +4237,13 @@ ${idea.localizationNotes}${
                   </div>
                   <div className="p-2.5 rounded-lg bg-paper border border-paper-line space-y-0.5">
                     <span className="text-[11px] uppercase tracking-wider text-ink font-semibold">
-                      Saran Lokasi & Setting
+                      Saran Lokasi &amp; Latar
                     </span>
                     <p className="text-ink-secondary text-xs">{idea.suggestedLocation}</p>
                   </div>
                   <div className="p-2.5 rounded-lg bg-paper border border-paper-line space-y-0.5">
                     <span className="text-[11px] uppercase tracking-wider text-emerald-800 font-semibold">
-                      Catatan Lokalisasi
+                      Gaya &amp; Audiens Indonesia
                     </span>
                     <p className="text-ink-secondary text-xs">{idea.localizationNotes}</p>
                   </div>
