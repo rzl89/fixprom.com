@@ -14,10 +14,15 @@ import {
   isScientificResearchCategory,
   isStorytellingCategory,
 } from '@/lib/flowstoryboard/user-brief-grounding.mjs';
-import { buildTimeTravelLocationDirective } from '@/data/time-travel-locations.mjs';
 import {
+  TIME_TRAVEL_LOCATIONS,
+  buildTimeTravelLocationDirective,
+} from '@/data/time-travel-locations.mjs';
+import {
+  buildEnhanceIdeaPrompts,
   buildStaticFirstIdeasSystemPrompt,
   buildStaticFirstStorySystemPrompt,
+  buildTimeTravelLocationsPrompt,
 } from '../../api/generate.js';
 import { buildPanelTimelineSpec } from '@/lib/flowstoryboard/video-duration.mjs';
 
@@ -244,5 +249,71 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(uiSource).not.toContain('generateStoryboardNaturalPrompt');
     expect(uiSource).toContain('Salin JSON Gambar');
     expect(uiSource).toContain('Tempel langsung ke Gemini, ChatGPT, atau Google Flow.');
+  });
+
+  it('removes Ide dioptimalkan badge and aligns Idea Studio enhance_idea & Time Travel regenerator payloads with Generate Ide AI', () => {
+    const studioSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'),
+      'utf-8'
+    );
+    expect(studioSource).not.toContain('Ide dioptimalkan');
+    expect(studioSource).not.toContain('ideaEnhancedBadge');
+    expect(studioSource).toContain('dialogueMode,');
+    expect(studioSource).toContain('tropeArchetype: effectiveTropeArchetype');
+    expect(studioSource).toContain('cliffhangerStyle: effectiveCliffhangerStyle');
+    expect(studioSource).toContain('timeTravelLocationId:');
+    expect(studioSource).toContain('userBrief: additionalTheme.trim() || undefined');
+  });
+
+  it('aligns buildEnhanceIdeaPrompts with Generate Ide AI contracts (wow/dopamine + camera/trope/cliffhanger/location for storytelling vs scientific research for what-if)', () => {
+    const storyEnhance = buildEnhanceIdeaPrompts({
+      rawIdea: 'Kameramen masuk ke ruang mesin Titanic tepat 10 menit sebelum tabrakan gunung es',
+      categoryId: 'time-travel',
+      cameraMode: 'cinematic_third_person',
+      dialogueMode: 'character_dialogue',
+      tropeArchetype: 'secret_identity',
+      cliffhangerStyle: 'shock_reveal',
+      timeTravelLocationId: 'world_titanic_1912',
+    });
+    expect(storyEnhance.systemPrompt).toContain(STATIC_STORYTELLING_WOW_CONTRACT);
+    expect(storyEnhance.systemPrompt).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(storyEnhance.systemPrompt).toContain('MODE KAMERA WAJIB: SINEMATIK ORANG KETIGA');
+    expect(storyEnhance.systemPrompt).toContain('Titanic');
+    expect(storyEnhance.userMsg).toContain('CHARACTER-TO-CHARACTER DIALOGUE ONLY');
+    expect(storyEnhance.userMsg).toContain('cinematic_third_person');
+
+    const sciEnhance = buildEnhanceIdeaPrompts({
+      rawIdea: 'Apa jadinya kalau gravitasi Bumi melemah setengahnya selama 10 detik',
+      categoryId: 'what-if',
+    });
+    expect(sciEnhance.systemPrompt).toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
+    expect(sciEnhance.userMsg).toContain('SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT');
+  });
+
+  it('aligns buildTimeTravelLocationsPrompt & TIME_TRAVEL_LOCATIONS with mega-iconic, unexpected curiosity events and >= 70% Indonesia ratio', () => {
+    const ttPrompt = buildTimeTravelLocationsPrompt({
+      requestedGroup: 'world_history_future',
+      targetLocCount: 6,
+      existingTitles: ['Pasar Ramai Pompeii'],
+      userBrief: 'momen tepat sebelum bencana besar',
+      cameraMode: 'first_person_pov',
+    });
+    expect(ttPrompt.systemPrompt).toContain('Titanic');
+    expect(ttPrompt.systemPrompt).toContain('Apollo 11');
+    expect(ttPrompt.systemPrompt).toContain('Pompeii');
+    expect(ttPrompt.systemPrompt).toContain('Colosseum');
+    expect(ttPrompt.systemPrompt).toContain('Ziggurat of Ur');
+    expect(ttPrompt.systemPrompt).toContain('LARANGAN KERAS');
+    expect(ttPrompt.systemPrompt).toContain('wow... tidak disangka seperti itu!');
+    expect(ttPrompt.systemPrompt).not.toContain('historical archaeologist');
+    expect(ttPrompt.userMsg).toContain('first_person_pov');
+    expect(ttPrompt.userMsg).toContain('momen tepat sebelum bencana besar');
+
+    const indoLocations = TIME_TRAVEL_LOCATIONS.filter((l) => l.region === 'Indonesia');
+    expect(indoLocations.length / TIME_TRAVEL_LOCATIONS.length).toBeGreaterThanOrEqual(0.7);
+    expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'folklore_roro_jonggrang_prambanan')).toBe(true);
+    expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'majapahit_trowulan_1350')).toBe(true);
+    expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'world_titanic_1912')).toBe(true);
+    expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'world_apollo11_1969')).toBe(true);
   });
 });

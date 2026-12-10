@@ -513,7 +513,6 @@ export const IdeaStudioPage: React.FC = () => {
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
   const [ideaCount, setIdeaCount] = useState<number>(() => initialViralPreset.defaultIdeaCount);
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
-  const [ideaEnhancedBadge, setIdeaEnhancedBadge] = useState(false);
   const [generationPhase, setGenerationPhase] = useState<'ideas' | 'enhance' | 'storyboard' | null>(null);
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
   const matchingProjectTargetModel =
@@ -795,6 +794,8 @@ export const IdeaStudioPage: React.FC = () => {
         group: selectedTimeTravelGroup,
         existingTitles: activeGroupItems.map((l) => l.titleId),
         count: 6,
+        userBrief: additionalTheme.trim() || undefined,
+        cameraMode,
       });
       setAiTimeTravelLocationsByGroup((prev) => ({
         ...prev,
@@ -810,7 +811,7 @@ export const IdeaStudioPage: React.FC = () => {
       showToast({
         type: 'success',
         title: `${freshLocations.length} Lokasi Time Travel Baru Siap! (-1 Kredit AI)`,
-        message: 'Daftar lokasi pada tab aktif telah diperbarui dengan riset AI terbaru.',
+        message: 'Daftar lokasi pada tab aktif telah diperbarui dengan kejadian terkenal & sudut tak terduga.',
       });
     } catch (err: any) {
       showToast({
@@ -916,7 +917,6 @@ export const IdeaStudioPage: React.FC = () => {
     setBridgedToolBadge(null);
     setManualLockModeOverride(null);
     setIdeas([]);
-    setIdeaEnhancedBadge(false);
 
     if (location.search.includes('view=result')) {
       navigate('/studio?step=params', { replace: true });
@@ -998,7 +998,6 @@ export const IdeaStudioPage: React.FC = () => {
     setDialogueMode(nextPreset.dialogueMode);
     setIdeaCount(nextPreset.defaultIdeaCount);
     setIdeas([]);
-    setIdeaEnhancedBadge(false);
 
     if (location.search.includes('view=result')) {
       navigate('/studio?step=params', { replace: true });
@@ -3511,16 +3510,16 @@ ${idea.localizationNotes}${
                   <div className="flex items-center gap-2 flex-wrap">
                     <MapPin className="w-4 h-4 text-cinema-accent shrink-0" />
                     <span className="text-xs font-bold text-ink">
-                      Pilih Ide Lokasi &amp; Peristiwa Time Travel (Riset Sejarah, Cerita Rakyat Nusantara &amp; Masa Depan)
+                      Pilih Ide Lokasi &amp; Peristiwa Time Travel (Kejadian Ikonik Dunia, Nusantara &amp; Masa Depan)
                     </span>
                     <Badge variant={activeTimeTravelPreset ? 'amber' : 'emerald'}>
                       {activeTimeTravelPreset
                         ? `Terpilih: ${activeTimeTravelPreset.eraBadge}`
-                        : 'Otomatis Riset AI (70% Indonesia + 30% Dunia)'}
+                        : 'Otomatis AI (Kejadian Ikonik Nusantara & Dunia)'}
                     </Badge>
                   </div>
                   <p className="text-xs text-ink-secondary">
-                    Klik salah satu lokasi riset sejarah agung Nusantara, legenda cerita rakyat Indonesia, probabilitas masa depan, atau biarkan AI memilih otomatis.
+                    Pilih peristiwa terkenal &amp; lokasi tak terduga yang memancing rasa penasaran penonton, atau klik &quot;Generate Ulang Lokasi AI&quot; untuk inspirasi baru.
                   </p>
                 </div>
 
@@ -3534,7 +3533,7 @@ ${idea.localizationNotes}${
                     <Sparkles className="w-3.5 h-3.5 text-cinema-accent" />
                     <span>
                       {isGeneratingTtLocations
-                        ? 'Meriset Lokasi Baru...'
+                        ? 'Menyusun Lokasi Baru...'
                         : 'Generate Ulang Lokasi AI (1 Kredit)'}
                     </span>
                   </button>
@@ -3656,7 +3655,7 @@ ${idea.localizationNotes}${
 
               {activeTimeTravelPreset && (
                 <div className="p-3 rounded-lg bg-[#fbf7f2] border border-cinema-accent/30 text-xs text-ink-secondary">
-                  <strong className="text-ink">Konteks Riset Aktif ({activeTimeTravelPreset.titleId}):</strong>{' '}
+                  <strong className="text-ink">Sudut Cerita Aktif ({activeTimeTravelPreset.titleId}):</strong>{' '}
                   {activeTimeTravelPreset.researchFactId}
                 </div>
               )}
@@ -3733,7 +3732,6 @@ ${idea.localizationNotes}${
                     }
                     setIsEnhancingIdea(true);
                     setGenerationPhase('enhance');
-                    setIdeaEnhancedBadge(false);
                     try {
                       const rawWords = additionalTheme.trim().split(/\s+/).filter(Boolean).length;
                       const result = await enhanceUserIdea({
@@ -3742,17 +3740,24 @@ ${idea.localizationNotes}${
                         platform,
                         visualStyle,
                         dialogLanguage,
+                        dialogueMode,
+                        duration,
                         cameraMode,
+                        tropeArchetype: effectiveTropeArchetype,
+                        cliffhangerStyle: effectiveCliffhangerStyle,
+                        timeTravelLocationId:
+                          activeCategory.id === 'time-travel' ? selectedTimeTravelLocationId : '',
+                        customTimeTravelLocation:
+                          activeCategory.id === 'time-travel' ? activeCustomTimeTravelLocation : undefined,
                         uiLanguage: 'id',
                       });
                       if (result.enhancedText && result.enhancedText !== additionalTheme.trim()) {
                         setAdditionalTheme(result.enhancedText);
-                        setIdeaEnhancedBadge(true);
                         await deductCredits(enhanceCost, 'enhance_idea', { wordCount: rawWords });
                         showToast({
                           type: 'success',
-                          title: 'Ide Dioptimalkan (-1 Kredit AI)',
-                          message: result.rationale || 'Ide Anda telah diperkuat untuk potensi viral lebih tinggi.',
+                          title: 'Ide Berhasil Dikembangkan (-1 Kredit AI)',
+                          message: result.rationale || 'Ide Anda telah dipertajam mengikuti seluruh aturan kamera & kategori aktif.',
                         });
                       }
                     } catch {
@@ -3804,14 +3809,8 @@ ${idea.localizationNotes}${
                     return;
                   }
                   setAdditionalTheme(nextText);
-                  if (ideaEnhancedBadge) setIdeaEnhancedBadge(false);
                 }}
               />
-              {ideaEnhancedBadge && (
-                <div className="absolute top-2 right-2 inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold px-2 py-0.5 rounded-md pointer-events-none">
-                  <Check className="w-3 h-3" /> {t('Ide dioptimalkan', 'Idea optimized')}
-                </div>
-              )}
             </div>
           </div>
 

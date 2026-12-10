@@ -19,18 +19,18 @@ export const TIME_TRAVEL_LOCATION_GROUPS = [
   },
   {
     id: 'indonesia_future',
-    labelId: 'Masa Depan Indonesia (Sains)',
-    labelEn: 'Future Indonesia (Science)',
+    labelId: 'Masa Depan Indonesia (Tak Terduga)',
+    labelEn: 'Future Indonesia (Unexpected)',
   },
   {
     id: 'world_history_future',
-    labelId: 'Peristiwa Besar Dunia & Masa Depan',
-    labelEn: 'World History & Global Future',
+    labelId: 'Peristiwa Ikonik Dunia & Masa Depan',
+    labelEn: 'Iconic World Events & Future',
   },
 ];
 
 export const TIME_TRAVEL_LOCATIONS = [
-  // ── 1. SEJARAH AGUNG NUSANTARA (RISET HISTORIS) ────────────────────────────
+  // ── 1. SEJARAH AGUNG NUSANTARA ──────────────────────────────────────────────
   {
     id: 'majapahit_trowulan_1350',
     group: 'nusantara_history',
@@ -39,7 +39,7 @@ export const TIME_TRAVEL_LOCATIONS = [
     titleId: 'Ibu Kota Majapahit Trowulan (Puncak Era Gajah Mada)',
     titleEn: 'Majapahit Capital Trowulan (1350 CE Golden Age)',
     researchFactId:
-      'Berdasarkan temuan arkeologi Trowulan: kota kanal bata merah terakota, pasar rempah internasional dengan mata uang koin kepeng, pendopo kayu ukir, dan prajurit Bhayangkara.',
+      'Suasana sibuk tak terduga di balik gerbang terakota raksasa Trowulan: pasar rempah tempat koin kepeng beradu, kanal air ramai, dan prajurit Bhayangkara berpatroli di puncak kejayaan Gajah Mada.',
     englishSettingAnchor:
       '1350 CE Trowulan capital of the Majapahit Empire in East Java, grand red terracotta split-gates (Candi Bentar), bustling sunlit spice marketplace beside brick-lined water canals, Javanese merchants in woven lurik and batik cloth trading nutmeg, cloves, and ancient copper kepeng coins',
     eraWardrobeHint:
@@ -260,76 +260,90 @@ export const TIME_TRAVEL_LOCATIONS = [
       '22nd-century civilian spaceport traveler jacket with subtle Indonesian emblem under crisp tropical coastal sunlight',
   },
 
-  // ── 4. PERISTIWA LUAR BIASA DUNIA & MASA DEPAN GLOBAL (30%) ────────────────
+  // ── 4. PERISTIWA IKONIK DUNIA & MOMEN BESAR TAK TERDUGA (30%) ─────────────
   {
-    id: 'world_giza_2560bc',
+    id: 'world_titanic_1912',
     group: 'world_history_future',
     region: 'Dunia',
-    eraBadge: '2560 SM · Mesir Kuno',
-    titleId: 'Konstruksi Agung Piramida Giza di Tepi Sungai Nil',
-    titleEn: 'Construction of the Great Pyramid of Giza (2560 BCE)',
+    eraBadge: '14 Apr 1912 · Atlantik Utara',
+    titleId: '15 Menit Sebelum Titanic Menabrak Gunung Es',
+    titleEn: '15 Minutes Before RMS Titanic Hits the Iceberg (1912)',
     researchFactId:
-      'Riset arkeologi Mesir Kuno: Piramida Khufu saat masih dilapisi batu kapur putih Tura yang berkilau bak cermin dengan kanal air pengangkut batu dari Sungai Nil.',
+      'Kontras bikin merinding di atas kapal "anti-tenggelam" termegah dunia: penumpang masih menikmati musik dan lampu kristal di dek mewah tanpa menyadari bayangan gunung es raksasa tepat di depan haluan.',
     englishSettingAnchor:
-      '2560 BCE Giza Plateau in Ancient Egypt during the final construction of the Great Pyramid, dazzling smooth white Tura limestone casing gleaming under desert sun, wooden sledges on wet sand ramps, Nile canal harbor bustling with Egyptian craftsmen and scribes',
+      'April 14, 1912 night on the grand deck and glowing promenade of RMS Titanic in the icy North Atlantic, golden chandelier light reflecting off polished wood and brass, well-dressed passengers laughing in crisp cold night air while a colossal shadowy iceberg looms eerily in the dark ocean ahead',
     eraWardrobeHint:
-      'Breathable desert linen tunic and sun-shielding scarf dusted with warm golden sand under bright Egyptian sunlight',
+      '1912 Edwardian wool overcoat, scarf, and maritime deck attire under crisp starlit Atlantic frost',
   },
   {
     id: 'world_pompeii_79ad',
     group: 'world_history_future',
     region: 'Dunia',
-    eraBadge: '79 M · Romawi Kuno',
-    titleId: 'Pasar Kota Pompeii 24 Jam Sebelum Erupsi Gunung Vesuvius',
-    titleEn: 'Pompeii Street Market Before the 79 CE Vesuvius Eruption',
+    eraBadge: '79 M · Pompeii, Italia',
+    titleId: 'Pasar Ramai Pompeii 1 Jam Sebelum Letusan Vesuvius',
+    titleEn: 'Busy Pompeii Street 1 Hour Before Mount Vesuvius Erupted (79 CE)',
     researchFactId:
-      'Rekonstruksi arkeologi Pompeii: jalan batu basal lengkap dengan kedai makanan panas (thermopolium), lukisan dinding fresco cerah, dan getaran awal Gunung Vesuvius.',
+      'Detik-detik paling menegangkan di kota paling terkenal zaman Romawi: warga masih santai tawar-menawar di kedai makanan panas saat kepulan asap hitam raksasa mendadak menutup langit siang.',
     englishSettingAnchor:
-      '79 CE Roman street in Pompeii Italy hours before the eruption, paved basalt stepping-stone road, vibrant red fresco walls, steaming clay jars at a street-side thermopolium bakery, Roman citizens looking up in alarm as a dark smoke plume rises from Mount Vesuvius',
+      '79 CE Roman street in Pompeii Italy minutes before the Vesuvius eruption, paved basalt stepping-stone road, vibrant red fresco walls, steaming clay jars at a street-side bakery as citizens freeze looking upward at a towering black volcanic column swallowing the daylight sky',
     eraWardrobeHint:
-      'Draped Roman-era Mediterranean woven tunic in dramatic dusty afternoon light',
+      'Draped Roman-era Mediterranean woven tunic dusted with early falling white ash',
   },
   {
-    id: 'world_baghdad_820',
+    id: 'world_apollo11_1969',
+    group: 'world_history_future',
+    region: 'Dunia / Antariksa',
+    eraBadge: '20 Jul 1969 · Permukaan Bulan',
+    titleId: 'Detik-Detik Pendaratan Apollo 11 di Bulan',
+    titleEn: 'Apollo 11 Moon Landing Final Touchdown Moments (1969)',
+    researchFactId:
+      'Momen paling ikonik sepanjang sejarah antariksa: alarm komputer berbunyi dengan sisa bahan bakar hanya ~25 detik sebelum modul mendarat dan manusia pertama melangkah ke debu Bulan yang sunyi.',
+    englishSettingAnchor:
+      'July 20, 1969 Sea of Tranquility on the Moon, metallic gold-foiled Apollo Lunar Module Eagle hovering above sunlit silver lunar dust with jet thrusters kicking regolith sparkles against pitch-black starry space and glowing blue Earth rising in the distance',
+    eraWardrobeHint:
+      '1969 white pressurized Apollo lunar EVA spacesuit with gold reflective visor catching bright harsh lunar sunlight',
+  },
+  {
+    id: 'world_giza_2560bc',
     group: 'world_history_future',
     region: 'Dunia',
-    eraBadge: '820 M · Baghdad',
-    titleId: 'Baitul Hikmah & Pasar Ilmuwan Zaman Keemasan Baghdad',
-    titleEn: 'House of Wisdom & Silk Road Scholars in Baghdad (820 CE)',
+    eraBadge: '2560 SM · Giza, Mesir',
+    titleId: 'Detik Pemasangan Puncak Emas Piramida Giza',
+    titleEn: 'Crowning the Golden Capstone of the Great Pyramid of Giza (2560 BCE)',
     researchFactId:
-      'Sejarah pusat ilmu pengetahuan dunia abad ke-9: astronom menguji astrolab kuningan, penerjemah manuskrip lintas peradaban, dan pasar Jalur Sutra di Kota Bundar Baghdad.',
+      'Pemandangan tak terduga yang jarang dibayangkan orang: Piramida Giza dahulu bukan cokelat kusam, melainkan berkilau putih memantulkan matahari bagai cermin raksasa tepat saat puncak emasnya dipasang.',
     englishSettingAnchor:
-      '820 CE Round City of Baghdad courtyard outside the House of Wisdom (Bayt al-Hikma), sunlit sandstone arches, scholars examining brass astrolabes and parchment scrolls, vibrant Silk Road bazaar stalls with carpets and glassware in warm golden light',
+      '2560 BCE Giza Plateau in Ancient Egypt during the crowning of the Great Pyramid, dazzling smooth white Tura limestone casing gleaming like a mirror under desert sun, gilded electrum pyramidion hoisted to the summit above wooden ramps and thousands of workers beside the Nile canal',
     eraWardrobeHint:
-      '9th-century Silk Road traveler robe and layered woven scarf in warm courtyard sunlight',
+      'Breathable desert linen tunic and sun-shielding scarf dusted with golden desert sand under blinding Egyptian sunlight',
+  },
+  {
+    id: 'world_colosseum_80ad',
+    group: 'world_history_future',
+    region: 'Dunia',
+    eraBadge: '80 M · Colosseum, Roma',
+    titleId: 'Ruang Rahasia Bawah Tanah Colosseum Sebelum Arena Dibuka',
+    titleEn: 'Inside the Secret Underground Vaults Beneath the Roman Colosseum (80 CE)',
+    researchFactId:
+      'Di balik sorak-sorai 50.000 penonton di atas, terowongan rahasia di bawah lantai arena Colosseum penuh lift katrol kayu raksasa yang siap melontarkan gladiator dan singa langsung ke tengah arena.',
+    englishSettingAnchor:
+      '80 CE subterranean hypogeum labyrinth directly beneath the wooden arena floor of the Roman Colosseum, torchlit stone corridors with massive timber pulley elevators, iron cages, armored gladiators preparing quietly while thunderous roars of 50,000 spectators shake dust from the ceiling',
+    eraWardrobeHint:
+      'Rugged Roman spectator tunic or traveler cloak lit by dramatic underground torchlight and arena sunbeams',
   },
   {
     id: 'world_cretaceous_66m',
     group: 'world_history_future',
     region: 'Dunia',
-    eraBadge: '66 Juta SM · Prasejarah',
-    titleId: 'Lembah Purba Era Kapur Akhir Dinosaurus (66 Juta SM)',
-    titleEn: 'Late Cretaceous Prehistoric Dinosaur Valley (66 Million BCE)',
+    eraBadge: '66 Juta SM · Era Dinosaurus',
+    titleId: 'Menit Terakhir Sebelum Meteor Raksasa Menghantam Bumi',
+    titleEn: 'Final Minutes Before the Dinosaur-Killer Asteroid Impact (66 Million BCE)',
     researchFactId:
-      'Paleontologi Era Kapur Akhir: hutan pohon konifer dan pakis raksasa tempat kawanan Triceratops dan Edmontosaurus merumput di bawah langit purba yang hangat.',
+      'Suasana hening yang bikin merinding di lembah dinosaurus: kawanan Triceratops dan T-Rex mendadak berhenti bergerak menatap bola api raksasa lebih terang dari matahari yang membelah langit siang.',
     englishSettingAnchor:
-      '66 Million BCE Late Cretaceous prehistoric valley, giant tree ferns and towering conifers in humid mist, a herd of realistic feathered and scaled dinosaurs (Triceratops and Brachiosaurus) grazing beside a volcanic river under dramatic golden clouds',
+      '66 Million BCE Late Cretaceous prehistoric lush river valley moments before impact, towering Triceratops and T-Rex silhouetted beside misty ferns looking skyward as a blinding, colossal streaking asteroid fireball illuminates the daytime sky with shockwave clouds',
     eraWardrobeHint:
-      'Rugged expedition field jacket damp with prehistoric jungle mist and fern shadows',
-  },
-  {
-    id: 'world_mars_jezero_2140',
-    group: 'world_history_future',
-    region: 'Dunia / Antariksa',
-    eraBadge: '2140 M · Planet Mars',
-    titleId: 'Koloni Kubah Geodesik Pertama Manusia di Kawah Jezero, Mars',
-    titleEn: 'First Human Geodesic Dome Colony at Jezero Crater, Mars (2140 CE)',
-    researchFactId:
-      'Proyeksi astrobiologi & kolonisasi antariksa di lokasi pendaratan Perseverance NASA (Kawah Jezero): habitat bertekanan kaca berlapis regolith dan pertanian hidroponik.',
-    englishSettingAnchor:
-      '2140 CE pressurized geodesic bio-dome colony inside Jezero Crater on Mars, lush green hydroponic farm walkways inside transparent radiation-shielded glass domes contrasting against rust-red Martian cliffs and butterscotch dust sky outside',
-    eraWardrobeHint:
-      '2140 Mars colonist flight jacket inside pressurized habitat dome lit by warm grow-lights and Martian horizon glow',
+      'Rugged expedition field jacket catching blinding amber celestial light in humid prehistoric mist',
   },
 ];
 

@@ -14,6 +14,7 @@ import type {
   Project,
   Platform,
   DialogLanguage,
+  DialogueMode,
   CameraPerspectiveMode,
   TimeTravelLocationItem,
 } from '@/types';
@@ -25,7 +26,13 @@ export interface EnhanceIdeaParams {
   platform: Platform;
   visualStyle: VisualStyle;
   dialogLanguage: DialogLanguage;
+  dialogueMode?: DialogueMode;
+  duration?: DurationRange;
   cameraMode?: CameraPerspectiveMode;
+  tropeArchetype?: string;
+  cliffhangerStyle?: string;
+  timeTravelLocationId?: string;
+  customTimeTravelLocation?: TimeTravelLocationItem;
   uiLanguage?: 'id' | 'en';
 }
 
@@ -1300,7 +1307,13 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
     platform,
     visualStyle,
     dialogLanguage,
+    dialogueMode = 'auto',
+    duration = '15-30s',
     cameraMode = 'auto',
+    tropeArchetype = 'auto',
+    cliffhangerStyle = 'auto',
+    timeTravelLocationId = '',
+    customTimeTravelLocation,
   } = params;
 
   // Local fallback: return the raw idea unchanged if fetch fails
@@ -1338,7 +1351,13 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
           platform,
           visualStyle,
           dialogLanguage,
+          dialogueMode,
+          duration,
           cameraMode: normalizeCameraMode(cameraMode),
+          tropeArchetype,
+          cliffhangerStyle,
+          timeTravelLocationId,
+          customTimeTravelLocation,
           uiLanguage: 'id',
         },
       }),
@@ -1376,6 +1395,8 @@ export async function generateTimeTravelLocations(params: {
   group: TimeTravelLocationItem['group'];
   existingTitles?: string[];
   count?: number;
+  userBrief?: string;
+  cameraMode?: CameraPerspectiveMode;
 }): Promise<TimeTravelLocationItem[]> {
   const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
   const {
@@ -1397,6 +1418,8 @@ export async function generateTimeTravelLocations(params: {
         group: params.group,
         existingTitles: Array.isArray(params.existingTitles) ? params.existingTitles : [],
         count: params.count || 6,
+        userBrief: params.userBrief || '',
+        cameraMode: params.cameraMode || 'auto',
       },
     }),
   });
@@ -1404,7 +1427,7 @@ export async function generateTimeTravelLocations(params: {
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.success || !Array.isArray(data?.locations) || data.locations.length === 0) {
     throw new Error(
-      data?.message || data?.error || `Gagal meriset lokasi Time Travel baru (HTTP ${res.status}).`
+      data?.message || data?.error || `Gagal menyusun lokasi Time Travel baru (HTTP ${res.status}).`
     );
   }
 

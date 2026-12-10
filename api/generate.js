@@ -33,6 +33,7 @@ import {
   STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
   STATIC_STORYTELLING_WOW_CONTRACT,
   buildUserPrimaryBriefDirective,
+  isStorytellingCategory,
 } from '../src/lib/flowstoryboard/user-brief-grounding.mjs';
 import {
   isSafeVisionImageSource,
@@ -654,6 +655,181 @@ ${staticBlueprintSchema}`;
     staticPrefix: categoryStaticBlock,
     systemPrompt,
   };
+}
+
+/**
+ * Builds system & user prompts for "Kembangkan Ide Ini (1 Kredit)" (`action === 'enhance_idea'`)
+ * using the exact same Storytelling / Research contracts, Camera Mode, Dialogue Mode,
+ * Trope/Cliffhanger & Time Travel rules as `Generate Ide AI`.
+ */
+export function buildEnhanceIdeaPrompts({
+  rawIdea = '',
+  categoryId = 'time-travel',
+  platform = 'tiktok',
+  visualStyle = 'cinematic-realism',
+  dialogLanguage = 'indonesian',
+  dialogueMode = 'auto',
+  duration = '15-30s',
+  cameraMode = 'auto',
+  tropeArchetype = 'auto',
+  cliffhangerStyle = 'auto',
+  timeTravelLocationId = '',
+  customTimeTravelLocation = null,
+} = {}) {
+  const normCam = normalizeCameraMode(cameraMode);
+  const isStory = isStorytellingCategory(categoryId);
+  const enhanceCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
+  const enhanceCamDir = buildCameraModeDirective({
+    cameraMode: normCam,
+    categoryId,
+    dialogLanguage,
+    stage: 'ideas',
+  });
+  const viralArcDir = buildCategoryViralArcDirective({
+    categoryId,
+    tropeArchetype,
+    cliffhangerStyle,
+    stage: 'ideas',
+  });
+  const ttLocDir = buildTimeTravelLocationDirective({
+    categoryId,
+    locationId: timeTravelLocationId,
+    customLocation: customTimeTravelLocation,
+    userBrief: rawIdea,
+    stage: 'ideas',
+  });
+  const enhanceBriefDirective = buildUserPrimaryBriefDirective({
+    userBrief: rawIdea,
+    categoryId,
+    stage: 'ideas',
+    ideaCount: 1,
+  });
+
+  const contractBlock = isStory
+    ? STATIC_STORYTELLING_WOW_CONTRACT
+    : STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT;
+
+  const systemPrompt = `You are a world-class YouTube Shorts, TikTok & Reels viral content strategist operating under the exact same creative & technical laws as Fixprom "Generate Ide AI".
+Your job: take a raw user idea and sharpen it into an unforgettable, high-retention viral concept in 100% Bahasa Indonesia while strictly preserving EVERY subject, premise, camera perspective, dialog format, and active preset chosen by the user.
+
+MANDATORY LANGUAGE RULE:
+ALL output strings ("enhancedText", "hookLine", "rationale", "keyChanges") MUST be written in natural, vivid Bahasa Indonesia so the creator clearly understands the storyboard concept to be built.
+
+${contractBlock}
+
+Respond ONLY with valid JSON in this exact shape:
+{
+  "enhancedText": "string — konsep lengkap yang telah dipertajam dalam Bahasa Indonesia (3-5 kalimat jelas mencakup sudut kamera sesuai pilihan user VLOG/POV/Sinematik, interaksi karakter, eskalasi hiperbolis / mekanisme utama, dan payoff yang bikin penonton berkata 'wow... tidak disangka seperti itu!')",
+  "hookLine": "string — kalimat pembuka 0-3 detik dalam Bahasa Indonesia (maks 15 kata)",
+  "viralScore": number (0-100, overall viral probability),
+  "hookScore": number (0-100, strength of 0-3s opening hook),
+  "retentionScore": number (0-100, watch-time & curiosity-gap retention),
+  "visualFitScore": number (0-100, suitability for the chosen visualStyle & platform),
+  "rationale": "string — 1-2 kalimat Bahasa Indonesia menjelaskan mengapa konsep ini memicu rasa penasaran, dopamin & potensi viral",
+  "keyChanges": ["string (Bahasa Indonesia)", "string (Bahasa Indonesia)", "string (Bahasa Indonesia)"]
+}
+
+Category Directives (${categoryId}):
+- Framework: ${enhanceCatDef.creativeFramework || ''}
+- Hook Rule: ${enhanceCatDef.hookStyle || ''}${enhanceCamDir ? `\n\n${enhanceCamDir}` : ''}${
+    viralArcDir ? `\n\n${viralArcDir}` : ''
+  }${ttLocDir ? `\n\n${ttLocDir}` : ''}`;
+
+  const dialogueModeRule =
+    dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
+      ? '\nDialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — sharpen this idea around direct spoken interaction between characters, NOT passive narrator voiceover.'
+      : dialogueMode === 'narration' && dialogLanguage !== 'none'
+        ? '\nDialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — frame this idea clearly for punchy storyteller/narrator voiceover.'
+        : '';
+
+  const cameraLockNote =
+    normCam !== 'auto'
+      ? ` (MANDATORY USER CAMERA LOCK: strictly honor '${normCam}', NEVER convert into another perspective!)`
+      : '';
+
+  const userMsg = `Ide mentah pengguna (REFERENSI UTAMA):
+"${rawIdea}"
+
+Kategori: ${categoryId} | Platform: ${platform} | Durasi Target: ${duration} | Gaya Visual: ${visualStyle} | Bahasa Dialog: ${dialogLanguage}
+Mode Kamera: ${normCam}${cameraLockNote}${dialogueModeRule}
+Kembangkan menjadi konsep viral yang tajam dan memancing penasaran ("wow... tidak disangka seperti itu!") dalam Bahasa Indonesia tanpa mengabaikan subjek atau deskripsi inti user.${
+    enhanceBriefDirective ? `\n\n${enhanceBriefDirective}` : ''
+  }`;
+
+  return { systemPrompt, userMsg };
+}
+
+/**
+ * Builds system & user prompts for "Generate Ulang Lokasi AI (1 Kredit)" (`action === 'generate_time_travel_locations'`)
+ * aligned with Fixprom Storytelling Wow-Dopamine rules: globally recognizable mega-iconic events
+ * & unexpected behind-the-scenes vantage points that trigger intense viewer curiosity.
+ */
+export function buildTimeTravelLocationsPrompt({
+  requestedGroup = 'nusantara_history',
+  targetLocCount = 6,
+  existingTitles = [],
+  userBrief = '',
+  cameraMode = 'auto',
+} = {}) {
+  const safeCount = Math.min(9, Math.max(3, Number(targetLocCount) || 6));
+  const cleanBrief = String(userBrief || '').replace(/\s+/g, ' ').trim();
+  const normCam = normalizeCameraMode(cameraMode);
+
+  const groupScopeMap = {
+    nusantara_history:
+      'Peristiwa paling terkenal & legendaris sepanjang sejarah Indonesia yang langsung dikenali jutaan penonton (mis. Detik-detik Proklamasi 17 Agustus 1945, Letusan Dahsyat Krakatau 1883, Pembangunan Candi Borobudur, Puncak Kejayaan Majapahit, Sumpah Pemuda 1928, Letusan Tambora 1815, Perang Diponegoro, Bandung Lautan Api 1946, Pelabuhan Sunda Kelapa) — WAJIB berlatar lokasi terkenal Indonesia dengan sudut pandang momen krusial tak terduga!',
+    nusantara_folklore:
+      'Cerita Rakyat & Legenda Nusantara PALING TERKENAL yang langsung akrab bagi penonton (Roro Jonggrang, Malin Kundang, Danau Toba, Sangkuriang, Nyi Roro Kidul, Timun Mas, Gatotkaca, Bawang Merah Bawang Putih, Jaka Tarub) — tangkap detik-detik paling tak terduga & menegangkan di dalam legenda tersebut!',
+    indonesia_future:
+      'Visi Masa Depan Indonesia (2060–2150 M) yang imajinatif, spektakuler, hiperbolis, dan memancing rasa takjub & penasaran (mis. Terowongan Bawah Laut Jawa-Sumatera, Kota Terapung Nusantara di Selat Makassar, Lift Luar Angkasa Khatulistiwa Papua, Kereta Kapsul Supersonik Nusantara, Kota Bawah Laut Bunaken 2095). WAJIB berlatar Indonesia masa depan!',
+    world_history_future:
+      'KEJADIAN INTERNASIONAL MEGA-IKONIK & SANGAT TERKENAL DI DUNIA yang langsung dikenali dan memancing rasa penasaran massal penonton (contoh nyata: 15 Menit Sebelum RMS Titanic Menabrak Gunung Es 1912, Detik Pendaratan Apollo 11 di Bulan 1969, Pasar Pompeii 1 Jam Sebelum Letusan Vesuvius 79 M, Pemasangan Puncak Emas Piramida Giza, Ruang Rahasia Bawah Tanah Colosseum Roma 80 M, Pembukaan Menara Eiffel 1889, Pembangunan Tembok Besar Tiongkok, Menit Terakhir Sebelum Meteor Memusnahkan Dinosaurus 66 Juta SM, Penerbangan Pertama Wright Brothers 1903, Detik Bencana Hindenburg 1937, Runtuhnya Tembok Berlin 1989, Ekspedisi Kapal Viking, Kota Antariksa Mars 2140). LARANGAN KERAS: DILARANG membuat lokasi akademis/arkeologis asing yang kurang dikenal penonton umum (seperti Ziggurat of Ur, Herculaneum, Lascaux Cave, Madinah Samarkand kuno, Catalhoyuk, atau Gobekli Tepe)!',
+  };
+
+  const scopeDesc = groupScopeMap[requestedGroup] || groupScopeMap.world_history_future;
+
+  const ttSystemPrompt = `You are a Viral Short-Form Time-Travel Director & Curiosity Showrunner aligned 100% with Fixprom Storytelling "Generate Ide AI" rules (HIGH-DOPAMINE, UNEXPECTED, ZERO ACADEMIC DRYNESS).
+Generate EXACTLY ${safeCount} iconic, unexpected Time Travel destination & moment presets for short-form vertical video (TikTok / YouTube Shorts / Reels).
+
+STRICT REQUIREMENTS:
+1. CATEGORY GROUP SCOPE: ${scopeDesc}
+2. ZERO DUPLICATES: You MUST NOT repeat or rephrase any of these already-listed locations:
+${existingTitles.length > 0 ? existingTitles.map((t) => `- ${t}`).join('\n') : '- (none)'}
+3. UNEXPECTED "WOW... TIDAK DISANGKA!" CURIOSITY ANGLE (NON-NEGOTIABLE):
+   - NEVER write dry textbook encyclopedia summaries ("Menurut catatan arkeologi...", "Prasasti ini menyebutkan...").
+   - Every card ("titleId" & "researchFactId") MUST zoom into an UNEXPECTED countdown moment, secret behind-the-scenes angle, or ironic human contrast inside a FAMOUS event that immediately hooks viewer curiosity ("Wait — what really happened right BEFORE that famous disaster / triumph?!").
+   - Respect viewer expectations first, then elevate with vivid hyperbolic stakes so the scene triggers "wow... tidak disangka seperti itu!" dopamine anticipation.
+4. COMPATIBILITY WITH ALL CAMERA MODES: Make scenes vivid and playable whether the user selects VLOG Selfie, First-Person POV, OR Cinematic Third-Person.
+5. OUTPUT LANGUAGE SPLIT (PRESERVE EXACT JSON KEYS):
+   - "eraBadge", "region", "titleId", "researchFactId": 100% natural, punchy Bahasa Indonesia.
+   - "titleEn", "englishSettingAnchor" (30-50 words), "eraWardrobeHint" (14-24 words): 100% PURE ENGLISH visual descriptions ready for AI image/video generation.
+
+Respond ONLY with valid JSON:
+{
+  "locations": [
+    {
+      "eraBadge": "string (e.g. '14 Apr 1912 · Samudra Atlantik')",
+      "region": "string ('Indonesia' or 'Dunia')",
+      "titleId": "string (Judul ikonik & memancing penasaran dalam Bahasa Indonesia)",
+      "titleEn": "string (English title with iconic moment & year)",
+      "researchFactId": "string (1-2 kalimat hook sudut pandang tak terduga / fakta mencengangkan yang bikin penonton penasaran dalam Bahasa Indonesia)",
+      "englishSettingAnchor": "string (30-50 words 100% PURE ENGLISH vivid visual environment prompt with iconic landmarks, lighting, people reactions, & dramatic tension)",
+      "eraWardrobeHint": "string (14-24 words 100% PURE ENGLISH authentic attire & weather cue for protagonist)"
+    }
+  ]
+}`;
+
+  const briefNote = cleanBrief
+    ? `\n- User Active Topic/Idea Flavor: "${cleanBrief}" (Feel free to include locations that complement this mood or offer exciting iconic alternatives without duplicating existing titles).`
+    : '';
+  const camNote =
+    normCam !== 'auto'
+      ? `\n- Active Camera Preference: '${normCam}' (ensure englishSettingAnchor works seamlessly with '${normCam}').`
+      : '';
+
+  const userMsg = `Generate ${safeCount} brand-new, universally recognizable yet unexpected destination moments for group "${requestedGroup}". Prioritize mega-famous events everyone knows with surprising behind-the-scenes vantage points that trigger instant viewer curiosity.${briefNote}${camNote}`;
+
+  return { systemPrompt: ttSystemPrompt, userMsg };
 }
 
 export default async function handler(req, res) {
@@ -2269,7 +2445,13 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         platform = 'tiktok',
         visualStyle = 'cinematic-realism',
         dialogLanguage = 'indonesian',
+        dialogueMode: rawEnhanceDialogueMode = 'auto',
+        duration: rawEnhanceDuration = '15-30s',
         cameraMode: rawEnhanceCamMode = 'auto',
+        tropeArchetype: rawEnhanceTrope = 'auto',
+        cliffhangerStyle: rawEnhanceClosing = 'auto',
+        timeTravelLocationId: rawEnhanceTtLocId = '',
+        customTimeTravelLocation: rawEnhanceCustomTtLoc = null,
       } = payload || {};
 
       if (!rawIdea.trim()) {
@@ -2286,43 +2468,20 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       );
       if (!enhanceAuthCtx) return;
 
-      const enhanceCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
-      const enhanceCamDir = buildCameraModeDirective({
-        cameraMode: normalizeCameraMode(rawEnhanceCamMode),
+      const { systemPrompt, userMsg } = buildEnhanceIdeaPrompts({
+        rawIdea,
         categoryId,
+        platform,
+        visualStyle,
         dialogLanguage,
-        stage: 'ideas',
+        dialogueMode: rawEnhanceDialogueMode,
+        duration: rawEnhanceDuration,
+        cameraMode: rawEnhanceCamMode,
+        tropeArchetype: rawEnhanceTrope,
+        cliffhangerStyle: rawEnhanceClosing,
+        timeTravelLocationId: rawEnhanceTtLocId,
+        customTimeTravelLocation: rawEnhanceCustomTtLoc,
       });
-
-      const systemPrompt = `You are a world-class YouTube Shorts, TikTok & Reels viral content strategist.
-Your job: take a raw user idea and rewrite it into an authentic, high-retention viral concept in 100% Bahasa Indonesia aligned with the selected category's real-world short-form format.
-
-MANDATORY LANGUAGE RULE:
-ALL output strings ("enhancedText", "hookLine", "rationale", "keyChanges") MUST be written in natural, vivid Bahasa Indonesia so the creator clearly understands the storyboard concept to be built.
-
-Respond ONLY with valid JSON in this exact shape:
-{
-  "enhancedText": "string — konsep lengkap yang telah dipertajam dalam Bahasa Indonesia (3-5 kalimat jelas mencakup sudut kamera VLOG/POV/Sinematik, interaksi karakter, twist tengah, dan payoff)",
-  "hookLine": "string — kalimat pembuka 0-3 detik dalam Bahasa Indonesia (maks 15 kata)",
-  "viralScore": number (0-100, overall viral probability),
-  "hookScore": number (0-100, strength of 0-3s opening hook),
-  "retentionScore": number (0-100, watch-time & curiosity-gap retention),
-  "visualFitScore": number (0-100, suitability for the chosen visualStyle & platform),
-  "rationale": "string — 1-2 kalimat Bahasa Indonesia menjelaskan mengapa konsep ini berpotensi viral",
-  "keyChanges": ["string (Bahasa Indonesia)", "string (Bahasa Indonesia)", "string (Bahasa Indonesia)"]
-}
-
-Category Directives (${categoryId}):
-- Framework: ${enhanceCatDef.creativeFramework || ''}
-- Hook Rule: ${enhanceCatDef.hookStyle || ''}${enhanceCamDir ? `\n\n${enhanceCamDir}` : ''}`;
-
-      const enhanceBriefDirective = buildUserPrimaryBriefDirective({
-        userBrief: rawIdea,
-        categoryId,
-        stage: 'ideas',
-        ideaCount: 1,
-      });
-      const userMsg = `Ide mentah pengguna:\n"${rawIdea}"\n\nKategori: ${categoryId} | Platform: ${platform} | Gaya Visual: ${visualStyle} | Bahasa Dialog: ${dialogLanguage}\nKembangkan menjadi konsep viral yang tajam dan mudah dipahami dalam Bahasa Indonesia.${enhanceBriefDirective ? `\n\n${enhanceBriefDirective}` : ''}`;
 
       const enhanceLlmConfig = await getRequestLlmConfig();
       const enhancePromptCacheKey = buildOpenAIPromptCacheKey({
@@ -2404,43 +2563,16 @@ Category Directives (${categoryId}):
       );
       if (!ttAuthCtx) return;
 
-      const groupScopeMap = {
-        nusantara_history:
-          'Sejarah Agung Kepulauan Nusantara (peristiwa nyata, kerajaan kuno, pelabuhan rempah, perjuangan kemerdekaan, atau momen arkeologis/historis autentik dari Aceh hingga Maluku & Papua). WAJIB 100% lokasi Indonesia/Nusantara.',
-        nusantara_folklore:
-          'Cerita Rakyat & Legenda Ikonik Nusantara (asal-usul tempat, danau, gunung, candi, babad kerajaan, & legenda daerah dari berbagai pulau di Indonesia). WAJIB 100% cerita rakyat Nusantara.',
-        indonesia_future:
-          'Proyeksi Sains & Arsitektur Masa Depan Indonesia (tahun 2055–2160 M: kota hutan cerdas, kota pesisir tahan banjir, koridor energi panas bumi, pelabuhan maritim laut dalam, pusat riset khatulistiwa). WAJIB 100% berlatar Indonesia masa depan berbasis sains logis.',
-        world_history_future:
-          'Peristiwa Sejarah Kolosal Dunia, Era Prasejarah Nyata, atau Koloni Masa Depan Antariksa Manusia berbasis riset sains & arkeologi (Mesopotamia, Jalur Sutra, Kekaisaran Inca, Zaman Es, Koloni Bulan/Mars, dll.).',
-      };
-
-      const ttSystemPrompt = `You are a historical archaeologist, Indonesian folklore scholar, and speculative science researcher.
-Generate EXACTLY ${targetLocCount} fresh, research-grounded Time Travel destination presets for short-form vertical video (TikTok / YouTube Shorts / Reels).
-
-STRICT REQUIREMENTS:
-1. CATEGORY GROUP SCOPE: ${groupScopeMap[requestedGroup]}
-2. ZERO DUPLICATES: You MUST NOT repeat or rephrase any of these already-listed locations:
-${existingTitles.length > 0 ? existingTitles.map((t) => `- ${t}`).join('\n') : '- (none)'}
-3. OUTPUT LANGUAGE SPLIT:
-   - "eraBadge", "region", "titleId", "researchFactId": 100% natural, accurate Bahasa Indonesia.
-   - "titleEn", "englishSettingAnchor" (30-50 words), "eraWardrobeHint" (14-24 words): 100% PURE ENGLISH visual descriptions ready for AI image/video generation.
-4. HISTORICAL/SCIENTIFIC INTEGRITY: Ground each location in specific physical architecture, attire, flora/weather, props, and iconic era details (no generic fantasy castles).
-
-Respond ONLY with valid JSON:
-{
-  "locations": [
-    {
-      "eraBadge": "string (e.g. '1478 M · Demak, Jawa Tengah')",
-      "region": "string ('Indonesia' or 'Dunia')",
-      "titleId": "string (Judul singkat menarik dalam Bahasa Indonesia)",
-      "titleEn": "string (English title with year/era)",
-      "researchFactId": "string (1-2 kalimat ringkas fakta sejarah / konteks legenda / proyeksi sains dalam Bahasa Indonesia)",
-      "englishSettingAnchor": "string (30-50 words 100% PURE ENGLISH visual environment prompt with period architecture, materials, atmosphere, light)",
-      "eraWardrobeHint": "string (14-24 words 100% PURE ENGLISH authentic attire & weather cue for traveler)"
-    }
-  ]
-}`;
+      const {
+        systemPrompt: ttSystemPrompt,
+        userMsg: ttUserMsg,
+      } = buildTimeTravelLocationsPrompt({
+        requestedGroup,
+        targetLocCount,
+        existingTitles,
+        userBrief: payload?.userBrief || '',
+        cameraMode: payload?.cameraMode || 'auto',
+      });
 
       const ttLlmConfig = await getRequestLlmConfig();
       const ttPromptCacheKey = buildOpenAIPromptCacheKey({
@@ -2455,7 +2587,7 @@ Respond ONLY with valid JSON:
           { role: 'system', content: ttSystemPrompt },
           {
             role: 'user',
-            content: `Generate ${targetLocCount} brand-new unique destinations for group "${requestedGroup}". Make each location visually distinct in epoch, region, climate, and iconic visual spectacle.`,
+            content: ttUserMsg,
           },
         ],
         0.9,
