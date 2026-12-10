@@ -54,7 +54,6 @@ import {
   normalizeReferenceLockMode,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
 import {
-  ADAPTIVE_PANEL_MODE_OPTIONS,
   resolveEffectivePanelSpec,
 } from '@/lib/flowstoryboard/adaptive-panel-engine.mjs';
 import {
@@ -2728,94 +2727,6 @@ ${idea.localizationNotes}${
                   ? '1 klip utuh berkesinambungan + buffer akhir anti-terpotong'
                   : 'Rangkaian multi-klip berurutan per panel sesuai durasi'}
               </p>
-            </div>
-          </div>
-
-          {/* 5. Format Visual & Jumlah Panel Adaptif (Smart Auto-Default + Manual Override) */}
-          <div className="p-3.5 rounded-xl bg-paper border border-paper-line space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Layers className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
-                  <span className="text-xs font-bold text-ink">
-                    {t('Format Visual & Jumlah Panel', 'Visual Format & Panel Count')}
-                  </span>
-                  <Badge variant={activePanelMode === 'auto' ? 'emerald' : 'amber'}>
-                    {activePanelMode === 'auto'
-                      ? `Rekomendasi AI · ${activePanelSpec.badgeId}`
-                      : `Pilihan Manual · ${activePanelSpec.badgeId}`}
-                  </Badge>
-                </div>
-                <p className="text-xs text-ink-secondary">
-                  {activePanelMode === 'auto'
-                    ? language === 'en'
-                      ? activePanelSpec.recommendationReasonEn
-                      : activePanelSpec.recommendationReasonId
-                    : language === 'en'
-                    ? ADAPTIVE_PANEL_MODE_OPTIONS.find((o) => o.id === activePanelMode)?.descriptionEn
-                    : ADAPTIVE_PANEL_MODE_OPTIONS.find((o) => o.id === activePanelMode)?.descriptionId}
-                </p>
-              </div>
-              {activePanelMode !== 'auto' && (
-                <button
-                  type="button"
-                  onClick={() => setPanelModeOverride(null)}
-                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink-secondary hover:text-ink shrink-0 cursor-pointer"
-                >
-                  {t('Reset ke Rekomendasi AI', 'Reset to Smart Auto')}
-                </button>
-              )}
-            </div>
-
-            {activePanelSpec.keyframeDurationLimited && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                <span>
-                  {language === 'en' ? activePanelSpec.keyframeLimitNoticeEn : activePanelSpec.keyframeLimitNoticeId}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleDurationChange('10s')}
-                  className="shrink-0 px-2.5 py-1 rounded-md bg-white border border-amber-300 font-semibold hover:bg-amber-100 cursor-pointer"
-                >
-                  {t('Ubah Durasi ke 10 Detik', 'Set Duration to 10s')}
-                </button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-              {ADAPTIVE_PANEL_MODE_OPTIONS.map((opt) => {
-                const isSelected = activePanelMode === opt.id;
-                const fullCount = isAdOrAffiliateCategory ? 9 : 8;
-                const pillLabel =
-                  opt.id === 'auto'
-                    ? `${language === 'en' ? opt.shortLabelEn : opt.shortLabelId} (${activePanelSpec.recommendedPanelCount}P)`
-                    : opt.id === 'full'
-                    ? `${fullCount} Panel (${fullCount === 9 ? '3×3' : '2×4'})`
-                    : language === 'en'
-                    ? opt.shortLabelEn
-                    : opt.shortLabelId;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() =>
-                      setPanelModeOverride(
-                        opt.id === 'auto'
-                          ? null
-                          : { catId: activeCategory.id, mode: opt.id as AdaptivePanelMode }
-                      )
-                    }
-                    className={`px-2.5 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer text-center ${
-                      isSelected
-                        ? 'bg-ink text-paper border-ink shadow-2xs'
-                        : 'bg-white text-ink-secondary border-paper-line hover:text-ink hover:border-cinema-accent/60'
-                    }`}
-                    title={language === 'en' ? opt.descriptionEn : opt.descriptionId}
-                  >
-                    {pillLabel}
-                  </button>
-                );
-              })}
             </div>
           </div>
 
