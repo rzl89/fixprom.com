@@ -42,10 +42,10 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
       resolveRecommendedPanelCount({ categoryId: 'scenic-aesthetic', duration: '30s' }).panelCount
     ).toBe(4);
 
-    // AI Transformation: <=10s -> 2-Keyframe Morph (one First & Last Frame clip); >10s -> 4-Panel Evolution
+    // AI Transformation: 4-Panel Evolution Grid (2-Keyframe restricted strictly to Restoration/Renovation)
     expect(
       resolveRecommendedPanelCount({ categoryId: 'ai-transformation', duration: '10s' }).panelCount
-    ).toBe(2);
+    ).toBe(4);
     expect(
       resolveRecommendedPanelCount({ categoryId: 'ai-transformation', duration: '15s' }).panelCount
     ).toBe(4);
@@ -53,14 +53,25 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
       resolveRecommendedPanelCount({ categoryId: 'ai-transformation', duration: '30s' }).panelCount
     ).toBe(4);
 
-    // Comedy & Meme: comedy-reaction <=15s -> 2-Panel Contrast; standard <=30s -> 4-Panel; 60s -> 6-Panel
+    // Satisfying Restoration: <=10s -> 2-Keyframe Before/After; <=16s -> 6-Panel; >=30s -> 8-Panel
+    expect(
+      resolveRecommendedPanelCount({ categoryId: 'satisfying-restoration', duration: '10s' }).panelCount
+    ).toBe(2);
+    expect(
+      resolveRecommendedPanelCount({ categoryId: 'satisfying-restoration', duration: '15s' }).panelCount
+    ).toBe(6);
+    expect(
+      resolveRecommendedPanelCount({ categoryId: 'satisfying-restoration', duration: '30s' }).panelCount
+    ).toBe(8);
+
+    // Comedy & Meme: standard <=30s -> 4-Panel; 60s -> 6-Panel (no 2-Keyframe)
     expect(
       resolveRecommendedPanelCount({
         categoryId: 'comedy-meme',
         subcategoryId: 'comedy-reaction',
         duration: '10s',
       }).panelCount
-    ).toBe(2);
+    ).toBe(4);
     expect(
       resolveRecommendedPanelCount({
         categoryId: 'comedy-meme',
@@ -189,31 +200,31 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
     expect(renderPrompt1).toContain('NOT a multi-panel grid');
     expect(renderPrompt1).toContain('zero grid borders');
 
-    // 2-Panel AI Transformation Keyframe Morphing
+    // 2-Panel Restoration Keyframe Morphing (strictly allowed on satisfying-restoration <=10s)
     const transform2 = compileCanonicalStoryboardBlueprint(
       {
-        characters: [{ name: 'Warung Kopi', englishAnchor: 'Modest wooden roadside coffee stall with tin roof and warm lantern' }],
+        characters: [{ name: 'Teras Tua', englishAnchor: 'Mossy cracked stone courtyard fountain before cleaning' }],
         scenes: [
           {
             sceneNumber: 1,
             englishBeat: 'Before State',
-            englishAction: 'Humble weathered wooden roadside warung stall standing quiet at dawn',
+            englishAction: 'Dusty moss-covered stone fountain covered in dry leaves before pressure wash',
           },
           {
             sceneNumber: 2,
             englishBeat: 'After Reveal',
-            englishAction: 'Sleek Michelin-grade architectural glass-and-teak espresso bar in identical framing',
+            englishAction: 'Sparkling restored courtyard stone fountain flowing with clear water in identical framing',
           },
         ],
       },
       {
-        categoryId: 'ai-transformation',
+        categoryId: 'satisfying-restoration',
         isAdOrAffiliate: false,
         totalSec: 10,
         targetAspectRatio: '9:16',
         resolvedTargetModel: 'kling-3-0',
         includeVoiceover: false,
-        panelMode: 'auto',
+        panelMode: '2',
       }
     );
 

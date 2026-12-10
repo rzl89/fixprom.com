@@ -333,8 +333,12 @@ export const TIME_TRAVEL_LOCATIONS = [
   },
 ];
 
-export function getTimeTravelLocationById(locationId = '') {
+export function getTimeTravelLocationById(locationId = '', customLocations = []) {
   if (!locationId) return null;
+  if (Array.isArray(customLocations) && customLocations.length > 0) {
+    const customMatch = customLocations.find((loc) => loc && loc.id === locationId);
+    if (customMatch) return customMatch;
+  }
   return TIME_TRAVEL_LOCATIONS.find((loc) => loc.id === locationId) || null;
 }
 
@@ -345,13 +349,20 @@ export function getTimeTravelLocationById(locationId = '') {
 export function buildTimeTravelLocationDirective({
   categoryId = '',
   locationId = '',
+  customLocation = null,
   stage = 'ideas', // 'ideas' | 'storyboard'
 } = {}) {
   if (String(categoryId || '').trim() !== 'time-travel') {
     return '';
   }
 
-  const chosen = getTimeTravelLocationById(locationId);
+  const chosen =
+    (customLocation &&
+    typeof customLocation === 'object' &&
+    customLocation.titleId &&
+    customLocation.englishSettingAnchor
+      ? customLocation
+      : null) || getTimeTravelLocationById(locationId);
   if (chosen) {
     if (stage === 'ideas') {
       return `=== LOKASI & PERISTIWA TIME TRAVEL PILIHAN USER (WAJIB DIPATUHI 100%) ===

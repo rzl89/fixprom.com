@@ -46,30 +46,36 @@ function buildSyntheticSheet(params: {
 }
 
 describe('2-Keyframe Morphing Workflow (10s cap, visual-only prompt, crop-ready render & in-browser splitter)', () => {
-  it('caps 2-Keyframe mode at 10 seconds and downgrades longer durations to 4/6 panels with a visible notice', () => {
+  it('allows 2-Keyframe mode strictly for satisfying-restoration <= 10s and downgrades/disallows others cleanly', () => {
     expect(KEYFRAME_MORPH_MAX_SECONDS).toBe(10);
 
-    const ok10 = resolveEffectivePanelSpec({ mode: '2', categoryId: 'challenges-journey', duration: '10s' });
+    const ok10 = resolveEffectivePanelSpec({ mode: '2', categoryId: 'satisfying-restoration', duration: '10s' });
     expect(ok10.panelCount).toBe(2);
     expect(ok10.keyframeDurationLimited).toBe(false);
 
-    const limited15 = resolveEffectivePanelSpec({ mode: '2', categoryId: 'challenges-journey', duration: '15s' });
-    expect(limited15.panelCount).toBe(4);
+    const limited15 = resolveEffectivePanelSpec({ mode: '2', categoryId: 'satisfying-restoration', duration: '15s' });
+    expect(limited15.panelCount).toBe(6);
     expect(limited15.keyframeDurationLimited).toBe(true);
     expect(limited15.keyframeLimitNoticeId).toContain('maksimal 10 detik');
 
-    const limited30 = resolveEffectivePanelSpec({ mode: '2', categoryId: 'challenges-journey', duration: '30s' });
-    expect(limited30.panelCount).toBe(6);
+    const limited30 = resolveEffectivePanelSpec({ mode: '2', categoryId: 'satisfying-restoration', duration: '30s' });
+    expect(limited30.panelCount).toBe(8);
     expect(limited30.keyframeDurationLimited).toBe(true);
 
-    // Stale idea hint (recommendedPanelCount = 2) on a 30s video is also downgraded server-side
+    // Non-restoration categories (challenges-journey, time-travel, ai-transformation) NEVER use 2-Keyframe
+    const nonRestTimeTravel = resolveEffectivePanelSpec({ mode: '2', categoryId: 'time-travel', duration: '10s' });
+    expect(nonRestTimeTravel.panelCount).toBe(8);
+    const nonRestTransform = resolveEffectivePanelSpec({ mode: '2', categoryId: 'ai-transformation', duration: '10s' });
+    expect(nonRestTransform.panelCount).toBe(4);
+
+    // Stale idea hint (recommendedPanelCount = 2) on a non-restoration 30s video is also clamped away from 2
     const staleHint = resolveEffectivePanelSpec({
       mode: 'auto',
       explicitPanelCount: 2,
       categoryId: 'ai-transformation',
       duration: '30s',
     });
-    expect(staleHint.panelCount).toBe(6);
+    expect(staleHint.panelCount).toBe(4);
   });
 
   it('builds a pure visual & SFX morph prompt (zero lip-sync) and separates dialogue for editing', () => {
@@ -118,7 +124,11 @@ describe('2-Keyframe Morphing Workflow (10s cap, visual-only prompt, crop-ready 
       expect(instr).toContain('DO NOT draw any panel numbers');
       expect(instr).not.toContain('Place only a tiny discreet number');
     }
-    const spec2 = resolveEffectivePanelSpec({ mode: '2', duration: '10s' });
+    const spec2 = resolveEffectivePanelSpec({
+      mode: '2',
+      categoryId: 'satisfying-restoration',
+      duration: '10s',
+    });
     expect(spec2.gridLayout.panel_numbers).toContain('strictly NONE');
   });
 

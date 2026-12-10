@@ -9,8 +9,11 @@
 
 import {
   classifyPanelVoiceoverDelivery,
+  extractLeadingVoiceTag,
+  normalizeSceneVoiceTag,
   sanitizeVoiceoverLine,
   stripSpeakerPrefix,
+  voiceTagToVideoDeliveryPhrase,
 } from './category-defaults.mjs';
 
 const fmtTenths = (tenths) => `${(tenths / 10).toFixed(1)}s`;
@@ -153,41 +156,43 @@ function computeSpeechPacingBudget(totalSeconds, panelCount) {
   if (totalSeconds <= 18) {
     return {
       perPanelWordLimit: 6,
-      finalPanelWordLimit: 3,
+      finalPanelWordLimit: 4,
       maxSpokenPanels: 6,
       recommendedSpokenPanels: [1, 2, 4, 5, 7, 8],
       maxTotalVoWords: 28,
-      endBufferSeconds: 0.9,
+      endBufferSeconds: 1.0,
       commercialMaxWords: 18,
       playbookWordBudgetLabel:
-        `18-28 words total across the ${totalSeconds}-second video (~2.0 words/sec across max 6 spoken beats with 2 SFX breathing pauses and >= 0.9s final landing buffer before ${totalSeconds}.0s)`,
+        `18-28 words total across the ${totalSeconds}-second video (~2.0 words/sec across max 6 spoken beats with 2 SFX breathing pauses and >= 1.0s final landing buffer before ${totalSeconds}.0s)`,
     };
   }
 
   if (totalSeconds <= 35) {
     return {
       perPanelWordLimit: 8,
-      finalPanelWordLimit: 6,
+      finalPanelWordLimit: 5,
       maxSpokenPanels: panelCount,
       recommendedSpokenPanels: Array.from({ length: panelCount }, (_, i) => i + 1),
-      maxTotalVoWords: 56,
-      endBufferSeconds: 1.0,
+      maxTotalVoWords: 54,
+      endBufferSeconds: 1.2,
       commercialMaxWords: 40,
       playbookWordBudgetLabel:
-        `40-56 words total across the ${totalSeconds}-second video (~2.0 words/sec with natural breathing pauses and >= 1.0s final landing buffer)`,
+        `40-54 words total across the ${totalSeconds}-second video (~1.8-2.0 words/sec, 4-8 words/panel, natural pauses & >= 1.2s final landing buffer so zero phrases cut off)`,
     };
   }
 
+  // Scaled proportionally for longer durations (60s, 90s, 120s) with generous landing buffer
   const maxTotalVoWords =
     totalSeconds <= 65
-      ? 105
+      ? 80
       : totalSeconds <= 95
-      ? 140
-      : 165;
-  const minWords = Math.round(maxTotalVoWords * 0.75);
+      ? 105
+      : 120;
+  const minWords = Math.round(maxTotalVoWords * 0.72);
   const perPanelWordLimit =
-    totalSeconds <= 65 ? 14 : totalSeconds <= 95 ? 18 : 21;
-  const finalPanelWordLimit = Math.max(8, perPanelWordLimit - 4);
+    totalSeconds <= 65 ? 11 : totalSeconds <= 95 ? 14 : 16;
+  const finalPanelWordLimit = totalSeconds <= 65 ? 5 : 6;
+  const endBufferSeconds = totalSeconds <= 65 ? 1.5 : totalSeconds <= 95 ? 1.8 : 2.0;
 
   return {
     perPanelWordLimit,
@@ -195,10 +200,10 @@ function computeSpeechPacingBudget(totalSeconds, panelCount) {
     maxSpokenPanels: panelCount,
     recommendedSpokenPanels: Array.from({ length: panelCount }, (_, i) => i + 1),
     maxTotalVoWords,
-    endBufferSeconds: 1.0,
+    endBufferSeconds,
     commercialMaxWords: Math.round(totalSeconds * 1.35),
     playbookWordBudgetLabel:
-      `${minWords}-${maxTotalVoWords} words total across the ${totalSeconds}-second video (~1.8-2.0 words/sec with natural pauses and >= 1.0s final landing buffer)`,
+      `${minWords}-${maxTotalVoWords} words total across the ${totalSeconds}-second video (~1.8-2.0 words/sec scaled to duration with natural pauses and >= ${endBufferSeconds.toFixed(1)}s final landing buffer)`,
   };
 }
 
@@ -415,14 +420,32 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     slots = [],
   } = spec;
 
-  const cleaned = panelCandidates.map((item) => {
+  const cleaned = panelCandidates.map((item, idx) => {
     const raw = typeof item === 'string' ? item : item?.rawVo || '';
+    const extracted = extractLeadingVoiceTag(raw);
+    const explicitTag = typeof item === 'object' && item !== null ? String(item.voiceTag || '').trim() : '';
     const faceVisible = typeof item === 'object' && item !== null && typeof item.faceVisible === 'boolean'
       ? item.faceVisible
       : true;
+    const isFinal = idx === panelCount - 1;
+    let effectiveCap = perPanelWordLimit;
+    if (isFinal && finalPanelWordLimit > 0) {
+      const strippedRaw = extracted.cleanedText.replace(/^[^:]{1,24}:\s*/, '').replace(/^["“”]+|["“”]+$/g, '').trim();
+      const rawSpokenWords = strippedRaw ? strippedRaw.split(/\s+/).filter(Boolean).length : 0;
+      const finalSlotSec = Array.isArray(spec.panelSeconds) && spec.panelSeconds[idx] ? spec.panelSeconds[idx] : 3.5;
+      const safeCapByTime =
+        rawSpokenWords > 0 &&
+        rawSpokenWords <= finalPanelWordLimit + 2 &&
+        finalSlotSec >= rawSpokenWords / 2.0 + (spec.endBufferSeconds ?? 1.0)
+          ? rawSpokenWords
+          : finalPanelWordLimit;
+      effectiveCap = safeCapByTime;
+    }
     return {
-      line: sanitizeVoiceoverLine(raw, perPanelWordLimit, { preserveSpeakerPrefix }),
+      line: sanitizeVoiceoverLine(raw, effectiveCap, { preserveSpeakerPrefix }),
+      rawVoiceTag: explicitTag || extracted.voiceTag || '',
       faceVisible,
+      effectiveCap,
     };
   });
 
@@ -431,12 +454,9 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     // Rescue closing line into penultimate panel if penultimate was empty, keeping final slot 100% buffer-safe
     if (!cleaned[lastIdx - 1].line) {
       cleaned[lastIdx - 1].line = cleaned[lastIdx].line;
+      cleaned[lastIdx - 1].rawVoiceTag = cleaned[lastIdx].rawVoiceTag;
     }
     cleaned[lastIdx].line = '';
-  } else if (lastIdx >= 0 && finalPanelWordLimit > 0 && cleaned[lastIdx].line) {
-    cleaned[lastIdx].line = sanitizeVoiceoverLine(cleaned[lastIdx].line, finalPanelWordLimit, {
-      preserveSpeakerPrefix,
-    });
   }
 
   const nonEmptyIndices = cleaned
@@ -451,10 +471,6 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
   if (nonEmptyIndices.length <= maxSpokenPanels) {
     chosenSet = new Set(nonEmptyIndices);
   } else {
-    // Rank candidates:
-    //  +4 if subject's face is visible (avoid speaking over back-of-head when short duration needs SFX gaps!)
-    //  +3 if panel is in recommendedSpokenPanels rhythmic cadence (e.g. [1,3,5,7] for 10s)
-    //  +1 if Hook (panel 1)
     const ranked = [...nonEmptyIndices].sort((a, b) => {
       const scoreA =
         (cleaned[a].faceVisible ? 4 : 0) +
@@ -476,10 +492,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     const remainingBudget = maxTotalVoWords - runningWords;
     if (remainingBudget < 2) return '';
 
-    const panelCap = idx === lastIdx && finalPanelWordLimit > 0
-      ? Math.min(finalPanelWordLimit, remainingBudget)
-      : Math.min(perPanelWordLimit, remainingBudget);
-
+    const panelCap = Math.min(entry.effectiveCap, remainingBudget);
     const fitted = sanitizeVoiceoverLine(entry.line, panelCap, { preserveSpeakerPrefix });
     const spokenOnly = stripSpeakerPrefix(fitted);
     const wordCount = spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
@@ -491,18 +504,36 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     return fitted;
   });
 
+  // Detect high-energy / urgent pacing across earlier panels (1..N-1) so final panel delivers vocal contrast
+  const priorHighEnergy = allocatedLines.slice(0, Math.max(0, lastIdx)).some((ln, idx) => {
+    if (!ln) return false;
+    const t = String(cleaned[idx]?.rawVoiceTag || '').toLowerCase();
+    return /breathless|panicked|rushed|urgent|excited/.test(t) || /[!]|\?!/.test(ln);
+  });
+
+  const panelVoiceTags = allocatedLines.map((ln, idx) =>
+    normalizeSceneVoiceTag(cleaned[idx]?.rawVoiceTag || '', {
+      hasSpeech: Boolean(ln),
+      isFinalPanel: idx === lastIdx && finalPanelWordLimit > 0,
+      priorHighEnergy,
+    })
+  );
+
   const voTimelineLines = [];
   allocatedLines.forEach((line, idx) => {
     if (line) {
+      const vt = panelVoiceTags[idx];
       voTimelineLines.push({
         time: slots[idx] || `${idx}.0s-${idx + 1}.0s`,
         line,
+        ...(vt ? { voice_tag: vt } : {}),
       });
     }
   });
 
   return {
     panelLines: allocatedLines,
+    panelVoiceTags,
     voTimelineLines,
     totalWords: runningWords,
   };
@@ -626,6 +657,8 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       const allocated = allocateVoiceoverAcrossPanels(
         perPanelRaw.map((rawVo, idx) => ({
           rawVo,
+          voiceTag:
+            rawLines.find((ln) => ln?.time === existingTimeline[idx]?.time)?.voice_tag || '',
           faceVisible: panelDeliveries[idx].faceVisible,
         })),
         spec,
@@ -638,15 +671,18 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       for (let idx = 0; idx < panelCount; idx++) {
         const currentAudio = String(nextTimeline[idx].audio || '');
         const baseSfx = currentAudio
-          .replace(/\s*\|\s*(?:VO|Dialogue)(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
+          .replace(/\s*\|\s*(?:VO|Dialogue)(?:\s*\[[^\]]*\])?(?:\s*\([^)]*\))?\s*:.*$/i, '')
           .replace(/\s*—\s*breathing pause, no spoken (?:VO|dialogue)$/i, '')
           .replace(/\s*\(no spoken voiceover\)$/i, '')
           .trim() || 'SFX: Crisp environmental Foley & natural ambience';
         const voLine = allocated.panelLines[idx];
+        const voiceTag = allocated.panelVoiceTags?.[idx] || '';
+        const deliveryPhrase = voiceTagToVideoDeliveryPhrase(voiceTag);
         const delivery = panelDeliveries[idx];
-        const audioSpeechLabel = isCharDialogue
+        const baseLabel = isCharDialogue
           ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
           : delivery.audioVoLabel;
+        const audioSpeechLabel = deliveryPhrase ? `${baseLabel} (${deliveryPhrase})` : baseLabel;
         if (voLine) {
           nextTimeline[idx] = {
             ...nextTimeline[idx],

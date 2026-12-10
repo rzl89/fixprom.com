@@ -14,10 +14,13 @@
 
 import {
   classifyPanelVoiceoverDelivery,
+  extractLeadingVoiceTag,
   getCategoryNegativePrompt,
   isStageDirectionNotDialogue,
+  normalizeSceneVoiceTag,
   sanitizeVoiceoverLine,
   stripSpeakerPrefix,
+  voiceTagToVideoDeliveryPhrase,
 } from './category-defaults.mjs';
 import {
   getCategoryMediaRule,
@@ -69,6 +72,7 @@ export function formatVendorVideoPrompt({
   englishSetting = '',
   lighting = 'Natural cinematic lighting',
   dialogue = '',
+  voiceTag = '',
   includeVoiceover = true,
   hasModelImg = false,
   hasProductImg = false,
@@ -114,10 +118,11 @@ export function formatVendorVideoPrompt({
         shot: cleanMove,
         actionText: cleanAct,
       });
+      const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
       if (delivery.faceVisible) {
-        core += ` Character speaks naturally (~130 WPM, balanced -14 LUFS vocal mix): "${cleanQuote}".`;
+        core += ` Character speaks ${deliveryPhrase ? `${deliveryPhrase} ` : 'naturally '}(~130 WPM, balanced -14 LUFS vocal mix): "${cleanQuote}".`;
       } else {
-        core += ` Off-camera voiceover narrates "${cleanQuote}" while subject faces away with neutral closed/unmoving lips.`;
+        core += ` Off-camera voiceover narrates${deliveryPhrase ? ` ${deliveryPhrase}` : ''} "${cleanQuote}" while subject faces away with neutral closed/unmoving lips.`;
       }
     }
   }
@@ -266,6 +271,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
         "framing": "English framing note (e.g. Rule of thirds, Center framed)"
       },
       "lighting": "concise 100% PURE ENGLISH lighting setup",
+      "voiceTag": "optional English TTS vocal cue in brackets (e.g. [breathless], [panicked], [rushed], [curious], [nervous laugh], [gasps, whispering], [awed, low voice]) or \\"\\" when silent",
       "voiceoverLine": "spoken words strictly following SESSION RUNTIME & VOICEOVER RULES (or \\"\\" on silent/SFX panels; NEVER stage directions)",
       "dialogue": "spoken dialogue strictly following SESSION RUNTIME & VOICEOVER RULES (or \\"\\" on silent/SFX panels; NEVER stage directions)",
       "narration": "spoken narration strictly following SESSION RUNTIME & VOICEOVER RULES (or \\"\\" on silent/character-dialogue panels; NEVER stage directions)",
@@ -363,6 +369,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
         "framing": "English framing note (e.g. Rule of thirds, Center framed)"
       },
       "lighting": "concise 100% PURE ENGLISH lighting setup",
+      "voiceTag": "optional English TTS vocal cue in brackets (e.g. [breathless], [panicked], [rushed], [curious], [nervous laugh], [gasps, whispering], [awed, low voice]) or \\"\\" when silent",
       "voiceoverLine": "${voSchemaHint}",
       "dialogue": "${dialogueSchemaHint}",
       "narration": "${narrationSchemaHint}",
@@ -648,6 +655,9 @@ export function compileCanonicalStoryboardBlueprint(
       : isNarrationMode
       ? rawScene?.narration || rawScene?.voiceoverLine || rawScene?.dialogue || ''
       : rawScene?.voiceoverLine || rawScene?.dialogue || rawScene?.narration || '';
+    const voiceTag = String(
+      rawScene?.voiceTag || rawScene?.voice_tag || extractLeadingVoiceTag(rawVo).voiceTag || ''
+    ).trim();
 
     const delivery = classifyPanelVoiceoverDelivery({
       shot,
@@ -672,6 +682,7 @@ export function compileCanonicalStoryboardBlueprint(
       englishSetting,
       englishSfx,
       rawVo,
+      voiceTag,
       delivery,
     };
   });
@@ -682,11 +693,17 @@ export function compileCanonicalStoryboardBlueprint(
           preparedPanels.map((p) => ({
             rawVo: p.rawVo,
             faceVisible: p.delivery.faceVisible,
+            voiceTag: p.voiceTag,
           })),
           timelineSpec,
           { preserveSpeakerPrefix: isCharacterDialogueMode }
         )
-      : { panelLines: Array(expectedPanelCount).fill(''), voTimelineLines: [], totalWords: 0 };
+      : {
+          panelLines: Array(expectedPanelCount).fill(''),
+          panelVoiceTags: Array(expectedPanelCount).fill(''),
+          voTimelineLines: [],
+          totalWords: 0,
+        };
 
   for (let idx = 0; idx < expectedPanelCount; idx++) {
     const {
@@ -705,6 +722,7 @@ export function compileCanonicalStoryboardBlueprint(
       englishSetting,
       englishSfx,
       rawVo,
+      voiceTag: rawPanelVoiceTag,
       delivery,
     } = preparedPanels[idx];
 
@@ -718,6 +736,12 @@ export function compileCanonicalStoryboardBlueprint(
       const speakerChar = normalizedCharacters[idx % normalizedCharacters.length]?.name || 'Karakter';
       cleanVo = `${speakerChar}: ${cleanVo}`;
     }
+    const voiceTag =
+      includeVoiceover && cleanVo
+        ? isCommercialNineGrid
+          ? normalizeSceneVoiceTag(rawPanelVoiceTag, { hasSpeech: true })
+          : playbookVoAllocation.panelVoiceTags?.[idx] || ''
+        : '';
     const cleanDialogue = includeVoiceover && !isNarrationMode ? cleanVo : '';
     const cleanNarration =
       includeVoiceover && !isCharacterDialogueMode
@@ -743,6 +767,7 @@ export function compileCanonicalStoryboardBlueprint(
             englishSetting,
             lighting,
             dialogue: cleanVo,
+            voiceTag,
             includeVoiceover,
             hasModelImg,
             hasProductImg,
@@ -766,6 +791,7 @@ export function compileCanonicalStoryboardBlueprint(
       timeHint: panelTimeHint,
       keyObject: rawScene?.keyObject || (productBrandName || 'Objek utama adegan'),
       emotion: rawScene?.emotion || englishEmotion,
+      ...(voiceTag ? { voiceTag } : {}),
       voiceoverLine: cleanVo,
       location: {
         environmentType: rawScene?.location?.environmentType || normalizedWorldBible.environmentType || 'mixed',
@@ -851,11 +877,15 @@ export function compileCanonicalStoryboardBlueprint(
       lighting,
     });
 
-    const speechAudioLabel = isCharacterDialogueMode
+    const baseSpeechAudioLabel = isCharacterDialogueMode
       ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
       : isNarrationMode
       ? 'VO [Storyteller Narration, ~130 WPM]'
       : delivery.audioVoLabel;
+    const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
+    const speechAudioLabel = deliveryPhrase
+      ? `${baseSpeechAudioLabel} (${deliveryPhrase})`
+      : baseSpeechAudioLabel;
 
     const isScenicLoopSingle =
       expectedPanelCount === 1 && String(categoryId || '').toLowerCase() === 'scenic-aesthetic';
@@ -869,7 +899,7 @@ export function compileCanonicalStoryboardBlueprint(
         ? 'seamless loop bridge back to 0.0s opening frame'
         : isLast
         ? 'smooth final hold'
-        : expectedPanelCount === 2 && String(categoryId || '').toLowerCase() === 'ai-transformation'
+        : expectedPanelCount === 2
         ? 'continuous keyframe morph transition'
         : isAdOrAffiliate
         ? 'hard cut'
@@ -885,6 +915,7 @@ export function compileCanonicalStoryboardBlueprint(
       voLinesForPlaybook.push({
         time: timelineSpec.slots[idx],
         line: cleanVo,
+        ...(voiceTag ? { voice_tag: voiceTag } : {}),
       });
     }
   }
@@ -1005,15 +1036,22 @@ export function compileCanonicalStoryboardBlueprint(
             {
               time: timelineSpec.commercialVoWindows[0],
               line: voLinesForPlaybook[1]?.line || voLinesForPlaybook[0]?.line,
+              ...((voLinesForPlaybook[1]?.voice_tag || voLinesForPlaybook[0]?.voice_tag)
+                ? { voice_tag: voLinesForPlaybook[1]?.voice_tag || voLinesForPlaybook[0]?.voice_tag }
+                : {}),
             },
             ...(voLinesForPlaybook.length >= 2
               ? [
-                  {
-                    time: timelineSpec.commercialVoWindows[1],
-                    line:
-                      voLinesForPlaybook[Math.min(6, voLinesForPlaybook.length - 1)]?.line ||
-                      voLinesForPlaybook[voLinesForPlaybook.length - 1]?.line,
-                  },
+                  (() => {
+                    const secondItem =
+                      voLinesForPlaybook[Math.min(6, voLinesForPlaybook.length - 1)] ||
+                      voLinesForPlaybook[voLinesForPlaybook.length - 1];
+                    return {
+                      time: timelineSpec.commercialVoWindows[1],
+                      line: secondItem?.line,
+                      ...(secondItem?.voice_tag ? { voice_tag: secondItem.voice_tag } : {}),
+                    };
+                  })(),
                 ]
               : []),
           ].filter((item) => Boolean(item.line))

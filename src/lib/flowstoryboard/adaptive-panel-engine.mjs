@@ -150,31 +150,24 @@ export function resolveRecommendedPanelCount({
     };
   }
 
-  // 2. AI Transformation & Before-After
+  // 2. AI Transformation & Before-After (strictly 4/6-panel evolution — no 2-Keyframe)
   if (cat === 'ai-transformation') {
-    if (sec <= KEYFRAME_MORPH_MAX_SECONDS) {
+    if (sec <= 35) {
       return {
-        panelCount: 2,
-        reasonId: 'Transformasi <=10 detik optimal menggunakan 2-Keyframe (Start Before → End After) siap morphing AI Video dalam 1 klip.',
-        reasonEn: 'Transformations <=10s work best as a 2-Keyframe Start (Before) → End (After) morphing pair in one clip.',
+        panelCount: 4,
+        reasonId: 'Transformasi & Before-After tampil tajam dalam 4-Panel Evolution Grid (2×2) dengan sudut kamera terkunci.',
+        reasonEn: 'AI transformations stay crisp across 4 distinct evolution stages (2×2) with locked camera framing.',
       };
     }
     return {
-      panelCount: 4,
-      reasonId: 'Transformasi >10 detik melebihi batas 1 klip morphing, sehingga lebih bersih dalam 4 tahap terukur (2×2) dengan sudut kamera terkunci.',
-      reasonEn: 'Transformations >10s exceed a single morph clip, so they stay crisp across 4 distinct stages (2×2) with locked framing.',
+      panelCount: 6,
+      reasonId: 'Evolusi bertahap >35 detik jauh lebih bersih dalam 6 tahap terukur (2×3) dengan sudut kamera terkunci.',
+      reasonEn: 'Extended AI transformations >35s stay crisp across 6 distinct stages (2×3) with locked framing.',
     };
   }
 
-  // 3. Comedy, Memes & Reactions
+  // 3. Comedy, Memes & Reactions (strictly 4/6-panel — no 2-Keyframe)
   if (cat === 'comedy-meme') {
-    if (sub === 'comedy-reaction' && sec <= KEYFRAME_MORPH_MAX_SECONDS) {
-      return {
-        panelCount: 2,
-        reasonId: 'Format Ekspektasi vs Realita <=15 detik paling kontras & lucu dalam 2-Keyframe Split.',
-        reasonEn: 'Expectation vs Reality <=15s lands sharpest as a 2-Panel Split Contrast.',
-      };
-    }
     if (sec <= 35) {
       return {
         panelCount: 4,
@@ -205,15 +198,8 @@ export function resolveRecommendedPanelCount({
     };
   }
 
-  // 5. Affiliate & TikTok/Shopee Reviews (Short-Form Fast UGC vs Full Commercial)
+  // 5. Affiliate & TikTok/Shopee Reviews (Short-Form Fast UGC vs Full Commercial — no 2-Keyframe)
   if (cat === 'affiliate-marketing') {
-    if (sub === 'affiliate-before-after' && sec <= KEYFRAME_MORPH_MAX_SECONDS) {
-      return {
-        panelCount: 2,
-        reasonId: 'Bukti Affiliate Before vs After <=10 detik paling konversif dalam 2-Keyframe kontras langsung.',
-        reasonEn: '10s Before-vs-After affiliate proof converts best as a direct 2-Keyframe contrast.',
-      };
-    }
     if (sec <= 16) {
       return {
         panelCount: 4,
@@ -232,6 +218,29 @@ export function resolveRecommendedPanelCount({
       panelCount: 9,
       reasonId: 'Review komersial >=30 detik menggunakan 9-Panel Commercial Grid penuh dari Hook hingga CTA.',
       reasonEn: 'Full >=30s commercial reviews use the complete 9-Panel Commercial Grid (3×3).',
+    };
+  }
+
+  // 5B. Satisfying & Restoration (ONLY category allowed to auto-select 2-Keyframe when <=10s)
+  if (cat === 'satisfying-restoration') {
+    if (sec <= KEYFRAME_MORPH_MAX_SECONDS) {
+      return {
+        panelCount: 2,
+        reasonId: 'Restorasi <=10 detik optimal menggunakan 2-Keyframe (Start Kotor/Berkarat → End Mengilap Baru) siap morphing AI Video dalam 1 klip.',
+        reasonEn: 'Restorations <=10s work best as a 2-Keyframe Start (Damaged/Dirty) → End (Gleaming Restored) morphing pair in one clip.',
+      };
+    }
+    if (sec <= 16) {
+      return {
+        panelCount: 6,
+        reasonId: 'Restorasi <=15 detik lebih proporsional dalam 6 tahap inti (2×3 · ~2.5d/panel) dari kondisi awal hingga hasil mengilap.',
+        reasonEn: 'Restorations <=15s breathe better in 6 core stages (2×3 · ~2.5s/panel) from initial state to gleaming reveal.',
+      };
+    }
+    return {
+      panelCount: 8,
+      reasonId: 'Deep Restoration >=30 detik ideal menggunakan 8-Panel Cinematic Storyboard (2×4) untuk proses ASMR menyeluruh.',
+      reasonEn: 'Deep restorations >=30s shine in the full 8-Panel Cinematic Storyboard (2×4) for complete ASMR progression.',
     };
   }
 
@@ -403,17 +412,26 @@ export function resolveEffectivePanelSpec({
     panelCount = normalizeSupportedPanelCount(Number(cleanMode), isAdOrAffiliate);
   }
 
-  // 2-Keyframe morphing is capped at KEYFRAME_MORPH_MAX_SECONDS (one First & Last Frame clip).
-  // Longer durations are automatically downgraded to a 4/6-panel format with a visible notice.
-  const durationSec = parseDurationSeconds(duration, isAdOrAffiliate ? 10 : 15);
+  // Hard category guard: 2-Keyframe morphing is strictly limited to `satisfying-restoration`!
+  // Any stale manual/idea hint of 2 panels on any other category is normalized to 4 panels.
+  const normalizedCategory = String(categoryId || '').trim().toLowerCase();
   let keyframeDurationLimited = false;
   let keyframeLimitNoticeId = '';
   let keyframeLimitNoticeEn = '';
+  if (panelCount === 2 && normalizedCategory !== 'satisfying-restoration') {
+    panelCount = recommendation.panelCount === 2 ? 4 : recommendation.panelCount || 4;
+    if (panelCount === 2) panelCount = 4;
+    isAutoRecommended = false;
+  }
+
+  // 2-Keyframe morphing on `satisfying-restoration` is capped at KEYFRAME_MORPH_MAX_SECONDS (one First & Last Frame clip).
+  // Longer durations are automatically downgraded to a 6/8-panel format with a visible notice.
+  const durationSec = parseDurationSeconds(duration, isAdOrAffiliate ? 10 : 15);
   if (panelCount === 2 && durationSec > KEYFRAME_MORPH_MAX_SECONDS) {
-    const fallbackCount = durationSec <= 16 ? 4 : 6;
+    const fallbackCount = durationSec <= 16 ? 6 : 8;
     keyframeDurationLimited = true;
-    keyframeLimitNoticeId = `Mode 2-Keyframe hanya mendukung video maksimal ${KEYFRAME_MORPH_MAX_SECONDS} detik (batas 1 klip Start → End Frame di Kling / Runway / Luma / Veo). Durasi ${durationSec} detik otomatis memakai ${fallbackCount}-Panel. Ubah durasi ke ${KEYFRAME_MORPH_MAX_SECONDS} detik jika tetap ingin morphing.`;
-    keyframeLimitNoticeEn = `2-Keyframe mode supports videos up to ${KEYFRAME_MORPH_MAX_SECONDS}s (one Start → End Frame clip in Kling / Runway / Luma / Veo). ${durationSec}s automatically uses ${fallbackCount} panels. Set duration to ${KEYFRAME_MORPH_MAX_SECONDS}s to keep morphing.`;
+    keyframeLimitNoticeId = `Mode 2-Keyframe khusus Restorasi hanya mendukung video maksimal ${KEYFRAME_MORPH_MAX_SECONDS} detik (batas 1 klip Start → End Frame di Kling / Runway / Luma / Veo). Durasi ${durationSec} detik otomatis memakai ${fallbackCount}-Panel. Ubah durasi ke ${KEYFRAME_MORPH_MAX_SECONDS} detik jika tetap ingin morphing.`;
+    keyframeLimitNoticeEn = `2-Keyframe restoration mode supports videos up to ${KEYFRAME_MORPH_MAX_SECONDS}s (one Start → End Frame clip in Kling / Runway / Luma / Veo). ${durationSec}s automatically uses ${fallbackCount} panels. Set duration to ${KEYFRAME_MORPH_MAX_SECONDS}s to keep morphing.`;
     panelCount = fallbackCount;
     isAutoRecommended = false;
   }

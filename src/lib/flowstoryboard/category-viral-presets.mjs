@@ -109,6 +109,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Bukti fisik kunci (amplop dokumen / layar pesan HP / cincin / tanda identitas) yang terbaca jelas tanpa suara',
     signaturePropRuleEn:
       'Anchor tension around a mute-proof physical drama prop (document envelope, phone chat screen, heirloom ring, house key, VIP credential, or handwritten letter).',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST open mid-conflict or at a razor-sharp confrontation, betrayal, or secret reveal with emotional stakes and the signature physical prop immediately visible—ZERO slow greetings or generic intro.',
     tropes: MICRODRAMA_CANONICAL_TROPES,
     closings: MICRODRAMA_CANONICAL_CLIFFHANGERS,
   },
@@ -121,6 +123,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Benda kenangan personal (bekal makanan / payung / jaket / pesan singkat / foto lama)',
     signaturePropRuleEn:
       'Anchor emotional subtext around an intimate everyday object (packed lunchbox, shared umbrella, handwritten note, worn jacket, or family keepsake).',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST immediately establish the tender, unspoken, or heartbreaking human bond between recognizable characters with an intimate everyday prop and clear emotional subtext.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis Sesuai Subkategori Hubungan', labelEn: 'Auto by Relationship Subcategory', promptRuleEn: 'Choose the most authentic, emotionally resonant interpersonal bond arc matching the premise.' },
       { id: 'unspoken_family_sacrifice', labelId: 'Kasih Sayang & Pengorbanan Diam-Diam Orang Tua / Keluarga', labelEn: 'Unspoken Parental & Family Devotion', promptRuleEn: 'UNSPOKEN PARENTAL/FAMILY CARE ARC: Reveal quiet love through small overlooked actions (tucked lunch money, waiting up late, repaired item) rather than melodramatic speeches.' },
@@ -144,6 +148,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Artefak autentik sesuai era (uang kepeng kuno / rempah & kuliner pasar kuno / prasasti / perangkat masa depan)',
     signaturePropRuleEn:
       'Anchor interaction around an authentic era-specific object (ancient kepeng coins, period street food, carved inscription, traditional craft tool, or futuristic 2120 transit device — strictly ZERO anachronistic modern paperwork in ancient eras!).',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST immediately signal the cross-time / epoch anomaly in BOTH visual framing (authentic period monument, architecture, crowd attire, or temporal glow) AND opening spoken line so viewers instantly recognize a time-travel premise from second 0 rather than a generic forest or street vlog.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis Sesuai Era & Lokasi Time Travel', labelEn: 'Auto by Historical/Future Era', promptRuleEn: 'Select the most immersive interactive time-travel vlogger or first-person POV angle for the chosen epoch.' },
       { id: 'culture_shock_local_banter', labelId: 'Kejutan Budaya: Vlogger Modern Ngobrol & Menawar ke Warga Era Kuno', labelEn: 'Culture Shock Vlog & Local Banter', promptRuleEn: 'HISTORICAL CULTURE-SHOCK VLOG ARC: Time-traveling vlogger casually chats, bargains, or asks everyday questions to expressive period locals, revealing fascinating authentic daily customs of that era.' },
@@ -167,6 +173,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Petunjuk anomalis (senter redup / foto arsip tua / jam berhenti / rekaman CCTV / pintu ruang terlarang)',
     signaturePropRuleEn:
       'Anchor suspense around an eerie atmospheric clue (flashlight beam catching an anomaly, archival photograph detail, stopped clock, unexplained footprint, or ajar door — zero gore).',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST immediately drop viewers into an eerie atmosphere with an unmistakable physical anomaly, timestamp/clue, or unsettling stillness—never a bright generic vlog opening.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis Sesuai Subkategori Misteri', labelEn: 'Auto by Mystery Subcategory', promptRuleEn: 'Build eerie atmospheric suspense or factual case-file intrigue tailored to the premise without cheap gore.' },
       { id: 'unsolved_documented_case', labelId: 'Bedah Kasus Nyata & Jejak Hilang Tak Terpecahkan (Case File)', labelEn: 'Unsolved Real-World Case File', promptRuleEn: 'DOCUMENTED ENIGMA CASE-FILE ARC: Anomaly discovered → physical clues examined → competing explanations weighed → haunting unanswered question.' },
@@ -190,6 +198,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Pusaka berpendar / gerbang cahaya / objek pembanding skala (koin, cangkir kopi, pepohonan)',
     signaturePropRuleEn:
       'Anchor wonder around either a sacred mythic artifact/portal OR a crystal-clear real-world scale reference object (coin, teacup, tree line, rooftop) visible across frames.',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST immediately showcase the awe-inspiring fantastical anomaly or impossible scale contrast alongside a real-world size anchor (coin, cup, treeline, or silhouette) right in frame one.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis Sesuai Dunia Mitologi / Skala', labelEn: 'Auto Mythic or Scale Wonder', promptRuleEn: 'Craft awe-inspiring mythic world-building or physically plausible micro/colossal scale contrast.' },
       { id: 'awakening_nusantara_legend', labelId: 'Kebangkitan Penjaga / Makhluk Mitologi Nusantara & Dunia', labelEn: 'Awakening of a Legendary Guardian', promptRuleEn: 'MYTHIC AWAKENING ARC: Calm world → ancient omen → majestic appearance of the legendary creature/guardian → peak display of elemental awe.' },
@@ -213,6 +223,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Benda petualangan ramah anak (buah warna-warni / bola / peta bintang / mainan edukatif)',
     signaturePropRuleEn:
       'Use bright, 100% child-safe playful story props (colorful fruit, star map, toy blocks, watering can, or friendly musical instrument — strictly ZERO adult drama props!).',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST open in a bright, sunlit playful world introducing the friendly hero character(s), colorful signature prop, and simple joyful curiosity right in the first 3 seconds.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis Ramah Anak (Ceria & Edukatif)', labelEn: 'Auto Child-Safe Cheerful Quest', promptRuleEn: 'Create a warm, colorful, 100% child-safe mini-adventure teaching one clear positive lesson through friendly actions and rhythm.' },
       { id: 'teamwork_helping_friends', labelId: 'Gotong Royong & Saling Menolong Bersama Sahabat Imut', labelEn: 'Teamwork & Helping Friends Fable', promptRuleEn: 'CHEERFUL TEAMWORK FABLE ARC: Two adorable friends face a playful oversized obstacle, try together, and succeed through sharing and cooperation.' },
@@ -236,6 +248,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Objek komedi harian (dompet tipis / alarm HP / charger terakhir / mangkuk camilan anabul)',
     signaturePropRuleEn:
       'Use an instantly recognizable everyday comedic prop (empty wallet, tangled charger, snoozed alarm, coffee cup, or pet treat bowl) that sells the joke visually without text.',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST trigger instant relatable comedic recognition—a bold deadpan expression, expectations clash, or adorable pet POV reaction paired with the everyday comedic prop in frame one.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis (Timing Komedi & Relatability Tertinggi)', labelEn: 'Auto High-Retention Comedy/Relatable', promptRuleEn: 'Pick the sharpest comedic or "this is so me!" relatable premise with fast escalation and zero filler.' },
       { id: 'expectation_vs_reality_fail', labelId: 'Ekspektasi Keren vs Realita Berantakan yang Mengocok Perut', labelEn: 'High Expectation vs Hilarious Reality', promptRuleEn: 'EXPECTATION VS REALITY CONTRAST ARC: Contrast polished confident expectation directly against chaotic, ultra-relatable everyday reality.' },
@@ -259,6 +273,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Peralatan langsung di tangan pelaku (kemudi / alat latihan / jurnal progres Hari 1-30)',
     signaturePropRuleEn:
       'Keep hands-on equipment, progress object, or first-person interaction tool consistent across every stage.',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST drop straight into immersive first-person POV hands/eye-line or crisp Day-1 / Hour-0 challenge stakes with real equipment and physical tension immediately visible.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis Sesuai Situasi POV / Tantangan', labelEn: 'Auto Immersive POV or Growth Arc', promptRuleEn: 'Place viewers viscerally inside the first-person moment or authentic day-by-day challenge progression.' },
       { id: 'adrenaline_first_person_moment', labelId: 'Momen Berdebar / Profesi Ekstrem Langsung dari Mata Pelaku', labelEn: 'First-Person High-Adrenaline Immersion', promptRuleEn: 'IMMERSIVE FIRST-PERSON SENSORY ARC: Immediate entry into a thrilling or rare perspective → rising sensory intensity → breathtaking peak.' },
@@ -281,6 +297,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Subjek utama / hidangan ikonik dengan framing & pencahayaan yang berevolusi tajam',
     signaturePropRuleEn:
       'Keep the core subject silhouette, camera framing, or hero dish plating 100% anchored while textures, steam, glaze, or architectural details transform dramatically.',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST open with a stark humble/raw starting state or a mouthwatering macro sensory burst that locks visual contrast before metamorphosis begins.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis (Kontras Visual & Sensorik Tertinggi)', labelEn: 'Auto High-Contrast Metamorphosis / Sensory', promptRuleEn: 'Maximize visual awe through stark locked-frame transformation or mouthwatering culinary storytelling.' },
       { id: 'humble_to_masterpiece_morph', labelId: 'Kontras Ekstrem: Kondisi Sederhana Berubah Jadi Mahakarya Megah', labelEn: 'Humble Before to Masterpiece After', promptRuleEn: 'LOCKED-FRAME BEFORE-TO-MASTERPIECE ARC: Identical camera angle transforms step-by-step from worn/humble starting state into stunning 4K elegance.' },
@@ -303,6 +321,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Simulasi objek/fenomena sains utama (skala planet, penampang anatomi, mekanisme fisika nyata)',
     signaturePropRuleEn:
       'Keep the scientific phenomenon, physical simulation, or real-world mechanism as the visual star of every frame.',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST open immediately on the striking scientific phenomenon, counter-intuitive "what if" anomaly, or tangible scale comparison that compels viewers to watch why.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis (Fakta Mengejutkan & Rantai Sebab-Akibat)', labelEn: 'Auto High-Curiosity Cause & Effect', promptRuleEn: 'Open with a striking counter-intuitive visual phenomenon and unpack the real cause-and-effect chain step by step.' },
       { id: 'domino_chain_reaction', labelId: 'Simulasi Rantai Domino Sebab-Akibat Detik demi Detik', labelEn: 'Step-by-Step Domino Cascade Simulation', promptRuleEn: 'CAUSAL DOMINO CASCADE ARC: 1 clear hypothetical/real trigger → immediate physical impact → systemic chain reaction → surprising global equilibrium.' },
@@ -325,6 +345,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Produk utama (kemasan, tekstur, & fitur pembeda terkunci 100% konsisten di tiap panel)',
     signaturePropRuleEn:
       'Keep the hero product geometry, material, colorway, and real hands-on demonstration physically accurate and identical in every panel.',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST arrest attention with relatable everyday consumer friction or undeniable live product proof in action—hero product/problem in sharp focus with zero filler intro.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis (Konversi & Trust Tertinggi)', labelEn: 'Auto High-Trust Conversion Arc', promptRuleEn: 'Lead with relatable consumer friction, prove product value visually in action, and close with natural high-trust conversion.' },
       { id: 'pain_to_instant_3s_fix', labelId: 'Masalah Bikin Jengkel → Beres Seketika Saat Produk Dipakai', labelEn: 'Annoying Daily Friction → Instant Visual Fix', promptRuleEn: 'PROBLEM-TO-INSTANT-PROOF UGC ARC: Show relatable everyday frustration in 0-2s, introduce product immediately, and prove effortless resolution in one crisp take.' },
@@ -348,6 +370,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Alat, bahan, & objek kerja yang konsisten penuh dari langkah awal hingga hasil jadi',
     signaturePropRuleEn:
       'Maintain identical workbench/kitchen surface, hands, tools, and progressive object state from Step 1 to final result.',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST hook viewers immediately with either the gleaming finished result teaser, dramatic dusty/damaged starting state (restoration), or painful common mistake being fixed.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis (Hasil Akhir Menggoda → Langkah Jelas)', labelEn: 'Auto Outcome-First Clear Steps', promptRuleEn: 'Show the impressive finished result or satisfying hook in Panel 1, followed by crisp zero-filler actionable steps.' },
       { id: 'outcome_first_cheat_sheet', labelId: 'Tunjukkan Hasil Jadi Sempurna di Detik 0 → Bongkar Langkah Cepatnya', labelEn: 'Finished Result Hook → Rapid Step-by-Step', promptRuleEn: 'OUTCOME-FIRST CHEAT-SHEET ARC: Hook viewers with the mouthwatering/flawless finished creation in 0-2s, then break down exact repeatable moves.' },
@@ -371,6 +395,8 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropDefaultId: 'Elemen atmosfer alami yang siklis (rintik hujan, kabut bukit, pantulan neon, cahaya senja)',
     signaturePropRuleEn:
       'Maintain one cohesive location, harmonious color temperature, and gentle cyclic motion (mist, rain, water ripples, warm lamp glow, soft wind).',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–3s) MUST immediately establish the tranquil atmospheric sanctuary (window rain, mountain mist, warm dusk glow) with soothing light and zero jarring cuts.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis (Visual Healing & Ketenangan Sinematik)', labelEn: 'Auto Serene Healing Visuals', promptRuleEn: 'Compose tranquil, museum-grade atmospheric imagery with zero narrative clutter and soothing light.' },
       { id: 'cozy_rain_lofi_sanctuary', labelId: 'Sudut Hangat Temaram di Tengah Hujan (Lofi Comfort Loop)', labelEn: 'Cozy Rainy Window & Warm Sanctuary', promptRuleEn: 'COZY LOFI SANCTUARY MOOD: Contrast warm interior amber lamp glow and rising mug steam against gentle rain on window glass.' },
@@ -516,7 +542,7 @@ export const CATEGORY_VIRAL_PRESETS = Object.freeze({
     viralPresetBadgeId: 'Preset Viral: Simulasi Sains 30d · Narasi Eksplanatori',
   },
   'ai-transformation': {
-    duration: '10s',
+    duration: '15s',
     platform: 'tiktok',
     cameraMode: 'cinematic_third_person',
     dialogLanguage: 'none',
@@ -527,8 +553,8 @@ export const CATEGORY_VIRAL_PRESETS = Object.freeze({
     defaultTargetModel: 'universal-neutral',
     recommendedVideoModelId: 'kling-3-0',
     recommendedVideoModelLabel: 'Kling 3.0 Omni',
-    recommendedVideoModelReasonId: 'Fitur Start-Frame ke End-Frame Keyframe Morphing paling mulus untuk Before-After 4K.',
-    viralPresetBadgeId: 'Preset Viral: 2-Keyframe Morphing 10d · Visual & SFX',
+    recommendedVideoModelReasonId: 'Transisi perubahan tekstur & pencahayaan Before-After 4 tahap paling konsisten.',
+    viralPresetBadgeId: 'Preset Viral: 4-Panel Evolusi 15d · Visual & SFX',
   },
   'miniature-giant': {
     duration: '15s',
@@ -971,11 +997,17 @@ export function buildCategoryViralArcDirective({
   const closingEntry = taxonomy.closings.find((c) => c.id === normClosing) || taxonomy.closings[0];
 
   if (normTrope === 'auto' && normClosing === 'auto') {
-    return `Category Viral Retention Focus (${cleanCat}): ${tropeEntry.promptRuleEn} ${taxonomy.signaturePropRuleEn}`;
+    const hookClause = taxonomy.panel1GenreHookRuleEn
+      ? ` Mandatory 0-3s Panel 1 Genre Hook: ${taxonomy.panel1GenreHookRuleEn}`
+      : '';
+    return `Category Viral Retention Focus (${cleanCat}): ${tropeEntry.promptRuleEn} ${taxonomy.signaturePropRuleEn}${hookClause}`;
   }
 
   return [
     `=== CATEGORY-SPECIFIC VIRAL ARC & ENDING LOCK (${cleanCat.toUpperCase()}) ===`,
+    taxonomy.panel1GenreHookRuleEn
+      ? `- MANDATORY 3-SECOND CATEGORY HOOK (PANEL 1 · 0–3s): ${taxonomy.panel1GenreHookRuleEn}`
+      : null,
     `- SELECTED VIRAL ARC / HOOK ARCHETYPE (${tropeEntry.labelEn}): ${tropeEntry.promptRuleEn}`,
     `- AUTHENTIC VISUAL ANCHOR PROP RULE: ${taxonomy.signaturePropRuleEn}`,
     normClosing !== 'auto'

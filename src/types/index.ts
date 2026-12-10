@@ -330,6 +330,18 @@ export interface ContentCategory {
 export type ReferenceLockMode = 'face_and_outfit' | 'face_only_adaptive';
 export type AdaptivePanelMode = 'auto' | '1' | '2' | '4' | '6' | 'full';
 
+export interface TimeTravelLocationItem {
+  id: string;
+  group: 'nusantara_history' | 'nusantara_folklore' | 'indonesia_future' | 'world_history_future';
+  region: string;
+  eraBadge: string;
+  titleId: string;
+  titleEn: string;
+  researchFactId: string;
+  englishSettingAnchor: string;
+  eraWardrobeHint: string;
+}
+
 export interface ContentIdea {
   id: string;
   title: string;
@@ -371,6 +383,7 @@ export interface ContentIdea {
   cameraMode?: CameraPerspectiveMode;
   /** Strictly used ONLY when categoryId === 'time-travel' */
   timeTravelLocationId?: string;
+  customTimeTravelLocation?: TimeTravelLocationItem;
   /** Multi-episode Series Bible (1, 3, 5, or 8 episodes) for Microdrama & Storytelling categories */
   seriesBible?: MicrodramaSeriesBible;
   episodicConfig?: EpisodicProductionConfig;
@@ -409,6 +422,7 @@ export interface DevelopStoryOptions {
   coStarImage?: string;
   referenceLockMode?: ReferenceLockMode;
   timeTravelLocationId?: string;
+  customTimeTravelLocation?: TimeTravelLocationItem;
   episodicConfig?: EpisodicProductionConfig;
   tropeArchetype?: MicrodramaTropeArchetype;
   cliffhangerStyle?: MicrodramaCliffhangerStyle;
@@ -450,6 +464,7 @@ export interface IdeaGenerationConfig {
   dialogueMode?: DialogueMode;
   cameraMode?: CameraPerspectiveMode;
   timeTravelLocationId?: string;
+  customTimeTravelLocation?: TimeTravelLocationItem;
   episodicConfig?: EpisodicProductionConfig;
   tropeArchetype?: MicrodramaTropeArchetype;
   cliffhangerStyle?: MicrodramaCliffhangerStyle;
@@ -540,6 +555,7 @@ export interface Scene {
   reaction?: string;
   keyObject?: string;
   emotion?: string;
+  voiceTag?: string;
   voiceoverLine?: string;
   timeHint?: string;
   /** Pure English physical action description used for AI image/video execution prompts. */
@@ -645,7 +661,7 @@ export interface StoryboardVideoPromptJSON {
     voiceover: {
       coverage_rule: string;
       voice_match_rule: string;
-      lines: Array<{ time: string; line: string }>;
+      lines: Array<{ time: string; line: string; voice_tag?: string }>;
       total_word_limit: string;
     };
     dialogue_for_cinematic?: string;
@@ -816,6 +832,7 @@ export interface Project {
   pendingAutoStoryboardRender?: boolean;
   pendingStoryboardBundleToken?: string;
   timeTravelLocationId?: string;
+  customTimeTravelLocation?: TimeTravelLocationItem;
   episodicConfig?: EpisodicProductionConfig;
   seriesBible?: MicrodramaSeriesBible;
   activeEpisodeNumber?: number;

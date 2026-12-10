@@ -15,6 +15,7 @@ import type {
   Platform,
   DialogLanguage,
   CameraPerspectiveMode,
+  TimeTravelLocationItem,
 } from '@/types';
 
 // ── Idea Enhancer Types ──────────────────────────────────────────────────────
@@ -71,8 +72,10 @@ import {
   PILOT_VIRAL_CATEGORY_IDS,
 } from '@/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
+  extractLeadingVoiceTag,
   getCategoryNegativePrompt,
   normalizeCameraMode,
+  normalizeSceneVoiceTag,
 } from '@/lib/flowstoryboard/category-defaults.mjs';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
@@ -179,7 +182,12 @@ export async function generateContentIdeas(
           ...(config.cliffhangerStyle ? { cliffhangerStyle: config.cliffhangerStyle } : {}),
           ...(config.episodicConfig ? { episodicConfig: config.episodicConfig } : {}),
           ...(config.categoryId === 'time-travel' && config.timeTravelLocationId
-            ? { timeTravelLocationId: config.timeTravelLocationId }
+            ? {
+                timeTravelLocationId: config.timeTravelLocationId,
+                ...(config.customTimeTravelLocation
+                  ? { customTimeTravelLocation: config.customTimeTravelLocation }
+                  : {}),
+              }
             : {}),
           ...(() => {
             const explicitSlots = new Set(
@@ -274,7 +282,12 @@ export async function generateContentIdeas(
             : undefined,
           categoryId: category.id,
           ...(category.id === 'time-travel' && config.timeTravelLocationId
-            ? { timeTravelLocationId: config.timeTravelLocationId }
+            ? {
+                timeTravelLocationId: config.timeTravelLocationId,
+                ...(config.customTimeTravelLocation
+                  ? { customTimeTravelLocation: config.customTimeTravelLocation }
+                  : {}),
+              }
             : {}),
           subcategoryId: subcat?.id,
           productReferenceImages: config.productReferenceImages,
@@ -363,7 +376,12 @@ export async function generateContentIdeas(
                 category.globalGuidance,
               categoryId: category.id,
           ...(category.id === 'time-travel' && config.timeTravelLocationId
-            ? { timeTravelLocationId: config.timeTravelLocationId }
+            ? {
+                timeTravelLocationId: config.timeTravelLocationId,
+                ...(config.customTimeTravelLocation
+                  ? { customTimeTravelLocation: config.customTimeTravelLocation }
+                  : {}),
+              }
             : {}),
               subcategoryId: subcatItem.id,
               saved: false,
@@ -641,7 +659,15 @@ export async function developStoryFromIdea(
               }
             : {}),
           ...(idea?.categoryId === 'time-travel' && (options?.timeTravelLocationId || idea?.timeTravelLocationId)
-            ? { timeTravelLocationId: options?.timeTravelLocationId || idea?.timeTravelLocationId }
+            ? {
+                timeTravelLocationId: options?.timeTravelLocationId || idea?.timeTravelLocationId,
+                ...(options?.customTimeTravelLocation || idea?.customTimeTravelLocation
+                  ? {
+                      customTimeTravelLocation:
+                        options?.customTimeTravelLocation || idea?.customTimeTravelLocation,
+                    }
+                  : {}),
+              }
             : {}),
           ...(extraProductReferenceImages ? { productReferenceImages: extraProductReferenceImages } : {}),
           creativeFramework: options?.creativeFramework || idea?.creativeFramework,
@@ -777,9 +803,24 @@ export async function developStoryFromIdea(
           timeHint: s.timeHint || s.time_hint,
           keyObject: s.keyObject || s.key_object,
           emotion: s.emotion,
-          voiceoverLine: includeVoiceoverInVideo
-            ? sanitizeVoiceoverLine(s.voiceoverLine || s.voiceover, 10)
-            : '',
+          ...(includeVoiceoverInVideo
+            ? (() => {
+                const cleanSceneVo = sanitizeVoiceoverLine(
+                  s.voiceoverLine || s.voiceover || s.dialogue || s.narration,
+                  10
+                );
+                const rawVoForTag =
+                  s.voiceoverLine || s.voiceover || s.dialogue || s.narration || '';
+                const resolvedVoiceTag = normalizeSceneVoiceTag(
+                  s.voiceTag || s.voice_tag || extractLeadingVoiceTag(rawVoForTag).voiceTag,
+                  { hasSpeech: Boolean(cleanSceneVo) }
+                );
+                return {
+                  ...(resolvedVoiceTag ? { voiceTag: resolvedVoiceTag } : {}),
+                  voiceoverLine: sanitizeVoiceoverLine(s.voiceoverLine || s.voiceover, 10),
+                };
+              })()
+            : { voiceoverLine: '' }),
         }));
 
         // Mock project representation to compute or validate FlowStoryboard package
@@ -1319,6 +1360,51 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
   }
 }
 
+export async function generateTimeTravelLocations(params: {
+  group: TimeTravelLocationItem['group'];
+  existingTitles?: string[];
+  count?: number;
+}): Promise<TimeTravelLocationItem[]> {
+  const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
+  const {
+    data: { session },
+  } = typeof window !== 'undefined' ? await supabase.auth.getSession() : { data: { session: null } };
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (session?.access_token) {
+    headers.Authorization = `Bearer ${session.access_token}`;
+  }
+
+  const res = await fetch('/api/generate', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      action: 'generate_time_travel_locations',
+      customApiKey: admin?.openAiApiKey || undefined,
+      payload: {
+        group: params.group,
+        existingTitles: Array.isArray(params.existingTitles) ? params.existingTitles : [],
+        count: params.count || 6,
+      },
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success || !Array.isArray(data?.locations) || data.locations.length === 0) {
+    throw new Error(
+      data?.message || data?.error || `Gagal meriset lokasi Time Travel baru (HTTP ${res.status}).`
+    );
+  }
+
+  if (typeof window !== 'undefined' && typeof data.newBalance === 'number') {
+    useSubscriptionStore
+      .getState()
+      .syncCreditsBalance(data.newBalance, 'generate_time_travel_locations', data.creditsCost ?? 1);
+  }
+
+  return data.locations as TimeTravelLocationItem[];
+}
+
 export interface RenderStoryboardImageResult {
   imageDataUrl: string;
   promptUsed: string;
@@ -1348,6 +1434,7 @@ export async function renderStoryboardImageForProject(params: {
   productBrandName?: string;
   cameraMode?: string;
   timeTravelLocationId?: string;
+  customTimeTravelLocation?: TimeTravelLocationItem;
   bundleRenderToken?: string;
 }): Promise<RenderStoryboardImageResult> {
   const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
@@ -1389,7 +1476,12 @@ export async function renderStoryboardImageForProject(params: {
         cameraMode: params.cameraMode || 'auto',
         ...(params.bundleRenderToken ? { bundleRenderToken: params.bundleRenderToken } : {}),
         ...(params.categoryId === 'time-travel' && params.timeTravelLocationId
-          ? { timeTravelLocationId: params.timeTravelLocationId }
+          ? {
+              timeTravelLocationId: params.timeTravelLocationId,
+              ...(params.customTimeTravelLocation
+                ? { customTimeTravelLocation: params.customTimeTravelLocation }
+                : {}),
+            }
           : {}),
       },
     }),

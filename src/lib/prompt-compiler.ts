@@ -17,11 +17,14 @@ import { getModelCapability } from './model-catalog';
 import { getVisualStyleById, getStyleNegativePrompt } from './visual-styles-catalog';
 import {
   classifyPanelVoiceoverDelivery,
+  extractLeadingVoiceTag,
   getCategoryNegativePrompt,
   isStageDirectionNotDialogue,
+  normalizeSceneVoiceTag,
   SILENT_BY_DEFAULT_CATEGORIES,
   sanitizeVoiceoverLine,
   stripSpeakerPrefix,
+  voiceTagToVideoDeliveryPhrase,
 } from '@/lib/flowstoryboard/category-defaults.mjs';
 import { formatVendorTimelineShot } from '@/lib/flowstoryboard/storyboard-fast-compiler.mjs';
 import {
@@ -1080,22 +1083,29 @@ export function generateStoryboardVideoJson(
         actionText: `${panel?.action || ''} ${sceneSource?.action || ''} ${sceneSource?.characterActions || ''}`,
         cameraMode: projectCameraMode,
       });
-      return { panel, isLast: i === panelCount - 1, rawVo, delivery };
+      const rawVoiceTag = sceneSource?.voiceTag || extractLeadingVoiceTag(rawVo).voiceTag || '';
+      return { panel, isLast: i === panelCount - 1, rawVo, rawVoiceTag, delivery };
     });
 
     const allocated = includeVo
       ? allocateVoiceoverAcrossPanels(
-          panelInputsN.map((p) => ({ rawVo: p.rawVo, faceVisible: p.delivery.faceVisible })),
+          panelInputsN.map((p) => ({
+            rawVo: p.rawVo,
+            faceVisible: p.delivery.faceVisible,
+            voiceTag: p.rawVoiceTag,
+          })),
           timelineSpec,
           { preserveSpeakerPrefix: isCharacterDialogue }
         )
-      : { panelLines: Array(panelCount).fill(''), voTimelineLines: [] };
+      : { panelLines: Array(panelCount).fill(''), panelVoiceTags: Array(panelCount).fill(''), voTimelineLines: [] };
 
     const isScenicLoopSingle = panelCount === 1 && project.categoryId === 'scenic-aesthetic';
 
     for (let i = 0; i < panelCount; i++) {
       const { panel, isLast, delivery } = panelInputsN[i];
       const voSentence = includeVo ? allocated.panelLines[i] || '' : '';
+      const voiceTag = includeVo ? allocated.panelVoiceTags?.[i] || '' : '';
+      const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
       const syncNote = voSentence && delivery.actionSyncNote ? ` ${delivery.actionSyncNote}` : '';
       const landingNote =
         isLast && includeVo
@@ -1108,9 +1118,10 @@ export function generateStoryboardVideoJson(
         baseAction: `${panel?.action || 'Key process action'}. Accurate physics and realistic tool interaction.${syncNote}${landingNote}`,
         lighting: imgData.global_consistency?.lighting || 'Natural cinematic lighting',
       });
-      const speechLabel = isCharacterDialogue
+      const baseSpeechLabel = isCharacterDialogue
         ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
         : delivery.audioVoLabel;
+      const speechLabel = deliveryPhrase ? `${baseSpeechLabel} (${deliveryPhrase})` : baseSpeechLabel;
 
       timeline.push({
         frame_ref: `panel ${i + 1}`,
@@ -1126,7 +1137,7 @@ export function generateStoryboardVideoJson(
           ? 'seamless loop bridge back to 0.0s opening frame'
           : isLast
           ? 'smooth final hold'
-          : panelCount === 2 && project.categoryId === 'ai-transformation'
+          : panelCount === 2
           ? 'continuous keyframe morph transition'
           : 'natural motion cut',
         audio:
@@ -1249,17 +1260,21 @@ export function generateStoryboardVideoJson(
     : 'Experience the difference today.';
 
   const adWordCap = Math.max(4, Math.floor(timelineSpec.commercialMaxWords / 2));
-  const voLine1 = includeVo
-    ? sanitizeVoiceoverLine(
-        project.scenes?.[1]?.voiceoverLine || project.scenes?.[1]?.dialogue || defaultCommercialLine1,
-        adWordCap
-      )
+  const rawCommercialLine1 =
+    project.scenes?.[1]?.voiceoverLine || project.scenes?.[1]?.dialogue || defaultCommercialLine1;
+  const rawCommercialLine2 =
+    project.scenes?.[6]?.voiceoverLine || project.scenes?.[6]?.dialogue || defaultCommercialLine2;
+  const voLine1 = includeVo ? sanitizeVoiceoverLine(rawCommercialLine1, adWordCap) : '';
+  const voLine2 = includeVo ? sanitizeVoiceoverLine(rawCommercialLine2, adWordCap) : '';
+  const voTag1 = includeVo
+    ? normalizeSceneVoiceTag(project.scenes?.[1]?.voiceTag || extractLeadingVoiceTag(rawCommercialLine1).voiceTag, {
+        hasSpeech: Boolean(voLine1),
+      })
     : '';
-  const voLine2 = includeVo
-    ? sanitizeVoiceoverLine(
-        project.scenes?.[6]?.voiceoverLine || project.scenes?.[6]?.dialogue || defaultCommercialLine2,
-        adWordCap
-      )
+  const voTag2 = includeVo
+    ? normalizeSceneVoiceTag(project.scenes?.[6]?.voiceTag || extractLeadingVoiceTag(rawCommercialLine2).voiceTag, {
+        hasSpeech: Boolean(voLine2),
+      })
     : '';
 
   const timeline: StoryboardTimelineEntry[] = [];
@@ -1274,12 +1289,17 @@ export function generateStoryboardVideoJson(
     const baseSfx =
       i === 0 ? 'Ambient cinematic riser' : isLast ? 'Warm sub-bass outro' : 'Crisp environmental Foley';
     const slotVo = i === 1 ? voLine1 : i === 6 ? voLine2 : '';
+    const slotVoiceTag = i === 1 ? voTag1 : i === 6 ? voTag2 : '';
     const delivery = classifyPanelVoiceoverDelivery({
       shot,
       angle: sceneSource?.camera?.angle || '',
       actionText: act,
       cameraMode: projectCameraMode,
     });
+    const slotDeliveryPhrase = slotVoiceTag ? voiceTagToVideoDeliveryPhrase(slotVoiceTag) : '';
+    const slotSpeechLabel = slotDeliveryPhrase
+      ? `${delivery.audioVoLabel} (${slotDeliveryPhrase})`
+      : delivery.audioVoLabel;
 
     const vendorShot9 = formatVendorTimelineShot({
       targetModel: targetEngine,
@@ -1298,7 +1318,7 @@ export function generateStoryboardVideoJson(
       transition_to_next: isLast ? 'smooth fade-out' : 'hard cut',
       audio:
         includeVo && slotVo
-          ? `SFX: ${baseSfx} (-8 dB ducked under speech) | ${delivery.audioVoLabel}: "${slotVo}"`
+          ? `SFX: ${baseSfx} (-8 dB ducked under speech) | ${slotSpeechLabel}: "${slotVo}"`
           : includeVo
           ? `SFX: ${baseSfx} — breathing pause, no spoken VO`
           : `SFX: ${baseSfx} (no spoken voiceover)`,
@@ -1333,8 +1353,24 @@ export function generateStoryboardVideoJson(
             voice_match_rule:
               'voice MUST match the on-screen character from ingredients with crisp ~130 WPM articulation; strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] on macro product shots',
             lines: [
-              ...(voLine1 ? [{ time: timelineSpec.commercialVoWindows[0], line: voLine1 }] : []),
-              ...(voLine2 ? [{ time: timelineSpec.commercialVoWindows[1], line: voLine2 }] : []),
+              ...(voLine1
+                ? [
+                    {
+                      time: timelineSpec.commercialVoWindows[0],
+                      line: voLine1,
+                      ...(voTag1 ? { voice_tag: voTag1 } : {}),
+                    },
+                  ]
+                : []),
+              ...(voLine2
+                ? [
+                    {
+                      time: timelineSpec.commercialVoWindows[1],
+                      line: voLine2,
+                      ...(voTag2 ? { voice_tag: voTag2 } : {}),
+                    },
+                  ]
+                : []),
             ],
             total_word_limit: `maximum ${timelineSpec.commercialMaxWords} spoken words across the whole video`,
           }
@@ -1430,8 +1466,10 @@ export function applyVoiceoverModeToVideoJson(
 
   if (isPlaybook) {
     const existingSlotMap = new Map<string, string>();
+    const existingTagMap = new Map<string, string>();
     (videoJson.audio_design?.voiceover?.lines || []).forEach((ln) => {
       if (ln?.time && ln?.line) existingSlotMap.set(ln.time, ln.line);
+      if (ln?.time && ln?.voice_tag) existingTagMap.set(ln.time, ln.voice_tag);
     });
 
     const timelineItems = videoJson.timeline || [];
@@ -1443,17 +1481,26 @@ export function applyVoiceoverModeToVideoJson(
         scene?.dialogue ||
         scene?.narration ||
         '';
+      const rawVoiceTag =
+        existingTagMap.get(t.time) ||
+        scene?.voiceTag ||
+        extractLeadingVoiceTag(rawLine).voiceTag ||
+        '';
       const delivery = classifyPanelVoiceoverDelivery({
         shot: t.camera_move || scene?.camera?.shot || '',
         angle: scene?.camera?.angle || '',
         actionText: `${t.action || ''} ${scene?.action || ''} ${scene?.characterActions || ''}`,
         cameraMode: projectCameraMode,
       });
-      return { rawVo: rawLine, delivery };
+      return { rawVo: rawLine, rawVoiceTag, delivery };
     });
 
     const allocated = allocateVoiceoverAcrossPanels(
-      candidates.map((c) => ({ rawVo: c.rawVo, faceVisible: c.delivery.faceVisible })),
+      candidates.map((c) => ({
+        rawVo: c.rawVo,
+        faceVisible: c.delivery.faceVisible,
+        voiceTag: c.rawVoiceTag,
+      })),
       spec
     );
 
@@ -1465,11 +1512,16 @@ export function applyVoiceoverModeToVideoJson(
         .replace(/\(no spoken voiceover\)/gi, '')
         .trim();
       const voLine = allocated.panelLines[idx];
+      const voiceTag = allocated.panelVoiceTags?.[idx] || '';
+      const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
       const delivery = candidates[idx].delivery;
+      const speechLabel = deliveryPhrase
+        ? `${delivery.audioVoLabel} (${deliveryPhrase})`
+        : delivery.audioVoLabel;
       return {
         ...t,
         audio: voLine
-          ? `${cleanSfx} (-8 dB ducked under speech) | ${delivery.audioVoLabel}: "${voLine}"`
+          ? `${cleanSfx} (-8 dB ducked under speech) | ${speechLabel}: "${voLine}"`
           : `${cleanSfx} — breathing pause, no spoken VO`,
       };
     });
@@ -1503,11 +1555,12 @@ export function applyVoiceoverModeToVideoJson(
     };
   }
 
-  const rebuiltLines: Array<{ time: string; line: string }> = [];
+  const rebuiltLines: Array<{ time: string; line: string; voice_tag?: string }> = [];
   const adWordCap = Math.max(4, Math.floor(spec.commercialMaxWords / 2));
   const updatedTimeline = (videoJson.timeline || []).map((t, idx) => {
     const scene = project.scenes?.[idx];
-    const existingLine = videoJson.audio_design?.voiceover?.lines?.[idx]?.line;
+    const existingLineObj = videoJson.audio_design?.voiceover?.lines?.[idx];
+    const existingLine = existingLineObj?.line;
     const rawLine =
       existingLine ||
       scene?.voiceoverLine ||
@@ -1515,8 +1568,16 @@ export function applyVoiceoverModeToVideoJson(
       scene?.narration ||
       '';
     const cleanLine = sanitizeVoiceoverLine(rawLine, adWordCap);
+    const voiceTag = normalizeSceneVoiceTag(
+      existingLineObj?.voice_tag || scene?.voiceTag || extractLeadingVoiceTag(rawLine).voiceTag,
+      { hasSpeech: Boolean(cleanLine) }
+    );
     if (cleanLine) {
-      rebuiltLines.push({ time: t.time, line: cleanLine });
+      rebuiltLines.push({
+        time: t.time,
+        line: cleanLine,
+        ...(voiceTag ? { voice_tag: voiceTag } : {}),
+      });
     }
     const cleanSfx = String(t.audio || 'SFX: Tactile Foley & ambient sound')
       .replace(/\s*\(-8 dB ducked under speech\)/gi, '')
@@ -1524,11 +1585,12 @@ export function applyVoiceoverModeToVideoJson(
       .replace(/\(no spoken voiceover\)/gi, '')
       .trim();
     const shouldAttachVoOnPanel = idx === 1 || idx === 6;
+    const commDeliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
     return {
       ...t,
       audio:
         shouldAttachVoOnPanel && cleanLine
-          ? `${cleanSfx} (-8 dB ducked under speech) | VO [On-Camera Lip-Sync, natural ~130 WPM]: "${cleanLine}"`
+          ? `${cleanSfx} (-8 dB ducked under speech) | VO [On-Camera Lip-Sync, natural ~130 WPM${commDeliveryPhrase ? `, ${commDeliveryPhrase}` : ''}]: "${cleanLine}"`
           : cleanSfx,
     };
   });
@@ -1536,11 +1598,23 @@ export function applyVoiceoverModeToVideoJson(
   const commercialLines =
     rebuiltLines.length >= 2
       ? [
-          { time: spec.commercialVoWindows[0], line: rebuiltLines[1]?.line || rebuiltLines[0].line },
           {
-            time: spec.commercialVoWindows[1],
-            line: rebuiltLines[Math.min(6, rebuiltLines.length - 1)]?.line || rebuiltLines[rebuiltLines.length - 1].line,
+            time: spec.commercialVoWindows[0],
+            line: rebuiltLines[1]?.line || rebuiltLines[0].line,
+            ...((rebuiltLines[1]?.voice_tag || rebuiltLines[0]?.voice_tag)
+              ? { voice_tag: rebuiltLines[1]?.voice_tag || rebuiltLines[0]?.voice_tag }
+              : {}),
           },
+          (() => {
+            const secondItem =
+              rebuiltLines[Math.min(6, rebuiltLines.length - 1)] ||
+              rebuiltLines[rebuiltLines.length - 1];
+            return {
+              time: spec.commercialVoWindows[1],
+              line: secondItem.line,
+              ...(secondItem.voice_tag ? { voice_tag: secondItem.voice_tag } : {}),
+            };
+          })(),
         ]
       : rebuiltLines.slice(0, 2);
 

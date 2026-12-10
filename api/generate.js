@@ -199,12 +199,12 @@ function isDomainDisposable(domain) {
 }
 
 const IDEAS_OUTPUT_LANGUAGE_CONTRACT =
-  'ATURAN BAHASA MUTLAK (NON-NEGOTIABLE): Seluruh field output ide (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) WAJIB 100% ditulis dalam Bahasa Indonesia yang alami, hidup, dan mudah dipahami agar kreator langsung mengerti gambaran utuh storyboard yang akan dibuat. DILARANG menulis penjelasan ide dalam bahasa Inggris.';
+  'ATURAN BAHASA & HOOK MUTLAK (NON-NEGOTIABLE): Seluruh field output ide (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) WAJIB 100% ditulis dalam Bahasa Indonesia lisan yang alami, spontan, dan akrab di telinga (seperti obrolan kreator/percakapan sehari-hari). DILARANG KERAS memakai kata kaku atau terjemahan harfiah/teks buku seperti "swafoto" (gunakan "selfie" atau langsung aksi kamera), "Ke sisi terbuka!" (gunakan "Lari ke tempat lapang!" atau "Awas, lari ke lapangan!"), "Mereka menuju sini!" (gunakan "Mereka lari ke sini!" atau "Waduh, mereka ngejar ke sini!"), atau "kerucut retak" (deskripsikan langsung wujud spesifiknya, misal "puncak gunung berapi yang mulai retak"). WAJIB: storyBeats[0] (Panel 1 · 0-3d) HARUS langsung memunculkan ciri khas kategori/era/genre sejak detik pertama — baik lewat detail visual maupun ucapan pembuka — jangan terasa seperti vlog biasa sampai akhir video. DILARANG menulis penjelasan ide dalam bahasa Inggris.';
 
-const STORY_STATIC_DUAL_LANGUAGE_CONTRACT = `STRICT DUAL-LANGUAGE CONTRACT (NON-NEGOTIABLE):
+const STORY_STATIC_DUAL_LANGUAGE_CONTRACT = `STRICT DUAL-LANGUAGE & BILINGUAL EXECUTION LOCK (NON-NEGOTIABLE):
 1. BAHASA INDONESIA UNTUK PEMAHAMAN KREATOR: Seluruh field penjelasan untuk manusia ("planSummary", "characters[].role", "characters[].appearance", "characters[].clothing", "characters[].personality", "characters[].voiceStyle", "characters[].consistencyAnchors", "worldBible.name", "worldBible.description", "worldBible.timeOfDay", "worldBible.weather", "worldBible.moodAndTone", "worldBible.props", "worldBible.rules", serta di setiap scene: "beatTitle", "purpose", "summary", "action", "reaction", "keyObject", "emotion", "characterActions", "location.description", "location.timeOfDay", "location.weather") WAJIB ditulis 100% dalam Bahasa Indonesia yang alami dan jelas.
-2. 100% PURE ENGLISH FOR AI EXECUTION PROMPTS: Seluruh field eksekusi mesin generator AI ("characters[].englishAnchor", "worldBible.englishEnvironment", "audioMood.musicMood", "audioMood.sfxLayers", "scenes[].englishBeat", "scenes[].englishAction", "scenes[].englishReaction", "scenes[].englishKeyObject", "scenes[].englishEmotion", "scenes[].englishSetting", "scenes[].englishSfx", "scenes[].camera.*", dan "scenes[].lighting") WAJIB 100% dalam BAHASA INGGRIS MURNI tanpa satu kata Indonesia pun.
-3. SPOKEN DIALOGUE & VOICEOVER FIELDS ("dialogue", "narration", "voiceoverLine"): Wajib mematuhi aturan bahasa dialog & mode suara pada blok SESSION RUNTIME & VOICEOVER PARAMETERS (gunakan kalimat ucapan lisan alami tanpa catatan kamera/stage direction, atau string kosong "" jika panel hening / mode tanpa voiceover aktif).`;
+2. 100% PURE ENGLISH FOR AI VISUAL & VIDEO EXECUTION PROMPTS: Seluruh field eksekusi mesin generator gambar/video AI ("characters[].englishAnchor", "worldBible.englishEnvironment", "audioMood.musicMood", "audioMood.sfxLayers", "scenes[].englishBeat", "scenes[].englishAction", "scenes[].englishReaction", "scenes[].englishKeyObject", "scenes[].englishEmotion", "scenes[].englishSetting", "scenes[].englishSfx", "scenes[].camera.*", dan "scenes[].lighting") WAJIB 100% dalam BAHASA INGGRIS MURNI tanpa satu kata Indonesia pun — HANYA deskripsi visual, kamera, pencahayaan, aksi fisik, dan environment yang berada di field English ini.
+3. BILINGUAL AUDIO PRESERVATION LOCK ("voiceTag", "dialogue", "narration", "voiceoverLine"): Saat mengeksekusi prompt visual ke Bahasa Inggris, JANGAN PERNAH ikut menerjemahkan teks dialog/voiceover Bahasa Indonesia ke Bahasa Inggris (kecuali user secara eksplisit memilih bahasa audio English/Jaksel di SESSION RUNTIME). Wajib memakai Bahasa Indonesia lisan sehari-hari yang spontan & natural (bukan terjemahan harfiah), lengkap dengan "voiceTag" Inggris terpisah (mis. "[breathless]", "[gasps, whispering]") dan tanda baca napas alami ("...", "—", "?!"), atau string "" pada panel hening / mode tanpa suara.`;
 
 /**
  * Static-First Prefix builder for `generate_ideas`.
@@ -552,9 +552,11 @@ ${archetypePanelsDirective}
 5. CHARACTER & OBJECT CONSISTENCY:
    - If the idea features multiple characters (e.g. two protagonists, main lead & co-star, two animal friends), generate ALL of them in the "characters" array with distinct "englishAnchor" definitions and maintain 100% visual consistency for EACH character throughout every panel and video shot (same face, hair, clothing, accessories, body proportions, colors, identity).
    - If only one character is detected, still use the "characters" array with a single entry.
-6. VOICE-OVER, CAMERA ORIENTATION & AUDIO MIX INTEGRITY (CRITICAL — ZERO STAGE LEAKAGE & ZERO CUTOFF):
-   - STRICT ZERO STAGE/CAMERA DIRECTION IN VO: NEVER write camera movements, framing notes, or third-person blocking inside "voiceoverLine", "dialogue", or "narration"! FORBIDDEN EXAMPLES: "Kamera swafoto di tangan vlogger...", "Kamera bergeser ke...", "Vlogger menyapa...", "Ia menunjuk...", "Wide shot...". Write ONLY 100% authentic spoken words actually uttered aloud (e.g. "Guys, lihat Triceratops asli itu!", "Pelan-pelan, jangan berisik!").
-   - EASY NATURAL ARTICULATION: Use natural everyday conversational phrasing with complete, grammatical short clauses (NEVER cut mid-phrase on "di antara" / "dari balik", and NEVER use stiff bookish jargon like "swafoto" — say "selfie" or natural speech).
+6. VOICE-OVER, CAMERA ORIENTATION, TTS TAGS & AUDIO DYNAMICS (CRITICAL — ZERO STAGE LEAKAGE, ZERO CUTOFF & CINEMATIC CONTRAST):
+   - STRICT ZERO STAGE/CAMERA DIRECTION IN VO: NEVER write camera movements, framing notes, or third-person blocking inside "voiceoverLine", "dialogue", or "narration"! FORBIDDEN EXAMPLES: "Kamera swafoto di tangan vlogger...", "Kamera bergeser ke...", "Vlogger menyapa...", "Ia menunjuk...", "Wide shot...". Write ONLY 100% authentic spoken words actually uttered aloud.
+   - BANNED STIFF / TRANSLATIONESE INDONESIAN: NEVER translate English idioms literally into stiff bookish Indonesian! FORBIDDEN phrases: "swafoto" (say "selfie"), "Ke sisi terbuka!" (say "Lari ke tempat lapang!" or "Cari tempat terbuka!"), "Mereka menuju sini!" (say "Mereka lari ke sini!" or "Waduh, mereka ngejar!"), "kerucut retak" (use plain concrete words people actually say aloud). Use spontaneous, natural everyday spoken Indonesian with complete short clauses that never cut mid-phrase on "di antara" / "dari balik".
+   - TTS EXPRESSION TAGS ("voiceTag") & NATURAL BREATH PUNCTUATION: For every spoken scene, provide an accurate English audio expression tag in the separate "voiceTag" field — choosing from cues like "[breathless]", "[panicked]", "[rushed]", "[curious]", "[nervous laugh]", "[whispering]", "[excited]", "[relieved]", "[gasps, whispering]", "[awed, low voice]" (empty "" when panel is silent). Keep "voiceTag" strictly in "voiceTag" (do NOT paste bracket tags inside "voiceoverLine"/"dialogue"), and place natural breathing punctuation ("...", "—", "?!") inside the spoken Indonesian line for expressive ElevenLabs TTS pacing!
+   - FINAL-PANEL INTONATION CONTRAST (CLIFFHANGER P8 / CLOSING BEAT): On videos >= 15s where Panels 1..(N-1) carry high-energy, panicked, fast, or shouted urgency ("[breathless]", "[panicked]", "[rushed]"), you MUST drop the closing spoken cliffhanger/reveal into a contrasting slower, hushed, awed, or tense half-whisper ("[gasps, whispering]" or "[awed, low voice]") with concise 3-6 word delivery — never end loudly yelling if the tension just froze!
    - ORIENTATION & ACTIVE-SPEAKER LIP-SYNC: Parted-lip speech articulation is ONLY allowed on front/3-quarter active-speaker beats; keep silent listeners in micro-reaction closed-lip listening posture, and on back-turned, hiding, or First-Person POV shots prefer empty "" (pure environmental SFX beat) or off-camera VO with zero front-facing lip-sync!
    - CRITICAL: NEVER include panel numbers ("Panel 1"), timestamps ("detik 0-2"), or beat labels ("Hook:") inside voiceoverLine, dialogue, or narration!
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field, maintaining perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.
@@ -617,8 +619,8 @@ ${staticBlueprintSchema}`;
 - Total Video Duration: EXACTLY ${totalSec}.0 SECONDS across ${activeSlotCount} sequential time ${activeSlotCount === 1 ? 'slot' : 'slots'}: ${spec.slots.join(', ')}.
 - ${
         includeVoiceover
-          ? `NATURAL SPEECH BUDGET (${totalSec}s VIDEO · Bahasa Dialog: ${languageInstruction}): Speak ONLY on up to ${spec.maxSpokenPanels} key ${spec.maxSpokenPanels === 1 ? 'panel' : 'panels'} (recommended panels: [${spec.recommendedSpokenPanels.join(', ')}]), 3-${spec.perPanelWordLimit} words per spoken beat, total ${spec.playbookWordBudgetLabel}. Leave remaining non-speaking panels (especially action/running/hiding shots and ${spec.finalPanelWordLimit === 0 && activeSlotCount > 1 ? `Panel ${activeSlotCount} final landing shot` : 'heavy Foley moments'}) with "voiceoverLine": "" and "dialogue": "" so environmental SFX breathes naturally and speech NEVER gets cut off at ${totalSec}.0s!${spec.finalPanelWordLimit > 0 ? ` On Panel ${activeSlotCount}, keep any closing remark concise (max ${spec.finalPanelWordLimit} words) so speech finishes >= ${spec.endBufferSeconds.toFixed(1)}s before the end.` : ''} Write ALL spoken dialogue/VO strictly in ${languageInstruction}.${dialogueModeDirective}`
-          : `VOICEOVER DISABLED (SILENT / VISUAL & SFX ONLY): Set "voiceoverLine": "", "dialogue": "", and "narration": "" on ALL ${activeSlotCount} ${activeSlotCount === 1 ? 'scene' : 'scenes'} (0 spoken words).`
+          ? `NATURAL SPEECH BUDGET (${totalSec}s VIDEO · Bahasa Dialog: ${languageInstruction} — BILINGUAL LOCK ACTIVE): Keep visual fields 100% English, while ALL spoken "voiceoverLine"/"dialogue" MUST stay strictly in natural casual spoken ${languageInstruction} (with separate English "voiceTag" + natural punctuation "...", "—", "?!"). Speak ONLY on up to ${spec.maxSpokenPanels} key ${spec.maxSpokenPanels === 1 ? 'panel' : 'panels'} (recommended panels: [${spec.recommendedSpokenPanels.join(', ')}]), 4-${spec.perPanelWordLimit} words per spoken beat, total ${spec.playbookWordBudgetLabel}. Leave remaining non-speaking panels (especially action/running/hiding shots and ${spec.finalPanelWordLimit === 0 && activeSlotCount > 1 ? `Panel ${activeSlotCount} final landing shot` : 'heavy Foley moments'}) with "voiceTag": "", "voiceoverLine": "", and "dialogue": "" so environmental SFX breathes naturally and speech NEVER gets cut off at ${totalSec}.0s!${spec.finalPanelWordLimit > 0 ? ` On Panel ${activeSlotCount}, contrast prior high energy with a hushed/awed cliffhanger tag ([gasps, whispering] or [awed, low voice], max ${spec.finalPanelWordLimit} words) finishing >= ${spec.endBufferSeconds.toFixed(1)}s before the end.` : ''} Panel 1 (0-3s) MUST establish immediate category/genre identity in both visuals and opening speech.${dialogueModeDirective}`
+          : `VOICEOVER DISABLED (SILENT / VISUAL & SFX ONLY): Set "voiceTag": "", "voiceoverLine": "", "dialogue": "", and "narration": "" on ALL ${activeSlotCount} ${activeSlotCount === 1 ? 'scene' : 'scenes'} (0 spoken words).`
       }
 - Selected Visual Style Lock: ${styleSpec.label} (${styleSpec.id}) — Required Render Keywords: ${styleSpec.promptKeywords} (If 3D/Pixar/Animation, NEVER output photorealistic live-action or 2D comic outlines; NEVER output 12 panels).`;
 
@@ -1401,6 +1403,7 @@ export default async function handler(req, res) {
       const timeTravelIdeasLocationDirective = buildTimeTravelLocationDirective({
         categoryId,
         locationId: payload?.timeTravelLocationId || '',
+        customLocation: payload?.customTimeTravelLocation || null,
         stage: 'ideas',
       });
 
@@ -2007,6 +2010,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const timeTravelStoryLocationDirective = buildTimeTravelLocationDirective({
         categoryId: ideaCatId,
         locationId: payload?.timeTravelLocationId || idea?.timeTravelLocationId || '',
+        customLocation: payload?.customTimeTravelLocation || idea?.customTimeTravelLocation || null,
         stage: 'storyboard',
       });
       const activeStorySeriesBible =
@@ -2061,7 +2065,8 @@ ${isAdOrAffiliate && resolvedProductBrand ? `- Product / Brand Name: ${resolvedP
 - Camera & Interaction Mode: ${resolvedStoryCameraMode}
 - Total Duration: ${totalSec} Seconds (Time Slots: ${timelineSpec.slots.join(', ')})
 - Creator Explanation Language: WAJIB 100% Bahasa Indonesia (planSummary, Character/World Bible, scene summaries)
-- AI Execution Prompt Language: WAJIB 100% PURE ENGLISH (englishAnchor, englishEnvironment, englishBeat, englishAction, englishReaction, englishKeyObject, englishSetting, englishSfx, camera.*, lighting)
+- AI Execution Prompt Language (VISUALS ONLY): WAJIB 100% PURE ENGLISH ONLY for visual, camera, lighting, physical action, and environment fields (englishAnchor, englishEnvironment, englishBeat, englishAction, englishReaction, englishKeyObject, englishSetting, englishSfx, camera.*, lighting)
+- Bilingual Audio Preservation Lock: Keep ALL spoken dialogue / voiceover lines naturally in ${languageInstruction} (NEVER translate spoken Indonesian into English during storyboard development unless ${languageInstruction} explicitly asks for English); attach English TTS expression cues in "voiceTag" (e.g. [breathless], [panicked], [gasps, whispering]) with breath punctuation ("...", "—", "?!") and NO stiff literal translationese.
 - Target AI Video Model: ${resolvedTargetModel}
 ${includeVoiceover
   ? `- Dialogue & Narration Language: ${languageInstruction} — MANDATORY. ALL spoken dialogue, narration, and voiceoverLine fields MUST be written naturally in ${languageInstruction}. Writing spoken lines in English when languageInstruction is not English/Code-switching is a CRITICAL ERROR.
@@ -2314,6 +2319,155 @@ Category Directives (${categoryId}):
         creditsCost: enhanceCharged,
         ...(typeof enhanceNewBalance === 'number' ? { newBalance: enhanceNewBalance } : {}),
         ...parsed,
+      });
+    }
+
+    // ── generate_time_travel_locations (AI Research-Backed Time Travel Destination Regenerator, 1 Credit) ─
+    if (action === 'generate_time_travel_locations') {
+      const VALID_TT_GROUPS = [
+        'nusantara_history',
+        'nusantara_folklore',
+        'indonesia_future',
+        'world_history_future',
+      ];
+      const requestedGroup = VALID_TT_GROUPS.includes(payload?.group)
+        ? payload.group
+        : 'nusantara_history';
+      const targetLocCount = Math.min(9, Math.max(3, Number(payload?.count) || 6));
+      const existingTitles = Array.isArray(payload?.existingTitles)
+        ? payload.existingTitles
+            .map((t) => String(t || '').trim())
+            .filter(Boolean)
+            .slice(0, 20)
+        : [];
+
+      const ttAuthCtx = await requireAccountCredits(
+        1,
+        'Generate Time Travel Locations',
+        false,
+        'time-travel'
+      );
+      if (!ttAuthCtx) return;
+
+      const groupScopeMap = {
+        nusantara_history:
+          'Sejarah Agung Kepulauan Nusantara (peristiwa nyata, kerajaan kuno, pelabuhan rempah, perjuangan kemerdekaan, atau momen arkeologis/historis autentik dari Aceh hingga Maluku & Papua). WAJIB 100% lokasi Indonesia/Nusantara.',
+        nusantara_folklore:
+          'Cerita Rakyat & Legenda Ikonik Nusantara (asal-usul tempat, danau, gunung, candi, babad kerajaan, & legenda daerah dari berbagai pulau di Indonesia). WAJIB 100% cerita rakyat Nusantara.',
+        indonesia_future:
+          'Proyeksi Sains & Arsitektur Masa Depan Indonesia (tahun 2055–2160 M: kota hutan cerdas, kota pesisir tahan banjir, koridor energi panas bumi, pelabuhan maritim laut dalam, pusat riset khatulistiwa). WAJIB 100% berlatar Indonesia masa depan berbasis sains logis.',
+        world_history_future:
+          'Peristiwa Sejarah Kolosal Dunia, Era Prasejarah Nyata, atau Koloni Masa Depan Antariksa Manusia berbasis riset sains & arkeologi (Mesopotamia, Jalur Sutra, Kekaisaran Inca, Zaman Es, Koloni Bulan/Mars, dll.).',
+      };
+
+      const ttSystemPrompt = `You are a historical archaeologist, Indonesian folklore scholar, and speculative science researcher.
+Generate EXACTLY ${targetLocCount} fresh, research-grounded Time Travel destination presets for short-form vertical video (TikTok / YouTube Shorts / Reels).
+
+STRICT REQUIREMENTS:
+1. CATEGORY GROUP SCOPE: ${groupScopeMap[requestedGroup]}
+2. ZERO DUPLICATES: You MUST NOT repeat or rephrase any of these already-listed locations:
+${existingTitles.length > 0 ? existingTitles.map((t) => `- ${t}`).join('\n') : '- (none)'}
+3. OUTPUT LANGUAGE SPLIT:
+   - "eraBadge", "region", "titleId", "researchFactId": 100% natural, accurate Bahasa Indonesia.
+   - "titleEn", "englishSettingAnchor" (30-50 words), "eraWardrobeHint" (14-24 words): 100% PURE ENGLISH visual descriptions ready for AI image/video generation.
+4. HISTORICAL/SCIENTIFIC INTEGRITY: Ground each location in specific physical architecture, attire, flora/weather, props, and iconic era details (no generic fantasy castles).
+
+Respond ONLY with valid JSON:
+{
+  "locations": [
+    {
+      "eraBadge": "string (e.g. '1478 M · Demak, Jawa Tengah')",
+      "region": "string ('Indonesia' or 'Dunia')",
+      "titleId": "string (Judul singkat menarik dalam Bahasa Indonesia)",
+      "titleEn": "string (English title with year/era)",
+      "researchFactId": "string (1-2 kalimat ringkas fakta sejarah / konteks legenda / proyeksi sains dalam Bahasa Indonesia)",
+      "englishSettingAnchor": "string (30-50 words 100% PURE ENGLISH visual environment prompt with period architecture, materials, atmosphere, light)",
+      "eraWardrobeHint": "string (14-24 words 100% PURE ENGLISH authentic attire & weather cue for traveler)"
+    }
+  ]
+}`;
+
+      const ttLlmConfig = await getRequestLlmConfig();
+      const ttPromptCacheKey = buildOpenAIPromptCacheKey({
+        scope: 'tt_loc',
+        categoryId: 'time-travel',
+        isByok: Boolean(ttAuthCtx?.isByok),
+        apiKey,
+        llmConfig: ttLlmConfig,
+      });
+      const { content, modelUsed, usage } = await callOpenAI(
+        [
+          { role: 'system', content: ttSystemPrompt },
+          {
+            role: 'user',
+            content: `Generate ${targetLocCount} brand-new unique destinations for group "${requestedGroup}". Make each location visually distinct in epoch, region, climate, and iconic visual spectacle.`,
+          },
+        ],
+        0.9,
+        '',
+        { promptCacheKey: ttPromptCacheKey }
+      );
+
+      let rawLocations = [];
+      try {
+        const parsedTt = JSON.parse(content || '{}');
+        rawLocations = Array.isArray(parsedTt?.locations) ? parsedTt.locations : [];
+      } catch {
+        rawLocations = [];
+      }
+
+      if (rawLocations.length === 0) {
+        return res.status(502).json({
+          success: false,
+          error: 'TIME_TRAVEL_LOCATIONS_PARSE_FAILED',
+          message: 'AI gagal menyusun daftar lokasi Time Travel baru. Silakan coba lagi.',
+        });
+      }
+
+      const normalizedLocations = rawLocations.slice(0, targetLocCount).map((loc, idx) => ({
+        id: `ai_tt_${requestedGroup}_${Date.now()}_${idx + 1}`,
+        group: requestedGroup,
+        region: String(loc?.region || (requestedGroup === 'world_history_future' ? 'Dunia' : 'Indonesia')).trim(),
+        eraBadge: String(loc?.eraBadge || 'Era Eksplorasi').trim(),
+        titleId: String(loc?.titleId || `Lokasi Time Travel #${idx + 1}`).trim(),
+        titleEn: String(loc?.titleEn || loc?.titleId || `Time Travel Location #${idx + 1}`).trim(),
+        researchFactId: String(
+          loc?.researchFactId || 'Latar riset sejarah & atmosfer autentik sesuai periode waktu.'
+        ).trim(),
+        englishSettingAnchor: String(
+          loc?.englishSettingAnchor ||
+            'Authentic period architecture, natural environmental textures, historic inhabitants in era attire, cinematic atmospheric daylight'
+        ).trim(),
+        eraWardrobeHint: String(
+          loc?.eraWardrobeHint ||
+            'Era-appropriate traveler attire adapted naturally to local climate and surrounding textures'
+        ).trim(),
+      }));
+
+      const { newBalance: ttNewBalance, chargedCredits: ttCharged } = await chargeAccountCredits(
+        ttAuthCtx,
+        1,
+        'generate_time_travel_locations',
+        { group: requestedGroup, count: normalizedLocations.length }
+      );
+
+      if (!ttAuthCtx.isAdmin && !ttAuthCtx.isByok && ttCharged !== 1) {
+        return res.status(402).json({
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan 1 kredit untuk lokasi Time Travel baru tidak dapat dikonfirmasi.',
+          requiredCredits: 1,
+          currentBalance: ttNewBalance,
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        group: requestedGroup,
+        locations: normalizedLocations,
+        modelUsed,
+        usage,
+        creditsCost: ttCharged,
+        ...(typeof ttNewBalance === 'number' ? { newBalance: ttNewBalance } : {}),
       });
     }
 
@@ -2779,6 +2933,7 @@ Category Directives (${categoryId}):
         productBrandName = '',
         cameraMode = 'auto',
         timeTravelLocationId = '',
+        customTimeTravelLocation = null,
         bundleRenderToken = '',
       } = payload || {};
 
@@ -2816,6 +2971,7 @@ Category Directives (${categoryId}):
           productBrandName,
           cameraMode,
           timeTravelLocationId,
+          customTimeTravelLocation,
           llmConfig,
           apiKey: key,
         })

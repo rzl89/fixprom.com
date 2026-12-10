@@ -264,6 +264,7 @@ export function calculateActionCredits(
   action:
     | 'generate_ideas'
     | 'enhance_idea'
+    | 'generate_time_travel_locations'
     | 'generate_storyboard'
     | 'generate_storyboard_bundle'
     | 'regenerate_storyboard'
@@ -293,6 +294,7 @@ export function calculateActionCredits(
   const baseCosts: Record<string, number> = {
     generate_ideas: 1,
     enhance_idea: 1,
+    generate_time_travel_locations: 1,
     generate_storyboard: 3,
     generate_storyboard_bundle: 15,
     regenerate_storyboard: 3,

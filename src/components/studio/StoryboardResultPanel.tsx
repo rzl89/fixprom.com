@@ -25,6 +25,7 @@ import {
   parseDurationSeconds,
   synchronizeVideoJsonDuration,
 } from '@/lib/flowstoryboard/video-duration.mjs';
+import { formatTtsExportLine } from '@/lib/flowstoryboard/category-defaults.mjs';
 import {
   developStoryFromIdea,
   renderStoryboardImageForProject,
@@ -474,6 +475,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           currentProject.categoryId === 'time-travel'
             ? currentProject.timeTravelLocationId || currentProject.selectedIdea?.timeTravelLocationId
             : undefined,
+        customTimeTravelLocation:
+          currentProject.categoryId === 'time-travel'
+            ? currentProject.customTimeTravelLocation || currentProject.selectedIdea?.customTimeTravelLocation
+            : undefined,
       });
 
       setSessionStoryboardLosslessPng(currentProject.id, rendered.imageDataUrl, activeEpisodeNumber);
@@ -611,6 +616,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             currentProject.categoryId === 'time-travel'
               ? currentProject.timeTravelLocationId || fallbackIdea.timeTravelLocationId
               : undefined,
+          customTimeTravelLocation:
+            currentProject.categoryId === 'time-travel'
+              ? currentProject.customTimeTravelLocation || fallbackIdea.customTimeTravelLocation
+              : undefined,
           bundleImageRender: effectiveBundleMode,
         }
       );
@@ -637,6 +646,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             timeTravelLocationId:
               currentProject.categoryId === 'time-travel'
                 ? currentProject.timeTravelLocationId || fallbackIdea.timeTravelLocationId
+                : undefined,
+            customTimeTravelLocation:
+              currentProject.categoryId === 'time-travel'
+                ? currentProject.customTimeTravelLocation || fallbackIdea.customTimeTravelLocation
                 : undefined,
             bundleRenderToken: developed.bundleRenderToken,
           });
@@ -947,6 +960,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             currentProject.categoryId === 'time-travel'
               ? currentProject.timeTravelLocationId || baseIdea?.timeTravelLocationId
               : undefined,
+          customTimeTravelLocation:
+            currentProject.categoryId === 'time-travel'
+              ? currentProject.customTimeTravelLocation || baseIdea?.customTimeTravelLocation
+              : undefined,
           bundleImageRender: effectiveBundleMode,
         }
       );
@@ -973,6 +990,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             timeTravelLocationId:
               currentProject.categoryId === 'time-travel'
                 ? currentProject.timeTravelLocationId || baseIdea?.timeTravelLocationId
+                : undefined,
+            customTimeTravelLocation:
+              currentProject.categoryId === 'time-travel'
+                ? currentProject.customTimeTravelLocation || baseIdea?.customTimeTravelLocation
                 : undefined,
             bundleRenderToken: developed.bundleRenderToken,
           });
@@ -1064,7 +1085,22 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
 
   const voScriptCleanText =
     (masterVideoJson.audio_design?.voiceover?.lines || [])
-      .map((ln, idx) => `${idx + 1}. [${ln.time}] "${ln.line}"`)
+      .map((ln, idx) => {
+        const matchedVoiceTag =
+          ln.voice_tag ||
+          scenes.find(
+            (s) =>
+              Boolean(s.voiceTag) &&
+              (s.voiceoverLine === ln.line || s.dialogue === ln.line || s.narration === ln.line)
+          )?.voiceTag ||
+          '';
+        return formatTtsExportLine({
+          index: idx + 1,
+          timeSlot: ln.time,
+          voiceTag: matchedVoiceTag,
+          line: ln.line,
+        });
+      })
       .join('\n') || 'Mode Tanpa Voiceover (Murni Visual & SFX)';
 
   const activeCulturalPreset = normalizeMicrodramaCulturalStylePreset(

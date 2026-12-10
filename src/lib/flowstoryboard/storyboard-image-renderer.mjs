@@ -126,6 +126,7 @@ export function buildStoryboardRenderPrompt({
   hasProductImage = false,
   productBrandName = '',
   timeTravelLocationId = '',
+  customTimeTravelLocation = null,
 } = {}) {
   const rawPanels = Array.isArray(imagePromptJson?.panels) ? imagePromptJson.panels : [];
   const rawTotalPanels =
@@ -152,10 +153,14 @@ export function buildStoryboardRenderPrompt({
     120
   );
 
-  // Strictly apply curated Time Travel location anchor ONLY when categoryId === 'time-travel'
+  // Strictly apply curated or AI-generated Time Travel location anchor ONLY when categoryId === 'time-travel'
   const ttLocation =
     String(categoryId || '').trim() === 'time-travel'
-      ? getTimeTravelLocationById(timeTravelLocationId)
+      ? (customTimeTravelLocation &&
+        typeof customTimeTravelLocation === 'object' &&
+        customTimeTravelLocation.englishSettingAnchor
+          ? customTimeTravelLocation
+          : getTimeTravelLocationById(timeTravelLocationId))
       : null;
 
   const environment = compactText(
@@ -319,6 +324,7 @@ export async function generateStoryboardGridImage({
   productBrandName = '',
   cameraMode = 'auto',
   timeTravelLocationId = '',
+  customTimeTravelLocation = null,
   llmConfig = DEFAULT_LLM_CONFIG,
   apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch,
@@ -366,6 +372,7 @@ export async function generateStoryboardGridImage({
     hasProductImage: Boolean(safeProductImg),
     productBrandName,
     timeTravelLocationId,
+    customTimeTravelLocation,
   });
 
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);

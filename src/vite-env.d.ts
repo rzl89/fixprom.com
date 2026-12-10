@@ -81,6 +81,22 @@ declare module '@/lib/flowstoryboard/category-defaults.mjs' {
   >;
 
   export const SILENT_BY_DEFAULT_CATEGORIES: Set<string>;
+  export const ALLOWED_VOICE_TAG_MAP: Readonly<Record<string, string>>;
+  export function extractLeadingVoiceTag(rawText?: string): {
+    voiceTag: string;
+    cleanedText: string;
+  };
+  export function normalizeSceneVoiceTag(
+    rawTag?: string,
+    options?: { hasSpeech?: boolean; isFinalPanel?: boolean; priorHighEnergy?: boolean }
+  ): string;
+  export function voiceTagToVideoDeliveryPhrase(voiceTag?: string): string;
+  export function formatTtsExportLine(params?: {
+    index?: number;
+    timeSlot?: string;
+    voiceTag?: string;
+    line?: string;
+  }): string;
   export function extractQuotedDialogueOrNull(rawText?: string): string | null;
   export function isStageDirectionNotDialogue(rawText?: string): boolean;
   export function stripSpeakerPrefix(rawText?: string): string;
@@ -254,12 +270,13 @@ declare module '@/lib/flowstoryboard/video-duration.mjs' {
   export function formatDurationPreset(seconds: unknown): DurationRange;
   export function buildPanelTimelineSpec(totalSecondsInput?: unknown, panelCountInput?: number): PanelTimelineSpec;
   export function allocateVoiceoverAcrossPanels(
-    panelCandidates?: Array<string | { rawVo?: string; faceVisible?: boolean }>,
+    panelCandidates?: Array<string | { rawVo?: string; faceVisible?: boolean; voiceTag?: string }>,
     specInput?: PanelTimelineSpec | null,
     options?: { preserveSpeakerPrefix?: boolean }
   ): {
     panelLines: string[];
-    voTimelineLines: Array<{ time: string; line: string }>;
+    panelVoiceTags: string[];
+    voTimelineLines: Array<{ time: string; line: string; voice_tag?: string }>;
     totalWords: number;
   };
   export function synchronizeVideoJsonDuration(
@@ -596,10 +613,14 @@ declare module '@/data/time-travel-locations.mjs' {
   }
   export const TIME_TRAVEL_LOCATION_GROUPS: TimeTravelLocationGroup[];
   export const TIME_TRAVEL_LOCATIONS: TimeTravelLocationPreset[];
-  export function getTimeTravelLocationById(locationId?: string): TimeTravelLocationPreset | null;
+  export function getTimeTravelLocationById(
+    locationId?: string,
+    customLocations?: TimeTravelLocationPreset[]
+  ): TimeTravelLocationPreset | null;
   export function buildTimeTravelLocationDirective(params?: {
     categoryId?: string;
     locationId?: string;
+    customLocation?: TimeTravelLocationPreset | null;
     stage?: 'ideas' | 'storyboard';
   }): string;
 }
@@ -908,6 +929,7 @@ declare module '@/lib/flowstoryboard/category-viral-presets.mjs' {
     closingFieldLabelEn: string;
     signaturePropDefaultId: string;
     signaturePropRuleEn: string;
+    panel1GenreHookRuleEn?: string;
     tropes: readonly CategoryTropeOption[];
     closings: readonly CategoryClosingOption[];
   }

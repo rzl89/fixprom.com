@@ -40,6 +40,7 @@ import {
   generateContentIdeas,
   developStoryFromIdea,
   enhanceUserIdea,
+  generateTimeTravelLocations,
   renderStoryboardImageForProject,
 } from '@/lib/ai-generator';
 import {
@@ -108,6 +109,7 @@ import type {
   MicrodramaCulturalStylePreset,
   MicrodramaSeriesBible,
   MicrodramaTropeArchetype,
+  TimeTravelLocationItem,
 } from '@/types';
 import {
   Sparkles,
@@ -158,6 +160,7 @@ function buildManualIdea(params: {
   referenceLockMode?: ReferenceLockMode;
   productReferenceImages?: string[];
   timeTravelLocationId?: string;
+  customTimeTravelLocation?: TimeTravelLocationItem;
   episodicConfig?: EpisodicProductionConfig;
   seriesBible?: MicrodramaSeriesBible;
   tropeArchetype?: MicrodramaTropeArchetype;
@@ -184,6 +187,7 @@ function buildManualIdea(params: {
     referenceLockMode,
     productReferenceImages,
     timeTravelLocationId,
+    customTimeTravelLocation,
     episodicConfig,
     seriesBible,
     tropeArchetype,
@@ -259,7 +263,12 @@ function buildManualIdea(params: {
     coStarReferenceImage: coStarImage,
     referenceLockMode,
     productReferenceImages,
-    ...(categoryId === 'time-travel' && timeTravelLocationId ? { timeTravelLocationId } : {}),
+    ...(categoryId === 'time-travel' && timeTravelLocationId
+      ? {
+          timeTravelLocationId,
+          ...(customTimeTravelLocation ? { customTimeTravelLocation } : {}),
+        }
+      : {}),
     ...(episodicConfig ? { episodicConfig } : {}),
     ...(seriesBible ? { seriesBible } : {}),
     ...(tropeArchetype ? { tropeArchetype } : {}),
@@ -429,6 +438,15 @@ export const IdeaStudioPage: React.FC = () => {
   const [selectedTimeTravelGroup, setSelectedTimeTravelGroup] = useState<
     'nusantara_history' | 'nusantara_folklore' | 'indonesia_future' | 'world_history_future'
   >('nusantara_history');
+  const [aiTimeTravelLocationsByGroup, setAiTimeTravelLocationsByGroup] = useState<
+    Partial<
+      Record<
+        'nusantara_history' | 'nusantara_folklore' | 'indonesia_future' | 'world_history_future',
+        TimeTravelLocationItem[]
+      >
+    >
+  >({});
+  const [isGeneratingTtLocations, setIsGeneratingTtLocations] = useState(false);
   const [zoomPreviewAsset, setZoomPreviewAsset] = useState<{ name: string; dataUrl: string } | null>(null);
   const [bridgedToolBadge, setBridgedToolBadge] = useState<{ toolTitle: string; isFashion3qv?: boolean } | null>(null);
   const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
@@ -736,13 +754,71 @@ export const IdeaStudioPage: React.FC = () => {
     cameraMode,
   });
   // Strictly isolated: Time Travel location preset ONLY applies when activeCategory.id === 'time-travel'
+  const allCustomTimeTravelLocations = useMemo(
+    () =>
+      Object.values(aiTimeTravelLocationsByGroup).flatMap((items) =>
+        Array.isArray(items) ? items : []
+      ),
+    [aiTimeTravelLocationsByGroup]
+  );
   const effectiveTimeTravelLocationId =
     activeCategory.id === 'time-travel' && selectedTimeTravelLocationId
       ? selectedTimeTravelLocationId
       : undefined;
   const activeTimeTravelPreset = effectiveTimeTravelLocationId
-    ? getTimeTravelLocationById(effectiveTimeTravelLocationId)
+    ? getTimeTravelLocationById(effectiveTimeTravelLocationId, allCustomTimeTravelLocations)
     : null;
+  const activeCustomTimeTravelLocation =
+    activeTimeTravelPreset &&
+    allCustomTimeTravelLocations.some((l) => l.id === activeTimeTravelPreset.id)
+      ? activeTimeTravelPreset
+      : undefined;
+  const handleRegenerateTimeTravelLocations = async () => {
+    if (!hasSufficientCredits(1)) {
+      showToast({
+        type: 'warning',
+        title: t('Saldo Kredit Tidak Mencukupi', 'Insufficient Credits'),
+        message: 'Generate ulang daftar lokasi Time Travel membutuhkan 1 Kredit AI.',
+      });
+      navigate('/pricing');
+      return;
+    }
+    const activeGroupItems =
+      aiTimeTravelLocationsByGroup[selectedTimeTravelGroup] ||
+      TIME_TRAVEL_LOCATIONS.filter((l) => l.group === selectedTimeTravelGroup);
+    setIsGeneratingTtLocations(true);
+    try {
+      const freshLocations = await generateTimeTravelLocations({
+        group: selectedTimeTravelGroup,
+        existingTitles: activeGroupItems.map((l) => l.titleId),
+        count: 6,
+      });
+      setAiTimeTravelLocationsByGroup((prev) => ({
+        ...prev,
+        [selectedTimeTravelGroup]: freshLocations,
+      }));
+      if (
+        selectedTimeTravelLocationId &&
+        activeGroupItems.some((l) => l.id === selectedTimeTravelLocationId)
+      ) {
+        setSelectedTimeTravelLocationId('');
+      }
+      await deductCredits(1, 'generate_time_travel_locations');
+      showToast({
+        type: 'success',
+        title: `${freshLocations.length} Lokasi Time Travel Baru Siap! (-1 Kredit AI)`,
+        message: 'Daftar lokasi pada tab aktif telah diperbarui dengan riset AI terbaru.',
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Menggenerate Lokasi Time Travel',
+        message: err?.message || 'Silakan coba lagi sebentar.',
+      });
+    } finally {
+      setIsGeneratingTtLocations(false);
+    }
+  };
 
   // Start clean when entering /studio normally (keeping finished storyboards safely archived in Proyek Saya)
   useEffect(() => {
@@ -1193,6 +1269,7 @@ ${idea.localizationNotes}${
         panelMode: activePanelMode,
         targetSceneCount: activePanelSpec.panelCount,
         timeTravelLocationId: effectiveTimeTravelLocationId,
+        customTimeTravelLocation: activeCustomTimeTravelLocation,
         tropeArchetype: effectiveTropeArchetype,
         cliffhangerStyle: effectiveCliffhangerStyle,
         episodicConfig: activeEpisodicConfig,
@@ -1387,6 +1464,10 @@ ${idea.localizationNotes}${
             idea.categoryId === 'time-travel'
               ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
               : undefined,
+          customTimeTravelLocation:
+            idea.categoryId === 'time-travel'
+              ? activeCustomTimeTravelLocation || idea.customTimeTravelLocation
+              : undefined,
           bundleImageRender: storyboardCreditMode.bundleImageRender,
         }
       );
@@ -1421,6 +1502,10 @@ ${idea.localizationNotes}${
             timeTravelLocationId:
               idea.categoryId === 'time-travel'
                 ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
+                : undefined,
+            customTimeTravelLocation:
+              idea.categoryId === 'time-travel'
+                ? activeCustomTimeTravelLocation || idea.customTimeTravelLocation
                 : undefined,
             bundleRenderToken: developed.bundleRenderToken,
           });
@@ -1508,6 +1593,10 @@ ${idea.localizationNotes}${
         timeTravelLocationId:
           idea.categoryId === 'time-travel'
             ? effectiveTimeTravelLocationId || idea.timeTravelLocationId
+            : undefined,
+        customTimeTravelLocation:
+          idea.categoryId === 'time-travel'
+            ? activeCustomTimeTravelLocation || idea.customTimeTravelLocation
             : undefined,
         selectedIdea: {
           ...idea,
@@ -1664,6 +1753,7 @@ ${idea.localizationNotes}${
         referenceLockMode: effectiveReferenceLockMode,
         productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[],
         timeTravelLocationId: effectiveTimeTravelLocationId,
+        customTimeTravelLocation: activeCustomTimeTravelLocation,
         episodicConfig: manualEpisodicCfg,
         seriesBible: manualSeriesBible,
         tropeArchetype: effectiveTropeArchetype,
@@ -1714,6 +1804,7 @@ ${idea.localizationNotes}${
           cliffhangerStyle: effectiveCliffhangerStyle,
           episodicConfig: manualEpisodicCfg,
           timeTravelLocationId: effectiveTimeTravelLocationId,
+          customTimeTravelLocation: activeCustomTimeTravelLocation,
           bundleImageRender: storyboardCreditMode.bundleImageRender,
         }
       );
@@ -1745,6 +1836,7 @@ ${idea.localizationNotes}${
             productBrandName: productBrandName.trim(),
             cameraMode,
             timeTravelLocationId: effectiveTimeTravelLocationId,
+            customTimeTravelLocation: activeCustomTimeTravelLocation,
             bundleRenderToken: developed.bundleRenderToken,
           });
           losslessPng = rendered.imageDataUrl;
@@ -1825,6 +1917,7 @@ ${idea.localizationNotes}${
             }
           : {}),
         timeTravelLocationId: effectiveTimeTravelLocationId,
+        customTimeTravelLocation: activeCustomTimeTravelLocation,
         selectedIdea: {
           ...manualIdea,
           modelReferenceImage: activeModelImgDataUrl,
@@ -3487,27 +3580,67 @@ ${idea.localizationNotes}${
                   </p>
                 </div>
 
-                {activeTimeTravelPreset && (
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (showStoryboardResultPanel) {
-                        resetTopicInSameCategory({ nextTimeTravelLocationId: '', showNotice: true });
-                        return;
-                      }
-                      setSelectedTimeTravelLocationId('');
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink-secondary hover:text-ink shrink-0 cursor-pointer"
+                    disabled={isGeneratingTtLocations || isGenerating || isEnhancingIdea}
+                    onClick={() => void handleRegenerateTimeTravelLocations()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ink hover:bg-ink/90 text-paper text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
-                    Reset ke Otomatis AI
+                    <Sparkles className="w-3.5 h-3.5 text-cinema-accent" />
+                    <span>
+                      {isGeneratingTtLocations
+                        ? 'Meriset Lokasi Baru...'
+                        : 'Generate Ulang Lokasi AI (1 Kredit)'}
+                    </span>
                   </button>
-                )}
+                  {aiTimeTravelLocationsByGroup[selectedTimeTravelGroup] && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const curCustom = aiTimeTravelLocationsByGroup[selectedTimeTravelGroup] || [];
+                        setAiTimeTravelLocationsByGroup((prev) => {
+                          const next = { ...prev };
+                          delete next[selectedTimeTravelGroup];
+                          return next;
+                        });
+                        if (
+                          selectedTimeTravelLocationId &&
+                          curCustom.some((l) => l.id === selectedTimeTravelLocationId)
+                        ) {
+                          setSelectedTimeTravelLocationId('');
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer"
+                    >
+                      Kembalikan Lokasi Awal
+                    </button>
+                  )}
+                  {activeTimeTravelPreset && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (showStoryboardResultPanel) {
+                          resetTopicInSameCategory({ nextTimeTravelLocationId: '', showNotice: true });
+                          return;
+                        }
+                        setSelectedTimeTravelLocationId('');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer"
+                    >
+                      Reset ke Otomatis AI
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                 {TIME_TRAVEL_LOCATION_GROUPS.map((grp) => {
                   const isActiveGrp = selectedTimeTravelGroup === grp.id;
-                  const countInGrp = TIME_TRAVEL_LOCATIONS.filter((l) => l.group === grp.id).length;
+                  const countInGrp = (
+                    aiTimeTravelLocationsByGroup[grp.id] ||
+                    TIME_TRAVEL_LOCATIONS.filter((l) => l.group === grp.id)
+                  ).length;
                   return (
                     <button
                       key={grp.id}
@@ -3526,7 +3659,10 @@ ${idea.localizationNotes}${
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
-                {TIME_TRAVEL_LOCATIONS.filter((loc) => loc.group === selectedTimeTravelGroup).map((loc) => {
+                {(
+                  aiTimeTravelLocationsByGroup[selectedTimeTravelGroup] ||
+                  TIME_TRAVEL_LOCATIONS.filter((loc) => loc.group === selectedTimeTravelGroup)
+                ).map((loc) => {
                   const isSelected = selectedTimeTravelLocationId === loc.id;
                   return (
                     <button

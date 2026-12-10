@@ -437,6 +437,110 @@ export const SILENT_BY_DEFAULT_CATEGORIES = new Set([
   'miniature-giant',
 ]);
 
+export const ALLOWED_VOICE_TAG_MAP = Object.freeze({
+  '[excited]': 'in an excited, enthusiastic voice',
+  '[curious]': 'in a curious, intrigued tone',
+  '[urgent]': 'in an urgent, tense voice',
+  '[breathless]': 'in a breathless, urgent voice',
+  '[panicked]': 'in a panicked, urgent tone',
+  '[rushed]': 'in a fast, rushed delivery',
+  '[nervous laugh]': 'with a brief nervous chuckle',
+  '[relieved]': 'with a relieved exhale',
+  '[warm]': 'in a warm, friendly tone',
+  '[playful]': 'in a light, playful tone',
+  '[confident]': 'in a calm, confident voice',
+  '[skeptical]': 'in a skeptical, questioning tone',
+  '[dramatic pause]': 'with a deliberate dramatic pause',
+  '[gasps, whispering]': 'in a tense, gasped half-whisper',
+  '[awed, low voice]': 'in a slow, awed low voice',
+  '[hushed, tense]': 'in a hushed, tense whisper',
+  '[soft sigh]': 'with a soft sigh',
+});
+
+const VOICE_TAG_NAME_PATTERN =
+  '(?:breathless|panicked|rushed|nervous\\s+laugh|gasps?,?\\s*whispering|awed,?\\s*low\\s+voice|hushed,?\\s*tense|soft\\s+sigh|urgent|excited|curious|relieved|warm|playful|confident|skeptical|dramatic\\s+pause|whispering)';
+
+/**
+ * Extracts a leading English TTS vocal expression tag (e.g. `[breathless]` or `[gasps, whispering]`)
+ * without confusing speaker prefixes like `[Raka]:` or structural tags like `[Panel 1]`.
+ */
+export function extractLeadingVoiceTag(rawText = '') {
+  const trimmed = String(rawText || '').trim();
+  const re = new RegExp(`^\\[(${VOICE_TAG_NAME_PATTERN})\\]\\s*(.*)$`, 'i');
+  const m = re.exec(trimmed);
+  if (!m) {
+    return { voiceTag: '', cleanedText: trimmed };
+  }
+  const inner = m[1].toLowerCase().replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').trim();
+  return {
+    voiceTag: `[${inner}]`,
+    cleanedText: String(m[2] || '').trim(),
+  };
+}
+
+/**
+ * Normalizes a panel's TTS vocal cue (`[tag]`) and automatically enforces a cinematic slow/hushed
+ * intonation contrast on the final panel when earlier panels carried high energy/panic.
+ */
+export function normalizeSceneVoiceTag(
+  rawTag = '',
+  { hasSpeech = true, isFinalPanel = false, priorHighEnergy = false } = {}
+) {
+  if (!hasSpeech) return '';
+  let tag = '';
+  const candidate = String(rawTag || '').trim();
+  if (candidate) {
+    const inner = candidate.replace(/^\[+|\]+$/g, '').toLowerCase().replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').trim();
+    if (inner && /^[a-z,\s-]+$/.test(inner) && inner.split(/\s+/).length <= 4) {
+      const bracketed = `[${inner}]`;
+      if (ALLOWED_VOICE_TAG_MAP[bracketed] || new RegExp(`^\\[${VOICE_TAG_NAME_PATTERN}\\]$`, 'i').test(bracketed)) {
+        tag = bracketed;
+      }
+    }
+  }
+
+  if (isFinalPanel && priorHighEnergy) {
+    if (!tag || /breathless|panicked|rushed|excited|urgent|shout/i.test(tag)) {
+      return '[gasps, whispering]';
+    }
+  }
+
+  return tag;
+}
+
+/**
+ * Converts a bracketed TTS tag (`[breathless]`) into English vocal delivery prose so video engines
+ * (Veo, Kling, Wan) never accidentally read bracketed metadata aloud inside the spoken quote.
+ */
+export function voiceTagToVideoDeliveryPhrase(voiceTag = '') {
+  const norm = String(voiceTag || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!norm) return '';
+  if (ALLOWED_VOICE_TAG_MAP[norm]) return ALLOWED_VOICE_TAG_MAP[norm];
+  const inner = norm.replace(/^\[+|\]+$/g, '').trim();
+  return inner ? `in a ${inner} voice` : '';
+}
+
+/**
+ * Formats one spoken line for TTS copy-export (ElevenLabs style):
+ *   `1. [0.0s-3.7s] [breathless] Raka: "Lari ke tempat lapang!"`
+ */
+export function formatTtsExportLine({
+  index = 1,
+  timeSlot = '',
+  voiceTag = '',
+  line = '',
+} = {}) {
+  const cleanLine = String(line || '').trim();
+  const normTag = String(voiceTag || '').trim();
+  const tagPrefix = normTag ? `${normTag} ` : '';
+  const speakerMatch = /^([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}):\s*(.+)$/i.exec(cleanLine);
+  const body = speakerMatch
+    ? `${speakerMatch[1].trim()}: "${speakerMatch[2].trim().replace(/^["“”]+|["“”]+$/g, '')}"`
+    : `"${cleanLine.replace(/^["“”]+|["“”]+$/g, '')}"`;
+  const timePrefix = timeSlot ? `[${timeSlot}] ` : '';
+  return `${index}. ${timePrefix}${tagPrefix}${body}`;
+}
+
 const STAGE_DIRECTION_PATTERNS = [
   /\bkamera\s+(?:swafoto|selfie|bergeser|melebar|merekam|menyorot|mengikuti|mendekat|menjauh|berputar|bergerak|statis|handheld|pov|orang\s+pertama|di\s+tangan)\b/i,
   /\b(?:sudut\s+kamera|lensa\s+kamera|mata\s+kamera|gerakan\s+kamera|ke\s+arah\s+lensa|transisi\s+(?:kamera|cepat|zoom|cut)|cut\s+ke\s+(?:panel|adegan))\b/i,
@@ -562,17 +666,18 @@ export function sanitizeVoiceoverLine(rawText = '', maxWords = 12, options = {})
   const preserveSpeakerPrefix = Boolean(options?.preserveSpeakerPrefix);
 
   let workingRaw = String(rawText || '').replace(/\s+/g, ' ').trim();
+  workingRaw = extractLeadingVoiceTag(workingRaw).cleanedText;
   let extractedSpeaker = '';
 
   // Capture speaker prefix before structural bracket peeling so `[Raka]: "..."` or `Raka: "..."` is recognized
   const earlySpeakerMatch = /^\[?([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22})\]?\s*:\s*(.+)$/i.exec(workingRaw);
   if (earlySpeakerMatch && !NON_SPEAKER_LABEL_REGEX.test(earlySpeakerMatch[1].trim())) {
     const candidateSpeaker = earlySpeakerMatch[1].trim();
-    const candidateRest = earlySpeakerMatch[2].trim();
+    const candidateRest = extractLeadingVoiceTag(earlySpeakerMatch[2].trim()).cleanedText;
     const quotedRest = /^["“”'‘]([^"“”'’]{2,240})["“”'’]\s*$/.exec(candidateRest);
     if (quotedRest) {
       extractedSpeaker = candidateSpeaker;
-      workingRaw = quotedRest[1].trim();
+      workingRaw = extractLeadingVoiceTag(quotedRest[1].trim()).cleanedText;
     } else if (preserveSpeakerPrefix && candidateRest.length >= 2) {
       extractedSpeaker = candidateSpeaker;
       workingRaw = candidateRest;
@@ -580,25 +685,28 @@ export function sanitizeVoiceoverLine(rawText = '', maxWords = 12, options = {})
   }
 
   let cleaned = stripStructuralVoPrefixes(workingRaw);
+  cleaned = extractLeadingVoiceTag(cleaned).cleanedText;
   if (!cleaned) return '';
 
-  // Also check speaker label after structural prefix removal (e.g. `Panel 1: Nadia: "Guys, lihat ini!"`)
+  // Also check speaker label after structural prefix removal (e.g. `Panel 1: Nadia: "[excited] Guys, lihat ini!"`)
   const speakerQuotedMatch = /^\[?([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22})\]?\s*:\s*["“”'‘]([^"“”'’]{2,240})["“”'’]\s*$/i.exec(cleaned);
   if (speakerQuotedMatch && !NON_SPEAKER_LABEL_REGEX.test(speakerQuotedMatch[1].trim())) {
     extractedSpeaker = extractedSpeaker || speakerQuotedMatch[1].trim();
-    cleaned = speakerQuotedMatch[2].trim();
+    cleaned = extractLeadingVoiceTag(speakerQuotedMatch[2].trim()).cleanedText;
   }
 
   // Block stage/camera directions from ever being read aloud as VO; rescue embedded quoted speech if present
   if (isStageDirectionNotDialogue(cleaned)) {
     const rescuedQuote = extractQuotedDialogueOrNull(cleaned);
     if (!rescuedQuote) return '';
-    cleaned = stripStructuralVoPrefixes(rescuedQuote);
+    cleaned = extractLeadingVoiceTag(stripStructuralVoPrefixes(rescuedQuote)).cleanedText;
   }
 
   cleaned = cleaned
     .replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')
     .replace(/\bswafoto\b/gi, 'selfie')
+    .replace(/\bke\s+sisi\s+terbuka\b/gi, 'lari ke tempat lapang')
+    .replace(/\bmereka\s+menuju\s+sini\b/gi, 'mereka ke arah kita')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -632,6 +740,7 @@ export function sanitizeVoiceoverLine(rawText = '', maxWords = 12, options = {})
   }
 
   const withoutDangling = stripDanglingTailWords(selectedWords, Math.min(2, selectedWords.length));
+  // Preserve natural TTS pause punctuation (..., …, !, ?, ?!) while removing broken trailing commas/dashes
   const finalSpeech = withoutDangling
     .join(' ')
     .replace(/[,;:\-–—]+$/g, '')

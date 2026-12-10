@@ -73,16 +73,27 @@ describe('31-Category Viral Social Media Presets & Isolated Narrative/Hook Taxon
     });
     expect(scenicPanels.panelCount).toBe(1);
 
-    // AI Transformation: 10s (one First & Last Frame clip), silent SFX, 2-Keyframe Morphing, Kling 3.0
+    // AI Transformation: 15s, silent SFX, 4-Panel Evolution Grid (2-Keyframe restricted strictly to Restoration)
     const morph = getCategoryViralPreset('ai-transformation');
-    expect(morph.duration).toBe('10s');
+    expect(morph.duration).toBe('15s');
     expect(morph.dialogLanguage).toBe('none');
     const morphPanels = resolveEffectivePanelSpec({
       mode: 'auto',
       categoryId: 'ai-transformation',
       duration: morph.duration,
     });
-    expect(morphPanels.panelCount).toBe(2);
+    expect(morphPanels.panelCount).toBe(4);
+
+    // Satisfying Restoration: 30s default -> 8-Panel; supports 2-Keyframe ONLY at <=10s
+    const rest = getCategoryViralPreset('satisfying-restoration');
+    expect(rest.duration).toBe('30s');
+    expect(
+      resolveEffectivePanelSpec({
+        mode: 'auto',
+        categoryId: 'satisfying-restoration',
+        duration: '10s',
+      }).panelCount
+    ).toBe(2);
 
     // Affiliate Marketing: 15s, ad, vlog_host UGC, 4-Panel Fast Conversion
     const aff = getCategoryViralPreset('affiliate-marketing');
