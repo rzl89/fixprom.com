@@ -407,4 +407,47 @@ describe('Studio UX & Cross-Menu Navigation Guards', () => {
       expect(savedInProjects?.scenes).toHaveLength(1);
     });
   });
+
+  describe('Category-Matched Placeholders, Clean Processing Popup & Clean Post-Storyboard View', () => {
+    it('defines dedicated bilingual placeholders for all 31 categories including kids-animation without mismatched group examples', async () => {
+      const { CONTENT_CATEGORIES } = await import('@/context-engine');
+      const { CATEGORY_IDEA_PLACEHOLDERS, getCategoryIdeaPlaceholder } = await import('@/lib/studio-ux-guards');
+
+      expect(CONTENT_CATEGORIES.length).toBe(31);
+      for (const cat of CONTENT_CATEGORIES) {
+        expect(CATEGORY_IDEA_PLACEHOLDERS[cat.id]).toBeDefined();
+        expect(CATEGORY_IDEA_PLACEHOLDERS[cat.id].id.length).toBeGreaterThan(20);
+        expect(CATEGORY_IDEA_PLACEHOLDERS[cat.id].en.length).toBeGreaterThan(20);
+
+        const idPlaceholder = getCategoryIdeaPlaceholder(cat.id, cat.group, 'manual_input', 'id');
+        const enPlaceholder = getCategoryIdeaPlaceholder(cat.id, cat.groupEn || cat.group, 'ai_generate', 'en');
+        expect(idPlaceholder).toContain('Tulis ide cerita atau urutan adegan versi Anda sendiri.');
+        expect(idPlaceholder).toContain(CATEGORY_IDEA_PLACEHOLDERS[cat.id].id);
+        expect(enPlaceholder).toBe(CATEGORY_IDEA_PLACEHOLDERS[cat.id].en);
+      }
+
+      const kidsPlaceholder = getCategoryIdeaPlaceholder('kids-animation', 'Visual & AI Creativity', 'manual_input', 'id');
+      expect(kidsPlaceholder.toLowerCase()).toContain('animasi');
+      expect(kidsPlaceholder).not.toContain('pasar tradisional');
+    });
+
+    it('removes infographics from Content Idea Studio, uses a centered processing popup, and clears old ideas after storyboard creation', async () => {
+      const fs = await import('fs');
+      const path = await import('path');
+      const studioSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'),
+        'utf-8'
+      );
+
+      expect(studioSrc).not.toContain('ScoreInfographicCard');
+      expect(studioSrc).not.toContain('GenerationProgressInfographic');
+      expect(studioSrc).not.toContain('progressInfographicRef');
+      expect(studioSrc).toContain('role="dialog"');
+      expect(studioSrc).toContain('aria-live="polite"');
+      expect(studioSrc).toContain('{!showStoryboardResultPanel && ideas.length > 0 && (');
+
+      const clearMatches = studioSrc.match(/setIdeas\(\[\]\);/g) || [];
+      expect(clearMatches.length).toBeGreaterThanOrEqual(2);
+    });
+  });
 });

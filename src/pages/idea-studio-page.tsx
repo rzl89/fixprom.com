@@ -20,9 +20,6 @@ import {
   Textarea,
   Select,
   Modal,
-  GenerationProgressInfographic,
-  ScoreInfographicCard,
-  computeIdeaScoreMetrics,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useProjectStore } from '@/stores/project-store';
@@ -90,6 +87,7 @@ import {
   shouldAutoArchiveStoryboardOnTopicChange,
   resolveStoryboardCreditMode,
   resolveInitialStudioStep,
+  getCategoryIdeaPlaceholder,
 } from '@/lib/studio-ux-guards';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import type {
@@ -137,6 +135,7 @@ import {
   MapPin,
   ZoomIn,
   RotateCcw,
+  Loader2,
 } from 'lucide-react';
 
 function buildManualIdea(params: {
@@ -639,7 +638,6 @@ export const IdeaStudioPage: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [ideas, setIdeas] = useState<ContentIdea[]>([]);
   const [developingIdeaId, setDevelopingIdeaId] = useState<string | null>(null);
-  const progressInfographicRef = useRef<HTMLDivElement>(null);
   const storyboardResultRef = useRef<HTMLDivElement>(null);
   const ideaInputSectionRef = useRef<HTMLDivElement>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -1027,85 +1025,6 @@ export const IdeaStudioPage: React.FC = () => {
     'How-To & Viral Knowledge',
   ];
 
-  // Category-aware realistic placeholder examples for the autonomous custom idea / topic field
-  const getCategoryIdeaPlaceholder = (
-    categoryId: string,
-    groupName: string,
-    mode: 'ai_generate' | 'manual_input',
-    lang: string
-  ): string => {
-    const isEn = lang === 'en';
-    const byCategoryId: Record<string, { id: string; en: string }> = {
-      'product-story': {
-        id: 'Contoh: Pekerja komuter kulit kusam → demo serum vit-C 10 detik di cermin pagi → kulit segar cerah + promo keranjang kuning',
-        en: 'Example: Tired commuter with dull skin → 10-second morning vit-C serum demo → visible glow result + limited promo CTA',
-      },
-      'affiliate-marketing': {
-        id: 'Contoh: Review jujur blender portable setelah 30 hari dipakai anak kos, uji es batu langsung & perbandingan harga hemat',
-        en: 'Example: Honest 30-day review of a portable blender in a small dorm room, live ice-crush test & value comparison',
-      },
-      'time-travel': {
-        id: 'Contoh: VLOG jalan pagi di Pasar Majapahit tahun 1350 pegang kamera selfie sambil ngobrol & menawar jajanan kuno ke pedagang lokal, atau POV mata orang pertama menyapa prajurit di Sunda Kelapa 1527',
-        en: 'Example: Historical selfie VLOG strolling through 1350 Majapahit market chatting with local vendors, or interactive first-person POV vlogger in 1527 Sunda Kelapa',
-      },
-      microdrama: {
-        id: 'Contoh: Anak sulung yang diremehkan saat pembagian warisan keluarga ternyata diam-diam melunasi seluruh cicilan rumah orang tua — amplop bukti lunas jatuh di meja makan tepat sebelum diusir',
-        en: 'Example: An underestimated eldest sibling blamed at a family dinner quietly paid off the parents’ entire mortgage — the stamped bank deed drops onto the table right before eviction',
-      },
-      'educational-facts': {
-        id: 'Contoh: Fakta psikologi "revenge bedtime procrastination" — mengapa orang tetap scroll HP jam 2 pagi padahal besok kerja',
-        en: 'Example: The psychology of "revenge bedtime procrastination" — why exhausted workers scroll at 2 AM despite early alarms',
-      },
-      'mystery-horror': {
-        id: 'Contoh: Penjelasan ilmiah & kisah nyata di balik fenomena kelumpuhan tidur (tindihan) jam 3 pagi di kamar kos sempit',
-        en: 'Example: The real science and nocturnal atmosphere behind sleep paralysis at 3 AM in a quiet apartment',
-      },
-      'what-if': {
-        id: 'Contoh: Bagaimana jika seluruh listrik dan internet di kota besar mati total selama 72 jam — apa yang terjadi pada transaksi & logistik?',
-        en: 'Example: What if a major city lost all power and internet for 72 hours — how would payments, food supply, and neighbors adapt?',
-      },
-      'satisfying-restoration': {
-        id: 'Contoh: Restorasi kompor gas tua berkarat milik warung kaki lima hingga bersih mengilap dan menyala biru kembali',
-        en: 'Example: Full mechanical restoration of a rusted street-vendor stove back to spotless condition and clean blue flame',
-      },
-    };
-
-    if (byCategoryId[categoryId]) {
-      return isEn ? byCategoryId[categoryId].en : byCategoryId[categoryId].id;
-    }
-
-    const byGroup: Record<string, { id: string; en: string }> = {
-      'Storytelling & Entertainment': {
-        id: 'Contoh: Driver ojol hujan deras menemukan dompet berisi uang SPP anak penumpang; konflik batin antara lelah bekerja dan kejujuran',
-        en: 'Example: A delivery rider in heavy rain finds a wallet containing school tuition cash; an honest dilemma unfolds across 8 scenes',
-      },
-      'Visual & AI Creativity': {
-        id: 'Contoh: Transformasi sudut pasar tradisional Indonesia dari tahun 1975 ke 2026 dengan aktivitas pedagang dan detail arsitektur nyata',
-        en: 'Example: Visual transformation of a neighborhood street market from 1975 to 2026 showing real daily craft and architecture',
-      },
-      'Education, Facts & Mystery': {
-        id: 'Contoh: Mengapa suara di ruang anechoic paling sunyi di dunia bisa membuat detak jantung terdengar keras — penjelasan fisika & psikologi',
-        en: 'Example: Why the world’s quietest anechoic chamber amplifies your own heartbeat — real acoustics and perception explained',
-      },
-      'Social & Short-form Formats': {
-        id: 'Contoh: Kebiasaan kucing duduk tepat di depan pintu kos 5 menit sebelum pemiliknya pulang kerja berdasarkan kepekaan rutinitas harian',
-        en: 'Example: Why a house cat waits by the door exactly 5 minutes before its owner returns home from work',
-      },
-      'How-To & Viral Knowledge': {
-        id: 'Contoh: Cara membuat kompos dapur tanpa bau di balkon apartemen sempit hanya pakai ember bekas dan serbuk kayu dalam 7 hari',
-        en: 'Example: How to make odor-free kitchen compost on a small apartment balcony using a bucket and sawdust in 7 days',
-      },
-    };
-
-    const fallback = byGroup[groupName] || byGroup['Storytelling & Entertainment'];
-    if (mode === 'manual_input') {
-      return isEn
-        ? `Write your own concept/scene flow independently. ${fallback.en}`
-        : `Tulis ide cerita atau urutan adegan versi Anda sendiri. ${fallback.id}`;
-    }
-    return isEn ? fallback.en : fallback.id;
-  };
-
   const filteredCategories = localizedCategories.filter((cat) => {
     const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
     const matchSearch =
@@ -1345,9 +1264,6 @@ ${idea.localizationNotes}${
 
     setDevelopingIdeaId(idea.id);
     setGenerationPhase('storyboard');
-    setTimeout(() => {
-      progressInfographicRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 60);
     try {
       // 1. Generate Storyboard scenes, Character Bible & World Bible first
       const isAdOrAffiliate =
@@ -1657,6 +1573,7 @@ ${idea.localizationNotes}${
         storyboardValidationReport: developed.validationReport,
         publishingPack: developed.publishingPack,
       });
+      setIdeas([]);
 
       // 4. Increment usage counter & deduct credits with audit metadata
       incrementStoryboardCount();
@@ -1964,6 +1881,7 @@ ${idea.localizationNotes}${
         storyboardValidationReport: developed.validationReport,
         publishingPack: developed.publishingPack,
       });
+      setIdeas([]);
 
       incrementStoryboardCount();
       await deductCredits(storyboardCost, storyboardAction, {
@@ -3961,25 +3879,60 @@ ${idea.localizationNotes}${
         </BentoTile>
       </section>
 
-      {/* Live Percentage Progress Infographic during AI generation / enhancement */}
-      <div ref={progressInfographicRef}>
-        {(isGenerating || isEnhancingIdea || Boolean(developingIdeaId)) && (
-          <GenerationProgressInfographic
-            isActive={isGenerating || isEnhancingIdea || Boolean(developingIdeaId)}
-            mode={generationPhase || (isEnhancingIdea ? 'enhance' : 'ideas')}
-            itemCount={ideaCount}
-            subtitle={
-              generationPhase === 'ideas'
-                ? `Menerapkan creative angle unik untuk ${ideaCount} ide sesuai parameter kategori, gaya visual, dan platform pilihan Anda.`
-                : generationPhase === 'enhance'
-                ? 'Menganalisis hook, premis, alur emosional, dan skor probabilitas viral dari ide Anda.'
-                : activeReferenceBundleMode
-                ? `Menyusun Prompt JSON (${activePanelSpec.badgeId}) sekaligus Merender Gambar Storyboard Final secara bersamaan (15 Kredit)...`
-                : `Menyusun Character Bible, World Bible, ${activePanelSpec.badgeId}, dan prompt video JSON siap pakai (3 Kredit)...`
-            }
-          />
-        )}
-      </div>
+      {/* Clean Centered Processing Pop-up Overlay when AI is working */}
+      {(isGenerating || isEnhancingIdea || Boolean(developingIdeaId) || isGeneratingTtLocations) && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-live="polite"
+        >
+          <div className="max-w-sm w-full rounded-2xl bg-white border border-paper-line shadow-2xl p-6 text-center space-y-3.5 animate-in fade-in zoom-in-95 duration-200">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center">
+              <Loader2 className="w-6 h-6 text-cinema-accent animate-spin" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-display text-base font-bold text-ink">
+                {isGeneratingTtLocations
+                  ? t('Meriset Lokasi Time Travel Baru...', 'Researching New Time Travel Locations...')
+                  : generationPhase === 'ideas'
+                  ? t(`Sedang Memproses ${ideaCount} Ide AI...`, `Generating ${ideaCount} AI Ideas...`)
+                  : generationPhase === 'enhance'
+                  ? t('Sedang Mempertajam Ide Anda...', 'Enhancing Your Idea...')
+                  : activeReferenceBundleMode
+                  ? t('Menyusun Storyboard & Merender Gambar...', 'Building Storyboard & Rendering Image...')
+                  : t('Sedang Menyusun Storyboard...', 'Developing Your Storyboard...')}
+              </h3>
+              <p className="text-xs text-ink-secondary leading-relaxed">
+                {isGeneratingTtLocations
+                  ? t(
+                      'AI sedang menyusun daftar destinasi sejarah, cerita rakyat, dan masa depan yang baru.',
+                      'AI is crafting a fresh set of historical, folklore, and future destinations.'
+                    )
+                  : generationPhase === 'ideas'
+                  ? t(
+                      'Perintah Anda sedang diproses sesuai kategori, gaya visual, dan parameter pilihan.',
+                      'Processing your request using the active category, visual style, and parameters.'
+                    )
+                  : generationPhase === 'enhance'
+                  ? t(
+                      'AI sedang merapikan hook, premis, dan alur cerita utama Anda.',
+                      'AI is refining your opening hook, premise, and core narrative flow.'
+                    )
+                  : activeReferenceBundleMode
+                  ? t(
+                      `Menyusun naskah ${activePanelSpec.badgeId}, prompt JSON, sekaligus merender gambar storyboard. Jendela ini otomatis tertutup saat selesai.`,
+                      `Building ${activePanelSpec.badgeId}, JSON prompts, and rendering the visual storyboard. This pop-up closes automatically when ready.`
+                    )
+                  : t(
+                      `Menyusun Character Bible, World Bible, ${activePanelSpec.badgeId}, dan prompt JSON siap pakai. Jendela ini otomatis tertutup saat selesai.`,
+                      `Building Character Bible, World Bible, ${activePanelSpec.badgeId}, and production JSON prompts. This pop-up closes automatically when ready.`
+                    )}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Unified Storyboard Image + Copy-Paste JSON Output Section (Visible only for active matching category) */}
       <div ref={storyboardResultRef}>
@@ -3997,7 +3950,7 @@ ${idea.localizationNotes}${
       </div>
 
       {/* 4. Generated Ideas Results Section */}
-      {ideas.length > 0 && (
+      {!showStoryboardResultPanel && ideas.length > 0 && (
         <section ref={ideasResultRef} className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -4110,13 +4063,6 @@ ${idea.localizationNotes}${
                   </span>
                   <p className="text-ink italic font-mono">{idea.hook}</p>
                 </div>
-
-                {/* Infografis Persentase Skor & Potensi Viral Ide */}
-                <ScoreInfographicCard
-                  compact
-                  title="Infografis Skor & Potensi Viral Ide"
-                  {...computeIdeaScoreMetrics(idea)}
-                />
 
                 {/* Synopsis & Premise */}
                 <div className="space-y-2 text-xs">
