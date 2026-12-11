@@ -41,11 +41,11 @@ describe('31-Category Viral Social Media Presets & Isolated Narrative/Hook Taxon
       expect(['indonesian', 'none', 'english', 'mixed', 'javanese', 'sundanese']).toContain(
         preset.dialogLanguage
       );
-      expect(['auto', 'narration', 'character_dialogue']).toContain(preset.dialogueMode);
+      expect(['auto', 'narration', 'character_dialogue', 'none']).toContain(preset.dialogueMode);
     }
   });
 
-  it('calibrates key category presets to cross-platform viral retention standards (Microdrama, Time Travel, Scenic, Affiliate, Step-by-Step How-To)', () => {
+  it('calibrates key category presets to cross-platform viral retention standards (Microdrama, Time Travel, Stickman, Scenic, Affiliate, Step-by-Step How-To)', () => {
     // Microdrama: 3 Ep, 60s, character_dialogue, cinematic_third_person, Kling 3.0 Omni
     const micro = getCategoryViralPreset('microdrama');
     expect(micro.defaultEpisodes).toBe(3);

@@ -45,7 +45,7 @@ const VALID_DIALOG_LANGUAGES = new Set<DialogLanguage>([
   'none',
 ]);
 
-const VALID_DIALOGUE_MODES = new Set<DialogueMode>(['auto', 'character_dialogue', 'narration']);
+const VALID_DIALOGUE_MODES = new Set<DialogueMode>(['auto', 'character_dialogue', 'narration', 'none']);
 
 const VALID_CAMERA_MODES = new Set<CameraPerspectiveMode>([
   'auto',

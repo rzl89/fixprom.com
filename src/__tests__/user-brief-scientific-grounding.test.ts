@@ -415,10 +415,25 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       'utf-8'
     );
     expect(studioSource).toContain('parseStoryBeatForDisplay');
-    expect(studioSource).toContain("t('Ikut Tren', 'Trend-Inspired')");
-    expect(studioSource).toContain('VISUAL_STYLES.find((v) => v.id === idea.visualStyle)?.name');
-    expect(studioSource).not.toContain('>Trend-Inspired<');
+    expect(studioSource).toContain("Tanpa Dialog & Tanpa Suara (Visual & Ekspresi Saja)");
+    expect(studioSource).toContain("t('Ringkasan Cerita: ', 'Story Summary: ')");
+    expect(studioSource).toContain("t('Hook Utama:', 'Main Hook:')");
+    expect(studioSource).not.toContain('Salin Hook');
+    expect(studioSource).not.toContain('Salin Ide');
+    expect(studioSource).not.toContain('Eksekusi AI otomatis English saat klik Kembangkan');
     expect(studioSource).not.toContain('Saran Lokasi &amp; Latar');
     expect(studioSource).not.toContain('Gaya &amp; Audiens Indonesia');
+  });
+
+  it('defaults stickman to zero-dialogue expressive visual pantomime and activates silent pantomime rules in enhance_idea', () => {
+    const stickmanEnhance = buildEnhanceIdeaPrompts({
+      rawIdea: 'Stickman pamer dompet tebal yang ternyata diisi tisu saat mau bayar makan',
+      categoryId: 'stickman',
+      dialogueMode: 'none',
+      dialogLanguage: 'none',
+    });
+    expect(stickmanEnhance.userMsg).toContain('ZERO DIALOGUE / EXPRESSIVE VISUAL PANTOMIME');
+    expect(stickmanEnhance.userMsg).toContain('facial expressions');
+    expect(stickmanEnhance.systemPrompt).toContain('Tanpa Dialog');
   });
 });

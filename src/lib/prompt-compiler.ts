@@ -56,10 +56,13 @@ export {
  * Determines whether voiceover should be injected into Image-to-Video prompts.
  */
 export function shouldIncludeVoiceoverInVideo(
-  project: Pick<Project, 'categoryId' | 'contextProfile' | 'includeVoiceoverInVideo'>
+  project: Pick<Project, 'categoryId' | 'contextProfile' | 'includeVoiceoverInVideo' | 'dialogueMode'>
 ): boolean {
   if (typeof project.includeVoiceoverInVideo === 'boolean') {
     return project.includeVoiceoverInVideo;
+  }
+  if (project.dialogueMode === 'none') {
+    return false;
   }
   if (project.contextProfile?.dialogLanguage === 'none') {
     return false;

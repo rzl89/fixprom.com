@@ -94,7 +94,8 @@ export type DialogLanguage =
 export type DialogueMode =
   | 'auto'               // Otomatis sesuai kategori (default)
   | 'narration'          // Narasi / voiceover pencerita
-  | 'character_dialogue'; // Dialog langsung antar 2+ karakter (tanpa narasi)
+  | 'character_dialogue' // Dialog langsung antar 2+ karakter (tanpa narasi)
+  | 'none';              // Tanpa dialog & tanpa suara (ekspresi, perilaku, aksi visual)
 
 export type CameraPerspectiveMode =
   | 'auto'                   // Otomatis variatif sesuai format viral kategori (VLOG / POV / Sinematik)

@@ -312,7 +312,7 @@ describe('Prompt Compiler & Exporter', () => {
     expect(kidsImg.negative_prompt).not.toContain('overshirt');
   });
 
-  it('defaults ASMR restoration to silent, enables Storytime VO on stickman, strips panel/detik prefixes, and supports live VO toggle', () => {
+  it('defaults ASMR restoration & stickman to silent, allows narration/explicit VO override, strips panel/detik prefixes, and supports live VO toggle', () => {
     const cleaned = sanitizeVoiceoverLine(
       'Panel 1–2, detik 0–2 — Hook: Di ruang penyimpanan, pekerja berdasi melompat menahan kardus yang hampir jatuh menimpa rekannya.',
       10
@@ -350,7 +350,9 @@ describe('Prompt Compiler & Exporter', () => {
         })),
     };
 
-    expect(shouldIncludeVoiceoverInVideo({ ...stickmanProject, includeVoiceoverInVideo: undefined })).toBe(true);
+    expect(shouldIncludeVoiceoverInVideo({ ...stickmanProject, includeVoiceoverInVideo: undefined })).toBe(false);
+    expect(shouldIncludeVoiceoverInVideo({ ...stickmanProject, categoryId: 'comedy-meme', dialogueMode: 'none', includeVoiceoverInVideo: undefined })).toBe(false);
+    expect(shouldIncludeVoiceoverInVideo({ ...stickmanProject, includeVoiceoverInVideo: true })).toBe(true);
     expect(shouldIncludeVoiceoverInVideo(stickmanProject)).toBe(false);
 
     const imgSilent = generateStoryboardImageJson(stickmanProject);

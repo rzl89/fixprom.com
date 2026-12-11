@@ -96,10 +96,10 @@ describe('Prompt Engine v3.0 — 31-Category Viral Matrix, 4 Engines & Live Tren
     expect(balancedRes.directiveBlock).toContain('KONTEKS ALGORITMA MINGGU INI');
   });
 
-  it('enables spoken VLOG & interactive First-Person POV for time-travel, pov-experience, and stickman', () => {
+  it('enables spoken VLOG & POV for time-travel and pov-experience while defaulting stickman to silent visual pantomime', () => {
     expect(SILENT_BY_DEFAULT_CATEGORIES.has('time-travel')).toBe(false);
     expect(SILENT_BY_DEFAULT_CATEGORIES.has('pov-experience')).toBe(false);
-    expect(SILENT_BY_DEFAULT_CATEGORIES.has('stickman')).toBe(false);
+    expect(SILENT_BY_DEFAULT_CATEGORIES.has('stickman')).toBe(true);
     expect(SILENT_BY_DEFAULT_CATEGORIES.has('satisfying-restoration')).toBe(true);
 
     const tt = DEFAULT_CATEGORY_PROMPTS['time-travel'];

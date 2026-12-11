@@ -186,12 +186,12 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "negativePrompt": "anachronistic modern objects, modern skyscrapers or modern cars in ancient historical background, watermark text banners, speech bubbles, garbled subtitles, distorted hands, extra limbs, gore, graphic blood"
   },
   "stickman": {
-    "creativeFramework": "Alur 'Stickman Storytime & Satir Relatable' (adaptif 8/9 panel): Mengikuti format animasi stickman viral di TikTok & YouTube Shorts Indonesia (monolog curhat cepat + komedi fisik ekspresif, atau duel aksi epik berujung alasan receh). (Panel 1) Stickman langsung tertimpa kejadian ngeselin/absurd yang sangat relate disertai kalimat pembuka tajam; (Panel 2-3) Usaha sok pintar menyelesaikan masalah dengan logika kocak; (Panel Tengah / Re-Hook detik 8-12) Situasi berbalik 180 derajat menjadi kekacauan ganda atau plot twist tak terduga; (Panel 6-7) Eskalasi komedi fisik ekstrem (squash-and-stretch / koreografi lebay); (Panel Akhir) Punchline deadpan atau nasib ironis yang memancing penonton langsung share ke teman ('ini elu banget!').",
-    "hookStyle": "0-3 detik Relatable Gag + Spoken Hook: Tampilkan pose ekspresif ekstrem stickman tepat di detik pertama berpadu kalimat VO storytime pembuka yang langsung menyentil kebiasaan harian ('Pernah gak sih lo niat hemat awal bulan, tapi baru tanggal 3 udah begini...').",
-    "visualGuidance": "Animasi 2D flat bersih khas channel storytime populer (latar kertas putih tulang atau arang bersih, garis hitam tebal konsisten, kepala bulat putih ekspresif dengan 1-2 aksesoris ikonik berwarna seperti hoodie/dasi/kacamata). Framing fokus pada bahasa tubuh komikal, zoom cepat ke ekspresi wajah datar/panik, dan prop sederhana yang langsung terbaca di layar vertikal.",
-    "globalGuidance": "Angkat realita keseharian penonton Indonesia & generasi digital: drama gajian, grup WA kantor/kelas, logika tukang parkir/ojol/kasir, kebiasaan menunda, atau ekspektasi vs realita dewasa. Aman untuk semua umur, bebas SARA, bebas body shaming, dan tanpa darah.",
-    "customDirective": "Anchor wajib: proporsi garis stickman, kepala bulat, dan aksesoris khas karakter utama maupun lawan bicaranya 100% konsisten di seluruh panel. Dukung VO monolog storytime Bahasa Indonesia yang santai, ekspresif, dan punya timing komedi pas (atau dialog singkat antar 2 stickman). Engagement Trigger: tutup dengan punchline jujur yang memancing ribuan komentar curhat serupa.",
-    "negativePrompt": "photorealistic human anatomy, photorealistic human skin, realistic 3D anatomy, cluttered photo background, inconsistent line thickness, speech bubble paragraphs burned on image, graphic blood"
+    "creativeFramework": "Alur 'Pantomim Stickman Ekspresif Tanpa Dialog' (adaptif 8/9 panel): Cerita visual 100% tanpa ucapan lisan atau narator—pesan cerita dan komedinya terbaca langsung dari ekspresi mata/mulut, sikap tubuh, tingkah laku konyol, dan rangkaian kejadian nyata yang langsung bisa ditebak penonton secara tersirat! (Panel 1) Stickman langsung mengalami kejadian ngeselin/absurd atau pamer sikap percaya diri berlebih; (Panel 2-3) Tingkah laku akal-akalan atau perilaku sok jago yang mengundang senyum; (Panel Tengah / Re-Hook detik 8-12) Situasi berbalik 180 derajat atau rahasia terbongkar lewat kejadian fisik tak terduga; (Panel 6-7) Eskalasi bahasa tubuh ekstrem, panik berkeringat dingin, mata melotot, atau kekacauan berantai; (Panel Akhir) Ekspresi deadpan pasrah atau karma kocak yang langsung dimaknai penonton tanpa sepatah kata pun!",
+    "hookStyle": "0-3 detik Pure Visual Pantomime Hook (TANPA DIALOG): Buka langsung dengan gerakan atau ekspresi wajah ekstrem stickman (mis. melotot kaget, keringat dingin menetes, atau pose sok kaya yang langsung janggal) di tengah kejadian nyata sehingga penonton langsung paham intinya bahkan tanpa membaca teks atau mendengar suara.",
+    "visualGuidance": "Animasi 2D flat bersih berfokus penuh pada akting visual (ekspresi mata melebar/menyipit, alis berkerut, tetes keringat panik, bahu lunglai pasrah, tangan menggaruk kepala atau panik berebut properti sederhana) di atas latar bersih dengan 1-2 aksesoris ikonik (dasi, topi, dompet, ponsel). Setiap adegan HARUS terbaca jelas maknanya murni dari sikap, perilaku, dan interaksi fisik antarkarakter.",
+    "globalGuidance": "Angkat realita keseharian penonton Indonesia & generasi digital yang mudah dipahami lewat gestur universal: gengsi traktiran, panik dikejar deadline, sok kuat padahal gemetar, atau drama antrean/parkir/kasir. Aman untuk semua umur, bebas SARA, bebas body shaming, dan tanpa darah.",
+    "customDirective": "MODE DEFAULT TANPA DIALOG / PANTOMIM EKSPERSIF: Utamakan cerita bisu visual murni tanpa baris Narator/Dialog (kecuali user mengganti Format Dialog & Suara ke Narasi atau Dialog). Pastikan setiap panel menunjukkan sebab-akibat visual yang jelas melalui perilaku, reaksi wajah, postur tubuh, dan kejadian tak terduga sehingga makna cerita tersirat kuat di benak penonton. Kunci proporsi stickman & aksesoris konsisten di seluruh panel.",
+    "negativePrompt": "photorealistic human anatomy, photorealistic human skin, realistic 3D anatomy, cluttered photo background, inconsistent line thickness, speech bubbles, text captions burned on image, graphic blood"
   },
   "pov-experience": {
     "creativeFramework": "Alur 'First-Person POV Interaktif & Imersif' (adaptif 8/9 panel): Menempatkan penonton 100% di balik mata pelaku utama seperti tren POV viral TikTok & Shorts—baik POV Situasi Sosial Relatable (ojol, hari pertama kerja, salah masuk ruangan, dilayani kasir unik) maupun POV Eksplorasi/Profesi Menegangkan (penyelam, pilot, penjelajah gua). (Panel 1) Mata kamera langsung berhadapan dengan situasi/orang di depan lensa yang memulai momen mengejutkan; (Panel 2-3) Pemilik POV merespons lewat suara orang pertama & gerak tangan natural; (Panel Tengah / Re-Hook detik 8-12) Kejutan mendadak—identitas lawan bicara terungkap atau rintangan tak terduga muncul di depan mata; (Panel Klimaks) Puncak ketegangan, tawa canggung, atau pemandangan paling spektakuler dari mata pelaku; (Panel Akhir) Reaksi penutup tak terduga atau seamless loop kembali ke Panel 1.",
@@ -428,11 +428,14 @@ export const DEFAULT_CATEGORY_PROMPTS = {
 };
 
 /**
- * Categories that rely strictly on pure visual motion / ASMR soundscape without spoken voiceover by default.
- * NOTE: `time-travel`, `pov-experience`, and `stickman` are INTENTIONALLY EXCLUDED here so their viral
- * Indonesian VLOG / First-Person POV Vlogger / Storytime VO formats are enabled by default!
+ * Categories that rely strictly on pure visual motion, facial/body expression,
+ * pantomime behavior, or ASMR soundscape without spoken voiceover by default.
+ * NOTE: `time-travel` and `pov-experience` are EXCLUDED here so their voiced
+ * VLOG / First-Person POV formats remain enabled by default, while `stickman`
+ * defaults to pure silent expressive visual storytelling (overridable via UI).
  */
 export const SILENT_BY_DEFAULT_CATEGORIES = new Set([
+  'stickman',
   'satisfying-restoration',
   'scenic-aesthetic',
   'ai-transformation',

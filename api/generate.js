@@ -806,8 +806,14 @@ Category Directives (${categoryId}):
     viralArcDir ? `\n\n${viralArcDir}` : ''
   }${ttLocDir ? `\n\n${ttLocDir}` : ''}`;
 
-  const dialogueModeRule =
-    dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
+  const isSilentNoVoice =
+    dialogLanguage === 'none' ||
+    dialogueMode === 'none' ||
+    (dialogueMode === 'auto' && SILENT_BY_DEFAULT_CATEGORIES.has(String(categoryId || '').toLowerCase()));
+
+  const dialogueModeRule = isSilentNoVoice
+    ? '\nDialogue & Audio Format (MANDATORY — ZERO DIALOGUE / EXPRESSIVE VISUAL PANTOMIME): ZERO spoken dialogue, ZERO narrator voiceover, ZERO "Narator: ..." or quoted speech! Convey 100% of the story and comedy purely through unmistakable facial expressions (bulging eyes, nervous sweat drops, smug smirk, slumped defeat), posture, attitude, behavioral gags, and clear visual cause-and-effect events (SFX/ambience only) so any viewer instantly understands the implied meaning silently.'
+    : dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
       ? '\nDialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — sharpen this idea around direct spoken interaction between characters, NOT passive narrator voiceover.'
       : dialogueMode === 'narration' && dialogLanguage !== 'none'
         ? '\nDialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — frame this idea clearly for punchy storyteller/narrator voiceover.'
@@ -1510,8 +1516,15 @@ export default async function handler(req, res) {
           ? resolvedCameraMode
           : 'vlog_host | first_person_pov | cinematic_third_person';
 
+      const isSilentIdeaMode =
+        dialogLanguage === 'none' ||
+        dialogueMode === 'none' ||
+        (dialogueMode === 'auto' && SILENT_BY_DEFAULT_CATEGORIES.has(String(categoryId || '').toLowerCase()));
+
       const languageInstruction =
-        dialogLanguage === 'javanese'
+        isSilentIdeaMode
+          ? 'None (Tanpa Dialog / Tanpa Suara — ekspresi, tingkah laku, sikap & SFX visual saja)'
+          : dialogLanguage === 'javanese'
           ? 'Bahasa Jawa'
           : dialogLanguage === 'sundanese'
           ? 'Bahasa Sunda'
@@ -1521,8 +1534,6 @@ export default async function handler(req, res) {
           ? 'English'
           : dialogLanguage === 'mixed'
           ? 'Campuran / Code-switching (Bahasa Indonesia + English natural)'
-          : dialogLanguage === 'none'
-          ? 'None (ambient SFX / music only)'
           : 'Bahasa Indonesia santai kontemporer';
 
       // Anti-repetition memory
@@ -1717,8 +1728,9 @@ export default async function handler(req, res) {
         totalEpisodes: normIdeaEpisodic.totalEpisodes,
       });
 
-      const conciseIdeaDensityRule =
-        'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO QUALITY LOSS): Keep every field sharp, dramatic, and zero-filler — "hook" 14-24 words; "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 18-30 words (concise visual/camera cue + 1 complete, flowing conversational Indonesian narrator/character sentence of 7-14 words that connects naturally to the next panel — NEVER robotic 3-word captions!); "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.';
+      const conciseIdeaDensityRule = isSilentIdeaMode
+        ? 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO DIALOGUE PANTOMIME): Keep every field crisp and vividly visual — "hook" 14-24 words (pure silent visual/expression hook, ZERO spoken quotes); "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 16-26 words describing unmistakable facial expressions, body language, character behavior, attitude, and visual cause-and-effect event ONLY — STRICTLY ZERO "Narator:", ZERO dialog, ZERO quoted speech!; "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.'
+        : 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO QUALITY LOSS): Keep every field sharp, dramatic, and zero-filler — "hook" 14-24 words; "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 18-30 words (concise visual/camera cue + 1 complete, flowing conversational Indonesian narrator/character sentence of 7-14 words that connects naturally to the next panel — NEVER robotic 3-word captions!); "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.';
 
       const ideaStoryBeatsFormatRule = `Storyboard Format for This Session: ${ideaPanelSpec.badgeEn} — Write EXACTLY ${ideaPanelSpec.panelCount} concise Indonesian beat ${
         ideaPanelSpec.panelCount === 1 ? 'preview' : 'previews'
@@ -1774,11 +1786,13 @@ Target Audience: ${targetAudience}
 Camera & Interaction Mode: ${resolvedCameraMode} (Allowed JSON "cameraMode" value: ${schemaCameraModeHint})${resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : contentArchetype === 'storytelling' ? ' (Strictly respect the camera perspective, primary subject, and premise implied by the user description — never force VLOG/POV over Cinematic Third-Person or ignore the user brief!)' : ''}
 Output Language for Ideas & Panel Previews: WAJIB 100% Bahasa Indonesia (agar kreator memahami utuh rencana storyboard)
 Dialogue Language: ${languageInstruction}
-${dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
-  ? `Dialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — Design every idea as a direct back-and-forth spoken conversation between at least 2 distinct characters interacting with each other. DO NOT use a storyteller/narrator voiceover or narration-based storytelling concept.`
-  : dialogueMode === 'narration' && dialogLanguage !== 'none'
-    ? `Dialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — Use a clear storyteller/narrator voiceover format to guide the video.`
-    : ''}${historyContext}${slotAnglesBlock}
+${isSilentIdeaMode
+  ? `Dialogue & Audio Format (MANDATORY — ZERO DIALOGUE / VISUAL EXPRESSIVE PANTOMIME): SILENT PANTOMIME STORYTELLING ONLY! Write ZERO spoken dialogue, ZERO narrator voiceover, ZERO "Narator: ...", ZERO "Vlogger: ...", and ZERO quoted speech in hook or storyBeats! Tell the ENTIRE joke/drama/implied message through clear visual behavior, exaggerated facial expressions (bulging eyes, cold sweat, frozen panic, smug grin, slumped shoulders), character attitude, physical reaction, and visual chain of events that the viewer immediately understands silently without a single spoken word!`
+  : dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
+    ? `Dialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — Design every idea as a direct back-and-forth spoken conversation between at least 2 distinct characters interacting with each other. DO NOT use a storyteller/narrator voiceover or narration-based storytelling concept.`
+    : dialogueMode === 'narration' && dialogLanguage !== 'none'
+      ? `Dialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — Use a clear storyteller/narrator voiceover format to guide the video.`
+      : ''}${historyContext}${slotAnglesBlock}
 ${conciseIdeaDensityRule}
 ${ideaStoryBeatsFormatRule}${viralArcIdeasDirective ? `\n${viralArcIdeasDirective}` : ''}
 Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea' : 'ideas'} in the JSON "ideas" array. Every idea must have a different title, different hook angle, and different core concept from each other AND from any history listed above.`;
@@ -2094,9 +2108,13 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         ideaCatId = 'what-if';
       }
       const includeVoiceover =
-        typeof requestedIncludeVoiceover === 'boolean'
-          ? requestedIncludeVoiceover
-          : dialogLanguage !== 'none' && !SILENT_BY_DEFAULT_CATEGORIES.has(ideaCatId);
+        requestedDialogueMode === 'none' || dialogLanguage === 'none'
+          ? false
+          : typeof requestedIncludeVoiceover === 'boolean'
+            ? requestedIncludeVoiceover
+            : requestedDialogueMode === 'character_dialogue' || requestedDialogueMode === 'narration'
+              ? true
+              : !SILENT_BY_DEFAULT_CATEGORIES.has(ideaCatId);
 
       const storyArchetypeMap = {
         'product-story': 'commercial', 'affiliate-marketing': 'commercial',
@@ -2126,7 +2144,11 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 
       const isCharacterDialogueMode = includeVoiceover && requestedDialogueMode === 'character_dialogue';
       const isNarrationMode = includeVoiceover && requestedDialogueMode === 'narration';
-      const dialogueModeDirective = isCharacterDialogueMode
+      const dialogueModeDirective = !includeVoiceover
+        ? `\nSILENT EXPRESSIVE VISUAL PANTOMIME MODE (MANDATORY — ZERO DIALOGUE / ZERO VOICEOVER):
+- Set "dialogue": "", "narration": "", "voiceoverLine": "", and "voiceTag": "" on EVERY scene! ZERO spoken words and ZERO speech bubbles anywhere.
+- Communicate 100% of the story's humor, irony, conflict, and implied meaning visually through exaggerated facial expressions, character behavior/attitude, body posture, comic props, and tactile SFX cues ("englishSfx") so audiences immediately read the implied punchline silently.`
+        : isCharacterDialogueMode
         ? `\nCHARACTER-TO-CHARACTER DIALOGUE MODE (MANDATORY):
 - Create AT LEAST 2 distinct speaking characters in the "characters" array with contrasting "voiceStyle" descriptions.
 - ZERO NARRATOR / ZERO STORYTELLING VOICEOVER: Do NOT use a narrator or off-screen storyteller. Set "narration": "" on every scene.

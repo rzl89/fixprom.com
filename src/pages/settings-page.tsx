@@ -982,6 +982,7 @@ export const SettingsPage: React.FC = () => {
                   }
                   options={[
                     { value: 'auto', label: t('Otomatis (Sesuai Kategori)', 'Auto (Match Category)') },
+                    { value: 'none', label: t('Tanpa Dialog & Tanpa Suara (Visual & Ekspresi)', 'No Dialogue & No Voiceover (Visual & Expression)') },
                     { value: 'character_dialogue', label: t('Dialog Antar Karakter (Lip-Sync)', 'Character Dialogue (Lip-Sync)') },
                     { value: 'narration', label: t('Narasi Pencerita / Voiceover', 'Storyteller Narration / Voiceover') },
                   ]}

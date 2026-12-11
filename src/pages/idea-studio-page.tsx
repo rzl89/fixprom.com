@@ -120,7 +120,6 @@ import {
   CheckCircle2,
   Info,
   Lock,
-  Copy,
   Check,
   Zap,
   ShieldCheck,
@@ -656,11 +655,43 @@ export const IdeaStudioPage: React.FC = () => {
 
   const handleDialogLanguageChange = (l: DialogLanguage) => {
     setDialogLanguage(l);
+    if (l === 'none') {
+      setDialogueMode('none');
+      mergeAndSaveLocalStudioPreferences(
+        { defaultDialogLanguage: l, defaultDialogueMode: 'none' },
+        { dispatchEvent: false }
+      );
+      return;
+    }
+    if (dialogueMode === 'none') {
+      setDialogueMode('auto');
+      mergeAndSaveLocalStudioPreferences(
+        { defaultDialogLanguage: l, defaultDialogueMode: 'auto' },
+        { dispatchEvent: false }
+      );
+      return;
+    }
     mergeAndSaveLocalStudioPreferences({ defaultDialogLanguage: l }, { dispatchEvent: false });
   };
 
   const handleDialogueModeChange = (m: DialogueMode) => {
     setDialogueMode(m);
+    if (m === 'none') {
+      setDialogLanguage('none');
+      mergeAndSaveLocalStudioPreferences(
+        { defaultDialogueMode: m, defaultDialogLanguage: 'none' },
+        { dispatchEvent: false }
+      );
+      return;
+    }
+    if (dialogLanguage === 'none') {
+      setDialogLanguage('indonesian');
+      mergeAndSaveLocalStudioPreferences(
+        { defaultDialogueMode: m, defaultDialogLanguage: 'indonesian' },
+        { dispatchEvent: false }
+      );
+      return;
+    }
     mergeAndSaveLocalStudioPreferences({ defaultDialogueMode: m }, { dispatchEvent: false });
   };
 
@@ -680,7 +711,6 @@ export const IdeaStudioPage: React.FC = () => {
   const [developingIdeaId, setDevelopingIdeaId] = useState<string | null>(null);
   const storyboardResultRef = useRef<HTMLDivElement>(null);
   const ideaInputSectionRef = useRef<HTMLDivElement>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const rawLocalizedCategories = getLocalizedCategories(language);
   const localizedCategories = rawLocalizedCategories.filter((cat) => !deletedCategoryIds.includes(cat.id));
@@ -1086,71 +1116,6 @@ export const IdeaStudioPage: React.FC = () => {
     }
   }, [categoryVisibility, deletedCategoryIds, selectedCategoryId, localizedCategories, isCategoryAccessible]);
 
-  const handleCopyHook = async (idea: ContentIdea) => {
-    try {
-      await navigator.clipboard.writeText(idea.hook);
-      setCopiedKey(`hook_${idea.id}`);
-      showToast({
-        type: 'info',
-        title: 'Hook Tersalin',
-        message: 'Hook 1-3 detik berhasil disalin ke clipboard.',
-      });
-      setTimeout(() => setCopiedKey(null), 2000);
-    } catch {
-      // fallback
-    }
-  };
-
-  const handleCopyFullIdea = async (idea: ContentIdea) => {
-    try {
-      const formatted = `=== ${idea.title.toUpperCase()} ===
-Format: ${idea.visualStyle} | Durasi: ${idea.estimatedDuration}
-Kategori: ${activeCategory.name} (${archetypeLabels.badge})
-
-HOOK:
-${idea.hook}
-
-${archetypeLabels.primaryLabel.toUpperCase()}:
-${idea.premise}
-
-${archetypeLabels.secondaryLabel.toUpperCase()}:
-${idea.synopsis}
-
-${archetypeLabels.beatsLabel.toUpperCase()}:
-${idea.storyBeats.map((b) => `• ${b}`).join('\n')}
-
-${archetypeLabels.endingLabel.toUpperCase()}:
-${idea.ending}
-
-LOKASI & SETTING:
-${idea.suggestedLocation}
-
-CATATAN LOKALISASI:
-${idea.localizationNotes}${
-        idea.seriesBible && idea.seriesBible.totalEpisodes > 1
-          ? `\n\nPETA ALUR MINI-SERI (${idea.seriesBible.totalEpisodes} EPISODE — ${idea.seriesBible.seriesTitle}):\n` +
-            idea.seriesBible.episodesOutline
-              .map(
-                (ep) =>
-                  `• [Ep ${ep.episodeNumber}/${idea.seriesBible?.totalEpisodes}] ${ep.title}\n  Hook 0-3d: ${ep.hook0to3s}\n  Objek Kunci: ${ep.keyVisualProp} | Twist: ${ep.midTwist}\n  Cliffhanger/Akhir: ${ep.endingCliffhanger}`
-              )
-              .join('\n')
-          : ''
-      }`;
-
-      await navigator.clipboard.writeText(formatted);
-      setCopiedKey(`full_${idea.id}`);
-      showToast({
-        type: 'info',
-        title: 'Ide Lengkap Tersalin',
-        message: 'Seluruh struktur ide dan story beats berhasil disalin.',
-      });
-      setTimeout(() => setCopiedKey(null), 2000);
-    } catch {
-      // fallback
-    }
-  };
-
   const ideasResultRef = useRef<HTMLElement | null>(null);
 
   const handleGenerateIdeas = async (modeOverride?: 'ai_generate' | 'manual_input') => {
@@ -1367,8 +1332,8 @@ ${idea.localizationNotes}${
         idea.categoryId
       ) as MicrodramaCliffhangerStyle;
       const resolvedStoryDialogueMode: DialogueMode =
-        dialogLanguage === 'none'
-          ? 'auto'
+        dialogLanguage === 'none' || dialogueMode === 'none'
+          ? 'none'
           : dialogueMode !== 'auto'
           ? dialogueMode
           : idea.categoryId === activeCategory.id
@@ -1427,7 +1392,7 @@ ${idea.localizationNotes}${
           creativeFramework: idea.creativeFramework || activeCategory.creativeFramework,
           hookStyle: idea.hookStyle || activeCategory.hookStyle,
           globalGuidance: idea.globalGuidance || activeCategory.globalGuidance,
-          includeVoiceoverInVideo: dialogLanguage !== 'none',
+          includeVoiceoverInVideo: dialogLanguage !== 'none' && dialogueMode !== 'none',
           dialogueMode: resolvedStoryDialogueMode,
           cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
           productImage: resolvedProductRef,
@@ -1537,7 +1502,7 @@ ${idea.localizationNotes}${
         platform,
         cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
         dialogueMode: resolvedStoryDialogueMode,
-        includeVoiceoverInVideo: dialogLanguage !== 'none',
+        includeVoiceoverInVideo: dialogLanguage !== 'none' && dialogueMode !== 'none',
         contextProfile: {
           ...(createdProj.contextProfile || CONTEXT_PRESETS[contextPreset]),
           dialogLanguage,
@@ -1724,7 +1689,7 @@ ${idea.localizationNotes}${
         categoryId: activeCategory.id,
         platform,
         targetModel,
-        dialogueMode: dialogLanguage === 'none' ? 'auto' : dialogueMode,
+        dialogueMode: dialogLanguage === 'none' || dialogueMode === 'none' ? 'none' : dialogueMode,
         cameraMode,
         creativeFramework: activeCategory.creativeFramework,
         hookStyle: activeCategory.hookStyle,
@@ -1775,8 +1740,8 @@ ${idea.localizationNotes}${
           creativeFramework: activeCategory.creativeFramework,
           hookStyle: activeCategory.hookStyle,
           globalGuidance: activeCategory.globalGuidance,
-          includeVoiceoverInVideo: dialogLanguage !== 'none',
-          dialogueMode,
+          includeVoiceoverInVideo: dialogLanguage !== 'none' && dialogueMode !== 'none',
+          dialogueMode: dialogLanguage === 'none' || dialogueMode === 'none' ? 'none' : dialogueMode,
           cameraMode,
           productImage: activeProductImgDataUrl,
           modelImage: activeModelImgDataUrl,
@@ -1869,8 +1834,8 @@ ${idea.localizationNotes}${
         targetModel: activeModel,
         platform,
         cameraMode,
-        dialogueMode: dialogLanguage === 'none' ? 'auto' : dialogueMode,
-        includeVoiceoverInVideo: dialogLanguage !== 'none',
+        dialogueMode: dialogLanguage === 'none' || dialogueMode === 'none' ? 'none' : dialogueMode,
+        includeVoiceoverInVideo: dialogLanguage !== 'none' && dialogueMode !== 'none',
         contextProfile: {
           ...(createdManualProj.contextProfile || CONTEXT_PRESETS[contextPreset]),
           dialogLanguage,
@@ -2943,11 +2908,11 @@ ${idea.localizationNotes}${
 
                   <Select
                     label="Format Dialog & Suara"
-                    value={dialogLanguage === 'none' ? 'auto' : dialogueMode}
-                    disabled={dialogLanguage === 'none'}
+                    value={dialogLanguage === 'none' || dialogueMode === 'none' ? 'none' : dialogueMode}
                     onChange={(e) => handleDialogueModeChange(e.target.value as DialogueMode)}
                     options={[
                       { value: 'auto', label: 'Otomatis (Sesuai Kategori)' },
+                      { value: 'none', label: 'Tanpa Dialog & Tanpa Suara (Visual & Ekspresi Saja)' },
                       { value: 'character_dialogue', label: 'Dialog Antar Karakter (Tanpa Narasi)' },
                       { value: 'narration', label: 'Narasi / Voiceover Pencerita' },
                     ]}
@@ -4012,63 +3977,15 @@ ${idea.localizationNotes}${
                 key={idea.id}
                 className="p-4 sm:p-6 hover:border-ink/35 space-y-4"
               >
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 font-bold">
-                        #{idx + 1}
-                      </span>
-                      <h4 className="font-display text-base font-bold text-ink">{idea.title}</h4>
-                      <Badge variant="zinc">{idea.estimatedDuration}</Badge>
-                      <Badge variant="blue">
-                        {VISUAL_STYLES.find((v) => v.id === idea.visualStyle)?.name ||
-                          idea.visualStyle
-                            .replace(/[_-]+/g, ' ')
-                            .replace(/\b\w/g, (ch) => ch.toUpperCase())}
-                      </Badge>
-                      {idea.cameraMode === 'vlog_host' && (
-                        <Badge variant="amber">VLOG Host Interaktif</Badge>
-                      )}
-                      {idea.cameraMode === 'first_person_pov' && (
-                        <Badge variant="amber">Sudut Pandang POV</Badge>
-                      )}
-                      {idea.cameraMode === 'cinematic_third_person' && (
-                        <Badge variant="editorial">Sinematik Multi-Angle</Badge>
-                      )}
-                      {idea.trendEvidence && (
-                        <Badge variant="emerald">{t('Ikut Tren', 'Trend-Inspired')}</Badge>
-                      )}
-                      {(activeModelImgDataUrl || idea.modelReferenceImage) && (
-                        <Badge variant="emerald">Model IMAGE_A Terkunci</Badge>
-                      )}
-                      {(activeCoStarImgDataUrl || idea.coStarReferenceImage) && (
-                        <Badge variant="emerald">Lawan Main CHARACTER_2 Terkunci</Badge>
-                      )}
-                      {idea.seriesBible && idea.seriesBible.totalEpisodes > 1 && (
-                        <Badge variant="amber">
-                          Mini-Seri {idea.seriesBible.totalEpisodes} Episode
-                        </Badge>
-                      )}
-                    </div>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="shrink-0 font-mono text-xs px-2 py-0.5 rounded bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25 font-bold">
+                      #{idx + 1}
+                    </span>
+                    <h4 className="font-display text-base font-bold text-ink">{idea.title}</h4>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={copiedKey === `hook_${idea.id}` ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-                      onClick={() => handleCopyHook(idea)}
-                    >
-                      {copiedKey === `hook_${idea.id}` ? t('Hook Tersalin', 'Hook Copied') : t('Salin Hook', 'Copy Hook')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={copiedKey === `full_${idea.id}` ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-                      onClick={() => handleCopyFullIdea(idea)}
-                    >
-                      {copiedKey === `full_${idea.id}` ? t('Ide Tersalin', 'Idea Copied') : t('Salin Ide', 'Copy Idea')}
-                    </Button>
+                  <div className="flex items-center gap-2 shrink-0">
                     <Button
                       variant="ink"
                       size="sm"
@@ -4104,22 +4021,24 @@ ${idea.localizationNotes}${
                 {/* Hook Callout Box */}
                 <div className="p-3 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 text-xs">
                   <span className="font-bold text-cinema-accent block mb-0.5">
-                    {t('Hook 1–3 Detik Pertama:', 'First 1–3s Hook:')}
+                    {t('Hook Utama:', 'Main Hook:')}
                   </span>
-                  <p className="text-ink italic font-mono">{idea.hook}</p>
+                  <p className="text-ink leading-relaxed">{idea.hook}</p>
                 </div>
 
-                {/* Synopsis & Premise */}
-                <div className="space-y-2 text-xs">
-                  <div>
-                    <span className="text-ink-muted font-semibold">{archetypeLabels.primaryLabel}: </span>
-                    <span className="text-ink font-medium">{idea.premise}</span>
+                {/* Simplified Single Story Summary */}
+                {(idea.premise || idea.synopsis) && (
+                  <div className="text-xs leading-relaxed">
+                    <span className="text-ink font-semibold">
+                      {t('Ringkasan Cerita: ', 'Story Summary: ')}
+                    </span>
+                    <span className="text-ink-secondary">
+                      {idea.premise && idea.synopsis && idea.synopsis.includes(idea.premise.trim())
+                        ? idea.synopsis
+                        : [idea.premise?.trim(), idea.synopsis?.trim()].filter(Boolean).join(' ')}
+                    </span>
                   </div>
-                  <div>
-                    <span className="text-ink-muted font-semibold">{archetypeLabels.secondaryLabel}: </span>
-                    <span className="text-ink-secondary leading-relaxed">{idea.synopsis}</span>
-                  </div>
-                </div>
+                )}
 
                 {/* Multi-Episode Series Bible Outline (When 3 / 5 / 8 Episodes Active) */}
                 {idea.seriesBible && idea.seriesBible.totalEpisodes > 1 && (
@@ -4182,14 +4101,11 @@ ${idea.localizationNotes}${
                   </div>
                 )}
 
-                {/* Story Beats — 8/9-Panel Indonesian Storyboard Preview */}
+                {/* Story Beats — Clean Indonesian Panel Sequence */}
                 <div className="space-y-2 pt-2.5 border-t border-paper-line">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
                     <span className="text-xs font-semibold text-ink">
-                      Pratinjau Alur Storyboard ({idea.storyBeats.length} Panel · Bahasa Indonesia):
-                    </span>
-                    <span className="text-[11px] font-mono text-ink-muted">
-                      Eksekusi AI otomatis English saat klik Kembangkan
+                      {t(`Alur Adegan (${idea.storyBeats.length} Panel):`, `Scene Flow (${idea.storyBeats.length} Panels):`)}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
@@ -4204,11 +4120,6 @@ ${idea.localizationNotes}${
                             P{bIdx + 1}
                           </span>
                           <div className="min-w-0 space-y-1">
-                            {parsedBeat.timeBadge && (
-                              <span className="inline-block font-mono text-[10px] font-semibold px-1.5 py-0.2 rounded bg-white border border-paper-line text-ink-muted mr-1.5">
-                                {parsedBeat.timeBadge}
-                              </span>
-                            )}
                             <span className="text-ink/90">
                               {parsedBeat.visualDesc || beat.replace(/^Panel\s*\d+\s*/i, '')}
                             </span>

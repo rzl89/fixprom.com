@@ -403,10 +403,10 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
 export const PILOT_VIRAL_CATEGORY_IDS = new Set(['kids-animation', 'stickman']);
 
 export const STICKMAN_VIRAL_BLUEPRINT = `VIRAL SHORT-FORM PILOT DIRECTIVE — ANIMASI STICKMAN (YOUTUBE SHORTS / TIKTOK):
-1. 0-2s PATTERN-INTERRUPT HOOK (CRITICAL): Start Panel 1 / Scene 1 strictly MID-ACTION or MID-CHAOS (stickman mid-air falling, lunging for the last charger, dodging a giant red hazard, or arguing with the animator's mouse cursor). NEVER open with a slow static standing pose.
-2. KINETIC TIMING & SLAPSTICK FOLEY: Exaggerated smear frames, squash-and-stretch impact, snappy 1.0-1.5s visual escalations, and punchy cartoon Foley SFX (whoosh, boing, elastic snap, chalk/pencil scratch, dramatic bass drop on twist).
-3. GLOBAL VISUAL CLARITY: High-contrast crisp stickman silhouettes on clean white or dark studio canvas with bold accent colors (red = hazard/anger, amber = goal, blue = shock) so viewers understand every gag even muted on mobile.
-4. SEAMLESS REWATCH LOOP: End the final beat with a punchline visual or recursive callback that loops cleanly back into Panel 1's opening motion to boost >100% completion rate.
+1. 0-2s PATTERN-INTERRUPT HOOK (CRITICAL): Start Panel 1 / Scene 1 strictly MID-ACTION or MID-CHAOS (stickman mid-air falling, lunging for the last charger, dodging a giant red hazard, or sweating in comic panic). NEVER open with a slow static standing pose.
+2. EXPRESSIVE VISUAL PANTOMIME (ZERO SPOKEN DIALOGUE WHEN SILENT): Convey 100% of the humor, tension, and implicit story purely through exaggerated facial expressions (bulging eyes, twitching brow, sweat drops, smug grin, deadpan collapse), posture, character attitude, behavioral gags, and snappy cartoon Foley SFX (whoosh, boing, elastic snap, chalk scratch, bass drop) — zero speech bubbles or narrator explanations needed.
+3. GLOBAL VISUAL CLARITY: High-contrast crisp stickman silhouettes on clean white or dark studio canvas with bold accent colors (red = hazard/anger, amber = goal, blue = shock) so viewers immediately read every implied gag effortlessly.
+4. SEAMLESS REWATCH LOOP: End the final beat with an expressive punchline pose or recursive callback that loops cleanly back into Panel 1's opening motion to boost >100% completion rate.
 5. PUBLISHING PACK REQUIRED: Output "publishingPack" JSON containing scroll-stopping viralTitle, 3-second mobile hookOverlay3s (separate from clean storyboard frames), SEO caption, hashtags, and loopCue.`;
 
 export const KIDS_ANIMATION_VIRAL_BLUEPRINT = `VIRAL SHORT-FORM PILOT DIRECTIVE — ANIMASI EDUKASI & CERITA ANAK (YOUTUBE SHORTS / TIKTOK):

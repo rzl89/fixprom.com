@@ -430,9 +430,9 @@ const TOOLS = [
         },
         dialogueMode: {
           type: 'string',
-          enum: ['auto', 'character_dialogue', 'narration'],
+          enum: ['auto', 'none', 'character_dialogue', 'narration'],
           default: 'auto',
-          description: 'Format dialog & suara: auto (sesuai kategori), character_dialogue (dialog langsung antar 2+ karakter tanpa narator), atau narration (voiceover pencerita).',
+          description: 'Format dialog & suara: auto (sesuai kategori — stickman default visual ekspresi tanpa suara), none (tanpa dialog & tanpa suara, ekspresi/tingkah laku visual saja), character_dialogue (dialog langsung antar 2+ karakter tanpa narator), atau narration (voiceover pencerita).',
         },
         targetModel: {
           type: 'string',

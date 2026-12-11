@@ -435,6 +435,7 @@ describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
     ).toBe(false);
 
     const silentCategoryIds = new Set([
+      'stickman',
       'satisfying-restoration',
       'scenic-aesthetic',
       'ai-transformation',
