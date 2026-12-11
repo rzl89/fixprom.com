@@ -156,22 +156,42 @@ function parseStoryBeatForDisplay(rawBeat: string): {
   let spokenLine = '';
 
   const speakerQuoteMatch = text.match(
-    /^(.*?)(?:[;.–—]\s*|\s+)(narator|vlogger|host|dialog|tokoh|suara|ucapan|vo)\s*:\s*["“]([^"”]+)["”]\s*$/i
+    /^(.*?)(?:[;.,–—]\s*|\s+)(narator|narasi|vlogger|host|dialog|tokoh|suara|ucapan|vo)\s*(?:[:.\-–—]\s*|\s+)["“]([^"”]+)["”]\s*$/i
   );
   if (speakerQuoteMatch) {
-    visualDesc = speakerQuoteMatch[1].replace(/[;\s]+$/, '').trim();
+    visualDesc = speakerQuoteMatch[1]
+      .replace(/(?:[;.,–—]\s*|\s+)(?:narator|narasi|vlogger|host|dialog|tokoh|suara|ucapan|vo)\s*[:.,–—]*$/i, '')
+      .replace(/[;\s]+$/, '')
+      .trim();
     const rawSpeaker = speakerQuoteMatch[2].trim().toLowerCase();
     speakerLabel =
-      rawSpeaker === 'vo'
+      rawSpeaker === 'vo' || rawSpeaker === 'narasi'
         ? 'Narasi'
         : rawSpeaker.charAt(0).toUpperCase() + rawSpeaker.slice(1);
     spokenLine = speakerQuoteMatch[3].trim();
   } else {
     const trailingQuoteMatch = text.match(/^(.*?)(?:[;:.–—]\s*|\s+)["“]([^"”]{4,})["”]\s*$/);
     if (trailingQuoteMatch && trailingQuoteMatch[1].trim()) {
-      visualDesc = trailingQuoteMatch[1].replace(/[;\s]+$/, '').trim();
-      speakerLabel = 'Ucapan';
+      const danglingSpeaker = trailingQuoteMatch[1].match(
+        /(?:[;.,–—]\s*|\s+)(narator|narasi|vlogger|host|dialog|tokoh|suara|ucapan|vo)\s*[:.,–—]*$/i
+      );
+      visualDesc = trailingQuoteMatch[1]
+        .replace(/(?:[;.,–—]\s*|\s+)(?:narator|narasi|vlogger|host|dialog|tokoh|suara|ucapan|vo)\s*[:.,–—]*$/i, '')
+        .replace(/[;\s]+$/, '')
+        .trim();
+      const matchedSpeaker = danglingSpeaker?.[1]?.trim().toLowerCase();
+      speakerLabel =
+        matchedSpeaker === 'vo' || matchedSpeaker === 'narasi'
+          ? 'Narasi'
+          : matchedSpeaker
+          ? matchedSpeaker.charAt(0).toUpperCase() + matchedSpeaker.slice(1)
+          : 'Ucapan';
       spokenLine = trailingQuoteMatch[2].trim();
+    } else {
+      visualDesc = text
+        .replace(/(?:[;.,–—]\s*|\s+)(?:narator|narasi|vlogger|host|dialog|tokoh|suara|ucapan|vo)\s*[:.,–—]*$/i, '')
+        .replace(/[;\s]+$/, '')
+        .trim();
     }
   }
 
@@ -763,9 +783,10 @@ export const IdeaStudioPage: React.FC = () => {
     selectedTropeArchetype,
     activeCategory.id
   ) as MicrodramaTropeArchetype;
-  const effectiveCliffhangerStyle = normalizeCategoryClosingId(
-    selectedCliffhangerStyle,
-    activeCategory.id
+  const effectiveCliffhangerStyle = (
+    activeCategory.id === 'affiliate-marketing'
+      ? 'auto'
+      : normalizeCategoryClosingId(selectedCliffhangerStyle, activeCategory.id)
   ) as MicrodramaCliffhangerStyle;
   const effectiveTotalEpisodes: EpisodeCountPreset = isEpisodicSupported ? selectedEpisodeCount : 1;
   const activeEpisodicConfig: EpisodicProductionConfig | undefined = isEpisodicSupported
@@ -1323,13 +1344,17 @@ export const IdeaStudioPage: React.FC = () => {
           : idea.tropeArchetype || idea.episodicConfig?.tropeArchetype || 'auto',
         idea.categoryId
       ) as MicrodramaTropeArchetype;
-      const resolvedIdeaClosing = normalizeCategoryClosingId(
-        effectiveCliffhangerStyle !== 'auto'
-          ? effectiveCliffhangerStyle
-          : idea.categoryId === activeCategory.id
-          ? effectiveCliffhangerStyle
-          : idea.cliffhangerStyle || idea.episodicConfig?.cliffhangerStyle || 'auto',
-        idea.categoryId
+      const resolvedIdeaClosing = (
+        idea.categoryId === 'affiliate-marketing'
+          ? 'auto'
+          : normalizeCategoryClosingId(
+              effectiveCliffhangerStyle !== 'auto'
+                ? effectiveCliffhangerStyle
+                : idea.categoryId === activeCategory.id
+                ? effectiveCliffhangerStyle
+                : idea.cliffhangerStyle || idea.episodicConfig?.cliffhangerStyle || 'auto',
+              idea.categoryId
+            )
       ) as MicrodramaCliffhangerStyle;
       const resolvedStoryDialogueMode: DialogueMode =
         dialogLanguage === 'none' || dialogueMode === 'none'
@@ -2830,7 +2855,9 @@ export const IdeaStudioPage: React.FC = () => {
               </div>
               <div className="flex items-center gap-2 text-ink-secondary shrink-0">
                 <span className="hidden md:inline font-mono text-xs">
-                  {!isMicrodramaCategory && (effectiveTropeArchetype !== 'auto' || effectiveCliffhangerStyle !== 'auto')
+                  {!isMicrodramaCategory &&
+                  (effectiveTropeArchetype !== 'auto' ||
+                    (activeCategory.id !== 'affiliate-marketing' && effectiveCliffhangerStyle !== 'auto'))
                     ? 'Alur Kustom · '
                     : ''}
                   {dialogLanguage === 'none'
@@ -2855,9 +2882,13 @@ export const IdeaStudioPage: React.FC = () => {
 
             {showAdvancedParams && (
               <div className="space-y-4 pt-4">
-                {/* Category-Specific Viral Arc/Hook & Closing/CTA Selectors for all 30 non-Microdrama categories */}
+                {/* Category-Specific Viral Arc/Hook & Closing/CTA Selectors for non-Microdrama categories */}
                 {!isMicrodramaCategory && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/25">
+                  <div
+                    className={`grid grid-cols-1 ${
+                      activeCategory.id !== 'affiliate-marketing' ? 'sm:grid-cols-2' : ''
+                    } gap-4 p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/25`}
+                  >
                     <Select
                       label={
                         language === 'en'
@@ -2873,21 +2904,23 @@ export const IdeaStudioPage: React.FC = () => {
                         label: language === 'en' ? tr.labelEn : tr.labelId,
                       }))}
                     />
-                    <Select
-                      label={
-                        language === 'en'
-                          ? activeNarrativeTaxonomy.closingFieldLabelEn
-                          : activeNarrativeTaxonomy.closingFieldLabelId
-                      }
-                      value={effectiveCliffhangerStyle}
-                      onChange={(e) =>
-                        setSelectedCliffhangerStyle(e.target.value as MicrodramaCliffhangerStyle)
-                      }
-                      options={activeNarrativeTaxonomy.closings.map((cl) => ({
-                        value: cl.id,
-                        label: language === 'en' ? cl.labelEn : cl.labelId,
-                      }))}
-                    />
+                    {activeCategory.id !== 'affiliate-marketing' && (
+                      <Select
+                        label={
+                          language === 'en'
+                            ? activeNarrativeTaxonomy.closingFieldLabelEn
+                            : activeNarrativeTaxonomy.closingFieldLabelId
+                        }
+                        value={effectiveCliffhangerStyle}
+                        onChange={(e) =>
+                          setSelectedCliffhangerStyle(e.target.value as MicrodramaCliffhangerStyle)
+                        }
+                        options={activeNarrativeTaxonomy.closings.map((cl) => ({
+                          value: cl.id,
+                          label: language === 'en' ? cl.labelEn : cl.labelId,
+                        }))}
+                      />
+                    )}
                   </div>
                 )}
 
@@ -3820,32 +3853,7 @@ export const IdeaStudioPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pt-4 border-t border-paper-line">
-            <div className="space-y-1.5 text-xs">
-              <div className="text-ink-secondary">
-                Engine:{' '}
-                <span className="text-ink font-semibold">
-                  {isAdOrAffiliateCategory
-                    ? `Commercial Ad Engine (${activePanelSpec.badgeId})`
-                    : activeArchetype === 'how_to'
-                    ? `How-To Tutorial Engine (${activePanelSpec.badgeId})`
-                    : activeArchetype === 'thought_experiment'
-                    ? `Explanatory Science Engine (${activePanelSpec.badgeId})`
-                    : `Cinematic Story Engine (${activePanelSpec.badgeId})`}
-                </span>
-                . Prompt teknis visual otomatis siap pakai.
-              </div>
-              <div className="inline-flex items-center gap-2 text-xs text-ink font-mono bg-paper px-3 py-1 rounded-lg border border-paper-line tabular-nums">
-                <Zap className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
-                <span>
-                  Generate Ide: <strong>{ideaCount} Kredit</strong> ·{' '}
-                  {activeReferenceBundleMode ? 'Storyboard + Gambar' : 'Storyboard JSON'}:{' '}
-                  <strong>{activeStoryboardCost} Kredit</strong> · Saldo:{' '}
-                  <strong>{subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)} Kredit</strong>
-                </span>
-              </div>
-            </div>
-
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-4 border-t border-paper-line">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
               <Button
                 variant="secondary"
@@ -4030,7 +4038,9 @@ export const IdeaStudioPage: React.FC = () => {
                 {(idea.premise || idea.synopsis) && (
                   <div className="text-xs leading-relaxed">
                     <span className="text-ink font-semibold">
-                      {t('Ringkasan Cerita: ', 'Story Summary: ')}
+                      {idea.categoryId === 'affiliate-marketing'
+                        ? t('Fokus Produk: ', 'Product Focus: ')
+                        : t('Ringkasan Cerita: ', 'Story Summary: ')}
                     </span>
                     <span className="text-ink-secondary">
                       {idea.premise && idea.synopsis && idea.synopsis.includes(idea.premise.trim())
@@ -4105,7 +4115,9 @@ export const IdeaStudioPage: React.FC = () => {
                 <div className="space-y-2 pt-2.5 border-t border-paper-line">
                   <div>
                     <span className="text-xs font-semibold text-ink">
-                      {t(`Alur Adegan (${idea.storyBeats.length} Panel):`, `Scene Flow (${idea.storyBeats.length} Panels):`)}
+                      {idea.categoryId === 'affiliate-marketing'
+                        ? t(`Alur Showcase Produk (${idea.storyBeats.length} Panel):`, `Product Showcase (${idea.storyBeats.length} Panels):`)
+                        : t(`Alur Adegan (${idea.storyBeats.length} Panel):`, `Scene Flow (${idea.storyBeats.length} Panels):`)}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">

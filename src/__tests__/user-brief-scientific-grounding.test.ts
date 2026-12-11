@@ -29,6 +29,15 @@ import {
   buildTimeTravelLocationsPrompt,
 } from '../../api/generate.js';
 import { buildPanelTimelineSpec } from '@/lib/flowstoryboard/video-duration.mjs';
+import { compileCanonicalStoryboardBlueprint } from '@/lib/flowstoryboard/storyboard-fast-compiler.mjs';
+import {
+  buildCategoryViralArcDirective,
+  getCategoryNarrativeTaxonomy,
+} from '@/lib/flowstoryboard/category-viral-presets.mjs';
+import {
+  buildVisionIdeasDirective,
+  buildVisionStoryDirective,
+} from '@/lib/flowstoryboard/category-media-rules.mjs';
 
 const EXPECTED_12_SCIENTIFIC_CATEGORIES = [
   'educational-facts',
@@ -435,5 +444,109 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(stickmanEnhance.userMsg).toContain('ZERO DIALOGUE / EXPRESSIVE VISUAL PANTOMIME');
     expect(stickmanEnhance.userMsg).toContain('facial expressions');
     expect(stickmanEnhance.systemPrompt).toContain('Tanpa Dialog');
+  });
+
+  it('removes footer Engine/Credit info across all categories, hides CTA dropdown on affiliate-marketing & strips trailing Narasi labels', () => {
+    const studioSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'),
+      'utf-8'
+    );
+    expect(studioSource).not.toContain('Prompt teknis visual otomatis siap pakai.');
+    expect(studioSource).toContain("activeCategory.id !== 'affiliate-marketing' && (");
+    expect(studioSource).toContain("activeCategory.id !== 'affiliate-marketing' ? 'sm:grid-cols-2' : ''");
+    expect(studioSource).toContain("rawSpeaker === 'vo' || rawSpeaker === 'narasi'");
+    expect(studioSource).toContain('danglingSpeaker');
+  });
+
+  it('overhauls affiliate-marketing into pure zero-storytelling TikTok/Shopee direct product showcase across ideation, vision, CODE BLOCK 1 & CODE BLOCK 2', () => {
+    const affTax = getCategoryNarrativeTaxonomy('affiliate-marketing');
+    expect(affTax.tropes.some((t) => t.id === 'direct_detail_and_material_spill')).toBe(true);
+    expect(affTax.tropes[0].promptRuleEn).toContain('ZERO fictional storytelling');
+
+    const affArc = buildCategoryViralArcDirective({
+      categoryId: 'affiliate-marketing',
+      tropeArchetype: 'direct_detail_and_material_spill',
+      cliffhangerStyle: 'clean_full_product_lock',
+      stage: 'ideas',
+    });
+    expect(affArc).not.toContain('ENDING / PAYOFF / CLIFFHANGER');
+
+    const affIdeasA = buildStaticFirstIdeasSystemPrompt({
+      contentArchetype: 'commercial',
+      categoryId: 'affiliate-marketing',
+      effectiveIdeasPrompt: 'Direct viral affiliate showcase.',
+    });
+    const affIdeasB = buildStaticFirstIdeasSystemPrompt({
+      contentArchetype: 'commercial',
+      categoryId: 'affiliate-marketing',
+      effectiveIdeasPrompt: 'Direct viral affiliate showcase.',
+      visionIdeasBlock: 'IMAGE_B attached gamis lace dress',
+    });
+    expect(affIdeasA.staticPrefix).toContain('ZERO STORYTELLING & ZERO FICTIONAL DRAMA');
+    expect(affIdeasA.staticPrefix).toContain('mauve berdebu');
+    expect(affIdeasA.staticPrefix).toBe(affIdeasB.staticPrefix);
+
+    const affStoryA = buildStaticFirstStorySystemPrompt({
+      isAdOrAffiliate: true,
+      storyArchetype: 'commercial',
+      categoryId: 'affiliate-marketing',
+      effectiveStoryboardPrompt: 'Viral affiliate 9-panel showcase.',
+      totalSec: 15,
+      timelineSpec: buildPanelTimelineSpec(15, 9),
+    });
+    const affStoryB = buildStaticFirstStorySystemPrompt({
+      isAdOrAffiliate: true,
+      storyArchetype: 'commercial',
+      categoryId: 'affiliate-marketing',
+      effectiveStoryboardPrompt: 'Viral affiliate 9-panel showcase.',
+      totalSec: 30,
+      timelineSpec: buildPanelTimelineSpec(30, 9),
+    });
+    expect(affStoryA.staticPrefix).toContain('FlowStoryboard-AffiliatePro');
+    expect(affStoryA.staticPrefix).toContain('VIRAL 9-PANEL PRODUCT SHOWCASE');
+    expect(affStoryA.staticPrefix).toBe(affStoryB.staticPrefix);
+
+    const prodStory = buildStaticFirstIdeasSystemPrompt({
+      contentArchetype: 'commercial',
+      categoryId: 'product-story',
+      effectiveIdeasPrompt: 'Commercial brand story.',
+    });
+    expect(prodStory.staticPrefix).toContain('Consumer Friction');
+
+    const visionIdeasAff = buildVisionIdeasDirective({
+      categoryId: 'affiliate-marketing',
+      hasProductImg: true,
+      hasModelImg: true,
+    });
+    const visionStoryAff = buildVisionStoryDirective({
+      categoryId: 'affiliate-marketing',
+      isAdOrAffiliate: true,
+      hasProductImg: true,
+      hasModelImg: true,
+    });
+    expect(visionIdeasAff).toContain('pink keunguan lembut');
+    expect(visionStoryAff).toContain('VIRAL AFFILIATE SHOWCASE ACTING OVERRIDE');
+
+    const compiledAff = compileCanonicalStoryboardBlueprint(
+      {
+        scenes: Array.from({ length: 9 }, (_, idx) => ({
+          sceneNumber: idx + 1,
+          voiceoverLine: `Detail bahan gamis lembut ke ${idx + 1}`,
+        })),
+      },
+      {
+        categoryId: 'affiliate-marketing',
+        isAdOrAffiliate: true,
+        totalSec: 15,
+        productBrandName: 'Yumna Fashion',
+        includeVoiceover: true,
+      }
+    ) as {
+      imagePromptJson: { on_screen_text: { placements: Array<{ style: string; text: string }> } };
+      videoPromptJson: { task: string; on_screen_text: { placements: Array<{ text: string }> } };
+    };
+    expect(compiledAff.videoPromptJson.task).toContain('viral affiliate product-showcase video');
+    expect(compiledAff.imagePromptJson.on_screen_text.placements.every((p) => !p.style.includes('clean end-card typography'))).toBe(true);
+    expect(compiledAff.videoPromptJson.on_screen_text.placements.every((p) => !p.text.includes('— Official'))).toBe(true);
   });
 });

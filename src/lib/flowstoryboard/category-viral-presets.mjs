@@ -337,9 +337,72 @@ const TAXONOMY_PROFILES = Object.freeze({
     ],
   },
 
+  affiliate_direct: {
+    tropeFieldLabelId: 'Arketipe Sudut Hook Affiliate & Review Produk',
+    tropeFieldLabelEn: 'Affiliate Product Showcase & Review Hook',
+    closingFieldLabelId: 'Fokus Akhir Produk',
+    closingFieldLabelEn: 'Product Lock Focus',
+    signaturePropDefaultId: 'Produk unggahan (warna asli, tekstur bahan, motif, potongan, dan detail kemasan terkunci 100%)',
+    signaturePropRuleEn:
+      'Keep the uploaded hero product geometry, true color, fabric/texture, stitching/pattern, packaging OCR, and hands-on demonstration physically accurate across every panel.',
+    panel1GenreHookRuleEn:
+      'Panel 1 (0–2s) MUST immediately open ON the uploaded product with direct clear visual presentation + crisp benefit explanation — ZERO fictional storytelling, ZERO lobby drama, ZERO meandering intro.',
+    tropes: [
+      {
+        id: 'auto',
+        labelId: 'Otomatis (Showcase Produk Langsung & Spill Detail — Paling Viral)',
+        labelEn: 'Auto Direct Viral Product Showcase & Detail Spill',
+        promptRuleEn:
+          'DIRECT VIRAL AFFILIATE SHOWCASE: Open at 0s showing & explaining the uploaded product directly, break down real material/cut/features via crisp macro & try-on/demo motion, keep VO concise (5-8 words/beat), with ZERO fictional storytelling or rambling.',
+      },
+      {
+        id: 'direct_detail_and_material_spill',
+        labelId: 'Bedah Detail Bahan, Potongan & Keunggulan Produk',
+        labelEn: 'Direct Material, Silhouette & Key Feature Breakdown',
+        promptRuleEn:
+          'MATERIAL & FEATURE BREAKDOWN ARC: Show full uploaded product at 0s, inspect 2-3 concrete visual features (fabric texture, embroidery/buttons/formula, clean fit) in crisp close-ups, and state practical benefits directly.',
+      },
+      {
+        id: 'try_on_wear_test_proof',
+        labelId: 'Try-On / Tes Pemakaian Nyata & Uji Gerak',
+        labelEn: 'Live Try-On Wear-Test & Movement Demo',
+        promptRuleEn:
+          'LIVE WEAR-TEST & HANDS-ON PROOF: Creator demonstrates the exact uploaded product worn or applied in fluid real movement (smooth 3-quarter turn, breathable drape flow, tactile usage), explaining comfort directly.',
+      },
+      {
+        id: 'unboxing_first_impression',
+        labelId: 'Spill Produk Asli & Tes Tekstur Jarak Dekat',
+        labelEn: 'First-Look Product Spill & Macro Texture Inspection',
+        promptRuleEn:
+          'TACTILE FIRST-LOOK & MACRO INSPECTION: Present the real product immediately to camera, glide over genuine seams, texture, label details, and show how effortless it looks right away.',
+      },
+      {
+        id: 'stress_test_quality_check',
+        labelId: 'Uji Ketahanan & Pembuktian Kualitas Asli',
+        labelEn: 'Live Quality & Durability Proof Demo',
+        promptRuleEn:
+          'LIVE QUALITY & PRACTICAL PROOF: Test real product strengths (drape bounce, anti-crease, breathability, smooth application, sturdy finish) directly in frame without hype or storytelling fluff.',
+      },
+    ],
+    closings: [
+      {
+        id: 'auto',
+        labelId: 'Otomatis (Lock Visual Produk Bersih & Padat)',
+        labelEn: 'Auto Crisp Product Lock',
+        promptRuleEn: 'Finish cleanly on a crisp hero view of the uploaded product with concise direct summary and zero pushy fluff.',
+      },
+      {
+        id: 'clean_full_product_lock',
+        labelId: 'Fokus Akhir Produk Utuh & Detail Rapi',
+        labelEn: 'Clean Hero Product Finish',
+        promptRuleEn: 'Settle on a balanced, clear final frame of the product in natural light.',
+      },
+    ],
+  },
+
   commercial_affiliate: {
-    tropeFieldLabelId: 'Arketipe Sudut Hook Iklan & Affiliate',
-    tropeFieldLabelEn: 'Commercial & Affiliate Hook Archetype',
+    tropeFieldLabelId: 'Arketipe Sudut Hook Iklan Komersial',
+    tropeFieldLabelEn: 'Commercial Hook Archetype',
     closingFieldLabelId: 'Gaya Penutup & Trigger Konversi (CTA)',
     closingFieldLabelEn: 'Conversion Payoff & CTA Style',
     signaturePropDefaultId: 'Produk utama (kemasan, tekstur, & fitur pembeda terkunci 100% konsisten di tiap panel)',
@@ -429,7 +492,7 @@ const CATEGORY_TO_TAXONOMY_KEY = Object.freeze({
   'food-imagination': 'transform_culinary_sensory',
   'what-if': 'explanatory_science',
   'educational-facts': 'explanatory_science',
-  'affiliate-marketing': 'commercial_affiliate',
+  'affiliate-marketing': 'affiliate_direct',
   'product-story': 'commercial_affiliate',
   'satisfying-restoration': 'howto_practical',
   'howto-cooking': 'howto_practical',
@@ -1003,6 +1066,8 @@ export function buildCategoryViralArcDirective({
     return `Category Viral Retention Focus (${cleanCat}): ${tropeEntry.promptRuleEn} ${taxonomy.signaturePropRuleEn}${hookClause}`;
   }
 
+  const isAffiliateDirectCat = cleanCat === 'affiliate-marketing';
+
   return [
     `=== CATEGORY-SPECIFIC VIRAL ARC & ENDING LOCK (${cleanCat.toUpperCase()}) ===`,
     taxonomy.panel1GenreHookRuleEn
@@ -1012,7 +1077,7 @@ export function buildCategoryViralArcDirective({
       ? `- VIRAL ARC GUIDANCE (Auto): ${tropeEntry.promptRuleEn}`
       : `- SELECTED VIRAL ARC / HOOK ARCHETYPE (${tropeEntry.labelEn}): ${tropeEntry.promptRuleEn}`,
     `- AUTHENTIC VISUAL ANCHOR PROP RULE: ${taxonomy.signaturePropRuleEn}`,
-    normClosing !== 'auto'
+    !isAffiliateDirectCat && normClosing !== 'auto'
       ? `- ${normTrope === 'auto' ? 'MANDATORY USER-SELECTED' : 'SELECTED'} ${stage === 'ideas' ? 'ENDING / PAYOFF / CLIFFHANGER' : 'FINAL PANEL EXECUTION'} (${closingEntry.labelEn}): ${closingEntry.promptRuleEn}`
       : null,
   ]

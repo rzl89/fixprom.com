@@ -165,7 +165,9 @@ export function getCategoryModelActingSpec(
       recommendedAiToolBrief:
         'Preserve 100% exact facial identity and outfit from the uploaded model photo in natural candid commercial lifestyle poses: speaking enthusiastically mid-sentence, demonstrating product texture with hands, genuine relieved reaction, warm daylight.',
       actingOverrideEn:
-        'COMMERCIAL / UGC TALENT ACTING OVERRIDE: Preserve exact facial identity and outfit from IMAGE_A, but replace stiff passport/studio smiles with authentic per-panel commercial acting: Panel 1-2 relatable consumer frustration/problem expression, Panel 3-6 focused hands-on product demonstration & natural mid-speech mouth articulation speaking to viewers, Panel 7-9 genuine confident satisfaction.',
+        id === 'affiliate-marketing'
+          ? 'VIRAL AFFILIATE SHOWCASE ACTING OVERRIDE: Preserve 100% exact facial identity, hijab/hair, and outfit/garment cut from IMAGE_A/IMAGE_B, with crisp authentic TikTok/Shopee creator delivery: Panel 1-2 upbeat direct eye-contact immediately presenting the uploaded product (ZERO sad/fictional drama), Panel 3-6 smooth slow 3-quarter turn & tactile hand showcase gliding across real fabric/buttons/packaging details while explaining benefits naturally, Panel 7-9 confident movement & natural fit proof without frozen passport stiffness.'
+          : 'COMMERCIAL / UGC TALENT ACTING OVERRIDE: Preserve exact facial identity and outfit from IMAGE_A, but replace stiff passport/studio smiles with authentic per-panel commercial acting: Panel 1-2 relatable consumer frustration/problem expression, Panel 3-6 focused hands-on product demonstration & natural mid-speech mouth articulation speaking to viewers, Panel 7-9 genuine confident satisfaction.',
       wardrobeRuleEn:
         lockMode === 'face_only_adaptive'
           ? 'Keep exact facial identity from IMAGE_A with clean lifestyle styling.'
@@ -777,7 +779,9 @@ export function buildVisionIdeasDirective({
   if (hasProductImg) {
     lines.push(
       rule.mediaMode === 'commercial_ad'
-        ? '- IMAGE_B (Uploaded Product Photo): Inspect the exact product, brand text, category, and packaging in IMAGE_B and center every commercial/affiliate idea on this exact product.'
+        ? String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing'
+          ? '- IMAGE_B (Uploaded Product Photo): Inspect EVERY real visual detail in IMAGE_B (garment cut/silhouette, fabric drape, lace/embroidery motifs, button placement, collar/cuff details, OR bottle/packaging shape, OCR brand label, true natural colors). Center 100% of every affiliate idea and storyBeat directly on explaining these real visible product details in everyday natural Bahasa Indonesia (NEVER translate colors literally like "mauve berdebu" — use natural terms like "pink keunguan lembut", "rose kalem", "sage lembut") with ZERO fictional story settings.'
+          : '- IMAGE_B (Uploaded Product Photo): Inspect the exact product, brand text, category, and packaging in IMAGE_B and center every commercial/affiliate idea on this exact product.'
         : '- IMAGE_B (Uploaded Tutorial/Story Object Photo): Inspect the exact object/ingredient/item in IMAGE_B and center every tutorial/restoration/creative idea around this exact item.'
     );
   }
@@ -802,13 +806,16 @@ export function buildVisionStoryDirective({
   const actingSpec = getCategoryModelActingSpec(categoryId, { referenceLockMode: lockMode });
 
   if (isAdOrAffiliate) {
+    const isAffiliateDirect = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
     return [
       '=== AI VISION PRODUCT & MODEL GROUNDING (PRIORITY #1 OVERRIDE) ===',
       hasProductImg
-        ? '- IMAGE_B (Attached Product Photo): Visually inspect and transcribe exact brand name, packaging OCR text, logos, container shape, material, and dominant hex colors verbatim into global_consistency.anchor_description, ingredients_references, and every panel.'
+        ? isAffiliateDirect
+          ? '- IMAGE_B (Attached Product Photo — MANDATORY FULL VISUAL EXTRACTION): Inspect and transcribe EVERY concrete visual detail verbatim into characters[].englishAnchor, global_consistency.anchor_description, ingredients_references, and ALL panels: exact garment cut/silhouette (e.g. A-line gamis, cuff sleeves, tiered lace trim, front buttons, collar) OR packaging shape, brand/OCR text, logos, fabric texture, and exact dominant colors. Keep Bahasa Indonesia creator descriptions natural (strictly ban weird literal translations like "mauve berdebu"; write "ungu rose lembut" or "pink pastel kalem").'
+          : '- IMAGE_B (Attached Product Photo): Visually inspect and transcribe exact brand name, packaging OCR text, logos, container shape, material, and dominant hex colors verbatim into global_consistency.anchor_description, ingredients_references, and every panel.'
         : null,
       hasModelImg
-        ? `- IMAGE_A (Attached Model Photo): Visually inspect and transcribe exact gender, approximate age, skin tone, facial structure, hairstyle/hijab, and ${lockMode === 'face_only_adaptive' ? 'facial identity (allowing styling adaptation per scene)' : 'exact outfit, colors, and accessories'} into characters[0], global_consistency.anchor_description, consistency_lock, and ALL 9 panels. If the text idea mentions a different gender/person, OVERRIDE it with IMAGE_A.`
+        ? `- IMAGE_A (Attached Model Photo): Visually inspect and transcribe exact gender, approximate age, skin tone, facial structure, hairstyle/hijab, and ${lockMode === 'face_only_adaptive' ? 'facial identity (allowing styling adaptation per scene)' : 'exact outfit, colors, and accessories'} into characters[0], global_consistency.anchor_description, consistency_lock, and ALL panels. If the text idea mentions a different gender/person, OVERRIDE it with IMAGE_A.`
         : null,
       hasModelImg ? `- ${actingSpec.actingOverrideEn}` : null,
       `- ${actingSpec.isolationGuardrailEn}`,

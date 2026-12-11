@@ -952,6 +952,8 @@ export function compileCanonicalStoryboardBlueprint(
     });
   }
 
+  const isAffiliateDirectCompiler = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
+
   // 5. Build or Merge CODE BLOCK 1 (`imagePromptJson`)
   const audioMood = pkg.audioMood && typeof pkg.audioMood === 'object' ? pkg.audioMood : {};
   const hookOverlayWords = String(
@@ -961,12 +963,23 @@ export function compileCanonicalStoryboardBlueprint(
     audioMood.featureText || (productBrandName || 'Precision Craft • Proven Quality').split(/\s+/).slice(0, 4).join(' ')
   ).trim();
   const ctaOverlayWords = String(
-    audioMood.ctaText || `${(productBrandName || idea?.title || 'Fixprom').split(/\s+/).slice(0, 3).join(' ')} — Official`
+    audioMood.ctaText ||
+      (isAffiliateDirectCompiler
+        ? (productBrandName || idea?.title || 'Detail Asli Produk').split(/\s+/).slice(0, 4).join(' ')
+        : `${(productBrandName || idea?.title || 'Fixprom').split(/\s+/).slice(0, 3).join(' ')} — Official`)
   ).trim();
 
   const midTextPanel = Math.max(1, Math.ceil(expectedPanelCount / 2));
-  const adPlacements =
-    expectedPanelCount === 1
+  const adPlacements = isAffiliateDirectCompiler
+    ? expectedPanelCount === 1
+      ? [{ panel: 1, text: featureOverlayWords, style: 'tiny clean sans-serif, bottom corner' }]
+      : expectedPanelCount === 2
+      ? [{ panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' }]
+      : [
+          { panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' },
+          { panel: midTextPanel, text: featureOverlayWords, style: 'tiny clean label chips' },
+        ]
+    : expectedPanelCount === 1
       ? [{ panel: 1, text: ctaOverlayWords, style: 'tiny clean sans-serif, bottom corner' }]
       : expectedPanelCount === 2
       ? [
@@ -1096,6 +1109,8 @@ export function compileCanonicalStoryboardBlueprint(
       ? `image-to-video, ${totalSec}-second Start-Frame to End-Frame keyframe transition built from the 2-panel keyframe pair, optimized for ${effectiveTargetModel}`
       : isLongMultiClipDuration
       ? `image-to-video, sequential ${expectedPanelCount}-clip ${isAdOrAffiliate ? 'commercial ' : ''}video assembly (${totalSec}-second total runtime across ${expectedPanelCount} storyboard panels, ~${(totalSec / expectedPanelCount).toFixed(1)}s per clip), optimized for ${effectiveTargetModel}`
+      : isAffiliateDirectCompiler
+      ? `image-to-video, single continuous ${totalSec}-second viral affiliate product-showcase video built from the ${expectedPanelCount}-panel storyboard grid, opening immediately on the hero product with sequential showcase panels, optimized for ${effectiveTargetModel}`
       : isAdOrAffiliate
       ? `image-to-video, single continuous ${totalSec}-second video built from the ${expectedPanelCount}-panel storyboard grid, panels become sequential scenes`
       : `image-to-video, single continuous ${totalSec}-second multi-shot video built from the ${expectedPanelCount}-panel storyboard grid, optimized for ${effectiveTargetModel}`;
@@ -1116,19 +1131,32 @@ export function compileCanonicalStoryboardBlueprint(
           ingredients_references: ingredientsReferences.map((r) => r.id),
           on_screen_text: {
             rule: 'same minimal placements as the image JSON; each text animates in only during its panel time slot',
-            placements:
-              expectedPanelCount === 1
-                ? [{ appears_at: timelineSpec.hookWindow, text: ctaOverlayWords, animation: 'clean reveal' }]
+            placements: isAffiliateDirectCompiler
+              ? expectedPanelCount === 1
+                ? [{ appears_at: timelineSpec.hookWindow, text: featureOverlayWords, animation: 'clean reveal' }]
                 : [
                     { appears_at: timelineSpec.hookWindow, text: hookOverlayWords, animation: 'soft fade-in, hold, fade-out' },
-                    { appears_at: timelineSpec.endWindow, text: ctaOverlayWords, animation: 'clean end-card reveal' },
-                  ],
+                    ...(expectedPanelCount >= 3
+                      ? [{ appears_at: compiledTimeline[Math.max(0, midTextPanel - 1)]?.time || timelineSpec.endWindow, text: featureOverlayWords, animation: 'crisp callout slide' }]
+                      : []),
+                  ]
+              : expectedPanelCount === 1
+              ? [{ appears_at: timelineSpec.hookWindow, text: ctaOverlayWords, animation: 'clean reveal' }]
+              : [
+                  { appears_at: timelineSpec.hookWindow, text: hookOverlayWords, animation: 'soft fade-in, hold, fade-out' },
+                  { appears_at: timelineSpec.endWindow, text: ctaOverlayWords, animation: 'clean end-card reveal' },
+                ],
           },
           timeline: compiledTimeline,
           ...(continuousShotSpec ? { continuous_shot_spec: continuousShotSpec } : {}),
           ...(keyframeInterpolationSpec ? { keyframe_interpolation_spec: keyframeInterpolationSpec } : {}),
           audio_design: {
-            music_mood: String(audioMood.musicMood || 'Modern commercial groove building cleanly toward CTA').trim(),
+            music_mood: String(
+              audioMood.musicMood ||
+                (isAffiliateDirectCompiler
+                  ? 'Clean upbeat TikTok/Shopee affiliate groove that stays bright and supportive behind product VO'
+                  : 'Modern commercial groove building cleanly toward CTA')
+            ).trim(),
             sfx_layers: `${String(audioMood.sfxLayers || 'Crisp product tactile Foley, subtle whoosh transitions, clean room tone').trim()} — Dynamic mix: foreground Foley in pauses; duck ambient bed -8 dB under speech.`,
             voiceover: includeVoiceover
               ? {

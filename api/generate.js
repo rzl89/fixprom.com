@@ -208,7 +208,7 @@ function isDomainDisposable(domain) {
 }
 
 const IDEAS_OUTPUT_LANGUAGE_CONTRACT =
-  'ATURAN BAHASA & HOOK MUTLAK (NON-NEGOTIABLE): Seluruh field output ide (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) WAJIB 100% ditulis dalam Bahasa Indonesia lisan yang alami, spontan, mengalir, dan langsung dipahami orang awam (seperti obrolan kreator TikTok/Shorts Indonesia, BUKAN gaya terjemahan mesin atau buku teks kaku!). ATURAN ALUR BICARA NARATOR MENGALIR (NATURAL CONVERSATIONAL NARRATOR FLOW): Narator / karakter WAJIB berbicara santai seakan bercerita langsung ke teman ("Bayangin kalau...", "Begitu disentuh sedikit aja...", "Tapi tunggu dulu, ternyata...", "Pas dilihat lebih dekat, gila banget...", "Ternyata yang kita kira pulau itu...") sehingga ucapan P1 sampai P8 bersambung menjadi satu cerita lisan yang enak didengar dan langsung paham konteksnya. DILARANG KERAS menulis kalimat narator terpotong/puitis robotik 3-4 kata seperti "Cahayanya membangunkan hutan.", "Kawanan itu mengikuti cahayanya.", "Itu makhluk hidup.", "Tekanan air naik.", atau "Istana megah pun bergantung tanah."! DILARANG KERAS memakai istilah terjemahan harfiah/kaku seperti: "tamu kecil" atau "manusia mungil" untuk menyebut orang di kejauhan (tulis saja "para pengunjung", "warga di lokasi", atau "orang-orang yang tampak dari jauh"), "kamera lebar" (gunakan "sorotan luas" atau "wide shot"), "kamera rendah" (gunakan "sudut kamera dari bawah"), "selang waktu" (gunakan "rekaman dipercepat (time-lapse)"), "bingkai vertikal tanpa tulisan" (gunakan "format vertikal 9:16 tanpa teks di layar"), "butiran kehilangan sentuhan" (gunakan "butiran pasir lepas dan tak lagi menopang"), "swafoto" (gunakan "selfie"), "Ke sisi terbuka!" (gunakan "Lari ke tempat lapang!"), "Mereka menuju sini!" (gunakan "Mereka lari ke sini!"), atau "kerucut retak" (deskripsikan wujud nyatanya). Larang juga judul metafora terjemahan Inggris yang janggal (seperti "Saat Lantai Kota Jujur soal Beban"). Pada "localizationNotes", tulis saran gaya bahasa, nada suara, dan adaptasi audiens Indonesia yang praktis (bukan jargon teknis bingkai kamera). WAJIB: storyBeats[0] (Panel 1 · 0-3d) HARUS langsung memunculkan ciri khas kategori/era/genre sejak detik pertama — jangan terasa seperti video biasa sampai akhir. DILARANG menulis penjelasan ide dalam bahasa Inggris.';
+  'ATURAN BAHASA & HOOK MUTLAK (NON-NEGOTIABLE): Seluruh field output ide (title, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale) WAJIB 100% ditulis dalam Bahasa Indonesia lisan yang alami, spontan, mengalir, dan langsung dipahami orang awam (seperti obrolan kreator TikTok/Shorts Indonesia, BUKAN gaya terjemahan mesin atau buku teks kaku!). ATURAN ALUR BICARA NARATOR MENGALIR (NATURAL CONVERSATIONAL NARRATOR FLOW): Narator / karakter WAJIB berbicara santai seakan bercerita atau menjelaskan langsung ke teman ("Bayangin kalau...", "Lihat deh bahannya...", "Begitu dipakai...", "Tapi tunggu dulu, ternyata...") sehingga ucapan P1 sampai panel akhir terdengar natural dan langsung paham konteksnya. DILARANG KERAS menulis kalimat narator terpotong/puitis robotik 3-4 kata seperti "Cahayanya membangunkan hutan.", "Kawanan itu mengikuti cahayanya.", "Itu makhluk hidup.", "Tekanan air naik.", atau "Istana megah pun bergantung tanah."! DILARANG KERAS memakai istilah terjemahan harfiah/kaku seperti: "tamu kecil" atau "manusia mungil" untuk menyebut orang di kejauhan (tulis saja "para pengunjung", "warga di lokasi", atau "orang-orang yang tampak dari jauh"), "kamera lebar" (gunakan "sorotan luas" atau "wide shot"), "kamera rendah" (gunakan "sudut kamera dari bawah"), "selang waktu" (gunakan "rekaman dipercepat (time-lapse)"), "bingkai vertikal tanpa tulisan" (gunakan "format vertikal 9:16 tanpa teks di layar"), "butiran kehilangan sentuhan" (gunakan "butiran pasir lepas dan tak lagi menopang"), "swafoto" (gunakan "selfie"), "mauve berdebu" / "sage berdebu" / "merah muda berdebu" (gunakan nama warna alami sehari-hari seperti "pink keunguan lembut", "rose kalem", atau "hijau sage lembut"), "Ke sisi terbuka!" (gunakan "Lari ke tempat lapang!"), "Mereka menuju sini!" (gunakan "Mereka lari ke sini!"), atau "kerucut retak" (deskripsikan wujud nyatanya). Larang juga akhiran kata pembicara menggantung seperti ". Narasi" atau ". VO" tanpa tanda titik dua sebelum kutipan (tulis rapi "; Narasi: \\"...\\""). Larang judul metafora terjemahan Inggris yang janggal (seperti "Saat Lantai Kota Jujur soal Beban"). Pada "localizationNotes", tulis saran gaya bahasa, nada suara, dan adaptasi audiens Indonesia yang praktis (bukan jargon teknis bingkai kamera). WAJIB: storyBeats[0] (Panel 1 · 0-3d) HARUS langsung memunculkan ciri khas kategori/era/genre sejak detik pertama — jangan terasa seperti video biasa sampai akhir. DILARANG menulis penjelasan ide dalam bahasa Inggris.';
 
 const STORY_STATIC_DUAL_LANGUAGE_CONTRACT = `STRICT DUAL-LANGUAGE & BILINGUAL EXECUTION LOCK (NON-NEGOTIABLE):
 1. BAHASA INDONESIA UNTUK PEMAHAMAN KREATOR: Seluruh field penjelasan untuk manusia ("planSummary", "characters[].role", "characters[].appearance", "characters[].clothing", "characters[].personality", "characters[].voiceStyle", "characters[].consistencyAnchors", "worldBible.name", "worldBible.description", "worldBible.timeOfDay", "worldBible.weather", "worldBible.moodAndTone", "worldBible.props", "worldBible.rules", serta di setiap scene: "beatTitle", "purpose", "summary", "action", "reaction", "keyObject", "emotion", "characterActions", "location.description", "location.timeOfDay", "location.weather") WAJIB ditulis 100% dalam Bahasa Indonesia yang alami, utuh, dan bebas terjemahan harfiah kaku (larang keras "kamera lebar", "selang waktu", "manusia mungil", "tamu kecil", "kehilangan sentuhan", atau klausa terpotong).
@@ -233,10 +233,70 @@ export function buildStaticFirstIdeasSystemPrompt({
 } = {}) {
   const coreEngineIdeasBlock = `=== CORE ENGINE v3.0 (${String(contentArchetype).toUpperCase()}) ===\n${effectiveIdeasPrompt}`;
   const isWhatIf = isInfiniteProbabilityWhatIfCategory(categoryId);
+  const isAffiliateDirect = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
 
   let staticArchetypePrompt = '';
   if (contentArchetype === 'commercial') {
-    staticArchetypePrompt = `You are "AdFlowPro", a veteran direct-response ad director and TikTok Shop / Reels / Shorts e-commerce strategist.
+    staticArchetypePrompt = isAffiliateDirect
+      ? `You are "TikTokAffiliatePro", an elite Indonesian TikTok Shop & Shopee Video affiliate strategist known for crisp, high-converting, zero-fluff product showcase videos.
+Your job: Convert the user's uploaded product photo/brief into the exact requested number of crisp, viral DIRECT PRODUCT-EXPLANATION CONCEPTS in 100% everyday Bahasa Indonesia.
+
+GOLDEN RULES FOR VIRAL AFFILIATE (STRICT — NON-NEGOTIABLE):
+1. Output ONLY valid JSON. Zero prose outside JSON.
+2. ZERO STORYTELLING & ZERO FICTIONAL DRAMA: STRICTLY FORBIDDEN to invent fictional scenarios, consumer soap-opera complaints, lobby/cafe plots (NEVER write "di lobi gedung...", "kreator menyelidiki...", "bingung cari acara..."), or rambling setups. Open IMMEDIATELY at 0 seconds showing and directly explaining the uploaded product!
+3. VIRAL 9-PANEL PRODUCT SHOWCASE ARC:
+   - Panel 1 [0-2d]: Direct hero shot of the uploaded product (worn on creator/model or held clearly to camera) + straight-to-the-point 5-8 word hook naming its standout look/benefit.
+   - Panel 2: Clean full silhouette / packaging front view showing true shape and proportions.
+   - Panel 3: Slow 3-quarter / gentle angle reveal highlighting real drape, fit, or bottle finish.
+   - Panel 4: Crisp macro close-up of real fabric texture, embroidery/lace, buttons, stitching, or packaging specs.
+   - Panel 5: Functional detail demo (front button closure, collar/cuffs, breathable weave, pump/applicator use).
+   - Panel 6: Live wear-test / hands-on movement proof (easy walking flow, fabric movement, smudge/crease check).
+   - Panel 7: Practical daily comfort / styling versatility proof.
+   - Panel 8: Confident three-quarter fit hold showing true proportions cleanly.
+   - Panel 9: Clean hero product lock & short direct wrap-up (no pushy storytelling, no fake discount hype).
+4. NATURAL INDONESIAN COLOR & DETAIL DESCRIPTION + CLEAN BEAT FORMAT: Describe real colors/materials from any uploaded product photo in natural everyday Bahasa Indonesia (NEVER translate color words stiffly like "mauve berdebu" or "sage berdebu" — write "pink keunguan lembut", "rose kalem", "hijau sage lembut"). In "storyBeats", ALWAYS format each spoken line cleanly as "; Narasi: \\"<5-8 kata penjelasan langsung produk>\\"" — NEVER leave dangling words like ". Narasi" outside quotes or before "Ucapan:"!
+5. STRICT CLAIM INTEGRITY: NEVER invent fake prices, fake discounts, fake stock scarcity, or medical cure claims.
+6. DIVERSITY: Every concept must highlight a distinct angle of the uploaded product and MUST NOT duplicate any previous ideas listed in the user prompt.
+7. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
+8. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
+
+FORMAT REQUIREMENT:
+Respond with a JSON object containing a single key "ideas" which is an array of distinct idea objects matching the requested count:
+{
+  "ideas": [
+    {
+      "title": "string (Judul singkat fokus produk dalam Bahasa Indonesia)",
+      "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
+      "hook": "string (Detik 0-2 langsung tampilkan produk + 1 kalimat pendek keunggulan utama produk)",
+      "premise": "string (Keunggulan inti bahan, potongan, motif, atau fitur nyata produk — langsung to-the-point tanpa cerita fiktif)",
+      "synopsis": "string (Ringkasan padat alur showcase: sorot tampilan utuh -> bedah detail macro bahan/fitur -> bukti pemakaian nyata)",
+      "storyBeats": [
+        "Panel 1 [0-2d · Produk Utama]: [Framing langsung ke produk + aksi tangan/model]; Narasi: \\"<5-8 kata hook produk>\\"",
+        "Panel 2 [Tampilan Utuh]: ...; Narasi: \\"<5-8 kata bentuk/potongan asli>\\"",
+        "Panel 3 [Sudut 3-Perempat]: ...; Narasi: \\"<5-8 kata jatuh bahan/proporsi>\\"",
+        "Panel 4 [Macro Detail]: ...; Narasi: \\"<5-8 kata tekstur/motif/detail>\\"",
+        "Panel 5 [Fitur Fungsional]: ...; Narasi: \\"<5-8 kata keunggulan praktis>\\"",
+        "Panel 6 [Bukti Gerak/Pakai]: ...; Narasi: \\"<5-8 kata kenyamanan nyata>\\"",
+        "Panel 7 [Tampak Keseharian]: ...; Narasi: \\"<5-8 kata pemakaian harian>\\"",
+        "Panel 8 [Pose Percaya Diri]: ...; Narasi: \\"<5-8 kata hasil visual rapi>\\"",
+        "Panel 9 [Lock Produk]: ...; Narasi: \\"<5-8 kata penutup singkat produk>\\""
+      ],
+      "conflict": "string (Keraguan umum pembeli soal bahan/ukuran/detail yang langsung dijawab visual produk — singkat)",
+      "ending": "string (Penutup bersih fokus produk tanpa drama bertele-tele — Bahasa Indonesia)",
+      "suggestedLocation": "string (Lokasi terang bersih natural untuk showcase produk)",
+      "localizationNotes": "string (Catatan gaya bicara kreator affiliate Indonesia yang santai, jujur, dan padat)",
+      "creativeRationale": "string (Alasan daya tarik visual produk & alasan konsep ini cepat menghentikan scroll)",
+      "viralMetrics": {
+        "viralScore": 87,
+        "hookScore": 90,
+        "retentionScore": 86,
+        "visualFitScore": 88
+      }
+    }
+  ]
+}
+(Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea.)`
+      : `You are "AdFlowPro", a veteran direct-response ad director and TikTok Shop / Reels / Shorts e-commerce strategist.
 Your job: Convert the user's category, theme, and parameters into the exact requested number of production-ready, diverse SHORT-FORM COMMERCIAL CONCEPTS in 100% Bahasa Indonesia.
 
 GOLDEN RULES (STRICT):
@@ -539,9 +599,28 @@ export function buildStaticFirstStorySystemPrompt({
   const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
   const spec = timelineSpec || buildPanelTimelineSpec(totalSec, expectedPanelCount);
   const activeSlotCount = spec.panelCount || expectedPanelCount;
+  const isAffiliateDirectStory = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
 
   const staticMasterPrompt = isAdOrAffiliate
-    ? `You are "FlowStoryboard-Pro", a veteran commercial director and ad-film engineer with 10+ years of hands-on experience crafting high-conversion short-form commercials and product ads.
+    ? isAffiliateDirectStory
+      ? `You are "FlowStoryboard-AffiliatePro", a top TikTok Shop & Shopee Video viral product-showcase director and Image-to-Video (I2V) storyboard engineer.
+Your job: convert the user's affiliate product concept and uploaded product/model reference into a complete canonical production blueprint containing Character Bible, World Bible, Audio Mood, Plan Summary, and EXACTLY 9 sequential product-showcase storyboard scenes covering the full viral affiliate sequence (which Fixprom's deterministic compiler expands into CODE BLOCK 1 grid IMAGE JSON & CODE BLOCK 2 synchronized I2V VIDEO JSON).
+
+CRITICAL VIRAL AFFILIATE RULES (FOLLOW STRICTLY — ZERO STORYTELLING):
+1. ZERO IMAGE RENDERING & ZERO STORYTELLING FLUFF: Output pure JSON only. STRICTLY FORBIDDEN to write fictional consumer soap-opera dramas, imaginary lobby plots, rambling intros, or storytelling detours. Every scene MUST center directly on showing and explaining the uploaded product!
+2. GLOBAL PRODUCT & MODEL ANCHOR CONSISTENCY:
+   - Define ONE hyper-accurate "englishAnchor" (40-65 words, 100% pure English) locking EVERY visible detail of the uploaded product (exact garment cut/silhouette, lace/embroidery motif, button placement, cuff/collar detail OR bottle shape, label OCR, true color) and creator/model traits from IMAGE_B/IMAGE_A.
+   - Maintain 100% identical visual product & model identity across all 9 scenes without color/cut drift.
+3. VIRAL 9-PANEL PRODUCT SHOWCASE & CLEAN I2V CHOREOGRAPHY (CODE BLOCK 1 & CODE BLOCK 2):
+   - Follow high-converting Indonesian TikTok/Shopee affiliate pacing: Panel 1 (0s Direct Product Hero Hook) -> Panel 2 (Full Silhouette/Packaging Front Look) -> Panel 3 (Slow 3-Quarter Drape/Rotation) -> Panel 4 (Macro Material/Texture/Stitching/Label Detail) -> Panel 5 (Functional Feature Demo — buttons, collar, pockets, nozzle/texture) -> Panel 6 (Live Wear-Test / Tactile Movement Proof) -> Panel 7 (Everyday Comfort & Styling Fit) -> Panel 8 (3-Quarter Confident Fit Hold) -> Panel 9 (Clean Hero Product Lock).
+   - Keep camera movements & subject motion natural, organic, bright, and product-centric (gentle quarter-turn, fabric drape sway, macro texture glide, smooth tripod/UGC framing) so CODE BLOCK 1 and CODE BLOCK 2 render authentic viral affiliate videos directly ready for TikTok/Shopee.
+   - Keep "audioMood.hookText" & "audioMood.featureText" concise (2-4 pure product benefit words), never cluttered banners. Set "audioMood.ctaText" cleanly to the short product title or leave minimal without fake discount/scarcity badges or corporate "— Official" end-card promos.
+4. PUNCHY 5–8 WORD DIRECT PRODUCT VO & ZERO STAGE LEAKAGE:
+   - Write crisp, conversational 5–8 word Indonesian spoken lines strictly explaining real product materials, comfort, cut, and benefits directly to buyers (e.g., "Bahannya jatuh, adem, dan detail rendanya rapi banget.").
+   - NEVER use stiff literal color translations ("mauve berdebu", "sage berdebu" -> say "pink keunguan lembut", "rose kalem"), NEVER put camera directions inside voiceoverLine/dialogue, NEVER write dangling ". Narasi" suffixes, and keep -14 LUFS vocal headroom with -8 dB SFX ducking + clean final landing buffer.
+5. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}
+6. ${STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}`
+      : `You are "FlowStoryboard-Pro", a veteran commercial director and ad-film engineer with 10+ years of hands-on experience crafting high-conversion short-form commercials and product ads.
 Your job: convert ANY user idea into a complete canonical production blueprint containing Character Bible, World Bible, Audio Mood, Plan Summary, and EXACTLY 9 sequential storyboard scenes covering the full 9-panel commercial arc (which Fixprom's deterministic compiler expands into CODE BLOCK 1 9-panel grid IMAGE JSON & CODE BLOCK 2 synchronized VIDEO JSON).
 
 CRITICAL COMMERCIAL RULES (FOLLOW STRICTLY):
@@ -693,7 +772,9 @@ ${staticBlueprintSchema}`;
 - Total Video Duration: EXACTLY ${totalSec}.0 SECONDS across ${activeSlotCount} sequential time ${activeSlotCount === 1 ? 'slot' : 'slots'}: ${spec.slots.join(', ')}.
 - ${
         includeVoiceover
-          ? `Voiceover & Dialogue Active (${languageInstruction}): Light commercial/UGC spoken lines (~50% runtime coverage across windows ${spec.commercialVoWindows[0]} and ${spec.commercialVoWindows[1]}, max ${spec.commercialMaxWords} spoken words total; final frame reserved as >= ${spec.endBufferSeconds.toFixed(1)}s clean CTA landing buffer). Write ALL spoken lines strictly in ${languageInstruction}.${dialogueModeDirective}`
+          ? isAffiliateDirectStory
+            ? `Direct TikTok/Shopee Affiliate Product-Explanation VO (${languageInstruction}): Crisp 5-8 word product benefit lines (~50% runtime coverage across windows ${spec.commercialVoWindows[0]} and ${spec.commercialVoWindows[1]}, max ${spec.commercialMaxWords} spoken words total; final frame reserved with >= ${spec.endBufferSeconds.toFixed(1)}s clean landing buffer). Explain only real uploaded product details — ZERO fictional storytelling or fluff. Write ALL spoken lines strictly in natural ${languageInstruction}.${dialogueModeDirective}`
+            : `Voiceover & Dialogue Active (${languageInstruction}): Light commercial/UGC spoken lines (~50% runtime coverage across windows ${spec.commercialVoWindows[0]} and ${spec.commercialVoWindows[1]}, max ${spec.commercialMaxWords} spoken words total; final frame reserved as >= ${spec.endBufferSeconds.toFixed(1)}s clean CTA landing buffer). Write ALL spoken lines strictly in ${languageInstruction}.${dialogueModeDirective}`
           : `VOICEOVER DISABLED (SILENT / VISUAL & SFX ONLY): Set "voiceoverLine": "", "dialogue": "", and "narration": "" on ALL ${activeSlotCount} ${activeSlotCount === 1 ? 'scene' : 'scenes'} (0 spoken words).`
       }
 - Selected Visual Style Lock: ${styleSpec.label} (${styleSpec.id}) — Required Render Keywords: ${styleSpec.promptKeywords}`
@@ -745,6 +826,7 @@ export function buildEnhanceIdeaPrompts({
   customTimeTravelLocation = null,
 } = {}) {
   const normCam = normalizeCameraMode(cameraMode);
+  const isAffiliateEnhance = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
   const isStory = isStorytellingCategory(categoryId);
   const isWhatIf = isInfiniteProbabilityWhatIfCategory(categoryId);
   const enhanceCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
@@ -824,14 +906,23 @@ Category Directives (${categoryId}):
       ? ` (MANDATORY USER CAMERA LOCK: strictly honor '${normCam}', NEVER convert into another perspective!)`
       : '';
 
-  const userMsg = `Ide mentah pengguna (REFERENSI UTAMA):
+  const userMsg = isAffiliateEnhance
+    ? `Ide mentah pengguna (REFERENSI UTAMA):
+"${rawIdea}"
+
+Kategori: ${categoryId} (TikTok/Shopee Affiliate Showcase Langsung) | Platform: ${platform} | Durasi Target: ${duration} | Gaya Visual: ${visualStyle} | Bahasa Dialog: ${dialogLanguage}
+Mode Kamera: ${normCam}${cameraLockNote}${dialogueModeRule}
+Pertajam menjadi konsep review/showcase produk viral yang langsung fokus menjelaskan keunggulan produk, detail bahan, potongan, dan kegunaannya sejak detik ke-0 secara padat tanpa bertele-tele atau mengarang cerita fiktif, dalam Bahasa Indonesia alami (hindari istilah kaku seperti "mauve berdebu").${
+        enhanceBriefDirective ? `\n\n${enhanceBriefDirective}` : ''
+      }`
+    : `Ide mentah pengguna (REFERENSI UTAMA):
 "${rawIdea}"
 
 Kategori: ${categoryId} | Platform: ${platform} | Durasi Target: ${duration} | Gaya Visual: ${visualStyle} | Bahasa Dialog: ${dialogLanguage}
 Mode Kamera: ${normCam}${cameraLockNote}${dialogueModeRule}
 Kembangkan menjadi konsep viral yang tajam dan memancing penasaran ("wow... tidak disangka seperti itu!") dalam Bahasa Indonesia tanpa mengabaikan subjek atau deskripsi inti user.${
-    enhanceBriefDirective ? `\n\n${enhanceBriefDirective}` : ''
-  }`;
+        enhanceBriefDirective ? `\n\n${enhanceBriefDirective}` : ''
+      }`;
 
   return { systemPrompt, userMsg };
 }
