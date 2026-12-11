@@ -251,16 +251,28 @@ export async function generateContentIdeas(
           synopsis: raw.synopsis || raw.premise || '',
           storyBeats: Array.isArray(raw.storyBeats) && raw.storyBeats.length > 0
             ? raw.storyBeats
-            : [
-                'Panel 1 [Hook 0-3d]: Pembukaan langsung di tengah aksi/interaksi utama.',
-                'Panel 2 [Eksplorasi Lokasi]: Detail visual suasana & latar tempat.',
-                'Panel 3 [Interaksi Awal]: Karakter utama berinteraksi dengan lingkungan/warga.',
-                'Panel 4 [Detail Unik]: Fokus jarak dekat pada momen menarik.',
-                'Panel 5 [Twist Detik 8-12]: Kejutan yang membalikkan ekspektasi penonton.',
-                'Panel 6 [Eskalasi]: Ketegangan atau kelucuan meningkat.',
-                'Panel 7 [Klimaks]: Puncak visual dan reaksi paling kuat.',
-                'Panel 8 [Penutup / Loop]: Punchline penutup yang memicu komentar & share.',
-              ],
+            : category.id === 'affiliate-marketing'
+              ? [
+                  '[0-2d · Hook Produk]: "Lihat deh tampilan aslinya, cakep dan rapi banget pas dipakai."',
+                  '[2-4d · Warna & Siluet]: "Warnanya elegan banget dan potongannya langsung bikin siluet kelihatan jenjang."',
+                  '[4-6d · Detail Bahan]: "Bahannya lembut, adem di kulit, dan sama sekali nggak menerawang."',
+                  '[6-8d · Motif & Jahitan]: "Detail motif sama jahitannya rapi banget sampai ke bagian terkecil."',
+                  '[8-10d · Fitur Praktis]: "Dipakainya juga praktis dan nyaman buat gerak bebas seharian."',
+                  '[10-12d · Bukti Jatuh Bahan]: "Pas dipakai jalan gini, jatuhnya ringan dan nggak gampang kusut."',
+                  '[12-13d · Cocok Untuk Acara]: "Dipakai ke acara resmi ataupun santai sama-sama kelihatan berkelas."',
+                  '[13-14d · Nilai Plus]: "Kualitas aslinya beneran sepadan banget sama harganya, gak bikin kecewa."',
+                  '[14-15d · Ajakan Checkout]: "Mumpung stoknya masih aman, langsung cek keranjang kuning sekarang ya."',
+                ]
+              : [
+                  'Panel 1 [Hook 0-3d]: Pembukaan langsung di tengah aksi/interaksi utama.',
+                  'Panel 2 [Eksplorasi Lokasi]: Detail visual suasana & latar tempat.',
+                  'Panel 3 [Interaksi Awal]: Karakter utama berinteraksi dengan lingkungan/warga.',
+                  'Panel 4 [Detail Unik]: Fokus jarak dekat pada momen menarik.',
+                  'Panel 5 [Twist Detik 8-12]: Kejutan yang membalikkan ekspektasi penonton.',
+                  'Panel 6 [Eskalasi]: Ketegangan atau kelucuan meningkat.',
+                  'Panel 7 [Klimaks]: Puncak visual dan reaksi paling kuat.',
+                  'Panel 8 [Penutup / Loop]: Punchline penutup yang memicu komentar & share.',
+                ],
           cameraMode:
             config.cameraMode && config.cameraMode !== 'auto'
               ? normalizeCameraMode(config.cameraMode)
@@ -447,22 +459,44 @@ export async function generateContentIdeas(
     const setting = settingsPool[i % settingsPool.length];
     const topicHeading = config.additionalTheme ? `[${config.additionalTheme}] ` : '';
 
+    const isAffiliateCat = category.id === 'affiliate-marketing';
+    const cleanFocusTopic = config.additionalTheme?.trim() || category.name;
     const newIdea: ContentIdea = {
       id: `idea_fallback_${Date.now()}_${i + 1}_${Math.random().toString(36).substring(2, 6)}`,
-      title: `${topicHeading}${category.name}: Sudut ${angle.name} #${i + 1}`,
-      hook: `[Detik 0-3] "${angle.hookPattern}"`,
-      premise: `Pendekatan ${angle.angleDescription.toLowerCase()} menguji ${angle.conflictType.toLowerCase()}`,
-      synopsis: `Di ${setting.toLowerCase()}, tokoh utama terlibat dalam situasi tak terduga. ${category.creativeFramework.split('.')[0]}. Keadaan berkembang cepat menuju resolusi tak terduga yang memuaskan penonton.`,
-      storyBeats: [
-        `Panel 1 [Hook 0-3d]: ${angle.hookPattern}`,
-        `Panel 2 [Eksplorasi Latar]: Suasana ${setting.toLowerCase()} diperlihatkan hidup.`,
-        'Panel 3 [Mulai Interaksi]: Karakter utama berinteraksi langsung dengan situasi atau orang sekitar.',
-        'Panel 4 [Reaksi Dekat]: Ekspresi spontan dan detail unik lokasi.',
-        'Panel 5 [Twist Detik 8-12]: Kejadian tak terduga membalikkan ekspektasi awal.',
-        'Panel 6 [Eskalasi]: Taruhan emosional atau kelucuan meningkat.',
-        'Panel 7 [Puncak/Klimaks]: Momen konfrontasi atau visual paling memukau.',
-        'Panel 8 [Penutup/Loop]: Payoff berkesan yang memicu share & komentar.',
-      ],
+      title: isAffiliateCat
+        ? `${topicHeading}Naskah Voiceover Promosi Produk #${i + 1}`
+        : `${topicHeading}${category.name}: Sudut ${angle.name} #${i + 1}`,
+      hook: isAffiliateCat
+        ? `Serius, baru nemu ${cleanFocusTopic} yang detail aslinya serapi dan senyaman ini pas dipakai.`
+        : `[Detik 0-3] "${angle.hookPattern}"`,
+      premise: isAffiliateCat
+        ? `Penjelasan detail keunggulan bahan, tampilan asli, kenyamanan pakai, dan alasan wajib punya ${cleanFocusTopic}.`
+        : `Pendekatan ${angle.angleDescription.toLowerCase()} menguji ${angle.conflictType.toLowerCase()}`,
+      synopsis: isAffiliateCat
+        ? `Serius, lihat dulu deh detail asli ${cleanFocusTopic} ini dari dekat. Warnanya elegan, bahannya terasa halus dan adem saat dipakai seharian tanpa terasa gerah. Bagian detail dan jahitannya dikerjakan rapi banget, jadi kelihatan mewah waktu dipakai ke acara spesial maupun aktivitas harian. Potongannya juga jatuh manis dan bikin tampilan makin percaya diri. Kalau lagi cari produk yang kualitasnya beneran rapi dan awet dipakai lama, langsung cek keranjang kuning sebelum kehabisan ya.`
+        : `Di ${setting.toLowerCase()}, tokoh utama terlibat dalam situasi tak terduga. ${category.creativeFramework.split('.')[0]}. Keadaan berkembang cepat menuju resolusi tak terduga yang memuaskan penonton.`,
+      storyBeats: isAffiliateCat
+        ? [
+            `[0-2d · Hook Produk]: "Serius, baru nemu ${cleanFocusTopic} yang detailnya serapi ini."`,
+            '[2-4d · Warna & Kesan Pertama]: "Warnanya elegan dan tampilan aslinya beneran kelihatan mewah."',
+            '[4-6d · Detail Bahan]: "Bahannya lembut, adem di kulit, dan nyaman banget dipakai lama."',
+            '[6-8d · Kerapian Detail]: "Lihat deh bagian motif sama jahitannya, semuanya dikerjakan rapi banget."',
+            '[8-10d · Potongan & Fitur]: "Potongannya pas di badan dan fungsional dipakai gerak seharian."',
+            '[10-12d · Bukti Pemakaian]: "Begitu dipakai langsung terasa ringan, jatuh rapi, dan bikin makin pede."',
+            '[12-13d · Fleksibilitas Acara]: "Cocok banget dipakai untuk kondangan, kerja, atau acara keluarga."',
+            '[13-14d · Jawaban Ragu]: "Aslinya beneran worth it dan gak mengecewakan dibanding fotonya."',
+            '[14-15d · Ajakan Checkout]: "Yuk langsung cek keranjang kuning sekarang sebelum stoknya habis."',
+          ]
+        : [
+            `Panel 1 [Hook 0-3d]: ${angle.hookPattern}`,
+            `Panel 2 [Eksplorasi Latar]: Suasana ${setting.toLowerCase()} diperlihatkan hidup.`,
+            'Panel 3 [Mulai Interaksi]: Karakter utama berinteraksi langsung dengan situasi atau orang sekitar.',
+            'Panel 4 [Reaksi Dekat]: Ekspresi spontan dan detail unik lokasi.',
+            'Panel 5 [Twist Detik 8-12]: Kejadian tak terduga membalikkan ekspektasi awal.',
+            'Panel 6 [Eskalasi]: Taruhan emosional atau kelucuan meningkat.',
+            'Panel 7 [Puncak/Klimaks]: Momen konfrontasi atau visual paling memukau.',
+            'Panel 8 [Penutup/Loop]: Payoff berkesan yang memicu share & komentar.',
+          ],
       cameraMode: normalizeCameraMode(config.cameraMode || 'auto'),
       conflict: angle.conflictType,
       ending: 'Penyelesaian emosional autentik yang memicu diskusi di kolom komentar.',

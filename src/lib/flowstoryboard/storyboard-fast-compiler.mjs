@@ -1130,7 +1130,9 @@ export function compileCanonicalStoryboardBlueprint(
           dialogue_mode: includeVoiceover ? dialogueMode : 'none',
           ingredients_references: ingredientsReferences.map((r) => r.id),
           on_screen_text: {
-            rule: 'same minimal placements as the image JSON; each text animates in only during its panel time slot',
+            rule: isAffiliateDirectCompiler
+              ? 'minimal clean product-highlight overlays only; each text animates smoothly in during its panel time slot'
+              : 'same minimal placements as the image JSON; each text animates in only during its panel time slot',
             placements: isAffiliateDirectCompiler
               ? expectedPanelCount === 1
                 ? [{ appears_at: timelineSpec.hookWindow, text: featureOverlayWords, animation: 'clean reveal' }]

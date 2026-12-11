@@ -349,8 +349,8 @@ export const CATEGORY_IDEA_PLACEHOLDERS: Readonly<Record<string, { id: string; e
     en: 'Example: Tired morning commuter with dull skin → 10-second vit-C serum glow demo in bathroom mirror → non-sticky natural finish + clean brand lock',
   },
   'affiliate-marketing': {
-    id: 'Contoh: Review jujur blender portabel setelah 30 hari dipakai anak kos — uji langsung menghancurkan es batu kasar tanpa colokan listrik & info cek keranjang kuning',
-    en: 'Example: Honest 30-day dorm review of a cordless portable blender — live ice-crush torture test vs cheap plastic blades + yellow basket callout',
+    id: 'Contoh: Gamis brokat abu elegan — detail brokat rapi, bahan adem jatuh manis di badan, nyaman dipakai seharian & ajakan cek keranjang kuning',
+    en: 'Example: Elegant brocade dress review — intricate lace detail, breathable flowy drape, all-day comfort & direct yellow-basket checkout cue',
   },
   'howto-cooking': {
     id: 'Contoh: Cara masak nasi goreng tek-tek abang gerobak dengan wajan panas tinggi agar smoky wangi tanpa lengket dan bumbu meresap sempurna dalam 5 menit',

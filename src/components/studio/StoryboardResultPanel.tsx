@@ -169,8 +169,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       activeSessionLosslessPng.delete(activeId);
     }
     setRenderError(null);
+    if (currentProject?.categoryId === 'affiliate-marketing') {
+      setActiveTab('video_json');
+    }
   }, [
     currentProject?.id,
+    currentProject?.categoryId,
     currentProject?.storyboardRenderedAt,
     currentProject?.storyboardRenderedImage,
   ]);
@@ -180,6 +184,8 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   }
 
   const scenes = currentProject.scenes;
+  const isAffiliateCategory = currentProject.categoryId === 'affiliate-marketing';
+  const effectiveResultTab = isAffiliateCategory ? 'video_json' : activeTab;
   const activeCategory =
     getCategoryById(currentProject.categoryId, language) ||
     getCategoryById(currentProject.categoryId);
@@ -336,7 +342,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     showToast({
       type: 'success',
       title: `Durasi Video Diperbarui ke ${sec} Detik (0 Kredit)`,
-      message: `Timeline CODE BLOCK 2 & batas kata voiceover otomatis disinkronkan ke ${sec}.0 detik.`,
+      message: isAffiliateCategory
+        ? `Timeline Prompt Image-to-Video & batas kata voiceover otomatis disinkronkan ke ${sec}.0 detik.`
+        : `Timeline CODE BLOCK 2 & batas kata voiceover otomatis disinkronkan ke ${sec}.0 detik.`,
     });
   };
 
@@ -356,7 +364,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       type: 'info',
       title: nextVo ? 'Voiceover Diaktifkan (0 Kredit)' : 'Mode Tanpa Voiceover / ASMR (0 Kredit)',
       message: nextVo
-        ? 'Kalimat voiceover natural disertakan kembali ke CODE BLOCK 2.'
+        ? isAffiliateCategory
+          ? 'Kalimat voiceover natural disertakan kembali ke Prompt Image-to-Video.'
+          : 'Kalimat voiceover natural disertakan kembali ke CODE BLOCK 2.'
         : 'Seluruh narasi suara dihapus; video fokus pada gerak visual & SFX lingkungan.',
     });
   };
@@ -1500,7 +1510,11 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </h4>
                     <p className="text-xs text-ink-secondary leading-relaxed">
                       {isPaid
-                        ? 'Riwayat menyimpan ringkasan & JSON tanpa beban file gambar. Anda dapat langsung menyalin Prompt JSON di sebelah kanan (0 Kredit) atau klik Render Gambar di bawah.'
+                        ? isAffiliateCategory
+                          ? 'Anda dapat langsung menyalin Prompt Image-to-Video & Voiceover di sebelah kanan (0 Kredit) atau klik Render Gambar di bawah.'
+                          : 'Riwayat menyimpan ringkasan & JSON tanpa beban file gambar. Anda dapat langsung menyalin Prompt JSON di sebelah kanan (0 Kredit) atau klik Render Gambar di bawah.'
+                        : isAffiliateCategory
+                        ? 'Salin Prompt Image-to-Video & Voiceover di sebelah kanan secara gratis ke generator AI lain, atau upgrade ke Creator Pro untuk merender gambar referensi di sini.'
                         : 'Salin Prompt Gambar & Video JSON di sebelah kanan secara gratis ke generator AI lain, atau upgrade ke Creator Pro untuk merender gambar otomatis di sini.'}
                     </p>
                   </div>
@@ -1531,59 +1545,71 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             </div>
           </div>
 
-          {/* RIGHT (7 cols): Ready-to-Copy-Paste JSON Prompts (Image + Video + Panel Summary) */}
+          {/* RIGHT (7 cols): Ready-to-Copy-Paste JSON Prompts */}
           <div className="lg:col-span-7 space-y-3">
-            {/* Clean 3-Tab Bar */}
-            <div className="flex items-center gap-1.5 flex-wrap p-1 rounded-xl bg-paper border border-paper-line">
-              <button
-                type="button"
-                onClick={() => setActiveTab('image_json')}
-                className={`flex-1 min-w-38 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === 'image_json'
-                    ? 'bg-ink text-paper shadow-2xs'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
-              >
-                1. Prompt Gambar JSON (CODE BLOCK 1)
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('video_json')}
-                className={`flex-1 min-w-38 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === 'video_json'
-                    ? 'bg-ink text-paper shadow-2xs'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
-              >
-                2. Prompt Video + VO JSON (CODE BLOCK 2)
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('panels_id')}
-                className={`flex-1 min-w-32 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === 'panels_id'
-                    ? 'bg-ink text-paper shadow-2xs'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
-              >
-                3. Ringkasan {panelCount} Panel (ID)
-              </button>
-              {isPlaybook && (
+            {/* Tab Bar: Affiliate displays ONLY 1 output tab ("Prompt Image-to-Video & Voiceover") without CODE BLOCK 1/2 labels */}
+            {isAffiliateCategory ? (
+              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-paper border border-paper-line">
                 <button
                   type="button"
-                  onClick={() => setActiveTab('char_sheets_clips')}
+                  onClick={() => setActiveTab('video_json')}
+                  className="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-ink text-paper shadow-2xs cursor-pointer"
+                >
+                  Prompt Image-to-Video &amp; Voiceover
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 flex-wrap p-1 rounded-xl bg-paper border border-paper-line">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('image_json')}
                   className={`flex-1 min-w-38 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    activeTab === 'char_sheets_clips'
-                      ? 'bg-cinema-accent text-white shadow-2xs'
+                    effectiveResultTab === 'image_json'
+                      ? 'bg-ink text-paper shadow-2xs'
                       : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
-                  4. Character Sheets &amp; Klip
+                  1. Prompt Gambar JSON (CODE BLOCK 1)
                 </button>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('video_json')}
+                  className={`flex-1 min-w-38 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    effectiveResultTab === 'video_json'
+                      ? 'bg-ink text-paper shadow-2xs'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  2. Prompt Video + VO JSON (CODE BLOCK 2)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('panels_id')}
+                  className={`flex-1 min-w-32 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    effectiveResultTab === 'panels_id'
+                      ? 'bg-ink text-paper shadow-2xs'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  3. Ringkasan {panelCount} Panel (ID)
+                </button>
+                {isPlaybook && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('char_sheets_clips')}
+                    className={`flex-1 min-w-38 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      effectiveResultTab === 'char_sheets_clips'
+                        ? 'bg-cinema-accent text-white shadow-2xs'
+                        : 'text-ink-secondary hover:text-ink'
+                    }`}
+                  >
+                    4. Character Sheets &amp; Klip
+                  </button>
+                )}
+              </div>
+            )}
 
-            {activeTab === 'image_json' && (
+            {!isAffiliateCategory && effectiveResultTab === 'image_json' && (
               <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
@@ -1624,7 +1650,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               </div>
             )}
 
-            {activeTab === 'video_json' && (
+            {effectiveResultTab === 'video_json' && (
               <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
@@ -1632,7 +1658,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       Prompt Image-to-Video &amp; Voiceover ({expectedDurationSec}.0 Detik)
                     </h4>
                     <p className="text-[11px] text-ink-secondary">
-                      Gunakan bersama Gambar Storyboard di samping untuk merender video utuh di Veo / Flow / Kling / Seedance.
+                      {isAffiliateCategory
+                        ? 'Gunakan bersama foto produk atau gambar referensi di samping untuk langsung merender video Affiliate di Veo / Flow / Kling / Seedance.'
+                        : 'Gunakan bersama Gambar Storyboard di samping untuk merender video utuh di Veo / Flow / Kling / Seedance.'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -1650,11 +1678,19 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                         copyWithFeedback(
                           'vid_json',
                           JSON.stringify(masterVideoJson, null, 2),
-                          'Prompt Video JSON (CODE BLOCK 2)'
+                          isAffiliateCategory
+                            ? 'Prompt Image-to-Video & Voiceover'
+                            : 'Prompt Video JSON (CODE BLOCK 2)'
                         )
                       }
                     >
-                      {copiedKey === 'vid_json' ? 'JSON Video Tersalin!' : 'Salin JSON Video'}
+                      {isAffiliateCategory
+                        ? copiedKey === 'vid_json'
+                          ? 'Prompt I2V Tersalin!'
+                          : 'Salin Prompt Image-to-Video'
+                        : copiedKey === 'vid_json'
+                        ? 'JSON Video Tersalin!'
+                        : 'Salin JSON Video'}
                     </Button>
                     <Button
                       variant="secondary"
@@ -1893,7 +1929,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               </div>
             )}
 
-            {activeTab === 'panels_id' && (
+            {!isAffiliateCategory && effectiveResultTab === 'panels_id' && (
               <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-2.5 max-h-135 overflow-y-auto">
                 {scenes.map((scene, idx) => {
                   const slotTime = timelineSpec.slots[idx] || scene.timeHint || '';
@@ -1958,7 +1994,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               </div>
             )}
 
-            {isPlaybook && activeTab === 'char_sheets_clips' && (
+            {!isAffiliateCategory && isPlaybook && effectiveResultTab === 'char_sheets_clips' && (
               <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-4 max-h-140 overflow-y-auto">
                 {/* Part A: Character Turnaround & Multi-Expression Design Sheet Prompts */}
                 <div className="space-y-2.5">

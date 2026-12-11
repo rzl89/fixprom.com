@@ -482,7 +482,8 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       effectiveIdeasPrompt: 'Direct viral affiliate showcase.',
       visionIdeasBlock: 'IMAGE_B attached gamis lace dress',
     });
-    expect(affIdeasA.staticPrefix).toContain('ZERO STORYTELLING & ZERO FICTIONAL DRAMA');
+    expect(affIdeasA.staticPrefix).toContain('VOICEOVER PROMOSI SAJA — ZERO STORYTELLING & ZERO SCENE/CAMERA DESCRIPTIONS');
+    expect(affIdeasA.staticPrefix).toContain('FULL CONTINUOUS AFFILIATE VOICEOVER SCRIPT');
     expect(affIdeasA.staticPrefix).toContain('mauve berdebu');
     expect(affIdeasA.staticPrefix).toBe(affIdeasB.staticPrefix);
 
@@ -548,5 +549,27 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(compiledAff.videoPromptJson.task).toContain('viral affiliate product-showcase video');
     expect(compiledAff.imagePromptJson.on_screen_text.placements.every((p) => !p.style.includes('clean end-card typography'))).toBe(true);
     expect(compiledAff.videoPromptJson.on_screen_text.placements.every((p) => !p.text.includes('— Official'))).toBe(true);
+  });
+
+  it('displays VO-only Affiliate idea cards, removes CODE BLOCK 1 & Ringkasan Panel on Affiliate results, and renames output tab to Prompt Image-to-Video & Voiceover', () => {
+    const studioSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'),
+      'utf-8'
+    );
+    const resultPanelSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/studio/StoryboardResultPanel.tsx'),
+      'utf-8'
+    );
+    expect(studioSource).toContain('Naskah Voiceover Utuh (Siap Baca):');
+    expect(studioSource).toContain('Rincian Segmen Waktu Voiceover');
+    expect(studioSource).toContain('Wajah dikunci 100%, tampilan & busana mengikuti produk unggahan (IMAGE_B) untuk showcase.');
+    expect(studioSource).toContain('const directQuoteMatch = text.match(/^["“]([^"”]+)["”]\\s*$/);');
+
+    expect(resultPanelSource).toContain("const isAffiliateCategory = currentProject.categoryId === 'affiliate-marketing';");
+    expect(resultPanelSource).toContain("const effectiveResultTab = isAffiliateCategory ? 'video_json' : activeTab;");
+    expect(resultPanelSource).toContain('{!isAffiliateCategory && effectiveResultTab === \'image_json\' && (');
+    expect(resultPanelSource).toContain('{!isAffiliateCategory && effectiveResultTab === \'panels_id\' && (');
+    expect(resultPanelSource).toContain('Prompt Image-to-Video &amp; Voiceover');
+    expect(resultPanelSource).toContain('Salin Prompt Image-to-Video');
   });
 });

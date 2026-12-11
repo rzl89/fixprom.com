@@ -135,6 +135,7 @@ import {
   ZoomIn,
   RotateCcw,
   Loader2,
+  Copy,
 } from 'lucide-react';
 
 function parseStoryBeatForDisplay(rawBeat: string): {
@@ -154,6 +155,16 @@ function parseStoryBeatForDisplay(rawBeat: string): {
   let visualDesc = text;
   let speakerLabel = '';
   let spokenLine = '';
+
+  const directQuoteMatch = text.match(/^["“]([^"”]+)["”]\s*$/);
+  if (directQuoteMatch) {
+    return {
+      timeBadge,
+      visualDesc: '',
+      speakerLabel: 'VO',
+      spokenLine: directQuoteMatch[1].trim(),
+    };
+  }
 
   const speakerQuoteMatch = text.match(
     /^(.*?)(?:[;.,–—]\s*|\s+)(narator|narasi|vlogger|host|dialog|tokoh|suara|ucapan|vo)\s*(?:[:.\-–—]\s*|\s+)["“]([^"”]+)["”]\s*$/i
@@ -3318,7 +3329,9 @@ export const IdeaStudioPage: React.FC = () => {
                           <p className="text-xs text-ink-secondary">
                             <strong className="text-ink">{activeModelActingSpec.roleSummaryId}.</strong>{' '}
                             {effectiveReferenceLockMode === 'face_only_adaptive'
-                              ? 'Wajah dikunci 100%, pakaian menyesuaikan era/latar cerita.'
+                              ? activeCategory.id === 'affiliate-marketing'
+                                ? 'Wajah dikunci 100%, tampilan & busana mengikuti produk unggahan (IMAGE_B) untuk showcase.'
+                                : 'Wajah dikunci 100%, pakaian menyesuaikan era/latar cerita.'
                               : 'Wajah & pakaian dikunci sesuai foto dengan ekspresi natural per panel.'}
                           </p>
                         </div>
@@ -3823,14 +3836,26 @@ export const IdeaStudioPage: React.FC = () => {
             <div className="relative">
               <Textarea
                 rows={3}
-                placeholder={getCategoryIdeaPlaceholder(
-                  activeCategory.id,
-                  activeCategory.groupEn || activeCategory.group,
-                  'manual_input',
-                  language
-                )}
+                placeholder={
+                  activeCategory.id === 'affiliate-marketing'
+                    ? getCategoryIdeaPlaceholder(
+                        activeCategory.id,
+                        activeCategory.groupEn || activeCategory.group,
+                        'ai_generate',
+                        language
+                      )
+                        .replace(/^Contoh:\s*/i, language === 'en' ? 'Write product details & affiliate voiceover focus. Example: ' : 'Tulis detail produk & fokus voiceover affiliate Anda. Contoh: ')
+                    : getCategoryIdeaPlaceholder(
+                        activeCategory.id,
+                        activeCategory.groupEn || activeCategory.group,
+                        'manual_input',
+                        language
+                      )
+                }
                 helperText={
-                  isAdOrAffiliateCategory
+                  activeCategory.id === 'affiliate-marketing'
+                    ? 'Ketik detail produk atau langsung klik "Generate Naskah Voiceover AI" agar AI meriset promosi produk Anda, atau klik "Susun Image-to-Video".'
+                    : isAdOrAffiliateCategory
                     ? 'Ketik topik/produk Anda lalu klik "Generate Ide AI" untuk variasi sudut iklan, atau klik "Langsung Susun Storyboard".'
                     : `Kosongkan agar AI meriset ${ideaCount} ide viral untuk kategori "${activeCategory.name}", atau ketik ide mandiri Anda sendiri.`
                 }
@@ -3864,10 +3889,15 @@ export const IdeaStudioPage: React.FC = () => {
                 onClick={() => void handleGenerateIdeas('ai_generate')}
                 className="w-full sm:w-auto font-semibold"
               >
-                {t(
-                  `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
-                  `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
-                )}
+                {activeCategory.id === 'affiliate-marketing'
+                  ? t(
+                      `Generate ${ideaCount} Voiceover AI (${ideaCount} Kredit)`,
+                      `Generate ${ideaCount} AI Voiceovers (${ideaCount} Credits)`
+                    )
+                  : t(
+                      `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
+                      `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
+                    )}
               </Button>
 
               <Button
@@ -3879,7 +3909,11 @@ export const IdeaStudioPage: React.FC = () => {
                 onClick={handleDevelopManualIdea}
                 className="w-full sm:w-auto font-semibold"
               >
-                {activeReferenceBundleMode
+                {activeCategory.id === 'affiliate-marketing'
+                  ? activeReferenceBundleMode
+                    ? `Susun Image-to-Video + Gambar (${activeStoryboardCost} Kredit)`
+                    : `Susun Image-to-Video (${activeStoryboardCost} Kredit)`
+                  : activeReferenceBundleMode
                   ? effectiveTotalEpisodes > 1
                     ? `Susun Ep 1/${effectiveTotalEpisodes} + Gambar (${activeStoryboardCost} Kredit)`
                     : `Susun Storyboard + Gambar (${activeStoryboardCost} Kredit)`
@@ -3970,11 +4004,15 @@ export const IdeaStudioPage: React.FC = () => {
               <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-cinema-accent" />
                 <span>
-                  Hasil Eksplorasi: {ideas.length} Ide Konten (Bahasa Indonesia)
+                  {activeCategory.id === 'affiliate-marketing'
+                    ? `Hasil Eksplorasi: ${ideas.length} Naskah Voiceover Affiliate (Bahasa Indonesia)`
+                    : `Hasil Eksplorasi: ${ideas.length} Ide Konten (Bahasa Indonesia)`}
                 </span>
               </h3>
               <p className="text-xs text-ink-secondary mt-0.5">
-                Seluruh ide & pratinjau alur panel di bawah ditulis dalam <strong>Bahasa Indonesia</strong> agar mudah dipahami. Saat dikembangkan ke Storyboard, prompt eksekusi AI otomatis dibuat dalam <strong>Bahasa Inggris</strong>.
+                {activeCategory.id === 'affiliate-marketing'
+                  ? <>Naskah voiceover promosi di bawah sudah siap dibaca dan fokus penuh pada keunggulan produk. Klik <strong>Buat Image-to-Video</strong> untuk menyusun prompt video siap render.</>
+                  : <>Seluruh ide & pratinjau alur panel di bawah ditulis dalam <strong>Bahasa Indonesia</strong> agar mudah dipahami. Saat dikembangkan ke Storyboard, prompt eksekusi AI otomatis dibuat dalam <strong>Bahasa Inggris</strong>.</>}
               </p>
             </div>
           </div>
@@ -4009,7 +4047,17 @@ export const IdeaStudioPage: React.FC = () => {
                           : `Fast JSON Mode: Generate ${isAdOrAffiliateCategory ? '9 commercial scenes' : '8 storyboard scenes'} & JSON prompts (-${activeStoryboardCost} AI Credits)`
                       )}
                     >
-                      {activeReferenceBundleMode
+                      {idea.categoryId === 'affiliate-marketing'
+                        ? activeReferenceBundleMode
+                          ? t(
+                              `Buat Image-to-Video + Gambar (${activeStoryboardCost} Kredit)`,
+                              `Create Image-to-Video + Image (${activeStoryboardCost} Credits)`
+                            )
+                          : t(
+                              `Buat Image-to-Video (${activeStoryboardCost} Kredit)`,
+                              `Create Image-to-Video (${activeStoryboardCost} Credits)`
+                            )
+                        : activeReferenceBundleMode
                         ? idea.seriesBible && idea.seriesBible.totalEpisodes > 1
                           ? t(
                               `Buat Ep 1/${idea.seriesBible.totalEpisodes} + Gambar (${activeStoryboardCost} Kredit)`,
@@ -4029,25 +4077,62 @@ export const IdeaStudioPage: React.FC = () => {
                 {/* Hook Callout Box */}
                 <div className="p-3 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 text-xs">
                   <span className="font-bold text-cinema-accent block mb-0.5">
-                    {t('Hook Utama:', 'Main Hook:')}
+                    {idea.categoryId === 'affiliate-marketing'
+                      ? t('Hook Voiceover Pembuka (0–2d):', 'Opening Affiliate Voiceover Hook (0–2s):')
+                      : t('Hook Utama:', 'Main Hook:')}
                   </span>
                   <p className="text-ink leading-relaxed">{idea.hook}</p>
                 </div>
 
-                {/* Simplified Single Story Summary */}
-                {(idea.premise || idea.synopsis) && (
-                  <div className="text-xs leading-relaxed">
-                    <span className="text-ink font-semibold">
-                      {idea.categoryId === 'affiliate-marketing'
-                        ? t('Fokus Produk: ', 'Product Focus: ')
-                        : t('Ringkasan Cerita: ', 'Story Summary: ')}
-                    </span>
-                    <span className="text-ink-secondary">
-                      {idea.premise && idea.synopsis && idea.synopsis.includes(idea.premise.trim())
-                        ? idea.synopsis
-                        : [idea.premise?.trim(), idea.synopsis?.trim()].filter(Boolean).join(' ')}
-                    </span>
-                  </div>
+                {/* Affiliate Full Voiceover Script vs Non-Affiliate Summary */}
+                {idea.categoryId === 'affiliate-marketing' ? (
+                  (idea.synopsis || idea.premise) && (
+                    <div className="p-3.5 rounded-xl bg-white border border-paper-line space-y-2 text-xs leading-relaxed">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-ink font-bold">
+                          {t('Naskah Voiceover Utuh (Siap Baca):', 'Full Affiliate Voiceover Script:')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const fullVoText = (idea.synopsis || idea.premise || '').trim();
+                            if (!fullVoText) return;
+                            void navigator.clipboard.writeText(fullVoText);
+                            showToast({
+                              type: 'success',
+                              title: 'Naskah Voiceover Disalin',
+                              message: 'Naskah voiceover promosi affiliate siap tempel ke TTS atau catatan rekaman.',
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-paper hover:bg-paper-subtle border border-paper-line text-[11px] font-medium text-ink cursor-pointer"
+                        >
+                          <Copy className="w-3 h-3 text-cinema-accent" />
+                          <span>Salin Naskah VO</span>
+                        </button>
+                      </div>
+                      <p className="text-ink leading-relaxed font-medium">
+                        &ldquo;{idea.synopsis || idea.premise}&rdquo;
+                      </p>
+                      {idea.premise && idea.synopsis && !idea.synopsis.includes(idea.premise.trim()) && (
+                        <p className="text-[11px] text-ink-secondary pt-1 border-t border-paper-line/70">
+                          <strong className="text-ink">Poin Unggulan:</strong> {idea.premise}
+                        </p>
+                      )}
+                    </div>
+                  )
+                ) : (
+                  (idea.premise || idea.synopsis) && (
+                    <div className="text-xs leading-relaxed">
+                      <span className="text-ink font-semibold">
+                        {t('Ringkasan Cerita: ', 'Story Summary: ')}
+                      </span>
+                      <span className="text-ink-secondary">
+                        {idea.premise && idea.synopsis && idea.synopsis.includes(idea.premise.trim())
+                          ? idea.synopsis
+                          : [idea.premise?.trim(), idea.synopsis?.trim()].filter(Boolean).join(' ')}
+                      </span>
+                    </div>
+                  )
                 )}
 
                 {/* Multi-Episode Series Bible Outline (When 3 / 5 / 8 Episodes Active) */}
@@ -4111,18 +4196,37 @@ export const IdeaStudioPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Story Beats — Clean Indonesian Panel Sequence */}
+                {/* Story Beats — Voiceover Segments Only for Affiliate, Panel Sequence for Other Categories */}
                 <div className="space-y-2 pt-2.5 border-t border-paper-line">
                   <div>
                     <span className="text-xs font-semibold text-ink">
                       {idea.categoryId === 'affiliate-marketing'
-                        ? t(`Alur Showcase Produk (${idea.storyBeats.length} Panel):`, `Product Showcase (${idea.storyBeats.length} Panels):`)
+                        ? t(`Rincian Segmen Waktu Voiceover (${idea.storyBeats.length} Segmen):`, `Voiceover Time Segments (${idea.storyBeats.length} Segments):`)
                         : t(`Alur Adegan (${idea.storyBeats.length} Panel):`, `Scene Flow (${idea.storyBeats.length} Panels):`)}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
                     {idea.storyBeats.map((beat, bIdx) => {
                       const parsedBeat = parseStoryBeatForDisplay(beat);
+                      if (idea.categoryId === 'affiliate-marketing') {
+                        const cleanVoLine =
+                          parsedBeat.spokenLine ||
+                          parsedBeat.visualDesc ||
+                          beat.replace(/^\[[^\]]+\]\s*:?\s*/, '').replace(/^["“]|["”]$/g, '');
+                        return (
+                          <div
+                            key={bIdx}
+                            className="flex flex-col gap-1 p-2.5 rounded-lg bg-paper border border-paper-line text-xs leading-relaxed"
+                          >
+                            <span className="inline-flex w-fit px-1.5 py-0.5 rounded bg-white border border-paper-line font-mono text-[11px] font-bold text-cinema-accent tabular-nums">
+                              {parsedBeat.timeBadge || `Segmen ${bIdx + 1}`}
+                            </span>
+                            <p className="text-ink/95 font-medium leading-snug">
+                              &ldquo;{cleanVoLine}&rdquo;
+                            </p>
+                          </div>
+                        );
+                      }
                       return (
                         <div
                           key={bIdx}
