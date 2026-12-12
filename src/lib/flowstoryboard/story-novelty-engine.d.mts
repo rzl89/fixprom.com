@@ -36,7 +36,7 @@ export function resolveStoryEpisodeCount(params?: {
 }): number;
 
 export function buildStoryDNA(
-  idea?: Record<string, unknown>,
+  idea?: object,
   options?: {
     storyFormat?: StoryFormat;
     totalEpisodes?: number;
@@ -46,8 +46,8 @@ export function buildStoryDNA(
 export function storyDnaToText(dna?: Partial<StoryDNA> | null): string;
 
 export function scoreStorySimilarity(
-  left?: Record<string, unknown>,
-  right?: Record<string, unknown>
+  left?: object,
+  right?: object
 ): number;
 
 export function buildStoryCreativityDirective(params?: {
@@ -57,5 +57,5 @@ export function buildStoryCreativityDirective(params?: {
   episodeCountMode?: EpisodeCountMode;
   culture?: string;
   creativeEntropy?: string;
-  history?: Array<Record<string, unknown>>;
+  history?: Array<object>;
 }): string;
