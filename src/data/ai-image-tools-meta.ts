@@ -747,9 +747,47 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     descId: 'Susun kata atau slogan pilihan sehingga membentuk siluet objek ikonik yang kuat.',
     descEn: 'Form a recognizable object silhouette entirely out of expressive slogan typography.',
   },
-};
-
-export const AI_IMAGE_SLOT_TRANSLATIONS: Record<
+  'product-9-panel-campaign-storyboard': {
+    functionId: 'Produk · Kampanye & Storyboard 9 Panel',
+    functionEn: 'Product · 9-Panel Campaign & Storyboard',
+    titleId: 'Kampanye & Storyboard Produk 9 Panel',
+    titleEn: 'Product 9-Panel Campaign & Storyboard',
+    descId: 'Buat satu grid 3×3 produk dengan pilihan mode kampanye iklan atau urutan storyboard.',
+    descEn: 'Create a 3×3 product grid with a choice of advertising-campaign or storyboard sequence.',
+  },
+  'product-flat-lay-studio': {
+    functionId: 'Produk · Foto Flat-Lay',
+    functionEn: 'Product · Flat-Lay Photography',
+    titleId: 'Studio Flat-Lay Produk',
+    titleEn: 'Product Flat-Lay Studio',
+    descId: 'Buat foto produk dari atas dengan pilihan komposisi minimalis atau tambahan bahan dan detail pendukung.',
+    descEn: 'Create a top-down product photo with clean or ingredient/detail styling options.',
+  },
+  'brand-logo-sculpture-studio': {
+    functionId: 'Brand · Patung Logo 3D',
+    functionEn: 'Brand · 3D Logo Sculpture',
+    titleId: 'Studio Patung Logo 3D',
+    titleEn: 'Brand Logo Sculpture Studio',
+    descId: 'Ubah logo menjadi karya 3D dengan pilihan es, awan, busa sabun, atau patung monumental.',
+    descEn: 'Transform a logo into a 3D artwork using ice, cloud, soap foam, or monumental sculpture styles.',
+  },
+  'food-commercial-hero-studio': {
+    functionId: 'Kuliner · Foto Iklan Makanan',
+    functionEn: 'Food · Commercial Hero Photography',
+    titleId: 'Studio Foto Iklan Kuliner',
+    titleEn: 'Food Commercial Hero Studio',
+    descId: 'Buat foto utama makanan dengan pilihan gaya sinematik dramatis atau fotografi komersial yang bersih.',
+    descEn: 'Create a food hero image in either a dramatic cinematic or clean commercial photography style.',
+  },
+  'fashion-editorial-poster': {
+    functionId: 'Fashion · Poster Editorial',
+    functionEn: 'Fashion · Editorial Poster',
+    titleId: 'Studio Poster Editorial Fashion',
+    titleEn: 'Fashion Editorial Poster Studio',
+    descId: 'Buat poster fashion dari foto referensi dengan pilihan gaya high-fashion atau editorial media sosial.',
+    descEn: 'Create a fashion poster from a reference photo with high-fashion or social-editorial options.',
+  },
+};export const AI_IMAGE_SLOT_TRANSLATIONS: Record<
   string,
   { labelId: string; hintId: string }
 > = {
