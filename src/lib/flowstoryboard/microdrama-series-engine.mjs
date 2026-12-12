@@ -270,11 +270,13 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
   }
   const storyFormat = normalizeStoryFormat(raw?.storyFormat, categoryId);
   const episodeCountMode = raw?.episodeCountMode === 'auto' ? 'auto' : 'manual';
-  const requestedTotal = resolveStoryEpisodeCount({
-    storyFormat, episodeCountMode, totalEpisodes: raw?.totalEpisodes ?? 1,
-    premise: raw?.premise || raw?.userBrief || '', synopsis: raw?.synopsis || '',
-    conflict: raw?.conflict || '', categoryId,
-  });
+  const requestedTotal = isPrimaryMicrodramaCategory(categoryId)
+    ? resolveStoryEpisodeCount({
+        storyFormat, episodeCountMode, totalEpisodes: raw?.totalEpisodes ?? 1,
+        premise: raw?.premise || raw?.userBrief || '', synopsis: raw?.synopsis || '',
+        conflict: raw?.conflict || '', categoryId,
+      })
+    : normalizeEpisodeCountPreset(raw?.totalEpisodes ?? 1, categoryId);
   const totalEpisodes = normalizeEpisodeCountPreset(requestedTotal, categoryId);
   const rawEp = Number(raw?.episodeNumber);
   const episodeNumber =
@@ -590,7 +592,9 @@ export function buildEpisodicIdeasDirective({
 } = {}) {
   if (!isEpisodicCategorySupported(categoryId)) return '';
   const normalizedFormat = normalizeStoryFormat(storyFormat, categoryId);
-  const resolvedCount = resolveStoryEpisodeCount({ storyFormat: normalizedFormat, episodeCountMode, totalEpisodes, premise: userBrief, categoryId });
+  const resolvedCount = isPrimaryMicrodramaCategory(categoryId)
+    ? resolveStoryEpisodeCount({ storyFormat: normalizedFormat, episodeCountMode, totalEpisodes, premise: userBrief, categoryId })
+    : normalizeEpisodeCountPreset(totalEpisodes, categoryId);
   const normTotal = normalizeEpisodeCountPreset(resolvedCount, categoryId);
   const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
   if (normTotal <= 1 && !isMicrodrama) return '';
