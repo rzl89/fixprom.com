@@ -19,8 +19,9 @@ import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl } from '@/lib/image-compress';
 import { useLanguageStore } from '@/stores/language-store';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
+import { CONTENT_CATEGORIES, getLocalizedCategories } from '@/context-engine';
+import { getCategoryToolRecommendations } from '@/lib/category-tool-recommendations';
 import {
-  NANO_BANANA_CATEGORIES,
   NANO_BANANA_CATALOG_STATS,
   NANO_BANANA_TOOLS,
 } from '@/data/nano-banana-tools.mjs';
@@ -39,6 +40,16 @@ type ToolDefinition = {
   description: string;
   category: string;
   inputMode: 'image_required' | 'image_optional' | 'text_only';
+  primaryContentCategory: string;
+  relatedContentCategories: string[];
+  variants?: Array<{
+    id: string;
+    labelId: string;
+    labelEn: string;
+    promptTemplate: string;
+    source: ToolDefinition['source'];
+  }>;
+  sources?: ToolDefinition['source'][];
   inputSlots: Array<{ id: string; label: string; hint: string; required: boolean }>;
   promptTemplate: string;
   source: {
@@ -72,10 +83,12 @@ type CatalogCatalogItem =
       outputEn: string;
       bestForId: string;
       bestForEn: string;
+      recommendationReason?: string;
     }
   | {
       kind: 'nano_banana';
       tool: ToolDefinition;
+      recommendationReason?: string;
     };
 
 const tools = NANO_BANANA_TOOLS as ToolDefinition[];
@@ -152,10 +165,9 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
   },
 ];
 
-const UNIFIED_TOTAL_TOOLS = NANO_BANANA_CATALOG_STATS.total + FLAGSHIP_STUDIO_ITEMS.length; // 83
-const UNIFIED_IMAGE_REQUIRED = NANO_BANANA_CATALOG_STATS.imageRequired + FLAGSHIP_STUDIO_ITEMS.length; // 78
-const UNIFIED_IMAGE_OPTIONAL =
-  (NANO_BANANA_CATALOG_STATS as { imageOptional?: number }).imageOptional ?? 5; // 5
+const UNIFIED_TOTAL_TOOLS = NANO_BANANA_CATALOG_STATS.total + FLAGSHIP_STUDIO_ITEMS.length;
+const UNIFIED_IMAGE_REQUIRED = NANO_BANANA_CATALOG_STATS.imageRequired + FLAGSHIP_STUDIO_ITEMS.length;
+const UNIFIED_IMAGE_OPTIONAL = (NANO_BANANA_CATALOG_STATS as { imageOptional?: number }).imageOptional ?? 5;
 
 const creditCostFor = (quality: Quality) =>
   calculateActionCredits(quality === 'high' ? 'nano_banana_high' : 'nano_banana_medium', 0).totalCost;
@@ -169,7 +181,17 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const { returnContext, completeToolToStudio } = useStudioBridgeStore();
 
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('All');
+  const selectedContentCategoryId = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const requested = params.get('contentCategory');
+    if (requested && CONTENT_CATEGORIES.some((item) => item.id === requested)) return requested;
+    if (params.get('allCategories') === '1') return '';
+    const contextCategory = returnContext?.categoryId || '';
+    return CONTENT_CATEGORIES.some((item) => item.id === contextCategory) ? contextCategory : '';
+  }, [location.search, returnContext?.categoryId]);
+
+  const localizedContentCategories = useMemo(() => getLocalizedCategories(lang), [lang]);
+  const selectedContentCategory = localizedContentCategories.find((item) => item.id === selectedContentCategoryId) || null;
   const selectedToolId = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const wanted = params.get('tool');
@@ -179,6 +201,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
     return null;
   }, [location.search]);
   const [userBrief, setUserBrief] = useState(() => returnContext?.brief || '');
+  const [selectedVariantId, setSelectedVariantId] = useState('');
   const [uploaded, setUploaded] = useState<Record<string, UploadedReference>>({});
   const [quality, setQuality] = useState<Quality>('medium');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('9:16');
@@ -193,6 +216,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
     setResultImage('');
     setResultPrompt('');
     setShowPrompt(false);
+    setSelectedVariantId('');
     setUserBrief(returnContext?.brief || '');
   }, [selectedToolId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -210,92 +234,81 @@ export const NanoBananaPromptStudio: React.FC = () => {
   }, [returnContext, userBrief]);
 
   const selectedTool = tools.find((tool) => tool.id === selectedToolId) || null;
+  const activeVariant = selectedTool?.variants?.find((variant) => variant.id === selectedVariantId)
+    || selectedTool?.variants?.[0]
+    || null;
+  const selectedSource = activeVariant?.source || selectedTool?.source;
   const creditCost = creditCostFor(quality);
 
-  const allCatalogItems = useMemo<CatalogCatalogItem[]>(
-    () => [
-      ...FLAGSHIP_STUDIO_ITEMS,
-      ...tools.map((tool): CatalogCatalogItem => ({ kind: 'nano_banana', tool })),
-    ],
-    []
+  const categoryBundle = useMemo(
+    () => selectedContentCategoryId
+      ? getCategoryToolRecommendations(selectedContentCategoryId, lang)
+      : null,
+    [selectedContentCategoryId, lang]
   );
 
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const cat of NANO_BANANA_CATEGORIES as string[]) {
-      counts[cat] = allCatalogItems.filter((item) =>
-        item.kind === 'flagship' ? item.category === cat : item.tool.category === cat
-      ).length;
-    }
-    return counts;
-  }, [allCatalogItems]);
+  const allCatalogItems = useMemo<CatalogCatalogItem[]>(() => {
+    if (!categoryBundle) return [];
+    const studioItems = categoryBundle.featuredStudios
+      .map((recommendation) => {
+        const item = FLAGSHIP_STUDIO_ITEMS.find((studio) => studio.tabTarget === recommendation.studioTab);
+        return item ? { ...item, recommendationReason: recommendation.reason } : null;
+      })
+      .filter((item): item is Extract<CatalogCatalogItem, { kind: 'flagship' }> => Boolean(item));
+    const nanoItems = categoryBundle.tools
+      .map((recommendation) => {
+        const tool = tools.find((candidate) => candidate.id === recommendation.toolId);
+        return tool ? { kind: 'nano_banana' as const, tool, recommendationReason: recommendation.reason } : null;
+      })
+      .filter((item): item is Extract<CatalogCatalogItem, { kind: 'nano_banana' }> => Boolean(item));
+    return [...studioItems, ...nanoItems];
+  }, [categoryBundle]);
 
   const filteredItems = useMemo(() => {
     const search = query.trim().toLowerCase();
+    if (!search) return allCatalogItems;
     return allCatalogItems.filter((item) => {
-      const itemCat = item.kind === 'flagship' ? item.category : item.tool.category;
-      const matchesCategory = category === 'All' || itemCat === category;
-      if (!matchesCategory) return false;
-      if (!search) return true;
-
-      const catMeta = getAiImageCategoryMeta(itemCat);
       if (item.kind === 'flagship') {
-        const haystack = [
-          item.id,
-          item.titleId,
-          item.titleEn,
-          item.badgeId,
-          item.badgeEn,
-          item.descId,
-          item.descEn,
-          item.outputId,
-          item.outputEn,
-          item.bestForId,
-          item.bestForEn,
-          catMeta.labelId,
-          catMeta.labelEn,
-          '3qv',
-          'outfit',
-          'fashion',
-          'packshot',
-          'vision qa',
-          'turnaround',
-          'character',
-        ]
-          .join(' ')
-          .toLowerCase();
-        return haystack.includes(search);
+        return [
+          item.id, item.titleId, item.titleEn, item.badgeId, item.badgeEn,
+          item.descId, item.descEn, item.outputId, item.outputEn,
+          item.bestForId, item.bestForEn, item.recommendationReason || '',
+        ].join(' ').toLowerCase().includes(search);
       }
-
       const tool = item.tool;
       const displayId = getAiImageToolDisplay(tool, 'id');
       const displayEn = getAiImageToolDisplay(tool, 'en');
-      const haystack = [
-        tool.id,
-        tool.title,
-        tool.description,
-        tool.category,
-        displayId.title,
-        displayId.description,
-        displayId.outputSummary,
-        displayId.bestFor,
-        displayId.inputBadge.label,
-        displayId.functionBadge,
-        displayEn.title,
-        displayEn.description,
-        displayEn.outputSummary,
-        displayEn.bestFor,
-        displayEn.inputBadge.label,
-        displayEn.functionBadge,
-        catMeta.labelId,
-        catMeta.labelEn,
-      ]
-        .join(' ')
-        .toLowerCase();
-
-      return haystack.includes(search);
+      return [
+        tool.id, tool.title, tool.description, tool.category,
+        displayId.title, displayId.description, displayId.outputSummary, displayId.bestFor,
+        displayId.inputBadge.label, displayId.functionBadge,
+        displayEn.title, displayEn.description, displayEn.outputSummary, displayEn.bestFor,
+        displayEn.inputBadge.label, displayEn.functionBadge, item.recommendationReason || '',
+      ].join(' ').toLowerCase().includes(search);
     });
-  }, [allCatalogItems, query, category]);
+  }, [allCatalogItems, query]);
+
+  const contentCategoryGroups = useMemo(() => {
+    const groups = new Map<string, typeof localizedContentCategories>();
+    for (const contentCategory of localizedContentCategories) {
+      const current = groups.get(contentCategory.group) || [];
+      current.push(contentCategory);
+      groups.set(contentCategory.group, current);
+    }
+    return Array.from(groups.entries());
+  }, [localizedContentCategories]);
+
+  const visibleCategoryGroups = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    if (!search) return contentCategoryGroups;
+    return contentCategoryGroups
+      .map(([group, categories]) => [
+        group,
+        categories.filter((item) => [item.name, item.description, item.nameEn || '', item.descriptionEn || '']
+          .join(' ').toLowerCase().includes(search)),
+      ] as const)
+      .filter(([, categories]) => categories.length > 0);
+  }, [contentCategoryGroups, query]);
 
   const selectTool = (tool: ToolDefinition) => {
     setUserBrief(returnContext?.brief || '');
@@ -312,7 +325,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
     setResultImage('');
     setResultPrompt('');
     setShowPrompt(false);
-    navigate(`/tools?tool=${encodeURIComponent(tool.id)}`);
+    navigate(`/tools?tool=${encodeURIComponent(tool.id)}${selectedContentCategoryId ? `&contentCategory=${encodeURIComponent(selectedContentCategoryId)}` : '&allCategories=1'}`);
   };
 
   const handleUpload = async (slotId: string, file?: File) => {
