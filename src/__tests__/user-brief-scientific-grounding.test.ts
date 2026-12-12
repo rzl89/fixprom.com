@@ -425,8 +425,8 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     );
     expect(studioSource).toContain('parseStoryBeatForDisplay');
     expect(studioSource).toContain("Tanpa Dialog & Tanpa Suara (Visual & Ekspresi Saja)");
-    expect(studioSource).toContain("t('Ringkasan Cerita: ', 'Story Summary: ')");
-    expect(studioSource).toContain("t('Hook Utama:', 'Main Hook:')");
+    expect(studioSource).toContain('resultPresentation.summaryLabel');
+    expect(studioSource).toContain('resultPresentation.hookLabel');
     expect(studioSource).not.toContain('Salin Hook');
     expect(studioSource).not.toContain('Salin Ide');
     expect(studioSource).not.toContain('Eksekusi AI otomatis English saat klik Kembangkan');
@@ -561,7 +561,7 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       'utf-8'
     );
     expect(studioSource).toContain('Naskah Voiceover Utuh (Siap Baca):');
-    expect(studioSource).toContain('Rincian Segmen Waktu Voiceover');
+    expect(studioSource).toContain('resultPresentation.sequenceLabel');
     expect(studioSource).toContain('Wajah dikunci 100%, tampilan & busana mengikuti produk unggahan (IMAGE_B) untuk showcase.');
     expect(studioSource).toContain('const directQuoteMatch = text.match(/^["“]([^"”]+)["”]\\s*$/);');
 

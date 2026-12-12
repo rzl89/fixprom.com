@@ -118,6 +118,10 @@ import {
 } from '../src/data/time-travel-locations.mjs';
 import { buildStoryDNA, scoreStorySimilarity } from '../src/lib/flowstoryboard/story-novelty-engine.mjs';
 import {
+  buildCategoryQualityDirective,
+  validateGeneratedIdeaStructure,
+} from '../src/lib/flowstoryboard/category-experience-engine.mjs';
+import {
   isEpisodicCategorySupported,
   normalizeEpisodicConfig,
   normalizeSeriesBible,
@@ -1966,6 +1970,7 @@ export default async function handler(req, res) {
       const ideaStoryBeatsFormatRule = `Storyboard Format for This Session: ${ideaPanelSpec.badgeEn} — Write EXACTLY ${ideaPanelSpec.panelCount} concise Indonesian beat ${ideaPanelSpec.panelCount === 1 ? 'preview' : 'previews'
         } in "storyBeats" (Panel 1${ideaPanelSpec.panelCount > 1 ? `..Panel ${ideaPanelSpec.panelCount}` : ' Master Continuous Shot / Loop'
         }).`;
+      const categoryQualityDirective = buildCategoryQualityDirective(categoryId);
 
       const SHARD_SUB_LENSES = [
         'SUDUT DRAMATIK A — Konflik Status / Rahasia Terbongkar di Ruang Publik atau Momen Krusial',
@@ -2005,6 +2010,7 @@ Category: ${categoryName}${payload?.subcatName ? `\nSelected Specific Theme / Su
 Description: ${categoryDescription || ''}
 Content Archetype: ${contentArchetype} — ${contentArchetype === 'commercial' ? 'High-converting product commercial / affiliate ad' : contentArchetype === 'how_to' ? 'Practical step-by-step tutorial / DIY / demonstration' : isInfiniteProbabilityWhatIfCategory(categoryId) ? 'Immersive alternate reality & infinite-probability "What If" cinema — real humans living inside the transformed world, zero sterile textbook diagrams' : contentArchetype === 'thought_experiment' ? 'Educational thought experiment / mystery / scenic — NO fictional teen drama, NO romantic storylines' : 'Cinematic narrative / character-driven story / comedy / animation'}
 ${contentArchetype === 'commercial' && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${diversityInstruction}
+${categoryQualityDirective}
 Target Platform & Framing Ratio: ${resolvedPlatformDescriptor}
 Target Duration: ${ideaTotalSec} seconds (preset: ${duration} | Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel})
 Visual Style: ${ideaStyleSpec.label} (${ideaStyleSpec.id}) — ${ideaStyleSpec.promptKeywords}
@@ -2171,7 +2177,13 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           .filter((w) => w.length > 3);
       }
 
+      let qualityRejectedCount = 0;
       for (const item of list) {
+        const qualityReport = validateGeneratedIdeaStructure(item, categoryId, ideaPanelSpec.panelCount);
+        if (!qualityReport.valid) {
+          qualityRejectedCount += 1;
+          continue;
+        }
         const itemTokens = new Set([
           ...getSimpleTokens(item.title),
           ...getSimpleTokens(item.hook),
@@ -2202,6 +2214,14 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       // Never fall back to a rejected duplicate. If every candidate overlaps with Story DNA
       // history, return a retryable response before charging any credits.
       if (filteredList.length === 0) {
+        if (qualityRejectedCount === list.length && list.length > 0) {
+          return res.status(422).json({
+            success: false,
+            error: 'IDEA_QUALITY_RETRY',
+            message: 'AI belum menghasilkan ide dengan susunan lengkap sesuai kategori. Tidak ada kredit yang dipotong. Silakan tekan Generate lagi untuk mencoba konsep yang lebih rapi.',
+            creditsCost: 0,
+          });
+        }
         return res.status(409).json({
           success: false,
           error: 'STORY_NOVELTY_RETRY',

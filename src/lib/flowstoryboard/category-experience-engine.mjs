@@ -1,0 +1,430 @@
+/**
+ * Fixprom Category Experience Engine
+ * Adapts creator-facing result language and category-specific AI quality requirements.
+ */
+
+const FAMILY_BY_ID = new Map([
+  ['affiliate-marketing', 'affiliate'],
+  ['product-story', 'product'],
+  ['educational-facts', 'education'],
+  ['satisfying-restoration', 'restoration'],
+  ['scenic-aesthetic', 'scenic'],
+  ['kids-animation', 'kids'],
+  ['animal-pet', 'animals'],
+  ['food-imagination', 'food'],
+  ['mystery-horror', 'mystery'],
+  ['comedy-meme', 'comedy'],
+  ['social-relationship', 'relationships'],
+  ['challenges-journey', 'challenge'],
+  ['time-travel', 'time_travel'],
+  ['stickman', 'comedy'],
+  ['relatable-animated', 'comedy'],
+  ['pov-experience', 'immersive'],
+  ['microdrama', 'drama'],
+  ['what-if', 'what_if'],
+  ['ai-transformation', 'transformation'],
+  ['miniature-giant', 'scale_visuals'],
+  ['fantasy-mythology', 'fantasy'],
+]);
+
+const FAMILY_RULES = {
+  affiliate: [
+    'AFFILIATE VOICEOVER QUALITY: Write a natural, speakable Indonesian creator script that directly describes only visible or user-supplied product attributes. Keep one clear selling angle, explain a real use or benefit, address one reasonable buyer concern, and finish with a non-coercive CTA.',
+    'Never invent price, discount, scarcity, stock, certification, durability tests, medical effects, fabric composition, size availability, or performance claims. If the reference does not establish an attribute, omit it or phrase it as something the buyer should check.',
+    'The idea preview must be a voiceover script sequence, not a fictional drama, character plot, or camera-only storyboard. Keep each segment concise and easy to read aloud.',
+  ],
+  product: [
+    'PRODUCT STORY QUALITY: Keep the product as the unmistakable subject. Choose one coherent product narrative angle (origin, design, material, use case, unboxing, comparison, or problem-solution) appropriate to the selected subcategory.',
+    'Distinguish observable product details from assumptions. Never invent specifications, prices, performance proof, certifications, scarcity, or customer testimonials. Do not turn a product showcase into unrelated fictional drama.',
+    'Make the visual sequence useful: product identity, meaningful detail, real-world interaction or demonstration, benefit context, and a clean ending.',
+  ],
+  education: [
+    'EDUCATIONAL FACT QUALITY: Teach one clearly defined question or learning outcome. Separate established facts from hypothesis, analogy, and speculation; never present an imagined What-If as real science.',
+    'Do not fabricate statistics, quotes, study names, dates, laws, or sources. Use precise claims only when they are supported by reliable knowledge or supplied research; otherwise use cautious wording and avoid unnecessary numbers.',
+    'Make the explanation understandable to a general Indonesian audience: explain unfamiliar terms in plain language, preserve cause-and-effect, and end with a useful takeaway rather than an empty dramatic twist.',
+  ],
+  howto: [
+    'HOW-TO QUALITY: Deliver a practical, executable sequence with a visible starting condition, required tools/materials when relevant, logically ordered actions, a check for the result, and a clear finish.',
+    'Never invent a safety guarantee. Identify material hazards and protective measures when relevant. For electrical, structural, chemical, fire, food-safety, or other high-risk activities, avoid unsafe improvisation and state when qualified help is needed.',
+    'Do not add fictional character drama to a practical tutorial. Each step must change the work in a visible and plausible way; avoid repeating the same step with different wording.',
+  ],
+  restoration: [
+    'RESTORATION / SATISFYING PROCESS QUALITY: Show a believable before-to-after transformation with continuous object identity, material, damage state, tools, and progress across every beat.',
+    'Do not make dirt, damage, missing parts, or finished surfaces change randomly between shots. Do not imply a restoration technique is safe for every material; avoid unsupported chemical or mechanical claims.',
+    'Make each beat reveal a distinct physical stage or satisfying detail, not repeated close-ups without progress.',
+  ],
+  scenic: [
+    'SCENIC / ATMOSPHERIC CONTENT QUALITY: Prioritize a coherent place, mood, time, weather, light, and visual progression. The sequence may be contemplative, but every shot must add a distinct visual discovery or smooth transition.',
+    'Do not invent factual claims about a real destination or imply access, safety, opening hours, or local customs without support. Avoid forcing unrelated characters, conflict, or dialogue into a scenic concept.',
+  ],
+  kids: [
+    'CHILDREN’S CONTENT QUALITY: Keep the concept warm, age-appropriate, emotionally safe, and easy for children to follow. Use simple language, clear actions, positive modeling, and a gentle learning or emotional payoff.',
+    'No frightening peril, humiliation, dangerous imitation, unsafe challenges, or adult themes. Any lesson must emerge naturally from the action and must not shame a child or character.',
+  ],
+  animals: [
+    'ANIMAL / PET CONTENT QUALITY: Treat animal behavior, body language, needs, and handling respectfully. Keep interactions plausible for the species and avoid unsafe feeding, restraint, stunts, or human behaviors that could endanger an animal.',
+    'If an animal speaks or acts like a human, make the anthropomorphic element clearly playful fiction rather than a claim about real animal behavior.',
+  ],
+  food: [
+    'FOOD CONTENT QUALITY: Choose a clear mode—real food exploration, recipe-adjacent showcase, or explicitly imaginative/fantasy food—and do not mix factual preparation claims with impossible fantasy mechanics.',
+    'Show appetizing, physically coherent textures and food continuity. Do not invent health benefits, nutrition claims, ingredients, allergy safety, or cooking times as facts. For real preparation, keep food handling and heat safety sensible.',
+  ],
+  mystery: [
+    'MYSTERY / HORROR QUALITY: Build suspense through understandable clues, atmosphere, character decisions, and a reveal that is foreshadowed. The audience should be able to understand what changed and why.',
+    'Avoid random supernatural explanations that contradict the premise, gratuitous gore, or a twist that depends on information the story never planted. Keep ambiguity deliberate rather than confusing.',
+  ],
+  comedy: [
+    'COMEDY QUALITY: Make the comic situation immediately understandable, build through clear escalation or contrast, and deliver a readable punchline, reversal, or visual payoff.',
+    'Do not rely on humiliation of vulnerable people, stereotypes, or an unexplained random event as the only joke. The joke must be clear even when viewed without sound if the chosen category is silent.',
+  ],
+  relationships: [
+    'RELATIONSHIP STORY QUALITY: Give each person a believable motive and emotional point of view. Make the disagreement, boundary, misunderstanding, or decision legible without reducing a character to a cartoon villain.',
+    'Resolve or intentionally leave open the central emotional question; do not introduce a sudden secret or status reveal solely to force a twist.',
+  ],
+  challenge: [
+    'CHALLENGE / JOURNEY QUALITY: State the challenge, starting point, rules, progress markers, realistic time scale, obstacle, and result. Keep the participant’s progress measurable and causally believable.',
+    'Never promise guaranteed results or promote dangerous, deceptive, or extreme challenges. A motivating ending should be honest about effort and limitations.',
+  ],
+  time_travel: [
+    'TIME-TRAVEL / HISTORICAL POV QUALITY: Keep the chosen era, place, clothing, tools, architecture, transport, and social behavior internally consistent. Make the time shift immediately legible and avoid obvious anachronisms.',
+    'When depicting real history, distinguish established context from fictionalized interaction; do not invent quotations or claim fictional characters are historical figures. Keep the selected camera perspective consistent.',
+  ],
+  immersive: [
+    'POV / IMMERSIVE EXPERIENCE QUALITY: Keep the viewer’s point of view physically consistent. Show what the viewer can plausibly see, touch, or hear; avoid switching to an external camera angle unless the selected format explicitly allows it.',
+    'The experience must have a clear sensory objective, meaningful interaction, and a payoff that follows from the viewer’s actions.',
+  ],
+  drama: [
+    'DRAMA / MICRODRAMA QUALITY: Keep the premise, character motivations, conflict, evidence or turning point, and ending causally connected. Every major reveal must be prepared by an earlier clue or believable behavior.',
+    'Avoid arbitrary levitating objects, unexplained identity reveals, sudden investors or powerful relatives, and abrupt genre changes unless the premise clearly establishes them. Characters need agency and understandable reasons for their actions.',
+  ],
+  what_if: [
+    'WHAT-IF / ALTERNATE REALITY QUALITY: State the changed rule or premise clearly and explore its consequences consistently across the world. Keep imagined scenarios visibly framed as hypothetical, not as verified facts.',
+    'Show human-scale consequences as well as spectacle; each beat should follow from the altered rule rather than introducing unrelated visual surprises.',
+  ],
+  transformation: [
+    'AI TRANSFORMATION QUALITY: Make the before-state, transformation mechanism, after-state, and visual continuity clear. Preserve the identity of the subject while changing only the attributes requested or logically implied.',
+    'Avoid arbitrary changes to faces, key objects, scene geography, or material behavior between beats.',
+  ],
+  scale_visuals: [
+    'MINIATURE / GIANT-SCALE QUALITY: Establish a clear scale reference early and preserve scale relationships consistently. Make physical interactions and camera movement communicate size without confusing the viewer.',
+    'Keep the scale premise internally consistent across all beats; do not randomly change character or object size.',
+  ],
+  fantasy: [
+    'FANTASY / MYTHOLOGY QUALITY: Establish a small set of understandable world rules, preserve them throughout the idea, and ground the spectacle in a clear character goal or visual discovery.',
+    'For folklore or cultural references, treat names and motifs respectfully; do not present invented lore as documented tradition. The ending must follow the world rules established earlier.',
+  ],
+  generic: [
+    'GENERAL CONTENT QUALITY: Keep the concept faithful to the selected category and user brief. Use a clear opening, a coherent progression, one central payoff, and natural Bahasa Indonesia understandable to a first-time creator.',
+    'Avoid filler, unnecessary jargon, unsupported claims, sudden genre changes, and visual events that contradict earlier beats.',
+  ],
+};
+
+const PRESENTATION = {
+  affiliate: {
+    nounId: 'Naskah Promosi Affiliate', nounEn: 'Affiliate Promotion Scripts',
+    hookId: 'Kalimat Pembuka Promosi', hookEn: 'Opening Sales Line',
+    summaryId: 'Naskah yang Bisa Dibacakan', summaryEn: 'Ready-to-Read Voiceover',
+    sequenceId: 'Urutan Narasi Produk', sequenceEn: 'Product Voiceover Sequence',
+    detailsId: 'Lihat rincian naskah', detailsEn: 'View script details',
+    actionId: 'Susun Video Affiliate', actionEn: 'Build Affiliate Video',
+    introId: 'Setiap naskah berfokus pada produk dan manfaat yang bisa dijelaskan secara jujur.',
+    introEn: 'Each script focuses on the product and benefits that can be described honestly.',
+  },
+  product: {
+    nounId: 'Ide Video Produk', nounEn: 'Product Video Ideas',
+    hookId: 'Pembuka Video Produk', hookEn: 'Product Video Opening',
+    summaryId: 'Konsep Promosi', summaryEn: 'Product Concept',
+    sequenceId: 'Urutan Tampilan Produk', sequenceEn: 'Product Visual Sequence',
+    detailsId: 'Lihat rincian konsep', detailsEn: 'View concept details',
+    actionId: 'Susun Video Produk', actionEn: 'Build Product Video',
+    introId: 'Ide disusun mengikuti fungsi, detail, dan karakter produk.',
+    introEn: 'Ideas follow the product’s use, details, and characteristics.',
+  },
+  education: {
+    nounId: 'Ide Edukasi', nounEn: 'Educational Ideas',
+    hookId: 'Pertanyaan Pembuka', hookEn: 'Opening Question',
+    summaryId: 'Inti Pengetahuan', summaryEn: 'Key Learning',
+    sequenceId: 'Urutan Penjelasan', sequenceEn: 'Explanation Sequence',
+    detailsId: 'Lihat rincian materi', detailsEn: 'View learning details',
+    actionId: 'Buat Video Edukasi', actionEn: 'Build Educational Video',
+    introId: 'Ide menekankan penjelasan yang mudah dipahami dan informasi yang bertanggung jawab.',
+    introEn: 'Ideas prioritize clear explanations and responsible information.',
+  },
+  howto: {
+    nounId: 'Ide Tutorial & Praktik', nounEn: 'Tutorial & Practical Ideas',
+    hookId: 'Masalah atau Hasil yang Ditunjukkan', hookEn: 'Problem or Result Preview',
+    summaryId: 'Tujuan dan Manfaat', summaryEn: 'Goal and Benefit',
+    sequenceId: 'Langkah-Langkah Praktik', sequenceEn: 'Practical Steps',
+    detailsId: 'Lihat langkah lengkap', detailsEn: 'View all steps',
+    actionId: 'Susun Video Tutorial', actionEn: 'Build Tutorial Video',
+    introId: 'Ide disusun sebagai langkah praktis yang runtut dan mudah diikuti.',
+    introEn: 'Ideas are structured as practical, easy-to-follow steps.',
+  },
+  restoration: {
+    nounId: 'Ide Transformasi & Restorasi', nounEn: 'Restoration & Transformation Ideas',
+    hookId: 'Tampilan Sebelum dan Sesudah', hookEn: 'Before-and-After Opening',
+    summaryId: 'Proses Perubahan', summaryEn: 'Transformation Process',
+    sequenceId: 'Tahapan Proses', sequenceEn: 'Process Stages',
+    detailsId: 'Lihat tahapan proses', detailsEn: 'View process stages',
+    actionId: 'Susun Video Proses', actionEn: 'Build Process Video',
+    introId: 'Setiap adegan memperlihatkan perubahan yang berurutan dan masuk akal.',
+    introEn: 'Each scene shows a logical progression of change.',
+  },
+  scenic: {
+    nounId: 'Konsep Video Visual', nounEn: 'Visual Video Concepts',
+    hookId: 'Momen Pembuka', hookEn: 'Opening Moment',
+    summaryId: 'Suasana dan Konsep', summaryEn: 'Mood and Concept',
+    sequenceId: 'Urutan Visual', sequenceEn: 'Visual Sequence',
+    detailsId: 'Lihat rincian visual', detailsEn: 'View visual details',
+    actionId: 'Susun Video Visual', actionEn: 'Build Visual Video',
+    introId: 'Ide berfokus pada suasana, tempat, dan perkembangan visual yang menarik.',
+    introEn: 'Ideas focus on atmosphere, location, and visual progression.',
+  },
+  kids: {
+    nounId: 'Ide Animasi Anak', nounEn: 'Kids Animation Ideas',
+    hookId: 'Adegan Pembuka', hookEn: 'Opening Scene',
+    summaryId: 'Cerita dan Pesan Positif', summaryEn: 'Story and Positive Message',
+    sequenceId: 'Urutan Adegan', sequenceEn: 'Scene Sequence',
+    detailsId: 'Lihat cerita lengkap', detailsEn: 'View full story',
+    actionId: 'Susun Adegan Animasi', actionEn: 'Build Animation Scenes',
+    introId: 'Ide dirancang agar mudah diikuti, hangat, dan sesuai untuk anak-anak.',
+    introEn: 'Ideas are designed to be easy to follow, warm, and child-appropriate.',
+  },
+  animals: {
+    nounId: 'Ide Konten Hewan', nounEn: 'Animal Content Ideas',
+    hookId: 'Momen Pembuka', hookEn: 'Opening Moment',
+    summaryId: 'Konsep Konten Hewan', summaryEn: 'Animal Content Concept',
+    sequenceId: 'Urutan Momen', sequenceEn: 'Moment Sequence',
+    detailsId: 'Lihat rincian adegan', detailsEn: 'View scene details',
+    actionId: 'Susun Video Hewan', actionEn: 'Build Animal Video',
+    introId: 'Ide memperhatikan perilaku dan interaksi hewan secara wajar dan aman.',
+    introEn: 'Ideas respect natural and safe animal behavior and interaction.',
+  },
+  food: {
+    nounId: 'Ide Konten Kuliner', nounEn: 'Food Content Ideas',
+    hookId: 'Momen Kuliner Pembuka', hookEn: 'Opening Food Moment',
+    summaryId: 'Konsep Kuliner', summaryEn: 'Food Concept',
+    sequenceId: 'Urutan Visual Kuliner', sequenceEn: 'Food Visual Sequence',
+    detailsId: 'Lihat rincian konsep', detailsEn: 'View concept details',
+    actionId: 'Susun Video Kuliner', actionEn: 'Build Food Video',
+    introId: 'Ide disesuaikan dengan konsep kuliner nyata atau imajinatif yang dipilih.',
+    introEn: 'Ideas match the selected real-world or imaginative food concept.',
+  },
+  mystery: {
+    nounId: 'Ide Misteri & Horor', nounEn: 'Mystery & Horror Ideas',
+    hookId: 'Petunjuk atau Kejadian Pembuka', hookEn: 'Opening Clue or Event',
+    summaryId: 'Gambaran Cerita', summaryEn: 'Story Overview',
+    sequenceId: 'Urutan Ketegangan', sequenceEn: 'Suspense Sequence',
+    detailsId: 'Lihat rincian cerita', detailsEn: 'View story details',
+    actionId: 'Susun Adegan Cerita', actionEn: 'Build Story Scenes',
+    introId: 'Ide membangun ketegangan melalui petunjuk dan kejadian yang saling berkaitan.',
+    introEn: 'Ideas build suspense through connected clues and events.',
+  },
+  comedy: {
+    nounId: 'Ide Komedi & Hiburan', nounEn: 'Comedy & Entertainment Ideas',
+    hookId: 'Momen Lucu Pembuka', hookEn: 'Opening Comic Moment',
+    summaryId: 'Gambaran Ide', summaryEn: 'Idea Overview',
+    sequenceId: 'Urutan Lelucon dan Aksi', sequenceEn: 'Joke and Action Sequence',
+    detailsId: 'Lihat rincian adegan', detailsEn: 'View scene details',
+    actionId: 'Susun Adegan Komedi', actionEn: 'Build Comedy Scenes',
+    introId: 'Ide menonjolkan situasi yang mudah dipahami dan akhir yang menghibur.',
+    introEn: 'Ideas emphasize an understandable setup and entertaining payoff.',
+  },
+  relationships: {
+    nounId: 'Ide Cerita Hubungan', nounEn: 'Relationship Story Ideas',
+    hookId: 'Situasi Pembuka', hookEn: 'Opening Situation',
+    summaryId: 'Gambaran Cerita', summaryEn: 'Story Overview',
+    sequenceId: 'Urutan Peristiwa', sequenceEn: 'Event Sequence',
+    detailsId: 'Lihat rincian cerita', detailsEn: 'View story details',
+    actionId: 'Susun Adegan Cerita', actionEn: 'Build Story Scenes',
+    introId: 'Ide menampilkan hubungan, keputusan, dan sudut pandang karakter secara masuk akal.',
+    introEn: 'Ideas present relationships, choices, and character perspectives plausibly.',
+  },
+  challenge: {
+    nounId: 'Ide Tantangan & Perjalanan', nounEn: 'Challenge & Journey Ideas',
+    hookId: 'Target atau Hasil Pembuka', hookEn: 'Opening Goal or Result',
+    summaryId: 'Tujuan Tantangan', summaryEn: 'Challenge Goal',
+    sequenceId: 'Tahapan Perjalanan', sequenceEn: 'Journey Stages',
+    detailsId: 'Lihat tahapan lengkap', detailsEn: 'View all stages',
+    actionId: 'Susun Video Tantangan', actionEn: 'Build Challenge Video',
+    introId: 'Ide memperlihatkan target, proses, hambatan, dan hasil secara realistis.',
+    introEn: 'Ideas show the goal, process, obstacles, and result realistically.',
+  },
+  time_travel: {
+    nounId: 'Ide Perjalanan Waktu', nounEn: 'Time-Travel Ideas',
+    hookId: 'Momen Perpindahan Waktu', hookEn: 'Time-Shift Opening',
+    summaryId: 'Gambaran Pengalaman', summaryEn: 'Experience Overview',
+    sequenceId: 'Urutan Perjalanan', sequenceEn: 'Journey Sequence',
+    detailsId: 'Lihat rincian perjalanan', detailsEn: 'View journey details',
+    actionId: 'Susun Adegan Perjalanan', actionEn: 'Build Journey Scenes',
+    introId: 'Ide menjaga kesesuaian era, lokasi, dan sudut pandang perjalanan.',
+    introEn: 'Ideas preserve era, location, and point-of-view consistency.',
+  },
+  immersive: {
+    nounId: 'Ide Pengalaman POV', nounEn: 'POV Experience Ideas',
+    hookId: 'Pengalaman Pembuka', hookEn: 'Opening Experience',
+    summaryId: 'Gambaran Pengalaman', summaryEn: 'Experience Overview',
+    sequenceId: 'Urutan Pengalaman', sequenceEn: 'Experience Sequence',
+    detailsId: 'Lihat rincian pengalaman', detailsEn: 'View experience details',
+    actionId: 'Susun Adegan POV', actionEn: 'Build POV Scenes',
+    introId: 'Ide menjaga sudut pandang penonton tetap konsisten dan mudah diikuti.',
+    introEn: 'Ideas keep the viewer’s perspective consistent and easy to follow.',
+  },
+  drama: {
+    nounId: 'Ide Cerita Drama', nounEn: 'Drama Story Ideas',
+    hookId: 'Adegan Pembuka', hookEn: 'Opening Scene',
+    summaryId: 'Ringkasan Cerita', summaryEn: 'Story Summary',
+    sequenceId: 'Urutan Adegan', sequenceEn: 'Scene Sequence',
+    detailsId: 'Lihat rincian cerita', detailsEn: 'View story details',
+    actionId: 'Susun Adegan Video', actionEn: 'Build Video Scenes',
+    introId: 'Ide menekankan alur yang logis, karakter yang konsisten, dan kejutan yang masuk akal.',
+    introEn: 'Ideas prioritize logical plots, consistent characters, and earned twists.',
+  },
+  what_if: {
+    nounId: 'Ide Bagaimana Jika', nounEn: 'What-If Ideas',
+    hookId: 'Kejadian Pembuka', hookEn: 'Opening Event',
+    summaryId: 'Gambaran Skenario', summaryEn: 'Scenario Overview',
+    sequenceId: 'Urutan Perubahan', sequenceEn: 'Consequence Sequence',
+    detailsId: 'Lihat rincian skenario', detailsEn: 'View scenario details',
+    actionId: 'Susun Adegan Skenario', actionEn: 'Build Scenario Scenes',
+    introId: 'Ide mengeksplorasi satu perubahan dan dampaknya secara konsisten.',
+    introEn: 'Ideas explore one changed premise and its consequences consistently.',
+  },
+  transformation: {
+    nounId: 'Ide Transformasi Visual', nounEn: 'Visual Transformation Ideas',
+    hookId: 'Tampilan Awal dan Hasil', hookEn: 'Before and After',
+    summaryId: 'Konsep Transformasi', summaryEn: 'Transformation Concept',
+    sequenceId: 'Tahapan Transformasi', sequenceEn: 'Transformation Stages',
+    detailsId: 'Lihat rincian transformasi', detailsEn: 'View transformation details',
+    actionId: 'Susun Video Transformasi', actionEn: 'Build Transformation Video',
+    introId: 'Ide menekankan perubahan visual dengan identitas objek yang tetap konsisten.',
+    introEn: 'Ideas emphasize visual change while preserving subject identity.',
+  },
+  scale_visuals: {
+    nounId: 'Ide Dunia Miniatur & Raksasa', nounEn: 'Miniature & Giant-Scale Ideas',
+    hookId: 'Perbedaan Skala Pembuka', hookEn: 'Opening Scale Reveal',
+    summaryId: 'Konsep Visual', summaryEn: 'Visual Concept',
+    sequenceId: 'Urutan Adegan Skala', sequenceEn: 'Scale Scene Sequence',
+    detailsId: 'Lihat rincian adegan', detailsEn: 'View scene details',
+    actionId: 'Susun Adegan Visual', actionEn: 'Build Visual Scenes',
+    introId: 'Ide menjaga perbandingan ukuran dan hubungan objek tetap konsisten.',
+    introEn: 'Ideas preserve scale relationships and object proportions consistently.',
+  },
+  fantasy: {
+    nounId: 'Ide Fantasi & Mitologi', nounEn: 'Fantasy & Mythology Ideas',
+    hookId: 'Keajaiban Pembuka', hookEn: 'Opening Wonder',
+    summaryId: 'Gambaran Dunia Cerita', summaryEn: 'Story World Overview',
+    sequenceId: 'Urutan Petualangan', sequenceEn: 'Adventure Sequence',
+    detailsId: 'Lihat rincian dunia cerita', detailsEn: 'View story-world details',
+    actionId: 'Susun Adegan Fantasi', actionEn: 'Build Fantasy Scenes',
+    introId: 'Ide menjaga aturan dunia fantasi dan budaya yang menjadi inspirasinya.',
+    introEn: 'Ideas preserve fantasy-world rules and the cultures that inspire them.',
+  },
+  generic: {
+    nounId: 'Ide Konten', nounEn: 'Content Ideas',
+    hookId: 'Pembuka Utama', hookEn: 'Opening',
+    summaryId: 'Ringkasan Ide', summaryEn: 'Idea Summary',
+    sequenceId: 'Urutan Adegan', sequenceEn: 'Scene Sequence',
+    detailsId: 'Lihat rincian ide', detailsEn: 'View details',
+    actionId: 'Susun Adegan Video', actionEn: 'Build Video Scenes',
+    introId: 'Ide disusun mengikuti kategori dan pilihan yang Anda tentukan.',
+    introEn: 'Ideas follow your selected category and settings.',
+  },
+};
+
+function resolveFamily(id) {
+  const key = String(id || '').trim().toLowerCase();
+  if (FAMILY_BY_ID.has(key)) return FAMILY_BY_ID.get(key);
+  if (key.startsWith('affiliate-')) return 'affiliate';
+  if (key.startsWith('product-')) return 'product';
+  if (key.startsWith('howto-') || /^(cooking|diy|survival|repair|home-|garden-|outdoor-|science-|art-|productivity-)/.test(key)) return 'howto';
+  if (key.startsWith('edu-')) return 'education';
+  if (key.startsWith('satisfying-')) return 'restoration';
+  if (key.startsWith('scenic-')) return 'scenic';
+  if (key.startsWith('kids-')) return 'kids';
+  if (key.startsWith('animal-')) return 'animals';
+  if (key.startsWith('food-')) return 'food';
+  if (key.startsWith('mystery-')) return 'mystery';
+  if (key.startsWith('comedy-') || key.startsWith('stickman-') || key.startsWith('relatable-')) return 'comedy';
+  if (key.startsWith('social-')) return 'relationships';
+  if (key.startsWith('challenge-')) return 'challenge';
+  if (key.startsWith('time-travel-')) return 'time_travel';
+  if (key.startsWith('pov-')) return 'immersive';
+  if (key.startsWith('microdrama-')) return 'drama';
+  if (key.startsWith('what-if-')) return 'what_if';
+  if (key.startsWith('ai-transform-')) return 'transformation';
+  if (key.startsWith('miniature-') || key.startsWith('giant-') || key.startsWith('scale-')) return 'scale_visuals';
+  if (key.startsWith('fantasy-')) return 'fantasy';
+  return 'generic';
+}
+
+export function resolveIdeaCategoryFamily(categoryId = '') {
+  return resolveFamily(categoryId);
+}
+
+export function getIdeaResultPresentation(categoryId = '', language = 'id') {
+  const family = resolveFamily(categoryId);
+  const config = PRESENTATION[family] || PRESENTATION.generic;
+  const suffix = String(language || 'id').toLowerCase().startsWith('en') ? 'En' : 'Id';
+  return {
+    family,
+    noun: config['noun' + suffix],
+    hookLabel: config['hook' + suffix],
+    summaryLabel: config['summary' + suffix],
+    sequenceLabel: config['sequence' + suffix],
+    detailsLabel: config['details' + suffix],
+    actionLabel: config['action' + suffix],
+    intro: config['intro' + suffix],
+  };
+}
+
+export function buildCategoryQualityDirective(categoryId = '') {
+  const family = resolveFamily(categoryId);
+  const rules = [...(FAMILY_RULES[family] || FAMILY_RULES.generic)];
+  const normalizedId = String(categoryId || '').trim().toLowerCase();
+  if (normalizedId === 'howto-science' || normalizedId.startsWith('science-')) {
+    rules.push('SCIENCE DEMONSTRATION CHECK: Explain the real principle accurately, distinguish an illustrative demonstration from a controlled experiment, and never invent measurements or claim that one demonstration proves a broad scientific law.');
+  }
+  if (normalizedId === 'howto-cooking' || normalizedId.startsWith('cooking-')) {
+    rules.push('FOOD-SAFETY CHECK: Make ingredient handling, cooking sequence, heat, storage and doneness cues plausible. Do not invent nutrition or health claims.');
+  }
+  return [
+    '=== CATEGORY-SPECIFIC QUALITY GATE (MANDATORY) ===',
+    'Before returning each idea, silently review it against the active category. Reject and rewrite any concept that breaks the category rules below.',
+    ...rules.map((rule, index) => `${index + 1}. ${rule}`),
+    'COMMON FINAL REVIEW: The title, opening hook, summary and every scene/voiceover beat must describe the same concept. Each beat must add a new action, fact, clue, step or visual discovery. The ending must answer the idea’s promise. Use plain, natural Bahasa Indonesia for all creator-facing text; do not expose production jargon unless it is explained.',
+    'Do not claim that you performed external fact-checking or consulted sources unless sources were actually supplied in the request.',
+    '=== END CATEGORY-SPECIFIC QUALITY GATE ===',
+  ].join('\n');
+}
+
+/**
+ * Deterministic completeness check. It does not pretend to judge creativity or fact truth;
+ * semantic/category rules are enforced through the category-specific generation directive.
+ */
+export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expectedPanelCount = 8) {
+  const family = resolveFamily(categoryId);
+  const issues = [];
+  const text = (value) => String(value || '').trim();
+  const beats = Array.isArray(idea.storyBeats) ? idea.storyBeats : [];
+
+  if (text(idea.title).length < 4) issues.push('missing_title');
+  if (text(idea.hook).length < 8) issues.push('missing_opening_hook');
+  if (text(idea.premise).length < 12 && text(idea.synopsis).length < 24) issues.push('missing_summary');
+
+  const expected = Math.max(1, Math.min(9, Math.round(Number(expectedPanelCount) || 8)));
+  if (beats.length !== expected) issues.push('wrong_beat_count');
+  if (beats.some((beat) => text(beat).length < 10)) issues.push('incomplete_beat');
+
+  if (family === 'affiliate' && text(idea.synopsis).length < 80) {
+    issues.push('affiliate_script_too_short');
+  }
+  if (family === 'howto' && (beats.length < Math.min(6, expected) || text(idea.synopsis || idea.premise).length < 50)) {
+    issues.push('howto_steps_incomplete');
+  }
+  if (family === 'education' && (beats.length < Math.min(6, expected) || text(idea.synopsis || idea.premise).length < 50)) {
+    issues.push('educational_explanation_incomplete');
+  }
+
+  return { valid: issues.length === 0, family, expectedPanelCount: expected, actualPanelCount: beats.length, issues };
+}

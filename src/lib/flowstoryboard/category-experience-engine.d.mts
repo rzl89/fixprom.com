@@ -1,0 +1,33 @@
+export type IdeaCategoryFamily =
+  | 'affiliate' | 'product' | 'education' | 'howto' | 'restoration' | 'scenic'
+  | 'kids' | 'animals' | 'food' | 'mystery' | 'comedy' | 'relationships'
+  | 'challenge' | 'time_travel' | 'immersive' | 'drama' | 'what_if'
+  | 'transformation' | 'scale_visuals' | 'fantasy' | 'generic';
+
+export interface IdeaResultPresentation {
+  family: IdeaCategoryFamily;
+  noun: string;
+  hookLabel: string;
+  summaryLabel: string;
+  sequenceLabel: string;
+  detailsLabel: string;
+  actionLabel: string;
+  intro: string;
+}
+
+export interface GeneratedIdeaStructureReport {
+  valid: boolean;
+  family: IdeaCategoryFamily;
+  expectedPanelCount: number;
+  actualPanelCount: number;
+  issues: string[];
+}
+
+export function resolveIdeaCategoryFamily(categoryId?: string): IdeaCategoryFamily;
+export function getIdeaResultPresentation(categoryId?: string, language?: string): IdeaResultPresentation;
+export function buildCategoryQualityDirective(categoryId?: string): string;
+export function validateGeneratedIdeaStructure(
+  idea?: Record<string, unknown>,
+  categoryId?: string,
+  expectedPanelCount?: number
+): GeneratedIdeaStructureReport;
