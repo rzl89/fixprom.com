@@ -1857,8 +1857,8 @@ export default async function handler(req, res) {
       const normIdeaEpisodic = normalizeEpisodicConfig(
         {
           ...(payload?.episodicConfig || {}),
-          userBrief: effectiveTopic,
-          premise: effectiveTopic,
+          userBrief: payload?.episodeComplexityBrief || effectiveTopic,
+          premise: payload?.episodeComplexityBrief || effectiveTopic,
           tropeArchetype: requestedIdeaTrope,
           cliffhangerStyle: requestedIdeaClosing,
         },
@@ -1880,7 +1880,7 @@ export default async function handler(req, res) {
         hasCoStarImg: Boolean(ideaCoStarImg),
         storyFormat: normIdeaEpisodic.storyFormat,
         episodeCountMode: normIdeaEpisodic.episodeCountMode,
-        userBrief: effectiveTopic,
+        userBrief: payload?.episodeComplexityBrief || effectiveTopic,
         creativeEntropy: creativeEntropy || '',
         history: recentList,
       });
@@ -2407,6 +2407,11 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const normStoryEpisodic = normalizeEpisodicConfig(
         {
           ...rawStoryEpisodic,
+          totalEpisodes: idea?.seriesBible?.totalEpisodes || rawStoryEpisodic?.totalEpisodes || 1,
+          episodeCountMode: 'manual',
+          premise: idea?.premise || '',
+          synopsis: idea?.synopsis || '',
+          conflict: idea?.conflict || '',
           tropeArchetype: requestedStoryTrope,
           cliffhangerStyle: requestedStoryClosing,
         },
