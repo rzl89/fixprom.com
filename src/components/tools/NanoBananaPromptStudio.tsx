@@ -452,6 +452,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
           action: 'nano_banana_generate',
           payload: {
             toolId: selectedTool.id,
+            variantId: activeVariant?.id || '',
             userBrief: userBrief.trim(),
             referenceImages,
             quality,
@@ -805,11 +806,11 @@ export const NanoBananaPromptStudio: React.FC = () => {
             <>
               <button
                 type="button"
-                onClick={() => navigate('/tools')}
+                onClick={() => navigate(selectedContentCategoryId ? `/tools?contentCategory=${encodeURIComponent(selectedContentCategoryId)}` : '/tools?allCategories=1')}
                 className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />{' '}
-                {t(`Kembali ke 6 Kategori AI Image Tools (${UNIFIED_TOTAL_TOOLS} Tools)`, `Back to 6 Categories (${UNIFIED_TOTAL_TOOLS} AI Image Tools)`)}
+                {t('Kembali ke rekomendasi kategori ini', 'Back to category recommendations')}
               </button>
 
               <div className="rounded-xl border border-paper-line bg-white p-4 sm:p-6 space-y-5">
@@ -948,6 +949,32 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+
+                {selectedTool.variants && selectedTool.variants.length > 1 && (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-ink">
+                      {t('Pilih variasi hasil', 'Choose a visual variation')}
+                    </label>
+                    <select
+                      value={activeVariant?.id || ''}
+                      onChange={(event) => {
+                        setSelectedVariantId(event.target.value);
+                        setResultImage('');
+                        setResultPrompt('');
+                      }}
+                      className="w-full rounded-xl border border-paper-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-ink"
+                    >
+                      {selectedTool.variants.map((variant) => (
+                        <option key={variant.id} value={variant.id}>
+                          {lang === 'id' ? variant.labelId : variant.labelEn}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-ink-muted">
+                      {t('Setiap variasi memakai arahan visual dan referensi kreatif yang berbeda.', 'Each variation uses its own visual direction and source inspiration.')}
+                    </p>
                   </div>
                 )}
 
@@ -1090,7 +1117,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                             dataUrl: resultImage,
                             fileName: `${selectedTool.id}-${Date.now()}.png`,
                             categoryId:
-                              returnContext?.categoryId ||
+                              returnContext?.categoryId || selectedContentCategoryId || selectedTool.primaryContentCategory ||
                               (selectedTool.category === 'Product & Brand'
                                 ? 'product-story'
                                 : selectedTool.category === 'Food & Drink'
@@ -1160,12 +1187,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
               <div className="rounded-xl border border-paper-line bg-white p-3 text-xs leading-relaxed text-ink-muted">
                 {t('Inspirasi template:', 'Template credit:')}{' '}
                 <a
-                  href={selectedTool.source.url}
+                  href={selectedSource?.url || selectedTool.source.url}
                   target="_blank"
                   rel="noreferrer"
                   className="text-cinema-accent font-medium hover:underline"
                 >
-                  {selectedTool.source.author}
+                  {selectedSource?.author || selectedTool.source.author}
                 </a>
                 {' · '}CC BY 4.0
               </div>
