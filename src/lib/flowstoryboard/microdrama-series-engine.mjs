@@ -239,11 +239,18 @@ export function isPrimaryMicrodramaCategory(categoryId = '') {
 export function normalizeEpisodeCountPreset(rawCount, categoryId = '') {
   if (!isEpisodicCategorySupported(categoryId)) return 1;
   const num = Number(rawCount);
-  if (VALID_EPISODE_COUNTS.includes(num)) return num;
-  if (num >= 7) return 8;
-  if (num >= 4) return 5;
-  if (num >= 2) return 3;
-  return 1;
+  if (isPrimaryMicrodramaCategory(categoryId)) {
+    if (VALID_EPISODE_COUNTS.includes(num)) return num;
+    if (num >= 7) return 8;
+    if (num >= 4) return 5;
+    if (num >= 2) return 3;
+    return 1;
+  }
+
+  // All other episodic storytelling categories use standalone (1) or Mini Series (3–10).
+  if (!Number.isFinite(num) || num <= 1) return 1;
+  const normalized = Math.round(num);
+  return Math.min(10, Math.max(3, normalized));
 }
 
 export function normalizeTropeArchetype(rawTrope = '', categoryId = '') {
@@ -430,7 +437,9 @@ export function buildFallbackSeriesBible({
   totalEpisodes = 1,
   tropeArchetype = 'auto',
 } = {}) {
-  const normTotal = VALID_EPISODE_COUNTS.includes(Number(totalEpisodes)) ? Number(totalEpisodes) : 1;
+  const normTotal = categoryId
+    ? normalizeEpisodeCountPreset(totalEpisodes, categoryId)
+    : (VALID_EPISODE_COUNTS.includes(Number(totalEpisodes)) ? Number(totalEpisodes) : 1);
   const normTrope = normalizeTropeArchetype(tropeArchetype, categoryId);
   const taxonomy = getCategoryNarrativeTaxonomy(categoryId || 'microdrama');
   const cleanTitle = String(title || 'Mini-Seri Drama Vertikal').trim();
@@ -507,9 +516,10 @@ export function buildFallbackSeriesBible({
  */
 export function normalizeSeriesBible(rawBible, fallbackOpts = {}) {
   const catId = String(fallbackOpts.categoryId || '').trim();
-  const normTotal = VALID_EPISODE_COUNTS.includes(Number(fallbackOpts.totalEpisodes || rawBible?.totalEpisodes))
-    ? Number(fallbackOpts.totalEpisodes || rawBible?.totalEpisodes)
-    : 1;
+  const rawTotal = fallbackOpts.totalEpisodes || rawBible?.totalEpisodes || 1;
+  const normTotal = catId
+    ? normalizeEpisodeCountPreset(rawTotal, catId)
+    : (VALID_EPISODE_COUNTS.includes(Number(rawTotal)) ? Number(rawTotal) : 1);
   const fallback = buildFallbackSeriesBible({
     ...fallbackOpts,
     categoryId: catId,
