@@ -58,6 +58,8 @@ type CatalogCatalogItem =
       tabTarget: 'fashion_3qv' | 'packshot_studio' | 'character_turnaround';
       category: string;
       inputMode: 'image_required';
+      inputBadgeId: string;
+      inputBadgeEn: string;
       previewUrl: string;
       fallbackUrl: string;
       titleId: string;
@@ -66,6 +68,10 @@ type CatalogCatalogItem =
       badgeEn: string;
       descId: string;
       descEn: string;
+      outputId: string;
+      outputEn: string;
+      bestForId: string;
+      bestForEn: string;
     }
   | {
       kind: 'nano_banana';
@@ -81,6 +87,8 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     tabTarget: 'fashion_3qv',
     category: 'Photography',
     inputMode: 'image_required',
+    inputBadgeId: 'Wajib 2 Foto (Wajah/Galeri + Outfit)',
+    inputBadgeEn: 'Needs 2 Photos (Face/Gallery + Outfit)',
     previewUrl: '/previews/fashion-3qv/outfit-3-quarter-view.jpg',
     fallbackUrl: '/previews/ai-image-tools/photography.jpg',
     titleId: 'Outfit 3 Quarter View Studio',
@@ -88,9 +96,13 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     badgeId: 'Unggulan · Fashion 3-Sudut',
     badgeEn: 'Featured · 3-Angle Fashion',
     descId:
-      'Gabungkan foto wajah model (atau 9 AI Gallery) + foto outfit/busana menjadi 1 lembar katalog 3 sudut (Kiri, Depan, Kanan) siap masuk CODE BLOCK 1.',
+      'Gabungkan foto wajah model (atau 9 AI Gallery) + foto outfit/busana menjadi 1 lembar katalog 3 sudut siap masuk Storyboard.',
     descEn:
-      'Combine a model face photo (or 9 AI Gallery models) + garment photo into a 3-angle catalog sheet (Left, Front, Right) ready for CODE BLOCK 1.',
+      'Combine a model face photo (or 9 AI Gallery models) + garment photo into a 3-angle catalog sheet ready for Storyboard.',
+    outputId: '1 lembar katalog studio berisikan 3 sudut sekaligus (Kiri, Depan, Kanan) dengan wajah & detail kain terkunci presisi.',
+    outputEn: '1 clean 3-angle catalog sheet (Left, Front, Right) locking exact face identity & garment details.',
+    bestForId: 'Kreator Affiliate fashion/gamis/hijab, toko baju & referensi konsisten video AI.',
+    bestForEn: 'Fashion affiliate creators, apparel stores & consistent AI video references.',
   },
   {
     kind: 'flagship',
@@ -98,6 +110,8 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     tabTarget: 'packshot_studio',
     category: 'Product & Brand',
     inputMode: 'image_required',
+    inputBadgeId: 'Wajib 1–4 Foto Produk',
+    inputBadgeEn: 'Needs 1–4 Product Photos',
     previewUrl: '/previews/packshot/luxury_dark.jpg',
     fallbackUrl: '/previews/ai-image-tools/product-brand.jpg',
     titleId: 'Product Packshot Studio v3',
@@ -105,9 +119,13 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     badgeId: 'Unggulan · Packshot + Vision QA',
     badgeEn: 'Featured · Packshot + Vision QA',
     descId:
-      'Studio packshot produk komersial 1–4 foto dengan 6 preset pencahayaan, 10 profil material fisik, dan inspeksi otomatis Vision QA.',
+      'Studio foto produk komersial (1–4 foto) dengan 6 preset studio, 10 profil material & inspeksi otomatis Vision QA.',
     descEn:
-      'Commercial multi-angle product packshot studio (1–4 photos) with 6 lighting presets, 10 material profiles, and automated Vision QA.',
+      'Commercial multi-angle product packshot studio (1–4 photos) with 6 studio presets, 10 material profiles & automated Vision QA.',
+    outputId: '1 foto packshot komersial presisi (putih #FFFFFF, Hero Banner 16:9, Dark Luxury, atau Lifestyle) dengan label 100% terbaca.',
+    outputEn: '1 sharp studio packshot (#FFFFFF, 16:9 Hero Banner, Dark Luxury, or Lifestyle) preserving exact label typography.',
+    bestForId: 'Foto utama Shopee/Tokopedia, iklan Meta/Google Ads & katalog skincare/parfum/F&B.',
+    bestForEn: 'Marketplace hero images, paid social ads & skincare/fragrance/F&B brand catalogs.',
   },
   {
     kind: 'flagship',
@@ -115,6 +133,8 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     tabTarget: 'character_turnaround',
     category: 'Illustration & 3D',
     inputMode: 'image_required',
+    inputBadgeId: '1 Foto Karakter / Galeri (Canon AI)',
+    inputBadgeEn: '1 Character Photo / Gallery',
     previewUrl: '/previews/ai-image-tools/illustration-3d.jpg',
     fallbackUrl: '/previews/ai-image-tools/photography.jpg',
     titleId: 'Character Turnaround Studio v3',
@@ -125,6 +145,10 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
       'Studio lembar karakter 2 jalur: Canon Extractor AI, 5 View / V1 3D / V2 Veo-Kling / V3 2D, Per-View C0–C4, Ekspresi D1–D5, Label & Palet 0 Kredit.',
     descEn:
       'Two-track character turnaround studio: AI Canon Extractor, 5-View / 3D / Video AI / 2D variants, C0–C4 chain, D1–D5 companions & 0-Credit Canvas tools.',
+    outputId: '1 lembar turnaround 16:9 (3–6 sudut lengkap + pose A/T-pose netral) atau sheet ekspresi/kepala/tangan siap crop & beri label.',
+    outputEn: '1 orthographic 16:9 sheet (3–6 full-body views) or expression/head/hand sheet ready for auto-labeling & cropping.',
+    bestForId: 'Referensi karakter Microdrama/Veo/Flow, modeling 3D (Blender), animasi 2D & maskot brand.',
+    bestForEn: 'Microdrama/Veo/Flow character locks, 3D modeling sheets, 2D animation & brand mascots.',
   },
 ];
 
@@ -224,6 +248,10 @@ export const NanoBananaPromptStudio: React.FC = () => {
           item.badgeEn,
           item.descId,
           item.descEn,
+          item.outputId,
+          item.outputEn,
+          item.bestForId,
+          item.bestForEn,
           catMeta.labelId,
           catMeta.labelEn,
           '3qv',
@@ -231,6 +259,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
           'fashion',
           'packshot',
           'vision qa',
+          'turnaround',
+          'character',
         ]
           .join(' ')
           .toLowerCase();
@@ -247,9 +277,15 @@ export const NanoBananaPromptStudio: React.FC = () => {
         tool.category,
         displayId.title,
         displayId.description,
+        displayId.outputSummary,
+        displayId.bestFor,
+        displayId.inputBadge.label,
         displayId.functionBadge,
         displayEn.title,
         displayEn.description,
+        displayEn.outputSummary,
+        displayEn.bestFor,
+        displayEn.inputBadge.label,
         displayEn.functionBadge,
         catMeta.labelId,
         catMeta.labelEn,
@@ -618,6 +654,9 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 const catMeta = getAiImageCategoryMeta(item.category);
                 const title = lang === 'id' ? item.titleId : item.titleEn;
                 const desc = lang === 'id' ? item.descId : item.descEn;
+                const outputText = lang === 'id' ? item.outputId : item.outputEn;
+                const bestForText = lang === 'id' ? item.bestForId : item.bestForEn;
+                const inputLabel = lang === 'id' ? item.inputBadgeId : item.inputBadgeEn;
                 return (
                   <button
                     key={item.id}
@@ -638,15 +677,28 @@ export const NanoBananaPromptStudio: React.FC = () => {
                           }}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
+                        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-ink/85 text-paper text-[10px] font-semibold">
+                          {inputLabel}
+                        </span>
                       </div>
 
-                      <div className="p-4">
+                      <div className="p-4 space-y-2">
                         <h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">
                           {title}
                         </h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                        <p className="text-xs leading-relaxed text-ink-secondary">
                           {desc}
                         </p>
+                        <div className="pt-1.5 border-t border-paper-line/80 space-y-1 text-[11px] leading-snug">
+                          <div className="text-ink">
+                            <span className="font-semibold text-emerald-800">{t('Hasil Akhir: ', 'Result: ')}</span>
+                            <span>{outputText}</span>
+                          </div>
+                          <div className="text-ink-secondary">
+                            <span className="font-semibold text-ink">{t('Cocok untuk: ', 'Best for: ')}</span>
+                            <span>{bestForText}</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
@@ -686,15 +738,36 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         }}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
+                      <span
+                        className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                          display.inputBadge.kind === 'required'
+                            ? 'bg-white/95 text-ink border-paper-line'
+                            : 'bg-emerald-50/95 text-emerald-900 border-emerald-200'
+                        }`}
+                      >
+                        {display.inputBadge.label}
+                      </span>
                     </div>
 
-                    <div className="p-4">
+                    <div className="p-4 space-y-2">
                       <h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">
                         {display.title}
                       </h3>
-                      <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                      <p className="text-xs leading-relaxed text-ink-secondary">
                         {display.description}
                       </p>
+                      <div className="pt-1.5 border-t border-paper-line/80 space-y-1 text-[11px] leading-snug">
+                        <div className="text-ink">
+                          <span className="font-semibold text-emerald-800">{t('Hasil Akhir: ', 'Result: ')}</span>
+                          <span>{display.outputSummary}</span>
+                        </div>
+                        {display.bestFor && (
+                          <div className="text-ink-secondary">
+                            <span className="font-semibold text-ink">{t('Cocok untuk: ', 'Best for: ')}</span>
+                            <span>{display.bestFor}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -756,6 +829,18 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         {display.title}
                       </h2>
                       <p className="mt-1 text-xs text-ink-secondary">{display.description}</p>
+                      <div className="mt-2.5 p-2.5 rounded-lg bg-paper border border-paper-line text-xs space-y-1">
+                        <div>
+                          <span className="font-semibold text-emerald-800">{t('Hasil Akhir Gambar: ', 'Final Visual Output: ')}</span>
+                          <span className="text-ink">{display.outputSummary}</span>
+                        </div>
+                        {display.bestFor && (
+                          <div>
+                            <span className="font-semibold text-ink">{t('Cocok untuk: ', 'Best for: ')}</span>
+                            <span className="text-ink-secondary">{display.bestFor}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -767,9 +852,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                           : 'border-emerald-200 bg-emerald-50 text-emerald-800')
                       }
                     >
-                      {selectedTool.inputMode === 'image_required'
-                        ? t('Image-to-Image · Wajib Foto', 'Image-to-Image · Photo Required')
-                        : t('Image-to-Image · Foto Opsional', 'Image-to-Image · Optional Photo')}
+                      {display.inputBadge.label}
                     </span>
                   </div>
                 </div>

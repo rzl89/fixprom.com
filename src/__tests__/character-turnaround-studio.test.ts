@@ -19,6 +19,9 @@ import {
   rgbToHex,
 } from '../lib/turnaround-canvas';
 import { calculateActionCredits } from '../stores/subscription-store';
+import { NANO_BANANA_TOOLS } from '../data/nano-banana-tools.mjs';
+import { AI_IMAGE_TOOL_OUTCOMES } from '../data/ai-image-tools-outcomes';
+import { getAiImageToolDisplay } from '../data/ai-image-tools-meta';
 
 describe('Character Turnaround Studio v3 (Canon, 2-Track Generation, Companion Sheets & Canvas Tools)', () => {
   it('formats structured Character Canon and Canon Extractor prompt strictly from PDF v3 rules', () => {
@@ -143,5 +146,20 @@ describe('Character Turnaround Studio v3 (Canon, 2-Track Generation, Companion S
     expect(calculateActionCredits('character_turnaround_canon', 0).totalCost).toBe(1);
     expect(calculateActionCredits('character_turnaround_medium', 0).totalCost).toBe(15);
     expect(calculateActionCredits('character_turnaround_high', 0).totalCost).toBe(40);
+  });
+
+  it('provides complete Indonesian & English outcome descriptions, use-cases, and input badges for all 80 catalog tools', () => {
+    expect(NANO_BANANA_TOOLS.length).toBe(80);
+    for (const tool of NANO_BANANA_TOOLS) {
+      const outcome = AI_IMAGE_TOOL_OUTCOMES[tool.id];
+      expect(outcome, `Missing outcome entry for ${tool.id}`).toBeDefined();
+      expect(outcome.outputId.length).toBeGreaterThan(15);
+      expect(outcome.bestForId.length).toBeGreaterThan(10);
+
+      const displayId = getAiImageToolDisplay(tool, 'id');
+      expect(displayId.inputBadge.label.length).toBeGreaterThan(3);
+      expect(displayId.outputSummary).toBe(outcome.outputId);
+      expect(displayId.bestFor).toBe(outcome.bestForId);
+    }
   });
 });

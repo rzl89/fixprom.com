@@ -1,5 +1,6 @@
 import aiImageToolPreviewsJson from './ai-image-tools-previews.json';
 import { AI_IMAGE_TOOL_INPUT_ASSIST } from './ai-image-tools-placeholders';
+import { AI_IMAGE_TOOL_OUTCOMES } from './ai-image-tools-outcomes';
 
 export interface AiImageCategoryMeta {
   id: string;
@@ -818,18 +819,96 @@ export function getAiImageCategoryMeta(category: string): AiImageCategoryMeta {
   );
 }
 
+const SLOT_BADGE_NAME_ID: Record<string, string> = {
+  person: 'Foto Wajah/Orang',
+  product: 'Foto Produk',
+  package: 'Foto Kemasan',
+  food: 'Foto Makanan/Minuman',
+  vehicle: 'Foto Kendaraan',
+  character: 'Foto Karakter',
+  background: 'Foto Latar',
+  pet: 'Foto Hewan',
+  object: 'Foto Objek/Gadget',
+  logo: 'Gambar Logo',
+  scene: 'Foto Referensi/Lokasi',
+  ui_reference: 'Screenshot/Logo',
+};
+
+const SLOT_BADGE_NAME_EN: Record<string, string> = {
+  person: 'Face/Person Photo',
+  product: 'Product Photo',
+  package: 'Packaging Photo',
+  food: 'Dish/Drink Photo',
+  vehicle: 'Vehicle Photo',
+  character: 'Character Photo',
+  background: 'Background Photo',
+  pet: 'Pet Photo',
+  object: 'Object/Device Photo',
+  logo: 'Logo Image',
+  scene: 'Reference Photo',
+  ui_reference: 'UI Screenshot/Logo',
+};
+
+export function resolveToolInputBadge(
+  tool: {
+    inputMode?: 'image_required' | 'image_optional' | 'text_only';
+    inputSlots?: Array<{ id: string; required?: boolean }>;
+  },
+  lang: 'id' | 'en'
+): { label: string; kind: 'required' | 'optional' | 'text' } {
+  const slots = Array.isArray(tool.inputSlots) ? tool.inputSlots : [];
+  if (tool.inputMode === 'text_only' || slots.length === 0) {
+    return {
+      label: lang === 'id' ? 'Cukup Ketik Teks' : 'Text Prompt Only',
+      kind: 'text',
+    };
+  }
+  const slotMap = lang === 'id' ? SLOT_BADGE_NAME_ID : SLOT_BADGE_NAME_EN;
+  const requiredSlots = slots.filter((s) => s.required);
+  if (tool.inputMode === 'image_required' || requiredSlots.length > 0) {
+    const names = (requiredSlots.length > 0 ? requiredSlots : slots)
+      .map((s) => slotMap[s.id] || s.id)
+      .slice(0, 2);
+    const countLabel =
+      requiredSlots.length >= 2
+        ? lang === 'id'
+          ? `Butuh ${requiredSlots.length} Foto (${names.join(' + ')})`
+          : `Needs ${requiredSlots.length} Photos (${names.join(' + ')})`
+        : lang === 'id'
+        ? `Butuh 1 ${names[0] || 'Foto'}`
+        : `Needs 1 ${names[0] || 'Photo'}`;
+    return { label: countLabel, kind: 'required' };
+  }
+  return {
+    label: lang === 'id' ? 'Foto Opsional / Bisa Teks Saja' : 'Optional Photo / Text OK',
+    kind: 'optional',
+  };
+}
+
 export function getAiImageToolDisplay(
-  tool: { id: string; title: string; description: string; category: string },
+  tool: {
+    id: string;
+    title: string;
+    description: string;
+    category: string;
+    inputMode?: 'image_required' | 'image_optional' | 'text_only';
+    inputSlots?: Array<{ id: string; required?: boolean }>;
+  },
   lang: 'id' | 'en'
 ): {
   functionBadge: string;
   title: string;
   description: string;
+  outputSummary: string;
+  bestFor: string;
+  inputBadge: { label: string; kind: 'required' | 'optional' | 'text' };
   placeholder: string;
   inputGuide: string;
 } {
   const meta = AI_IMAGE_TOOL_META[tool.id];
   const assist = AI_IMAGE_TOOL_INPUT_ASSIST[tool.id];
+  const outcome = AI_IMAGE_TOOL_OUTCOMES[tool.id];
+  const inputBadge = resolveToolInputBadge(tool, lang);
   const placeholder = assist
     ? lang === 'id'
       ? assist.placeholderId
@@ -851,17 +930,24 @@ export function getAiImageToolDisplay(
       functionBadge: lang === 'id' ? cat.labelId : cat.labelEn,
       title: tool.title,
       description: tool.description,
+      outputSummary: outcome ? (lang === 'id' ? outcome.outputId : outcome.outputEn) : tool.description,
+      bestFor: outcome ? (lang === 'id' ? outcome.bestForId : outcome.bestForEn) : '',
+      inputBadge,
       placeholder,
       inputGuide,
     };
   }
+  const baseDesc =
+    lang === 'id'
+      ? assist?.descOverrideId || meta.descId
+      : assist?.descOverrideEn || meta.descEn;
   return {
     functionBadge: lang === 'id' ? meta.functionId : meta.functionEn,
     title: lang === 'id' ? meta.titleId : meta.titleEn,
-    description:
-      lang === 'id'
-        ? assist?.descOverrideId || meta.descId
-        : assist?.descOverrideEn || meta.descEn,
+    description: baseDesc,
+    outputSummary: outcome ? (lang === 'id' ? outcome.outputId : outcome.outputEn) : baseDesc,
+    bestFor: outcome ? (lang === 'id' ? outcome.bestForId : outcome.bestForEn) : '',
+    inputBadge,
     placeholder,
     inputGuide,
   };
