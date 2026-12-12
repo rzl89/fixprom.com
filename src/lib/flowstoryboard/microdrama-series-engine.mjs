@@ -624,15 +624,17 @@ export function buildEpisodicIdeasDirective({
       : null,
     '- RULE 1 (0-3s IN MEDIAS RES COLD OPEN): Every idea MUST open at peak tension or an immediate visual anomaly/confrontation within the first 3 seconds. NEVER start with waking up, slow walking entrances, weather intros, or polite "Halo semuanya" greetings!',
     isMicrodrama
-      ? '- RULE 2 (MUTE-PROOF VISUAL PROP SIGNIFIER): Anchor the conflict around a clear physical visual prop (envelope, transfer receipt, heirloom ring, phone screen message, key, contract, medical/last letter) that communicates stakes instantly even when watched muted on mobile feeds.'
-      : `- RULE 2 (MUTE-PROOF CATEGORY VISUAL PROP SIGNIFIER): ${taxonomy.signaturePropRuleEn} Ensure the visual focal object communicates stakes immediately even when watched muted on mobile feeds.`,
-    '- RULE 3 (STRICT CAST & LOCATION DISCIPLINE FOR AI CONSISTENCY): Limit each concept to MAXIMUM 2–3 named recurring characters and 1–2 contiguous locations matched honestly to the characters’ socioeconomic status so AI image/video character identity remains 100% locked.',
+      ? '- RULE 2 (GENRE-APPROPRIATE VISUAL ANCHOR): Give the story a memorable visual, sound, place, digital trace, recurring gesture, object or environmental clue only when it naturally serves the genre. Vary the anchor across ideas; NEVER force every story to use an envelope, document, phone or proof reveal.'
+      : `- RULE 2 (CATEGORY-APPROPRIATE VISUAL ANCHOR): ${taxonomy.signaturePropRuleEn} Select a visual anchor that genuinely belongs to this concept; do not force a repeated prop formula.`,
     isMicrodrama
-      ? '- RULE 3B (TWO-BEAT HIGH-CTR CLICKABLE TITLE FORMULA — MANDATORY FOR MICRODRAMA): Format every idea "title" in Bahasa Indonesia using the viral 2-beat curiosity gap formula: "[Situasi Emosional / Penghinaan / Momen Sakral Spesifik]... [tapi / ternyata / mengapa + Kejutan Pembalik!]" (e.g., "Diremehkan Seluruh Kantor karena Dikira Pegawai Magang... Ternyata Dialah Pemilik Baru Perusahaan!", "Di Hari Pernikahannya Ia Melepas Tangan Mempelai Pria... karena Mengenali Wajah di Kursi Tamu!", "Ia Membuka Surat Terakhir Ibunya... dan Kebenaran Seluruh Keluarganya Berubah!").'
+      ? '- RULE 3 (MICRODRAMA CAST & WORLD): Use 2–4 meaningful characters for a compact arc; choose only the locations needed by this premise. Keep faces, motives, socioeconomic details and continuity consistent without forcing every idea into a two-person confrontation.'
+      : '- RULE 3 (MINI-SERIES CAST & WORLD): Use 3–6 recurring characters when the story needs an ensemble, and introduce new locations only when they change the stakes or reveal character. Lock continuity carefully; never inflate cast or locations without a story reason.',
+    isMicrodrama
+      ? '- RULE 3B (TITLE VARIATION): Write a clickable, emotionally specific Bahasa Indonesia title, but rotate title architecture: overheard dialogue, confession, dilemma, contradiction, countdown, unanswered question, vivid incident, irony, or curiosity gap. The "... tapi ternyata ..." construction is OPTIONAL and must not dominate the batch.',
       : null,
     isMicrodrama
-      ? '- RULE 3C (PURE DIALOGUE & SUBTEXT — ZERO OFF-SCREEN NARRATOR): Design microdrama beats around direct character-to-character spoken dialogue, tense pauses, eye contact, and facial reactions—DO NOT rely on a third-person storyteller narrator!'
-      : null,
+      ? '- RULE 3C (FLEXIBLE STORYTELLING VOICE): Choose direct dialogue, voiceover, first-person confession, silent visual storytelling or a deliberate mix according to genre and emotional effect. Do not force every story into a two-person dialogue scene or ban a narrator when narration improves clarity.',
+    null,
     culturalBlock || null,
   ].filter(Boolean);
 
