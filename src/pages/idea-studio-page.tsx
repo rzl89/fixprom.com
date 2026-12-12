@@ -4310,7 +4310,7 @@ export const IdeaStudioPage: React.FC = () => {
                       <div className="flex items-center gap-2 flex-wrap">
                         <Layers className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                         <span className="font-bold text-ink">
-                          Rencana Cerita Bersambung ({idea.seriesBible.totalEpisodes} Episode Terkunci):{' '}
+                          {idea.categoryId === 'microdrama' && idea.episodicConfig?.storyFormat !== 'mini_series' ? 'Rencana Microdrama Bersambung' : 'Rencana Mini Series'} ({idea.seriesBible.totalEpisodes} episode):{' '}
                           {idea.seriesBible.seriesTitle}
                         </span>
                       </div>
@@ -4340,7 +4340,7 @@ export const IdeaStudioPage: React.FC = () => {
                         >
                           <div className="flex items-center justify-between gap-1.5">
                             <span className="font-mono text-[11px] font-bold text-cinema-accent">
-                              EP {ep.episodeNumber}/{idea.seriesBible?.totalEpisodes}
+                              Episode {ep.episodeNumber}/{idea.seriesBible?.totalEpisodes}
                             </span>
                             <span className="text-xs font-bold text-ink truncate">{ep.title}</span>
                           </div>
