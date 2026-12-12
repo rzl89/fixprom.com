@@ -248,7 +248,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "ai-transformation",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "what-if"
+    ]
   },
   {
     "id": "vintage-character-fashion-editorial",
@@ -342,7 +344,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "satisfying-restoration",
+      "howto-repair"
+    ]
   },
   {
     "id": "3d-character-caricature",
@@ -389,7 +394,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "comedy-meme",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "relatable-animated"
+    ]
   },
   {
     "id": "3d-character-sticker-generator",
@@ -483,7 +490,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "miniature-giant",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "kids-animation",
+      "animal-pet"
+    ]
   },
   {
     "id": "photo-to-3d-character-transfer",
@@ -530,7 +540,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "relatable-animated",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "ai-transformation",
+      "kids-animation"
+    ]
   },
   {
     "id": "frosted-glass-product-packaging",
@@ -692,7 +705,10 @@ export const NANO_BANANA_TOOLS = [
       }
     ],
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "howto-home-hacks",
+      "howto-gardening"
+    ]
   },
   {
     "id": "product-9-panel-campaign-storyboard",
@@ -901,7 +917,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "howto-repair"
+    ]
   },
   {
     "id": "product-jar-hero-advertisement",
@@ -1498,7 +1516,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "scenic-aesthetic",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "howto-outdoor"
+    ]
   },
   {
     "id": "typographic-portrait-from-user-photo",
@@ -1686,7 +1706,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "microdrama",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "social-relationship"
+    ]
   },
   {
     "id": "gen-z-photo-collage-generator",
@@ -1921,7 +1943,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "comedy-meme",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "microdrama",
+      "social-relationship"
+    ]
   },
   {
     "id": "extreme-wide-angle-portrait",
@@ -1968,7 +1993,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "challenges-journey",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "pov-experience",
+      "howto-survival",
+      "howto-outdoor"
+    ]
   },
   {
     "id": "rainy-window-cinematic-photography",
@@ -2015,7 +2044,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "scenic-aesthetic",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "microdrama",
+      "mystery-horror"
+    ]
   },
   {
     "id": "3d-country-travel-guide",
@@ -2062,7 +2094,12 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-outdoor",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "time-travel",
+      "scenic-aesthetic",
+      "challenges-journey",
+      "howto-survival"
+    ]
   },
   {
     "id": "minimalist-black-white-illustration",
@@ -2109,7 +2146,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-art",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "stickman",
+      "educational-facts",
+      "howto-science"
+    ]
   },
   {
     "id": "fictional-world-3d-map-generator",
@@ -2156,7 +2197,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "fantasy-mythology",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "what-if"
+    ]
   },
   {
     "id": "giant-fountain-pen-fantasy-artwork",
@@ -2203,7 +2246,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "miniature-giant",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "fantasy-mythology"
+    ]
   },
   {
     "id": "3d-plush-character-generator",
@@ -2250,7 +2295,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "kids-animation",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "fantasy-mythology",
+      "animal-pet"
+    ]
   },
   {
     "id": "anthropomorphic-streetwear-pet",
@@ -2344,7 +2392,12 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-art",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "stickman",
+      "ai-transformation",
+      "miniature-giant",
+      "howto-diy"
+    ]
   },
   {
     "id": "brand-logo-sculpture-studio",
@@ -2570,7 +2623,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-science",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "educational-facts"
+    ]
   },
   {
     "id": "bobblehead-collectible-character",
@@ -2946,7 +3001,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "satisfying-restoration",
+      "howto-home-hacks",
+      "howto-gardening"
+    ]
   },
   {
     "id": "indonesian-food-explainer-infographic",
@@ -3531,7 +3590,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-art",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "mystery-horror"
+    ]
   },
   {
     "id": "futuristic-civilization-worldbuilding",
@@ -3578,7 +3639,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "what-if",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "time-travel"
+    ]
   },
   {
     "id": "geometric-high-end-advertisement",
@@ -3672,7 +3735,16 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-science",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "satisfying-restoration",
+      "educational-facts",
+      "howto-diy",
+      "howto-survival",
+      "howto-repair",
+      "howto-home-hacks",
+      "howto-gardening",
+      "howto-productivity"
+    ]
   },
   {
     "id": "3d-kinetic-brand-typography",
@@ -3719,7 +3791,9 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "howto-productivity"
+    ]
   },
   {
     "id": "glassmorphism-ui-mockup-generator",
@@ -3813,7 +3887,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-art",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "stickman",
+      "howto-diy"
+    ]
   },
   {
     "id": "typographic-object-silhouette",
