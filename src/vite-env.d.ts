@@ -877,7 +877,6 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
 
 declare module '@/lib/flowstoryboard/llm-config.mjs' {
   export const LLM_CONFIG_SETTINGS_KEY: string;
-  export const LOCKED_IMAGE_GENERATION_MODEL: 'gpt-6.1-terra';
   export type VisionReasoningEffort = 'none' | 'low' | 'medium';
   export type LlmProvider = 'openai' | 'gemini';
 

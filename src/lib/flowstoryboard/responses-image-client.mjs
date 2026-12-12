@@ -7,9 +7,12 @@ import {
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
   resolveLlmProviderFromModel,
-  LOCKED_IMAGE_GENERATION_MODEL,
+  resolveGeminiImageModel,
 } from './llm-config.mjs';
-import { callGeminiGenerateContent } from './gemini-api-client.mjs';
+import {
+  callGeminiGenerateContent,
+  callGeminiImageGeneration,
+} from './gemini-api-client.mjs';
 
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
 const MAX_IMAGE_DATAURL_LEN = 2_500_000;
@@ -98,8 +101,8 @@ export function extractResponsesText(payload) {
  * Call OpenAI /v1/responses with tool_choice { type: 'image_generation' }.
  */
 export async function callOpenAIResponsesImageTool({
-  model: _requestedModel = LOCKED_IMAGE_GENERATION_MODEL,
-  geminiImageModel: _ignoredGeminiImageModel = '',
+  model = 'gpt-6.1-terra',
+  geminiImageModel = '',
   samplingParams = {},
   promptText = '',
   imageDataUrls = [],
@@ -119,18 +122,21 @@ export async function callOpenAIResponsesImageTool({
     return { ok: false, status: 500, reason: 'FETCH_UNAVAILABLE', error: 'Fetch client tidak tersedia.' };
   }
 
-  // Strictly lock ALL Fixprom image generation to OpenAI gpt-6.1-terra only (no Gemini or alternative sub-models).
-  if (key.startsWith('AIza')) {
-    return {
-      ok: false,
-      status: 400,
-      reason: 'IMAGE_MODEL_LOCKED_OPENAI',
-      error:
-        'Generate gambar dikunci mutlak ke model OpenAI gpt-6.1-terra sehingga wajib memakai OpenAI API Key (sk-...), bukan kunci Gemini (AIza...).',
-    };
+  if (resolveLlmProviderFromModel(model) === 'gemini' || key.startsWith('AIza')) {
+    const resolvedGemImgModel =
+      String(geminiImageModel || '').trim() ||
+      resolveGeminiImageModel({ defaultModel: model });
+    return await callGeminiImageGeneration({
+      model: resolvedGemImgModel,
+      promptText,
+      imageDataUrls,
+      size,
+      apiKey: key,
+      fetchImpl,
+      timeoutMs,
+    });
   }
 
-  const lockedImageModel = LOCKED_IMAGE_GENERATION_MODEL;
   const userContent = [
     { type: 'input_text', text: promptText },
     ...imageDataUrls.filter(Boolean).map((url) => ({
@@ -140,17 +146,16 @@ export async function callOpenAIResponsesImageTool({
     })),
   ];
 
-  // Lock BOTH top-level model and image_generation tool model explicitly to gpt-6.1-terra.
-  // Never fall back or delegate silently to any alternative image engine.
+  // Omit deprecated sub-model overrides & legacy input_fidelity so OpenAI's active
+  // Responses image_generation implementation processes input_image references cleanly.
   const requestBody = {
-    model: lockedImageModel,
+    model,
     ...samplingParams,
     input: [{ role: 'user', content: userContent }],
     tool_choice: { type: 'image_generation' },
     tools: [
       {
         type: 'image_generation',
-        model: lockedImageModel,
         action,
         size,
         quality,

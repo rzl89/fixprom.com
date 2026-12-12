@@ -24,7 +24,6 @@ export interface GeminiImageModelOption {
 }
 
 export const LLM_CONFIG_SETTINGS_KEY: string;
-export const LOCKED_IMAGE_GENERATION_MODEL: 'gpt-6.1-terra';
 export const LLM_PROVIDER_CATALOG: readonly LlmCatalogOption[];
 export const GEMINI_IMAGE_MODELS: readonly GeminiImageModelOption[];
 export const DEFAULT_LLM_CONFIG: LlmConfig & { geminiImageModel: string; enablePromptCaching: boolean };

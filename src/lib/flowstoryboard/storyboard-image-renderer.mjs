@@ -14,9 +14,9 @@ import { NANO_BANANA_TOOLS } from '../../data/nano-banana-tools.mjs';
 import { getTimeTravelLocationById } from '../../data/time-travel-locations.mjs';
 import {
   DEFAULT_LLM_CONFIG,
-  LOCKED_IMAGE_GENERATION_MODEL,
   buildLlmSamplingParams,
   normalizeLlmConfig,
+  resolveGeminiImageModel,
 } from './llm-config.mjs';
 import {
   callOpenAIResponsesImageTool,
@@ -377,7 +377,7 @@ export async function generateStoryboardGridImage({
   });
 
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
-  const activeModel = LOCKED_IMAGE_GENERATION_MODEL;
+  const activeModel = effectiveConfig.defaultModel || DEFAULT_LLM_CONFIG.defaultModel;
   const samplingParams = buildLlmSamplingParams({
     model: activeModel,
     hasVisionImages: imageDataUrls.length > 0,
@@ -387,6 +387,7 @@ export async function generateStoryboardGridImage({
 
   const apiRes = await callOpenAIResponsesImageTool({
     model: activeModel,
+    geminiImageModel: resolveGeminiImageModel(effectiveConfig),
     samplingParams,
     promptText: promptUsed,
     imageDataUrls,

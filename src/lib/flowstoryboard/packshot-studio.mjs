@@ -9,9 +9,9 @@
 
 import {
   DEFAULT_LLM_CONFIG,
-  LOCKED_IMAGE_GENERATION_MODEL,
   buildLlmSamplingParams,
   normalizeLlmConfig,
+  resolveGeminiImageModel,
 } from './llm-config.mjs';
 import {
   callOpenAIResponsesImageTool,
@@ -628,7 +628,7 @@ export async function generatePackshotImage({
       ? { visionTemperature }
       : {}),
   });
-  const activeModel = LOCKED_IMAGE_GENERATION_MODEL;
+  const activeModel = effectiveConfig.defaultModel || 'gpt-6.1-terra';
   const samplingParams = buildLlmSamplingParams({
     model: activeModel,
     hasVisionImages: true,
@@ -638,6 +638,7 @@ export async function generatePackshotImage({
 
   const apiRes = await callOpenAIResponsesImageTool({
     model: activeModel,
+    geminiImageModel: resolveGeminiImageModel(effectiveConfig),
     samplingParams,
     promptText: promptUsed,
     imageDataUrls: validImageUrls,

@@ -23,8 +23,8 @@ import { CONTENT_CATEGORIES } from '@/context-engine';
 import type { PlanTier, SupportConfig, SupportFaqItem, ContactMessage } from '@/types';
 import {
   DEFAULT_LLM_CONFIG,
-  LOCKED_IMAGE_GENERATION_MODEL,
   LLM_PROVIDER_CATALOG,
+  GEMINI_IMAGE_MODELS,
   resolveLlmProviderFromModel,
   resolveImageEditFidelity,
   type VisionReasoningEffort,
@@ -1988,23 +1988,25 @@ export const AdminPanelPage: React.FC = () => {
                     ]}
                     helperText={
                       resolveLlmProviderFromModel(localSettings.defaultModel) === 'gemini'
-                        ? 'Mode Gemini API aktif untuk Teks, Ide, Storyboard JSON & AI Vision (AIza...). Generate Gambar tetap terkunci ke OpenAI gpt-6.1-terra.'
+                        ? 'Mode Full Gemini API aktif: Teks, Ide, Storyboard, Vision & Gambar diarahkan ke Google Gemini (AIza...).'
                         : 'Mode OpenAI aktif dengan Prompt Caching & Responses API (sk-...).'
                     }
                   />
 
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 flex items-start gap-2">
-                    <ImageIcon className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold text-amber-100">
-                        Engine Generate Gambar Terkunci:{' '}
-                        <code className="font-mono text-amber-300">{LOCKED_IMAGE_GENERATION_MODEL}</code> (OpenAI)
-                      </p>
-                      <p className="text-amber-200/80 mt-0.5">
-                        Seluruh generate gambar (Render Storyboard, Outfit 3QV, Packshot Studio v3, &amp; 80 Image Tools) terkunci mutlak hanya memakai model <code className="font-mono">{LOCKED_IMAGE_GENERATION_MODEL}</code> + OpenAI API Key, tanpa model gambar lain.
-                      </p>
-                    </div>
-                  </div>
+                  {resolveLlmProviderFromModel(localSettings.defaultModel) === 'gemini' && (
+                    <Select
+                      label="Model Generate Gambar Gemini (Saat Mode Gemini Aktif)"
+                      value={localSettings.geminiImageModel || DEFAULT_LLM_CONFIG.geminiImageModel}
+                      onChange={(e) =>
+                        setLocalSettings({ ...localSettings, geminiImageModel: e.target.value })
+                      }
+                      options={GEMINI_IMAGE_MODELS.map((m) => ({
+                        value: m.id,
+                        label: m.label,
+                      }))}
+                      helperText="Catatan AI Studio Free: API teks/vision gratis langsung jalan, sedangkan generate gambar bisa memerlukan kuota gambar / Billing aktif di AI Studio bila limit: 0."
+                    />
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-zinc-400">Temperature</label>
