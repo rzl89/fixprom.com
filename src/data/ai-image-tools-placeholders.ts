@@ -311,18 +311,7 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
     placeholderEn:
       'Example: Uploaded person stepping cheerfully out of a pencil sketch on a spiral notebook on a sunlit wooden desk, handwritten note at top: "Dream Big!"...',
   },
-  'brand-logo-ice-sculpture': {
-    descOverrideId:
-      'Ubah gambar logo atau simbol brand Anda menjadi pahatan es kristal 3D fotorealistis di meja bar/studio.',
-    descOverrideEn:
-      'Turn your uploaded brand logo into a photorealistic crystal-clear 3D ice sculpture.',
-    inputGuideId: 'Opsional — tulis Nama Brand & suasana permukaan meja (kayu gelap / batu es / bar)',
-    inputGuideEn: 'Optional — add Brand Name and surface setting (dark slate / cocktail bar / snow)',
-    placeholderId:
-      'Contoh: Pahatan es kristal bening berbentuk persis logo terlampir dengan retakan es alami & tetesan air dingin di atas meja batu tulis hitam, pencahayaan rim biru-amber...',
-    placeholderEn:
-      'Example: Crystal-clear carved ice sculpture matching the uploaded logo with micro frost cracks and melting droplets on dark wet slate, cool cyan and warm amber rim light...',
-  },
+
   '3d-translucent-anatomy-visualization': {
     descOverrideId:
       'Visualisasikan foto objek, produk, atau organ referensi menjadi model 3D polikarbonat semi-transparan.',
@@ -349,22 +338,8 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
   },
 
   // ── 3. Product & Brand (16 tools) ──
-  'ai-product-flat-lay-generator': {
-    inputGuideId: 'Opsional — sebutkan bahan pendukung di sekeliling produk & warna permukaan meja',
-    inputGuideEn: 'Optional — list surrounding props/ingredients and surface material',
-    placeholderId:
-      'Contoh: Tata botol skincare di tengah permukaan batu travertine krem, kelilingi dengan irisan lemon segar, kelopak bunga chamomile putih, dan tetesan serum berkilau...',
-    placeholderEn:
-      'Example: Center the uploaded bottle on warm cream travertine stone surrounded by fresh lemon slices, white chamomile blossoms, and glossy serum droplets...',
-  },
-  '9-panel-product-campaign-generator': {
-    inputGuideId: 'Opsional — tulis tema kampanye brand, palet warna utama, dan target audiens',
-    inputGuideEn: 'Optional — specify brand campaign theme, color palette, and mood',
-    placeholderId:
-      'Contoh: Kampanye peluncuran parfum mewah bernuansa emas hangat & hitam obsidian, 9 panel menampilkan close-up botol, semprotan kabut halus, tekstur kaca, dan model elegan...',
-    placeholderEn:
-      'Example: Luxury fragrance launch in warm gold and obsidian tones across 9 distinct panels: macro nozzle mist, glass refraction, silk drape, editorial hand hold...',
-  },
+
+
   'product-identity-protection-ad': {
     inputGuideId: 'Opsional — jelaskan latar iklan komersial tanpa mengubah bentuk/label asli produk',
     inputGuideEn: 'Optional — describe commercial ad backdrop while locking product label & form',
@@ -397,30 +372,8 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
     placeholderEn:
       'Example: Uploaded skincare bottle standing on calm rippling water with golden caustic light reflections and soft ivory silk backdrop...',
   },
-  'cloud-shaped-brand-logo': {
-    descOverrideId:
-      'Bentuk formasi awan putih surealis di langit cerah mengikuti siluet gambar logo brand Anda.',
-    descOverrideEn:
-      'Sculpt a surreal fluffy cloud formation in a clear sky matching your uploaded brand logo.',
-    inputGuideId: 'Opsional — atur waktu langit (biru siang cerah / sunset keemasan) & lanskap bawah',
-    inputGuideEn: 'Optional — customize sky time of day (crisp blue noon / golden sunset) & horizon',
-    placeholderId:
-      'Contoh: Awan cumulus putih lembut di langit biru cerah membentuk siluet persis logo terlampir secara alami, diambil dari sudut pandang padang rumput hijau luas...',
-    placeholderEn:
-      'Example: Fluffy sunlit cumulus cloud naturally forming the exact silhouette of the uploaded logo against a deep cerulean afternoon sky...',
-  },
-  'monumental-3d-brand-sculpture': {
-    descOverrideId:
-      'Wujudkan gambar logo brand Anda menjadi monumen patung arsitektural 3D raksasa di ruang publik/alam.',
-    descOverrideEn:
-      'Transform your uploaded brand logo into a monumental physical 3D sculpture in an iconic setting.',
-    inputGuideId: 'Opsional — pilih material patung (logam krom / marmer / kaca) & lokasi penempatan',
-    inputGuideEn: 'Optional — pick sculpture material (brushed titanium / marble / glass) & location',
-    placeholderId:
-      'Contoh: Patung monumen setinggi 8 meter berbentuk logo terlampir dari material titanium brushed & emas satin di tengah plaza batu minimalis dengan orang berjalan kecil di bawahnya...',
-    placeholderEn:
-      'Example: Massive 8-meter brushed titanium sculpture of the uploaded logo standing in a sunlit minimalist architectural courtyard with tiny pedestrians for scale...',
-  },
+
+
   'brand-semantic-editorial-campaign': {
     descOverrideId:
       'Susun poster kampanye editorial berlapis (sandwich layering) menggunakan foto produk Anda.',
@@ -481,18 +434,7 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
     placeholderEn:
       'Example: Raised satin-stitch embroidery of the uploaded logo in muted gold thread on heavy cream cashmere fabric, raking macro side light showing fibers...',
   },
-  'product-ingredient-flat-lay': {
-    descOverrideId:
-      'Tata foto produk Anda di tengah komposisi flat-lay atas lengkap bahan alami segar & cipratan air beku.',
-    descOverrideEn:
-      'Center your uploaded product in a dynamic overhead flat-lay with fresh ingredients and water splash.',
-    inputGuideId: 'Disarankan sebutkan bahan/komposisi utama produk (buah, bunga, rempah, es)',
-    inputGuideEn: 'Recommended: list the key natural ingredients surrounding the product',
-    placeholderId:
-      'Contoh: Produk terlampir di tengah atas latar pastel hijau mint, dikelilingi potongan lidah buaya segar, daun teh hijau basah, mentimun iris, dan cipratan air jernih...',
-    placeholderEn:
-      'Example: Uploaded product centered on soft mint backdrop surrounded by fresh aloe vera slices, wet green tea leaves, cucumber rounds, and crystal water splash...',
-  },
+
   'pov-retail-advertisement-poster': {
     descOverrideId:
       'Buat poster iklan retail bergaya POV berani dengan produk Anda, headline besar, dan kode edisi.',
@@ -563,18 +505,7 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
     placeholderEn:
       'Example: Dish: "NASI GORENG KAMPUNG" — annotate pointers for: Sunny-Side Egg, Caramelized Spiced Rice, Chicken Satay Skewers, Prawn Crackers, and Acar Pickles...',
   },
-  'cinematic-food-advertising': {
-    descOverrideId:
-      'Angkat foto makanan/minuman Anda menjadi visual iklan kuliner sinematik berdetail tajam sekelas restoran bintang lima.',
-    descOverrideEn:
-      'Elevate your uploaded food or beverage photo into an 8K cinematic commercial food advertisement.',
-    inputGuideId: 'Opsional — jelaskan atmosfer restoran/meja, uap panas, atau kesegaran es',
-    inputGuideEn: 'Optional — describe dining ambiance, hot steam, or chilled condensation',
-    placeholderId:
-      'Contoh: Tampilkan hidangan terlampir dengan kilau saus menggoda dan kepulan uap lembut, di atas meja batu hitam fine-dining dengan cahaya spotlight dramatis hangat...',
-    placeholderEn:
-      'Example: Present the uploaded dish with glossy glaze highlights and gentle steam on a dark slate fine-dining table under dramatic warm directional lighting...',
-  },
+
   'technical-food-infographic': {
     descOverrideId:
       'Buat infografis bedah komponen teknis & nutrisi langsung di atas foto makanan atau minuman Anda.',
@@ -587,18 +518,7 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
     placeholderEn:
       'Example: Menu: "MATCHA CLOUD LATTE" — clean callout lines pointing to Ceremonial Uji Matcha Foam, Oat Milk Layer, Honey Drizzle (140 kcal)...',
   },
-  'hyper-realistic-commercial-food-photography': {
-    descOverrideId:
-      'Tingkatkan foto menu biasa menjadi fotografi makanan komersial studio bertekstur tajam dan menggugah selera.',
-    descOverrideEn:
-      'Upgrade an uploaded menu photo into razor-sharp hyper-realistic commercial food photography.',
-    inputGuideId: 'Opsional — pilih piring/wadah saji, garnish segar, dan warna latar studio/kafe',
-    inputGuideEn: 'Optional — specify plating dishware, fresh garnish, and background surface',
-    placeholderId:
-      'Contoh: Pertahankan menu asli di foto, tata rapi di atas piring keramik artisan krem, pencahayaan jendela samping cerah alami, latar meja kayu ek hangat...',
-    placeholderEn:
-      'Example: Preserve the exact menu item, plated on handmade stoneware ceramic with crisp natural side window light and warm oak table surface...',
-  },
+
   'pizza-cheese-pull-macro': {
     descOverrideId:
       'Buat foto close-up makro menggugah selera dengan efek lelehan/tarikan tekstur dramatis dari foto makanan Anda.',
@@ -661,14 +581,7 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
   },
 
   // ── 5. Poster Design (11 tools) ──
-  'personal-high-fashion-poster': {
-    inputGuideId: 'Opsional — tambahkan teks judul majalah/poster, gaya busana, dan warna aksen',
-    inputGuideEn: 'Optional — add magazine/poster title text, wardrobe styling, and accent color',
-    placeholderId:
-      'Contoh: Pertahankan wajah asli subjek, kenakan setelan jas avant-garde hitam, tambahkan tipografi judul editorial ramping "ATELIER 2026" di bagian atas poster...',
-    placeholderEn:
-      'Example: Preserve exact face, dressed in sculptural black editorial tailoring with sleek masthead typography "ATELIER 2026" across the top...',
-  },
+
   'oversized-product-fashion-poster': {
     inputGuideId: 'Opsional — jelaskan gaya model yang berinteraksi dengan produk versi ukuran raksasa',
     inputGuideEn: 'Optional — describe model pose & styling interacting with the oversized product',
@@ -737,18 +650,7 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
     placeholderEn:
       'Example: Reconstruct the uploaded face from tactile layered paper fragments in terracotta, warm cream, and charcoal slate with crisp drop shadows...',
   },
-  'fashion-social-editorial-poster': {
-    descOverrideId:
-      'Bingkai foto model dan busana Anda ke dalam layout poster editorial media sosial modern yang rapi.',
-    descOverrideEn:
-      'Frame your uploaded model & outfit photo inside a clean social-media fashion editorial poster.',
-    inputGuideId: 'Opsional — tulis teks caption/nama koleksi & warna bingkai grafis sosial media',
-    inputGuideEn: 'Optional — add collection caption/handle text and graphic frame accent color',
-    placeholderId:
-      'Contoh: Bingkai editorial putih modern dengan label koleksi "RAYA COLLECTION 2026 · VOL. 01", pertahankan wajah & busana asli dari foto dengan tone warna hangat bersih...',
-    placeholderEn:
-      'Example: Clean white editorial frame with minimal typography "AUTUMN CAPSULE · 2026", preserving exact model identity and outfit from the photo...',
-  },
+
   'futuristic-civilization-worldbuilding': {
     descOverrideId:
       'Bangun papan konsep visual peradaban masa depan (arsitektur, busana, teknologi) dari referensi opsional/teks.',
@@ -775,14 +677,7 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
   },
 
   // ── 6. UI & Graphic (8 tools) ──
-  'product-reference-9-panel-storyboard': {
-    inputGuideId: 'Opsional — tulis alur cerita iklan singkat untuk ke-9 panel storyboard produk Anda',
-    inputGuideEn: 'Optional — outline the brief commercial story across the 9 storyboard panels',
-    placeholderId:
-      'Contoh: Storyboard iklan 9 panel konsisten untuk produk minuman terlampir: mulai dari embun kaleng dingin, dibuka menyegarkan, diminum atlet setelah lari pagi, hingga packshot akhir...',
-    placeholderEn:
-      'Example: 9-panel commercial storyboard for the uploaded beverage: macro cold droplets, crisp tab open, runner taking a refreshing sip at sunrise, final hero packshot...',
-  },
+
   'typographic-portrait-from-user-photo': {
     inputGuideId: 'Disarankan tulis kata-kata inspiratif / nama / kutipan yang menyusun tekstur wajah',
     inputGuideEn: 'Recommended: enter words, name, or quote phrases used to form the portrait',
@@ -791,14 +686,7 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
     placeholderEn:
       'Example: Form the portrait entirely out of expressive typography repeating words: "CREATE · INSPIRE · VISION · COURAGE · CRAFT", crisp high-contrast monochrome...',
   },
-  'logo-to-soap-sculpture-generator': {
-    inputGuideId: 'Opsional — atur warna busa sabun (putih bersih / pastel) & latar ubin kamar mandi/spa',
-    inputGuideEn: 'Optional — customize soap foam tint and spa/ceramic tile setting',
-    placeholderId:
-      'Contoh: Bentuk busa sabun putih lembut bergelembung mikro mengikuti persis bentuk logo terlampir di atas meja marmer putih spa yang basah dengan cahaya pagi bersih...',
-    placeholderEn:
-      'Example: Fluffy white micro-bubble soap foam sculpted in the exact shape of the uploaded logo resting on sunlit wet white spa marble...',
-  },
+
   'isometric-technical-infographic': {
     descOverrideId:
       'Ubah foto produk, mesin, atau perangkat Anda menjadi infografis teknis 3D isometrik 45° lengkap label komponen.',
