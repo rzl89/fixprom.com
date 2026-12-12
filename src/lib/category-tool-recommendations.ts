@@ -49,6 +49,9 @@ const RAW_TOOLS_BY_ID = new Map<
     description: string;
     category: string;
     inputMode: 'image_required' | 'image_optional' | 'text_only';
+    primaryContentCategory?: string;
+    relatedContentCategories?: string[];
+    inputSlots?: Array<{ id: string }>;
   }
 >(
   (NANO_BANANA_TOOLS as Array<{
@@ -57,6 +60,9 @@ const RAW_TOOLS_BY_ID = new Map<
     description: string;
     category: string;
     inputMode: 'image_required' | 'image_optional' | 'text_only';
+    primaryContentCategory?: string;
+    relatedContentCategories?: string[];
+    inputSlots?: Array<{ id: string }>;
   }>).map((t) => [t.id, t])
 );
 
@@ -311,8 +317,28 @@ export function getCategoryToolRecommendations(
   lang: 'id' | 'en' = 'id'
 ): CategoryToolBundle {
   const id = String(categoryId || '').trim();
-  const specs = CATEGORY_TOOL_MAP[id] || [];
-  const tools = specs
+  const prioritySpecs = CATEGORY_TOOL_MAP[id] || [];
+  const priorityIds = new Set(prioritySpecs.map((spec) => spec.toolId));
+  const additionalSpecs: RawToolSpec[] = [...RAW_TOOLS_BY_ID.values()]
+    .filter((tool) =>
+      !priorityIds.has(tool.id) &&
+      (tool.primaryContentCategory === id || tool.relatedContentCategories?.includes(id))
+    )
+    .map((tool) => ({
+      toolId: tool.id,
+      targetSlot: tool.inputSlots?.[0]?.id === 'product' || tool.inputSlots?.[0]?.id === 'package'
+        ? 'product'
+        : tool.inputSlots?.[0]?.id === 'person' || tool.inputSlots?.[0]?.id === 'character' || tool.inputSlots?.[0]?.id === 'pet'
+          ? 'model'
+          : 'cover',
+      reasonId: tool.primaryContentCategory === id
+        ? 'Tool utama yang paling sesuai dengan kategori konten ini.'
+        : 'Pilihan tambahan yang dapat mendukung visual kategori ini.',
+      reasonEn: tool.primaryContentCategory === id
+        ? 'A primary visual tool matched to this content category.'
+        : 'An additional tool that can support this content category.',
+    }));
+  const tools = [...prioritySpecs, ...additionalSpecs]
     .map((spec) => buildAiImageToolRecommendation(spec, lang))
     .filter((item): item is RecommendedStudioTool => Boolean(item));
   const isCommercial = id === 'product-story' || id === 'affiliate-marketing';
