@@ -707,13 +707,15 @@ export function sanitizeVoiceoverLine(rawText = '', maxWords = 12, options = {})
     cleaned = extractLeadingVoiceTag(stripStructuralVoPrefixes(rescuedQuote)).cleanedText;
   }
 
-  cleaned = cleaned
-    .replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')
-    .replace(/\bswafoto\b/gi, 'selfie')
-    .replace(/\bke\s+sisi\s+terbuka\b/gi, 'lari ke tempat lapang')
-    .replace(/\bmereka\s+menuju\s+sini\b/gi, 'mereka ke arah kita')
-    .replace(/\s+/g, ' ')
-    .trim();
+  cleaned = polishNaturalIndonesianVo(
+    cleaned
+      .replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')
+      .replace(/\bswafoto\b/gi, 'selfie')
+      .replace(/\bke\s+sisi\s+terbuka\b/gi, 'lari ke tempat lapang')
+      .replace(/\bmereka\s+menuju\s+sini\b/gi, 'mereka ke arah kita')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 
   if (!cleaned || isStageDirectionNotDialogue(cleaned)) return '';
 
@@ -795,6 +797,39 @@ export function classifyPanelVoiceoverDelivery({
     audioVoLabel: 'VO [On-Camera Lip-Sync, natural ~130 WPM]',
     actionSyncNote: '',
   };
+}
+
+/**
+ * Removes robotic "AI slop" clichés, stiff translationese fillers, and awkward punctuation stutter
+ * so Bahasa Indonesia voiceover reads like an authentic human creator / storyteller speaking naturally.
+ */
+export function polishNaturalIndonesianVo(rawText = '') {
+  let text = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+
+  // Remove cliché robotic AI openers/fillers while preserving real human conversational dialogue
+  const aiSlopPatterns = [
+    /^(?:dalam video kali ini(?: kita akan)?|mari kita (?:telusuri|selami|simak bersama)|selamat datang di dunia di mana)\s*[,:-]?\s*/i,
+    /^(?:pernahkah (?:anda|kamu|kalian) membayangkan(?:\s+(?:jika|kalau|bagaimana))?)\s*[,:-]?\s*/i,
+    /^(?:tahukah (?:anda|kamu|kalian))\s*[?,:-]?\s*/i,
+    /\s*[,;—–-]?\s*(?:sungguh menakjubkan(?: bukan)?|luar biasa bukan|patut kita ketahui bersama|perlu dicatat bahwa|jadi tunggu apa lagi)\s*[!?.,]*$/i,
+  ];
+  for (const pat of aiSlopPatterns) {
+    text = text.replace(pat, '').trim();
+  }
+
+  // Smooth awkward literal translationese & double punctuation without breaking intentional pauses (...)
+  text = text
+    .replace(/\bAnda sekalian\b/gi, 'kalian')
+    .replace(/\bsangat menakjubkan sekali\b/gi, 'gokil banget')
+    .replace(/\bmengungkap rahasia tersembunyi\b/gi, 'bongkar rahasianya')
+    .replace(/\s+([,.!?])/g, '$1')
+    .replace(/([!?])\1+/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!text) return '';
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**

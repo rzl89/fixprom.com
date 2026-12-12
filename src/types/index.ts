@@ -65,6 +65,7 @@ export type Platform =
 
 export type DurationRange =
   | '5s'
+  | '8s'
   | '10s'
   | '15s'
   | '30s'

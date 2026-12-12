@@ -116,6 +116,7 @@ declare module '@/lib/flowstoryboard/category-defaults.mjs' {
     audioVoLabel: string;
     actionSyncNote: string;
   };
+  export function polishNaturalIndonesianVo(rawText?: string): string;
   export function getCategoryNegativePrompt(categoryId?: string): string;
 }
 
@@ -268,6 +269,19 @@ declare module '@/lib/flowstoryboard/video-duration.mjs' {
 
   export function parseDurationSeconds(rawInput?: unknown, fallbackSeconds?: number): number;
   export function formatDurationPreset(seconds: unknown): DurationRange;
+  export function computeAutoClipSegmentationSpec(
+    totalSecondsInput?: unknown,
+    targetModel?: string
+  ): {
+    totalSeconds: number;
+    segmentCount: number;
+    maxClipSeconds: number;
+    avgClipSeconds: number;
+    shouldSegment: boolean;
+    isGoogleFlow: boolean;
+    slots: string[];
+    segmentSeconds: number[];
+  };
   export function buildPanelTimelineSpec(totalSecondsInput?: unknown, panelCountInput?: number): PanelTimelineSpec;
   export function allocateVoiceoverAcrossPanels(
     panelCandidates?: Array<string | { rawVo?: string; faceVisible?: boolean; voiceTag?: string }>,
@@ -873,6 +887,56 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
     items: IndividualSceneVideoPromptItem[];
     copyAllBatchText: string;
   };
+
+  export interface ContinuousClipSegmentItem {
+    segmentNumber: number;
+    headerLabel: string;
+    beatTitle: string;
+    timeSlot: string;
+    durationSeconds: number;
+    startPanelNumber: number;
+    endPanelNumber: number;
+    coveredPanels: number[];
+    bridgeFromPrevLastFrame: boolean;
+    flowUploadGuideId: string;
+    voiceoverText: string;
+    voiceTag: string;
+    speakerAttribution?: string;
+    estimatedSpeechSeconds: number;
+    breathingBufferSeconds: number;
+    promptText: string;
+  }
+
+  export interface ContinuousClipSegmentsPack {
+    totalSeconds: number;
+    segmentCount: number;
+    avgClipSeconds: number;
+    shouldSegment: boolean;
+    isGoogleFlow: boolean;
+    items: ContinuousClipSegmentItem[];
+    fullContinuousVoiceoverScript: string;
+    fullTimedVoiceoverScript: string;
+    copyAllSegmentsPromptText: string;
+  }
+
+  export function buildContinuousClipSegmentsPack(params?: {
+    scenes?: Scene[];
+    characters?: CharacterBible[];
+    worldBible?: WorldBible | null;
+    aspectRatio?: string;
+    totalSeconds?: number;
+    categoryId?: string;
+    culturalStylePreset?: string;
+    visualStyleKeywords?: string;
+    targetModel?: string;
+    includeVoiceover?: boolean;
+    dialogueMode?: string;
+    hasModelImg?: boolean;
+    hasCoStarImg?: boolean;
+    hasProductImg?: boolean;
+    productBrandName?: string;
+    panelCount?: number;
+  }): ContinuousClipSegmentsPack;
 }
 
 declare module '@/lib/flowstoryboard/llm-config.mjs' {

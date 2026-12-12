@@ -2788,62 +2788,96 @@ export const IdeaStudioPage: React.FC = () => {
                 options={[
                   { value: '10s', label: '10 Detik (Hook & Transisi Cepat)' },
                   { value: '15s', label: '15 Detik (Standar Short-Form Viral)' },
+                  { value: '8s', label: '8 Detik (Native Google Flow / Veo)' },
                   { value: '5s', label: '5 Detik (Ultra Micro Hook)' },
-                  { value: '30s', label: '30 Detik (Story Hook & Eskalasi)' },
-                  { value: '60s', label: '60 Detik (Alur Cerita Mendalam)' },
-                  { value: '90s', label: '90 Detik (Mini Movie / Drama)' },
-                  { value: '1-3min', label: '1–3 Menit (Story Series Panjang)' },
+                  { value: '30s', label: '30 Detik (4 Klip Sambung · Story / Review)' },
+                  { value: '60s', label: '60 Detik (8 Klip Sambung · Alur Mendalam)' },
+                  { value: '90s', label: '90 Detik (12 Klip Sambung · Mini Drama)' },
+                  { value: '1-3min', label: '120 Detik (15 Klip Sambung · Series Panjang)' },
                 ]}
               />
-              <p className="text-xs text-ink-muted">
-                {activePanelSpec.badgeId} ·{' '}
-                {activePanelSpec.panelCount === 1
-                  ? '1 frame master penuh + koreografi continuous / seamless loop'
-                  : activePanelSpec.panelCount === 2
-                  ? 'Pasangan Start-Frame → End-Frame siap morphing AI Video'
-                  : duration === '5s' || duration === '10s' || duration === '15s'
-                  ? '1 klip utuh berkesinambungan + buffer akhir anti-terpotong'
-                  : 'Rangkaian multi-klip berurutan per panel sesuai durasi'}
-              </p>
+              {(() => {
+                const durSec =
+                  duration === '1-3min'
+                    ? 120
+                    : duration === '90s'
+                    ? 90
+                    : duration === '60s'
+                    ? 60
+                    : duration === '30s'
+                    ? 30
+                    : duration === '15s'
+                    ? 15
+                    : duration === '10s'
+                    ? 10
+                    : duration === '8s'
+                    ? 8
+                    : 5;
+                const isGoogleFlowModel = String(targetModel || '')
+                  .toLowerCase()
+                  .startsWith('google-veo');
+                const autoSegments = Math.max(1, Math.ceil(durSec / 8));
+                const perClipSec = Number((durSec / autoSegments).toFixed(1));
+                if (durSec >= 25) {
+                  return (
+                    <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 leading-snug">
+                      <span className="font-semibold">
+                        Otomatis AI {isGoogleFlowModel ? '(Google Flow)' : ''}:{' '}
+                      </span>
+                      Durasi {durSec} detik otomatis dipecah menjadi{' '}
+                      <strong>
+                        {autoSegments} klip sambung (~{perClipSec}d/klip, maks 8d)
+                      </strong>{' '}
+                      lengkap dengan potongan frame gambar konsisten &amp; voiceover anti-terpotong.
+                    </div>
+                  );
+                }
+                if (isGoogleFlowModel) {
+                  return (
+                    <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 leading-snug">
+                      <span className="font-semibold">Google Flow Otomatis: </span>
+                      AI sudah menyesuaikan durasi native Veo 3.1, sinkronisasi audio/bibir, dan pengunci gambar karakter/produk.
+                    </div>
+                  );
+                }
+                return (
+                  <p className="text-xs text-ink-muted">
+                    {activePanelSpec.panelCount === 1
+                      ? '1 gambar utama + gerak kamera menyambung halus'
+                      : activePanelSpec.panelCount === 2
+                      ? 'Gambar Awal → Gambar Akhir siap sambung video AI'
+                      : 'Video utuh berkesinambungan dengan jeda aman di akhir'}
+                  </p>
+                );
+              })()}
             </div>
           </div>
 
-          {(activeArchetype === 'commercial' || isAdOrAffiliateCategory) && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <Select
-                label="Tipe Storyboard"
-                value={storyboardType}
-                onChange={(e) => setCommercialStoryboardType(e.target.value as 'clip' | 'ad')}
-                options={[
-                  { value: 'clip', label: 'Movie, Drama, atau Klip Animasi' },
-                  { value: 'ad', label: 'Iklan Produk / Commercial' },
-                ]}
+          {isAdOrAffiliateCategory && (
+            <div className="pt-1">
+              <Input
+                label="Nama Produk / Brand (Opsional)"
+                placeholder="Contoh: Lumina Smart Glasses, Kopi Senja, GlowSkin Serum..."
+                value={productBrandName}
+                onChange={(e) => {
+                  const nextBrand = e.target.value;
+                  if (
+                    shouldAutoArchiveStoryboardOnTopicChange({
+                      hasActiveStoryboardResult: showStoryboardResultPanel,
+                      previousValue: productBrandName,
+                      nextValue: nextBrand,
+                    })
+                  ) {
+                    resetTopicInSameCategory({ nextBrandName: nextBrand, showNotice: true });
+                    return;
+                  }
+                  setProductBrandName(nextBrand);
+                }}
               />
-              {storyboardType === 'ad' && (
-                <Input
-                  label="Nama Produk / Brand (Opsional)"
-                  placeholder="Contoh: Lumina Smart Glasses, Kopi Senja, GlowSkin Serum..."
-                  value={productBrandName}
-                  onChange={(e) => {
-                    const nextBrand = e.target.value;
-                    if (
-                      shouldAutoArchiveStoryboardOnTopicChange({
-                        hasActiveStoryboardResult: showStoryboardResultPanel,
-                        previousValue: productBrandName,
-                        nextValue: nextBrand,
-                      })
-                    ) {
-                      resetTopicInSameCategory({ nextBrandName: nextBrand, showNotice: true });
-                      return;
-                    }
-                    setProductBrandName(nextBrand);
-                  }}
-                />
-              )}
             </div>
           )}
 
-          {/* Progressive Disclosure: Advanced Narrative, Audio & Engine Parameters */}
+          {/* Progressive Disclosure: Optional Beginner-Friendly Settings */}
           <div className="border-t border-paper-line pt-3">
             <button
               type="button"
@@ -2853,15 +2887,10 @@ export const IdeaStudioPage: React.FC = () => {
               <div className="flex items-center gap-2 text-ink font-semibold text-left">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                 <span>
-                  {isMicrodramaCategory
-                    ? t(
-                        'Parameter Lanjutan (Bahasa, Suara, Jumlah Ide & Rekomendasi Engine AI)',
-                        'Advanced Parameters (Language, Voice, Idea Count & Recommended AI Engine)'
-                      )
-                    : t(
-                        `Parameter Lanjutan (${activeNarrativeTaxonomy.tropeFieldLabelId}, Bahasa, Suara & Engine AI)`,
-                        `Advanced Parameters (${activeNarrativeTaxonomy.tropeFieldLabelEn}, Language, Voice & AI Engine)`
-                      )}
+                  {t(
+                    'Pengaturan Tambahan (Opsional — Semua Sudah Diatur Otomatis AI)',
+                    'Optional Settings (Already Auto-Configured by AI)'
+                  )}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-ink-secondary shrink-0">
@@ -2977,31 +3006,45 @@ export const IdeaStudioPage: React.FC = () => {
 
                   <div className="space-y-1.5">
                     <Select
-                      label="Target Model AI (Prompt Video)"
+                      label="Aplikasi Video AI Tujuan (Opsional)"
                       value={targetModel}
                       onChange={(e) => handleTargetModelChange(e.target.value)}
                       options={MODEL_CAPABILITIES.map((m) => ({
                         value: m.modelId,
                         label:
                           m.modelId === 'universal-neutral'
-                            ? 'Universal AI Prompt (Semua Engine Video) · Default'
+                            ? 'Otomatis Universal (Bisa Dipakai di Semua Aplikasi Video AI)'
                             : m.modelId === activeViralPreset.recommendedVideoModelId
-                            ? `★ ${m.displayName} (Rekomendasi Kategori)`
+                            ? `★ ${m.displayName} (Rekomendasi Terbaik AI)`
                             : m.displayName,
                       }))}
                     />
                     <div
                       className={`flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg border text-xs leading-snug ${
-                        targetModel === activeViralPreset.recommendedVideoModelId
+                        targetModel === activeViralPreset.recommendedVideoModelId ||
+                        String(targetModel || '').startsWith('google-veo')
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                           : 'bg-paper border-paper-line text-ink-secondary'
                       }`}
                     >
                       <div className="min-w-0">
-                        <span className="font-semibold text-ink">
-                          Rekomendasi Engine Video ({activeViralPreset.recommendedVideoModelLabel}):{' '}
-                        </span>
-                        <span>{activeViralPreset.recommendedVideoModelReasonId}</span>
+                        {String(targetModel || '').startsWith('google-veo') ? (
+                          <>
+                            <span className="font-semibold text-ink">
+                              Google Flow (Veo 3.1) Aktif:{' '}
+                            </span>
+                            <span>
+                              AI otomatis memecah durasi ≥30d menjadi klip maks 8 detik, mengunci konsistensi frame sambung, dan menyinkronkan voiceover tanpa setting manual.
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold text-ink">
+                              Rekomendasi AI ({activeViralPreset.recommendedVideoModelLabel}):{' '}
+                            </span>
+                            <span>{activeViralPreset.recommendedVideoModelReasonId}</span>
+                          </>
+                        )}
                       </div>
                       {targetModel !== activeViralPreset.recommendedVideoModelId ? (
                         <button

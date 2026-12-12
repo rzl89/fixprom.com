@@ -92,7 +92,7 @@ export function formatVendorVideoPrompt({
   } else if (modelId.startsWith('luma')) {
     core = `[Motion]: ${cleanMove} with consistent kinetic momentum. ${core} Photorealistic rendering.`;
   } else if (modelId.startsWith('google-veo')) {
-    core = `High-definition 4K optical capture: ${core}`;
+    core = `High-definition 4K optical capture (Google Flow Veo 3.1): ${core} Maintain strict Hybrid Frame & Ingredient consistency lock across cuts with >= 0.7s clean breath settle before clip cut.`;
   } else if (modelId.startsWith('seedance') || modelId === 'seedance') {
     core = `[Subject Continuity] ${core} Consistent character identity across cuts, fluid 15s narrative pacing.`;
   } else if (modelId.startsWith('minimax')) {

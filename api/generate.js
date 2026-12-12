@@ -91,6 +91,7 @@ import {
 import {
   parseDurationSeconds,
   buildPanelTimelineSpec,
+  computeAutoClipSegmentationSpec,
   synchronizeVideoJsonDuration,
   synchronizePlanSummaryDuration,
 } from '../src/lib/flowstoryboard/video-duration.mjs';
@@ -796,8 +797,24 @@ ${staticBlueprintSchema}`;
     }
 - Selected Visual Style Lock: ${styleSpec.label} (${styleSpec.id}) — Required Render Keywords: ${styleSpec.promptKeywords} (If 3D/Pixar/Animation, NEVER output photorealistic live-action or 2D comic outlines; NEVER output 12 panels).`;
 
+  const clipSegSpec = computeAutoClipSegmentationSpec(totalSec, resolvedTargetModel);
+  const flowAndLongSegmentDirective = [
+    includeVoiceover
+      ? '- ANTI-AI-SLOP VOICEOVER QUALITY (MANDATORY): Write spoken Indonesian dialogue/narration exactly how a sharp native Indonesian creator or storyteller speaks out loud. STRICTLY FORBIDDEN robotic AI fillers ("Bayangkan jika Anda...", "Pernahkah Anda membayangkan...", "Dalam video kali ini...", "Mari kita telusuri...", "Mari kita selami...", "Sungguh menakjubkan bukan?", "Jadi tunggu apa lagi?"). Every spoken beat MUST be a complete natural sentence/clause that finishes cleanly (never end a scene mid-thought on "dan", "yang", "untuk", "karena").'
+      : '',
+    clipSegSpec.shouldSegment
+      ? `- AUTO <= 8s MULTI-SEGMENT PACKAGING (${totalSec}s -> ${clipSegSpec.segmentCount} continuous clips x ~${clipSegSpec.avgClipSeconds}s each): Sequence visual pacing and spoken lines so contiguous panels group smoothly into ${clipSegSpec.segmentCount} standalone <= 8s video clips (${clipSegSpec.slots.join(', ')}). Keep character/product wardrobe, lighting temperature, and environment 100% locked across transitions so End Frame of Clip N matches Start Frame of Clip N+1 with >= 0.7s spoken breath buffer before every cut.`
+      : '',
+    clipSegSpec.isGoogleFlow
+      ? '- GOOGLE FLOW / VEO 3.1 AUTO-TUNING: Target native 5-8s optical 4K capture, Hybrid Frames-to-Video + Ingredients visual continuity, synchronized on-camera lip-sync when facing lens vs off-camera narration on back/macro shots, and strict zero morph drift.'
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   const dynamicTail = [
     runtimeVoiceoverBlock,
+    flowAndLongSegmentDirective || null,
     adaptivePanelDirective ? adaptivePanelDirective.trim() : null,
     storyCameraModeDirective ? storyCameraModeDirective.trim() : null,
     timeTravelStoryLocationDirective ? timeTravelStoryLocationDirective.trim() : null,

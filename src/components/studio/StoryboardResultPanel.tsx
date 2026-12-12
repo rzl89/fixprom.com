@@ -31,6 +31,7 @@ import {
 } from '@/lib/ai-generator';
 import {
   buildCharacterTurnaroundSheetPrompts,
+  buildContinuousClipSegmentsPack,
   buildEpisodeStoryboardSnapshot,
   buildIndividualSceneVideoPromptsBatch,
   buildPreviousEpisodeBridgeContext,
@@ -110,12 +111,13 @@ export function clearSessionStoryboardLosslessPngExcept(keepProjectId?: string) 
 
 const QUICK_DURATION_OPTIONS: Array<{ value: DurationRange; label: string }> = [
   { value: '5s', label: '5 Detik' },
+  { value: '8s', label: '8 Detik (Google Flow)' },
   { value: '10s', label: '10 Detik' },
   { value: '15s', label: '15 Detik' },
-  { value: '30s', label: '30 Detik' },
-  { value: '60s', label: '60 Detik' },
-  { value: '90s', label: '90 Detik' },
-  { value: '1-3min', label: '120 Detik' },
+  { value: '30s', label: '30 Detik (4 Klip Sambung)' },
+  { value: '60s', label: '60 Detik (8 Klip Sambung)' },
+  { value: '90s', label: '90 Detik (12 Klip Sambung)' },
+  { value: '1-3min', label: '120 Detik (15 Klip Sambung)' },
 ];
 
 interface StoryboardResultPanelProps {
@@ -482,6 +484,70 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       });
     } finally {
       setSplittingGridPanel(null);
+    }
+  };
+
+  const handleDownloadSegmentFrames = async (
+    startPanelNumber: number,
+    endPanelNumber: number,
+    segmentNumber: number
+  ) => {
+    if (!activeStoryboardImage) {
+      showToast({
+        type: 'warning',
+        title: 'Gambar Storyboard Belum Dirender',
+        message: 'Render gambar storyboard terlebih dahulu di kolom kiri untuk mengunduh frame segmen.',
+      });
+      return;
+    }
+
+    try {
+      const panels =
+        croppedGridPanels.length >= panelCount
+          ? croppedGridPanels
+          : await splitStoryboardGridPanels(activeStoryboardImage, panelCount);
+      if (croppedGridPanels.length < panelCount) {
+        setCroppedGridPanels(panels);
+      }
+
+      const slug =
+        (currentProject.name || 'fixprom_segmen')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '') || 'storyboard';
+
+      const startFrame = panels[Math.max(0, startPanelNumber - 1)];
+      const endFrame =
+        endPanelNumber !== startPanelNumber ? panels[Math.max(0, endPanelNumber - 1)] : undefined;
+
+      if (startFrame) {
+        downloadDataUrl(
+          startFrame.dataUrl,
+          `${slug}_seg${segmentNumber}_start_panel_${String(startPanelNumber).padStart(2, '0')}.png`
+        );
+      }
+      if (endFrame) {
+        setTimeout(() => {
+          downloadDataUrl(
+            endFrame.dataUrl,
+            `${slug}_seg${segmentNumber}_end_panel_${String(endPanelNumber).padStart(2, '0')}.png`
+          );
+        }, 180);
+      }
+
+      showToast({
+        type: 'success',
+        title: `Frame Segmen ${segmentNumber} Terunduh (0 Kredit)`,
+        message: endFrame
+          ? `Panel ${startPanelNumber} (Start Frame) & Panel ${endPanelNumber} (End Frame) siap diunggah ke Google Flow / engine video.`
+          : `Panel ${startPanelNumber} (Start Frame) siap diunggah ke Google Flow / engine video.`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Memotong Frame Segmen',
+        message: err?.message || 'Silakan gunakan tombol potong panel di kolom gambar.',
+      });
     }
   };
 
@@ -1225,6 +1291,25 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         includeVoiceover: includeVo,
       })
     : { clipDurationSeconds: 6, items: [], copyAllBatchText: '' };
+
+  const continuousClipsPack = buildContinuousClipSegmentsPack({
+    scenes,
+    characters: currentProject.characters || [],
+    worldBible: currentProject.worldBible || null,
+    aspectRatio: masterImageJson.aspect_ratio || '9:16',
+    totalSeconds: expectedDurationSec,
+    categoryId: currentProject.categoryId,
+    culturalStylePreset: activeCulturalPreset,
+    visualStyleKeywords: activeStyleMeta.promptKeywords,
+    targetModel: currentProject.targetModel || 'universal-neutral',
+    includeVoiceover: includeVo,
+    dialogueMode: currentProject.dialogueMode || currentProject.selectedIdea?.dialogueMode || 'auto',
+    hasModelImg: Boolean(activeModelRefImg),
+    hasCoStarImg: Boolean(activeCoStarRefImg),
+    hasProductImg: Boolean(activeProductRefImg),
+    productBrandName: currentProject.selectedIdea?.productBrandName || '',
+    panelCount,
+  });
 
   return (
     <section className="space-y-4 pt-2 animate-fade-in">
@@ -2059,6 +2144,168 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </div>
                   );
                 })()}
+
+                {continuousClipsPack.shouldSegment && (
+                  <div className="p-3.5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-3 text-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Film className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                          <span className="font-bold text-ink">
+                            Paket Klip Sambung Otomatis ({continuousClipsPack.segmentCount} Segmen × ~{continuousClipsPack.avgClipSeconds}d · Maks 8d/Klip)
+                          </span>
+                          {continuousClipsPack.isGoogleFlow && (
+                            <Badge variant="emerald">Hybrid Google Flow</Badge>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-ink-secondary leading-relaxed">
+                          Durasi {continuousClipsPack.totalSeconds} detik dibagi otomatis menjadi{' '}
+                          <strong className="text-ink">{continuousClipsPack.segmentCount} klip berkelanjutan</strong>{' '}
+                          agar gambar tetap konsisten (Hybrid Frame + Referensi) dan voiceover selesai rapi di jeda napas tanpa terpotong.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                        <Button
+                          variant="ink"
+                          size="sm"
+                          icon={
+                            copiedKey === 'continuous_all_segments' ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-300" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5 text-paper" />
+                            )
+                          }
+                          onClick={() =>
+                            copyWithFeedback(
+                              'continuous_all_segments',
+                              continuousClipsPack.copyAllSegmentsPromptText,
+                              `Semua ${continuousClipsPack.segmentCount} Prompt Segmen Sambung`
+                            )
+                          }
+                        >
+                          {copiedKey === 'continuous_all_segments'
+                            ? 'Semua Segmen Tersalin!'
+                            : `Salin Semua (${continuousClipsPack.segmentCount} Segmen)`}
+                        </Button>
+                        {includeVo && continuousClipsPack.fullContinuousVoiceoverScript && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={
+                              copiedKey === 'continuous_full_vo' ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-700" />
+                              ) : (
+                                <Mic className="w-3.5 h-3.5 text-cinema-accent" />
+                              )
+                            }
+                            onClick={() =>
+                              copyWithFeedback(
+                                'continuous_full_vo',
+                                continuousClipsPack.fullContinuousVoiceoverScript,
+                                'Naskah Voiceover Utuh (Natural 1-File)'
+                              )
+                            }
+                          >
+                            {copiedKey === 'continuous_full_vo'
+                              ? 'Naskah Utuh Tersalin!'
+                              : 'Salin Naskah VO Utuh (1 File)'}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {includeVo && continuousClipsPack.fullContinuousVoiceoverScript && (
+                      <div className="p-2.5 rounded-lg bg-white border border-emerald-200 space-y-1">
+                        <div className="text-[11px] font-bold text-emerald-950">
+                          Naskah Voiceover Utuh (Siap Baca / 1 File TTS Natural):
+                        </div>
+                        <p className="text-xs text-ink leading-relaxed">
+                          &ldquo;{continuousClipsPack.fullContinuousVoiceoverScript}&rdquo;
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="space-y-2.5 max-h-112 overflow-y-auto pr-1">
+                      {continuousClipsPack.items.map((seg) => (
+                        <div
+                          key={`cont_seg_${seg.segmentNumber}`}
+                          className="p-3 rounded-lg bg-white border border-paper-line space-y-2"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="px-2 py-0.5 rounded bg-ink text-paper font-mono text-[11px] font-bold">
+                                {seg.headerLabel}
+                              </span>
+                              <span className="font-semibold text-ink">{seg.beatTitle}</span>
+                              <Badge variant="zinc">
+                                {seg.startPanelNumber !== seg.endPanelNumber
+                                  ? `Panel ${seg.startPanelNumber} → Panel ${seg.endPanelNumber}`
+                                  : `Panel ${seg.startPanelNumber}`}
+                              </Badge>
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {panelCount >= 4 && activeStoryboardImage && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleDownloadSegmentFrames(
+                                      seg.startPanelNumber,
+                                      seg.endPanelNumber,
+                                      seg.segmentNumber
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[11px] font-semibold text-emerald-900 cursor-pointer"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  <span>
+                                    {seg.startPanelNumber !== seg.endPanelNumber
+                                      ? `Unduh Frame P${seg.startPanelNumber} & P${seg.endPanelNumber}`
+                                      : `Unduh Frame P${seg.startPanelNumber}`}
+                                  </span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyWithFeedback(
+                                    `cont_seg_prompt_${seg.segmentNumber}`,
+                                    seg.promptText,
+                                    seg.headerLabel
+                                  )
+                                }
+                                className="px-2.5 py-1 rounded bg-paper hover:bg-paper-subtle border border-paper-line text-[11px] font-semibold text-ink cursor-pointer"
+                              >
+                                {copiedKey === `cont_seg_prompt_${seg.segmentNumber}`
+                                  ? '✓ Tersalin'
+                                  : `Salin Segmen ${seg.segmentNumber}`}
+                              </button>
+                            </div>
+                          </div>
+
+                          <p className="text-[11px] text-ink-secondary">
+                            {seg.flowUploadGuideId}
+                          </p>
+
+                          {includeVo && seg.voiceoverText && (
+                            <div className="p-2 rounded-md bg-[#fbf7f2] border border-cinema-accent/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <div className="text-[11px] text-ink leading-snug">
+                                <strong className="text-cinema-accent">VO Segmen {seg.segmentNumber}: </strong>
+                                &ldquo;{seg.voiceoverText}&rdquo;
+                              </div>
+                              <span className="shrink-0 text-[10px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                                ~{seg.estimatedSpeechSeconds}d bicara · jeda napas {seg.breathingBufferSeconds}d
+                              </span>
+                            </div>
+                          )}
+
+                          <pre className="p-2.5 rounded-lg bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words">
+                            {seg.promptText}
+                          </pre>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20">
                   {JSON.stringify(masterVideoJson, null, 2)}

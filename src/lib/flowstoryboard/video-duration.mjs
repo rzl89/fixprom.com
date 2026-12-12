@@ -251,8 +251,57 @@ export function formatDurationPreset(seconds) {
   if (sec >= 50) return '60s';
   if (sec >= 24) return '30s';
   if (sec >= 13) return '15s';
-  if (sec >= 8) return '10s';
+  if (sec >= 10) return '10s';
+  if (sec >= 7) return '8s';
   return '5s';
+}
+
+/**
+ * Computes automatic <= 8s continuous clip segmentation whenever total duration is >= 25s
+ * (e.g. 30s -> 4 segments x 7.5s, 60s -> 8 segments x 7.5s, 90s -> 12 segments x 7.5s, 120s -> 15 segments x 8.0s)
+ * or when Google Flow (Veo 3.1) targets durations > 8s. Zero manual segment configuration needed.
+ */
+export function computeAutoClipSegmentationSpec(
+  totalSecondsInput = 30,
+  targetModel = 'universal-neutral'
+) {
+  const totalSeconds = parseDurationSeconds(totalSecondsInput, 30);
+  const modelId = String(targetModel || 'universal-neutral').toLowerCase();
+  const isGoogleFlow = modelId.startsWith('google-veo');
+  const maxClipSeconds = 8;
+  const shouldSegment = totalSeconds >= 25 || (isGoogleFlow && totalSeconds > maxClipSeconds);
+
+  const segmentCount = shouldSegment ? Math.max(2, Math.ceil(totalSeconds / maxClipSeconds)) : 1;
+  const totalTenths = totalSeconds * 10;
+  const baseTenths = Math.floor(totalTenths / segmentCount);
+  const remainder = totalTenths - baseTenths * segmentCount;
+
+  const lengthsTenths = Array.from({ length: segmentCount }, (_, idx) =>
+    baseTenths + (idx >= segmentCount - remainder ? 1 : 0)
+  );
+  const startsTenths = [];
+  let acc = 0;
+  for (const len of lengthsTenths) {
+    startsTenths.push(acc);
+    acc += len;
+  }
+
+  const slots = lengthsTenths.map(
+    (len, idx) => `${fmtTenths(startsTenths[idx])}-${fmtTenths(startsTenths[idx] + len)}`
+  );
+  const segmentSeconds = lengthsTenths.map((t) => Number((t / 10).toFixed(1)));
+  const avgClipSeconds = Number((totalSeconds / segmentCount).toFixed(1));
+
+  return {
+    totalSeconds,
+    segmentCount,
+    maxClipSeconds,
+    avgClipSeconds,
+    shouldSegment,
+    isGoogleFlow,
+    slots,
+    segmentSeconds,
+  };
 }
 
 /**

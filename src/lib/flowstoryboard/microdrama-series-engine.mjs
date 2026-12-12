@@ -21,6 +21,15 @@ import {
   normalizeCategoryTropeId,
   normalizeCategoryClosingId,
 } from './category-viral-presets.mjs';
+import { computeAutoClipSegmentationSpec } from './video-duration.mjs';
+import {
+  classifyPanelVoiceoverDelivery,
+  extractLeadingVoiceTag,
+  polishNaturalIndonesianVo,
+  sanitizeVoiceoverLine,
+  stripSpeakerPrefix,
+  voiceTagToVideoDeliveryPhrase,
+} from './category-defaults.mjs';
 
 export const EPISODIC_CAPABLE_CATEGORY_IDS = new Set([
   // Primary episodic category (expanded by default in Studio)
@@ -1212,5 +1221,337 @@ export function buildIndividualSceneVideoPromptsBatch({
     clipDurationSeconds,
     items,
     copyAllBatchText,
+  };
+}
+
+function ensureTerminalPunctuation(text = '') {
+  const clean = String(text || '').trim().replace(/[,;:\-–—]+$/g, '').trim();
+  if (!clean) return '';
+  if (/[.!?]["'”’]?$/.test(clean)) return clean;
+  return `${clean}.`;
+}
+
+/**
+ * Deterministically builds automatic <= 8s continuous multi-clip segments (Hybrid Google Flow
+ * Frames-to-Video + Ingredients consistency lock + non-slop sentence-boundary voiceover splitting)
+ * for ANY category (including Affiliate & Storyboard Playbooks) whenever duration >= 25s
+ * or Google Flow targets > 8s. Zero extra manual user parameters required.
+ */
+export function buildContinuousClipSegmentsPack({
+  scenes = [],
+  characters = [],
+  worldBible = null,
+  aspectRatio = '9:16',
+  totalSeconds = 30,
+  categoryId = '',
+  culturalStylePreset = 'indonesia_modern',
+  visualStyleKeywords = 'cinematic photorealistic 35mm live-action',
+  targetModel = 'universal-neutral',
+  includeVoiceover = true,
+  dialogueMode = 'auto',
+  hasModelImg = false,
+  hasCoStarImg = false,
+  hasProductImg = false,
+  productBrandName = '',
+  panelCount = 0,
+} = {}) {
+  const segSpec = computeAutoClipSegmentationSpec(totalSeconds, targetModel);
+  const safeScenes = Array.isArray(scenes) && scenes.length > 0 ? scenes : [];
+  const totalPanels = Math.max(1, panelCount || safeScenes.length || 8);
+  const segCount = segSpec.segmentCount;
+  const isAffiliateOrCommercial =
+    categoryId === 'affiliate-marketing' || categoryId === 'product-story';
+  const isCharDialogue = Boolean(includeVoiceover && dialogueMode === 'character_dialogue');
+  const normCultural = normalizeMicrodramaCulturalStylePreset(culturalStylePreset, categoryId);
+  const isKDrama = isPrimaryMicrodramaCategory(categoryId) && normCultural === 'korean_drama_realistic';
+
+  const safeChars = Array.isArray(characters) ? characters : [];
+  const charProfiles = safeChars.map((c, idx) => {
+    const cleanName = String(c?.name || `Subject ${idx + 1}`).trim();
+    const singleAnchor = String(c?.englishAnchor || '')
+      .replace(/^\[IMAGE_[^\]]+\]\s*/i, '')
+      .trim();
+    return {
+      name: cleanName,
+      anchor:
+        singleAnchor ||
+        `${cleanName} (100% locked facial bone structure, hair, skin tone, and exact wardrobe continuity across all cuts)`,
+    };
+  });
+
+  const envAnchor = String(
+    worldBible?.englishEnvironment ||
+      worldBible?.description ||
+      (isAffiliateOrCommercial
+        ? 'Clean bright interior studio / warm sunlit backdrop with zero background mirrors or visual clutter'
+        : isKDrama
+        ? 'Cohesive contemporary cinematic interior/exterior environment with consistent lighting temperature'
+        : 'Cohesive realistic environment with identical time-of-day, lighting direction, and spatial continuity')
+  )
+    .trim()
+    .replace(/\.$/, '');
+
+  // Partition panels uniquely across segments for VO (zero duplicate spoken lines across cuts!)
+  const bucketedPanelIndices = Array.from({ length: segCount }, () => []);
+  for (let pIdx = 0; pIdx < totalPanels; pIdx++) {
+    const ownerSeg = Math.min(segCount - 1, Math.floor((pIdx * segCount) / totalPanels));
+    bucketedPanelIndices[ownerSeg].push(pIdx);
+  }
+
+  const segmentItems = Array.from({ length: segCount }, (_, segIdx) => {
+    const segNum = segIdx + 1;
+    const segSec = segSpec.segmentSeconds[segIdx] || 7.5;
+    const timeSlot = segSpec.slots[segIdx] || '0.0s-7.5s';
+
+    const ownedPanels = bucketedPanelIndices[segIdx];
+    const startIdx =
+      ownedPanels.length > 0
+        ? ownedPanels[0]
+        : Math.min(totalPanels - 1, Math.floor((segIdx * totalPanels) / segCount));
+    const endIdx =
+      ownedPanels.length > 0
+        ? ownedPanels[ownedPanels.length - 1]
+        : startIdx;
+
+    const startPanelNumber = startIdx + 1;
+    const endPanelNumber =
+      endIdx > startIdx
+        ? endIdx + 1
+        : segIdx < segCount - 1
+        ? Math.min(totalPanels, startPanelNumber + 1)
+        : startPanelNumber;
+
+    const bridgeFromPrevLastFrame = segIdx > 0 && ownedPanels.length === 0;
+    const coveredPanels = Array.from(
+      { length: Math.max(1, endPanelNumber - startPanelNumber + 1) },
+      (__, offset) => startPanelNumber + offset
+    );
+
+    const startScene = safeScenes[startIdx] || safeScenes[0] || {};
+    const endScene = safeScenes[Math.min(safeScenes.length - 1, endPanelNumber - 1)] || startScene;
+    const panelScenesForSeg =
+      ownedPanels.length > 0
+        ? ownedPanels.map((idx) => safeScenes[idx]).filter(Boolean)
+        : [];
+
+    // Extract & combine complete natural Indonesian VO lines without AI slop or mid-sentence rupture
+    let voiceoverText = '';
+    let voiceTag = '';
+    let speakerAttribution = '';
+    if (includeVoiceover && panelScenesForSeg.length > 0) {
+      const segMaxWords = Math.max(5, Math.min(18, Math.round((segSec - 0.75) * 1.9)));
+      const collectedParts = [];
+      let firstTag = '';
+      for (const sc of panelScenesForSeg) {
+        const rawLine = String(sc?.dialogue || sc?.voiceoverLine || sc?.narration || '').trim();
+        if (!rawLine) continue;
+        const { voiceTag: extractedTag } = extractLeadingVoiceTag(rawLine);
+        if (!firstTag && (sc?.voiceTag || extractedTag)) {
+          firstTag = sc?.voiceTag || extractedTag;
+        }
+        const cleanedLine = sanitizeVoiceoverLine(rawLine, segMaxWords, {
+          preserveSpeakerPrefix: isCharDialogue,
+        });
+        if (!cleanedLine) continue;
+        const spokenBody = isCharDialogue ? cleanedLine : stripSpeakerPrefix(cleanedLine);
+        const polished = polishNaturalIndonesianVo(spokenBody);
+        if (polished) collectedParts.push(ensureTerminalPunctuation(polished));
+      }
+
+      if (collectedParts.length > 0) {
+        // Fit complete sentences inside segment's natural speech ceiling without cutting mid-thought.
+        // On the final segment, preserve the closing CTA / cliffhanger sentence if all beats together exceed budget.
+        let chosen =
+          segNum === segCount && collectedParts.length >= 2
+            ? collectedParts[collectedParts.length - 1]
+            : collectedParts[0];
+        if (segNum === segCount && collectedParts.length >= 2) {
+          for (let k = collectedParts.length - 2; k >= 0; k--) {
+            const candidate = `${collectedParts[k]} ${chosen}`.trim();
+            if (candidate.split(/\s+/).filter(Boolean).length <= segMaxWords) {
+              chosen = candidate;
+            } else {
+              break;
+            }
+          }
+        } else {
+          for (let k = 1; k < collectedParts.length; k++) {
+            const candidate = `${chosen} ${collectedParts[k]}`.trim();
+            if (candidate.split(/\s+/).filter(Boolean).length <= segMaxWords) {
+              chosen = candidate;
+            } else {
+              break;
+            }
+          }
+        }
+        voiceoverText = ensureTerminalPunctuation(
+          sanitizeVoiceoverLine(chosen, segMaxWords, { preserveSpeakerPrefix: isCharDialogue })
+        );
+        voiceTag = firstTag;
+        if (isCharDialogue && voiceoverText.includes(':')) {
+          speakerAttribution = voiceoverText;
+        }
+      }
+    }
+
+    const spokenOnlyWords = stripSpeakerPrefix(voiceoverText).split(/\s+/).filter(Boolean).length;
+    const estimatedSpeechSeconds =
+      spokenOnlyWords > 0
+        ? Number(Math.min(segSec - 0.5, Math.max(1.2, spokenOnlyWords / 1.85)).toFixed(1))
+        : 0;
+    const breathingBufferSeconds = Number(
+      Math.max(0.6, segSec - estimatedSpeechSeconds).toFixed(1)
+    );
+
+    const startAction = String(
+      startScene?.englishAction || startScene?.videoPrompt || 'Natural opening action matching frame composition'
+    )
+      .trim()
+      .replace(/\.$/, '');
+    const endAction = String(
+      endScene?.englishAction || endScene?.videoPrompt || startAction
+    )
+      .trim()
+      .replace(/\.$/, '');
+    const shot = String(startScene?.camera?.shot || 'Medium Shot').trim();
+    const angle = String(startScene?.camera?.angle || 'Eye-level').trim();
+    const movement = String(startScene?.camera?.movement || 'Smooth controlled camera motion').trim();
+    const lighting = String(
+      startScene?.lighting || 'Soft balanced directional lighting matching global key color temperature'
+    ).trim();
+
+    const refIngredients = [
+      hasModelImg ? 'IMAGE_A (Primary Model Face & Identity)' : '',
+      hasCoStarImg ? 'CHARACTER_2 (Co-Star Identity)' : '',
+      hasProductImg ? `IMAGE_B (${productBrandName || 'Hero Product'} Packaging/Garment)` : '',
+    ].filter(Boolean);
+
+    const delivery = classifyPanelVoiceoverDelivery({
+      shot,
+      angle,
+      actionText: `${startAction} ${endAction}`,
+    });
+    const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
+
+    const continuityIn =
+      segNum === 1
+        ? `Opening Beat: Anchor cleanly from Panel ${startPanelNumber} still frame framing, posture, lighting, and palette.`
+        : bridgeFromPrevLastFrame
+        ? `Seamless Clip Bridge In: Continue directly from the exact final frame of Segmen ${segNum - 1} (or Extend Scene in Google Flow), preserving 100% identical posture velocity, wardrobe folds, light direction, and background props.`
+        : `Seamless Cut Bridge In: Match exact lighting temperature, wardrobe/product colors, and eye-line from Segmen ${segNum - 1}, starting smoothly on Panel ${startPanelNumber} composition.`;
+
+    const continuityOut =
+      segNum < segCount
+        ? `Bridge Out Hold: Progress naturally toward Panel ${endPanelNumber} target pose (${endAction}) and settle smoothly for ${breathingBufferSeconds.toFixed(1)}s before the cut so Segmen ${segNum + 1} connects with zero jump glitch.`
+        : `Final Closing Hold: Settle smoothly onto Panel ${endPanelNumber} hero composition (${endAction}) with a clean >= ${breathingBufferSeconds.toFixed(1)}s visual hold.`;
+
+    const audioPromptBlock = voiceoverText
+      ? `${
+          delivery.faceVisible
+            ? `Synchronized Spoken ${isCharDialogue ? 'Dialogue' : 'Voiceover'}${deliveryPhrase ? ` (${deliveryPhrase})` : ''}`
+            : `Off-Camera Voiceover${deliveryPhrase ? ` (${deliveryPhrase})` : ''} (mouth natural/unmoving)`
+        } in natural Indonesian (~130 WPM, -14 LUFS vocal clarity, SFX ducked -8 dB): "${voiceoverText}". Finish every syllable cleanly with >= ${breathingBufferSeconds.toFixed(1)}s breathing settle before ${segSec}s end so speech NEVER cuts off.`
+      : `Pure Visual & Tactile Foley Audio (~${segSec}s): crisp ambient room/environment SFX and kinetic motion foley only (zero spoken voiceover or narrator).`;
+
+    const modelHeader = segSpec.isGoogleFlow
+      ? `Google Flow (Veo 3.1) Continuous Segment ${segNum}/${segCount} (${timeSlot} · ~${segSec}s clip, 4K optical capture, ${aspectRatio}). Hybrid Workflow: Frames-to-Video (${
+          startPanelNumber !== endPanelNumber
+            ? `Start Frame = Panel ${startPanelNumber}, End Frame = Panel ${endPanelNumber}`
+            : `Start Frame = Panel ${startPanelNumber}`
+        })${refIngredients.length > 0 ? ` + Ingredients Lock (${refIngredients.join(', ')})` : ''}.`
+      : `Continuous Multi-Clip Segment ${segNum}/${segCount} (${timeSlot} · ~${segSec}s clip, Target: ${targetModel}, ${aspectRatio}). Visual Frame Reference: ${
+          startPanelNumber !== endPanelNumber
+            ? `Panel ${startPanelNumber} → Panel ${endPanelNumber}`
+            : `Panel ${startPanelNumber}`
+        }${refIngredients.length > 0 ? ` + Reference Lock (${refIngredients.join(', ')})` : ''}.`;
+
+    const consistencyBlock =
+      charProfiles.length > 0
+        ? `Strict Identity & Style Lock (${visualStyleKeywords}): ${charProfiles
+            .map((c) => c.anchor)
+            .join(' | ')}. Environment: ${envAnchor}.`
+        : `Strict Visual & Style Lock (${visualStyleKeywords}): ${envAnchor}.`;
+
+    const promptText = [
+      modelHeader,
+      consistencyBlock,
+      continuityIn,
+      `Camera & Action: ${shot}, ${angle}, ${movement}. Lighting: ${lighting}. Action sequence: ${startAction}${
+        endPanelNumber !== startPanelNumber ? `, progressing cleanly into ${endAction}` : ''
+      }.`,
+      continuityOut,
+      audioPromptBlock,
+      isAffiliateOrCommercial
+        ? 'STRICT GUARDRAILS: Zero background mirrors (no mirror-selfie clones), zero collage grid borders, zero corner numbers, zero on-screen text overlays or captions.'
+        : 'STRICT GUARDRAILS: Zero morphing drift, zero collage grid borders, zero corner numbers, zero baked subtitles or watermark.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const flowUploadGuideId = bridgeFromPrevLastFrame
+      ? `Di Google Flow: pilih Extend dari Klip ${segNum - 1} atau unggah Frame Panel ${startPanelNumber}${
+          refIngredients.length > 0 ? ' + Foto Referensi' : ''
+        } (~${segSec} detik).`
+      : startPanelNumber !== endPanelNumber
+      ? `Di Google Flow: unggah Panel ${startPanelNumber} (Start Frame) → Panel ${endPanelNumber} (End Frame)${
+          refIngredients.length > 0 ? ' · atau tambah Foto Referensi di Ingredients' : ''
+        } (set 8d).`
+      : `Di Google Flow: unggah Panel ${startPanelNumber} sebagai Start Frame${
+          refIngredients.length > 0 ? ' + Foto Referensi Utama' : ''
+        } (set 8d).`;
+
+    const beatTitle = String(startScene?.beatTitle || `Segmen ${segNum}`).trim();
+
+    return {
+      segmentNumber: segNum,
+      headerLabel: `SEGMEN ${segNum} · ${timeSlot}`,
+      beatTitle,
+      timeSlot,
+      durationSeconds: segSec,
+      startPanelNumber,
+      endPanelNumber,
+      coveredPanels,
+      bridgeFromPrevLastFrame,
+      flowUploadGuideId,
+      voiceoverText,
+      voiceTag,
+      ...(speakerAttribution ? { speakerAttribution } : {}),
+      estimatedSpeechSeconds,
+      breathingBufferSeconds,
+      promptText,
+    };
+  });
+
+  const spokenSegments = segmentItems.filter((it) => Boolean(it.voiceoverText));
+  const fullContinuousVoiceoverScript =
+    spokenSegments.length > 0
+      ? spokenSegments.map((it) => ensureTerminalPunctuation(it.voiceoverText)).join(' ')
+      : '';
+  const fullTimedVoiceoverScript =
+    spokenSegments.length > 0
+      ? spokenSegments
+          .map((it) => `[Segmen ${it.segmentNumber} · ${it.timeSlot}] ${it.voiceoverText}`)
+          .join('\n')
+      : '';
+
+  const copyAllSegmentsPromptText = segmentItems
+    .map(
+      (it) =>
+        `=== ${it.headerLabel} (${it.flowUploadGuideId}) ===${
+          it.voiceoverText ? `\n[Voiceover: "${it.voiceoverText}"]` : ''
+        }\n${it.promptText}`
+    )
+    .join('\n\n');
+
+  return {
+    totalSeconds: segSpec.totalSeconds,
+    segmentCount: segSpec.segmentCount,
+    avgClipSeconds: segSpec.avgClipSeconds,
+    shouldSegment: segSpec.shouldSegment,
+    isGoogleFlow: segSpec.isGoogleFlow,
+    items: segmentItems,
+    fullContinuousVoiceoverScript,
+    fullTimedVoiceoverScript,
+    copyAllSegmentsPromptText,
   };
 }
