@@ -628,13 +628,13 @@ export function buildEpisodicIdeasDirective({
       : `- RULE 2 (CATEGORY-APPROPRIATE VISUAL ANCHOR): ${taxonomy.signaturePropRuleEn} Select a visual anchor that genuinely belongs to this concept; do not force a repeated prop formula.`,
     isMicrodrama
       ? '- RULE 3 (MICRODRAMA CAST & WORLD): Use 2–4 meaningful characters for a compact arc; choose only the locations needed by this premise. Keep faces, motives, socioeconomic details and continuity consistent without forcing every idea into a two-person confrontation.'
-      : '- RULE 3 (MINI-SERIES CAST & WORLD): Use 3–6 recurring characters when the story needs an ensemble, and introduce new locations only when they change the stakes or reveal character. Lock continuity carefully; never inflate cast or locations without a story reason.',
+      : '- RULE 3 (MINI-SERIES CAST & WORLD): Use a stable core of up to 3 named recurring characters, expanding only through brief or non-recurring roles when needed. Add locations only when they change the stakes or reveal character. Lock continuity carefully; never inflate cast or locations without a story reason.',
     isMicrodrama
-      ? '- RULE 3B (TITLE VARIATION): Write a clickable, emotionally specific Bahasa Indonesia title, but rotate title architecture: overheard dialogue, confession, dilemma, contradiction, countdown, unanswered question, vivid incident, irony, or curiosity gap. The "... tapi ternyata ..." construction is OPTIONAL and must not dominate the batch.',
+      ? '- RULE 3B (TITLE VARIATION): Write a clickable, emotionally specific Bahasa Indonesia title, but rotate title architecture: overheard dialogue, confession, dilemma, contradiction, countdown, unanswered question, vivid incident, irony, or curiosity gap. The "... tapi ternyata ..." construction is OPTIONAL and must not dominate the batch.'
       : null,
     isMicrodrama
-      ? '- RULE 3C (FLEXIBLE STORYTELLING VOICE): Choose direct dialogue, voiceover, first-person confession, silent visual storytelling or a deliberate mix according to genre and emotional effect. Do not force every story into a two-person dialogue scene or ban a narrator when narration improves clarity.',
-    null,
+      ? '- RULE 3C (FLEXIBLE STORYTELLING VOICE): Choose direct dialogue, voiceover, first-person confession, silent visual storytelling or a deliberate mix according to genre and emotional effect. Do not force every story into a two-person dialogue scene or ban a narrator when narration improves clarity.'
+      : null,
     culturalBlock || null,
   ].filter(Boolean);
 
