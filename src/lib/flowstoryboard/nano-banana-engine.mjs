@@ -3,6 +3,7 @@ import {
   DEFAULT_LLM_CONFIG,
   buildLlmSamplingParams,
   normalizeLlmConfig,
+  resolveGeminiImageModel,
 } from './llm-config.mjs';
 import {
   callOpenAIResponsesImageTool,
@@ -96,7 +97,7 @@ export async function generateNanoBananaImage({
     llmConfig: effectiveConfig, apiSurface: 'responses',
   });
   const apiRes = await callOpenAIResponsesImageTool({
-    model: activeModel, samplingParams, promptText: promptUsed, imageDataUrls: imageUrls,
+    model: activeModel, geminiImageModel: resolveGeminiImageModel(effectiveConfig), samplingParams, promptText: promptUsed, imageDataUrls: imageUrls,
     size: OUTPUT_SIZES[ratio], quality: resolvedQuality,
     action: imageUrls.length > 0 ? 'edit' : 'generate', outputFormat: 'png',
     apiKey, fetchImpl, timeoutMs,

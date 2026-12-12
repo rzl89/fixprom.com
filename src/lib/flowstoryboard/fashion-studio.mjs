@@ -13,6 +13,7 @@ import {
   DEFAULT_LLM_CONFIG,
   buildLlmSamplingParams,
   normalizeLlmConfig,
+  resolveGeminiImageModel,
 } from './llm-config.mjs';
 import {
   arrayBufferToBase64,
@@ -370,6 +371,7 @@ export async function generateFashion3QuarterViewImage({
 
   const apiRes = await callOpenAIResponsesImageTool({
     model: activeModel,
+    geminiImageModel: resolveGeminiImageModel(effectiveConfig),
     samplingParams,
     promptText: promptUsed,
     imageDataUrls: [...(faceDataUrl ? [faceDataUrl] : []), outfitData.dataUrl],

@@ -5,15 +5,20 @@ import { resolve } from 'node:path';
 import {
   clearPlatformLlmKeyCache,
   validateOpenAiKeyFormat,
+  validatePlatformApiKeyFormat,
   encryptPlatformApiKey,
   decryptPlatformApiKey,
   resolvePlatformOpenAIKey,
+  resolvePlatformGeminiKey,
+  resolvePlatformResendKey,
   isPlatformKeyAuthFailure,
 } from '../lib/flowstoryboard/platform-llm-vault.mjs';
 
 const TEST_ENV = {
   PLATFORM_LLM_MASTER_KEY: 'a'.repeat(48),
   OPENAI_API_KEY: 'sk-envfallback1234567890abcdefXYZ',
+  GEMINI_API_KEY: 'AIzaSyEnvFallbackGeminiKey1234567890ABCD',
+  RESEND_API_KEY: 're_envFallback1234567890abcdef',
 };
 
 describe('Platform LLM Credential Vault (AES-256-GCM Envelope + Failover)', () => {
@@ -140,5 +145,58 @@ describe('Platform LLM Credential Vault (AES-256-GCM Envelope + Failover)', () =
 
     expect(generateSrc).toContain('resolvePlatformOpenAIKey');
     expect(v1ToolsSrc).toContain('resolvePlatformOpenAIKey');
+  });
+
+  it('encrypts, decrypts, validates, and resolves Gemini and Resend vault slots', async () => {
+    const geminiPlain = 'AIzaSyAdminGeminiSecretKey1234567890WXYZ';
+    const resendPlain = 're_adminResendSecretKey1234567890abcd';
+
+    expect(validatePlatformApiKeyFormat('gemini', geminiPlain).ok).toBe(true);
+    expect(validatePlatformApiKeyFormat('gemini', 'sk-wrong-prefix-123456789012345').ok).toBe(false);
+    expect(validatePlatformApiKeyFormat('resend', resendPlain).ok).toBe(true);
+    expect(validatePlatformApiKeyFormat('resend', 'AIzaSyWrongPrefix123456789012345').ok).toBe(false);
+
+    const geminiRow = encryptPlatformApiKey(geminiPlain, 'gemini', TEST_ENV);
+    const resendRow = encryptPlatformApiKey(resendPlain, 'resend', TEST_ENV);
+
+    expect(geminiRow.provider).toBe('gemini');
+    expect(geminiRow.masked_suffix).toBe('AIza…WXYZ');
+    expect(decryptPlatformApiKey(geminiRow, TEST_ENV)).toBe(geminiPlain);
+
+    expect(resendRow.provider).toBe('resend');
+    expect(resendRow.masked_suffix).toBe('re_…abcd');
+    expect(decryptPlatformApiKey(resendRow, TEST_ENV)).toBe(resendPlain);
+
+    const makeFakeSupabase = (rows) => ({
+      from: () => ({
+        select: () => ({
+          in: async () => ({ data: rows, error: null }),
+        }),
+      }),
+    });
+
+    clearPlatformLlmKeyCache();
+    const resGeminiVault = await resolvePlatformGeminiKey({
+      supabaseClient: makeFakeSupabase([geminiRow]),
+      env: TEST_ENV,
+    });
+    expect(resGeminiVault.apiKey).toBe(geminiPlain);
+    expect(resGeminiVault.source).toBe('admin_gemini');
+
+    clearPlatformLlmKeyCache();
+    const resGeminiEnv = await resolvePlatformGeminiKey({
+      supabaseClient: makeFakeSupabase([]),
+      env: TEST_ENV,
+    });
+    expect(resGeminiEnv.apiKey).toBe(TEST_ENV.GEMINI_API_KEY);
+    expect(resGeminiEnv.source).toBe('server_env');
+
+    clearPlatformLlmKeyCache();
+    const resResendVault = await resolvePlatformResendKey({
+      supabaseClient: makeFakeSupabase([resendRow]),
+      env: TEST_ENV,
+    });
+    expect(resResendVault.apiKey).toBe(resendPlain);
+    expect(resResendVault.source).toBe('admin_resend');
   });
 });

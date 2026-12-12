@@ -6,7 +6,13 @@
 import {
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
+  resolveLlmProviderFromModel,
+  resolveGeminiImageModel,
 } from './llm-config.mjs';
+import {
+  callGeminiGenerateContent,
+  callGeminiImageGeneration,
+} from './gemini-api-client.mjs';
 
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
 const MAX_IMAGE_DATAURL_LEN = 2_500_000;
@@ -96,6 +102,7 @@ export function extractResponsesText(payload) {
  */
 export async function callOpenAIResponsesImageTool({
   model = 'gpt-6.1-terra',
+  geminiImageModel = '',
   samplingParams = {},
   promptText = '',
   imageDataUrls = [],
@@ -113,6 +120,21 @@ export async function callOpenAIResponsesImageTool({
   }
   if (typeof fetchImpl !== 'function') {
     return { ok: false, status: 500, reason: 'FETCH_UNAVAILABLE', error: 'Fetch client tidak tersedia.' };
+  }
+
+  if (resolveLlmProviderFromModel(model) === 'gemini' || key.startsWith('AIza')) {
+    const resolvedGemImgModel =
+      String(geminiImageModel || '').trim() ||
+      resolveGeminiImageModel({ defaultModel: model });
+    return await callGeminiImageGeneration({
+      model: resolvedGemImgModel,
+      promptText,
+      imageDataUrls,
+      size,
+      apiKey: key,
+      fetchImpl,
+      timeoutMs,
+    });
   }
 
   const userContent = [
@@ -219,6 +241,45 @@ export async function callOpenAIResponsesJson({
   }
   if (typeof fetchImpl !== 'function') {
     return { ok: false, status: 500, reason: 'FETCH_UNAVAILABLE', error: 'Fetch client tidak tersedia.' };
+  }
+
+  if (resolveLlmProviderFromModel(model) === 'gemini' || key.startsWith('AIza')) {
+    const targetGeminiModel =
+      resolveLlmProviderFromModel(model) === 'gemini' ? model : 'gemini-2.5-flash';
+    const gemMessages = [
+      ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+      { role: 'user', content: userContentParts },
+    ];
+    const gemRes = await callGeminiGenerateContent({
+      model: targetGeminiModel,
+      messages: gemMessages,
+      temperature: Number(samplingParams?.temperature ?? 0.15),
+      jsonMode: true,
+      maxOutputTokens,
+      apiKey: key,
+      fetchImpl,
+      timeoutMs,
+    });
+    if (!gemRes.ok) return gemRes;
+    try {
+      const cleaned = String(gemRes.content || '')
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .trim();
+      return {
+        ok: true,
+        data: JSON.parse(cleaned),
+        rawText: gemRes.content,
+        usage: gemRes.usage,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 502,
+        reason: 'GEMINI_VISION_PARSE_ERROR',
+        error: err?.message || 'Respons Vision QA Gemini bukan JSON valid.',
+      };
+    }
   }
 
   const input = [];

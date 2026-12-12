@@ -511,8 +511,15 @@ export async function decodeImageVisualLayers({
       ? process.env.VISION_MODEL_PRO || process.env.VISION_MODEL_PRIMARY || defaultConfiguredModel
       : process.env.VISION_MODEL_PRIMARY || defaultConfiguredModel;
   const fallbackModel = process.env.VISION_MODEL_FALLBACK || '';
-  const baseUrl = process.env.VISION_API_BASE_URL || 'https://api.openai.com/v1';
-  const provider = process.env.VISION_PROVIDER || 'openai_compatible';
+  const isGeminiVision =
+    String(primaryModel || '').trim().toLowerCase().startsWith('gemini-') ||
+    String(apiKey || '').trim().startsWith('AIza');
+  const baseUrl = isGeminiVision
+    ? 'https://generativelanguage.googleapis.com/v1beta'
+    : process.env.VISION_API_BASE_URL || 'https://api.openai.com/v1';
+  const provider = isGeminiVision
+    ? 'gemini_native'
+    : process.env.VISION_PROVIDER || 'openai_compatible';
   // Never override a caller-supplied BYOK key with operator's VISION_API_KEY / OPENAI_API_KEY
   const effectiveKey = (
     isByok

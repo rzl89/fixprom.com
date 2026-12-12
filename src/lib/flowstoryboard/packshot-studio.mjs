@@ -11,6 +11,7 @@ import {
   DEFAULT_LLM_CONFIG,
   buildLlmSamplingParams,
   normalizeLlmConfig,
+  resolveGeminiImageModel,
 } from './llm-config.mjs';
 import {
   callOpenAIResponsesImageTool,
@@ -637,6 +638,7 @@ export async function generatePackshotImage({
 
   const apiRes = await callOpenAIResponsesImageTool({
     model: activeModel,
+    geminiImageModel: resolveGeminiImageModel(effectiveConfig),
     samplingParams,
     promptText: promptUsed,
     imageDataUrls: validImageUrls,

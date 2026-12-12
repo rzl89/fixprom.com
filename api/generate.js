@@ -63,12 +63,15 @@ import {
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
   hashApiKeyFingerprint,
+  resolveLlmProviderFromModel,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
 import {
   resolvePlatformOpenAIKey,
+  resolvePlatformGeminiKey,
   isPlatformKeyAuthFailure,
   markPlatformKeyUsage,
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
+import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
   fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
@@ -1067,25 +1070,33 @@ export default async function handler(req, res) {
     SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
   );
-  const platformKeyCtx = await resolvePlatformOpenAIKey({
-    supabaseClient: vaultSupabase,
-    purpose: 'text',
-  });
+  let requestLlmConfig = await fetchLlmConfig(vaultSupabase);
+  const configuredProvider = resolveLlmProviderFromModel(requestLlmConfig?.defaultModel);
+  const useGeminiPlatform = hasProvidedCustomKey
+    ? rawCustomApiKey.startsWith('AIza')
+    : configuredProvider === 'gemini';
+
+  const platformKeyCtx = useGeminiPlatform
+    ? await resolvePlatformGeminiKey({ supabaseClient: vaultSupabase })
+    : await resolvePlatformOpenAIKey({
+        supabaseClient: vaultSupabase,
+        purpose: 'text',
+      });
   let apiKey = hasProvidedCustomKey ? rawCustomApiKey : platformKeyCtx.apiKey;
   let apiKeySource = hasProvidedCustomKey ? 'client_custom' : platformKeyCtx.source;
 
   if (!apiKey || apiKey.trim().length < 5) {
     return res.status(500).json({
-      error: 'OPENAI_API_KEY_MISSING',
-      message: 'OpenAI API Key belum dikonfigurasi. Isi di Panel Admin › Kunci API LLM atau env OPENAI_API_KEY di Vercel.',
+      error: useGeminiPlatform ? 'GEMINI_API_KEY_MISSING' : 'OPENAI_API_KEY_MISSING',
+      message: useGeminiPlatform
+        ? 'Gemini API Key belum dikonfigurasi. Isi kunci Gemini (AIza...) di Panel Admin › Konfigurasi Model AI / LLM atau env GEMINI_API_KEY di Vercel.'
+        : 'OpenAI API Key belum dikonfigurasi. Isi di Panel Admin › Kunci API LLM atau env OPENAI_API_KEY di Vercel.',
     });
   }
 
-  // Model default: strictly follows Admin Panel llm_config.defaultModel (default: gpt-6.1-terra).
-  // Stale client overrides (e.g. gpt-4o-mini) are ignored and no silent fallback is permitted.
+  // Model default: strictly follows Admin Panel llm_config.defaultModel (supports Gemini Free & OpenAI).
   const { action, payload } = req.body || {};
 
-  let requestLlmConfig = null;
   async function getRequestLlmConfig() {
     if (!requestLlmConfig) {
       const settingsSupabase = createClient(
@@ -1175,6 +1186,63 @@ export default async function handler(req, res) {
     };
 
     try {
+      if (resolveLlmProviderFromModel(activeModel) === 'gemini' || String(apiKey || '').trim().startsWith('AIza')) {
+        const gemTemp = Number.isFinite(Number(primarySampling?.temperature))
+          ? primarySampling.temperature
+          : hasImageParts
+          ? llmConfig.visionTemperature ?? 0.15
+          : temperature;
+        let gemRes = await callGeminiGenerateContent({
+          model: activeModel,
+          messages,
+          temperature: gemTemp,
+          jsonMode: true,
+          apiKey,
+          timeoutMs,
+        });
+        logStatus = gemRes.status || (gemRes.ok ? 200 : 500);
+
+        if (
+          !gemRes.ok &&
+          String(apiKeySource).startsWith('admin_') &&
+          platformKeyCtx.fallbackApiKey &&
+          isPlatformKeyAuthFailure(gemRes.status, gemRes.rawErrorMessage || gemRes.error)
+        ) {
+          markPlatformKeyUsage({ supabaseClient: vaultSupabase, slot: 'gemini', status: gemRes.status || 401 });
+          failoverToEnv = true;
+          apiKey = platformKeyCtx.fallbackApiKey;
+          apiKeySource = 'server_env_failover';
+          gemRes = await callGeminiGenerateContent({
+            model: activeModel,
+            messages,
+            temperature: gemTemp,
+            jsonMode: true,
+            apiKey,
+            timeoutMs,
+          });
+          logStatus = gemRes.status || (gemRes.ok ? 200 : 500);
+        }
+
+        if (!gemRes.ok) {
+          const gemErr = new Error(gemRes.error || 'Gemini API gagal merespons.');
+          gemErr.status = gemRes.status === 429 ? 429 : gemRes.status || 502;
+          gemErr.code = gemRes.reason || `GEMINI_HTTP_${gemRes.status || 500}`;
+          throw gemErr;
+        }
+
+        if (String(apiKeySource).startsWith('admin_')) {
+          markPlatformKeyUsage({ supabaseClient: vaultSupabase, slot: 'gemini', status: 200 });
+        }
+
+        logPromptTokens = gemRes.usage?.prompt_tokens || 0;
+        logCachedTokens = gemRes.usage?.cached_tokens || 0;
+        return {
+          content: gemRes.content,
+          modelUsed: gemRes.modelUsed || activeModel,
+          usage: gemRes.usage,
+        };
+      }
+
       let activeBody = requestBody;
       let response = await sendChatCompletion(activeBody, apiKey);
       logStatus = response.status;
@@ -1434,13 +1502,22 @@ export default async function handler(req, res) {
     }
 
     async function runToolWithKeyFailover(purpose, run) {
+      const llmCfg = await getRequestLlmConfig();
+      const useGeminiTool =
+        apiKeySource === 'client_custom'
+          ? String(apiKey || '').trim().startsWith('AIza')
+          : resolveLlmProviderFromModel(llmCfg?.defaultModel) === 'gemini';
+
       const ctx =
         apiKeySource === 'client_custom'
           ? { apiKey: apiKey.trim(), source: 'client_custom', fallbackApiKey: '' }
-          : purpose === 'image'
-            ? await resolvePlatformOpenAIKey({ supabaseClient: vaultSupabase, purpose: 'image' })
-            : { ...platformKeyCtx, apiKey: apiKey.trim(), source: apiKeySource };
-      const activeSlot = ctx.source === 'admin_image' ? 'image' : 'primary';
+          : useGeminiTool
+            ? await resolvePlatformGeminiKey({ supabaseClient: vaultSupabase })
+            : purpose === 'image'
+              ? await resolvePlatformOpenAIKey({ supabaseClient: vaultSupabase, purpose: 'image' })
+              : { ...platformKeyCtx, apiKey: apiKey.trim(), source: apiKeySource };
+      const activeSlot =
+        ctx.source === 'admin_gemini' ? 'gemini' : ctx.source === 'admin_image' ? 'image' : 'primary';
       let result = await run(ctx.apiKey);
       if (result?.ok && String(ctx.source).startsWith('admin_')) {
         markPlatformKeyUsage({ supabaseClient: vaultSupabase, slot: activeSlot, status: 200 });
@@ -1456,7 +1533,7 @@ export default async function handler(req, res) {
           status: result?.status || 401,
         });
         console.error(
-          `[openai] tool_failover action=${action} purpose=${purpose} fromSource=${ctx.source} status=${result?.status}`
+          `[${useGeminiTool ? 'gemini' : 'openai'}] tool_failover action=${action} purpose=${purpose} fromSource=${ctx.source} status=${result?.status}`
         );
         result = await run(ctx.fallbackApiKey);
       }

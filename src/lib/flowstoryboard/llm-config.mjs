@@ -6,8 +6,110 @@
 
 export const LLM_CONFIG_SETTINGS_KEY = 'llm_config';
 
+export const LLM_PROVIDER_CATALOG = Object.freeze([
+  {
+    id: 'gemini-2.5-flash',
+    provider: 'gemini',
+    label: 'Google Gemini 2.5 Flash (Free Tier · Cepat & Vision)',
+    badge: 'Gemini Free',
+    description: 'Paling stabil & cepat untuk Generate Ide, Storyboard, dan AI Vision pada Gemini API Free.',
+  },
+  {
+    id: 'gemini-2.5-flash-lite',
+    provider: 'gemini',
+    label: 'Google Gemini 2.5 Flash-Lite (Free Tier · Hemat Kuota)',
+    badge: 'Gemini Free',
+    description: 'Konsumsi kuota RPD paling ringan untuk traffic tinggi.',
+  },
+  {
+    id: 'gemini-2.5-pro',
+    provider: 'gemini',
+    label: 'Google Gemini 2.5 Pro (Free Tier · Reasoning Mendalam)',
+    badge: 'Gemini Pro',
+    description: 'Penalaran naskah panjang, Microdrama, & struktur JSON kompleks.',
+  },
+  {
+    id: 'gemini-3-flash-preview',
+    provider: 'gemini',
+    label: 'Google Gemini 3 Flash Preview (AI Studio)',
+    badge: 'Preview',
+    description: 'Model Gemini generasi terbaru di Google AI Studio.',
+  },
+  {
+    id: 'gpt-6.1-terra',
+    provider: 'openai',
+    label: 'OpenAI GPT-6.1 Terra (Default OpenAI + Prompt Caching)',
+    badge: 'OpenAI',
+    description: 'Model utama OpenAI dengan KV Prompt Cache & Render Gambar Responses API.',
+  },
+  {
+    id: 'gpt-6-luna',
+    provider: 'openai',
+    label: 'OpenAI GPT-6 Luna (Reasoning)',
+    badge: 'OpenAI',
+    description: 'Model reasoning mendalam OpenAI.',
+  },
+  {
+    id: 'gpt-4o',
+    provider: 'openai',
+    label: 'OpenAI GPT-4o (Stabil)',
+    badge: 'OpenAI',
+    description: 'Model serbaguna OpenAI yang cepat & stabil.',
+  },
+  {
+    id: 'gpt-4o-mini',
+    provider: 'openai',
+    label: 'OpenAI GPT-4o Mini (Hemat)',
+    badge: 'OpenAI',
+    description: 'Opsi ekonomis OpenAI.',
+  },
+  {
+    id: 'o3-mini',
+    provider: 'openai',
+    label: 'OpenAI o3-mini (Reasoning)',
+    badge: 'OpenAI',
+    description: 'Analitik reasoning OpenAI.',
+  },
+]);
+
+export const GEMINI_IMAGE_MODELS = Object.freeze([
+  {
+    id: 'gemini-2.5-flash-image',
+    label: 'Gemini 2.5 Flash Image (Nano Banana — Default Gambar)',
+  },
+  {
+    id: 'gemini-2.0-flash-preview-image-generation',
+    label: 'Gemini 2.0 Flash Preview Image Generation',
+  },
+  {
+    id: 'gemini-3-pro-image-preview',
+    label: 'Gemini 3 Pro Image Preview',
+  },
+]);
+
+export function resolveLlmProviderFromModel(model = '') {
+  const clean = String(model || '').trim().toLowerCase();
+  if (clean.startsWith('gemini-') || clean.startsWith('models/gemini-')) {
+    return 'gemini';
+  }
+  return 'openai';
+}
+
+export function resolveGeminiImageModel(llmConfig = DEFAULT_LLM_CONFIG) {
+  const configured = String(llmConfig?.geminiImageModel || '').trim();
+  if (configured && configured.toLowerCase().startsWith('gemini-')) {
+    return configured;
+  }
+  const primary = String(llmConfig?.defaultModel || '').trim();
+  if (primary.toLowerCase().includes('image')) {
+    return primary;
+  }
+  return 'gemini-2.5-flash-image';
+}
+
 export const DEFAULT_LLM_CONFIG = {
   defaultModel: 'gpt-6.1-terra',
+  geminiImageModel: 'gemini-2.5-flash-image',
   temperature: 0.9,
   visionTemperature: 0.15,
   visionReasoningEffort: 'none', // 'none' enables temperature on gpt-6.1-terra; 'low' | 'medium' omits temperature
@@ -29,6 +131,10 @@ export function normalizeLlmConfig(raw = {}) {
       typeof raw?.defaultModel === 'string' && raw.defaultModel.trim()
         ? raw.defaultModel.trim()
         : DEFAULT_LLM_CONFIG.defaultModel,
+    geminiImageModel:
+      typeof raw?.geminiImageModel === 'string' && raw.geminiImageModel.trim()
+        ? raw.geminiImageModel.trim()
+        : DEFAULT_LLM_CONFIG.geminiImageModel,
     temperature: clampNumber(raw?.temperature, 0, 2, DEFAULT_LLM_CONFIG.temperature),
     visionTemperature: clampNumber(
       raw?.visionTemperature,

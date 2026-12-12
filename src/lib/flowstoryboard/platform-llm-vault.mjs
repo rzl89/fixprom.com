@@ -10,9 +10,15 @@
 
 import crypto from 'node:crypto';
 
-export const PLATFORM_LLM_SLOTS = Object.freeze(['primary', 'image']);
+export const PLATFORM_LLM_SLOTS = Object.freeze(['primary', 'image', 'gemini', 'resend']);
 export const PLATFORM_LLM_TABLE = 'platform_llm_credentials';
 export const PLATFORM_LLM_AUDIT_TABLE = 'platform_llm_credential_audit';
+
+export function resolveSlotProvider(slot = 'primary') {
+  if (slot === 'gemini') return 'gemini';
+  if (slot === 'resend') return 'resend';
+  return 'openai';
+}
 
 const KEY_CACHE_TTL_MS = 60_000;
 const USAGE_MARK_THROTTLE_MS = 5 * 60 * 1000;
@@ -49,6 +55,45 @@ export function resolvePlatformMasterKey(env = process.env) {
 /**
  * Validates that a supplied OpenAI API key conforms to `sk-...` format with no whitespace.
  */
+/**
+ * Validates that a supplied API key conforms to the expected provider format (`openai`, `gemini`, `resend`).
+ */
+export function validatePlatformApiKeyFormat(slot = 'primary', apiKey = '') {
+  const clean = String(apiKey || '').trim();
+  const provider = resolveSlotProvider(slot);
+
+  if (provider === 'gemini') {
+    if (!clean) {
+      return { ok: false, value: '', message: 'API key Google Gemini wajib diisi.' };
+    }
+    if (!/^AIza[A-Za-z0-9_-]{20,250}$/.test(clean)) {
+      return {
+        ok: false,
+        value: '',
+        message: 'Format API key Gemini tidak valid. Harus diawali "AIza" (dari Google AI Studio), tanpa spasi, minimal 24 karakter.',
+      };
+    }
+    return { ok: true, value: clean, provider };
+  }
+
+  if (provider === 'resend') {
+    if (!clean) {
+      return { ok: false, value: '', message: 'API key Resend Email wajib diisi.' };
+    }
+    if (!/^re_[A-Za-z0-9_-]{16,250}$/.test(clean)) {
+      return {
+        ok: false,
+        value: '',
+        message: 'Format API key Resend tidak valid. Harus diawali "re_", tanpa spasi.',
+      };
+    }
+    return { ok: true, value: clean, provider };
+  }
+
+  const openaiCheck = validateOpenAiKeyFormat(clean);
+  return { ...openaiCheck, provider: 'openai' };
+}
+
 export function validateOpenAiKeyFormat(apiKey = '') {
   const clean = String(apiKey || '').trim();
   if (!clean) {
@@ -64,11 +109,18 @@ export function validateOpenAiKeyFormat(apiKey = '') {
   return { ok: true, value: clean };
 }
 
-export function maskOpenAiKey(key = '') {
+export function maskOpenAiKey(key = '', slot = 'primary') {
   const clean = String(key || '').trim();
   if (!clean) return '';
-  if (clean.length <= 8) return 'sk-…';
-  const prefix = clean.startsWith('sk-proj-') ? 'sk-proj-' : clean.slice(0, 3);
+  if (clean.length <= 8) return `${clean.slice(0, 3)}…`;
+  const prefix =
+    clean.startsWith('sk-proj-')
+      ? 'sk-proj-'
+      : clean.startsWith('AIza') || slot === 'gemini'
+      ? 'AIza'
+      : clean.startsWith('re_') || slot === 'resend'
+      ? 're_'
+      : clean.slice(0, 3);
   return `${prefix}…${clean.slice(-4)}`;
 }
 
@@ -78,8 +130,9 @@ export function fingerprintApiKey(key = '') {
   return crypto.createHash('sha256').update(clean, 'utf8').digest('hex').slice(0, 12);
 }
 
-function buildEnvelopeAad(slot) {
-  return Buffer.from(`fixprom-platform-llm|${slot}|openai|v1`, 'utf8');
+function buildEnvelopeAad(slot, providerOverride) {
+  const provider = providerOverride || resolveSlotProvider(slot);
+  return Buffer.from(`fixprom-platform-llm|${slot}|${provider}|v1`, 'utf8');
 }
 
 /**
@@ -100,7 +153,8 @@ export function encryptPlatformApiKey(apiKey, slot = 'primary', env = process.en
     throw new Error('EMPTY_PLATFORM_API_KEY');
   }
 
-  const aad = buildEnvelopeAad(slot);
+  const provider = resolveSlotProvider(slot);
+  const aad = buildEnvelopeAad(slot, provider);
   const dataKey = crypto.randomBytes(32);
   const dataIv = crypto.randomBytes(12);
   const plaintextBuf = Buffer.from(cleanKey, 'utf8');
@@ -120,14 +174,14 @@ export function encryptPlatformApiKey(apiKey, slot = 'primary', env = process.en
 
     return {
       slot,
-      provider: 'openai',
+      provider,
       key_version: 'v1',
       kek_id: kms.kekId,
       iv: dataIv.toString('hex'),
       auth_tag: authTag.toString('hex'),
       encrypted_data: encryptedData.toString('hex'),
       encrypted_data_key: encryptedDataKey.toString('hex'),
-      masked_suffix: maskOpenAiKey(cleanKey),
+      masked_suffix: maskOpenAiKey(cleanKey, slot),
       key_fingerprint: fingerprintApiKey(cleanKey),
     };
   } finally {
@@ -157,7 +211,7 @@ export function decryptPlatformApiKey(row, env = process.env) {
     throw new Error('PLATFORM_LLM_MASTER_KEY_MISMATCH');
   }
 
-  const aad = buildEnvelopeAad(slot);
+  const aad = buildEnvelopeAad(slot, row.provider || resolveSlotProvider(slot));
   let dataKey = null;
   let plainBuf = null;
   try {
@@ -274,6 +328,78 @@ export async function resolvePlatformOpenAIKey({
 }
 
 /**
+ * Resolves the active Google Gemini API key (`admin_gemini` vault slot -> `GEMINI_API_KEY`/`GOOGLE_API_KEY` env).
+ */
+export async function resolvePlatformGeminiKey({
+  supabaseClient,
+  env = process.env,
+  bypassCache = false,
+} = {}) {
+  const envKey = String(env?.GEMINI_API_KEY || env?.GOOGLE_API_KEY || '').trim();
+  const rows = await fetchStoredCredentialRows(supabaseClient, bypassCache);
+  const row = rows.find((r) => r?.slot === 'gemini');
+  if (row) {
+    try {
+      const apiKey = decryptPlatformApiKey(row, env).trim();
+      if (apiKey) {
+        return {
+          apiKey,
+          source: 'admin_gemini',
+          fingerprint: row.key_fingerprint || fingerprintApiKey(apiKey),
+          maskedSuffix: row.masked_suffix || maskOpenAiKey(apiKey, 'gemini'),
+          fallbackApiKey: envKey && envKey !== apiKey ? envKey : '',
+        };
+      }
+    } catch (err) {
+      console.error(`[platform-llm-vault] decrypt failed slot=gemini reason=${err?.message || 'unknown'}`);
+    }
+  }
+  return {
+    apiKey: envKey,
+    source: envKey ? 'server_env' : 'none',
+    fingerprint: envKey ? fingerprintApiKey(envKey) : '',
+    maskedSuffix: envKey ? maskOpenAiKey(envKey, 'gemini') : '',
+    fallbackApiKey: '',
+  };
+}
+
+/**
+ * Resolves the active Resend Transactional Email API key (`admin_resend` vault slot -> `RESEND_API_KEY` env).
+ */
+export async function resolvePlatformResendKey({
+  supabaseClient,
+  env = process.env,
+  bypassCache = false,
+} = {}) {
+  const envKey = String(env?.RESEND_API_KEY || '').trim();
+  const rows = await fetchStoredCredentialRows(supabaseClient, bypassCache);
+  const row = rows.find((r) => r?.slot === 'resend');
+  if (row) {
+    try {
+      const apiKey = decryptPlatformApiKey(row, env).trim();
+      if (apiKey) {
+        return {
+          apiKey,
+          source: 'admin_resend',
+          fingerprint: row.key_fingerprint || fingerprintApiKey(apiKey),
+          maskedSuffix: row.masked_suffix || maskOpenAiKey(apiKey, 'resend'),
+          fallbackApiKey: envKey && envKey !== apiKey ? envKey : '',
+        };
+      }
+    } catch (err) {
+      console.error(`[platform-llm-vault] decrypt failed slot=resend reason=${err?.message || 'unknown'}`);
+    }
+  }
+  return {
+    apiKey: envKey,
+    source: envKey ? 'server_env' : 'none',
+    fingerprint: envKey ? fingerprintApiKey(envKey) : '',
+    maskedSuffix: envKey ? maskOpenAiKey(envKey, 'resend') : '',
+    fallbackApiKey: '',
+  };
+}
+
+/**
  * Throttled fire-and-forget usage telemetry updater (never throws, max 1 write per 5 min per slot).
  */
 export function markPlatformKeyUsage({ supabaseClient, slot = 'primary', status = '200' } = {}) {
@@ -350,10 +476,14 @@ export async function getPlatformLlmKeyStatus({ supabaseClient, env = process.en
     };
   });
 
-  const [textResolved, imageResolved] = await Promise.all([
+  const [textResolved, imageResolved, geminiResolved, resendResolved] = await Promise.all([
     resolvePlatformOpenAIKey({ supabaseClient, purpose: 'text', env, bypassCache: false }),
     resolvePlatformOpenAIKey({ supabaseClient, purpose: 'image', env, bypassCache: false }),
+    resolvePlatformGeminiKey({ supabaseClient, env, bypassCache: false }),
+    resolvePlatformResendKey({ supabaseClient, env, bypassCache: false }),
   ]);
+  const geminiEnvKey = String(env?.GEMINI_API_KEY || env?.GOOGLE_API_KEY || '').trim();
+  const resendEnvKey = String(env?.RESEND_API_KEY || '').trim();
 
   let audit = [];
   if (supabaseClient) {
@@ -375,9 +505,15 @@ export async function getPlatformLlmKeyStatus({ supabaseClient, env = process.en
     masterKeyConfigured: master.configured,
     envFallbackConfigured: Boolean(envKey),
     envFallbackMasked: envKey ? maskOpenAiKey(envKey) : '',
+    geminiEnvConfigured: Boolean(geminiEnvKey),
+    geminiEnvMasked: geminiEnvKey ? maskOpenAiKey(geminiEnvKey, 'gemini') : '',
+    resendEnvConfigured: Boolean(resendEnvKey),
+    resendEnvMasked: resendEnvKey ? maskOpenAiKey(resendEnvKey, 'resend') : '',
     activeSource: {
       text: textResolved.source,
       image: imageResolved.source,
+      gemini: geminiResolved.source,
+      resend: resendResolved.source,
     },
     slots,
     audit,

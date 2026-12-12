@@ -122,9 +122,11 @@ function applyHeadMeta(
 }
 
 function injectSemanticRootHtml(html, innerSemanticMarkup) {
+  const bootSplash =
+    '<div data-app-boot-splash="1" aria-hidden="true" style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FAF8F5;"><div style="width:28px;height:28px;border:2.5px solid rgba(217,119,6,0.25);border-top-color:#d97706;border-radius:9999px;animation:fpBootSpin 0.8s linear infinite;"></div></div>';
   return html.replace(
     '<div id="root"></div>',
-    `<div id="root">${innerSemanticMarkup}</div>`
+    `<div id="root">${bootSplash}${innerSemanticMarkup}</div>`
   );
 }
 
@@ -427,6 +429,7 @@ function run() {
     '/login',
     '/signup',
     '/auth/confirm',
+    '/aktivasi-langganan',
     '/studio',
     '/tools',
     '/tools/image-to-prompt',

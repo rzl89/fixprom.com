@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Component, Suspense, lazy, useEffect } from 'react';
 import {
   BrowserRouter as Router,
   Routes,
@@ -13,34 +13,126 @@ import { ProtectedRoute } from '@/components/auth/protected-route';
 import { useAuthStore, HAD_OAUTH_CALLBACK_ON_BOOT } from '@/stores/auth-store';
 import { useAdminStore } from '@/stores/admin-store';
 
-// Public pages
+// Lightweight core public/auth pages (kept eager for instant first interaction)
 import { LandingPage } from '@/pages/landing-page';
 import { LoginPage } from '@/pages/login-page';
 import { SignupPage } from '@/pages/signup-page';
 import { EmailConfirmPage } from '@/pages/email-confirm-page';
 import { NotFoundPage } from '@/pages/not-found-page';
-import { PricingPage } from '@/pages/pricing-page';
-import { HelpPage } from '@/pages/help-page';
-import { PrivacyPage } from '@/pages/privacy-page';
-import { SeoGuidePage } from '@/pages/seo-guide-page';
-import { PublicCategoriesCatalogPage } from '@/pages/public-categories-catalog-page';
 import { DynamicSeoHead } from '@/components/seo/DynamicSeoHead';
 
-// Protected studio pages
-import { IdeaStudioPage } from '@/pages/idea-studio-page';
-import { TrendRadarPage } from '@/pages/trend-radar-page';
-import { ByokPage } from '@/pages/byok-page';
-import { ProjectsPage } from '@/pages/projects-page';
-import { SettingsPage } from '@/pages/settings-page';
-import { ToolsPage } from '@/pages/tools-page';
-import { ImageToPromptPage } from '@/pages/image-to-prompt-page';
+// Lazy-loaded feature, admin, and secondary public pages (keeps mobile initial JS minimal)
+const PricingPage = lazy(() =>
+  import('@/pages/pricing-page').then((m) => ({ default: m.PricingPage }))
+);
+const HelpPage = lazy(() =>
+  import('@/pages/help-page').then((m) => ({ default: m.HelpPage }))
+);
+const PrivacyPage = lazy(() =>
+  import('@/pages/privacy-page').then((m) => ({ default: m.PrivacyPage }))
+);
+const SeoGuidePage = lazy(() =>
+  import('@/pages/seo-guide-page').then((m) => ({ default: m.SeoGuidePage }))
+);
+const PublicCategoriesCatalogPage = lazy(() =>
+  import('@/pages/public-categories-catalog-page').then((m) => ({
+    default: m.PublicCategoriesCatalogPage,
+  }))
+);
+const ActivationConfirmPage = lazy(() =>
+  import('@/pages/activation-confirm-page').then((m) => ({
+    default: m.ActivationConfirmPage,
+  }))
+);
+const IdeaStudioPage = lazy(() =>
+  import('@/pages/idea-studio-page').then((m) => ({ default: m.IdeaStudioPage }))
+);
+const TrendRadarPage = lazy(() =>
+  import('@/pages/trend-radar-page').then((m) => ({ default: m.TrendRadarPage }))
+);
+const ByokPage = lazy(() =>
+  import('@/pages/byok-page').then((m) => ({ default: m.ByokPage }))
+);
+const ProjectsPage = lazy(() =>
+  import('@/pages/projects-page').then((m) => ({ default: m.ProjectsPage }))
+);
+const SettingsPage = lazy(() =>
+  import('@/pages/settings-page').then((m) => ({ default: m.SettingsPage }))
+);
+const ToolsPage = lazy(() =>
+  import('@/pages/tools-page').then((m) => ({ default: m.ToolsPage }))
+);
+const ImageToPromptPage = lazy(() =>
+  import('@/pages/image-to-prompt-page').then((m) => ({
+    default: m.ImageToPromptPage,
+  }))
+);
+const AdminPanelPage = lazy(() =>
+  import('@/pages/admin-panel-page').then((m) => ({ default: m.AdminPanelPage }))
+);
+const DeveloperToolsPage = lazy(() =>
+  import('@/pages/developer-tools-page').then((m) => ({
+    default: m.DeveloperToolsPage,
+  }))
+);
+const GeminiRunnerPage = lazy(() =>
+  import('@/pages/gemini-runner-page').then((m) => ({
+    default: m.GeminiRunnerPage,
+  }))
+);
 
-// Admin
-import { AdminPanelPage } from '@/pages/admin-panel-page';
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-screen bg-[#0c0c0f] text-zinc-200 flex items-center justify-center p-6">
+      <div className="flex items-center gap-3 text-xs tracking-wide text-zinc-400">
+        <span className="inline-block w-4 h-4 rounded-full border-2 border-zinc-700 border-t-amber-400 animate-spin" />
+        <span>Memuat Fixprom...</span>
+      </div>
+    </div>
+  );
+}
 
-// Developer Tools & Bridge Runner
-import { DeveloperToolsPage } from '@/pages/developer-tools-page';
-import { GeminiRunnerPage } from '@/pages/gemini-runner-page';
+interface RouteErrorBoundaryState {
+  hasError: boolean;
+}
+
+class RouteErrorBoundary extends Component<
+  { children: React.ReactNode },
+  RouteErrorBoundaryState
+> {
+  state: RouteErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): RouteErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    console.warn('[RouteErrorBoundary] Recovered from UI render error:', error?.message);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#0c0c0f] text-zinc-100 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-2xl bg-[#141418] border border-white/10 p-6 text-center space-y-4">
+            <h1 className="text-lg font-bold text-white">Tampilan Perlu Dimuat Ulang</h1>
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Pembaruan aplikasi baru tersedia atau koneksi sempat terputus. Muat ulang halaman untuk melanjutkan dengan versi terbaru.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl bg-amber-500 text-black text-xs font-bold hover:bg-amber-400 transition-colors"
+            >
+              Muat Ulang Halaman
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // Secret admin path — not linked anywhere in the UI
 const ADMIN_SECRET_PATH = 'mstr-ype9-91ek';
@@ -108,7 +200,9 @@ export function App() {
         <LegacyHashBridge />
         <DynamicSeoHead />
         <RouteScrollReset />
-        <Routes>
+        <RouteErrorBoundary>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes>
           {/* ── Public Canonical SEO Routes ────────────────────────────── */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/katalog-kategori" element={<PublicCategoriesCatalogPage />} />
@@ -133,6 +227,7 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/auth/confirm" element={<EmailConfirmPage />} />
+          <Route path="/aktivasi-langganan" element={<ActivationConfirmPage />} />
           <Route path="/gemini-runner" element={<GeminiRunnerPage />} />
           <Route path="/runner" element={<GeminiRunnerPage />} />
 
@@ -164,7 +259,9 @@ export function App() {
 
           {/* ── Catch-all 404 (noindex) ────────────────────────────────── */}
           <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+            </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
       </Router>
     </ToastProvider>
   );

@@ -77,7 +77,25 @@ export interface CategoryDeleteTargets {
 
 export type CategoryDeleteTargetOption = 'web' | 'mcp' | 'both';
 
-export type PlatformLlmKeySlot = 'primary' | 'image';
+export type PlatformLlmKeySlot = 'primary' | 'image' | 'gemini' | 'resend';
+
+export interface ManualActivationInvitation {
+  id: string;
+  target_email: string;
+  plan_tier: 'pro' | 'studio';
+  duration_days: number;
+  credits_to_assign: number;
+  expires_at: string;
+  notes: string | null;
+  status: 'pending' | 'approved' | 'expired' | 'revoked';
+  created_by: string | null;
+  approved_user_id: string | null;
+  approved_at: string | null;
+  email_sent_at: string | null;
+  email_provider: string | null;
+  invite_expires_at: string;
+  created_at: string;
+}
 
 export interface PlatformLlmKeySlotStatus {
   slot: PlatformLlmKeySlot;
@@ -109,9 +127,15 @@ export interface PlatformLlmKeysStatusResponse {
   masterKeyConfigured?: boolean;
   envFallbackConfigured?: boolean;
   envFallbackMasked?: string;
+  geminiEnvConfigured?: boolean;
+  geminiEnvMasked?: string;
+  resendEnvConfigured?: boolean;
+  resendEnvMasked?: string;
   activeSource?: {
     text: string;
     image: string;
+    gemini?: string;
+    resend?: string;
   };
   slots?: PlatformLlmKeySlotStatus[];
   audit?: PlatformLlmAuditEntry[];
@@ -120,6 +144,7 @@ export interface PlatformLlmKeysStatusResponse {
 export interface AdminSettings {
   // LLM Config
   defaultModel: string;
+  geminiImageModel?: string;
   temperature: number;
   visionTemperature: number;
   visionReasoningEffort: VisionReasoningEffort;
@@ -234,6 +259,7 @@ interface AdminState {
   // LLM Config Cloud Sync
   fetchLlmConfig: () => Promise<{
     defaultModel: string;
+    geminiImageModel?: string;
     temperature: number;
     visionTemperature: number;
     visionReasoningEffort: VisionReasoningEffort;
@@ -241,6 +267,7 @@ interface AdminState {
   }>;
   saveLlmConfig: (config: {
     defaultModel?: string;
+    geminiImageModel?: string;
     temperature?: number;
     visionTemperature?: number;
     visionReasoningEffort?: VisionReasoningEffort;
@@ -270,6 +297,28 @@ interface AdminState {
     error?: string;
     message?: string;
     slot?: PlatformLlmKeySlot;
+  }>;
+  requestManualActivationEmail: (payload: {
+    email: string;
+    planTier: 'pro' | 'studio';
+    durationMonths?: number | 'yearly';
+    customDays?: number;
+    notes?: string;
+  }) => Promise<{
+    ok: boolean;
+    message?: string;
+    error?: string;
+    invitation?: ManualActivationInvitation;
+  }>;
+  listManualActivationInvites: () => Promise<{
+    ok: boolean;
+    invitations?: ManualActivationInvitation[];
+    error?: string;
+  }>;
+  revokeManualActivationInvite: (inviteId: string) => Promise<{
+    ok: boolean;
+    message?: string;
+    error?: string;
   }>;
 
   // 8 AI Model Gallery Overrides Cloud Sync
@@ -505,6 +554,7 @@ export const DEFAULT_SUPPORT_CONFIG: SupportConfig = {
 // ─── Default Settings ────────────────────────────────────────────────────────
 export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   defaultModel: DEFAULT_LLM_CONFIG.defaultModel,
+  geminiImageModel: DEFAULT_LLM_CONFIG.geminiImageModel,
   temperature: DEFAULT_LLM_CONFIG.temperature,
   visionTemperature: DEFAULT_LLM_CONFIG.visionTemperature,
   visionReasoningEffort: DEFAULT_LLM_CONFIG.visionReasoningEffort,
@@ -1435,6 +1485,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     const current = get().settings;
     return normalizeLlmConfig({
       defaultModel: current.defaultModel,
+      geminiImageModel: current.geminiImageModel,
       temperature: current.temperature,
       visionTemperature: current.visionTemperature,
       visionReasoningEffort: current.visionReasoningEffort,
@@ -1446,6 +1497,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     const current = get().settings;
     const normalized = normalizeLlmConfig({
       defaultModel: config.defaultModel ?? current.defaultModel,
+      geminiImageModel: config.geminiImageModel ?? current.geminiImageModel,
       temperature: config.temperature ?? current.temperature,
       visionTemperature: config.visionTemperature ?? current.visionTemperature,
       visionReasoningEffort: config.visionReasoningEffort ?? current.visionReasoningEffort,
@@ -1472,6 +1524,25 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   deletePlatformLlmKey: async (slot, reauthPin) => {
     return await adminApiPost('delete_platform_llm_key', { slot, reauthPin });
+  },
+
+  requestManualActivationEmail: async (payload) => {
+    return await adminApiPost('request_manual_activation_email', {
+      email: payload.email,
+      planTier: payload.planTier,
+      durationMonths: payload.durationMonths,
+      customDays: payload.customDays,
+      reason: payload.notes,
+      payload,
+    });
+  },
+
+  listManualActivationInvites: async () => {
+    return await adminApiPost('list_manual_activation_invites', {});
+  },
+
+  revokeManualActivationInvite: async (inviteId) => {
+    return await adminApiPost('revoke_manual_activation_invite', { inviteId });
   },
 
   fetchAiModelGalleryOverrides: async () => {

@@ -878,16 +878,35 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
 declare module '@/lib/flowstoryboard/llm-config.mjs' {
   export const LLM_CONFIG_SETTINGS_KEY: string;
   export type VisionReasoningEffort = 'none' | 'low' | 'medium';
+  export type LlmProvider = 'openai' | 'gemini';
 
   export interface LlmConfigShape {
     defaultModel: string;
+    geminiImageModel?: string;
     temperature: number;
     visionTemperature: number;
     visionReasoningEffort: VisionReasoningEffort;
     enablePromptCaching: boolean;
   }
 
-  export const DEFAULT_LLM_CONFIG: LlmConfigShape;
+  export interface LlmCatalogOption {
+    id: string;
+    provider: LlmProvider;
+    label: string;
+    badge: string;
+    description: string;
+  }
+
+  export interface GeminiImageModelOption {
+    id: string;
+    label: string;
+  }
+
+  export const LLM_PROVIDER_CATALOG: readonly LlmCatalogOption[];
+  export const GEMINI_IMAGE_MODELS: readonly GeminiImageModelOption[];
+  export const DEFAULT_LLM_CONFIG: LlmConfigShape & { geminiImageModel: string };
+  export function resolveLlmProviderFromModel(model?: string): LlmProvider;
+  export function resolveGeminiImageModel(llmConfig?: Partial<LlmConfigShape>): string;
   export function normalizeLlmConfig(raw?: Partial<LlmConfigShape> | Record<string, unknown>): LlmConfigShape;
   export function resolveImageEditFidelity(visionTemperature?: number): 'high' | 'low';
   export function buildLlmSamplingParams(params?: {

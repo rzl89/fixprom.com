@@ -494,7 +494,53 @@ Do NOT include markdown fences or commentary outside JSON.`;
   let usedWebSearch = false;
   let lastErrorMsg = '';
 
-  for (const attempt of attempts) {
+  const isGeminiTrend =
+    String(preferredModel || '').trim().toLowerCase().startsWith('gemini-') ||
+    cleanKey.startsWith('AIza');
+
+  if (isGeminiTrend) {
+    try {
+      const gemModel = String(preferredModel || '').trim().toLowerCase().startsWith('gemini-')
+        ? preferredModel
+        : 'gemini-2.5-flash';
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 45_000);
+      const gemRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModel)}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            tools: [{ google_search: {} }],
+            generationConfig: { temperature: 0.5, responseMimeType: 'application/json' },
+          }),
+          signal: ctrl.signal,
+        }
+      );
+      clearTimeout(tid);
+      if (gemRes.ok) {
+        const gemJson = await gemRes.json().catch(() => ({}));
+        const gemText = (gemJson?.candidates?.[0]?.content?.parts || [])
+          .filter((p) => typeof p?.text === 'string' && !p?.thought)
+          .map((p) => p.text)
+          .join('\n');
+        const arr = parseJsonTrendArray(gemText);
+        if (arr.length >= 3) {
+          parsedRawItems = arr;
+          usedWebSearch = true;
+        }
+      } else {
+        const errTxt = await gemRes.text().catch(() => '');
+        lastErrorMsg = `Gemini Trend API (${gemModel}) HTTP ${gemRes.status}: ${errTxt.slice(0, 180)}`;
+      }
+    } catch (err) {
+      lastErrorMsg = err?.message || 'Gemini trend research error';
+    }
+  }
+
+  for (const attempt of isGeminiTrend ? [] : attempts) {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 45_000);

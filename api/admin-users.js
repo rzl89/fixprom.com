@@ -6,14 +6,16 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 import {
   LLM_CONFIG_SETTINGS_KEY,
   normalizeLlmConfig,
   buildLlmSamplingParams,
   clearLlmConfigCache,
+  resolveLlmProviderFromModel,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
+import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
   PROMPT_ENGINE_SETTINGS_KEY,
   getArchetypeForCategory,
@@ -38,10 +40,12 @@ import {
   PLATFORM_LLM_TABLE,
   PLATFORM_LLM_AUDIT_TABLE,
   resolvePlatformMasterKey,
-  validateOpenAiKeyFormat,
+  validatePlatformApiKeyFormat,
   encryptPlatformApiKey,
   clearPlatformLlmKeyCache,
   resolvePlatformOpenAIKey,
+  resolvePlatformGeminiKey,
+  resolvePlatformResendKey,
   getPlatformLlmKeyStatus,
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
 
@@ -53,6 +57,222 @@ const SUPABASE_ANON_KEY =
 const SUPABASE_KEY = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const MANUAL_INVITE_TABLE = 'manual_subscription_invitations';
+
+function hashInviteToken(rawToken) {
+  return createHash('sha256').update(String(rawToken || '').trim(), 'utf8').digest('hex');
+}
+
+function computeManualSubscriptionPlan({ planTier = 'pro', durationMonths = 1, customDays }) {
+  const resolvedTier = planTier === 'studio' ? 'studio' : 'pro';
+  const planLabel = resolvedTier === 'studio' ? 'Studio Business' : 'Creator Pro';
+  const baseMonthlyCredits = resolvedTier === 'studio' ? 1000 : 350;
+  let daysToAdd = 30;
+  let creditsToAssign = baseMonthlyCredits;
+
+  if (customDays && Number(customDays) > 0) {
+    daysToAdd = Math.max(1, Math.min(36500, Math.round(Number(customDays))));
+    creditsToAssign = Math.max(baseMonthlyCredits, Math.round(daysToAdd * (baseMonthlyCredits / 30)));
+  } else if (durationMonths === 12 || durationMonths === '12' || durationMonths === 'yearly') {
+    daysToAdd = 365;
+    creditsToAssign = baseMonthlyCredits * 12;
+  } else {
+    const months = Math.max(1, Number(durationMonths || 1));
+    daysToAdd = 30 * months;
+    creditsToAssign = baseMonthlyCredits * months;
+  }
+
+  const expiresAt = new Date(Date.now() + daysToAdd * 24 * 60 * 60 * 1000).toISOString();
+  return {
+    resolvedTier,
+    planLabel,
+    baseMonthlyCredits,
+    daysToAdd,
+    creditsToAssign,
+    expiresAt,
+  };
+}
+
+function resolveAppPublicOrigin(req) {
+  const originHeader = String(req?.headers?.origin || '').trim();
+  if (/^https:\/\/([a-z0-9-]+\.)?fixprom\.com$/i.test(originHeader)) {
+    return originHeader.replace(/\/+$/, '');
+  }
+  if (/^http:\/\/localhost:\d+$/i.test(originHeader)) {
+    return originHeader.replace(/\/+$/, '');
+  }
+  const forwardedHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').trim();
+  if (/^([a-z0-9-]+\.)?fixprom\.com$/i.test(forwardedHost)) {
+    return `https://${forwardedHost}`;
+  }
+  if (/^localhost:\d+$/i.test(forwardedHost)) {
+    return `http://${forwardedHost}`;
+  }
+  return 'https://www.fixprom.com';
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function sendManualActivationApprovalEmail({
+  resendApiKey,
+  toEmail,
+  planLabel,
+  daysToAdd,
+  creditsToAssign,
+  expiresAt,
+  approvalUrl,
+  notes,
+}) {
+  const fromEmail = String(process.env.RESEND_FROM_EMAIL || 'Fixprom <noreply@fixprom.com>').trim();
+  const formattedExpiry = new Date(expiresAt).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const safePlan = escapeHtml(planLabel);
+  const safeEmail = escapeHtml(toEmail);
+  const safeUrl = escapeHtml(approvalUrl);
+  const safeNotes = notes ? escapeHtml(notes) : '';
+
+  const html = `<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /></head>
+<body style="margin:0;padding:24px;background:#0a0a0d;color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <div style="max-width:560px;margin:0 auto;background:#131318;border:1px solid #27272f;border-radius:16px;overflow:hidden;">
+    <div style="padding:24px 28px;border-bottom:1px solid #27272f;background:linear-gradient(135deg,#0f172a,#052e2b);">
+      <div style="font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#34d399;font-weight:700;">FIXPROM · AKTIVASI PAKET RESMI</div>
+      <h1 style="margin:8px 0 0;font-size:20px;line-height:1.35;color:#ffffff;">Konfirmasi Persetujuan Aktivasi Paket ${safePlan}</h1>
+    </div>
+    <div style="padding:24px 28px;font-size:14px;line-height:1.65;color:#d4d4d8;">
+      <p style="margin:0 0 14px;">Halo <strong style="color:#ffffff;">${safeEmail}</strong>,</p>
+      <p style="margin:0 0 16px;">Administrator Fixprom telah menyiapkan akses paket langganan untuk akun Anda. Untuk menjaga keamanan akun, silakan konfirmasi persetujuan Anda agar paket langsung aktif otomatis:</p>
+      <div style="background:#0c0c10;border:1px solid #27272f;border-radius:12px;padding:14px 16px;margin:0 0 20px;">
+        <div style="margin-bottom:6px;"><span style="color:#a1a1aa;">Paket Layanan:</span> <strong style="color:#34d399;">${safePlan}</strong></div>
+        <div style="margin-bottom:6px;"><span style="color:#a1a1aa;">Durasi Aktif:</span> <strong style="color:#ffffff;">${daysToAdd} hari</strong> (s.d. ${escapeHtml(formattedExpiry)})</div>
+        <div><span style="color:#a1a1aa;">Kuota Kredit:</span> <strong style="color:#ffffff;">${Number(creditsToAssign).toLocaleString('id-ID')} Kredit</strong></div>
+        ${safeNotes ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #27272f;color:#a1a1aa;">Catatan Admin: <span style="color:#e4e4e7;">${safeNotes}</span></div>` : ''}
+      </div>
+      <div style="text-align:center;margin:24px 0;">
+        <a href="${safeUrl}" style="display:inline-block;padding:13px 26px;background:#10b981;color:#04120c;text-decoration:none;font-weight:700;border-radius:10px;font-size:14px;">Setujui &amp; Aktifkan Paket Sekarang</a>
+      </div>
+      <p style="margin:0 0 8px;font-size:12px;color:#a1a1aa;">Atau salin tautan berikut ke browser Anda:</p>
+      <p style="margin:0 0 16px;font-size:11px;word-break:break-all;color:#67e8f9;">${safeUrl}</p>
+      <p style="margin:0;font-size:12px;color:#71717a;">Tautan ini berlaku 14 hari dan hanya dapat digunakan satu kali. Jika Anda belum mendaftar dengan email ini, halaman konfirmasi akan membimbing Anda membuat kata sandi dalam 1 langkah lalu langsung mengaktifkan paket.</p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const text = [
+    `Fixprom - Konfirmasi Persetujuan Aktivasi Paket ${planLabel}`,
+    '',
+    `Halo ${toEmail},`,
+    `Admin Fixprom telah menyiapkan aktivasi paket ${planLabel} (${daysToAdd} hari, ${creditsToAssign} kredit, berlaku s.d. ${formattedExpiry}).`,
+    notes ? `Catatan Admin: ${notes}` : '',
+    '',
+    `Klik tautan berikut untuk menyetujui dan mengaktifkan paket secara otomatis:`,
+    approvalUrl,
+    '',
+    'Tautan ini berlaku satu kali selama 14 hari.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const resp = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${resendApiKey.trim()}`,
+    },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [toEmail],
+      subject: `[Fixprom] Setujui Aktivasi Paket ${planLabel} Anda`,
+      html,
+      text,
+    }),
+  });
+
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const detail = data?.message || data?.error || `HTTP ${resp.status}`;
+    const err = new Error(`Gagal mengirim email via Resend: ${detail}`);
+    err.status = resp.status;
+    throw err;
+  }
+
+  return {
+    messageId: data?.id || null,
+    provider: 'resend',
+  };
+}
+
+async function activateProfileSubscriptionAndCredits({
+  cleanEmail,
+  resolvedTier,
+  daysToAdd,
+  creditsToAssign,
+  baseMonthlyCredits,
+  expiresAt,
+}) {
+  const { data: rpcData, error: rpcError } = await supabase.rpc('admin_activate_subscription_by_email', {
+    target_email: cleanEmail,
+    new_tier: resolvedTier,
+    expires_at: expiresAt,
+  });
+
+  if (rpcError) {
+    return { ok: false, status: 500, error: rpcError.message, message: rpcError.message };
+  }
+
+  if (rpcData && !rpcData.success) {
+    return {
+      ok: false,
+      status: 400,
+      error: rpcData.error || 'USER_NOT_FOUND',
+      message: rpcData.message || `User dengan email ${cleanEmail} tidak ditemukan.`,
+    };
+  }
+
+  if (rpcData?.user_id) {
+    await supabase
+      .from('profiles')
+      .update({
+        plan_tier: resolvedTier,
+        credits_balance: creditsToAssign,
+        monthly_credits_allowance: baseMonthlyCredits,
+        pro_expires_at: expiresAt,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', rpcData.user_id);
+  }
+
+  return {
+    ok: true,
+    rpcData,
+    planTier: resolvedTier,
+    daysToAdd,
+    creditsToAssign,
+    expiresAt,
+  };
+}
+
+async function resolveAdminTextLlmClient({ preferredModel }) {
+  const provider = resolveLlmProviderFromModel(preferredModel);
+  if (provider === 'gemini') {
+    const resolved = await resolvePlatformGeminiKey({ supabaseClient: supabase });
+    return { provider: 'gemini', apiKey: resolved.apiKey, source: resolved.source };
+  }
+  const resolved = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
+  return { provider: 'openai', apiKey: resolved.apiKey, source: resolved.source };
+}
 
 // ── PIN verification, server-stored rotation & brute-force rate limiting ─────
 const PIN_SALT = 'temporaforge_salt_v1';
@@ -293,6 +513,61 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     const action = req.query?.action || '';
 
+    if (action === 'get_manual_activation_status') {
+      res.setHeader('Cache-Control', 'no-store');
+      const rawToken = String(req.query?.token || '').trim();
+      if (!rawToken || rawToken.length < 16) {
+        return res.status(400).json({
+          ok: false,
+          error: 'INVALID_TOKEN',
+          message: 'Token aktivasi tidak valid atau tidak lengkap.',
+        });
+      }
+      const tokenHash = hashInviteToken(rawToken);
+      const { data: invite, error: invErr } = await supabase
+        .from(MANUAL_INVITE_TABLE)
+        .select(
+          'id, target_email, plan_tier, duration_days, credits_to_assign, expires_at, notes, status, invite_expires_at, created_at, approved_at'
+        )
+        .eq('token_hash', tokenHash)
+        .maybeSingle();
+
+      if (invErr) {
+        return res.status(500).json({ ok: false, error: invErr.message });
+      }
+      if (!invite) {
+        return res.status(404).json({
+          ok: false,
+          error: 'INVITE_NOT_FOUND',
+          message: 'Tautan persetujuan aktivasi tidak ditemukan atau sudah tidak berlaku.',
+        });
+      }
+
+      let effectiveStatus = invite.status;
+      if (effectiveStatus === 'pending' && invite.invite_expires_at && Date.parse(invite.invite_expires_at) < Date.now()) {
+        effectiveStatus = 'expired';
+        await supabase
+          .from(MANUAL_INVITE_TABLE)
+          .update({ status: 'expired', updated_at: new Date().toISOString() })
+          .eq('id', invite.id);
+      }
+
+      const { data: existingProfile } = await supabase
+        .from('profiles')
+        .select('id, email')
+        .ilike('email', invite.target_email)
+        .maybeSingle();
+
+      return res.status(200).json({
+        ok: true,
+        invitation: {
+          ...invite,
+          status: effectiveStatus,
+          emailExists: Boolean(existingProfile?.id),
+        },
+      });
+    }
+
     if (action === 'get_deleted_categories') {
       try {
         const { data, error } = await supabase
@@ -440,12 +715,14 @@ export default async function handler(req, res) {
           });
         }
 
-        const { apiKey } = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
+        const llmCfg = normalizeLlmConfig(llmRow?.value || {});
+        const preferredModel = llmCfg.defaultModel;
+        const { provider, apiKey } = await resolveAdminTextLlmClient({ preferredModel });
         if (!apiKey) {
           return res.status(200).json({
             ok: false,
             skipped: true,
-            reason: 'missing_openai_api_key',
+            reason: provider === 'gemini' ? 'missing_gemini_api_key' : 'missing_openai_api_key',
             config: currentConfig,
           });
         }
@@ -456,7 +733,6 @@ export default async function handler(req, res) {
           lastRefreshAttemptAt: nowIso,
         });
 
-        const preferredModel = normalizeLlmConfig(llmRow?.value || {}).defaultModel;
         const aiResult = await curateWeeklyTrendsWithAi({
           apiKey,
           existingItems: currentConfig.items,
@@ -548,6 +824,202 @@ export default async function handler(req, res) {
         pin,
         payload,
       } = body;
+
+      // ── Public single-use email approval endpoint (verified by secret SHA-256 token) ──
+      if (action === 'confirm_manual_activation') {
+        res.setHeader('Cache-Control', 'no-store');
+        const rawToken = String(payload?.token || body?.token || '').trim();
+        const rawPassword = String(payload?.password || '').trim();
+        const fullName = String(payload?.fullName || '').trim();
+
+        if (!rawToken || rawToken.length < 16) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVALID_TOKEN',
+            message: 'Token aktivasi tidak valid.',
+          });
+        }
+
+        const tokenHash = hashInviteToken(rawToken);
+        const { data: invite, error: invErr } = await supabase
+          .from(MANUAL_INVITE_TABLE)
+          .select('*')
+          .eq('token_hash', tokenHash)
+          .maybeSingle();
+
+        if (invErr) {
+          return res.status(500).json({ ok: false, success: false, error: invErr.message });
+        }
+        if (!invite) {
+          return res.status(404).json({
+            ok: false,
+            success: false,
+            error: 'INVITE_NOT_FOUND',
+            message: 'Tautan aktivasi tidak ditemukan.',
+          });
+        }
+        if (invite.status === 'approved') {
+          return res.status(200).json({
+            ok: true,
+            success: true,
+            mode: 'already_approved',
+            targetEmail: invite.target_email,
+            planTier: invite.plan_tier,
+            creditsToAssign: invite.credits_to_assign,
+            message: `Paket untuk ${invite.target_email} sebelumnya sudah disetujui dan diaktifkan.`,
+          });
+        }
+        if (invite.status === 'revoked') {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVITE_REVOKED',
+            message: 'Undangan aktivasi ini telah dibatalkan oleh Administrator.',
+          });
+        }
+        if (
+          invite.status === 'expired' ||
+          (invite.invite_expires_at && Date.parse(invite.invite_expires_at) < Date.now())
+        ) {
+          await supabase
+            .from(MANUAL_INVITE_TABLE)
+            .update({ status: 'expired', updated_at: new Date().toISOString() })
+            .eq('id', invite.id);
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVITE_EXPIRED',
+            message: 'Tautan persetujuan telah kedaluwarsa. Minta Administrator mengirim ulang undangan.',
+          });
+        }
+
+        const cleanEmail = String(invite.target_email || '').trim().toLowerCase();
+        const { data: existingProfile } = await supabase
+          .from('profiles')
+          .select('id, email')
+          .ilike('email', cleanEmail)
+          .maybeSingle();
+
+        let createdAccount = false;
+        let resolvedUserId = existingProfile?.id || null;
+
+        if (!resolvedUserId) {
+          if (!rawPassword) {
+            return res.status(200).json({
+              ok: false,
+              success: false,
+              requiresAccountSetup: true,
+              targetEmail: cleanEmail,
+              error: 'ACCOUNT_SETUP_REQUIRED',
+              message:
+                'Email ini belum terdaftar di Fixprom. Silakan buat kata sandi akun terlebih dahulu (atau daftar/masuk lewat Google dengan email yang sama) untuk mengaktifkan paket otomatis.',
+            });
+          }
+          if (rawPassword.length < 6) {
+            return res.status(400).json({
+              ok: false,
+              success: false,
+              error: 'WEAK_PASSWORD',
+              message: 'Kata sandi baru minimal harus 6 karakter.',
+            });
+          }
+          const { data: createdData, error: createErr } = await supabase.auth.admin.createUser({
+            email: cleanEmail,
+            password: rawPassword,
+            email_confirm: true,
+            user_metadata: {
+              full_name: fullName || cleanEmail.split('@')[0],
+            },
+          });
+          if (createErr || !createdData?.user?.id) {
+            return res.status(400).json({
+              ok: false,
+              success: false,
+              error: 'CREATE_USER_FAILED',
+              message:
+                createErr?.message ||
+                'Gagal membuat akun baru. Jika email sudah terdaftar, coba muat ulang halaman dan klik setujui.',
+            });
+          }
+          resolvedUserId = createdData.user.id;
+          createdAccount = true;
+        }
+
+        const daysToAdd = Math.max(1, Number(invite.duration_days) || 30);
+        const expiresAt = new Date(Date.now() + daysToAdd * 24 * 60 * 60 * 1000).toISOString();
+        const resolvedTier = invite.plan_tier === 'studio' ? 'studio' : 'pro';
+        const baseMonthlyCredits = resolvedTier === 'studio' ? 1000 : 350;
+        const creditsToAssign = Math.max(baseMonthlyCredits, Number(invite.credits_to_assign) || baseMonthlyCredits);
+
+        let activationResult = await activateProfileSubscriptionAndCredits({
+          cleanEmail,
+          resolvedTier,
+          daysToAdd,
+          creditsToAssign,
+          baseMonthlyCredits,
+          expiresAt,
+        });
+
+        if (!activationResult.ok && resolvedUserId) {
+          await supabase.from('profiles').upsert(
+            {
+              id: resolvedUserId,
+              email: cleanEmail,
+              full_name: fullName || cleanEmail.split('@')[0],
+              plan_tier: resolvedTier,
+              credits_balance: creditsToAssign,
+              monthly_credits_allowance: baseMonthlyCredits,
+              pro_expires_at: expiresAt,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'id' }
+          );
+          activationResult = {
+            ok: true,
+            rpcData: { user_id: resolvedUserId },
+            planTier: resolvedTier,
+            daysToAdd,
+            creditsToAssign,
+            expiresAt,
+          };
+        }
+
+        if (!activationResult.ok) {
+          return res.status(activationResult.status || 500).json({
+            ok: false,
+            success: false,
+            error: activationResult.error,
+            message: activationResult.message,
+          });
+        }
+
+        const approvedAt = new Date().toISOString();
+        await supabase
+          .from(MANUAL_INVITE_TABLE)
+          .update({
+            status: 'approved',
+            approved_user_id: activationResult.rpcData?.user_id || resolvedUserId,
+            approved_at: approvedAt,
+            updated_at: approvedAt,
+          })
+          .eq('id', invite.id);
+
+        return res.status(200).json({
+          ok: true,
+          success: true,
+          mode: createdAccount ? 'created_and_activated' : 'activated_existing',
+          requiresSignInWithPassword: createdAccount,
+          targetEmail: cleanEmail,
+          planTier: resolvedTier,
+          durationDays: daysToAdd,
+          creditsToAssign,
+          expiresAt,
+          message: createdAccount
+            ? `Akun ${cleanEmail} berhasil dibuat & paket ${resolvedTier === 'studio' ? 'Studio Business' : 'Creator Pro'} (${creditsToAssign} kredit) langsung aktif!`
+            : `Persetujuan diterima! Paket ${resolvedTier === 'studio' ? 'Studio Business' : 'Creator Pro'} (${creditsToAssign} kredit) resmi aktif untuk ${cleanEmail}.`,
+        });
+      }
 
       const adminAuth = await verifyAdminRequest(req);
       if (!adminAuth.ok) {
@@ -704,7 +1176,7 @@ export default async function handler(req, res) {
             ok: false,
             success: false,
             error: 'INVALID_SLOT',
-            message: 'Slot kunci harus "primary" atau "image".',
+            message: 'Slot kunci harus salah satu dari: "primary", "image", "gemini", atau "resend".',
           });
         }
 
@@ -734,7 +1206,7 @@ export default async function handler(req, res) {
           });
         }
 
-        const keyValidation = validateOpenAiKeyFormat(payload?.apiKey);
+        const keyValidation = validatePlatformApiKeyFormat(slot, payload?.apiKey);
         if (!keyValidation.ok) {
           return res.status(400).json({
             ok: false,
@@ -805,7 +1277,7 @@ export default async function handler(req, res) {
             ok: false,
             success: false,
             error: 'INVALID_SLOT',
-            message: 'Slot kunci harus "primary" atau "image".',
+            message: 'Slot kunci harus salah satu dari: "primary", "image", "gemini", atau "resend".',
           });
         }
 
@@ -994,15 +1466,6 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: true, success: true, config: normalized });
           }
           case 'refresh_trend_radar_now': {
-            const { apiKey } = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
-            if (!apiKey) {
-              return res.status(400).json({
-                ok: false,
-                success: false,
-                error: 'Kunci OpenAI belum dikonfigurasi (Panel Admin › Kunci API LLM atau env OPENAI_API_KEY).',
-              });
-            }
-
             const { data: settingsRows } = await supabase
               .from('system_settings')
               .select('key, value')
@@ -1010,6 +1473,20 @@ export default async function handler(req, res) {
 
             const trendRow = (settingsRows || []).find((r) => r.key === TREND_RADAR_SETTINGS_KEY);
             const llmRow = (settingsRows || []).find((r) => r.key === LLM_CONFIG_SETTINGS_KEY);
+            const llmCfg = normalizeLlmConfig(llmRow?.value || {});
+            const preferredModel = llmCfg.defaultModel;
+            const { provider, apiKey } = await resolveAdminTextLlmClient({ preferredModel });
+
+            if (!apiKey) {
+              return res.status(400).json({
+                ok: false,
+                success: false,
+                error:
+                  provider === 'gemini'
+                    ? 'Kunci Google Gemini belum dikonfigurasi (Panel Admin › Kunci API LLM & Email › Slot Gemini atau env GEMINI_API_KEY).'
+                    : 'Kunci OpenAI belum dikonfigurasi (Panel Admin › Kunci API LLM & Email atau env OPENAI_API_KEY).',
+              });
+            }
 
             const baseConfig = normalizeTrendRadarConfig(
               {
@@ -1019,7 +1496,6 @@ export default async function handler(req, res) {
               SEED_EVERGREEN_TRENDS
             );
 
-            const preferredModel = normalizeLlmConfig(llmRow?.value || {}).defaultModel;
             const aiResult = await curateWeeklyTrendsWithAi({
               apiKey,
               existingItems: Array.isArray(payload?.items) && payload.items.length > 0
@@ -1051,15 +1527,6 @@ export default async function handler(req, res) {
             });
           }
           case 'optimize_category_prompt_ai': {
-            const { apiKey } = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
-            if (!apiKey) {
-              return res.status(400).json({
-                ok: false,
-                success: false,
-                error: 'Kunci OpenAI belum dikonfigurasi (Panel Admin › Kunci API LLM atau env OPENAI_API_KEY).',
-              });
-            }
-
             const categoryId = String(payload?.categoryId || '').trim();
             const categoryName = String(payload?.categoryName || categoryId).trim();
             const baseCat = DEFAULT_CATEGORY_PROMPTS[categoryId];
@@ -1079,6 +1546,22 @@ export default async function handler(req, res) {
             const promptRow = (settingsRows || []).find((r) => r.key === PROMPT_ENGINE_SETTINGS_KEY);
             const trendRow = (settingsRows || []).find((r) => r.key === TREND_RADAR_SETTINGS_KEY);
             const llmRow = (settingsRows || []).find((r) => r.key === LLM_CONFIG_SETTINGS_KEY);
+
+            const llmCfg = normalizeLlmConfig(llmRow?.value || {});
+            const activeProvider = resolveLlmProviderFromModel(llmCfg.defaultModel);
+            const { provider, apiKey } = await resolveAdminTextLlmClient({
+              preferredModel: llmCfg.defaultModel,
+            });
+            if (!apiKey) {
+              return res.status(400).json({
+                ok: false,
+                success: false,
+                error:
+                  provider === 'gemini'
+                    ? 'Kunci Google Gemini belum dikonfigurasi (Panel Admin › Kunci API LLM & Email atau env GEMINI_API_KEY).'
+                    : 'Kunci OpenAI belum dikonfigurasi (Panel Admin › Kunci API LLM & Email atau env OPENAI_API_KEY).',
+              });
+            }
 
             const currentOverrides = {
               engines:
@@ -1121,8 +1604,10 @@ export default async function handler(req, res) {
                 baseCat.customDirective,
             };
 
-            const llmCfg = normalizeLlmConfig(llmRow?.value || {});
-            const candidateModels = [llmCfg.defaultModel || 'gpt-6.1-terra', 'gpt-4.1', 'gpt-4o-mini'];
+            const candidateModels =
+              activeProvider === 'gemini'
+                ? [llmCfg.defaultModel || 'gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']
+                : [llmCfg.defaultModel || 'gpt-6.1-terra', 'gpt-4.1', 'gpt-4o-mini'];
 
             const optimizerSystem = `Anda adalah Principal Short-Form Viral Prompt Architect untuk Fixprom (YouTube Shorts, TikTok & Instagram Reels Edition).
 Tugas Anda: Mempertajam 5 kolom direktif kategori "${categoryName}" (ID: "${categoryId}", Engine: "${archetype}") agar menghasilkan ide (100% Bahasa Indonesia) & prompt eksekusi storyboard (100% Bahasa Inggris murni) yang benar-benar sesuai format kreator viral di TikTok & YouTube Shorts.
@@ -1155,35 +1640,52 @@ Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam d
 
             for (const m of candidateModels) {
               try {
-                const sampling = buildLlmSamplingParams({
-                  model: m,
-                  temperature: 0.7,
-                  hasVisionImages: false,
-                  llmConfig: llmCfg,
-                  apiSurface: 'chat',
-                });
-                const r = await fetch('https://api.openai.com/v1/chat/completions', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${apiKey.trim()}`,
-                  },
-                  body: JSON.stringify({
+                let rawJsonText = '';
+                if (activeProvider === 'gemini' || resolveLlmProviderFromModel(m) === 'gemini') {
+                  const gRes = await callGeminiGenerateContent({
+                    apiKey,
                     model: m,
-                    response_format: { type: 'json_object' },
                     messages: [
                       { role: 'system', content: optimizerSystem },
                       { role: 'user', content: optimizerUser },
                     ],
-                    ...sampling,
-                  }),
-                });
-                if (!r.ok) {
-                  lastErr = `HTTP ${r.status}`;
-                  continue;
+                    temperature: 0.7,
+                    responseMimeType: 'application/json',
+                    maxOutputTokens: 4096,
+                  });
+                  rawJsonText = gRes?.text || '{}';
+                } else {
+                  const sampling = buildLlmSamplingParams({
+                    model: m,
+                    temperature: 0.7,
+                    hasVisionImages: false,
+                    llmConfig: llmCfg,
+                    apiSurface: 'chat',
+                  });
+                  const r = await fetch('https://api.openai.com/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${apiKey.trim()}`,
+                    },
+                    body: JSON.stringify({
+                      model: m,
+                      response_format: { type: 'json_object' },
+                      messages: [
+                        { role: 'system', content: optimizerSystem },
+                        { role: 'user', content: optimizerUser },
+                      ],
+                      ...sampling,
+                    }),
+                  });
+                  if (!r.ok) {
+                    lastErr = `HTTP ${r.status}`;
+                    continue;
+                  }
+                  const j = await r.json();
+                  rawJsonText = j?.choices?.[0]?.message?.content || '{}';
                 }
-                const j = await r.json();
-                const parsed = JSON.parse(j?.choices?.[0]?.message?.content || '{}');
+                const parsed = JSON.parse(rawJsonText);
                 if (
                   typeof parsed.creativeFramework === 'string' &&
                   parsed.creativeFramework.trim().length > 30 &&
@@ -1239,72 +1741,201 @@ Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam d
         return res.status(200).json({ ok: true, success: true });
       }
 
-      // ── Action A: Activate Pro Subscription ──
+      // ── Action A0: Manual Subscription Activation via Email Approval ──
+      if (action === 'request_manual_activation_email') {
+        const cleanEmail = String(email || payload?.email || '').trim().toLowerCase();
+        if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVALID_EMAIL',
+            message: 'Masukkan alamat email pengguna yang valid.',
+          });
+        }
+
+        const { apiKey: resendApiKey } = await resolvePlatformResendKey({ supabaseClient: supabase });
+        if (!resendApiKey) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'MISSING_RESEND_API_KEY',
+            message:
+              'Kunci API Resend belum dikonfigurasi. Simpan API key Resend (re_...) di Tab Konfigurasi LLM -> Kunci API LLM & Email (Slot Email Resend) atau env RESEND_API_KEY di Vercel.',
+          });
+        }
+
+        const plan = computeManualSubscriptionPlan({
+          planTier: planTier || payload?.planTier,
+          durationMonths: durationMonths ?? payload?.durationMonths,
+          customDays: customDays ?? payload?.customDays,
+        });
+        const cleanNotes = String(reason || payload?.notes || '').trim();
+        const rawToken = randomBytes(32).toString('hex');
+        const tokenHash = hashInviteToken(rawToken);
+        const nowIso = new Date().toISOString();
+        const inviteExpiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+
+        // Mark older pending invites for the exact same email as revoked so the newest link is authoritative
+        await supabase
+          .from(MANUAL_INVITE_TABLE)
+          .update({ status: 'revoked', updated_at: nowIso })
+          .ilike('target_email', cleanEmail)
+          .eq('status', 'pending');
+
+        const { data: insertedInvite, error: insertErr } = await supabase
+          .from(MANUAL_INVITE_TABLE)
+          .insert({
+            token_hash: tokenHash,
+            target_email: cleanEmail,
+            plan_tier: plan.resolvedTier,
+            duration_days: plan.daysToAdd,
+            credits_to_assign: plan.creditsToAssign,
+            expires_at: plan.expiresAt,
+            notes: cleanNotes || null,
+            status: 'pending',
+            created_by: adminAuth.method || 'admin',
+            invite_expires_at: inviteExpiresAt,
+            created_at: nowIso,
+            updated_at: nowIso,
+          })
+          .select(
+            'id, target_email, plan_tier, duration_days, credits_to_assign, expires_at, notes, status, invite_expires_at, created_at'
+          )
+          .single();
+
+        if (insertErr) {
+          return res.status(500).json({
+            ok: false,
+            success: false,
+            error: insertErr.message,
+            message: `Gagal menyimpan undangan aktivasi: ${insertErr.message}`,
+          });
+        }
+
+        const origin = resolveAppPublicOrigin(req);
+        const approvalUrl = `${origin}/aktivasi-langganan?token=${rawToken}`;
+
+        try {
+          const emailRes = await sendManualActivationApprovalEmail({
+            resendApiKey,
+            toEmail: cleanEmail,
+            planLabel: plan.planLabel,
+            daysToAdd: plan.daysToAdd,
+            creditsToAssign: plan.creditsToAssign,
+            expiresAt: plan.expiresAt,
+            approvalUrl,
+            notes: cleanNotes,
+          });
+
+          const sentAt = new Date().toISOString();
+          await supabase
+            .from(MANUAL_INVITE_TABLE)
+            .update({
+              email_sent_at: sentAt,
+              email_provider: emailRes.provider,
+              email_message_id: emailRes.messageId,
+              updated_at: sentAt,
+            })
+            .eq('id', insertedInvite.id);
+
+          return res.status(200).json({
+            ok: true,
+            success: true,
+            message: `Email persetujuan aktivasi paket ${plan.planLabel} (${plan.daysToAdd} hari · ${plan.creditsToAssign} kredit) telah dikirim ke ${cleanEmail}. Paket akan aktif otomatis saat penerima menyetujuinya.`,
+            invitation: {
+              ...insertedInvite,
+              email_sent_at: sentAt,
+              email_provider: emailRes.provider,
+              email_message_id: emailRes.messageId,
+            },
+          });
+        } catch (mailErr) {
+          // Roll back pending invite if email sending failed cleanly
+          await supabase
+            .from(MANUAL_INVITE_TABLE)
+            .update({ status: 'revoked', updated_at: new Date().toISOString() })
+            .eq('id', insertedInvite.id);
+          return res.status(502).json({
+            ok: false,
+            success: false,
+            error: 'EMAIL_DELIVERY_FAILED',
+            message: mailErr?.message || 'Gagal mengirim email persetujuan ke pengguna.',
+          });
+        }
+      }
+
+      if (action === 'list_manual_activation_invites') {
+        const { data: invites, error: listErr } = await supabase
+          .from(MANUAL_INVITE_TABLE)
+          .select(
+            'id, target_email, plan_tier, duration_days, credits_to_assign, expires_at, notes, status, created_by, approved_user_id, approved_at, email_sent_at, email_provider, invite_expires_at, created_at'
+          )
+          .order('created_at', { ascending: false })
+          .limit(40);
+
+        if (listErr) {
+          return res.status(500).json({ ok: false, success: false, error: listErr.message });
+        }
+        return res.status(200).json({
+          ok: true,
+          success: true,
+          invitations: invites || [],
+        });
+      }
+
+      if (action === 'revoke_manual_activation_invite') {
+        const inviteId = String(payload?.inviteId || body?.inviteId || '').trim();
+        if (!inviteId) {
+          return res.status(400).json({ ok: false, success: false, error: 'inviteId wajib diisi.' });
+        }
+        const { error: revErr } = await supabase
+          .from(MANUAL_INVITE_TABLE)
+          .update({ status: 'revoked', updated_at: new Date().toISOString() })
+          .eq('id', inviteId)
+          .eq('status', 'pending');
+
+        if (revErr) {
+          return res.status(500).json({ ok: false, success: false, error: revErr.message });
+        }
+        return res.status(200).json({
+          ok: true,
+          success: true,
+          message: 'Undangan persetujuan aktivasi dibatalkan.',
+        });
+      }
+
+      // ── Action A: Activate Pro Subscription (Direct Override) ──
       if (action === 'activate_pro') {
         const cleanEmail = (email || '').trim().toLowerCase();
         if (!cleanEmail) {
           return res.status(400).json({ success: false, error: 'Email pengguna wajib diisi.' });
         }
 
-        const resolvedTier = planTier === 'studio' ? 'studio' : 'pro';
-        const baseMonthlyCredits = resolvedTier === 'studio' ? 1000 : 350;
-        let daysToAdd = 30;
-        let creditsToAssign = baseMonthlyCredits;
-
-        if (customDays && Number(customDays) > 0) {
-          daysToAdd = Number(customDays);
-          creditsToAssign = Math.max(baseMonthlyCredits, Math.round(Number(customDays) * (baseMonthlyCredits / 30)));
-        } else if (durationMonths === 12 || durationMonths === '12' || durationMonths === 'yearly') {
-          daysToAdd = 365;
-          creditsToAssign = baseMonthlyCredits * 12;
-        } else {
-          const months = Math.max(1, Number(durationMonths || 1));
-          daysToAdd = 30 * months;
-          creditsToAssign = baseMonthlyCredits * months;
-        }
-
-        const expiresAt = new Date(Date.now() + daysToAdd * 24 * 60 * 60 * 1000).toISOString();
-
-        // 1. Invoke RPC admin_activate_subscription_by_email
-        const { data: rpcData, error: rpcError } = await supabase.rpc('admin_activate_subscription_by_email', {
-          target_email: cleanEmail,
-          new_tier: resolvedTier,
-          expires_at: expiresAt,
+        const plan = computeManualSubscriptionPlan({ planTier, durationMonths, customDays });
+        const activationResult = await activateProfileSubscriptionAndCredits({
+          cleanEmail,
+          resolvedTier: plan.resolvedTier,
+          daysToAdd: plan.daysToAdd,
+          creditsToAssign: plan.creditsToAssign,
+          baseMonthlyCredits: plan.baseMonthlyCredits,
+          expiresAt: plan.expiresAt,
         });
 
-        if (rpcError) {
-          console.error('[admin-users API] Error in admin_activate_subscription_by_email:', rpcError);
-          return res.status(500).json({ success: false, error: rpcError.message });
-        }
-
-        if (rpcData && !rpcData.success) {
-          return res.status(400).json({
+        if (!activationResult.ok) {
+          return res.status(activationResult.status || 500).json({
             success: false,
-            error: rpcData.error || 'USER_NOT_FOUND',
-            message: rpcData.message || `User dengan email ${cleanEmail} tidak ditemukan.`,
+            error: activationResult.error,
+            message: activationResult.message,
           });
-        }
-
-        // 2. Ensure exact tier & credits (including Studio Business 1.000 credits/mo)
-        if ((resolvedTier === 'studio' || creditsToAssign > 350) && rpcData?.user_id) {
-          await supabase
-            .from('profiles')
-            .update({
-              plan_tier: resolvedTier,
-              credits_balance: creditsToAssign,
-              monthly_credits_allowance: baseMonthlyCredits,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', rpcData.user_id);
         }
 
         return res.status(200).json({
           success: true,
-          message: `Paket ${resolvedTier === 'studio' ? 'Studio Business' : 'Creator Pro'} (${daysToAdd} hari) berhasil diaktifkan untuk ${cleanEmail}. Kuota ${creditsToAssign} kredit telah dialokasikan.`,
+          message: `Paket ${plan.planLabel} (${plan.daysToAdd} hari) berhasil diaktifkan untuk ${cleanEmail}. Kuota ${plan.creditsToAssign} kredit telah dialokasikan.`,
           data: {
-            ...rpcData,
-            credits_balance: creditsToAssign,
-            expires_at: expiresAt,
+            ...activationResult.rpcData,
+            credits_balance: plan.creditsToAssign,
+            expires_at: plan.expiresAt,
           },
         });
       }

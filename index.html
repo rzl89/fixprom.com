@@ -217,13 +217,21 @@
         color: #181715;
         margin: 0;
       }
-      html[data-auth-boot="1"] [data-seo-prerender-shell] {
+      @keyframes fpBootSpin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      html[data-js-boot="1"] [data-seo-prerender-shell],
+      html[data-auth-boot="1"] [data-seo-prerender-shell],
+      html:not([data-js-boot="1"]) [data-app-boot-splash] {
         display: none !important;
       }
     </style>
     <script>
       (function() {
         try {
+          document.documentElement.setAttribute('data-js-boot', '1');
           var p = window.location.pathname || '/';
           var s = window.location.search || '';
           var h = window.location.hash || '';

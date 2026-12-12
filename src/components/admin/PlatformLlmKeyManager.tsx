@@ -11,13 +11,21 @@ import {
 function formatSourceLabel(source?: string): string {
   switch (source) {
     case 'admin_primary':
-      return 'Panel Admin (Utama)';
+      return 'Panel Admin (OpenAI Utama)';
     case 'admin_image':
-      return 'Panel Admin (Gambar)';
+      return 'Panel Admin (OpenAI Gambar)';
+    case 'admin_gemini':
+      return 'Panel Admin (Gemini AI Studio)';
+    case 'admin_resend':
+      return 'Panel Admin (Resend Email)';
     case 'server_env':
-      return 'Vercel env (cadangan)';
+      return 'Vercel env OPENAI_API_KEY';
+    case 'server_gemini_env':
+      return 'Vercel env GEMINI_API_KEY';
+    case 'server_resend_env':
+      return 'Vercel env RESEND_API_KEY';
     default:
-      return 'Tidak ada';
+      return 'Belum diatur';
   }
 }
 
@@ -36,14 +44,37 @@ function formatDateId(iso?: string | null): string {
   }
 }
 
-const SLOT_LABELS: Record<PlatformLlmKeySlot, { title: string; subtitle: string }> = {
+const SLOT_LABELS: Record<
+  PlatformLlmKeySlot,
+  { title: string; subtitle: string; fieldLabel: string; placeholder: string; hint: string }
+> = {
+  gemini: {
+    title: 'Kunci API Google Gemini Free / AI Studio (AIza...)',
+    subtitle: 'Aktif penuh untuk Generate Ide, Storyboard, AI Vision & Gambar saat Model Utama memilih Google Gemini.',
+    fieldLabel: 'Google Gemini API Key (write-only)',
+    placeholder: 'AIzaSy...',
+    hint: 'Format API key Google Gemini harus diawali "AIza", tanpa spasi, dan minimal 25 karakter.',
+  },
   primary: {
-    title: 'Kunci Utama — Teks, Ide, Storyboard, Vision',
-    subtitle: 'Dipakai utama untuk semua fitur AI Fixprom dan juga gambar bila slot Gambar kosong.',
+    title: 'Kunci Utama OpenAI — Teks, Ide, Storyboard, Vision (sk-...)',
+    subtitle: 'Dipakai utama saat memilih model OpenAI (GPT-6.1 Terra / GPT-4o / o3) dan cadangan gambar bila slot Gambar kosong.',
+    fieldLabel: 'OpenAI API Key (write-only)',
+    placeholder: 'sk-proj-...',
+    hint: 'Format API key OpenAI harus diawali "sk-", tanpa spasi, dan minimal 23 karakter.',
   },
   image: {
-    title: 'Kunci Khusus Generate Gambar (opsional)',
-    subtitle: 'Opsional khusus Render Storyboard, Outfit 3QV, Packshot, dan AI Image Tools.',
+    title: 'Kunci Khusus Generate Gambar OpenAI (opsional · sk-...)',
+    subtitle: 'Opsional khusus Render Storyboard, Outfit 3QV, Packshot, dan AI Image Tools bila memakai OpenAI.',
+    fieldLabel: 'OpenAI Image API Key (write-only)',
+    placeholder: 'sk-proj-...',
+    hint: 'Format API key OpenAI harus diawali "sk-", tanpa spasi, dan minimal 23 karakter.',
+  },
+  resend: {
+    title: 'Kunci API Email Resend — Notifikasi Persetujuan Aktivasi Manual (re_...)',
+    subtitle: 'Digunakan mengirim email resmi persetujuan paket saat Admin mengaktifkan langganan user secara manual.',
+    fieldLabel: 'Resend API Key (write-only)',
+    placeholder: 're_...',
+    hint: 'Format API key Resend harus diawali "re_", tanpa spasi, dan minimal 20 karakter.',
   },
 };
 
@@ -108,11 +139,19 @@ export const PlatformLlmKeyManager: React.FC = () => {
     e.preventDefault();
     const cleanKey = apiKeyInput.trim();
     const cleanPin = reauthPinInput.trim();
+    const slotMeta = SLOT_LABELS[slot];
 
-    if (!/^sk-/.test(cleanKey) || /\s/.test(cleanKey) || cleanKey.length < 23) {
+    const isValidKey =
+      slot === 'gemini'
+        ? /^AIza[A-Za-z0-9_-]{20,}$/.test(cleanKey)
+        : slot === 'resend'
+          ? /^re_[A-Za-z0-9_]{16,}$/.test(cleanKey)
+          : /^sk-/.test(cleanKey) && !/\s/.test(cleanKey) && cleanKey.length >= 23;
+
+    if (!isValidKey || /\s/.test(cleanKey)) {
       setFeedback({
         type: 'error',
-        text: 'Format API key OpenAI harus diawali "sk-", tanpa spasi, dan minimal 23 karakter.',
+        text: slotMeta.hint,
       });
       return;
     }
@@ -126,9 +165,15 @@ export const PlatformLlmKeyManager: React.FC = () => {
     try {
       const res = await savePlatformLlmKey(slot, cleanKey, cleanPin);
       if (res?.ok) {
+        const slotNameMap: Record<PlatformLlmKeySlot, string> = {
+          gemini: 'Google Gemini',
+          primary: 'OpenAI Utama',
+          image: 'OpenAI Gambar',
+          resend: 'Resend Email',
+        };
         setFeedback({
           type: 'success',
-          text: `Kunci slot ${slot === 'primary' ? 'Utama' : 'Gambar'} (${res.maskedSuffix || ''}) berhasil dienkripsi & disimpan.`,
+          text: `Kunci slot ${slotNameMap[slot]} (${res.maskedSuffix || ''}) berhasil dienkripsi & disimpan.`,
         });
         setEditingSlot(null);
       } else {
@@ -158,15 +203,21 @@ export const PlatformLlmKeyManager: React.FC = () => {
     try {
       const res = await deletePlatformLlmKey(slot, cleanPin);
       if (res?.ok) {
+        const slotNameMap: Record<PlatformLlmKeySlot, string> = {
+          gemini: 'Google Gemini',
+          primary: 'OpenAI Utama',
+          image: 'OpenAI Gambar',
+          resend: 'Resend Email',
+        };
         setFeedback({
           type: 'success',
-          text: `Kunci slot ${slot === 'primary' ? 'Utama' : 'Gambar'} telah dihapus. Sistem otomatis memakai fallback yang tersedia.`,
+          text: `Kunci slot ${slotNameMap[slot]} telah dihapus. Sistem otomatis memakai fallback yang tersedia.`,
         });
         setDeletingSlot(null);
       } else {
         setFeedback({
           type: 'error',
-          text: res?.message || res?.error || 'Gagal menghapus kunci API LLM.',
+          text: res?.message || res?.error || 'Gagal menghapus kunci API.',
         });
       }
     } finally {
@@ -177,10 +228,26 @@ export const PlatformLlmKeyManager: React.FC = () => {
     }
   };
 
-  const slotsList: PlatformLlmKeySlotStatus[] = status?.slots || [
+  const rawSlots: PlatformLlmKeySlotStatus[] = status?.slots || [
+    { slot: 'gemini', configured: false, maskedSuffix: '', fingerprint: '', updatedAt: null, lastUsedAt: null, lastStatus: null, decryptable: false },
     { slot: 'primary', configured: false, maskedSuffix: '', fingerprint: '', updatedAt: null, lastUsedAt: null, lastStatus: null, decryptable: false },
     { slot: 'image', configured: false, maskedSuffix: '', fingerprint: '', updatedAt: null, lastUsedAt: null, lastStatus: null, decryptable: false },
+    { slot: 'resend', configured: false, maskedSuffix: '', fingerprint: '', updatedAt: null, lastUsedAt: null, lastStatus: null, decryptable: false },
   ];
+  const slotOrder: PlatformLlmKeySlot[] = ['gemini', 'primary', 'image', 'resend'];
+  const slotsList: PlatformLlmKeySlotStatus[] = slotOrder.map(
+    (s) =>
+      rawSlots.find((item) => item.slot === s) || {
+        slot: s,
+        configured: false,
+        maskedSuffix: '',
+        fingerprint: '',
+        updatedAt: null,
+        lastUsedAt: null,
+        lastStatus: null,
+        decryptable: false,
+      }
+  );
   const auditList: PlatformLlmAuditEntry[] = status?.audit || [];
 
   return (
@@ -189,7 +256,7 @@ export const PlatformLlmKeyManager: React.FC = () => {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <KeyRound className="w-4 h-4 text-cyan-400 shrink-0" />
-            <h4 className="text-sm font-semibold text-zinc-100">Kunci API LLM (OpenAI)</h4>
+            <h4 className="text-sm font-semibold text-zinc-100">Brankas Kunci API LLM &amp; Email (OpenAI, Gemini Free, Resend)</h4>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 inline-flex items-center gap-1">
               <ShieldCheck className="w-3 h-3" />
               AES-256-GCM Envelope · Write-only · Re-auth PIN
@@ -197,10 +264,23 @@ export const PlatformLlmKeyManager: React.FC = () => {
           </div>
           <p className="text-[11px] text-zinc-400">
             Cadangan Vercel env:{' '}
+            OpenAI{' '}
             {status?.envFallbackConfigured ? (
-              <span className="text-emerald-300 font-medium">Aktif ({status.envFallbackMasked})</span>
+              <span className="text-emerald-300 font-medium">({status.envFallbackMasked})</span>
             ) : (
-              <span className="text-zinc-500">Tidak ada</span>
+              <span className="text-zinc-500">(kosong)</span>
+            )}
+            {' · '}Gemini{' '}
+            {status?.geminiEnvConfigured ? (
+              <span className="text-emerald-300 font-medium">({status.geminiEnvMasked})</span>
+            ) : (
+              <span className="text-zinc-500">(kosong)</span>
+            )}
+            {' · '}Resend{' '}
+            {status?.resendEnvConfigured ? (
+              <span className="text-emerald-300 font-medium">({status.resendEnvMasked})</span>
+            ) : (
+              <span className="text-zinc-500">(kosong)</span>
             )}
           </p>
         </div>
@@ -228,12 +308,20 @@ export const PlatformLlmKeyManager: React.FC = () => {
       {status?.activeSource && (
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           <span className="px-2.5 py-1 rounded-lg bg-zinc-900/90 border border-white/10 text-zinc-300">
-            Sumber aktif Teks/Ide/Vision:{' '}
+            OpenAI Teks:{' '}
             <strong className="text-cyan-300">{formatSourceLabel(status.activeSource.text)}</strong>
           </span>
           <span className="px-2.5 py-1 rounded-lg bg-zinc-900/90 border border-white/10 text-zinc-300">
-            Sumber aktif Generate Gambar:{' '}
+            OpenAI Gambar:{' '}
             <strong className="text-emerald-300">{formatSourceLabel(status.activeSource.image)}</strong>
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-zinc-900/90 border border-white/10 text-zinc-300">
+            Gemini API:{' '}
+            <strong className="text-amber-300">{formatSourceLabel(status.activeSource.gemini)}</strong>
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-zinc-900/90 border border-white/10 text-zinc-300">
+            Email Resend:{' '}
+            <strong className="text-purple-300">{formatSourceLabel(status.activeSource.resend)}</strong>
           </span>
         </div>
       )}
@@ -325,14 +413,14 @@ export const PlatformLlmKeyManager: React.FC = () => {
                 >
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-zinc-400">
-                      OpenAI API Key (write-only)
+                      {meta.fieldLabel}
                     </label>
                     <input
                       type="password"
                       autoComplete="off"
                       spellCheck={false}
-                      name="fixprom-llm-key"
-                      placeholder="sk-proj-..."
+                      name={`fixprom-llm-key-${slotInfo.slot}`}
+                      placeholder={meta.placeholder}
                       value={apiKeyInput}
                       onChange={(e) => setApiKeyInput(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-white/10 text-xs text-zinc-100 font-mono focus:outline-none focus:border-cyan-500/50"

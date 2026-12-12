@@ -12,6 +12,7 @@ import {
   type DynamicPaymentMethod,
   type DuitkuConfig,
   type CategoryDeleteTargetOption,
+  type ManualActivationInvitation,
 } from '@/stores/admin-store';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, type ManualActivationRecord } from '@/stores/subscription-store';
@@ -22,6 +23,9 @@ import { CONTENT_CATEGORIES } from '@/context-engine';
 import type { PlanTier, SupportConfig, SupportFaqItem, ContactMessage } from '@/types';
 import {
   DEFAULT_LLM_CONFIG,
+  LLM_PROVIDER_CATALOG,
+  GEMINI_IMAGE_MODELS,
+  resolveLlmProviderFromModel,
   resolveImageEditFidelity,
   type VisionReasoningEffort,
 } from '@/lib/flowstoryboard/llm-config.mjs';
@@ -121,6 +125,9 @@ export const AdminPanelPage: React.FC = () => {
     fetchContactMessages,
     updateContactMessageStatus,
     deleteContactMessage,
+    requestManualActivationEmail,
+    listManualActivationInvites,
+    revokeManualActivationInvite,
   } = useAdminStore();
 
   const { projects } = useProjectStore();
@@ -210,6 +217,9 @@ export const AdminPanelPage: React.FC = () => {
     return d.toISOString().slice(0, 16);
   });
   const [activationNotes, setActivationNotes] = useState('');
+  const [bypassEmailApproval, setBypassEmailApproval] = useState(false);
+  const [manualInvites, setManualInvites] = useState<ManualActivationInvitation[]>([]);
+  const [isLoadingInvites, setIsLoadingInvites] = useState(false);
   const [isActivating, setIsActivating] = useState(false);
   const [activationSearch, setActivationSearch] = useState('');
 
@@ -400,6 +410,7 @@ export const AdminPanelPage: React.FC = () => {
     try {
       await saveLlmConfig({
         defaultModel: cleanSettings.defaultModel,
+        geminiImageModel: cleanSettings.geminiImageModel || DEFAULT_LLM_CONFIG.geminiImageModel,
         temperature: cleanSettings.temperature,
         visionTemperature: cleanSettings.visionTemperature ?? DEFAULT_LLM_CONFIG.visionTemperature,
         visionReasoningEffort: cleanSettings.visionReasoningEffort || DEFAULT_LLM_CONFIG.visionReasoningEffort,
@@ -856,36 +867,113 @@ export const AdminPanelPage: React.FC = () => {
     };
   }, [currentTimestamp, durationPreset, customExpiresAt]);
 
+  const loadManualInvites = useCallback(async () => {
+    setIsLoadingInvites(true);
+    try {
+      const res = await listManualActivationInvites();
+      if (res?.ok && Array.isArray(res.invitations)) {
+        setManualInvites(res.invitations);
+      }
+    } finally {
+      setIsLoadingInvites(false);
+    }
+  }, [listManualActivationInvites]);
+
   const handleActivateSubscription = async () => {
-    const target = targetUser.trim() || authUser?.email || 'current';
+    const target = (targetUser.trim() || (bypassEmailApproval ? authUser?.email || 'current' : '')).trim();
     if (!target) {
-      showToast({ type: 'warning', title: 'Target Pengguna Diperlukan', message: 'Masukkan email atau User ID pengguna.' });
+      showToast({
+        type: 'warning',
+        title: 'Email Pengguna Diperlukan',
+        message: 'Masukkan alamat email penerima aktivasi paket.',
+      });
       return;
     }
 
     setIsActivating(true);
     try {
-      const { iso, label } = getComputedExpiresAt();
-      const res = await activateUserSubscription(target, targetTier, iso, label, activationNotes);
-      if (res.success) {
+      if (bypassEmailApproval) {
+        const { iso, label } = getComputedExpiresAt();
+        const res = await activateUserSubscription(target, targetTier, iso, label, activationNotes);
+        if (res.success) {
+          showToast({
+            type: 'success',
+            title: 'Langganan Langsung Diaktifkan!',
+            message: res.message,
+          });
+          setTargetUser('');
+          setActivationNotes('');
+        } else {
+          showToast({
+            type: 'error',
+            title: 'Gagal Aktivasi',
+            message: res.message,
+          });
+        }
+        return;
+      }
+
+      const resolvedTier: 'pro' | 'studio' = targetTier === 'studio' ? 'studio' : 'pro';
+      let durationMonths: number | 'yearly' | undefined;
+      let customDays: number | undefined;
+      if (durationPreset === '1m') durationMonths = 1;
+      else if (durationPreset === '3m') durationMonths = 3;
+      else if (durationPreset === '6m') durationMonths = 6;
+      else if (durationPreset === '1y') durationMonths = 'yearly';
+      else if (durationPreset === 'lifetime') customDays = 3650;
+      else {
+        const parsedMs = new Date(customExpiresAt).getTime();
+        customDays = Math.max(1, Math.round((parsedMs - Date.now()) / (24 * 60 * 60 * 1000)));
+      }
+
+      const res = await requestManualActivationEmail({
+        email: target,
+        planTier: resolvedTier,
+        durationMonths,
+        customDays,
+        notes: activationNotes,
+      });
+
+      if (res?.ok) {
         showToast({
           type: 'success',
-          title: 'Langganan Berhasil Diaktifkan!',
-          message: res.message,
+          title: 'Email Persetujuan Terkirim!',
+          message:
+            res.message ||
+            `Notifikasi persetujuan telah dikirim ke ${target}. Paket aktif otomatis setelah penerima klik setuju.`,
         });
         setTargetUser('');
         setActivationNotes('');
+        void loadManualInvites();
       } else {
         showToast({
           type: 'error',
-          title: 'Gagal Aktivasi',
-          message: res.message,
+          title: 'Gagal Mengirim Email Persetujuan',
+          message: res?.message || res?.error || 'Periksa kunci API Resend di tab Konfigurasi LLM.',
         });
       }
     } catch (e: any) {
       showToast({ type: 'error', title: 'Error', message: e.message || 'Terjadi kesalahan sistem.' });
     } finally {
       setIsActivating(false);
+    }
+  };
+
+  const handleRevokeInvite = async (inviteId: string, email: string) => {
+    const res = await revokeManualActivationInvite(inviteId);
+    if (res?.ok) {
+      showToast({
+        type: 'info',
+        title: 'Undangan Dibatalkan',
+        message: `Undangan aktivasi untuk ${email} telah dibatalkan.`,
+      });
+      void loadManualInvites();
+    } else {
+      showToast({
+        type: 'error',
+        title: 'Gagal Membatalkan',
+        message: res?.message || res?.error || 'Terjadi kesalahan.',
+      });
     }
   };
 
@@ -929,7 +1017,10 @@ export const AdminPanelPage: React.FC = () => {
     if (isAuthenticated && (activeTab === 'users' || activeTab === 'subscriptions')) {
       loadCloudUsers(cloudSearchQuery);
     }
-  }, [isAuthenticated, activeTab, loadCloudUsers, cloudSearchQuery]);
+    if (isAuthenticated && activeTab === 'subscriptions') {
+      void loadManualInvites();
+    }
+  }, [isAuthenticated, activeTab, loadCloudUsers, cloudSearchQuery, loadManualInvites]);
 
   const handleCopyId = (id: string) => {
     try {
@@ -1853,21 +1944,70 @@ export const AdminPanelPage: React.FC = () => {
         {activeTab === 'llm' && (
           <div className="space-y-6">
             <BentoTile className="p-6 space-y-6 bg-[#111115] border-white/10">
-              <div className="flex items-center justify-between pb-3 border-b border-white/5">
+              <div className="flex items-center justify-between pb-3 border-b border-white/5 flex-wrap gap-2">
                 <h3 className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
                   <Bot className="w-4 h-4 text-amber-400" />
-                  Konfigurasi Model AI / LLM
+                  Konfigurasi Model AI / LLM &amp; Provider
                 </h3>
-                <Badge variant="amber">Default: gpt-6.1-terra</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge
+                    variant={
+                      resolveLlmProviderFromModel(localSettings.defaultModel) === 'gemini'
+                        ? 'emerald'
+                        : 'amber'
+                    }
+                  >
+                    Provider:{' '}
+                    {resolveLlmProviderFromModel(localSettings.defaultModel) === 'gemini'
+                      ? 'Google Gemini API'
+                      : 'OpenAI API'}
+                  </Badge>
+                  <Badge variant="zinc">{localSettings.defaultModel}</Badge>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  label="Default Model"
-                  value={localSettings.defaultModel}
-                  onChange={(e) => setLocalSettings({ ...localSettings, defaultModel: e.target.value })}
-                  placeholder="gpt-6.1-terra"
-                />
+                <div className="space-y-3">
+                  <Select
+                    label="Pilih Provider &amp; Model LLM Utama (Dropdown)"
+                    value={localSettings.defaultModel}
+                    onChange={(e) => setLocalSettings({ ...localSettings, defaultModel: e.target.value })}
+                    options={[
+                      ...LLM_PROVIDER_CATALOG.map((item) => ({
+                        value: item.id,
+                        label: item.label,
+                      })),
+                      ...(LLM_PROVIDER_CATALOG.some((item) => item.id === localSettings.defaultModel)
+                        ? []
+                        : [
+                            {
+                              value: localSettings.defaultModel,
+                              label: `Kustom: ${localSettings.defaultModel}`,
+                            },
+                          ]),
+                    ]}
+                    helperText={
+                      resolveLlmProviderFromModel(localSettings.defaultModel) === 'gemini'
+                        ? 'Mode Full Gemini API aktif: Teks, Ide, Storyboard, Vision & Gambar diarahkan ke Google Gemini (AIza...).'
+                        : 'Mode OpenAI aktif dengan Prompt Caching & Responses API (sk-...).'
+                    }
+                  />
+
+                  {resolveLlmProviderFromModel(localSettings.defaultModel) === 'gemini' && (
+                    <Select
+                      label="Model Generate Gambar Gemini (Saat Mode Gemini Aktif)"
+                      value={localSettings.geminiImageModel || DEFAULT_LLM_CONFIG.geminiImageModel}
+                      onChange={(e) =>
+                        setLocalSettings({ ...localSettings, geminiImageModel: e.target.value })
+                      }
+                      options={GEMINI_IMAGE_MODELS.map((m) => ({
+                        value: m.id,
+                        label: m.label,
+                      }))}
+                      helperText="Catatan AI Studio Free: API teks/vision gratis langsung jalan, sedangkan generate gambar bisa memerlukan kuota gambar / Billing aktif di AI Studio bila limit: 0."
+                    />
+                  )}
+                </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-zinc-400">Temperature</label>
                   <input
@@ -2060,13 +2200,16 @@ export const AdminPanelPage: React.FC = () => {
                 <Zap className="w-4 h-4 text-amber-400" />
                 Model Presets Cepat
               </h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 {[
-                  { name: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', badge: 'Default', desc: 'Resmi & hemat token' },
-                  { name: 'gpt-6-luna', label: 'GPT-6 Luna', badge: 'Reasoning', desc: 'Reasoning mendalam' },
-                  { name: 'gpt-4o', label: 'GPT-4o', badge: 'Stabil', desc: 'Cepat & andal' },
-                  { name: 'gpt-4o-mini', label: 'GPT-4o Mini', badge: 'Hemat', desc: 'Fallback murah' },
-                  { name: 'o3-mini', label: 'o3-mini', badge: 'Reasoning', desc: 'Analitik mendalam' },
+                  { name: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', badge: 'Gemini Free', desc: 'Cepat, vision & hemat gratis' },
+                  { name: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite', badge: 'Gemini Free', desc: 'Kuota RPD paling ringan' },
+                  { name: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', badge: 'Gemini Pro', desc: 'Reasoning & Microdrama kompleks' },
+                  { name: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview', badge: 'Preview', desc: 'Rilis terbaru AI Studio' },
+                  { name: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', badge: 'OpenAI Default', desc: 'Resmi OpenAI + cache token' },
+                  { name: 'gpt-6-luna', label: 'GPT-6 Luna', badge: 'OpenAI', desc: 'Reasoning mendalam OpenAI' },
+                  { name: 'gpt-4o', label: 'GPT-4o', badge: 'OpenAI Stabil', desc: 'Cepat & andal' },
+                  { name: 'gpt-4o-mini', label: 'GPT-4o Mini', badge: 'OpenAI Hemat', desc: 'Fallback ringan OpenAI' },
                 ].map((m) => (
                   <button
                     key={m.name}
@@ -2501,23 +2644,120 @@ export const AdminPanelPage: React.FC = () => {
 
               {/* Notes */}
               <Input
-                label="Catatan Admin (Opsional)"
+                label="Catatan Admin (Opsional — ikut ditampilkan di email persetujuan)"
                 placeholder="Nomor invoice, referensi pembayaran, keterangan..."
                 value={activationNotes}
                 onChange={(e) => setActivationNotes(e.target.value)}
               />
+
+              <div className="p-3 rounded-xl bg-emerald-950/20 border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5 text-xs">
+                  <p className="font-semibold text-emerald-200 flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-emerald-400" />
+                    {bypassEmailApproval
+                      ? 'Mode Bypass Aktif (Langsung Aktifkan Tanpa Email)'
+                      : 'Verifikasi Persetujuan Email Aktif (Direkomendasikan)'}
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    {bypassEmailApproval
+                      ? 'Langganan langsung diaktifkan ke akun terdaftar tanpa mengirim email persetujuan.'
+                      : 'Penerima mendapat email resmi untuk klik Setujui & Aktifkan. Jika email belum terdaftar, halaman konfirmasi akan membuatkan akun & mengaktifkan paket otomatis.'}
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-[11px] text-zinc-300 shrink-0 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={bypassEmailApproval}
+                    onChange={(e) => setBypassEmailApproval(e.target.checked)}
+                    className="rounded border-white/20 bg-zinc-900 accent-amber-500"
+                  />
+                  <span>Bypass Email</span>
+                </label>
+              </div>
 
               <div className="flex justify-end">
                 <Button
                   variant="primary"
                   size="md"
                   loading={isActivating}
-                  icon={<Plus className="w-4 h-4 text-black" />}
+                  icon={bypassEmailApproval ? <Plus className="w-4 h-4 text-black" /> : <Mail className="w-4 h-4 text-black" />}
                   onClick={handleActivateSubscription}
                 >
-                  Aktifkan Langganan
+                  {bypassEmailApproval ? 'Aktifkan Langganan Sekarang' : 'Kirim Email Persetujuan Aktivasi'}
                 </Button>
               </div>
+            </BentoTile>
+
+            {/* Panel 1B: Email Approval Invitations Status */}
+            <BentoTile className="p-6 space-y-4 bg-[#111115] border-white/10">
+              <div className="flex items-center justify-between pb-3 border-b border-white/5">
+                <h3 className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-emerald-400" />
+                  Status Undangan Persetujuan Email
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => void loadManualInvites()}
+                  disabled={isLoadingInvites}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-white/10 text-[11px] text-zinc-300 hover:border-white/20 disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isLoadingInvites ? 'animate-spin' : ''}`} />
+                  Muat Ulang
+                </button>
+              </div>
+
+              {manualInvites.length === 0 ? (
+                <p className="text-xs text-zinc-500 text-center py-4">
+                  Belum ada undangan aktivasi email yang dikirim. Pastikan kunci API Resend (re_...) sudah disimpan di Brankas Kunci API pada tab Konfigurasi LLM.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {manualInvites.map((inv) => {
+                    const statusBadge =
+                      inv.status === 'approved'
+                        ? { label: 'Disetujui & Aktif', variant: 'emerald' as const }
+                        : inv.status === 'pending'
+                          ? { label: 'Menunggu Persetujuan Email', variant: 'amber' as const }
+                          : inv.status === 'revoked'
+                            ? { label: 'Dibatalkan', variant: 'zinc' as const }
+                            : { label: 'Kedaluwarsa', variant: 'zinc' as const };
+                    return (
+                      <div
+                        key={inv.id}
+                        className="p-3.5 rounded-xl bg-black/30 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <p className="font-mono font-semibold text-zinc-100">{inv.target_email}</p>
+                          <p className="text-[11px] text-zinc-400">
+                            Paket:{' '}
+                            <span className="text-amber-300 font-semibold">
+                              {inv.plan_tier === 'studio' ? 'STUDIO' : 'PRO'}
+                            </span>
+                            {' · '}
+                            {inv.duration_days} hari · {inv.credits_to_assign.toLocaleString('id-ID')} kredit
+                            {' · '}
+                            Dikirim: {new Date(inv.created_at).toLocaleString('id-ID')}
+                          </p>
+                          {inv.notes && <p className="text-[11px] text-zinc-500 italic">{inv.notes}</p>}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                          {inv.status === 'pending' && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-red-400 hover:text-red-300"
+                              onClick={() => void handleRevokeInvite(inv.id, inv.target_email)}
+                            >
+                              Batalkan
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </BentoTile>
 
             {/* Panel 2: Activation History */}

@@ -27,6 +27,7 @@ describe('Centralized LLM & Vision Config (llm-config.mjs)', () => {
       })
     ).toEqual({
       defaultModel: 'gpt-4o',
+      geminiImageModel: 'gemini-2.5-flash-image',
       temperature: 2,
       visionTemperature: 0,
       visionReasoningEffort: 'low',
@@ -40,6 +41,7 @@ describe('Centralized LLM & Vision Config (llm-config.mjs)', () => {
       })
     ).toEqual({
       defaultModel: 'gpt-6.1-terra',
+      geminiImageModel: 'gemini-2.5-flash-image',
       temperature: 0.9,
       visionTemperature: 0.25,
       visionReasoningEffort: 'none',
@@ -170,6 +172,7 @@ describe('Centralized LLM & Vision Config (llm-config.mjs)', () => {
     const cfg = await fetchLlmConfig(fakeSupabase);
     expect(cfg).toEqual({
       defaultModel: 'gpt-6.1-terra',
+      geminiImageModel: 'gemini-2.5-flash-image',
       temperature: 0.85,
       visionTemperature: 0.1,
       visionReasoningEffort: 'none',

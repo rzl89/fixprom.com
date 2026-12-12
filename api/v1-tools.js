@@ -96,11 +96,14 @@ import {
   buildOpenAIPromptCacheKey,
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
+  resolveLlmProviderFromModel,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
 import {
   resolvePlatformOpenAIKey,
+  resolvePlatformGeminiKey,
   isPlatformKeyAuthFailure,
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
+import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 
 const DURATION_PRESETS = {
   '10s': [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.2],
@@ -582,14 +585,18 @@ export default async function handler(req, res) {
       customApiKey: visionCustomKey = '',
     } = req.body || {};
 
-    const platformVisionCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
+    const llmConfig = await fetchLlmConfig(supabase);
+    const useGeminiVision =
+      (auth.isByok && visionCustomKey && String(visionCustomKey).trim().startsWith('AIza')) ||
+      (!(auth.isByok && visionCustomKey) && resolveLlmProviderFromModel(llmConfig.defaultModel) === 'gemini');
+    const platformVisionCtx = useGeminiVision
+      ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
+      : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
     const openAiKey = (auth.isByok && visionCustomKey ? visionCustomKey : platformVisionCtx.apiKey) || '';
     const resolvedProductImg =
       [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedModelImg =
       [modelImage, imageADataUrl, imageAUrl].find((u) => isSafeVisionImageSource(u)) || '';
-
-    const llmConfig = await fetchLlmConfig(supabase);
     const vision = await enrichVisionAttachments({
       productImage: resolvedProductImg,
       modelImage: resolvedModelImg,
@@ -662,11 +669,16 @@ export default async function handler(req, res) {
       timeTravelLocationId = '',
     } = req.body || {};
 
-    const platformImgCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
+    const llmConfig = await fetchLlmConfig(supabase);
+    const useGeminiImg =
+      (auth.isByok && customApiKey && String(customApiKey).trim().startsWith('AIza')) ||
+      (!(auth.isByok && customApiKey) && resolveLlmProviderFromModel(llmConfig.defaultModel) === 'gemini');
+    const platformImgCtx = useGeminiImg
+      ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
+      : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
     const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformImgCtx.apiKey) || '';
     const resolvedModelImg = [modelImage, imageADataUrl, imageAUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedProductImg = [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
-    const llmConfig = await fetchLlmConfig(supabase);
 
     let rendered = await renderStoryboardGridImage({
       imagePromptJson: imagePromptJson || imageJson || {},
@@ -805,13 +817,21 @@ export default async function handler(req, res) {
       });
     }
 
-    const platformCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
+    const llmConfigForIdea = await fetchLlmConfig(supabase);
+    const useGeminiIdea =
+      (auth.isByok && customApiKey && String(customApiKey).trim().startsWith('AIza')) ||
+      (!(auth.isByok && customApiKey) && resolveLlmProviderFromModel(llmConfigForIdea.defaultModel) === 'gemini');
+    const platformCtx = useGeminiIdea
+      ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
+      : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
     const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformCtx.apiKey) || '';
     if (!openAiKey) {
       return res.status(500).json({
         success: false,
         error: 'API_KEY_NOT_CONFIGURED',
-        message: 'Server Fixprom belum mengonfigurasi OpenAI API Key.',
+        message: useGeminiIdea
+          ? 'Server Fixprom belum mengonfigurasi Gemini API Key (AIza...).'
+          : 'Server Fixprom belum mengonfigurasi OpenAI API Key.',
       });
     }
 
@@ -909,85 +929,123 @@ Target Audiens: ${targetAudience}
 Target Durasi: ${duration}`;
 
     try {
-      const llmConfig = await fetchLlmConfig(supabase);
+      const llmConfig = llmConfigForIdea || (await fetchLlmConfig(supabase));
       const activeIdeaModel = resolveOpenAIModel(llmConfig.defaultModel);
-      const ideaSampling = buildLlmSamplingParams({
-        model: activeIdeaModel,
-        temperature: llmConfig.temperature ?? 0.9,
-        hasVisionImages: false,
-        llmConfig,
-        apiSurface: 'chat',
-      });
+      let rawIdeaContent = '';
 
-      const ideaCacheKey = buildOpenAIPromptCacheKey({
-        scope: 'mcp_ideas',
-        archetype: ideaArchetype,
-        categoryId: category,
-        isByok: Boolean(auth.isByok),
-        apiKey: openAiKey,
-        llmConfig,
-      });
-
-      const ideaReqBody = {
-        model: activeIdeaModel,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        response_format: { type: 'json_object' },
-        ...ideaSampling,
-        ...((activeIdeaModel.startsWith('gpt-6.') || activeIdeaModel.startsWith('gpt-5.')) ? { verbosity: 'low' } : {}),
-        ...(ideaCacheKey ? { prompt_cache_key: ideaCacheKey } : {}),
-      };
-
-      const sendIdeaReq = (bodyObj, keyOverride = openAiKey) =>
-        fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${keyOverride}`,
-          },
-          body: JSON.stringify(bodyObj),
+      if (resolveLlmProviderFromModel(activeIdeaModel) === 'gemini' || String(openAiKey).trim().startsWith('AIza')) {
+        let gemRes = await callGeminiGenerateContent({
+          model: activeIdeaModel,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature: llmConfig.temperature ?? 0.9,
+          jsonMode: true,
+          apiKey: openAiKey,
+        });
+        if (
+          !gemRes.ok &&
+          !auth.isByok &&
+          String(platformCtx.source).startsWith('admin_') &&
+          platformCtx.fallbackApiKey &&
+          isPlatformKeyAuthFailure(gemRes.status, gemRes.rawErrorMessage || gemRes.error)
+        ) {
+          gemRes = await callGeminiGenerateContent({
+            model: activeIdeaModel,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt },
+            ],
+            temperature: llmConfig.temperature ?? 0.9,
+            jsonMode: true,
+            apiKey: platformCtx.fallbackApiKey,
+          });
+        }
+        if (!gemRes.ok) {
+          return res.status(gemRes.status || 502).json({ success: false, error: gemRes.error || 'Gemini error' });
+        }
+        rawIdeaContent = gemRes.content;
+      } else {
+        const ideaSampling = buildLlmSamplingParams({
+          model: activeIdeaModel,
+          temperature: llmConfig.temperature ?? 0.9,
+          hasVisionImages: false,
+          llmConfig,
+          apiSurface: 'chat',
         });
 
-      let activeIdeaBody = ideaReqBody;
-      let response = await sendIdeaReq(activeIdeaBody, openAiKey);
-      let json = await response.json().catch(() => ({}));
-      if (
-        !response.ok &&
-        (activeIdeaBody.prompt_cache_key || activeIdeaBody.verbosity) &&
-        (shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message) ||
-          (response.status === 400 && /verbosity/i.test(String(json?.error?.message || ''))))
-      ) {
-        const retryBody = { ...activeIdeaBody };
-        if (shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
-          delete retryBody.prompt_cache_key;
+        const ideaCacheKey = buildOpenAIPromptCacheKey({
+          scope: 'mcp_ideas',
+          archetype: ideaArchetype,
+          categoryId: category,
+          isByok: Boolean(auth.isByok),
+          apiKey: openAiKey,
+          llmConfig,
+        });
+
+        const ideaReqBody = {
+          model: activeIdeaModel,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          response_format: { type: 'json_object' },
+          ...ideaSampling,
+          ...((activeIdeaModel.startsWith('gpt-6.') || activeIdeaModel.startsWith('gpt-5.')) ? { verbosity: 'low' } : {}),
+          ...(ideaCacheKey ? { prompt_cache_key: ideaCacheKey } : {}),
+        };
+
+        const sendIdeaReq = (bodyObj, keyOverride = openAiKey) =>
+          fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${keyOverride}`,
+            },
+            body: JSON.stringify(bodyObj),
+          });
+
+        let activeIdeaBody = ideaReqBody;
+        let response = await sendIdeaReq(activeIdeaBody, openAiKey);
+        let json = await response.json().catch(() => ({}));
+        if (
+          !response.ok &&
+          (activeIdeaBody.prompt_cache_key || activeIdeaBody.verbosity) &&
+          (shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message) ||
+            (response.status === 400 && /verbosity/i.test(String(json?.error?.message || ''))))
+        ) {
+          const retryBody = { ...activeIdeaBody };
+          if (shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) {
+            delete retryBody.prompt_cache_key;
+          }
+          if (response.status === 400 && /verbosity/i.test(String(json?.error?.message || ''))) {
+            delete retryBody.verbosity;
+          }
+          activeIdeaBody = retryBody;
+          response = await sendIdeaReq(activeIdeaBody, openAiKey);
+          json = await response.json().catch(() => ({}));
         }
-        if (response.status === 400 && /verbosity/i.test(String(json?.error?.message || ''))) {
-          delete retryBody.verbosity;
+        if (
+          !response.ok &&
+          !auth.isByok &&
+          String(platformCtx.source).startsWith('admin_') &&
+          platformCtx.fallbackApiKey &&
+          isPlatformKeyAuthFailure(response.status, json?.error?.message)
+        ) {
+          response = await sendIdeaReq(activeIdeaBody, platformCtx.fallbackApiKey);
+          json = await response.json().catch(() => ({}));
         }
-        activeIdeaBody = retryBody;
-        response = await sendIdeaReq(activeIdeaBody, openAiKey);
-        json = await response.json().catch(() => ({}));
-      }
-      if (
-        !response.ok &&
-        !auth.isByok &&
-        String(platformCtx.source).startsWith('admin_') &&
-        platformCtx.fallbackApiKey &&
-        isPlatformKeyAuthFailure(response.status, json?.error?.message)
-      ) {
-        response = await sendIdeaReq(activeIdeaBody, platformCtx.fallbackApiKey);
-        json = await response.json().catch(() => ({}));
-      }
-      if (!response.ok) {
-        return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
+        if (!response.ok) {
+          return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
+        }
+        rawIdeaContent = json.choices?.[0]?.message?.content;
       }
 
       // FIX #4: content dari json_object mode kadang sudah object, bukan string — hindari double-parse
       let parsed;
       try {
-        const raw = json.choices[0].message.content;
+        const raw = rawIdeaContent;
         parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
       } catch {
         return res.status(500).json({ success: false, error: 'PARSE_ERROR', message: 'Respons AI tidak valid, coba lagi.' });
@@ -1265,13 +1323,21 @@ Target Durasi: ${duration}`;
     const voLang = rawVoLang === 'EN' ? 'EN' : 'ID';
     const validAspectRatio = ['16:9', '9:16', '4:5', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
 
-    const platformCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
+    const llmConfigForStory = await fetchLlmConfig(supabase);
+    const useGeminiStory =
+      (auth.isByok && customApiKey && String(customApiKey).trim().startsWith('AIza')) ||
+      (!(auth.isByok && customApiKey) && resolveLlmProviderFromModel(llmConfigForStory.defaultModel) === 'gemini');
+    const platformCtx = useGeminiStory
+      ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
+      : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
     const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformCtx.apiKey) || '';
     if (!openAiKey) {
       return res.status(500).json({
         success: false,
         error: 'API_KEY_NOT_CONFIGURED',
-        message: 'Server Fixprom belum mengonfigurasi OpenAI API Key.',
+        message: useGeminiStory
+          ? 'Server Fixprom belum mengonfigurasi Gemini API Key (AIza...).'
+          : 'Server Fixprom belum mengonfigurasi OpenAI API Key.',
       });
     }
 
@@ -1626,82 +1692,121 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       : userPrompt;
 
     try {
-      const llmConfig = await fetchLlmConfig(supabase);
+      const llmConfig = llmConfigForStory || (await fetchLlmConfig(supabase));
       const activeStoryModel = resolveOpenAIModel(llmConfig.defaultModel);
-      const storyCacheKey = buildOpenAIPromptCacheKey({
-        scope: 'mcp_story',
-        archetype: storyArchetype,
-        categoryId: categoryId || 'general',
-        variant: isAd ? 'ad9' : 'cin9',
-        isByok: Boolean(auth.isByok),
-        apiKey: openAiKey,
-        llmConfig,
-      });
+      let rawStoryContent = '';
 
-      const buildChatPayload = (targetModelId, includeCacheKey = true, includeVerbosity = true) => {
-        const samplingParams = buildLlmSamplingParams({
-          model: targetModelId,
-          temperature: llmConfig.temperature ?? 0.7,
-          hasVisionImages,
-          llmConfig,
-          apiSurface: 'chat',
-        });
-        return {
-          model: targetModelId,
+      if (resolveLlmProviderFromModel(activeStoryModel) === 'gemini' || String(openAiKey).trim().startsWith('AIza')) {
+        const storyTemp = hasVisionImages ? (llmConfig.visionTemperature ?? 0.15) : (llmConfig.temperature ?? 0.7);
+        let gemRes = await callGeminiGenerateContent({
+          model: activeStoryModel,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: finalUserContent },
           ],
-          response_format: { type: 'json_object' },
-          ...samplingParams,
-          ...(includeVerbosity && (targetModelId.startsWith('gpt-6.') || targetModelId.startsWith('gpt-5.'))
-            ? { verbosity: 'low' }
-            : {}),
-          ...(includeCacheKey && storyCacheKey ? { prompt_cache_key: storyCacheKey } : {}),
-        };
-      };
-
-      const sendStoryReq = (bodyObj, keyOverride = openAiKey) =>
-        fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${keyOverride}`,
-          },
-          body: JSON.stringify(bodyObj),
+          temperature: storyTemp,
+          jsonMode: true,
+          apiKey: openAiKey,
+        });
+        if (
+          !gemRes.ok &&
+          !auth.isByok &&
+          String(platformCtx.source).startsWith('admin_') &&
+          platformCtx.fallbackApiKey &&
+          isPlatformKeyAuthFailure(gemRes.status, gemRes.rawErrorMessage || gemRes.error)
+        ) {
+          gemRes = await callGeminiGenerateContent({
+            model: activeStoryModel,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: finalUserContent },
+            ],
+            temperature: storyTemp,
+            jsonMode: true,
+            apiKey: platformCtx.fallbackApiKey,
+          });
+        }
+        if (!gemRes.ok) {
+          return res.status(gemRes.status || 502).json({ success: false, error: gemRes.error || 'Gemini error' });
+        }
+        rawStoryContent = gemRes.content;
+      } else {
+        const storyCacheKey = buildOpenAIPromptCacheKey({
+          scope: 'mcp_story',
+          archetype: storyArchetype,
+          categoryId: categoryId || 'general',
+          variant: isAd ? 'ad9' : 'cin9',
+          isByok: Boolean(auth.isByok),
+          apiKey: openAiKey,
+          llmConfig,
         });
 
-      let activeStoryBody = buildChatPayload(activeStoryModel, true, true);
-      let response = await sendStoryReq(activeStoryBody, openAiKey);
-      let json = await response.json().catch(() => ({}));
-      if (
-        !response.ok &&
-        ((storyCacheKey && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) ||
-          (response.status === 400 && /verbosity/i.test(String(json?.error?.message || ''))))
-      ) {
-        const keepCacheKey = !(storyCacheKey && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message));
-        const keepVerbosity = !(response.status === 400 && /verbosity/i.test(String(json?.error?.message || '')));
-        activeStoryBody = buildChatPayload(activeStoryModel, keepCacheKey, keepVerbosity);
-        response = await sendStoryReq(activeStoryBody, openAiKey);
-        json = await response.json().catch(() => ({}));
-      }
-      if (
-        !response.ok &&
-        !auth.isByok &&
-        String(platformCtx.source).startsWith('admin_') &&
-        platformCtx.fallbackApiKey &&
-        isPlatformKeyAuthFailure(response.status, json?.error?.message)
-      ) {
-        response = await sendStoryReq(activeStoryBody, platformCtx.fallbackApiKey);
-        json = await response.json().catch(() => ({}));
-      }
-      if (!response.ok) {
-        return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
+        const buildChatPayload = (targetModelId, includeCacheKey = true, includeVerbosity = true) => {
+          const samplingParams = buildLlmSamplingParams({
+            model: targetModelId,
+            temperature: llmConfig.temperature ?? 0.7,
+            hasVisionImages,
+            llmConfig,
+            apiSurface: 'chat',
+          });
+          return {
+            model: targetModelId,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: finalUserContent },
+            ],
+            response_format: { type: 'json_object' },
+            ...samplingParams,
+            ...(includeVerbosity && (targetModelId.startsWith('gpt-6.') || targetModelId.startsWith('gpt-5.'))
+              ? { verbosity: 'low' }
+              : {}),
+            ...(includeCacheKey && storyCacheKey ? { prompt_cache_key: storyCacheKey } : {}),
+          };
+        };
+
+        const sendStoryReq = (bodyObj, keyOverride = openAiKey) =>
+          fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${keyOverride}`,
+            },
+            body: JSON.stringify(bodyObj),
+          });
+
+        let activeStoryBody = buildChatPayload(activeStoryModel, true, true);
+        let response = await sendStoryReq(activeStoryBody, openAiKey);
+        let json = await response.json().catch(() => ({}));
+        if (
+          !response.ok &&
+          ((storyCacheKey && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message)) ||
+            (response.status === 400 && /verbosity/i.test(String(json?.error?.message || ''))))
+        ) {
+          const keepCacheKey = !(storyCacheKey && shouldRetryWithoutPromptCacheKey(response.status, json?.error?.message));
+          const keepVerbosity = !(response.status === 400 && /verbosity/i.test(String(json?.error?.message || '')));
+          activeStoryBody = buildChatPayload(activeStoryModel, keepCacheKey, keepVerbosity);
+          response = await sendStoryReq(activeStoryBody, openAiKey);
+          json = await response.json().catch(() => ({}));
+        }
+        if (
+          !response.ok &&
+          !auth.isByok &&
+          String(platformCtx.source).startsWith('admin_') &&
+          platformCtx.fallbackApiKey &&
+          isPlatformKeyAuthFailure(response.status, json?.error?.message)
+        ) {
+          response = await sendStoryReq(activeStoryBody, platformCtx.fallbackApiKey);
+          json = await response.json().catch(() => ({}));
+        }
+        if (!response.ok) {
+          return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
+        }
+        rawStoryContent = json.choices?.[0]?.message?.content;
       }
 
       let parsed;
       try {
-        const raw = json.choices[0].message.content;
+        const raw = rawStoryContent;
         parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
       } catch {
         return res.status(500).json({ success: false, error: 'PARSE_ERROR', message: 'Respons AI tidak valid, coba lagi.' });
@@ -1870,7 +1975,9 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       // Optional Simultaneous Storyboard Grid Image Render inside the 15-Credit Bundle when `renderImage: true`
       let renderedStoryboardImage = null;
       if (renderImage && (auth.isPro || auth.isByok || auth.isAdmin)) {
-        const imageCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
+        const imageCtx = useGeminiStory
+          ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
+          : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
         const imageOpenAiKey = auth.isByok && customApiKey ? customApiKey : imageCtx.apiKey || openAiKey;
         const renderOut = await renderStoryboardGridImage({
           imagePromptJson: imageJson,

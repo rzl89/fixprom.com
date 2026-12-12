@@ -11,7 +11,9 @@ import {
   buildOpenAIPromptCacheKey,
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
+  resolveLlmProviderFromModel,
 } from './llm-config.mjs';
+import { callGeminiGenerateContent } from './gemini-api-client.mjs';
 
 const OPENAI_RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses';
 const PRIMARY_VISION_MODEL = 'gpt-6.1-terra';
@@ -134,6 +136,49 @@ async function requestVisionAnalysis({
   });
 
   try {
+    if (resolveLlmProviderFromModel(visionModel) === 'gemini' || String(apiKey || '').trim().startsWith('AIza')) {
+      const gemModel =
+        resolveLlmProviderFromModel(visionModel) === 'gemini' ? visionModel : 'gemini-2.5-flash';
+      const gemRes = await callGeminiGenerateContent({
+        model: gemModel,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: userText },
+              ...images.map((img) => ({ type: 'image_url', image_url: { url: img.url } })),
+            ],
+          },
+        ],
+        temperature: normalizedConfig.visionTemperature ?? 0.15,
+        jsonMode: true,
+        maxOutputTokens: 550,
+        apiKey,
+        fetchImpl,
+        timeoutMs,
+      });
+      if (!gemRes.ok) {
+        return {
+          ok: false,
+          reason: gemRes.reason || `VISION_HTTP_${gemRes.status || 500}`,
+          error: gemRes.error || 'Gemini Vision request failed',
+        };
+      }
+      const normGemUsage = gemRes.usage || {};
+      return {
+        ok: true,
+        rawText: gemRes.content,
+        usage: {
+          inputTokens: normGemUsage.prompt_tokens || 0,
+          outputTokens: normGemUsage.completion_tokens || 0,
+          totalTokens: normGemUsage.total_tokens || 0,
+          cachedTokens: normGemUsage.cached_tokens || 0,
+          cacheHitPercent: normGemUsage.cache_hit_percent || 0,
+        },
+      };
+    }
+
     // OpenAI Responses API with gpt-6.1-terra (detail: "high" caps patch budget at 2,500)
     const responsesBody = {
       model: visionModel,
