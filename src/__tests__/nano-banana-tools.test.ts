@@ -230,6 +230,27 @@ describe('Nano Banana Prompt Studio — validation and generation', () => {
     expect(prompt).toContain('Pertahankan bentuk logo Fixprom.');
   });
 
+  it('passes the selected visual variant through the generation engine', async () => {
+    const result = await generateNanoBananaImage({
+      toolId: 'brand-logo-sculpture-studio',
+      variantId: 'cloud',
+      userBrief: 'Pertahankan bentuk dan warna logo Fixprom.',
+      referenceImages: [{ slotId: 'logo', dataUrl: SAMPLE_PNG }],
+      aspectRatio: '1:1',
+      quality: 'medium',
+      apiKey: 'sk-test-123',
+      fetchImpl: async () => new Response(
+        JSON.stringify({
+          output: [{ type: 'image_generation_call', status: 'completed', result: 'cGFja3Nob3RfcG5n' }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      ),
+    });
+    expect(result.ok).toBe(true);
+    expect(result.variantId).toBe('cloud');
+    expect(result.promptUsed).toContain('SELECTED VISUAL VARIATION: Cloud-Shaped Logo');
+  });
+
   it('calls image_generation with action=edit and the required reference for image-to-image templates', async () => {
     const calls = [];
     const mockFetch = async (url, init) => {
