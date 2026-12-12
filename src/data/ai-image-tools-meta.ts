@@ -331,14 +331,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     descId: 'Buat ilusi visual karakter 3D hidup yang melompat keluar dari halaman sketsa buku.',
     descEn: 'Create a playful 3D illusion of a lively character emerging from a notebook sketch.',
   },
-  'brand-logo-ice-sculpture': {
-    functionId: 'Ilustrasi & 3D · Pahatan Es Logo 3D',
-    functionEn: '3D Render · Crystal Ice Brand Sculpture',
-    titleId: 'Pahatan Es Kristal 3D dari Konsep Logo',
-    titleEn: '3D Render — Brand Logo Ice Sculpture',
-    descId: 'Ubah simbol atau konsep brand menjadi pahatan es kristal 3D fotorealistik.',
-    descEn: 'Turn a brand mark or symbol concept into a photorealistic translucent 3D ice sculpture.',
-  },
+
   '3d-translucent-anatomy-visualization': {
     functionId: 'Ilustrasi & 3D · Visualisasi Translusen',
     functionEn: '3D Visualization · Translucent Cutaway',
@@ -357,22 +350,8 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
   },
 
   // ── Product & Brand (16 tools) ──
-  'ai-product-flat-lay-generator': {
-    functionId: 'Produk & Brand · Flat-Lay Katalog Atas',
-    functionEn: 'Product & Brand · Top-Down Hero Flat-Lay',
-    titleId: 'Flat-Lay Katalog Produk (Kunci Bentuk Asli)',
-    titleEn: 'Product Studio — Hero Flat-Lay Composition',
-    descId: 'Susun foto flat-lay dari atas dengan produk unggahan tetap utuh sebagai objek utama.',
-    descEn: 'Compose a styled overhead flat-lay keeping your uploaded product as the exact hero item.',
-  },
-  '9-panel-product-campaign-generator': {
-    functionId: 'Produk & Brand · Grid Kampanye 9 Panel',
-    functionEn: 'Product & Brand · 3×3 Campaign Grid',
-    titleId: 'Grid Kampanye Iklan Produk 9 Panel (3×3)',
-    titleEn: 'Product Campaign — 9-Panel Cohesive Grid',
-    descId: 'Hasilkan 9 variasi visual kampanye terkoordinasi dalam satu grid dari 1 foto produk.',
-    descEn: 'Build a coordinated 3×3 commercial campaign grid from a single uploaded product photo.',
-  },
+
+
   'product-identity-protection-ad': {
     functionId: 'Produk & Brand · Iklan Proteksi Label',
     functionEn: 'Product & Brand · Label-Locked Commercial',
@@ -405,22 +384,8 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     descId: 'Hasilkan foto kampanye skincare berkelas dengan pencahayaan lembut dan produk asli terkunci.',
     descEn: 'Produce a high-end skincare campaign scene using your uploaded product as the exact hero.',
   },
-  'cloud-shaped-brand-logo': {
-    functionId: 'Produk & Brand · Visual Brand Awan Langit',
-    functionEn: 'Brand Concept · Sky Cloud Brand Mark',
-    titleId: 'Visual Brand Bentuk Awan Sinematik di Langit',
-    titleEn: 'Brand Concept — Surreal Cloud-Shaped Logo',
-    descId: 'Bentuk formasi awan fotorealistik di langit cerah menyerupai simbol atau identitas brand.',
-    descEn: 'Shape a photorealistic sky cloud formation around your brand symbol or concept.',
-  },
-  'monumental-3d-brand-sculpture': {
-    functionId: 'Produk & Brand · Monumen Fisik Brand',
-    functionEn: 'Brand Concept · Architectural Brand Monolith',
-    titleId: 'Instalasi Patung Monumen Brand 3D',
-    titleEn: 'Brand Concept — Monumental 3D Brand Sculpture',
-    descId: 'Wujudkan identitas brand menjadi instalasi patung arsitektural megah di ruang publik.',
-    descEn: 'Visualize a monumental physical 3D architectural sculpture inspired by your brand.',
-  },
+
+
   'brand-semantic-editorial-campaign': {
     functionId: 'Produk & Brand · Kampanye Storytelling',
     functionEn: 'Brand Campaign · Visual Metaphor Editorial',
@@ -461,14 +426,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     descId: 'Tampilkan kemewahan jahitan benang dan bordir logo secara close-up makro ultra-detail.',
     descEn: 'Showcase intricate stitched threads and embroidered brand details in macro close-up.',
   },
-  'product-ingredient-flat-lay': {
-    functionId: 'Produk & Brand · Flat-Lay Bahan Alami',
-    functionEn: 'Product Studio · Ingredient Story Flat-Lay',
-    titleId: 'Flat-Lay Produk & Komposisi Bahan Baku',
-    titleEn: 'Product Studio — Hero & Ingredients Flat-Lay',
-    descId: 'Susun produk di tengah bahan-bahan alami pendukungnya untuk menonjolkan formula produk.',
-    descEn: 'Surround a hero product with fresh raw ingredients to highlight its natural formulation.',
-  },
+
   'pov-retail-advertisement-poster': {
     functionId: 'Produk & Brand · Poster Iklan Retail POV',
     functionEn: 'Retail Ad · POV Headline Campaign Poster',
@@ -527,14 +485,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     descId: 'Buat infografis fotorealistik hidangan Indonesia lengkap dengan label komponen bumbu & lauk.',
     descEn: 'Generate a photorealistic Indonesian dish infographic with clear ingredient callouts.',
   },
-  'cinematic-food-advertising': {
-    functionId: 'Kuliner · Fotografi Iklan Sinematik',
-    functionEn: 'Food & Drink · Dramatic Culinary Campaign',
-    titleId: 'Fotografi Iklan Kuliner Pencahayaan Sinematik',
-    titleEn: 'Food Ad — Cinematic Culinary Photography',
-    descId: 'Hasilkan visual iklan kuliner dramatis dengan uap hangat, tekstur renyah, dan cahaya terarah.',
-    descEn: 'Create dramatic editorial food advertising with rich steam, texture, and directional light.',
-  },
+
   'technical-food-infographic': {
     functionId: 'Kuliner · Anatomi & Anotasi Bahan Hidangan',
     functionEn: 'Food Infographic · Annotated Dish Anatomy',
@@ -543,14 +494,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     descId: 'Tampilkan bedah komponen hidangan lengkap dengan garis penunjuk dan label bahan.',
     descEn: 'Build a clean annotated food anatomy infographic with ingredient callout lines.',
   },
-  'hyper-realistic-commercial-food-photography': {
-    functionId: 'Kuliner · Foto Menu Komersial Resolusi Tinggi',
-    functionEn: 'Food Studio · Hyper-Real Menu Photography',
-    titleId: 'Fotografi Menu Komersial Hiper-Realistis',
-    titleEn: 'Food Studio — Commercial Menu Hero Photo',
-    descId: 'Buat foto menu restoran kelas atas dengan kilau saus alami dan pencahayaan menggugah selera.',
-    descEn: 'Produce appetizing commercial menu photography with natural glaze and crisp detail.',
-  },
+
   'pizza-cheese-pull-macro': {
     functionId: 'Kuliner · Close-Up Makro Tekstur Lelehan',
     functionEn: 'Food Macro · Melted Cheese-Pull Close-Up',
@@ -593,14 +537,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
   },
 
   // ── Poster Design (11 tools) ──
-  'personal-high-fashion-poster': {
-    functionId: 'Desain Poster · Poster Personal High-Fashion',
-    functionEn: 'Poster Design · Personal Fashion Cover',
-    titleId: 'Poster Majalah High-Fashion dari Foto Wajah',
-    titleEn: 'Poster Design — Personal High-Fashion Cover',
-    descId: 'Rancang poster fashion kelas atas yang menampilkan subjek dari foto unggahan Anda.',
-    descEn: 'Design a striking high-fashion editorial poster featuring the person in your photo.',
-  },
+
   'oversized-product-fashion-poster': {
     functionId: 'Desain Poster · Poster Produk Skala Raksasa',
     functionEn: 'Poster Design · Surreal Giant-Prop Ad',
@@ -657,14 +594,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     descId: 'Bentuk poster potret sinematik yang tersusun dari lapisan potongan kertas geometris.',
     descEn: 'Compose an artistic portrait poster built from layered geometric paper fragments.',
   },
-  'fashion-social-editorial-poster': {
-    functionId: 'Desain Poster · Poster Lookbook Sosial Media',
-    functionEn: 'Poster Design · Social Lookbook Editorial',
-    titleId: 'Poster Editorial Lookbook Fashion Sosial Media',
-    titleEn: 'Poster Design — Social Lookbook Editorial',
-    descId: 'Hasilkan poster lookbook fashion modern lengkap dengan tata letak tipografi bersih.',
-    descEn: 'Create a modern fashion lookbook social poster from your outfit and styling brief.',
-  },
+
   'futuristic-civilization-worldbuilding': {
     functionId: 'Desain Poster · Concept Board Sci-Fi',
     functionEn: 'Poster Design · Sci-Fi Worldbuilding Board',
@@ -683,14 +613,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
   },
 
   // ── UI & Graphic (8 tools) ──
-  'product-reference-9-panel-storyboard': {
-    functionId: 'UI & Grafis · Storyboard Iklan Produk 3×3',
-    functionEn: 'UI & Graphic · 9-Panel Ad Storyboard',
-    titleId: 'Storyboard Visual Iklan Produk 9 Panel (3×3)',
-    titleEn: 'Graphic System — 9-Panel Product Storyboard',
-    descId: 'Bangun 9 frame alur storyboard iklan berurutan berdasarkan foto referensi produk Anda.',
-    descEn: 'Generate a sequential 3×3 commercial storyboard grid locking your uploaded product.',
-  },
+
   'typographic-portrait-from-user-photo': {
     functionId: 'UI & Grafis · Seni Potret Susunan Huruf',
     functionEn: 'Typography Art · Photo-to-Type Portrait',
@@ -699,14 +622,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     descId: 'Bentuk wajah dari foto unggahan menggunakan susunan tipografi yang artistik dan terbaca.',
     descEn: 'Sculpt a recognizable portrait from expressive typography using your uploaded photo.',
   },
-  'logo-to-soap-sculpture-generator': {
-    functionId: 'UI & Grafis · Efek Tekstur 3D Logo Brand',
-    functionEn: 'Logo Craft · Tactile Soap-Foam Logo Art',
-    titleId: 'Transformasi Logo Menjadi Pahatan Sabun & Busa',
-    titleEn: 'Logo Craft — Tactile Soap & Foam Sculpture',
-    descId: 'Ubah file logo datar menjadi objek pahatan sabun lembut berbusa yang fotorealistik.',
-    descEn: 'Transform an uploaded flat logo into a realistic carved soap and micro-foam object.',
-  },
+
   'isometric-technical-infographic': {
     functionId: 'UI & Grafis · Infografis Bedah Komponen 3D',
     functionEn: 'Infographic · Isometric Cutaway Diagram',
