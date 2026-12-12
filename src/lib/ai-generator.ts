@@ -68,6 +68,7 @@ import {
   normalizeReferenceLockMode,
   synchronizeReferenceLocksOnPackage,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import { buildStoryDNA } from '@/lib/flowstoryboard/story-novelty-engine.mjs';
 import {
   isEpisodicCategorySupported,
   normalizeEpisodicConfig,
@@ -123,7 +124,7 @@ export async function generateContentIdeas(
   const targetCount = config.ideaCount || 5;
 
   // 1. Retrieve historical idea memory to avoid repeating past ideas
-  let recentIdeas: Array<{ title: string; hook: string; premise: string }> = [];
+  let recentIdeas: Array<{ title: string; hook: string; premise: string; synopsis?: string; conflict?: string; ending?: string; suggestedLocation?: string; topic?: string; creativeDirection?: string; normalizedText?: string; storyDNA?: Record<string, unknown>; categoryId?: string }> = [];
   try {
     recentIdeas = await fetchRecentIdeasFromSupabase(config.categoryId, 15);
   } catch (e) {
@@ -304,6 +305,7 @@ export async function generateContentIdeas(
             ? resolvedTrendEvidence
             : undefined,
           categoryId: category.id,
+          storyDNA: raw.storyDNA || buildStoryDNA(raw, { storyFormat: config.episodicConfig?.storyFormat, totalEpisodes: raw.seriesBible?.totalEpisodes || config.episodicConfig?.totalEpisodes }),
           ...((config.additionalTheme?.trim() || raw?.userBrief)
             ? { userBrief: (config.additionalTheme?.trim() || String(raw.userBrief)).trim() }
             : {}),
