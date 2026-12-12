@@ -22,6 +22,7 @@ import {
   normalizeCategoryClosingId,
 } from './category-viral-presets.mjs';
 import { computeAutoClipSegmentationSpec } from './video-duration.mjs';
+import { buildStoryCreativityDirective, normalizeStoryFormat, resolveStoryEpisodeCount } from './story-novelty-engine.mjs';
 import {
   classifyPanelVoiceoverDelivery,
   extractLeadingVoiceTag,
@@ -51,50 +52,19 @@ export const EPISODIC_CAPABLE_CATEGORY_IDS = new Set([
   'food-imagination',
 ]);
 
-export const VALID_EPISODE_COUNTS = Object.freeze([1, 3, 5, 8]);
+export const VALID_EPISODE_COUNTS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
-export const EPISODE_COUNT_PRESETS = Object.freeze([
-  {
-    count: 1,
-    id: 'standalone_1',
-    shortId: '1 Ep',
-    labelId: '1 Ep (Standalone Twist)',
-    labelEn: '1 Ep (Standalone Twist)',
-    badgeId: '1 Video Tuntas',
-    descriptionId:
-      'Satu video 8 panel utuh: Hook 0–3d → Eskalasi → Twist Tengah → Payoff / Dilema Komentar.',
-  },
-  {
-    count: 3,
-    id: 'trilogy_3',
-    shortId: '3 Ep',
-    labelId: '3 Ep (Trilogi Cepat)',
-    labelEn: '3 Ep (Fast Trilogy)',
-    badgeId: 'Trilogi Shorts / TikTok',
-    descriptionId:
-      'Ep 1 Hook & Konfrontasi → Ep 2 Bukti Berbalik & Krisis → Ep 3 Klimaks & Karma Tuntas.',
-  },
-  {
-    count: 5,
-    id: 'miniseries_5',
-    shortId: '5 Ep',
-    labelId: '5 Ep (Mini-Seri Viral)',
-    labelEn: '5 Ep (Viral Mini-Series)',
-    badgeId: 'Standar Viral TikTok / FB Reels',
-    descriptionId:
-      'Ep 1 Insiden → Ep 2 Tekanan → Ep 3 Mid-Series Twist → Ep 4 Kedok Terbuka → Ep 5 Payoff.',
-  },
-  {
-    count: 8,
-    id: 'fullseries_8',
-    shortId: '8 Ep',
-    labelId: '8 Ep (Serial Penuh)',
-    labelEn: '8 Ep (Full Microdrama Arc)',
-    badgeId: 'Format DramaBox / ReelShort',
-    descriptionId:
-      'Busur serial penuh 8 episode dengan eskalasi bertingkat, false victory Ep 5, krisis Ep 7, & finale Ep 8.',
-  },
-]);
+export const EPISODE_COUNT_PRESETS = Object.freeze(
+  VALID_EPISODE_COUNTS.map((count) => ({
+    count,
+    id: 'episodes_' + count,
+    shortId: count + ' Ep',
+    labelId: count === 1 ? '1 Episode (Selesai)' : count + ' Episode',
+    labelEn: count === 1 ? '1 Episode (Standalone)' : count + ' Episodes',
+    badgeId: count === 1 ? 'Satu Video Tuntas' : count <= 3 ? 'Arc Ringkas' : count <= 6 ? 'Arc Menengah' : 'Serial Panjang',
+    descriptionId: count === 1 ? 'Satu konflik utama dengan payoff tuntas dalam satu video.' : 'Alur ' + count + ' episode dengan perkembangan konflik dan payoff bertahap.',
+  }))
+);
 
 export const MICRODRAMA_TROPE_ARCHETYPES = Object.freeze([
   {
@@ -294,9 +264,18 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
       tropeArchetype: 'auto',
       cliffhangerStyle: 'auto',
       culturalStylePreset: 'indonesia_modern',
+      storyFormat: normalizeStoryFormat(raw?.storyFormat, categoryId),
+      episodeCountMode: 'manual',
     };
   }
-  const totalEpisodes = normalizeEpisodeCountPreset(raw?.totalEpisodes ?? 1, categoryId);
+  const storyFormat = normalizeStoryFormat(raw?.storyFormat, categoryId);
+  const episodeCountMode = raw?.episodeCountMode === 'auto' ? 'auto' : 'manual';
+  const requestedTotal = resolveStoryEpisodeCount({
+    storyFormat, episodeCountMode, totalEpisodes: raw?.totalEpisodes ?? 1,
+    premise: raw?.premise || raw?.userBrief || '', synopsis: raw?.synopsis || '',
+    conflict: raw?.conflict || '', categoryId,
+  });
+  const totalEpisodes = normalizeEpisodeCountPreset(requestedTotal, categoryId);
   const rawEp = Number(raw?.episodeNumber);
   const episodeNumber =
     Number.isFinite(rawEp) && rawEp >= 1
@@ -316,6 +295,8 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
     tropeArchetype,
     cliffhangerStyle,
     culturalStylePreset,
+    storyFormat,
+    episodeCountMode,
   };
 }
 
@@ -601,9 +582,16 @@ export function buildEpisodicIdeasDirective({
   culturalStylePreset = 'indonesia_modern',
   hasModelImg = false,
   hasCoStarImg = false,
+  storyFormat = 'microdrama',
+  episodeCountMode = 'manual',
+  userBrief = '',
+  creativeEntropy = '',
+  history = [],
 } = {}) {
   if (!isEpisodicCategorySupported(categoryId)) return '';
-  const normTotal = normalizeEpisodeCountPreset(totalEpisodes, categoryId);
+  const normalizedFormat = normalizeStoryFormat(storyFormat, categoryId);
+  const resolvedCount = resolveStoryEpisodeCount({ storyFormat: normalizedFormat, episodeCountMode, totalEpisodes, premise: userBrief, categoryId });
+  const normTotal = normalizeEpisodeCountPreset(resolvedCount, categoryId);
   const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
   if (normTotal <= 1 && !isMicrodrama) return '';
 
@@ -626,8 +614,10 @@ export function buildEpisodicIdeasDirective({
       })
     : '';
 
+  const storyCreativityDirective = buildStoryCreativityDirective({ categoryId, storyFormat: normalizedFormat, totalEpisodes: normTotal, episodeCountMode, creativeEntropy, history });
   const lines = [
     `=== ${isMicrodrama ? 'VIRAL MICRODRAMA' : `VIRAL EPISODIC STORYTELLING (${String(categoryId).toUpperCase()})`} & ${normTotal > 1 ? `${normTotal}-EPISODE MINI-SERIES` : 'HIGH-RETENTION VERTICAL DRAMA'} ARCHITECTURE (MANDATORY) ===`,
+    storyCreativityDirective,
     `- CONFLICT ENGINE: ${tropeEntry.promptRuleEn}`,
     normClosing !== 'auto'
       ? `- MANDATORY USER-SELECTED ENDING / CLIFFHANGER STYLE (${cliffEntry.labelEn}): ${cliffEntry.promptRuleEn}`
@@ -704,6 +694,8 @@ export function buildEpisodicStoryboardDirective({
   tropeArchetype = 'auto',
   cliffhangerStyle = 'auto',
   culturalStylePreset = 'indonesia_modern',
+  storyFormat = 'microdrama',
+  episodeCountMode = 'manual',
   seriesBible = null,
   previousEpisodeContext = null,
   hasModelImg = false,
@@ -711,7 +703,7 @@ export function buildEpisodicStoryboardDirective({
 } = {}) {
   if (!isEpisodicCategorySupported(categoryId)) return '';
   const normConfig = normalizeEpisodicConfig(
-    { episodeNumber, totalEpisodes, tropeArchetype, cliffhangerStyle, culturalStylePreset },
+    { episodeNumber, totalEpisodes, tropeArchetype, cliffhangerStyle, culturalStylePreset, storyFormat, episodeCountMode },
     categoryId
   );
   if (!normConfig.enabled) return '';
@@ -769,6 +761,9 @@ export function buildEpisodicStoryboardDirective({
     `- COLD OPEN RULE (PANEL 1): ${role.coldOpenRuleEn}`,
     `- PACING & MID-REVERSAL RULE (PANELS 2-7): ${role.pacingCurveEn}`,
     `- EPISODE ENDING MANDATE (PANEL 8): ${role.endingRuleEn}`,
+    normConfig.storyFormat === 'mini_series'
+      ? '- MINI-SERIES STORY GRAMMAR: give this episode a local objective and consequence, advance at least one character relationship or subplot, and reveal information that changes later choices. Avoid making every episode a simple accusation-proof-reveal loop.'
+      : '- MICRODRAMA STORY GRAMMAR: prioritize one emotionally legible dramatic engine, character agency, clean escalation and a payoff proportional to the episode format; do not inflate a simple incident into filler.',
   ];
 
   if (cliffEntry.id !== 'auto') {
