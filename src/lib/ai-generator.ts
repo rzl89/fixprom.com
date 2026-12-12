@@ -173,6 +173,7 @@ export async function generateContentIdeas(
           productBrandName: config.productBrandName || '',
           additionalTheme: config.additionalTheme,
           topic: config.additionalTheme,
+          episodeComplexityBrief: [config.additionalTheme, subcat?.name, subcat?.description, category.name, category.description].filter(Boolean).join(' '),
           count: targetCount,
           ideaMemory: { recentIdeas },
           assignedAngles: assignedAngles.map((a) => `${a.name} (${a.angleDescription})`),
