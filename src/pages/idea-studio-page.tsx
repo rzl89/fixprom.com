@@ -833,9 +833,9 @@ export const IdeaStudioPage: React.FC = () => {
             storyFormat: effectiveStoryFormat,
             episodeCountMode: selectedEpisodeCountMode,
             totalEpisodes: selectedEpisodeCount,
-            premise: [additionalTheme, activeSubcatObj?.description, activeCategory.description].filter(Boolean).join(' '),
+            premise: [additionalTheme, activeSubcatObj?.name, activeSubcatObj?.description, activeCategory.name, activeCategory.description].filter(Boolean).join(' '),
             categoryId: activeCategory.id,
-          })
+          }) as EpisodeCountPreset
         : selectedEpisodeCount)
     : 1;
   const activeEpisodicConfig: EpisodicProductionConfig | undefined = isEpisodicSupported
