@@ -337,7 +337,8 @@ export function getCategoryToolRecommendations(
       reasonEn: tool.primaryContentCategory === id
         ? 'A primary visual tool matched to this content category.'
         : 'An additional tool that can support this content category.',
-    }));
+    }))
+    .slice(0, 4);
   const tools = [...prioritySpecs, ...additionalSpecs]
     .map((spec) => buildAiImageToolRecommendation(spec, lang))
     .filter((item): item is RecommendedStudioTool => Boolean(item));
@@ -361,50 +362,6 @@ export function getCategoryToolRecommendations(
     nonFashionPrimary,
     featuredStudios,
     tools,
-  };
-}
-
-export function getCategoryToolRecommendations(
-  categoryId: string,
-  lang: 'id' | 'en' = 'id'
-): CategoryToolBundle {
-  const id = String(categoryId || 'time-travel').trim();
-  const isCommercial = id === 'product-story' || id === 'affiliate-marketing';
-  const specs = CATEGORY_TOOL_MAP[id] || CATEGORY_TOOL_MAP['time-travel'];
-  const mappedTools = specs
-    .map((s) => buildAiImageToolRecommendation(s, lang))
-    .filter((item): item is RecommendedStudioTool => Boolean(item));
-
-  if (isCommercial) {
-    return {
-      categoryId: id,
-      isCommercial: true,
-      headline:
-        lang === 'id'
-          ? 'Persiapan Aset Iklan Otomatis ke CODE BLOCK 1 (Pilih Jenis Produk)'
-          : 'Prepare Ad Reference Assets Directly for CODE BLOCK 1',
-      subheadline:
-        lang === 'id'
-          ? 'Buat foto referensi yang bersih terlebih dahulu — hasil generate akan langsung terpasang ke slot Produk / Model tanpa perlu download-upload ulang.'
-          : 'Generate clean product or fashion sheets first — outputs attach directly to your Storyboard reference slots in 1 click.',
-      fashionPrimary: buildFashion3qvPrimary(lang),
-      nonFashionPrimary: buildPackshotPrimary(lang),
-      tools: mappedTools,
-    };
-  }
-
-  return {
-    categoryId: id,
-    isCommercial: false,
-    headline:
-      lang === 'id'
-        ? 'AI Visual Tools Pendukung Kategori Ini'
-        : 'Recommended AI Visual Tools for This Category',
-    subheadline:
-      lang === 'id'
-        ? 'Siapkan kunci wajah pemeran, karakter 3D, atau gambar konsep pembuka — hasilnya dapat dikirim 1-klik langsung ke Storyboard ini.'
-        : 'Create character face locks, 3D avatars, or concept visuals and send them straight into this Storyboard in 1 click.',
-    tools: mappedTools,
   };
 }
 
