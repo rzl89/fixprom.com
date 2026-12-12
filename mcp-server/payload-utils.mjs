@@ -28,7 +28,7 @@ export function validateFixpromGatewayUrl(rawUrl = DEFAULT_GATEWAY_URL) {
   if (!ALLOWED_GATEWAY_HOSTS.some((re) => re.test(parsed.hostname))) {
     throw new Error(`Host FIXPROM_BASE_URL tidak diizinkan (${parsed.hostname}).`);
   }
-  return parsed.toString().replace(/\\/+$/, '');
+  return parsed.toString().replace(/\/+$/, '');
 }
 
 const TOOL_ALLOWED_ARG_KEYS = Object.freeze({
