@@ -20,11 +20,15 @@ function cleanText(value, maxLength = 4000) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
-export function buildNanoBananaPrompt({ tool, userBrief = '', aspectRatio = '4:5', referenceImages = [] } = {}) {
+export function buildNanoBananaPrompt({ tool, variantId = '', userBrief = '', aspectRatio = '4:5', referenceImages = [] } = {}) {
   if (!tool || typeof tool.promptTemplate !== 'string') {
     throw new Error('AI Image Tools configuration is missing.');
   }
   const brief = cleanText(userBrief);
+  const selectedVariant = Array.isArray(tool.variants)
+    ? tool.variants.find((variant) => variant.id === variantId) || tool.variants[0]
+    : null;
+  const resolvedTemplate = selectedVariant?.promptTemplate || tool.promptTemplate;
   const ratio = ['1:1', '16:9', '4:5', '9:16'].includes(aspectRatio) ? aspectRatio : '4:5';
   const slots = Array.isArray(tool.inputSlots) ? tool.inputSlots : [];
   const hasSuppliedRefs = Array.isArray(referenceImages) && referenceImages.length > 0;
@@ -45,11 +49,12 @@ export function buildNanoBananaPrompt({ tool, userBrief = '', aspectRatio = '4:5
     NANO_BANANA_UNIVERSAL_SYSTEM_PROMPT,
     '',
     'FIXPROM TOOL: ' + tool.title,
+    selectedVariant ? 'SELECTED VISUAL VARIATION: ' + selectedVariant.labelEn : '',
     'CATEGORY: ' + tool.category,
     'REQUESTED ASPECT RATIO: ' + ratio,
     '',
     'CURATED SOURCE TEMPLATE — adapt its visual concept to the current request:',
-    tool.promptTemplate,
+    resolvedTemplate,
     '',
     'USER CUSTOMIZATION:',
     brief || 'No additional customization was supplied. Resolve remaining non-critical placeholders with coherent defaults.',
