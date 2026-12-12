@@ -22,6 +22,7 @@ import {
   normalizeCategoryClosingId,
 } from './category-viral-presets.mjs';
 import { computeAutoClipSegmentationSpec } from './video-duration.mjs';
+import { buildStoryCreativityDirective, normalizeStoryFormat, resolveStoryEpisodeCount } from './story-novelty-engine.mjs';
 import {
   classifyPanelVoiceoverDelivery,
   extractLeadingVoiceTag,
@@ -51,50 +52,19 @@ export const EPISODIC_CAPABLE_CATEGORY_IDS = new Set([
   'food-imagination',
 ]);
 
-export const VALID_EPISODE_COUNTS = Object.freeze([1, 3, 5, 8]);
+export const VALID_EPISODE_COUNTS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
-export const EPISODE_COUNT_PRESETS = Object.freeze([
-  {
-    count: 1,
-    id: 'standalone_1',
-    shortId: '1 Ep',
-    labelId: '1 Ep (Standalone Twist)',
-    labelEn: '1 Ep (Standalone Twist)',
-    badgeId: '1 Video Tuntas',
-    descriptionId:
-      'Satu video 8 panel utuh: Hook 0–3d → Eskalasi → Twist Tengah → Payoff / Dilema Komentar.',
-  },
-  {
-    count: 3,
-    id: 'trilogy_3',
-    shortId: '3 Ep',
-    labelId: '3 Ep (Trilogi Cepat)',
-    labelEn: '3 Ep (Fast Trilogy)',
-    badgeId: 'Trilogi Shorts / TikTok',
-    descriptionId:
-      'Ep 1 Hook & Konfrontasi → Ep 2 Bukti Berbalik & Krisis → Ep 3 Klimaks & Karma Tuntas.',
-  },
-  {
-    count: 5,
-    id: 'miniseries_5',
-    shortId: '5 Ep',
-    labelId: '5 Ep (Mini-Seri Viral)',
-    labelEn: '5 Ep (Viral Mini-Series)',
-    badgeId: 'Standar Viral TikTok / FB Reels',
-    descriptionId:
-      'Ep 1 Insiden → Ep 2 Tekanan → Ep 3 Mid-Series Twist → Ep 4 Kedok Terbuka → Ep 5 Payoff.',
-  },
-  {
-    count: 8,
-    id: 'fullseries_8',
-    shortId: '8 Ep',
-    labelId: '8 Ep (Serial Penuh)',
-    labelEn: '8 Ep (Full Microdrama Arc)',
-    badgeId: 'Format DramaBox / ReelShort',
-    descriptionId:
-      'Busur serial penuh 8 episode dengan eskalasi bertingkat, false victory Ep 5, krisis Ep 7, & finale Ep 8.',
-  },
-]);
+export const EPISODE_COUNT_PRESETS = Object.freeze(
+  VALID_EPISODE_COUNTS.map((count) => ({
+    count,
+    id: 'episodes_' + count,
+    shortId: count + ' Ep',
+    labelId: count === 1 ? '1 Episode (Selesai)' : count + ' Episode',
+    labelEn: count === 1 ? '1 Episode (Standalone)' : count + ' Episodes',
+    badgeId: count === 1 ? 'Satu Video Tuntas' : count <= 3 ? 'Arc Ringkas' : count <= 6 ? 'Arc Menengah' : 'Serial Panjang',
+    descriptionId: count === 1 ? 'Satu konflik utama dengan payoff tuntas dalam satu video.' : 'Alur ' + count + ' episode dengan perkembangan konflik dan payoff bertahap.',
+  }))
+);
 
 export const MICRODRAMA_TROPE_ARCHETYPES = Object.freeze([
   {
@@ -294,9 +264,20 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
       tropeArchetype: 'auto',
       cliffhangerStyle: 'auto',
       culturalStylePreset: 'indonesia_modern',
+      storyFormat: normalizeStoryFormat(raw?.storyFormat, categoryId),
+      episodeCountMode: 'manual',
     };
   }
-  const totalEpisodes = normalizeEpisodeCountPreset(raw?.totalEpisodes ?? 1, categoryId);
+  const storyFormat = normalizeStoryFormat(raw?.storyFormat, categoryId);
+  const episodeCountMode = raw?.episodeCountMode === 'auto' ? 'auto' : 'manual';
+  const requestedTotal = isPrimaryMicrodramaCategory(categoryId)
+    ? resolveStoryEpisodeCount({
+        storyFormat, episodeCountMode, totalEpisodes: raw?.totalEpisodes ?? 1,
+        premise: raw?.premise || raw?.userBrief || '', synopsis: raw?.synopsis || '',
+        conflict: raw?.conflict || '', categoryId,
+      })
+    : normalizeEpisodeCountPreset(raw?.totalEpisodes ?? 1, categoryId);
+  const totalEpisodes = normalizeEpisodeCountPreset(requestedTotal, categoryId);
   const rawEp = Number(raw?.episodeNumber);
   const episodeNumber =
     Number.isFinite(rawEp) && rawEp >= 1
@@ -316,6 +297,8 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
     tropeArchetype,
     cliffhangerStyle,
     culturalStylePreset,
+    storyFormat,
+    episodeCountMode,
   };
 }
 
@@ -601,9 +584,18 @@ export function buildEpisodicIdeasDirective({
   culturalStylePreset = 'indonesia_modern',
   hasModelImg = false,
   hasCoStarImg = false,
+  storyFormat = 'microdrama',
+  episodeCountMode = 'manual',
+  userBrief = '',
+  creativeEntropy = '',
+  history = [],
 } = {}) {
   if (!isEpisodicCategorySupported(categoryId)) return '';
-  const normTotal = normalizeEpisodeCountPreset(totalEpisodes, categoryId);
+  const normalizedFormat = normalizeStoryFormat(storyFormat, categoryId);
+  const resolvedCount = isPrimaryMicrodramaCategory(categoryId)
+    ? resolveStoryEpisodeCount({ storyFormat: normalizedFormat, episodeCountMode, totalEpisodes, premise: userBrief, categoryId })
+    : normalizeEpisodeCountPreset(totalEpisodes, categoryId);
+  const normTotal = normalizeEpisodeCountPreset(resolvedCount, categoryId);
   const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
   if (normTotal <= 1 && !isMicrodrama) return '';
 
@@ -626,22 +618,26 @@ export function buildEpisodicIdeasDirective({
       })
     : '';
 
+  const storyCreativityDirective = buildStoryCreativityDirective({ categoryId, storyFormat: normalizedFormat, totalEpisodes: normTotal, episodeCountMode, creativeEntropy, history, culture: culturalStylePreset === 'korean_drama_realistic' ? 'market_adaptive' : 'indonesia_hybrid' });
   const lines = [
     `=== ${isMicrodrama ? 'VIRAL MICRODRAMA' : `VIRAL EPISODIC STORYTELLING (${String(categoryId).toUpperCase()})`} & ${normTotal > 1 ? `${normTotal}-EPISODE MINI-SERIES` : 'HIGH-RETENTION VERTICAL DRAMA'} ARCHITECTURE (MANDATORY) ===`,
+    storyCreativityDirective,
     `- CONFLICT ENGINE: ${tropeEntry.promptRuleEn}`,
     normClosing !== 'auto'
       ? `- MANDATORY USER-SELECTED ENDING / CLIFFHANGER STYLE (${cliffEntry.labelEn}): ${cliffEntry.promptRuleEn}`
       : null,
     '- RULE 1 (0-3s IN MEDIAS RES COLD OPEN): Every idea MUST open at peak tension or an immediate visual anomaly/confrontation within the first 3 seconds. NEVER start with waking up, slow walking entrances, weather intros, or polite "Halo semuanya" greetings!',
     isMicrodrama
-      ? '- RULE 2 (MUTE-PROOF VISUAL PROP SIGNIFIER): Anchor the conflict around a clear physical visual prop (envelope, transfer receipt, heirloom ring, phone screen message, key, contract, medical/last letter) that communicates stakes instantly even when watched muted on mobile feeds.'
-      : `- RULE 2 (MUTE-PROOF CATEGORY VISUAL PROP SIGNIFIER): ${taxonomy.signaturePropRuleEn} Ensure the visual focal object communicates stakes immediately even when watched muted on mobile feeds.`,
-    '- RULE 3 (STRICT CAST & LOCATION DISCIPLINE FOR AI CONSISTENCY): Limit each concept to MAXIMUM 2–3 named recurring characters and 1–2 contiguous locations matched honestly to the characters’ socioeconomic status so AI image/video character identity remains 100% locked.',
+      ? '- RULE 2 (GENRE-APPROPRIATE VISUAL ANCHOR): Give the story a memorable visual, sound, place, digital trace, recurring gesture, object or environmental clue only when it naturally serves the genre. Vary the anchor across ideas; NEVER force every story to use an envelope, document, phone or proof reveal.'
+      : `- RULE 2 (CATEGORY-APPROPRIATE VISUAL ANCHOR): ${taxonomy.signaturePropRuleEn} Select a visual anchor that genuinely belongs to this concept; do not force a repeated prop formula.`,
     isMicrodrama
-      ? '- RULE 3B (TWO-BEAT HIGH-CTR CLICKABLE TITLE FORMULA — MANDATORY FOR MICRODRAMA): Format every idea "title" in Bahasa Indonesia using the viral 2-beat curiosity gap formula: "[Situasi Emosional / Penghinaan / Momen Sakral Spesifik]... [tapi / ternyata / mengapa + Kejutan Pembalik!]" (e.g., "Diremehkan Seluruh Kantor karena Dikira Pegawai Magang... Ternyata Dialah Pemilik Baru Perusahaan!", "Di Hari Pernikahannya Ia Melepas Tangan Mempelai Pria... karena Mengenali Wajah di Kursi Tamu!", "Ia Membuka Surat Terakhir Ibunya... dan Kebenaran Seluruh Keluarganya Berubah!").'
+      ? '- RULE 3 (MICRODRAMA CAST & WORLD): Use 2–4 meaningful characters for a compact arc; choose only the locations needed by this premise. Keep faces, motives, socioeconomic details and continuity consistent without forcing every idea into a two-person confrontation.'
+      : '- RULE 3 (MINI-SERIES CAST & WORLD): Use a stable core of up to 3 named recurring characters, expanding only through brief or non-recurring roles when needed. Add locations only when they change the stakes or reveal character. Lock continuity carefully; never inflate cast or locations without a story reason.',
+    isMicrodrama
+      ? '- RULE 3B (TITLE VARIATION): Write a clickable, emotionally specific Bahasa Indonesia title, but rotate title architecture: overheard dialogue, confession, dilemma, contradiction, countdown, unanswered question, vivid incident, irony, or curiosity gap. The "... tapi ternyata ..." construction is OPTIONAL and must not dominate the batch.'
       : null,
     isMicrodrama
-      ? '- RULE 3C (PURE DIALOGUE & SUBTEXT — ZERO OFF-SCREEN NARRATOR): Design microdrama beats around direct character-to-character spoken dialogue, tense pauses, eye contact, and facial reactions—DO NOT rely on a third-person storyteller narrator!'
+      ? '- RULE 3C (FLEXIBLE STORYTELLING VOICE): Choose direct dialogue, voiceover, first-person confession, silent visual storytelling or a deliberate mix according to genre and emotional effect. Do not force every story into a two-person dialogue scene or ban a narrator when narration improves clarity.'
       : null,
     culturalBlock || null,
   ].filter(Boolean);
@@ -704,6 +700,8 @@ export function buildEpisodicStoryboardDirective({
   tropeArchetype = 'auto',
   cliffhangerStyle = 'auto',
   culturalStylePreset = 'indonesia_modern',
+  storyFormat = 'microdrama',
+  episodeCountMode = 'manual',
   seriesBible = null,
   previousEpisodeContext = null,
   hasModelImg = false,
@@ -711,7 +709,7 @@ export function buildEpisodicStoryboardDirective({
 } = {}) {
   if (!isEpisodicCategorySupported(categoryId)) return '';
   const normConfig = normalizeEpisodicConfig(
-    { episodeNumber, totalEpisodes, tropeArchetype, cliffhangerStyle, culturalStylePreset },
+    { episodeNumber, totalEpisodes, tropeArchetype, cliffhangerStyle, culturalStylePreset, storyFormat, episodeCountMode },
     categoryId
   );
   if (!normConfig.enabled) return '';
@@ -769,6 +767,9 @@ export function buildEpisodicStoryboardDirective({
     `- COLD OPEN RULE (PANEL 1): ${role.coldOpenRuleEn}`,
     `- PACING & MID-REVERSAL RULE (PANELS 2-7): ${role.pacingCurveEn}`,
     `- EPISODE ENDING MANDATE (PANEL 8): ${role.endingRuleEn}`,
+    normConfig.storyFormat === 'mini_series'
+      ? '- MINI-SERIES STORY GRAMMAR: give this episode a local objective and consequence, advance at least one character relationship or subplot, and reveal information that changes later choices. Avoid making every episode a simple accusation-proof-reveal loop.'
+      : '- MICRODRAMA STORY GRAMMAR: prioritize one emotionally legible dramatic engine, character agency, clean escalation and a payoff proportional to the episode format; do not inflate a simple incident into filler.',
   ];
 
   if (cliffEntry.id !== 'auto') {

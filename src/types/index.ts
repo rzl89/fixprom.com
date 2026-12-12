@@ -108,7 +108,9 @@ export type CameraPerspectiveMode =
 // Microdrama & Multi-Episode Mini-Series Types
 // ---------------------------------------------------------------------------
 
-export type EpisodeCountPreset = 1 | 3 | 5 | 8;
+export type EpisodeCountPreset = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type StoryFormat = 'microdrama' | 'mini_series';
+export type EpisodeCountMode = 'auto' | 'manual';
 
 export type MicrodramaTropeArchetype =
   | 'auto'
@@ -209,6 +211,10 @@ export interface EpisodicProductionConfig {
   cliffhangerStyle?: MicrodramaCliffhangerStyle;
   /** Strictly used ONLY when categoryId === 'microdrama' */
   culturalStylePreset?: MicrodramaCulturalStylePreset;
+  /** Distinct narrative grammar for short Microdrama vs a longer Mini Series. */
+  storyFormat?: StoryFormat;
+  /** Auto selects an episode count from story complexity; manual honors totalEpisodes. */
+  episodeCountMode?: EpisodeCountMode;
   seriesBible?: MicrodramaSeriesBible;
   previousEpisodeContext?: PreviousEpisodeBridgeContext | null;
 }
@@ -393,6 +399,21 @@ export interface ContentIdea {
   episodicConfig?: EpisodicProductionConfig;
   tropeArchetype?: MicrodramaTropeArchetype;
   cliffhangerStyle?: MicrodramaCliffhangerStyle;
+  storyDNA?: {
+    version?: number;
+    storyFormat?: StoryFormat;
+    totalEpisodes?: number;
+    genreMix?: string[];
+    premise?: string;
+    conflictEngine?: string;
+    protagonistDrive?: string;
+    characterDynamics?: string[];
+    twistMechanism?: string;
+    setting?: string;
+    endingType?: string;
+    themes?: string[];
+    fingerprint?: string;
+  };
   recommendedPanelCount?: number;
   /** Original verbatim idea/description typed by the user (Priority #1 story reference) */
   userBrief?: string;

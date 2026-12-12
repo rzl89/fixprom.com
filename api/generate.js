@@ -116,6 +116,7 @@ import {
 import {
   buildTimeTravelLocationDirective,
 } from '../src/data/time-travel-locations.mjs';
+import { buildStoryDNA, scoreStorySimilarity } from '../src/lib/flowstoryboard/story-novelty-engine.mjs';
 import {
   isEpisodicCategorySupported,
   normalizeEpisodicConfig,
@@ -547,6 +548,17 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "suggestedLocation": "string (Bahasa Indonesia)",
       "localizationNotes": "string (Catatan adaptasi gaya bahasa, budaya, & selera audiens Indonesia — Bahasa Indonesia natural)",
       "creativeRationale": "string (Alasan mengapa format ini kuat di TikTok/YouTube Shorts — Bahasa Indonesia)",
+      "storyDNA": {
+        "genreMix": ["string (1-3 genre utama/hybrid yang benar-benar sesuai cerita)"],
+        "premise": "string (premis faktual cerita, bukan label genre)",
+        "conflictEngine": "string (mekanisme sebab-akibat konflik utama)",
+        "protagonistDrive": "string (tujuan, kebutuhan, atau pilihan sulit protagonis)",
+        "characterDynamics": ["string (relasi dan dinamika antartokoh)"],
+        "twistMechanism": "string (cara kejutan muncul dan bukti/foreshadowing-nya)",
+        "setting": "string (lokasi dan konteks sosial Indonesia atau universal-lokal yang nyata)",
+        "endingType": "string (happy, tragic, bittersweet, ironic, open, atau moral ambiguity beserta alasannya)",
+        "themes": ["string (tema manusiawi yang benar-benar muncul)"]
+      },
       "viralMetrics": {
         "viralScore": 85,
         "hookScore": 88,
@@ -1742,9 +1754,13 @@ export default async function handler(req, res) {
       const recentList = Array.isArray(ideaMemory?.recentIdeas) ? ideaMemory.recentIdeas : [];
       const historyContext =
         recentList.length > 0
-          ? `\nPREVIOUS IDEAS (DO NOT DUPLICATE):\n${recentList
-            .slice(0, 15)
-            .map((item, idx) => `- [History #${idx + 1}] "${item.title}": ${item.hook}`)
+          ? `\nPREVIOUS IDEAS (DO NOT DUPLICATE; compare premise, conflict engine, motivation, character dynamics, twist, setting and ending):\n${recentList
+            .slice(0, 20)
+            .map((item, idx) => {
+              let dna = item.storyDNA || {};
+              if (!Object.keys(dna).length && typeof item.creativeDirection === 'string') { try { dna = JSON.parse(item.creativeDirection); } catch {} }
+              return `- [History #${idx + 1}] "${item.title}": premise=${item.premise || dna.premise || ''}; conflict=${item.conflict || dna.conflictEngine || ''}; motivation=${dna.protagonistDrive || ''}; dynamics=${(dna.characterDynamics || []).join(', ')}; twist=${dna.twistMechanism || ''}; setting=${dna.setting || item.suggestedLocation || ''}; ending=${dna.endingType || ''}; genres=${(dna.genreMix || []).join(', ')}`;
+            })
             .join('\n')}\n`
           : '';
 
@@ -1852,6 +1868,8 @@ export default async function handler(req, res) {
       const normIdeaEpisodic = normalizeEpisodicConfig(
         {
           ...(payload?.episodicConfig || {}),
+          userBrief: payload?.episodeComplexityBrief || effectiveTopic,
+          premise: payload?.episodeComplexityBrief || effectiveTopic,
           tropeArchetype: requestedIdeaTrope,
           cliffhangerStyle: requestedIdeaClosing,
         },
@@ -1871,6 +1889,11 @@ export default async function handler(req, res) {
         culturalStylePreset: normIdeaEpisodic.culturalStylePreset,
         hasModelImg: Boolean(ideaModelImg),
         hasCoStarImg: Boolean(ideaCoStarImg),
+        storyFormat: normIdeaEpisodic.storyFormat,
+        episodeCountMode: normIdeaEpisodic.episodeCountMode,
+        userBrief: payload?.episodeComplexityBrief || effectiveTopic,
+        creativeEntropy: creativeEntropy || '',
+        history: recentList,
       });
 
       const cameraModeIdeasDirective = buildCameraModeDirective({
@@ -2155,7 +2178,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           ...getSimpleTokens(item.premise),
         ]);
 
-        let isTooSimilar = false;
+        let isTooSimilar = recentList.some((previous) => scoreStorySimilarity(item, previous) >= (effectiveTopic ? 0.84 : 0.72));
         for (const prev of seenTokens) {
           let overlap = 0;
           for (const t of itemTokens) {
@@ -2163,19 +2186,31 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           }
           const jaccard = overlap / (itemTokens.size + prev.size - overlap || 1);
           const similarityCap = effectiveTopic ? 0.9 : 0.65;
-          if (jaccard > similarityCap) {
+          const previousCandidate = filteredList[seenTokens.indexOf(prev)] || {};
+          if (jaccard > similarityCap || scoreStorySimilarity(item, previousCandidate) >= 0.78) {
             isTooSimilar = true;
             break;
           }
         }
 
-        if (!isTooSimilar || filteredList.length === 0) {
+        if (!isTooSimilar) {
           filteredList.push(item);
           seenTokens.push(itemTokens);
         }
       }
 
-      const rawFinalList = (filteredList.length > 0 ? filteredList : list).slice(0, count);
+      // Never fall back to a rejected duplicate. If every candidate overlaps with Story DNA
+      // history, return a retryable response before charging any credits.
+      if (filteredList.length === 0) {
+        return res.status(409).json({
+          success: false,
+          error: 'STORY_NOVELTY_RETRY',
+          message: 'Semua kandidat terlalu mirip dengan ide yang pernah dibuat. Tidak ada kredit yang dipotong. Silakan tekan Generate lagi untuk mendapatkan konsep yang lebih berbeda.',
+          creditsCost: 0,
+        });
+      }
+
+      const rawFinalList = filteredList.slice(0, count);
       const finalList = rawFinalList.map((item) => {
         const withPanelHint = {
           ...item,
@@ -2183,9 +2218,11 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           recommendedPanelCount: ideaPanelSpec.panelCount,
         };
         if (!isEpisodicCategorySupported(categoryId)) return withPanelHint;
+        const storyDNA = buildStoryDNA(item, { storyFormat: normIdeaEpisodic.storyFormat, totalEpisodes: normIdeaEpisodic.totalEpisodes });
         if (normIdeaEpisodic.totalEpisodes > 1 || (item && typeof item.seriesBible === 'object')) {
           return {
             ...withPanelHint,
+            storyDNA,
             seriesBible: normalizeSeriesBible(item?.seriesBible, {
               categoryId,
               title: item?.title,
@@ -2199,7 +2236,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
             }),
           };
         }
-        return withPanelHint;
+        return { ...withPanelHint, storyDNA };
       });
       const effectiveIdeaCredits = Math.min(count, Math.max(1, finalList.length)) + extraIdeaCredits;
       const { newBalance: ideaNewBalance, chargedCredits: ideaCharged } = await chargeAccountCredits(
@@ -2392,6 +2429,11 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const normStoryEpisodic = normalizeEpisodicConfig(
         {
           ...rawStoryEpisodic,
+          totalEpisodes: idea?.seriesBible?.totalEpisodes || rawStoryEpisodic?.totalEpisodes || 1,
+          episodeCountMode: 'manual',
+          premise: idea?.premise || '',
+          synopsis: idea?.synopsis || '',
+          conflict: idea?.conflict || '',
           tropeArchetype: requestedStoryTrope,
           cliffhangerStyle: requestedStoryClosing,
         },
@@ -2537,6 +2579,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           tropeArchetype: normStoryEpisodic.tropeArchetype,
           cliffhangerStyle: normStoryEpisodic.cliffhangerStyle,
           culturalStylePreset: normStoryEpisodic.culturalStylePreset,
+          storyFormat: normStoryEpisodic.storyFormat,
+          episodeCountMode: normStoryEpisodic.episodeCountMode,
           seriesBible: activeStorySeriesBible,
           previousEpisodeContext: activePrevEpisodeCtx,
           hasModelImg: Boolean(primaryModelImg),

@@ -692,6 +692,12 @@ declare module '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs' {
   }
   export const MCP_CATEGORY_GROUPS: McpCategoryGroup[];
   export const MCP_PRODUCT_AD_SUBCATEGORIES: McpProductAdSubcategory[];
+  export const MCP_ALL_31_CATEGORIES: Array<{ id: string; name: string; groupId: string }>;
+  export function buildGrouped31CategoriesCatalog(categories?: Array<Record<string, unknown>>): Array<{
+    id: string;
+    categories: Array<Record<string, unknown>>;
+    [key: string]: unknown;
+  }>;
   export const MCP_CATEGORY_STYLE_MAP: Record<
     string,
     { styleId: string; alternatives: string[]; reason: string }
@@ -1177,6 +1183,7 @@ declare module '@/lib/flowstoryboard/character-turnaround-studio.mjs' {
 declare module '@/lib/flowstoryboard/video-generator-tutorials.mjs' {
   export const TUTORIAL_RULES_UPDATED_DATE: string;
   export const SUPPORTED_TUTORIAL_MODELS: ReadonlyArray<string>;
+  export const VIDEO_GENERATOR_TUTORIALS_DEC2026: Readonly<Record<string, Record<string, unknown>>>;
   export function normalizeTutorialModelId(rawModelId?: string): string;
   export function buildFinalPromptUsageTutorial(params?: {
     targetModel?: string;

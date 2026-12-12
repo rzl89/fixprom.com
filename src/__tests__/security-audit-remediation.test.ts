@@ -26,7 +26,7 @@ import { authenticateUser } from '../../api/v1-tools.js';
 import {
   buildSafeStdioToolPayload,
   validateFixpromGatewayUrl,
-} from '../../mcp-server/index.mjs';
+} from '../../mcp-server/payload-utils.mjs';
 import { buildMcpAppBridgeSnippet } from '../lib/flowstoryboard/mcp-app-bridge.mjs';
 import { pkceS256, signJwt } from '../lib/flowstoryboard/crypto.mjs';
 import {

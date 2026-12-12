@@ -77,8 +77,13 @@ describe('Microdrama & Multi-Episode Mini-Series Engine (TikTok / Shorts / FB Re
     }
   });
 
+  it('preserves existing single-episode mode for non-Microdrama storytelling categories', () => {
+    expect(normalizeEpisodicConfig({ totalEpisodes: 1 }, 'stickman').totalEpisodes).toBe(1);
+    expect(normalizeEpisodicConfig({ totalEpisodes: 5 }, 'stickman').totalEpisodes).toBe(5);
+  });
+
   it('exposes the 4 curated Episode Count Presets (1, 3, 5, 8) and assigns deterministic narrative roles per episode', () => {
-    expect(EPISODE_COUNT_PRESETS.map((p) => p.count)).toEqual([1, 3, 5, 8]);
+    expect(EPISODE_COUNT_PRESETS.map((p) => p.count)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(MICRODRAMA_TROPE_ARCHETYPES.length).toBeGreaterThanOrEqual(6);
     expect(MICRODRAMA_CLIFFHANGER_STYLES.length).toBeGreaterThanOrEqual(6);
 
@@ -428,7 +433,7 @@ describe('Microdrama & Multi-Episode Mini-Series Engine (TikTok / Shorts / FB Re
     });
   });
 
-  it('provides 10 curated viral microdrama subcategories, 2 cultural presets (Indonesia Modern & Korean Drama Realistic), and 2-Beat clickable title directives strictly isolated to microdrama', () => {
+  it('provides curated Microdrama subcategories, cultural presets, and varied title/dialogue directives strictly isolated to microdrama', () => {
     const microdramaCat = CONTENT_CATEGORIES.find((c) => c.id === 'microdrama');
     expect(microdramaCat).toBeDefined();
     expect(microdramaCat.subcategories).toHaveLength(10);
@@ -470,8 +475,8 @@ describe('Microdrama & Multi-Episode Mini-Series Engine (TikTok / Shorts / FB Re
       culturalStylePreset: 'korean_drama_realistic',
     });
     expect(kdramaIdeasDir).toContain('KOREAN-STYLE REALISTIC LIVE-ACTION MICRODRAMA PRODUCTION STANDARD');
-    expect(kdramaIdeasDir).toContain('TWO-BEAT HIGH-CTR CLICKABLE TITLE FORMULA');
-    expect(kdramaIdeasDir).toContain('PURE DIALOGUE & SUBTEXT — ZERO OFF-SCREEN NARRATOR');
+    expect(kdramaIdeasDir).toContain('RULE 3B (TITLE VARIATION)');
+    expect(kdramaIdeasDir).toContain('RULE 3C (FLEXIBLE STORYTELLING VOICE)');
     expect(kdramaIdeasDir).toContain('DO NOT default every story to a billionaire luxury penthouse');
   });
 
