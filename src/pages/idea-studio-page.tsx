@@ -25,7 +25,11 @@ import { useToast } from '@/components/ui/toast';
 import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
-import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
+import {
+  useAdminStore,
+  getWebDeletedCategoryIds,
+  sortCategoriesWithHighlights,
+} from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAuthStore } from '@/stores/auth-store';
 import {
@@ -136,6 +140,7 @@ import {
   RotateCcw,
   Loader2,
   Copy,
+  Flame,
 } from 'lucide-react';
 
 function parseStoryBeatForDisplay(rawBeat: string): {
@@ -217,6 +222,9 @@ function buildManualIdea(params: {
   duration: DurationRange;
   visualStyle: VisualStyle;
   categoryId: string;
+  subcategoryId?: string;
+  subcatName?: string;
+  subcatDescription?: string;
   platform: Platform;
   targetModel: string;
   dialogueMode?: DialogueMode;
@@ -244,6 +252,9 @@ function buildManualIdea(params: {
     duration,
     visualStyle,
     categoryId,
+    subcategoryId,
+    subcatName,
+    subcatDescription,
     platform,
     targetModel,
     dialogueMode,
@@ -326,6 +337,9 @@ function buildManualIdea(params: {
     creativeRationale: `Storyboard mandiri: ${isAd ? 'Product Commercial' : 'Cinematic Storyboard'}`,
     storyboardType: isAd ? 'ad' : 'clip',
     categoryId,
+    ...(subcategoryId ? { subcategoryId } : {}),
+    ...(subcatName ? { subcatName } : {}),
+    ...(subcatDescription ? { subcatDescription } : {}),
     platform,
     productBrandName: productBrandName.trim(),
     targetModel: targetModel || 'universal-neutral',
@@ -373,6 +387,7 @@ export const IdeaStudioPage: React.FC = () => {
   const isPaid = isPaidTier(subscription.tier);
   const tierDisplayName = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
   const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
+  const categoryHighlights = useAdminStore((s) => s.settings.categoryHighlights || {});
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedCategoryIds);
@@ -751,6 +766,9 @@ export const IdeaStudioPage: React.FC = () => {
   const validSubcatId = activeCategory.subcategories.some((s) => s.id === selectedSubcatId)
     ? selectedSubcatId
     : activeCategory.subcategories[0]?.id || '';
+  const activeSubcatObj =
+    activeCategory.subcategories.find((s) => s.id === validSubcatId) ||
+    activeCategory.subcategories[0];
 
   // Archetype-aware format & labels (commercial/ad strictly limited to commercial categories)
   const activeArchetype = getContentArchetype(activeCategory.id);
@@ -1127,14 +1145,17 @@ export const IdeaStudioPage: React.FC = () => {
     'How-To & Viral Knowledge',
   ];
 
-  const filteredCategories = localizedCategories.filter((cat) => {
-    const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
-    const matchSearch =
-      categorySearch === '' ||
-      cat.name.toLowerCase().includes(categorySearch.toLowerCase()) ||
-      cat.description.toLowerCase().includes(categorySearch.toLowerCase());
-    return matchGroup && matchSearch;
-  });
+  const filteredCategories = sortCategoriesWithHighlights(
+    localizedCategories.filter((cat) => {
+      const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
+      const matchSearch =
+        categorySearch === '' ||
+        cat.name.toLowerCase().includes(categorySearch.toLowerCase()) ||
+        cat.description.toLowerCase().includes(categorySearch.toLowerCase());
+      return matchGroup && matchSearch;
+    }),
+    categoryHighlights
+  );
 
   useEffect(() => {
     if (categoryVisibility[selectedCategoryId]?.studio || deletedCategoryIds.includes(selectedCategoryId)) {
@@ -1425,6 +1446,9 @@ export const IdeaStudioPage: React.FC = () => {
           productBrandName: productBrandName.trim(),
           targetAudience: 'Audiens umum & kreator konten digital',
           customTopic: (additionalTheme.trim() || idea.userBrief || '').trim(),
+          subcategoryId: idea.subcategoryId || validSubcatId,
+          subcatName: idea.subcatName || activeSubcatObj?.name,
+          subcatDescription: idea.subcatDescription || activeSubcatObj?.description,
           creativeFramework: idea.creativeFramework || activeCategory.creativeFramework,
           hookStyle: idea.hookStyle || activeCategory.hookStyle,
           globalGuidance: idea.globalGuidance || activeCategory.globalGuidance,
@@ -1656,6 +1680,8 @@ export const IdeaStudioPage: React.FC = () => {
       additionalTheme.trim() ||
       (activeTimeTravelPreset
         ? `Perjalanan waktu ke ${activeTimeTravelPreset.titleId} (${activeTimeTravelPreset.eraBadge}) — ${activeTimeTravelPreset.researchFactId}`
+        : activeSubcatObj
+        ? `Tema Pilihan: ${activeSubcatObj.name} — ${activeSubcatObj.description}`
         : '');
     if (!userPromptText) {
       showToast({
@@ -1723,6 +1749,9 @@ export const IdeaStudioPage: React.FC = () => {
         duration,
         visualStyle,
         categoryId: activeCategory.id,
+        subcategoryId: validSubcatId,
+        subcatName: activeSubcatObj?.name,
+        subcatDescription: activeSubcatObj?.description,
         platform,
         targetModel,
         dialogueMode: dialogLanguage === 'none' || dialogueMode === 'none' ? 'none' : dialogueMode,
@@ -1773,6 +1802,9 @@ export const IdeaStudioPage: React.FC = () => {
           productBrandName: productBrandName.trim(),
           targetAudience: 'Audiens umum & kreator konten digital',
           customTopic: userPromptText,
+          subcategoryId: validSubcatId,
+          subcatName: activeSubcatObj?.name,
+          subcatDescription: activeSubcatObj?.description,
           creativeFramework: activeCategory.creativeFramework,
           hookStyle: activeCategory.hookStyle,
           globalGuidance: activeCategory.globalGuidance,
@@ -2233,6 +2265,8 @@ export const IdeaStudioPage: React.FC = () => {
                 const isSelected = selectedCategoryId === cat.id && (hasActiveDraftInCurrentCategory || showStoryboardResultPanel);
                 const isAccessible = isSyncingProfile || isCategoryAccessible(cat.id);
                 const isMaintenance = Boolean(categoryVisibility[cat.id]?.studio);
+                const highlightRule = categoryHighlights[cat.id];
+                const isHighlighted = !isMaintenance && Boolean(highlightRule?.enabled);
                 return (
                   <div
                     key={cat.id}
@@ -2308,6 +2342,8 @@ export const IdeaStudioPage: React.FC = () => {
                         ? 'bg-paper border-paper-line opacity-80 hover:opacity-100 hover:border-cinema-accent/40 cursor-pointer'
                         : isSelected
                         ? 'bg-white border-ink ring-2 ring-ink/12 cursor-pointer'
+                        : isHighlighted
+                        ? 'bg-[#fffaf0] border-amber-400 ring-1 ring-amber-400/35 hover:border-amber-500 cursor-pointer'
                         : 'bg-white border-paper-line hover:border-ink/35 hover:bg-[#fdfcfa] cursor-pointer'
                     }`}
                   >
@@ -2321,9 +2357,16 @@ export const IdeaStudioPage: React.FC = () => {
                             decoding={catIdx < 8 ? 'sync' : 'async'}
                             className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-50' : 'group-hover:scale-105'}`}
                           />
-                          <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-ink/85 text-paper border border-white/15 backdrop-blur-xs">
-                            {cat.group ? cat.group.split(' ')[0] : 'General'}
-                          </span>
+                          {isHighlighted ? (
+                            <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-xs">
+                              <Flame className="w-2.5 h-2.5 fill-current" />
+                              <span>{highlightRule.badgeText}</span>
+                            </span>
+                          ) : (
+                            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-ink/85 text-paper border border-white/15 backdrop-blur-xs">
+                              {cat.group ? cat.group.split(' ')[0] : 'General'}
+                            </span>
+                          )}
                           {isMaintenance ? (
                             <span className="absolute top-1.5 right-1.5 flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-red-700 text-white backdrop-blur-xs">
                               <Lock className="w-2.5 h-2.5 text-white" />
@@ -2347,6 +2390,12 @@ export const IdeaStudioPage: React.FC = () => {
                           <span className="text-xs font-bold text-ink line-clamp-1 group-hover:text-cinema-accent transition-colors">
                             {cat.name}
                           </span>
+                          {!cat.thumbnailUrl && isHighlighted && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-gradient-to-r from-amber-500 to-rose-600 text-white shrink-0">
+                              <Flame className="w-2.5 h-2.5 fill-current" />
+                              {highlightRule.badgeText}
+                            </span>
+                          )}
                           {!cat.thumbnailUrl && isSelected && (
                             <CheckCircle2 className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                           )}
@@ -3832,6 +3881,9 @@ export const IdeaStudioPage: React.FC = () => {
                       const result = await enhanceUserIdea({
                         rawIdea: additionalTheme.trim(),
                         categoryId: selectedCategoryId,
+                        subcategoryId: validSubcatId,
+                        subcatName: activeSubcatObj?.name,
+                        subcatDescription: activeSubcatObj?.description,
                         platform,
                         visualStyle,
                         dialogLanguage,

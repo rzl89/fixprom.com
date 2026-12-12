@@ -16,12 +16,17 @@ import {
   Grid3X3,
   BookOpen,
   ChevronDown,
+  Flame,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { useAuthStore, hasPersistedAuthSessionHint } from '@/stores/auth-store';
-import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
+import {
+  useAdminStore,
+  getWebDeletedCategoryIds,
+  sortCategoriesWithHighlights,
+} from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { CONTENT_CATEGORIES, getLocalizedCategories } from '@/context-engine';
 import {
@@ -86,6 +91,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
     studioPriceYearly = 1290000,
     trialDurationHours = 24,
     categoryVisibility = {},
+    categoryHighlights = {},
     categoryDeleteRules,
     deletedCategoryIds: legacyDeletedIds = [],
   } = useAdminStore((s) => s.settings);
@@ -124,20 +130,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   }, [language, deletedCategoryIds]);
 
   const filteredCategories = useMemo(() => {
-    if (categoryTab === 'all') return availableCategories;
-    if (categoryTab === 'featured') {
-      const picked = availableCategories.filter((c) => FEATURED_CATEGORY_IDS.includes(c.id));
-      return picked.length >= 6 ? picked.slice(0, 8) : availableCategories.slice(0, 8);
+    if (categoryTab === 'all') {
+      return sortCategoriesWithHighlights(availableCategories, categoryHighlights);
     }
-    if (categoryTab === 'knowledge') {
-      return availableCategories.filter(
-        (c) =>
-          c.canonicalGroup === 'Education, Facts & Mystery' ||
-          c.canonicalGroup === 'How-To & Viral Knowledge'
+    if (categoryTab === 'featured') {
+      const highlightedPinned = availableCategories.filter(
+        (c) => categoryHighlights[c.id]?.enabled && categoryHighlights[c.id]?.pinToTop
+      );
+      const picked = availableCategories.filter((c) => FEATURED_CATEGORY_IDS.includes(c.id));
+      const base = picked.length >= 6 ? picked.slice(0, 8) : availableCategories.slice(0, 8);
+      const seen = new Set<string>();
+      const merged = [...highlightedPinned, ...base].filter((c) => {
+        if (seen.has(c.id)) return false;
+        seen.add(c.id);
+        return true;
+      });
+      return sortCategoriesWithHighlights(
+        merged.slice(0, Math.max(8, highlightedPinned.length)),
+        categoryHighlights
       );
     }
-    return availableCategories.filter((c) => c.canonicalGroup === categoryTab);
-  }, [availableCategories, categoryTab]);
+    if (categoryTab === 'knowledge') {
+      return sortCategoriesWithHighlights(
+        availableCategories.filter(
+          (c) =>
+            c.canonicalGroup === 'Education, Facts & Mystery' ||
+            c.canonicalGroup === 'How-To & Viral Knowledge'
+        ),
+        categoryHighlights
+      );
+    }
+    return sortCategoriesWithHighlights(
+      availableCategories.filter((c) => c.canonicalGroup === categoryTab),
+      categoryHighlights
+    );
+  }, [availableCategories, categoryTab, categoryHighlights]);
 
   const handleOpenShowcaseTool = (item: LandingShowcaseItem) => {
     const query = item.toolId
@@ -1082,6 +1109,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {filteredCategories.map((cat) => {
               const isMaintenance = Boolean(categoryVisibility[cat.id]?.landing);
+              const highlightRule = categoryHighlights[cat.id];
+              const isHighlighted = !isMaintenance && Boolean(highlightRule?.enabled);
               return (
                 <div
                   key={cat.id}
@@ -1091,6 +1120,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   }}
                   className={`p-3.5 rounded-xl border transition-colors duration-150 flex flex-col justify-between overflow-hidden ${isMaintenance
                     ? 'bg-paper-subtle border-[#D5CEC0] opacity-70 cursor-not-allowed'
+                    : isHighlighted
+                    ? 'bg-[#fffaf0] border-amber-400 ring-1 ring-amber-400/35 hover:border-amber-500 cursor-pointer group'
                     : 'bg-white border-paper-line hover:border-cinema-accent cursor-pointer group'
                     }`}
                 >
@@ -1104,6 +1135,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                           className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-60' : 'group-hover:scale-[1.03]'
                             }`}
                         />
+                        {isHighlighted && (
+                          <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-xs">
+                            <Flame className="w-3 h-3 fill-current" />
+                            <span>{highlightRule.badgeText}</span>
+                          </span>
+                        )}
                         {isMaintenance && (
                           <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-ink/90 text-white">
                             <Lock className="w-3 h-3" />

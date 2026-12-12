@@ -366,6 +366,8 @@ export interface ContentIdea {
   storyboardType?: 'clip' | 'ad';
   categoryId: string;
   subcategoryId?: string;
+  subcatName?: string;
+  subcatDescription?: string;
   saved: boolean;
   creativeFramework?: string;
   hookStyle?: string;
@@ -410,6 +412,9 @@ export interface DevelopStoryOptions {
   targetModel?: string;
   targetAudience?: string;
   customTopic?: string;
+  subcategoryId?: string;
+  subcatName?: string;
+  subcatDescription?: string;
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;

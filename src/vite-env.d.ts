@@ -659,6 +659,13 @@ declare module '@/lib/flowstoryboard/user-brief-grounding.mjs' {
   export function buildUserPrimaryBriefDirective(params?: {
     userBrief?: string;
     categoryId?: string;
+    subcategoryId?: string;
+    subcatName?: string;
+    subcatDescription?: string;
+    tropeArchetype?: string;
+    cliffhangerStyle?: string;
+    cameraMode?: string;
+    visualStyle?: string;
     stage?: 'ideas' | 'storyboard';
     ideaCount?: number;
   }): string;

@@ -595,6 +595,7 @@ export default async function handler(req, res) {
           'support_config',
           'hidden_categories',
           'deleted_categories',
+          'category_highlights',
           LLM_CONFIG_SETTINGS_KEY,
           AI_MODEL_GALLERY_SETTINGS_KEY,
           TREND_RADAR_SETTINGS_KEY,
@@ -1340,6 +1341,7 @@ export default async function handler(req, res) {
       const settingsActions = [
         'save_category_visibility',
         'save_deleted_categories',
+        'save_category_highlights',
         'save_system_prompt',
         'save_prompt_engine_overrides',
         'save_payment_methods',
@@ -1360,6 +1362,11 @@ export default async function handler(req, res) {
           case 'save_category_visibility': {
             const { rules, hiddenIds } = payload || {};
             await upsertSetting('hidden_categories', { rules: rules || {}, hiddenIds: hiddenIds || [] });
+            break;
+          }
+          case 'save_category_highlights': {
+            const highlights = payload?.highlights && typeof payload.highlights === 'object' ? payload.highlights : {};
+            await upsertSetting('category_highlights', highlights);
             break;
           }
           case 'save_deleted_categories': {

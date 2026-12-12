@@ -23,6 +23,9 @@ import type {
 export interface EnhanceIdeaParams {
   rawIdea: string;
   categoryId: string;
+  subcategoryId?: string;
+  subcatName?: string;
+  subcatDescription?: string;
   platform: Platform;
   visualStyle: VisualStyle;
   dialogLanguage: DialogLanguage;
@@ -154,6 +157,7 @@ export async function generateContentIdeas(
           categoryName: category.name,
           categoryDescription: category.description,
           subcatName: subcat?.name,
+          subcatDescription: subcat?.description || '',
           platform: config.platform,
           duration: config.duration,
           visualStyle: config.visualStyle,
@@ -455,12 +459,17 @@ export async function generateContentIdeas(
 
   for (let i = 0; i < targetCount; i++) {
     const angle = assignedAngles[i % assignedAngles.length] || CREATIVE_DIMENSIONS[i % CREATIVE_DIMENSIONS.length];
-    const subcatItem = category.subcategories[i % category.subcategories.length] || subcat;
+    const subcatItem =
+      config.subcategoryId && subcat
+        ? subcat
+        : category.subcategories[i % category.subcategories.length] || subcat;
     const setting = settingsPool[i % settingsPool.length];
     const topicHeading = config.additionalTheme ? `[${config.additionalTheme}] ` : '';
 
     const isAffiliateCat = category.id === 'affiliate-marketing';
-    const cleanFocusTopic = config.additionalTheme?.trim() || category.name;
+    const cleanFocusTopic =
+      config.additionalTheme?.trim() ||
+      (subcatItem ? `${subcatItem.name} (${subcatItem.description})` : category.name);
     const newIdea: ContentIdea = {
       id: `idea_fallback_${Date.now()}_${i + 1}_${Math.random().toString(36).substring(2, 6)}`,
       title: isAffiliateCat
@@ -514,6 +523,8 @@ export async function generateContentIdeas(
       ...(config.additionalTheme?.trim() ? { userBrief: config.additionalTheme.trim() } : {}),
       categoryId: category.id,
       subcategoryId: subcatItem.id,
+      subcatName: subcatItem.name,
+      subcatDescription: subcatItem.description,
       ...(config.tropeArchetype || config.episodicConfig?.tropeArchetype
         ? { tropeArchetype: config.tropeArchetype || config.episodicConfig?.tropeArchetype }
         : {}),
@@ -672,6 +683,14 @@ export async function developStoryFromIdea(
       coStarImage: effectiveCoStarImage,
     });
     const resolvedCustomTopic = (options?.customTopic || idea?.userBrief || '').trim();
+    const storyCatObj = getCategoryById(idea.categoryId, 'id') || getCategoryById(idea.categoryId);
+    const resolvedSubcatId = options?.subcategoryId || idea?.subcategoryId || '';
+    const resolvedSubcatObj =
+      storyCatObj?.subcategories?.find((s) => s.id === resolvedSubcatId) ||
+      storyCatObj?.subcategories?.[0];
+    const resolvedSubcatName = options?.subcatName || idea?.subcatName || resolvedSubcatObj?.name || '';
+    const resolvedSubcatDesc =
+      options?.subcatDescription || idea?.subcatDescription || resolvedSubcatObj?.description || '';
     const res = await fetch('/api/generate', {
       method: 'POST',
       headers: storyAuthHeaders,
@@ -694,6 +713,9 @@ export async function developStoryFromIdea(
           productBrandName: options?.productBrandName || idea.productBrandName,
           targetAudience: options?.targetAudience || idea.targetAudience,
           customTopic: resolvedCustomTopic || undefined,
+          subcategoryId: resolvedSubcatId || undefined,
+          subcatName: resolvedSubcatName || undefined,
+          subcatDescription: resolvedSubcatDesc || undefined,
           productImage: effectiveProductImage,
           modelImage: effectiveModelImage,
           coStarImage: effectiveCoStarImage,
@@ -1338,6 +1360,9 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
   const {
     rawIdea,
     categoryId,
+    subcategoryId,
+    subcatName,
+    subcatDescription,
     platform,
     visualStyle,
     dialogLanguage,
@@ -1382,6 +1407,9 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
           model: admin?.defaultModel || 'gpt-6.1-terra',
           rawIdea,
           categoryId,
+          subcategoryId,
+          subcatName,
+          subcatDescription,
           platform,
           visualStyle,
           dialogLanguage,

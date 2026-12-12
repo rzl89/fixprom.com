@@ -75,6 +75,12 @@ export interface CategoryDeleteTargets {
   mcp: boolean;
 }
 
+export interface CategoryHighlightItem {
+  enabled: boolean;
+  badgeText: string;
+  pinToTop: boolean;
+}
+
 export type CategoryDeleteTargetOption = 'web' | 'mcp' | 'both';
 
 export type PlatformLlmKeySlot = 'primary' | 'image' | 'gemini' | 'resend';
@@ -181,6 +187,7 @@ export interface AdminSettings {
   categoryVisibility?: Record<string, CategoryVisibilityTargets>;
   deletedCategoryIds?: string[];
   categoryDeleteRules?: Record<string, CategoryDeleteTargets>;
+  categoryHighlights?: Record<string, CategoryHighlightItem>;
   trendRadarConfig?: TrendRadarConfig;
 }
 
@@ -370,6 +377,16 @@ interface AdminState {
   restoreCategory: (
     categoryId: string,
     target?: CategoryDeleteTargetOption
+  ) => Promise<{ ok: boolean; error?: string }>;
+
+  // Viral / Booming Category Highlights
+  fetchCategoryHighlights: () => Promise<Record<string, CategoryHighlightItem>>;
+  saveCategoryHighlights: (
+    map: Record<string, CategoryHighlightItem>
+  ) => Promise<{ ok: boolean; error?: string }>;
+  setCategoryHighlight: (
+    categoryId: string,
+    patch: Partial<CategoryHighlightItem>
   ) => Promise<{ ok: boolean; error?: string }>;
 
   // Real-time synchronization
@@ -589,8 +606,45 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   categoryVisibility: {},
   deletedCategoryIds: [],
   categoryDeleteRules: {},
+  categoryHighlights: {},
   trendRadarConfig: DEFAULT_TREND_RADAR_CONFIG,
 };
+
+export function parseCategoryHighlightsValue(raw: unknown): Record<string, CategoryHighlightItem> {
+  const result: Record<string, CategoryHighlightItem> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result;
+  for (const [catId, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!catId || !val || typeof val !== 'object') continue;
+    const item = val as Partial<CategoryHighlightItem>;
+    const enabled = Boolean(item.enabled);
+    if (!enabled) continue;
+    const badgeText = String(item.badgeText || 'Lagi Viral').trim().slice(0, 28) || 'Lagi Viral';
+    result[catId] = {
+      enabled: true,
+      badgeText,
+      pinToTop: Boolean(item.pinToTop),
+    };
+  }
+  return result;
+}
+
+export function sortCategoriesWithHighlights<T extends { id: string }>(
+  categories: T[],
+  highlights?: Record<string, CategoryHighlightItem>
+): T[] {
+  if (!highlights || Object.keys(highlights).length === 0) return categories;
+  const pinned: T[] = [];
+  const rest: T[] = [];
+  for (const cat of categories) {
+    const h = highlights[cat.id];
+    if (h?.enabled && h?.pinToTop) {
+      pinned.push(cat);
+    } else {
+      rest.push(cat);
+    }
+  }
+  return [...pinned, ...rest];
+}
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
 function parseCategoryVisibilityValue(raw: unknown): {
@@ -730,6 +784,7 @@ function loadSettings(): AdminSettings {
         return {
           categoryDeleteRules: parsedDelete.rules,
           deletedCategoryIds: parsedDelete.webDeletedIds,
+          categoryHighlights: parseCategoryHighlightsValue(parsed.categoryHighlights),
         };
       })(),
     };
@@ -1434,6 +1489,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
               partial.categoryDeleteRules = rules;
               partial.deletedCategoryIds = webDeletedIds;
             }
+            if (map.category_highlights !== undefined) {
+              partial.categoryHighlights = parseCategoryHighlightsValue(map.category_highlights);
+            }
             if (map[TREND_RADAR_SETTINGS_KEY] && typeof map[TREND_RADAR_SETTINGS_KEY] === 'object') {
               const syncedTrends = useTrendStore
                 .getState()
@@ -1463,6 +1521,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       get().fetchSupportConfig(),
       get().fetchHiddenCategoryIds(),
       get().fetchDeletedCategoryIds(),
+      get().fetchCategoryHighlights(),
     ]);
   },
 
@@ -1803,6 +1862,59 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     await get().setCategoryTargetVisibility(categoryId, 'all', !isAnyHidden);
   },
 
+  fetchCategoryHighlights: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'category_highlights')
+        .maybeSingle();
+      if (!error && data?.value) {
+        const parsed = parseCategoryHighlightsValue(data.value);
+        get().updateSettings({ categoryHighlights: parsed });
+        return parsed;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch category_highlights from Supabase', e);
+    }
+    return get().settings.categoryHighlights || {};
+  },
+
+  saveCategoryHighlights: async (map) => {
+    const cleaned = parseCategoryHighlightsValue(map);
+    get().updateSettings({ categoryHighlights: cleaned });
+
+    const res = await adminApiPost('save_category_highlights', { highlights: cleaned });
+    if (!res.ok) {
+      console.warn('Failed to persist category_highlights:', res.error);
+      return { ok: false, error: res.error || 'Gagal menyimpan highlight ke Supabase.' };
+    }
+    notifyAdminSync('category_highlights');
+    return { ok: true };
+  },
+
+  setCategoryHighlight: async (categoryId, patch) => {
+    const current = { ...(get().settings.categoryHighlights || {}) };
+    const existing = current[categoryId] || { enabled: false, badgeText: 'Lagi Viral', pinToTop: true };
+    const nextEnabled = typeof patch.enabled === 'boolean' ? patch.enabled : existing.enabled;
+    const nextBadge =
+      typeof patch.badgeText === 'string'
+        ? patch.badgeText.trim().slice(0, 28) || 'Lagi Viral'
+        : existing.badgeText || 'Lagi Viral';
+    const nextPin = typeof patch.pinToTop === 'boolean' ? patch.pinToTop : existing.pinToTop;
+
+    if (!nextEnabled) {
+      delete current[categoryId];
+    } else {
+      current[categoryId] = {
+        enabled: true,
+        badgeText: nextBadge,
+        pinToTop: nextPin,
+      };
+    }
+    return await get().saveCategoryHighlights(current);
+  },
+
   // ── Soft-delete categories (per target: web, mcp, or both) ────────────────
   fetchDeletedCategoryIds: async () => {
     try {
@@ -2132,6 +2244,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
               get().updateSettings({ categoryDeleteRules: rules, deletedCategoryIds: webDeletedIds });
             } else {
               void get().fetchDeletedCategoryIds();
+            }
+          } else if (rec?.key === 'category_highlights') {
+            if (rec.value) {
+              get().updateSettings({ categoryHighlights: parseCategoryHighlightsValue(rec.value) });
+            } else {
+              void get().fetchCategoryHighlights();
             }
           } else {
             void get().syncAllRemoteSettings();

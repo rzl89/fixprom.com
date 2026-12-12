@@ -53,6 +53,8 @@ import {
   RefreshCw,
   LogOut,
   Zap,
+  Flame,
+  Pin,
   Radio,
   Layers,
   AlertTriangle,
@@ -2243,6 +2245,7 @@ export const AdminPanelPage: React.FC = () => {
         {/* ══ TAB: Manajemen Kategori (Hide / Maintenance per Target) ═════ */}
         {activeTab === 'categories' && (() => {
           const visibilityMap = settings.categoryVisibility || {};
+          const highlightMap = settings.categoryHighlights || {};
           const deleteRules = settings.categoryDeleteRules || {};
           const webDeletedIds = getWebDeletedCategoryIds(deleteRules, settings.deletedCategoryIds);
           const mcpDeletedIds = getMcpDeletedCategoryIds(deleteRules, settings.deletedCategoryIds);
@@ -2264,6 +2267,7 @@ export const AdminPanelPage: React.FC = () => {
             const r = visibilityMap[c.id];
             return Boolean(r?.studio || r?.landing || r?.mcp);
           }).length;
+          const highlightCount = activeCategories.filter((c) => Boolean(highlightMap[c.id]?.enabled)).length;
           const filteredAdminCategories = activeCategories.filter((cat) => {
             const q = categoryFilterQuery.trim().toLowerCase();
             if (!q) return true;
@@ -2302,6 +2306,9 @@ export const AdminPanelPage: React.FC = () => {
                   <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                     <Badge variant="emerald">{webActiveCount} Web Aktif</Badge>
                     <Badge variant="amber">{mcpActiveCount} MCP Aktif</Badge>
+                    {highlightCount > 0 && (
+                      <Badge variant="amber">🔥 {highlightCount} Highlight</Badge>
+                    )}
                     <Badge variant="red">{maintenanceCount} Maintenance</Badge>
                     {deletedCategories.length > 0 && (
                       <Badge variant="zinc">{deletedCategories.length} Dihapus</Badge>
@@ -2335,6 +2342,7 @@ export const AdminPanelPage: React.FC = () => {
                         await Promise.all([
                           useAdminStore.getState().fetchHiddenCategoryIds(),
                           useAdminStore.getState().fetchDeletedCategoryIds(),
+                          useAdminStore.getState().fetchCategoryHighlights(),
                         ]);
                         showToast({ type: 'info', title: 'Sinkronisasi Selesai', message: 'Status kategori dimuat ulang dari Supabase.' });
                       }}
@@ -2357,6 +2365,10 @@ export const AdminPanelPage: React.FC = () => {
                     const anyHidden = rule.studio || rule.landing || rule.mcp;
                     const allHidden = rule.studio && rule.landing && rule.mcp;
                     const statusLabel = allHidden ? 'Maintenance (Semua)' : anyHidden ? 'Maintenance (Sebagian)' : 'Published';
+                    const highlightRule = highlightMap[cat.id];
+                    const isHighlighted = Boolean(highlightRule?.enabled);
+                    const highlightBadge = highlightRule?.badgeText || 'Lagi Viral';
+                    const isPinnedHighlight = Boolean(highlightRule?.pinToTop);
 
                     return (
                       <div
@@ -2364,7 +2376,9 @@ export const AdminPanelPage: React.FC = () => {
                         className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
                           anyHidden || isDeletedWebOnly || isDeletedMcpOnly
                             ? 'bg-zinc-900/50 border-rose-500/25'
-                            : 'bg-[#16161c] border-white/10 hover:border-amber-500/30'
+                            : isHighlighted
+                              ? 'bg-amber-950/20 border-amber-500/50 hover:border-amber-400/80'
+                              : 'bg-[#16161c] border-white/10 hover:border-amber-500/30'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
@@ -2390,6 +2404,12 @@ export const AdminPanelPage: React.FC = () => {
                               {isDeletedMcpOnly && (
                                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-300 border-amber-500/40">
                                   Dihapus di MCP
+                                </span>
+                              )}
+                              {isHighlighted && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/20 text-amber-300 border-amber-400/50 inline-flex items-center gap-1">
+                                  <Flame className="w-2.5 h-2.5 text-amber-300" />
+                                  {highlightBadge}
                                 </span>
                               )}
                             </div>
@@ -2423,6 +2443,113 @@ export const AdminPanelPage: React.FC = () => {
                               }`}
                             />
                           </button>
+                        </div>
+
+                        {/* Highlight Viral / Booming Controls */}
+                        <div className="pt-2 border-t border-white/5 space-y-2">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await useAdminStore.getState().setCategoryHighlight(cat.id, {
+                                  enabled: !isHighlighted,
+                                  badgeText: highlightBadge,
+                                  pinToTop: isHighlighted ? false : isPinnedHighlight,
+                                });
+                                handleSaveResult(
+                                  res,
+                                  !isHighlighted ? 'Highlight Viral Diaktifkan' : 'Highlight Dimatikan',
+                                  `"${cat.name}" ${!isHighlighted ? `kini ditandai "${highlightBadge}".` : 'tidak lagi di-highlight.'}`
+                                );
+                              }}
+                              className={`text-[10px] font-semibold px-2 py-1 rounded-md border transition-colors inline-flex items-center gap-1 cursor-pointer ${
+                                isHighlighted
+                                  ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 hover:bg-amber-500/30'
+                                  : 'bg-zinc-800/70 text-zinc-400 border-zinc-700/60 hover:text-amber-300 hover:border-amber-500/40'
+                              }`}
+                            >
+                              <Flame className="w-3 h-3" />
+                              {isHighlighted ? 'Highlight Aktif' : 'Tandai Viral'}
+                            </button>
+
+                            {isHighlighted && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextPin = !isPinnedHighlight;
+                                  const res = await useAdminStore.getState().setCategoryHighlight(cat.id, {
+                                    enabled: true,
+                                    badgeText: highlightBadge,
+                                    pinToTop: nextPin,
+                                  });
+                                  handleSaveResult(
+                                    res,
+                                    nextPin ? 'Kategori Dipin ke Atas' : 'Pin Dilepas',
+                                    `"${cat.name}" ${nextPin ? 'sekarang tampil paling atas di Studio & Katalog.' : 'kembali ke urutan normal.'}`
+                                  );
+                                }}
+                                className={`text-[10px] font-medium px-2 py-1 rounded-md border transition-colors inline-flex items-center gap-1 cursor-pointer ${
+                                  isPinnedHighlight
+                                    ? 'bg-orange-500/20 text-orange-200 border-orange-400/50'
+                                    : 'bg-zinc-800/70 text-zinc-400 border-zinc-700/60 hover:text-orange-200'
+                                }`}
+                              >
+                                <Pin className="w-3 h-3" />
+                                {isPinnedHighlight ? 'Dipin Atas' : 'Pin ke Atas'}
+                              </button>
+                            )}
+                          </div>
+
+                          {isHighlighted && (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center gap-1 flex-wrap">
+                                {['Lagi Viral', 'Trending', 'Booming', 'Hot'].map((preset) => (
+                                  <button
+                                    key={preset}
+                                    type="button"
+                                    onClick={async () => {
+                                      const res = await useAdminStore.getState().setCategoryHighlight(cat.id, {
+                                        enabled: true,
+                                        badgeText: preset,
+                                        pinToTop: isPinnedHighlight,
+                                      });
+                                      handleSaveResult(res, 'Badge Diperbarui', `Label "${cat.name}" diubah ke "${preset}".`);
+                                    }}
+                                    className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
+                                      highlightBadge === preset
+                                        ? 'bg-amber-500 text-zinc-950 font-semibold border-amber-400'
+                                        : 'bg-zinc-900 text-zinc-400 border-zinc-700/70 hover:text-zinc-200'
+                                    }`}
+                                  >
+                                    {preset}
+                                  </button>
+                                ))}
+                              </div>
+                              <input
+                                key={`${cat.id}-${highlightBadge}`}
+                                type="text"
+                                maxLength={28}
+                                defaultValue={highlightBadge}
+                                placeholder="Label custom (maks 28 karakter)..."
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    (e.currentTarget as HTMLInputElement).blur();
+                                  }
+                                }}
+                                onBlur={async (e) => {
+                                  const nextText = e.currentTarget.value.trim().slice(0, 28) || 'Lagi Viral';
+                                  if (nextText === highlightBadge) return;
+                                  const res = await useAdminStore.getState().setCategoryHighlight(cat.id, {
+                                    enabled: true,
+                                    badgeText: nextText,
+                                    pinToTop: isPinnedHighlight,
+                                  });
+                                  handleSaveResult(res, 'Badge Custom Disimpan', `Label "${cat.name}" kini "${nextText}".`);
+                                }}
+                                className="w-full px-2 py-1 rounded-md bg-zinc-900/90 border border-white/10 text-[11px] text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/60"
+                              />
+                            </div>
+                          )}
                         </div>
 
                         {/* Per-Target Toggles: Idea Studio, Landing Page, MCP API */}

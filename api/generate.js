@@ -852,6 +852,9 @@ export function buildEnhanceIdeaPrompts({
   cameraMode = 'auto',
   tropeArchetype = 'auto',
   cliffhangerStyle = 'auto',
+  subcategoryId = '',
+  subcatName = '',
+  subcatDescription = '',
   timeTravelLocationId = '',
   customTimeTravelLocation = null,
 } = {}) {
@@ -882,6 +885,13 @@ export function buildEnhanceIdeaPrompts({
   const enhanceBriefDirective = buildUserPrimaryBriefDirective({
     userBrief: rawIdea,
     categoryId,
+    subcategoryId,
+    subcatName,
+    subcatDescription,
+    tropeArchetype,
+    cliffhangerStyle,
+    cameraMode: normCam,
+    visualStyle,
     stage: 'ideas',
     ideaCount: 1,
   });
@@ -1895,12 +1905,19 @@ export default async function handler(req, res) {
       const userBriefIdeasDirective = buildUserPrimaryBriefDirective({
         userBrief: effectiveTopic,
         categoryId,
+        subcategoryId: payload?.subcategoryId || '',
+        subcatName: payload?.subcatName || '',
+        subcatDescription: payload?.subcatDescription || '',
+        tropeArchetype: normIdeaEpisodic.tropeArchetype,
+        cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
+        cameraMode: resolvedCameraMode,
+        visualStyle: visualStyle || '',
         stage: 'ideas',
         ideaCount: count,
       });
       const diversityInstruction = effectiveTopic
         ? userBriefIdeasDirective
-        : `No specific topic given — freely explore DIVERSE, UNEXPECTED sub-angles across the full spectrum of this category. Each idea MUST differ in premise, setting, and emotional tone.${userBriefIdeasDirective ? `\n${userBriefIdeasDirective}` : ''
+        : `No specific written topic given — stay 100% locked to the user's selected theme/subcategory ("${payload?.subcatName || categoryName}") & selected parameters while exploring DIVERSE dramatic angles within this exact theme.${userBriefIdeasDirective ? `\n${userBriefIdeasDirective}` : ''
         }`;
 
       const ideaPanelSpec = resolveEffectivePanelSpec({
@@ -1961,7 +1978,7 @@ export default async function handler(req, res) {
         const promptText = `GENERATION SESSION: #${slotSeed} | Timestamp: ${entropyVal}${isParallelShard ? `_v${shardIdx + 1}` : ''}
 ⚠️ UNIQUENESS MANDATE: These ideas MUST be completely different from any previous generation. Use the session number above as a creative seed — start from an unexpected angle that you would not choose by default.
 
-Category: ${categoryName}
+Category: ${categoryName}${payload?.subcatName ? `\nSelected Specific Theme / Subcategory: ${payload.subcatName}${payload?.subcatDescription ? ` — ${payload.subcatDescription}` : ''}` : ''}
 Description: ${categoryDescription || ''}
 Content Archetype: ${contentArchetype} — ${contentArchetype === 'commercial' ? 'High-converting product commercial / affiliate ad' : contentArchetype === 'how_to' ? 'Practical step-by-step tutorial / DIY / demonstration' : isInfiniteProbabilityWhatIfCategory(categoryId) ? 'Immersive alternate reality & infinite-probability "What If" cinema — real humans living inside the transformed world, zero sterile textbook diagrams' : contentArchetype === 'thought_experiment' ? 'Educational thought experiment / mystery / scenic — NO fictional teen drama, NO romantic storylines' : 'Cinematic narrative / character-driven story / comedy / animation'}
 ${contentArchetype === 'commercial' && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${diversityInstruction}
@@ -2550,9 +2567,19 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         adaptivePanelDirective,
       });
 
+      const resolvedStorySubcatId = payload?.subcategoryId || idea?.subcategoryId || '';
+      const resolvedStorySubcatName = payload?.subcatName || idea?.subcatName || '';
+      const resolvedStorySubcatDesc = payload?.subcatDescription || idea?.subcatDescription || '';
       const userPrimaryBriefStoryBlock = buildUserPrimaryBriefDirective({
         userBrief: resolvedUserBrief,
         categoryId: ideaCatId,
+        subcategoryId: resolvedStorySubcatId,
+        subcatName: resolvedStorySubcatName,
+        subcatDescription: resolvedStorySubcatDesc,
+        tropeArchetype: normStoryEpisodic.tropeArchetype,
+        cliffhangerStyle: normStoryEpisodic.cliffhangerStyle,
+        cameraMode: resolvedStoryCameraMode,
+        visualStyle: payload?.visualStyle || idea?.visualStyle || '',
         stage: 'storyboard',
         ideaCount: 1,
       });
@@ -2563,7 +2590,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 
       const userPrompt = `Develop complete production package strictly aligned with user-selected parameters:
 === USER PRODUCTION PARAMETERS ===
-- Category: ${idea.categoryId || 'General'}
+- Category: ${idea.categoryId || 'General'}${resolvedStorySubcatName ? `\n- Selected Specific Theme / Subcategory: ${resolvedStorySubcatName}${resolvedStorySubcatDesc ? ` (${resolvedStorySubcatDesc})` : ''}` : ''}
 - Storyboard Format: ${storyPanelSpec.badgeEn} (EXACTLY ${expectedPanelCount} ${expectedPanelCount === 1 ? 'Master Scene' : 'Sequential Panels'})
 ${isAdOrAffiliate && resolvedProductBrand ? `- Product / Brand Name: ${resolvedProductBrand}` : ''}
 - Target Platform: ${platformRaw || 'Standard'} (Aspect Ratio: ${targetAspectRatio})
@@ -2732,6 +2759,9 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         cliffhangerStyle: rawEnhanceClosing = 'auto',
         timeTravelLocationId: rawEnhanceTtLocId = '',
         customTimeTravelLocation: rawEnhanceCustomTtLoc = null,
+        subcategoryId: rawEnhanceSubcatId = '',
+        subcatName: rawEnhanceSubcatName = '',
+        subcatDescription: rawEnhanceSubcatDesc = '',
       } = payload || {};
 
       if (!rawIdea.trim()) {
@@ -2761,6 +2791,9 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         cliffhangerStyle: rawEnhanceClosing,
         timeTravelLocationId: rawEnhanceTtLocId,
         customTimeTravelLocation: rawEnhanceCustomTtLoc,
+        subcategoryId: rawEnhanceSubcatId,
+        subcatName: rawEnhanceSubcatName,
+        subcatDescription: rawEnhanceSubcatDesc,
       });
 
       const enhanceLlmConfig = await getRequestLlmConfig();

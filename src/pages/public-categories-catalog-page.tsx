@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Film, Grid3X3, Palette, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Film, Flame, Grid3X3, Palette, Search, Sparkles } from 'lucide-react';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/auth-store';
+import { useAdminStore, getWebDeletedCategoryIds, sortCategoriesWithHighlights } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { getLocalizedCategories } from '@/context-engine';
 import { VISUAL_STYLES } from '@/lib/visual-styles-catalog';
@@ -16,8 +17,15 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
   const { language, setLanguage, t } = useLanguageStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
+  const categoryHighlights = useAdminStore((s) => s.settings.categoryHighlights || {});
+  const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
+  const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
+  const deletedIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
 
-  const categories = useMemo(() => getLocalizedCategories(language), [language]);
+  const categories = useMemo(
+    () => getLocalizedCategories(language).filter((c) => !deletedIds.includes(c.id)),
+    [language, deletedIds]
+  );
 
   const groups = useMemo(() => {
     const set = new Set<string>();
@@ -29,7 +37,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
 
   const filteredCategories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return categories.filter((c) => {
+    const filtered = categories.filter((c) => {
       const matchGroup = selectedGroup === 'all' || c.group === selectedGroup;
       if (!matchGroup) return false;
       if (!q) return true;
@@ -39,7 +47,8 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
         c.id.toLowerCase().includes(q)
       );
     });
-  }, [categories, searchQuery, selectedGroup]);
+    return sortCategoriesWithHighlights(filtered, categoryHighlights);
+  }, [categories, searchQuery, selectedGroup, categoryHighlights]);
 
   const handleTryCategory = (categoryId?: string) => {
     navigate(
@@ -175,16 +184,29 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             {filteredCategories.map((cat, index) => {
               const smart = resolveMcpCategorySmartDefaults(cat.id);
               const matchingGuide = getSeoGuideByCategoryId(cat.id);
+              const highlightRule = categoryHighlights[cat.id];
+              const isHighlighted = Boolean(highlightRule?.enabled);
               return (
                 <article
                   key={cat.id}
-                  className="p-5 rounded-2xl bg-white border border-paper-line hover:border-cinema-accent/60 transition-colors flex flex-col justify-between gap-4 shadow-2xs"
+                  className={`p-5 rounded-2xl border transition-colors flex flex-col justify-between gap-4 shadow-2xs ${
+                    isHighlighted
+                      ? 'bg-[#fffaf0] border-amber-400 ring-1 ring-amber-400/35 hover:border-amber-500'
+                      : 'bg-white border-paper-line hover:border-cinema-accent/60'
+                  }`}
                 >
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-bold text-cinema-accent bg-[#FFF2DC] px-2 py-0.5 rounded-md">
-                        #{String(index + 1).padStart(2, '0')} • {cat.id}
-                      </span>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      {isHighlighted ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-gradient-to-r from-amber-500 to-rose-600 text-white px-2 py-0.5 rounded-md shadow-2xs">
+                          <Flame className="w-3 h-3 fill-current" />
+                          <span>{highlightRule.badgeText}</span>
+                        </span>
+                      ) : (
+                        <span className="font-mono text-[11px] font-bold text-cinema-accent bg-[#FFF2DC] px-2 py-0.5 rounded-md">
+                          #{String(index + 1).padStart(2, '0')} • {cat.id}
+                        </span>
+                      )}
                       <span className="text-[11px] font-medium text-ink-muted">{cat.group}</span>
                     </div>
 

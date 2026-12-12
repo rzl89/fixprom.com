@@ -160,11 +160,21 @@ export function getCategoryScientificResearchLens(categoryId = '') {
 export function buildUserPrimaryBriefDirective({
   userBrief = '',
   categoryId = '',
+  subcategoryId = '',
+  subcatName = '',
+  subcatDescription = '',
+  tropeArchetype = 'auto',
+  cliffhangerStyle = 'auto',
+  cameraMode = 'auto',
+  visualStyle = '',
   stage = 'ideas',
   ideaCount = 1,
 } = {}) {
   const { cleanBrief, depth } = classifyUserBriefDepth(userBrief);
   const cleanCat = String(categoryId || '').trim().toLowerCase();
+  const cleanSubcatId = String(subcategoryId || '').trim();
+  const cleanSubcatName = String(subcatName || '').trim();
+  const cleanSubcatDesc = String(subcatDescription || '').trim();
   const isSci = isScientificResearchCategory(cleanCat);
   const isWhatIf = isInfiniteProbabilityWhatIfCategory(cleanCat);
   const isStory = isStorytellingCategory(cleanCat);
@@ -172,55 +182,93 @@ export function buildUserPrimaryBriefDirective({
   const lens = getCategoryScientificResearchLens(cleanCat);
   const safeCount = Math.max(1, Number(ideaCount) || 1);
 
+  const selectedParamsSummary = [
+    cleanSubcatName
+      ? `Selected Specific Theme / Subcategory: "${cleanSubcatName}"${cleanSubcatDesc ? ` (${cleanSubcatDesc})` : ''}${cleanSubcatId ? ` [${cleanSubcatId}]` : ''}`
+      : '',
+    tropeArchetype && tropeArchetype !== 'auto' ? `Selected Conflict Archetype: ${tropeArchetype}` : '',
+    cliffhangerStyle && cliffhangerStyle !== 'auto' ? `Selected Closing / Cliffhanger Style: ${cliffhangerStyle}` : '',
+    cameraMode && cameraMode !== 'auto' ? `Selected Camera Mode: ${cameraMode}` : '',
+    visualStyle ? `Selected Visual Style: ${visualStyle}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const subcategoryLockBlock = cleanSubcatName
+    ? [
+        `=== MANDATORY USER-SELECTED SUBCATEGORY / THEME LOCK (${cleanSubcatName.toUpperCase()}) ===`,
+        `- Active Theme Anchor: "${cleanSubcatName}"${cleanSubcatDesc ? ` — Focus motif: ${cleanSubcatDesc}` : ''}.`,
+        `- STRICT FIDELITY RULE: EVERY generated ${
+          stage === 'storyboard' ? 'scene, character relationship, setting, and prop' : `idea${safeCount > 1 ? ` (all ${safeCount})` : ''}, title, hook, character role, and conflict`
+        } MUST belong authentically to "${cleanSubcatName}"! NEVER drift off-theme onto unrelated occupations, generic settings, or random subplots outside this selected theme.`,
+        selectedParamsSummary ? `- Unified Active Parameters:\n${selectedParamsSummary}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : '';
+
   if (depth === 'none') {
+    const modeParts = [subcategoryLockBlock];
     if (isSci) {
-      return [
-        `=== SCIENTIFIC FACTS & LATEST RESEARCH GROUNDING (${cleanCat}) ===`,
-        `- Research Lens: ${lens}`,
-        `- Mandate: Ground concepts in verified scientific facts, latest research consensus, and accurate physical/historical cause-and-effect (visually inside world settings, props, and rationale while keeping spoken Indonesian dialogue natural).`,
-      ].join('\n');
+      modeParts.push(
+        [
+          `=== SCIENTIFIC FACTS & LATEST RESEARCH GROUNDING (${cleanCat}) ===`,
+          `- Research Lens: ${lens}`,
+          `- Mandate: Ground concepts in verified scientific facts, latest research consensus, and accurate physical/historical cause-and-effect (visually inside world settings, props, and rationale while keeping spoken Indonesian dialogue natural).`,
+        ].join('\n')
+      );
+      return modeParts.filter(Boolean).join('\n\n');
     }
 
     if (isWhatIf) {
-      return [
-        `=== WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE REALITY ENGINE (${cleanCat}) ===`,
-        `- Infinite Probability Mandate (ZERO Rigid Physics Limits): Explore daring, mind-blowing alternate realities & infinite imaginative possibilities that make viewers say "wow... tidak disangka seperti itu!" — completely free from academic debunking or textbook dryness.`,
-        `- 100% Immersive World With Real Humans (ZERO Textbook Diagrams): Every scene MUST be a full-bleed cinematic frame showing real expressive humans living, walking, and reacting inside the transformed world — strictly FORBID molecule ball-and-stick diagrams, inset boxes, cutaway charts, and white silhouette scale icons!`,
-        stage === 'storyboard'
-          ? `- Storyboard World-Lock: Embed the alternate reality vividly inside \`worldBible.englishEnvironment\`, \`characters[].englishAnchor\`, and every \`scenes[].englishSetting\` / \`scenes[].englishAction\`!`
-          : null,
-      ]
-        .filter(Boolean)
-        .join('\n');
+      modeParts.push(
+        [
+          `=== WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE REALITY ENGINE (${cleanCat}) ===`,
+          `- Infinite Probability Mandate (ZERO Rigid Physics Limits): Explore daring, mind-blowing alternate realities & infinite imaginative possibilities that make viewers say "wow... tidak disangka seperti itu!" — completely free from academic debunking or textbook dryness.`,
+          `- 100% Immersive World With Real Humans (ZERO Textbook Diagrams): Every scene MUST be a full-bleed cinematic frame showing real expressive humans living, walking, and reacting inside the transformed world — strictly FORBID molecule ball-and-stick diagrams, inset boxes, cutaway charts, and white silhouette scale icons!`,
+          stage === 'storyboard'
+            ? `- Storyboard World-Lock: Embed the alternate reality vividly inside \`worldBible.englishEnvironment\`, \`characters[].englishAnchor\`, and every \`scenes[].englishSetting\` / \`scenes[].englishAction\`!`
+            : null,
+        ]
+          .filter(Boolean)
+          .join('\n')
+      );
+      return modeParts.filter(Boolean).join('\n\n');
     }
 
     if (isStory) {
       if (isKids) {
-        return [
+        modeParts.push(
+          [
+            `=== STORYTELLING WOW-FACTOR, HYPERBOLE & DOPAMINE ENGINE (${cleanCat}) ===`,
+            `- Kids-Safe Whimsical "Wow!" Mandate: Craft cheerful, 100% child-safe magical concepts bursting with warmth, playful hyperbole, predictable-yet-delightful surprises, and an unforgettable "wow, ajaib & tidak disangka seperti itu!" dopamine payoff (ZERO scary, violent, or adult drama; ZERO academic trivia constraints).`,
+            `- Camera & Subject Integrity: Honor whichever camera perspective suits the story or user setting (vlog_host, first_person_pov, or cinematic_third_person) and keep the main subject consistent across every panel.`,
+            stage === 'storyboard'
+              ? `- Storyboard Preservation Lock: Preserve the approved idea's joyful hyperbole, magical surprise, camera framing, and main subject faithfully across every panel without flattening the wonder!`
+              : null,
+          ]
+            .filter(Boolean)
+            .join('\n')
+        );
+        return modeParts.filter(Boolean).join('\n\n');
+      }
+
+      modeParts.push(
+        [
           `=== STORYTELLING WOW-FACTOR, HYPERBOLE & DOPAMINE ENGINE (${cleanCat}) ===`,
-          `- Kids-Safe Whimsical "Wow!" Mandate: Craft cheerful, 100% child-safe magical concepts bursting with warmth, playful hyperbole, predictable-yet-delightful surprises, and an unforgettable "wow, ajaib & tidak disangka seperti itu!" dopamine payoff (ZERO scary, violent, or adult drama; ZERO academic trivia constraints).`,
-          `- Camera & Subject Integrity: Honor whichever camera perspective suits the story or user setting (vlog_host, first_person_pov, or cinematic_third_person) and keep the main subject consistent across every panel.`,
+          `- Pure Creative "Wow!" Mandate (ZERO Research Restrictions): Ignore rigid academic/historical limits; engineer gripping stories that make viewers say "wow... tidak disangka seperti itu!" — hook with a relatable predictable probability viewers expect, escalate with bold dramatic hyperbole & visual contrast, and land a jaw-dropping high-dopamine twist/payoff.`,
+          `- Camera & Subject Integrity: Strictly honor the selected Camera Mode (vlog_host, first_person_pov, OR cinematic_third_person equally — never force VLOG/POV if Third-Person Cinema is chosen) and preserve the protagonist/subject consistently.`,
           stage === 'storyboard'
-            ? `- Storyboard Preservation Lock: Preserve the approved idea's joyful hyperbole, magical surprise, camera framing, and main subject faithfully across every panel without flattening the wonder!`
+            ? `- Storyboard Preservation Lock: Faithfully preserve the selected idea's full hyperbolic scale, unexpected "wow" twist, camera framing, and dopamine climax across all panels without toning them down!`
             : null,
         ]
           .filter(Boolean)
-          .join('\n');
-      }
-
-      return [
-        `=== STORYTELLING WOW-FACTOR, HYPERBOLE & DOPAMINE ENGINE (${cleanCat}) ===`,
-        `- Pure Creative "Wow!" Mandate (ZERO Research Restrictions): Ignore rigid academic/historical limits; engineer gripping stories that make viewers say "wow... tidak disangka seperti itu!" — hook with a relatable predictable probability viewers expect, escalate with bold dramatic hyperbole & visual contrast, and land a jaw-dropping high-dopamine twist/payoff.`,
-        `- Camera & Subject Integrity: Strictly honor the selected Camera Mode (vlog_host, first_person_pov, OR cinematic_third_person equally — never force VLOG/POV if Third-Person Cinema is chosen) and preserve the protagonist/subject consistently.`,
-        stage === 'storyboard'
-          ? `- Storyboard Preservation Lock: Faithfully preserve the selected idea's full hyperbolic scale, unexpected "wow" twist, camera framing, and dopamine climax across all panels without toning them down!`
-          : null,
-      ]
-        .filter(Boolean)
-        .join('\n');
+          .join('\n')
+      );
+      return modeParts.filter(Boolean).join('\n\n');
     }
 
-    return '';
+    return modeParts.filter(Boolean).join('\n\n');
   }
 
   const fidelityLine =
@@ -274,8 +322,12 @@ export function buildUserPrimaryBriefDirective({
     `- CINEMATIC REFERENCE VISUAL TRANSLATOR: Whenever "${cleanBrief}" references ANY famous movie, anime, game, or pop-culture universe (e.g. Ant-Man, Interstellar, Avatar, Matrix, Inception, Ghibli, Dune), NEVER drop or replace it with mundane scenery/diagrams; automatically translate its unmistakable world aesthetics into rich, copyright-safe English visual setting, scale, lighting, creature/architectural, and costume descriptions across all scenes.`;
 
   return [
+    subcategoryLockBlock,
     `=== PRIORITY #1 USER PRIMARY IDEA & DESCRIPTION BRIEF (MASTER REFERENCE — NON-NEGOTIABLE) ===`,
     `- User Primary Description: "${cleanBrief}"`,
+    cleanSubcatName
+      ? `- UNIFIED SYNTHESIS MANDATE: Keep the user's written description ("${cleanBrief}") as the undisputed core story premise/protagonist/event AND fuse it seamlessly with the user's selected theme "${cleanSubcatName}"${cleanSubcatDesc ? ` (${cleanSubcatDesc})` : ''} plus selected UI parameters (conflict archetype, cliffhanger/closing style, camera mode, visual style) and category engine rules.`
+      : '',
     fidelityLine,
     variantLine,
     hybridPresetLine,
