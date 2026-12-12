@@ -7,11 +7,11 @@
 export const DEFAULT_GATEWAY_URL = 'https://www.fixprom.com/api/v1-tools';
 
 const ALLOWED_GATEWAY_HOSTS = [
-  /^fixprom\\.com$/i,
-  /^www\\.fixprom\\.com$/i,
-  /^contentfinder[a-z0-9-]*\\.vercel\\.app$/i,
+  /^fixprom\.com$/i,
+  /^www\.fixprom\.com$/i,
+  /^contentfinder[a-z0-9-]*\.vercel\.app$/i,
   /^localhost$/i,
-  /^127\\.0\\.0\\.1$/i,
+  /^127\.0\.0\.1$/i,
 ];
 
 export function validateFixpromGatewayUrl(rawUrl = DEFAULT_GATEWAY_URL) {
