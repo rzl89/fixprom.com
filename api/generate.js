@@ -2193,13 +2193,24 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           }
         }
 
-        if (!isTooSimilar || filteredList.length === 0) {
+        if (!isTooSimilar) {
           filteredList.push(item);
           seenTokens.push(itemTokens);
         }
       }
 
-      const rawFinalList = (filteredList.length > 0 ? filteredList : list).slice(0, count);
+      // Never fall back to a rejected duplicate. If every candidate overlaps with Story DNA
+      // history, return a retryable response before charging any credits.
+      if (filteredList.length === 0) {
+        return res.status(409).json({
+          success: false,
+          error: 'STORY_NOVELTY_RETRY',
+          message: 'Semua kandidat terlalu mirip dengan ide yang pernah dibuat. Tidak ada kredit yang dipotong. Silakan tekan Generate lagi untuk mendapatkan konsep yang lebih berbeda.',
+          creditsCost: 0,
+        });
+      }
+
+      const rawFinalList = filteredList.slice(0, count);
       const finalList = rawFinalList.map((item) => {
         const withPanelHint = {
           ...item,
