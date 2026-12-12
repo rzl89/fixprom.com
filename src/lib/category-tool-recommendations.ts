@@ -426,7 +426,7 @@ export const LANDING_SHOWCASE_ITEMS: LandingShowcaseItem[] = [
     badgeEn: 'AI Image Tool · 9 Panels',
     imageUrl: '/previews/ai-image-tools/tools/9-panel-product-campaign-generator.jpg',
     studioTab: 'nano_banana_studio',
-    toolId: '9-panel-product-campaign-generator',
+    toolId: 'product-9-panel-campaign-storyboard',
   },
   {
     id: 'showcase-3d-transfer',
@@ -561,6 +561,6 @@ export const LANDING_SHOWCASE_ITEMS: LandingShowcaseItem[] = [
     badgeEn: 'Poster · Campaign Cover',
     imageUrl: '/previews/ai-image-tools/tools/personal-high-fashion-poster.jpg',
     studioTab: 'nano_banana_studio',
-    toolId: 'personal-high-fashion-poster',
+    toolId: 'fashion-editorial-poster',
   },
 ];
