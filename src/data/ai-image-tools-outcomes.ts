@@ -441,4 +441,34 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForId: 'Desain merchandise kaos/totebag, poster slogan kopi/olahraga & stiker brand.',
     bestForEn: 'Apparel merch graphics, slogan posters & clever brand silhouette decals.',
   },
+  'product-9-panel-campaign-storyboard': {
+    outputId: '1 gambar grid 3×3 berisi 9 tampilan produk yang konsisten; pilih susunan kampanye iklan atau urutan storyboard.',
+    outputEn: '1 consistent 3×3 product grid with nine views; choose an advertising campaign layout or storyboard sequence.',
+    bestForId: 'Kampanye produk, review affiliate, perencanaan adegan iklan, dan referensi visual.',
+    bestForEn: 'Product campaigns, affiliate reviews, ad-scene planning, and visual references.',
+  },
+  'product-flat-lay-studio': {
+    outputId: '1 foto produk tampak atas dengan pilihan susunan bersih minimalis atau komposisi dengan bahan/elemen pendukung.',
+    outputEn: '1 top-down product photo in a clean minimal layout or an ingredient/detail composition.',
+    bestForId: 'Foto katalog, marketplace, promosi produk, bahan resep, dan konten affiliate.',
+    bestForEn: 'Catalogs, marketplace listings, product promos, recipe ingredients, and affiliate content.',
+  },
+  'brand-logo-sculpture-studio': {
+    outputId: '1 visual logo 3D dengan pilihan tampilan es, awan, busa sabun, atau patung monumental.',
+    outputEn: '1 3D logo artwork in an ice, cloud, soap-foam, or monumental-sculpture style.',
+    bestForId: 'Kampanye identitas brand, konten sosial, teaser produk, dan materi promosi kreatif.',
+    bestForEn: 'Brand-identity campaigns, social content, product teasers, and creative promotions.',
+  },
+  'food-commercial-hero-studio': {
+    outputId: '1 foto hero makanan dengan pilihan pencahayaan sinematik dramatis atau tampilan komersial yang bersih dan realistis.',
+    outputEn: '1 food hero photo with dramatic cinematic lighting or clean realistic commercial styling.',
+    bestForId: 'Konten kuliner, promosi menu, iklan restoran, dan thumbnail video makanan.',
+    bestForEn: 'Food content, menu promotions, restaurant ads, and food-video thumbnails.',
+  },
+  'fashion-editorial-poster': {
+    outputId: '1 poster fashion dari foto model dengan pilihan komposisi high-fashion surealis atau bingkai editorial media sosial.',
+    outputEn: '1 fashion poster from a model photo with surreal high-fashion or social-editorial framing.',
+    bestForId: 'Kampanye fashion, katalog busana, affiliate fashion, dan feed media sosial.',
+    bestForEn: 'Fashion campaigns, apparel catalogs, fashion affiliates, and social-media feeds.',
+  },
 };
