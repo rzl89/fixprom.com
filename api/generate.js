@@ -116,6 +116,7 @@ import {
 import {
   buildTimeTravelLocationDirective,
 } from '../src/data/time-travel-locations.mjs';
+import { buildStoryDNA, scoreStorySimilarity } from '../src/lib/flowstoryboard/story-novelty-engine.mjs';
 import {
   isEpisodicCategorySupported,
   normalizeEpisodicConfig,
@@ -1742,9 +1743,13 @@ export default async function handler(req, res) {
       const recentList = Array.isArray(ideaMemory?.recentIdeas) ? ideaMemory.recentIdeas : [];
       const historyContext =
         recentList.length > 0
-          ? `\nPREVIOUS IDEAS (DO NOT DUPLICATE):\n${recentList
-            .slice(0, 15)
-            .map((item, idx) => `- [History #${idx + 1}] "${item.title}": ${item.hook}`)
+          ? `\nPREVIOUS IDEAS (DO NOT DUPLICATE; compare premise, conflict engine, motivation, character dynamics, twist, setting and ending):\n${recentList
+            .slice(0, 20)
+            .map((item, idx) => {
+              let dna = item.storyDNA || {};
+              if (!Object.keys(dna).length && typeof item.creativeDirection === 'string') { try { dna = JSON.parse(item.creativeDirection); } catch {} }
+              return `- [History #${idx + 1}] "${item.title}": premise=${item.premise || dna.premise || ''}; conflict=${item.conflict || dna.conflictEngine || ''}; motivation=${dna.protagonistDrive || ''}; dynamics=${(dna.characterDynamics || []).join(', ')}; twist=${dna.twistMechanism || ''}; setting=${dna.setting || item.suggestedLocation || ''}; ending=${dna.endingType || ''}; genres=${(dna.genreMix || []).join(', ')}`;
+            })
             .join('\n')}\n`
           : '';
 
@@ -1852,6 +1857,8 @@ export default async function handler(req, res) {
       const normIdeaEpisodic = normalizeEpisodicConfig(
         {
           ...(payload?.episodicConfig || {}),
+          userBrief: effectiveTopic,
+          premise: effectiveTopic,
           tropeArchetype: requestedIdeaTrope,
           cliffhangerStyle: requestedIdeaClosing,
         },
@@ -1871,6 +1878,11 @@ export default async function handler(req, res) {
         culturalStylePreset: normIdeaEpisodic.culturalStylePreset,
         hasModelImg: Boolean(ideaModelImg),
         hasCoStarImg: Boolean(ideaCoStarImg),
+        storyFormat: normIdeaEpisodic.storyFormat,
+        episodeCountMode: normIdeaEpisodic.episodeCountMode,
+        userBrief: effectiveTopic,
+        creativeEntropy: creativeEntropy || '',
+        history: recentList,
       });
 
       const cameraModeIdeasDirective = buildCameraModeDirective({
@@ -2155,7 +2167,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           ...getSimpleTokens(item.premise),
         ]);
 
-        let isTooSimilar = false;
+        let isTooSimilar = recentList.some((previous) => scoreStorySimilarity(item, previous) >= (effectiveTopic ? 0.84 : 0.72));
         for (const prev of seenTokens) {
           let overlap = 0;
           for (const t of itemTokens) {
@@ -2163,7 +2175,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           }
           const jaccard = overlap / (itemTokens.size + prev.size - overlap || 1);
           const similarityCap = effectiveTopic ? 0.9 : 0.65;
-          if (jaccard > similarityCap) {
+          const previousCandidate = filteredList[seenTokens.indexOf(prev)] || {};
+          if (jaccard > similarityCap || scoreStorySimilarity(item, previousCandidate) >= 0.78) {
             isTooSimilar = true;
             break;
           }
@@ -2183,9 +2196,11 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           recommendedPanelCount: ideaPanelSpec.panelCount,
         };
         if (!isEpisodicCategorySupported(categoryId)) return withPanelHint;
+        const storyDNA = buildStoryDNA(item, { storyFormat: normIdeaEpisodic.storyFormat, totalEpisodes: normIdeaEpisodic.totalEpisodes });
         if (normIdeaEpisodic.totalEpisodes > 1 || (item && typeof item.seriesBible === 'object')) {
           return {
             ...withPanelHint,
+            storyDNA,
             seriesBible: normalizeSeriesBible(item?.seriesBible, {
               categoryId,
               title: item?.title,
@@ -2199,7 +2214,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
             }),
           };
         }
-        return withPanelHint;
+        return { ...withPanelHint, storyDNA };
       });
       const effectiveIdeaCredits = Math.min(count, Math.max(1, finalList.length)) + extraIdeaCredits;
       const { newBalance: ideaNewBalance, chargedCredits: ideaCharged } = await chargeAccountCredits(
@@ -2537,6 +2552,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           tropeArchetype: normStoryEpisodic.tropeArchetype,
           cliffhangerStyle: normStoryEpisodic.cliffhangerStyle,
           culturalStylePreset: normStoryEpisodic.culturalStylePreset,
+          storyFormat: normStoryEpisodic.storyFormat,
+          episodeCountMode: normStoryEpisodic.episodeCountMode,
           seriesBible: activeStorySeriesBible,
           previousEpisodeContext: activePrevEpisodeCtx,
           hasModelImg: Boolean(primaryModelImg),
