@@ -705,6 +705,8 @@ export function compileCanonicalStoryboardBlueprint(
           totalWords: 0,
         };
 
+  const isAffiliateDirectCompiler = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
+
   for (let idx = 0; idx < expectedPanelCount; idx++) {
     const {
       panelNum,
@@ -854,16 +856,33 @@ export function compileCanonicalStoryboardBlueprint(
         ? 'low'
         : 'medium';
 
-    const commercialActiveVoIndices =
-      totalSec >= 50
-        ? new Set([0, 1, 3, 4, 6, 7])
+    const commercialActiveVoIndices = isAffiliateDirectCompiler
+      ? expectedPanelCount <= 4
+        ? new Set([0, 1, 2, 3])
+        : expectedPanelCount <= 6
+        ? new Set([0, 1, 2, 3, 4, 5])
         : totalSec >= 25
-        ? new Set([0, 1, 4, 6])
-        : new Set([1, 6]);
+        ? new Set([0, 1, 3, 5, 6, 8])
+        : new Set([0, 2, 4, 6, 8])
+      : totalSec >= 50
+      ? new Set([0, 1, 3, 4, 6, 7])
+      : totalSec >= 25
+      ? new Set([0, 1, 4, 6])
+      : new Set([1, 6]);
     const attachVoHere = Boolean(
-      includeVoiceover && cleanVo && (!isCommercialNineGrid || commercialActiveVoIndices.has(idx))
+      includeVoiceover && cleanVo && (!isCommercialNineGrid || isAffiliateDirectCompiler || commercialActiveVoIndices.has(idx))
     );
-    const orientationActionSuffix = attachVoHere && delivery.actionSyncNote ? ` ${delivery.actionSyncNote}` : '';
+    const isMacroProductOrSleeveCloseup =
+      /\b(wrist|cuff|sleeve|fabric|lace|brocade|stitching|button|bottle|packaging|macro|close-?up of\b|hands?\b)\b/i.test(
+        englishAction
+      ) && !/\b(face|smiling|eye contact|looking into camera|speaking to viewer)\b/i.test(englishAction);
+    const orientationActionSuffix = attachVoHere
+      ? isMacroProductOrSleeveCloseup
+        ? ' [Off-Camera Voiceover — keep model mouth relaxed or hands/product close-up only; ZERO mismatched lip-sync]'
+        : delivery.actionSyncNote
+        ? ` ${delivery.actionSyncNote}`
+        : ''
+      : '';
     const landingHoldSuffix =
       isLast && includeVoiceover
         ? ` Hold final reaction cleanly for >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer so audio never cuts abruptly.`
@@ -952,8 +971,6 @@ export function compileCanonicalStoryboardBlueprint(
     });
   }
 
-  const isAffiliateDirectCompiler = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
-
   // 5. Build or Merge CODE BLOCK 1 (`imagePromptJson`)
   const audioMood = pkg.audioMood && typeof pkg.audioMood === 'object' ? pkg.audioMood : {};
   const hookOverlayWords = String(
@@ -1039,7 +1056,7 @@ export function compileCanonicalStoryboardBlueprint(
   const isLongMultiClipDuration = totalSec >= 25 && expectedPanelCount > 1;
   const commercialVoLines =
     includeVoiceover && voLinesForPlaybook.length > 0
-      ? !isCommercialNineGrid
+      ? !isCommercialNineGrid || isAffiliateDirectCompiler
         ? voLinesForPlaybook
         : totalSec >= 25
         ? voLinesForPlaybook
@@ -1122,6 +1139,12 @@ export function compileCanonicalStoryboardBlueprint(
       ? {
           task: videoTaskDescription,
           source_image: panelSpec.sourceImageLabel,
+          ...(expectedPanelCount > 1
+            ? {
+                single_frame_i2v_rule:
+                  'STRICTLY SINGLE FULL-SCREEN 9:16/16:9 CAMERA VIEW PER SCENE: Feed ONLY a single cropped panel image (zero grid borders, zero corner numbers 1..9) into Image-to-Video. NEVER animate a multi-panel collage sheet! Keep scenes MIRROR-FREE behind the presenter so no twin reflection clone holding a phone appears.',
+              }
+            : {}),
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,
           duration_seconds: totalSec,
@@ -1181,11 +1204,17 @@ export function compileCanonicalStoryboardBlueprint(
                 },
           },
           consistency_lock: imagePromptJson.global_consistency.anchor_description,
-          negative_prompt: `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
+          negative_prompt: `no morphing product shape, no style drift, no new panels appearing, multi-panel collage grid, split screen borders, corner panel numbers 1 2 3 4${isAffiliateDirectCompiler ? ', background floor mirror, arched mirror reflection, twin clone holding phone in mirror, mismatched reflection pose' : ''}, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
         }
       : {
           task: videoTaskDescription,
           source_image: panelSpec.sourceImageLabel,
+          ...(expectedPanelCount > 1
+            ? {
+                single_frame_i2v_rule:
+                  'STRICTLY SINGLE FULL-SCREEN CAMERA VIEW PER SCENE: Crop and upload ONLY one individual panel frame per clip (NEVER animate a multi-panel grid sheet with white gutters or corner numbers).',
+              }
+            : {}),
           style: resolvedStyleLabel,
           aspect_ratio: targetAspectRatio,
           duration_seconds: totalSec,
@@ -1224,7 +1253,7 @@ export function compileCanonicalStoryboardBlueprint(
                 },
           },
           consistency_lock: imagePromptJson.global_consistency.anchor_description,
-          negative_prompt: `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
+          negative_prompt: `subtitles, captions, logos, watermarks, glitches, multi-panel collage grid, split-screen borders, corner panel numbers 1 2 3 4, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
           closing_directive:
             'Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.',
         };

@@ -221,3 +221,178 @@ export function downloadDataUrl(dataUrl: string, fileName: string) {
   a.click();
   a.remove();
 }
+
+export interface GridPanelCropItem {
+  panelNumber: number;
+  row: number;
+  col: number;
+  rect: KeyframeCropRect;
+}
+
+function findWhiteDividerRun(
+  ratioFn: (pos: number) => number,
+  expectedCenter: number,
+  span: number
+): { start: number; end: number; detected: boolean } {
+  const windowRadius = Math.max(8, Math.round(span * 0.06));
+  const lo = Math.max(1, expectedCenter - windowRadius);
+  const hi = Math.min(span - 2, expectedCenter + windowRadius);
+  const whitePositions: number[] = [];
+  for (let p = lo; p <= hi; p++) {
+    if (ratioFn(p) >= WHITE_LINE_RATIO) whitePositions.push(p);
+  }
+  if (whitePositions.length === 0) {
+    return { start: expectedCenter, end: expectedCenter, detected: false };
+  }
+  const runs: Array<[number, number]> = [];
+  let rStart = whitePositions[0];
+  let prev = whitePositions[0];
+  for (let i = 1; i < whitePositions.length; i++) {
+    if (whitePositions[i] !== prev + 1) {
+      runs.push([rStart, prev]);
+      rStart = whitePositions[i];
+    }
+    prev = whitePositions[i];
+  }
+  runs.push([rStart, prev]);
+  const best = runs.reduce((acc, run) =>
+    Math.abs((run[0] + run[1]) / 2 - expectedCenter) <
+    Math.abs((acc[0] + acc[1]) / 2 - expectedCenter)
+      ? run
+      : acc
+  );
+  return { start: best[0], end: best[1], detected: true };
+}
+
+/**
+ * Pure function (unit-testable): computes clean individual crop rectangles for 1, 2, 4, 6, 8, or 9-panel
+ * storyboard contact sheets, trimming outer white margins and internal white gutters so each panel can be
+ * uploaded directly as a clean single-frame Image-to-Video input without collage borders.
+ */
+export function computeGridPanelCropRects(params: {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+  panelCount: number;
+}): GridPanelCropItem[] {
+  const { data, width, height, panelCount } = params;
+  let cols = 2;
+  let rows = 4;
+  if (panelCount <= 1) {
+    cols = 1;
+    rows = 1;
+  } else if (panelCount === 2) {
+    const sideBySide = width >= height;
+    cols = sideBySide ? 2 : 1;
+    rows = sideBySide ? 1 : 2;
+  } else if (panelCount === 4) {
+    cols = 2;
+    rows = 2;
+  } else if (panelCount === 6) {
+    cols = 2;
+    rows = 3;
+  } else if (panelCount === 9) {
+    cols = 3;
+    rows = 3;
+  }
+
+  const maxOuterX = Math.floor(width * 0.06);
+  const maxOuterY = Math.floor(height * 0.06);
+  let xStart = 0;
+  while (xStart < maxOuterX && whiteRatioOfColumn(data, width, height, xStart) >= WHITE_LINE_RATIO) {
+    xStart++;
+  }
+  let xEnd = width - 1;
+  while (width - 1 - xEnd < maxOuterX && whiteRatioOfColumn(data, width, height, xEnd) >= WHITE_LINE_RATIO) {
+    xEnd--;
+  }
+  let yStart = 0;
+  while (yStart < maxOuterY && whiteRatioOfRow(data, width, yStart) >= WHITE_LINE_RATIO) {
+    yStart++;
+  }
+  let yEnd = height - 1;
+  while (height - 1 - yEnd < maxOuterY && whiteRatioOfRow(data, width, yEnd) >= WHITE_LINE_RATIO) {
+    yEnd--;
+  }
+
+  const innerW = Math.max(10, xEnd - xStart + 1);
+  const innerH = Math.max(10, yEnd - yStart + 1);
+  const insetX = Math.max(2, Math.round(innerW * 0.004));
+  const insetY = Math.max(2, Math.round(innerH * 0.004));
+
+  const xBounds: Array<[number, number]> = [];
+  let prevX = xStart + (xStart > 0 ? insetX : 0);
+  for (let c = 1; c < cols; c++) {
+    const expected = Math.round(xStart + (innerW * c) / cols);
+    const run = findWhiteDividerRun(
+      (x) => whiteRatioOfColumn(data, width, height, x, yStart, yEnd + 1),
+      expected,
+      width
+    );
+    const cellRight = Math.max(prevX + 2, run.start - (run.detected ? insetX : 1));
+    xBounds.push([prevX, cellRight]);
+    prevX = Math.min(xEnd - 1, run.end + 1 + (run.detected ? insetX : 1));
+  }
+  xBounds.push([prevX, Math.max(prevX + 2, xEnd + 1 - (xEnd < width - 1 ? insetX : 0))]);
+
+  const yBounds: Array<[number, number]> = [];
+  let prevY = yStart + (yStart > 0 ? insetY : 0);
+  for (let r = 1; r < rows; r++) {
+    const expected = Math.round(yStart + (innerH * r) / rows);
+    const run = findWhiteDividerRun(
+      (y) => whiteRatioOfRow(data, width, y, xStart, xEnd + 1),
+      expected,
+      height
+    );
+    const cellBottom = Math.max(prevY + 2, run.start - (run.detected ? insetY : 1));
+    yBounds.push([prevY, cellBottom]);
+    prevY = Math.min(yEnd - 1, run.end + 1 + (run.detected ? insetY : 1));
+  }
+  yBounds.push([prevY, Math.max(prevY + 2, yEnd + 1 - (yEnd < height - 1 ? insetY : 0))]);
+
+  const items: GridPanelCropItem[] = [];
+  let num = 1;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const [x0, x1] = xBounds[c];
+      const [y0, y1] = yBounds[r];
+      items.push({
+        panelNumber: num++,
+        row: r + 1,
+        col: c + 1,
+        rect: {
+          x: x0,
+          y: y0,
+          width: Math.max(1, x1 - x0),
+          height: Math.max(1, y1 - y0),
+        },
+      });
+    }
+  }
+  return items;
+}
+
+/**
+ * Browser-only: splits any rendered multi-panel storyboard contact sheet (4, 6, 8, or 9 panels)
+ * into individual clean full-frame PNG panels ready for Image-to-Video engines (0 credits).
+ */
+export async function splitStoryboardGridPanels(
+  imageSrc: string,
+  panelCount: number
+): Promise<Array<{ panelNumber: number; dataUrl: string }>> {
+  const img = await loadImage(imageSrc);
+  const width = img.naturalWidth || img.width;
+  const height = img.naturalHeight || img.height;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Browser tidak mendukung pemotongan gambar (Canvas 2D).');
+  ctx.drawImage(img, 0, 0, width, height);
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const gridItems = computeGridPanelCropRects({ data, width, height, panelCount });
+  return gridItems.map((item) => ({
+    panelNumber: item.panelNumber,
+    dataUrl: cropToPngDataUrl(img, item.rect),
+  }));
+}

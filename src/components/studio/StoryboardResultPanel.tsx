@@ -44,7 +44,11 @@ import {
   KEYFRAME_MORPH_MAX_SECONDS,
   buildKeyframeInterpolationSpec,
 } from '@/lib/flowstoryboard/adaptive-panel-engine.mjs';
-import { downloadDataUrl, splitKeyframeSheetImage } from '@/lib/keyframe-splitter';
+import {
+  downloadDataUrl,
+  splitKeyframeSheetImage,
+  splitStoryboardGridPanels,
+} from '@/lib/keyframe-splitter';
 import { compressDataUrlForMaxDim } from '@/lib/image-compress';
 import {
   AlertTriangle,
@@ -61,6 +65,7 @@ import {
   Mic,
   RotateCcw,
   RotateCw,
+  Scissors,
   Sparkles,
   UserCheck,
   VolumeX,
@@ -140,6 +145,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const [generatingEpisodeNumber, setGeneratingEpisodeNumber] = useState<number | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [splittingKeyframe, setSplittingKeyframe] = useState<'start' | 'end' | null>(null);
+  const [splittingGridPanel, setSplittingGridPanel] = useState<'panel1' | 'all' | null>(null);
+  const [croppedGridPanels, setCroppedGridPanels] = useState<
+    Array<{ panelNumber: number; dataUrl: string }>
+  >([]);
   const [showMorphGuide, setShowMorphGuide] = useState(false);
 
   useRegisterActiveRenderTask(
@@ -169,6 +178,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       activeSessionLosslessPng.delete(activeId);
     }
     setRenderError(null);
+    setCroppedGridPanels([]);
     if (currentProject?.categoryId === 'affiliate-marketing') {
       setActiveTab('video_json');
     }
@@ -424,6 +434,54 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       });
     } finally {
       setSplittingKeyframe(null);
+    }
+  };
+
+  const handleCropGridPanels = async (mode: 'panel1' | 'all') => {
+    if (!activeStoryboardImage) {
+      showToast({
+        type: 'warning',
+        title: 'Gambar Storyboard Belum Dirender',
+        message: 'Render gambar storyboard terlebih dahulu untuk memotong panel tunggal.',
+      });
+      return;
+    }
+
+    setSplittingGridPanel(mode);
+    try {
+      const panels = await splitStoryboardGridPanels(activeStoryboardImage, panelCount);
+      setCroppedGridPanels(panels);
+
+      const slug =
+        (currentProject.name || 'fixprom_panel')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '') || 'storyboard';
+
+      if (mode === 'panel1' && panels[0]) {
+        downloadDataUrl(panels[0].dataUrl, `${slug}_panel_01_frame_awal.png`);
+        showToast({
+          type: 'success',
+          title: 'Panel 1 Full-Frame Terunduh (0 Kredit)',
+          message:
+            'Garis putih & tepi grid sudah dipotong bersih. Unggah Panel 1 ini sebagai Start Frame di Google Flow / Veo / Kling (jangan unggah gambar grid utuh!).',
+        });
+      } else {
+        showToast({
+          type: 'success',
+          title: `${panels.length} Panel Tunggal Siap Diunduh (0 Kredit)`,
+          message:
+            'Klik salah satu panel di bawah untuk mengunduh frame full-screen bebas garis grid.',
+        });
+      }
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Memotong Grid Panel',
+        message: err?.message || 'Silakan unduh gambar utuh lalu crop per panel.',
+      });
+    } finally {
+      setSplittingGridPanel(null);
     }
   };
 
@@ -1496,6 +1554,85 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       Render Ulang (15 Kredit)
                     </Button>
                   </div>
+
+                  {panelCount >= 4 && (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5 text-xs">
+                      <div className="space-y-1">
+                        <p className="font-semibold text-amber-950 flex items-center gap-1.5">
+                          <Scissors className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                          <span>Potong Panel Tunggal untuk Image-to-Video (0 Kredit)</span>
+                        </p>
+                        <p className="text-[11px] text-amber-900/90 leading-relaxed">
+                          Agar Veo / Kling / Runway tidak meng-animate kotak kolase {panelCount}-panel atau angka sudut, potong panelnya di sini lalu unggah <strong>1 frame penuh</strong> ke generator video:
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="ink"
+                          size="sm"
+                          loading={splittingGridPanel === 'panel1'}
+                          icon={<Download className="w-3.5 h-3.5 text-paper" />}
+                          onClick={() => void handleCropGridPanels('panel1')}
+                        >
+                          Unduh Panel 1 (Frame Awal I2V)
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={splittingGridPanel === 'all'}
+                          icon={<Scissors className="w-3.5 h-3.5 text-cinema-accent" />}
+                          onClick={() =>
+                            croppedGridPanels.length > 0
+                              ? setCroppedGridPanels([])
+                              : void handleCropGridPanels('all')
+                          }
+                        >
+                          {croppedGridPanels.length > 0
+                            ? 'Tutup Potongan Panel'
+                            : `Lihat & Unduh Semua (${panelCount} Panel)`}
+                        </Button>
+                      </div>
+
+                      {croppedGridPanels.length > 0 && (
+                        <div className="pt-2 border-t border-amber-500/20 space-y-2">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {croppedGridPanels.map((item) => {
+                              const slug =
+                                (currentProject.name || 'fixprom_panel')
+                                  .toLowerCase()
+                                  .replace(/[^a-z0-9]+/g, '_')
+                                  .replace(/^_+|_+$/g, '') || 'storyboard';
+                              return (
+                                <button
+                                  key={item.panelNumber}
+                                  type="button"
+                                  onClick={() =>
+                                    downloadDataUrl(
+                                      item.dataUrl,
+                                      `${slug}_panel_${String(item.panelNumber).padStart(2, '0')}.png`
+                                    )
+                                  }
+                                  className="group rounded-lg overflow-hidden bg-white border border-amber-500/30 hover:border-ink transition-all text-left cursor-pointer"
+                                  title={`Unduh Panel ${item.panelNumber} PNG`}
+                                >
+                                  <img
+                                    src={item.dataUrl}
+                                    alt={`Panel ${item.panelNumber}`}
+                                    className="w-full h-24 object-cover"
+                                  />
+                                  <div className="px-2 py-1 flex items-center justify-between text-[10px] font-semibold text-ink bg-paper">
+                                    <span>Panel {item.panelNumber}</span>
+                                    <Download className="w-3 h-3 text-cinema-accent group-hover:text-ink" />
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="p-6 rounded-xl bg-white border border-dashed border-[#c7bfb0] flex flex-col items-center justify-center text-center min-h-64 space-y-3">

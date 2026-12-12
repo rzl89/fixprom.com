@@ -55,14 +55,12 @@ function computeSpeechPacingBudget(totalSeconds, panelCount) {
   }
 
   if (panelCount === 4 || panelCount === 6) {
-    const maxWordsCompact = Math.max(8, Math.min(155, Math.round(totalSeconds * 1.8)));
+    const maxWordsCompact = Math.max(8, Math.min(155, Math.round(totalSeconds * 1.85)));
     const maxSpokenCompact =
       totalSeconds <= 6
         ? Math.min(2, panelCount)
         : totalSeconds <= 11
         ? Math.min(panelCount - 1, 3)
-        : totalSeconds <= 18
-        ? Math.max(2, panelCount - 1)
         : panelCount;
     const recCompact =
       panelCount === 4
@@ -78,16 +76,16 @@ function computeSpeechPacingBudget(totalSeconds, panelCount) {
         : [1, 2, 3, 4, 5, 6];
     const perPanelCompact = Math.max(4, Math.min(22, Math.ceil(maxWordsCompact / maxSpokenCompact)));
     const finalLimitCompact =
-      totalSeconds <= 11 ? 0 : Math.max(3, Math.min(perPanelCompact - 1, 10));
+      totalSeconds <= 11 ? 0 : Math.max(4, Math.min(perPanelCompact, 10));
     return {
       perPanelWordLimit: perPanelCompact,
       finalPanelWordLimit: finalLimitCompact,
       maxSpokenPanels: maxSpokenCompact,
       recommendedSpokenPanels: recCompact,
       maxTotalVoWords: maxWordsCompact,
-      endBufferSeconds: 1.0,
-      commercialMaxWords: Math.max(8, Math.round(totalSeconds * 1.4)),
-      playbookWordBudgetLabel: `${Math.max(6, Math.round(maxWordsCompact * 0.7))}-${maxWordsCompact} words total across the ${panelCount}-panel ${totalSeconds}-second video (~1.8 words/sec with >= 1.0s final landing buffer)`,
+      endBufferSeconds: totalSeconds <= 11 ? 1.0 : 0.8,
+      commercialMaxWords: Math.max(8, Math.round(totalSeconds * 1.6)),
+      playbookWordBudgetLabel: `${Math.max(6, Math.round(maxWordsCompact * 0.7))}-${maxWordsCompact} words total across the ${panelCount}-panel ${totalSeconds}-second video (~1.8 words/sec with >= ${totalSeconds <= 11 ? '1.0' : '0.8'}s final landing buffer)`,
     };
   }
 

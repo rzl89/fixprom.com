@@ -415,6 +415,7 @@ export function resolveEffectivePanelSpec({
   // Hard category guard: 2-Keyframe morphing is strictly limited to `satisfying-restoration`!
   // Any stale manual/idea hint of 2 panels on any other category is normalized to 4 panels.
   const normalizedCategory = String(categoryId || '').trim().toLowerCase();
+  const isAffiliateCleanPanels = normalizedCategory === 'affiliate-marketing';
   let keyframeDurationLimited = false;
   let keyframeLimitNoticeId = '';
   let keyframeLimitNoticeEn = '';
@@ -500,14 +501,20 @@ export function resolveEffectivePanelSpec({
     readingOrder =
       'left to right, top to bottom in a 2x2 grid: Row 1 (Panel 1 top-left, Panel 2 top-right), Row 2 (Panel 3 bottom-left, Panel 4 bottom-right)';
     panelBorders = 'clean thin white gutters separating the 2x2 quad grid';
-    panelNumbers = 'small clear number badges (1..4) in top-left corner of each panel';
+    panelNumbers = isAffiliateCleanPanels
+      ? 'strictly NONE — zero panel numbers or corner badges (1..4) inside any cell so each cropped panel works directly as a spotless I2V frame'
+      : 'small clear number badges (1..4) in top-left corner of each panel';
     taskDescription =
       '4-panel storyboard contact sheet grid (strictly 2 columns by 2 rows = 4 large high-detail panels), single image';
-    sourceImageLabel = 'the generated 4-panel (2x2) storyboard grid';
+    sourceImageLabel =
+      'individual cropped single-frame panels extracted from the generated 4-panel (2x2) storyboard grid (NEVER upload the raw 2x2 grid collage directly into Image-to-Video)';
     badgeId = isAdOrAffiliate ? '4-Panel Fast UGC (2×2)' : '4-Panel Quick Beats (2×2)';
     badgeEn = isAdOrAffiliate ? '4-Panel Fast UGC (2×2)' : '4-Panel Quick Beats (2×2)';
     negativeGridGuardrails =
-      '6 panels, 8 panels, 9 panels, 12 panels, 2x4 grid, 3x3 grid, 3 rows, 4 rows, fewer than 4 panels, missing panels';
+      '6 panels, 8 panels, 9 panels, 12 panels, 2x4 grid, 3x3 grid, 3 rows, 4 rows, fewer than 4 panels, missing panels' +
+      (isAffiliateCleanPanels
+        ? ', panel numbers, corner number badges 1 2 3 4, background floor mirror clone'
+        : '');
   } else if (panelCount === 6) {
     rows = 3;
     columns = 2;
@@ -515,26 +522,39 @@ export function resolveEffectivePanelSpec({
     readingOrder =
       'left to right, top to bottom in a 2x3 grid: Row 1 (Panels 1 & 2), Row 2 (Panels 3 & 4), Row 3 (Panels 5 & 6)';
     panelBorders = 'clean thin white gutters separating the 2-column by 3-row grid';
-    panelNumbers = 'small clear number badges (1..6) in top-left corner of each panel';
+    panelNumbers = isAffiliateCleanPanels
+      ? 'strictly NONE — zero panel numbers or corner badges (1..6) inside any cell so each cropped panel works directly as a spotless I2V frame'
+      : 'small clear number badges (1..6) in top-left corner of each panel';
     taskDescription =
       '6-panel storyboard contact sheet grid (strictly 2 columns by 3 rows = 6 panels), single image';
-    sourceImageLabel = 'the generated 6-panel (2x3) storyboard grid';
+    sourceImageLabel =
+      'individual cropped single-frame panels extracted from the generated 6-panel (2x3) storyboard grid (NEVER upload the raw 2x3 grid collage directly into Image-to-Video)';
     badgeId = '6-Panel Compact Grid (2×3)';
     badgeEn = '6-Panel Compact Grid (2×3)';
     negativeGridGuardrails =
-      '8 panels, 9 panels, 12 panels, 2x4 grid, 3x3 grid, 4 rows, fewer than 6 panels, missing panels 5 or 6';
+      '8 panels, 9 panels, 12 panels, 2x4 grid, 3x3 grid, 4 rows, fewer than 6 panels, missing panels 5 or 6' +
+      (isAffiliateCleanPanels
+        ? ', panel numbers, corner number badges 1..6, background floor mirror clone'
+        : '');
   } else if (panelCount === 9) {
     rows = 3;
     columns = 3;
     formatMode = 'commercial_nine_grid_3x3';
     readingOrder = 'left to right, top to bottom, panels numbered 1-9';
     panelBorders = 'thin clean white gutters separating every panel';
-    panelNumbers = 'small clear number badge in top-left corner of each panel';
+    panelNumbers = isAffiliateCleanPanels
+      ? 'strictly NONE — zero panel numbers or corner badges (1..9) inside any cell so each cropped panel works directly as a spotless I2V frame'
+      : 'small clear number badge in top-left corner of each panel';
     taskDescription = '9-panel storyboard grid, single image';
-    sourceImageLabel = 'the generated 9-panel storyboard grid';
+    sourceImageLabel =
+      'individual cropped single-frame panels extracted from the generated 9-panel storyboard grid (NEVER upload the raw 3x3 grid collage directly into Image-to-Video)';
     badgeId = '9-Panel Commercial Grid (3×3)';
     badgeEn = '9-Panel Commercial Grid (3×3)';
-    negativeGridGuardrails = 'no more than 9 panels, no 12 panels, no missing panels, no merged panels';
+    negativeGridGuardrails =
+      'no more than 9 panels, no 12 panels, no missing panels, no merged panels' +
+      (isAffiliateCleanPanels
+        ? ', panel numbers, corner number badges 1..9, background floor mirror clone'
+        : '');
   }
 
   return {
@@ -818,12 +838,19 @@ export function buildAdaptiveImageRenderGridInstruction({
         ].join('\n');
   }
 
+  const isAffiliateClean = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
+  const affiliateAntiMirrorClause = isAffiliateClean
+    ? 'STRICT ZERO-BADGE & ANTI-MIRROR-CLONE RULES: DO NOT draw any panel number badges (1..9), corner digits, headers, or text labels inside the panels! Keep backgrounds bright sunlit studio / cream linen curtains / clean interior walls WITHOUT any background floor mirror or arched mirror that creates mismatched twin mirror-selfie reflections.'
+    : '';
+
   if (count === 4) {
     return [
       'TASK: Render ONE high-resolution 4-panel storyboard contact sheet arranged in a strict 2-column by 2-row quad grid (2x2 = EXACTLY 4 large high-detail rectangular frames separated by thin crisp white gutters):',
       '- Row 1 (top): Panel 1 (top-left) | Panel 2 (top-right)',
       '- Row 2 (bottom): Panel 3 (bottom-left) | Panel 4 (bottom-right)',
-      'CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, or text labels. Place only a tiny discreet number (1..4) in each panel’s top-left corner. ALL 4 panels must be 100% visible and ultra-sharp.',
+      isAffiliateClean
+        ? `CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, text labels, or panel numbers (1..4). ${affiliateAntiMirrorClause} ALL 4 panels must be 100% visible and ultra-sharp.`
+        : 'CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, or text labels. Place only a tiny discreet number (1..4) in each panel’s top-left corner. ALL 4 panels must be 100% visible and ultra-sharp.',
     ].join('\n');
   }
 
@@ -833,7 +860,9 @@ export function buildAdaptiveImageRenderGridInstruction({
       '- Row 1 (top): Panel 1 (left) | Panel 2 (right)',
       '- Row 2 (middle): Panel 3 (left) | Panel 4 (right)',
       '- Row 3 (bottom): Panel 5 (left) | Panel 6 (right)',
-      'CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, or text labels. Place only a tiny discreet number (1..6) in each panel’s top-left corner. ALL 6 panels must be 100% visible without cropping Row 3.',
+      isAffiliateClean
+        ? `CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, text labels, or panel numbers (1..6). ${affiliateAntiMirrorClause} ALL 6 panels must be 100% visible without cropping Row 3.`
+        : 'CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, or text labels. Place only a tiny discreet number (1..6) in each panel’s top-left corner. ALL 6 panels must be 100% visible without cropping Row 3.',
     ].join('\n');
   }
 
@@ -843,7 +872,9 @@ export function buildAdaptiveImageRenderGridInstruction({
       '- Row 1: Panel 1 | Panel 2 | Panel 3',
       '- Row 2: Panel 4 | Panel 5 | Panel 6',
       '- Row 3: Panel 7 | Panel 8 | Panel 9',
-      'CRITICAL LAYOUT RULES: Place a tiny clean number badge (1..9) in the top-left corner of each panel. Keep frames clean and style-accurate with zero speech bubbles, zero watermarks, and all 9 panels completely visible.',
+      isAffiliateClean
+        ? `CRITICAL LAYOUT RULES: Keep every frame 100% clean and style-accurate with ZERO corner numbers (1..9), zero speech bubbles, zero watermarks, and all 9 panels completely visible. ${affiliateAntiMirrorClause}`
+        : 'CRITICAL LAYOUT RULES: Place a tiny clean number badge (1..9) in the top-left corner of each panel. Keep frames clean and style-accurate with zero speech bubbles, zero watermarks, and all 9 panels completely visible.',
     ].join('\n');
   }
 
