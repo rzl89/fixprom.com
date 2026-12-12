@@ -1439,6 +1439,8 @@ export const IdeaStudioPage: React.FC = () => {
               enabled: true,
               totalEpisodes: ideaTotalEpisodes,
               episodeNumber: 1,
+              storyFormat: idea.episodicConfig?.storyFormat || (isPrimaryMicrodramaCategory(idea.categoryId) ? selectedStoryFormat : 'mini_series'),
+              episodeCountMode: 'manual',
               tropeArchetype: resolvedIdeaTrope,
               cliffhangerStyle: resolvedIdeaClosing,
               ...(isPrimaryMicrodramaCategory(idea.categoryId)
