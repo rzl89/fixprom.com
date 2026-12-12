@@ -537,273 +537,264 @@ export const NanoBananaPromptStudio: React.FC = () => {
     <section className="space-y-5">
       {!selectedTool ? (
         <>
-          {/* 6 Category Visual Preview Cards */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                {t('Pilih dari 6 Kategori Visual (83 Tools)', 'Select from 6 Visual Categories (83 Tools)')}
-              </h3>
-              {category !== 'All' ? (
-                <button
-                  type="button"
-                  onClick={() => setCategory('All')}
-                  className="text-xs font-semibold text-cinema-accent hover:underline cursor-pointer"
-                >
-                  {t(`Tampilkan Semua (${UNIFIED_TOTAL_TOOLS} Tools)`, `Show All (${UNIFIED_TOTAL_TOOLS} Tools)`)}
-                </button>
-              ) : (
-                <span className="text-xs font-mono text-ink-muted tabular-nums">
-                  {t(
-                    `${UNIFIED_IMAGE_REQUIRED} Wajib Foto · ${UNIFIED_IMAGE_OPTIONAL} Foto Opsional`,
-                    `${UNIFIED_IMAGE_REQUIRED} Required Photo · ${UNIFIED_IMAGE_OPTIONAL} Optional Photo`
-                  )}
-                </span>
-              )}
-            </div>
+          {!selectedContentCategory ? (
+            <>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-cinema-accent">
+                    {t('AI Image Tools · 31 Kategori Konten', 'AI Image Tools · 31 Content Categories')}
+                  </div>
+                  <h2 className="mt-1 font-display text-xl font-bold text-ink">
+                    {t('Apa jenis konten yang sedang Anda buat?', 'What kind of content are you creating?')}
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
+                    {t(
+                      `Pilih kategori konten. Fixprom akan menampilkan alat visual yang paling relevan untuk kebutuhan tersebut. Total ${UNIFIED_TOTAL_TOOLS} tools termasuk 3 studio khusus.`,
+                      `Choose a content category. Fixprom will show visual tools relevant to that project. ${UNIFIED_TOTAL_TOOLS} tools in total, including 3 dedicated studios.`
+                    )}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-paper-line bg-white px-3 py-2 text-xs text-ink-muted">
+                  {UNIFIED_IMAGE_REQUIRED} {t('perlu foto', 'need an image')} · {UNIFIED_IMAGE_OPTIONAL} {t('foto opsional', 'optional image')}
+                </div>
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
-              {(NANO_BANANA_CATEGORIES as string[]).map((catKey) => {
-                const meta = getAiImageCategoryMeta(catKey);
-                const isSelected = category === catKey;
-                const count = categoryCounts[catKey] || 0;
-                return (
-                  <button
-                    key={catKey}
-                    type="button"
-                    onClick={() => setCategory(isSelected ? 'All' : catKey)}
-                    className={`group relative overflow-hidden rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
-                      isSelected
-                        ? 'border-ink ring-2 ring-ink/12 bg-white'
-                        : 'border-paper-line bg-white hover:border-ink/35'
-                    }`}
-                  >
-                    <div className="relative h-36 w-full overflow-hidden bg-paper-subtle border-b border-paper-line">
-                      <img
-                        src={meta.previewImage}
-                        alt={lang === 'id' ? meta.labelId : meta.labelEn}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-ink/85 px-2.5 py-1 text-[11px] font-semibold text-paper backdrop-blur-xs">
-                        <span>{meta.symbol}</span>
-                        <span>{lang === 'id' ? meta.badgeId : meta.badgeEn}</span>
-                      </div>
-                      <div className="absolute top-2.5 right-2.5 rounded-md border border-white/15 bg-ink/85 px-2.5 py-1 text-[11px] font-mono text-paper backdrop-blur-xs">
-                        {count} Tools
-                      </div>
-                    </div>
+              <div className="relative">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t('Cari kategori konten, misalnya Stickman, Affiliate, Edukasi...', 'Search content categories, e.g. Stickman, Affiliate, Education...')}
+                  className="w-full rounded-xl border border-paper-line bg-white py-3 pl-10 pr-3 text-base text-ink outline-none placeholder:text-ink-muted focus:border-ink sm:text-sm"
+                />
+              </div>
 
-                    <div className="p-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">
-                          {lang === 'id' ? meta.labelId : meta.labelEn}
-                        </h4>
-                        <span className="text-xs font-semibold text-cinema-accent">
-                          {isSelected ? t('Aktif ✓', 'Active ✓') : t('Filter →', 'Filter →')}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs leading-relaxed text-ink-secondary line-clamp-2">
-                        {lang === 'id' ? meta.summaryId : meta.summaryEn}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Search Input */}
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t(
-                `Cari berdasarkan fungsi, kategori, atau nama dari ${UNIFIED_TOTAL_TOOLS} AI Image Tools...`,
-                `Search by function, category, or name across ${UNIFIED_TOTAL_TOOLS} AI Image Tools...`
-              )}
-              className="w-full rounded-xl border border-paper-line bg-white py-3 pl-10 pr-3 text-base sm:text-sm text-ink placeholder:text-ink-muted outline-none focus:border-ink"
-            />
-          </div>
-
-          {/* Quick Category Pills */}
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-            <button
-              type="button"
-              onClick={() => setCategory('All')}
-              className={
-                'whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ' +
-                (category === 'All'
-                  ? 'border-ink bg-ink text-paper font-semibold'
-                  : 'border-paper-line bg-white text-ink-secondary hover:border-ink/35 hover:text-ink')
-              }
-            >
-              {t(`Semua Kategori (${UNIFIED_TOTAL_TOOLS})`, `All Categories (${UNIFIED_TOTAL_TOOLS})`)}
-            </button>
-            {(NANO_BANANA_CATEGORIES as string[]).map((item) => {
-              const meta = getAiImageCategoryMeta(item);
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setCategory(item)}
-                  className={
-                    'whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ' +
-                    (category === item
-                      ? 'border-ink bg-ink text-paper font-semibold'
-                      : 'border-paper-line bg-white text-ink-secondary hover:border-ink/35 hover:text-ink')
-                  }
-                >
-                  {meta.symbol} {lang === 'id' ? meta.labelId : meta.labelEn} ({categoryCounts[item] || 0})
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Tool Catalog Grid (Unified 82 Tools) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            {filteredItems.map((item) => {
-              if (item.kind === 'flagship') {
-                const catMeta = getAiImageCategoryMeta(item.category);
-                const title = lang === 'id' ? item.titleId : item.titleEn;
-                const desc = lang === 'id' ? item.descId : item.descEn;
-                const outputText = lang === 'id' ? item.outputId : item.outputEn;
-                const bestForText = lang === 'id' ? item.bestForId : item.bestForEn;
-                const inputLabel = lang === 'id' ? item.inputBadgeId : item.inputBadgeEn;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate(`/tools?tab=${item.tabTarget}`)}
-                    className="group flex flex-col justify-between overflow-hidden rounded-xl border border-cinema-accent/40 bg-white text-left transition-colors duration-150 hover:border-cinema-accent cursor-pointer"
-                  >
-                    <div>
-                      <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
-                        <img
-                          src={item.previewUrl}
-                          alt={title}
-                          loading="lazy"
-                          onError={(e) => {
-                            if (e.currentTarget.src !== window.location.origin + item.fallbackUrl) {
-                              e.currentTarget.src = item.fallbackUrl;
-                            }
+              {visibleCategoryGroups.map(([group, categories]) => (
+                <section key={group} className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-base font-bold text-ink">{group}</h3>
+                    <span className="text-xs text-ink-muted">{categories.length} {t('kategori', 'categories')}</span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {categories.map((contentCategory) => {
+                      const bundle = getCategoryToolRecommendations(contentCategory.id, lang);
+                      const recommendationCount = bundle.tools.length + bundle.featuredStudios.length;
+                      return (
+                        <button
+                          key={contentCategory.id}
+                          type="button"
+                          onClick={() => {
+                            setQuery('');
+                            navigate(`/tools?contentCategory=${encodeURIComponent(contentCategory.id)}`);
                           }}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-ink/85 text-paper text-[10px] font-semibold">
-                          {inputLabel}
+                          className="group overflow-hidden rounded-xl border border-paper-line bg-white text-left transition-colors hover:border-cinema-accent"
+                        >
+                          <div className="relative h-36 overflow-hidden border-b border-paper-line bg-paper-subtle">
+                            <img
+                              src={contentCategory.thumbnailUrl}
+                              alt={contentCategory.name}
+                              loading="lazy"
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                            <span className="absolute bottom-2 left-2 rounded-md bg-ink/85 px-2.5 py-1 text-[11px] font-semibold text-paper">
+                              {recommendationCount} {t('rekomendasi visual', 'visual recommendations')}
+                            </span>
+                          </div>
+                          <div className="space-y-1.5 p-3.5">
+                            <h4 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">
+                              {contentCategory.name}
+                            </h4>
+                            <p className="line-clamp-3 text-xs leading-relaxed text-ink-secondary">
+                              {contentCategory.description}
+                            </p>
+                            <span className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-cinema-accent">
+                              {t('Lihat alat yang cocok', 'See matching tools')} <ChevronRight className="h-3.5 w-3.5" />
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+
+              {visibleCategoryGroups.length === 0 && (
+                <div className="rounded-xl border border-dashed border-[#c7bfb0] bg-white p-10 text-center text-sm text-ink-secondary">
+                  {t('Tidak ada kategori yang cocok. Coba kata kunci lain.', 'No matching category. Try another keyword.')}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    navigate('/tools?allCategories=1');
+                  }}
+                  className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink"
+                >
+                  <ArrowLeft className="h-4 w-4" /> {t('Semua kategori konten', 'All content categories')}
+                </button>
+                <div className="flex flex-col gap-4 rounded-xl border border-paper-line bg-white p-4 sm:flex-row sm:items-center sm:p-5">
+                  <img
+                    src={selectedContentCategory.thumbnailUrl}
+                    alt={selectedContentCategory.name}
+                    className="aspect-video w-full rounded-lg object-cover sm:w-52"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold uppercase tracking-wider text-cinema-accent">
+                      {selectedContentCategory.group}
+                    </div>
+                    <h2 className="mt-1 font-display text-xl font-bold text-ink">
+                      {selectedContentCategory.name}
+                    </h2>
+                    <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
+                      {selectedContentCategory.description}
+                    </p>
+                    {categoryBundle && (
+                      <p className="mt-2 text-xs text-ink-muted">
+                        {categoryBundle.headline} · {allCatalogItems.length} {t('alat visual yang disarankan', 'recommended visual tools')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {categoryBundle && (
+                  <p className="text-sm text-ink-secondary">{categoryBundle.subheadline}</p>
+                )}
+              </div>
+
+              <div className="relative">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t('Cari alat visual berdasarkan fungsi atau nama...', 'Search visual tools by name or purpose...')}
+                  className="w-full rounded-xl border border-paper-line bg-white py-3 pl-10 pr-3 text-base text-ink outline-none placeholder:text-ink-muted focus:border-ink sm:text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredItems.map((item) => {
+                  if (item.kind === 'flagship') {
+                    const catMeta = getAiImageCategoryMeta(item.category);
+                    const title = lang === 'id' ? item.titleId : item.titleEn;
+                    const desc = lang === 'id' ? item.descId : item.descEn;
+                    const outputText = lang === 'id' ? item.outputId : item.outputEn;
+                    const bestForText = lang === 'id' ? item.bestForId : item.bestForEn;
+                    const inputLabel = lang === 'id' ? item.inputBadgeId : item.inputBadgeEn;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigate(`/tools?tab=${item.tabTarget}&contentCategory=${encodeURIComponent(selectedContentCategoryId)}`)}
+                        className="group flex flex-col justify-between overflow-hidden rounded-xl border border-cinema-accent/40 bg-white text-left transition-colors hover:border-cinema-accent"
+                      >
+                        <div>
+                          <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
+                            <img
+                              src={item.previewUrl}
+                              alt={title}
+                              loading="lazy"
+                              onError={(event) => {
+                                if (event.currentTarget.src !== window.location.origin + item.fallbackUrl) {
+                                  event.currentTarget.src = item.fallbackUrl;
+                                }
+                              }}
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                            <span className="absolute left-2.5 top-2.5 rounded-md bg-ink/85 px-2 py-0.5 text-[10px] font-semibold text-paper">
+                              {inputLabel}
+                            </span>
+                          </div>
+                          <div className="space-y-2 p-4">
+                            <h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">{title}</h3>
+                            <p className="text-xs leading-relaxed text-ink-secondary">{desc}</p>
+                            {item.recommendationReason && (
+                              <p className="rounded-lg bg-paper p-2 text-xs leading-relaxed text-ink-secondary">
+                                <strong>{t('Mengapa cocok: ', 'Why it fits: ')}</strong>{item.recommendationReason}
+                              </p>
+                            )}
+                            <div className="space-y-1 border-t border-paper-line/80 pt-1.5 text-[11px] leading-snug">
+                              <div><strong className="text-emerald-800">{t('Hasil akhir: ', 'Output: ')}</strong>{outputText}</div>
+                              <div className="text-ink-secondary"><strong className="text-ink">{t('Cocok untuk: ', 'Best for: ')}</strong>{bestForText}</div>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 border-t border-paper-line bg-[#fbf7f2] px-4 py-2.5">
+                          <span className="text-xs font-medium text-ink-secondary">{lang === 'id' ? catMeta.labelId : catMeta.labelEn}</span>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent">
+                            {t('Buka studio', 'Open studio')} <ChevronRight className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  }
+
+                  const tool = item.tool;
+                  const display = getAiImageToolDisplay(tool, lang);
+                  const preview = getAiImageToolPreview(tool.id, tool.category);
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      onClick={() => selectTool(tool)}
+                      className="group flex flex-col justify-between overflow-hidden rounded-xl border border-paper-line bg-white text-left transition-colors hover:border-ink/35"
+                    >
+                      <div>
+                        <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
+                          <img
+                            src={preview.url}
+                            alt={display.title}
+                            loading="lazy"
+                            onError={(event) => {
+                              if (event.currentTarget.src !== window.location.origin + preview.fallbackUrl) {
+                                event.currentTarget.src = preview.fallbackUrl;
+                              }
+                            }}
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                          <span className="absolute left-2.5 top-2.5 rounded-md bg-ink/85 px-2 py-0.5 text-[10px] font-semibold text-paper">
+                            {display.inputBadge.label}
+                          </span>
+                          {tool.variants && tool.variants.length > 1 && (
+                            <span className="absolute right-2.5 top-2.5 rounded-md bg-cinema-accent px-2 py-0.5 text-[10px] font-semibold text-white">
+                              {tool.variants.length} {t('variasi', 'variations')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="space-y-2 p-4">
+                          <h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">{display.title}</h3>
+                          <p className="text-xs leading-relaxed text-ink-secondary">{display.description}</p>
+                          {item.recommendationReason && (
+                            <p className="rounded-lg bg-paper p-2 text-xs leading-relaxed text-ink-secondary">
+                              <strong>{t('Mengapa cocok: ', 'Why it fits: ')}</strong>{item.recommendationReason}
+                            </p>
+                          )}
+                          <div className="space-y-1 border-t border-paper-line/80 pt-1.5 text-[11px] leading-snug">
+                            <div><strong className="text-emerald-800">{t('Hasil akhir: ', 'Output: ')}</strong>{display.outputSummary}</div>
+                            {display.bestFor && <div className="text-ink-secondary"><strong className="text-ink">{t('Cocok untuk: ', 'Best for: ')}</strong>{display.bestFor}</div>}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-paper-line bg-[#fbf7f2] px-4 py-2.5">
+                        <span className="text-xs font-medium text-ink-secondary">{display.functionBadge}</span>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent">
+                          {t('Gunakan alat', 'Use tool')} <ChevronRight className="h-3.5 w-3.5" />
                         </span>
                       </div>
+                    </button>
+                  );
+                })}
+              </div>
 
-                      <div className="p-4 space-y-2">
-                        <h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">
-                          {title}
-                        </h3>
-                        <p className="text-xs leading-relaxed text-ink-secondary">
-                          {desc}
-                        </p>
-                        <div className="pt-1.5 border-t border-paper-line/80 space-y-1 text-[11px] leading-snug">
-                          <div className="text-ink">
-                            <span className="font-semibold text-emerald-800">{t('Hasil Akhir: ', 'Result: ')}</span>
-                            <span>{outputText}</span>
-                          </div>
-                          <div className="text-ink-secondary">
-                            <span className="font-semibold text-ink">{t('Cocok untuk: ', 'Best for: ')}</span>
-                            <span>{bestForText}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 border-t border-paper-line px-4 py-2.5 bg-[#fbf7f2]">
-                      <span className="text-xs font-medium text-ink-secondary">
-                        {lang === 'id' ? catMeta.labelId : catMeta.labelEn}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent">
-                        {t('Buka Studio', 'Open studio')} <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </button>
-                );
-              }
-
-              const tool = item.tool;
-              const catMeta = getAiImageCategoryMeta(tool.category);
-              const display = getAiImageToolDisplay(tool, lang);
-              const preview = getAiImageToolPreview(tool.id, tool.category);
-              return (
-                <button
-                  key={tool.id}
-                  type="button"
-                  onClick={() => selectTool(tool)}
-                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-paper-line bg-white text-left transition-colors duration-150 hover:border-ink/35 cursor-pointer"
-                >
-                  <div>
-                    <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
-                      <img
-                        src={preview.url}
-                        alt={display.title}
-                        loading="lazy"
-                        onError={(e) => {
-                          if (e.currentTarget.src !== window.location.origin + preview.fallbackUrl) {
-                            e.currentTarget.src = preview.fallbackUrl;
-                          }
-                        }}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <span
-                        className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
-                          display.inputBadge.kind === 'required'
-                            ? 'bg-white/95 text-ink border-paper-line'
-                            : 'bg-emerald-50/95 text-emerald-900 border-emerald-200'
-                        }`}
-                      >
-                        {display.inputBadge.label}
-                      </span>
-                    </div>
-
-                    <div className="p-4 space-y-2">
-                      <h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">
-                        {display.title}
-                      </h3>
-                      <p className="text-xs leading-relaxed text-ink-secondary">
-                        {display.description}
-                      </p>
-                      <div className="pt-1.5 border-t border-paper-line/80 space-y-1 text-[11px] leading-snug">
-                        <div className="text-ink">
-                          <span className="font-semibold text-emerald-800">{t('Hasil Akhir: ', 'Result: ')}</span>
-                          <span>{display.outputSummary}</span>
-                        </div>
-                        {display.bestFor && (
-                          <div className="text-ink-secondary">
-                            <span className="font-semibold text-ink">{t('Cocok untuk: ', 'Best for: ')}</span>
-                            <span>{display.bestFor}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 border-t border-paper-line px-4 py-2.5 bg-paper/40">
-                    <span className="text-xs text-ink-muted">
-                      {lang === 'id' ? catMeta.labelId : catMeta.labelEn}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent">
-                      {t('Gunakan Tool', 'Open tool')} <ChevronRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {filteredItems.length === 0 && (
-            <div className="rounded-xl border border-dashed border-[#c7bfb0] bg-white p-10 text-center text-sm text-ink-secondary">
-              {t(
-                'Tidak ada tool yang cocok dengan pencarian ini. Coba kata kunci atau kategori lain.',
-                'No tools match this search. Try another keyword or category.'
+              {filteredItems.length === 0 && (
+                <div className="rounded-xl border border-dashed border-[#c7bfb0] bg-white p-10 text-center text-sm text-ink-secondary">
+                  {t('Tidak ada alat yang cocok dengan pencarian ini.', 'No matching visual tools found.')}
+                </div>
               )}
-            </div>
+            </>
           )}
         </>
       ) : (
