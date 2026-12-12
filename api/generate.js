@@ -548,6 +548,17 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
       "suggestedLocation": "string (Bahasa Indonesia)",
       "localizationNotes": "string (Catatan adaptasi gaya bahasa, budaya, & selera audiens Indonesia — Bahasa Indonesia natural)",
       "creativeRationale": "string (Alasan mengapa format ini kuat di TikTok/YouTube Shorts — Bahasa Indonesia)",
+      "storyDNA": {
+        "genreMix": ["string (1-3 genre utama/hybrid yang benar-benar sesuai cerita)"],
+        "premise": "string (premis faktual cerita, bukan label genre)",
+        "conflictEngine": "string (mekanisme sebab-akibat konflik utama)",
+        "protagonistDrive": "string (tujuan, kebutuhan, atau pilihan sulit protagonis)",
+        "characterDynamics": ["string (relasi dan dinamika antartokoh)"],
+        "twistMechanism": "string (cara kejutan muncul dan bukti/foreshadowing-nya)",
+        "setting": "string (lokasi dan konteks sosial Indonesia atau universal-lokal yang nyata)",
+        "endingType": "string (happy, tragic, bittersweet, ironic, open, atau moral ambiguity beserta alasannya)",
+        "themes": ["string (tema manusiawi yang benar-benar muncul)"]
+      },
       "viralMetrics": {
         "viralScore": 85,
         "hookScore": 88,
