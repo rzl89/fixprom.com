@@ -126,7 +126,7 @@ export async function generateContentIdeas(
   // 1. Retrieve historical idea memory to avoid repeating past ideas
   let recentIdeas: Array<{ title: string; hook: string; premise: string; synopsis?: string; conflict?: string; ending?: string; suggestedLocation?: string; topic?: string; creativeDirection?: string; normalizedText?: string; storyDNA?: Record<string, unknown>; categoryId?: string }> = [];
   try {
-    recentIdeas = await fetchRecentIdeasFromSupabase(config.categoryId, 15);
+    recentIdeas = await fetchRecentIdeasFromSupabase(config.categoryId, config.categoryId === 'microdrama' ? 50 : 15);
   } catch (e) {
     console.warn('Could not retrieve recent idea history:', e);
   }
