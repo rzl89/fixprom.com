@@ -5,7 +5,7 @@ import {
   buildGuidedQuickPickStepText,
 } from '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 import { buildMcpQuickStudioHtml } from '@/lib/flowstoryboard/mcp-quick-studio-widget.mjs';
-import { buildSafeStdioToolPayload } from '../../mcp-server/index.mjs';
+import { buildSafeStdioToolPayload } from '../../mcp-server/payload-utils.mjs';
 import {
   SUPPORTED_TUTORIAL_MODELS,
   TUTORIAL_RULES_UPDATED_DATE,
