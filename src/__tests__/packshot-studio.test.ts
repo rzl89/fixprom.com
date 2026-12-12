@@ -174,6 +174,7 @@ describe('Product Packshot Studio v3 (packshot-studio.mjs)', () => {
     expect(seen[0].body.tool_choice).toEqual({ type: 'image_generation' });
     expect(seen[0].body.tools[0]).toEqual({
       type: 'image_generation',
+      model: 'gpt-6.1-terra',
       action: 'edit',
       size: '1536x1024',
       quality: 'high',

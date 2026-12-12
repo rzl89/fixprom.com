@@ -11,9 +11,9 @@ import {
 } from './product-ad-models.mjs';
 import {
   DEFAULT_LLM_CONFIG,
+  LOCKED_IMAGE_GENERATION_MODEL,
   buildLlmSamplingParams,
   normalizeLlmConfig,
-  resolveGeminiImageModel,
 } from './llm-config.mjs';
 import {
   arrayBufferToBase64,
@@ -345,7 +345,7 @@ export async function generateFashion3QuarterViewImage({
       ? { visionTemperature }
       : {}),
   });
-  const activeModel = effectiveConfig.defaultModel || 'gpt-6.1-terra';
+  const activeModel = LOCKED_IMAGE_GENERATION_MODEL;
   const resolvedQuality = 'medium';
   const creditsCost = STUDIO_3QV_CREDIT_COST;
   const ratioMeta = resolveStudio3qvAspectRatio(aspectRatio);
@@ -371,7 +371,6 @@ export async function generateFashion3QuarterViewImage({
 
   const apiRes = await callOpenAIResponsesImageTool({
     model: activeModel,
-    geminiImageModel: resolveGeminiImageModel(effectiveConfig),
     samplingParams,
     promptText: promptUsed,
     imageDataUrls: [...(faceDataUrl ? [faceDataUrl] : []), outfitData.dataUrl],

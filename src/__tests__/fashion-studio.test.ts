@@ -115,12 +115,13 @@ describe('Fashion Studio — OUTFIT 3 QUARTER VIEW (fashion-studio.mjs)', () => 
     expect(seenCalls[0].toolChoice).toEqual({ type: 'image_generation' });
     expect(seenCalls[0].tool).toEqual({
       type: 'image_generation',
+      model: 'gpt-6.1-terra',
       action: 'edit',
       size: '1536x1024',
       quality: 'medium',
       output_format: 'png',
     });
-    expect('model' in seenCalls[0].tool).toBe(false);
+    expect(seenCalls[0].tool.model).toBe('gpt-6.1-terra');
     expect('input_fidelity' in seenCalls[0].tool).toBe(false);
     expect(seenCalls[0].imageInputs).toHaveLength(2);
     expect(res.ok).toBe(true);

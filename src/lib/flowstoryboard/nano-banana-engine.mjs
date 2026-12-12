@@ -1,9 +1,9 @@
 import { NANO_BANANA_TOOLS } from '../../data/nano-banana-tools.mjs';
 import {
   DEFAULT_LLM_CONFIG,
+  LOCKED_IMAGE_GENERATION_MODEL,
   buildLlmSamplingParams,
   normalizeLlmConfig,
-  resolveGeminiImageModel,
 } from './llm-config.mjs';
 import {
   callOpenAIResponsesImageTool,
@@ -91,13 +91,13 @@ export async function generateNanoBananaImage({
   const imageUrls = validated.referenceImages.map((item) => item.dataUrl);
   const promptUsed = buildNanoBananaPrompt({ tool, userBrief, aspectRatio: ratio, referenceImages: validated.referenceImages });
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
-  const activeModel = effectiveConfig.defaultModel || DEFAULT_LLM_CONFIG.defaultModel;
+  const activeModel = LOCKED_IMAGE_GENERATION_MODEL;
   const samplingParams = buildLlmSamplingParams({
     model: activeModel, hasVisionImages: imageUrls.length > 0,
     llmConfig: effectiveConfig, apiSurface: 'responses',
   });
   const apiRes = await callOpenAIResponsesImageTool({
-    model: activeModel, geminiImageModel: resolveGeminiImageModel(effectiveConfig), samplingParams, promptText: promptUsed, imageDataUrls: imageUrls,
+    model: activeModel, samplingParams, promptText: promptUsed, imageDataUrls: imageUrls,
     size: OUTPUT_SIZES[ratio], quality: resolvedQuality,
     action: imageUrls.length > 0 ? 'edit' : 'generate', outputFormat: 'png',
     apiKey, fetchImpl, timeoutMs,

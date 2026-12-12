@@ -670,13 +670,16 @@ export default async function handler(req, res) {
     } = req.body || {};
 
     const llmConfig = await fetchLlmConfig(supabase);
-    const useGeminiImg =
-      (auth.isByok && customApiKey && String(customApiKey).trim().startsWith('AIza')) ||
-      (!(auth.isByok && customApiKey) && resolveLlmProviderFromModel(llmConfig.defaultModel) === 'gemini');
-    const platformImgCtx = useGeminiImg
-      ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
-      : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
-    const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformImgCtx.apiKey) || '';
+    // All image generation is strictly locked to OpenAI gpt-6.1-terra (A1/A2), never Gemini.
+    const customOpenAiKey =
+      auth.isByok && customApiKey && !String(customApiKey).trim().startsWith('AIza')
+        ? String(customApiKey).trim()
+        : '';
+    const platformImgCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
+    const openAiKey =
+      auth.isByok && customApiKey
+        ? String(customApiKey).trim()
+        : customOpenAiKey || platformImgCtx.apiKey || '';
     const resolvedModelImg = [modelImage, imageADataUrl, imageAUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedProductImg = [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
 
@@ -1973,12 +1976,11 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       );
 
       // Optional Simultaneous Storyboard Grid Image Render inside the 15-Credit Bundle when `renderImage: true`
+      // Strictly locked to OpenAI gpt-6.1-terra + OpenAI image key even if Text/Storyboard JSON used Gemini.
       let renderedStoryboardImage = null;
       if (renderImage && (auth.isPro || auth.isByok || auth.isAdmin)) {
-        const imageCtx = useGeminiStory
-          ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
-          : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
-        const imageOpenAiKey = auth.isByok && customApiKey ? customApiKey : imageCtx.apiKey || openAiKey;
+        const imageCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
+        const imageOpenAiKey = auth.isByok && customApiKey ? customApiKey : imageCtx.apiKey || '';
         const renderOut = await renderStoryboardGridImage({
           imagePromptJson: imageJson,
           scenes: panels.map((p) => ({

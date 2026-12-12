@@ -50,21 +50,21 @@ const SLOT_LABELS: Record<
 > = {
   gemini: {
     title: 'Kunci API Google Gemini Free / AI Studio (AIza...)',
-    subtitle: 'Aktif penuh untuk Generate Ide, Storyboard, AI Vision & Gambar saat Model Utama memilih Google Gemini.',
+    subtitle: 'Aktif untuk Teks, Ide, Storyboard JSON & AI Vision saat Model Utama memilih Google Gemini (Generate Gambar tetap terkunci ke OpenAI gpt-6.1-terra).',
     fieldLabel: 'Google Gemini API Key (write-only)',
     placeholder: 'AIzaSy...',
     hint: 'Format API key Google Gemini harus diawali "AIza", tanpa spasi, dan minimal 25 karakter.',
   },
   primary: {
     title: 'Kunci Utama OpenAI — Teks, Ide, Storyboard, Vision (sk-...)',
-    subtitle: 'Dipakai utama saat memilih model OpenAI (GPT-6.1 Terra / GPT-4o / o3) dan cadangan gambar bila slot Gambar kosong.',
+    subtitle: 'Dipakai utama saat memilih model OpenAI (GPT-6.1 Terra / GPT-4o / o3) dan cadangan gambar gpt-6.1-terra bila slot Gambar kosong.',
     fieldLabel: 'OpenAI API Key (write-only)',
     placeholder: 'sk-proj-...',
     hint: 'Format API key OpenAI harus diawali "sk-", tanpa spasi, dan minimal 23 karakter.',
   },
   image: {
-    title: 'Kunci Khusus Generate Gambar OpenAI (opsional · sk-...)',
-    subtitle: 'Opsional khusus Render Storyboard, Outfit 3QV, Packshot, dan AI Image Tools bila memakai OpenAI.',
+    title: 'Kunci Khusus Generate Gambar OpenAI — Terkunci gpt-6.1-terra (opsional · sk-...)',
+    subtitle: 'Wajib/opsional khusus Render Storyboard, Outfit 3QV, Packshot, dan AI Image Tools (terkunci mutlak ke model gpt-6.1-terra meski Teks memakai Gemini).',
     fieldLabel: 'OpenAI Image API Key (write-only)',
     placeholder: 'sk-proj-...',
     hint: 'Format API key OpenAI harus diawali "sk-", tanpa spasi, dan minimal 23 karakter.',

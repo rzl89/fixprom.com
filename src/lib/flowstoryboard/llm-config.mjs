@@ -5,6 +5,7 @@
  */
 
 export const LLM_CONFIG_SETTINGS_KEY = 'llm_config';
+export const LOCKED_IMAGE_GENERATION_MODEL = 'gpt-6.1-terra';
 
 export const LLM_PROVIDER_CATALOG = Object.freeze([
   {

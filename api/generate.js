@@ -1499,18 +1499,20 @@ export default async function handler(req, res) {
 
     async function runToolWithKeyFailover(purpose, run) {
       const llmCfg = await getRequestLlmConfig();
+      // Image generation is hard-locked to OpenAI gpt-6.1-terra (never routed to Gemini).
       const useGeminiTool =
-        apiKeySource === 'client_custom'
+        purpose !== 'image' &&
+        (apiKeySource === 'client_custom'
           ? String(apiKey || '').trim().startsWith('AIza')
-          : resolveLlmProviderFromModel(llmCfg?.defaultModel) === 'gemini';
+          : resolveLlmProviderFromModel(llmCfg?.defaultModel) === 'gemini');
 
       const ctx =
         apiKeySource === 'client_custom'
           ? { apiKey: apiKey.trim(), source: 'client_custom', fallbackApiKey: '' }
-          : useGeminiTool
-            ? await resolvePlatformGeminiKey({ supabaseClient: vaultSupabase })
-            : purpose === 'image'
-              ? await resolvePlatformOpenAIKey({ supabaseClient: vaultSupabase, purpose: 'image' })
+          : purpose === 'image'
+            ? await resolvePlatformOpenAIKey({ supabaseClient: vaultSupabase, purpose: 'image' })
+            : useGeminiTool
+              ? await resolvePlatformGeminiKey({ supabaseClient: vaultSupabase })
               : { ...platformKeyCtx, apiKey: apiKey.trim(), source: apiKeySource };
       const activeSlot =
         ctx.source === 'admin_gemini' ? 'gemini' : ctx.source === 'admin_image' ? 'image' : 'primary';
