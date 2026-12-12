@@ -73,6 +73,7 @@ import {
   normalizeMicrodramaCulturalStylePreset,
   normalizeSeriesBible,
 } from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
+import { resolveStoryEpisodeCount } from '@/lib/flowstoryboard/story-novelty-engine.mjs';
 import {
   getCategoryNarrativeTaxonomy,
   getCategoryViralPreset,
@@ -106,6 +107,8 @@ import type {
   DialogueMode,
   CameraPerspectiveMode,
   EpisodeCountPreset,
+  EpisodeCountMode,
+  StoryFormat,
   EpisodicProductionConfig,
   MicrodramaCliffhangerStyle,
   MicrodramaCulturalStylePreset,
@@ -484,6 +487,12 @@ export const IdeaStudioPage: React.FC = () => {
         }
       : null
   );
+  const [selectedStoryFormat, setSelectedStoryFormat] = useState<StoryFormat>(() =>
+    (isHydratingMatchingProject && currentProject?.episodicConfig?.storyFormat) || 'microdrama'
+  );
+  const [selectedEpisodeCountMode, setSelectedEpisodeCountMode] = useState<EpisodeCountMode>(() =>
+    (isHydratingMatchingProject && currentProject?.episodicConfig?.episodeCountMode) || 'auto'
+  );
   const [selectedEpisodeCount, setSelectedEpisodeCount] = useState<EpisodeCountPreset>(() => {
     if (
       isHydratingMatchingProject &&
@@ -817,12 +826,25 @@ export const IdeaStudioPage: React.FC = () => {
       ? 'auto'
       : normalizeCategoryClosingId(selectedCliffhangerStyle, activeCategory.id)
   ) as MicrodramaCliffhangerStyle;
-  const effectiveTotalEpisodes: EpisodeCountPreset = isEpisodicSupported ? selectedEpisodeCount : 1;
+  const effectiveStoryFormat: StoryFormat = isMicrodramaCategory ? selectedStoryFormat : 'mini_series';
+  const effectiveTotalEpisodes: EpisodeCountPreset = isEpisodicSupported
+    ? (isMicrodramaCategory
+        ? resolveStoryEpisodeCount({
+            storyFormat: effectiveStoryFormat,
+            episodeCountMode: selectedEpisodeCountMode,
+            totalEpisodes: selectedEpisodeCount,
+            premise: [additionalTheme, activeSubcatObj?.description, activeCategory.description].filter(Boolean).join(' '),
+            categoryId: activeCategory.id,
+          })
+        : selectedEpisodeCount)
+    : 1;
   const activeEpisodicConfig: EpisodicProductionConfig | undefined = isEpisodicSupported
     ? {
         enabled: effectiveTotalEpisodes > 1 || isMicrodramaCategory,
         totalEpisodes: effectiveTotalEpisodes,
         episodeNumber: 1,
+        storyFormat: effectiveStoryFormat,
+        episodeCountMode: isMicrodramaCategory ? selectedEpisodeCountMode : 'manual',
         tropeArchetype: effectiveTropeArchetype,
         cliffhangerStyle: effectiveCliffhangerStyle,
         ...(isMicrodramaCategory ? { culturalStylePreset: selectedCulturalStylePreset } : {}),
@@ -3489,12 +3511,12 @@ export const IdeaStudioPage: React.FC = () => {
                     <Layers className="w-4 h-4 text-cinema-accent shrink-0" />
                     <span className="text-xs font-bold text-ink">
                       {isMicrodramaCategory
-                        ? 'Struktur Microdrama & Mini-Seri (1 / 3 / 5 / 8 Episode)'
+                        ? 'Format Microdrama & Mini Series (episode adaptif 1–10)'
                         : 'Mode Mini-Seri / Multi-Episode Bersambung (Opsional)'}
                     </span>
                     <Badge variant={effectiveTotalEpisodes > 1 ? 'amber' : 'zinc'}>
                       {effectiveTotalEpisodes > 1
-                        ? `Aktif · ${effectiveTotalEpisodes} Episode (Series Bible Terkunci)`
+                        ? `Aktif · ${effectiveTotalEpisodes} Episode · ${effectiveStoryFormat === 'mini_series' ? 'Mini Series' : 'Microdrama'}`
                         : '1 Ep Standalone (1 Video Tuntas)'}
                     </Badge>
                   </div>
@@ -3502,49 +3524,77 @@ export const IdeaStudioPage: React.FC = () => {
                     {effectiveTotalEpisodes > 1
                       ? `AI menyusun Peta Alur ${effectiveTotalEpisodes} Episode (Series Bible) terlebih dahulu, memulai Storyboard dari Episode 1, lalu Anda dapat klik "Lanjut Susun Episode 2..${effectiveTotalEpisodes}" dengan wajah aktor & cliffhanger tersambung otomatis.`
                       : isMicrodramaCategory
-                      ? 'Mode 1 Video Tuntas: Cold Open 0–3d → Eskalasi → Twist Tengah → Payoff / Dilema Komentar.'
+                      ? (selectedEpisodeCountMode === 'auto' ? 'AI memilih jumlah episode sesuai kompleksitas cerita. Struktur adegan, eskalasi, dan payoff mengikuti format yang dipilih.' : 'Jumlah episode dikunci manual; setiap bagian harus mengubah situasi dan perkembangan karakter.')
                       : 'Pilih 3, 5, atau 8 Episode jika ingin membuat cerita bersambung (Mini-Seri) dengan karakter & lokasi yang terkunci lintas episode.'}
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                {EPISODE_COUNT_PRESETS.map((preset) => {
-                  const isSelected = effectiveTotalEpisodes === preset.count;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setSelectedEpisodeCount(preset.count)}
-                      className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
-                        isSelected
-                          ? 'bg-ink text-paper border-ink shadow-xs'
-                          : 'bg-white text-ink border-paper-line hover:border-cinema-accent/60'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="font-mono text-xs font-bold">{preset.shortId}</span>
-                        <span
-                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-                            isSelected
-                              ? 'bg-cinema-accent text-white'
-                              : 'bg-paper text-ink-secondary border border-paper-line'
-                          }`}
-                        >
-                          {preset.badgeId}
-                        </span>
-                      </div>
-                      <p
-                        className={`text-[11px] leading-snug line-clamp-2 ${
-                          isSelected ? 'text-paper/85' : 'text-ink-secondary'
+              {isMicrodramaCategory ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Select
+                    label="Format penceritaan"
+                    value={selectedStoryFormat}
+                    onChange={(e) => {
+                      const nextFormat = e.target.value as StoryFormat;
+                      setSelectedStoryFormat(nextFormat);
+                      setSelectedEpisodeCountMode('auto');
+                      setSelectedEpisodeCount(nextFormat === 'mini_series' ? 5 : 1);
+                    }}
+                    options={[
+                      { value: 'microdrama', label: 'Microdrama — cerita pendek / 1–6 episode' },
+                      { value: 'mini_series', label: 'Mini Series — alur serial / 3–10 episode' },
+                    ]}
+                  />
+                  <Select
+                    label="Jumlah episode"
+                    value={selectedEpisodeCountMode === 'auto' ? 'auto' : String(selectedEpisodeCount)}
+                    onChange={(e) => {
+                      if (e.target.value === 'auto') {
+                        setSelectedEpisodeCountMode('auto');
+                        return;
+                      }
+                      setSelectedEpisodeCountMode('manual');
+                      setSelectedEpisodeCount(Number(e.target.value) as EpisodeCountPreset);
+                    }}
+                    options={[
+                      { value: 'auto', label: 'Otomatis berdasarkan kompleksitas cerita' },
+                      ...(selectedStoryFormat === 'microdrama'
+                        ? EPISODE_COUNT_PRESETS.filter((preset) => preset.count <= 6).map((preset) => ({
+                            value: String(preset.count), label: preset.shortId + ' — ' + preset.badgeId,
+                          }))
+                        : EPISODE_COUNT_PRESETS.filter((preset) => preset.count >= 3).map((preset) => ({
+                            value: String(preset.count), label: preset.shortId + ' — ' + preset.badgeId,
+                          }))),
+                    ]}
+                  />
+                  <p className="sm:col-span-2 text-[11px] text-ink-secondary">
+                    Mode otomatis memilih 1–6 episode untuk Microdrama atau 3–10 episode untuk Mini Series berdasarkan ruang konflik, jumlah lapisan cerita, dan perkembangan karakter. Pilih angka manual untuk mengunci durasi serial.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                  {EPISODE_COUNT_PRESETS.filter((preset) => [1, 3, 5, 8].includes(preset.count)).map((preset) => {
+                    const isSelected = effectiveTotalEpisodes === preset.count;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => setSelectedEpisodeCount(preset.count)}
+                        className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
+                          isSelected ? 'bg-ink text-paper border-ink shadow-xs' : 'bg-white text-ink border-paper-line hover:border-cinema-accent/60'
                         }`}
                       >
-                        {preset.descriptionId}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-mono text-xs font-bold">{preset.shortId}</span>
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded">{preset.badgeId}</span>
+                        </div>
+                        <p className="text-[11px] leading-snug line-clamp-2">{preset.descriptionId}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {isMicrodramaCategory && (
                 <div className="space-y-3 pt-1">
