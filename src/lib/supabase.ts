@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Project, ContentIdea } from '@/types';
+import { buildStoryDNA, storyDnaToText } from '@/lib/flowstoryboard/story-novelty-engine.mjs';
 
 /**
  * ============================================================================
@@ -168,6 +169,14 @@ export interface RecentIdeaMemory {
   title: string;
   hook: string;
   premise: string;
+  synopsis?: string;
+  conflict?: string;
+  ending?: string;
+  suggestedLocation?: string;
+  topic?: string;
+  creativeDirection?: string;
+  normalizedText?: string;
+  storyDNA?: Record<string, unknown>;
   categoryId?: string;
 }
 
@@ -186,12 +195,23 @@ export async function saveIdeasToSupabase(
   try {
     const existingRaw = localStorage.getItem(LOCAL_IDEA_MEMORY_KEY);
     const existing: RecentIdeaMemory[] = existingRaw ? JSON.parse(existingRaw) : [];
-    const newItems: RecentIdeaMemory[] = ideas.map((i) => ({
-      title: i.title,
-      hook: i.hook,
-      premise: i.premise,
-      categoryId: i.categoryId,
-    }));
+    const newItems: RecentIdeaMemory[] = ideas.map((i) => {
+      const storyDNA = i.storyDNA || buildStoryDNA(i, { storyFormat: i.episodicConfig?.storyFormat, totalEpisodes: i.seriesBible?.totalEpisodes || i.episodicConfig?.totalEpisodes });
+      return {
+        title: i.title,
+        hook: i.hook,
+        premise: i.premise,
+        synopsis: i.synopsis,
+        conflict: i.conflict,
+        ending: i.ending,
+        suggestedLocation: i.suggestedLocation,
+        topic: i.userBrief || i.title,
+        creativeDirection: JSON.stringify(storyDNA),
+        normalizedText: storyDnaToText(storyDNA),
+        storyDNA,
+        categoryId: i.categoryId,
+      };
+    });
     // Keep most recent 50
     const merged = [...newItems, ...existing].slice(0, 50);
     localStorage.setItem(LOCAL_IDEA_MEMORY_KEY, JSON.stringify(merged));
@@ -246,6 +266,9 @@ export async function saveIdeasToSupabase(
         trend_evidence: idea.trendEvidence || null,
         category_id: idea.categoryId,
         subcategory_id: idea.subcategoryId || null,
+        topic: idea.userBrief || idea.title,
+        creative_direction: JSON.stringify(idea.storyDNA || buildStoryDNA(idea, { storyFormat: idea.episodicConfig?.storyFormat, totalEpisodes: idea.seriesBible?.totalEpisodes || idea.episodicConfig?.totalEpisodes })),
+        normalized_text: storyDnaToText(idea.storyDNA || buildStoryDNA(idea)),
         is_favorite: false,
         created_at: idea.createdAt || new Date().toISOString(),
       };
@@ -280,7 +303,7 @@ export async function fetchRecentIdeasFromSupabase(
       if (authData.user?.id) {
         let query = supabase
           .from('ideas')
-          .select('title, hook, premise, category_id')
+          .select('title, hook, premise, synopsis, conflict, ending, suggested_location, topic, creative_direction, normalized_text, category_id')
           .eq('user_id', authData.user.id)
           .order('created_at', { ascending: false })
           .limit(limit);
@@ -296,6 +319,14 @@ export async function fetchRecentIdeasFromSupabase(
               title: row.title,
               hook: row.hook,
               premise: row.premise,
+              synopsis: row.synopsis || '',
+              conflict: row.conflict || '',
+              ending: row.ending || '',
+              suggestedLocation: row.suggested_location || '',
+              topic: row.topic || '',
+              creativeDirection: row.creative_direction || '',
+              normalizedText: row.normalized_text || '',
+              storyDNA: (() => { try { return row.creative_direction ? JSON.parse(row.creative_direction) : {}; } catch { return {}; } })(),
               categoryId: row.category_id,
             });
           }
