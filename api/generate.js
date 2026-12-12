@@ -3416,6 +3416,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
     if (action === 'nano_banana_generate') {
       const {
         toolId = '',
+        variantId = '',
         userBrief = '',
         referenceImages = [],
         quality = 'medium',
@@ -3434,6 +3435,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       const result = await runToolWithKeyFailover('image', (key) =>
         generateNanoBananaImage({
           toolId,
+          variantId,
           userBrief,
           referenceImages,
           quality: resolvedQuality,
@@ -3457,6 +3459,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         `nano_banana_${resolvedQuality}`,
         {
           toolId: result.toolId,
+          variantId: result.variantId || variantId || null,
           inputMode: result.inputMode,
           quality: resolvedQuality,
           aspectRatio: result.aspectRatio,
