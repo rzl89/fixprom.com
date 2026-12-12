@@ -170,7 +170,7 @@ function parseStoryBeatForDisplay(rawBeat: string): {
     return {
       timeBadge,
       visualDesc: '',
-      speakerLabel: 'VO',
+      speakerLabel: 'Narasi',
       spokenLine: directQuoteMatch[1].trim(),
     };
   }
@@ -4190,11 +4190,11 @@ export const IdeaStudioPage: React.FC = () => {
                       onClick={() => handleDevelopIdea(idea)}
                       title={t(
                         activeReferenceBundleMode
-                          ? `Bundel Referensi + Visual: Susun ${isAdOrAffiliateCategory ? '9 adegan commercial grid' : '8 adegan storyboard'} + Render Gambar Visual langsung (-${activeStoryboardCost} Kredit AI)`
-                          : `Mode Cepat JSON: Susun naskah ${isAdOrAffiliateCategory ? '9 adegan commercial' : '8 adegan storyboard'} & JSON prompt (-${activeStoryboardCost} Kredit AI)`,
+                          ? `Susun adegan video dan buat gambar pendukung (-${activeStoryboardCost} Kredit)`
+                          : `Susun urutan adegan dan petunjuk untuk aplikasi video AI (-${activeStoryboardCost} Kredit)`,
                         activeReferenceBundleMode
-                          ? `Reference + Visual Bundle: Generate ${isAdOrAffiliateCategory ? '9 commercial scenes' : '8 storyboard scenes'} + Render Storyboard Image (-${activeStoryboardCost} AI Credits)`
-                          : `Fast JSON Mode: Generate ${isAdOrAffiliateCategory ? '9 commercial scenes' : '8 storyboard scenes'} & JSON prompts (-${activeStoryboardCost} AI Credits)`
+                          ? `Build video scenes and supporting images (-${activeStoryboardCost} credits)`
+                          : `Build the scene sequence and instructions for an AI video app (-${activeStoryboardCost} credits)`
                       )}
                     >
                       {idea.categoryId === 'affiliate-marketing'
@@ -4348,7 +4348,7 @@ export const IdeaStudioPage: React.FC = () => {
                             <strong className="text-ink">Pembuka:</strong> {ep.hook0to3s}
                           </p>
                           <p className="text-[11px] text-ink-secondary leading-snug">
-                            <strong className="text-ink">Kejutan:</strong> {ep.midTwist}
+                            <strong className="text-ink">Kejutan di tengah:</strong> {ep.midTwist}
                           </p>
                           <p className="text-[11px] text-emerald-900 leading-snug">
                             <strong>
@@ -4385,7 +4385,7 @@ export const IdeaStudioPage: React.FC = () => {
                             className="flex flex-col gap-1 p-2.5 rounded-lg bg-paper border border-paper-line text-xs leading-relaxed"
                           >
                             <span className="inline-flex w-fit px-1.5 py-0.5 rounded bg-white border border-paper-line font-mono text-[11px] font-bold text-cinema-accent tabular-nums">
-                              {(parsedBeat.timeBadge || `Segmen ${bIdx + 1}`).replace(/(\\d)\\s*d\\b/gi, '$1 detik')}
+                              {(parsedBeat.timeBadge || `Segmen ${bIdx + 1}`).replace(/(\d)\s*d\b/gi, '$1 detik')}
                             </span>
                             <p className="text-ink/95 font-medium leading-snug">
                               &ldquo;{cleanVoLine}&rdquo;
