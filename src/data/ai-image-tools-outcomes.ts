@@ -187,12 +187,7 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForId: 'Promosi kursus menggambar/alat tulis, konten kreatif Reels & sampul catatan.',
     bestForEn: 'Art course promos, stationery ads & creative illusion Reels thumbnails.',
   },
-  'brand-logo-ice-sculpture': {
-    outputId: '1 foto studio realistis logo brand Anda yang dipahat sebagai patung es kristal bening di atas salju segar.',
-    outputEn: '1 photorealistic studio render of your logo carved as a crystal-clear 3D ice sculpture on snow.',
-    bestForId: 'Kampanye musim dingin/minuman dingin menyegarkan & visual branding unik.',
-    bestForEn: 'Chilled beverage ads, winter promos & high-impact brand identity visuals.',
-  },
+
   '3d-translucent-anatomy-visualization': {
     outputId: '1 model 3D organ/objek berbahan polikarbonat matte semi-transparan dengan pendaran cahaya industri halus.',
     outputEn: '1 clean frosted semi-translucent 3D anatomical/object visualization with soft studio light diffusion.',
@@ -207,18 +202,8 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
   },
 
   // ── Product & Brand (14 tools) ──
-  'ai-product-flat-lay-generator': {
-    outputId: '1 foto katalog sudut atas (top-down flat lay) dengan produk tepat di tengah dikelilingi properti pendukung serasi.',
-    outputEn: '1 crisp top-down flat-lay catalog shot with your product centered amidst auto-matched aesthetic props.',
-    bestForId: 'Foto katalog Shopee/Tokopedia, feed Instagram rapi & banner promo toko.',
-    bestForEn: 'E-commerce catalog thumbnails, Instagram grids & clean store promo banners.',
-  },
-  '9-panel-product-campaign-generator': {
-    outputId: '1 lembar grid 3×3 (9 sudut foto iklan berbeda dalam rasio 3:4) dengan bentuk & label produk tetap 100% identik.',
-    outputEn: '1 commercial 3×3 grid (9 distinct ad concepts in 3:4) keeping product shape & label intact.',
-    bestForId: 'Materi Iklan A/B testing, konten carousel multi-slide & ide konten mingguan.',
-    bestForEn: 'Ad creative testing, multi-slide carousels & full-week social media asset packs.',
-  },
+
+
   'product-identity-protection-ad': {
     outputId: '1 foto iklan produk komersial fokus tinggi yang mengunci teks label, warna kemasan & bentuk asli tanpa distorsi.',
     outputEn: '1 sharp photorealistic commercial shot strictly locking every label word, hue, and bottle geometry.',
@@ -243,18 +228,8 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForId: 'Kampanye serum/skincare/parfum kelas atas & landing page brand kecantikan.',
     bestForEn: 'Luxury skincare/perfume hero pages & high-end beauty brand ads.',
   },
-  'cloud-shaped-brand-logo': {
-    outputId: '1 foto minimalis surealis langit biru bersih dengan awan cumulus putih raksasa membentuk siluet logo brand Anda.',
-    outputEn: '1 clean minimalist surreal visual featuring a sculpted cumulus cloud forming your brand logo.',
-    bestForId: 'Visual kampanye kreatif brand, iklan awareness ringan & sampul sosial media.',
-    bestForEn: 'Creative brand awareness billboards & eye-catching social launch posts.',
-  },
-  'monumental-3d-brand-sculpture': {
-    outputId: '1 foto CGI patung logo 3D raksasa yang presisi di tengah komposisi studio komersial berkelas tinggi.',
-    outputEn: '1 monumental centered 3D physical sculpture render of your exact unaltered brand logo.',
-    bestForId: 'Key visual rebranding, presentasi investor & banner website perusahaan.',
-    bestForEn: 'Corporate rebranding key visuals, investor decks & flagship web headers.',
-  },
+
+
   'brand-semantic-editorial-campaign': {
     outputId: '1 poster editorial berlapis (sandwich layer antara subjek foto & bentuk grafis brand) dengan gaya majalah modern.',
     outputEn: '1 layered editorial design poster weaving your product/subject seamlessly with brand shapes.',
@@ -285,12 +260,7 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForId: 'Brand fashion premium, highlight kualitas jahitan/bahan & teaser eksklusif.',
     bestForEn: 'Apparel craftsmanship showcases, luxury fabric teasers & textile ads.',
   },
-  'product-ingredient-flat-lay': {
-    outputId: '1 foto flat-lay produk dikelilingi irisan bahan alami segar & cipratan air beku mengkilap di atas latar krem hangat.',
-    outputEn: '1 fresh top-down flat lay with sliced ingredients, frozen water splashes & glossy droplets.',
-    bestForId: 'Promosi skincare bahan alami (vitamin C, centella), jus buah & sabun herbal.',
-    bestForEn: 'Natural skincare, fruit juice & botanical supplement social advertisements.',
-  },
+
   'pov-retail-advertisement-poster': {
     outputId: '1 poster iklan bergaya POV menunjuk kamera lengkap dengan teks besar, tagline & detail teknis ala poster ritel modern.',
     outputEn: '1 punchy POV retail ad poster pairing direct-to-lens gesture with bold headline & spec tags.',
@@ -335,24 +305,14 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForId: 'Konten edukasi kuliner lokal, cerita asal bumbu & menu visual restoran Indonesia.',
     bestForEn: 'Indonesian food storytelling posts, recipe highlights & restaurant explainers.',
   },
-  'cinematic-food-advertising': {
-    outputId: '1 foto iklan makanan sinematik vertikal (2:3) dengan pencahayaan dramatis, uap halus & ketajaman mikro 8K.',
-    outputEn: '1 vertical (2:3) cinematic culinary ad with dramatic rim light, subtle steam & crisp macro detail.',
-    bestForId: 'Banner iklan restoran premium, kampanye menu musiman & portofolio food stylist.',
-    bestForEn: 'Upscale dining promos, seasonal menu launches & food photography showcases.',
-  },
+
   'technical-food-infographic': {
     outputId: '1 gambar unik memadukan foto makanan nyata dengan garis panah & keterangan teknis tinta hitam di atasnya.',
     outputEn: '1 creative food breakdown blending real dish photography with black-ink technical callouts.',
     bestForId: 'Konten edukasi gizi/komposisi menu, bedah lapisan burger/kue & carousel IG.',
     bestForEn: 'Menu layer breakdowns, nutrition/ingredient guides & educational food reels.',
   },
-  'hyper-realistic-commercial-food-photography': {
-    outputId: '1 foto makanan komersial vertikal (3:4) super tajam dengan pencahayaan menggugah untuk hidangan kaki lima maupun resto.',
-    outputEn: '1 crisp 3:4 hyper-realistic commercial food shot making street food or dine-in plates pop.',
-    bestForId: 'Daftar menu aplikasi pesan-antar makanan & foto unggulan UMKM kuliner.',
-    bestForEn: 'Delivery-app menu thumbnails & high-converting SME culinary listings.',
-  },
+
   'pizza-cheese-pull-macro': {
     outputId: '1 foto makro jarak dekat potongan pizza/keju terangkat dengan tarikan lelehan keju memanjang & pinggiran renyah.',
     outputEn: '1 mouth-watering macro close-up of a lifted pizza slice with silky stretchy melted cheese pulls.',
@@ -385,12 +345,7 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
   },
 
   // ── Poster Design (11 tools) ──
-  'personal-high-fashion-poster': {
-    outputId: '1 poster high-fashion surealis menempatkan diri Anda di dalam instalasi ruang geometris 3D modern berkelas majalah.',
-    outputEn: '1 hyper-realistic high-fashion poster placing your exact identity inside a surreal 3D geometric set.',
-    bestForId: 'Poster portofolio personal berani, konten lookbook unik & seni visual profil.',
-    bestForEn: 'Bold personal editorial posters, artistic lookbooks & standout profile art.',
-  },
+
   'oversized-product-fashion-poster': {
     outputId: '1 poster fashion ceria dengan properti produk berukuran raksasa berlatar minimalis terang ala iklan editorial global.',
     outputEn: '1 playful high-key fashion poster featuring your product scaled up as a giant hero prop.',
@@ -433,12 +388,7 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForId: 'Poster pameran seni, sampul podcast/musik indie & kado ilustrasi modern.',
     bestForEn: 'Art exhibition posters, indie album/podcast covers & modern portrait prints.',
   },
-  'fashion-social-editorial-poster': {
-    outputId: '1 poster editorial fashion berbingkai putih gaya feed Instagram lengkap dengan ruang margin tipografi bersih.',
-    outputEn: '1 upper-body photorealistic fashion editorial framed inside a clean white Instagram-style border.',
-    bestForId: 'Template iklan fashion Instagram, pengumuman koleksi baru & kolaborasi influencer.',
-    bestForEn: 'Instagram fashion ad frames, new collection drops & creator collabs.',
-  },
+
   'futuristic-civilization-worldbuilding': {
     outputId: '1 lembar desain konsep dunia peradaban gurun futuristik tenaga surya (arsitektur, karakter, kendaraan & peta seragam).',
     outputEn: '1 cohesive sci-fi desert civilization worldbuilding concept set (architecture, attire, vehicles & map).',
@@ -453,24 +403,14 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
   },
 
   // ── UI & Graphic (9 tools) ──
-  'product-reference-9-panel-storyboard': {
-    outputId: '1 grid storyboard 3×3 (9 panel dalam rasio 4:5) menampilkan satu produk yang sama konsisten di 9 adegan kampanye.',
-    outputEn: '1 structured 3×3 (4:5) 9-panel campaign storyboard locking product branding across every tile.',
-    bestForId: 'Storytelling iklan produk siap potong jadi video/carousel & brief produksi tim.',
-    bestForEn: '9-beat video ad planning, multi-panel carousels & commercial creative briefs.',
-  },
+
   'typographic-portrait-from-user-photo': {
     outputId: '1 karya seni potret tampak samping (profil kiri) yang seluruh wajah, rambut & bayangannya terbentuk murni dari susunan huruf.',
     outputEn: '1 striking left-profile typographic portrait constructed entirely out of sculpted typography lines.',
     bestForId: 'Poster kutipan tokoh, seni tipografi unik, kaos distro & sampul buku biografi.',
     bestForEn: 'Quote posters, typographic t-shirt graphics & biography cover art.',
   },
-  'logo-to-soap-sculpture-generator': {
-    outputId: '1 foto makro kreatif logo Anda berbentuk busa/gelembung sabun putih nyata di atas keramik basah sesuai warna brand.',
-    outputEn: '1 tactile sculpture of your uploaded logo made entirely from realistic white soap foam on wet tiles.',
-    bestForId: 'Iklan produk sabun/pembersih/skincare & kampanye visual brand yang segar.',
-    bestForEn: 'Soap, body-wash, laundry & fresh-clean branding campaigns.',
-  },
+
   'isometric-technical-infographic': {
     outputId: '1 infografis teknis isometrik 45° memadukan foto 3D objek/gadget tajam dengan garis anotasi tinta hitam & label komponen.',
     outputEn: '1 45-degree isometric technical breakdown combining photoreal render with black-ink callouts.',
