@@ -747,4 +747,34 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
     placeholderEn:
       'Example: Match the exact silhouette of the uploaded sneaker/bottle filled edge-to-edge with bold hand-crafted lettering reading "MOVE FORWARD EVERY SINGLE DAY"...',
   },
+  'product-9-panel-campaign-storyboard': {
+    inputGuideId: 'Unggah foto produk, lalu pilih mode kampanye atau storyboard di opsi variasi.',
+    inputGuideEn: 'Upload a product photo, then choose campaign or storyboard in the variant selector.',
+    placeholderId: 'Contoh: Produk botol minuman herbal. Pertahankan bentuk dan label; gunakan latar bersih, detail bahan, tampilan hero, dan adegan pemakaian.',
+    placeholderEn: 'Example: Herbal drink bottle. Preserve its shape and label; show clean backdrops, ingredient details, hero views, and usage moments.',
+  },
+  'product-flat-lay-studio': {
+    inputGuideId: 'Pilih variasi flat-lay, lalu jelaskan latar, warna, bahan pendukung, atau properti.',
+    inputGuideEn: 'Choose a flat-lay variation, then describe the background, palette, supporting ingredients, or props.',
+    placeholderId: 'Contoh: Letakkan kemasan kopi di tengah, dengan biji kopi dan daun di sekelilingnya pada latar krem hangat.',
+    placeholderEn: 'Example: Place the coffee package in the center, surrounded by coffee beans and leaves on a warm beige background.',
+  },
+  'brand-logo-sculpture-studio': {
+    inputGuideId: 'Unggah logo dan pilih variasi bahan patung 3D yang diinginkan.',
+    inputGuideEn: 'Upload a logo and choose the desired 3D sculpture material variation.',
+    placeholderId: 'Contoh: Pertahankan bentuk logo dan warna brand. Buat patung es transparan dengan detail kristal dan pencahayaan studio.',
+    placeholderEn: 'Example: Preserve the logo shape and brand colors. Create a translucent ice sculpture with crystalline detail and studio lighting.',
+  },
+  'food-commercial-hero-studio': {
+    inputGuideId: 'Unggah foto makanan, lalu sesuaikan hidangan, tekstur, latar, dan pencahayaan.',
+    inputGuideEn: 'Upload a food photo, then adjust the dish, texture, backdrop, and lighting.',
+    placeholderId: 'Contoh: Pertahankan bentuk hidangan utama. Tonjolkan tekstur renyah dan uap hangat dengan properti yang tidak menutupi makanan.',
+    placeholderEn: 'Example: Preserve the main dish. Highlight crispy texture and warm steam with props that do not obscure the food.',
+  },
+  'fashion-editorial-poster': {
+    inputGuideId: 'Unggah foto model dan jelaskan busana, warna, headline, serta suasana poster.',
+    inputGuideEn: 'Upload a model photo and describe the outfit, colors, headline, and poster mood.',
+    placeholderId: 'Contoh: Pertahankan identitas model, tampilkan gamis warna sage, tipografi minimalis, dan latar editorial krem.',
+    placeholderEn: 'Example: Preserve the model identity, show a sage-green dress, minimal typography, and a cream editorial backdrop.',
+  },
 };
