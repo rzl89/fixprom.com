@@ -1103,7 +1103,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         {t('Gambar AI berhasil dibuat', 'Image generated successfully')}
                       </div>
                       <p className="mt-1 text-xs text-ink-secondary">
-                        {display.title} · {aspectRatio} · PNG
+                        {display.title}{activeVariant ? ` · ${lang === 'id' ? activeVariant.labelId : activeVariant.labelEn}` : ''} · {aspectRatio} · PNG
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
