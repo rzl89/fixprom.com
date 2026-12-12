@@ -614,7 +614,7 @@ export function buildEpisodicIdeasDirective({
       })
     : '';
 
-  const storyCreativityDirective = buildStoryCreativityDirective({ categoryId, storyFormat: normalizedFormat, totalEpisodes: normTotal, episodeCountMode, creativeEntropy, history });
+  const storyCreativityDirective = buildStoryCreativityDirective({ categoryId, storyFormat: normalizedFormat, totalEpisodes: normTotal, episodeCountMode, creativeEntropy, history, culture: culturalStylePreset === 'korean_drama_realistic' ? 'market_adaptive' : 'indonesia_hybrid' });
   const lines = [
     `=== ${isMicrodrama ? 'VIRAL MICRODRAMA' : `VIRAL EPISODIC STORYTELLING (${String(categoryId).toUpperCase()})`} & ${normTotal > 1 ? `${normTotal}-EPISODE MINI-SERIES` : 'HIGH-RETENTION VERTICAL DRAMA'} ARCHITECTURE (MANDATORY) ===`,
     storyCreativityDirective,
