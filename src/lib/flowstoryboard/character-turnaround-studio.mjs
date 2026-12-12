@@ -445,7 +445,27 @@ export function buildTurnaroundMasterPrompt({
   let viewLabels = ['FRONT', '3/4 LEFT', 'LEFT', 'BACK', 'RIGHT'];
   let viewCount = 5;
 
-  if (purposeId === 'modeling_3d') {
+  if (purposeId === 'complete_all_in_one') {
+    viewLabels = ['FRONT', '3/4 LEFT', 'LEFT', 'BACK', 'RIGHT'];
+    viewCount = 5;
+    viewsLayoutBlock = [
+      '[4] COMPLETE ALL-IN-ONE PRODUCTION SHEET LAYOUT (16:9 SINGLE MASTER SHEET)',
+      '- Canvas 16:9, cleanly structured solid studio composition on seamless #D9D9D9 with generous outer margin:',
+      "  PRIMARY ROW (Upper ~68% height): FIVE full-body orthographic figures in one crisp horizontal row with equal spacing: 1) FRONT (0°), 2) FRONT THREE-QUARTER (45°, toward character's left), 3) LEFT PROFILE (90°, character's LEFT side faces camera), 4) BACK (180°), 5) RIGHT PROFILE (90°, character's RIGHT side faces camera).",
+      '- Faint horizontal construction guide lines across top of head, chin, shoulders, waist, crotch, knees, and shared floor baseline so all 5 full-body figures have 100% identical height and proportions.',
+      '  COMPANION STRIP (Bottom ~28% clean row below baseline): neatly spaced 4 head-and-shoulders facial expressions (neutral, warm smile, angry/focused, surprised) PLUS 2 anatomical hand studies (left open palm, right relaxed back of hand, strictly 5 fingers each) — all matching the EXACT same character face, skin tone, hair, and outfit.',
+      '- Asymmetric marks stay strictly on the exact anatomical side of the CHARACTER in every view.',
+    ].join('\n');
+    poseBlock = [
+      '[5] POSE AND EXPRESSION',
+      '- Main 5 Full-Body Figures: Neutral relaxed A-pose (~30° arms away from torso, open five-fingered palms, hip-width flat stance, head level, calm neutral closed-mouth expression).',
+      '- Companion Strip Expressions: Clear authentic emotion changes (eyebrows, eyes, mouth) while keeping bone structure, hair/hijab, and skin tone identical.',
+    ].join('\n');
+    cameraOrLineBlock = [
+      '[6] CAMERA',
+      '- True orthographic-style presentation at chest height (~85mm equivalent), zero perspective distortion or wide-angle tilt.',
+    ].join('\n');
+  } else if (purposeId === 'modeling_3d') {
     viewLabels = ['FRONT (0°)', 'LEFT (90°)', 'BACK (180°)'];
     viewCount = 3;
     viewsLayoutBlock = [

@@ -65,6 +65,22 @@ describe('Character Turnaround Studio v3 (Canon, 2-Track Generation, Companion S
     expect(std.promptText).toContain('#D9D9D9');
     expect(std.promptText).toContain('STRICTLY NO text, NO letters, NO view labels');
 
+    const completeSheet = buildTurnaroundMasterPrompt({
+      mode: 'track1_sheet',
+      purposeId: 'complete_all_in_one',
+    });
+    expect(completeSheet.viewCount).toBe(5);
+    expect(completeSheet.aspectRatio).toBe('16:9');
+    expect(completeSheet.promptText).toContain('COMPANION STRIP');
+    expect(completeSheet.promptText).toContain('4 head-and-shoulders facial expressions');
+    expect(completeSheet.promptText).toContain('2 anatomical hand studies');
+
+    const previewFile = path.resolve(
+      process.cwd(),
+      'public/previews/character-turnaround/character-turnaround-v3.jpg'
+    );
+    expect(fs.existsSync(previewFile)).toBe(true);
+
     const v1Tpose = buildTurnaroundMasterPrompt({
       mode: 'track1_sheet',
       purposeId: 'modeling_3d',
