@@ -8,10 +8,10 @@ PUBLIC = ROOT / "public"
 # Zero-Leak Thin MCP Client SKILL.md (for ChatGPT Plugin ZIP)
 THIN_SKILL_MD = """---
 name: flowstoryboard-pro
-description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.7. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) with Hybrid 3-Click Interactive Widget + 2-Level Guided Quick-Choice Flow (5 Category Groups -> Category -> Smart Auto-Defaults with Best Visual Style + 2 Matched Alternatives, 3 Credits JSON vs 15 Credits Photo+Visual Bundle).
+description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) with Admin Viral Highlights 🔥, Unified User-Brief + Parameter Lock, Google Flow <= 8s Auto-Segmentation, and 3-Credit JSON vs 15-Credit Visual Bundle.
 ---
 
-# FlowStoryboard-Pro v2.7 (Authenticated Fixprom Hybrid 3-Click MCP Plugin)
+# FlowStoryboard-Pro v2.8 (Authenticated Fixprom Hybrid 3-Click MCP Plugin)
 
 ## Strict Authorization & Fail-Closed Security Policy
 
@@ -33,9 +33,16 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.7.
 ## Complete 31-Category Grouped Picker UX Rules (ChatGPT & Claude — Never Auto-Skip!)
 - **MODE A — INTERACTIVE MCP APP WIDGET (`ui://widget/flowstoryboard-quick-studio.html`):** Always call `start_flowstoryboard` (or `start_product_ad` if the user specifically asks for a product ad). The widget displays **ALL 31 official Fixprom categories grouped cleanly under 6 category groups** with 1-click filter pills and search. Write only a 1–2 sentence invitation so the user clicks their chosen category directly in the widget.
 - **MODE B — GROUPED 31-CATEGORY GENERATIVE UI / CHAT PICKER (WHEN WIDGET IS NOT RENDERED):**
-  1. **Tampilkan Seluruh 31 Kategori (Dikelompokkan dalam 6 Grup):** Present **ALL 31 official Fixprom categories** organized cleanly under their 6 category groups (`A` Iklan Produk & Affiliate, `B` Storytelling & Hiburan Viral, `C` Visual AI, Restorasi & Animasi, `D` Edukasi, Fakta & Misteri, `E` Sosial, Komedi, Hewan & Kuliner, `F` Tutorial & How-To Praktis) as clickable cards/tabs/buttons so the user always sees and picks from the complete 31-category catalog.
-  2. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name (e.g., `B. Storytelling & Hiburan Viral`) without selecting a specific `categoryId`, **NEVER** auto-pick or guess a single category (such as `time-travel` or `relatable-animated`) and **NEVER** call `generate_viral_ideas` or `flowstoryboard_pro` prematurely! Highlight that group's categories while keeping all 31 categories accessible, and WAIT for the user's explicit category click.
-  3. **Auto-Default Cerdas + Eksekusi:** Once the user clicks 1 of the 31 categories, call `start_flowstoryboard({ categoryId })` to load its **Auto-Recommended Best Visual Style (+ 2 matched alternatives)**, **15s**, **9:16**, **Auto Camera**, and **ID/NONE Voiceover**, then offer simple 1-click actions: **(1) Generate Storyboard 3 Kredit (JSON)**, **(2) Aktifkan Foto Referensi+Model 15 Kredit**, **(3) Cari 3 Ide Viral Dulu**, or **(4) Ubah Parameter**.
+  1. **Tampilkan Seluruh 31 Kategori (Dikelompokkan dalam 6 Grup + Highlight Viral Admin 🔥):** Present **ALL 31 official Fixprom categories** organized cleanly under their 6 category groups (`A` Iklan Produk & Affiliate, `B` Storytelling & Hiburan Viral, `C` Visual AI, Restorasi & Animasi, `D` Edukasi, Fakta & Misteri, `E` Sosial, Komedi, Hewan & Kuliner, `F` Tutorial & How-To Praktis) — surfacing any Admin-highlighted (`🔥`) or `pinToTop` trending categories at the top.
+  2. **UNIFIED PARAMETER + USER BRIEF LOCK (PRIORITY #1):** Whenever the user selects `subcategoryId` / `subcatName`, `tropeArchetype`, `cliffhangerStyle`, and/or types a custom description (`premise` / `topic`), forward ALL of them intact to `generate_viral_ideas` and `flowstoryboard_pro` so user choices and typed description fuse seamlessly as Priority #1.
+  3. **CATEGORY ENGINE RULES SYNC (DEC 2026):**
+     - `what-if`: Unlimited Infinite-Probability & immersive lived-in scenes with real humans (zero textbook physics/molecule diagrams).
+     - **14 Storytelling categories** (`time-travel`, `microdrama`, `relatable-animated`, etc.): Pure high-dopamine "wow" narrative honoring chosen camera format (`vlog_host`, `first_person_pov`, or `cinematic_third_person`) — zero rigid academic research limits.
+     - **Education / Restoration / How-To**: Enrich visually using verified scientific facts & latest research while keeping spoken Bahasa Indonesia conversational.
+     - `stickman`: Default to zero-dialogue expressive visual pantomime (`dialogueMode: "none"`) unless the user requests voiceover.
+     - `affiliate-marketing`: Focus strictly on honest product proof, features, creator voiceover, and conversion CTA (no fictional storytelling subplots).
+  4. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name (e.g., `B. Storytelling & Hiburan Viral`) without selecting a specific `categoryId`, **NEVER** auto-pick or guess a single category and **NEVER** call `generate_viral_ideas` or `flowstoryboard_pro` prematurely!
+  5. **Auto-Default Cerdas + Google Flow `<= 8s` Auto-Segmentation:** Once the user clicks 1 of the 31 categories, call `start_flowstoryboard({ categoryId })` to load its **Auto-Recommended Best Visual Style (+ 2 matched alternatives)**, **15s**, **9:16**, **Auto Camera**, and **ID/NONE Voiceover**. When user picks **30s / 60s / 90s+** or `google-veo-3-1`, display the automatically generated `<= 8s` continuous clip segments (`Ingredients`/`Frames` + `Scene Builder` / `Extend`) alongside natural sentence-complete voiceover scripts.
 - **NATIVE VISION & FASHION `OUTFIT 3 QUARTER VIEW` IN CODE BLOCK 1:** Inspect any uploaded chat photos (`IMAGE_B` Product / `IMAGE_A` Model) automatically. Reserve `OUTFIT 3 QUARTER VIEW` strictly for **Fashion Product Ads WITH Model** (`productCategory === "4"`) — embed `REF_OUTFIT_3QV_01` directly inside **CODE BLOCK 1 (`image_json`)** without creating a separate `KODE BLOK 0`.
 - **DETERMINISTIC VALIDATOR & CANONICAL ANCHOR SYNC (`0 Gagal, 0 Peringatan`):**
   - Always copy `global_consistency.anchor_description` **verbatim** at the beginning of all 9 `image_json.panels[].description` entries, into `video_json.consistency_lock`, and at the beginning of all 9 `video_json.timeline[].action` entries.
@@ -50,7 +57,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.7.
 plugin_manifest = {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "flowstoryboard-pro",
-    "version": "2.7.0",
+    "version": "2.8.0",
     "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.7 (Hybrid 3-Click Interactive Widget + 2-Level Category Groups + Auto-Recommended Visual Styles + 3 vs 15 Credit Modes). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
     "author": {
         "name": "Fixprom Creative Engine",
@@ -67,7 +74,7 @@ plugin_manifest = {
     "interface": {
         "displayName": "FlowStoryboard Pro",
         "shortDescription": "3-click interactive studio widget + smart auto-defaults + storyboard JSON & visual",
-        "longDescription": "Authenticated Fixprom MCP plugin v2.7 for ChatGPT, Claude, and Gemini featuring a 3-click interactive card widget, 2-level category groups, auto-recommended visual styles (+2 matched alternatives), 3-Credit JSON vs 15-Credit Reference+Model Visual Bundle, and 12 AI video engines.",
+        "longDescription": "Authenticated Fixprom MCP plugin v2.8 for ChatGPT, Claude, and Gemini featuring Admin Viral Highlights 🔥, Unified User-Brief + Subcategory Lock, Google Flow <= 8s Auto-Segmentation, auto-recommended visual styles (+2 matched alternatives), 3-Credit JSON vs 15-Credit Reference+Model Visual Bundle, and 12 Dec 2026 AI video engines.",
         "developerName": "Fixprom Creative Engine",
         "category": "Productivity",
         "capabilities": ["Interactive", "Read", "Write"],

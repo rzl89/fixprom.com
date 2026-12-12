@@ -98,10 +98,13 @@ const FLOWSTORYBOARD_STYLES = FLOWSTORYBOARD_STYLES_REGISTRY.map((s) => ({
 // Presets durasi terbobot (Weighted Dynamic Timing)
 const DURATION_PRESETS = {
   '5s': [0.5, 0.5, 0.6, 0.6, 0.6, 0.6, 0.6, 0.5, 0.5],
+  '8s': [0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.8],
   '10s': [1.0, 1.0, 1.2, 1.2, 1.2, 1.2, 1.2, 1.0, 1.0],
   '15s': [1.5, 1.5, 1.8, 1.8, 1.8, 1.8, 1.8, 1.5, 1.5],
   '30s': [3.0, 3.0, 3.6, 3.6, 3.6, 3.6, 3.6, 3.0, 3.0],
   '60s': [6.0, 6.0, 7.2, 7.2, 7.2, 7.2, 7.2, 6.0, 6.0],
+  '90s': [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0],
+  '1-3min': [13.0, 13.0, 13.0, 13.0, 13.0, 13.5, 13.5, 13.5, 13.5],
 };
 
 const SECTION_INDEX = {
@@ -199,8 +202,8 @@ const TOOLS = [
       properties: {
         duration_preset: {
           type: 'string',
-          enum: ['5s', '10s', '15s', '30s', '60s'],
-          description: 'Preset durasi video terbobot (5s, 10s, 15s, 30s, 60s)',
+          enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'],
+          description: 'Preset durasi video terbobot (5s, 8s Google Flow, 10s, 15s, 30s, 60s, 90s, 1-3min)',
         },
         panel_durations: {
           type: 'array',
@@ -236,8 +239,8 @@ const TOOLS = [
         },
         duration_preset: {
           type: 'string',
-          enum: ['5s', '10s', '15s', '30s', '60s'],
-          description: 'Preset durasi video terbobot (5s, 10s, 15s, 30s, 60s)',
+          enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'],
+          description: 'Preset durasi video terbobot (5s, 8s Google Flow, 10s, 15s, 30s, 60s, 90s, 1-3min)',
         },
         voiceover_language: {
           type: 'string',
@@ -381,11 +384,18 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    description: 'FlowStoryboard-Pro Master Engine (Sinkron Web Studio v2.6). Tanpa toggle foto referensi+model / tanpa render gambar = 3 Kredit untuk semua 31 kategori; dengan foto referensi+model atau renderImage=true = 15 Kredit (All-in-One JSON + Kunci Wajah Ekspresi Dialog Natural + Render Gambar Visual). WAJIB kirim voiceoverLanguage (ID/EN/NONE).',
+    description: 'FlowStoryboard-Pro Master Engine (Sinkron Web Studio v2.8). Tanpa toggle foto referensi+model / tanpa render gambar = 3 Kredit untuk semua 31 kategori; dengan foto referensi+model atau renderImage=true = 15 Kredit. Mendukung Unified User Brief + Subcategory Lock, Google Flow <= 8s Auto-Segmentation untuk >= 30s, dan 12 Engine Video AI Dec 2026.',
     inputSchema: {
       type: 'object',
       properties: {
-        categoryId: { type: 'string', description: 'ID kategori dari 31 kategori resmi Fixprom (misal: time-travel, relatable-animated, educational-facts, howto-cooking, product-story, affiliate-marketing).' },
+        categoryId: { type: 'string', description: 'ID kategori dari 31 kategori resmi Fixprom (misal: time-travel, relatable-animated, microdrama, what-if, stickman, educational-facts, howto-cooking, product-story, affiliate-marketing).' },
+        subcategoryId: { type: 'string', description: 'ID subkategori / tema spesifik pilihan user (mis. subkategori Microdrama) agar menyatu sebagai referensi utama.' },
+        subcatName: { type: 'string', description: 'Nama subkategori / tema spesifik pilihan user untuk digabung sebagai Priority #1 dengan deskripsi user.' },
+        subcatDescription: { type: 'string', description: 'Deskripsi subkategori pilihan user.' },
+        tropeArchetype: { type: 'string', description: 'Arketipe alur/konflik viral pilihan user atau "auto".' },
+        cliffhangerStyle: { type: 'string', description: 'Gaya penutup episode / cliffhanger pilihan user atau "auto".' },
+        episodeNumber: { type: 'number', description: 'Nomor episode (khusus kategori berseri / Microdrama).' },
+        totalEpisodes: { type: 'number', description: 'Total episode dalam mini-seri (1, 3, 5, atau 7).' },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi sejarah Nusantara, cerita rakyat Indonesia, atau masa depan dari list_time_travel_locations.' },
         useReferenceBundle: { type: 'boolean', default: false, description: 'Opsional toggle Foto Referensi + Model: false = 3 Kredit (Prompt JSON cepat di semua kategori), true = 15 Kredit (Kunci Foto Referensi+Model + Render Visual).' },
         renderImage: { type: 'boolean', default: false, description: 'Set true (15 Kredit) untuk sekaligus merender gambar visual grid storyboard beresolusi tinggi dengan ekspresi dialog natural.' },
@@ -408,7 +418,7 @@ const TOOLS = [
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
         premise: { type: 'string', description: 'Ide atau skrip premis cerita realistis' },
         projectType: { type: 'string', enum: ['ad', 'cinematic'], default: 'cinematic', description: '"ad" HANYA untuk Menu 1 Product Ad atau kategori product-story/affiliate-marketing. Wajib "cinematic" untuk kategori Visual, Storytelling, Education, Social, dan How-To.' },
-        duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '15s', description: 'Durasi total video pilihan user ("10s", "15s", "30s", "60s"). Server menyesuaikan duration_seconds, seluruh slot timeline 9 panel, jendela voiceover, dan prompt per klip.' },
+        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'], default: '15s', description: 'Durasi total video pilihan user ("5s".."1-3min"). Jika >= 30s atau targetModel="google-veo-3-1" (>8s), server otomatis memecah menjadi segmen klip sambung <= 8d + naskah VO utuh anti-potong.' },
         visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
         voiceoverLanguage: {
@@ -457,12 +467,19 @@ const TOOLS = [
   // 10. Tool Ide Konten Viral
   {
     name: 'generate_viral_ideas',
-    description: 'Generate 1–5 konsep ide video pendek viral berbasis riset perilaku manusia nyata & realita kehidupan sehari-hari dari 31 kategori Fixprom (1 ide = 1 kredit).',
+    description: 'Generate 1–5 konsep ide video pendek viral berbasis parameter pilihan user, subkategori, deskripsi kustom (Priority #1), dan aturan engine masing-masing dari 31 kategori Fixprom (1 ide = 1 kredit).',
     inputSchema: {
       type: 'object',
       properties: {
-        topic: { type: 'string', description: 'Topik kehidupan nyata, fenomena sosial, atau ide kustom yang ditulis mandiri oleh user' },
+        topic: { type: 'string', description: 'Ide kustom, premis, atau topik yang ditulis mandiri oleh user (Priority #1)' },
         category: { type: 'string', default: 'relatable-animated', description: 'ID kategori dari 31 kategori resmi Fixprom' },
+        subcategoryId: { type: 'string', description: 'ID subkategori pilihan user (opsional)' },
+        subcatName: { type: 'string', description: 'Nama subkategori / tema pilihan user (dikunci agar ide 100% relevan)' },
+        subcatDescription: { type: 'string', description: 'Fokus subkategori pilihan user' },
+        tropeArchetype: { type: 'string', description: 'Arketipe konflik viral atau "auto"' },
+        cliffhangerStyle: { type: 'string', description: 'Gaya penutup/cliffhanger atau "auto"' },
+        episodeNumber: { type: 'number', description: 'Episode aktif (khusus seri)' },
+        totalEpisodes: { type: 'number', description: 'Total episode mini-seri (1, 3, 5, 7)' },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS category="time-travel": ID lokasi sejarah Nusantara / folklore / masa depan dari list_time_travel_locations' },
         count: { type: 'number', default: 3, description: 'Jumlah ide (1-5)' },
         tone: { type: 'string', default: 'edukatif-santai' },
@@ -481,7 +498,7 @@ const TOOLS = [
   // 11. Tool List Kategori
   {
     name: 'list_categories',
-    description: 'Ambil daftar 31 kategori konten viral Fixprom berbasis realita kehidupan & tren sosial.',
+    description: 'Ambil daftar 31 kategori konten viral Fixprom (sudah diurutkan dengan kategori Highlight Viral 🔥 / Pin ke Atas dari Admin Panel di urutan teratas).',
     inputSchema: { type: 'object', properties: {} },
   },
   // 12. Tool List Visual Styles (Alias)
@@ -508,7 +525,7 @@ const TOOLS = [
         imageARef: { type: 'string' },
         imageBRef: { type: 'string' },
         visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
-        duration: { type: 'string', enum: ['10s', '15s', '30s', '60s'], default: '15s' },
+        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'], default: '15s' },
         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
         voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'] },
@@ -1061,8 +1078,23 @@ async function executeTool(toolName, args, auth) {
       ? `\n\n### 📋 COPY ALL PER-PANEL VIDEO GENERATION PROMPTS (PANEL 01–09)\n\`\`\`text\n${clipData.copyAllVideoPrompts}\n\`\`\``
       : '';
 
+    const segPack = fsb?.continuousClipSegments;
+    const continuousSegSection =
+      segPack?.shouldSegment && Array.isArray(segPack.items) && segPack.items.length > 0
+        ? `\n\n### 🎞️ PAKET KLIP SAMBUNG OTOMATIS <= 8 DETIK (${segPack.segmentCount} Segmen × ~${segPack.avgClipSeconds}d — Sinkron Google Flow Scene Builder / Extend)\n` +
+          (segPack.fullContinuousVoiceoverScript
+            ? `**Naskah Voiceover Utuh (1 File TTS Natural):** "${segPack.fullContinuousVoiceoverScript}"\n\n`
+            : '') +
+          segPack.items
+            .map(
+              (seg) =>
+                `- **${seg.headerLabel}** (${seg.startPanelNumber !== seg.endPanelNumber ? `Panel ${seg.startPanelNumber} -> Panel ${seg.endPanelNumber}` : `Panel ${seg.startPanelNumber}`}): ${seg.flowUploadGuideId}\n\`\`\`text\n${seg.promptText}\n\`\`\``
+            )
+            .join('\n\n')
+        : '';
+
     const assistantPromptRule =
-      `\n\n---\n*(Panduan untuk Asisten: KODE BLOK 1 & KODE BLOK 2 di atas sudah **100% lulus validator deterministik** (${prevalidatedReport.summary.passed} Lolos, ${prevalidatedReport.summary.errors} Gagal, ${prevalidatedReport.summary.warnings} Peringatan) pada durasi **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**, \`anchor_description\` verbatim di seluruh 9 panel & timeline, \`negative_prompt\` lengkap, serta \`voice_profile\` terverifikasi. Jika memanggil \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\`, \`style_code: "${canonicalBundle.style_code}"\`, \`voiceover_language: "${appliedVo}"\`, dan \`category_id: "${args?.categoryId || ''}"\`. WAJIB tampilkan secara utuh kepada pengguna: (1) Master **KODE BLOK 1** (Image JSON grid 9-panel), (2) Master **KODE BLOK 2** (Video JSON), serta (3) **PROMPT PER PANEL (PANEL 01 s/d PANEL 09)** yang masing-masing memuat **Prompt Gambar Mandiri (Single-Frame)**, **Negative Prompt Gambar**, **Prompt Video (Image-to-Video)**, **Voiceover & SFX**, dan **Negative Prompt Video** agar pengguna dapat meng-generate tiap gambar/panel satu per satu dengan konsistensi karakter penuh untuk durasi cerita yang lebih panjang. Jangan tampilkan KODE BLOK 0 terpisah. Untuk I2V per-panel, gunakan gambar hasil generate PANEL bernomor sama sebagai source image. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — tetap tampilkan seluruh prompt gambar & prompt video lengkapnya untuk disalin ke Midjourney, Flux, Google Flow/Veo, Kling, atau Runway.)*`;
+      `\n\n---\n*(Panduan untuk Asisten: KODE BLOK 1 & KODE BLOK 2 di atas sudah **100% lulus validator deterministik** (${prevalidatedReport.summary.passed} Lolos, ${prevalidatedReport.summary.errors} Gagal, ${prevalidatedReport.summary.warnings} Peringatan) pada durasi **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**, \`anchor_description\` verbatim di seluruh 9 panel & timeline, \`negative_prompt\` lengkap, serta \`voice_profile\` terverifikasi. Jika memanggil \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\`, \`style_code: "${canonicalBundle.style_code}"\`, \`voiceover_language: "${appliedVo}"\`, dan \`category_id: "${args?.categoryId || ''}"\`. WAJIB tampilkan secara utuh kepada pengguna: ${args?.categoryId === 'affiliate-marketing' ? 'fokus utama **Prompt Image-to-Video & Voiceover** + produk showcase (tanpa label membingungkan & tanpa cerita fiksi)' : '(1) Master **KODE BLOK 1** (Image JSON grid panel), (2) Master **KODE BLOK 2** (Video JSON), serta (3) **PROMPT PER PANEL (PANEL 01 s/d PANEL 09)** yang masing-masing memuat Prompt Gambar Mandiri, Negative Prompt Gambar, Prompt Video I2V, Voiceover & SFX, dan Negative Prompt Video'}${segPack?.shouldSegment ? ', plus **Paket Klip Sambung <= 8 detik** untuk Google Flow / Veo 3.1' : ''}. Jangan tampilkan KODE BLOK 0 terpisah. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — tetap tampilkan seluruh prompt gambar & prompt video lengkapnya untuk disalin ke Google Flow (Veo 3.1), Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, atau Sora 2.)*`;
 
     const renderedImgNote = fsb?.renderedStoryboardImage?.imageDataUrl
       ? `\n\n### 🖼️ GAMBAR STORYBOARD VISUAL TER-RENDER (${fsb.renderedStoryboardImage.panelCount} Panel · ${fsb.renderedStoryboardImage.size})\nGambar grid storyboard berhasil dirender dengan ekspresi natural (\`${fsb.renderedStoryboardImage.aiImageToolApplied}\`).`
@@ -1076,7 +1108,7 @@ async function executeTool(toolName, args, auth) {
         text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration} | VO: ${appliedVo} | ${json.meta?.creditsCharged ?? 3} Kredit)\n\n` +
           `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(finalImageJson, null, 2)}\n\`\`\`\n\n` +
           `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(finalVideoJson, null, 2)}\n\`\`\`\n\n` +
-          `### 🖼️🎞️ PROMPT PER PANEL (GAMBAR + VIDEO + VOICEOVER + NEGATIVE PROMPT — PANEL 01 s/d 09)\n${perPanelSections}${copyAllImageSection}${copyAllSection}${publishingSection}${renderedImgNote}${validationNote}${assistantPromptRule}`,
+          `### 🖼️🎞️ PROMPT PER PANEL (GAMBAR + VIDEO + VOICEOVER + NEGATIVE PROMPT — PANEL 01 s/d 09)\n${perPanelSections}${copyAllImageSection}${copyAllSection}${continuousSegSection}${publishingSection}${renderedImgNote}${validationNote}${assistantPromptRule}`,
       }],
       structuredContent: {
         view: 'storyboard',
@@ -1093,6 +1125,7 @@ async function executeTool(toolName, args, auth) {
         voiceProfile: canonicalBundle.voice_profile,
         panelPrompts: clipData.panelPrompts || clipData.clipPrompts || [],
         clipPrompts: clipData.clipPrompts || [],
+        continuousClipSegments: segPack || null,
         copyAllImagePrompts: clipData.copyAllImagePrompts || '',
         copyAllVideoPrompts: clipData.copyAllVideoPrompts || '',
         publishingPack: pubPack || null,
@@ -1116,8 +1149,15 @@ async function executeTool(toolName, args, auth) {
       return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
     }
     const ideaArgs = {
-      topic: args?.topic || 'Pilih sendiri ide video pendek paling menarik, relevan, dan realistis untuk audiens Indonesia. Variasikan tema kehidupan sehari-hari, fenomena sosial, dan pengalaman manusia.',
+      topic: args?.topic || 'Pilih sendiri ide video pendek paling menarik dan viral sesuai kategori serta subkategori untuk audiens Indonesia.',
       category: args?.category || 'relatable-animated',
+      ...(args?.subcategoryId ? { subcategoryId: args.subcategoryId } : {}),
+      ...(args?.subcatName ? { subcatName: args.subcatName } : {}),
+      ...(args?.subcatDescription ? { subcatDescription: args.subcatDescription } : {}),
+      ...(args?.tropeArchetype ? { tropeArchetype: args.tropeArchetype } : {}),
+      ...(args?.cliffhangerStyle ? { cliffhangerStyle: args.cliffhangerStyle } : {}),
+      ...(args?.episodeNumber ? { episodeNumber: args.episodeNumber } : {}),
+      ...(args?.totalEpisodes ? { totalEpisodes: args.totalEpisodes } : {}),
       ...(args?.category === 'time-travel' && args?.timeTravelLocationId
         ? { timeTravelLocationId: args.timeTravelLocationId }
         : {}),
@@ -1155,8 +1195,21 @@ async function executeTool(toolName, args, auth) {
   if (toolName === 'list_categories' || toolName === 'get_categories' || toolName === 'list_content_categories') {
     const r = await fetch(`${baseToolUrl}?action=list_categories`);
     const json = await r.json();
-    const list = (json.data || []).map((c, i) => `${i + 1}. **${c.name}** (\`${c.id}\`) — *${c.desc || c.description || c.group}*`).join('\n');
-    return { content: [{ type: 'text', text: `# 📋 Daftar Kategori Konten Viral Fixprom:\n\n${list}` }], structuredContent: { view: 'categories', categories: json.data || [], styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })) } };
+    const list = (json.data || [])
+      .map(
+        (c, i) =>
+          `${i + 1}. ${c.highlight?.enabled ? `🔥 **[${c.highlight.badgeText}]** ` : ''}**${c.name}** (\`${c.id}\`) — *${c.desc || c.description || c.group}*`
+      )
+      .join('\n');
+    return {
+      content: [{ type: 'text', text: `# 📋 Daftar Kategori Konten Viral Fixprom:\n\n${list}` }],
+      structuredContent: {
+        view: 'categories',
+        categories: json.data || [],
+        highlights: json.highlights || {},
+        styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })),
+      },
+    };
   }
 
   // Tool 13: Deterministic Zero-Cost Blueprint Compiler
@@ -1524,7 +1577,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.7.0',
+      version: '2.8.0',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1577,20 +1630,22 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.7.0',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.7 (Hybrid 3-Click Interactive Widget + 2-Level Category Groups + Auto-Default Smart Style Recommender + 3 vs 15 Credit Modes across ChatGPT, Claude & Gemini).',
+          version: '2.8.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.8 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Smart Auto-Defaults + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.7 (OAuth / Creator Pro Authorized — Complete 31-Category Grouped Picker + Smart Auto-Defaults):
-- COMPLETE 31-CATEGORY GROUPED PICKER (NEVER AUTO-SKIP CATEGORY SELECTION):
-  1. Always start a new workflow by calling \`start_flowstoryboard\` (or \`start_product_ad\` when user specifically requests a Product Ad).
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.8 (OAuth / Creator Pro Authorized — Complete 31-Category Grouped Picker + Admin Viral Highlights + Unified Parameters):
+- COMPLETE 31-CATEGORY GROUPED PICKER & ADMIN VIRAL HIGHLIGHTS (NEVER AUTO-SKIP):
+  1. Always start a new workflow by calling \`start_flowstoryboard\` (or \`start_product_ad\` when user specifically requests a Product Ad). Categories marked with Admin Highlight (🔥 Lagi Viral / Trending / Booming + Pin ke Atas) are surfaced at the top automatically.
   2. When the host renders the interactive MCP App Widget (\`ui://widget/flowstoryboard-quick-studio.html\`), keep your chat message super concise (1–2 sentences) and let the user click directly on **any of the 31 categories grouped under the 6 category groups** inside the widget.
-  3. In Generative UI cards or chat mode, ALWAYS display **ALL 31 official Fixprom categories** organized cleanly under the **6 Category Groups** (using clickable cards, group tabs, or quick-reply buttons) so the user sees and chooses from all 31 categories.
-  4. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name (such as \`B. Storytelling & Hiburan Viral\`, \`C. Visual AI\`, etc.) and has NOT selected a specific \`categoryId\` yet, you are **STRICTLY FORBIDDEN** from auto-selecting or guessing a single category (such as \`time-travel\` or \`relatable-animated\`), and FORBIDDEN from calling \`generate_viral_ideas\` or \`flowstoryboard_pro\` prematurely! Show the clickable categories (highlighting that group while keeping all 31 categories accessible) and WAIT for the user to click 1 specific category.
-  5. Only AFTER the user picks 1 of the 31 categories, automatically apply its Smart Auto-Defaults (**Best Visual Style + 2 matched alternatives**, **15s**, **9:16**, **Auto Camera**, and **ID/NONE Voiceover**) so the user can click **Generate (3 Credits JSON or 15 Credits Photo+Visual)** immediately or optionally click **Ubah Parameter**.
-- CATEGORY ISOLATION, NATURAL ACTING & TIME TRAVEL DESTINATIONS: Never mix rules from one category into another. When \`categoryId === "time-travel"\`, prioritize Indonesian historical/folklore/future milestones (use \`list_time_travel_locations\`) and discard frozen studio smiles on \`IMAGE_A\` in favor of candid mid-dialogue expressions.
-- VOICEOVER & AUDIO QUALITY RULES: Spoken VO lines must be 100% pure natural speech (~2.0 words/sec pacing with final-panel landing buffer, zero camera/stage directions inside VO, use "selfie" instead of stiff "swafoto", -14 LUFS vocal headroom, and -8 dB ambient SFX ducking).
-- DETERMINISTIC FIXPROM RULES & FASHION OUTFIT 3 QUARTER VIEW: Reserve \`OUTFIT 3 QUARTER VIEW\` STRICTLY for **Fashion Product Ads WITH Model** (\`productCategory === "4"\` / fashion apparel). Do NOT output a separate \`KODE BLOK 0\`; automatically embed \`REF_OUTFIT_3QV_01\` directly inside **CODE BLOCK 1 (Image JSON)**.`,
+  3. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name without selecting a specific \`categoryId\` yet, NEVER guess or auto-pick a single category — show the clickable categories and WAIT.
+  4. **UNIFIED PARAMETER + USER BRIEF LOCK (PRIORITY #1):** Forward user-chosen \`subcategoryId\`/\`subcatName\`, \`tropeArchetype\`, \`cliffhangerStyle\`, \`cameraMode\`, and custom \`premise\`/\`topic\` intact to \`generate_viral_ideas\` & \`flowstoryboard_pro\`.
+- ENGINE & GOOGLE FLOW DEC 2026 SYNC:
+  - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
+  - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.
+  - \`affiliate-marketing\`: Focus strictly on direct creator VO & I2V product showcase without fictional storytelling.
+  - Long durations (>= 30s) & Google Flow (\`google-veo-3-1\` > 8s): Auto-segments into continuous <= 8s clips with natural sentence-complete VO scripts.
+  - Deterministically preserve \`OUTFIT 3 QUARTER VIEW\` inside CODE BLOCK 1 ONLY for Fashion Product Ads WITH Model (\`productCategory === "4"\`), never output CODE BLOCK 0.`,
       },
     });
   }

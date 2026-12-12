@@ -104,6 +104,31 @@ import {
   isPlatformKeyAuthFailure,
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
 import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
+import {
+  buildUserPrimaryBriefDirective,
+  STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
+  STATIC_STORYTELLING_WOW_CONTRACT,
+  STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT,
+  CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
+  isInfiniteProbabilityWhatIfCategory,
+  isStorytellingCategory,
+} from '../src/lib/flowstoryboard/user-brief-grounding.mjs';
+import {
+  buildCategoryViralArcDirective,
+  getCategoryViralPreset,
+} from '../src/lib/flowstoryboard/category-viral-presets.mjs';
+import {
+  buildEpisodicIdeasDirective,
+  buildEpisodicStoryboardDirective,
+  buildContinuousClipSegmentsPack,
+} from '../src/lib/flowstoryboard/microdrama-series-engine.mjs';
+import {
+  parseDurationSeconds,
+  formatDurationPreset,
+  buildPanelTimelineSpec,
+  computeAutoClipSegmentationSpec,
+  synchronizeVideoJsonDuration,
+} from '../src/lib/flowstoryboard/video-duration.mjs';
 
 const DURATION_PRESETS = {
   '10s': [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.2],
@@ -161,6 +186,47 @@ async function getHiddenCategoryIdsSet() {
     // Fallback: allow all categories if DB check fails
   }
   return new Set();
+}
+
+async function getCategoryHighlightsMap() {
+  const highlights = {};
+  try {
+    const { data } = await supabase
+      .from('system_settings')
+      .select('value')
+      .eq('key', 'category_highlights')
+      .maybeSingle();
+    const raw = data?.value;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      for (const [catId, val] of Object.entries(raw)) {
+        if (!catId || !val || typeof val !== 'object') continue;
+        if (!val.enabled) continue;
+        highlights[catId] = {
+          enabled: true,
+          badgeText: String(val.badgeText || 'Lagi Viral').trim().slice(0, 28) || 'Lagi Viral',
+          pinToTop: Boolean(val.pinToTop),
+        };
+      }
+    }
+  } catch {
+    // Non-blocking fallback when highlights are unavailable
+  }
+  return highlights;
+}
+
+function sortMcpCategoriesWithHighlights(categories = [], highlights = {}) {
+  if (!highlights || Object.keys(highlights).length === 0) return categories;
+  const pinned = [];
+  const rest = [];
+  for (const cat of categories) {
+    const h = highlights[cat?.id];
+    if (h?.enabled && h?.pinToTop) {
+      pinned.push(cat);
+    } else {
+      rest.push(cat);
+    }
+  }
+  return [...pinned, ...rest];
 }
 
 // Model resolution: honors Admin Panel defaultModel (default: gpt-6.1-terra), zero silent downgrade
@@ -488,13 +554,23 @@ export default async function handler(req, res) {
 
   // ── 1. Tool: List Categories ──────────────────────────────────────────────
   if (action === 'categories' || action === 'list_categories') {
-    const hiddenSet = await getHiddenCategoryIdsSet();
-    const visibleCategories = CONTENT_CATEGORIES.filter((cat) => !hiddenSet.has(cat.id));
+    const [hiddenSet, highlightMap] = await Promise.all([
+      getHiddenCategoryIdsSet(),
+      getCategoryHighlightsMap(),
+    ]);
+    const visibleCategories = sortMcpCategoriesWithHighlights(
+      CONTENT_CATEGORIES.filter((cat) => !hiddenSet.has(cat.id)).map((cat) => ({
+        ...cat,
+        highlight: highlightMap[cat.id] || null,
+      })),
+      highlightMap
+    );
     return res.status(200).json({
       success: true,
       data: visibleCategories,
+      highlights: highlightMap,
       total: visibleCategories.length,
-      recommendation: 'Gunakan parameter `categoryId` saat memanggil generate_viral_ideas.',
+      recommendation: 'Gunakan parameter `categoryId` (dan `subcategoryId`/`subcatName` jika ada) saat memanggil generate_viral_ideas atau generate_storyboard.',
     });
   }
 
@@ -769,17 +845,37 @@ export default async function handler(req, res) {
       topic = 'Kehidupan modern dan dilema pilihan karir',
       category: rawCategory,
       categoryId,
+      subcategoryId = '',
+      subcatName = '',
+      subcatDescription = '',
+      tropeArchetype = 'auto',
+      cliffhangerStyle = 'auto',
+      episodeNumber = 1,
+      totalEpisodes = 1,
       count: rawCount = 1,
       tone = 'satir-komedi',
       targetAudience = 'Gen Z dan Milenial Indonesia',
-      duration = '60s',
+      duration = '15s',
       cameraMode: rawCameraMode = 'auto',
       dialogLanguage: rawIdeaDialogLang = 'indonesian',
       dialogueMode: rawIdeaDialogueMode = 'auto',
       targetModel: rawIdeaTargetModel = 'universal-neutral',
       timeTravelLocationId: rawIdeaTimeTravelLoc = '',
     } = req.body || {};
-    const category = rawCategory || categoryId || 'relatable-animation';
+    const category = rawCategory || categoryId || 'relatable-animated';
+    const ideaPreset = getCategoryViralPreset(category);
+    const resolvedIdeaDialogueMode =
+      rawIdeaDialogueMode && rawIdeaDialogueMode !== 'auto'
+        ? rawIdeaDialogueMode
+        : category === 'stickman'
+          ? 'none'
+          : ideaPreset.dialogueMode || 'auto';
+    const effectiveIdeaDialogLang =
+      resolvedIdeaDialogueMode === 'none'
+        ? 'none'
+        : rawIdeaDialogLang === 'none' && resolvedIdeaDialogueMode !== 'none'
+          ? 'indonesian'
+          : rawIdeaDialogLang;
     const resolvedIdeaCameraMode = normalizeCameraMode(rawCameraMode);
     const ideaTimeTravelPreset =
       category === 'time-travel' && rawIdeaTimeTravelLoc
@@ -864,11 +960,40 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
     const ideaCameraDir = buildCameraModeDirective({
       cameraMode: resolvedIdeaCameraMode,
       categoryId: category,
-      dialogLanguage: rawIdeaDialogLang,
+      dialogLanguage: effectiveIdeaDialogLang,
       stage: 'ideas',
     });
+    const isWhatIfIdea = isInfiniteProbabilityWhatIfCategory(category);
+    const isStoryIdea = isStorytellingCategory(category);
+    const ideaViralArcDir = buildCategoryViralArcDirective({
+      categoryId: category,
+      tropeArchetype,
+      cliffhangerStyle,
+      episodeNumber,
+      totalEpisodes,
+      stage: 'ideas',
+    });
+    const ideaEpisodicDir =
+      category === 'microdrama' || Number(totalEpisodes) > 1
+        ? buildEpisodicIdeasDirective({
+            categoryId: category,
+            episodeCount: totalEpisodes,
+            tropeArchetype,
+            cliffhangerStyle,
+          })
+        : '';
     const ideaStaticBlock = [
       `CORE ENGINE v3.0 (${ideaArchetype}):\n${effectiveIdeaEngine.ideasPrompt}`,
+      STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
+      CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
+      isWhatIfIdea ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT : null,
+      isStoryIdea && !isWhatIfIdea ? STATIC_STORYTELLING_WOW_CONTRACT : null,
+      category === 'affiliate-marketing'
+        ? 'AFFILIATE PRODUCT REVIEW DIRECTIVE: Focus strictly on product benefits, direct honesty/stress-test proof, crisp spoken creator voiceover, and yellow-basket / link conversion trigger. ZERO fictional storytelling or soap-opera framing.'
+        : null,
+      category === 'stickman' && resolvedIdeaDialogueMode === 'none'
+        ? 'STICKMAN SILENT PANTOMIME RULE: Default stickman stories communicate purely through exaggerated visual posture, facial expression lines, comic timing, and situational irony — ZERO spoken dialogue lines unless the user explicitly enables dialogue.'
+        : null,
       VIRAL_ENGAGEMENT_RUBRIC_V3,
       baseIdeaPrompt,
       effIdeaFramework ? `CREATIVE FRAMEWORK:\n${effIdeaFramework}` : null,
@@ -885,7 +1010,7 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
     const systemPrompt = `${ideaStaticBlock}
 
 MANDATORY INDONESIAN CREATOR LANGUAGE RULE:
-All fields ("title", "hook", "premise", "storyBeats", "realWorldBasis", "emotionalPayoff", "callToAction") MUST be written 100% in natural, clear Bahasa Indonesia so the creator clearly understands the full ${panelTargetCount}-panel storyboard before rendering!
+All fields ("title", "hook", "premise", "storyBeats", "realWorldBasis", "emotionalPayoff", "callToAction") MUST be written 100% in natural, conversational Bahasa Indonesia (NEVER stiff translationese) so the creator clearly understands the full ${panelTargetCount}-panel storyboard before rendering!
 
 Each concept item in "ideas" must follow this structure:
 {
@@ -911,9 +1036,25 @@ Each concept item in "ideas" must follow this structure:
   }
 }${ideaCameraDir ? `\n\n${ideaCameraDir.trim()}` : ''}`;
 
-    const userPrompt = `Generate ${safeCount} konsep ide video pendek viral (100% dalam Bahasa Indonesia) dengan parameter:
-Topik: ${topic}
-Kategori: ${category}${
+    const unifiedIdeaBriefBlock = buildUserPrimaryBriefDirective({
+      userBrief: topic,
+      categoryId: category,
+      subcategoryId,
+      subcatName,
+      subcatDescription,
+      tropeArchetype,
+      cliffhangerStyle,
+      cameraMode: resolvedIdeaCameraMode,
+      stage: 'ideas',
+      ideaCount: safeCount,
+    });
+
+    const userPrompt = `Generate ${safeCount} konsep ide video pendek viral (100% dalam Bahasa Indonesia) dengan parameter terpadu:
+${unifiedIdeaBriefBlock}
+${ideaViralArcDir ? `\n${ideaViralArcDir}` : ''}
+${ideaEpisodicDir ? `\n${ideaEpisodicDir}` : ''}
+Topik / Deskripsi User: ${topic}
+Kategori: ${category}${subcatName ? `\nSubkategori / Tema Dipilih: ${subcatName}${subcatDescription ? ` (${subcatDescription})` : ''}` : ''}${
       ideaTimeTravelPreset
         ? `\nLokasi & Peristiwa Time Travel Terkunci: ${ideaTimeTravelPreset.titleId} (${ideaTimeTravelPreset.eraBadge}) — Fakta Riset: ${ideaTimeTravelPreset.researchFactId} | Visual Cue: ${ideaTimeTravelPreset.visualPromptCueEn}`
         : category === 'time-travel'
@@ -921,8 +1062,8 @@ Kategori: ${category}${
         : ''
     }
 Mode Kamera & Interaksi: ${resolvedIdeaCameraMode}
-Bahasa Dialog & Narasi: ${rawIdeaDialogLang}
-Format Dialog & Suara: ${rawIdeaDialogueMode}
+Bahasa Dialog & Narasi: ${effectiveIdeaDialogLang}
+Format Dialog & Suara: ${resolvedIdeaDialogueMode}
 Target Model AI Video: ${rawIdeaTargetModel}
 Tone/Gaya: ${tone}
 Target Audiens: ${targetAudience}
@@ -932,6 +1073,7 @@ Target Durasi: ${duration}`;
       const llmConfig = llmConfigForIdea || (await fetchLlmConfig(supabase));
       const activeIdeaModel = resolveOpenAIModel(llmConfig.defaultModel);
       let rawIdeaContent = '';
+      let ideaUsageMetrics = null;
 
       if (resolveLlmProviderFromModel(activeIdeaModel) === 'gemini' || String(openAiKey).trim().startsWith('AIza')) {
         let gemRes = await callGeminiGenerateContent({
@@ -1040,6 +1182,7 @@ Target Durasi: ${duration}`;
           return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
         }
         rawIdeaContent = json.choices?.[0]?.message?.content;
+        ideaUsageMetrics = json.usage || null;
       }
 
       // FIX #4: content dari json_object mode kadang sudah object, bukan string — hindari double-parse
@@ -1087,12 +1230,16 @@ Target Durasi: ${duration}`;
         meta: {
           topic,
           category,
+          subcategoryId: subcategoryId || '',
+          subcatName: subcatName || '',
+          tropeArchetype: tropeArchetype || 'auto',
+          cliffhangerStyle: cliffhangerStyle || 'auto',
           count: finalIdeasArray.length,
           requestedCount: safeCount,
-          dialogLanguage: rawIdeaDialogLang,
-          dialogueMode: rawIdeaDialogueMode,
+          dialogLanguage: effectiveIdeaDialogLang,
+          dialogueMode: resolvedIdeaDialogueMode,
           targetModel: rawIdeaTargetModel,
-          tokenUsage: extractOpenAIUsageWithCacheMetrics(json.usage),
+          tokenUsage: extractOpenAIUsageWithCacheMetrics(ideaUsageMetrics),
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },
       });
@@ -1128,6 +1275,15 @@ Target Durasi: ${duration}`;
       productOrTitle = '',
       productCategory = '',
       categoryId = '',
+      subcategoryId = '',
+      subcatName = '',
+      subcatDescription = '',
+      tropeArchetype = 'auto',
+      cliffhangerStyle = 'auto',
+      dialogueMode: rawDialogueMode = 'auto',
+      episodeNumber = 1,
+      totalEpisodes = 1,
+      culturalStylePreset = 'indonesia_modern',
       referenceImageNotes = '',
       includeModel,
       modelId = '',
@@ -1141,7 +1297,7 @@ Target Durasi: ${duration}`;
       productKeyFeatures = [],
       ctaText = '',
       visualStyleId = '01_cinematic_realistic',
-      aspectRatio = '16:9',
+      aspectRatio = '9:16',
       voiceoverLanguage, // 'ID' | 'EN' | 'NONE' | undefined
       includeVoiceover,
       cameraMode: rawStoryCamMode = 'auto',
@@ -1150,8 +1306,8 @@ Target Durasi: ${duration}`;
       useReferenceBundle = false,
       renderImage = false,
       characters = '',
-      targetModel = 'google-veo-2',
-      duration = '10s',
+      targetModel = 'universal-neutral',
+      duration = '15s',
       duration_preset,
       panel_durations,
       panelCount: _rawPanelCount = 9,
@@ -1177,13 +1333,24 @@ Target Durasi: ${duration}`;
       }
     }
 
-    const normalizedDurationKey = String(duration_preset || duration || '10s').toLowerCase().trim();
+    const resolvedDurationSecs = parseDurationSeconds(duration_preset || duration, 15);
+    const normalizedDurationKey = formatDurationPreset(resolvedDurationSecs);
+    const panelSpec9 = buildPanelTimelineSpec(resolvedDurationSecs, 9);
     const resolvedPanelDurations =
       Array.isArray(panel_durations) && panel_durations.length === 9
         ? panel_durations
-        : DURATION_PRESETS[normalizedDurationKey] || DURATION_PRESETS['10s'];
+        : DURATION_PRESETS[normalizedDurationKey] ||
+          Array.from({ length: 9 }, () => Number((resolvedDurationSecs / 9).toFixed(1)));
     const timelineEval = buildTimeline(resolvedPanelDurations);
-    const activeTimeline = timelineEval.ok ? timelineEval : buildTimeline(DURATION_PRESETS['10s']);
+    const activeTimeline = timelineEval.ok
+      ? timelineEval
+      : {
+          ok: true,
+          total_seconds: panelSpec9.totalSeconds,
+          panel_durations: panelSpec9.panelSeconds,
+          slots: panelSpec9.slots,
+          voiceover_windows: panelSpec9.commercialVoWindows,
+        };
     const totalDurationSeconds = activeTimeline.total_seconds;
     const timelineSlots = activeTimeline.slots;
     const voWindows = activeTimeline.voiceover_windows;
@@ -1312,14 +1479,22 @@ Target Durasi: ${duration}`;
     }
 
     const rawVoLang = typeof voiceoverLanguage === 'string' ? voiceoverLanguage.trim().toUpperCase() : '';
+    const effectiveDialogueMode =
+      rawDialogueMode && rawDialogueMode !== 'auto'
+        ? rawDialogueMode
+        : categoryId === 'stickman'
+          ? 'none'
+          : 'auto';
     const includeVo =
       typeof includeVoiceover === 'boolean'
         ? includeVoiceover
-        : rawVoLang === 'NONE'
+        : effectiveDialogueMode === 'none'
           ? false
-          : rawVoLang === 'ID' || rawVoLang === 'EN'
-            ? true
-            : !SILENT_BY_DEFAULT_CATEGORIES.has(categoryId);
+          : rawVoLang === 'NONE'
+            ? false
+            : rawVoLang === 'ID' || rawVoLang === 'EN'
+              ? true
+              : !SILENT_BY_DEFAULT_CATEGORIES.has(categoryId);
     const voLang = rawVoLang === 'EN' ? 'EN' : 'ID';
     const validAspectRatio = ['16:9', '9:16', '4:5', '1:1'].includes(aspectRatio) ? aspectRatio : '16:9';
 
@@ -1454,8 +1629,40 @@ Target Durasi: ${duration}`;
       dialogLanguage: !includeVo ? 'none' : voLang === 'EN' ? 'english' : 'indonesian',
       stage: 'storyboard',
     });
+    const isWhatIfStory = isInfiniteProbabilityWhatIfCategory(categoryId);
+    const isStorytellingCat = isStorytellingCategory(categoryId);
+    const storyViralArcDir = buildCategoryViralArcDirective({
+      categoryId: categoryId || 'relatable-animated',
+      tropeArchetype,
+      cliffhangerStyle,
+      episodeNumber,
+      totalEpisodes,
+      stage: 'storyboard',
+    });
+    const storyEpisodicDir =
+      categoryId === 'microdrama' || Number(totalEpisodes) > 1
+        ? buildEpisodicStoryboardDirective({
+            categoryId: categoryId || 'microdrama',
+            episodeNumber,
+            totalEpisodes,
+            tropeArchetype,
+            cliffhangerStyle,
+          })
+        : '';
     const storyAdminBlock = [
       `CORE STORYBOARD ENGINE v3.0 (${storyArchetype}):\n${effectiveMcpStoryEngine.storyboardPrompt}`,
+      STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
+      CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
+      isWhatIfStory ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT : null,
+      isStorytellingCat && !isWhatIfStory ? STATIC_STORYTELLING_WOW_CONTRACT : null,
+      categoryId === 'affiliate-marketing'
+        ? 'AFFILIATE VOICEOVER & I2V FOCUS: Craft crisp, authentic TikTok/Shopee affiliate presenter voiceover highlighting product proof and direct yellow-basket conversion WITHOUT fictional storytelling subplots.'
+        : null,
+      categoryId === 'stickman' && !includeVo
+        ? 'STICKMAN ZERO-DIALOGUE VISUAL PANTOMIME: Tell the entire comedic/emotional arc purely through expressive stick-figure body language, exaggerated pose silhouettes, facial expression lines, props, and SFX — ZERO spoken voiceover.'
+        : null,
+      storyViralArcDir ? storyViralArcDir.trim() : null,
+      storyEpisodicDir ? storyEpisodicDir.trim() : null,
       mcpStoryTrendBlock ? mcpStoryTrendBlock.trim() : null,
       mcpCameraModeBlock ? mcpCameraModeBlock.trim() : null,
       storyTimeTravelPreset
@@ -1639,12 +1846,28 @@ ${timelineSlots
   }${pilotPublishingSchema}
 }`;
 
+    const unifiedStoryBriefBlock = buildUserPrimaryBriefDirective({
+      userBrief: premise || idea || activePremise,
+      categoryId: categoryId || 'relatable-animated',
+      subcategoryId,
+      subcatName,
+      subcatDescription,
+      tropeArchetype,
+      cliffhangerStyle,
+      cameraMode: resolvedMcpCameraMode,
+      visualStyle: selectedStyle.name,
+      stage: 'storyboard',
+      ideaCount: 1,
+    });
+
     const userPrompt = `Generate a complete FlowStoryboard-Pro 9-panel production package:
+${unifiedStoryBriefBlock}
+
 Project Type: ${isAd ? 'Product Advertisement / Commercial' : storyArchetype === 'how_to' ? 'How-To / Tutorial / Demonstration' : storyArchetype === 'thought_experiment' ? 'Educational Thought Experiment / What-If / Science Communication' : 'Cinematic Story / Drama / Animated Clip'}
 Content Archetype: ${storyArchetype}
 Target Duration: ${totalDurationSeconds} seconds (EXACT panel time slots: ${timelineSlots.join(', ')}; voiceover windows: ${voWindows.join(', ')})
 Title / Product: ${activeTitle}
-Idea / Premise: ${activePremise}
+Idea / Premise: ${activePremise}${subcatName ? `\nSelected Specific Theme / Subcategory: ${subcatName}${subcatDescription ? ` (${subcatDescription})` : ''}` : ''}
 Visual Style: ${selectedStyle.name} (${mergedPromptKeywords})
 Aspect Ratio: ${validAspectRatio}
 Camera & Interaction Mode: ${resolvedMcpCameraMode}
@@ -1695,6 +1918,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       const llmConfig = llmConfigForStory || (await fetchLlmConfig(supabase));
       const activeStoryModel = resolveOpenAIModel(llmConfig.defaultModel);
       let rawStoryContent = '';
+      let storyUsageMetrics = null;
 
       if (resolveLlmProviderFromModel(activeStoryModel) === 'gemini' || String(openAiKey).trim().startsWith('AIza')) {
         const storyTemp = hasVisionImages ? (llmConfig.visionTemperature ?? 0.15) : (llmConfig.temperature ?? 0.7);
@@ -1802,6 +2026,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           return res.status(response.status).json({ success: false, error: json.error?.message || 'OpenAI error' });
         }
         rawStoryContent = json.choices?.[0]?.message?.content;
+        storyUsageMetrics = json.usage || null;
       }
 
       let parsed;
@@ -1885,9 +2110,10 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       }
 
       // Deterministically lock anchor_description verbatim across all 9 panels, consistency_lock, and 9 timeline actions
+      const syncedRawVideoJson = synchronizeVideoJsonDuration(rawVideoJson, totalDurationSeconds, 9);
       const canonicalSynced = canonicalizeStoryboardPair({
         image_json: rawImageJson,
-        video_json: rawVideoJson,
+        video_json: syncedRawVideoJson,
         style_code: resolvedStyleCode,
         style_description: selectedStyle.description || mergedPromptKeywords,
         voiceover_language: includeVo ? voLang : 'NONE',
@@ -1971,6 +2197,37 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           panelVoiceovers: sanitizedPanelVoiceovers,
         }
       );
+      const autoClipSegSpec = computeAutoClipSegmentationSpec(totalDurationSeconds, targetModel);
+      const continuousClipSegments = autoClipSegSpec.shouldSegment
+        ? buildContinuousClipSegmentsPack({
+            scenes: panels.map((p, idx) => ({
+              sceneNumber: p.panelNumber,
+              beatTitle: videoJson.timeline?.[idx]?.frame_ref || p.shotType,
+              summary: p.sceneDescription,
+              englishSetting: imageJson.global_consistency?.environment || '',
+              englishAction: p.videoPrompt,
+              cameraMove: p.cameraMovement,
+              dialogue: p.voiceover !== '—' ? p.voiceover : '',
+              soundEffect: p.soundEffect,
+            })),
+            characters: legacyStoryboard.characterAnchor
+              ? [{ name: 'Main Subject', englishAnchor: legacyStoryboard.characterAnchor }]
+              : [],
+            worldBible: { englishEnvironment: imageJson.global_consistency?.environment || '' },
+            aspectRatio: validAspectRatio,
+            totalSeconds: totalDurationSeconds,
+            categoryId,
+            culturalStylePreset,
+            visualStyleKeywords: mergedPromptKeywords,
+            targetModel,
+            includeVoiceover: includeVo,
+            dialogueMode: effectiveDialogueMode,
+            hasModelImg: Boolean(primaryModelImg),
+            hasProductImg: Boolean(primaryProductImg),
+            productBrandName: brandName || productName || '',
+            panelCount: panels.length,
+          })
+        : null;
 
       // Optional Simultaneous Storyboard Grid Image Render inside the 15-Credit Bundle when `renderImage: true`
       let renderedStoryboardImage = null;
@@ -2057,6 +2314,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           clipPrompts: clipBundle.clipPrompts,
           copyAllImagePrompts: clipBundle.copyAllImagePrompts,
           copyAllVideoPrompts: clipBundle.copyAllVideoPrompts,
+          ...(continuousClipSegments ? { continuousClipSegments } : {}),
           ...(publishingPack ? { publishingPack } : {}),
           selfValidation: parsed.self_validation || {},
         },
@@ -2069,6 +2327,11 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           voiceoverLanguage: includeVo ? voLang : 'NONE',
           projectType,
           targetModel,
+          subcategoryId: subcategoryId || '',
+          subcatName: subcatName || '',
+          tropeArchetype: tropeArchetype || 'auto',
+          cliffhangerStyle: cliffhangerStyle || 'auto',
+          dialogueMode: effectiveDialogueMode,
           referenceLockMode: resolvedLockMode,
           ...(storyTimeTravelPreset ? { timeTravelLocationId: storyTimeTravelPreset.id } : {}),
           referenceBundleActive: isReferenceBundleActive,
@@ -2076,7 +2339,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           modelId: productAdDir.activeModel?.id || modelId || (productAdDir.useModel ? 'custom_or_auto' : 'none'),
           visionApiUsed: hasVisionImages,
           imageRendered: Boolean(renderedStoryboardImage),
-          tokenUsage: extractOpenAIUsageWithCacheMetrics(json.usage),
+          tokenUsage: extractOpenAIUsageWithCacheMetrics(storyUsageMetrics),
           creditsCharged: auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? storyboardCreditCost : 0,
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },

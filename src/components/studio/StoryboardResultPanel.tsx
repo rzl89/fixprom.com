@@ -7,7 +7,12 @@ import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { BentoTile, Button, Badge, Modal, Select } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { VISUAL_STYLES, getVisualStyleById } from '@/lib/visual-styles-catalog';
+import { MODEL_CAPABILITIES } from '@/lib/model-catalog';
 import { getCategoryById } from '@/context-engine';
+import {
+  buildFinalPromptUsageTutorial,
+  normalizeTutorialModelId,
+} from '@/lib/flowstoryboard/video-generator-tutorials.mjs';
 import {
   applyDurationToProject,
   applyVoiceoverModeToVideoJson,
@@ -54,6 +59,7 @@ import { compressDataUrlForMaxDim } from '@/lib/image-compress';
 import {
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
@@ -152,6 +158,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     Array<{ panelNumber: number; dataUrl: string }>
   >([]);
   const [showMorphGuide, setShowMorphGuide] = useState(false);
+  const [tutorialModelOverride, setTutorialModelOverride] = useState<string>('');
 
   useRegisterActiveRenderTask(
     'storyboard-result-panel-render',
@@ -1309,6 +1316,26 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     hasProductImg: Boolean(activeProductRefImg),
     productBrandName: currentProject.selectedIdea?.productBrandName || '',
     panelCount,
+  });
+
+  const activeTutorialModelId = normalizeTutorialModelId(
+    tutorialModelOverride ||
+      masterVideoJson.model_target ||
+      currentProject.targetModel ||
+      'universal-neutral'
+  );
+  const finalUsageTutorial = buildFinalPromptUsageTutorial({
+    targetModel: activeTutorialModelId,
+    totalSeconds: expectedDurationSec,
+    panelCount,
+    isAffiliateCategory,
+    isKeyframeMorph: Boolean(masterVideoJson.keyframe_interpolation_spec),
+    isSingleContinuous: Boolean(masterVideoJson.continuous_shot_spec),
+    includeVo,
+    hasSegmentPack: Boolean(continuousClipsPack.shouldSegment),
+    segmentCount: continuousClipsPack.segmentCount,
+    avgClipSeconds: continuousClipsPack.avgClipSeconds,
+    aspectRatio: masterImageJson.aspect_ratio || '9:16',
   });
 
   return (
@@ -2540,6 +2567,82 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               </div>
             )}
           </div>
+        </div>
+
+        {/* Complete Step-by-Step Final Prompt Usage Tutorial (Updated Per 11 Dec 2026) */}
+        <div className="pt-4 border-t border-paper-line space-y-3.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <BookOpen className="w-4 h-4 text-cinema-accent shrink-0" />
+                <h4 className="font-display text-sm font-bold text-ink">
+                  Tutorial Lengkap &amp; Tata Cara Pakai Prompt Final
+                </h4>
+                <Badge variant="emerald">{finalUsageTutorial.updatedLabel}</Badge>
+              </div>
+              <p className="text-xs text-ink-secondary">
+                Panduan praktis resmi menyesuaikan struktur hasil di atas (<strong className="text-ink">{panelCount} Panel · {expectedDurationSec} Detik</strong>) serta aturan terbaru masing-masing AI Video Generator — bebas aturan lawas.
+              </p>
+            </div>
+
+            <div className="w-full lg:w-72 shrink-0">
+              <Select
+                label="Pilih AI Video Generator Tujuan"
+                value={activeTutorialModelId}
+                onChange={(e) => setTutorialModelOverride(e.target.value)}
+                options={MODEL_CAPABILITIES.map((m) => ({
+                  value: m.modelId,
+                  label: m.displayName,
+                }))}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
+            <div className="p-2.5 rounded-lg bg-paper border border-paper-line">
+              <span className="font-bold text-ink block mb-0.5">Batas Klip Resmi Engine:</span>
+              <span className="text-ink-secondary">{finalUsageTutorial.maxSingleClipSpec}</span>
+            </div>
+            <div className="p-2.5 rounded-lg bg-paper border border-paper-line">
+              <span className="font-bold text-ink block mb-0.5">Slot Upload Gambar / Referensi:</span>
+              <span className="text-ink-secondary">{finalUsageTutorial.referenceSlotsSpec}</span>
+            </div>
+            <div className="p-2.5 rounded-lg bg-paper border border-paper-line">
+              <span className="font-bold text-ink block mb-0.5">Mode Audio &amp; Voiceover:</span>
+              <span className="text-ink-secondary">{finalUsageTutorial.audioSpec}</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {finalUsageTutorial.steps.map((st) => (
+              <div
+                key={`final_tut_step_${st.stepNumber}`}
+                className="p-3.5 rounded-xl bg-paper border border-paper-line space-y-1.5"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-ink text-paper text-[11px] font-bold flex items-center justify-center shrink-0">
+                    {st.stepNumber}
+                  </span>
+                  <h5 className="text-xs font-bold text-ink leading-snug">{st.title}</h5>
+                </div>
+                <p className="text-[11px] text-ink-secondary leading-relaxed pl-7">{st.detail}</p>
+              </div>
+            ))}
+          </div>
+
+          {finalUsageTutorial.avoidLegacyRules.length > 0 && (
+            <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-300/80 space-y-1.5 text-[11px]">
+              <div className="font-bold text-amber-950 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                <span>Yang Wajib Dihindari di {finalUsageTutorial.generatorName} (Jangan Pakai Aturan Lama):</span>
+              </div>
+              <ul className="list-disc pl-5 space-y-1 text-amber-950/90 leading-relaxed">
+                {finalUsageTutorial.avoidLegacyRules.map((rule, rIdx) => (
+                  <li key={`legacy_avoid_${rIdx}`}>{rule}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </BentoTile>
 

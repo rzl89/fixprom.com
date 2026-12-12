@@ -37,7 +37,7 @@ When starting a fresh session (`start_flowstoryboard`), present **only 2 main cl
 1. **Product Advertisement** — Storyboard iklan produk profesional 9 panel, analisis foto kemasan/avatar, durasi fleksibel & prompt video AI.
 2. **Cinematic Storyboard (Berbasis 31 Kategori Ide Viral)** — Film pendek, drama, animasi, dan generator ide konten viral realistis dari 31 kategori riset tren sebagai dasar pembuatan storyboard sinematik yang menarik.
 
-*(Note: When the user selects Menu 2, let them pick from the 31 official categories via `list_categories` and generate realistic, human-reality-grounded concepts via `generate_viral_ideas` before turning the chosen idea into a 9-panel storyboard. Every generated idea MUST be grounded in real human life, real-world social/psychological research, and everyday dilemmas — strictly forbid unrealistic sci-fi/fantasy gimmicks like "dunia tanpa gravitasi" unless explicitly requested by the user.)*
+*(Note: When the user selects Menu 2, let them pick from the 31 official categories via `list_categories` — surfacing any Admin-highlighted 🔥 Viral/Trending categories first — and forward ALL selected parameters (`subcategoryId`, `subcatName`, `tropeArchetype`, `cliffhangerStyle`, `cameraMode`) plus any user-typed description intact as Priority #1 to `generate_viral_ideas` and `flowstoryboard_pro`. Honor category rules per Dec 2026: `what-if` uses unlimited infinite probability with real humans; 14 Storytelling categories focus on high-dopamine twists & camera fidelity; Education/Restoration/How-To use verified scientific research; `stickman` defaults to zero-dialogue pantomime; `affiliate-marketing` focuses strictly on creator VO & I2V product showcase without storytelling; and durations >= 30s / Google Flow `> 8s` auto-segment into <= 8s continuous clips.)*
 
 ### Step 1 — Interactive Single-Choice Flow (No Manual Code Typing)
 
@@ -446,13 +446,13 @@ Check these items:
 
 Add this clarification after the checklist: **This report validates prompt structure and internal consistency; it cannot verify the visual result produced by the external image or video generator.**
 
-### E) How to use in Google Flow
+### E) How to use in Google Flow & Video Generators (Updated 11 Dec 2026)
 
-Always include these three steps (you may translate the explanatory wording to the user's language, but preserve product names and mode names):
+Always guide the user using the **December 11, 2026** single-frame & multi-segment workflow (NO legacy Veo 2 / grid-as-single-video rules):
 
-1. Copy **Code Block 1** and generate the storyboard image at the selected aspect ratio. Check that it contains exactly nine numbered panels, consistent product / character design, and clean minimal text.
-2. Open Google Flow, turn **OMNI FLASH** mode on, import the ingredient images using their matching `REF_` names, and also import the generated 9-panel storyboard image.
-3. Set video length to **10 seconds**, paste **Code Block 2**, and generate the video. The voiceover language is already specified inside Code Block 2; if your generator has a separate audio or voice-language setting, set it to the same language.
+1. Generate the storyboard image from **Code Block 1**, then use Fixprom's **Potong Panel Tunggal (0 Kredit)** tool (or crop cleanly) so every frame uploaded to the video generator is a clean **single full frame** without panel borders or corner numbers.
+2. In **Google Flow (Veo 3.1)**, upload character/product sheets to **Ingredients to Video** (up to 3 references) or set **Frames to Video** (`First Frame` -> `Last Frame`). For **30s / 60s / 90s+** projects, generate clip-by-clip (`4s`, `6s`, or `8s` max per clip) using the `<= 8s` Auto-Segments, chain smoothly via **Extend**, and assemble in **Scene Builder**.
+3. If using **Kling 3.0 Omni** (up to 15s / Elements 3.0 / Multi-Shot 2–6 cuts + native audio), **Runway Gen-4.5** (2–10s + Act-One), **ByteDance Seedance 2.5** (4–30s single-pass multi-asset ref + native audio), **Luma Ray 3.2** (up to 16 keyframes, 4K HDR), **OpenAI Sora 2** (up to 12s + native audio), **Wan 2.2** (5–10s), **Hailuo 2.3** (6s/10s), **Pika 2.2** (Pikaframes), or **PixVerse V4.5** (5s/8s First-Last Frame), upload the cropped panel frames and paste the synchronized prompt & voiceover.
 
 ## Golden rules — never break
 

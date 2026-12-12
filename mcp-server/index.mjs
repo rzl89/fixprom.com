@@ -43,14 +43,49 @@ export function validateFixpromGatewayUrl(rawUrl = DEFAULT_GATEWAY_URL) {
 }
 
 const TOOL_ALLOWED_ARG_KEYS = Object.freeze({
-  fixprom_generate_ideas: ['topic', 'category', 'count', 'tone', 'targetAudience'],
+  fixprom_generate_ideas: [
+    'topic',
+    'category',
+    'categoryId',
+    'subcategoryId',
+    'subcatName',
+    'subcatDescription',
+    'tropeArchetype',
+    'cliffhangerStyle',
+    'count',
+    'tone',
+    'targetAudience',
+    'duration',
+    'cameraMode',
+    'dialogLanguage',
+    'dialogueMode',
+    'targetModel',
+    'timeTravelLocationId',
+    'episodeNumber',
+    'totalEpisodes',
+  ],
   fixprom_generate_storyboard: [
     'ideaTitle',
     'premise',
+    'categoryId',
+    'subcategoryId',
+    'subcatName',
+    'subcatDescription',
+    'tropeArchetype',
+    'cliffhangerStyle',
     'visualStyleId',
     'targetModel',
+    'duration',
     'panelCount',
-    'dialogueLanguage',
+    'aspectRatio',
+    'projectType',
+    'cameraMode',
+    'voiceoverLanguage',
+    'dialogueMode',
+    'includeVoiceover',
+    'timeTravelLocationId',
+    'episodeNumber',
+    'totalEpisodes',
   ],
 });
 
@@ -96,7 +131,7 @@ const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
 export const server = new Server(
   {
     name: 'fixprom-mcp-server',
-    version: '1.1.0',
+    version: '1.2.0',
   },
   {
     capabilities: {
@@ -114,7 +149,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'fixprom_list_categories',
         description:
-          'Mendapatkan daftar 31 kategori konten video viral Fixprom beserta deskripsi dan framework ceritanya (POV sejarah, animasi stickman, komedi satir, horor, dsb).',
+          'Mendapatkan daftar 31 kategori konten video viral Fixprom (beserta status Highlight Viral 🔥 & urutan Pin ke Atas dari Admin Panel) dan framework ceritanya.',
         inputSchema: {
           type: 'object',
           properties: {},
@@ -144,9 +179,23 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             category: {
               type: 'string',
               description:
-                'ID kategori Fixprom (misal: "relatable-animated", "time-travel", "stickman", "mystery-horror")',
+                'ID kategori Fixprom (misal: "relatable-animated", "time-travel", "stickman", "microdrama", "what-if", "affiliate-marketing")',
               default: 'relatable-animated',
             },
+            subcategoryId: { type: 'string', description: 'ID subkategori / tema spesifik pilihan user (opsional)' },
+            subcatName: { type: 'string', description: 'Nama subkategori pilihan user agar menjadi referensi utama terpadu' },
+            subcatDescription: { type: 'string', description: 'Deskripsi subkategori pilihan user' },
+            tropeArchetype: { type: 'string', description: 'Arketipe konflik/alur viral atau "auto"' },
+            cliffhangerStyle: { type: 'string', description: 'Gaya penutup/cliffhanger atau "auto"' },
+            cameraMode: {
+              type: 'string',
+              enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'],
+              default: 'auto',
+            },
+            dialogLanguage: { type: 'string', default: 'indonesian' },
+            dialogueMode: { type: 'string', default: 'auto' },
+            duration: { type: 'string', default: '15s' },
+            timeTravelLocationId: { type: 'string' },
             count: {
               type: 'number',
               description: 'Jumlah konsep yang dihasilkan (1 - 5)',
@@ -182,8 +231,30 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             premise: {
               type: 'string',
               description:
-                'Premis alur cerita lengkap (awal -> eskalasi -> puncak konflik -> twist/ending)',
+                'Premis alur cerita atau deskripsi mandiri user (diperlakukan sebagai Priority #1 bersama subkategori & parameter pilihan)',
             },
+            categoryId: {
+              type: 'string',
+              description: 'ID kategori resmi Fixprom (31 kategori)',
+            },
+            subcategoryId: { type: 'string', description: 'ID subkategori / tema pilihan user' },
+            subcatName: { type: 'string', description: 'Nama subkategori pilihan user' },
+            subcatDescription: { type: 'string', description: 'Deskripsi subkategori pilihan user' },
+            tropeArchetype: { type: 'string', description: 'Arketipe konflik/alur atau "auto"' },
+            cliffhangerStyle: { type: 'string', description: 'Gaya penutup/cliffhanger atau "auto"' },
+            cameraMode: {
+              type: 'string',
+              enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'],
+              default: 'auto',
+            },
+            duration: {
+              type: 'string',
+              description: 'Durasi target (5s, 8s, 10s, 15s, 30s, 60s, 90s, 1-3min; otomatis pecah klip <= 8d untuk Google Flow / >= 30s)',
+              default: '15s',
+            },
+            aspectRatio: { type: 'string', enum: ['9:16', '16:9', '1:1', '4:5'], default: '9:16' },
+            voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
+            dialogueMode: { type: 'string', enum: ['auto', 'none', 'character_dialogue', 'narration'], default: 'auto' },
             visualStyleId: {
               type: 'string',
               description:

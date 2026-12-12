@@ -1173,3 +1173,31 @@ declare module '@/lib/flowstoryboard/character-turnaround-studio.mjs' {
     useTpose?: boolean;
   }): Record<string, unknown>;
 }
+
+declare module '@/lib/flowstoryboard/video-generator-tutorials.mjs' {
+  export const TUTORIAL_RULES_UPDATED_DATE: string;
+  export const SUPPORTED_TUTORIAL_MODELS: ReadonlyArray<string>;
+  export function normalizeTutorialModelId(rawModelId?: string): string;
+  export function buildFinalPromptUsageTutorial(params?: {
+    targetModel?: string;
+    totalSeconds?: number;
+    panelCount?: number;
+    isAffiliateCategory?: boolean;
+    isKeyframeMorph?: boolean;
+    isSingleContinuous?: boolean;
+    includeVo?: boolean;
+    hasSegmentPack?: boolean;
+    segmentCount?: number;
+    avgClipSeconds?: number;
+    aspectRatio?: string;
+  }): {
+    updatedLabel: string;
+    modelId: string;
+    generatorName: string;
+    maxSingleClipSpec: string;
+    referenceSlotsSpec: string;
+    audioSpec: string;
+    steps: Array<{ stepNumber: number; title: string; detail: string }>;
+    avoidLegacyRules: string[];
+  };
+}

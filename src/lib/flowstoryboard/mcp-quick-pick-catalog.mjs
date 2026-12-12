@@ -427,6 +427,7 @@ export function buildGrouped31CategoriesCatalog(categories = []) {
         name: meta?.name || cid,
         autoVisualStyleId: smart.visualStyleId,
         autoVisualStyleName: smart.visualStyleName,
+        highlight: meta?.highlight || null,
       };
     }),
   }));
@@ -492,14 +493,39 @@ export function buildGuidedQuickPickStepText({
     ? [focusedGroup, ...groupedCatalog.filter((g) => g.id !== focusedGroup.id)]
     : groupedCatalog;
 
+  const highlightedFlat = [];
+  for (const grp of orderedGroups) {
+    for (const c of grp.categories) {
+      if (c.highlight?.enabled) {
+        highlightedFlat.push(c);
+      }
+    }
+  }
+  highlightedFlat.sort((a, b) => Number(Boolean(b.highlight?.pinToTop)) - Number(Boolean(a.highlight?.pinToTop)));
+
+  const highlightBannerMd =
+    highlightedFlat.length > 0 && !focusedGroup
+      ? `### 🔥 Kategori Sedang Viral / Highlight Admin (${highlightedFlat.length})\n` +
+        highlightedFlat
+          .map(
+            (c) =>
+              `  - 🔥 **[${c.highlight.badgeText}] ${c.number}. ${c.name}** (\`${c.id}\`) — *Gaya otomatis: ${c.autoVisualStyleName.replace(/^\d+\s*—\s*/, '')}*`
+          )
+          .join('\n') +
+        '\n\n'
+      : '';
+
   const sectionsMd = orderedGroups
     .map((grp) => {
       const isFocused = focusedGroup && grp.id === focusedGroup.id;
       const focusBadge = isFocused ? ' ⭐ *(Grup yang Anda Klik — Pilih 1 Kategori di Bawah)*' : '';
-      const catBullets = grp.categories
+      const sortedCats = [...grp.categories].sort(
+        (a, b) => Number(Boolean(b.highlight?.enabled && b.highlight?.pinToTop)) - Number(Boolean(a.highlight?.enabled && a.highlight?.pinToTop))
+      );
+      const catBullets = sortedCats
         .map(
           (c) =>
-            `  - **${c.number}. ${c.name}** (\`${c.id}\`) — *Gaya otomatis: ${c.autoVisualStyleName.replace(/^\d+\s*—\s*/, '')}*`
+            `  - ${c.highlight?.enabled ? `🔥 **[${c.highlight.badgeText}]** ` : ''}**${c.number}. ${c.name}** (\`${c.id}\`) — *Gaya otomatis: ${c.autoVisualStyleName.replace(/^\d+\s*—\s*/, '')}*`
         )
         .join('\n');
       const prodSubNote = grp.isCommercialGroup
@@ -516,7 +542,7 @@ export function buildGuidedQuickPickStepText({
   return (
     `${headingTitle}\n\n` +
     `Klik atau sebutkan **1 kategori** dari **31 kategori resmi** di bawah ini *(begitu dipilih, Gaya Visual terbaik, Kamera, Durasi 15s, & Rasio 9:16 langsung terisi otomatis)*:\n\n` +
-    `${sectionsMd}\n\n` +
+    `${highlightBannerMd}${sectionsMd}\n\n` +
     `---\n` +
     `*(⛔ ATURAN WAJIB ASISTEN — DILARANG KERAS AUTO-SKIP KATEGORI: User **BELUM** memilih \`categoryId\` spesifik! Walaupun user baru mengeklik nama grup seperti "Storytelling", Anda **DILARANG** menebak/memilihkan 1 kategori sendiri (seperti \`time-travel\` atau \`relatable-animated\`), dan **DILARANG** langsung memanggil \`generate_viral_ideas\` atau \`flowstoryboard_pro\`. Tampilkan **seluruh 31 kategori yang dikelompokkan dalam 6 grup di atas** sebagai kartu/tombol pilihan klik yang rapi dan TUNGGU sampai user memilih 1 kategori spesifik!)*`
   );
