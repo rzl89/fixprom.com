@@ -380,7 +380,14 @@ export function getIdeaResultPresentation(categoryId = '', language = 'id') {
 
 export function buildCategoryQualityDirective(categoryId = '') {
   const family = resolveFamily(categoryId);
-  const rules = FAMILY_RULES[family] || FAMILY_RULES.generic;
+  const rules = [...(FAMILY_RULES[family] || FAMILY_RULES.generic)];
+  const normalizedId = String(categoryId || '').trim().toLowerCase();
+  if (normalizedId === 'howto-science' || normalizedId.startsWith('science-')) {
+    rules.push('SCIENCE DEMONSTRATION CHECK: Explain the real principle accurately, distinguish an illustrative demonstration from a controlled experiment, and never invent measurements or claim that one demonstration proves a broad scientific law.');
+  }
+  if (normalizedId === 'howto-cooking' || normalizedId.startsWith('cooking-')) {
+    rules.push('FOOD-SAFETY CHECK: Make ingredient handling, cooking sequence, heat, storage and doneness cues plausible. Do not invent nutrition or health claims.');
+  }
   return [
     '=== CATEGORY-SPECIFIC QUALITY GATE (MANDATORY) ===',
     'Before returning each idea, silently review it against the active category. Reject and rewrite any concept that breaks the category rules below.',
@@ -412,10 +419,10 @@ export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expec
   if (family === 'affiliate' && text(idea.synopsis).length < 80) {
     issues.push('affiliate_script_too_short');
   }
-  if (family === 'howto' && (beats.length < 6 || text(idea.synopsis || idea.premise).length < 50)) {
+  if (family === 'howto' && (beats.length < Math.min(6, expected) || text(idea.synopsis || idea.premise).length < 50)) {
     issues.push('howto_steps_incomplete');
   }
-  if (family === 'education' && (beats.length < 6 || text(idea.synopsis || idea.premise).length < 50)) {
+  if (family === 'education' && (beats.length < Math.min(6, expected) || text(idea.synopsis || idea.premise).length < 50)) {
     issues.push('educational_explanation_incomplete');
   }
 
