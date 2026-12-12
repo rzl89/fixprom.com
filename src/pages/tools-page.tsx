@@ -336,7 +336,7 @@ export const ToolsPage: React.FC = () => {
         <div className="space-y-1 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-cinema-accent text-xs font-bold tracking-wide uppercase">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>FIXPROM · 6 KATEGORI VISUAL · 83 TOOLS</span>
+            <span>FIXPROM · 31 KATEGORI KONTEN · 76 TOOLS</span>
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
             AI Image Tools
