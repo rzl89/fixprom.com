@@ -55,7 +55,7 @@ type CatalogCatalogItem =
   | {
       kind: 'flagship';
       id: string;
-      tabTarget: 'fashion_3qv' | 'packshot_studio';
+      tabTarget: 'fashion_3qv' | 'packshot_studio' | 'character_turnaround';
       category: string;
       inputMode: 'image_required';
       previewUrl: string;
@@ -109,10 +109,27 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     descEn:
       'Commercial multi-angle product packshot studio (1–4 photos) with 6 lighting presets, 10 material profiles, and automated Vision QA.',
   },
+  {
+    kind: 'flagship',
+    id: 'character-turnaround-studio-v3',
+    tabTarget: 'character_turnaround',
+    category: 'Illustration & 3D',
+    inputMode: 'image_required',
+    previewUrl: '/previews/ai-image-tools/illustration-3d.jpg',
+    fallbackUrl: '/previews/ai-image-tools/photography.jpg',
+    titleId: 'Character Turnaround Studio v3',
+    titleEn: 'Character Turnaround Studio v3',
+    badgeId: 'Unggulan · 5-View · 3D & Video AI',
+    badgeEn: 'Featured · 5-View · 3D & Video AI',
+    descId:
+      'Studio lembar karakter 2 jalur: Canon Extractor AI, 5 View / V1 3D / V2 Veo-Kling / V3 2D, Per-View C0–C4, Ekspresi D1–D5, Label & Palet 0 Kredit.',
+    descEn:
+      'Two-track character turnaround studio: AI Canon Extractor, 5-View / 3D / Video AI / 2D variants, C0–C4 chain, D1–D5 companions & 0-Credit Canvas tools.',
+  },
 ];
 
-const UNIFIED_TOTAL_TOOLS = NANO_BANANA_CATALOG_STATS.total + FLAGSHIP_STUDIO_ITEMS.length; // 82
-const UNIFIED_IMAGE_REQUIRED = NANO_BANANA_CATALOG_STATS.imageRequired + FLAGSHIP_STUDIO_ITEMS.length; // 77
+const UNIFIED_TOTAL_TOOLS = NANO_BANANA_CATALOG_STATS.total + FLAGSHIP_STUDIO_ITEMS.length; // 83
+const UNIFIED_IMAGE_REQUIRED = NANO_BANANA_CATALOG_STATS.imageRequired + FLAGSHIP_STUDIO_ITEMS.length; // 78
 const UNIFIED_IMAGE_OPTIONAL =
   (NANO_BANANA_CATALOG_STATS as { imageOptional?: number }).imageOptional ?? 5; // 5
 
@@ -475,7 +492,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                {t('Pilih dari 6 Kategori Visual (82 Tools)', 'Select from 6 Visual Categories (82 Tools)')}
+                {t('Pilih dari 6 Kategori Visual (83 Tools)', 'Select from 6 Visual Categories (83 Tools)')}
               </h3>
               {category !== 'All' ? (
                 <button

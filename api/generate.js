@@ -57,6 +57,11 @@ import {
   inspectPackshotWithVisionQa,
 } from '../src/lib/flowstoryboard/packshot-studio.mjs';
 import {
+  TURNAROUND_CREDIT_COSTS,
+  extractCharacterCanonWithVision,
+  generateCharacterTurnaroundImage,
+} from '../src/lib/flowstoryboard/character-turnaround-studio.mjs';
+import {
   fetchLlmConfig,
   buildLlmSamplingParams,
   buildOpenAIPromptCacheKey,
@@ -3160,6 +3165,151 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         success: true,
         qaPromptUsed: result.qaPromptUsed,
         evaluation: result.evaluation,
+        creditsCost: chargedCredits,
+        newBalance,
+      });
+    }
+
+    // ── character_turnaround_canon (Creator Pro Step 1 Canon Extractor) ──────
+    if (action === 'character_turnaround_canon') {
+      const {
+        referenceImage = '',
+        characterId = 'char_01',
+        characterNotes = '',
+      } = payload || {};
+
+      const requiredCredits = TURNAROUND_CREDIT_COSTS.canon;
+      const authCtx = await requireCreatorProCredits(requiredCredits, 'Character Canon Extractor');
+      if (!authCtx) return;
+
+      const llmConfig = await getRequestLlmConfig();
+      const result = await runToolWithKeyFailover('text', (key) =>
+        extractCharacterCanonWithVision({
+          referenceImage,
+          characterId,
+          characterNotes,
+          llmConfig,
+          apiKey: key,
+        })
+      );
+
+      if (!result.ok) {
+        return res.status(result.status || 500).json({
+          success: false,
+          error: result.reason || 'CANON_EXTRACTION_FAILED',
+          message: result.error || 'Gagal mengekstrak Character Canon dari gambar referensi.',
+        });
+      }
+
+      const { newBalance, chargedCredits } = await chargeCreatorProCredits(
+        authCtx,
+        requiredCredits,
+        'character_turnaround_canon',
+        { characterId, modelUsed: result.modelUsed }
+      );
+
+      if (!authCtx.isAdmin && !isUsingUserByokKey && chargedCredits !== requiredCredits) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit tidak dapat dikonfirmasi.',
+          requiredCredits,
+          currentBalance: newBalance,
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        canon: result.canon,
+        canonText: result.canonText,
+        modelUsed: result.modelUsed,
+        creditsCost: chargedCredits,
+        newBalance,
+      });
+    }
+
+    // ── character_turnaround_generate (Creator Pro Character Turnaround Studio v3) ─
+    if (action === 'character_turnaround_generate') {
+      const {
+        mode = 'track1_sheet',
+        purposeId = 'standard_5view',
+        videoSubMode = 'v1_6view',
+        viewId = 'C0',
+        companionId = 'D1_expression',
+        useTpose = false,
+        referenceImages = [],
+        canon = null,
+        canonText = '',
+        fallbackDescription = '',
+        newOutfitSpec = '',
+        fixHint = '',
+        quality = 'medium',
+      } = payload || {};
+
+      const resolvedQuality = quality === 'high' ? 'high' : 'medium';
+      const requiredCredits = TURNAROUND_CREDIT_COSTS[resolvedQuality];
+      const authCtx = await requireCreatorProCredits(
+        requiredCredits,
+        `Character Turnaround Studio (${resolvedQuality})`
+      );
+      if (!authCtx) return;
+
+      const llmConfig = await getRequestLlmConfig();
+      const result = await runToolWithKeyFailover('image', (key) =>
+        generateCharacterTurnaroundImage({
+          mode,
+          purposeId,
+          videoSubMode,
+          viewId,
+          companionId,
+          useTpose,
+          referenceImages,
+          canon,
+          canonText,
+          fallbackDescription,
+          newOutfitSpec,
+          fixHint,
+          quality: resolvedQuality,
+          llmConfig,
+          apiKey: key,
+        })
+      );
+
+      if (!result.ok) {
+        return res.status(result.status || 500).json({
+          success: false,
+          error: result.reason || 'TURNAROUND_GENERATION_FAILED',
+          message: result.error || 'Gagal membuat gambar Character Turnaround.',
+        });
+      }
+
+      const { newBalance, chargedCredits } = await chargeCreatorProCredits(
+        authCtx,
+        requiredCredits,
+        `character_turnaround_${resolvedQuality}`,
+        { mode, purposeId, viewId, companionId, quality: resolvedQuality, size: result.size }
+      );
+
+      if (!authCtx.isAdmin && !isUsingUserByokKey && chargedCredits !== requiredCredits) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit tidak dapat dikonfirmasi. Gambar tidak diberikan.',
+          requiredCredits,
+          currentBalance: newBalance,
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        imageDataUrl: result.imageDataUrl,
+        promptUsed: result.promptUsed,
+        negativePrompt: result.negativePrompt,
+        aspectRatio: result.aspectRatio,
+        size: result.size,
+        viewLabels: result.viewLabels,
+        viewCount: result.viewCount,
+        quality: result.quality,
         creditsCost: chargedCredits,
         newBalance,
       });

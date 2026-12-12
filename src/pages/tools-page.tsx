@@ -42,9 +42,10 @@ import {
   type Studio3qvAspectRatioId,
 } from '@/lib/flowstoryboard/fashion-studio.mjs';
 import { PackshotStudioWorkspace } from '@/components/tools/PackshotStudioWorkspace';
+import { CharacterTurnaroundWorkspace } from '@/components/tools/CharacterTurnaroundWorkspace';
 import { NanoBananaPromptStudio } from '@/components/tools/NanoBananaPromptStudio';
 
-type ActiveToolView = 'catalog' | 'fashion_3qv' | 'packshot_studio';
+type ActiveToolView = 'catalog' | 'fashion_3qv' | 'packshot_studio' | 'character_turnaround';
 
 export const ToolsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -78,6 +79,7 @@ export const ToolsPage: React.FC = () => {
     const tab = params.get('tab');
     if (tab === 'fashion_3qv') return 'fashion_3qv';
     if (tab === 'packshot_studio') return 'packshot_studio';
+    if (tab === 'character_turnaround') return 'character_turnaround';
     return 'catalog';
   }, [location.search]);
 
@@ -334,17 +336,11 @@ export const ToolsPage: React.FC = () => {
         <div className="space-y-1 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-cinema-accent text-xs font-bold tracking-wide uppercase">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>FIXPROM · 6 KATEGORI VISUAL · 82 TOOLS</span>
+            <span>FIXPROM · 6 KATEGORI VISUAL · 83 TOOLS</span>
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
             AI Image Tools
           </h1>
-          <p className="text-xs sm:text-sm text-ink-secondary">
-            {t(
-              'Pilih langsung dari 6 kategori visual (82 tools aktif) — termasuk Outfit 3 Quarter View di Fotografi & Editorial serta Product Packshot Studio v3 di Produk & Kampanye Brand.',
-              'Browse 6 visual categories (82 active tools) — including Outfit 3 Quarter View under Photography & Editorial and Product Packshot Studio v3 under Product & Brand.'
-            )}
-          </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-paper border border-paper-line text-xs font-mono text-ink shrink-0 tabular-nums">
           <Zap className="w-3.5 h-3.5 text-cinema-accent" />
@@ -384,6 +380,18 @@ export const ToolsPage: React.FC = () => {
 
       {activeView === 'catalog' ? (
         <NanoBananaPromptStudio />
+      ) : activeView === 'character_turnaround' ? (
+        <div className="space-y-4">
+          <button
+            type="button"
+            onClick={() => navigate('/tools')}
+            className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('Kembali ke 6 Kategori AI Image Tools (83 Tools)', 'Back to 6 Categories (83 AI Image Tools)')}</span>
+          </button>
+          <CharacterTurnaroundWorkspace />
+        </div>
       ) : activeView === 'packshot_studio' ? (
         <div className="space-y-4">
           <button
@@ -392,7 +400,7 @@ export const ToolsPage: React.FC = () => {
             className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>{t('Kembali ke 6 Kategori AI Image Tools (82 Tools)', 'Back to 6 Categories (82 AI Image Tools)')}</span>
+            <span>{t('Kembali ke 6 Kategori AI Image Tools (83 Tools)', 'Back to 6 Categories (83 AI Image Tools)')}</span>
           </button>
           <PackshotStudioWorkspace />
         </div>
@@ -405,7 +413,7 @@ export const ToolsPage: React.FC = () => {
           className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{t('Kembali ke 6 Kategori AI Image Tools (82 Tools)', 'Back to 6 Categories (82 AI Image Tools)')}</span>
+          <span>{t('Kembali ke 6 Kategori AI Image Tools (83 Tools)', 'Back to 6 Categories (83 AI Image Tools)')}</span>
         </button>
       <BentoTile className="p-5 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-paper-line">

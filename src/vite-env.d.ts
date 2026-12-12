@@ -1074,3 +1074,95 @@ declare module '@/lib/flowstoryboard/category-viral-presets.mjs' {
     stage?: 'ideas' | 'storyboard';
   }): string;
 }
+
+declare module '@/lib/flowstoryboard/character-turnaround-studio.mjs' {
+  export const TURNAROUND_CREDIT_COSTS: { canon: number; medium: number; high: number };
+  export const TURNAROUND_STUDIO_DIRECTIVE: string;
+  export const TURNAROUND_NEGATIVE_PROMPT: string;
+
+  export interface CharacterCanonShape {
+    characterId: string;
+    canonVersion: string;
+    typeApparentAge: string;
+    heightProportions: string;
+    skinTone: string;
+    face: string;
+    hair: string;
+    outfit: string;
+    footwear: string;
+    accessories: string;
+    asymmetricMarks: string;
+    artStyle: string;
+    palette: string;
+    backViewInference: string;
+    openQuestions: string;
+  }
+
+  export const TURNAROUND_PURPOSES: ReadonlyArray<{
+    id: 'standard_5view' | 'modeling_3d' | 'video_ai_ref' | 'animation_2d';
+    code: string;
+    labelId: string;
+    labelEn: string;
+    subtitleId: string;
+    viewCount: number;
+    aspectRatio: string;
+    size: string;
+    viewLabels: string[];
+  }>;
+
+  export const TURNAROUND_SINGLE_VIEWS: ReadonlyArray<{
+    id: 'C0' | 'C1' | 'C2' | 'C3' | 'C4';
+    labelId: string;
+    shortLabel: string;
+    requiresFrontMaster: boolean;
+    aspectRatio: string;
+    size: string;
+    instruction: string;
+  }>;
+
+  export const TURNAROUND_COMPANION_SHEETS: ReadonlyArray<{
+    id: 'D1_expression' | 'D2_head' | 'D3_hands_props' | 'D5_costume_variant';
+    code: string;
+    labelId: string;
+    descId: string;
+    aspectRatio: string;
+    size: string;
+    viewCount: number;
+    viewLabels: string[];
+  }>;
+
+  export const TURNAROUND_QA_CHECKLIST: ReadonlyArray<{
+    id: string;
+    labelId: string;
+  }>;
+
+  export function createEmptyCharacterCanon(characterId?: string, version?: string): CharacterCanonShape;
+  export function formatCanonText(canonInput?: Partial<CharacterCanonShape>): string;
+  export function buildCanonExtractorSystemPrompt(params?: { characterNotes?: string }): string;
+  export function buildTurnaroundMasterPrompt(params?: {
+    mode?: 'track1_sheet' | 'track2_view' | 'companion';
+    purposeId?: string;
+    videoSubMode?: 'v1_6view' | 'v2_expressions';
+    viewId?: string;
+    companionId?: string;
+    useTpose?: boolean;
+    hasReferenceImage?: boolean;
+    canon?: Partial<CharacterCanonShape> | null;
+    canonText?: string;
+    fallbackDescription?: string;
+    newOutfitSpec?: string;
+    fixHint?: string;
+  }): {
+    promptText: string;
+    negativePrompt: string;
+    aspectRatio: string;
+    size: string;
+    viewLabels: string[];
+    viewCount: number;
+  };
+  export function buildTurnaroundJsonSpec(params?: {
+    purposeId?: string;
+    canon?: Partial<CharacterCanonShape> | null;
+    useTpose?: boolean;
+  }): Record<string, unknown>;
+}

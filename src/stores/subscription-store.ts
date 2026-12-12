@@ -205,7 +205,7 @@ export const PRICING_PLANS = {
     features: [
       '350 Kredit AI / bulan (hingga ~23 paket Storyboard + Gambar Visual otomatis atau foto studio)',
       'Semua Kategori Konten Terbuka Penuh',
-      'AI Image Tools (82 Tools dalam 6 Kategori — termasuk Outfit 3 Quarter View & Packshot Studio)',
+      'AI Image Tools (83 Tools dalam 6 Kategori — termasuk Character Turnaround Studio, Outfit 3QV & Packshot)',
       '1 Brand Style Profile Tersimpan di Packshot Studio',
       'Integrasi Plugin MCP ke ChatGPT, Claude & Gemini + API Key',
       'Konektor BYOK 11 Engine Video AI & Ekspor JSON/Markdown',
@@ -276,6 +276,9 @@ export function calculateActionCredits(
     | 'packshot_medium'
     | 'packshot_high'
     | 'packshot_qa'
+    | 'character_turnaround_canon'
+    | 'character_turnaround_medium'
+    | 'character_turnaround_high'
     | 'nano_banana_medium'
     | 'nano_banana_high'
     | 'image_to_prompt_standard'
@@ -306,6 +309,9 @@ export function calculateActionCredits(
     packshot_medium: 15,
     packshot_high: 40,
     packshot_qa: 4,
+    character_turnaround_canon: 1,
+    character_turnaround_medium: 15,
+    character_turnaround_high: 40,
     nano_banana_medium: 15,
     nano_banana_high: 40,
     image_to_prompt_standard: 1,
