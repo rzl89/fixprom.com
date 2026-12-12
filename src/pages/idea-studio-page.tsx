@@ -74,6 +74,7 @@ import {
   normalizeSeriesBible,
 } from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
 import { resolveStoryEpisodeCount } from '@/lib/flowstoryboard/story-novelty-engine.mjs';
+import { getIdeaResultPresentation } from '@/lib/flowstoryboard/category-experience-engine.mjs';
 import {
   getCategoryNarrativeTaxonomy,
   getCategoryViralPreset,
@@ -772,6 +773,7 @@ export const IdeaStudioPage: React.FC = () => {
   const activeCategory = (selectedCategoryId && !deletedCategoryIds.includes(selectedCategoryId)
     ? getCategoryById(selectedCategoryId, language)
     : null) || localizedCategories[0];
+  const resultPresentation = getIdeaResultPresentation(activeCategory.id, language);
   const validSubcatId = activeCategory.subcategories.some((s) => s.id === selectedSubcatId)
     ? selectedSubcatId
     : activeCategory.subcategories[0]?.id || '';
@@ -4151,15 +4153,16 @@ export const IdeaStudioPage: React.FC = () => {
               <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-cinema-accent" />
                 <span>
-                  {activeCategory.id === 'affiliate-marketing'
-                    ? `Hasil Eksplorasi: ${ideas.length} Naskah Voiceover Affiliate (Bahasa Indonesia)`
-                    : `Hasil Eksplorasi: ${ideas.length} Ide Konten (Bahasa Indonesia)`}
+                  {t(
+                    `Hasil Eksplorasi: ${ideas.length} ${resultPresentation.noun}`,
+                    `Exploration Results: ${ideas.length} ${resultPresentation.noun}`
+                  )}
                 </span>
               </h3>
               <p className="text-xs text-ink-secondary mt-0.5">
                 {activeCategory.id === 'affiliate-marketing'
-                  ? <>Naskah voiceover promosi di bawah sudah siap dibaca dan fokus penuh pada keunggulan produk. Klik <strong>Buat Image-to-Video</strong> untuk menyusun prompt video siap render.</>
-                  : <>Seluruh ide & pratinjau alur panel di bawah ditulis dalam <strong>Bahasa Indonesia</strong> agar mudah dipahami. Saat dikembangkan ke Storyboard, prompt eksekusi AI otomatis dibuat dalam <strong>Bahasa Inggris</strong>.</>}
+                  ? <>Naskah promosi di bawah ditulis agar mudah dibacakan dan tetap berfokus pada produk. Klik <strong>Buat Image-to-Video</strong> untuk melanjutkan.</>
+                  : <>{resultPresentation.intro} Semua ringkasan dan pratinjau ditulis dalam Bahasa Indonesia. Detail teknis untuk aplikasi AI disiapkan saat ide dikembangkan.</>}
               </p>
             </div>
           </div>
@@ -4204,19 +4207,25 @@ export const IdeaStudioPage: React.FC = () => {
                               `Buat Image-to-Video (${activeStoryboardCost} Kredit)`,
                               `Create Image-to-Video (${activeStoryboardCost} Credits)`
                             )
-                        : activeReferenceBundleMode
-                        ? idea.seriesBible && idea.seriesBible.totalEpisodes > 1
-                          ? t(
-                              `Buat Ep 1/${idea.seriesBible.totalEpisodes} + Gambar (${activeStoryboardCost} Kredit)`,
-                              `Create Ep 1/${idea.seriesBible.totalEpisodes} + Image (${activeStoryboardCost} Credits)`
-                            )
-                          : t(`Buat Storyboard + Gambar (${activeStoryboardCost} Kredit)`, `Create Storyboard + Image (${activeStoryboardCost} Credits)`)
                         : idea.seriesBible && idea.seriesBible.totalEpisodes > 1
+                        ? activeReferenceBundleMode
+                          ? t(
+                              `Susun Episode 1/${idea.seriesBible.totalEpisodes} + Gambar (${activeStoryboardCost} Kredit)`,
+                              `Build Episode 1/${idea.seriesBible.totalEpisodes} + Image (${activeStoryboardCost} Credits)`
+                            )
+                          : t(
+                              `Susun Episode 1/${idea.seriesBible.totalEpisodes} (${activeStoryboardCost} Kredit)`,
+                              `Build Episode 1/${idea.seriesBible.totalEpisodes} (${activeStoryboardCost} Credits)`
+                            )
+                        : activeReferenceBundleMode
                         ? t(
-                            `Buat Storyboard Ep 1/${idea.seriesBible.totalEpisodes} (${activeStoryboardCost} Kredit)`,
-                            `Create Ep 1/${idea.seriesBible.totalEpisodes} Storyboard (${activeStoryboardCost} Credits)`
+                            `${resultPresentation.actionLabel} + Gambar (${activeStoryboardCost} Kredit)`,
+                            `${resultPresentation.actionLabel} + Image (${activeStoryboardCost} Credits)`
                           )
-                        : t(`Buat Storyboard (${activeStoryboardCost} Kredit)`, `Create Storyboard (${activeStoryboardCost} Credits)`)}
+                        : t(
+                            `${resultPresentation.actionLabel} (${activeStoryboardCost} Kredit)`,
+                            `${resultPresentation.actionLabel} (${activeStoryboardCost} Credits)`
+                          )}
                     </Button>
                   </div>
                 </div>
@@ -4224,9 +4233,7 @@ export const IdeaStudioPage: React.FC = () => {
                 {/* Hook Callout Box */}
                 <div className="p-3 rounded-xl bg-[#fbf7f2] border border-cinema-accent/30 text-xs">
                   <span className="font-bold text-cinema-accent block mb-0.5">
-                    {idea.categoryId === 'affiliate-marketing'
-                      ? t('Hook Voiceover Pembuka (0–2d):', 'Opening Affiliate Voiceover Hook (0–2s):')
-                      : t('Hook Utama:', 'Main Hook:')}
+                    {resultPresentation.hookLabel}
                   </span>
                   <p className="text-ink leading-relaxed">{idea.hook}</p>
                 </div>
@@ -4271,7 +4278,7 @@ export const IdeaStudioPage: React.FC = () => {
                   (idea.premise || idea.synopsis) && (
                     <div className="text-xs leading-relaxed">
                       <span className="text-ink font-semibold">
-                        {t('Ringkasan Cerita: ', 'Story Summary: ')}
+                        {resultPresentation.summaryLabel}: 
                       </span>
                       <span className="text-ink-secondary">
                         {idea.premise && idea.synopsis && idea.synopsis.includes(idea.premise.trim())
@@ -4282,19 +4289,33 @@ export const IdeaStudioPage: React.FC = () => {
                   )
                 )}
 
-                {/* Multi-Episode Series Bible Outline (When 3 / 5 / 8 Episodes Active) */}
+                <details className="group rounded-xl border border-paper-line bg-white">
+                  <summary className="flex items-center justify-between gap-3 p-3 text-xs font-semibold text-ink cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    <span>
+                      {resultPresentation.detailsLabel}
+                      <span className="ml-2 font-normal text-ink-secondary">
+                        {idea.seriesBible && idea.seriesBible.totalEpisodes > 1
+                          ? `· ${idea.seriesBible.totalEpisodes} episode`
+                          : ''}
+                        {idea.storyBeats?.length ? ` · ${idea.storyBeats.length} bagian` : ''}
+                      </span>
+                    </span>
+                    <ChevronDown className="w-4 h-4 shrink-0 text-ink-secondary transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="px-3 pb-3 pt-1 space-y-4">
+                {/* Rencana cerita bersambung, bila kategori dan format mendukungnya */}
                 {idea.seriesBible && idea.seriesBible.totalEpisodes > 1 && (
                   <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-2.5 text-xs">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
                         <Layers className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
                         <span className="font-bold text-ink">
-                          Peta Alur Mini-Seri ({idea.seriesBible.totalEpisodes} Episode Terkunci):{' '}
+                          Rencana Cerita Bersambung ({idea.seriesBible.totalEpisodes} Episode Terkunci):{' '}
                           {idea.seriesBible.seriesTitle}
                         </span>
                       </div>
                       <span className="font-mono text-[11px] text-cinema-accent">
-                        Properti Kunci: {idea.seriesBible.signatureProp}
+                        Benda Penting: {idea.seriesBible.signatureProp}
                       </span>
                     </div>
 
@@ -4324,16 +4345,16 @@ export const IdeaStudioPage: React.FC = () => {
                             <span className="text-xs font-bold text-ink truncate">{ep.title}</span>
                           </div>
                           <p className="text-[11px] text-ink-secondary leading-snug">
-                            <strong className="text-ink">Hook 0–3d:</strong> {ep.hook0to3s}
+                            <strong className="text-ink">Pembuka:</strong> {ep.hook0to3s}
                           </p>
                           <p className="text-[11px] text-ink-secondary leading-snug">
-                            <strong className="text-ink">Mid-Twist:</strong> {ep.midTwist}
+                            <strong className="text-ink">Kejutan:</strong> {ep.midTwist}
                           </p>
                           <p className="text-[11px] text-emerald-900 leading-snug">
                             <strong>
                               {ep.episodeNumber < (idea.seriesBible?.totalEpisodes || 1)
-                                ? 'Cliffhanger:'
-                                : 'Finale Payoff:'}
+                                ? 'Akhir Episode:'
+                                : 'Penyelesaian:'}
                             </strong>{' '}
                             {ep.endingCliffhanger}
                           </p>
@@ -4347,9 +4368,7 @@ export const IdeaStudioPage: React.FC = () => {
                 <div className="space-y-2 pt-2.5 border-t border-paper-line">
                   <div>
                     <span className="text-xs font-semibold text-ink">
-                      {idea.categoryId === 'affiliate-marketing'
-                        ? t(`Rincian Segmen Waktu Voiceover (${idea.storyBeats.length} Segmen):`, `Voiceover Time Segments (${idea.storyBeats.length} Segments):`)
-                        : t(`Alur Adegan (${idea.storyBeats.length} Panel):`, `Scene Flow (${idea.storyBeats.length} Panels):`)}
+                      {resultPresentation.sequenceLabel} ({idea.storyBeats.length})
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
@@ -4366,7 +4385,7 @@ export const IdeaStudioPage: React.FC = () => {
                             className="flex flex-col gap-1 p-2.5 rounded-lg bg-paper border border-paper-line text-xs leading-relaxed"
                           >
                             <span className="inline-flex w-fit px-1.5 py-0.5 rounded bg-white border border-paper-line font-mono text-[11px] font-bold text-cinema-accent tabular-nums">
-                              {parsedBeat.timeBadge || `Segmen ${bIdx + 1}`}
+                              {(parsedBeat.timeBadge || `Segmen ${bIdx + 1}`).replace(/(\\d)\\s*d\\b/gi, '$1 detik')}
                             </span>
                             <p className="text-ink/95 font-medium leading-snug">
                               &ldquo;{cleanVoLine}&rdquo;
@@ -4380,7 +4399,7 @@ export const IdeaStudioPage: React.FC = () => {
                           className="flex items-start gap-2.5 p-2.5 rounded-lg bg-paper border border-paper-line text-ink-secondary text-xs leading-relaxed"
                         >
                           <span className="shrink-0 px-1.5 py-0.5 rounded bg-white border border-paper-line font-mono text-[11px] font-bold text-cinema-accent tabular-nums">
-                            P{bIdx + 1}
+                            Adegan {bIdx + 1}
                           </span>
                           <div className="min-w-0 space-y-1">
                             <span className="text-ink/90">
@@ -4400,6 +4419,8 @@ export const IdeaStudioPage: React.FC = () => {
                     })}
                   </div>
                 </div>
+                  </div>
+                </details>
               </BentoTile>
             ))}
           </div>
