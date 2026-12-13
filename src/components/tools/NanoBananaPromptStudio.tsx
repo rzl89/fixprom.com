@@ -39,6 +39,7 @@ type ToolDefinition = {
   description: string;
   category: string;
   inputMode: 'image_required' | 'image_optional' | 'text_only';
+  output: { kind: string; format: string; aspectRatios: string[] };
   primaryContentCategory: string;
   relatedContentCategories: string[];
   variants?: Array<{
@@ -320,6 +321,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
         searchableFields = [
           tool.id, tool.title, tool.description, tool.category,
           tool.primaryContentCategory, ...(tool.relatedContentCategories || []),
+          tool.inputMode, tool.output.kind, tool.output.format, ...(tool.output.aspectRatios || []),
           displayId.title, displayId.description, displayId.outputSummary, displayId.bestFor,
           displayId.inputBadge.label, displayId.functionBadge,
           displayEn.title, displayEn.description, displayEn.outputSummary, displayEn.bestFor,

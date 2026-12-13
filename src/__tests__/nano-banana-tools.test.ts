@@ -10,7 +10,7 @@ import {
   NANO_BANANA_LICENSE,
   NANO_BANANA_TOOLS,
 } from '../data/nano-banana-tools.mjs';
-import { getAiImageToolDisplay } from '../data/ai-image-tools-meta';
+import { getAiImageToolDisplay, getAiImageToolPreview } from '../data/ai-image-tools-meta';
 import { AI_IMAGE_TOOL_INPUT_ASSIST } from '../data/ai-image-tools-placeholders';
 import {
   generateNanoBananaImage,
@@ -35,11 +35,15 @@ describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () =>
       fs.readFileSync(path.resolve(process.cwd(), 'src/data/ai-image-tools-previews.json'), 'utf8')
     );
     expect(Object.keys(previewMap)).toHaveLength(73);
-    const catalogToolIds = NANO_BANANA_TOOLS.map((tool) => tool.id).sort();
-    expect(Object.keys(previewMap).sort()).toEqual(catalogToolIds);
-    for (const [toolId, previewUrl] of Object.entries(previewMap)) {
-      const assetPath = path.resolve(process.cwd(), 'public', previewUrl.replace(/^\/+/, ''));
-      expect(fs.existsSync(assetPath), 'Missing preview asset for ' + toolId).toBe(true);
+    for (const [previewId, previewUrl] of Object.entries(previewMap)) {
+      const manifestAsset = path.resolve(process.cwd(), 'public', previewUrl.replace(/^\/+/, ''));
+      expect(fs.existsSync(manifestAsset), 'Missing preview asset for ' + previewId).toBe(true);
+    }
+    for (const tool of NANO_BANANA_TOOLS) {
+      const preview = getAiImageToolPreview(tool.id, tool.category);
+      expect(preview.isCustomToolPreview, 'Tool is missing its dedicated preview: ' + tool.id).toBe(true);
+      const assetPath = path.resolve(process.cwd(), 'public', preview.url.replace(/^\/+/, ''));
+      expect(fs.existsSync(assetPath), 'Missing resolved tool preview for ' + tool.id).toBe(true);
     }
 
     const studioPreviewPaths = [
