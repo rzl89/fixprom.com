@@ -33,10 +33,19 @@ type ProductAdResult = {
   concept_summary: string;
   imageDataUrl: string;
   aspectRatio: string;
+  styleLabel: string;
   panels: StoryboardPanel[];
   master_video_prompt: string;
   voiceover_script: string;
 };
+
+const STYLE_PRESETS = [
+  { value: 'premium-commercial', label: 'Premium Commercial' },
+  { value: 'minimalist-studio', label: 'Minimalist Studio' },
+  { value: 'fresh-lifestyle', label: 'Fresh Lifestyle' },
+  { value: 'luxury-dark', label: 'Luxury Dark' },
+  { value: 'cinematic-dynamic', label: 'Cinematic Dynamic' },
+] as const;
 
 const ASPECT_RATIOS = [
   { value: '3:4', label: '3:4 · Portrait' },
@@ -116,8 +125,9 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { hasSufficientCredits, syncCreditsBalance } = useSubscriptionStore();
-  const [proteinBottle, setProteinBottle] = useState<ProductImage | null>(null);
-  const [icedCoffeeCan, setIcedCoffeeCan] = useState<ProductImage | null>(null);
+  const [productA, setProductA] = useState<ProductImage | null>(null);
+  const [productB, setProductB] = useState<ProductImage | null>(null);
+  const [stylePreset, setStylePreset] = useState<string>('premium-commercial');
   const [aspectRatio, setAspectRatio] = useState<string>('3:4');
   const [isGenerating, setIsGenerating] = useState(false);
   const [result, setResult] = useState<ProductAdResult | null>(null);
@@ -134,12 +144,12 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
     'Building the ad concept and rendering the 6-panel storyboard...'
   );
 
-  const handleUpload = async (slot: 'protein' | 'coffee', file?: File) => {
+  const handleUpload = async (slot: 'productA' | 'productB', file?: File) => {
     if (!file) return;
     try {
       const image = await prepareUpload(file);
-      if (slot === 'protein') setProteinBottle(image);
-      else setIcedCoffeeCan(image);
+      if (slot === 'productA') setProductA(image);
+      else setProductB(image);
       setResult(null);
     } catch (error) {
       showToast({
@@ -151,11 +161,11 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
   };
 
   const handleGenerate = async () => {
-    if (!proteinBottle || !icedCoffeeCan) {
+    if (!productA || !productB) {
       showToast({
         type: 'warning',
         title: 'Dua foto produk wajib diunggah',
-        message: 'Unggah foto botol protein dan kaleng iced coffee agar keduanya dapat dimasukkan ke storyboard yang sama.',
+        message: 'Unggah dua foto produk yang berbeda. Preset universal akan menyesuaikan konsep visual dengan kategori masing-masing produk.',
       });
       return;
     }
@@ -185,8 +195,9 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
         body: JSON.stringify({
           action: 'product_ad_storyboard_generate',
           payload: {
-            proteinBottleImage: proteinBottle.dataUrl,
-            icedCoffeeCanImage: icedCoffeeCan.dataUrl,
+            productAImage: productA.dataUrl,
+            productBImage: productB.dataUrl,
+            stylePreset,
             aspectRatio,
           },
         }),
@@ -202,6 +213,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
         concept_summary: data.conceptSummary || '',
         imageDataUrl: croppedImage,
         aspectRatio: data.aspectRatio || aspectRatio,
+        styleLabel: data.styleLabel || STYLE_PRESETS.find((preset) => preset.value === stylePreset)?.label || 'Premium Commercial',
         panels: Array.isArray(data.panels) ? data.panels : [],
         master_video_prompt: data.masterVideoPrompt || '',
         voiceover_script: data.voiceoverScript || '',
@@ -212,7 +224,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
       showToast({
         type: 'success',
         title: 'Storyboard iklan berhasil dibuat',
-        message: `6 panel ${aspectRatio} selesai. ${data.creditsCost ?? creditCost} kredit digunakan.`,
+        message: `6 panel ${aspectRatio} · ${STYLE_PRESETS.find((preset) => preset.value === stylePreset)?.label || 'Universal'} selesai. ${data.creditsCost ?? creditCost} kredit digunakan.`,
       });
     } catch (error) {
       showToast({
@@ -253,7 +265,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
     : '';
 
   const uploadCard = (
-    slot: 'protein' | 'coffee',
+    slot: 'productA' | 'productB',
     label: string,
     hint: string,
     image: ProductImage | null,
@@ -298,7 +310,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
             <div className="text-xs font-bold uppercase tracking-wider text-cinema-accent">AI Image Tools · Product &amp; Brand</div>
             <h2 className="mt-1 font-display text-xl font-bold text-ink sm:text-2xl">Product Advertising Storyboard</h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-secondary">
-              Gabungkan dua foto produk menjadi satu konsep iklan premium dengan storyboard visual 6 panel, prompt image-to-video, dan naskah voiceover.
+              Unggah dua produk apa pun, pilih arah visual, lalu buat storyboard iklan 6 panel dengan prompt image-to-video dan naskah voiceover.
             </p>
           </div>
           <div className="shrink-0 rounded-lg border border-cinema-accent/25 bg-[#fbf7f2] px-3 py-2 text-xs font-semibold text-ink">
@@ -308,29 +320,36 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
 
         <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
           {uploadCard(
-            'protein',
-            'Produk 1 — Botol Protein Milk & Yogurt',
-            'Unggah foto asli botol protein berwarna biru. Logo, label, bentuk dan warna akan dikunci mengikuti foto ini.',
-            proteinBottle,
-            setProteinBottle
+            'productA',
+            'Produk 1 — Referensi utama',
+            'Unggah foto produk pertama. Bentuk, merek, tulisan, label, warna, dan materialnya akan dipertahankan sesuai foto.',
+            productA,
+            setProductA
           )}
           {uploadCard(
-            'coffee',
-            'Produk 2 — Kaleng Iced Coffee',
-            'Unggah foto asli kaleng kopi warna emas. Jadikan foto ini satu-satunya referensi untuk kemasan dan mereknya.',
-            icedCoffeeCan,
-            setIcedCoffeeCan
+            'productB',
+            'Produk 2 — Referensi pasangan',
+            'Unggah foto produk kedua. Sistem menjaga identitasnya tetap terpisah dari Produk 1 meskipun kategorinya berbeda atau sama.',
+            productB,
+            setProductB
           )}
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-ink">Gaya visual iklan</span>
+            <select value={stylePreset} onChange={(event) => { setStylePreset(event.target.value); setResult(null); }} className="w-full rounded-xl border border-paper-line bg-white px-3 py-3 text-sm text-ink outline-none focus:border-ink">
+              {STYLE_PRESETS.map((style) => <option key={style.value} value={style.value}>{style.label}</option>)}
+            </select>
+            <span className="text-[11px] text-ink-muted">Satu preset prompt universal; pilihan ini mengubah suasana visual saja.</span>
+          </label>
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold text-ink">Rasio gambar storyboard</span>
             <select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value); setResult(null); }} className="w-full rounded-xl border border-paper-line bg-white px-3 py-3 text-sm text-ink outline-none focus:border-ink">
               {ASPECT_RATIOS.map((ratio) => <option key={ratio.value} value={ratio.value}>{ratio.label}</option>)}
             </select>
           </label>
-          <div className="rounded-xl border border-paper-line bg-paper px-4 py-3 sm:min-w-48">
+          <div className="rounded-xl border border-paper-line bg-paper px-4 py-3">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Biaya per storyboard</div>
             <div className="mt-1 font-display text-lg font-bold text-cinema-accent">{creditCost} Kredit</div>
             <div className="text-[11px] text-ink-muted">Tarif generate gambar standar</div>
@@ -340,7 +359,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
         <div className="mt-4 rounded-xl border border-paper-line bg-paper p-3.5 text-xs leading-relaxed text-ink-secondary">
           <div className="flex items-center gap-2 font-semibold text-ink"><Check className="h-4 w-4 text-emerald-700" /> Penguncian identitas produk</div>
           <p className="mt-1">Bentuk kemasan, logo, label, tulisan, warna, dan material mengikuti foto referensi. Tidak menambahkan klaim, harga, diskon, slogan, atau tulisan promosi baru pada gambar.</p>
-          <p className="mt-1">Kedua produk menggunakan dunia visual berbeda: splash susu, blueberry dan mint untuk botol protein; splash kopi-susu, biji kopi, uap, dan aksen amber untuk kaleng iced coffee.</p>
+          <p className="mt-1">Satu preset universal menyesuaikan latar, pencahayaan, properti dan suasana dengan dua kategori produk. Gaya visual yang dipilih tidak boleh mengubah bentuk, warna, merek atau tulisan pada produk.</p>
         </div>
 
         <Button variant="ink" size="lg" icon={<Sparkles className="h-4 w-4" />} onClick={() => void handleGenerate()} disabled={isGenerating} className="mt-5 w-full">
@@ -356,13 +375,13 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
               <div className="flex items-center gap-2 text-sm font-bold text-emerald-900"><Check className="h-4 w-4" /> Storyboard iklan selesai</div>
               <h3 className="mt-1 font-display text-lg font-bold text-ink">{result.storyboard_title}</h3>
               {result.concept_summary && <p className="mt-1 text-xs leading-relaxed text-ink-secondary">{result.concept_summary}</p>}
-              <p className="mt-1 text-xs text-ink-muted">6 panel · rasio {result.aspectRatio} · PNG</p>
+              <p className="mt-1 text-xs text-ink-muted">6 panel · rasio {result.aspectRatio} · {result.styleLabel} · PNG</p>
             </div>
             <Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />} onClick={downloadStoryboard}>Unduh Storyboard</Button>
           </div>
 
           <div className="overflow-hidden rounded-xl border border-paper-line bg-paper">
-            <img src={result.imageDataUrl} alt="Storyboard iklan enam panel untuk botol protein dan kaleng iced coffee" className="mx-auto max-h-[900px] w-full object-contain" />
+            <img src={result.imageDataUrl} alt="Storyboard iklan enam panel untuk dua produk referensi" className="mx-auto max-h-[900px] w-full object-contain" />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
