@@ -308,11 +308,9 @@ export function buildFinalPromptUsageTutorial({
   const step1Prep = isAffiliateCategory
     ? {
         stepNumber: 1,
-        title: 'Siapkan Aset Produk & Model (Atau Potongan Panel)',
+        title: 'Siapkan Satu Gambar Grid Storyboard (Jangan Dipotong)',
         detail:
-          panelCount >= 4
-            ? `Klik "Potong Panel Tunggal (0 Kredit)" di kolom gambar kiri untuk mengunduh setiap panel (Panel 1–${panelCount}) secara bersih tanpa garis putih/nomor, atau siapkan langsung foto produk asli (IMAGE_B) & model (IMAGE_A) beresolusi jernih.`
-            : 'Siapkan foto produk asli (IMAGE_B) / gambar hasil render storyboard di kolom kiri sebagai frame acuan utama agar bentuk kemasan, logo, dan warna produk tetap presisi.',
+          'Gunakan tepat satu gambar grid storyboard utuh sebagai satu-satunya sumber/referensi visual video. Jangan memotong panel, jangan mengunggah panel satu per satu, dan jangan menyiapkan gambar grid lain untuk dipakai sebagai frame pembuka.',
       }
     : isKeyframeMorph
     ? {
@@ -334,19 +332,32 @@ export function buildFinalPromptUsageTutorial({
         detail: `Pada kolom gambar sebelah kiri, buka kotak "Potong Panel Tunggal untuk Image-to-Video (0 Kredit)" lalu klik "Unduh Panel 1" atau "Lihat & Unduh Semua (${panelCount} Panel)". Langkah ini menghapus garis pembatas putih dan nomor sudut agar video AI menganimasikan 1 adegan utuh.`,
       };
 
+  const affiliateReferenceMode =
+    canonicalId === 'google-veo-3-1'
+      ? 'Ingredients to Video'
+      : canonicalId === 'kling-3-0'
+      ? 'Elements / Omni Reference'
+      : canonicalId === 'seedance-2-5'
+      ? 'Multi-Reference Stack'
+      : canonicalId === 'runway-gen4-5'
+      ? 'Multi-Reference (bukan First Frame)'
+      : 'image-reference / Ingredients / Elements / Multi-Reference';
+
   const step2Upload = {
     stepNumber: 2,
     title: `Masuk ke ${spec.displayName} & Pasang Referensi`,
-    detail: `${spec.setupSteps[0]} ${spec.setupSteps[1]}`,
+    detail: isAffiliateCategory
+      ? `${spec.setupSteps[0]} Pilih mode ${affiliateReferenceMode} yang memperlakukan gambar sebagai referensi visual, bukan sebagai First Frame / Start Frame. Unggah tepat satu gambar grid storyboard utuh sebagai referensi. Jika model menyediakan beberapa slot, cukup gunakan satu gambar grid ini untuk storyboard; jangan unggah panel-panel hasil crop secara terpisah.`
+      : `${spec.setupSteps[0]} ${spec.setupSteps[1]}`,
   };
 
   let step3CopySource = '';
   if (isAffiliateCategory) {
     step3CopySource = hasSegmentPack
-      ? `Karena durasi ${totalSeconds} detik > batas klip tunggal, buka blok "Paket Klip Sambung Otomatis (${segmentCount} Segmen × ~${avgClipSeconds}d · Maks 8d/Klip)", unggah Frame Panel Awal → Akhir per segmen lalu tempel prompt masing-masing segmen.`
+      ? `Karena durasi ${totalSeconds} detik > batas klip tunggal, buka blok "Paket Klip Sambung Otomatis (${segmentCount} Segmen × ~${avgClipSeconds}d · Maks 8d/Klip)" lalu tempel prompt tiap segmen secara berurutan. Gunakan gambar grid storyboard utuh yang sama sebagai referensi-only untuk setiap segmen; jangan unggah frame panel hasil crop dan jangan letakkan grid pada slot First Frame / Start Frame.`
       : 'Buka tab "Prompt Image-to-Video & Voiceover", klik "Salin Prompt Image-to-Video" lalu tempel ke kolom prompt generator dengan rasio ' +
         aspectRatio +
-        '.';
+        '. Tetap gunakan satu grid utuh pada mode referensi gambar (bukan First Frame / Start Frame).';
   } else if (isKeyframeMorph) {
     step3CopySource =
       'Unggah Start Frame ke slot First Frame dan End Frame ke slot Last Frame, klik "Salin Prompt Morphing", atur durasi <= 10 detik dan rasio ' +
@@ -384,9 +395,17 @@ export function buildFinalPromptUsageTutorial({
     modelId: spec.modelId,
     generatorName: spec.displayName,
     maxSingleClipSpec: spec.maxSingleClipSpec,
-    referenceSlotsSpec: spec.referenceSlotsSpec,
+    referenceSlotsSpec: isAffiliateCategory
+      ? `Satu gambar grid storyboard utuh sebagai referensi-only melalui ${affiliateReferenceMode}; jangan gunakan First Frame / Start Frame`
+      : spec.referenceSlotsSpec,
     audioSpec: spec.audioSpec,
     steps: [step1Prep, step2Upload, step3Execute, step4Audio],
-    avoidLegacyRules: spec.avoidLegacyRules,
+    avoidLegacyRules: isAffiliateCategory
+      ? [
+          'JANGAN menampilkan gambar grid storyboard sebagai frame video, First Frame, atau Start Frame. Grid hanya referensi urutan adegan; hasil video harus berupa shot layar penuh satu per satu.',
+          'JANGAN memotong atau mengunggah panel grid satu per satu. Gunakan tepat satu gambar grid utuh sebagai referensi visual pada mode Ingredients / Elements / Multi-Reference / image-reference.',
+          'Jika generator hanya mendukung First-Frame Image-to-Video dan tidak menyediakan mode image-reference terpisah, mode tersebut tidak dapat menjamin gambar grid tidak terlihat pada awal video. Gunakan generator atau mode yang mendukung referensi gambar tanpa menjadikannya frame awal.',
+        ]
+      : spec.avoidLegacyRules,
   };
 }
