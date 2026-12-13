@@ -97,7 +97,7 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
     const galleryDescription = sourceMode === 'gallery' && selectedGalleryModel
       ? `${selectedGalleryModel.label} (${selectedGalleryModel.gender}): ${selectedGalleryModel.appearanceAnchor}`
       : '';
-    const notes = [galleryDescription, characterNotes.trim()].filter(Boolean).join('\\n');
+    const notes = [galleryDescription, characterNotes.trim()].filter(Boolean).join('\n');
     const prompt = buildAiImageToolExternalPrompt('character-turnaround-studio-v3', {
       userBrief: notes,
       character: { fallbackDescription: notes, hasReferenceImage: true },
