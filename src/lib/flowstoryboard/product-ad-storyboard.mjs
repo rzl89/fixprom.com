@@ -147,7 +147,7 @@ export function buildProductAdStoryboardImagePrompt(plan, aspectRatio = '3:4') {
   );
   return [
     'Create ONE finished hyper-realistic commercial product advertising storyboard contact sheet as a single image.',
-    'CANVAS & GRID: exact overall aspect ratio ' + ratio + '; exactly 2 columns × 3 rows = 6 equal, large, high-detail panels; consistent cell gutters; straight clean thin neutral dividers; no extra title/header/footer.',
+    'CANVAS & GRID: exact overall aspect ratio ' + ratio + '; exactly 2 columns × 3 rows = 6 equal, large, high-detail panels; consistent cell gutters; straight clean thin neutral dividers; no extra title/header/footer. Reserve a generous 10% safe margin on every outside edge so the complete six-cell grid remains intact when the final canvas is normalized to the requested aspect ratio.',
     'REFERENCE IMAGE 1 is the blue protein milk & yogurt bottle. REFERENCE IMAGE 2 is the gold iced-coffee can. Use both uploaded references directly as image-edit sources.',
     'ABSOLUTE PRODUCT IDENTITY LOCK: faithfully reproduce each product from its own reference photo. Keep exact package shape, silhouette, cap/lid, proportions, surface material, colors, brand logo, printed label typography, text, marks and layout. No redesign, no swapped labels, no merged package, no generic substitute, no invented readable package text.',
     'NO NEW CLAIMS OR OVERLAYS: do not add claims, slogans, prices, discounts, nutritional/health/performance claims, extra brand marks, banners, captions, badges, watermarks or decorative typography. Preserve only the real text printed on the products as closely as the image model can render it.',
