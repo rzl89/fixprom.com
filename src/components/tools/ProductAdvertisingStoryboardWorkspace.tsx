@@ -88,7 +88,7 @@ async function prepareUpload(file: File): Promise<ProductImage> {
     throw new Error('Ukuran file maksimal 10 MB.');
   }
   const dataUrl = await compressImageToDataUrl(file, 768, 0.78);
-  if (!dataUrl.startsWith('data:image/') || dataUrl.length > 2_500_000) {
+  if (!dataUrl.startsWith('data:image/') || dataUrl.length > 1_800_000) {
     throw new Error('Ukuran foto setelah kompresi masih terlalu besar. Pilih foto dengan resolusi lebih kecil.');
   }
   return { name: file.name, dataUrl };
