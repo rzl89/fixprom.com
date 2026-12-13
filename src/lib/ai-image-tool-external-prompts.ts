@@ -76,6 +76,23 @@ export function buildAiImageToolExternalPrompt(toolId: string, options: ToolProm
     ], prompt);
   }
 
+  if (toolId === 'product-ad-storyboard') {
+    const ratio = ['3:4', '9:16', '16:9'].includes(aspectRatio) ? aspectRatio : '3:4';
+    const prompt = [
+      'Create one premium hyper-realistic two-product advertising storyboard contact sheet, exactly 2 columns × 3 rows = 6 sequential panels.',
+      'Reference Image 1 is the original blue protein milk-and-yogurt bottle. Reference Image 2 is the original gold iced-coffee can. Preserve the exact package shape, cap/lid, colors, brand, logo, printed label, typography and marks from each image. Never swap, merge or redesign the products.',
+      'Keep the distinct product atmospheres: cool deep-blue to amber, condensation, creamy milk splash, blueberries and mint for the protein bottle; deep-brown/amber/gold, coffee-and-milk splash, roasted beans, steam and subtle embers for the iced-coffee can.',
+      'Sequence: dual-product opening, protein hero, protein macro/splash, iced-coffee hero, dynamic dual-product composition, final dual-product packshot.',
+      'Do not invent readable text, slogans, prices, discounts, product benefits, health/nutrition claims or other unsupported claims. No captions, watermarks or overlay typography. Keep original package printing unchanged.',
+      'Overall contact sheet aspect ratio: ' + ratio + '. Every panel must be a separate full photographic composition with clean separators. For video, crop each panel separately; never animate the whole grid as one video frame.',
+      userBrief.trim(),
+    ].filter(Boolean).join('\\n\\n');
+    return withAttachmentGuide('Product Advertising Storyboard', [
+      'Reference Image 1 — Protein drink bottle: upload the exact original product photo.',
+      'Reference Image 2 — Iced coffee can: upload the exact original product photo.',
+    ], prompt);
+  }
+
   const tool = (NANO_BANANA_TOOLS as Array<any>).find((entry) => entry.id === toolId);
   if (!tool) throw new Error(`AI Image Tool "${toolId}" was not found.`);
 
