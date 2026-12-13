@@ -277,7 +277,8 @@ export async function renderProductAdStoryboardImage({
     };
   }
   const ratio = normalizeAspectRatio(aspectRatio);
-  const size = ratio === '16:9' ? '1536x1024' : '1024x1536';
+  const usesGemini = String(apiKey || '').trim().startsWith('AIza') || String(llmConfig?.defaultModel || '').startsWith('gemini-');
+  const size = usesGemini ? ratio : ratio === '16:9' ? '1536x1024' : '1024x1536';
   const promptText = buildProductAdStoryboardImagePrompt(plan, ratio);
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
   const activeModel = effectiveConfig.defaultModel || DEFAULT_LLM_CONFIG.defaultModel;
