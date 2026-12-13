@@ -5,7 +5,7 @@
  * no Luma Ray 1.x rules, no Sora 1 limits, no uploading uncropped grid collages as single frames).
  */
 
-export const TUTORIAL_RULES_UPDATED_DATE = '11 Desember 2026';
+export const TUTORIAL_RULES_UPDATED_DATE = '13 Desember 2026';
 
 const LEGACY_TO_DEC2026_MODEL_ID = Object.freeze({
   'google-veo-2': 'google-veo-3-1',
@@ -36,23 +36,27 @@ export function normalizeTutorialModelId(rawModelId = 'universal-neutral') {
 export const VIDEO_GENERATOR_TUTORIALS_DEC2026 = Object.freeze({
   'google-veo-3-1': {
     modelId: 'google-veo-3-1',
-    displayName: 'Google Flow — Veo 3.1 (Dec 2026)',
-    maxSingleClipSpec: '4s / 6s / 8s per klip + Extend & Scene Builder',
-    referenceSlotsSpec: 'Ingredients to Video (maks 3 gambar) atau Frames to Video (First + Last Frame)',
-    audioSpec: 'Native Audio (dialog kutip "...", SFX & musik langsung)',
+    displayName: 'Google Flow — Animate Image (Omni Flash 1.2 / Veo 3.1 Lite)',
+    maxSingleClipSpec:
+      'Rekomendasi Fixprom: maksimal 10 detik per klip. Omni Flash 1.2: 3–10 detik tanpa langganan, hingga 15 detik dengan Google AI Plus/Pro/Ultra. Veo 3.1 Lite: 4, 6, atau 8 detik.',
+    referenceSlotsSpec:
+      'Animate image — pilih satu gambar di aplikasi Google Flow Android, lalu ketuk Animate',
+    audioSpec:
+      'Audio/voiceover mengikuti model dan opsi yang aktif; periksa hasil ucapan secara langsung sebelum finalisasi',
     setupSteps: [
-      'Buka Google Flow (labs.google/fx/tools/flow), buat project baru lalu pilih engine Veo 3.1 (Quality atau Fast) dan samakan rasio dengan storyboard.',
-      'Untuk konsistensi wajah/produk penuh: pilih mode Ingredients to Video lalu unggah maksimal 3 gambar bersih (mis. foto wajah IMAGE_A, foto produk/outfit IMAGE_B, atau Potongan Panel Tunggal). Untuk transisi 2 titik presisi: pilih mode Frames to Video lalu isi First Frame (dan Last Frame opsional).',
-      'Jika total durasi video >= 25 detik (atau > 8 detik), JANGAN paksa generate 1 klip langsung. Gunakan fitur Paket Klip Sambung Otomatis Fixprom (<= 8 detik/klip), generate segmen demi segmen lalu rangkai lewat tombol Extend atau susun rapi di Scene Builder.',
+      'Buka aplikasi Google Flow di Android, buka project yang ada atau buat project baru, kemudian unggah gambar yang akan dianimasikan.',
+      'Pilih gambar yang sudah diunggah pada project, lalu ketuk Animate. Untuk kategori Affiliate, gunakan satu grid storyboard utuh sebagai sumber; untuk kategori lain, gunakan frame tunggal yang sesuai dengan adegan dan aturan kategorinya.',
+      'Masukkan prompt gerakan dari Fixprom. Atur Orientation agar sama dengan rasio gambar, gunakan 1 output untuk pengujian awal, pilih model yang tersedia, lalu pilih generation length sesuai batas model.',
     ],
     promptTips:
-      'Tulis aksi kamera, detail adegan, suara SFX, dan kalimat dialog dalam tanda kutip ("...") di setiap segmen <= 8 detik. Jika panel berjumlah >= 4, selalu potong menjadi frame tunggal (tombol Potong Panel 0 Kredit) sebelum diunggah.',
+      'Tempel prompt gerakan Image-to-Video dari Fixprom tanpa menulis ulang isi prompt atau JSON. Pertahankan tempo, aksi, framing, suara, dan aturan visual sesuai kategori konten yang dipilih. Untuk Affiliate, instruksikan model merekonstruksi panel grid secara berurutan menjadi adegan layar penuh; jangan tampilkan contact sheet, garis pembatas, nomor panel, atau kolase pada frame video.',
     audioMixStep:
-      'Veo 3.1 menghasilkan audio & dialog bawaan secara langsung. Untuk proyek > 8 detik dengan multi-segmen, disarankan render klip dengan SFX alami terlebih dahulu atau tempel file VO utuh ("Salin Naskah VO Utuh") di CapCut / Scene Builder agar intonasi suara 100% seragam dari awal sampai akhir.',
+      'Negative prompt membatasi risiko salah ucap, tetapi tidak menjamin pelafalan sempurna. Dengarkan seluruh audio hasil render; untuk nama merek, istilah, atau naskah yang harus presisi, gunakan trek voiceover terpisah/rekaman TTS yang sudah diperiksa lalu sinkronkan di editor video.',
     avoidLegacyRules: [
-      'JANGAN mencari atau memakai mode "OMNI FLASH (Veo 2)" — per Desember 2026 Google Flow menggunakan Veo 3.1 dengan menu resmi Ingredients to Video, Frames to Video, Extend, dan Scene Builder.',
-      'JANGAN unggah gambar grid storyboard utuh (yang masih berisi garis putih/nomor sudut) sebagai First Frame — selalu potong panel tunggal terlebih dahulu.',
-      'JANGAN paksa prompt 30–60 detik masuk ke 1 generasi tunggal Veo 3.1 karena batas resmi per klip adalah 8 detik; gunakan segmen otomatis + Extend/Scene Builder.',
+      'JANGAN menggunakan istilah Ingredients sebagai langkah pada tutorial Animate Android. Alur aplikasi Android yang dipandu di sini adalah Upload gambar → pilih gambar → Animate → masukkan prompt gerakan. Antarmuka web/desktop dapat menampilkan pilihan Video, Frames, atau References yang berbeda.',
+      'JANGAN memilih durasi lebih dari rekomendasi 10 detik untuk satu klip. Batas model tetap harus diperiksa: Omni Flash 1.2 dan Veo 3.1 Lite memiliki pilihan durasi yang berbeda.',
+      'JANGAN menganggap prompt negatif dapat menjamin suara selalu benar. Dengarkan hasil render dan koreksi voiceover secara terpisah bila ada salah ucap.',
+      'Untuk Affiliate, grid hanya dipakai sebagai panduan urutan adegan, bukan komposisi yang boleh muncul pada video. Namun generator dapat tetap mempertahankan bentuk grid; periksa hasil dan ulangi dengan instruksi gerakan yang lebih tegas bila perlu.',
     ],
   },
   'kling-3-0': {
@@ -304,6 +308,7 @@ export function buildFinalPromptUsageTutorial({
   const spec =
     VIDEO_GENERATOR_TUTORIALS_DEC2026[canonicalId] ||
     VIDEO_GENERATOR_TUTORIALS_DEC2026['universal-neutral'];
+  const isGoogleFlow = canonicalId === 'google-veo-3-1';
 
   const step1Prep = isAffiliateCategory
     ? {
@@ -345,14 +350,21 @@ export function buildFinalPromptUsageTutorial({
 
   const step2Upload = {
     stepNumber: 2,
-    title: `Masuk ke ${spec.displayName} & Pasang Referensi`,
-    detail: isAffiliateCategory
+    title: isGoogleFlow
+      ? 'Upload Gambar, Pilih Gambar, lalu Ketuk Animate'
+      : `Masuk ke ${spec.displayName} & Pasang Referensi`,
+    detail: isGoogleFlow
+      ? `${spec.setupSteps[0]} ${spec.setupSteps[1]}`
+      : isAffiliateCategory
       ? `${spec.setupSteps[0]} Pilih mode ${affiliateReferenceMode} yang memperlakukan gambar sebagai referensi visual, bukan sebagai First Frame / Start Frame. Unggah tepat satu gambar grid storyboard utuh sebagai referensi. Jika model menyediakan beberapa slot, cukup gunakan satu gambar grid ini untuk storyboard; jangan unggah panel-panel hasil crop secara terpisah.`
       : `${spec.setupSteps[0]} ${spec.setupSteps[1]}`,
   };
 
   let step3CopySource = '';
-  if (isAffiliateCategory) {
+  if (isGoogleFlow) {
+    step3CopySource =
+      `Masukkan prompt gerakan dari Fixprom ke kolom prompt Animate. Atur Orientation sesuai rasio gambar (${aspectRatio}), gunakan 1 output untuk pengujian awal, pilih model yang tersedia, dan pilih durasi klip sesuai rekomendasi (maksimal 10 detik). Setelah itu generate. Prompt dan JSON yang sudah dibuat Fixprom tetap dipakai apa adanya; rekomendasi ini tidak mengubah atau memodifikasi kode/prompt tersebut.`;
+  } else if (isAffiliateCategory) {
     step3CopySource = hasSegmentPack
       ? `Karena durasi ${totalSeconds} detik > batas klip tunggal, buka blok "Paket Klip Sambung Otomatis (${segmentCount} Segmen × ~${avgClipSeconds}d · Maks 8d/Klip)" lalu tempel prompt tiap segmen secara berurutan. Gunakan gambar grid storyboard utuh yang sama sebagai referensi-only untuk setiap segmen; jangan unggah frame panel hasil crop dan jangan letakkan grid pada slot First Frame / Start Frame.`
       : 'Buka tab "Prompt Image-to-Video & Voiceover", klik "Salin Prompt Image-to-Video" lalu tempel ke kolom prompt generator dengan rasio ' +
@@ -390,17 +402,54 @@ export function buildFinalPromptUsageTutorial({
           'Mode Tanpa Suara/VO aktif: pastikan tidak ada narator berbicara; gunakan efek suara lingkungan (SFX) & backsound sesuai mood musik di Video JSON, lalu rangkai seluruh klip di aplikasi editing (CapCut / Premiere / Scene Builder) dan ekspor.',
       };
 
+  const recommendedFlowParts = Math.max(1, Math.ceil(Number(totalSeconds || 0) / 10));
+  const recommendedFlowPartDuration =
+    recommendedFlowParts > 0 ? Math.round((Number(totalSeconds || 0) / recommendedFlowParts) * 10) / 10 : 0;
+  const googleFlowRecommendations = isGoogleFlow
+    ? {
+        recommendedMaxClipSeconds: 10,
+        summary:
+          'Untuk hasil yang lebih stabil, Fixprom merekomendasikan maksimal 10 detik per klip, meskipun paket berbayar Omni Flash 1.2 dapat menyediakan opsi sampai 15 detik.',
+        durationNotice:
+          Number(totalSeconds) > 10
+            ? `Durasi total ${totalSeconds} detik melebihi rekomendasi satu klip. Rekomendasi: bagi pengerjaan menjadi ${recommendedFlowParts} bagian, masing-masing sekitar ${recommendedFlowPartDuration} detik (maksimal 10 detik per bagian). Contoh 30 detik = 3 bagian × 10 detik. Ini hanya rekomendasi penggunaan; Fixprom tidak mengubah durasi, prompt, atau JSON yang sudah dihasilkan.`
+            : `Durasi ${totalSeconds} detik masih sesuai rekomendasi maksimal 10 detik per klip.`,
+        parameters: [
+          'Model: gunakan Omni Flash 1.2 bila tersedia untuk pilihan klip 3–10 detik; Veo 3.1 Lite memiliki pilihan 4, 6, atau 8 detik. Periksa model aktif sebelum generate.',
+          `Orientation: samakan dengan rasio storyboard (${aspectRatio}); jangan mengubah rasio hanya untuk mengikuti preset yang berbeda.`,
+          'Outputs: mulai dari 1 output untuk mengecek gerakan dan konsistensi sebelum membuat variasi.',
+          'Resolution: gunakan 720p untuk hasil akhir yang lebih jelas; gunakan Omni 360p hanya untuk pratinjau hemat kredit bila tersedia.',
+          'Gerakan dan audio: ikuti prompt Fixprom yang sudah disesuaikan dengan kategori; dengarkan hasil voiceover dan periksa pengucapan nama/istilah.',
+        ],
+        promptIntegrityNote:
+          'Rekomendasi durasi dan parameter ini hanya panduan. Fixprom tidak memodifikasi isi prompt, JSON, timeline, atau kode Image-to-Video yang sudah dihasilkan.',
+      }
+    : null;
+
   return {
     updatedLabel: `Aturan Ter-update Per ${TUTORIAL_RULES_UPDATED_DATE}`,
     modelId: spec.modelId,
     generatorName: spec.displayName,
     maxSingleClipSpec: spec.maxSingleClipSpec,
-    referenceSlotsSpec: isAffiliateCategory
+    referenceSlotsSpec: isGoogleFlow
+      ? spec.referenceSlotsSpec
+      : isAffiliateCategory
       ? `Satu gambar grid storyboard utuh sebagai referensi-only melalui ${affiliateReferenceMode}; jangan gunakan First Frame / Start Frame`
       : spec.referenceSlotsSpec,
     audioSpec: spec.audioSpec,
     steps: [step1Prep, step2Upload, step3Execute, step4Audio],
-    avoidLegacyRules: isAffiliateCategory
+    recommendations: googleFlowRecommendations,
+    avoidLegacyRules: isGoogleFlow
+      ? [
+          ...spec.avoidLegacyRules,
+          ...(isAffiliateCategory
+            ? [
+                'Untuk Affiliate, grid storyboard utuh harus dibaca sebagai daftar urutan adegan, bukan dijadikan satu komposisi gambar yang terlihat di video.',
+                'Jangan biarkan garis pembatas, nomor panel, atau kolase grid muncul pada frame pembuka maupun frame berikutnya. Periksa hasil render karena Animate memulai dari gambar yang dipilih dan hasil visual tidak dapat dijamin hanya oleh prompt.',
+              ]
+            : []),
+        ]
+      : isAffiliateCategory
       ? [
           'JANGAN menampilkan gambar grid storyboard sebagai frame video, First Frame, atau Start Frame. Grid hanya referensi urutan adegan; hasil video harus berupa shot layar penuh satu per satu.',
           'JANGAN memotong atau mengunggah panel grid satu per satu. Gunakan tepat satu gambar grid utuh sebagai referensi visual pada mode Ingredients / Elements / Multi-Reference / image-reference.',

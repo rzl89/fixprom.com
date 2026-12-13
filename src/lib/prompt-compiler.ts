@@ -52,6 +52,38 @@ export {
   classifyPanelVoiceoverDelivery,
 };
 
+const VOICEOVER_VIDEO_NEGATIVE_CLAUSES = [
+  'rushed fast-talking voiceover',
+  'cut-off speech at end of video',
+  'slurred mumbled words',
+  'camera or stage directions spoken aloud',
+  'lip-sync on back-turned character',
+  'loud 0dBFS clipping vocals drowning environmental SFX',
+  'mispronounced words syllables or phonemes',
+  'mispronounced brand product character place or technical names',
+  'omitted substituted reordered or paraphrased words from the supplied script',
+  'added filler words ad-libs or unrequested voiceover lines',
+  'mixed-language speech or an accent not requested by the project',
+  'unclear consonants incorrect vowel sounds or unnatural syllable stress',
+  'swallowed clipped or incomplete syllables',
+  'voiceover that contradicts or changes the supplied script',
+] as const;
+
+function mergeVoiceoverNegativeClauses(basePrompt: string): string {
+  const clauses = String(basePrompt || '')
+    .split(',')
+    .map((clause) => clause.trim())
+    .filter(Boolean);
+  const seen = new Set(clauses.map((clause) => clause.toLowerCase()));
+  for (const clause of VOICEOVER_VIDEO_NEGATIVE_CLAUSES) {
+    if (!seen.has(clause.toLowerCase())) {
+      clauses.push(clause);
+      seen.add(clause.toLowerCase());
+    }
+  }
+  return clauses.join(', ');
+}
+
 /**
  * Determines whether voiceover should be injected into Image-to-Video prompts.
  */
@@ -259,9 +291,15 @@ export function compileScenePrompt(
     beatTitle: scene.beatTitle,
     imagePrompt: finalImagePrompt,
     videoPrompt: finalVideoPrompt,
-    negativePrompt:
-      scene.negativePrompt ||
-      `blurry, oversaturated, deformed hands, extra fingers, mutated limbs, text artifacts, watermark, low quality, glitch, ${styleNegative}${categoryNegative ? `, ${categoryNegative}` : ''}`,
+    negativePrompt: (() => {
+      const baseNegative =
+        scene.negativePrompt ||
+        `blurry, oversaturated, deformed hands, extra fingers, mutated limbs, text artifacts, watermark, low quality, glitch, ${styleNegative}${categoryNegative ? `, ${categoryNegative}` : ''}`;
+      const hasSpeech = Boolean(
+        scene.dialogue?.trim() || scene.voiceoverLine?.trim() || scene.narration?.trim()
+      );
+      return hasSpeech ? mergeVoiceoverNegativeClauses(baseNegative) : baseNegative;
+    })(),
     dialogueQuote: scene.dialogue,
     audioInstruction,
     technicalMetadata: {
@@ -1050,7 +1088,7 @@ export function generateStoryboardVideoJson(
       ? options.includeVoiceover
       : shouldIncludeVoiceoverInVideo(project);
   const silentNegClause = includeVo
-    ? ', rushed fast-talking voiceover, cut-off speech at end of video, slurred mumbled words, camera or stage directions spoken aloud, lip-sync on back-turned character, loud 0dBFS clipping vocals drowning environmental SFX'
+    ? `, ${VOICEOVER_VIDEO_NEGATIVE_CLAUSES.join(', ')}`
     : ', no voiceover, no spoken narration, no talking, no speech';
 
   const durationSec = parseDurationSeconds(
@@ -1406,14 +1444,9 @@ export function applyVoiceoverModeToVideoJson(
   );
   const isPlaybook = activePanelTotal !== 9;
   const silentTokens = ['no voiceover', 'no spoken narration', 'no talking', 'no speech'];
-  const voQualityNegTokens = [
-    'rushed fast-talking voiceover',
-    'cut-off speech at end of video',
-    'slurred mumbled words',
-    'camera or stage directions spoken aloud',
-    'lip-sync on back-turned character',
-    'loud 0dbfs clipping vocals drowning environmental sfx',
-  ];
+  const voQualityNegTokens = VOICEOVER_VIDEO_NEGATIVE_CLAUSES.map((clause) =>
+    clause.toLowerCase()
+  );
 
   const baseNegative = String(videoJson.negative_prompt || '')
     .split(',')
@@ -1546,15 +1579,7 @@ export function applyVoiceoverModeToVideoJson(
           total_word_limit: spec.playbookWordBudgetLabel,
         },
       },
-      negative_prompt: [
-        ...baseNegative,
-        'rushed fast-talking voiceover',
-        'cut-off speech at end of video',
-        'slurred mumbled words',
-        'camera or stage directions spoken aloud',
-        'lip-sync on back-turned character',
-        'loud 0dBFS clipping vocals drowning environmental SFX',
-      ].join(', '),
+      negative_prompt: mergeVoiceoverNegativeClauses(baseNegative.join(', ')),
     };
   }
 
@@ -1633,13 +1658,7 @@ export function applyVoiceoverModeToVideoJson(
         total_word_limit: `maximum ${spec.commercialMaxWords} spoken words across the ${durationSec}s video`,
       },
     },
-    negative_prompt: [
-      ...baseNegative,
-      'rushed fast-talking voiceover',
-      'cut-off speech at end of video',
-      'slurred mumbled words',
-      'camera or stage directions spoken aloud',
-    ].join(', '),
+    negative_prompt: mergeVoiceoverNegativeClauses(baseNegative.join(', ')),
   };
 }
 

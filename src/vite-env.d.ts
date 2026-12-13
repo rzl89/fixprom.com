@@ -1205,6 +1205,13 @@ declare module '@/lib/flowstoryboard/video-generator-tutorials.mjs' {
     referenceSlotsSpec: string;
     audioSpec: string;
     steps: Array<{ stepNumber: number; title: string; detail: string }>;
+    recommendations: {
+      recommendedMaxClipSeconds: number;
+      summary: string;
+      durationNotice: string | null;
+      parameters: string[];
+      promptIntegrityNote: string;
+    } | null;
     avoidLegacyRules: string[];
   };
 }
