@@ -274,7 +274,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               onClick={() => scrollTo('galeri-visual')}
               className="text-ink hover:text-cinema-accent font-semibold transition-colors duration-150 cursor-pointer"
             >
-              {t('Galeri 76 Tools', '76 Visual Tools')}
+              {t('Galeri 77 Tools', '77 Visual Tools')}
             </button>
             <button
               type="button"
@@ -392,7 +392,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               onClick={() => scrollTo('galeri-visual')}
               className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-ink hover:bg-paper-subtle transition-colors"
             >
-              {t('Galeri 76 Tools Visual', '76 Visual Tools Gallery')}
+              {t('Galeri 77 Tools Visual', '77 Visual Tools Gallery')}
             </button>
             <button
               type="button"
@@ -457,7 +457,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             <p className="text-sm sm:text-base text-ink-secondary leading-relaxed">
               {t(
                 `Kunci identitas wajah & busana model pada ${activeCategoryCount} kategori cerita, 26 gaya sinematik 2026, dan 77 AI Visual Tools. Kompilasi otomatis ke timecode multi-adegan untuk Google Veo 3.1, Kling 3.0, Sora 2, Runway, serta MCP ChatGPT, Claude & Gemini.`,
-                `Lock facial identity and wardrobe across ${activeCategoryCount} narrative formats, 26 cinematic 2026 styles, and 76 AI Visual Tools. Compile multi-shot timecodes directly for Google Veo 3.1, Kling 3.0, Sora 2, Runway, and MCP for ChatGPT, Claude & Gemini.`
+                `Lock facial identity and wardrobe across ${activeCategoryCount} narrative formats, 26 cinematic 2026 styles, and 77 AI Visual Tools. Compile multi-shot timecodes directly for Google Veo 3.1, Kling 3.0, Sora 2, Runway, and MCP for ChatGPT, Claude & Gemini.`
               )}
             </p>
 
@@ -480,7 +480,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 onClick={() => scrollTo('galeri-visual')}
                 className="w-full sm:w-auto"
               >
-                {t('Lihat 76 Visual Tools', 'Inspect 76 Visual Tools')}
+                {t('Lihat 77 Visual Tools', 'Inspect 77 Visual Tools')}
               </Button>
             </div>
 
@@ -495,7 +495,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <div>
                 <dt className="text-ink-secondary">{t('Ekosistem Gambar Studio', 'Studio Image Suite')}</dt>
                 <dd className="font-semibold text-ink mt-0.5">
-                  76 AI Tools · Outfit 3QV · Packshot
+                  77 AI Tools · Product Ad Storyboard · Outfit 3QV · Packshot
                 </dd>
               </div>
               <div>
@@ -722,15 +722,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
         </div>
       </section>
 
-      {/* Real Output Showcase Section: 76 AI Visual Tools */}
+      {/* Real Output Showcase Section: 77 AI Visual Tools */}
       <section id="galeri-visual" className="px-4 sm:px-6 py-14 sm:py-20 bg-[#EFECE4] border-b border-paper-line">
         <div className="max-w-6xl mx-auto space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-2 max-w-2xl">
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
                 {t(
-                  '76 AI Visual Tools, Outfit 3 Quarter View & Packshot Studio',
-                  '76 AI Visual Tools, Outfit 3 Quarter View & Packshot Studio'
+                  '77 AI Visual Tools, Outfit 3 Quarter View & Packshot Studio',
+                  '77 AI Visual Tools, Outfit 3 Quarter View & Packshot Studio'
                 )}
               </h2>
               <p className="text-sm text-ink-secondary leading-relaxed">
@@ -748,7 +748,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               icon={<ArrowRight className="w-3.5 h-3.5" />}
               className="shrink-0 self-start md:self-auto"
             >
-              {t('Jelajahi Semua 76 Tools', 'Explore All 76 Tools')}
+              {t('Jelajahi Semua 77 Tools', 'Explore All 77 Tools')}
             </Button>
           </div>
 
