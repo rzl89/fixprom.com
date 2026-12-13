@@ -396,7 +396,7 @@ function run() {
       path: '/pricing',
       heading: 'Harga & Paket Kredit Generator Prompt Video AI & Storyboard Visual — Fixprom',
       summary:
-        'Mulai gratis atau pilih paket Creator Pro & Studio Business untuk akses penuh 31 kategori konten viral, kunci wajah IMAGE_A, render storyboard visual 8/9 panel, 76 AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
+        'Mulai gratis atau pilih paket Creator Pro & Studio Business untuk akses penuh 31 kategori konten viral, kunci wajah IMAGE_A, render storyboard visual 8/9 panel, 77 AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
     },
     {
       path: '/help',
