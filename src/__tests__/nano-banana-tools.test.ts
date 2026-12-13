@@ -27,10 +27,10 @@ const SAMPLE_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
 
 describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () => {
-  it('exposes the exact 76-tool inventory and verifies every AI Image Tools preview asset', () => {
-    expect(AI_IMAGE_TOOLS_FLAGSHIP_COUNT).toBe(3);
-    expect(AI_IMAGE_TOOLS_TOTAL).toBe(76);
-    expect(NANO_BANANA_CATALOG_STATS.total + AI_IMAGE_TOOLS_FLAGSHIP_COUNT).toBe(76);
+  it('exposes the exact 77-tool inventory and verifies every AI Image Tools preview asset', () => {
+    expect(AI_IMAGE_TOOLS_FLAGSHIP_COUNT).toBe(4);
+    expect(AI_IMAGE_TOOLS_TOTAL).toBe(77);
+    expect(NANO_BANANA_CATALOG_STATS.total + AI_IMAGE_TOOLS_FLAGSHIP_COUNT).toBe(77);
 
     const previewMap = JSON.parse(
       fs.readFileSync(path.resolve(process.cwd(), 'src/data/ai-image-tools-previews.json'), 'utf8')
@@ -51,6 +51,7 @@ describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () =>
       'public/previews/fashion-3qv/outfit-3-quarter-view.jpg',
       'public/previews/packshot/luxury_dark.jpg',
       'public/previews/character-turnaround/character-turnaround-v3.jpg',
+      'public/previews/ai-image-tools/product-brand.jpg',
     ];
     for (const assetPath of studioPreviewPaths) {
       expect(fs.existsSync(path.resolve(process.cwd(), assetPath)), 'Missing studio preview: ' + assetPath).toBe(true);
@@ -200,17 +201,24 @@ describe('AI Image Tools — external model copy prompts', () => {
     expect(turnaround).toContain('Reference Image 1 — Character identity');
     expect(turnaround).toContain('COMPLETE ALL-IN-ONE PRODUCTION SHEET LAYOUT');
     expect(turnaround).toContain('NEGATIVE PROMPT');
+
+    const productAd = buildAiImageToolExternalPrompt('product-ad-storyboard', { aspectRatio: '16:9' });
+    expect(productAd).toContain('Reference Image 1 — Protein drink bottle');
+    expect(productAd).toContain('Reference Image 2 — Iced coffee can');
+    expect(productAd).toContain('exactly 2 columns × 3 rows');
+    expect(productAd).toContain('16:9');
   });
 
-  it('provides a ready-to-paste external prompt for every one of the 76 catalog IDs', () => {
+  it('provides a ready-to-paste external prompt for every one of the 77 catalog IDs', () => {
     const ids = [
       ...NANO_BANANA_TOOLS.map((tool) => tool.id),
       'outfit-3-quarter-view',
       'product-packshot-studio-v3',
       'character-turnaround-studio-v3',
+      'product-ad-storyboard',
     ];
-    expect(ids).toHaveLength(76);
-    expect(new Set(ids).size).toBe(76);
+    expect(ids).toHaveLength(77);
+    expect(new Set(ids).size).toBe(77);
     for (const id of ids) {
       const prompt = buildAiImageToolExternalPrompt(id);
       expect(prompt, id).toContain('READY-TO-PASTE PROMPT FOR AN EXTERNAL AI IMAGE MODEL');

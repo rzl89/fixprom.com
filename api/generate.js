@@ -110,6 +110,11 @@ import {
   generateStoryboardGridImage,
 } from '../src/lib/flowstoryboard/storyboard-image-renderer.mjs';
 import {
+  PRODUCT_AD_STORYBOARD_CREDIT_COST,
+  createProductAdStoryboardPlan,
+  renderProductAdStoryboardImage,
+} from '../src/lib/flowstoryboard/product-ad-storyboard.mjs';
+import {
   buildAdaptivePanelPromptDirective,
   resolveEffectivePanelSpec,
 } from '../src/lib/flowstoryboard/adaptive-panel-engine.mjs';
@@ -3246,6 +3251,97 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         quality: result.quality,
         aspectRatio: result.aspectRatio,
         size: result.size,
+        creditsCost: chargedCredits,
+        newBalance,
+      });
+    }
+
+    // ── product_ad_storyboard_generate (two-product, 6-panel commercial storyboard) ──
+    if (action === 'product_ad_storyboard_generate') {
+      const {
+        proteinBottleImage = '',
+        icedCoffeeCanImage = '',
+        aspectRatio = '3:4',
+      } = payload || {};
+
+      const requiredCredits = PRODUCT_AD_STORYBOARD_CREDIT_COST;
+      const authCtx = await requireCreatorProCredits(requiredCredits, 'Product Advertising Storyboard');
+      if (!authCtx) return;
+      if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'product-ad-storyboard', res))) return;
+
+      const llmConfig = await getRequestLlmConfig();
+      const planResult = await runToolWithKeyFailover('text', (key) =>
+        createProductAdStoryboardPlan({
+          proteinBottleImage,
+          icedCoffeeCanImage,
+          aspectRatio,
+          llmConfig,
+          apiKey: key,
+        })
+      );
+      if (!planResult.ok) {
+        return res.status(planResult.status || 502).json({
+          success: false,
+          error: planResult.reason || 'PRODUCT_AD_PLAN_FAILED',
+          message: planResult.error || 'Gagal menyusun konsep iklan enam panel.',
+        });
+      }
+
+      const imageResult = await runToolWithKeyFailover('image', (key) =>
+        renderProductAdStoryboardImage({
+          plan: planResult.plan,
+          proteinBottleImage,
+          icedCoffeeCanImage,
+          aspectRatio,
+          llmConfig,
+          apiKey: key,
+        })
+      );
+      if (!imageResult.ok) {
+        return res.status(imageResult.status || 502).json({
+          success: false,
+          error: imageResult.reason || 'PRODUCT_AD_IMAGE_FAILED',
+          message: imageResult.error || 'Gagal merender gambar storyboard iklan.',
+        });
+      }
+
+      const { newBalance, chargedCredits } = await chargeCreatorProCredits(
+        authCtx,
+        requiredCredits,
+        'storyboard_render_medium',
+        {
+          toolId: 'product-ad-storyboard',
+          panelCount: imageResult.panelCount,
+          aspectRatio: imageResult.aspectRatio,
+          size: imageResult.size,
+          planModel: planResult.modelUsed,
+          imageModel: imageResult.modelUsed,
+        }
+      );
+
+      if (!authCtx.isAdmin && !isUsingUserByokKey && chargedCredits !== requiredCredits) {
+        return res.status(402).json({
+          success: false,
+          error: 'CREDIT_CHARGE_FAILED',
+          message: 'Pemotongan kredit tidak dapat dikonfirmasi. Storyboard tidak diberikan; periksa saldo kredit Anda.',
+          requiredCredits,
+          currentBalance: newBalance,
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        imageDataUrl: imageResult.imageDataUrl,
+        promptUsed: imageResult.promptUsed,
+        storyboardTitle: planResult.plan.storyboard_title,
+        conceptSummary: planResult.plan.concept_summary,
+        panels: planResult.plan.panels,
+        masterVideoPrompt: planResult.plan.master_video_prompt,
+        voiceoverScript: planResult.plan.voiceover_script,
+        aspectRatio: imageResult.aspectRatio,
+        size: imageResult.size,
+        panelCount: imageResult.panelCount,
+        modelUsed: imageResult.modelUsed,
         creditsCost: chargedCredits,
         newBalance,
       });

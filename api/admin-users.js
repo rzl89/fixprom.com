@@ -68,6 +68,7 @@ const AI_IMAGE_SYSTEM_STUDIOS = [
   { tool_id: 'outfit-3-quarter-view', tool_name: 'Outfit 3 Quarter View Studio', category: 'Photography' },
   { tool_id: 'product-packshot-studio-v3', tool_name: 'Product Packshot Studio v3', category: 'Product & Brand' },
   { tool_id: 'character-turnaround-studio-v3', tool_name: 'Character Turnaround Studio v3', category: 'Illustration & 3D' },
+  { tool_id: 'product-ad-storyboard', tool_name: 'Product Advertising Storyboard', category: 'Product & Brand' },
 ];
 
 function aiImageAdminError(message, status = 500, code = 'AI_IMAGE_TOOLS_ADMIN_ERROR') {
