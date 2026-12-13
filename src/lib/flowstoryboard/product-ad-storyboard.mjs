@@ -92,7 +92,7 @@ VOICEOVER:
 
 IMAGE-TO-VIDEO:
 - Provide one concise video prompt per panel, designed for that individual panel to be cropped and used as a full-screen image-to-video source.
-- Each prompt must animate only the referenced product(s) and relevant liquid/particles while preserving package identity and label text.
+- Each prompt must animate only the referenced product(s) and category-appropriate environment elements while preserving exact product identity and printed details.
 - The video instructions must explicitly say NOT to show a contact sheet, grid, gutters, panel borders, panel numbers or collage in the resulting video.
 - Include a master continuous image-to-video prompt for the full six-beat ad; explain that each storyboard cell is to be cropped and animated separately, then assembled in order. Do not treat the entire six-cell contact sheet as a single video frame.
 
@@ -177,7 +177,7 @@ export function buildProductAdStoryboardImagePrompt(plan, aspectRatio = '3:4', s
     'SIX-PANEL SEQUENCE — follow these cell directions in the listed order:',
     ...panelBriefs,
     'LAYOUT & OUTPUT RULES: the first cell is top-left; read left-to-right, top-to-bottom. Keep every product fully inside its own cell with safe margin; no product may cross a divider or be cropped by a cell boundary. Each cell is a separate commercial photograph, not a miniature image of another storyboard. Exactly six cells, no extra panels. Make the sheet itself a storyboard only; do not make a second grid within any cell.',
-    'PHOTOGRAPHIC FINISH: hyper-realistic premium advertising product photography, extreme micro-detail, crisp readable package edges, cinematic studio lighting, physically plausible liquid, high-speed frozen droplets, clean controlled shadows, rich but accurate product colors, no noise, no compression artifacts.',
+    'PHOTOGRAPHIC FINISH: hyper-realistic premium advertising photography, extreme micro-detail, crisp product edges, cinematic or natural lighting as appropriate to the chosen style, physically plausible scene details, clean controlled shadows, faithful product colors, no noise or compression artifacts.',
     'Keep the overall image clean and balanced, with Product A and Product B presented as one coherent campaign while preserving each exact reference identity.',
   ].join('\n\n');
 }
