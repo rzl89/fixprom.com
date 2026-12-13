@@ -1127,12 +1127,12 @@ export function compileCanonicalStoryboardBlueprint(
       : isLongMultiClipDuration
       ? `image-to-video, sequential ${expectedPanelCount}-clip ${isAdOrAffiliate ? 'commercial ' : ''}video assembly (${totalSec}-second total runtime across ${expectedPanelCount} storyboard panels, ~${(totalSec / expectedPanelCount).toFixed(1)}s per clip), optimized for ${effectiveTargetModel}`
       : isAffiliateDirectCompiler
-      ? `image-to-video, single continuous ${totalSec}-second viral affiliate product-showcase video built from the ${expectedPanelCount}-panel storyboard grid, opening immediately on the hero product with sequential showcase panels, optimized for ${effectiveTargetModel}`
+      ? `image-to-video, single continuous ${totalSec}-second viral affiliate product-showcase video built from ONE storyboard grid image used only as a visual sequence reference; expand its ${expectedPanelCount} panels in reading order into consecutive full-screen scenes, opening immediately on the hero product, optimized for ${effectiveTargetModel}`
       : isAdOrAffiliate
       ? `image-to-video, single continuous ${totalSec}-second video built from the ${expectedPanelCount}-panel storyboard grid, panels become sequential scenes`
       : `image-to-video, single continuous ${totalSec}-second multi-shot video built from the ${expectedPanelCount}-panel storyboard grid, optimized for ${effectiveTargetModel}`;
 
-  const baseVideoPromptJson =
+  const rawBaseVideoPromptJson =
     pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline) && pkg.videoPromptJson.timeline.length === expectedPanelCount
       ? pkg.videoPromptJson
       : isAdOrAffiliate
@@ -1257,6 +1257,48 @@ export function compileCanonicalStoryboardBlueprint(
           closing_directive:
             'Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.',
         };
+
+  // Affiliate videos keep ONE complete storyboard grid image as the sole visual source.
+  // The grid is a shot-list reference only; it must never be rendered as a visible frame.
+  const affiliateStoryboardReferenceRule = [
+    'ONE-IMAGE INPUT: Use the ONE attached complete storyboard-grid image as the only storyboard source. Do not request, require, or assume separate cropped panel uploads.',
+    'REFERENCE-ONLY RULE: The full grid is a visual shot-list reference, NOT the first frame, NOT footage, and must NEVER appear on screen at any moment. Do not animate, zoom, pan, or transition while the contact sheet itself is visible.',
+    'READING ORDER: Read the panels in normal row-major order (left to right, then top to bottom). Each panel maps to the matching consecutive scene in the timeline.',
+    'FULL-SCREEN RECONSTRUCTION: At 0.0s, immediately reconstruct panel 1 as one independent edge-to-edge full-screen camera shot at the requested aspect ratio. Then transition sequentially to panel 2, panel 3, and every remaining panel. Each scene must fill 100% of the video canvas; never show multiple storyboard panels simultaneously.',
+    'CONTINUITY: Recreate the subject, product details, pose, environment, and camera intent from the active panel while preserving the same product and presenter identity across all scenes.',
+    'NEVER VISIBLE: storyboard sheet, contact sheet, collage, multi-panel grid, split-screen, picture-in-picture, thumbnail strip, tiled panels, panel gutters, grid borders, corner numbers, panel labels, or a first-frame flash of the entire grid.',
+  ].join(' ');
+
+  const baseVideoPromptJson = isAffiliateDirectCompiler && expectedPanelCount > 1
+    ? (() => {
+        const prompt = { ...rawBaseVideoPromptJson };
+        // Remove any legacy instruction that tells the user to upload cropped panels.
+        delete prompt.single_frame_i2v_rule;
+        const existingNegativePrompt = Array.isArray(prompt.negative_prompt)
+          ? prompt.negative_prompt.join(', ')
+          : String(prompt.negative_prompt || '');
+        return {
+          ...prompt,
+          task: videoTaskDescription,
+          source_image: 'ONE single complete storyboard-grid image (the only storyboard image input); use it as a non-rendered scene-sequence reference, never as visible footage or the opening frame.',
+          storyboard_reference_rule: affiliateStoryboardReferenceRule,
+          negative_prompt: [
+            existingNegativePrompt,
+            'visible storyboard grid',
+            'visible contact sheet',
+            'storyboard sheet shown in video',
+            'multi-panel frame',
+            'collage layout',
+            'split-screen composition',
+            'picture-in-picture panels',
+            'thumbnail strip',
+            'panel gutters and grid borders',
+            'corner panel numbers and labels',
+            'opening frame displaying the full storyboard grid',
+          ].filter(Boolean).join(', '),
+        };
+      })()
+    : rawBaseVideoPromptJson;
 
   const synchronizedVideoJson = synchronizeVideoJsonDuration(
     baseVideoPromptJson,

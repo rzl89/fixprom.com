@@ -1667,7 +1667,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </Button>
                   </div>
 
-                  {panelCount >= 4 && (
+                  {panelCount >= 4 && !isAffiliateCategory && (
                     <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5 text-xs">
                       <div className="space-y-1">
                         <p className="font-semibold text-amber-950 flex items-center gap-1.5">
@@ -1743,6 +1743,15 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                           </div>
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {panelCount >= 4 && isAffiliateCategory && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs leading-relaxed">
+                      <p className="font-semibold text-emerald-950 mb-1">Satu Gambar Grid = Sumber Seluruh Adegan</p>
+                      <p className="text-emerald-900">
+                        Gunakan satu gambar grid storyboard utuh sebagai referensi visual untuk prompt Image-to-Video. AI harus membaca panel secara berurutan dan membangun ulang setiap panel menjadi adegan layar penuh. Grid hanya panduan adegan — bukan frame pembuka dan tidak boleh terlihat di video.
+                      </p>
                     </div>
                   )}
                 </div>

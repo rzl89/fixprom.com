@@ -193,12 +193,41 @@ describe('Anti-Glitch Storyboard Grid Cropper & Affiliate I2V Guardrails', () =>
       }
     );
 
-    expect(pkg.videoPromptJson.single_frame_i2v_rule).toContain('SINGLE FULL-SCREEN');
-    expect(pkg.videoPromptJson.single_frame_i2v_rule).toContain('MIRROR-FREE');
+    expect(pkg.videoPromptJson.source_image).toContain('ONE single complete storyboard-grid image');
+    expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('NOT the first frame');
+    expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('row-major order');
+    expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('full-screen');
+    expect(pkg.videoPromptJson.single_frame_i2v_rule).toBeUndefined();
     expect(pkg.videoPromptJson.negative_prompt).toContain('multi-panel collage grid');
+    expect(pkg.videoPromptJson.negative_prompt).toContain('opening frame displaying the full storyboard grid');
     expect(pkg.videoPromptJson.negative_prompt).toContain('twin clone holding phone in mirror');
     expect(pkg.videoPromptJson.timeline[2].action).toContain('Off-Camera Voiceover');
     expect(pkg.videoPromptJson.timeline[3].audio).toContain('keranjang kuning');
+
+    // A model-supplied Video JSON must receive the same mandatory grid-reference lock.
+    const modelSuppliedBlueprint = {
+      ...pkg,
+      videoPromptJson: {
+        ...pkg.videoPromptJson,
+        task: 'legacy model-generated I2V task',
+        source_image: 'legacy instruction: use uploaded grid as the first frame',
+        single_frame_i2v_rule: 'Crop and upload each individual panel as a separate image.',
+        storyboard_reference_rule: undefined,
+        negative_prompt: 'legacy model negative prompt',
+      },
+    };
+    const modelSuppliedPkg = compileCanonicalStoryboardBlueprint(modelSuppliedBlueprint, {
+      categoryId: 'affiliate-marketing',
+      totalSec: 15,
+      targetAspectRatio: '9:16',
+      targetPanelCount: 4,
+      isAdOrAffiliate: true,
+      includeVoiceover: true,
+    });
+    expect(modelSuppliedPkg.videoPromptJson.source_image).toContain('ONE single complete storyboard-grid image');
+    expect(modelSuppliedPkg.videoPromptJson.storyboard_reference_rule).toContain('NOT the first frame');
+    expect(modelSuppliedPkg.videoPromptJson.single_frame_i2v_rule).toBeUndefined();
+    expect(modelSuppliedPkg.videoPromptJson.negative_prompt).toContain('opening frame displaying the full storyboard grid');
   });
 
   it('bans mirror clones, collage animation, and stiff fashion translationese across defaults & UI cropper', () => {
@@ -217,5 +246,16 @@ describe('Anti-Glitch Storyboard Grid Cropper & Affiliate I2V Guardrails', () =>
     );
     expect(resultPanel).toContain('splitStoryboardGridPanels');
     expect(resultPanel).toContain('Unduh Panel 1 (Frame Awal I2V)');
+    expect(resultPanel).toContain('panelCount >= 4 && !isAffiliateCategory');
+    expect(resultPanel).toContain('panelCount >= 4 && isAffiliateCategory');
+
+    const studioPage = readFileSync(
+      resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'),
+      'utf8'
+    );
+    expect(studioPage).toContain("activeCategory.id !== 'affiliate-marketing' && (");
+    expect(studioPage).not.toContain('Generate Naskah Voiceover AI');
+    expect(studioPage).not.toContain('Generate ${ideaCount} Voiceover AI');
+    expect(studioPage).toContain('voiceover secara otomatis dalam satu proses');
   });
 });
