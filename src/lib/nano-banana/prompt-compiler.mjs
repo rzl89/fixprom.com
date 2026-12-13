@@ -109,11 +109,11 @@ export function buildNanoBananaExternalPrompt({
           `${index + 1}. ${slot.label || slot.id} — ${slot.required ? 'REQUIRED' : 'OPTIONAL'}: ${slot.hint || 'Use this image as the visual reference for this slot.'}`
         ),
         'Keep the attachment order consistent with the numbered slots above. The attached images are the visual source of truth; do not replace their main subject with generic examples from the prompt.',
-      ].join('\\n')
+      ].join('\n')
     : [
         'EXTERNAL PLATFORM IMAGE ATTACHMENT GUIDE:',
         'This tool does not require a reference image. Attach an image only when your specific use case needs one, and explain what it should guide.',
-      ].join('\\n');
+      ].join('\n');
 
   return [
     'READY-TO-PASTE PROMPT FOR AN EXTERNAL AI IMAGE MODEL',
@@ -124,7 +124,7 @@ export function buildNanoBananaExternalPrompt({
     compiled,
     '',
     'FINAL USER INSTRUCTION: Generate the requested image directly. Do not merely describe the image or return another prompt. If a required reference image is missing, ask the user to attach it before generating.',
-  ].join('\\n');
+  ].join('\n');
 }
 
 
