@@ -117,7 +117,7 @@ const FLAGSHIP_SEARCH_ALIASES: Record<string, string> = {
   'outfit-3-quarter-view': 'outfit 3qv fashion pakaian baju busana gamis hijab katalog model tiga sudut',
   'product-packshot-studio-v3': 'foto produk packshot kemasan ecommerce marketplace shopee tokopedia katalog produk komersial',
   'character-turnaround-studio-v3': 'karakter character turnaround lembar karakter ekspresi pose rotasi model 3d animasi',
-  'product-ad-storyboard': 'product advertising storyboard iklan produk botol protein kaleng kopi iced coffee 6 panel splash susu blueberry',
+  'product-ad-storyboard': 'product advertising storyboard iklan produk foto produk satu atau dua produk semua kategori 6 panel gambar terpisah image to video voiceover',
 };
 
 const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship' }>> = [
@@ -196,20 +196,20 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     tabTarget: 'product_ad_storyboard',
     category: 'Product & Brand',
     inputMode: 'image_required',
-    inputBadgeId: 'Wajib 2 Foto Produk',
-    inputBadgeEn: 'Needs 2 Product Photos',
+    inputBadgeId: 'Wajib 1 Foto · Kedua Opsional',
+    inputBadgeEn: '1 Photo Required · 2nd Optional',
     previewUrl: '/previews/ai-image-tools/product-brand.jpg',
     fallbackUrl: '/previews/ai-image-tools/product-brand.jpg',
     titleId: 'Product Advertising Storyboard',
     titleEn: 'Product Advertising Storyboard',
     badgeId: 'Iklan · 6 Panel',
     badgeEn: 'Advertising · 6 Panels',
-    descId: 'Satu preset universal untuk dua produk apa pun, dengan pilihan gaya visual, storyboard 6 panel, prompt image-to-video, dan naskah voiceover TTS.',
-    descEn: 'Use one universal preset for any two products, with selectable visual style, a 6-panel storyboard, image-to-video prompts, and a TTS-ready voiceover script.',
-    outputId: 'Satu grid storyboard 2 × 3 dengan dua produk yang tetap mengikuti bentuk, logo, label, warna, dan kemasan pada foto asli.',
-    outputEn: 'One 2 × 3 storyboard grid preserving both products’ original packaging, logos, labels, and colors.',
-    bestForId: 'Iklan dan kampanye dua produk lintas kategori untuk brand, toko online, dan produk UMKM.',
-    bestForEn: 'Two-product campaigns across categories for brands, online stores, and small businesses.',
+    descId: 'Satu preset universal untuk semua kategori produk. Unggah satu foto (foto kedua opsional), pilih gaya visual, lalu buat storyboard 6 panel, enam gambar panel terpisah, prompt image-to-video, dan naskah voiceover TTS.',
+    descEn: 'One universal preset for any product category. Upload one photo (optional second photo), choose a visual style, and generate a 6-panel storyboard, six separate panel images, image-to-video prompts, and a TTS-ready voiceover script.',
+    outputId: 'Satu grid storyboard 2 × 3, enam gambar panel terpisah, prompt video tiap panel, dan naskah voiceover; label dan kemasan asli tetap dijaga.',
+    outputEn: 'One 2 × 3 storyboard grid, six separate panel images, per-panel video prompts, and voiceover script; original packaging and labels stay locked.',
+    bestForId: 'Iklan produk UMKM, brand, toko online, marketplace, dan kampanye satu atau dua produk.',
+    bestForEn: 'Product ads for small businesses, brands, online stores, marketplaces, and single- or two-product campaigns.',
   },
 ];
 

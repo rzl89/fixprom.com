@@ -32,6 +32,7 @@ type ProductAdResult = {
   storyboard_title: string;
   concept_summary: string;
   imageDataUrl: string;
+  panelImages: string[];
   aspectRatio: string;
   styleLabel: string;
   panels: StoryboardPanel[];
@@ -107,6 +108,60 @@ function cropImageToAspectRatio(dataUrl: string, aspectRatio: string): Promise<s
   });
 }
 
+
+function splitStoryboardPanels(dataUrl: string): Promise<string[]> {
+  if (!dataUrl.startsWith('data:image/')) return Promise.resolve([]);
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      const width = Math.max(1, image.naturalWidth);
+      const height = Math.max(1, image.naturalHeight);
+      // The image prompt reserves an outer safe margin and uses a strict 2 × 3 grid.
+      const outerX = width * 0.08;
+      const outerY = height * 0.08;
+      const gridWidth = width * 0.84;
+      const gridHeight = height * 0.84;
+      const gutterX = Math.max(2, width * 0.012);
+      const gutterY = Math.max(2, height * 0.012);
+      const cellWidth = gridWidth / 2;
+      const cellHeight = gridHeight / 3;
+      const panels: string[] = [];
+
+      for (let index = 0; index < 6; index += 1) {
+        const column = index % 2;
+        const row = Math.floor(index / 2);
+        const sourceX = outerX + column * cellWidth + gutterX / 2;
+        const sourceY = outerY + row * cellHeight + gutterY / 2;
+        const sourceWidth = Math.max(1, cellWidth - gutterX);
+        const sourceHeight = Math.max(1, cellHeight - gutterY);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(sourceWidth);
+        canvas.height = Math.round(sourceHeight);
+        const context = canvas.getContext('2d');
+        if (!context) {
+          resolve([]);
+          return;
+        }
+        context.drawImage(
+          image,
+          sourceX,
+          sourceY,
+          sourceWidth,
+          sourceHeight,
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        );
+        panels.push(canvas.toDataURL('image/png'));
+      }
+      resolve(panels);
+    };
+    image.onerror = () => resolve([]);
+    image.src = dataUrl;
+  });
+}
+
 async function prepareUpload(file: File): Promise<ProductImage> {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
     throw new Error('Gunakan file PNG, JPG, atau WEBP.');
@@ -161,11 +216,11 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
   };
 
   const handleGenerate = async () => {
-    if (!productA || !productB) {
+    if (!productA) {
       showToast({
         type: 'warning',
-        title: 'Dua foto produk wajib diunggah',
-        message: 'Unggah dua foto produk yang berbeda. Preset universal akan menyesuaikan konsep visual dengan kategori masing-masing produk.',
+        title: 'Foto produk wajib diunggah',
+        message: 'Unggah minimal satu foto produk. Foto produk kedua bersifat opsional untuk kampanye dua produk.',
       });
       return;
     }
@@ -196,7 +251,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
           action: 'product_ad_storyboard_generate',
           payload: {
             productAImage: productA.dataUrl,
-            productBImage: productB.dataUrl,
+            productBImage: productB?.dataUrl || '',
             stylePreset,
             aspectRatio,
           },
@@ -207,11 +262,15 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
         throw new Error(data.message || data.error || 'Gagal membuat storyboard iklan.');
       }
 
-      const croppedImage = await cropImageToAspectRatio(data.imageDataUrl, aspectRatio);
+      const [croppedImage, panelImages] = await Promise.all([
+        cropImageToAspectRatio(data.imageDataUrl, aspectRatio),
+        splitStoryboardPanels(data.imageDataUrl),
+      ]);
       setResult({
         storyboard_title: data.storyboardTitle || 'Product Advertising Storyboard',
         concept_summary: data.conceptSummary || '',
         imageDataUrl: croppedImage,
+        panelImages,
         aspectRatio: data.aspectRatio || aspectRatio,
         styleLabel: data.styleLabel || STYLE_PRESETS.find((preset) => preset.value === stylePreset)?.label || 'Premium Commercial',
         panels: Array.isArray(data.panels) ? data.panels : [],
@@ -257,6 +316,17 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
     document.body.removeChild(link);
   };
 
+  const downloadPanel = (panelIndex: number) => {
+    const panelImage = result?.panelImages[panelIndex];
+    if (!panelImage) return;
+    const link = document.createElement('a');
+    link.href = panelImage;
+    link.download = `fixprom-product-ad-panel-${panelIndex + 1}-${Date.now()}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const videoPromptBundle = result
     ? [
         result.master_video_prompt,
@@ -273,7 +343,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
   ) => (
     <div className="rounded-xl border border-paper-line bg-paper p-3.5 space-y-3">
       <div>
-        <div className="text-sm font-semibold text-ink">{label} <span className="text-red-600">*</span></div>
+        <div className="text-sm font-semibold text-ink">{label} {slot === 'productA' && <span className="text-red-600">*</span>}</div>
         <p className="mt-1 text-xs text-ink-secondary">{hint}</p>
       </div>
       {image ? (
@@ -310,7 +380,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
             <div className="text-xs font-bold uppercase tracking-wider text-cinema-accent">AI Image Tools · Product &amp; Brand</div>
             <h2 className="mt-1 font-display text-xl font-bold text-ink sm:text-2xl">Product Advertising Storyboard</h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-secondary">
-              Unggah dua produk apa pun, pilih arah visual, lalu buat storyboard iklan 6 panel dengan prompt image-to-video dan naskah voiceover.
+              Unggah satu foto produk (atau tambahkan foto kedua), pilih gaya visual, lalu buat storyboard iklan 6 panel lengkap dengan gambar tiap panel, prompt image-to-video, dan naskah voiceover.
             </p>
           </div>
           <div className="shrink-0 rounded-lg border border-cinema-accent/25 bg-[#fbf7f2] px-3 py-2 text-xs font-semibold text-ink">
@@ -321,15 +391,15 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
         <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
           {uploadCard(
             'productA',
-            'Produk 1 — Referensi utama',
-            'Unggah foto produk pertama. Bentuk, merek, tulisan, label, warna, dan materialnya akan dipertahankan sesuai foto.',
+            'Produk utama — Wajib',
+            'Unggah satu foto produk. Bentuk, logo, tulisan, label, warna, dan material asli akan dijadikan acuan untuk seluruh panel.',
             productA,
             setProductA
           )}
           {uploadCard(
             'productB',
-            'Produk 2 — Referensi pasangan',
-            'Unggah foto produk kedua. Sistem menjaga identitasnya tetap terpisah dari Produk 1 meskipun kategorinya berbeda atau sama.',
+            'Produk kedua — Opsional',
+            'Tambahkan foto produk kedua bila ingin membuat kampanye dua produk. Identitas dan label keduanya dijaga secara terpisah.',
             productB,
             setProductB
           )}
@@ -359,7 +429,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
         <div className="mt-4 rounded-xl border border-paper-line bg-paper p-3.5 text-xs leading-relaxed text-ink-secondary">
           <div className="flex items-center gap-2 font-semibold text-ink"><Check className="h-4 w-4 text-emerald-700" /> Penguncian identitas produk</div>
           <p className="mt-1">Bentuk kemasan, logo, label, tulisan, warna, dan material mengikuti foto referensi. Tidak menambahkan klaim, harga, diskon, slogan, atau tulisan promosi baru pada gambar.</p>
-          <p className="mt-1">Satu preset universal menyesuaikan latar, pencahayaan, properti dan suasana dengan dua kategori produk. Gaya visual yang dipilih tidak boleh mengubah bentuk, warna, merek atau tulisan pada produk.</p>
+          <p className="mt-1">Satu preset universal menyesuaikan latar, pencahayaan, properti, dan suasana dengan satu atau dua produk yang diunggah. Gaya visual hanya mengubah lingkungan, bukan identitas produk.</p>
         </div>
 
         <Button variant="ink" size="lg" icon={<Sparkles className="h-4 w-4" />} onClick={() => void handleGenerate()} disabled={isGenerating} className="mt-5 w-full">
@@ -381,8 +451,30 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-paper-line bg-paper">
-            <img src={result.imageDataUrl} alt="Storyboard iklan enam panel untuk dua produk referensi" className="mx-auto max-h-[900px] w-full object-contain" />
+            <img src={result.imageDataUrl} alt="Storyboard iklan enam panel berdasarkan foto produk" className="mx-auto max-h-[900px] w-full object-contain" />
           </div>
+
+          {result.panelImages.length === 6 && (
+            <div className="space-y-3 rounded-xl border border-paper-line p-4">
+              <div>
+                <h3 className="text-sm font-bold text-ink">Enam gambar panel terpisah</h3>
+                <p className="mt-1 text-xs text-ink-secondary">Setiap gambar sudah dipotong dari grid storyboard dan siap digunakan sebagai sumber image-to-video tersendiri.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {result.panelImages.map((panelImage, index) => (
+                  <div key={index} className="overflow-hidden rounded-lg border border-paper-line bg-paper">
+                    <img src={panelImage} alt={`Gambar panel ${index + 1}`} className="aspect-[4/5] w-full object-contain bg-white" />
+                    <div className="flex items-center justify-between gap-2 p-2">
+                      <span className="text-xs font-semibold text-ink">Panel {index + 1}</span>
+                      <button type="button" onClick={() => downloadPanel(index)} className="inline-flex items-center gap-1 rounded-md border border-paper-line bg-white px-2 py-1.5 text-xs font-semibold text-ink hover:border-cinema-accent">
+                        <Download className="h-3.5 w-3.5" /> Unduh
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-paper-line p-4">
@@ -394,7 +486,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
               <div className="flex items-center gap-2 text-sm font-bold text-ink"><Mic className="h-4 w-4 text-cinema-accent" /> Naskah Voiceover TTS</div>
               <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-ink-secondary">{result.voiceover_script}</p>
               <Button variant="secondary" size="md" icon={<Copy className="h-4 w-4" />} onClick={() => void copyText(result.voiceover_script, 'Naskah voiceover')} className="mt-3 w-full">Copy naskah voiceover</Button>
-              <p className="mt-2 text-[11px] text-ink-muted">Naskah siap ditempel ke CapCut TTS atau ElevenLabs. File audio tidak dibuat di tools ini.</p>
+              <p className="mt-2 text-[11px] text-ink-muted">Termasuk satu naskah voiceover utuh dan arahan VO tiap panel, siap ditempel ke CapCut TTS atau ElevenLabs. Generator ini menghasilkan teks TTS, bukan file audio.</p>
             </div>
           </div>
 
