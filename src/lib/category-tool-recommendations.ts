@@ -324,13 +324,13 @@ export function getCategoryToolRecommendations(
       !priorityIds.has(tool.id) &&
       (tool.primaryContentCategory === id || tool.relatedContentCategories?.includes(id))
     )
-    .map((tool) => ({
+    .map((tool): RawToolSpec => ({
       toolId: tool.id,
       targetSlot: tool.inputSlots?.[0]?.id === 'product' || tool.inputSlots?.[0]?.id === 'package'
         ? 'product'
         : tool.inputSlots?.[0]?.id === 'person' || tool.inputSlots?.[0]?.id === 'character' || tool.inputSlots?.[0]?.id === 'pet'
           ? 'model'
-          : 'cover',
+          : 'cover' as BridgeTargetSlot,
       reasonId: tool.primaryContentCategory === id
         ? 'Tool utama yang paling sesuai dengan kategori konten ini.'
         : 'Pilihan tambahan yang dapat mendukung visual kategori ini.',
