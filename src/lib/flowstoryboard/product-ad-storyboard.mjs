@@ -83,7 +83,47 @@ Return ONLY valid JSON with this exact structure:
   "panels": [
     {
       "panel_number": 1,
-      "title": "short Indonesian panel title",
+      "title": "short Indonesian panel title for panel 1",
+      "visual_direction": "specific English visual description, including shot/composition/light/liquid/props",
+      "video_prompt": "English image-to-video prompt for this one cropped panel",
+      "voiceover_line": "one natural Indonesian spoken line, or empty string",
+      "sound_design": "short English SFX/music direction"
+    },
+    {
+      "panel_number": 2,
+      "title": "short Indonesian panel title for panel 2",
+      "visual_direction": "specific English visual description, including shot/composition/light/liquid/props",
+      "video_prompt": "English image-to-video prompt for this one cropped panel",
+      "voiceover_line": "one natural Indonesian spoken line, or empty string",
+      "sound_design": "short English SFX/music direction"
+    },
+    {
+      "panel_number": 3,
+      "title": "short Indonesian panel title for panel 3",
+      "visual_direction": "specific English visual description, including shot/composition/light/liquid/props",
+      "video_prompt": "English image-to-video prompt for this one cropped panel",
+      "voiceover_line": "one natural Indonesian spoken line, or empty string",
+      "sound_design": "short English SFX/music direction"
+    },
+    {
+      "panel_number": 4,
+      "title": "short Indonesian panel title for panel 4",
+      "visual_direction": "specific English visual description, including shot/composition/light/liquid/props",
+      "video_prompt": "English image-to-video prompt for this one cropped panel",
+      "voiceover_line": "one natural Indonesian spoken line, or empty string",
+      "sound_design": "short English SFX/music direction"
+    },
+    {
+      "panel_number": 5,
+      "title": "short Indonesian panel title for panel 5",
+      "visual_direction": "specific English visual description, including shot/composition/light/liquid/props",
+      "video_prompt": "English image-to-video prompt for this one cropped panel",
+      "voiceover_line": "one natural Indonesian spoken line, or empty string",
+      "sound_design": "short English SFX/music direction"
+    },
+    {
+      "panel_number": 6,
+      "title": "short Indonesian panel title for panel 6",
       "visual_direction": "specific English visual description, including shot/composition/light/liquid/props",
       "video_prompt": "English image-to-video prompt for this one cropped panel",
       "voiceover_line": "one natural Indonesian spoken line, or empty string",
@@ -145,7 +185,6 @@ export async function createProductAdStoryboardPlan({
   });
   const result = await callOpenAIResponsesJson({
     model: activeModel,
-    geminiImageModel: resolveGeminiImageModel(effectiveConfig),
     samplingParams,
     systemPrompt: buildProductAdStoryboardPlanInstructions(ratio),
     userContentParts: [
