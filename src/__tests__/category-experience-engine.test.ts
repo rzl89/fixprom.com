@@ -33,6 +33,17 @@ describe('Category-adaptive idea result presentation', () => {
     }
   });
 
+  it('gives product-story a buyer-focused ad presentation and strict claim rules', () => {
+    const view = getIdeaResultPresentation('product-story', 'id');
+    const directive = buildCategoryQualityDirective('product-story');
+    expect(view.summaryLabel).toBe('Sudut Iklan & Pesan Utama');
+    expect(view.sequenceLabel).toBe('Urutan Adegan & Narasi Produk');
+    expect(directive).toContain('STRICT PRODUCT FACTUALITY');
+    expect(directive).toContain('NATURAL SPOKEN COPY');
+    expect(directive).toContain('NO FALSE PROOF');
+    expect(directive).toContain('must not merely narrate the camera action');
+  });
+
   it('adapts subcategories using their parent category family', () => {
     expect(resolveIdeaCategoryFamily('affiliate-before-after')).toBe('affiliate');
     expect(resolveIdeaCategoryFamily('edu-history')).toBe('education');
@@ -64,6 +75,35 @@ describe('Category-aware generated idea structure gate', () => {
     expect(report.valid).toBe(false);
     expect(report.issues).toContain('missing_opening_hook');
     expect(report.issues).toContain('wrong_beat_count');
+  });
+
+  it('requires natural voiceover coverage for product-story ad concepts', () => {
+    const productIdea = {
+      title: 'Detail Gaun yang Terlihat Anggun',
+      hook: 'Model gaun panjang yang tampil rapi untuk acara spesial.',
+      premise: 'Iklan menonjolkan tampilan utuh, detail kancing, dan pilihan styling yang relevan.',
+      synopsis: 'Gaun panjang ini punya tampilan yang mudah dipadukan untuk acara pilihanmu. Detail kancing dan motifnya terlihat jelas dari dekat. Cek informasi bahan serta ukuran pada deskripsi produk sebelum memilih.',
+      storyBeats: Array.from({ length: 9 }, (_, i) =>
+        `Panel ${i + 1} [Adegan ${i + 1}]: Visual: tampilan produk dengan sudut yang berbeda — VO: "Pilih detail yang paling sesuai dengan gayamu."`
+      ),
+    };
+    expect(validateGeneratedIdeaStructure(productIdea, 'product-story', 9).valid).toBe(true);
+    const missingVoiceover = validateGeneratedIdeaStructure({
+      ...productIdea,
+      storyBeats: productIdea.storyBeats.map((beat, i) => i < 2 ? beat.replace(/ — VO: "[^"]+"/, '') : beat),
+    }, 'product-story', 9);
+    expect(missingVoiceover.issues).toContain('product_story_voiceover_incomplete');
+  });
+
+  it('allows product-story concepts to remain visual-only when audio is disabled', () => {
+    const report = validateGeneratedIdeaStructure({
+      title: 'Tampilan Produk Minimalis',
+      hook: 'Perlihatkan bentuk produk dengan cepat.',
+      premise: 'Fokus pada tampilan produk dan detail yang terlihat.',
+      synopsis: 'Ringkasan konsep visual tanpa narasi suara.',
+      storyBeats: Array.from({ length: 4 }, (_, i) => `Panel ${i + 1}: Visual produk yang jelas.`),
+    }, 'product-story', 4, { requireVoiceover: false });
+    expect(report.valid).toBe(true);
   });
 
   it('requires a usable full script for affiliate promotion', () => {
