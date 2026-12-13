@@ -160,7 +160,7 @@ export function buildProductAdStoryboardImagePrompt(
     'SELECTED VISUAL STYLE — ' + style.label + ': ' + style.description,
     'ABSOLUTE PRODUCT IDENTITY LOCK: ' + productIdentity + ' Keep exact silhouette, geometry, proportions, closure, surface material, finish, original colors, logo, printed label typography, text, symbols, marks and visible details.',
     'NO NEW CLAIMS OR OVERLAYS: do not add claims, slogans, prices, discounts, nutritional/health/performance claims, extra brand marks, banners, captions, badges, watermarks or decorative typography. Preserve only the real text printed on the product(s) as closely as the image model can render it.',
-    'UNIVERSAL SCENE ADAPTATION: infer the actual product category from the uploaded reference(s). Adapt props, surfaces, atmosphere and physical motion to that category. Do not force beverage ingredients, liquid splashes, coffee beans, blueberries, mint, steam or any other category-specific element onto an unrelated product.',
+    'UNIVERSAL SCENE ADAPTATION: infer the actual product category from the uploaded reference(s). Adapt props, surfaces, atmosphere and physical motion to any real product category. Never force unrelated ingredients, liquid splashes, garnishes, steam, decorative particles or other category-specific elements onto a product that does not call for them.',
     'SIX-PANEL SEQUENCE — follow these directions in order:',
     ...panelBriefs,
     'LAYOUT & OUTPUT RULES: the first cell is top-left; read left-to-right, top-to-bottom. Keep the complete product inside its own cell with safe margins; no product may cross a divider or be cropped by a cell boundary. Each cell is one separate commercial photograph, not a miniature image of another storyboard. Exactly six cells; no extra panels and no nested grids.',
@@ -246,7 +246,7 @@ export async function createProductAdStoryboardPlan({
     };
   }
   const plan = {
-    storyboard_title: cleanText(data.storyboard_title, 120) || 'Two-Product Advertising Campaign',
+    storyboard_title: cleanText(data.storyboard_title, 120) || 'Product Advertising Campaign',
     style_preset: style.id,
     style_label: style.label,
     style_description: style.description,
