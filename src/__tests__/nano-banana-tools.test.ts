@@ -202,11 +202,15 @@ describe('AI Image Tools — external model copy prompts', () => {
     expect(turnaround).toContain('COMPLETE ALL-IN-ONE PRODUCTION SHEET LAYOUT');
     expect(turnaround).toContain('NEGATIVE PROMPT');
 
-    const productAd = buildAiImageToolExternalPrompt('product-ad-storyboard', { aspectRatio: '16:9' });
-    expect(productAd).toContain('Reference Image 1 — Protein drink bottle');
-    expect(productAd).toContain('Reference Image 2 — Iced coffee can');
+    const productAd = buildAiImageToolExternalPrompt('product-ad-storyboard', { aspectRatio: '16:9', stylePreset: 'minimalist-studio' });
+    expect(productAd).toContain('Reference Image 1 — Product A');
+    expect(productAd).toContain('Reference Image 2 — Product B');
+    expect(productAd).toContain('one universal two-product advertising prompt preset');
+    expect(productAd).toContain('Minimalist Studio');
     expect(productAd).toContain('exactly 2 columns × 3 rows');
     expect(productAd).toContain('16:9');
+    expect(productAd).not.toContain('protein milk');
+    expect(productAd).not.toContain('iced coffee');
   });
 
   it('provides a ready-to-paste external prompt for every one of the 77 catalog IDs', () => {
