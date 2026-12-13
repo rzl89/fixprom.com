@@ -52,10 +52,10 @@ describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
       const video = generateStoryboardVideoJson(project, image, { includeVoiceover: true });
       const negatives = video.negative_prompt.toLowerCase();
 
-      expect(negatives).toContain('mispronounced words, syllables, or phonemes');
-      expect(negatives).toContain('mispronounced brand, product, character, place, or technical names');
-      expect(negatives).toContain('omitted, substituted, reordered, or paraphrased words');
-      expect(negatives).toContain('added filler words, ad-libs, or unrequested voiceover lines');
+      expect(negatives).toContain('mispronounced words syllables or phonemes');
+      expect(negatives).toContain('mispronounced brand product character place or technical names');
+      expect(negatives).toContain('omitted substituted reordered or paraphrased words');
+      expect(negatives).toContain('added filler words ad-libs or unrequested voiceover lines');
 
       const categoryNegative = getCategoryNegativePrompt(categoryId);
       if (categoryNegative) {
@@ -79,7 +79,7 @@ describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
     const silentImage = generateStoryboardImageJson(silentProject);
     const silentVideo = generateStoryboardVideoJson(silentProject, silentImage, { includeVoiceover: false });
     expect(silentVideo.negative_prompt).toContain('no voiceover');
-    expect(silentVideo.negative_prompt).not.toContain('mispronounced words, syllables, or phonemes');
+    expect(silentVideo.negative_prompt).not.toContain('mispronounced words syllables or phonemes');
   });
 
   it('Fix #1 & #4: blocks camera/stage directions from VO, rescues embedded quotes, normalizes "swafoto", and never leaves dangling prepositions', () => {

@@ -431,7 +431,9 @@ export function buildFinalPromptUsageTutorial({
     modelId: spec.modelId,
     generatorName: spec.displayName,
     maxSingleClipSpec: spec.maxSingleClipSpec,
-    referenceSlotsSpec: isAffiliateCategory
+    referenceSlotsSpec: isGoogleFlow
+      ? spec.referenceSlotsSpec
+      : isAffiliateCategory
       ? `Satu gambar grid storyboard utuh sebagai referensi-only melalui ${affiliateReferenceMode}; jangan gunakan First Frame / Start Frame`
       : spec.referenceSlotsSpec,
     audioSpec: spec.audioSpec,
