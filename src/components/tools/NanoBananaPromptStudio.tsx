@@ -569,7 +569,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
                     {t(
                       `Pilih kategori konten. Fixprom akan menampilkan alat visual yang paling relevan untuk kebutuhan tersebut. Total ${visibleToolTotal} tools tersedia.`,
-                      `Choose a content category. Fixprom will show visual tools relevant to that project. ${UNIFIED_TOTAL_TOOLS} tools in total, including 3 dedicated studios.`
+                      `Choose a content category. Fixprom will show visual tools relevant to that project. ${visibleToolTotal} tools are available.`
                     )}
                   </p>
                 </div>
@@ -597,7 +597,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {categories.map((contentCategory) => {
                       const bundle = getCategoryToolRecommendations(contentCategory.id, lang);
-                      const visibleNanoRecommendations = bundle.tools.filter((item) => !hiddenToolIds.has(item.toolId)).length;
+                      const visibleNanoRecommendations = bundle.tools.filter((item) => Boolean(item.toolId && !hiddenToolIds.has(item.toolId))).length;
                       const visibleStudioRecommendations = bundle.featuredStudios.filter((item) => {
                         const studio = FLAGSHIP_STUDIO_ITEMS.find((candidate) => candidate.tabTarget === item.studioTab);
                         return Boolean(studio && !hiddenToolIds.has(studio.id));
