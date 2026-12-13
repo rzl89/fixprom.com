@@ -229,6 +229,11 @@ describe('AI Image Tools — external model copy prompts', () => {
       const content = fs.readFileSync(path.resolve(process.cwd(), filePath), 'utf8');
       expect(content, filePath).toContain('copyAiImageToolPromptOnce');
       expect(content, filePath).toContain('copy_ai_image_tool_prompt');
+      expect(content, filePath).not.toContain('Lihat Prompt');
+      expect(content, filePath).not.toContain('Sembunyikan Prompt');
+      expect(content, filePath).not.toContain('showPromptPreview');
+      expect(content, filePath).not.toContain('setShowPrompt');
+      expect(content, filePath).not.toContain('Compiled English System Prompt');
     }
 
     const migrationPath = path.resolve(
