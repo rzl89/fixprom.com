@@ -52,7 +52,7 @@ const TAB_ITEMS: Array<{ id: ViewTab; label: string }> = [
 
 async function requestAdminApi(path: string, method: 'GET' | 'POST' = 'GET', body?: Record<string, unknown>) {
   const headers = await getAdminAuthHeaders();
-  const response = await fetch('/api/ai-image-tools-admin' + path, {
+  const response = await fetch('/api/admin-users' + path, {
     method,
     headers,
     cache: 'no-store',
@@ -106,8 +106,8 @@ export const AiImageToolsManager: React.FC = () => {
     if (showSpinner) setLoading(true);
     try {
       const [listResult, activityResult] = await Promise.all([
-        requestAdminApi('?action=list'),
-        requestAdminApi('?action=activity'),
+        requestAdminApi('?action=ai_image_tools_list'),
+        requestAdminApi('?action=ai_image_tools_activity'),
       ]);
       setTools(Array.isArray(listResult.tools) ? listResult.tools : []);
       setActivity(Array.isArray(activityResult.activity) ? activityResult.activity : []);
@@ -296,20 +296,20 @@ export const AiImageToolsManager: React.FC = () => {
             <div className="flex flex-wrap gap-2">
               {tab === 'active' && (
                 <>
-                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('bulk_change_status', { toolIds: selectedVisibleTools.map((item) => item.tool_id), status: 'inactive' })} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 disabled:opacity-40">Nonaktifkan</button>
-                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('bulk_change_status', { toolIds: selectedVisibleTools.map((item) => item.tool_id), status: 'trash' }, 'Pindahkan tool terpilih ke Trash? Tool tidak lagi tampil di katalog pengguna.')} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 disabled:opacity-40">Pindahkan ke Trash</button>
+                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: selectedVisibleTools.map((item) => item.tool_id), status: 'inactive' })} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 disabled:opacity-40">Nonaktifkan</button>
+                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: selectedVisibleTools.map((item) => item.tool_id), status: 'trash' }, 'Pindahkan tool terpilih ke Trash? Tool tidak lagi tampil di katalog pengguna.')} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 disabled:opacity-40">Pindahkan ke Trash</button>
                 </>
               )}
               {tab === 'inactive' && (
                 <>
-                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('bulk_change_status', { toolIds: selectedVisibleTools.map((item) => item.tool_id), status: 'active' })} className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200 disabled:opacity-40">Aktifkan</button>
-                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('bulk_change_status', { toolIds: selectedVisibleTools.map((item) => item.tool_id), status: 'trash' }, 'Pindahkan tool terpilih ke Trash?')} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 disabled:opacity-40">Pindahkan ke Trash</button>
+                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: selectedVisibleTools.map((item) => item.tool_id), status: 'active' })} className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200 disabled:opacity-40">Aktifkan</button>
+                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: selectedVisibleTools.map((item) => item.tool_id), status: 'trash' }, 'Pindahkan tool terpilih ke Trash?')} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 disabled:opacity-40">Pindahkan ke Trash</button>
                 </>
               )}
               {tab === 'trash' && (
                 <>
-                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('bulk_restore', { toolIds: selectedVisibleTools.map((item) => item.tool_id) })} className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200 disabled:opacity-40">Pulihkan</button>
-                  {isSuperAdmin && <button type="button" disabled={!selectedVisibleTools.some((item) => !item.is_protected) || busy} onClick={() => void perform('bulk_permanent_delete', { toolIds: selectedVisibleTools.filter((item) => !item.is_protected).map((item) => item.tool_id) }, 'Hapus permanen semua tool terpilih yang tidak dilindungi? Tindakan ini tidak dapat dibatalkan.')} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 disabled:opacity-40">Hapus permanen</button>}
+                  <button type="button" disabled={!selectedVisibleTools.length || busy} onClick={() => void perform('ai_image_tools_bulk_restore', { toolIds: selectedVisibleTools.map((item) => item.tool_id) })} className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200 disabled:opacity-40">Pulihkan</button>
+                  {isSuperAdmin && <button type="button" disabled={!selectedVisibleTools.some((item) => !item.is_protected) || busy} onClick={() => void perform('ai_image_tools_bulk_permanent_delete', { toolIds: selectedVisibleTools.filter((item) => !item.is_protected).map((item) => item.tool_id) }, 'Hapus permanen semua tool terpilih yang tidak dilindungi? Tindakan ini tidak dapat dibatalkan.')} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 disabled:opacity-40">Hapus permanen</button>}
                 </>
               )}
             </div>
@@ -339,20 +339,20 @@ export const AiImageToolsManager: React.FC = () => {
                     <div className="flex flex-wrap gap-2 pl-7 lg:pl-0">
                       {tab === 'active' && (
                         <>
-                          <button type="button" disabled={busy} onClick={() => void perform('change_status', { toolId: tool.tool_id, status: 'inactive' })} className="rounded-lg border border-white/10 px-3 py-2 text-[11px] text-zinc-300 hover:bg-white/5 disabled:opacity-40">Nonaktifkan</button>
-                          <button type="button" disabled={busy} onClick={() => void perform('change_status', { toolId: tool.tool_id, status: 'trash' }, `Pindahkan "${tool.tool_name}" ke Trash?`)} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200 disabled:opacity-40">Hapus</button>
+                          <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'inactive' })} className="rounded-lg border border-white/10 px-3 py-2 text-[11px] text-zinc-300 hover:bg-white/5 disabled:opacity-40">Nonaktifkan</button>
+                          <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'trash' }, `Pindahkan "${tool.tool_name}" ke Trash?`)} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200 disabled:opacity-40">Hapus</button>
                         </>
                       )}
                       {tab === 'inactive' && (
                         <>
-                          <button type="button" disabled={busy} onClick={() => void perform('change_status', { toolId: tool.tool_id, status: 'active' })} className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200 disabled:opacity-40">Aktifkan</button>
-                          <button type="button" disabled={busy} onClick={() => void perform('change_status', { toolId: tool.tool_id, status: 'trash' }, `Pindahkan "${tool.tool_name}" ke Trash?`)} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200 disabled:opacity-40">Hapus</button>
+                          <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'active' })} className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200 disabled:opacity-40">Aktifkan</button>
+                          <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'trash' }, `Pindahkan "${tool.tool_name}" ke Trash?`)} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200 disabled:opacity-40">Hapus</button>
                         </>
                       )}
                       {tab === 'trash' && (
                         <>
-                          <button type="button" disabled={busy} onClick={() => void perform('restore', { toolId: tool.tool_id })} className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200 disabled:opacity-40"><RotateCcw className="mr-1 inline h-3 w-3" /> Pulihkan</button>
-                          {isSuperAdmin && !tool.is_protected && <button type="button" disabled={busy} onClick={() => void perform('permanent_delete', { toolId: tool.tool_id }, `Hapus permanen "${tool.tool_name}" dari katalog? Tindakan ini tidak dapat dibatalkan. Riwayat dan gambar lama tetap disimpan.`)} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200 disabled:opacity-40">Hapus permanen</button>}
+                          <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_restore', { toolId: tool.tool_id })} className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200 disabled:opacity-40"><RotateCcw className="mr-1 inline h-3 w-3" /> Pulihkan</button>
+                          {isSuperAdmin && !tool.is_protected && <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_permanent_delete', { toolId: tool.tool_id }, `Hapus permanen "${tool.tool_name}" dari katalog? Tindakan ini tidak dapat dibatalkan. Riwayat dan gambar lama tetap disimpan.`)} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200 disabled:opacity-40">Hapus permanen</button>}
                         </>
                       )}
                     </div>
