@@ -49,7 +49,7 @@ describe('Product Advertising Storyboard engine', () => {
     expect(prompt).toContain('VISUAL WORLD A — PROTEIN BOTTLE');
     expect(prompt).toContain('VISUAL WORLD B — ICED COFFEE CAN');
     expect(prompt).toContain('no product may cross a divider');
-    expect(prompt).toContain('no captions, watermarks');
+    expect(prompt).toContain('captions, badges, watermarks');
   });
 
   it('rejects missing or invalid product photos before calling any AI provider', async () => {
