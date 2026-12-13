@@ -65,7 +65,7 @@ const VOICEOVER_VIDEO_NEGATIVE_CLAUSES = [
   'added filler words ad-libs or unrequested voiceover lines',
   'mixed-language speech or an accent not requested by the project',
   'unclear consonants incorrect vowel sounds or unnatural syllable stress',
-  'swallowed, clipped, or incomplete syllables',
+  'swallowed clipped or incomplete syllables',
   'voiceover that contradicts or changes the supplied script',
 ] as const;
 

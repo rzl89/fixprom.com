@@ -489,7 +489,7 @@
       "no omitted substituted reordered or paraphrased words from the supplied Indonesian script",
       "no added filler words ad-libs or unrequested voiceover lines",
       "no unclear consonants incorrect vowel sounds or unnatural syllable stress",
-      "no swallowed, clipped, or incomplete syllables",
+      "no swallowed clipped or incomplete syllables",
       "no mixed-language speech or unrequested accent",
       "no auto-generated subtitles or captions beyond the specified on_screen_text placements",
       "no extra or altered voiceover lines"
@@ -504,7 +504,7 @@
       "no omitted substituted reordered or paraphrased words from the supplied English script",
       "no added filler words ad-libs or unrequested voiceover lines",
       "no unclear consonants incorrect vowel sounds or unnatural syllable stress",
-      "no swallowed, clipped, or incomplete syllables",
+      "no swallowed clipped or incomplete syllables",
       "no mixed-language speech or unrequested accent",
       "no auto-generated subtitles or captions beyond the specified on_screen_text placements",
       "no extra or altered voiceover lines"
