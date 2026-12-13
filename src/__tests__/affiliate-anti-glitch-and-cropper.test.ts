@@ -194,7 +194,7 @@ describe('Anti-Glitch Storyboard Grid Cropper & Affiliate I2V Guardrails', () =>
     );
 
     expect(pkg.videoPromptJson.source_image).toContain('ONE single complete storyboard-grid image');
-    expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('not the first frame');
+    expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('NOT the first frame');
     expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('row-major order');
     expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('full-screen');
     expect(pkg.videoPromptJson.single_frame_i2v_rule).toBeUndefined();
