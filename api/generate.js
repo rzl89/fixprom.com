@@ -2085,9 +2085,10 @@ export default async function handler(req, res) {
         totalEpisodes: normIdeaEpisodic.totalEpisodes,
       });
 
+      const isProductStoryDirectCategory = String(categoryId || '').trim().toLowerCase() === 'product-story';
       const conciseIdeaDensityRule = isSilentIdeaMode
         ? 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO DIALOGUE PANTOMIME): Keep every field crisp and vividly visual — "hook" 14-24 words (pure silent visual/expression hook, ZERO spoken quotes); "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 16-26 words describing unmistakable facial expressions, body language, character behavior, attitude, and visual cause-and-effect event ONLY — STRICTLY ZERO "Narator:", ZERO dialog, ZERO quoted speech!; "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.'
-        : isProductStoryDirect
+        : isProductStoryDirectCategory
           ? 'PRODUCT AD COPY DENSITY: Keep "hook" as one strong spoken line; "premise" as a 16-26 word buyer-focused ad angle; "synopsis" as the complete natural Indonesian voiceover timed to the selected duration (usually 5-8 short sentences); each "storyBeats" item as one distinct visual cue plus one separate, complete spoken VO line. For a 15-second video, keep each spoken line concise (about 3-7 words) and make the full script flow naturally from hook to CTA.'
           : 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO QUALITY LOSS): Keep every field sharp, dramatic, and zero-filler — "hook" 14-24 words; "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 18-30 words (concise visual/camera cue + 1 complete, flowing conversational Indonesian narrator/character sentence of 7-14 words that connects naturally to the next panel — NEVER robotic 3-word captions!); "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.';
 

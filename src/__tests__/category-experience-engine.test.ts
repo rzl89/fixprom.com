@@ -90,7 +90,7 @@ describe('Category-aware generated idea structure gate', () => {
     expect(validateGeneratedIdeaStructure(productIdea, 'product-story', 9).valid).toBe(true);
     const missingVoiceover = validateGeneratedIdeaStructure({
       ...productIdea,
-      storyBeats: productIdea.storyBeats.map((beat, i) => i < 2 ? beat.replace(/ — VO: "[^"]+"/, '') : beat),
+      storyBeats: productIdea.storyBeats.map((beat, i) => i < 3 ? beat.replace(/ — VO: "[^"]+"/, '') : beat),
     }, 'product-story', 9);
     expect(missingVoiceover.issues).toContain('product_story_voiceover_incomplete');
   });
