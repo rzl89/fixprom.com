@@ -26,7 +26,7 @@ function withAttachmentGuide(title: string, slots: string[], prompt: string): st
 }
 
 /**
- * One exported prompt builder for all 76 catalog entries, including the three
+ * One exported prompt builder for all 77 catalog entries, including the three
  * flagship studios. Defaults are safe, model-neutral and ready for attached
  * references on external AI platforms.
  */
