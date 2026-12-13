@@ -8,6 +8,7 @@ type ToolPromptOptions = {
   userBrief?: string;
   variantId?: string;
   aspectRatio?: string;
+  stylePreset?: string;
   fashion?: Record<string, unknown>;
   packshot?: Record<string, unknown>;
   character?: Record<string, unknown>;
@@ -78,18 +79,28 @@ export function buildAiImageToolExternalPrompt(toolId: string, options: ToolProm
 
   if (toolId === 'product-ad-storyboard') {
     const ratio = ['3:4', '9:16', '16:9'].includes(aspectRatio) ? aspectRatio : '3:4';
+    const styleDirections: Record<string, string> = {
+      'premium-commercial': 'Premium Commercial — polished premium campaign photography, controlled highlights, elegant reflections and refined depth.',
+      'minimalist-studio': 'Minimalist Studio — clean seamless backgrounds, soft sculpted lighting, refined shadows and generous negative space.',
+      'fresh-lifestyle': 'Fresh Lifestyle — natural daylight, airy atmosphere, authentic lifestyle environment and subtle organic details.',
+      'luxury-dark': 'Luxury Dark — deep sophisticated backgrounds, precise rim lighting, restrained metallic reflections and dramatic contrast.',
+      'cinematic-dynamic': 'Cinematic Dynamic — bold perspective, dimensional cinematic lighting and physically plausible motion and particles.',
+    };
+    const style = styleDirections[options.stylePreset || 'premium-commercial'] || styleDirections['premium-commercial'];
     const prompt = [
-      'Create one premium hyper-realistic two-product advertising storyboard contact sheet, exactly 2 columns × 3 rows = 6 sequential panels.',
-      'Reference Image 1 is the original blue protein milk-and-yogurt bottle. Reference Image 2 is the original gold iced-coffee can. Preserve the exact package shape, cap/lid, colors, brand, logo, printed label, typography and marks from each image. Never swap, merge or redesign the products.',
-      'Keep the distinct product atmospheres: cool deep-blue to amber, condensation, creamy milk splash, blueberries and mint for the protein bottle; deep-brown/amber/gold, coffee-and-milk splash, roasted beans, steam and subtle embers for the iced-coffee can.',
-      'Sequence: dual-product opening, protein hero, protein macro/splash, iced-coffee hero, dynamic dual-product composition, final dual-product packshot.',
-      'Do not invent readable text, slogans, prices, discounts, product benefits, health/nutrition claims or other unsupported claims. No captions, watermarks or overlay typography. Keep original package printing unchanged.',
-      'Overall contact sheet aspect ratio: ' + ratio + '. Every panel must be a separate full photographic composition with clean separators. For video, crop each panel separately; never animate the whole grid as one video frame.',
+      'Use ONE universal two-product advertising prompt preset that adapts to any two real products. Create one hyper-realistic commercial storyboard contact sheet, exactly 2 columns × 3 rows = 6 sequential panels.',
+      'Reference Image 1 is PRODUCT A only. Reference Image 2 is PRODUCT B only. Identify each category from its own reference photo; never assume a category or transfer brand artwork, colors, labels or packaging between products.',
+      'Preserve each product’s exact silhouette, geometry, proportions, closure, materials, finish, colors, logo, printed label, typography, symbols and visible marks. Do not redesign, merge, recolor or substitute either product.',
+      'Selected visual style: ' + style + ' Apply this art direction to backgrounds, props and lighting only; never alter the products themselves.',
+      'Sequence: dual-product opening, Product A hero, Product A detail, Product B hero, complementary dual-product composition, final balanced pair packshot.',
+      'Adapt props, atmosphere, liquids, textures and environment to the actual two product categories. No unrelated category-specific items.',
+      'Do not invent readable text, slogans, prices, discounts, product benefits, health/nutrition claims or other unsupported claims. No captions, badges, watermarks or overlay typography. Keep original package printing unchanged.',
+      'Overall contact sheet aspect ratio: ' + ratio + '. Every panel is a separate full photographic composition with clean separators. For video, crop each panel separately; never animate the whole grid as one video frame.',
       userBrief.trim(),
     ].filter(Boolean).join('\\n\\n');
-    return withAttachmentGuide('Product Advertising Storyboard', [
-      'Reference Image 1 — Protein drink bottle: upload the exact original product photo.',
-      'Reference Image 2 — Iced coffee can: upload the exact original product photo.',
+    return withAttachmentGuide('Product Advertising Storyboard — Universal Preset', [
+      'Reference Image 1 — Product A: upload the original, clearly visible product photo.',
+      'Reference Image 2 — Product B: upload the second product photo. Keep its identity separate from Product A.',
     ], prompt);
   }
 
