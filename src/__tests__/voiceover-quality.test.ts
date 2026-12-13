@@ -4,6 +4,7 @@ import {
   extractQuotedDialogueOrNull,
   isStageDirectionNotDialogue,
   sanitizeVoiceoverLine,
+  getCategoryNegativePrompt,
 } from '@/lib/flowstoryboard/category-defaults.mjs';
 import {
   allocateVoiceoverAcrossPanels,
@@ -21,6 +22,66 @@ import { CONTENT_CATEGORIES, CONTEXT_PRESETS } from '@/context-engine';
 import type { Project, StoryboardVideoPromptJSON } from '@/types';
 
 describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
+  it('applies exact-script pronunciation negatives across categories without removing category-specific rules', () => {
+    const categoryIds = [
+      'affiliate-marketing',
+      'product-story',
+      'stickman',
+      'scenic-aesthetic',
+      'howto-cooking',
+      'time-travel',
+      'microdrama',
+      'comedy-meme',
+    ];
+
+    for (const categoryId of categoryIds) {
+      const project: Project = {
+        id: `voice_neg_${categoryId}`,
+        userId: 'u1',
+        name: 'Voiceover Negative Prompt Regression',
+        categoryId,
+        includeVoiceoverInVideo: true,
+        contextProfile: CONTEXT_PRESETS.indonesia_natural,
+        characters: [],
+        scenes: [],
+        status: 'draft',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      const image = generateStoryboardImageJson(project);
+      const video = generateStoryboardVideoJson(project, image, { includeVoiceover: true });
+      const negatives = video.negative_prompt.toLowerCase();
+
+      expect(negatives).toContain('mispronounced words, syllables, or phonemes');
+      expect(negatives).toContain('mispronounced brand, product, character, place, or technical names');
+      expect(negatives).toContain('omitted, substituted, reordered, or paraphrased words');
+      expect(negatives).toContain('added filler words, ad-libs, or unrequested voiceover lines');
+
+      const categoryNegative = getCategoryNegativePrompt(categoryId);
+      if (categoryNegative) {
+        expect(video.negative_prompt).toContain(categoryNegative);
+      }
+    }
+
+    const silentProject: Project = {
+      id: 'voice_neg_silent',
+      userId: 'u1',
+      name: 'Silent Voiceover Regression',
+      categoryId: 'stickman',
+      includeVoiceoverInVideo: false,
+      contextProfile: CONTEXT_PRESETS.indonesia_natural,
+      characters: [],
+      scenes: [],
+      status: 'draft',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const silentImage = generateStoryboardImageJson(silentProject);
+    const silentVideo = generateStoryboardVideoJson(silentProject, silentImage, { includeVoiceover: false });
+    expect(silentVideo.negative_prompt).toContain('no voiceover');
+    expect(silentVideo.negative_prompt).not.toContain('mispronounced words, syllables, or phonemes');
+  });
+
   it('Fix #1 & #4: blocks camera/stage directions from VO, rescues embedded quotes, normalizes "swafoto", and never leaves dangling prepositions', () => {
     // Exact stage-direction leaks observed in gemini_generated_video_1d366795.mp4
     expect(isStageDirectionNotDialogue('Kamera swafoto di tangan vlogger, ia menunjuk.')).toBe(true);

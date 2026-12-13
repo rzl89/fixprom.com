@@ -122,7 +122,7 @@ describe('Updated Video Generator Tutorials (Per 11 December 2026)', () => {
     expect(normalizeTutorialModelId('minimax-hailuo')).toBe('minimax-hailuo-2-3');
   });
 
-  it('builds context-aware 4-step Dec 2026 instructions for Google Flow <=8s segments, Kling 3.0, Seedance 2.5, and 2-Keyframe', () => {
+  it('builds current Google Flow Animate guidance and recommendation-only duration settings alongside other generator tutorials', () => {
     const flowLong = buildFinalPromptUsageTutorial({
       targetModel: 'google-veo-3-1',
       totalSeconds: 30,
@@ -134,14 +134,19 @@ describe('Updated Video Generator Tutorials (Per 11 December 2026)', () => {
       includeVo: true,
     });
 
-    expect(flowLong.updatedLabel).toContain('11 Desember 2026');
+    expect(flowLong.updatedLabel).toContain('13 Desember 2026');
     expect(flowLong.steps).toHaveLength(4);
-    expect(flowLong.steps[0].detail).toContain('Potong Panel Tunggal');
-    expect(flowLong.steps[1].detail).toContain('Ingredients to Video');
-    expect(flowLong.steps[2].detail).toContain('Scene Builder');
-    expect(flowLong.steps[2].detail).toContain('4 segmen');
-    expect(flowLong.steps[3].detail).toContain('Salin Naskah VO Utuh');
-    expect(flowLong.avoidLegacyRules.join(' ')).toContain('OMNI FLASH');
+    expect(flowLong.steps[0].detail).toContain('Potong Grid 8-Panel');
+    expect(flowLong.steps[1].title).toContain('Animate');
+    expect(flowLong.steps[1].detail).toContain('Pilih gambar');
+    expect(flowLong.steps[2].detail).toContain('prompt gerakan');
+    expect(flowLong.steps[2].detail).toContain('tidak mengubah atau memodifikasi kode/prompt');
+    expect(flowLong.recommendations.recommendedMaxClipSeconds).toBe(10);
+    expect(flowLong.recommendations.durationNotice).toContain('3 bagian');
+    expect(flowLong.recommendations.durationNotice).toContain('3 bagian × 10 detik');
+    expect(flowLong.recommendations.promptIntegrityNote).toContain('tidak memodifikasi');
+    expect(flowLong.recommendations.parameters.join(' ')).toContain('Orientation');
+    expect(flowLong.avoidLegacyRules.join(' ')).toContain('Animate Android');
 
     const klingAff = buildFinalPromptUsageTutorial({
       targetModel: 'kling-3-0',

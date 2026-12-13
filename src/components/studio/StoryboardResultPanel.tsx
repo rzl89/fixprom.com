@@ -2601,7 +2601,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 onChange={(e) => setTutorialModelOverride(e.target.value)}
                 options={MODEL_CAPABILITIES.map((m) => ({
                   value: m.modelId,
-                  label: m.displayName,
+                  label:
+                    m.modelId === 'google-veo-3-1'
+                      ? 'Google Flow — Animate (Omni Flash 1.2 / Veo 3.1 Lite)'
+                      : m.displayName,
                 }))}
               />
             </div>
@@ -2621,6 +2624,30 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               <span className="text-ink-secondary">{finalUsageTutorial.audioSpec}</span>
             </div>
           </div>
+
+          {finalUsageTutorial.recommendations && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 space-y-2 text-[11px]">
+              <div className="font-bold text-ink">
+                Rekomendasi Durasi & Parameter Google Flow
+              </div>
+              <p className="text-ink-secondary leading-relaxed">
+                {finalUsageTutorial.recommendations.summary}
+              </p>
+              {finalUsageTutorial.recommendations.durationNotice && (
+                <p className="font-semibold text-ink leading-relaxed">
+                  {finalUsageTutorial.recommendations.durationNotice}
+                </p>
+              )}
+              <ul className="list-disc pl-5 space-y-1 text-ink-secondary leading-relaxed">
+                {finalUsageTutorial.recommendations.parameters.map((item, index) => (
+                  <li key={`flow_recommendation_${index}`}>{item}</li>
+                ))}
+              </ul>
+              <p className="text-ink-secondary leading-relaxed">
+                {finalUsageTutorial.recommendations.promptIntegrityNote}
+              </p>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {finalUsageTutorial.steps.map((st) => (
