@@ -152,11 +152,12 @@ describe('Character Turnaround Studio v3 (Canon, 2-Track Generation, Companion S
     expect(swatches[0].percent).toBe(100);
   });
 
-  it('updates tools-page header (removes Gambar 1 description & increments catalog to 83 tools) and wires credits', () => {
+  it('updates tools-page header (removes Gambar 1 description & updates the curated catalog count to 76 total tools) and wires credits', () => {
     const toolsPagePath = path.resolve(process.cwd(), 'src/pages/tools-page.tsx');
     const content = fs.readFileSync(toolsPagePath, 'utf8');
     expect(content).not.toContain('Pilih langsung dari 6 kategori visual (82 tools aktif)');
-    expect(content).toContain('83 TOOLS');
+    expect(content).toContain('76 TOOLS');
+    expect(content).toContain('31 KATEGORI KONTEN');
     expect(content).toContain('CharacterTurnaroundWorkspace');
 
     expect(calculateActionCredits('character_turnaround_canon', 0).totalCost).toBe(1);
@@ -164,8 +165,8 @@ describe('Character Turnaround Studio v3 (Canon, 2-Track Generation, Companion S
     expect(calculateActionCredits('character_turnaround_high', 0).totalCost).toBe(40);
   });
 
-  it('provides complete Indonesian & English outcome descriptions, use-cases, and input badges for all 80 catalog tools', () => {
-    expect(NANO_BANANA_TOOLS.length).toBe(80);
+  it('provides complete Indonesian & English outcome descriptions, use-cases, and input badges for all 73 curated catalog templates', () => {
+    expect(NANO_BANANA_TOOLS.length).toBe(73);
     for (const tool of NANO_BANANA_TOOLS) {
       const outcome = AI_IMAGE_TOOL_OUTCOMES[tool.id];
       expect(outcome, `Missing outcome entry for ${tool.id}`).toBeDefined();
