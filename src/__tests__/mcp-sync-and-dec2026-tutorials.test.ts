@@ -168,7 +168,7 @@ describe('Updated Video Generator Tutorials (Per 11 December 2026)', () => {
       isAffiliateCategory: true,
       includeVo: true,
     });
-    expect(universalAff.referenceSlotsSpec).toContain('satu gambar grid storyboard utuh');
+    expect(universalAff.referenceSlotsSpec).toContain('Satu gambar grid storyboard utuh');
     expect(universalAff.steps[0].detail).not.toContain('Potong Panel Tunggal');
     expect(universalAff.steps[1].detail).toContain('image-reference / Ingredients / Elements / Multi-Reference');
     expect(universalAff.avoidLegacyRules.join(' ')).toContain('tidak dapat menjamin');
