@@ -36,13 +36,14 @@ export function buildAiImageToolExternalPrompt(toolId: string, options: ToolProm
   if (toolId === 'outfit-3-quarter-view') {
     const prompt = buildFashion3QuarterViewPrompt({
       faceMode: 'custom',
-      outfitNotes: userBrief,
       productCategory: 'wearable',
       productName: 'the exact garment shown in Reference Image 2',
       backgroundId: 'auto',
       poseStyleId: 'auto',
       aspectRatio: 'wide',
       hasFaceImage: true,
+      ...(options.fashion || {}),
+      outfitNotes: userBrief || String(options.fashion?.outfitNotes || ''),
     });
     return withAttachmentGuide('Outfit 3 Quarter View Studio', [
       'Reference Image 1 — Person / Face: upload a clear photo of the model. Preserve the same facial identity.',
@@ -54,6 +55,7 @@ export function buildAiImageToolExternalPrompt(toolId: string, options: ToolProm
     const prompt = buildPackshotPrompt({
       productName: 'the exact product shown in the attached reference image(s)',
       productCategory: 'identify the product category from the attached reference image(s)',
+      ...(options.packshot || {}),
     });
     return withAttachmentGuide('Product Packshot Studio v3', [
       'Reference Image 1–4 — Product views: attach one to four photos of the same real product (front, side, back or label detail).',
@@ -67,6 +69,7 @@ export function buildAiImageToolExternalPrompt(toolId: string, options: ToolProm
       purposeId: 'complete_all_in_one',
       hasReferenceImage: true,
       fallbackDescription: userBrief,
+      ...(options.character || {}),
     }).promptText;
     return withAttachmentGuide('Character Turnaround Studio v3', [
       'Reference Image 1 — Character identity: attach one clear full-body or three-quarter character reference. The same character must remain identical in every view and expression.',
