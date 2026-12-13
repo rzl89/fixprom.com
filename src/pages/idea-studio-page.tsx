@@ -2986,7 +2986,7 @@ export const IdeaStudioPage: React.FC = () => {
                     : dialogLanguage === 'mixed'
                     ? 'Campuran'
                     : 'ID'}{' '}
-                  · {ideaCount} Ide ·{' '}
+                  {activeCategory.id === 'affiliate-marketing' ? '· Affiliate' : `· ${ideaCount} Ide ·`}{' '}
                   {targetModel === 'universal-neutral'
                     ? 'Universal AI'
                     : MODEL_CAPABILITIES.find((m) => m.modelId === targetModel)?.displayName.split('(')[0].trim() || targetModel}
@@ -3066,18 +3066,20 @@ export const IdeaStudioPage: React.FC = () => {
                     ]}
                   />
 
-                  <Select
-                    label="Jumlah Ide AI (1 Ide = 1 Kredit)"
-                    value={String(ideaCount)}
-                    onChange={(e) => handleIdeaCountChange(Number(e.target.value))}
-                    options={[
-                      { value: '1', label: '1 Ide AI (1 Kredit)' },
-                      { value: '2', label: '2 Ide AI (2 Kredit) · Default Cepat' },
-                      { value: '3', label: '3 Ide AI (3 Kredit)' },
-                      { value: '4', label: '4 Ide AI (4 Kredit)' },
-                      { value: '5', label: '5 Ide AI (5 Kredit)' },
-                    ]}
-                  />
+                  {activeCategory.id !== 'affiliate-marketing' && (
+                    <Select
+                      label="Jumlah Ide AI (1 Ide = 1 Kredit)"
+                      value={String(ideaCount)}
+                      onChange={(e) => handleIdeaCountChange(Number(e.target.value))}
+                      options={[
+                        { value: '1', label: '1 Ide AI (1 Kredit)' },
+                        { value: '2', label: '2 Ide AI (2 Kredit) · Default Cepat' },
+                        { value: '3', label: '3 Ide AI (3 Kredit)' },
+                        { value: '4', label: '4 Ide AI (4 Kredit)' },
+                        { value: '5', label: '5 Ide AI (5 Kredit)' },
+                      ]}
+                    />
+                  )}
 
                   <div className="space-y-1.5">
                     <Select
@@ -3893,7 +3895,9 @@ export const IdeaStudioPage: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <label className="text-xs font-semibold text-ink">
-                  {t('Tulis Ide / Topik Anda (Opsional untuk Generate Ide AI)', 'Write Your Idea / Topic (Optional for AI Idea Gen)')}
+                  {activeCategory.id === 'affiliate-marketing'
+                    ? t('Detail Produk & Fokus Promosi (Opsional)', 'Product Details & Promotion Focus (Optional)')
+                    : t('Tulis Ide / Topik Anda (Opsional untuk Generate Ide AI)', 'Write Your Idea / Topic (Optional for AI Idea Gen)')}
                 </label>
                 {showStoryboardResultPanel && (
                   <button
@@ -4003,7 +4007,7 @@ export const IdeaStudioPage: React.FC = () => {
                 }
                 helperText={
                   activeCategory.id === 'affiliate-marketing'
-                    ? 'Ketik detail produk atau langsung klik "Generate Naskah Voiceover AI" agar AI meriset promosi produk Anda, atau klik "Susun Image-to-Video".'
+                    ? 'Isi detail produk dan fokus promosi. Klik "Susun Image-to-Video"; AI akan menyusun storyboard sekaligus voiceover secara otomatis dalam satu proses.'
                     : isAdOrAffiliateCategory
                     ? 'Ketik topik/produk Anda lalu klik "Generate Ide AI" untuk variasi sudut iklan, atau klik "Langsung Susun Storyboard".'
                     : `Kosongkan agar AI meriset ${ideaCount} ide viral untuk kategori "${activeCategory.name}", atau ketik ide mandiri Anda sendiri.`
@@ -4029,25 +4033,22 @@ export const IdeaStudioPage: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-4 border-t border-paper-line">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
-              <Button
-                variant="secondary"
-                size="lg"
-                loading={isGenerating && generationPhase === 'ideas'}
-                disabled={isGenerating || isEnhancingIdea}
-                icon={<Sparkles className="w-4 h-4 text-cinema-accent" />}
-                onClick={() => void handleGenerateIdeas('ai_generate')}
-                className="w-full sm:w-auto font-semibold"
-              >
-                {activeCategory.id === 'affiliate-marketing'
-                  ? t(
-                      `Generate ${ideaCount} Voiceover AI (${ideaCount} Kredit)`,
-                      `Generate ${ideaCount} AI Voiceovers (${ideaCount} Credits)`
-                    )
-                  : t(
-                      `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
-                      `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
-                    )}
-              </Button>
+              {activeCategory.id !== 'affiliate-marketing' && (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  loading={isGenerating && generationPhase === 'ideas'}
+                  disabled={isGenerating || isEnhancingIdea}
+                  icon={<Sparkles className="w-4 h-4 text-cinema-accent" />}
+                  onClick={() => void handleGenerateIdeas('ai_generate')}
+                  className="w-full sm:w-auto font-semibold"
+                >
+                  {t(
+                    `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
+                    `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
+                  )}
+                </Button>
+              )}
 
               <Button
                 variant="ink"
