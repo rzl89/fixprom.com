@@ -4162,7 +4162,9 @@ export const IdeaStudioPage: React.FC = () => {
               <p className="text-xs text-ink-secondary mt-0.5">
                 {activeCategory.id === 'affiliate-marketing'
                   ? <>Naskah promosi di bawah ditulis agar mudah dibacakan dan tetap berfokus pada produk. Klik <strong>Buat Image-to-Video</strong> untuk melanjutkan.</>
-                  : <>{resultPresentation.intro} Semua ringkasan dan pratinjau ditulis dalam Bahasa Indonesia. Detail teknis untuk aplikasi AI disiapkan saat ide dikembangkan.</>}
+                  : activeCategory.id === 'product-story'
+                    ? <>Pilih ide yang menonjolkan produk. Naskah VO dibuat natural, sedangkan arahan visual dan kalimat yang diucapkan ditampilkan terpisah. Klaim produk mengikuti informasi yang tersedia.</>
+                    : <>{resultPresentation.intro} Semua ringkasan dan pratinjau ditulis dalam Bahasa Indonesia. Detail teknis untuk aplikasi AI disiapkan saat ide dikembangkan.</>}
               </p>
             </div>
           </div>
@@ -4238,13 +4240,16 @@ export const IdeaStudioPage: React.FC = () => {
                   <p className="text-ink leading-relaxed">{idea.hook}</p>
                 </div>
 
-                {/* Affiliate Full Voiceover Script vs Non-Affiliate Summary */}
-                {idea.categoryId === 'affiliate-marketing' ? (
+                {/* Full spoken script for affiliate and voiced product-story ads */}
+                {idea.categoryId === 'affiliate-marketing' ||
+                (idea.categoryId === 'product-story' && dialogLanguage !== 'none' && dialogueMode !== 'none') ? (
                   (idea.synopsis || idea.premise) && (
                     <div className="p-3.5 rounded-xl bg-white border border-paper-line space-y-2 text-xs leading-relaxed">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-ink font-bold">
-                          {t('Naskah Voiceover Utuh (Siap Baca):', 'Full Affiliate Voiceover Script:')}
+                          {idea.categoryId === 'product-story'
+                            ? 'Naskah Voiceover Iklan (Siap Dibacakan):'
+                            : t('Naskah Voiceover Utuh (Siap Baca):', 'Full Affiliate Voiceover Script:')}
                         </span>
                         <button
                           type="button"
@@ -4255,7 +4260,9 @@ export const IdeaStudioPage: React.FC = () => {
                             showToast({
                               type: 'success',
                               title: 'Naskah Voiceover Disalin',
-                              message: 'Naskah voiceover promosi affiliate siap tempel ke TTS atau catatan rekaman.',
+                              message: idea.categoryId === 'product-story'
+                                ? 'Naskah voiceover iklan siap ditempel ke TTS atau dibacakan kreator.'
+                                : 'Naskah voiceover promosi affiliate siap tempel ke TTS atau catatan rekaman.',
                             });
                           }}
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-paper hover:bg-paper-subtle border border-paper-line text-[11px] font-medium text-ink cursor-pointer"
@@ -4269,7 +4276,7 @@ export const IdeaStudioPage: React.FC = () => {
                       </p>
                       {idea.premise && idea.synopsis && !idea.synopsis.includes(idea.premise.trim()) && (
                         <p className="text-[11px] text-ink-secondary pt-1 border-t border-paper-line/70">
-                          <strong className="text-ink">Poin Unggulan:</strong> {idea.premise}
+                          <strong className="text-ink">{idea.categoryId === 'product-story' ? 'Sudut Iklan:' : 'Poin Unggulan:'}</strong> {idea.premise}
                         </p>
                       )}
                     </div>

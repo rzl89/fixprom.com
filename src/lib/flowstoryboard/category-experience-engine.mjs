@@ -34,9 +34,11 @@ const FAMILY_RULES = {
     'The idea preview must be a voiceover script sequence, not a fictional drama, character plot, or camera-only storyboard. Keep each segment concise and easy to read aloud.',
   ],
   product: [
-    'PRODUCT STORY QUALITY: Keep the product as the unmistakable subject. Choose one coherent product narrative angle (origin, design, material, use case, unboxing, comparison, or problem-solution) appropriate to the selected subcategory.',
-    'Distinguish observable product details from assumptions. Never invent specifications, prices, performance proof, certifications, scarcity, or customer testimonials. Do not turn a product showcase into unrelated fictional drama.',
-    'Make the visual sequence useful: product identity, meaningful detail, real-world interaction or demonstration, benefit context, and a clean ending.',
+    'PRODUCT ADVERTISING QUALITY: Keep the product and the buyer decision at the center of the concept. Choose the best-fitting format for the brief: cinematic product commercial, natural UGC-style product demonstration, direct-selling ad, or product-centered storytelling advertisement. Do not drift into an unrelated fictional plot.',
+    'STRICT PRODUCT FACTUALITY: Use only product details explicitly supplied by the user or directly observable in the reference image. A photo can support visible colour, shape, pattern, packaging, and construction details; it cannot prove fabric composition, softness, comfort, durability, performance, certification, or fit. Never invent a founder story, product origin, design process, launch event, customer review, personal-use testimonial, price, discount, stock scarcity, or guarantee.',
+    'NATURAL SPOKEN COPY: When audio is enabled, write a natural, complete, easy-to-say Indonesian voiceover for real buyers. The spoken line must add useful context, a relevant reason to consider the product, or an honest buying cue; it must not merely narrate the camera action (for example, avoid repetitive lines such as "sekarang kita lihat", "perhatikan", or "kamera menyorot"). Avoid stiff translated phrases, melodramatic poetry, generic greetings, filler, and exaggerated slang.',
+    'CONVERSION-LED SEQUENCE: Build a clear buyer journey: immediate buyer-relevant hook, relatable need or hesitation, product reveal, distinct observable features, a plausible try-on/use demonstration, an honest response to a buyer question, a real-life styling/use context, a clear overall view, and a helpful non-coercive CTA. Every beat must add a different reason to keep watching; do not repeat close-ups.',
+    'NO FALSE PROOF: Never stage a fictional launch, backstage, origin, or testimonial as if it really happened. A creative scenario may be used only as an obviously illustrative ad scene, while all claims about the product remain grounded. When a specification is unknown, invite viewers to check the product details instead of guessing.',
   ],
   education: [
     'EDUCATIONAL FACT QUALITY: Teach one clearly defined question or learning outcome. Separate established facts from hypothesis, analogy, and speculation; never present an imagined What-If as real science.',
@@ -131,14 +133,14 @@ const PRESENTATION = {
     introEn: 'Each script focuses on the product and benefits that can be described honestly.',
   },
   product: {
-    nounId: 'Ide Video Produk', nounEn: 'Product Video Ideas',
-    hookId: 'Pembuka Video Produk', hookEn: 'Product Video Opening',
-    summaryId: 'Konsep Promosi', summaryEn: 'Product Concept',
-    sequenceId: 'Urutan Tampilan Produk', sequenceEn: 'Product Visual Sequence',
-    detailsId: 'Lihat rincian konsep', detailsEn: 'View concept details',
-    actionId: 'Susun Video Produk', actionEn: 'Build Product Video',
-    introId: 'Ide disusun mengikuti fungsi, detail, dan karakter produk.',
-    introEn: 'Ideas follow the product’s use, details, and characteristics.',
+    nounId: 'Ide Iklan Produk', nounEn: 'Product Ad Ideas',
+    hookId: 'Hook untuk Calon Pembeli', hookEn: 'Buyer-Focused Opening Hook',
+    summaryId: 'Sudut Iklan & Pesan Utama', summaryEn: 'Ad Angle & Main Message',
+    sequenceId: 'Urutan Adegan & Narasi Produk', sequenceEn: 'Product Scenes & Voiceover',
+    detailsId: 'Lihat rincian iklan', detailsEn: 'View ad details',
+    actionId: 'Susun Video Iklan Produk', actionEn: 'Build Product Ad Video',
+    introId: 'Setiap ide menempatkan produk sebagai fokus, memisahkan arahan visual dari VO natural, dan memakai klaim yang benar-benar didukung informasi produk.',
+    introEn: 'Each idea keeps the product central, separates visual direction from natural voiceover, and uses only product claims supported by the available information.',
   },
   education: {
     nounId: 'Ide Edukasi', nounEn: 'Educational Ideas',
@@ -402,8 +404,9 @@ export function buildCategoryQualityDirective(categoryId = '') {
  * Deterministic completeness check. It does not pretend to judge creativity or fact truth;
  * semantic/category rules are enforced through the category-specific generation directive.
  */
-export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expectedPanelCount = 8) {
+export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expectedPanelCount = 8, options = {}) {
   const family = resolveFamily(categoryId);
+  const requireProductVoiceover = options?.requireVoiceover !== false;
   const issues = [];
   const text = (value) => String(value || '').trim();
   const beats = Array.isArray(idea.storyBeats) ? idea.storyBeats : [];
@@ -418,6 +421,13 @@ export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expec
 
   if (family === 'affiliate' && text(idea.synopsis).length < 80) {
     issues.push('affiliate_script_too_short');
+  }
+  if (family === 'product' && requireProductVoiceover) {
+    if (text(idea.synopsis).length < 60) issues.push('product_story_vo_too_short');
+    const spokenBeatCount = beats.filter((beat) => /["“][^"”]{6,}["”]/.test(text(beat))).length;
+    if (spokenBeatCount < Math.max(1, Math.ceil(expected * 0.75))) {
+      issues.push('product_story_voiceover_incomplete');
+    }
   }
   if (family === 'howto' && (beats.length < Math.min(6, expected) || text(idea.synopsis || idea.premise).length < 50)) {
     issues.push('howto_steps_incomplete');

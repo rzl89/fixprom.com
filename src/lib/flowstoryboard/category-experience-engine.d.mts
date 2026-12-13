@@ -29,5 +29,6 @@ export function buildCategoryQualityDirective(categoryId?: string): string;
 export function validateGeneratedIdeaStructure(
   idea?: Record<string, unknown>,
   categoryId?: string,
-  expectedPanelCount?: number
+  expectedPanelCount?: number,
+  options?: { requireVoiceover?: boolean }
 ): GeneratedIdeaStructureReport;
