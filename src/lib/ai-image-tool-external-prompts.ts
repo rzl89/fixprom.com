@@ -21,7 +21,7 @@ function withAttachmentGuide(title: string, slots: string[], prompt: string): st
     ...slots.map((slot, index) => `${index + 1}. ${slot}`),
     'Use the attached image(s) as the visual source of truth. Keep the numbered reference order consistent. Do not replace the reference subject with a generic example.',
     '',
-  ].join('\\n');
+  ].join('\n');
   return guide + prompt + '\\n\\nGenerate the requested image directly. Do not return only a description or another prompt.';
 }
 
