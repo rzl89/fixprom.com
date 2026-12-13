@@ -2271,7 +2271,7 @@ export const IdeaStudioPage: React.FC = () => {
                 <div className="flex items-center gap-2 text-ink-secondary">
                   <Lock className="w-4 h-4 text-cinema-accent shrink-0" />
                   <span>
-                    <strong className="text-ink">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, 76 AI Image Tools, dan konektor BYOK video.
+                    <strong className="text-ink">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, 77 AI Image Tools, dan konektor BYOK video.
                   </span>
                 </div>
                 <Button
