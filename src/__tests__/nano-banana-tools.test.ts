@@ -205,7 +205,7 @@ describe('AI Image Tools — external model copy prompts', () => {
     const productAd = buildAiImageToolExternalPrompt('product-ad-storyboard', { aspectRatio: '16:9', stylePreset: 'minimalist-studio' });
     expect(productAd).toContain('Reference Image 1 — Product A');
     expect(productAd).toContain('Reference Image 2 — Product B');
-    expect(productAd).toContain('one universal two-product advertising prompt preset');
+    expect(productAd).toContain('ONE universal two-product advertising prompt preset');
     expect(productAd).toContain('Minimalist Studio');
     expect(productAd).toContain('exactly 2 columns × 3 rows');
     expect(productAd).toContain('16:9');
