@@ -249,12 +249,41 @@ export async function generateContentIdeas(
             ? `Sinyal Tren Aktif: ${localTrendMatch.title}`
             : 'Format hook tervalidasi dari pola retensi & shareability tinggi 2026.';
 
+        const isSilentProductStory =
+          config.dialogLanguage === 'none' || config.dialogueMode === 'none';
+        const productStoryFallbackSynopsis = isSilentProductStory
+          ? 'Konsep visual menampilkan produk secara utuh, detail yang bisa diperiksa, konteks penggunaan yang relevan, lalu ditutup dengan ajakan mengecek informasi produk.'
+          : 'Sebelum memilih, pastikan detail produk ini sesuai kebutuhanmu. Mulai dari tampilan dan bagian yang bisa kamu nilai langsung. Cocokkan pilihan dengan cara kamu akan menggunakannya. Untuk bahan, ukuran, atau spesifikasi yang belum terlihat, cek informasi pada deskripsi produk. Kalau sudah sesuai, lihat pilihan yang tersedia melalui tautan produk.';
+        const productStoryFallbackBeats = isSilentProductStory
+          ? [
+              'Panel 1 [Hook]: Visual: buka dengan tampilan hero produk yang paling jelas.',
+              'Panel 2 [Kebutuhan]: Visual: tampilkan konteks penggunaan yang relevan.',
+              'Panel 3 [Reveal]: Visual: perlihatkan produk secara utuh dari sudut berbeda.',
+              'Panel 4 [Detail]: Visual: sorot satu detail produk yang benar-benar terlihat.',
+              'Panel 5 [Demo]: Visual: tunjukkan cara penggunaan yang masuk akal untuk produk ini.',
+              'Panel 6 [Pertimbangan]: Visual: tampilkan detail lain yang membantu pembeli membandingkan.',
+              'Panel 7 [Konteks]: Visual: tempatkan produk dalam konteks penggunaan sehari-hari.',
+              'Panel 8 [Tampilan Utuh]: Visual: berikan pandangan lengkap tanpa perubahan identitas.',
+              'Panel 9 [CTA]: Visual: tutup dengan hero produk dan informasi pilihan.',
+            ]
+          : [
+              'Panel 1 [Hook]: Visual: buka dengan hero produk yang paling jelas — VO: "Sebelum memilih, pastikan detailnya sesuai kebutuhanmu."',
+              'Panel 2 [Kebutuhan]: Visual: tampilkan konteks penggunaan yang relevan — VO: "Mulai dari hal yang benar-benar kamu butuhkan."',
+              'Panel 3 [Reveal]: Visual: perlihatkan produk secara utuh — VO: "Lihat bentuk dan tampilannya dari dekat."',
+              'Panel 4 [Detail]: Visual: sorot detail yang benar-benar terlihat — VO: "Perhatikan bagian yang bisa kamu nilai langsung."',
+              'Panel 5 [Demo]: Visual: tunjukkan cara penggunaan yang masuk akal — VO: "Sesuaikan cara pakainya dengan petunjuk produk."',
+              'Panel 6 [Pertimbangan]: Visual: tampilkan detail lain untuk dibandingkan — VO: "Cek juga spesifikasi yang belum terlihat."',
+              'Panel 7 [Konteks]: Visual: tampilkan konteks penggunaan sehari-hari — VO: "Pilih sesuai aktivitas dan kebutuhanmu."',
+              'Panel 8 [Tampilan Utuh]: Visual: berikan pandangan lengkap produk — VO: "Bandingkan detailnya sebelum menentukan pilihan."',
+              'Panel 9 [CTA]: Visual: tutup dengan hero produk — VO: "Cek deskripsi dan pilihan melalui tautan produk."',
+            ];
+
         const candidateIdeas: ContentIdea[] = rawList.map((raw: any, idx: number): ContentIdea => ({
           id: `idea_ai_${Date.now()}_${idx + 1}_${Math.random().toString(36).substring(2, 6)}`,
           title: raw.title || `${category.name} #${idx + 1}`,
           hook: raw.hook || '[Detik 0-3] Hook pembuka dramatis',
           premise: raw.premise || category.description,
-          synopsis: raw.synopsis || raw.premise || '',
+          synopsis: raw.synopsis || (category.id === 'product-story' ? productStoryFallbackSynopsis : raw.premise || ''),
           storyBeats: Array.isArray(raw.storyBeats) && raw.storyBeats.length > 0
             ? raw.storyBeats
             : category.id === 'affiliate-marketing'
@@ -269,7 +298,9 @@ export async function generateContentIdeas(
                   '[13-14d · Nilai Plus]: "Kualitas aslinya beneran sepadan banget sama harganya, gak bikin kecewa."',
                   '[14-15d · Ajakan Checkout]: "Mumpung stoknya masih aman, langsung cek keranjang kuning sekarang ya."',
                 ]
-              : [
+              : category.id === 'product-story'
+                ? productStoryFallbackBeats
+                : [
                   'Panel 1 [Hook 0-3d]: Pembukaan langsung di tengah aksi/interaksi utama.',
                   'Panel 2 [Eksplorasi Lokasi]: Detail visual suasana & latar tempat.',
                   'Panel 3 [Interaksi Awal]: Karakter utama berinteraksi dengan lingkungan/warga.',
