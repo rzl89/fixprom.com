@@ -105,7 +105,7 @@ export const SEO_ROUTE_META = {
     titleId: 'Harga & Paket Kredit Generator Prompt Video AI & Storyboard Visual — Fixprom',
     titleEn: 'Pricing & AI Credit Plans — Fixprom AI Video Storyboard & Prompt Studio',
     descriptionId:
-      'Mulai gratis di Fixprom atau tingkatkan ke Creator Pro & Studio Business untuk akses penuh 31 kategori viral, render gambar storyboard 8/9 panel, kunci wajah IMAGE_A, 76 AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
+      'Mulai gratis di Fixprom atau tingkatkan ke Creator Pro & Studio Business untuk akses penuh 31 kategori viral, render gambar storyboard 8/9 panel, kunci wajah IMAGE_A, 77 AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
     descriptionEn:
       'Start free on Fixprom or upgrade to Creator Pro & Studio Business for all 31 viral categories, direct 8/9-panel visual storyboard rendering, IMAGE_A face lock, 76 AI Visual Tools, and MCP integration.',
     keywords:
