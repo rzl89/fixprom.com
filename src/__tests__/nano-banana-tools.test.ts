@@ -1,12 +1,16 @@
 // @ts-nocheck
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   NANO_BANANA_CATEGORIES,
+  AI_IMAGE_TOOLS_FLAGSHIP_COUNT,
+  AI_IMAGE_TOOLS_TOTAL,
   NANO_BANANA_CATALOG_STATS,
   NANO_BANANA_LICENSE,
   NANO_BANANA_TOOLS,
 } from '../data/nano-banana-tools.mjs';
-import { getAiImageToolDisplay } from '../data/ai-image-tools-meta';
+import { getAiImageToolDisplay, getAiImageToolPreview } from '../data/ai-image-tools-meta';
 import { AI_IMAGE_TOOL_INPUT_ASSIST } from '../data/ai-image-tools-placeholders';
 import {
   generateNanoBananaImage,
@@ -22,6 +26,46 @@ const SAMPLE_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
 
 describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () => {
+  it('exposes the exact 76-tool inventory and verifies every AI Image Tools preview asset', () => {
+    expect(AI_IMAGE_TOOLS_FLAGSHIP_COUNT).toBe(3);
+    expect(AI_IMAGE_TOOLS_TOTAL).toBe(76);
+    expect(NANO_BANANA_CATALOG_STATS.total + AI_IMAGE_TOOLS_FLAGSHIP_COUNT).toBe(76);
+
+    const previewMap = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'src/data/ai-image-tools-previews.json'), 'utf8')
+    );
+    expect(Object.keys(previewMap)).toHaveLength(73);
+    for (const [previewId, previewUrl] of Object.entries(previewMap)) {
+      const manifestAsset = path.resolve(process.cwd(), 'public', previewUrl.replace(/^\/+/, ''));
+      expect(fs.existsSync(manifestAsset), 'Missing preview asset for ' + previewId).toBe(true);
+    }
+    for (const tool of NANO_BANANA_TOOLS) {
+      const preview = getAiImageToolPreview(tool.id, tool.category);
+      expect(preview.isCustomToolPreview, 'Tool is missing its dedicated preview: ' + tool.id).toBe(true);
+      const assetPath = path.resolve(process.cwd(), 'public', preview.url.replace(/^\/+/, ''));
+      expect(fs.existsSync(assetPath), 'Missing resolved tool preview for ' + tool.id).toBe(true);
+    }
+
+    const studioPreviewPaths = [
+      'public/previews/fashion-3qv/outfit-3-quarter-view.jpg',
+      'public/previews/packshot/luxury_dark.jpg',
+      'public/previews/character-turnaround/character-turnaround-v3.jpg',
+    ];
+    for (const assetPath of studioPreviewPaths) {
+      expect(fs.existsSync(path.resolve(process.cwd(), assetPath)), 'Missing studio preview: ' + assetPath).toBe(true);
+    }
+
+    const catalogSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/tools/NanoBananaPromptStudio.tsx'),
+      'utf8'
+    );
+    expect(catalogSource).toContain('searchTerms.every');
+    expect(catalogSource).toContain('NANO_BANANA_CATEGORIES.map');
+    expect(catalogSource).toContain('getAiImageToolPreview(tool.id, tool.category)');
+    expect(catalogSource).not.toContain('contentCategory.thumbnailUrl');
+    expect(catalogSource).not.toContain('selectedContentCategory.thumbnailUrl');
+  });
+
   it('contains 73 unique curated Image-to-Image templates (68 required photo + 5 optional photo)', () => {
     expect(NANO_BANANA_TOOLS).toHaveLength(73);
     expect(new Set(NANO_BANANA_TOOLS.map((tool) => tool.id)).size).toBe(73);

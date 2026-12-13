@@ -205,7 +205,7 @@ export const PRICING_PLANS = {
     features: [
       '350 Kredit AI / bulan (hingga ~23 paket Storyboard + Gambar Visual otomatis atau foto studio)',
       'Semua Kategori Konten Terbuka Penuh',
-      'AI Image Tools (83 Tools dalam 6 Kategori — termasuk Character Turnaround Studio, Outfit 3QV & Packshot)',
+      'AI Image Tools (76 Tools dalam 6 Kategori — termasuk Character Turnaround Studio, Outfit 3QV & Packshot)',
       '1 Brand Style Profile Tersimpan di Packshot Studio',
       'Integrasi Plugin MCP ke ChatGPT, Claude & Gemini + API Key',
       'Konektor BYOK 11 Engine Video AI & Ekspor JSON/Markdown',

@@ -518,7 +518,7 @@ export const DEFAULT_SUPPORT_FAQS: SupportFaqItem[] = [
   {
     id: 'faq-4',
     question: 'Berapa lama masa aktif Free Trial dan apa saja yang didapat?',
-    answer: 'Free Trial aktif selama 24 jam sejak pendaftaran pertama dengan alokasi 20 Kredit AI untuk mencoba 3 kategori unggulan (Time Travel, Stickman, POV), menyusun storyboard naskah, dan mengekspor prompt. Untuk membuka seluruh kategori konten, AI Image Tools (82 Tools dalam 6 Kategori), dan BYOK Video Connectors, Anda dapat upgrade ke Creator Pro atau Studio Business.',
+    answer: 'Free Trial aktif selama 24 jam sejak pendaftaran pertama dengan alokasi 20 Kredit AI untuk mencoba 3 kategori unggulan (Time Travel, Stickman, POV), menyusun storyboard naskah, dan mengekspor prompt. Untuk membuka seluruh kategori konten, AI Image Tools (76 Tools dalam 6 Kategori), dan BYOK Video Connectors, Anda dapat upgrade ke Creator Pro atau Studio Business.',
     category: 'Langganan & Kredit',
     isActive: true,
     order: 4,

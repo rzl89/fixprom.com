@@ -62,3 +62,7 @@ export const NANO_BANANA_CATALOG_STATS: {
   textOnly: number;
   categoryCounts: Record<string, number>;
 };
+
+
+export const AI_IMAGE_TOOLS_FLAGSHIP_COUNT: number;
+export const AI_IMAGE_TOOLS_TOTAL: number;
