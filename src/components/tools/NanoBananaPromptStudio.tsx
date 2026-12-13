@@ -249,18 +249,16 @@ export const NanoBananaPromptStudio: React.FC = () => {
 
   const allCatalogItems = useMemo<CatalogCatalogItem[]>(() => {
     if (!categoryBundle) return [];
-    const studioItems = categoryBundle.featuredStudios
-      .map((recommendation) => {
-        const item = FLAGSHIP_STUDIO_ITEMS.find((studio) => studio.tabTarget === recommendation.studioTab);
-        return item ? { ...item, recommendationReason: recommendation.reason } : null;
-      })
-      .filter((item): item is Extract<CatalogCatalogItem, { kind: 'flagship' }> => Boolean(item));
-    const nanoItems = categoryBundle.tools
-      .map((recommendation) => {
-        const tool = tools.find((candidate) => candidate.id === recommendation.toolId);
-        return tool ? { kind: 'nano_banana' as const, tool, recommendationReason: recommendation.reason } : null;
-      })
-      .filter((item): item is Extract<CatalogCatalogItem, { kind: 'nano_banana' }> => Boolean(item));
+    const studioItems: CatalogCatalogItem[] = [];
+    for (const recommendation of categoryBundle.featuredStudios) {
+      const item = FLAGSHIP_STUDIO_ITEMS.find((studio) => studio.tabTarget === recommendation.studioTab);
+      if (item) studioItems.push({ ...item, recommendationReason: recommendation.reason });
+    }
+    const nanoItems: CatalogCatalogItem[] = [];
+    for (const recommendation of categoryBundle.tools) {
+      const tool = tools.find((candidate) => candidate.id === recommendation.toolId);
+      if (tool) nanoItems.push({ kind: 'nano_banana', tool, recommendationReason: recommendation.reason });
+    }
     return [...studioItems, ...nanoItems];
   }, [categoryBundle]);
 
