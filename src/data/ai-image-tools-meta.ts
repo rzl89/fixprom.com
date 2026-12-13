@@ -670,7 +670,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     titleEn: 'Product Advertising Storyboard',
     descId: 'Ubah 1 foto produk menjadi visual iklan komersial 8K (Dynamic Splash / Hero Moody Splash) atau storyboard siap masuk referensi iklan AI.',
     descEn: 'Turn 1 uploaded product photo into 8K commercial splash advertising photography or a cohesive product advertising storyboard.',
-    previewImage: '/previews/ai-image-tools/tools/9-panel-product-campaign-storyboard-mango.webp',
+    previewImage: '/previews/ai-image-tools/product-advertising-storyboard-mango.webp',
   },
   'product-flat-lay-studio': {
     functionId: 'Produk · Foto Flat-Lay',
