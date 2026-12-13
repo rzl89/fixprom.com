@@ -44,7 +44,7 @@ describe('Product Advertising Storyboard engine', () => {
     expect(prompt).toContain('Do not invent product benefits');
     expect(prompt).toContain('Overall canvas aspect ratio: 9:16');
     expect(prompt.match(/"panel_number": [1-6]/g)).toHaveLength(6);
-    expect(prompt).toContain('complete natural Bahasa Indonesia voiceover script');
+    expect(prompt).toContain('complete, natural Bahasa Indonesia voiceover script');
     expect(prompt).toContain('text for a TTS service');
   });
 
