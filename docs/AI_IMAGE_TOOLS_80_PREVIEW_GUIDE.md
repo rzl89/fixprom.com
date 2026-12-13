@@ -704,7 +704,7 @@ Generate a 16:9 wide expressive calligram typographic illustration on a deep mid
 
 ## Catatan Kurasi Katalog (Desember 2026)
 
-Katalog aktif memuat **73 template Nano Banana** dan **3 studio khusus** (Outfit 3 Quarter View Studio, Product Packshot Studio v3, Character Turnaround Studio v3), sehingga totalnya **77 tools**. Lima kelompok fungsi yang sebelumnya tumpang tindih kini menjadi satu tool dengan pilihan variasi. Prompt asal dan atribusi sumber setiap variasi tetap dipertahankan.
+Katalog aktif memuat **73 template Nano Banana** dan **4 studio khusus** (Outfit 3 Quarter View Studio, Product Packshot Studio v3, Character Turnaround Studio v3), sehingga totalnya **77 tools**. Lima kelompok fungsi yang sebelumnya tumpang tindih kini menjadi satu tool dengan pilihan variasi. Prompt asal dan atribusi sumber setiap variasi tetap dipertahankan.
 
 ### Variasi pada tool gabungan
 
