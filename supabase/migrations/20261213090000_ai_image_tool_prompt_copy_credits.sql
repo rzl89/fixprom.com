@@ -1,5 +1,10 @@
 -- One-time copy credits for external AI Image Tool prompts.
 -- A user pays once per tool; every subsequent copy of that same tool is free.
+-- The privileged debit function lives in a non-API schema; the public RPC is invoker-only.
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
 
 create table if not exists public.ai_image_tool_prompt_copies (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -13,14 +18,14 @@ alter table public.ai_image_tool_prompt_copies enable row level security;
 revoke all on table public.ai_image_tool_prompt_copies from public, anon, authenticated;
 grant select, insert, update, delete on table public.ai_image_tool_prompt_copies to service_role;
 
-create or replace function public.claim_ai_image_tool_prompt_copy(
+create or replace function private.claim_ai_image_tool_prompt_copy_internal(
   p_tool_id text,
   p_tool_name text
 )
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, auth, pg_temp
+set search_path = pg_catalog, auth
 as $$
 declare
   caller_uid uuid;
@@ -107,6 +112,21 @@ begin
     'balance', new_balance
   );
 end;
+$$;
+
+revoke all on function private.claim_ai_image_tool_prompt_copy_internal(text, text) from public, anon;
+grant execute on function private.claim_ai_image_tool_prompt_copy_internal(text, text) to authenticated;
+
+create or replace function public.claim_ai_image_tool_prompt_copy(
+  p_tool_id text,
+  p_tool_name text
+)
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $$
+  select private.claim_ai_image_tool_prompt_copy_internal(p_tool_id, p_tool_name);
 $$;
 
 revoke all on function public.claim_ai_image_tool_prompt_copy(text, text) from public, anon;
