@@ -233,7 +233,7 @@ describe('AI Image Tools — external model copy prompts', () => {
 
     const migrationPath = path.resolve(
       process.cwd(),
-      'supabase/migrations/20261213090000_ai_image_tool_prompt_copy_credits.sql'
+      'supabase/migrations/20261213094937_ai_image_tool_prompt_copy_credits.sql'
     );
     const migration = fs.readFileSync(migrationPath, 'utf8');
     expect(migration).toContain('primary key (user_id, tool_id)');
