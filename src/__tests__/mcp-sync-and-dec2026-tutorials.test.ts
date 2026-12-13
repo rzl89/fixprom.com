@@ -141,10 +141,14 @@ describe('Updated Video Generator Tutorials (Per 13 December 2026)', () => {
     expect(flowLong.steps[1].detail).toContain('Pilih gambar');
     expect(flowLong.steps[2].detail).toContain('prompt gerakan');
     expect(flowLong.steps[2].detail).toContain('tidak mengubah atau memodifikasi kode/prompt');
+    expect(flowLong.steps[1].detail).not.toContain('generation length');
     const flowRecommendations = flowLong.recommendations!;
     expect(flowRecommendations.recommendedMaxClipSeconds).toBe(10);
-    expect(flowRecommendations.durationNotice).toContain('3 bagian');
+    expect(flowRecommendations.durationNotice).toContain('Omni Flash 1.2');
     expect(flowRecommendations.durationNotice).toContain('3 bagian × 10 detik');
+    expect(flowRecommendations.durationNotice).toContain('Veo 3.1 Lite');
+    expect(flowRecommendations.durationNotice).toContain('minimal 4 bagian');
+    expect(flowRecommendations.durationNotice).toContain('8 + 8 + 8 + 6 detik');
     expect(flowRecommendations.promptIntegrityNote).toContain('tidak memodifikasi');
     expect(flowRecommendations.parameters.join(' ')).toContain('Orientation');
     expect(flowLong.avoidLegacyRules.join(' ')).toContain('Animate Android');

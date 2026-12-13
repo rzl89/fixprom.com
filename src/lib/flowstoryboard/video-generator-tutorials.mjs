@@ -46,7 +46,7 @@ export const VIDEO_GENERATOR_TUTORIALS_DEC2026 = Object.freeze({
     setupSteps: [
       'Buka aplikasi Google Flow di Android, buka project yang ada atau buat project baru, kemudian unggah gambar yang akan dianimasikan.',
       'Pilih gambar yang sudah diunggah pada project, lalu ketuk Animate. Untuk kategori Affiliate, gunakan satu grid storyboard utuh sebagai sumber; untuk kategori lain, gunakan frame tunggal yang sesuai dengan adegan dan aturan kategorinya.',
-      'Masukkan prompt gerakan dari Fixprom. Atur Orientation agar sama dengan rasio gambar, gunakan 1 output untuk pengujian awal, pilih model yang tersedia, lalu pilih generation length sesuai batas model.',
+      'Masukkan prompt gerakan dari Fixprom. Atur Orientation agar sama dengan rasio gambar, gunakan 1 output untuk pengujian awal, lalu pilih model yang tersedia. Gunakan kartu rekomendasi Fixprom untuk merencanakan durasi setiap klip; pada alur Animate, ikuti opsi yang benar-benar ditampilkan untuk model aktif.',
     ],
     promptTips:
       'Tempel prompt gerakan Image-to-Video dari Fixprom tanpa menulis ulang isi prompt atau JSON. Pertahankan tempo, aksi, framing, suara, dan aturan visual sesuai kategori konten yang dipilih. Untuk Affiliate, instruksikan model merekonstruksi panel grid secara berurutan menjadi adegan layar penuh; jangan tampilkan contact sheet, garis pembatas, nomor panel, atau kolase pada frame video.',
@@ -402,9 +402,8 @@ export function buildFinalPromptUsageTutorial({
           'Mode Tanpa Suara/VO aktif: pastikan tidak ada narator berbicara; gunakan efek suara lingkungan (SFX) & backsound sesuai mood musik di Video JSON, lalu rangkai seluruh klip di aplikasi editing (CapCut / Premiere / Scene Builder) dan ekspor.',
       };
 
-  const recommendedFlowParts = Math.max(1, Math.ceil(Number(totalSeconds || 0) / 10));
-  const recommendedFlowPartDuration =
-    recommendedFlowParts > 0 ? Math.round((Number(totalSeconds || 0) / recommendedFlowParts) * 10) / 10 : 0;
+  const recommendedFlowParts10 = Math.max(1, Math.ceil(Number(totalSeconds || 0) / 10));
+  const recommendedFlowParts8 = Math.max(1, Math.ceil(Number(totalSeconds || 0) / 8));
   const googleFlowRecommendations = isGoogleFlow
     ? {
         recommendedMaxClipSeconds: 10,
@@ -412,8 +411,8 @@ export function buildFinalPromptUsageTutorial({
           'Untuk hasil yang lebih stabil, Fixprom merekomendasikan maksimal 10 detik per klip, meskipun paket berbayar Omni Flash 1.2 dapat menyediakan opsi sampai 15 detik.',
         durationNotice:
           Number(totalSeconds) > 10
-            ? `Durasi total ${totalSeconds} detik melebihi rekomendasi satu klip. Rekomendasi: bagi pengerjaan menjadi ${recommendedFlowParts} bagian, masing-masing sekitar ${recommendedFlowPartDuration} detik (maksimal 10 detik per bagian). Contoh 30 detik = 3 bagian × 10 detik. Ini hanya rekomendasi penggunaan; Fixprom tidak mengubah durasi, prompt, atau JSON yang sudah dihasilkan.`
-            : `Durasi ${totalSeconds} detik masih sesuai rekomendasi maksimal 10 detik per klip.`,
+            ? `Durasi total ${totalSeconds} detik melebihi rekomendasi satu klip. Jika menggunakan Omni Flash 1.2, rekomendasi maksimal 10 detik per klip: bagi menjadi ${recommendedFlowParts10} bagian (contoh 30 detik = 3 bagian × 10 detik). Jika menggunakan Veo 3.1 Lite, durasi yang tersedia adalah 4, 6, atau 8 detik: maksimal 8 detik per klip, sehingga diperlukan minimal ${recommendedFlowParts8} bagian (contoh 30 detik = 4 klip, misalnya 8 + 8 + 8 + 6 detik). Ikuti opsi yang tersedia pada model aktif. Ini hanya rekomendasi penggunaan; Fixprom tidak mengubah durasi, prompt, atau JSON yang sudah dihasilkan.`
+            : `Durasi ${totalSeconds} detik masih sesuai rekomendasi maksimal 10 detik per klip. Untuk Veo 3.1 Lite, ikuti pilihan model 4, 6, atau 8 detik.`,
         parameters: [
           'Model: gunakan Omni Flash 1.2 bila tersedia untuk pilihan klip 3–10 detik; Veo 3.1 Lite memiliki pilihan 4, 6, atau 8 detik. Periksa model aktif sebelum generate.',
           `Orientation: samakan dengan rasio storyboard (${aspectRatio}); jangan mengubah rasio hanya untuk mengikuti preset yang berbeda.`,
