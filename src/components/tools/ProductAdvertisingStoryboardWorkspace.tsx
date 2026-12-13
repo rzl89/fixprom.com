@@ -10,7 +10,6 @@ import {
   ImagePlus,
   Mic,
   Sparkles,
-  Upload,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui';
