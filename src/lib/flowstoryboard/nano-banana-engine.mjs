@@ -16,7 +16,7 @@ export const NANO_BANANA_MAX_IMAGE_DATA_URL_LENGTH = 2_500_000;
 export const NANO_BANANA_MAX_TOTAL_IMAGE_DATA_URL_LENGTH = 3_000_000;
 
 const OUTPUT_SIZES = Object.freeze({
-  '1:1': '1024x1024', '16:9': '1536x1024', '4:5': '1024x1536', '9:16': '1024x1536',
+  '1:1': '1024x1024', '16:9': '1536x1024', '3:4': '1024x1536', '4:5': '1024x1536', '9:16': '1024x1536',
 });
 
 export function getNanoBananaTool(toolId) {

@@ -34,7 +34,7 @@ import {
 } from '@/data/ai-image-tools-meta';
 
 type Quality = 'medium' | 'high';
-type AspectRatio = '1:1' | '16:9' | '4:5' | '9:16';
+type AspectRatio = '1:1' | '16:9' | '3:4' | '4:5' | '9:16';
 type ToolDefinition = {
   id: string;
   title: string;
@@ -278,6 +278,11 @@ export const NanoBananaPromptStudio: React.FC = () => {
     setResultPrompt('');
     setSelectedVariantId('');
     setUserBrief(returnContext?.brief || '');
+    const nextTool = tools.find((tItem) => tItem.id === selectedToolId);
+    const defaultRatio = nextTool?.output?.aspectRatios?.[0];
+    if (defaultRatio === '3:4' || defaultRatio === '4:5' || defaultRatio === '1:1' || defaultRatio === '16:9' || defaultRatio === '9:16') {
+      setAspectRatio(defaultRatio);
+    }
   }, [selectedToolId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useRegisterActiveRenderTask(
@@ -941,7 +946,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 </div>
 
                 {selectedTool.inputSlots.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className={selectedTool.inputSlots.length === 1 ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
                     {selectedTool.inputSlots.map((slot) => {
                       const image = uploaded[slot.id];
                       const slotLabel =
@@ -1099,6 +1104,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       className="w-full rounded-xl border border-paper-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-ink cursor-pointer"
                     >
                       <option value="1:1">1:1 Square (Feed)</option>
+                      <option value="3:4">3:4 Vertical (Commercial Studio)</option>
                       <option value="16:9">16:9 Landscape (Wide)</option>
                       <option value="4:5">4:5 Portrait (Catalog/IG)</option>
                       <option value="9:16">9:16 Vertical (Reels/TikTok)</option>
@@ -1195,19 +1201,23 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
+                          const primarySlotId = selectedTool.inputSlots?.[0]?.id || '';
+                          const isProductLikeTool =
+                            selectedTool.category === 'Product & Brand' ||
+                            selectedTool.category === 'Food & Drink' ||
+                            ['product', 'package', 'food', 'object', 'logo'].includes(primarySlotId) ||
+                            ['product-story', 'affiliate-marketing'].includes(selectedTool.primaryContentCategory);
                           const inferredSlot =
                             returnContext?.targetSlot ||
-                            (selectedTool.category === 'Product & Brand' ? 'product' : 'model');
+                            (isProductLikeTool ? 'product' : 'model');
                           completeToolToStudio({
                             dataUrl: resultImage,
                             fileName: `${selectedTool.id}-${Date.now()}.png`,
                             categoryId:
                               returnContext?.categoryId || selectedContentCategoryId || selectedTool.primaryContentCategory ||
-                              (selectedTool.category === 'Product & Brand'
+                              (isProductLikeTool
                                 ? 'product-story'
-                                : selectedTool.category === 'Food & Drink'
-                                  ? 'howto-cooking'
-                                  : 'microdrama'),
+                                : 'microdrama'),
                             targetSlot: inferredSlot,
                             toolTitle: display.title,
                             isFashion3qv: false,

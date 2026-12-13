@@ -1215,3 +1215,22 @@ declare module '@/lib/flowstoryboard/video-generator-tutorials.mjs' {
     avoidLegacyRules: string[];
   };
 }
+
+declare module '@/lib/flowstoryboard/nano-banana-engine.mjs' {
+  export const NANO_BANANA_CREDIT_COSTS: Readonly<{ medium: number; high: number }>;
+  export const NANO_BANANA_MAX_IMAGE_DATA_URL_LENGTH: number;
+  export const NANO_BANANA_MAX_TOTAL_IMAGE_DATA_URL_LENGTH: number;
+  export function getNanoBananaTool(toolId: string): Record<string, unknown> | null;
+  export function validateNanoBananaInput(params?: {
+    tool?: Record<string, unknown> | null;
+    userBrief?: string;
+    referenceImages?: Array<{ slotId?: string; dataUrl?: string }>;
+  }): {
+    ok: boolean;
+    status?: number;
+    reason?: string;
+    error?: string;
+    referenceImages?: Array<{ slotId: string; label: string; dataUrl: string }>;
+  };
+  export function generateNanoBananaImage(params?: Record<string, unknown>): Promise<Record<string, unknown>>;
+}

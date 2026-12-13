@@ -29,9 +29,13 @@ export function buildNanoBananaPrompt({ tool, variantId = '', userBrief = '', as
     ? tool.variants.find((variant) => variant.id === variantId) || tool.variants[0]
     : null;
   const resolvedTemplate = selectedVariant?.promptTemplate || tool.promptTemplate;
-  const ratio = ['1:1', '16:9', '4:5', '9:16'].includes(aspectRatio) ? aspectRatio : '4:5';
+  const ratio = ['1:1', '16:9', '3:4', '4:5', '9:16'].includes(aspectRatio) ? aspectRatio : '4:5';
   const slots = Array.isArray(tool.inputSlots) ? tool.inputSlots : [];
   const hasSuppliedRefs = Array.isArray(referenceImages) && referenceImages.length > 0;
+  const singleProductGuard =
+    slots.length === 1 && ['product', 'package', 'food', 'object'].includes(slots[0]?.id)
+      ? 'STRICT SINGLE-PRODUCT LOCK: Focus 100% exclusively on the SINGLE uploaded product in Slot 1. NEVER introduce, duplicate, or merge a second unrelated product or copy sample brand labels from template text unless visible on the user photo.'
+      : '';
   const referenceInstructions = slots.length
     ? [
         'REFERENCE IMAGE MAP (use only the supplied images):',
@@ -39,10 +43,13 @@ export function buildNanoBananaPrompt({ tool, variantId = '', userBrief = '', as
           const supplied = referenceImages.find((item) => item?.slotId === slot.id);
           return String(index + 1) + '. ' + slot.label + ': ' + (supplied ? 'an image is attached for this slot' : 'no image attached') + '. ' + (slot.hint || '');
         }),
+        singleProductGuard,
         hasSuppliedRefs
           ? 'CRITICAL IMAGE-TO-IMAGE OVERRIDE: Replace any generic example person, pet, food dish, logo, object, or product mentioned in the curated source template with the actual subject shown in the attached reference image(s). Preserve its recognizable identity, facial features, proportions, colors, packaging/labels, or silhouette while applying the template’s camera perspective, lighting, layout, and artistic styling.'
           : 'OPTIONAL REFERENCE NOTE: No reference image was uploaded for this optional-reference tool. Generate the visual concept faithfully from the USER CUSTOMIZATION and curated template.',
-      ].join('\n')
+      ]
+        .filter(Boolean)
+        .join('\n')
     : 'INPUT MODE: Text-to-image. No reference image is supplied. Create the scene from the text instructions only.';
 
   return [

@@ -442,10 +442,10 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForEn: 'Apparel merch graphics, slogan posters & clever brand silhouette decals.',
   },
   'product-9-panel-campaign-storyboard': {
-    outputId: '1 gambar grid 3×3 berisi 9 tampilan produk yang konsisten; pilih susunan kampanye iklan atau urutan storyboard.',
-    outputEn: '1 consistent 3×3 product grid with nine views; choose an advertising campaign layout or storyboard sequence.',
-    bestForId: 'Kampanye produk, review affiliate, perencanaan adegan iklan, dan referensi visual.',
-    bestForEn: 'Product campaigns, affiliate reviews, ad-scene planning, and visual references.',
+    outputId: 'Visual iklan komersial hiper-realistis 8K (Dynamic Splash Tiga-Perempat, Hero Moody Splash, atau Grid Storyboard 9-Panel) dari tepat 1 foto produk.',
+    outputEn: 'Hyper-realistic 8K commercial product photography (Dynamic 3/4 Splash, Hero Moody Splash, or 9-Panel Storyboard) from strictly 1 uploaded product.',
+    bestForId: 'Cerita Produk & Iklan AI, review affiliate, poster iklan minuman/skincare/kemasan, dan referensi visual IMAGE_B.',
+    bestForEn: 'AI Product Ads & Storyboards, affiliate reviews, beverage/skincare hero campaigns, and IMAGE_B studio references.',
   },
   'product-flat-lay-studio': {
     outputId: '1 foto produk tampak atas dengan pilihan susunan bersih minimalis atau komposisi dengan bahan/elemen pendukung.',

@@ -127,7 +127,7 @@ describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () =>
 
   it('keeps consolidated creative modes selectable with their original prompts and source attribution', () => {
     const expected = [
-      ['product-9-panel-campaign-storyboard', ['campaign', 'storyboard']],
+      ['product-9-panel-campaign-storyboard', ['dynamic_splash', 'hero_moody_splash', 'storyboard_sequence']],
       ['product-flat-lay-studio', ['clean-flatlay', 'ingredient-flatlay']],
       ['brand-logo-sculpture-studio', ['ice', 'cloud', 'soap', 'monument']],
       ['food-commercial-hero-studio', ['cinematic', 'commercial']],

@@ -229,11 +229,12 @@ const CATEGORY_TOOL_MAP: Record<string, RawToolSpec[]> = {
     { toolId: 'pizza-cheese-pull-macro', targetSlot: 'product', reasonId: 'Tonjolkan detail tekstur makanan sebagai visual pembuka.', reasonEn: 'Highlight food texture for an attention-grabbing opener.' },
   ],
   'product-story': [
-    { toolId: 'product-9-panel-campaign-storyboard', targetSlot: 'product', reasonId: 'Buat rangkaian kampanye atau storyboard produk 9 panel.', reasonEn: 'Create a nine-panel product campaign or storyboard.' },
+    { toolId: 'product-9-panel-campaign-storyboard', targetSlot: 'product', reasonId: 'Ubah 1 foto produk menjadi visual iklan komersial 8K high-speed splash atau storyboard produk.', reasonEn: 'Turn 1 product photo into an 8K high-speed splash commercial or product advertising storyboard.' },
     { toolId: 'product-identity-protection-ad', targetSlot: 'product', reasonId: 'Pertahankan bentuk, warna, dan label produk pada visual iklan.', reasonEn: 'Preserve product shape, color, and label in ad visuals.' },
     { toolId: 'brand-semantic-editorial-campaign', targetSlot: 'product', reasonId: 'Bangun visual kampanye yang mengikuti karakter brand.', reasonEn: 'Build a campaign visual that reflects the brand identity.' },
   ],
   'affiliate-marketing': [
+    { toolId: 'product-9-panel-campaign-storyboard', targetSlot: 'product', reasonId: 'Hasilkan visual iklan produk 8K high-speed splash / storyboard dari 1 foto produk untuk referensi I2V.', reasonEn: 'Generate an 8K high-speed commercial product visual or storyboard from 1 product photo.' },
     { toolId: 'pov-retail-advertisement-poster', targetSlot: 'product', reasonId: 'Buat visual review produk dari sudut pandang pembeli.', reasonEn: 'Create a buyer-perspective product review visual.' },
     { toolId: 'luxury-skincare-campaign', targetSlot: 'product', reasonId: 'Buat visual promosi produk kecantikan yang rapi dan premium.', reasonEn: 'Create a polished premium beauty-product visual.' },
     { toolId: 'low-angle-hero-product-campaign', targetSlot: 'product', reasonId: 'Tonjolkan produk sebagai fokus utama dalam frame.', reasonEn: 'Make the product the dominant subject in the frame.' },
@@ -326,9 +327,9 @@ export function getCategoryToolRecommendations(
     )
     .map((tool): RawToolSpec => ({
       toolId: tool.id,
-      targetSlot: tool.inputSlots?.[0]?.id === 'product' || tool.inputSlots?.[0]?.id === 'package'
+      targetSlot: ['product', 'package', 'food', 'object', 'logo'].includes(tool.inputSlots?.[0]?.id || '')
         ? 'product'
-        : tool.inputSlots?.[0]?.id === 'person' || tool.inputSlots?.[0]?.id === 'character' || tool.inputSlots?.[0]?.id === 'pet'
+        : ['person', 'character', 'pet'].includes(tool.inputSlots?.[0]?.id || '')
           ? 'model'
           : 'cover' as BridgeTargetSlot,
       reasonId: tool.primaryContentCategory === id
@@ -338,7 +339,7 @@ export function getCategoryToolRecommendations(
         ? 'A primary visual tool matched to this content category.'
         : 'An additional tool that can support this content category.',
     }))
-    .slice(0, 4);
+    .slice(0, 14);
   const tools = [...prioritySpecs, ...additionalSpecs]
     .map((spec) => buildAiImageToolRecommendation(spec, lang))
     .filter((item): item is RecommendedStudioTool => Boolean(item));

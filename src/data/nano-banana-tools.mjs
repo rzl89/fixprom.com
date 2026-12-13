@@ -60,7 +60,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "pov-experience",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "microdrama",
+      "time-travel",
+      "social-relationship"
+    ]
   },
   {
     "id": "face-preserved-fashion-editorial",
@@ -107,7 +111,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "challenges-journey",
+      "social-relationship"
+    ]
   },
   {
     "id": "black-white-fashion-portrait",
@@ -154,7 +162,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "mystery-horror",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "microdrama",
+      "product-story"
+    ]
   },
   {
     "id": "night-station-streetwear-portrait",
@@ -201,7 +212,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "challenges-journey",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "microdrama",
+      "pov-experience",
+      "product-story"
+    ]
   },
   {
     "id": "smartphone-surreal-portrait-composite",
@@ -297,7 +312,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "time-travel",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "microdrama",
+      "social-relationship",
+      "fantasy-mythology"
+    ]
   },
   {
     "id": "industrial-packaging-reference-sheet",
@@ -443,7 +462,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "relatable-animated",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "comedy-meme",
+      "kids-animation",
+      "social-relationship"
+    ]
   },
   {
     "id": "palm-sized-chibi-character",
@@ -590,7 +613,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "satisfying-restoration"
+    ]
   },
   {
     "id": "product-flat-lay-studio",
@@ -712,15 +738,15 @@ export const NANO_BANANA_TOOLS = [
   },
   {
     "id": "product-9-panel-campaign-storyboard",
-    "title": "Product 9-Panel Campaign & Storyboard",
-    "description": "Buat satu lembar 3×3 visual produk yang konsisten, dengan pilihan susunan kampanye iklan atau alur storyboard produk.",
+    "title": "Product Advertising Storyboard",
+    "description": "Mesin fotografi komersial 8K hiper-realistis (Dynamic Splash Module 1, Hero Moody Splash Module 2, atau Storyboard 9-Panel) dari tepat 1 foto produk.",
     "category": "Product & Brand",
     "inputMode": "image_required",
     "inputSlots": [
       {
         "id": "product",
-        "label": "Product Reference",
-        "hint": "Upload a clear product photo. Preserve its shape, color, label, and distinctive details.",
+        "label": "Single Product Reference (1 Product Only)",
+        "hint": "Upload ONLY 1 clear product photo. Keep its exact shape, color, branding, and label intact across the generated commercial visual.",
         "required": true,
         "accept": [
           "image/png",
@@ -734,20 +760,21 @@ export const NANO_BANANA_TOOLS = [
       "kind": "single-image",
       "format": "png",
       "aspectRatios": [
-        "1:1",
-        "16:9",
+        "3:4",
         "4:5",
-        "9:16"
+        "9:16",
+        "1:1",
+        "16:9"
       ]
     },
-    "promptTemplate": "Create a 3×3 grid in\n3:4 aspect ratio for a high-end commercial marketing campaign using the uploaded product as the central subject.\n\nEach frame must present a distinct visual concept while maintaining perfect product consistency across all nine images.\n\nGrid Concepts (one per cell):\n\n1. Iconic hero still life with bold composition\n\n2. Extreme macro detail highlighting material, surface, or texture\n\n3. Dynamic liquid or particle interaction surrounding the product\n\n4. Minimal sculptural arrangement with abstract forms\n\n5. Floating elements composition suggesting lightness and innovation\n\n6. Sensory close-up emphasizing tactility and realism\n\n7. Color-driven conceptual scene inspired by the product palette\n\n8. Ingredient or component abstraction (non-literal, symbolic)\n\n9. Surreal yet elegant fusion scene combining realism and imagination\n\nVisual Rules:\nProduct must remain 100% accurate in shape, proportions, label, typography, color, and branding\nNo distortion, deformation, or redesign of the product\nClean separation between product and background\n\nLighting & Style:\nSoft, controlled studio lighting\nSubtle highlights, realistic shadows\nHigh dynamic range, ultra-sharp focus\nEditorial luxury advertising aesthetic\nPremium sensory marketing look\n\nOverall Feel:\nModern, refined, visually cohesive\nHigh-end commercial campaign\nDesigned for brand websites, social grids, and digital billboards\nHyperreal, cinematic, polished, and aspirational",
+    "promptTemplate": "MASTER PROMPT ENGINE — HYPER-REALISTIC 8K COMMERCIAL PRODUCT ADVERTISING STUDIO (SINGLE PRODUCT ONLY):\n\n{\n  \"global_settings\": {\n    \"resolution\": \"8K ultra-high-definition\",\n    \"aspect_ratio\": \"3:4 vertical (or exact requested studio ratio)\",\n    \"style\": \"hyper-realistic AI-edited commercial product photography\",\n    \"sharpness\": \"extreme clarity, micro-detail visibility\",\n    \"lighting_quality\": \"cinematic studio lighting with controlled highlights and shadows\",\n    \"motion_freeze\": \"high-speed capture, frozen splashes and particles\",\n    \"noise\": \"none\",\n    \"artifacts\": \"none\"\n  },\n  \"single_product_grounding\": {\n    \"subject\": \"ONLY the exact single product uploaded in Reference Image 1 (never invent, duplicate, or substitute a second product; do NOT copy sample text such as NESCAFÉ or milk & yogurt unless actually printed on the uploaded photo)\",\n    \"surface_details\": \"crisp condensation droplets and micro-texture faithful to the uploaded container/bottle/packaging\",\n    \"label_fidelity\": \"preserve every exact brand name, logo, typography, material, cap/lid, and color of the uploaded product\"\n  },\n  \"module_1_dynamic_splash_style\": {\n    \"pose_and_orientation\": {\n      \"position\": \"slightly tilted to the right\",\n      \"angle\": \"three-quarter view\",\n      \"motion_feel\": \"dynamic, leaning into splash\"\n    },\n    \"liquid_and_motion\": {\n      \"liquid_color\": \"matching creamy liquid, essence swirl, or sparkling fluid aligned harmoniously with the uploaded product category\",\n      \"texture\": \"smooth, fluid, optically crisp\",\n      \"motion\": \"swirling splash rising around the uploaded product base and sides\"\n    },\n    \"floating_elements\": {\n      \"natural_botanicals_and_ingredients\": \"fresh whole/halved ingredients, crisp green leaves with visible veins, or signature accents belonging to the uploaded product suspended at different depths\",\n      \"droplets\": \"fine droplets and glossy spheres suspended mid-air\"\n    },\n    \"background\": {\n      \"color_gradient\": \"dark deep blue to warm amber commercial studio gradient (harmonized with product palette)\",\n      \"bokeh\": \"soft circular light particles scattered throughout\"\n    },\n    \"surface_and_reflection\": {\n      \"base\": \"matte ground with light liquid pooling\",\n      \"shadow_style\": \"soft separated shadow under the product\"\n    }\n  }\n}\n\nSTRICT RULES:\n- Render ONLY the 1 uploaded product cleanly framed for commercial advertising.\n- Zero unrelated text, zero watermarks, zero distorted labels, zero extra products.",
     "source": {
       "repository": "https://github.com/jau123/nanobanana-trending-prompts",
       "sourceFile": "prompts/prompts.json",
       "sourceId": "2015634929066070042",
       "url": "https://x.com/Naiknelofar788/status/2015634929066070042",
-      "author": "simeon-sanai",
-      "sourceDate": "2026-01-26",
+      "author": "Fixprom 8K Master Ad Engine",
+      "sourceDate": "2026-12-13",
       "originalModel": "nanobanana",
       "historicalLikes": 283,
       "historicalViews": 8620,
@@ -756,17 +783,17 @@ export const NANO_BANANA_TOOLS = [
     },
     "variants": [
       {
-        "id": "campaign",
-        "labelId": "Grid Kampanye Produk",
-        "labelEn": "Product Campaign Grid",
-        "promptTemplate": "Create a 3×3 grid in\n3:4 aspect ratio for a high-end commercial marketing campaign using the uploaded product as the central subject.\n\nEach frame must present a distinct visual concept while maintaining perfect product consistency across all nine images.\n\nGrid Concepts (one per cell):\n\n1. Iconic hero still life with bold composition\n\n2. Extreme macro detail highlighting material, surface, or texture\n\n3. Dynamic liquid or particle interaction surrounding the product\n\n4. Minimal sculptural arrangement with abstract forms\n\n5. Floating elements composition suggesting lightness and innovation\n\n6. Sensory close-up emphasizing tactility and realism\n\n7. Color-driven conceptual scene inspired by the product palette\n\n8. Ingredient or component abstraction (non-literal, symbolic)\n\n9. Surreal yet elegant fusion scene combining realism and imagination\n\nVisual Rules:\nProduct must remain 100% accurate in shape, proportions, label, typography, color, and branding\nNo distortion, deformation, or redesign of the product\nClean separation between product and background\n\nLighting & Style:\nSoft, controlled studio lighting\nSubtle highlights, realistic shadows\nHigh dynamic range, ultra-sharp focus\nEditorial luxury advertising aesthetic\nPremium sensory marketing look\n\nOverall Feel:\nModern, refined, visually cohesive\nHigh-end commercial campaign\nDesigned for brand websites, social grids, and digital billboards\nHyperreal, cinematic, polished, and aspirational",
+        "id": "dynamic_splash",
+        "labelId": "Module 1 · Dynamic 3/4 Splash Studio (8K)",
+        "labelEn": "Module 1 · Dynamic 3/4 Splash Studio (8K)",
+        "promptTemplate": "MASTER PROMPT ENGINE — MODULE 1: DYNAMIC 3/4 HIGH-SPEED SPLASH COMMERCIAL PHOTOGRAPHY (SINGLE UPLOADED PRODUCT):\n{\n  \"global_settings\": {\n    \"resolution\": \"8K ultra-high-definition\",\n    \"aspect_ratio\": \"3:4 vertical (or exact requested ratio)\",\n    \"style\": \"hyper-realistic AI-edited commercial product photography\",\n    \"sharpness\": \"extreme clarity, micro-detail visibility\",\n    \"lighting_quality\": \"cinematic studio lighting with controlled highlights and shadows\",\n    \"motion_freeze\": \"high-speed capture, frozen splashes and particles\",\n    \"noise\": \"none\",\n    \"artifacts\": \"none\"\n  },\n  \"subject\": {\n    \"source\": \"Reference Image 1 ONLY — preserve 100% original product shape, material, color, cap/packaging, and printed branding/label verbatim (do NOT invent sample coffee/protein labels)\",\n    \"surface_details\": \"micro-condensation droplets across body where natural to the product\"\n  },\n  \"pose_and_orientation\": {\n    \"position\": \"slightly tilted to the right\",\n    \"angle\": \"three-quarter view\",\n    \"motion_feel\": \"dynamic, leaning into splash\"\n  },\n  \"liquid_and_motion\": {\n    \"liquid_color\": \"harmonized creamy swirl, translucent serum/elixir, or sparkling fluid matched naturally to Reference Image 1\",\n    \"texture\": \"smooth, silky, fluid\",\n    \"motion\": \"swirling high-speed splash rising around product base and sides\"\n  },\n  \"floating_elements\": {\n    \"ingredients\": \"fresh natural fruits, botanicals, or core ingredients true to Reference Image 1 at multiple depths\",\n    \"foliage\": \"crisp small green leaves with visible veins\",\n    \"droplets\": \"frozen spherical droplets and mist suspended mid-air\"\n  },\n  \"background\": {\n    \"color_gradient\": \"dark blue to warm amber atmospheric studio gradient\",\n    \"bokeh\": \"soft circular light particles scattered throughout\"\n  },\n  \"surface_and_reflection\": {\n    \"base\": \"matte studio ground with subtle liquid pooling\",\n    \"shadow_style\": \"soft separated shadow under the single hero product\"\n  }\n}\nRender ONE 8K commercial hero photograph starring ONLY the uploaded product in Reference Image 1. No second product, no fabricated logos, no noise or artifacts.",
         "source": {
           "repository": "https://github.com/jau123/nanobanana-trending-prompts",
           "sourceFile": "prompts/prompts.json",
           "sourceId": "2015634929066070042",
           "url": "https://x.com/Naiknelofar788/status/2015634929066070042",
-          "author": "simeon-sanai",
-          "sourceDate": "2026-01-26",
+          "author": "Fixprom 8K Master Ad Engine",
+          "sourceDate": "2026-12-13",
           "originalModel": "nanobanana",
           "historicalLikes": 283,
           "historicalViews": 8620,
@@ -775,17 +802,36 @@ export const NANO_BANANA_TOOLS = [
         }
       },
       {
-        "id": "storyboard",
-        "labelId": "Storyboard Produk",
-        "labelEn": "Product Storyboard",
-        "promptTemplate": "Create ONE final image. \n\nA clean 3×3 [ratio] storyboard grid with nine equal [ratio] sized panels on [4:5] ratio. \n\nUse the reference image as the base product reference. Keep the same product, packaging design, branding, materials, colors, proportions and overall identity across all nine panels exactly as the reference. The product must remain clearly recognizable in every frame. The label, logo and proportions must stay exactly the same.\n\nThis storyboard is a high-end designer mockup presentation for a branding portfolio. The focus is on form, composition, materiality and visual rhythm rather than realism or lifestyle narrative. The overall look should feel curated, editorial and design-driven.\n\nFRAME 1:\nFront-facing hero shot of the product in a clean studio setup. Neutral background, balanced composition, calm and confident presentation of the product.\n\nFRAME 2:\nClose-up shot with the focus centered on the middle of the product. Focusing on surface texture, materials and print details.\n\nFRAME 3:\nShows the reference product placed in an environment that naturally fits the brand and product category. Studio setting inspired by the product design elements and colours. \n\nFRAME 4:\nProduct shown in use or interaction on a neutral studio background. Hands and interaction elements are minimal and restrained, the look matches the style of the package. \n\nFRAME 5:\nIsometric composition showing multiple products arranged in a precise geometric order from the top isometric angle. All products are placed at the same isometric top angle, evenly spaced, clean, structured and graphic.\n\nFRAME 6:\nProduct levitating slightly tilted on a neutral background that matches the reference image color palette. Floating position is angled and intentional, the product is floating naturally in space.\n\nFRAME 7:\nis an extreme close-up focusing on a specific detail of the label, edge, texture or material behavior.\n\nFRAME 8:\nThe product in an unexpected yet aesthetically strong setting that feels bold, editorial and visually striking.\nUnexpected but highly stylized setting. Studio-based, and designer-driven. Bold composition that elevates the brand.\n\nFRAME 9:\nWide composition showing the product in use, placed within a refined designer setup. Clean props, controlled styling, cohesive with the rest of the series.\n\nCAMERA & STYLE:\nUltra high-quality studio imagery with a real camera look. Different camera angles and framings across frames. Controlled depth of field, precise lighting, accurate materials and reflections. Lighting logic, color palette, mood and visual language must remain consistent across all nine panels as one cohesive series.\n\nOUTPUT:\nA clean 3×3 grid with no borders, no text, no captions and no watermarks.",
+        "id": "hero_moody_splash",
+        "labelId": "Module 2 · Hero Upright Moody Amber & Splash (8K)",
+        "labelEn": "Module 2 · Hero Upright Moody Amber & Splash (8K)",
+        "promptTemplate": "MASTER PROMPT ENGINE — MODULE 2: HERO UPRIGHT MOODY AMBER & CROWN SPLASH PHOTOGRAPHY (SINGLE UPLOADED PRODUCT):\n{\n  \"global_settings\": {\n    \"resolution\": \"8K ultra-high-definition\",\n    \"aspect_ratio\": \"3:4 vertical (or exact requested ratio)\",\n    \"style\": \"hyper-realistic AI-edited commercial product photography\",\n    \"sharpness\": \"extreme clarity, micro-detail visibility\",\n    \"lighting_quality\": \"cinematic studio lighting with controlled highlights and shadows\",\n    \"motion_freeze\": \"high-speed capture, frozen splashes and particles\",\n    \"noise\": \"none\",\n    \"artifacts\": \"none\"\n  },\n  \"subject\": {\n    \"source\": \"Reference Image 1 ONLY — preserve 100% original product shape, finish, metallic/glass/matte surface, exact colors, and printed branding/label verbatim (never substitute sample labels)\",\n    \"surface_details\": \"heavy realistic condensation with crisp visible droplets\"\n  },\n  \"pose_and_orientation\": {\n    \"position\": \"upright, centered\",\n    \"angle\": \"front-facing\",\n    \"presence\": \"commanding hero product stance\"\n  },\n  \"liquid_and_motion\": {\n    \"liquid_color\": \"rich natural liquid blend or dramatic splash liquid matched authentically to Reference Image 1\",\n    \"motion\": \"dramatic splash crown erupting from wet base\",\n    \"droplet_behavior\": \"fine glistening droplets scattered outward frozen at peak shutter speed\"\n  },\n  \"floating_elements\": {\n    \"natural_elements\": \"roasted beans, natural herbs, fruits, or signature particles matched to the uploaded product floating dynamically around it\",\n    \"steam_or_mist\": \"thick swirling steam or luminous aroma mist rising upward\",\n    \"embers\": \"tiny warm glowing particles in deep studio background\"\n  },\n  \"background\": {\n    \"color_palette\": \"deep brown, rich amber, and warm gold\",\n    \"atmosphere\": \"warm, smoky, intense luxury studio ambiance\"\n  },\n  \"surface_and_reflection\": {\n    \"base\": \"dark wet studio surface with dramatic liquid splash crown\",\n    \"reflection_quality\": \"subtle mirror-clean reflective highlights\"\n  }\n}\nRender ONE 8K upright hero commercial photograph starring ONLY the uploaded product in Reference Image 1. Strictly zero second product and zero fabricated text.",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2015634929066070042",
+          "url": "https://x.com/Naiknelofar788/status/2015634929066070042",
+          "author": "Fixprom 8K Master Ad Engine",
+          "sourceDate": "2026-12-13",
+          "originalModel": "nanobanana",
+          "historicalLikes": 283,
+          "historicalViews": 8620,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      },
+      {
+        "id": "storyboard_sequence",
+        "labelId": "Storyboard Iklan 9-Panel (High-Speed 8K Engine)",
+        "labelEn": "9-Panel Product Advertising Storyboard (8K Engine)",
+        "promptTemplate": "MASTER PROMPT ENGINE — 9-PANEL (3x3) HYPER-REALISTIC 8K PRODUCT ADVERTISING STORYBOARD (SINGLE UPLOADED PRODUCT):\nCreate ONE cohesive 3x3 storyboard grid (9 equal frames, clean hair-thin gutters, zero extra captions or watermarks) starring ONLY Reference Image 1 across every panel using 8K ultra-high-definition, extreme micro-detail clarity, high-speed motion freeze, and cinematic studio lighting with controlled highlights and shadows:\n1. Upright centered front-facing hero product stance in deep warm studio ambiance.\n2. Three-quarter tilted dynamic view leaning into a swirling high-speed liquid or texture splash.\n3. Macro surface close-up showcasing condensation droplets, material grain, and razor-sharp verbatim product label.\n4. Base splash crown erupting on a wet reflective dark surface with fine suspended droplets.\n5. Floating natural botanicals, ingredients, or essence particles matched to Reference Image 1 suspended at varied depths with shallow bokeh.\n6. Moody amber-to-blue gradient studio profile with subtle separated ground shadow and swirling mist or steam.\n7. Controlled isometric studio showcase highlighting product silhouette and premium rim lighting.\n8. Sensory lifestyle/usage interaction frame showing scale and tactile appeal without obscuring label.\n9. Dramatic hero finale combining rising mist, glowing bokeh embers, and crystal-sharp label readability.\nStrictly keep ONLY the 1 uploaded product identical in shape, colors, proportions, and branding across all 9 panels.",
         "source": {
           "repository": "https://github.com/jau123/nanobanana-trending-prompts",
           "sourceFile": "prompts/prompts.json",
           "sourceId": "2013268963266904438",
           "url": "https://x.com/Dari_Designs/status/2013268963266904438",
-          "author": "Daria_Surkova",
-          "sourceDate": "2026-01-19",
+          "author": "Fixprom 8K Master Ad Engine",
+          "sourceDate": "2026-12-13",
           "originalModel": "nanobanana",
           "historicalLikes": 5072,
           "historicalViews": 445226,
@@ -800,30 +846,21 @@ export const NANO_BANANA_TOOLS = [
         "sourceFile": "prompts/prompts.json",
         "sourceId": "2015634929066070042",
         "url": "https://x.com/Naiknelofar788/status/2015634929066070042",
-        "author": "simeon-sanai",
-        "sourceDate": "2026-01-26",
+        "author": "Fixprom 8K Master Ad Engine",
+        "sourceDate": "2026-12-13",
         "originalModel": "nanobanana",
         "historicalLikes": 283,
         "historicalViews": 8620,
         "license": "CC BY 4.0",
         "modified": true
-      },
-      {
-        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
-        "sourceFile": "prompts/prompts.json",
-        "sourceId": "2013268963266904438",
-        "url": "https://x.com/Dari_Designs/status/2013268963266904438",
-        "author": "Daria_Surkova",
-        "sourceDate": "2026-01-19",
-        "originalModel": "nanobanana",
-        "historicalLikes": 5072,
-        "historicalViews": 445226,
-        "license": "CC BY 4.0",
-        "modified": true
       }
     ],
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "food-imagination",
+      "ai-transformation"
+    ]
   },
   {
     "id": "product-identity-protection-ad",
@@ -870,7 +907,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "food-imagination"
+    ]
   },
   {
     "id": "multi-view-product-reference-sheet",
@@ -966,7 +1006,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "howto-home-hacks"
+    ]
   },
   {
     "id": "luxury-skincare-campaign",
@@ -1013,7 +1056,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "affiliate-marketing",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "ai-transformation"
+    ]
   },
   {
     "id": "food-identity-preservation-ad",
@@ -1060,7 +1106,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "food-imagination",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "affiliate-marketing",
+      "howto-cooking"
+    ]
   },
   {
     "id": "taco-commercial-recomposition",
@@ -1107,7 +1157,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "food-imagination",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "affiliate-marketing",
+      "howto-cooking"
+    ]
   },
   {
     "id": "chocolate-bar-hero-advertisement",
@@ -1154,7 +1208,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "food-imagination",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "affiliate-marketing"
+    ]
   },
   {
     "id": "food-photo-to-poster-generator",
@@ -1201,7 +1258,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "food-imagination",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "affiliate-marketing",
+      "howto-cooking"
+    ]
   },
   {
     "id": "fashion-editorial-poster",
@@ -1316,7 +1377,10 @@ export const NANO_BANANA_TOOLS = [
       }
     ],
     "primaryContentCategory": "affiliate-marketing",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "social-relationship"
+    ]
   },
   {
     "id": "oversized-product-fashion-poster",
@@ -1363,7 +1427,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "affiliate-marketing",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "miniature-giant"
+    ]
   },
   {
     "id": "model-reference-fashion-campaign",
@@ -1410,7 +1477,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "social-relationship"
+    ]
   },
   {
     "id": "vehicle-reference-social-poster",
@@ -1457,7 +1527,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "challenges-journey",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "pov-experience",
+      "product-story"
+    ]
   },
   {
     "id": "character-and-background-composite",
@@ -1565,7 +1638,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-art",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "challenges-journey",
+      "ai-transformation"
+    ]
   },
   {
     "id": "motion-blur-silhouette-photography",
@@ -1612,7 +1688,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "mystery-horror",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "microdrama",
+      "scenic-aesthetic"
+    ]
   },
   {
     "id": "transparent-floor-perspective-shot",
@@ -1659,7 +1738,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "pov-experience",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "challenges-journey",
+      "scenic-aesthetic"
+    ]
   },
   {
     "id": "9-panel-consistent-photoshoot",
@@ -1755,7 +1837,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "social-relationship",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "comedy-meme",
+      "relatable-animated",
+      "challenges-journey"
+    ]
   },
   {
     "id": "fashion-magazine-portrait",
@@ -1802,7 +1888,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "social-relationship"
+    ]
   },
   {
     "id": "monochrome-studio-headshot",
@@ -1849,7 +1938,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "social-relationship",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "challenges-journey",
+      "microdrama"
+    ]
   },
   {
     "id": "minimalist-tailored-editorial-portrait",
@@ -1896,7 +1988,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "microdrama"
+    ]
   },
   {
     "id": "multi-expression-portrait-grid",
@@ -2345,7 +2440,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "animal-pet",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "comedy-meme",
+      "relatable-animated",
+      "kids-animation"
+    ]
   },
   {
     "id": "notebook-breakout-3d-illusion",
@@ -2576,7 +2675,11 @@ export const NANO_BANANA_TOOLS = [
       }
     ],
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "ai-transformation",
+      "satisfying-restoration"
+    ]
   },
   {
     "id": "3d-translucent-anatomy-visualization",
@@ -2672,7 +2775,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "comedy-meme",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "relatable-animated",
+      "kids-animation",
+      "miniature-giant"
+    ]
   },
   {
     "id": "brand-semantic-editorial-campaign",
@@ -2719,7 +2826,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "educational-facts"
+    ]
   },
   {
     "id": "integrated-brand-campaign-visual",
@@ -2766,7 +2876,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "ai-transformation"
+    ]
   },
   {
     "id": "low-angle-hero-product-campaign",
@@ -2813,7 +2926,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "affiliate-marketing",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "challenges-journey"
+    ]
   },
   {
     "id": "typography-mask-brand-poster",
@@ -2860,7 +2976,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "howto-art"
+    ]
   },
   {
     "id": "macro-embroidered-textile-campaign",
@@ -2907,7 +3026,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "affiliate-marketing",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "satisfying-restoration"
+    ]
   },
   {
     "id": "pov-retail-advertisement-poster",
@@ -2954,7 +3076,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "affiliate-marketing",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "pov-experience"
+    ]
   },
   {
     "id": "minimal-warm-studio-product-photography",
@@ -3052,7 +3177,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-cooking",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "food-imagination",
+      "educational-facts"
+    ]
   },
   {
     "id": "food-commercial-hero-studio",
@@ -3167,7 +3295,11 @@ export const NANO_BANANA_TOOLS = [
       }
     ],
     "primaryContentCategory": "food-imagination",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "affiliate-marketing",
+      "howto-cooking"
+    ]
   },
   {
     "id": "technical-food-infographic",
@@ -3214,7 +3346,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-cooking",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "food-imagination",
+      "educational-facts"
+    ]
   },
   {
     "id": "pizza-cheese-pull-macro",
@@ -3261,7 +3396,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "food-imagination",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "howto-cooking"
+    ]
   },
   {
     "id": "iced-tea-donut-flat-lay",
@@ -3308,7 +3446,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "food-imagination",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "affiliate-marketing",
+      "howto-cooking"
+    ]
   },
   {
     "id": "minimalist-recipe-infographic",
@@ -3355,7 +3497,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-cooking",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "food-imagination",
+      "howto-productivity"
+    ]
   },
   {
     "id": "weekly-meal-prep-visual-planner",
@@ -3402,7 +3547,11 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-cooking",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "food-imagination",
+      "howto-productivity",
+      "challenges-journey"
+    ]
   },
   {
     "id": "step-by-step-recipe-visual",
@@ -3449,7 +3598,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-cooking",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "food-imagination",
+      "educational-facts"
+    ]
   },
   {
     "id": "sports-tribute-double-exposure-poster",
@@ -3496,7 +3648,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "challenges-journey",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "microdrama",
+      "pov-experience"
+    ]
   },
   {
     "id": "youth-brand-digital-collage",
@@ -3543,7 +3698,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "social-relationship",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "comedy-meme"
+    ]
   },
   {
     "id": "fragmented-paper-portrait-poster",
@@ -3688,7 +3846,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "product-story",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "affiliate-marketing",
+      "ai-transformation"
+    ]
   },
   {
     "id": "isometric-technical-infographic",
@@ -3840,7 +4001,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-productivity",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "educational-facts"
+    ]
   },
   {
     "id": "object-meets-hand-drawn-doodle-ad",
@@ -3937,7 +4101,10 @@ export const NANO_BANANA_TOOLS = [
       "modified": true
     },
     "primaryContentCategory": "howto-art",
-    "relatedContentCategories": []
+    "relatedContentCategories": [
+      "product-story",
+      "howto-diy"
+    ]
   }
 ];
 

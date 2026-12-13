@@ -664,12 +664,12 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     descEn: 'Form a recognizable object silhouette entirely out of expressive slogan typography.',
   },
   'product-9-panel-campaign-storyboard': {
-    functionId: 'Produk · Kampanye & Storyboard 9 Panel',
-    functionEn: 'Product · 9-Panel Campaign & Storyboard',
-    titleId: 'Kampanye & Storyboard Produk 9 Panel',
-    titleEn: 'Product 9-Panel Campaign & Storyboard',
-    descId: 'Buat satu grid 3×3 produk dengan pilihan mode kampanye iklan atau urutan storyboard.',
-    descEn: 'Create a 3×3 product grid with a choice of advertising-campaign or storyboard sequence.',
+    functionId: 'Produk · Iklan & Storyboard 8K',
+    functionEn: 'Product · 8K Advertising Storyboard',
+    titleId: 'Product Advertising Storyboard',
+    titleEn: 'Product Advertising Storyboard',
+    descId: 'Ubah 1 foto produk menjadi visual iklan komersial 8K (Dynamic Splash / Hero Moody Splash) atau storyboard siap masuk referensi iklan AI.',
+    descEn: 'Turn 1 uploaded product photo into 8K commercial splash advertising photography or a cohesive product advertising storyboard.',
     previewImage: '/previews/ai-image-tools/tools/9-panel-product-campaign-generator.jpg',
   },
   'product-flat-lay-studio': {

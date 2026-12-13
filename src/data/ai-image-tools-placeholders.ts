@@ -748,10 +748,10 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
       'Example: Match the exact silhouette of the uploaded sneaker/bottle filled edge-to-edge with bold hand-crafted lettering reading "MOVE FORWARD EVERY SINGLE DAY"...',
   },
   'product-9-panel-campaign-storyboard': {
-    inputGuideId: 'Unggah foto produk, lalu pilih mode kampanye atau storyboard di opsi variasi.',
-    inputGuideEn: 'Upload a product photo, then choose campaign or storyboard in the variant selector.',
-    placeholderId: 'Contoh: Produk botol minuman herbal. Pertahankan bentuk dan label; gunakan latar bersih, detail bahan, tampilan hero, dan adegan pemakaian.',
-    placeholderEn: 'Example: Herbal drink bottle. Preserve its shape and label; show clean backdrops, ingredient details, hero views, and usage moments.',
+    inputGuideId: 'Wajib unggah 1 foto produk saja, lalu pilih gaya Module 1 (Dynamic Splash), Module 2 (Hero Moody Splash), atau Storyboard.',
+    inputGuideEn: 'Upload strictly 1 product photo, then choose Module 1 (Dynamic Splash), Module 2 (Hero Moody Splash), or Storyboard.',
+    placeholderId: 'Contoh: Produk botol minuman / serum / kemasan asli terlampir. Gunakan pencahayaan studio 8K dengan cipratan cair & elemen bahan segar yang sesuai dengan produk aslinya.',
+    placeholderEn: 'Example: Attached hero bottle/can/packaging. Render 8K studio splash photography with floating natural ingredients matching the uploaded product only.',
   },
   'product-flat-lay-studio': {
     inputGuideId: 'Pilih variasi flat-lay, lalu jelaskan latar, warna, bahan pendukung, atau properti.',
