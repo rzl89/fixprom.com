@@ -730,12 +730,13 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 const bestForText = lang === 'id' ? item.bestForId : item.bestForEn;
                 const inputLabel = lang === 'id' ? item.inputBadgeId : item.inputBadgeEn;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate('/tools?tab=' + item.tabTarget + (selectedContentCategoryId ? '&contentCategory=' + encodeURIComponent(selectedContentCategoryId) : ''))}
-                    className="group flex flex-col justify-between overflow-hidden rounded-xl border border-cinema-accent/40 bg-white text-left transition-colors duration-150 hover:border-cinema-accent cursor-pointer"
-                  >
+                  <div className="overflow-hidden rounded-xl border border-cinema-accent/40 bg-white">
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigate('/tools?tab=' + item.tabTarget + (selectedContentCategoryId ? '&contentCategory=' + encodeURIComponent(selectedContentCategoryId) : ''))}
+                      className="group flex w-full flex-col justify-between text-left transition-colors duration-150 hover:bg-paper-subtle cursor-pointer"
+                    >
                     <div>
                       <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
                         <img
@@ -768,7 +769,17 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         {t('Buka studio', 'Open studio')} <ChevronRight className="h-3.5 w-3.5" />
                       </span>
                     </div>
-                  </button>
+                    </button>
+                    <div className="border-t border-paper-line bg-[#fbf7f2] p-2.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCatalogItem(item)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-paper-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-cinema-accent hover:text-cinema-accent cursor-pointer"
+                      >
+                        <Copy className="h-3.5 w-3.5" /> {t('Copy Prompt · 1 Kredit pertama kali', 'Copy Prompt · 1 credit first time')}
+                      </button>
+                    </div>
+                  </div>
                 );
               }
 
@@ -777,12 +788,13 @@ export const NanoBananaPromptStudio: React.FC = () => {
               const preview = getAiImageToolPreview(tool.id, tool.category);
               const catMeta = getAiImageCategoryMeta(tool.category);
               return (
-                <button
-                  key={tool.id}
-                  type="button"
-                  onClick={() => selectTool(tool)}
-                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-paper-line bg-white text-left transition-colors duration-150 hover:border-ink/35 cursor-pointer"
-                >
+                <div className="overflow-hidden rounded-xl border border-paper-line bg-white">
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => selectTool(tool)}
+                    className="group flex w-full flex-col justify-between text-left transition-colors duration-150 hover:bg-paper-subtle cursor-pointer"
+                  >
                   <div>
                     <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
                       <img
@@ -827,7 +839,17 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       {t('Gunakan tool', 'Use tool')} <ChevronRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
-                </button>
+                  </button>
+                  <div className="border-t border-paper-line bg-[#fbf7f2] p-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCatalogItem(item)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-paper-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-cinema-accent hover:text-cinema-accent cursor-pointer"
+                    >
+                      <Copy className="h-3.5 w-3.5" /> {t('Copy Prompt · 1 Kredit pertama kali', 'Copy Prompt · 1 credit first time')}
+                    </button>
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -1111,6 +1133,13 @@ export const NanoBananaPromptStudio: React.FC = () => {
                           'Ready to render in your selected ratio and quality.'
                         )}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPrompt()}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-paper-line bg-white px-4 py-3 text-sm font-semibold text-ink transition-colors hover:border-cinema-accent hover:text-cinema-accent cursor-pointer"
+                  >
+                    <Copy className="h-4 w-4" /> {t('Copy Prompt · 1 Kredit pertama kali', 'Copy Prompt · 1 credit first time')}
+                  </button>
                   <button
                     type="button"
                     disabled={isGenerating}
