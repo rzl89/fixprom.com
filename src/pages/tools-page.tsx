@@ -14,7 +14,6 @@ import {
   Package,
   UserCheck,
   Zap,
-  Eye,
   ZoomIn,
 } from 'lucide-react';
 import { BentoTile, Button, Badge, Input, Textarea } from '@/components/ui';
@@ -114,7 +113,6 @@ export const ToolsPage: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [resultImageUrl, setResultImageUrl] = useState<string>('');
   const [resultPrompt, setResultPrompt] = useState<string>('');
-  const [showPromptPreview, setShowPromptPreview] = useState<boolean>(false);
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
 
   useRegisterActiveRenderTask(
@@ -234,7 +232,6 @@ export const ToolsPage: React.FC = () => {
       const message = error instanceof Error ? error.message : 'Gagal menyalin prompt.';
       showToast({ type: 'warning', title: 'Prompt belum disalin', message });
       if ((error as { code?: string })?.code === 'INSUFFICIENT_CREDITS') navigate('/pricing');
-      setShowPromptPreview(true);
     }
   };
 
@@ -845,15 +842,6 @@ export const ToolsPage: React.FC = () => {
             >
               {copiedPrompt ? 'Prompt Tersalin' : 'Copy Prompt Lengkap (1 Kr pertama kali)'}
             </Button>
-
-            <button
-              type="button"
-              onClick={() => setShowPromptPreview((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-ink-secondary hover:text-ink hover:bg-paper-subtle transition-colors cursor-pointer"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>{showPromptPreview ? 'Sembunyikan Prompt' : 'Lihat Prompt'}</span>
-            </button>
           </div>
 
           <Button
@@ -869,19 +857,6 @@ export const ToolsPage: React.FC = () => {
               : `Generate Gambar Langsung (${creditCost} Kredit)`}
           </Button>
         </div>
-
-        {/* Optional Prompt Preview Drawer */}
-        {showPromptPreview && (
-          <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-cinema-accent">System Prompt: OUTFIT 3 QUARTER VIEW</span>
-              <span className="text-xs text-emerald-800 font-medium">1 Kredit pada copy pertama per tool; berikutnya gratis</span>
-            </div>
-            <pre className="text-xs text-ink font-mono whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
-              {buildAiImageToolExternalPrompt('outfit-3-quarter-view', { userBrief: outfitNotes, fashion: { faceMode: 'custom', galleryModelId, productCategory: productCategory3qv, productName: productName3qv, backgroundId: backgroundId3qv, poseStyleId: poseStyleId3qv, aspectRatio: aspectRatio3qv, hasFaceImage: true } })}
-            </pre>
-          </div>
-        )}
 
         {/* Result Viewer */}
         {resultImageUrl && (
