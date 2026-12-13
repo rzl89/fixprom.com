@@ -83,6 +83,14 @@ export const ToolsPage: React.FC = () => {
     return 'catalog';
   }, [location.search]);
 
+  const toolsCatalogReturnPath = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const categoryId = params.get('contentCategory');
+    return categoryId
+      ? `/tools?contentCategory=${encodeURIComponent(categoryId)}`
+      : '/tools?allCategories=1';
+  }, [location.search]);
+
   const [faceMode, setFaceMode] = useState<'custom' | 'gallery'>('custom');
   const [galleryModelId, setGalleryModelId] = useState<string>(AI_MODEL_GALLERY[0]?.id || 'f_01');
   const [galleryGenderFilter, setGalleryGenderFilter] = useState<'all' | 'Female' | 'Male'>('all');
@@ -384,7 +392,7 @@ export const ToolsPage: React.FC = () => {
         <div className="space-y-4">
           <button
             type="button"
-            onClick={() => navigate('/tools')}
+            onClick={() => navigate(toolsCatalogReturnPath)}
             className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -396,7 +404,7 @@ export const ToolsPage: React.FC = () => {
         <div className="space-y-4">
           <button
             type="button"
-            onClick={() => navigate('/tools')}
+            onClick={() => navigate(toolsCatalogReturnPath)}
             className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -409,7 +417,7 @@ export const ToolsPage: React.FC = () => {
       <div className="space-y-4">
         <button
           type="button"
-          onClick={() => navigate('/tools')}
+          onClick={() => navigate(toolsCatalogReturnPath)}
           className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
