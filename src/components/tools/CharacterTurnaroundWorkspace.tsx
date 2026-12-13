@@ -11,6 +11,7 @@ import {
   UserCheck,
   X,
   ZoomIn,
+  Eye,
   Copy,
   Check,
 } from 'lucide-react';
@@ -74,6 +75,7 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
   } | null>(null);
   const [zoomedResult, setZoomedResult] = useState<boolean>(false);
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
+  const [showPromptPreview, setShowPromptPreview] = useState<boolean>(false);
 
   useRegisterActiveRenderTask(
     'character-turnaround-render',
@@ -93,20 +95,21 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
   const activeDisplayedImage =
     showLabeledVersion && labeledResultUrl ? labeledResultUrl : rawResultUrl;
 
+  const galleryDescription = sourceMode === 'gallery' && selectedGalleryModel
+    ? `${selectedGalleryModel.label} (${selectedGalleryModel.gender}): ${selectedGalleryModel.appearanceAnchor}`
+    : '';
+  const characterPromptNotes = [galleryDescription, characterNotes.trim()].filter(Boolean).join('\n');
+  const characterExternalPrompt = buildAiImageToolExternalPrompt('character-turnaround-studio-v3', {
+    userBrief: characterPromptNotes,
+    character: { fallbackDescription: characterPromptNotes, hasReferenceImage: true },
+  });
+
   const handleCopyExternalPrompt = async () => {
-    const galleryDescription = sourceMode === 'gallery' && selectedGalleryModel
-      ? `${selectedGalleryModel.label} (${selectedGalleryModel.gender}): ${selectedGalleryModel.appearanceAnchor}`
-      : '';
-    const notes = [galleryDescription, characterNotes.trim()].filter(Boolean).join('\n');
-    const prompt = buildAiImageToolExternalPrompt('character-turnaround-studio-v3', {
-      userBrief: notes,
-      character: { fallbackDescription: notes, hasReferenceImage: true },
-    });
     try {
       const copied = await copyAiImageToolPromptOnce(
         'character-turnaround-studio-v3',
         'Character Turnaround Studio v3',
-        prompt
+        characterExternalPrompt
       );
       syncCreditsBalance(copied.balance, 'copy_ai_image_tool_prompt', copied.charged);
       setCopiedPrompt(true);
@@ -122,6 +125,7 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
       const message = error instanceof Error ? error.message : 'Gagal menyalin prompt.';
       showToast({ type: 'warning', title: 'Prompt belum disalin', message });
       if ((error as { code?: string })?.code === 'INSUFFICIENT_CREDITS') navigate('/pricing');
+      if ((error as { code?: string })?.code === 'CLIPBOARD_UNAVAILABLE') setShowPromptPreview(true);
     }
   };
 
@@ -333,6 +337,14 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
           <Button
             variant="secondary"
             size="sm"
+            icon={showPromptPreview ? <Eye className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            onClick={() => setShowPromptPreview((value) => !value)}
+          >
+            {showPromptPreview ? 'Sembunyikan Prompt' : 'Lihat Prompt'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             icon={copiedPrompt ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             onClick={() => void handleCopyExternalPrompt()}
           >
@@ -340,6 +352,17 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {showPromptPreview && (
+        <div className="rounded-xl border border-paper-line bg-paper p-4 space-y-2">
+          <div className="text-xs font-semibold text-cinema-accent">
+            Prompt Bahasa Inggris siap ditempel ke model AI lain
+          </div>
+          <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap text-xs font-mono leading-relaxed text-ink-secondary">
+            {characterExternalPrompt}
+          </pre>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN (5 cols): Reference Photo + Optional Note */}
