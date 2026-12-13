@@ -15,7 +15,7 @@ export const PRODUCT_AD_STORYBOARD_PANEL_COUNT = 6;
 export const PRODUCT_AD_STORYBOARD_TOOL_ID = 'product-ad-storyboard';
 export const PRODUCT_AD_STORYBOARD_ASPECT_RATIOS = Object.freeze(['3:4', '9:16', '16:9']);
 
-const MAX_REFERENCE_IMAGE_LENGTH = 2_500_000;
+const MAX_REFERENCE_IMAGE_LENGTH = 1_800_000;
 
 function cleanText(value, maxLength = 1_800) {
   return String(value ?? '').replace(/\u0000/g, '').trim().slice(0, maxLength);
