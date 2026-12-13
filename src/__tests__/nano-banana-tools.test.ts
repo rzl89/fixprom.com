@@ -35,10 +35,11 @@ describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () =>
       fs.readFileSync(path.resolve(process.cwd(), 'src/data/ai-image-tools-previews.json'), 'utf8')
     );
     expect(Object.keys(previewMap)).toHaveLength(73);
-    for (const tool of NANO_BANANA_TOOLS) {
-      expect(previewMap[tool.id], 'Missing dedicated preview mapping for ' + tool.id).toBeTruthy();
-      const assetPath = path.resolve(process.cwd(), 'public', previewMap[tool.id].replace(/^\/+/, ''));
-      expect(fs.existsSync(assetPath), 'Missing preview asset for ' + tool.id).toBe(true);
+    const catalogToolIds = NANO_BANANA_TOOLS.map((tool) => tool.id).sort();
+    expect(Object.keys(previewMap).sort()).toEqual(catalogToolIds);
+    for (const [toolId, previewUrl] of Object.entries(previewMap)) {
+      const assetPath = path.resolve(process.cwd(), 'public', previewUrl.replace(/^\/+/, ''));
+      expect(fs.existsSync(assetPath), 'Missing preview asset for ' + toolId).toBe(true);
     }
 
     const studioPreviewPaths = [
