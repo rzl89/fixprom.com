@@ -15,7 +15,7 @@
    - **CODE BLOCK 1**: JSON & teks *Contact Sheet Storyboard* 8-panel (`2×4`) dan 9-panel (`3×3` komersial) bebas banner teks pengganggu untuk Midjourney, Flux, Imagen, Ideogram, dan Google Flow.
    - **CODE BLOCK 2**: JSON *Image-to-Video* berurutan dengan durasi presisi dinamis (`5s`, `10s`, `15s`, `30s`, `60s`, `90s`, `1–3 menit`) untuk Google Flow (Veo 3.1), Kling 3.0, Seedance 2.5, Runway Gen-4.5, Sora 2, dan Luma.
    - **Naskah Voiceover TTS**: Ekspor naskah bersih siap dubbing ke CapCut TTS / ElevenLabs.
-4. **76 AI Visual Tools**:
+4. **77 AI Visual Tools**:
    - **Outfit 3-Quarter View Studio**, **Packshot Studio**, dan **80 Template Nano Banana** yang terhubung dua arah (1-klik kirim gambar hasil render langsung ke Storyboard Studio).
 5. **Integrasi Ekosistem & Monetisasi**:
    - Server **MCP Resmi** (ChatGPT, Claude, Gemini), **BYOK Video Connect**, **REST API Developer**, serta paket **Free Trial**, **Creator Pro**, dan **Studio Business** dengan Top-Up kredit fleksibel via Duitku.
