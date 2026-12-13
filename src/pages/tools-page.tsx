@@ -43,6 +43,8 @@ import {
 } from '@/lib/flowstoryboard/fashion-studio.mjs';
 import { PackshotStudioWorkspace } from '@/components/tools/PackshotStudioWorkspace';
 import { CharacterTurnaroundWorkspace } from '@/components/tools/CharacterTurnaroundWorkspace';
+import { buildAiImageToolExternalPrompt } from '@/lib/ai-image-tool-external-prompts';
+import { copyAiImageToolPromptOnce } from '@/lib/ai-image-tool-prompt-copy';
 import { NanoBananaPromptStudio } from '@/components/tools/NanoBananaPromptStudio';
 
 type ActiveToolView = 'catalog' | 'fashion_3qv' | 'packshot_studio' | 'character_turnaround';
@@ -175,7 +177,7 @@ export const ToolsPage: React.FC = () => {
               '31 Kategori Konten dengan 73 Template Visual + 3 Studio Khusus',
               'Outfit 3 Quarter View Studio (Kategori Fotografi & Editorial)',
               'Product Packshot Studio v3 + Vision QA (Kategori Produk & Brand)',
-              'Salin Prompt Bahasa Inggris Lengkap Gratis (0 Kredit)',
+              'Copy prompt Bahasa Inggris lengkap — 1 kredit pada copy pertama per tool',
             ].map((item) => (
               <div key={item} className="flex items-center gap-2 text-xs text-ink-secondary">
                 <Sparkles className="w-3.5 h-3.5 text-cinema-accent shrink-0" />
@@ -199,21 +201,39 @@ export const ToolsPage: React.FC = () => {
   }
 
   const handleCopyPrompt = async () => {
+    const prompt = buildAiImageToolExternalPrompt('outfit-3-quarter-view', {
+      userBrief: outfitNotes,
+      fashion: {
+        faceMode: 'custom',
+        galleryModelId,
+        productCategory: productCategory3qv,
+        productName: productName3qv,
+        backgroundId: backgroundId3qv,
+        poseStyleId: poseStyleId3qv,
+        aspectRatio: aspectRatio3qv,
+        hasFaceImage: true,
+      },
+    });
     try {
-      await navigator.clipboard.writeText(resultPrompt || livePromptText);
+      const copied = await copyAiImageToolPromptOnce(
+        'outfit-3-quarter-view',
+        'Outfit 3 Quarter View Studio',
+        prompt
+      );
+      syncCreditsBalance(copied.balance, 'copy_ai_image_tool_prompt', copied.charged);
       setCopiedPrompt(true);
       showToast({
         type: 'success',
-        title: 'Prompt Tersalin! (0 Kredit / Gratis)',
-        message: 'Prompt OUTFIT 3 QUARTER VIEW siap digunakan.',
+        title: 'Prompt Tersalin!',
+        message: copied.charged > 0
+          ? '1 kredit digunakan untuk copy pertama tool ini. Copy berikutnya gratis.'
+          : 'Tool ini sudah pernah Anda copy. Tidak ada kredit yang dipotong.',
       });
       setTimeout(() => setCopiedPrompt(false), 2000);
-    } catch {
-      showToast({
-        type: 'error',
-        title: 'Gagal Menyalin',
-        message: 'Silakan salin manual dari kotak preview prompt.',
-      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Gagal menyalin prompt.';
+      showToast({ type: 'warning', title: 'Prompt belum disalin', message });
+      if ((error as { code?: string })?.code === 'INSUFFICIENT_CREDITS') navigate('/pricing');
       setShowPromptPreview(true);
     }
   };
@@ -823,7 +843,7 @@ export const ToolsPage: React.FC = () => {
               icon={copiedPrompt ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
               onClick={handleCopyPrompt}
             >
-              {copiedPrompt ? 'Prompt Tersalin (Gratis)' : 'Salin Prompt Lengkap (Gratis / 0 Kredit)'}
+              {copiedPrompt ? 'Prompt Tersalin' : 'Copy Prompt Lengkap (1 Kr pertama kali)'}
             </Button>
 
             <button
@@ -855,10 +875,10 @@ export const ToolsPage: React.FC = () => {
           <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-cinema-accent">System Prompt: OUTFIT 3 QUARTER VIEW</span>
-              <span className="text-xs text-emerald-800 font-medium">0 Kredit untuk salin prompt</span>
+              <span className="text-xs text-emerald-800 font-medium">1 Kredit pada copy pertama per tool; berikutnya gratis</span>
             </div>
             <pre className="text-xs text-ink font-mono whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
-              {resultPrompt || livePromptText}
+              {buildAiImageToolExternalPrompt('outfit-3-quarter-view', { userBrief: outfitNotes, fashion: { faceMode: 'custom', galleryModelId, productCategory: productCategory3qv, productName: productName3qv, backgroundId: backgroundId3qv, poseStyleId: poseStyleId3qv, aspectRatio: aspectRatio3qv, hasFaceImage: true } })}
             </pre>
           </div>
         )}

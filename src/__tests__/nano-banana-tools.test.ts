@@ -18,7 +18,8 @@ import {
   NANO_BANANA_CREDIT_COSTS,
   validateNanoBananaInput,
 } from '../lib/flowstoryboard/nano-banana-engine.mjs';
-import { buildNanoBananaPrompt } from '../lib/nano-banana/prompt-compiler.mjs';
+import { buildNanoBananaPrompt, buildNanoBananaExternalPrompt } from '../lib/nano-banana/prompt-compiler.mjs';
+import { buildAiImageToolExternalPrompt } from '../lib/ai-image-tool-external-prompts';
 import { calculateActionCredits } from '../stores/subscription-store';
 import { CONTENT_CATEGORIES } from '../context-engine';
 
@@ -160,6 +161,88 @@ describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () =>
     expect(NANO_BANANA_CREDIT_COSTS).toEqual({ medium: 15, high: 40 });
     expect(calculateActionCredits('nano_banana_medium').totalCost).toBe(15);
     expect(calculateActionCredits('nano_banana_high').totalCost).toBe(40);
+  });
+});
+
+describe('AI Image Tools — external model copy prompts', () => {
+  it('compiles complete English external prompts for all 73 Nano Banana templates', () => {
+    expect(NANO_BANANA_TOOLS).toHaveLength(73);
+    for (const tool of NANO_BANANA_TOOLS) {
+      const prompt = buildNanoBananaExternalPrompt({
+        tool,
+        variantId: tool.variants?.[0]?.id || '',
+        userBrief: 'Keep the main subject consistent with the attached reference.',
+        aspectRatio: '4:5',
+      });
+      expect(prompt, tool.id).toContain('READY-TO-PASTE PROMPT FOR AN EXTERNAL AI IMAGE MODEL');
+      expect(prompt, tool.id).toContain('EXTERNAL PLATFORM IMAGE ATTACHMENT GUIDE');
+      expect(prompt, tool.id).toContain(tool.title);
+      expect(prompt, tool.id).toContain('Generate the requested image directly');
+      expect(prompt.length, tool.id).toBeGreaterThan(500);
+      for (const slot of tool.inputSlots) {
+        expect(prompt, tool.id + ':' + slot.id).toContain(slot.label);
+      }
+    }
+  });
+
+  it('builds the three flagship studio prompts with their correct reference-image mapping', () => {
+    const outfit = buildAiImageToolExternalPrompt('outfit-3-quarter-view');
+    expect(outfit).toContain('Reference Image 1 — Person / Face');
+    expect(outfit).toContain('Reference Image 2 — Outfit / Garment');
+    expect(outfit).toContain('OUTFIT 3 QUARTER VIEW');
+
+    const packshot = buildAiImageToolExternalPrompt('product-packshot-studio-v3');
+    expect(packshot).toContain('Reference Image 1–4 — Product views');
+    expect(packshot).toContain('PRODUCT IDENTITY LOCK');
+    expect(packshot).toContain('NEGATIVE PROMPT');
+
+    const turnaround = buildAiImageToolExternalPrompt('character-turnaround-studio-v3');
+    expect(turnaround).toContain('Reference Image 1 — Character identity');
+    expect(turnaround).toContain('COMPLETE ALL-IN-ONE PRODUCTION SHEET LAYOUT');
+    expect(turnaround).toContain('NEGATIVE PROMPT');
+  });
+
+  it('provides a ready-to-paste external prompt for every one of the 76 catalog IDs', () => {
+    const ids = [
+      ...NANO_BANANA_TOOLS.map((tool) => tool.id),
+      'outfit-3-quarter-view',
+      'product-packshot-studio-v3',
+      'character-turnaround-studio-v3',
+    ];
+    expect(ids).toHaveLength(76);
+    expect(new Set(ids).size).toBe(76);
+    for (const id of ids) {
+      const prompt = buildAiImageToolExternalPrompt(id);
+      expect(prompt, id).toContain('READY-TO-PASTE PROMPT FOR AN EXTERNAL AI IMAGE MODEL');
+      expect(prompt.length, id).toBeGreaterThan(500);
+    }
+  });
+
+  it('wires first-copy billing and both catalog/detail copy controls', () => {
+    const componentPaths = [
+      'src/components/tools/NanoBananaPromptStudio.tsx',
+      'src/pages/tools-page.tsx',
+      'src/components/tools/PackshotStudioWorkspace.tsx',
+      'src/components/tools/CharacterTurnaroundWorkspace.tsx',
+    ];
+    for (const filePath of componentPaths) {
+      const content = fs.readFileSync(path.resolve(process.cwd(), filePath), 'utf8');
+      expect(content, filePath).toContain('copyAiImageToolPromptOnce');
+      expect(content, filePath).toContain('copy_ai_image_tool_prompt');
+    }
+
+    const migrationPath = path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261213094937_ai_image_tool_prompt_copy_credits.sql'
+    );
+    const migration = fs.readFileSync(migrationPath, 'utf8');
+    expect(migration).toContain('primary key (user_id, tool_id)');
+    expect(migration).toContain('claim_ai_image_tool_prompt_copy');
+    expect(migration).toContain('INSUFFICIENT_CREDITS');
+    expect(migration).toContain("action_type");
+    expect(migration).toContain('private.claim_ai_image_tool_prompt_copy_internal');
+    expect(migration).toContain('security invoker');
+    expect(migration).toContain('set search_path = pg_catalog, auth');
   });
 });
 

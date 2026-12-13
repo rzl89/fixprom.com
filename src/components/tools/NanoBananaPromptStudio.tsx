@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Eye,
   ImagePlus,
   Search,
   Sparkles,
@@ -17,6 +18,8 @@ import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscript
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl } from '@/lib/image-compress';
+import { buildAiImageToolExternalPrompt } from '@/lib/ai-image-tool-external-prompts';
+import { copyAiImageToolPromptOnce } from '@/lib/ai-image-tool-prompt-copy';
 import { useLanguageStore } from '@/stores/language-store';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { CONTENT_CATEGORIES } from '@/context-engine';
@@ -282,6 +285,16 @@ export const NanoBananaPromptStudio: React.FC = () => {
     || null;
   const selectedSource = activeVariant?.source || selectedTool?.source;
   const creditCost = creditCostFor(quality);
+  const selectedExternalPrompt = useMemo(
+    () => selectedTool
+      ? buildAiImageToolExternalPrompt(selectedTool.id, {
+          userBrief,
+          variantId: activeVariant?.id || '',
+          aspectRatio,
+        })
+      : '',
+    [selectedTool, userBrief, activeVariant, aspectRatio]
+  );
 
   const allCatalogItems = useMemo<CatalogCatalogItem[]>(() => [
     ...availableFlagshipTools,
@@ -537,29 +550,41 @@ export const NanoBananaPromptStudio: React.FC = () => {
     document.body.removeChild(anchor);
   };
 
-  const handleCopyPrompt = async () => {
-    if (!resultPrompt) return;
+  const handleCopyToolPrompt = async (toolId: string, toolName: string, prompt: string) => {
     try {
-      await navigator.clipboard.writeText(resultPrompt);
+      const copied = await copyAiImageToolPromptOnce(toolId, toolName, prompt);
+      syncCreditsBalance(copied.balance, 'copy_ai_image_tool_prompt', copied.charged);
       showToast({
         type: 'success',
-        title: t('Prompt Tersalin', 'Prompt copied'),
-        message: t(
-          'System prompt Bahasa Inggris presisi berhasil disalin.',
-          'The precision English prompt has been copied.'
-        ),
+        title: t('Prompt berhasil disalin', 'Prompt copied successfully'),
+        message: copied.charged > 0
+          ? t('1 kredit digunakan untuk copy pertama tool ini. Copy berikutnya untuk tool yang sama gratis.', '1 credit was used for this tool’s first copy. Future copies of this tool are free.')
+          : t('Tool ini sudah pernah Anda copy. Tidak ada kredit yang dipotong.', 'You have already copied this tool. No credits were deducted.'),
       });
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : t('Gagal menyalin prompt.', 'Could not copy the prompt.');
       showToast({
-        type: 'error',
-        title: t('Gagal Menyalin', 'Copy failed'),
-        message: t(
-          'Salin manual dari kotak preview prompt di bawah.',
-          'Select and copy the prompt from the preview below.'
-        ),
+        type: 'warning',
+        title: t('Prompt belum disalin', 'Prompt not copied'),
+        message,
       });
-      setShowPrompt(true);
+      if ((error as { code?: string })?.code === 'INSUFFICIENT_CREDITS') navigate('/pricing');
+      if ((error as { code?: string })?.code === 'CLIPBOARD_UNAVAILABLE') setShowPrompt(true);
     }
+  };
+
+  const handleCopyCatalogItem = async (item: CatalogCatalogItem) => {
+    const toolId = item.kind === 'flagship' ? item.id : item.tool.id;
+    const toolName = item.kind === 'flagship'
+      ? item.titleEn
+      : getAiImageToolDisplay(item.tool, 'en').title;
+    const prompt = buildAiImageToolExternalPrompt(toolId);
+    await handleCopyToolPrompt(toolId, toolName, prompt);
+  };
+
+  const handleCopyPrompt = async () => {
+    if (!selectedTool || !selectedExternalPrompt) return;
+    await handleCopyToolPrompt(selectedTool.id, getAiImageToolDisplay(selectedTool, 'en').title, selectedExternalPrompt);
   };
 
   return (
@@ -706,12 +731,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 const bestForText = lang === 'id' ? item.bestForId : item.bestForEn;
                 const inputLabel = lang === 'id' ? item.inputBadgeId : item.inputBadgeEn;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate('/tools?tab=' + item.tabTarget + (selectedContentCategoryId ? '&contentCategory=' + encodeURIComponent(selectedContentCategoryId) : ''))}
-                    className="group flex flex-col justify-between overflow-hidden rounded-xl border border-cinema-accent/40 bg-white text-left transition-colors duration-150 hover:border-cinema-accent cursor-pointer"
-                  >
+                  <div key={item.id} className="overflow-hidden rounded-xl border border-cinema-accent/40 bg-white">
+                    <button
+                      type="button"
+                      onClick={() => navigate('/tools?tab=' + item.tabTarget + (selectedContentCategoryId ? '&contentCategory=' + encodeURIComponent(selectedContentCategoryId) : ''))}
+                      className="group flex w-full flex-col justify-between text-left transition-colors duration-150 hover:bg-paper-subtle cursor-pointer"
+                    >
                     <div>
                       <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
                         <img
@@ -744,7 +769,17 @@ export const NanoBananaPromptStudio: React.FC = () => {
                         {t('Buka studio', 'Open studio')} <ChevronRight className="h-3.5 w-3.5" />
                       </span>
                     </div>
-                  </button>
+                    </button>
+                    <div className="border-t border-paper-line bg-[#fbf7f2] p-2.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCatalogItem(item)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-paper-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-cinema-accent hover:text-cinema-accent cursor-pointer"
+                      >
+                        <Copy className="h-3.5 w-3.5" /> {t('Copy Prompt · 1 Kredit pertama kali', 'Copy Prompt · 1 credit first time')}
+                      </button>
+                    </div>
+                  </div>
                 );
               }
 
@@ -753,12 +788,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
               const preview = getAiImageToolPreview(tool.id, tool.category);
               const catMeta = getAiImageCategoryMeta(tool.category);
               return (
-                <button
-                  key={tool.id}
-                  type="button"
-                  onClick={() => selectTool(tool)}
-                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-paper-line bg-white text-left transition-colors duration-150 hover:border-ink/35 cursor-pointer"
-                >
+                <div key={tool.id} className="overflow-hidden rounded-xl border border-paper-line bg-white">
+                  <button
+                    type="button"
+                    onClick={() => selectTool(tool)}
+                    className="group flex w-full flex-col justify-between text-left transition-colors duration-150 hover:bg-paper-subtle cursor-pointer"
+                  >
                   <div>
                     <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
                       <img
@@ -803,7 +838,17 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       {t('Gunakan tool', 'Use tool')} <ChevronRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
-                </button>
+                  </button>
+                  <div className="border-t border-paper-line bg-[#fbf7f2] p-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCatalogItem(item)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-paper-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-cinema-accent hover:text-cinema-accent cursor-pointer"
+                    >
+                      <Copy className="h-3.5 w-3.5" /> {t('Copy Prompt · 1 Kredit pertama kali', 'Copy Prompt · 1 credit first time')}
+                    </button>
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -1089,6 +1134,20 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   </div>
                   <button
                     type="button"
+                    onClick={() => void handleCopyPrompt()}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-paper-line bg-white px-4 py-3 text-sm font-semibold text-ink transition-colors hover:border-cinema-accent hover:text-cinema-accent cursor-pointer"
+                  >
+                    <Copy className="h-4 w-4" /> {t('Copy Prompt · 1 Kredit pertama kali', 'Copy Prompt · 1 credit first time')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPrompt((value) => !value)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-paper-line bg-paper px-4 py-3 text-sm font-semibold text-ink hover:bg-paper-subtle cursor-pointer"
+                  >
+                    <Eye className="h-4 w-4" /> {t(showPrompt ? 'Sembunyikan Prompt' : 'Lihat Prompt', showPrompt ? 'Hide prompt' : 'Preview prompt')}
+                  </button>
+                  <button
+                    type="button"
                     disabled={isGenerating}
                     onClick={() => void handleGenerate()}
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-paper transition-colors hover:bg-[#292826] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
@@ -1109,6 +1168,17 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {showPrompt && (
+                <div className="rounded-xl border border-paper-line bg-white p-4">
+                  <div className="mb-2 text-xs font-semibold text-cinema-accent">
+                    {t('Prompt Bahasa Inggris siap ditempel ke model AI lain', 'English prompt ready for external AI models')}
+                  </div>
+                  <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap text-xs font-mono leading-relaxed text-ink-secondary">
+                    {selectedExternalPrompt}
+                  </pre>
+                </div>
+              )}
 
               {resultImage && (
                 <div className="rounded-xl border border-emerald-200 bg-white p-4 sm:p-5 space-y-4">

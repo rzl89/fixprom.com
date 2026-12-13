@@ -26,6 +26,8 @@ import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl, compressDataUrlForMaxDim } from '@/lib/image-compress';
+import { buildAiImageToolExternalPrompt } from '@/lib/ai-image-tool-external-prompts';
+import { copyAiImageToolPromptOnce } from '@/lib/ai-image-tool-prompt-copy';
 import {
   PACKSHOT_PRESETS,
   PACKSHOT_MATERIALS,
@@ -345,27 +347,42 @@ export const PackshotStudioWorkspace: React.FC = () => {
   };
 
   const handleCopyPrompt = async () => {
+    const prompt = buildAiImageToolExternalPrompt('product-packshot-studio-v3', {
+      packshot: {
+        productName: productName.trim() || 'the exact product shown in the attached reference image(s)',
+        productCategory: productCategory.trim() || 'identify the product category from the attached reference image(s)',
+        materialId,
+        dimensionsCm: { w: dimW, h: dimH, d: dimD },
+        brandColorsHex,
+        regulatoryMarks,
+        presetId,
+        overrides,
+        styleProfile: activeStyleProfile,
+        referenceViews,
+        fixHint,
+      },
+    });
     try {
-      await navigator.clipboard.writeText(activePromptPreviewText);
+      const copied = await copyAiImageToolPromptOnce(
+        'product-packshot-studio-v3',
+        'Product Packshot Studio v3',
+        prompt
+      );
+      syncCreditsBalance(copied.balance, 'copy_ai_image_tool_prompt', copied.charged);
       setCopiedPrompt(true);
       showToast({
         type: 'success',
-        title: 'Prompt Tersalin! (0 Kredit / Gratis)',
-        message:
-          promptTab === 'twostage'
-            ? 'Rangkaian prompt Two-Stage siap digunakan.'
-            : promptTab === 'qa'
-              ? 'Prompt Vision QA Inspector siap digunakan.'
-              : 'Prompt Product Packshot v3 siap digunakan.',
+        title: 'Prompt Tersalin!',
+        message: copied.charged > 0
+          ? '1 kredit digunakan untuk copy pertama tool ini. Copy berikutnya gratis.'
+          : 'Tool ini sudah pernah Anda copy. Tidak ada kredit yang dipotong.',
       });
       setTimeout(() => setCopiedPrompt(false), 2000);
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Gagal menyalin prompt.';
       setShowPromptPreview(true);
-      showToast({
-        type: 'error',
-        title: 'Gagal Menyalin',
-        message: 'Silakan salin manual dari kotak preview prompt.',
-      });
+      showToast({ type: 'warning', title: 'Prompt belum disalin', message });
+      if ((error as { code?: string })?.code === 'INSUFFICIENT_CREDITS') navigate('/pricing');
     }
   };
 
@@ -557,9 +574,19 @@ export const PackshotStudioWorkspace: React.FC = () => {
             Ubah foto produk mentah (1–4 sudut) menjadi packshot studio komersial dengan Identity Lock, 10 Pencahayaan Material &amp; Vision QA.
           </p>
         </div>
-        <Badge variant="amber">
-          {effectiveAspectRatio} · {effectiveOutputSize} PNG
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="amber">
+            {effectiveAspectRatio} · {effectiveOutputSize} PNG
+          </Badge>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={copiedPrompt ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            onClick={() => void handleCopyPrompt()}
+          >
+            {copiedPrompt ? 'Prompt Tersalin' : 'Copy Prompt · 1 Kr pertama kali'}
+          </Button>
+        </div>
       </div>
 
       {/* Step 1: 1-4 Multi-View Product Reference Upload */}
@@ -1022,7 +1049,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
             icon={copiedPrompt ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
             onClick={handleCopyPrompt}
           >
-            {copiedPrompt ? 'Prompt Tersalin!' : 'Salin Prompt (Gratis / 0 Kredit)'}
+            {copiedPrompt ? 'Prompt Tersalin!' : 'Copy Prompt (1 Kr pertama kali)'}
           </Button>
           <button
             type="button"
@@ -1070,7 +1097,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
                 </button>
               ))}
             </div>
-            <span className="text-xs text-ink-muted">Salin Gratis (0 Kredit)</span>
+            <span className="text-xs text-ink-muted">1 Kredit pada copy pertama per tool; berikutnya gratis</span>
           </div>
           <Textarea
             readOnly
