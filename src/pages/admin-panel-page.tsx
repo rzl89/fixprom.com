@@ -88,6 +88,7 @@ import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
 import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
 import { TrendRadarAdminEditor } from '@/components/admin/TrendRadarAdminEditor';
 import { PlatformLlmKeyManager } from '@/components/admin/PlatformLlmKeyManager';
+import { AiImageToolsManager } from '@/components/admin/AiImageToolsManager';
 
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -150,7 +151,7 @@ export const AdminPanelPage: React.FC = () => {
   const [showPin, setShowPin] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'models' | 'prompts' | 'trends' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'models' | 'aiImageTools' | 'prompts' | 'trends' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [categoryFilterQuery, setCategoryFilterQuery] = useState('');
 
@@ -1352,6 +1353,7 @@ export const AdminPanelPage: React.FC = () => {
     | 'subscriptions'
     | 'llm'
     | 'models'
+    | 'aiImageTools'
     | 'prompts'
     | 'trends'
     | 'categories'
@@ -1401,6 +1403,11 @@ export const AdminPanelPage: React.FC = () => {
             Object.keys(settings.aiModelGalleryOverrides || {}).length > 0
               ? `${Object.keys(settings.aiModelGalleryOverrides || {}).length} Custom`
               : undefined,
+        },
+        {
+          id: 'aiImageTools' as const,
+          label: 'Kelola AI Image Tools',
+          icon: <ImageIcon className="w-4 h-4 shrink-0" />,
         },
         {
           id: 'prompts' as const,
@@ -2235,6 +2242,7 @@ export const AdminPanelPage: React.FC = () => {
 
         {/* ══ TAB: 8 AI Model Gallery (Custom Face Upload & Metadata) ═══════ */}
         {activeTab === 'models' && <AiModelGalleryEditor />}
+        {activeTab === 'aiImageTools' && <AiImageToolsManager />}
 
         {/* ══ TAB: Prompt Engine 31 Kategori & 4 Engine Utama ════════════════ */}
         {activeTab === 'prompts' && <PromptEngineEditor />}
