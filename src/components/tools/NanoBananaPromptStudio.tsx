@@ -17,6 +17,8 @@ import { useSubscriptionStore, calculateActionCredits } from '@/stores/subscript
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { supabase } from '@/lib/supabase';
 import { compressImageToDataUrl } from '@/lib/image-compress';
+import { buildAiImageToolExternalPrompt } from '@/lib/ai-image-tool-external-prompts';
+import { copyAiImageToolPromptOnce } from '@/lib/ai-image-tool-prompt-copy';
 import { useLanguageStore } from '@/stores/language-store';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { CONTENT_CATEGORIES } from '@/context-engine';
@@ -282,6 +284,16 @@ export const NanoBananaPromptStudio: React.FC = () => {
     || null;
   const selectedSource = activeVariant?.source || selectedTool?.source;
   const creditCost = creditCostFor(quality);
+  const selectedExternalPrompt = useMemo(
+    () => selectedTool
+      ? buildAiImageToolExternalPrompt(selectedTool.id, {
+          userBrief,
+          variantId: activeVariant?.id || '',
+          aspectRatio,
+        })
+      : '',
+    [selectedTool, userBrief, activeVariant, aspectRatio]
+  );
 
   const allCatalogItems = useMemo<CatalogCatalogItem[]>(() => [
     ...availableFlagshipTools,
@@ -537,29 +549,41 @@ export const NanoBananaPromptStudio: React.FC = () => {
     document.body.removeChild(anchor);
   };
 
-  const handleCopyPrompt = async () => {
-    if (!resultPrompt) return;
+  const handleCopyToolPrompt = async (toolId: string, toolName: string, prompt: string) => {
     try {
-      await navigator.clipboard.writeText(resultPrompt);
+      const copied = await copyAiImageToolPromptOnce(toolId, toolName, prompt);
+      syncCreditsBalance(copied.balance, 'copy_ai_image_tool_prompt', copied.charged);
       showToast({
         type: 'success',
-        title: t('Prompt Tersalin', 'Prompt copied'),
-        message: t(
-          'System prompt Bahasa Inggris presisi berhasil disalin.',
-          'The precision English prompt has been copied.'
-        ),
+        title: t('Prompt berhasil disalin', 'Prompt copied successfully'),
+        message: copied.charged > 0
+          ? t('1 kredit digunakan untuk copy pertama tool ini. Copy berikutnya untuk tool yang sama gratis.', '1 credit was used for this tool’s first copy. Future copies of this tool are free.')
+          : t('Tool ini sudah pernah Anda copy. Tidak ada kredit yang dipotong.', 'You have already copied this tool. No credits were deducted.'),
       });
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : t('Gagal menyalin prompt.', 'Could not copy the prompt.');
       showToast({
-        type: 'error',
-        title: t('Gagal Menyalin', 'Copy failed'),
-        message: t(
-          'Salin manual dari kotak preview prompt di bawah.',
-          'Select and copy the prompt from the preview below.'
-        ),
+        type: 'warning',
+        title: t('Prompt belum disalin', 'Prompt not copied'),
+        message,
       });
-      setShowPrompt(true);
+      if ((error as { code?: string })?.code === 'INSUFFICIENT_CREDITS') navigate('/pricing');
+      if ((error as { code?: string })?.code === 'CLIPBOARD_UNAVAILABLE') setShowPrompt(true);
     }
+  };
+
+  const handleCopyCatalogItem = async (item: CatalogCatalogItem) => {
+    const toolId = item.kind === 'flagship' ? item.id : item.tool.id;
+    const toolName = item.kind === 'flagship'
+      ? item.titleEn
+      : getAiImageToolDisplay(item.tool, 'en').title;
+    const prompt = buildAiImageToolExternalPrompt(toolId);
+    await handleCopyToolPrompt(toolId, toolName, prompt);
+  };
+
+  const handleCopyPrompt = async () => {
+    if (!selectedTool || !selectedExternalPrompt) return;
+    await handleCopyToolPrompt(selectedTool.id, getAiImageToolDisplay(selectedTool, 'en').title, selectedExternalPrompt);
   };
 
   return (
