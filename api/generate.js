@@ -1053,6 +1053,44 @@ Respond ONLY with valid JSON:
   return { systemPrompt: ttSystemPrompt, userMsg };
 }
 
+
+// Admin-managed AI Image Tools status is enforced server-side as well as hidden in the catalog UI.
+async function ensureActiveAiImageTool(supabaseClient, toolId, res) {
+  try {
+    const { data, error } = await supabaseClient
+      .from('ai_image_tool_registry')
+      .select('status')
+      .eq('tool_id', String(toolId || ''))
+      .maybeSingle();
+    if (error) {
+      console.error('[generate] AI Image Tools status lookup failed:', error.message);
+      res.status(503).json({
+        success: false,
+        error: 'AI_IMAGE_TOOL_STATUS_UNAVAILABLE',
+        message: 'Status AI Image Tools belum dapat diverifikasi. Silakan coba kembali.',
+      });
+      return false;
+    }
+    if (data && data.status !== 'active') {
+      res.status(404).json({
+        success: false,
+        error: 'AI_IMAGE_TOOL_UNAVAILABLE',
+        message: 'Tool AI Image ini sedang tidak tersedia.',
+      });
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error('[generate] AI Image Tools status lookup exception:', error);
+    res.status(503).json({
+      success: false,
+      error: 'AI_IMAGE_TOOL_STATUS_UNAVAILABLE',
+      message: 'Status AI Image Tools belum dapat diverifikasi. Silakan coba kembali.',
+    });
+    return false;
+  }
+}
+
 export default async function handler(req, res) {
   // CORS Headers (restricted to Fixprom first-party & Vercel previews)
   res.setHeader('Access-Control-Allow-Credentials', true);
@@ -3057,6 +3095,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         `Product & Model 3-Quarter View Studio (${aspectRatio})`
       );
       if (!authCtx) return;
+      if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'outfit-3-quarter-view', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
       const galleryModels = faceMode === 'gallery' ? await fetchGalleryModels(authCtx.authedSupabase) : undefined;
@@ -3144,6 +3183,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       const requiredCredits = PACKSHOT_CREDIT_COSTS[resolvedQuality];
       const authCtx = await requireCreatorProCredits(requiredCredits, `Product Packshot Studio (${resolvedQuality})`);
       if (!authCtx) return;
+      if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'product-packshot-studio-v3', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
       const result = await runToolWithKeyFailover('image', (key) =>
@@ -3217,6 +3257,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       const requiredCredits = PACKSHOT_CREDIT_COSTS.qa;
       const authCtx = await requireCreatorProCredits(requiredCredits, 'Vision QA Inspector');
       if (!authCtx) return;
+      if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'product-packshot-studio-v3', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
       const result = await runToolWithKeyFailover('text', (key) =>
@@ -3278,6 +3319,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       const requiredCredits = TURNAROUND_CREDIT_COSTS.canon;
       const authCtx = await requireCreatorProCredits(requiredCredits, 'Character Canon Extractor');
       if (!authCtx) return;
+      if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'character-turnaround-studio-v3', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
       const result = await runToolWithKeyFailover('text', (key) =>
@@ -3350,6 +3392,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         `Character Turnaround Studio (${resolvedQuality})`
       );
       if (!authCtx) return;
+      if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'character-turnaround-studio-v3', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
       const result = await runToolWithKeyFailover('image', (key) =>
@@ -3430,6 +3473,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         `AI Image Tools — ${String(toolId).slice(0, 80)} (${resolvedQuality})`
       );
       if (!authCtx) return;
+      if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, toolId, res))) return;
 
       const llmConfig = await getRequestLlmConfig();
       const result = await runToolWithKeyFailover('image', (key) =>
