@@ -16,17 +16,18 @@ import {
 } from '../lib/flowstoryboard/nano-banana-engine.mjs';
 import { buildNanoBananaPrompt } from '../lib/nano-banana/prompt-compiler.mjs';
 import { calculateActionCredits } from '../stores/subscription-store';
+import { CONTENT_CATEGORIES } from '../context-engine';
 
 const SAMPLE_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
 
 describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () => {
-  it('contains 80 unique Image-to-Image templates (75 required photo + 5 optional photo for map/world/UI)', () => {
-    expect(NANO_BANANA_TOOLS).toHaveLength(80);
-    expect(new Set(NANO_BANANA_TOOLS.map((tool) => tool.id)).size).toBe(80);
+  it('contains 73 unique curated Image-to-Image templates (68 required photo + 5 optional photo)', () => {
+    expect(NANO_BANANA_TOOLS).toHaveLength(73);
+    expect(new Set(NANO_BANANA_TOOLS.map((tool) => tool.id)).size).toBe(73);
     expect(NANO_BANANA_CATALOG_STATS).toMatchObject({
-      total: 80,
-      imageRequired: 75,
+      total: 73,
+      imageRequired: 68,
       imageOptional: 5,
       textOnly: 0,
     });
@@ -44,7 +45,7 @@ describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () =>
     ).toBe(true);
   });
 
-  it('provides unique tool-specific shadow placeholders and input guides across all 80 tools', () => {
+  it('provides unique tool-specific shadow placeholders and input guides across all 73 tools', () => {
     const placeholdersId = new Set();
     const placeholdersEn = new Set();
     for (const tool of NANO_BANANA_TOOLS) {
@@ -58,14 +59,57 @@ describe('Nano Banana Prompt Studio — Image-to-Image catalog contracts', () =>
       placeholdersId.add(displayId.placeholder);
       placeholdersEn.add(displayEn.placeholder);
     }
-    expect(placeholdersId.size).toBe(80);
-    expect(placeholdersEn.size).toBe(80);
+    expect(placeholdersId.size).toBe(73);
+    expect(placeholdersEn.size).toBe(73);
   });
 
   it('retains per-template source attribution and CC BY 4.0 notice', () => {
     expect(NANO_BANANA_LICENSE.url).toBe('https://creativecommons.org/licenses/by/4.0/');
     expect(NANO_BANANA_TOOLS.every((tool) => tool.source.url.startsWith('https://'))).toBe(true);
     expect(NANO_BANANA_TOOLS.every((tool) => tool.source.license === 'CC BY 4.0')).toBe(true);
+  });
+
+  it('maps every retained template to a valid primary and related Fixprom content category', () => {
+    const validCategoryIds = new Set(CONTENT_CATEGORIES.map((category) => category.id));
+    for (const tool of NANO_BANANA_TOOLS) {
+      expect(validCategoryIds.has(tool.primaryContentCategory)).toBe(true);
+      expect(Array.isArray(tool.relatedContentCategories)).toBe(true);
+      expect(tool.relatedContentCategories.every((id) => validCategoryIds.has(id))).toBe(true);
+      expect(tool.relatedContentCategories).not.toContain(tool.primaryContentCategory);
+    }
+  });
+
+  it('keeps consolidated creative modes selectable with their original prompts and source attribution', () => {
+    const expected = [
+      ['product-9-panel-campaign-storyboard', ['campaign', 'storyboard']],
+      ['product-flat-lay-studio', ['clean-flatlay', 'ingredient-flatlay']],
+      ['brand-logo-sculpture-studio', ['ice', 'cloud', 'soap', 'monument']],
+      ['food-commercial-hero-studio', ['cinematic', 'commercial']],
+      ['fashion-editorial-poster', ['high-fashion', 'social-editorial']],
+    ];
+    for (const [toolId, variants] of expected) {
+      const tool = NANO_BANANA_TOOLS.find((item) => item.id === toolId);
+      expect(tool?.variants?.map((variant) => variant.id)).toEqual(variants);
+      expect(tool?.variants?.every((variant) =>
+        variant.promptTemplate.length > 50 &&
+        variant.source.url.startsWith('https://') &&
+        variant.source.license === 'CC BY 4.0'
+      )).toBe(true);
+    }
+  });
+
+  it('removes superseded duplicate tool IDs from the canonical catalog', () => {
+    const removed = [
+      'product-reference-9-panel-storyboard',
+      'product-ingredient-flat-lay',
+      'cloud-shaped-brand-logo',
+      'logo-to-soap-sculpture-generator',
+      'monumental-3d-brand-sculpture',
+      'hyper-realistic-commercial-food-photography',
+      'fashion-social-editorial-poster',
+    ];
+    const ids = new Set(NANO_BANANA_TOOLS.map((tool) => tool.id));
+    for (const id of removed) expect(ids.has(id)).toBe(false);
   });
 
   it('keeps the agreed image-generation credit costs in sync with the shared calculator', () => {
@@ -170,6 +214,41 @@ describe('Nano Banana Prompt Studio — validation and generation', () => {
     expect(prompt).toContain('Food / Dish Reference: an image is attached for this slot');
     expect(prompt).toContain('Martabak mozzarella lumer');
     expect(prompt).toContain('REQUESTED ASPECT RATIO: 4:5');
+  });
+
+  it('compiles the selected visual variation rather than the merged tool default', () => {
+    const tool = getNanoBananaTool('brand-logo-sculpture-studio');
+    const prompt = buildNanoBananaPrompt({
+      tool,
+      variantId: 'cloud',
+      userBrief: 'Pertahankan bentuk logo Fixprom.',
+      aspectRatio: '1:1',
+      referenceImages: [{ slotId: 'logo', dataUrl: SAMPLE_PNG }],
+    });
+    expect(prompt).toContain('SELECTED VISUAL VARIATION: Cloud-Shaped Logo');
+    expect(prompt).toContain('cloud');
+    expect(prompt).toContain('Pertahankan bentuk logo Fixprom.');
+  });
+
+  it('passes the selected visual variant through the generation engine', async () => {
+    const result = await generateNanoBananaImage({
+      toolId: 'brand-logo-sculpture-studio',
+      variantId: 'cloud',
+      userBrief: 'Pertahankan bentuk dan warna logo Fixprom.',
+      referenceImages: [{ slotId: 'logo', dataUrl: SAMPLE_PNG }],
+      aspectRatio: '1:1',
+      quality: 'medium',
+      apiKey: 'sk-test-123',
+      fetchImpl: async () => new Response(
+        JSON.stringify({
+          output: [{ type: 'image_generation_call', status: 'completed', result: 'cGFja3Nob3RfcG5n' }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      ),
+    });
+    expect(result.ok).toBe(true);
+    expect(result.variantId).toBe('cloud');
+    expect(result.promptUsed).toContain('SELECTED VISUAL VARIATION: Cloud-Shaped Logo');
   });
 
   it('calls image_generation with action=edit and the required reference for image-to-image templates', async () => {

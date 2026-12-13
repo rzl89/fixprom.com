@@ -9,7 +9,7 @@ export const NANO_BANANA_LICENSE = {
   "name": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
   "url": "https://creativecommons.org/licenses/by/4.0/",
   "attribution": "Data from NanoBanana Trending Prompts (https://github.com/jau123/nanobanana-trending-prompts) by MeiGen.ai",
-  "changes": "Selected 80 templates, adapted all 80 templates into Image-to-Image reference workflows (75 required reference + 5 optional world/map/UI reference), added Fixprom tool metadata and universal image-generation instructions."
+  "changes": "Selected 73 templates after consolidating 5 overlapping tool families into selectable visual variations, removed 7 redundant entries, and added Fixprom content-category fit metadata."
 };
 
 export const NANO_BANANA_CATEGORIES = ["Photography","Illustration & 3D","Product & Brand","Food & Drink","Poster Design","UI & Graphic"];
@@ -58,7 +58,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 16829,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "pov-experience",
+    "relatedContentCategories": []
   },
   {
     "id": "face-preserved-fashion-editorial",
@@ -103,7 +105,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 20036,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "black-white-fashion-portrait",
@@ -148,7 +152,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 5361,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "mystery-horror",
+    "relatedContentCategories": []
   },
   {
     "id": "night-station-streetwear-portrait",
@@ -193,7 +199,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 16751,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "challenges-journey",
+    "relatedContentCategories": []
   },
   {
     "id": "smartphone-surreal-portrait-composite",
@@ -238,7 +246,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 12949,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "ai-transformation",
+    "relatedContentCategories": [
+      "what-if"
+    ]
   },
   {
     "id": "vintage-character-fashion-editorial",
@@ -283,7 +295,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 61806,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "time-travel",
+    "relatedContentCategories": []
   },
   {
     "id": "industrial-packaging-reference-sheet",
@@ -328,7 +342,12 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 18818,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": [
+      "satisfying-restoration",
+      "howto-repair"
+    ]
   },
   {
     "id": "3d-character-caricature",
@@ -373,7 +392,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 26968,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "comedy-meme",
+    "relatedContentCategories": [
+      "relatable-animated"
+    ]
   },
   {
     "id": "3d-character-sticker-generator",
@@ -418,7 +441,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 10530,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "relatable-animated",
+    "relatedContentCategories": []
   },
   {
     "id": "palm-sized-chibi-character",
@@ -463,7 +488,12 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 16205,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "miniature-giant",
+    "relatedContentCategories": [
+      "kids-animation",
+      "animal-pet"
+    ]
   },
   {
     "id": "photo-to-3d-character-transfer",
@@ -508,7 +538,12 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 177223,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "relatable-animated",
+    "relatedContentCategories": [
+      "ai-transformation",
+      "kids-animation"
+    ]
   },
   {
     "id": "frosted-glass-product-packaging",
@@ -553,12 +588,14 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 6308,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
-    "id": "ai-product-flat-lay-generator",
-    "title": "AI Product Flat-Lay Generator",
-    "description": "Create a top-down product flat-lay using the uploaded product as the exact hero object.",
+    "id": "product-flat-lay-studio",
+    "title": "Product Flat-Lay Studio",
+    "description": "Susun foto produk dari atas dengan pilihan komposisi bersih minimalis atau komposisi bahan dan elemen pendukung.",
     "category": "Product & Brand",
     "inputMode": "image_required",
     "inputSlots": [
@@ -598,12 +635,85 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 12476,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "variants": [
+      {
+        "id": "clean-flatlay",
+        "labelId": "Flat-Lay Produk Minimalis",
+        "labelEn": "Clean Product Flat-Lay",
+        "promptTemplate": "Create top-down flat lay product photo. Use the uploaded product as the main object, centered. Analyze the product type from the photo and automatically choose matching props/ingredients for an aesthetic flat lay around it (minimal, premium, on-brand). Preserve exact geometry, size, colors, label design, and all text on the product (no changes). Warm beige seamless background, soft directional sunlight, crisp realistic shadow. \nUltra-realistic macro product photography, 100mm lens look, f/8, sharp focus, clean composition, no extra text, 8k, format 2:3.",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2015992913000595614",
+          "url": "https://x.com/oggii_0/status/2015992913000595614",
+          "author": "Oogie",
+          "sourceDate": "2026-01-27",
+          "originalModel": "nanobanana",
+          "historicalLikes": 383,
+          "historicalViews": 12476,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      },
+      {
+        "id": "ingredient-flatlay",
+        "labelId": "Flat-Lay Produk dengan Bahan",
+        "labelEn": "Ingredient & Detail Flat-Lay",
+        "promptTemplate": "[product], centered top down flat lay, surrounded by [ingredients], fresh slices and whole pieces, glossy wet look, water splash frozen mid motion around the product, dewy droplets on label and surface, warm beige seamless background, soft directional sunlight, crisp realistic shadow, high end skincare advertising, ultra realistic macro product photography, 100mm lens look, f/8 sharp focus, clean composition, no extra text, 8k, 1:1",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2015423674061643925",
+          "url": "https://x.com/azed_ai/status/2015423674061643925",
+          "author": "Amira Zairi",
+          "sourceDate": "2026-01-25",
+          "originalModel": "nanobanana",
+          "historicalLikes": 924,
+          "historicalViews": 41660,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      }
+    ],
+    "sources": [
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2015992913000595614",
+        "url": "https://x.com/oggii_0/status/2015992913000595614",
+        "author": "Oogie",
+        "sourceDate": "2026-01-27",
+        "originalModel": "nanobanana",
+        "historicalLikes": 383,
+        "historicalViews": 12476,
+        "license": "CC BY 4.0",
+        "modified": true
+      },
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2015423674061643925",
+        "url": "https://x.com/azed_ai/status/2015423674061643925",
+        "author": "Amira Zairi",
+        "sourceDate": "2026-01-25",
+        "originalModel": "nanobanana",
+        "historicalLikes": 924,
+        "historicalViews": 41660,
+        "license": "CC BY 4.0",
+        "modified": true
+      }
+    ],
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": [
+      "howto-home-hacks",
+      "howto-gardening"
+    ]
   },
   {
-    "id": "9-panel-product-campaign-generator",
-    "title": "9-Panel Product Campaign Generator",
-    "description": "Create a coordinated 3-by-3 product campaign grid from the uploaded product photo.",
+    "id": "product-9-panel-campaign-storyboard",
+    "title": "Product 9-Panel Campaign & Storyboard",
+    "description": "Buat satu lembar 3×3 visual produk yang konsisten, dengan pilihan susunan kampanye iklan atau alur storyboard produk.",
     "category": "Product & Brand",
     "inputMode": "image_required",
     "inputSlots": [
@@ -643,7 +753,77 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 8620,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "variants": [
+      {
+        "id": "campaign",
+        "labelId": "Grid Kampanye Produk",
+        "labelEn": "Product Campaign Grid",
+        "promptTemplate": "Create a 3×3 grid in\n3:4 aspect ratio for a high-end commercial marketing campaign using the uploaded product as the central subject.\n\nEach frame must present a distinct visual concept while maintaining perfect product consistency across all nine images.\n\nGrid Concepts (one per cell):\n\n1. Iconic hero still life with bold composition\n\n2. Extreme macro detail highlighting material, surface, or texture\n\n3. Dynamic liquid or particle interaction surrounding the product\n\n4. Minimal sculptural arrangement with abstract forms\n\n5. Floating elements composition suggesting lightness and innovation\n\n6. Sensory close-up emphasizing tactility and realism\n\n7. Color-driven conceptual scene inspired by the product palette\n\n8. Ingredient or component abstraction (non-literal, symbolic)\n\n9. Surreal yet elegant fusion scene combining realism and imagination\n\nVisual Rules:\nProduct must remain 100% accurate in shape, proportions, label, typography, color, and branding\nNo distortion, deformation, or redesign of the product\nClean separation between product and background\n\nLighting & Style:\nSoft, controlled studio lighting\nSubtle highlights, realistic shadows\nHigh dynamic range, ultra-sharp focus\nEditorial luxury advertising aesthetic\nPremium sensory marketing look\n\nOverall Feel:\nModern, refined, visually cohesive\nHigh-end commercial campaign\nDesigned for brand websites, social grids, and digital billboards\nHyperreal, cinematic, polished, and aspirational",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2015634929066070042",
+          "url": "https://x.com/Naiknelofar788/status/2015634929066070042",
+          "author": "simeon-sanai",
+          "sourceDate": "2026-01-26",
+          "originalModel": "nanobanana",
+          "historicalLikes": 283,
+          "historicalViews": 8620,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      },
+      {
+        "id": "storyboard",
+        "labelId": "Storyboard Produk",
+        "labelEn": "Product Storyboard",
+        "promptTemplate": "Create ONE final image. \n\nA clean 3×3 [ratio] storyboard grid with nine equal [ratio] sized panels on [4:5] ratio. \n\nUse the reference image as the base product reference. Keep the same product, packaging design, branding, materials, colors, proportions and overall identity across all nine panels exactly as the reference. The product must remain clearly recognizable in every frame. The label, logo and proportions must stay exactly the same.\n\nThis storyboard is a high-end designer mockup presentation for a branding portfolio. The focus is on form, composition, materiality and visual rhythm rather than realism or lifestyle narrative. The overall look should feel curated, editorial and design-driven.\n\nFRAME 1:\nFront-facing hero shot of the product in a clean studio setup. Neutral background, balanced composition, calm and confident presentation of the product.\n\nFRAME 2:\nClose-up shot with the focus centered on the middle of the product. Focusing on surface texture, materials and print details.\n\nFRAME 3:\nShows the reference product placed in an environment that naturally fits the brand and product category. Studio setting inspired by the product design elements and colours. \n\nFRAME 4:\nProduct shown in use or interaction on a neutral studio background. Hands and interaction elements are minimal and restrained, the look matches the style of the package. \n\nFRAME 5:\nIsometric composition showing multiple products arranged in a precise geometric order from the top isometric angle. All products are placed at the same isometric top angle, evenly spaced, clean, structured and graphic.\n\nFRAME 6:\nProduct levitating slightly tilted on a neutral background that matches the reference image color palette. Floating position is angled and intentional, the product is floating naturally in space.\n\nFRAME 7:\nis an extreme close-up focusing on a specific detail of the label, edge, texture or material behavior.\n\nFRAME 8:\nThe product in an unexpected yet aesthetically strong setting that feels bold, editorial and visually striking.\nUnexpected but highly stylized setting. Studio-based, and designer-driven. Bold composition that elevates the brand.\n\nFRAME 9:\nWide composition showing the product in use, placed within a refined designer setup. Clean props, controlled styling, cohesive with the rest of the series.\n\nCAMERA & STYLE:\nUltra high-quality studio imagery with a real camera look. Different camera angles and framings across frames. Controlled depth of field, precise lighting, accurate materials and reflections. Lighting logic, color palette, mood and visual language must remain consistent across all nine panels as one cohesive series.\n\nOUTPUT:\nA clean 3×3 grid with no borders, no text, no captions and no watermarks.",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2013268963266904438",
+          "url": "https://x.com/Dari_Designs/status/2013268963266904438",
+          "author": "Daria_Surkova",
+          "sourceDate": "2026-01-19",
+          "originalModel": "nanobanana",
+          "historicalLikes": 5072,
+          "historicalViews": 445226,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      }
+    ],
+    "sources": [
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2015634929066070042",
+        "url": "https://x.com/Naiknelofar788/status/2015634929066070042",
+        "author": "simeon-sanai",
+        "sourceDate": "2026-01-26",
+        "originalModel": "nanobanana",
+        "historicalLikes": 283,
+        "historicalViews": 8620,
+        "license": "CC BY 4.0",
+        "modified": true
+      },
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2013268963266904438",
+        "url": "https://x.com/Dari_Designs/status/2013268963266904438",
+        "author": "Daria_Surkova",
+        "sourceDate": "2026-01-19",
+        "originalModel": "nanobanana",
+        "historicalLikes": 5072,
+        "historicalViews": 445226,
+        "license": "CC BY 4.0",
+        "modified": true
+      }
+    ],
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "product-identity-protection-ad",
@@ -688,7 +868,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 3771,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "multi-view-product-reference-sheet",
@@ -733,7 +915,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 6778,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": [
+      "howto-repair"
+    ]
   },
   {
     "id": "product-jar-hero-advertisement",
@@ -778,7 +964,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 27768,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "luxury-skincare-campaign",
@@ -823,7 +1011,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 10326,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "affiliate-marketing",
+    "relatedContentCategories": []
   },
   {
     "id": "food-identity-preservation-ad",
@@ -868,7 +1058,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 6769,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "food-imagination",
+    "relatedContentCategories": []
   },
   {
     "id": "taco-commercial-recomposition",
@@ -913,7 +1105,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 80352,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "food-imagination",
+    "relatedContentCategories": []
   },
   {
     "id": "chocolate-bar-hero-advertisement",
@@ -958,7 +1152,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 10524,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "food-imagination",
+    "relatedContentCategories": []
   },
   {
     "id": "food-photo-to-poster-generator",
@@ -1003,12 +1199,14 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 52089,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "food-imagination",
+    "relatedContentCategories": []
   },
   {
-    "id": "personal-high-fashion-poster",
-    "title": "Personal High-Fashion Poster",
-    "description": "Create a high-fashion poster featuring the person in the uploaded photo.",
+    "id": "fashion-editorial-poster",
+    "title": "Fashion Editorial Poster Studio",
+    "description": "Buat poster fashion dari foto referensi dengan pilihan gaya editorial high-fashion atau poster sosial bergaya feed.",
     "category": "Poster Design",
     "inputMode": "image_required",
     "inputSlots": [
@@ -1048,7 +1246,77 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 125092,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "variants": [
+      {
+        "id": "high-fashion",
+        "labelId": "Poster High-Fashion Editorial",
+        "labelEn": "High-Fashion Editorial Poster",
+        "promptTemplate": "[INPUT IMAGE: USER_PHOTO] Use the person in the input image as the ONLY subject. Preserve their identity and facial features clearly.\n\nCreate a hyper-realistic high-fashion editorial photo inside a surreal 3D geometric “color box” room (a hollow cube / tilted cube set). Each render MUST randomly choose:\n1) a bold single-color box (monochrome environment, vivid and saturated),\n2) a dynamic “cool” fashion pose (gravity-defying or extreme stretch / leap / sideways bracing against the walls),\n3) a dramatic camera angle (wide-angle 24–35mm equivalent, tilted horizon, strong perspective).\n\nThe subject appears full-body and sharp, wearing an avant-garde fashion styling that feels modern and editorial (clean silhouette, stylish layering, premium fabric texture). Keep clothing tasteful and fashion-forward. The subject’s pose should feel athletic, stylish, and unusual—like a magazine campaign shot.\n\nLighting: studio quality, crisp and cinematic; strong key light with controlled soft shadows, subtle rim light; realistic reflections and bounce light from the colored walls. Ultra-detailed skin texture, natural pores, realistic fabric weave, clean edges, high dynamic range. \nComposition: subject centered with plenty of negative space and strong geometric lines; the box perspective frames the subject. \nColor: the box color is a SINGLE bold color and MUST be different each run (random vivid hue). The subject’s outfit contrasts well with the box color.\n\nOutput: hyper-real, photorealistic, 8k detail, editorial campaign quality, sharp focus on subject, no motion blur, no distortion of face, natural proportions.",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2017598696678895882",
+          "url": "https://x.com/Samann_ai/status/2017598696678895882",
+          "author": "Saman | AI",
+          "sourceDate": "2026-01-31",
+          "originalModel": "gptimage",
+          "historicalLikes": 894,
+          "historicalViews": 125092,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      },
+      {
+        "id": "social-editorial",
+        "labelId": "Poster Editorial Media Sosial",
+        "labelEn": "Social Editorial Poster",
+        "promptTemplate": "A photorealistic fashion upper body shot of [Character Description and expression] wearing [Detailed Outfit Description]. The subject is framed inside a central white Instagram-style post border.\n\nComposition & Spacing: The white frame is perfectly centered in the middle of the image, leaving balanced empty [Soft Background Color matching the outfit] space above and below the frame to match the theme.\n\nFrame Details: The top, left, and right white borders are very thin. The bottom white section is thicker to include UI elements. The bottom section features a red heart icon, comment bubble, share icon, and bookmark icon.\n\nText Details: Clearly visible text on the bottom panel: \"[Number] likes\", username \"[Username]\", caption \"[Caption text]... more\", and below that, \"View all comments\".\n\n3D Pop-Out Effect & Hand Pose:\n[CHOOSE ONE OF THE FOLLOWING ACTIONS OR DESCRIBE YOUR OWN ACTION:]\n 1. (Grip): head and arms are physically popping out OVER the top and side thin borders. hands are realistically gripping the outer edges of the thin side borders, appearing to hold the frame firmly.\n2. (Kiss): Her body is leaning forward towards the camera, creating a strong sense of depth. Her head remains securely framed WITHIN the top thin white border. Only her right hand, raised near her mouth in a blowing-kiss gesture, physically extends forward and breaks OUT of the thin side frame boundary. Her left hand realistically grips the side edge.\n3. (Resting): She is looking directly at the camera with a gentle smile. Her head and shoulders physically pop out OVER the top thin white border. Crucially, her hands are realistically resting comfortably on top of the thicker bottom white UI panel, appearing to lean casually on the frame edge.\n4. (Dynamic Frame): Her upper body and head remain secure WITHIN the boundaries of the white frame. However, both of her arms are fully extended outward dynamically, breaking past the thin borders up to her elbows, reaching straight toward the camera lens. She forms a distinct “L” shape with both hands, as if framing a scene. Due to perspective, her hands are positioned significantly closer to the camera than her face, showing strong spatial depth.\n\nSubject Dimensionality & Texture: The subject must look like a solid, three-dimensional figure, not flat. Emphasize the detailed texture of the [Specific Fabric Name from outfit description], the contours of the face, and realistic hair details. She should have distinct depth separating her from the flat [Background Color] background.\n\nLighting & Shadows: Professional studio lighting creating soft, realistic drop shadows cast by the physical frame and, crucially, by the [popping-out elements, e.g., hands/head/arms] onto the solid flat [Background Color] background, enhancing the dramatic depth and illusion. High definition, commercial photography.",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2016237325639155913",
+          "url": "https://x.com/Arminn_Ai/status/2016237325639155913",
+          "author": "ΛRMIN | AI",
+          "sourceDate": "2026-01-27",
+          "originalModel": "nanobanana",
+          "historicalLikes": 1003,
+          "historicalViews": 37456,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      }
+    ],
+    "sources": [
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2017598696678895882",
+        "url": "https://x.com/Samann_ai/status/2017598696678895882",
+        "author": "Saman | AI",
+        "sourceDate": "2026-01-31",
+        "originalModel": "gptimage",
+        "historicalLikes": 894,
+        "historicalViews": 125092,
+        "license": "CC BY 4.0",
+        "modified": true
+      },
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2016237325639155913",
+        "url": "https://x.com/Arminn_Ai/status/2016237325639155913",
+        "author": "ΛRMIN | AI",
+        "sourceDate": "2026-01-27",
+        "originalModel": "nanobanana",
+        "historicalLikes": 1003,
+        "historicalViews": 37456,
+        "license": "CC BY 4.0",
+        "modified": true
+      }
+    ],
+    "primaryContentCategory": "affiliate-marketing",
+    "relatedContentCategories": []
   },
   {
     "id": "oversized-product-fashion-poster",
@@ -1093,7 +1361,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 45171,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "affiliate-marketing",
+    "relatedContentCategories": []
   },
   {
     "id": "model-reference-fashion-campaign",
@@ -1138,7 +1408,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 5912,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "vehicle-reference-social-poster",
@@ -1183,7 +1455,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 1765,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "challenges-journey",
+    "relatedContentCategories": []
   },
   {
     "id": "character-and-background-composite",
@@ -1240,52 +1514,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 24239,
       "license": "CC BY 4.0",
       "modified": true
-    }
-  },
-  {
-    "id": "product-reference-9-panel-storyboard",
-    "title": "Product Reference 9-Panel Storyboard",
-    "description": "Create a consistent 3-by-3 product storyboard grid based on the uploaded product.",
-    "category": "UI & Graphic",
-    "inputMode": "image_required",
-    "inputSlots": [
-      {
-        "id": "product",
-        "label": "Product Reference",
-        "hint": "Upload a clear product photo. Preserve its shape, color, label, and distinctive details.",
-        "required": true,
-        "accept": [
-          "image/png",
-          "image/jpeg",
-          "image/webp"
-        ],
-        "maxFiles": 1
-      }
-    ],
-    "output": {
-      "kind": "single-image",
-      "format": "png",
-      "aspectRatios": [
-        "1:1",
-        "16:9",
-        "4:5",
-        "9:16"
-      ]
     },
-    "promptTemplate": "Create ONE final image. \n\nA clean 3×3 [ratio] storyboard grid with nine equal [ratio] sized panels on [4:5] ratio. \n\nUse the reference image as the base product reference. Keep the same product, packaging design, branding, materials, colors, proportions and overall identity across all nine panels exactly as the reference. The product must remain clearly recognizable in every frame. The label, logo and proportions must stay exactly the same.\n\nThis storyboard is a high-end designer mockup presentation for a branding portfolio. The focus is on form, composition, materiality and visual rhythm rather than realism or lifestyle narrative. The overall look should feel curated, editorial and design-driven.\n\nFRAME 1:\nFront-facing hero shot of the product in a clean studio setup. Neutral background, balanced composition, calm and confident presentation of the product.\n\nFRAME 2:\nClose-up shot with the focus centered on the middle of the product. Focusing on surface texture, materials and print details.\n\nFRAME 3:\nShows the reference product placed in an environment that naturally fits the brand and product category. Studio setting inspired by the product design elements and colours. \n\nFRAME 4:\nProduct shown in use or interaction on a neutral studio background. Hands and interaction elements are minimal and restrained, the look matches the style of the package. \n\nFRAME 5:\nIsometric composition showing multiple products arranged in a precise geometric order from the top isometric angle. All products are placed at the same isometric top angle, evenly spaced, clean, structured and graphic.\n\nFRAME 6:\nProduct levitating slightly tilted on a neutral background that matches the reference image color palette. Floating position is angled and intentional, the product is floating naturally in space.\n\nFRAME 7:\nis an extreme close-up focusing on a specific detail of the label, edge, texture or material behavior.\n\nFRAME 8:\nThe product in an unexpected yet aesthetically strong setting that feels bold, editorial and visually striking.\nUnexpected but highly stylized setting. Studio-based, and designer-driven. Bold composition that elevates the brand.\n\nFRAME 9:\nWide composition showing the product in use, placed within a refined designer setup. Clean props, controlled styling, cohesive with the rest of the series.\n\nCAMERA & STYLE:\nUltra high-quality studio imagery with a real camera look. Different camera angles and framings across frames. Controlled depth of field, precise lighting, accurate materials and reflections. Lighting logic, color palette, mood and visual language must remain consistent across all nine panels as one cohesive series.\n\nOUTPUT:\nA clean 3×3 grid with no borders, no text, no captions and no watermarks.",
-    "source": {
-      "repository": "https://github.com/jau123/nanobanana-trending-prompts",
-      "sourceFile": "prompts/prompts.json",
-      "sourceId": "2013268963266904438",
-      "url": "https://x.com/Dari_Designs/status/2013268963266904438",
-      "author": "Daria_Surkova",
-      "sourceDate": "2026-01-19",
-      "originalModel": "nanobanana",
-      "historicalLikes": 5072,
-      "historicalViews": 445226,
-      "license": "CC BY 4.0",
-      "modified": true
-    }
+    "primaryContentCategory": "scenic-aesthetic",
+    "relatedContentCategories": [
+      "howto-outdoor"
+    ]
   },
   {
     "id": "typographic-portrait-from-user-photo",
@@ -1330,52 +1563,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 117790,
       "license": "CC BY 4.0",
       "modified": true
-    }
-  },
-  {
-    "id": "logo-to-soap-sculpture-generator",
-    "title": "Logo-to-Soap Sculpture Generator",
-    "description": "Transform an uploaded logo into a realistic soap-foam sculpture.",
-    "category": "UI & Graphic",
-    "inputMode": "image_required",
-    "inputSlots": [
-      {
-        "id": "logo",
-        "label": "Logo Reference",
-        "hint": "Upload a clean logo image, preferably on a transparent or plain background.",
-        "required": true,
-        "accept": [
-          "image/png",
-          "image/jpeg",
-          "image/webp"
-        ],
-        "maxFiles": 1
-      }
-    ],
-    "output": {
-      "kind": "single-image",
-      "format": "png",
-      "aspectRatios": [
-        "1:1",
-        "16:9",
-        "4:5",
-        "9:16"
-      ]
     },
-    "promptTemplate": "Create a soap foam sculpture in the exact shape of the uploaded logo, made entirely of white soap bubbles and foam with realistic bubble textures. Place it on wet bathroom tiles in the brand’s signature color (match the color from the uploaded logo). Top-down view, centered composition. The tiles should be glossy and wet with water droplets scattered across the surface. Add smaller foam bubbles and soap suds around the main logo shape. Grout lines visible between tiles. Additional small foam shapes in corners. Product photography style, clean and vibrant lighting.",
-    "source": {
-      "repository": "https://github.com/jau123/nanobanana-trending-prompts",
-      "sourceFile": "prompts/prompts.json",
-      "sourceId": "2009722852010852444",
-      "url": "https://x.com/TechieBySA/status/2009722852010852444",
-      "author": "TechieSA",
-      "sourceDate": "2026-01-09",
-      "originalModel": "nanobanana",
-      "historicalLikes": 191,
-      "historicalViews": 8615,
-      "license": "CC BY 4.0",
-      "modified": true
-    }
+    "primaryContentCategory": "howto-art",
+    "relatedContentCategories": []
   },
   {
     "id": "motion-blur-silhouette-photography",
@@ -1420,7 +1610,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 22363,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "mystery-horror",
+    "relatedContentCategories": []
   },
   {
     "id": "transparent-floor-perspective-shot",
@@ -1465,7 +1657,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 50575,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "pov-experience",
+    "relatedContentCategories": []
   },
   {
     "id": "9-panel-consistent-photoshoot",
@@ -1510,7 +1704,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 38139,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "microdrama",
+    "relatedContentCategories": [
+      "social-relationship"
+    ]
   },
   {
     "id": "gen-z-photo-collage-generator",
@@ -1555,7 +1753,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 16262,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "social-relationship",
+    "relatedContentCategories": []
   },
   {
     "id": "fashion-magazine-portrait",
@@ -1600,7 +1800,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 13879,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "monochrome-studio-headshot",
@@ -1645,7 +1847,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 16236,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "social-relationship",
+    "relatedContentCategories": []
   },
   {
     "id": "minimalist-tailored-editorial-portrait",
@@ -1690,7 +1894,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 12322,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "multi-expression-portrait-grid",
@@ -1735,7 +1941,12 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 9371,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "comedy-meme",
+    "relatedContentCategories": [
+      "microdrama",
+      "social-relationship"
+    ]
   },
   {
     "id": "extreme-wide-angle-portrait",
@@ -1780,7 +1991,13 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 5728,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "challenges-journey",
+    "relatedContentCategories": [
+      "pov-experience",
+      "howto-survival",
+      "howto-outdoor"
+    ]
   },
   {
     "id": "rainy-window-cinematic-photography",
@@ -1825,7 +2042,12 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 6186,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "scenic-aesthetic",
+    "relatedContentCategories": [
+      "microdrama",
+      "mystery-horror"
+    ]
   },
   {
     "id": "3d-country-travel-guide",
@@ -1870,7 +2092,14 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 297076,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-outdoor",
+    "relatedContentCategories": [
+      "time-travel",
+      "scenic-aesthetic",
+      "challenges-journey",
+      "howto-survival"
+    ]
   },
   {
     "id": "minimalist-black-white-illustration",
@@ -1915,7 +2144,13 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 204361,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-art",
+    "relatedContentCategories": [
+      "stickman",
+      "educational-facts",
+      "howto-science"
+    ]
   },
   {
     "id": "fictional-world-3d-map-generator",
@@ -1960,7 +2195,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 76877,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "fantasy-mythology",
+    "relatedContentCategories": [
+      "what-if"
+    ]
   },
   {
     "id": "giant-fountain-pen-fantasy-artwork",
@@ -2005,7 +2244,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 31057,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "miniature-giant",
+    "relatedContentCategories": [
+      "fantasy-mythology"
+    ]
   },
   {
     "id": "3d-plush-character-generator",
@@ -2050,7 +2293,12 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 22926,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "kids-animation",
+    "relatedContentCategories": [
+      "fantasy-mythology",
+      "animal-pet"
+    ]
   },
   {
     "id": "anthropomorphic-streetwear-pet",
@@ -2095,7 +2343,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 64831,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "animal-pet",
+    "relatedContentCategories": []
   },
   {
     "id": "notebook-breakout-3d-illusion",
@@ -2140,13 +2390,20 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 15343,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-art",
+    "relatedContentCategories": [
+      "stickman",
+      "ai-transformation",
+      "miniature-giant",
+      "howto-diy"
+    ]
   },
   {
-    "id": "brand-logo-ice-sculpture",
-    "title": "Brand Logo Ice Sculpture",
-    "description": "Turn a brand concept into a photorealistic 3D ice sculpture.",
-    "category": "Illustration & 3D",
+    "id": "brand-logo-sculpture-studio",
+    "title": "Brand Logo Sculpture Studio",
+    "description": "Ubah logo menjadi visual tiga dimensi dengan pilihan material es, awan, busa sabun, atau monumen patung.",
+    "category": "Product & Brand",
     "inputMode": "image_required",
     "inputSlots": [
       {
@@ -2185,7 +2442,141 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 20734,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "variants": [
+      {
+        "id": "ice",
+        "labelId": "Patung Logo dari Es",
+        "labelEn": "Ice Logo Sculpture",
+        "promptTemplate": "[BRAND NAME]: Enter the brand name here.\nGoal: Generate a hyper-realistic studio photograph where the stylized logo icon of [BRAND NAME] is a physical 3D ice sculpture lying directly on a snowy surface.\nConstraint: NO TEXT inside or immediately near the central ice icon. Only the bottom signature. Light, airy background.\n\n1. THE CENTRAL ICE ARTIFACT\n- Main Subject: A large, 3D volumetric sculpture in the exact shape of the [BRAND NAME] logo icon.\n- Material: Crafted from high-purity crystalline ice with intricate internal textures, frost needles, and frozen air bubbles.\n- Details: The surface of the ice logo is covered with small, realistic water droplets and light condensation.\n- Perspective: The logo is positioned at a 3/4 angle, lying horizontally on the snow to show its depth and thickness.\n\n2. ENVIRONMENT & LAYOUT\n- View: Eye-level macro perspective, 3/4 view.\n- Surface: The logo is resting on a field of crisp, detailed, white powdery snow.\n- Background: A flawless, uniform, very light pale blue and white gradient background (much lighter than the original).\n- Shadow: A soft, realistic shadow is cast on the snow directly beneath the ice icon to ground it.\n\n3. BOTTOM BRAND SIGNATURE (CRITICAL)\n- Placement: A clean horizontal signature block centered at the bottom of the frame, far below the ice artifact.\n- Elements: A tiny, flat, minimalist black version of the [BRAND NAME] logo icon on the left.\n- Text: The word \"[BRAND NAME]\" in a clean, bold, black sans-serif typeface immediately to the right of the tiny logo.\n- Scale: The signature is very small and subtle compared to the main ice sculpture.\n\n4. AESTHETIC\n- Premium product photography, cold and crisp atmosphere, hyper-realistic 8k resolution, cinematic lighting, ultra-detailed textures.",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2033619671522345426",
+          "url": "https://x.com/AmirMushich/status/2033619671522345426",
+          "author": "AmirMušić",
+          "sourceDate": "2026-03-16",
+          "originalModel": "nanobanana",
+          "historicalLikes": 432,
+          "historicalViews": 20734,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      },
+      {
+        "id": "cloud",
+        "labelId": "Logo Berbentuk Awan",
+        "labelEn": "Cloud-Shaped Logo",
+        "promptTemplate": "[BRAND NAME]: The name of the brand.\nGoal: Generate a single, minimalist, and surreal image where a cloud is shaped like the brand's logo.\n\n1. THE LOGO CLOUD\n- **Subject**: A massive, photorealistic cumulus cloud in the exact geometric shape of the [BRAND NAME] logo.\n- **Texture**: Puffy, soft, and voluminous with natural sunlight illuminating the edges.\n- **Volume**: 3D sculptural appearance with realistic shadows within the cloud folds to show depth.\n\n2. ENVIRONMENT & BACKGROUND\n- **Sky**: A vast, clear, vibrant blue summer sky.\n- **Secondary Elements**: A few small, wispy, natural clouds scattered far in the background to enhance the sense of scale and realism.\n- **Lighting**: Bright, direct daylight coming from the side to create high-contrast highlights and shadows.\n\n3. INTEGRATED BRANDING\n- **Text**: The word \"[BRAND NAME]\" written in a clean, bold white sans-serif font.\n- **Icon**: A small, flat white version of the brand's logo placed next to the text.\n- **Positioning**: The branding (text + logo) is centered at the bottom of the frame, acting as a subtle anchor to the giant cloud above.\n\n4. STYLE\n- Surrealist photography, ultra-minimalist composition, high resolution, 8k, cinematic look, clean and airy vibe.",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2032908105994961090",
+          "url": "https://x.com/AmirMushich/status/2032908105994961090",
+          "author": "AmirMušić",
+          "sourceDate": "2026-03-14",
+          "originalModel": "nanobanana",
+          "historicalLikes": 3347,
+          "historicalViews": 151470,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      },
+      {
+        "id": "soap",
+        "labelId": "Patung Logo Busa Sabun",
+        "labelEn": "Soap-Foam Logo Sculpture",
+        "promptTemplate": "Create a soap foam sculpture in the exact shape of the uploaded logo, made entirely of white soap bubbles and foam with realistic bubble textures. Place it on wet bathroom tiles in the brand’s signature color (match the color from the uploaded logo). Top-down view, centered composition. The tiles should be glossy and wet with water droplets scattered across the surface. Add smaller foam bubbles and soap suds around the main logo shape. Grout lines visible between tiles. Additional small foam shapes in corners. Product photography style, clean and vibrant lighting.",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2009722852010852444",
+          "url": "https://x.com/TechieBySA/status/2009722852010852444",
+          "author": "TechieSA",
+          "sourceDate": "2026-01-09",
+          "originalModel": "nanobanana",
+          "historicalLikes": 191,
+          "historicalViews": 8615,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      },
+      {
+        "id": "monument",
+        "labelId": "Patung Logo Monumental",
+        "labelEn": "Monumental Logo Sculpture",
+        "promptTemplate": "Act as a High-End Product Photographer and CGI Artist.\n\nPHASE 1: SUBJECT & LOGIC\nGenerate a massive, perfectly centered, three-dimensional physical sculpture of the official, unaltered corporate logo for [BRAND NAME]. The sculpture must strictly adhere to the brand’s precise logo geometry and proportions (1:1 from brandbook). The sculpture is suspended in mid-air. Autonomously identify the exact official shape and structure of the [BRAND NAME] logo and render it as a single, flawless glass object without any modifications.\nPHASE 2: MATERIALITY (GLASS)\nThe entire logo is made of hyper-realistic, optical-grade crystal glass (not water, not gel). The material is solid, colorless, and boasts high clarity with a high refractive index. It must look heavy and монолитное (monolithic). The glass structure contains subtle, photorealistic microscopic flaws: fine polished scratches on the surface and minor internal inclusions (dust particles/seed bubbles, very few) to avoid “CGI plastic.” The edges must be precision-beveled and fire-polished.\n\nPHASE 3: ENVIRONMENT & CAUSTICS\nThe logo is suspended against a strictly clean, bright blue sky with sparse, naturally defined white cumulus clouds. NO land, NO trees, NO palms. The background is purely atmospheric. The focus is entirely on the glass logo. Critically render hyper-realistic, complex glass caustics: intense, sharp patterns of focused light and color (refractions of the blue sky) cast inside and onto the surface of the glass form due to the sunlight passing through it.\n\nTECH SPECS\nRendered with Arnold or Octane. Phase One XF, 120mm Macro lens. Aperture f/5.6 for sharp depth across the entire glass sculpture. Intense, direct sunlight (hard lighting) to maximize caustics. Global illumination, ray-traced refractions (double-sided geometry), and chromatic aberration emulation (subtle) for optical realism. Fine grain film emulation (Fujifilm Velvia 50).",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2043027627640799569",
+          "url": "https://x.com/AmirMushich/status/2043027627640799569",
+          "author": "AmirMušić",
+          "sourceDate": "2026-04-11",
+          "originalModel": "nanobanana",
+          "historicalLikes": 3214,
+          "historicalViews": 166409,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      }
+    ],
+    "sources": [
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2033619671522345426",
+        "url": "https://x.com/AmirMushich/status/2033619671522345426",
+        "author": "AmirMušić",
+        "sourceDate": "2026-03-16",
+        "originalModel": "nanobanana",
+        "historicalLikes": 432,
+        "historicalViews": 20734,
+        "license": "CC BY 4.0",
+        "modified": true
+      },
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2032908105994961090",
+        "url": "https://x.com/AmirMushich/status/2032908105994961090",
+        "author": "AmirMušić",
+        "sourceDate": "2026-03-14",
+        "originalModel": "nanobanana",
+        "historicalLikes": 3347,
+        "historicalViews": 151470,
+        "license": "CC BY 4.0",
+        "modified": true
+      },
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2009722852010852444",
+        "url": "https://x.com/TechieBySA/status/2009722852010852444",
+        "author": "TechieSA",
+        "sourceDate": "2026-01-09",
+        "originalModel": "nanobanana",
+        "historicalLikes": 191,
+        "historicalViews": 8615,
+        "license": "CC BY 4.0",
+        "modified": true
+      },
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2043027627640799569",
+        "url": "https://x.com/AmirMushich/status/2043027627640799569",
+        "author": "AmirMušić",
+        "sourceDate": "2026-04-11",
+        "originalModel": "nanobanana",
+        "historicalLikes": 3214,
+        "historicalViews": 166409,
+        "license": "CC BY 4.0",
+        "modified": true
+      }
+    ],
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "3d-translucent-anatomy-visualization",
@@ -2230,7 +2621,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 24946,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-science",
+    "relatedContentCategories": [
+      "educational-facts"
+    ]
   },
   {
     "id": "bobblehead-collectible-character",
@@ -2275,97 +2670,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 8666,
       "license": "CC BY 4.0",
       "modified": true
-    }
-  },
-  {
-    "id": "cloud-shaped-brand-logo",
-    "title": "Cloud-Shaped Brand Logo",
-    "description": "Create a surreal cloud formation shaped around a user-specified brand identity.",
-    "category": "Product & Brand",
-    "inputMode": "image_required",
-    "inputSlots": [
-      {
-        "id": "logo",
-        "label": "Brand Logo / Mark Reference",
-        "hint": "Upload a clean brand logo, monogram, or icon (PNG/JPG/WEBP with clear contrast).",
-        "required": true,
-        "accept": [
-          "image/png",
-          "image/jpeg",
-          "image/webp"
-        ],
-        "maxFiles": 1
-      }
-    ],
-    "output": {
-      "kind": "single-image",
-      "format": "png",
-      "aspectRatios": [
-        "1:1",
-        "16:9",
-        "4:5",
-        "9:16"
-      ]
     },
-    "promptTemplate": "[BRAND NAME]: The name of the brand.\nGoal: Generate a single, minimalist, and surreal image where a cloud is shaped like the brand's logo.\n\n1. THE LOGO CLOUD\n- **Subject**: A massive, photorealistic cumulus cloud in the exact geometric shape of the [BRAND NAME] logo.\n- **Texture**: Puffy, soft, and voluminous with natural sunlight illuminating the edges.\n- **Volume**: 3D sculptural appearance with realistic shadows within the cloud folds to show depth.\n\n2. ENVIRONMENT & BACKGROUND\n- **Sky**: A vast, clear, vibrant blue summer sky.\n- **Secondary Elements**: A few small, wispy, natural clouds scattered far in the background to enhance the sense of scale and realism.\n- **Lighting**: Bright, direct daylight coming from the side to create high-contrast highlights and shadows.\n\n3. INTEGRATED BRANDING\n- **Text**: The word \"[BRAND NAME]\" written in a clean, bold white sans-serif font.\n- **Icon**: A small, flat white version of the brand's logo placed next to the text.\n- **Positioning**: The branding (text + logo) is centered at the bottom of the frame, acting as a subtle anchor to the giant cloud above.\n\n4. STYLE\n- Surrealist photography, ultra-minimalist composition, high resolution, 8k, cinematic look, clean and airy vibe.",
-    "source": {
-      "repository": "https://github.com/jau123/nanobanana-trending-prompts",
-      "sourceFile": "prompts/prompts.json",
-      "sourceId": "2032908105994961090",
-      "url": "https://x.com/AmirMushich/status/2032908105994961090",
-      "author": "AmirMušić",
-      "sourceDate": "2026-03-14",
-      "originalModel": "nanobanana",
-      "historicalLikes": 3347,
-      "historicalViews": 151470,
-      "license": "CC BY 4.0",
-      "modified": true
-    }
-  },
-  {
-    "id": "monumental-3d-brand-sculpture",
-    "title": "Monumental 3D Brand Sculpture",
-    "description": "Create a monumental physical 3D sculpture inspired by a brand logo concept.",
-    "category": "Product & Brand",
-    "inputMode": "image_required",
-    "inputSlots": [
-      {
-        "id": "logo",
-        "label": "Brand Logo / Mark Reference",
-        "hint": "Upload a clean brand logo, monogram, or icon (PNG/JPG/WEBP with clear contrast).",
-        "required": true,
-        "accept": [
-          "image/png",
-          "image/jpeg",
-          "image/webp"
-        ],
-        "maxFiles": 1
-      }
-    ],
-    "output": {
-      "kind": "single-image",
-      "format": "png",
-      "aspectRatios": [
-        "1:1",
-        "16:9",
-        "4:5",
-        "9:16"
-      ]
-    },
-    "promptTemplate": "Act as a High-End Product Photographer and CGI Artist.\n\nPHASE 1: SUBJECT & LOGIC\nGenerate a massive, perfectly centered, three-dimensional physical sculpture of the official, unaltered corporate logo for [BRAND NAME]. The sculpture must strictly adhere to the brand’s precise logo geometry and proportions (1:1 from brandbook). The sculpture is suspended in mid-air. Autonomously identify the exact official shape and structure of the [BRAND NAME] logo and render it as a single, flawless glass object without any modifications.\nPHASE 2: MATERIALITY (GLASS)\nThe entire logo is made of hyper-realistic, optical-grade crystal glass (not water, not gel). The material is solid, colorless, and boasts high clarity with a high refractive index. It must look heavy and монолитное (monolithic). The glass structure contains subtle, photorealistic microscopic flaws: fine polished scratches on the surface and minor internal inclusions (dust particles/seed bubbles, very few) to avoid “CGI plastic.” The edges must be precision-beveled and fire-polished.\n\nPHASE 3: ENVIRONMENT & CAUSTICS\nThe logo is suspended against a strictly clean, bright blue sky with sparse, naturally defined white cumulus clouds. NO land, NO trees, NO palms. The background is purely atmospheric. The focus is entirely on the glass logo. Critically render hyper-realistic, complex glass caustics: intense, sharp patterns of focused light and color (refractions of the blue sky) cast inside and onto the surface of the glass form due to the sunlight passing through it.\n\nTECH SPECS\nRendered with Arnold or Octane. Phase One XF, 120mm Macro lens. Aperture f/5.6 for sharp depth across the entire glass sculpture. Intense, direct sunlight (hard lighting) to maximize caustics. Global illumination, ray-traced refractions (double-sided geometry), and chromatic aberration emulation (subtle) for optical realism. Fine grain film emulation (Fujifilm Velvia 50).",
-    "source": {
-      "repository": "https://github.com/jau123/nanobanana-trending-prompts",
-      "sourceFile": "prompts/prompts.json",
-      "sourceId": "2043027627640799569",
-      "url": "https://x.com/AmirMushich/status/2043027627640799569",
-      "author": "AmirMušić",
-      "sourceDate": "2026-04-11",
-      "originalModel": "nanobanana",
-      "historicalLikes": 3214,
-      "historicalViews": 166409,
-      "license": "CC BY 4.0",
-      "modified": true
-    }
+    "primaryContentCategory": "comedy-meme",
+    "relatedContentCategories": []
   },
   {
     "id": "brand-semantic-editorial-campaign",
@@ -2410,7 +2717,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 151515,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "integrated-brand-campaign-visual",
@@ -2455,7 +2764,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 180061,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "low-angle-hero-product-campaign",
@@ -2500,7 +2811,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 66346,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "affiliate-marketing",
+    "relatedContentCategories": []
   },
   {
     "id": "typography-mask-brand-poster",
@@ -2545,7 +2858,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 129480,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "macro-embroidered-textile-campaign",
@@ -2590,52 +2905,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 47927,
       "license": "CC BY 4.0",
       "modified": true
-    }
-  },
-  {
-    "id": "product-ingredient-flat-lay",
-    "title": "Product Ingredient Flat-Lay",
-    "description": "Create a dynamic product flat-lay surrounded by matching ingredients and details.",
-    "category": "Product & Brand",
-    "inputMode": "image_required",
-    "inputSlots": [
-      {
-        "id": "product",
-        "label": "Product Reference",
-        "hint": "Upload a clear photo of the product, bottle, packaging, or fashion item so its shape and label stay recognizable.",
-        "required": true,
-        "accept": [
-          "image/png",
-          "image/jpeg",
-          "image/webp"
-        ],
-        "maxFiles": 1
-      }
-    ],
-    "output": {
-      "kind": "single-image",
-      "format": "png",
-      "aspectRatios": [
-        "1:1",
-        "16:9",
-        "4:5",
-        "9:16"
-      ]
     },
-    "promptTemplate": "[product], centered top down flat lay, surrounded by [ingredients], fresh slices and whole pieces, glossy wet look, water splash frozen mid motion around the product, dewy droplets on label and surface, warm beige seamless background, soft directional sunlight, crisp realistic shadow, high end skincare advertising, ultra realistic macro product photography, 100mm lens look, f/8 sharp focus, clean composition, no extra text, 8k, 1:1",
-    "source": {
-      "repository": "https://github.com/jau123/nanobanana-trending-prompts",
-      "sourceFile": "prompts/prompts.json",
-      "sourceId": "2015423674061643925",
-      "url": "https://x.com/azed_ai/status/2015423674061643925",
-      "author": "Amira Zairi",
-      "sourceDate": "2026-01-25",
-      "originalModel": "nanobanana",
-      "historicalLikes": 924,
-      "historicalViews": 41660,
-      "license": "CC BY 4.0",
-      "modified": true
-    }
+    "primaryContentCategory": "affiliate-marketing",
+    "relatedContentCategories": []
   },
   {
     "id": "pov-retail-advertisement-poster",
@@ -2680,7 +2952,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 44630,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "affiliate-marketing",
+    "relatedContentCategories": []
   },
   {
     "id": "minimal-warm-studio-product-photography",
@@ -2725,7 +2999,13 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 57368,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": [
+      "satisfying-restoration",
+      "howto-home-hacks",
+      "howto-gardening"
+    ]
   },
   {
     "id": "indonesian-food-explainer-infographic",
@@ -2770,12 +3050,14 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 111048,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-cooking",
+    "relatedContentCategories": []
   },
   {
-    "id": "cinematic-food-advertising",
-    "title": "Cinematic Food Advertising",
-    "description": "Create an editorial food advertisement with cinematic food-photography styling.",
+    "id": "food-commercial-hero-studio",
+    "title": "Food Commercial Hero Studio",
+    "description": "Buat foto utama makanan untuk konten kuliner dengan pilihan gaya sinematik dramatis atau foto komersial realistis yang bersih.",
     "category": "Food & Drink",
     "inputMode": "image_required",
     "inputSlots": [
@@ -2815,7 +3097,77 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 18315,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "variants": [
+      {
+        "id": "cinematic",
+        "labelId": "Iklan Kuliner Sinematik",
+        "labelEn": "Cinematic Food Advertising",
+        "promptTemplate": "{\n  \"global_settings\": {\n    \"resolution\": \"8K ultra high definition\",\n    \"aspect_ratio\": \"2:3 vertical\",\n    \"image_type\": \"AI-edited cinematic food photography\",\n    \"detail_level\": \"extreme micro-detail, sharp focus, clean edges\",\n    \"style_constraint\": \"enhanced realism, minimal alteration from original composition\"\n  },\n\n  \"module_1_image_1_style\": {\n    \"subject\": \"single hard-shell taco\",\n    \"composition\": {\n      \"orientation\": \"diagonal, floating in mid-air\",\n      \"foreground_focus\": \"taco shell and filling\",\n      \"motion\": \"ingredients suspended, sauce splash frozen mid-air\"\n    },\n    \"visible_elements\": {\n      \"shell\": \"golden yellow hard taco shell with crisp texture\",\n      \"filling\": [\n        \"shredded cooked meat with visible fibers\",\n        \"green sauce layered on top\",\n        \"small red diced pieces\",\n        \"white crumbled cheese\"\n      ],\n      \"floating_garnish\": [\n        \"avocado slices\",\n        \"purple onion rings\",\n        \"green herb leaves\",\n        \"small reddish-brown meat cubes\",\n        \"tiny white crumbs\"\n      ],\n      \"liquid\": \"orange-red sauce splash erupting upward behind taco\"\n    },\n    \"lighting\": {\n      \"type\": \"high-contrast studio lighting\",\n      \"highlights\": \"glossy reflections on sauce and meat\",\n      \"background_lights\": \"soft circular bokeh in warm and cool tones\"\n    },\n    \"background\": {\n      \"color\": \"dark with neon-like blurred lights\",\n      \"depth\": \"strong depth of field, background fully defocused\"\n    }\n  },\n\n  \"module_2_image_2_style\": {\n    \"subject\": \"three grilled meat skewers\",\n    \"composition\": {\n      \"orientation\": \"vertical skewers, slightly angled\",\n      \"foreground_focus\": \"center skewer\",\n      \"motion\": \"ingredients and sauce suspended\"\n    },\n    \"visible_elements\": {\n      \"skewers\": \"wooden sticks with pointed ends\",\n      \"meat\": \"chunked grilled meat with char marks and uneven texture\",\n      \"garnish\": \"small green herb leaves attached to meat\",\n      \"floating_items\": [\n        \"round cucumber slices\",\n        \"thin onion rings\"\n      ],\n      \"sauce\": {\n        \"container\": \"small white ramekin\",\n        \"action\": \"thick orange sauce splashing upward from bowl\"\n      },\n      \"particles\": \"tiny spice or crumb particles scattered in air\"\n    },\n    \"lighting\": {\n      \"type\": \"dramatic directional lighting\",\n      \"highlights\": \"strong sheen on meat surface\",\n      \"contrast\": \"deep shadows\"\n    },\n    \"background\": {\n      \"color\": \"solid deep red\",\n      \"texture\": \"soft grain with floating particles\"\n    }\n  },\n\n  \"module_3_image_3_style\": {\n    \"subject\": \"four sushi rolls\",\n    \"composition\": {\n      \"orientation\": \"floating cluster\",\n      \"spacing\": \"uneven depth, some closer, some blurred behind\",\n      \"motion\": \"sesame seeds and herbs suspended\"\n    },\n    \"visible_elements\": {\n      \"sushi_structure\": {\n        \"outer_layer\": \"white rice\",\n        \"inner_layer\": \"dark seaweed\",\n        \"fillings\": [\n          \"orange fish slice\",\n          \"green avocado\"\n        ]\n      },\n      \"toppings\": [\n        \"toasted sesame seeds\",\n        \"brown crunchy coating\",\n        \"finely chopped green herbs\"\n      ],\n      \"particles\": [\n        \"sesame seeds\",\n        \"small green herb pieces\"\n      ]\n    },\n    \"lighting\": {\n      \"type\": \"soft but crisp studio lighting\",\n      \"focus\": \"front sushi pieces sharp, rear slightly blurred\"\n    },\n    \"background\": {\n      \"color\": \"dark blue-grey\",\n      \"depth\": \"clean bokeh-free backdrop with floating particles\"\n    }\n  },\n  \"post_processing\": {\n    \"clarity\": \"ultra-sharp\",\n    \"noise\": \"minimal\",\n    \"color_balance\": \"rich but natural\",\n    \"ai_signature\": \"clean AI-edited look without exaggeration\"\n  }\n}",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2009887009591226787",
+          "url": "https://x.com/meng_dagg695/status/2009887009591226787",
+          "author": "ShaHid WaNii",
+          "sourceDate": "2026-01-10",
+          "originalModel": "gptimage",
+          "historicalLikes": 480,
+          "historicalViews": 18315,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      },
+      {
+        "id": "commercial",
+        "labelId": "Fotografi Kuliner Komersial",
+        "labelEn": "Commercial Food Photography",
+        "promptTemplate": "{\n  \"resolution\": \"8K UHD\",\n  \"aspect_ratio\": \"3:4\",\n  \"image_style\": \"hyper-realistic commercial food photography\",\n  \"global_settings\": {\n    \"quality\": \"Ultra-high detail, razor-sharp focus, premium street food clarity\",\n    \"lighting\": \"Controlled studio lighting emphasizing meat texture, char marks, and sauce glistening\",\n    \"motion\": \"Frozen mid-air elements with subtle gravity realism\",\n    \"background_style\": \"Solid or smooth gradient background, color varies per module\",\n    \"camera\": \"High-speed photography look, shallow to medium depth of field\",\n    \"post_processing\": \"Rich contrast, warm savory tones, natural shine, appetizing color grading\"\n  },\n  \"modules\": {\n    \n    \"module_1_classic_doner_slice_explosion\": {\n      \"scene_description\": \"A dramatic vertical döner stack with flying meat slices and sauce droplets\",\n      \"doner\": {\n        \"type\": \"Traditional Turkish döner kebab slices\",\n        \"texture\": \"Thinly sliced beef and lamb mix with visible char marks\",\n        \"cut\": \"Paper-thin ribbons\",\n        \"position\": \"Stacked vertically and floating mid-air\"\n      },\n      \"details\": {\n        \"char_marks\": \"Dark caramelized edges with grill stripes\",\n        \"fat_marbling\": \"Glistening fat streaks between meat layers\",\n        \"seasoning\": \"Visible spice particles on meat surface\"\n      },\n      \"motion_effects\": {\n        \"meat_slices\": \"Individual döner slices spiraling outward\",\n        \"sauce\": \"White garlic sauce and red chili sauce droplets splashing\",\n        \"herbs\": \"Fresh parsley leaves floating in air\"\n      },\n      \"background\": {\n        \"color\": \"Deep crimson red\",\n        \"texture\": \"Smooth, seamless\"\n      }\n    },\n\n    \"module_2_minimal_doner_durum_floating\": {\n      \"scene_description\": \"Minimalist premium döner dürüm presentation with controlled floating ingredients\",\n      \"doner\": {\n        \"type\": \"Perfectly wrapped dürüm (wrap) cross-section\",\n        \"arrangement\": \"Single dürüm cut in half, floating vertically\",\n        \"surface\": \"Lightly toasted lavash bread with golden char marks\"\n      },\n      \"accent_elements\": {\n        \"filling\": \"Layered döner meat, lettuce, tomatoes, onions visible in cross-section\",\n        \"sauce\": \"White garlic yogurt sauce drizzling elegantly\",\n        \"vegetables\": \"Fresh red tomato slices, crisp lettuce, purple onion rings\"\n      },\n      \"motion_effects\": {\n        \"particles\": \"Subtle floating spice particles and herb fragments\",\n        \"drops\": \"Sauce droplets frozen mid-fall\"\n      },\n      \"background\": {\n        \"color\": \"Warm terracotta orange\",\n        \"gradient\": \"Very soft tonal gradient\"\n      }\n    },\n\n    \"module_3_doner_sauce_pour_drama\": {\n      \"scene_description\": \"Cinematic sauce pour over döner meat pile\",\n      \"doner\": {\n        \"type\": \"Mountain of freshly sliced döner meat\",\n        \"texture\": \"Highly detailed crispy edges and tender interior\"\n      },\n      \"additional_elements\": {\n        \"sauces\": {\n          \"white_sauce\": {\n            \"state\": \"Thick creamy garlic yogurt sauce pouring from above\",\n            \"motion\": \"Frozen in elegant flowing ribbon\"\n          },\n          \"red_sauce\": {\n            \"state\": \"Spicy red chili sauce drizzling alongside\",\n            \"motion\": \"Thin crimson streams intertwining with white sauce\"\n          }\n        },\n        \"vegetables\": [\n          \"Sliced tomatoes\",\n          \"Chopped lettuce\",\n          \"Thinly sliced onions\",\n          \"Fresh parsley sprigs\"\n        ]\n      },\n      \"motion_effects\": {\n        \"splashes\": \"Micro sauce splashes on meat surface\",\n        \"particles\": \"Floating spice particles and herb fragments\",\n        \"steam\": \"Subtle heat vapor rising from meat\"\n      },\n      \"background\": {\n        \"color\": \"Dark charcoal black\",\n        \"tone\": \"High contrast, premium street food aesthetic\"\n      }\n    },\n\n    \"module_4_modern_doner_deconstructed_composition\": {\n      \"scene_description\": \"Modern deconstructed döner composition in mid-air\",\n      \"elements\": {\n        \"bread\": \"Pieces of toasted lavash bread floating separately\",\n        \"meat\": \"Individual döner slices suspended at different angles\",\n        \"vegetables\": \"Tomato slices, lettuce leaves, onion rings floating between layers\",\n        \"sauces\": \"Glossy sauce ribbons connecting elements artistically\"\n      },\n      \"motion_effects\": {\n        \"particles\": \"Ultra-fine spice dust suspended in air\",\n        \"drops\": \"Scattered sauce droplets frozen in motion\",\n        \"steam\": \"Minimal heat waves rising from meat\"\n      },\n      \"background\": {\n        \"color\": \"Muted sage green\",\n        \"texture\": \"Smooth, seamless\"\n      }\n    },\n\n    \"module_5_rotating_doner_spit_close_up\": {\n      \"scene_description\": \"Extreme close-up of döner meat on vertical spit with knife slice frozen in time\",\n      \"doner_spit\": {\n        \"type\": \"Vertical döner tower on rotating spit\",\n        \"texture\": \"Layers of seasoned meat with charred outer crust\",\n        \"detail\": \"Visible spices, fat marbling, and grill marks\"\n      },\n      \"action_elements\": {\n        \"knife\": \"Large döner knife mid-slice through meat\",\n        \"meat_slice\": \"Fresh slice falling away from spit\",\n        \"shavings\": \"Meat shavings and crispy bits floating\"\n      },\n      \"motion_effects\": {\n        \"particles\": \"Charred bits and seasoning particles in air\",\n        \"steam\": \"Heat vapor wisps rising from fresh cut\"\n      },\n      \"background\": {\n        \"color\": \"Rich golden amber\",\n        \"texture\": \"Smooth gradient\"\n      }\n    },\n\n    \"module_6_doner_plate_overhead_explosion\": {\n      \"scene_description\": \"Overhead shot of döner plate with ingredients exploding upward\",\n      \"composition\": {\n        \"base\": \"Thin lavash bread pieces on bottom\",\n        \"center\": \"Pile of döner meat slices\",\n        \"explosion\": \"All ingredients bursting upward in circular pattern\"\n      },\n      \"flying_elements\": [\n        \"Döner meat slices spiraling\",\n        \"French fries launching upward\",\n        \"Grilled peppers and tomatoes\",\n        \"Fresh parsley and sumac\",\n        \"Sauce droplets spraying\",\n        \"Lemon wedges\"\n      ],\n      \"motion_effects\": {\n        \"height_variation\": \"Elements at different heights creating depth\",\n        \"rotation\": \"Some elements rotating while airborne\"\n      },\n      \"background\": {\n        \"color\": \"Deep burgundy red\",\n        \"style\": \"Vignette effect focusing on center\"\n      }\n    }\n\n  },\n  \"negative_prompt\": [\n    \"text\",\n    \"logos\",\n    \"branding\",\n    \"hands\",\n    \"people\",\n    \"utensils beyond döner knife\",\n    \"full plates visible\",\n    \"tables\",\n    \"restaurant interior\",\n    \"cartoon style\",\n    \"raw meat\",\n    \"excessive grease pooling\",\n    \"burnt or overcooked appearance\",\n    \"overexposure\",\n    \"artificial glow\",\n    \"low detail textures\",\n    \"unappetizing colors\",\n    \"plastic-looking food\"\n  ]\n}",
+        "source": {
+          "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+          "sourceFile": "prompts/prompts.json",
+          "sourceId": "2009941784965853278",
+          "url": "https://x.com/kaanakz/status/2009941784965853278",
+          "author": "Kaan",
+          "sourceDate": "2026-01-10",
+          "originalModel": "nanobanana",
+          "historicalLikes": 414,
+          "historicalViews": 20317,
+          "license": "CC BY 4.0",
+          "modified": true
+        }
+      }
+    ],
+    "sources": [
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2009887009591226787",
+        "url": "https://x.com/meng_dagg695/status/2009887009591226787",
+        "author": "ShaHid WaNii",
+        "sourceDate": "2026-01-10",
+        "originalModel": "gptimage",
+        "historicalLikes": 480,
+        "historicalViews": 18315,
+        "license": "CC BY 4.0",
+        "modified": true
+      },
+      {
+        "repository": "https://github.com/jau123/nanobanana-trending-prompts",
+        "sourceFile": "prompts/prompts.json",
+        "sourceId": "2009941784965853278",
+        "url": "https://x.com/kaanakz/status/2009941784965853278",
+        "author": "Kaan",
+        "sourceDate": "2026-01-10",
+        "originalModel": "nanobanana",
+        "historicalLikes": 414,
+        "historicalViews": 20317,
+        "license": "CC BY 4.0",
+        "modified": true
+      }
+    ],
+    "primaryContentCategory": "food-imagination",
+    "relatedContentCategories": []
   },
   {
     "id": "technical-food-infographic",
@@ -2860,52 +3212,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 24860,
       "license": "CC BY 4.0",
       "modified": true
-    }
-  },
-  {
-    "id": "hyper-realistic-commercial-food-photography",
-    "title": "Hyper-Realistic Commercial Food Photography",
-    "description": "Create high-end commercial food photography with realistic details and appetizing lighting.",
-    "category": "Food & Drink",
-    "inputMode": "image_required",
-    "inputSlots": [
-      {
-        "id": "food",
-        "label": "Food / Dish Reference",
-        "hint": "Upload a clear photo of the dish, meal, or beverage to feature as the main culinary subject.",
-        "required": true,
-        "accept": [
-          "image/png",
-          "image/jpeg",
-          "image/webp"
-        ],
-        "maxFiles": 1
-      }
-    ],
-    "output": {
-      "kind": "single-image",
-      "format": "png",
-      "aspectRatios": [
-        "1:1",
-        "16:9",
-        "4:5",
-        "9:16"
-      ]
     },
-    "promptTemplate": "{\n  \"resolution\": \"8K UHD\",\n  \"aspect_ratio\": \"3:4\",\n  \"image_style\": \"hyper-realistic commercial food photography\",\n  \"global_settings\": {\n    \"quality\": \"Ultra-high detail, razor-sharp focus, premium street food clarity\",\n    \"lighting\": \"Controlled studio lighting emphasizing meat texture, char marks, and sauce glistening\",\n    \"motion\": \"Frozen mid-air elements with subtle gravity realism\",\n    \"background_style\": \"Solid or smooth gradient background, color varies per module\",\n    \"camera\": \"High-speed photography look, shallow to medium depth of field\",\n    \"post_processing\": \"Rich contrast, warm savory tones, natural shine, appetizing color grading\"\n  },\n  \"modules\": {\n    \n    \"module_1_classic_doner_slice_explosion\": {\n      \"scene_description\": \"A dramatic vertical döner stack with flying meat slices and sauce droplets\",\n      \"doner\": {\n        \"type\": \"Traditional Turkish döner kebab slices\",\n        \"texture\": \"Thinly sliced beef and lamb mix with visible char marks\",\n        \"cut\": \"Paper-thin ribbons\",\n        \"position\": \"Stacked vertically and floating mid-air\"\n      },\n      \"details\": {\n        \"char_marks\": \"Dark caramelized edges with grill stripes\",\n        \"fat_marbling\": \"Glistening fat streaks between meat layers\",\n        \"seasoning\": \"Visible spice particles on meat surface\"\n      },\n      \"motion_effects\": {\n        \"meat_slices\": \"Individual döner slices spiraling outward\",\n        \"sauce\": \"White garlic sauce and red chili sauce droplets splashing\",\n        \"herbs\": \"Fresh parsley leaves floating in air\"\n      },\n      \"background\": {\n        \"color\": \"Deep crimson red\",\n        \"texture\": \"Smooth, seamless\"\n      }\n    },\n\n    \"module_2_minimal_doner_durum_floating\": {\n      \"scene_description\": \"Minimalist premium döner dürüm presentation with controlled floating ingredients\",\n      \"doner\": {\n        \"type\": \"Perfectly wrapped dürüm (wrap) cross-section\",\n        \"arrangement\": \"Single dürüm cut in half, floating vertically\",\n        \"surface\": \"Lightly toasted lavash bread with golden char marks\"\n      },\n      \"accent_elements\": {\n        \"filling\": \"Layered döner meat, lettuce, tomatoes, onions visible in cross-section\",\n        \"sauce\": \"White garlic yogurt sauce drizzling elegantly\",\n        \"vegetables\": \"Fresh red tomato slices, crisp lettuce, purple onion rings\"\n      },\n      \"motion_effects\": {\n        \"particles\": \"Subtle floating spice particles and herb fragments\",\n        \"drops\": \"Sauce droplets frozen mid-fall\"\n      },\n      \"background\": {\n        \"color\": \"Warm terracotta orange\",\n        \"gradient\": \"Very soft tonal gradient\"\n      }\n    },\n\n    \"module_3_doner_sauce_pour_drama\": {\n      \"scene_description\": \"Cinematic sauce pour over döner meat pile\",\n      \"doner\": {\n        \"type\": \"Mountain of freshly sliced döner meat\",\n        \"texture\": \"Highly detailed crispy edges and tender interior\"\n      },\n      \"additional_elements\": {\n        \"sauces\": {\n          \"white_sauce\": {\n            \"state\": \"Thick creamy garlic yogurt sauce pouring from above\",\n            \"motion\": \"Frozen in elegant flowing ribbon\"\n          },\n          \"red_sauce\": {\n            \"state\": \"Spicy red chili sauce drizzling alongside\",\n            \"motion\": \"Thin crimson streams intertwining with white sauce\"\n          }\n        },\n        \"vegetables\": [\n          \"Sliced tomatoes\",\n          \"Chopped lettuce\",\n          \"Thinly sliced onions\",\n          \"Fresh parsley sprigs\"\n        ]\n      },\n      \"motion_effects\": {\n        \"splashes\": \"Micro sauce splashes on meat surface\",\n        \"particles\": \"Floating spice particles and herb fragments\",\n        \"steam\": \"Subtle heat vapor rising from meat\"\n      },\n      \"background\": {\n        \"color\": \"Dark charcoal black\",\n        \"tone\": \"High contrast, premium street food aesthetic\"\n      }\n    },\n\n    \"module_4_modern_doner_deconstructed_composition\": {\n      \"scene_description\": \"Modern deconstructed döner composition in mid-air\",\n      \"elements\": {\n        \"bread\": \"Pieces of toasted lavash bread floating separately\",\n        \"meat\": \"Individual döner slices suspended at different angles\",\n        \"vegetables\": \"Tomato slices, lettuce leaves, onion rings floating between layers\",\n        \"sauces\": \"Glossy sauce ribbons connecting elements artistically\"\n      },\n      \"motion_effects\": {\n        \"particles\": \"Ultra-fine spice dust suspended in air\",\n        \"drops\": \"Scattered sauce droplets frozen in motion\",\n        \"steam\": \"Minimal heat waves rising from meat\"\n      },\n      \"background\": {\n        \"color\": \"Muted sage green\",\n        \"texture\": \"Smooth, seamless\"\n      }\n    },\n\n    \"module_5_rotating_doner_spit_close_up\": {\n      \"scene_description\": \"Extreme close-up of döner meat on vertical spit with knife slice frozen in time\",\n      \"doner_spit\": {\n        \"type\": \"Vertical döner tower on rotating spit\",\n        \"texture\": \"Layers of seasoned meat with charred outer crust\",\n        \"detail\": \"Visible spices, fat marbling, and grill marks\"\n      },\n      \"action_elements\": {\n        \"knife\": \"Large döner knife mid-slice through meat\",\n        \"meat_slice\": \"Fresh slice falling away from spit\",\n        \"shavings\": \"Meat shavings and crispy bits floating\"\n      },\n      \"motion_effects\": {\n        \"particles\": \"Charred bits and seasoning particles in air\",\n        \"steam\": \"Heat vapor wisps rising from fresh cut\"\n      },\n      \"background\": {\n        \"color\": \"Rich golden amber\",\n        \"texture\": \"Smooth gradient\"\n      }\n    },\n\n    \"module_6_doner_plate_overhead_explosion\": {\n      \"scene_description\": \"Overhead shot of döner plate with ingredients exploding upward\",\n      \"composition\": {\n        \"base\": \"Thin lavash bread pieces on bottom\",\n        \"center\": \"Pile of döner meat slices\",\n        \"explosion\": \"All ingredients bursting upward in circular pattern\"\n      },\n      \"flying_elements\": [\n        \"Döner meat slices spiraling\",\n        \"French fries launching upward\",\n        \"Grilled peppers and tomatoes\",\n        \"Fresh parsley and sumac\",\n        \"Sauce droplets spraying\",\n        \"Lemon wedges\"\n      ],\n      \"motion_effects\": {\n        \"height_variation\": \"Elements at different heights creating depth\",\n        \"rotation\": \"Some elements rotating while airborne\"\n      },\n      \"background\": {\n        \"color\": \"Deep burgundy red\",\n        \"style\": \"Vignette effect focusing on center\"\n      }\n    }\n\n  },\n  \"negative_prompt\": [\n    \"text\",\n    \"logos\",\n    \"branding\",\n    \"hands\",\n    \"people\",\n    \"utensils beyond döner knife\",\n    \"full plates visible\",\n    \"tables\",\n    \"restaurant interior\",\n    \"cartoon style\",\n    \"raw meat\",\n    \"excessive grease pooling\",\n    \"burnt or overcooked appearance\",\n    \"overexposure\",\n    \"artificial glow\",\n    \"low detail textures\",\n    \"unappetizing colors\",\n    \"plastic-looking food\"\n  ]\n}",
-    "source": {
-      "repository": "https://github.com/jau123/nanobanana-trending-prompts",
-      "sourceFile": "prompts/prompts.json",
-      "sourceId": "2009941784965853278",
-      "url": "https://x.com/kaanakz/status/2009941784965853278",
-      "author": "Kaan",
-      "sourceDate": "2026-01-10",
-      "originalModel": "nanobanana",
-      "historicalLikes": 414,
-      "historicalViews": 20317,
-      "license": "CC BY 4.0",
-      "modified": true
-    }
+    "primaryContentCategory": "howto-cooking",
+    "relatedContentCategories": []
   },
   {
     "id": "pizza-cheese-pull-macro",
@@ -2950,7 +3259,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 20989,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "food-imagination",
+    "relatedContentCategories": []
   },
   {
     "id": "iced-tea-donut-flat-lay",
@@ -2995,7 +3306,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 7363,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "food-imagination",
+    "relatedContentCategories": []
   },
   {
     "id": "minimalist-recipe-infographic",
@@ -3040,7 +3353,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 14167,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-cooking",
+    "relatedContentCategories": []
   },
   {
     "id": "weekly-meal-prep-visual-planner",
@@ -3085,7 +3400,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 5897,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-cooking",
+    "relatedContentCategories": []
   },
   {
     "id": "step-by-step-recipe-visual",
@@ -3130,7 +3447,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 9039,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-cooking",
+    "relatedContentCategories": []
   },
   {
     "id": "sports-tribute-double-exposure-poster",
@@ -3175,7 +3494,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 411502,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "challenges-journey",
+    "relatedContentCategories": []
   },
   {
     "id": "youth-brand-digital-collage",
@@ -3220,7 +3541,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 68022,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "social-relationship",
+    "relatedContentCategories": []
   },
   {
     "id": "fragmented-paper-portrait-poster",
@@ -3265,52 +3588,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 134237,
       "license": "CC BY 4.0",
       "modified": true
-    }
-  },
-  {
-    "id": "fashion-social-editorial-poster",
-    "title": "Fashion Social Editorial Poster",
-    "description": "Create a fashion editorial poster for a user-described character and outfit.",
-    "category": "Poster Design",
-    "inputMode": "image_required",
-    "inputSlots": [
-      {
-        "id": "person",
-        "label": "Person / Face Reference",
-        "hint": "Upload a clear photo of the person whose face, identity, or styling should anchor the generated photograph.",
-        "required": true,
-        "accept": [
-          "image/png",
-          "image/jpeg",
-          "image/webp"
-        ],
-        "maxFiles": 1
-      }
-    ],
-    "output": {
-      "kind": "single-image",
-      "format": "png",
-      "aspectRatios": [
-        "1:1",
-        "16:9",
-        "4:5",
-        "9:16"
-      ]
     },
-    "promptTemplate": "A photorealistic fashion upper body shot of [Character Description and expression] wearing [Detailed Outfit Description]. The subject is framed inside a central white Instagram-style post border.\n\nComposition & Spacing: The white frame is perfectly centered in the middle of the image, leaving balanced empty [Soft Background Color matching the outfit] space above and below the frame to match the theme.\n\nFrame Details: The top, left, and right white borders are very thin. The bottom white section is thicker to include UI elements. The bottom section features a red heart icon, comment bubble, share icon, and bookmark icon.\n\nText Details: Clearly visible text on the bottom panel: \"[Number] likes\", username \"[Username]\", caption \"[Caption text]... more\", and below that, \"View all comments\".\n\n3D Pop-Out Effect & Hand Pose:\n[CHOOSE ONE OF THE FOLLOWING ACTIONS OR DESCRIBE YOUR OWN ACTION:]\n 1. (Grip): head and arms are physically popping out OVER the top and side thin borders. hands are realistically gripping the outer edges of the thin side borders, appearing to hold the frame firmly.\n2. (Kiss): Her body is leaning forward towards the camera, creating a strong sense of depth. Her head remains securely framed WITHIN the top thin white border. Only her right hand, raised near her mouth in a blowing-kiss gesture, physically extends forward and breaks OUT of the thin side frame boundary. Her left hand realistically grips the side edge.\n3. (Resting): She is looking directly at the camera with a gentle smile. Her head and shoulders physically pop out OVER the top thin white border. Crucially, her hands are realistically resting comfortably on top of the thicker bottom white UI panel, appearing to lean casually on the frame edge.\n4. (Dynamic Frame): Her upper body and head remain secure WITHIN the boundaries of the white frame. However, both of her arms are fully extended outward dynamically, breaking past the thin borders up to her elbows, reaching straight toward the camera lens. She forms a distinct “L” shape with both hands, as if framing a scene. Due to perspective, her hands are positioned significantly closer to the camera than her face, showing strong spatial depth.\n\nSubject Dimensionality & Texture: The subject must look like a solid, three-dimensional figure, not flat. Emphasize the detailed texture of the [Specific Fabric Name from outfit description], the contours of the face, and realistic hair details. She should have distinct depth separating her from the flat [Background Color] background.\n\nLighting & Shadows: Professional studio lighting creating soft, realistic drop shadows cast by the physical frame and, crucially, by the [popping-out elements, e.g., hands/head/arms] onto the solid flat [Background Color] background, enhancing the dramatic depth and illusion. High definition, commercial photography.",
-    "source": {
-      "repository": "https://github.com/jau123/nanobanana-trending-prompts",
-      "sourceFile": "prompts/prompts.json",
-      "sourceId": "2016237325639155913",
-      "url": "https://x.com/Arminn_Ai/status/2016237325639155913",
-      "author": "ΛRMIN | AI",
-      "sourceDate": "2026-01-27",
-      "originalModel": "nanobanana",
-      "historicalLikes": 1003,
-      "historicalViews": 37456,
-      "license": "CC BY 4.0",
-      "modified": true
-    }
+    "primaryContentCategory": "howto-art",
+    "relatedContentCategories": [
+      "mystery-horror"
+    ]
   },
   {
     "id": "futuristic-civilization-worldbuilding",
@@ -3355,7 +3637,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 87650,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "what-if",
+    "relatedContentCategories": [
+      "time-travel"
+    ]
   },
   {
     "id": "geometric-high-end-advertisement",
@@ -3400,7 +3686,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 39985,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": []
   },
   {
     "id": "isometric-technical-infographic",
@@ -3445,7 +3733,18 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 159772,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-science",
+    "relatedContentCategories": [
+      "satisfying-restoration",
+      "educational-facts",
+      "howto-diy",
+      "howto-survival",
+      "howto-repair",
+      "howto-home-hacks",
+      "howto-gardening",
+      "howto-productivity"
+    ]
   },
   {
     "id": "3d-kinetic-brand-typography",
@@ -3490,7 +3789,11 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 133037,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "product-story",
+    "relatedContentCategories": [
+      "howto-productivity"
+    ]
   },
   {
     "id": "glassmorphism-ui-mockup-generator",
@@ -3535,7 +3838,9 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 139882,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-productivity",
+    "relatedContentCategories": []
   },
   {
     "id": "object-meets-hand-drawn-doodle-ad",
@@ -3580,7 +3885,12 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 23391,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-art",
+    "relatedContentCategories": [
+      "stickman",
+      "howto-diy"
+    ]
   },
   {
     "id": "typographic-object-silhouette",
@@ -3625,21 +3935,23 @@ export const NANO_BANANA_TOOLS = [
       "historicalViews": 20003,
       "license": "CC BY 4.0",
       "modified": true
-    }
+    },
+    "primaryContentCategory": "howto-art",
+    "relatedContentCategories": []
   }
 ];
 
 export const NANO_BANANA_CATALOG_STATS = {
-  "total": 80,
-  "imageRequired": 75,
+  "total": 73,
+  "imageRequired": 68,
   "imageOptional": 5,
   "textOnly": 0,
   "categoryCounts": {
     "Photography": 16,
-    "Illustration & 3D": 16,
-    "Product & Brand": 16,
-    "Food & Drink": 13,
-    "Poster Design": 11,
-    "UI & Graphic": 8
+    "Illustration & 3D": 15,
+    "Product & Brand": 14,
+    "Food & Drink": 12,
+    "Poster Design": 10,
+    "UI & Graphic": 6
   }
 };

@@ -29,6 +29,8 @@ describe('31-Category AI Visual Tools Integration & Landing Showcase', () => {
       }
 
       if (cat.id === 'product-story' || cat.id === 'affiliate-marketing') {
+        expect(bundle.featuredStudios).toHaveLength(2);
+        expect(bundle.featuredStudios.map((studio) => studio.studioTab)).toEqual(['fashion_3qv', 'packshot_studio']);
         expect(bundle.isCommercial).toBe(true);
         expect(bundle.fashionPrimary?.studioTab).toBe('fashion_3qv');
         expect(bundle.fashionPrimary?.isFashion3qv).toBe(true);
@@ -40,8 +42,22 @@ describe('31-Category AI Visual Tools Integration & Landing Showcase', () => {
         expect(bundle.isCommercial).toBe(false);
         expect(bundle.fashionPrimary).toBeUndefined();
         expect(bundle.nonFashionPrimary).toBeUndefined();
+        if (['microdrama', 'relatable-animated', 'ai-transformation', 'kids-animation', 'fantasy-mythology', 'social-relationship', 'mystery-horror'].includes(cat.id)) {
+          expect(bundle.featuredStudios.map((studio) => studio.studioTab)).toContain('character_turnaround');
+        } else {
+          expect(bundle.featuredStudios).toHaveLength(0);
+        }
       }
     }
+  });
+
+  it('does not fall back to time-travel recommendations for Stickman or Microdrama', () => {
+    const stickman = getCategoryToolRecommendations('stickman');
+    const microdrama = getCategoryToolRecommendations('microdrama');
+    expect(stickman.tools.map((tool) => tool.toolId)).toContain('minimalist-black-white-illustration');
+    expect(microdrama.tools.map((tool) => tool.toolId)).toContain('9-panel-consistent-photoshoot');
+    expect(stickman.tools.length).toBeGreaterThanOrEqual(3);
+    expect(microdrama.tools.length).toBeGreaterThanOrEqual(3);
   });
 
   it('verifies all Landing Page visual showcase items point to real preview images on disk', () => {

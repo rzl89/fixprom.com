@@ -83,6 +83,14 @@ export const ToolsPage: React.FC = () => {
     return 'catalog';
   }, [location.search]);
 
+  const toolsCatalogReturnPath = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const categoryId = params.get('contentCategory');
+    return categoryId
+      ? `/tools?contentCategory=${encodeURIComponent(categoryId)}`
+      : '/tools?allCategories=1';
+  }, [location.search]);
+
   const [faceMode, setFaceMode] = useState<'custom' | 'gallery'>('custom');
   const [galleryModelId, setGalleryModelId] = useState<string>(AI_MODEL_GALLERY[0]?.id || 'f_01');
   const [galleryGenderFilter, setGalleryGenderFilter] = useState<'all' | 'Female' | 'Male'>('all');
@@ -156,15 +164,15 @@ export const ToolsPage: React.FC = () => {
             </p>
             <p className="text-xs text-ink-secondary leading-relaxed pt-1">
               {t(
-                'Buka 82 AI Image Tools yang terorganisasi dalam 6 kategori visual — termasuk Outfit 3 Quarter View Studio dan Product Packshot Studio v3.',
-                'Unlock all 82 AI Image Tools organized into 6 visual categories — including Outfit 3 Quarter View Studio and Product Packshot Studio v3.'
+                'Buka 76 alat visual AI yang dikurasi berdasarkan 31 kategori konten Fixprom, termasuk 3 studio khusus.',
+                'Unlock 76 curated AI visual tools organized around all 31 Fixprom content categories, including 3 dedicated studios.'
               )}
             </p>
           </div>
 
           <div className="p-4 rounded-xl bg-paper border border-paper-line text-left space-y-2.5">
             {[
-              '6 Kategori Visual Terpadu (82 AI Image Tools Siap Pakai)',
+              '31 Kategori Konten dengan 73 Template Visual + 3 Studio Khusus',
               'Outfit 3 Quarter View Studio (Kategori Fotografi & Editorial)',
               'Product Packshot Studio v3 + Vision QA (Kategori Produk & Brand)',
               'Salin Prompt Bahasa Inggris Lengkap Gratis (0 Kredit)',
@@ -336,7 +344,7 @@ export const ToolsPage: React.FC = () => {
         <div className="space-y-1 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-cinema-accent text-xs font-bold tracking-wide uppercase">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>FIXPROM · 6 KATEGORI VISUAL · 83 TOOLS</span>
+            <span>FIXPROM · 31 KATEGORI KONTEN · 76 TOOLS</span>
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
             AI Image Tools
@@ -384,11 +392,11 @@ export const ToolsPage: React.FC = () => {
         <div className="space-y-4">
           <button
             type="button"
-            onClick={() => navigate('/tools')}
+            onClick={() => navigate(toolsCatalogReturnPath)}
             className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>{t('Kembali ke 6 Kategori AI Image Tools (83 Tools)', 'Back to 6 Categories (83 AI Image Tools)')}</span>
+            <span>{t('Kembali ke 31 Kategori Konten (76 Tools)', 'Back to 31 Content Categories (76 AI Visual Tools)')}</span>
           </button>
           <CharacterTurnaroundWorkspace />
         </div>
@@ -396,11 +404,11 @@ export const ToolsPage: React.FC = () => {
         <div className="space-y-4">
           <button
             type="button"
-            onClick={() => navigate('/tools')}
+            onClick={() => navigate(toolsCatalogReturnPath)}
             className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>{t('Kembali ke 6 Kategori AI Image Tools (83 Tools)', 'Back to 6 Categories (83 AI Image Tools)')}</span>
+            <span>{t('Kembali ke 31 Kategori Konten (76 Tools)', 'Back to 31 Content Categories (76 AI Visual Tools)')}</span>
           </button>
           <PackshotStudioWorkspace />
         </div>
@@ -409,11 +417,11 @@ export const ToolsPage: React.FC = () => {
       <div className="space-y-4">
         <button
           type="button"
-          onClick={() => navigate('/tools')}
+          onClick={() => navigate(toolsCatalogReturnPath)}
           className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{t('Kembali ke 6 Kategori AI Image Tools (83 Tools)', 'Back to 6 Categories (83 AI Image Tools)')}</span>
+          <span>{t('Kembali ke 31 Kategori Konten (76 Tools)', 'Back to 31 Content Categories (76 AI Visual Tools)')}</span>
         </button>
       <BentoTile className="p-5 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-paper-line">

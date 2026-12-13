@@ -78,7 +78,7 @@ export function validateNanoBananaInput({ tool, userBrief = '', referenceImages 
 }
 
 export async function generateNanoBananaImage({
-  toolId = '', userBrief = '', referenceImages = [], quality = 'medium', aspectRatio = '4:5',
+  toolId = '', variantId = '', userBrief = '', referenceImages = [], quality = 'medium', aspectRatio = '4:5',
   llmConfig = DEFAULT_LLM_CONFIG, apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch, timeoutMs = 55_000,
 } = {}) {
@@ -89,7 +89,7 @@ export async function generateNanoBananaImage({
   const resolvedQuality = quality === 'high' ? 'high' : 'medium';
   const ratio = OUTPUT_SIZES[aspectRatio] ? aspectRatio : '4:5';
   const imageUrls = validated.referenceImages.map((item) => item.dataUrl);
-  const promptUsed = buildNanoBananaPrompt({ tool, userBrief, aspectRatio: ratio, referenceImages: validated.referenceImages });
+  const promptUsed = buildNanoBananaPrompt({ tool, variantId, userBrief, aspectRatio: ratio, referenceImages: validated.referenceImages });
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
   const activeModel = effectiveConfig.defaultModel || DEFAULT_LLM_CONFIG.defaultModel;
   const samplingParams = buildLlmSamplingParams({
@@ -106,6 +106,6 @@ export async function generateNanoBananaImage({
   return {
     ok: true, imageDataUrl: apiRes.imageDataUrl, promptUsed, quality: resolvedQuality,
     aspectRatio: ratio, size: OUTPUT_SIZES[ratio], inputMode: tool.inputMode,
-    toolId: tool.id, creditsCost: NANO_BANANA_CREDIT_COSTS[resolvedQuality],
+    toolId: tool.id, variantId, creditsCost: NANO_BANANA_CREDIT_COSTS[resolvedQuality],
   };
 }

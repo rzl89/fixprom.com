@@ -1,24 +1,24 @@
-# Katalog Lengkap 80 AI Image Tools — Manfaat, Fungsi & Prompt Preview Gemini (16:9)
+# Katalog Kurasi 73 AI Image Tools — Manfaat, Fungsi & Prompt Preview Gemini (16:9)
 
 > [!TIP]
 > **Cara Pakai untuk Membuat 80 Gambar Preview di Gemini:**
-> 1. Salin blok **Prompt Gemini (16:9 Landscape)** pada masing-masing nomor lalu tempel langsung ke **Google Gemini** (*tanpa perlu upload foto manual* — seluruh 80 prompt sudah dirancang mandiri untuk menampilkan hasil visual khas tiap tool dengan model natural Indonesia/Asia & produk komersial modern).
+> 1. Salin blok **Prompt Gemini (16:9 Landscape)** pada masing-masing nomor lalu tempel langsung ke **Google Gemini** (*tanpa perlu upload foto manual* — seluruh 73 prompt sudah dirancang mandiri untuk menampilkan hasil visual khas tiap tool dengan model natural Indonesia/Asia & produk komersial modern).
 > 2. Simpan hasil gambar dari Gemini ke folder:
 >    `public/previews/ai-image-tools/tools/<nama-file>`
 > 3. Komponen web **AI Image Tools** sudah disiapkan agar **otomatis mendeteksi** ekstensi `.jpg`, `.png`, maupun `.webp` sesuai `<tool-id>` (contoh: `cinematic-selfie-identity-lock.jpg` atau `.png`), dan otomatis memakai gambar kategori jika file tool tertentu belum ditambahkan.
 
 ---
 
-## Ringkasan 6 Kategori (80 Tools)
+## Ringkasan 6 Kategori Visual (73 Template Kurasi)
 
 | No | Kategori | Jumlah Tool | Rentang Nomor | Fokus Utama |
 | :-: | :--- | :-: | :-: | :--- |
-| 1 | **Photography** (`Fotografi & Editorial`) | **16** | `#01` – `#16` | Potret kunci wajah, editorial majalah, streetwear malam, headshot studio, perspektif kreatif |
-| 2 | **Illustration & 3D** (`Ilustrasi & Karakter 3D`) | **16** | `#17` – `#32` | Karakter 3D, paket stiker 3×3, chibi, kemasan 3D, peta relief wisata/fantasi, mainan koleksi |
-| 3 | **Product & Brand** (`Produk & Kampanye Brand`) | **16** | `#33` – `#48` | Flat-lay katalog, grid iklan 9 panel, proteksi label produk, skincare mewah, patung logo 3D |
-| 4 | **Food & Drink** (`Kuliner & Minuman`) | **13** | `#49` – `#61` | Foto menu komersial, seblak/kuliner Nusantara, tarikan keju makro, infografis resep & meal-prep |
-| 5 | **Poster Design** (`Desain Poster & Kampanye`) | **11** | `#62` – `#72` | Poster high-fashion, otomotif, komposit subjek+latar, double exposure olahraga, kolase kreatif |
-| 6 | **UI & Graphic** (`UI Mockup, Tipografi & Grafis`) | **8** | `#73` – `#80` | Storyboard produk 9 panel, potret tipografi, logo pahatan sabun, diagram isometrik, mockup UI |
+| 1 | **Photography** (`Fotografi & Editorial`) | **16** | `#01` – `#16` | Potret identitas, editorial fashion, streetwear, sinematik, dan perspektif kreatif |
+| 2 | **Illustration & 3D** (`Ilustrasi & Karakter 3D`) | **15** | `#17` – `#31` | Karakter 3D, stiker, chibi, plush, peta 3D, dan ilustrasi |
+| 3 | **Product & Brand** (`Produk & Kampanye Brand`) | **14** | `#32` – `#45` | Katalog, flat-lay, kampanye 9 panel, proteksi identitas produk, dan visual brand |
+| 4 | **Food & Drink** (`Kuliner & Minuman`) | **12** | `#46` – `#57` | Foto komersial makanan, poster kuliner, infografis resep, dan visual menu |
+| 5 | **Poster Design** (`Desain Poster & Kampanye`) | **10** | `#58` – `#67` | Poster fashion, otomotif, komposit, olahraga, dan kolase |
+| 6 | **UI & Graphic** (`UI Mockup, Tipografi & Grafis`) | **6** | `#68` – `#73` | Infografis teknis, mockup UI, tipografi, dan grafis |
 
 ---
 
@@ -290,8 +290,8 @@ Generate a 16:9 wide playful 3D mixed-media illusion set on a sunlit oak study d
 ```
 
 ### #30. Pahatan Es Kristal 3D dari Konsep Logo
-- **ID Tool:** `brand-logo-ice-sculpture` · **Mode Asli:** `Teks ke Gambar`
-- **Nama File Preview:** `brand-logo-ice-sculpture.jpg`
+- **ID Tool:** `brand-logo-sculpture-studio` · **Mode Asli:** `Teks ke Gambar`
+- **Nama File Preview:** `brand-logo-sculpture-studio.jpg`
 - **Manfaat & Fungsi:** Mengubah ikon atau lambang brand menjadi pahatan es kristal murni 3D di atas hamparan salju dengan pembiasan cahaya berlian, cocok untuk kampanye minuman dingin, produk *cooling skincare*, atau visual penyegar musim panas.
 - **Prompt Gemini (16:9 Landscape):**
 ```text
@@ -321,8 +321,8 @@ Generate a 16:9 landscape hyper-detailed collectible vinyl-resin bobblehead figu
 ## KATEGORI 3 — Product & Brand (`Produk & Kampanye Brand`) · 16 Tools
 
 ### #33. Flat-Lay Katalog Produk (Kunci Bentuk Asli)
-- **ID Tool:** `ai-product-flat-lay-generator` · **Mode Asli:** `Wajib Foto Referensi`
-- **Nama File Preview:** `ai-product-flat-lay-generator.jpg`
+- **ID Tool:** `product-flat-lay-studio` · **Mode Asli:** `Wajib Foto Referensi`
+- **Nama File Preview:** `product-flat-lay-studio.jpg`
 - **Manfaat & Fungsi:** Menyusun foto *top-down flat-lay* estetik secara otomatis dengan memilih properti pendamping yang serasi di sekeliling produk pengguna tanpa mengubah bentuk, ukuran, maupun desain label asli produk. Solusi instan untuk katalog e-commerce dan Instagram.
 - **Prompt Gemini (16:9 Landscape):**
 ```text
@@ -330,8 +330,8 @@ Generate a 16:9 wide overhead top-down commercial flat-lay photograph centered a
 ```
 
 ### #34. Grid Kampanye Iklan Produk 9 Panel (3×3)
-- **ID Tool:** `9-panel-product-campaign-generator` · **Mode Asli:** `Wajib Foto Referensi`
-- **Nama File Preview:** `9-panel-product-campaign-generator.jpg`
+- **ID Tool:** `product-9-panel-campaign-storyboard` · **Mode Asli:** `Wajib Foto Referensi`
+- **Nama File Preview:** `product-9-panel-campaign-storyboard.jpg`
 - **Manfaat & Fungsi:** Menghasilkan 9 konsep foto iklan berbeda sekaligus dalam satu *grid* 3×3 (hero still life, makro tekstur, cipratan air, digenggam model, cahaya senja, dll.) dengan produk yang tetap 100% konsisten di ke-9 kotak. Menghemat biaya produksi foto kampanye penuh.
 - **Prompt Gemini (16:9 Landscape):**
 ```text
@@ -372,24 +372,6 @@ Generate a 16:9 wide vibrant commercial hero advertisement of a glossy glass jar
 - **Prompt Gemini (16:9 Landscape):**
 ```text
 Generate a 16:9 wide ultra-luxury skincare commercial photograph featuring a luminous frosted-champagne glass serum bottle standing upright at the center of a shallow pool of crystal-clear water with concentric silky ripples expanding outward. Warm pearl-and-champagne sunlit caustics shimmer across the background, dewy micro-droplets on the glass shoulder, serene spa-luxury editorial mood, 8K macro commercial photography, no text.
-```
-
-### #39. Visual Brand Bentuk Awan Sinematik di Langit
-- **ID Tool:** `cloud-shaped-brand-logo` · **Mode Asli:** `Teks ke Gambar`
-- **Nama File Preview:** `cloud-shaped-brand-logo.jpg`
-- **Manfaat & Fungsi:** Membentuk gumpalan awan kumulus fotorealistik di langit biru cerah yang menyerupai siluet ikon/simbol brand secara halus dan puitis, sempurna untuk kampanye *brand awareness* kreatif dan konten *storytelling* bernuansa bebas.
-- **Prompt Gemini (16:9 Landscape):**
-```text
-Generate a 16:9 wide surreal minimalist photograph looking up at a vast serene azure-blue afternoon sky where a single voluminous sunlit white cumulus cloud naturally forms the crisp recognizable silhouette of a soaring Paper Airplane / Bird emblem. Fluffy organic cloud edges illuminated by warm golden sunlight, tiny distant countryside horizon along the bottom edge, poetic outdoor campaign photography, 8K realism, no text.
-```
-
-### #40. Instalasi Patung Monumen Brand 3D
-- **ID Tool:** `monumental-3d-brand-sculpture` · **Mode Asli:** `Teks ke Gambar`
-- **Nama File Preview:** `monumental-3d-brand-sculpture.jpg`
-- **Manfaat & Fungsi:** Memvisualisasikan simbol brand menjadi instalasi patung arsitektural raksasa berbahan logam mulia, batu alam, atau kaca di alun-alun modern (*CGI Out-of-Home / FOOH style*), memberikan kesan skala perusahaan global yang prestisius.
-- **Prompt Gemini (16:9 Landscape):**
-```text
-Generate a 16:9 wide architectural CGI photograph of a monumental 6-meter brushed-titanium and warm-bronze geometric infinity ribbon sculpture standing centered in a sunlit minimalist travertine courtyard plaza with shallow reflecting pools. Tiny blurred visitors walking in the distance establish grand architectural scale, crisp golden-hour shadows, museum-grade luxury brand installation, 8K photorealistic render, no text.
 ```
 
 ### #41. Visual Kampanye Editorial Metafora Brand
@@ -435,15 +417,6 @@ Generate a 16:9 wide bold editorial brand poster on a clean matte off-white stud
 - **Prompt Gemini (16:9 Landscape):**
 ```text
 Generate a 16:9 wide ultra-detailed macro textile photography shot of a heavyweight unbleached oatmeal linen-cotton garment, focusing razor-sharp on a raised tonal gold-and-navy satin-stitch embroidered botanical crest emblem. Every individual woven thread fiber, tactile stitch tension, and soft raking side-light shadow is visible with shallow depth of field, Loro Piana inspired quiet-luxury craftsmanship aesthetic, 8K macro lens, no extra text.
-```
-
-### #46. Flat-Lay Produk & Komposisi Bahan Baku
-- **ID Tool:** `product-ingredient-flat-lay` · **Mode Asli:** `Teks ke Gambar`
-- **Nama File Preview:** `product-ingredient-flat-lay.jpg`
-- **Manfaat & Fungsi:** Menonjolkan keaslian kandungan produk (*skincare*, minuman herbal, parfum, sabun alami) dengan menempatkan botol produk di tengah irisan bahan segar, cipratan air beku (*frozen splash*), dan butiran embun di atas latar hangat.
-- **Prompt Gemini (16:9 Landscape):**
-```text
-Generate a 16:9 wide overhead sunlit commercial skincare flat-lay on a warm sand-beige seamless surface: a frosted vitamin-C glass dropper bottle sits at the center surrounded by fresh glossy blood-orange slices, dewy neroli white blossoms, honey droplets, and a crystal-clear water splash frozen mid-motion catching directional morning sunlight with crisp shadows, 8K high-end cosmetic advertising, no gibberish text.
 ```
 
 ### #47. Poster Iklan Retail Sudut Pandang POV
@@ -514,8 +487,8 @@ Generate a 16:9 wide hyper-realistic exploded-view Indonesian culinary infograph
 ```
 
 ### #54. Fotografi Iklan Kuliner Pencahayaan Sinematik
-- **ID Tool:** `cinematic-food-advertising` · **Mode Asli:** `Teks ke Gambar`
-- **Nama File Preview:** `cinematic-food-advertising.jpg`
+- **ID Tool:** `food-commercial-hero-studio` · **Mode Asli:** `Teks ke Gambar`
+- **Nama File Preview:** `food-commercial-hero-studio.jpg`
 - **Manfaat & Fungsi:** Menghasilkan fotografi makanan bergaya *fine-dining cinema* beresolusi mikro dengan permainan cahaya *chiaroscuro* lembut, uap panas tipis yang dramatis, dan kilau tekstur alami untuk restoran premium, steakhouse, atau kopi spesialti.
 - **Prompt Gemini (16:9 Landscape):**
 ```text
@@ -529,15 +502,6 @@ Generate a 16:9 wide moody cinematic fine-dining food photograph of seared wagyu
 - **Prompt Gemini (16:9 Landscape):**
 ```text
 Generate a 16:9 wide clean studio infographic combining a hyper-realistic three-quarter cross-section photograph of a flaky golden artisan almond croissant with matcha cream filling centered on a pure white background, surrounded by neat architectural black-ink technical pen callout lines, measurement brackets, and small hand-sketched ingredient icons (butter, almonds, wheat, whisk) pointing to each flaky layer, crisp editorial design, no gibberish words.
-```
-
-### #56. Fotografi Menu Komersial Hiper-Realistis
-- **ID Tool:** `hyper-realistic-commercial-food-photography` · **Mode Asli:** `Teks ke Gambar`
-- **Nama File Preview:** `hyper-realistic-commercial-food-photography.jpg`
-- **Manfaat & Fungsi:** Menghasilkan foto menu komersial ultra-tajam yang menonjolkan panggangan karamelisasi (*char marks*), kilau bumbu kacang/kecap, dan kesegaran lalapan untuk katalog GoFood, GrabFood, buku menu cetak, dan papan reklame restoran.
-- **Prompt Gemini (16:9 Landscape):**
-```text
-Generate a 16:9 wide razor-sharp 8K commercial food photograph of sizzling Indonesian Sate Ayam Madura skewers resting on a banana-leaf-lined teak platter, glistening with rich roasted peanut sauce, sweet dark kecap glaze, diced shallots, lime wedges, and subtle charcoal grill smoke curls. Controlled studio backlight emphasizing juicy charred meat texture, vibrant appetizing restaurant menu photography, no text.
 ```
 
 ### #57. Foto Makro Sinematik Tarikan Keju Lumer
@@ -590,8 +554,8 @@ Generate a 16:9 wide clean top-down step-by-step visual recipe flow on a crisp w
 ## KATEGORI 5 — Poster Design (`Desain Poster & Kampanye`) · 11 Tools
 
 ### #62. Poster Majalah High-Fashion dari Foto Wajah
-- **ID Tool:** `personal-high-fashion-poster` · **Mode Asli:** `Wajib Foto Referensi`
-- **Nama File Preview:** `personal-high-fashion-poster.jpg`
+- **ID Tool:** `fashion-editorial-poster` · **Mode Asli:** `Wajib Foto Referensi`
+- **Nama File Preview:** `fashion-editorial-poster.jpg`
 - **Manfaat & Fungsi:** Menempatkan subjek dari foto wajah pengguna ke dalam instalasi ruang kubus geometris 3D berwarna berani (*surreal geometric color-box set*) ala pemotretan sampul majalah *Vogue/Harper's Bazaar* untuk personal branding artistik dan poster kampanye mode.
 - **Prompt Gemini (16:9 Landscape):**
 ```text
@@ -661,15 +625,6 @@ Generate a 16:9 wide energetic youth-culture digital mixed-media collage combini
 Generate a 16:9 wide minimalist fine-art cinema poster on a warm muted slate canvas where a striking portrait of a contemplative Indonesian woman is artistically constructed from a 4x5 grid of thick textured square-cut archival paper fragments with subtle drop shadows and slight spatial offsets that align into a hauntingly beautiful cohesive face. Warm terracotta, teal, and ivory filmic tones, tactile paper fiber edges, 8K gallery poster quality, no text.
 ```
 
-### #70. Poster Editorial Lookbook Fashion Sosial Media
-- **ID Tool:** `fashion-social-editorial-poster` · **Mode Asli:** `Teks ke Gambar`
-- **Nama File Preview:** `fashion-social-editorial-poster.jpg`
-- **Manfaat & Fungsi:** Menghasilkan foto *upper-body fashion* berbingkai *clean editorial card* putih yang simetris di tengah latar warna lembut, memberikan tampilan *feed* Instagram dan katalog koleksi busana yang langsung terlihat rapi, mahal, dan konsisten.
-- **Prompt Gemini (16:9 Landscape):**
-```text
-Generate a 16:9 wide refined social fashion lookbook visual featuring a centered crisp white polaroid-editorial frame floating with balanced breathing room over a soft sage-gray matte backdrop. Inside the frame is a photorealistic upper-body studio shot of an elegant Indonesian hijabi model wearing a structured champagne-silk modest blazer and pearl earrings in warm diffused sunlight, clean minimalist luxury aesthetic, 8K clarity, no gibberish text.
-```
-
 ### #71. Papan Konsep Visual Peradaban Futuristik
 - **ID Tool:** `futuristic-civilization-worldbuilding` · **Mode Asli:** `Teks ke Gambar`
 - **Nama File Preview:** `futuristic-civilization-worldbuilding.jpg`
@@ -692,15 +647,6 @@ Generate a 16:9 wide ultra-clean Swiss-inspired geometric luxury advertisement o
 
 ## KATEGORI 6 — UI & Graphic (`UI Mockup, Tipografi & Grafis`) · 8 Tools
 
-### #73. Storyboard Visual Iklan Produk 9 Panel (3×3)
-- **ID Tool:** `product-reference-9-panel-storyboard` · **Mode Asli:** `Wajib Foto Referensi`
-- **Nama File Preview:** `product-reference-9-panel-storyboard.jpg`
-- **Manfaat & Fungsi:** Menghasilkan *storyboard sheet* iklan berurutan 9 panel (3×3) dari awal hingga *packshot* penutup dengan identitas produk yang terkunci konsisten di setiap adegan. Sangat membantu kreator video AI (Flow/Veo/Kling) maupun sutradara iklan menyiapkan *pre-visualization*.
-- **Prompt Gemini (16:9 Landscape):**
-```text
-Generate a 16:9 wide commercial director's 3x3 nine-panel storyboard contact sheet with crisp white gutters on a dark slate studio board. Across all 9 sequential cinematic frames, the exact same sleek cobalt-blue isotonic sports drink bottle progresses through a commercial story: morning runner tie-up, dewy bottle close-up, cap twist spray, athlete sip in sunlight, dynamic water splash macro, energized sprint, golden-hour skyline, ice-bed hero shot, and clean studio packshot. 8K consistency, no text.
-```
-
 ### #74. Potret Tipografi Artistik dari Foto Wajah
 - **ID Tool:** `typographic-portrait-from-user-photo` · **Mode Asli:** `Wajib Foto Referensi`
 - **Nama File Preview:** `typographic-portrait-from-user-photo.jpg`
@@ -708,15 +654,6 @@ Generate a 16:9 wide commercial director's 3x3 nine-panel storyboard contact she
 - **Prompt Gemini (16:9 Landscape):**
 ```text
 Generate a 16:9 wide striking typographic fine-art side-profile portrait of a poised young Indonesian creator against a deep matte pitch-black background, where the entire facial contour, cheekbones, eyelashes, hair waves, and collar are sculpted exclusively out of flowing, densely woven luminous white calligraphic letterforms and typographic strokes varying in weight to create realistic 3D light and shadow volume, 8K graphic art masterpiece.
-```
-
-### #75. Transformasi Logo Menjadi Pahatan Sabun & Busa
-- **ID Tool:** `logo-to-soap-sculpture-generator` · **Mode Asli:** `Wajib Foto Referensi`
-- **Nama File Preview:** `logo-to-soap-sculpture-generator.jpg`
-- **Manfaat & Fungsi:** Mengubah bentuk logo datar menjadi pahatan busa sabun putih mikro (*tactile soap-foam sculpture*) di atas ubin keramik mengilap basah sesuai warna identitas brand. Sangat segar dan unik untuk konten media sosial brand kecantikan, kebersihan, spa, atau kreatif.
-- **Prompt Gemini (16:9 Landscape):**
-```text
-Generate a 16:9 wide top-down macro CGI studio photograph of a crisp stylized lotus-star brand emblem sculpted entirely out of fluffy white micro-soap foam and iridescent soap bubbles, resting centered on glossy wet pastel-teal ceramic bathroom tiles dotted with clear water droplets. Soft overhead spa skylight reflections, ultra-realistic bubble physics and foam texture, 8K tactile brand art, no text.
 ```
 
 ### #76. Infografis Teknis Isometrik & Label Komponen
@@ -763,3 +700,20 @@ Generate a 16:9 wide clever minimalist print advertisement on a pure crisp white
 ```text
 Generate a 16:9 wide expressive calligram typographic illustration on a deep midnight-navy background where bold, fluid hand-lettered typographic shapes in vibrant warm gold and electric coral curve and interlock organically to form the unmistakable silhouette of a glowing vintage Edison lightbulb / running sneaker. Crisp vector-print precision, balanced negative space, modern poster design, 8K sharpness.
 ```
+
+
+## Catatan Kurasi Katalog (Desember 2026)
+
+Katalog aktif memuat **73 template Nano Banana** dan **3 studio khusus** (Outfit 3 Quarter View Studio, Product Packshot Studio v3, Character Turnaround Studio v3), sehingga totalnya **76 tools**. Lima kelompok fungsi yang sebelumnya tumpang tindih kini menjadi satu tool dengan pilihan variasi. Prompt asal dan atribusi sumber setiap variasi tetap dipertahankan.
+
+### Variasi pada tool gabungan
+
+| Tool aktif | Pilihan variasi |
+|---|---|
+| `product-9-panel-campaign-storyboard` | Kampanye produk; storyboard produk |
+| `product-flat-lay-studio` | Flat-lay minimalis; flat-lay dengan bahan/elemen pendukung |
+| `brand-logo-sculpture-studio` | Es; awan; busa sabun; patung monumental |
+| `food-commercial-hero-studio` | Iklan kuliner sinematik; fotografi kuliner komersial |
+| `fashion-editorial-poster` | High-fashion editorial; social editorial |
+
+Nama file yang tercantum untuk lima tool gabungan merupakan ID/alias katalog aktif. Manifest Preview menghubungkannya ke aset visual sumber yang dipertahankan.

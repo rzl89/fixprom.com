@@ -23,6 +23,7 @@ import {
   clearPromptEngineCache,
 } from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
 import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
+import { NANO_BANANA_TOOLS } from '../src/data/nano-banana-tools.mjs';
 import {
   AI_MODEL_GALLERY_SETTINGS_KEY,
   normalizeGalleryOverrides,
@@ -59,6 +60,149 @@ const SUPABASE_KEY = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const MANUAL_INVITE_TABLE = 'manual_subscription_invitations';
+
+// ── AI Image Tools lifecycle management (integrated into the existing Admin API) ──
+const AI_IMAGE_REGISTRY_TABLE = 'ai_image_tool_registry';
+const AI_IMAGE_AUDIT_TABLE = 'ai_image_tool_audit_log';
+const AI_IMAGE_SYSTEM_STUDIOS = [
+  { tool_id: 'outfit-3-quarter-view', tool_name: 'Outfit 3 Quarter View Studio', category: 'Photography' },
+  { tool_id: 'product-packshot-studio-v3', tool_name: 'Product Packshot Studio v3', category: 'Product & Brand' },
+  { tool_id: 'character-turnaround-studio-v3', tool_name: 'Character Turnaround Studio v3', category: 'Illustration & 3D' },
+];
+
+function aiImageAdminError(message, status = 500, code = 'AI_IMAGE_TOOLS_ADMIN_ERROR') {
+  const error = new Error(message);
+  error.status = status;
+  error.code = code;
+  return error;
+}
+
+function aiImageBuildCatalog() {
+  const nano = NANO_BANANA_TOOLS.map((tool) => ({
+    tool_id: String(tool.id),
+    tool_name: String(tool.title || tool.id),
+    tool_type: 'nano_banana',
+    category: String(tool.primaryContentCategory || tool.category || 'Uncategorized'),
+    is_protected: false,
+    metadata: {
+      relatedContentCategories: Array.isArray(tool.relatedContentCategories) ? tool.relatedContentCategories : [],
+      sourceCategory: String(tool.category || ''),
+    },
+  }));
+  const studios = AI_IMAGE_SYSTEM_STUDIOS.map((tool) => ({
+    ...tool, tool_type: 'studio', is_protected: true, metadata: { systemStudio: true },
+  }));
+  return [...nano, ...studios];
+}
+
+async function aiImageEnsureServiceRole() {
+  if (!SUPABASE_SERVICE_ROLE_KEY) {
+    throw aiImageAdminError('Akses database katalog memerlukan konfigurasi service role di server.', 503, 'AI_IMAGE_ADMIN_DATABASE_UNAVAILABLE');
+  }
+}
+
+async function aiImageSyncCatalog() {
+  await aiImageEnsureServiceRole();
+  const { error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE)
+    .upsert(aiImageBuildCatalog(), { onConflict: 'tool_id', ignoreDuplicates: true });
+  if (error) throw aiImageAdminError(error.message, 500, 'AI_IMAGE_CATALOG_SYNC_FAILED');
+}
+
+async function aiImageResolveActor(adminAuth) {
+  // PIN-only sessions are limited to regular Admin; Super Admin requires a verified Supabase JWT.
+  if (adminAuth.method !== 'jwt_admin' || !adminAuth.userId || !SUPABASE_SERVICE_ROLE_KEY) {
+    return { userId: adminAuth.userId || null, email: null, role: 'admin', isSuperAdmin: false };
+  }
+  const { data: authUser, error: authError } = await supabase.auth.admin.getUserById(adminAuth.userId);
+  if (authError || !authUser?.user) {
+    throw aiImageAdminError('Identitas sesi Administrator tidak dapat diverifikasi.', 403, 'AI_IMAGE_ADMIN_IDENTITY_UNVERIFIED');
+  }
+  const email = String(authUser.user.email || '').trim().toLowerCase();
+  let { data: row, error } = await supabase.from('admin_users').select('id,email,role')
+    .eq('id', adminAuth.userId).maybeSingle();
+  if (error) throw aiImageAdminError('Gagal memverifikasi role admin dari database.', 500, 'AI_IMAGE_ADMIN_ROLE_LOOKUP_FAILED');
+  if (!row && email) {
+    const fallback = await supabase.from('admin_users').select('id,email,role').eq('email', email).maybeSingle();
+    row = fallback.data;
+    error = fallback.error;
+  }
+  if (error || !row) throw aiImageAdminError('Akun ini belum terdaftar sebagai Administrator Fixprom.', 403, 'AI_IMAGE_ADMIN_ROLE_REQUIRED');
+  const role = String(row.role || '').trim().toLowerCase();
+  if (!['admin', 'superadmin'].includes(role)) {
+    throw aiImageAdminError('Role akun tidak memiliki izin mengelola AI Image Tools.', 403, 'AI_IMAGE_ADMIN_ROLE_FORBIDDEN');
+  }
+  return { userId: adminAuth.userId, email: email || String(row.email || ''), role, isSuperAdmin: role === 'superadmin' };
+}
+
+async function aiImageGetTool(toolId) {
+  const { data, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE)
+    .select('tool_id,tool_name,tool_type,category,status,is_protected,deleted_at')
+    .eq('tool_id', toolId).maybeSingle();
+  if (error) throw aiImageAdminError(error.message, 500, 'AI_IMAGE_TOOL_LOOKUP_FAILED');
+  return data || null;
+}
+
+async function aiImageWriteAudit(tool, action, actor, details = {}) {
+  const { error } = await supabase.from(AI_IMAGE_AUDIT_TABLE).insert({
+    tool_id: tool.tool_id, tool_name: tool.tool_name, action,
+    actor_user_id: actor.userId, actor_email: actor.email, actor_role: actor.role, details,
+  });
+  if (error) throw aiImageAdminError('Gagal menyimpan riwayat aktivitas: ' + error.message, 500, 'AI_IMAGE_AUDIT_WRITE_FAILED');
+}
+
+async function aiImageUpdateStatus(tool, status, actor, actionOverride = '') {
+  if (!tool || tool.status === 'permanently_deleted') {
+    throw aiImageAdminError('Tool tidak ditemukan atau sudah dihapus permanen.', 404, 'AI_IMAGE_TOOL_NOT_FOUND');
+  }
+  if (!['active', 'inactive', 'trash'].includes(status)) {
+    throw aiImageAdminError('Status tujuan tidak valid.', 400, 'AI_IMAGE_INVALID_STATUS');
+  }
+  const now = new Date().toISOString();
+  const { data, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE).update({
+    status, deleted_at: status === 'trash' ? now : null,
+    deleted_by: status === 'trash' ? actor.userId : null,
+    updated_at: now, updated_by: actor.userId,
+  }).eq('tool_id', tool.tool_id).neq('status', 'permanently_deleted')
+    .select('tool_id,tool_name,tool_type,category,status,is_protected,deleted_at').maybeSingle();
+  if (error) throw aiImageAdminError(error.message, 500, 'AI_IMAGE_STATUS_UPDATE_FAILED');
+  if (!data) throw aiImageAdminError('Status tool berubah di sesi lain. Muat ulang dan coba kembali.', 409, 'AI_IMAGE_STATUS_CONFLICT');
+  const action = actionOverride || (status === 'trash' ? 'move_to_trash' : status === 'inactive' ? 'deactivate' : 'activate');
+  await aiImageWriteAudit(tool, action, actor, { previousStatus: tool.status, newStatus: status });
+  return data;
+}
+
+async function aiImageRestoreTool(tool, actor) {
+  if (!tool || tool.status !== 'trash') throw aiImageAdminError('Hanya tool di Trash yang dapat dipulihkan.', 409, 'AI_IMAGE_TOOL_NOT_IN_TRASH');
+  return aiImageUpdateStatus(tool, 'active', actor, 'restore');
+}
+
+async function aiImagePermanentlyDeleteTool(tool, actor) {
+  if (!actor.isSuperAdmin) throw aiImageAdminError('Hanya Super Admin yang dapat menghapus permanen.', 403, 'AI_IMAGE_SUPERADMIN_REQUIRED');
+  if (!tool || tool.status !== 'trash') throw aiImageAdminError('Pindahkan tool ke Trash terlebih dahulu sebelum menghapus permanen.', 409, 'AI_IMAGE_TOOL_MUST_BE_IN_TRASH');
+  if (tool.is_protected) throw aiImageAdminError('Studio sistem utama dilindungi dari penghapusan permanen.', 403, 'AI_IMAGE_PROTECTED_STUDIO');
+  const now = new Date().toISOString();
+  const { data, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE).update({
+    status: 'permanently_deleted', deleted_at: now, deleted_by: actor.userId, updated_at: now, updated_by: actor.userId,
+  }).eq('tool_id', tool.tool_id).eq('status', 'trash').eq('is_protected', false)
+    .select('tool_id,tool_name,tool_type,category,status,is_protected,deleted_at').maybeSingle();
+  if (error) throw aiImageAdminError(error.message, 500, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
+  if (!data) throw aiImageAdminError('Penghapusan permanen gagal karena status tool berubah.', 409, 'AI_IMAGE_PERMANENT_DELETE_CONFLICT');
+  await aiImageWriteAudit(tool, 'permanent_delete', actor, { previousStatus: tool.status, newStatus: 'permanently_deleted' });
+  return data;
+}
+
+function aiImageGetIds(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map((item) => String(item || '').trim()).filter(Boolean))].slice(0, 100);
+}
+
+function aiImageRespondError(res, error) {
+  const status = Number(error?.status) || 500;
+  if (status >= 500) console.error('[admin-users API] AI Image Tools error:', error);
+  return res.status(status).json({ ok: false, success: false, error: error?.code || 'AI_IMAGE_TOOLS_ADMIN_ERROR', message: error?.message || 'Terjadi kesalahan saat mengelola AI Image Tools.' });
+}
+
+
 
 function hashInviteToken(rawToken) {
   return createHash('sha256').update(String(rawToken || '').trim(), 'utf8').digest('hex');
@@ -513,6 +657,19 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     const action = req.query?.action || '';
 
+
+    if (action === 'ai_image_tools_public_status') {
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      try {
+        const { data, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE)
+          .select('tool_id,status').neq('status', 'active');
+        if (error) throw error;
+        return res.status(200).json({ ok: true, hiddenToolIds: (data || []).map((item) => item.tool_id) });
+      } catch (error) {
+        return aiImageRespondError(res, error);
+      }
+    }
+
     if (action === 'get_manual_activation_status') {
       res.setHeader('Cache-Control', 'no-store');
       const rawToken = String(req.query?.token || '').trim();
@@ -783,6 +940,28 @@ export default async function handler(req, res) {
       });
     }
 
+
+      if (action === 'ai_image_tools_list' || action === 'ai_image_tools_activity') {
+        try {
+          const actor = await aiImageResolveActor(adminAuth);
+          if (action === 'ai_image_tools_list') {
+            await aiImageSyncCatalog();
+            const { data, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE)
+              .select('tool_id,tool_name,tool_type,category,status,is_protected,created_at,updated_at,deleted_at')
+              .order('category', { ascending: true }).order('tool_name', { ascending: true });
+            if (error) throw error;
+            return res.status(200).json({ ok: true, tools: data || [], role: actor.role, isSuperAdmin: actor.isSuperAdmin });
+          }
+          const { data, error } = await supabase.from(AI_IMAGE_AUDIT_TABLE)
+            .select('id,tool_id,tool_name,action,actor_email,actor_role,details,created_at')
+            .order('created_at', { ascending: false }).limit(150);
+          if (error) throw error;
+          return res.status(200).json({ ok: true, activity: data || [], role: actor.role, isSuperAdmin: actor.isSuperAdmin });
+        } catch (error) {
+          return aiImageRespondError(res, error);
+        }
+      }
+
     try {
       const searchQuery = (req.query?.search || req.query?.search_query || '').trim();
       const limitCount = parseInt(req.query?.limit || '100', 10);
@@ -1048,6 +1227,51 @@ export default async function handler(req, res) {
           method: adminAuth.method,
           expiresInMs: 30 * 60 * 1000,
         });
+      }
+
+
+      if (String(action || '').startsWith('ai_image_tools_')) {
+        try {
+          const actor = await aiImageResolveActor(adminAuth);
+          if (!SUPABASE_SERVICE_ROLE_KEY) throw aiImageAdminError('Akses pengelolaan katalog memerlukan service role server.', 503, 'AI_IMAGE_ADMIN_DATABASE_UNAVAILABLE');
+
+          if (action === 'ai_image_tools_change_status') {
+            const tool = await aiImageGetTool(String(body.toolId || '').trim());
+            if (!tool) return res.status(404).json({ ok: false, success: false, error: 'AI_IMAGE_TOOL_NOT_FOUND', message: 'Tool tidak ditemukan.' });
+            return res.status(200).json({ ok: true, success: true, tool: await aiImageUpdateStatus(tool, String(body.status || ''), actor) });
+          }
+
+          if (action === 'ai_image_tools_restore' || action === 'ai_image_tools_permanent_delete') {
+            const tool = await aiImageGetTool(String(body.toolId || '').trim());
+            if (!tool) return res.status(404).json({ ok: false, success: false, error: 'AI_IMAGE_TOOL_NOT_FOUND', message: 'Tool tidak ditemukan.' });
+            const result = action === 'ai_image_tools_restore'
+              ? await aiImageRestoreTool(tool, actor)
+              : await aiImagePermanentlyDeleteTool(tool, actor);
+            return res.status(200).json({ ok: true, success: true, tool: result });
+          }
+
+          if (action === 'ai_image_tools_bulk_change_status' || action === 'ai_image_tools_bulk_restore' || action === 'ai_image_tools_bulk_permanent_delete') {
+            const ids = aiImageGetIds(body.toolIds);
+            if (!ids.length) return res.status(400).json({ ok: false, success: false, error: 'EMPTY_SELECTION', message: 'Pilih minimal satu tool.' });
+            const updated = [];
+            const failed = [];
+            for (const id of ids) {
+              try {
+                const tool = await aiImageGetTool(id);
+                if (!tool) throw aiImageAdminError('Tool tidak ditemukan.', 404, 'AI_IMAGE_TOOL_NOT_FOUND');
+                if (action === 'ai_image_tools_bulk_restore') updated.push(await aiImageRestoreTool(tool, actor));
+                else if (action === 'ai_image_tools_bulk_permanent_delete') updated.push(await aiImagePermanentlyDeleteTool(tool, actor));
+                else updated.push(await aiImageUpdateStatus(tool, String(body.status || ''), actor));
+              } catch (error) {
+                failed.push({ toolId: id, message: error?.message || 'Gagal memproses tool.' });
+              }
+            }
+            return res.status(200).json({ ok: true, success: true, updated, failed, role: actor.role });
+          }
+          return res.status(400).json({ ok: false, success: false, error: 'UNKNOWN_AI_IMAGE_TOOLS_ACTION', message: 'Aksi AI Image Tools tidak dikenal.' });
+        } catch (error) {
+          return aiImageRespondError(res, error);
+        }
       }
 
       if (action === 'rotate_admin_pin') {
