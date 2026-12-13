@@ -93,13 +93,24 @@ export function buildNanoBananaExternalPrompt({
     dataUrl: 'external-reference-placeholder',
   }));
 
-  const compiled = buildNanoBananaPrompt({
+  let compiled = buildNanoBananaPrompt({
     tool,
     variantId,
     userBrief,
     aspectRatio,
     referenceImages,
   });
+
+  // Optional slots must remain optional in the external prompt. The internal
+  // image-generation compiler still receives the same arguments as before.
+  for (const slot of attachmentSlots) {
+    if (!slot.required) {
+      compiled = compiled.replace(
+        `${slot.label || slot.id}: an image is attached for this slot.`,
+        `${slot.label || slot.id}: an optional reference image may be attached for this slot.`
+      );
+    }
+  }
 
   const attachmentGuide = attachmentSlots.length
     ? [
