@@ -7,7 +7,6 @@ import {
   Sparkles,
   Copy,
   Check,
-  Eye,
   Wand2,
   Download,
   ShieldCheck,
@@ -37,8 +36,6 @@ import {
   PACKSHOT_CREDIT_COSTS,
   resolvePackshotOutputSize,
   buildPackshotPrompt,
-  buildPackshotTwoStagePrompts,
-  buildPackshotQaPrompt,
   type PackshotPreset,
   type PackshotStyleProfile,
   type PackshotQaEvaluation,
@@ -131,8 +128,6 @@ export const PackshotStudioWorkspace: React.FC = () => {
   const [resultSize, setResultSize] = useState<string>('1024x1024');
   const [qaResult, setQaResult] = useState<PackshotQaEvaluation | null>(null);
 
-  const [showPromptPreview, setShowPromptPreview] = useState<boolean>(false);
-  const [promptTab, setPromptTab] = useState<'single' | 'twostage' | 'qa'>('single');
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
   const [zoomedPreset, setZoomedPreset] = useState<PackshotPreset | null>(null);
 
@@ -210,45 +205,6 @@ export const PackshotStudioWorkspace: React.FC = () => {
       fixHint,
     ]
   );
-
-  const twoStagePrompts = useMemo(
-    () =>
-      buildPackshotTwoStagePrompts({
-        presetId,
-        materialId,
-        overrides,
-        styleProfile: activeStyleProfile,
-      }),
-    [presetId, materialId, overrides, activeStyleProfile]
-  );
-
-  const liveQaPrompt = useMemo(
-    () =>
-      buildPackshotQaPrompt({
-        presetId,
-        overrides,
-        styleProfile: activeStyleProfile,
-        brandColorsHex,
-        referenceViews,
-      }),
-    [presetId, overrides, activeStyleProfile, brandColorsHex, referenceViews]
-  );
-
-  const activePromptPreviewText = useMemo(() => {
-    if (promptTab === 'twostage') {
-      return [
-        twoStagePrompts.stage1Cutout,
-        '',
-        twoStagePrompts.stage2ScenePlate,
-        '',
-        twoStagePrompts.stage3Composite,
-        '',
-        twoStagePrompts.stage4Harmonize,
-      ].join('\n');
-    }
-    if (promptTab === 'qa') return liveQaPrompt;
-    return resultPrompt || liveMainPrompt;
-  }, [promptTab, twoStagePrompts, liveQaPrompt, resultPrompt, liveMainPrompt]);
 
   const handleUploadReferences = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -380,7 +336,6 @@ export const PackshotStudioWorkspace: React.FC = () => {
       setTimeout(() => setCopiedPrompt(false), 2000);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Gagal menyalin prompt.';
-      setShowPromptPreview(true);
       showToast({ type: 'warning', title: 'Prompt belum disalin', message });
       if ((error as { code?: string })?.code === 'INSUFFICIENT_CREDITS') navigate('/pricing');
     }
@@ -1051,14 +1006,6 @@ export const PackshotStudioWorkspace: React.FC = () => {
           >
             {copiedPrompt ? 'Prompt Tersalin!' : 'Copy Prompt (1 Kr pertama kali)'}
           </Button>
-          <button
-            type="button"
-            onClick={() => setShowPromptPreview((v) => !v)}
-            className="px-3 py-2 rounded-xl text-xs text-ink-secondary hover:text-ink hover:bg-paper-subtle inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>{showPromptPreview ? 'Sembunyikan Prompt' : 'Lihat Prompt (v3 · Two-Stage · QA)'}</span>
-          </button>
         </div>
 
         <Button
@@ -1072,41 +1019,6 @@ export const PackshotStudioWorkspace: React.FC = () => {
           {isGenerating ? 'Memproses Packshot Studio...' : `Generate Packshot (${creditCost} Kredit)`}
         </Button>
       </div>
-
-      {/* Prompt Preview Panel */}
-      {showPromptPreview && (
-        <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              {[
-                { id: 'single' as const, label: 'Prompt Utama v3' },
-                { id: 'twostage' as const, label: 'Two-Stage (Cutout → Harmonize)' },
-                { id: 'qa' as const, label: 'Prompt Vision QA' },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setPromptTab(t.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors border ${
-                    promptTab === t.id
-                      ? 'bg-ink text-paper border-ink font-semibold'
-                      : 'text-ink-secondary hover:text-ink bg-white border-paper-line'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            <span className="text-xs text-ink-muted">1 Kredit pada copy pertama per tool; berikutnya gratis</span>
-          </div>
-          <Textarea
-            readOnly
-            value={activePromptPreviewText}
-            rows={10}
-            className="text-xs font-mono"
-          />
-        </div>
-      )}
 
       {/* Result Viewer + Vision QA Inspector */}
       {resultImageUrl && (

@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Copy,
   Download,
-  Eye,
   ImagePlus,
   Search,
   Sparkles,
@@ -249,14 +248,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [resultImage, setResultImage] = useState('');
   const [resultPrompt, setResultPrompt] = useState('');
-  const [showPrompt, setShowPrompt] = useState(false);
 
   // Isolate tool state cleanly whenever user switches between different AI Image Tools
   useEffect(() => {
     setUploaded({});
     setResultImage('');
     setResultPrompt('');
-    setShowPrompt(false);
     setSelectedVariantId('');
     setUserBrief(returnContext?.brief || '');
   }, [selectedToolId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -365,7 +362,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
     }
     setResultImage('');
     setResultPrompt('');
-    setShowPrompt(false);
     navigate(`/tools?tool=${encodeURIComponent(tool.id)}${selectedContentCategoryId ? `&contentCategory=${encodeURIComponent(selectedContentCategoryId)}` : '&allCategories=1'}`);
   };
 
@@ -569,7 +565,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
         message,
       });
       if ((error as { code?: string })?.code === 'INSUFFICIENT_CREDITS') navigate('/pricing');
-      if ((error as { code?: string })?.code === 'CLIPBOARD_UNAVAILABLE') setShowPrompt(true);
     }
   };
 
@@ -1141,13 +1136,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowPrompt((value) => !value)}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-paper-line bg-paper px-4 py-3 text-sm font-semibold text-ink hover:bg-paper-subtle cursor-pointer"
-                  >
-                    <Eye className="h-4 w-4" /> {t(showPrompt ? 'Sembunyikan Prompt' : 'Lihat Prompt', showPrompt ? 'Hide prompt' : 'Preview prompt')}
-                  </button>
-                  <button
-                    type="button"
                     disabled={isGenerating}
                     onClick={() => void handleGenerate()}
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-paper transition-colors hover:bg-[#292826] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
@@ -1168,17 +1156,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   </button>
                 </div>
               </div>
-
-              {showPrompt && (
-                <div className="rounded-xl border border-paper-line bg-white p-4">
-                  <div className="mb-2 text-xs font-semibold text-cinema-accent">
-                    {t('Prompt Bahasa Inggris siap ditempel ke model AI lain', 'English prompt ready for external AI models')}
-                  </div>
-                  <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap text-xs font-mono leading-relaxed text-ink-secondary">
-                    {selectedExternalPrompt}
-                  </pre>
-                </div>
-              )}
 
               {resultImage && (
                 <div className="rounded-xl border border-emerald-200 bg-white p-4 sm:p-5 space-y-4">
@@ -1231,13 +1208,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleCopyPrompt()}
-                        className="inline-flex items-center gap-2 rounded-xl border border-paper-line bg-paper px-3 py-2 text-xs font-medium text-ink hover:bg-paper-subtle cursor-pointer"
-                      >
-                        <Copy className="h-3.5 w-3.5" /> {t('Salin English Prompt', 'Copy English prompt')}
-                      </button>
-                      <button
-                        type="button"
                         onClick={handleDownload}
                         className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
                       >
@@ -1251,21 +1221,6 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       alt={'Generated ' + display.title}
                       className="mx-auto max-h-180 w-full object-contain"
                     />
-                  </div>
-                  <div className="rounded-xl border border-paper-line bg-paper">
-                    <button
-                      type="button"
-                      onClick={() => setShowPrompt((value) => !value)}
-                      className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-medium text-ink cursor-pointer"
-                    >
-                      <span>{t('System Prompt Bahasa Inggris yang Digunakan', 'Compiled English System Prompt')}</span>
-                      <span className="text-cinema-accent font-semibold">{showPrompt ? t('Sembunyikan', 'Hide') : t('Lihat', 'Show')}</span>
-                    </button>
-                    {showPrompt && (
-                      <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap border-t border-paper-line p-3.5 text-xs font-mono leading-relaxed text-ink-secondary">
-                        {resultPrompt}
-                      </pre>
-                    )}
                   </div>
                 </div>
               )}
