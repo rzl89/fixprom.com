@@ -1140,6 +1140,13 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setShowPrompt((value) => !value)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-paper-line bg-paper px-4 py-3 text-sm font-semibold text-ink hover:bg-paper-subtle cursor-pointer"
+                  >
+                    <Eye className="h-4 w-4" /> {t(showPrompt ? 'Sembunyikan Prompt' : 'Lihat Prompt', showPrompt ? 'Hide prompt' : 'Preview prompt')}
+                  </button>
+                  <button
+                    type="button"
                     disabled={isGenerating}
                     onClick={() => void handleGenerate()}
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-paper transition-colors hover:bg-[#292826] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
@@ -1160,6 +1167,17 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {showPrompt && (
+                <div className="rounded-xl border border-paper-line bg-white p-4">
+                  <div className="mb-2 text-xs font-semibold text-cinema-accent">
+                    {t('Prompt Bahasa Inggris siap ditempel ke model AI lain', 'English prompt ready for external AI models')}
+                  </div>
+                  <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap text-xs font-mono leading-relaxed text-ink-secondary">
+                    {selectedExternalPrompt}
+                  </pre>
+                </div>
+              )}
 
               {resultImage && (
                 <div className="rounded-xl border border-emerald-200 bg-white p-4 sm:p-5 space-y-4">
