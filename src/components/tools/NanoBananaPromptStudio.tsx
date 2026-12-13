@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Eye,
   ImagePlus,
   Search,
   Sparkles,
