@@ -51,27 +51,46 @@ function cropImageToAspectRatio(dataUrl: string, aspectRatio: string): Promise<s
   return new Promise((resolve) => {
     const image = new Image();
     image.onload = () => {
-      const sourceRatio = image.naturalWidth / image.naturalHeight;
-      let sx = 0;
-      let sy = 0;
-      let sw = image.naturalWidth;
-      let sh = image.naturalHeight;
-      if (sourceRatio > targetRatio) {
-        sw = Math.round(sh * targetRatio);
-        sx = Math.round((image.naturalWidth - sw) / 2);
-      } else if (sourceRatio < targetRatio) {
-        sh = Math.round(sw / targetRatio);
-        sy = Math.round((image.naturalHeight - sh) / 2);
-      }
       const canvas = document.createElement('canvas');
-      canvas.width = sw;
-      canvas.height = sh;
+      const width = Math.max(1, image.naturalWidth);
+      const height = Math.max(1, image.naturalHeight);
+      const outputWidth = height * targetRatio >= width ? Math.round(height * targetRatio) : width;
+      const outputHeight = Math.round(outputWidth / targetRatio);
+      canvas.width = outputWidth;
+      canvas.height = outputHeight;
       const context = canvas.getContext('2d');
       if (!context) {
         resolve(dataUrl);
         return;
       }
-      context.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      // Extend the canvas ratio without cropping any of the six storyboard cells.
+      // A soft full-bleed blur fills any added margins; the original grid stays intact above it.
+      const coverScale = Math.max(outputWidth / width, outputHeight / height);
+      const coverWidth = width * coverScale;
+      const coverHeight = height * coverScale;
+      context.save();
+      context.filter = 'blur(30px) saturate(0.85)';
+      context.globalAlpha = 0.9;
+      context.drawImage(
+        image,
+        (outputWidth - coverWidth) / 2 - 18,
+        (outputHeight - coverHeight) / 2 - 18,
+        coverWidth + 36,
+        coverHeight + 36
+      );
+      context.restore();
+
+      const fitScale = Math.min(outputWidth / width, outputHeight / height);
+      const fitWidth = width * fitScale;
+      const fitHeight = height * fitScale;
+      context.drawImage(
+        image,
+        (outputWidth - fitWidth) / 2,
+        (outputHeight - fitHeight) / 2,
+        fitWidth,
+        fitHeight
+      );
       resolve(canvas.toDataURL('image/png'));
     };
     image.onerror = () => resolve(dataUrl);
