@@ -105,9 +105,9 @@ describe('Fixprom MCP Server v2.8 Sync (Highlights, Unified Params & Stdio Paylo
   });
 });
 
-describe('Updated Video Generator Tutorials (Per 11 December 2026)', () => {
-  it('provides an updated Dec 11, 2026 tutorial for every catalog model and upgrades legacy aliases', () => {
-    expect(TUTORIAL_RULES_UPDATED_DATE).toBe('11 Desember 2026');
+describe('Updated Video Generator Tutorials (Per 13 December 2026)', () => {
+  it('provides an updated Dec 13, 2026 tutorial for every catalog model and upgrades legacy aliases', () => {
+    expect(TUTORIAL_RULES_UPDATED_DATE).toBe('13 Desember 2026');
     for (const model of MODEL_CAPABILITIES) {
       expect(SUPPORTED_TUTORIAL_MODELS).toContain(model.modelId);
       expect(VIDEO_GENERATOR_TUTORIALS_DEC2026[model.modelId]).toBeDefined();
@@ -136,16 +136,17 @@ describe('Updated Video Generator Tutorials (Per 11 December 2026)', () => {
 
     expect(flowLong.updatedLabel).toContain('13 Desember 2026');
     expect(flowLong.steps).toHaveLength(4);
-    expect(flowLong.steps[0].detail).toContain('Potong Grid 8-Panel');
+    expect(flowLong.steps[0].detail).toContain('Potong Panel Tunggal');
     expect(flowLong.steps[1].title).toContain('Animate');
     expect(flowLong.steps[1].detail).toContain('Pilih gambar');
     expect(flowLong.steps[2].detail).toContain('prompt gerakan');
     expect(flowLong.steps[2].detail).toContain('tidak mengubah atau memodifikasi kode/prompt');
-    expect(flowLong.recommendations.recommendedMaxClipSeconds).toBe(10);
-    expect(flowLong.recommendations.durationNotice).toContain('3 bagian');
-    expect(flowLong.recommendations.durationNotice).toContain('3 bagian × 10 detik');
-    expect(flowLong.recommendations.promptIntegrityNote).toContain('tidak memodifikasi');
-    expect(flowLong.recommendations.parameters.join(' ')).toContain('Orientation');
+    const flowRecommendations = flowLong.recommendations!;
+    expect(flowRecommendations.recommendedMaxClipSeconds).toBe(10);
+    expect(flowRecommendations.durationNotice).toContain('3 bagian');
+    expect(flowRecommendations.durationNotice).toContain('3 bagian × 10 detik');
+    expect(flowRecommendations.promptIntegrityNote).toContain('tidak memodifikasi');
+    expect(flowRecommendations.parameters.join(' ')).toContain('Orientation');
     expect(flowLong.avoidLegacyRules.join(' ')).toContain('Animate Android');
 
     const klingAff = buildFinalPromptUsageTutorial({
