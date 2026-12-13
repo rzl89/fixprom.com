@@ -11,6 +11,8 @@ import {
   UserCheck,
   X,
   ZoomIn,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { Badge, BentoTile, Button, Select, Textarea } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
@@ -25,6 +27,8 @@ import {
   mergeGalleryModels,
 } from '@/lib/flowstoryboard/product-ad-models.mjs';
 import { TURNAROUND_CREDIT_COSTS } from '@/lib/flowstoryboard/character-turnaround-studio.mjs';
+import { buildAiImageToolExternalPrompt } from '@/lib/ai-image-tool-external-prompts';
+import { copyAiImageToolPromptOnce } from '@/lib/ai-image-tool-prompt-copy';
 import {
   extractDominantColorPalette,
   labelTurnaroundSheet,
@@ -69,6 +73,7 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
     cardDataUrl: string;
   } | null>(null);
   const [zoomedResult, setZoomedResult] = useState<boolean>(false);
+  const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
 
   useRegisterActiveRenderTask(
     'character-turnaround-render',
@@ -87,6 +92,38 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
 
   const activeDisplayedImage =
     showLabeledVersion && labeledResultUrl ? labeledResultUrl : rawResultUrl;
+
+  const handleCopyExternalPrompt = async () => {
+    const galleryDescription = sourceMode === 'gallery' && selectedGalleryModel
+      ? `${selectedGalleryModel.label} (${selectedGalleryModel.gender}): ${selectedGalleryModel.appearanceAnchor}`
+      : '';
+    const notes = [galleryDescription, characterNotes.trim()].filter(Boolean).join('\\n');
+    const prompt = buildAiImageToolExternalPrompt('character-turnaround-studio-v3', {
+      userBrief: notes,
+      character: { fallbackDescription: notes, hasReferenceImage: true },
+    });
+    try {
+      const copied = await copyAiImageToolPromptOnce(
+        'character-turnaround-studio-v3',
+        'Character Turnaround Studio v3',
+        prompt
+      );
+      syncCreditsBalance(copied.balance, 'copy_ai_image_tool_prompt', copied.charged);
+      setCopiedPrompt(true);
+      showToast({
+        type: 'success',
+        title: 'Prompt Tersalin!',
+        message: copied.charged > 0
+          ? '1 kredit digunakan untuk copy pertama tool ini. Copy berikutnya gratis.'
+          : 'Tool ini sudah pernah Anda copy. Tidak ada kredit yang dipotong.',
+      });
+      window.setTimeout(() => setCopiedPrompt(false), 2000);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Gagal menyalin prompt.';
+      showToast({ type: 'warning', title: 'Prompt belum disalin', message });
+      if ((error as { code?: string })?.code === 'INSUFFICIENT_CREDITS') navigate('/pricing');
+    }
+  };
 
   const copyHexWithFeedback = (hex: string) => {
     navigator.clipboard.writeText(hex);
@@ -291,8 +328,16 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
             Unggah 1 foto karakter (atau pilih Galeri Model) dan dapatkan 1 lembar produksi lengkap dalam 1 klik — siap untuk Video AI (Veo/Flow/Kling), 3D, Animasi, dan Storyboard.
           </p>
         </div>
-        <div className="shrink-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Badge variant="amber">{generateCost} Kredit / Sheet</Badge>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={copiedPrompt ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            onClick={() => void handleCopyExternalPrompt()}
+          >
+            {copiedPrompt ? 'Prompt Tersalin' : 'Copy Prompt · 1 Kr pertama kali'}
+          </Button>
         </div>
       </div>
 
