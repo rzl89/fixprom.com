@@ -68,7 +68,7 @@ type CatalogCatalogItem =
   | {
       kind: 'flagship';
       id: string;
-      tabTarget: 'fashion_3qv' | 'packshot_studio' | 'character_turnaround' | 'product_ad_storyboard';
+      tabTarget: 'fashion_3qv' | 'packshot_studio' | 'character_turnaround';
       category: string;
       inputMode: 'image_required';
       inputBadgeId: string;
@@ -117,7 +117,6 @@ const FLAGSHIP_SEARCH_ALIASES: Record<string, string> = {
   'outfit-3-quarter-view': 'outfit 3qv fashion pakaian baju busana gamis hijab katalog model tiga sudut',
   'product-packshot-studio-v3': 'foto produk packshot kemasan ecommerce marketplace shopee tokopedia katalog produk komersial',
   'character-turnaround-studio-v3': 'karakter character turnaround lembar karakter ekspresi pose rotasi model 3d animasi',
-  'product-ad-storyboard': 'product advertising storyboard iklan produk foto produk satu atau dua produk semua kategori 6 panel gambar terpisah image to video voiceover',
 };
 
 const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship' }>> = [
@@ -189,27 +188,6 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     outputEn: '1 complete 16:9 sheet combining 5 full-body views + facial expressions & hand details on clean #D9D9D9.',
     bestForId: 'Referensi karakter Microdrama/Veo/Flow, modeling 3D, animasi 2D & kunci tokoh Storyboard.',
     bestForEn: 'Microdrama/Veo/Flow character locks, 3D modeling, 2D animation & Storyboard character refs.',
-  },
-  {
-    kind: 'flagship',
-    id: 'product-ad-storyboard',
-    tabTarget: 'product_ad_storyboard',
-    category: 'Product & Brand',
-    inputMode: 'image_required',
-    inputBadgeId: 'Wajib 1 Foto · Kedua Opsional',
-    inputBadgeEn: '1 Photo Required · 2nd Optional',
-    previewUrl: '/previews/ai-image-tools/product-brand.jpg',
-    fallbackUrl: '/previews/ai-image-tools/product-brand.jpg',
-    titleId: 'Product Advertising Storyboard',
-    titleEn: 'Product Advertising Storyboard',
-    badgeId: 'Iklan · 6 Panel',
-    badgeEn: 'Advertising · 6 Panels',
-    descId: 'Satu preset universal untuk semua kategori produk. Unggah satu foto (foto kedua opsional), pilih gaya visual, lalu buat storyboard 6 panel, enam gambar panel terpisah, prompt image-to-video, dan naskah voiceover TTS.',
-    descEn: 'One universal preset for any product category. Upload one photo (optional second photo), choose a visual style, and generate a 6-panel storyboard, six separate panel images, image-to-video prompts, and a TTS-ready voiceover script.',
-    outputId: 'Satu grid storyboard 2 × 3, enam gambar panel terpisah, prompt video tiap panel, dan naskah voiceover; label dan kemasan asli tetap dijaga.',
-    outputEn: 'One 2 × 3 storyboard grid, six separate panel images, per-panel video prompts, and voiceover script; original packaging and labels stay locked.',
-    bestForId: 'Iklan produk UMKM, brand, toko online, marketplace, dan kampanye satu atau dua produk.',
-    bestForEn: 'Product ads for small businesses, brands, online stores, marketplaces, and single- or two-product campaigns.',
   },
 ];
 

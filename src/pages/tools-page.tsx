@@ -42,12 +42,11 @@ import {
 } from '@/lib/flowstoryboard/fashion-studio.mjs';
 import { PackshotStudioWorkspace } from '@/components/tools/PackshotStudioWorkspace';
 import { CharacterTurnaroundWorkspace } from '@/components/tools/CharacterTurnaroundWorkspace';
-import { ProductAdvertisingStoryboardWorkspace } from '@/components/tools/ProductAdvertisingStoryboardWorkspace';
 import { buildAiImageToolExternalPrompt } from '@/lib/ai-image-tool-external-prompts';
 import { copyAiImageToolPromptOnce } from '@/lib/ai-image-tool-prompt-copy';
 import { NanoBananaPromptStudio } from '@/components/tools/NanoBananaPromptStudio';
 
-type ActiveToolView = 'catalog' | 'fashion_3qv' | 'packshot_studio' | 'character_turnaround' | 'product_ad_storyboard';
+type ActiveToolView = 'catalog' | 'fashion_3qv' | 'packshot_studio' | 'character_turnaround';
 
 export const ToolsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -82,7 +81,6 @@ export const ToolsPage: React.FC = () => {
     if (tab === 'fashion_3qv') return 'fashion_3qv';
     if (tab === 'packshot_studio') return 'packshot_studio';
     if (tab === 'character_turnaround') return 'character_turnaround';
-    if (tab === 'product_ad_storyboard') return 'product_ad_storyboard';
     return 'catalog';
   }, [location.search]);
 
@@ -430,10 +428,6 @@ export const ToolsPage: React.FC = () => {
             <span>{t('Kembali ke 31 Kategori Konten (77 Tools)', 'Back to 31 Content Categories (77 AI Visual Tools)')}</span>
           </button>
           <PackshotStudioWorkspace />
-        </div>
-      ) : activeView === 'product_ad_storyboard' ? (
-        <div className="space-y-4">
-          <ProductAdvertisingStoryboardWorkspace />
         </div>
       ) : (
       /* Active Tool Workspace: Product & Model 3-Quarter View Studio */
