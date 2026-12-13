@@ -260,7 +260,9 @@ export async function createProductAdStoryboardPlan({
   }
   const plan = {
     storyboard_title: cleanText(data.storyboard_title, 120) || 'Two-Product Advertising Campaign',
-    style_preset: style.id,\n    style_label: style.label,\n    style_description: style.description,
+    style_preset: style.id,
+    style_label: style.label,
+    style_description: style.description,
     concept_summary: cleanText(data.concept_summary, 600),
     panels,
     master_video_prompt: cleanText(data.master_video_prompt, 4_000),
