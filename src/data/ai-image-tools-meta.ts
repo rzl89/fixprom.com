@@ -670,6 +670,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     titleEn: 'Product 9-Panel Campaign & Storyboard',
     descId: 'Buat satu grid 3×3 produk dengan pilihan mode kampanye iklan atau urutan storyboard.',
     descEn: 'Create a 3×3 product grid with a choice of advertising-campaign or storyboard sequence.',
+    previewImage: '/previews/ai-image-tools/tools/9-panel-product-campaign-generator.jpg',
   },
   'product-flat-lay-studio': {
     functionId: 'Produk · Foto Flat-Lay',
@@ -678,6 +679,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     titleEn: 'Product Flat-Lay Studio',
     descId: 'Buat foto produk dari atas dengan pilihan komposisi minimalis atau tambahan bahan dan detail pendukung.',
     descEn: 'Create a top-down product photo with clean or ingredient/detail styling options.',
+    previewImage: '/previews/ai-image-tools/tools/ai-product-flat-lay-generator.jpg',
   },
   'brand-logo-sculpture-studio': {
     functionId: 'Brand · Patung Logo 3D',
@@ -686,6 +688,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     titleEn: 'Brand Logo Sculpture Studio',
     descId: 'Ubah logo menjadi karya 3D dengan pilihan es, awan, busa sabun, atau patung monumental.',
     descEn: 'Transform a logo into a 3D artwork using ice, cloud, soap foam, or monumental sculpture styles.',
+    previewImage: '/previews/ai-image-tools/tools/brand-logo-ice-sculpture.jpg',
   },
   'food-commercial-hero-studio': {
     functionId: 'Kuliner · Foto Iklan Makanan',
@@ -694,6 +697,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     titleEn: 'Food Commercial Hero Studio',
     descId: 'Buat foto utama makanan dengan pilihan gaya sinematik dramatis atau fotografi komersial yang bersih.',
     descEn: 'Create a food hero image in either a dramatic cinematic or clean commercial photography style.',
+    previewImage: '/previews/ai-image-tools/tools/cinematic-food-advertising.jpg',
   },
   'fashion-editorial-poster': {
     functionId: 'Fashion · Poster Editorial',
@@ -702,6 +706,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     titleEn: 'Fashion Editorial Poster Studio',
     descId: 'Buat poster fashion dari foto referensi dengan pilihan gaya high-fashion atau editorial media sosial.',
     descEn: 'Create a fashion poster from a reference photo with high-fashion or social-editorial options.',
+    previewImage: '/previews/ai-image-tools/tools/personal-high-fashion-poster.jpg',
   },
 };export const AI_IMAGE_SLOT_TRANSLATIONS: Record<
   string,
