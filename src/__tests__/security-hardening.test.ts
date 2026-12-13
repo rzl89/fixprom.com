@@ -213,7 +213,7 @@ describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth'
     expect(duitkuSrc).toContain('/rest/v1/rpc/grant_user_credits');
   });
 
-  it('provides category preview images on disk and functional bilingual metadata for all 80 AI Image Tools', async () => {
+  it('provides category preview images on disk and functional bilingual metadata for all 73 curated Nano Banana templates', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const { NANO_BANANA_CATEGORIES, NANO_BANANA_TOOLS } = await import('../data/nano-banana-tools.mjs');
@@ -232,7 +232,7 @@ describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth'
     expect(fs.existsSync(guidePath)).toBe(true);
     const guideContent = fs.readFileSync(guidePath, 'utf-8');
 
-    expect(Object.keys(AI_IMAGE_TOOL_META).length).toBe(80);
+    expect(Object.keys(AI_IMAGE_TOOL_META).length).toBe(73);
     for (const tool of NANO_BANANA_TOOLS) {
       expect(AI_IMAGE_TOOL_META[tool.id]).toBeTruthy();
       expect(AI_IMAGE_TOOL_META[tool.id].titleId.length).toBeGreaterThan(5);
