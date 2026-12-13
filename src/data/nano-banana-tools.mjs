@@ -3955,3 +3955,8 @@ export const NANO_BANANA_CATALOG_STATS = {
     "UI & Graphic": 6
   }
 };
+
+
+export const AI_IMAGE_TOOLS_FLAGSHIP_COUNT = 3;
+export const AI_IMAGE_TOOLS_TOTAL =
+  NANO_BANANA_CATALOG_STATS.total + AI_IMAGE_TOOLS_FLAGSHIP_COUNT;

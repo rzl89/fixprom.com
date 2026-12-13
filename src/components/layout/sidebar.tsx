@@ -24,6 +24,7 @@ import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
+import { AI_IMAGE_TOOLS_TOTAL } from '@/data/nano-banana-tools.mjs';
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -79,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           to: '/tools',
           label: t('AI Image Tools', 'AI Image Tools'),
           icon: <Sparkles className="w-4 h-4" />,
-          badge: isPaidTier(subscription.tier) ? '82' : 'PRO',
+          badge: isPaidTier(subscription.tier) ? String(AI_IMAGE_TOOLS_TOTAL) : 'PRO',
           end: true,
         },
         {

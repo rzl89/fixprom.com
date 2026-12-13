@@ -663,8 +663,8 @@ export const PricingPage: React.FC = () => {
                     `All ${activeCategoryCount} Content Categories Unlocked`
                   ),
                   t(
-                    'AI Image Tools (82 Tools dalam 6 Kategori — termasuk Outfit 3 Quarter View & Packshot Studio)',
-                    'AI Image Tools (82 Tools across 6 Categories — incl. Outfit 3 Quarter View & Packshot Studio)'
+                    'AI Image Tools (76 Tools dalam 6 Kategori — termasuk Outfit 3 Quarter View & Packshot Studio)',
+                    'AI Image Tools (76 Tools across 6 Categories — incl. Outfit 3 Quarter View & Packshot Studio)'
                   ),
                   t(
                     '1 Brand Style Profile Tersimpan di Packshot Studio',
