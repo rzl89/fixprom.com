@@ -150,7 +150,7 @@ async function aiImageWriteAudit(tool, action, actor, details = {}) {
   if (error) throw aiImageAdminError('Gagal menyimpan riwayat aktivitas: ' + error.message, 500, 'AI_IMAGE_AUDIT_WRITE_FAILED');
 }
 
-async function aiImageUpdateStatus(tool, status, actor) {
+async function aiImageUpdateStatus(tool, status, actor, actionOverride = '') {
   if (!tool || tool.status === 'permanently_deleted') {
     throw aiImageAdminError('Tool tidak ditemukan atau sudah dihapus permanen.', 404, 'AI_IMAGE_TOOL_NOT_FOUND');
   }
@@ -166,14 +166,14 @@ async function aiImageUpdateStatus(tool, status, actor) {
     .select('tool_id,tool_name,tool_type,category,status,is_protected,deleted_at').maybeSingle();
   if (error) throw aiImageAdminError(error.message, 500, 'AI_IMAGE_STATUS_UPDATE_FAILED');
   if (!data) throw aiImageAdminError('Status tool berubah di sesi lain. Muat ulang dan coba kembali.', 409, 'AI_IMAGE_STATUS_CONFLICT');
-  const action = status === 'trash' ? 'move_to_trash' : status === 'inactive' ? 'deactivate' : 'activate';
+  const action = actionOverride || (status === 'trash' ? 'move_to_trash' : status === 'inactive' ? 'deactivate' : 'activate');
   await aiImageWriteAudit(tool, action, actor, { previousStatus: tool.status, newStatus: status });
   return data;
 }
 
 async function aiImageRestoreTool(tool, actor) {
   if (!tool || tool.status !== 'trash') throw aiImageAdminError('Hanya tool di Trash yang dapat dipulihkan.', 409, 'AI_IMAGE_TOOL_NOT_IN_TRASH');
-  return aiImageUpdateStatus(tool, 'active', actor);
+  return aiImageUpdateStatus(tool, 'active', actor, 'restore');
 }
 
 async function aiImagePermanentlyDeleteTool(tool, actor) {
@@ -661,7 +661,6 @@ export default async function handler(req, res) {
     if (action === 'ai_image_tools_public_status') {
       res.setHeader('Cache-Control', 'no-store, max-age=0');
       try {
-        await aiImageSyncCatalog();
         const { data, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE)
           .select('tool_id,status').neq('status', 'active');
         if (error) throw error;
