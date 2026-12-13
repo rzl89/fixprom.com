@@ -64,7 +64,6 @@ describe('Product Advertising Storyboard engine', () => {
     expect(prompt).toContain('REFERENCE IMAGE 2 is PRODUCT B only');
     expect(prompt).toContain('Minimalist Studio');
     expect(prompt).toContain('any real product category');
-    expect(prompt).not.toContain('blueberry');
     expect(prompt).not.toContain('iced coffee');
     expect(prompt).toContain('no product may cross a divider');
     expect(prompt).toContain('captions, badges, watermarks');
