@@ -165,10 +165,6 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
   },
 ];
 
-const UNIFIED_TOTAL_TOOLS = NANO_BANANA_CATALOG_STATS.total + FLAGSHIP_STUDIO_ITEMS.length;
-const UNIFIED_IMAGE_REQUIRED = NANO_BANANA_CATALOG_STATS.imageRequired + FLAGSHIP_STUDIO_ITEMS.length;
-const UNIFIED_IMAGE_OPTIONAL = (NANO_BANANA_CATALOG_STATS as { imageOptional?: number }).imageOptional ?? 5;
-
 const creditCostFor = (quality: Quality) =>
   calculateActionCredits(quality === 'high' ? 'nano_banana_high' : 'nano_banana_medium', 0).totalCost;
 
@@ -181,6 +177,25 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const { returnContext, completeToolToStudio } = useStudioBridgeStore();
 
   const [query, setQuery] = useState('');
+  const [hiddenToolIds, setHiddenToolIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/ai-image-tools-admin?action=public_status', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return response.json();
+      })
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.hiddenToolIds)) {
+          setHiddenToolIds(new Set(data.hiddenToolIds.filter((id: unknown): id is string => typeof id === 'string')));
+        }
+      })
+      .catch(() => {
+        // Catalog remains available if the status endpoint is temporarily unreachable.
+      });
+    return () => { cancelled = true; };
+  }, []);
   const selectedContentCategoryId = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const requested = params.get('contentCategory');
@@ -195,11 +210,11 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const selectedToolId = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const wanted = params.get('tool');
-    if (wanted && tools.some((item) => item.id === wanted)) {
+    if (wanted && !hiddenToolIds.has(wanted) && tools.some((item) => item.id === wanted)) {
       return wanted;
     }
     return null;
-  }, [location.search]);
+  }, [location.search, hiddenToolIds]);
   const [userBrief, setUserBrief] = useState(() => returnContext?.brief || '');
   const [selectedVariantId, setSelectedVariantId] = useState('');
   const [uploaded, setUploaded] = useState<Record<string, UploadedReference>>({});
@@ -233,7 +248,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
     }
   }, [returnContext, userBrief]);
 
-  const selectedTool = tools.find((tool) => tool.id === selectedToolId) || null;
+  const selectedTool = tools.find((tool) => tool.id === selectedToolId && !hiddenToolIds.has(tool.id)) || null;
+  const availableNanoTools = useMemo(() => tools.filter((tool) => !hiddenToolIds.has(tool.id)), [hiddenToolIds]);
+  const availableFlagshipTools = useMemo(() => FLAGSHIP_STUDIO_ITEMS.filter((item) => !hiddenToolIds.has(item.id)), [hiddenToolIds]);
+  const visibleToolTotal = availableNanoTools.length + availableFlagshipTools.length;
+  const visibleImageRequired = availableNanoTools.filter((tool) => tool.inputMode === 'image_required').length + availableFlagshipTools.length;
+  const visibleImageOptional = availableNanoTools.filter((tool) => tool.inputMode === 'image_optional').length;
   const activeVariant = selectedTool?.variants?.find((variant) => variant.id === selectedVariantId)
     || selectedTool?.variants?.[0]
     || null;
@@ -252,15 +272,15 @@ export const NanoBananaPromptStudio: React.FC = () => {
     const studioItems: CatalogCatalogItem[] = [];
     for (const recommendation of categoryBundle.featuredStudios) {
       const item = FLAGSHIP_STUDIO_ITEMS.find((studio) => studio.tabTarget === recommendation.studioTab);
-      if (item) studioItems.push({ ...item, recommendationReason: recommendation.reason });
+      if (item && !hiddenToolIds.has(item.id)) studioItems.push({ ...item, recommendationReason: recommendation.reason });
     }
     const nanoItems: CatalogCatalogItem[] = [];
     for (const recommendation of categoryBundle.tools) {
       const tool = tools.find((candidate) => candidate.id === recommendation.toolId);
-      if (tool) nanoItems.push({ kind: 'nano_banana', tool, recommendationReason: recommendation.reason });
+      if (tool && !hiddenToolIds.has(tool.id)) nanoItems.push({ kind: 'nano_banana', tool, recommendationReason: recommendation.reason });
     }
     return [...studioItems, ...nanoItems];
-  }, [categoryBundle]);
+  }, [categoryBundle, hiddenToolIds]);
 
   const filteredItems = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -548,13 +568,13 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   </h2>
                   <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
                     {t(
-                      `Pilih kategori konten. Fixprom akan menampilkan alat visual yang paling relevan untuk kebutuhan tersebut. Total ${UNIFIED_TOTAL_TOOLS} tools termasuk 3 studio khusus.`,
+                      `Pilih kategori konten. Fixprom akan menampilkan alat visual yang paling relevan untuk kebutuhan tersebut. Total ${visibleToolTotal} tools tersedia.`,
                       `Choose a content category. Fixprom will show visual tools relevant to that project. ${UNIFIED_TOTAL_TOOLS} tools in total, including 3 dedicated studios.`
                     )}
                   </p>
                 </div>
                 <div className="rounded-lg border border-paper-line bg-white px-3 py-2 text-xs text-ink-muted">
-                  {UNIFIED_IMAGE_REQUIRED} {t('perlu foto', 'need an image')} · {UNIFIED_IMAGE_OPTIONAL} {t('foto opsional', 'optional image')}
+                  {visibleImageRequired} {t('perlu foto', 'need an image')} · {visibleImageOptional} {t('foto opsional', 'optional image')}
                 </div>
               </div>
 
@@ -577,7 +597,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {categories.map((contentCategory) => {
                       const bundle = getCategoryToolRecommendations(contentCategory.id, lang);
-                      const recommendationCount = bundle.tools.length + bundle.featuredStudios.length;
+                      const visibleNanoRecommendations = bundle.tools.filter((item) => !hiddenToolIds.has(item.toolId)).length;
+                      const visibleStudioRecommendations = bundle.featuredStudios.filter((item) => {
+                        const studio = FLAGSHIP_STUDIO_ITEMS.find((candidate) => candidate.tabTarget === item.studioTab);
+                        return Boolean(studio && !hiddenToolIds.has(studio.id));
+                      }).length;
+                      const recommendationCount = visibleNanoRecommendations + visibleStudioRecommendations;
                       return (
                         <button
                           key={contentCategory.id}
