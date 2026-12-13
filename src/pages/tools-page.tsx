@@ -166,8 +166,8 @@ export const ToolsPage: React.FC = () => {
             </p>
             <p className="text-xs text-ink-secondary leading-relaxed pt-1">
               {t(
-                'Buka 76 alat visual AI yang dikurasi berdasarkan 31 kategori konten Fixprom, termasuk 3 studio khusus.',
-                'Unlock 76 curated AI visual tools organized around all 31 Fixprom content categories, including 3 dedicated studios.'
+                'Buka 77 alat visual AI yang dikurasi berdasarkan 31 kategori konten Fixprom, termasuk 4 studio khusus.',
+                'Unlock 77 curated AI visual tools organized around all 31 Fixprom content categories, including 4 dedicated studios.'
               )}
             </p>
           </div>
@@ -427,7 +427,7 @@ export const ToolsPage: React.FC = () => {
             className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>{t('Kembali ke 31 Kategori Konten (76 Tools)', 'Back to 31 Content Categories (76 AI Visual Tools)')}</span>
+            <span>{t('Kembali ke 31 Kategori Konten (77 Tools)', 'Back to 31 Content Categories (77 AI Visual Tools)')}</span>
           </button>
           <PackshotStudioWorkspace />
         </div>
@@ -444,7 +444,7 @@ export const ToolsPage: React.FC = () => {
           className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{t('Kembali ke 31 Kategori Konten (76 Tools)', 'Back to 31 Content Categories (76 AI Visual Tools)')}</span>
+          <span>{t('Kembali ke 31 Kategori Konten (77 Tools)', 'Back to 31 Content Categories (77 AI Visual Tools)')}</span>
         </button>
       <BentoTile className="p-5 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-paper-line">
