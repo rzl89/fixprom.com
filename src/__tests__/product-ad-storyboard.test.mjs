@@ -5,6 +5,8 @@ import {
   createProductAdStoryboardPlan,
   PRODUCT_AD_STORYBOARD_CREDIT_COST,
   PRODUCT_AD_STORYBOARD_PANEL_COUNT,
+  PRODUCT_AD_STORYBOARD_STYLE_PRESETS,
+  resolveProductAdStoryboardStylePreset,
 } from '../lib/flowstoryboard/product-ad-storyboard.mjs';
 
 const SAMPLE_PNG =
@@ -29,10 +31,14 @@ describe('Product Advertising Storyboard engine', () => {
     expect(PRODUCT_AD_STORYBOARD_PANEL_COUNT).toBe(6);
   });
 
-  it('builds a dual-reference plan prompt with strict packaging and label fidelity', () => {
-    const prompt = buildProductAdStoryboardPlanInstructions('9:16');
-    expect(prompt).toContain('INPUT IMAGE 1: the blue protein milk & yogurt bottle');
-    expect(prompt).toContain('INPUT IMAGE 2: the warm-gold metal iced coffee can');
+  it('builds one universal prompt preset for generic Product A and Product B references', () => {
+    const prompt = buildProductAdStoryboardPlanInstructions('9:16', 'fresh-lifestyle');
+    expect(prompt).toContain('ONE universal product-advertising prompt preset');
+    expect(prompt).toContain('INPUT IMAGE 1 is PRODUCT A');
+    expect(prompt).toContain('INPUT IMAGE 2 is PRODUCT B');
+    expect(prompt).toContain('Fresh Lifestyle');
+    expect(prompt).not.toContain('protein milk');
+    expect(prompt).not.toContain('iced coffee');
     expect(prompt).toContain('Never merge the two products');
     expect(prompt).toContain('Do not invent product benefits');
     expect(prompt).toContain('Overall sheet aspect ratio: 9:16');
@@ -40,22 +46,34 @@ describe('Product Advertising Storyboard engine', () => {
     expect(prompt).toContain('The script is text for external TTS');
   });
 
-  it('builds one six-cell storyboard image prompt with separate product visual worlds', () => {
-    const prompt = buildProductAdStoryboardImagePrompt(samplePlan, '16:9');
+  it('builds one six-cell storyboard image prompt with a selected universal visual style', () => {
+    const prompt = buildProductAdStoryboardImagePrompt(samplePlan, '16:9', 'minimalist-studio');
     expect(prompt).toContain('exact overall aspect ratio 16:9');
     expect(prompt).toContain('exactly 2 columns × 3 rows = 6');
     expect(prompt).toContain('REFERENCE IMAGE 1');
     expect(prompt).toContain('REFERENCE IMAGE 2');
-    expect(prompt).toContain('VISUAL WORLD A — PROTEIN BOTTLE');
-    expect(prompt).toContain('VISUAL WORLD B — ICED COFFEE CAN');
+    expect(prompt).toContain('PRODUCT A only');
+    expect(prompt).toContain('PRODUCT B only');
+    expect(prompt).toContain('Minimalist Studio');
+    expect(prompt).toContain('any real product category');
+    expect(prompt).not.toContain('blueberry');
+    expect(prompt).not.toContain('iced coffee');
     expect(prompt).toContain('no product may cross a divider');
     expect(prompt).toContain('captions, badges, watermarks');
   });
 
+  it('exposes one universal prompt preset with selectable visual styles and safe fallback', () => {
+    expect(PRODUCT_AD_STORYBOARD_STYLE_PRESETS.length).toBeGreaterThanOrEqual(4);
+    expect(PRODUCT_AD_STORYBOARD_STYLE_PRESETS.map((style) => style.id)).toContain('premium-commercial');
+    expect(PRODUCT_AD_STORYBOARD_STYLE_PRESETS.map((style) => style.id)).toContain('minimalist-studio');
+    expect(resolveProductAdStoryboardStylePreset('luxury-dark').label).toBe('Luxury Dark');
+    expect(resolveProductAdStoryboardStylePreset('unknown-style').id).toBe('premium-commercial');
+  });
+
   it('rejects missing or invalid product photos before calling any AI provider', async () => {
     const missing = await createProductAdStoryboardPlan({
-      proteinBottleImage: SAMPLE_PNG,
-      icedCoffeeCanImage: '',
+      productAImage: SAMPLE_PNG,
+      productBImage: '',
       apiKey: 'sk-test-key',
       fetchImpl: async () => {
         throw new Error('Provider must not be called for an invalid reference.');
@@ -68,8 +86,8 @@ describe('Product Advertising Storyboard engine', () => {
     });
 
     const invalid = await createProductAdStoryboardPlan({
-      proteinBottleImage: 'not-an-image',
-      icedCoffeeCanImage: SAMPLE_PNG,
+      productAImage: 'not-an-image',
+      productBImage: SAMPLE_PNG,
       apiKey: 'sk-test-key',
       fetchImpl: async () => {
         throw new Error('Provider must not be called for an invalid reference.');

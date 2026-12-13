@@ -3259,8 +3259,9 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
     // ── product_ad_storyboard_generate (two-product, 6-panel commercial storyboard) ──
     if (action === 'product_ad_storyboard_generate') {
       const {
-        proteinBottleImage = '',
-        icedCoffeeCanImage = '',
+        productAImage = '',
+        productBImage = '',
+        stylePreset = 'premium-commercial',
         aspectRatio = '3:4',
       } = payload || {};
 
@@ -3272,8 +3273,9 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       const llmConfig = await getRequestLlmConfig();
       const planResult = await runToolWithKeyFailover('text', (key) =>
         createProductAdStoryboardPlan({
-          proteinBottleImage,
-          icedCoffeeCanImage,
+          productAImage,
+          productBImage,
+          stylePreset,
           aspectRatio,
           llmConfig,
           apiKey: key,
@@ -3290,8 +3292,9 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       const imageResult = await runToolWithKeyFailover('image', (key) =>
         renderProductAdStoryboardImage({
           plan: planResult.plan,
-          proteinBottleImage,
-          icedCoffeeCanImage,
+          productAImage,
+          productBImage,
+          stylePreset,
           aspectRatio,
           llmConfig,
           apiKey: key,
@@ -3335,6 +3338,8 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         promptUsed: imageResult.promptUsed,
         storyboardTitle: planResult.plan.storyboard_title,
         conceptSummary: planResult.plan.concept_summary,
+        stylePreset: planResult.plan.style_preset,
+        styleLabel: planResult.plan.style_label,
         panels: planResult.plan.panels,
         masterVideoPrompt: planResult.plan.master_video_prompt,
         voiceoverScript: planResult.plan.voiceover_script,

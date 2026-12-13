@@ -204,12 +204,12 @@ const FLAGSHIP_STUDIO_ITEMS: Array<Extract<CatalogCatalogItem, { kind: 'flagship
     titleEn: 'Product Advertising Storyboard',
     badgeId: 'Iklan · 6 Panel',
     badgeEn: 'Advertising · 6 Panels',
-    descId: 'Gabungkan dua produk dalam satu konsep iklan premium: storyboard 6 panel, prompt image-to-video, dan naskah voiceover TTS.',
-    descEn: 'Turn two product photos into one premium ad campaign with a 6-panel storyboard, image-to-video prompts, and a TTS-ready voiceover script.',
+    descId: 'Satu preset universal untuk dua produk apa pun, dengan pilihan gaya visual, storyboard 6 panel, prompt image-to-video, dan naskah voiceover TTS.',
+    descEn: 'Use one universal preset for any two products, with selectable visual style, a 6-panel storyboard, image-to-video prompts, and a TTS-ready voiceover script.',
     outputId: 'Satu grid storyboard 2 × 3 dengan dua produk yang tetap mengikuti bentuk, logo, label, warna, dan kemasan pada foto asli.',
     outputEn: 'One 2 × 3 storyboard grid preserving both products’ original packaging, logos, labels, and colors.',
-    bestForId: 'Iklan minuman, makanan, produk UMKM, dan kampanye dua produk dalam satu materi visual.',
-    bestForEn: 'Beverage, food, small-business product ads, and two-product campaigns.',
+    bestForId: 'Iklan dan kampanye dua produk lintas kategori untuk brand, toko online, dan produk UMKM.',
+    bestForEn: 'Two-product campaigns across categories for brands, online stores, and small businesses.',
   },
 ];
 
