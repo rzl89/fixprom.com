@@ -730,9 +730,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
                 const bestForText = lang === 'id' ? item.bestForId : item.bestForEn;
                 const inputLabel = lang === 'id' ? item.inputBadgeId : item.inputBadgeEn;
                 return (
-                  <div className="overflow-hidden rounded-xl border border-cinema-accent/40 bg-white">
+                  <div key={item.id} className="overflow-hidden rounded-xl border border-cinema-accent/40 bg-white">
                     <button
-                      key={item.id}
                       type="button"
                       onClick={() => navigate('/tools?tab=' + item.tabTarget + (selectedContentCategoryId ? '&contentCategory=' + encodeURIComponent(selectedContentCategoryId) : ''))}
                       className="group flex w-full flex-col justify-between text-left transition-colors duration-150 hover:bg-paper-subtle cursor-pointer"
@@ -788,9 +787,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
               const preview = getAiImageToolPreview(tool.id, tool.category);
               const catMeta = getAiImageCategoryMeta(tool.category);
               return (
-                <div className="overflow-hidden rounded-xl border border-paper-line bg-white">
+                <div key={tool.id} className="overflow-hidden rounded-xl border border-paper-line bg-white">
                   <button
-                    key={tool.id}
                     type="button"
                     onClick={() => selectTool(tool)}
                     className="group flex w-full flex-col justify-between text-left transition-colors duration-150 hover:bg-paper-subtle cursor-pointer"
