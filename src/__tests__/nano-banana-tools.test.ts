@@ -240,6 +240,9 @@ describe('AI Image Tools — external model copy prompts', () => {
     expect(migration).toContain('claim_ai_image_tool_prompt_copy');
     expect(migration).toContain('INSUFFICIENT_CREDITS');
     expect(migration).toContain("action_type");
+    expect(migration).toContain('private.claim_ai_image_tool_prompt_copy_internal');
+    expect(migration).toContain('security invoker');
+    expect(migration).toContain('set search_path = pg_catalog, auth');
   });
 });
 
