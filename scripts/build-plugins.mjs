@@ -50,7 +50,7 @@ function syncAiImageToolPreviewsManifest() {
     }
   }
 
-  const nextJson = JSON.stringify(map, null, 2) + '\\n';
+  const nextJson = JSON.stringify(map, null, 2) + '\n';
   const prevJson = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
   if (prevJson !== nextJson) {
     writeFileSync(manifestPath, nextJson, 'utf8');
