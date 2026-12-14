@@ -4,6 +4,13 @@
  * to prevent automated free-trial token drain.
  */
 
+import {
+  isValidEmailSyntax,
+  normalizeCanonicalEmail,
+} from '@/lib/flowstoryboard/email-normalization.mjs';
+
+export { isValidEmailSyntax, normalizeCanonicalEmail };
+
 // Comprehensive list of known disposable and temporary email domains
 const DISPOSABLE_DOMAINS = new Set<string>([
   // Popular temporary email services
@@ -153,6 +160,7 @@ export interface EmailValidationResult {
   isValid: boolean;
   isDisposable: boolean;
   domain: string;
+  canonicalEmail?: string;
   errorMessage?: string;
   errorMessageEn?: string;
 }
@@ -163,8 +171,8 @@ export interface EmailValidationResult {
 export function validateEmailAddress(email: string): EmailValidationResult {
   const cleanEmail = (email || '').trim().toLowerCase();
 
-  // Basic format validation
-  if (!cleanEmail || !cleanEmail.includes('@')) {
+  // Basic format & anti-malformed syntax validation
+  if (!isValidEmailSyntax(cleanEmail)) {
     return {
       isValid: false,
       isDisposable: false,
@@ -186,6 +194,7 @@ export function validateEmailAddress(email: string): EmailValidationResult {
   }
 
   const domain = parts[1];
+  const canonicalEmail = normalizeCanonicalEmail(cleanEmail);
 
   // Check known disposable domains
   if (DISPOSABLE_DOMAINS.has(domain)) {
@@ -219,6 +228,7 @@ export function validateEmailAddress(email: string): EmailValidationResult {
     isValid: true,
     isDisposable: false,
     domain,
+    canonicalEmail,
   };
 }
 

@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { validateEmailAddress } from '@/lib/disposable-email-validator';
+import fs from 'fs';
+import path from 'path';
+import {
+  validateEmailAddress,
+  normalizeCanonicalEmail,
+  isValidEmailSyntax,
+} from '@/lib/disposable-email-validator';
+// @ts-expect-error Serverless JS handler has no companion .d.ts declaration
+import { handleCheckDevice } from '../../api/auth-shield.js';
 import {
   getDeviceFingerprint,
   getHardwareFingerprint,
@@ -104,6 +112,109 @@ describe('Fixprom Anti-Abuse Shield — Disposable Email & Device Fingerprint', 
       const secondCheck = await checkTrialDeviceEligibility('another_alt_account@gmail.com');
       expect(secondCheck.eligible).toBe(false);
       expect(secondCheck.messageId).toContain('Perangkat atau jaringan internet Anda telah menggunakan kuota Free Trial');
+    });
+  });
+
+  describe('3. Canonical Email Normalization & IP/Hardware/Email Server Lock', () => {
+    it('normalizes Gmail dots, googlemail domain, and +alias subaddressing consistently', () => {
+      expect(normalizeCanonicalEmail('B.u.d.i+trial1@googlemail.com')).toBe('budi@gmail.com');
+      expect(normalizeCanonicalEmail('budi+promo2@gmail.com')).toBe('budi@gmail.com');
+      expect(normalizeCanonicalEmail('user+alias@outlook.com')).toBe('user@outlook.com');
+      expect(isValidEmailSyntax('bad..email@gmail.com')).toBe(false);
+      expect(validateEmailAddress('bad..email@gmail.com').isValid).toBe(false);
+    });
+
+    it('passes mode=check (p_register=false), canonical email, and IP-limit/email-limit messages via handleCheckDevice', async () => {
+      const rpcCalls: Array<{ fn: string; args: Record<string, any> }> = [];
+      const mockRes = () => {
+        const res: any = {
+          statusCode: 200,
+          headers: {},
+          body: null,
+          setHeader(k: string, v: string) {
+            this.headers[k] = v;
+          },
+          status(code: number) {
+            this.statusCode = code;
+            return this;
+          },
+          json(payload: any) {
+            this.body = payload;
+            return this;
+          },
+          end() {
+            return this;
+          },
+        };
+        return res;
+      };
+
+      const resCheck = mockRes();
+      await handleCheckDevice(
+        {
+          method: 'GET',
+          headers: { 'x-vercel-forwarded-for': '203.0.113.10' },
+          query: {
+            mode: 'check',
+            deviceHash: 'a'.repeat(64),
+            hardwareHash: 'b'.repeat(64),
+            email: 'b.u.d.i+spam@googlemail.com',
+          },
+        },
+        resCheck,
+        {
+          supabaseClient: {
+            rpc: async (fn: string, args: Record<string, any>) => {
+              rpcCalls.push({ fn, args });
+              return { data: { allowed: true, reason: 'ELIGIBLE_CHECK_ONLY' }, error: null };
+            },
+          },
+        }
+      );
+
+      expect(resCheck.statusCode).toBe(200);
+      expect(resCheck.body?.eligible).toBe(true);
+      expect(rpcCalls[0]?.args.p_register).toBe(false);
+      expect(rpcCalls[0]?.args.p_canonical_email).toBe('budi@gmail.com');
+      expect(rpcCalls[0]?.args.p_ip).toBe('203.0.113.10');
+
+      const resIpBlocked = mockRes();
+      await handleCheckDevice(
+        {
+          method: 'POST',
+          headers: { 'x-vercel-forwarded-for': '203.0.113.11' },
+          body: {
+            mode: 'claim',
+            deviceHash: 'c'.repeat(64),
+            hardwareHash: 'd'.repeat(64),
+            email: 'fresh@gmail.com',
+          },
+        },
+        resIpBlocked,
+        {
+          supabaseClient: {
+            rpc: async () => ({
+              data: { allowed: false, reason: 'IP_NETWORK_ALREADY_USED_TRIAL' },
+              error: null,
+            }),
+          },
+        }
+      );
+
+      expect(resIpBlocked.statusCode).toBe(200);
+      expect(resIpBlocked.body?.eligible).toBe(false);
+      expect(resIpBlocked.body?.reason).toBe('IP_NETWORK_ALREADY_USED_TRIAL');
+      expect(resIpBlocked.body?.messageId).toContain('jaringan internet (IP)');
+
+      const migrationSql = fs.readFileSync(
+        path.resolve(process.cwd(), 'supabase/migrations/20261214113000_trial_anti_abuse_hardening.sql'),
+        'utf-8'
+      );
+      expect(migrationSql).toContain('public.normalize_canonical_email');
+      expect(migrationSql).toContain('public.check_or_register_trial_device');
+      expect(migrationSql).toContain('public.enforce_trial_shield_on_profile_insert');
+      expect(migrationSql).toContain('v_ip_count_24h >= 2 OR v_ip_count_7d >= 4');
+      expect(migrationSql).toContain('TO service_role');
     });
   });
 });

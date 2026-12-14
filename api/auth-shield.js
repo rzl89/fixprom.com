@@ -12,6 +12,71 @@ import path from 'path';
 import { createClient } from '@supabase/supabase-js';
 import { applyRestrictedCors, getSigningSecret } from '../src/lib/flowstoryboard/security.mjs';
 import { signJwt, verifyJwt } from '../src/lib/flowstoryboard/crypto.mjs';
+import {
+  isValidEmailSyntax,
+  normalizeCanonicalEmail,
+} from '../src/lib/flowstoryboard/email-normalization.mjs';
+
+const AUTH_SHIELD_RATE_BUCKETS = new Map();
+const AUTH_SHIELD_WINDOW_MS = 60 * 1000;
+const AUTH_SHIELD_LIMITS = {
+  email: 30,
+  device: 20,
+  turnstile: 20,
+};
+
+export function checkAuthShieldRateLimit(scope, ip) {
+  if (!ip) return { allowed: true };
+  const limit = AUTH_SHIELD_LIMITS[scope] || 20;
+  const now = Date.now();
+  const key = `${scope}:${ip}`;
+  const prev = AUTH_SHIELD_RATE_BUCKETS.get(key);
+
+  if (!prev || now >= prev.resetAt) {
+    if (AUTH_SHIELD_RATE_BUCKETS.size > 1000) {
+      for (const [k, v] of AUTH_SHIELD_RATE_BUCKETS.entries()) {
+        if (now >= v.resetAt) AUTH_SHIELD_RATE_BUCKETS.delete(k);
+      }
+    }
+    AUTH_SHIELD_RATE_BUCKETS.set(key, { count: 1, resetAt: now + AUTH_SHIELD_WINDOW_MS });
+    return { allowed: true };
+  }
+
+  if (prev.count >= limit) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil((prev.resetAt - now) / 1000)),
+    };
+  }
+
+  prev.count += 1;
+  return { allowed: true };
+}
+
+function getBlockedTrialMessages(reason) {
+  if (reason === 'EMAIL_ALREADY_USED_TRIAL') {
+    return {
+      messageId:
+        'Alamat email ini (atau variasi aliasnya) sudah pernah mengklaim kuota Free Trial. Silakan login atau upgrade ke Creator Pro.',
+      messageEn:
+        'This email address (or an alias variant) has already claimed the Free Trial quota. Please sign in or upgrade to Creator Pro.',
+    };
+  }
+  if (reason === 'IP_NETWORK_ALREADY_USED_TRIAL') {
+    return {
+      messageId:
+        'Batas klaim Free Trial pada jaringan internet (IP) Anda saat ini telah tercapai. Silakan upgrade ke Creator Pro atau coba lagi nanti.',
+      messageEn:
+        'The Free Trial claim limit for your current network (IP) has been reached. Please upgrade to Creator Pro or try again later.',
+    };
+  }
+  return {
+    messageId:
+      'Perangkat atau jaringan internet Anda telah menggunakan kuota Free Trial. Silakan upgrade ke Creator Pro untuk melanjutkan.',
+    messageEn:
+      'Your device or internet network has already claimed a Free Trial. Please upgrade to Creator Pro to continue.',
+  };
+}
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -143,10 +208,21 @@ export async function handleCheckEmail(req, res) {
     return res.status(200).end();
   }
 
+  const clientIp = extractTrustedClientIp(req);
+  const rl = checkAuthShieldRateLimit('email', clientIp);
+  if (!rl.allowed) {
+    return res.status(429).json({
+      valid: false,
+      disposable: false,
+      error: 'RATE_LIMITED',
+      message: `Terlalu banyak permintaan pengecekan email. Coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    });
+  }
+
   const body = parseBodySafe(req.body);
   const email = String(req.query?.email || body?.email || '').trim().toLowerCase();
 
-  if (!email || !email.includes('@')) {
+  if (!isValidEmailSyntax(email)) {
     return res.status(400).json({
       valid: false,
       disposable: false,
@@ -164,11 +240,13 @@ export async function handleCheckEmail(req, res) {
   }
 
   const domain = parts[1];
+  const canonicalEmail = normalizeCanonicalEmail(email);
   if (isDisposableEmailServer(email)) {
     return res.status(200).json({
       valid: true,
       disposable: true,
       domain,
+      canonicalEmail,
       message:
         'Penyedia email sementara (disposable/temp email) tidak diizinkan. Silakan gunakan penyedia email resmi (Gmail, Yahoo, Outlook, iCloud, atau email kantor) untuk mengklaim Free Trial.',
       messageEn:
@@ -180,6 +258,7 @@ export async function handleCheckEmail(req, res) {
     valid: true,
     disposable: false,
     domain,
+    canonicalEmail,
   });
 }
 
@@ -196,17 +275,39 @@ export async function handleCheckDevice(req, res, options = {}) {
   }
 
   const clientIp = extractTrustedClientIp(req);
+  const rl = checkAuthShieldRateLimit('device', clientIp);
+  if (!rl.allowed) {
+    return res.status(429).json({
+      eligible: false,
+      reason: 'RATE_LIMITED',
+      messageId: `Terlalu banyak percobaan pendaftaran. Silakan tunggu ${rl.retryAfterSeconds} detik.`,
+      messageEn: `Too many signup attempts. Please retry in ${rl.retryAfterSeconds} seconds.`,
+    });
+  }
 
   const body = parseBodySafe(req.body);
   const deviceHash = String(req.query?.deviceHash || body?.deviceHash || '').trim();
   const hardwareHash = String(req.query?.hardwareHash || body?.hardwareHash || '').trim();
   const email = String(req.query?.email || body?.email || '').trim().toLowerCase();
+  const userId = String(req.query?.userId || body?.userId || '').trim();
+  const modeRaw = String(req.query?.mode || body?.mode || 'claim').trim().toLowerCase();
+  const shouldRegister = modeRaw !== 'check';
+  const turnstileProof = String(body?.turnstileProof || req.headers?.['x-turnstile-proof'] || '').trim();
 
   if (!deviceHash || deviceHash.length < 16 || deviceHash.length > 128) {
     return res.status(400).json({
       eligible: false,
       reason: 'INVALID_DEVICE_FINGERPRINT',
       message: 'Sidik jari perangkat tidak valid.',
+    });
+  }
+
+  if (email && !isValidEmailSyntax(email)) {
+    return res.status(400).json({
+      eligible: false,
+      reason: 'INVALID_EMAIL_FORMAT',
+      messageId: 'Format email tidak valid.',
+      messageEn: 'Invalid email address format.',
     });
   }
 
@@ -220,6 +321,19 @@ export async function handleCheckDevice(req, res, options = {}) {
     });
   }
 
+  if (turnstileProof) {
+    const proofCheck = verifyTurnstileProofToken(turnstileProof, 'signup');
+    if (!proofCheck.ok) {
+      return res.status(403).json({
+        eligible: false,
+        reason: 'INVALID_TURNSTILE_PROOF',
+        messageId: 'Verifikasi keamanan anti-bot tidak valid atau kedaluwarsa. Muat ulang halaman.',
+        messageEn: 'Anti-bot security proof invalid or expired. Please reload and retry.',
+      });
+    }
+  }
+
+  const canonicalEmail = email ? normalizeCanonicalEmail(email) : '';
   const dbClient = options.supabaseClient || supabase;
 
   try {
@@ -228,6 +342,9 @@ export async function handleCheckDevice(req, res, options = {}) {
       p_email: email || null,
       p_ip: clientIp || null,
       p_hardware_hash: hardwareHash || null,
+      p_user_id: userId || null,
+      p_canonical_email: canonicalEmail || null,
+      p_register: shouldRegister,
     });
 
     if (error) {
@@ -243,19 +360,18 @@ export async function handleCheckDevice(req, res, options = {}) {
     }
 
     if (data && data.allowed === false) {
+      const blockedReason = data.reason || 'DEVICE_ALREADY_USED_TRIAL';
+      const msgs = getBlockedTrialMessages(blockedReason);
       return res.status(200).json({
         eligible: false,
-        reason: data.reason || 'DEVICE_ALREADY_USED_TRIAL',
-        messageId:
-          'Perangkat atau jaringan internet Anda telah menggunakan kuota Free Trial. Silakan upgrade ke Creator Pro untuk melanjutkan.',
-        messageEn:
-          'Your device or internet network has already claimed a Free Trial. Please upgrade to Creator Pro to continue.',
+        reason: blockedReason,
+        ...msgs,
       });
     }
 
     return res.status(200).json({
       eligible: true,
-      reason: data?.reason || 'NEW_DEVICE_REGISTERED',
+      reason: data?.reason || (shouldRegister ? 'NEW_DEVICE_REGISTERED' : 'ELIGIBLE_CHECK_ONLY'),
     });
   } catch (err) {
     console.error('Error verifying device eligibility', err);
@@ -308,6 +424,14 @@ export async function handleVerifyTurnstile(req, res, options = {}) {
     }
 
     const clientIp = extractTrustedClientIp(req);
+    const rl = checkAuthShieldRateLimit('turnstile', clientIp);
+    if (!rl.allowed) {
+      return res.status(429).json({
+        success: false,
+        error: 'RATE_LIMITED',
+        message: `Terlalu banyak percobaan verifikasi keamanan. Tunggu ${rl.retryAfterSeconds} detik.`,
+      });
+    }
 
     const formData = new URLSearchParams();
     formData.append('secret', secretKey);

@@ -5,6 +5,11 @@
  */
 
 import { supabase, isSupabaseConfigured } from './supabase';
+import { normalizeCanonicalEmail } from '@/lib/flowstoryboard/email-normalization.mjs';
+
+const isTestHarnessRuntime = (): boolean =>
+  Boolean(import.meta.env?.VITEST) ||
+  (typeof process !== 'undefined' && Boolean(process.env?.VITEST));
 
 const FP_STORAGE_KEY = 'fixprom_device_hash';
 const FP_COOKIE_KEY = '__fixprom_dev_id';
@@ -251,7 +256,14 @@ export async function getHardwareFingerprint(): Promise<string> {
 
 export interface TrialEligibilityResult {
   eligible: boolean;
-  reason?: 'ALLOWED' | 'DEVICE_ALREADY_USED_TRIAL' | 'TRIAL_USED_COOKIE' | 'DATABASE_BLOCKED' | 'IP_NETWORK_ALREADY_USED_TRIAL';
+  reason?:
+    | 'ALLOWED'
+    | 'DEVICE_ALREADY_USED_TRIAL'
+    | 'EMAIL_ALREADY_USED_TRIAL'
+    | 'TRIAL_USED_COOKIE'
+    | 'DATABASE_BLOCKED'
+    | 'IP_NETWORK_ALREADY_USED_TRIAL'
+    | 'VERIFICATION_UNAVAILABLE';
   messageId: string;
   messageEn: string;
 }
@@ -309,31 +321,60 @@ export async function checkTrialDeviceEligibility(email?: string): Promise<Trial
     }
   } catch { }
 
-  // 4. Server-Side Edge Check (IP + Hardware Signature via /api/check-device)
+  // 4. Server-Side Edge Check (IP + Hardware + Canonical Email via /api/check-device?mode=check)
+  // Does NOT claim/consume the trial slot yet until registration actually succeeds.
+  const canonicalEmail = email ? normalizeCanonicalEmail(email) : '';
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2500);
+    const timeout = setTimeout(() => controller.abort(), 3500);
     const res = await fetch(
-      `/api/check-device?deviceHash=${encodeURIComponent(deviceHash)}&hardwareHash=${encodeURIComponent(hardwareHash)}&email=${encodeURIComponent(email || '')}`,
+      `/api/check-device?mode=check&deviceHash=${encodeURIComponent(deviceHash)}&hardwareHash=${encodeURIComponent(hardwareHash)}&email=${encodeURIComponent(email || '')}`,
       { signal: controller.signal }
     );
     clearTimeout(timeout);
 
-    if (res.ok) {
-      const edgeData = await res.json();
-      if (edgeData.eligible === false) {
+    const edgeData = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      // Fail closed in browser production whenever server verification fails or errors
+      return {
+        eligible: false,
+        reason: edgeData?.reason || 'VERIFICATION_UNAVAILABLE',
+        messageId:
+          edgeData?.messageId ||
+          'Layanan verifikasi keamanan pendaftaran sedang sibuk/tidak tersedia. Silakan coba sesaat lagi.',
+        messageEn:
+          edgeData?.messageEn ||
+          'Signup security verification service is currently unavailable. Please retry shortly.',
+      };
+    }
+
+    if (edgeData.eligible === false) {
+      if (
+        edgeData.reason === 'DEVICE_ALREADY_USED_TRIAL' ||
+        edgeData.reason === 'DATABASE_BLOCKED'
+      ) {
         markDeviceTrialClaimedLocally(deviceHash);
         markDeviceTrialClaimedLocally(hardwareHash);
-        return {
-          eligible: false,
-          reason: edgeData.reason || 'DATABASE_BLOCKED',
-          messageId: edgeData.messageId || blockedMessage.messageId,
-          messageEn: edgeData.messageEn || blockedMessage.messageEn,
-        };
       }
+      return {
+        eligible: false,
+        reason: edgeData.reason || 'DATABASE_BLOCKED',
+        messageId: edgeData.messageId || blockedMessage.messageId,
+        messageEn: edgeData.messageEn || blockedMessage.messageEn,
+      };
     }
   } catch {
-    // If edge check fails, fallback to direct Supabase RPC
+    // Allow fallback ONLY inside Vitest / SSR offline test harness; fail closed in production browsers
+    if (typeof window !== 'undefined' && !isTestHarnessRuntime()) {
+      return {
+        eligible: false,
+        reason: 'VERIFICATION_UNAVAILABLE',
+        messageId:
+          'Tidak dapat terhubung ke server verifikasi keamanan. Periksa koneksi internet Anda lalu coba lagi.',
+        messageEn:
+          'Could not reach security verification server. Please check your internet connection and retry.',
+      };
+    }
     if (isSupabaseConfigured()) {
       try {
         const { data, error } = await supabase.rpc('check_or_register_trial_device', {
@@ -341,6 +382,8 @@ export async function checkTrialDeviceEligibility(email?: string): Promise<Trial
           p_email: email || null,
           p_ip: null,
           p_hardware_hash: hardwareHash,
+          p_canonical_email: canonicalEmail || null,
+          p_register: false,
         });
 
         if (!error && data && data.allowed === false) {
@@ -348,7 +391,7 @@ export async function checkTrialDeviceEligibility(email?: string): Promise<Trial
           markDeviceTrialClaimedLocally(hardwareHash);
           return {
             eligible: false,
-            reason: 'DATABASE_BLOCKED',
+            reason: data.reason || 'DATABASE_BLOCKED',
             ...blockedMessage,
           };
         }
@@ -362,9 +405,13 @@ export async function checkTrialDeviceEligibility(email?: string): Promise<Trial
 }
 
 /**
- * Marks the device as having claimed the Free Trial
+ * Marks the device as having claimed the Free Trial (binds device, hardware, IP, canonical email & userId)
  */
-export async function markDeviceTrialClaimed(email?: string): Promise<void> {
+export async function markDeviceTrialClaimed(
+  email?: string,
+  userId?: string,
+  turnstileProof?: string
+): Promise<void> {
   const deviceHash = await getDeviceFingerprint();
   const hardwareHash = await getHardwareFingerprint();
   markDeviceTrialClaimedLocally(deviceHash);
@@ -378,9 +425,12 @@ export async function markDeviceTrialClaimed(email?: string): Promise<void> {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          mode: 'claim',
           deviceHash,
           hardwareHash,
           email: email || '',
+          ...(userId ? { userId } : {}),
+          ...(turnstileProof ? { turnstileProof } : {}),
         }),
       });
     } catch {

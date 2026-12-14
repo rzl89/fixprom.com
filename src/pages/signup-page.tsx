@@ -16,8 +16,10 @@ import { useLanguageStore } from '@/stores/language-store';
 import { Button } from '@/components/ui/button';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { GoogleAuthButton } from '@/components/auth/google-auth-button';
+import { TurnstileWidget } from '@/components/ui/turnstile-widget';
 import { validateEmailAddress, validateEmailOnline } from '@/lib/disposable-email-validator';
 import { checkTrialDeviceEligibility, markDeviceTrialClaimed } from '@/lib/device-fingerprint';
+import { isTurnstileEnabled, verifyTurnstileToken } from '@/lib/turnstile';
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
@@ -41,6 +43,8 @@ export const SignupPage: React.FC = () => {
   const [isTrialExhaustedAccount, setIsTrialExhaustedAccount] = useState(false);
   const [deviceWarning, setDeviceWarning] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string>('');
+  const turnstileEnabled = isTurnstileEnabled();
 
   const passwordStrength = (p: string): { score: number; label: string; color: string } => {
     let score = 0;
@@ -95,19 +99,52 @@ export const SignupPage: React.FC = () => {
     setDeviceWarning(null);
     if (!validate()) return;
 
-    const onlineValidation = await validateEmailOnline(email);
+    const cleanEmail = email.trim().toLowerCase();
+    const onlineValidation = await validateEmailOnline(cleanEmail);
     if (!onlineValidation.isValid) {
       const errorMsg = language === 'en' ? onlineValidation.errorMessageEn : onlineValidation.errorMessage;
       setFieldErrors((prev) => ({ ...prev, email: errorMsg }));
       return;
     }
 
-    const eligibility = await checkTrialDeviceEligibility(email.trim().toLowerCase());
+    let verifiedTurnstileProof: string | undefined;
+    if (turnstileEnabled) {
+      if (!turnstileToken) {
+        setError(
+          t(
+            'Silakan selesaikan verifikasi keamanan anti-bot terlebih dahulu.',
+            'Please complete the anti-bot security verification first.'
+          )
+        );
+        return;
+      }
+      const cfVerify = await verifyTurnstileToken(turnstileToken, 'signup');
+      if (!cfVerify.success) {
+        setTurnstileToken('');
+        setError(cfVerify.message);
+        return;
+      }
+      verifiedTurnstileProof = cfVerify.turnstileProof;
+    }
+
+    const eligibility = await checkTrialDeviceEligibility(cleanEmail);
+    if (!eligibility.eligible && eligibility.reason === 'VERIFICATION_UNAVAILABLE') {
+      setError(language === 'en' ? eligibility.messageEn : eligibility.messageId);
+      return;
+    }
+    if (!eligibility.eligible && eligibility.reason === 'EMAIL_ALREADY_USED_TRIAL') {
+      setError(language === 'en' ? eligibility.messageEn : eligibility.messageId);
+      return;
+    }
+
     const isExhausted = !eligibility.eligible;
+    if (isExhausted) {
+      setDeviceWarning(language === 'en' ? eligibility.messageEn : eligibility.messageId);
+    }
     setIsTrialExhaustedAccount(isExhausted);
 
-    const chosenDisplayName = fullName.trim() || email.trim().toLowerCase().split('@')[0];
-    const { error: authError, session } = await signUp(email.trim().toLowerCase(), password, {
+    const chosenDisplayName = fullName.trim() || cleanEmail.split('@')[0];
+    const { error: authError, session, user: registeredUser } = await signUp(cleanEmail, password, {
       display_name: chosenDisplayName,
       is_trial_exhausted: isExhausted,
     });
@@ -127,10 +164,14 @@ export const SignupPage: React.FC = () => {
         setError(authError.message);
       }
     } else if (session) {
-      await markDeviceTrialClaimed(email.trim().toLowerCase());
+      if (!isExhausted) {
+        await markDeviceTrialClaimed(cleanEmail, registeredUser?.id, verifiedTurnstileProof);
+      }
       navigate('/studio', { replace: true });
     } else {
-      await markDeviceTrialClaimed(email.trim().toLowerCase());
+      if (!isExhausted) {
+        await markDeviceTrialClaimed(cleanEmail, registeredUser?.id, verifiedTurnstileProof);
+      }
       setSubmitted(true);
     }
   };
@@ -468,6 +509,15 @@ export const SignupPage: React.FC = () => {
                 <p className="text-xs text-[#B91C1C]">{fieldErrors.confirm}</p>
               )}
             </div>
+
+            {turnstileEnabled && (
+              <TurnstileWidget
+                action="signup"
+                onVerify={(tok) => setTurnstileToken(tok)}
+                onExpire={() => setTurnstileToken('')}
+                onError={() => setTurnstileToken('')}
+              />
+            )}
 
             <Button
               type="submit"

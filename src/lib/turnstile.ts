@@ -6,6 +6,10 @@
 export const TURNSTILE_SITE_KEY =
   import.meta.env.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAGNQoml2zrkWwNjk';
 
+export function isTurnstileEnabled(): boolean {
+  return Boolean(String(import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim());
+}
+
 export interface VerifyTurnstileResult {
   success: boolean;
   message: string;

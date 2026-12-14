@@ -30,7 +30,7 @@ interface AuthState {
 
   // Actions
   initialize: () => Promise<void>;
-  signUp: (email: string, password: string, metadata?: Record<string, any>) => Promise<{ error: AuthError | null; session?: Session | null }>;
+  signUp: (email: string, password: string, metadata?: Record<string, any>) => Promise<{ error: AuthError | null; session?: Session | null; user?: User | null }>;
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signInWithGoogle: (redirectTarget?: string) => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<void>;
@@ -253,7 +253,7 @@ async function handleGoogleSignInSecurity(user: User): Promise<void> {
       const eligibility = await checkTrialDeviceEligibility(user.email);
       isEligible = eligibility.eligible;
       if (eligibility.eligible) {
-        await markDeviceTrialClaimed(user.email);
+        await markDeviceTrialClaimed(user.email, user.id);
       }
       await upsertGoogleProfile(user, isEligible);
     } else {
@@ -541,10 +541,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           profile: fetchedProfile,
           loading: false,
         });
-        return { error, session: data.session };
+        return { error, session: data.session, user: data.session.user };
       }
       set({ loading: false });
-      return { error, session: data?.session ?? null };
+      return { error, session: data?.session ?? null, user: data?.user ?? null };
     } finally {
       interactiveAuthInFlightCount = Math.max(0, interactiveAuthInFlightCount - 1);
     }
