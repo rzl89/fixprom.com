@@ -958,7 +958,7 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
     const ideaStaticBlock = [
       `CORE ENGINE v3.0 (${ideaArchetype}):\n${effectiveIdeaEngine.ideasPrompt}`,
       STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
-      CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
+      isWhatIfIdea ? null : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
       isWhatIfIdea ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT : null,
       isStoryIdea && !isWhatIfIdea ? STATIC_STORYTELLING_WOW_CONTRACT : null,
       category === 'affiliate-marketing'
@@ -989,7 +989,7 @@ Each concept item in "ideas" must follow this structure:
 {
   "id": "idea-1",
   "title": "Judul tajam & memicu rasa ingin tahu (Bahasa Indonesia)",
-  "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
+  "cameraMode": "${category === 'what-if' ? 'auto' : 'vlog_host | first_person_pov | cinematic_third_person'}",
   "hook": "Kalimat & aksi pembuka detik 0-3 (Bahasa Indonesia)",
   "premise": "Premis alur cerita 3 kalimat (Bahasa Indonesia)",
   "storyBeats": [
@@ -1617,7 +1617,7 @@ Target Durasi: ${duration}`;
     const storyAdminBlock = [
       `CORE STORYBOARD ENGINE v3.0 (${storyArchetype}):\n${effectiveMcpStoryEngine.storyboardPrompt}`,
       STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
-      CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
+      isWhatIfStory ? null : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
       isWhatIfStory ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT : null,
       isStorytellingCat && !isWhatIfStory ? STATIC_STORYTELLING_WOW_CONTRACT : null,
       categoryId === 'affiliate-marketing'
