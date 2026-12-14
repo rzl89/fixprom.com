@@ -191,9 +191,12 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       ideaCount: 3,
     });
     expect(whatIfDirective).toContain('MULTI-IDEA PREMISE FIDELITY (3 ideas)');
-    expect(whatIfDirective).toContain('infinite-probability world-building escalation');
-    expect(whatIfDirective).toContain('WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE WORLD RULE');
-    expect(whatIfDirective).toContain('CINEMATIC REFERENCE VISUAL TRANSLATOR');
+    expect(whatIfDirective).toContain('a different direct consequence or explanatory angle within the same single hypothetical condition');
+    expect(whatIfDirective).toContain('the clearest explanatory evidence or answer');
+    expect(whatIfDirective).toContain('WHAT-IF DIRECT CONSEQUENCE DEVELOPMENT');
+    expect(whatIfDirective).toContain('WHAT-IF REFERENCE BOUNDARY');
+    expect(whatIfDirective).not.toContain('INFINITE PROBABILITY');
+    expect(whatIfDirective).not.toContain('CINEMATIC REFERENCE VISUAL TRANSLATOR');
     expect(whatIfDirective).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
   });
 
