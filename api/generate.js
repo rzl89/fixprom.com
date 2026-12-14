@@ -497,7 +497,8 @@ VISUAL & LANGUAGE:
 - Output ONLY valid JSON. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
 
 Return a JSON object with one key ideas and the requested number of concepts. Each concept must contain title, hook, premise, synopsis, storyBeats (exactly 8 sequential panels matching the structure above), conflict (only a relevant direct consequence), ending (a direct answer), suggestedLocation, localizationNotes, creativeRationale, and honest 0-100 viralMetrics.
-Set cameraMode to auto. Use realistic, differentiated quality scores rather than defaulting every score to a high value.`;
+Set cameraMode to auto. Use realistic, differentiated quality scores rather than defaulting every score to a high value.
+${STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT}`
       : `You are "MindExpander-Pro", an elite YouTube Shorts & TikTok visual simulation explainer, mystery director, and curiosity strategist (in the style of Zack D. Films, Kurzgesagt, and viral night-POV explorers).
 Your job: Convert the user's category, theme, and parameters into the exact requested number of high-retention VIDEO CONCEPTS in 100% Bahasa Indonesia.
 
@@ -820,7 +821,7 @@ ${archetypePanelsDirective}
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field, maintaining perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.
 7. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}
 8. ${isWhatIfStory ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT : storyArchetype === 'storytelling' ? STATIC_STORYTELLING_WOW_CONTRACT : STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
-9. ${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`;
+9. ${isWhatIfStory ? '' : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`;
     })();
 
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
@@ -986,8 +987,8 @@ export function buildEnhanceIdeaPrompts({
   });
 
   const contractBlock = isWhatIf
-    ? `${STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT}\n\n${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`
-    : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT;
+    ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT
+    : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT
 
   const categorySpecificQuality = isCommercialEnhance
     ? 'Commercial ideas must stay product-led, buyer-useful, and factually honest; never invent product features, prices, discounts, testimonials, scarcity, or claims.'
