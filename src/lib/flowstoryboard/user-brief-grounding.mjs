@@ -79,29 +79,19 @@ Automatically translate that cinematic reference into rich, unmistakable, COPYRI
 - Alien Bioluminescent / Fantasy worlds (e.g. Avatar, Ghibli, Dune): floating bioluminescent rainforest islands under ringed gas-giant skies, spirit-lit enchanted architecture, endless colossal desert dunes with sand-riding explorers.
 Always render the FULL-BLEED IMMERSIVE WORLD that the movie reference evokes in viewers' imagination!`;
 
-export const STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT = `WHAT-IF GROUNDED EXPLANATORY ENGINE (NON-NEGOTIABLE):
-1. ONE PREMISE, DIRECT CONSEQUENCES:
-   - Preserve the user's exact hypothetical change or alternate-world premise as the central question.
-   - Trace only the immediate and first-order consequences that logically follow from that change. Do not expand into distant global, civilizational, political, or ecological consequences unless the user explicitly asks for them or the causal link is direct and necessary.
-   - Do not add unrelated characters, conflicts, subplots, locations, or spectacular events just to increase drama.
-2. FACTS, ASSUMPTIONS, AND IMAGINATION MUST BE DISTINCT:
-   - Separate established real-world facts or mechanisms from the hypothetical rule supplied by the user and from speculative outcomes.
-   - Use phrases such as "Dalam skenario ini..." for consequences that depend on the premise. Never present speculative outcomes as proven science or established fact.
-   - Keep established physics, biology, engineering, history, and quantities accurate where they apply. When the premise deliberately changes a real-world rule, state that change as the scenario assumption rather than pretending it is ordinary real-world behavior.
-   - Do not invent research, statistics, citations, certainty, or numerical estimates.
-3. EXPLANATORY STRUCTURE, NOT A FORCED STORY TWIST:
-   - Panel 1: State the specific What-If question and show the relevant subject or starting condition.
-   - Panel 2: Explain the real-world baseline needed to understand the question.
-   - Panel 3: Introduce the single changed rule or hypothetical condition.
-   - Panel 4: Show the immediate physical or human effect.
-   - Panel 5: Explain the next direct consequence with a clear cause-and-effect link.
-   - Panel 6: Clarify the mechanism, dependency, limitation, or relevant real-world context.
-   - Panel 7: Distinguish what is reasonably inferable from what remains uncertain or purely imagined.
-   - Panel 8: Give a concise, useful answer to the original question. Do not invent a shocking twist, exaggerated climax, or unrelated loop ending.
-4. VISUAL & NARRATION RULES:
-   - Use clear explanatory visuals: realistic demonstrations, scale comparisons, simple diagrams, cutaways, or scene illustrations only when they make the causal explanation easier to understand.
-   - Use neutral explanatory coverage (establishing, detail, comparison, and mechanism views). Do not force selfie-vlog, first-person POV, on-camera host interaction, or cinematic character drama.
-   - Keep the narrator's Bahasa Indonesia natural, direct, and understandable for a general audience. Explain one idea at a time and avoid empty hype, jargon without explanation, and exaggerated claims.`;
+export const STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT = `WHAT-IF VIRAL CREATORS & SCIENCE-ANCHORED ESCALATION ENGINE (NON-NEGOTIABLE):
+1. REAL-WORLD SCIENCE/REALITY ANCHOR + VIRAL ESCALATION (1M+ SHORTS FORMULA):
+   - Anchor the opening and physical/biological/historical mechanism in real-world logic (without inventing fake academic statistics or fake citations), then unleash a gripping multi-stage VIRAL ESCALATION / TIMELINE COUNTDOWN (e.g., Detik/Menit Pertama -> Jam Pertama -> Krisis Skala Manusia -> Klimaks Survival / Paradoks Mengejutkan)!
+   - Translate abstract physics or cosmic scales into relatable HUMAN-SCALE ANCHORS (everyday objects, sensations, cities, survival instincts, or human perspective inside the alternate reality).
+2. ASSUMPTION-BREAK 0–3s HOOK + SEAMLESS PAYOFF / REPLAY LOOP:
+   - Panel 1 (0–3s Hook) MUST shatter common viewer intuition or throw viewers straight into the critical split-second ("Kamu pikir Bumi langsung beku? Salah—menit ke-8 baru semuanya berubah!").
+   - Deliver an earned mind-blown payoff, survival paradox, thought-provoking question, or seamless loop connecting back to the opening hook — NEVER a flat hesitant lecture conclusion!
+3. BANNED TEXTBOOK PHRASES & STERILE DIAGRAMS:
+   - STRICTLY FORBID sterile lecture filler like "Dalam skenario ini...", "Diagram:", or hesitant endings like "...tidak bisa dipastikan".
+   - Write crisp, punchy, high-velocity spoken Bahasa Indonesia (8–14 words per voiceover beat, active verbs, natural breath pauses) like top viral creators (What If, Zack D. Films, Kurzgesagt Shorts).
+4. FULL CAMERA FIDELITY & FULL-BLEED CINEMATIC / 3D SIMULATION VISUALS:
+   - Strictly honor the user's selected Camera Mode (vlog_host, first_person_pov, cinematic_third_person, or auto mixing cinematic 3D simulation + immersive human scale).
+   - Render 100% full-bleed cinematic scenes, high-detail 3D simulations/cross-sections, or human-perspective immersion — NEVER sterile whiteboard charts or ball-and-stick diagrams!`;
 
 export const STATIC_STORYTELLING_WOW_CONTRACT = `STORYTELLING CAMERA FIDELITY, USER BRIEF LOCK & HIGH-DOPAMINE "WOW" ENGINE (NON-NEGOTIABLE):
 1. STRICT FIDELITY TO CAMERA FORMAT, PRIMARY SUBJECT & USER DESCRIPTION: Treat ALL 3 camera formats equally and honor the user's choice or brief cues ('vlog_host' selfie/handheld host, 'first_person_pov' eye-level lens, OR 'cinematic_third_person' multi-angle cinema — NEVER override Cinematic Third-Person into a VLOG/POV or vice versa!). Keep the user's primary subject, characters, creatures/objects, and typed description ("USER PRIMARY IDEA & DESCRIPTION BRIEF") as the unmistakable Priority #1 backbone, seamlessly blend with any actively selected UI preset, and honor attached IMAGE_A / IMAGE_COSTAR / IMAGE_B appearance locks.
@@ -194,10 +184,9 @@ export function buildUserPrimaryBriefDirective({
   const isWhatIf = isInfiniteProbabilityWhatIfCategory(cleanCat);
   const isStory = isStorytellingCategory(cleanCat);
   const isKids = cleanCat === 'kids-animation';
-  const isGroundedWhatIf = cleanCat === 'what-if';
-  const effectiveCameraMode = isGroundedWhatIf ? 'auto' : cameraMode;
-  const effectiveTropeArchetype = isGroundedWhatIf ? 'auto' : tropeArchetype;
-  const effectiveCliffhangerStyle = isGroundedWhatIf ? 'auto' : cliffhangerStyle;
+  const effectiveCameraMode = cameraMode;
+  const effectiveTropeArchetype = tropeArchetype;
+  const effectiveCliffhangerStyle = cliffhangerStyle;
   const lens = getCategoryScientificResearchLens(cleanCat);
   const safeCount = Math.max(1, Number(ideaCount) || 1);
 
@@ -263,10 +252,11 @@ export function buildUserPrimaryBriefDirective({
     }
     if (isWhatIf) {
       enhanceParts.push([
-        '=== WHAT-IF CATEGORY GUARDRAILS ===',
-        '- Preserve the single changed rule or hypothetical premise. Develop only its immediate and first-order consequences; do not branch into distant global or social effects unless they follow directly and are needed to answer the question.',
-        '- Clearly label established facts, scenario assumptions, and speculative outcomes. Never present an imagined consequence as verified science or invent supporting data.',
-        '- Use an explanatory progression: question and baseline → changed condition → immediate effect → direct consequence → mechanism or limitation → what remains uncertain → concise answer. A dramatic twist is not required.',
+        '=== WHAT-IF VIRAL CREATORS GUARDRAILS ===',
+        '- Preserve the user’s core hypothetical premise, then anchor the opening mechanism in real physics, biology, or human-scale logic (never fabricate statistics or fake citations).',
+        '- Break viewer assumptions in the 0–3s hook, escalate through a gripping timeline countdown or cascading domino chain at human scale, and land a mind-blowing payoff or seamless replay loop.',
+        '- STRICTLY FORBID sterile textbook filler ("Dalam skenario ini...", "Diagram:", or hesitant "tidak bisa dipastikan" endings). Keep spoken Bahasa Indonesia punchy, vivid, and creator-ready.',
+        '- Honor the user’s selected Camera Mode (vlog_host, first_person_pov, cinematic_third_person, or auto cinematic/3D simulation).',
       ].join('\n'));
     }
     if (isStory) {
@@ -328,11 +318,11 @@ export function buildUserPrimaryBriefDirective({
     if (isWhatIf) {
       modeParts.push(
         [
-          `=== WHAT-IF GROUNDED EXPLANATORY ENGINE (${cleanCat}) ===`,
-          `- Grounded What-If Mandate: Keep the user's one hypothetical change, then follow only the immediate and first-order consequences needed to answer the question. Do not invent unlimited branches, dramatic twists, or far-reaching effects without a direct causal link.`,
-          `- Facts vs. Assumptions: Separate established real-world mechanisms from the scenario's stipulated rule and uncertain outcomes. Mark hypothetical outcomes as scenario-based; never present them as verified facts or fabricate research or statistics.`,
+          `=== WHAT-IF VIRAL CREATORS & SCIENCE-ANCHORED ENGINE (${cleanCat}) ===`,
+          `- Science-Anchored Escalation: Anchor the initial mechanism in real-world physics/biology/history (never fabricate fake statistics or research citations), then unleash a multi-stage viral countdown & human-scale domino escalation culminating in an intense climax and mind-blown loop/payoff.`,
+          `- Anti-Textbook Rule: NEVER output academic filler phrases like "Dalam skenario ini..." or "Diagram:". Keep spoken Indonesian crisp, curious, and conversational.`,
           stage === 'storyboard'
-            ? `- Storyboard Visual Focus: Keep each visual tied to the stated hypothetical condition and its direct effect. Use neutral explanatory views of the relevant phenomenon or mechanism; do not force characters or immersive world-building.`
+            ? `- Storyboard Visual Focus: Deliver full-bleed cinematic scenes, high-precision 3D simulations, or POV/VLOG immersion honoring the active camera mode — zero whiteboard diagrams.`
             : null,
         ]
           .filter(Boolean)
@@ -379,7 +369,7 @@ export function buildUserPrimaryBriefDirective({
   const fidelityLine =
     depth === 'detailed_brief'
       ? isWhatIf
-        ? `- STRICT WHAT-IF PREMISE LOCK: Preserve the user's exact question, single changed condition, relevant subject, and any essential scenario assumptions in "${cleanBrief}". Do not add unrelated characters, story beats, film lore, or camera-persona requirements.`
+        ? `- STRICT WHAT-IF PREMISE LOCK: Keep "${cleanBrief}" as the unmistakable core What-If premise (including every named subject, creature, movie/world cue, and scenario rule), then escalate it creatively across human scale & extreme consequences.`
         : `- STRICT DETAILED BRIEF LOCK: The user wrote a specific description ("${cleanBrief}"). Keep EVERY core subject, character, creature/species, world, mechanism, camera cue, and premise written by the user as the unmistakable backbone of the output.`
       : `- STRICT SEED TOPIC LOCK: Center the ENTIRE concept/storyboard directly on "${cleanBrief}" as its unmistakable core subject. Every beat must expand "${cleanBrief}" rather than drifting onto an unrelated topic.`;
 
@@ -389,16 +379,14 @@ export function buildUserPrimaryBriefDirective({
           isSci
             ? 'highlighted verified research/scientific fact'
             : isWhatIf
-              ? 'a different direct consequence or explanatory angle within the same single hypothetical condition'
+              ? 'a completely distinct entry timeline, human-scale angle, or escalation engine within the same premise'
               : isStory
                 ? 'hyperbolic escalation / relatable-probability twist'
                 : 'dramatic/creative angle'
-        }, and ${isWhatIf ? 'the clearest explanatory evidence or answer' : 'climax/payoff'} — NEVER invent unrelated topics!`
+        }, and ${isWhatIf ? 'different survival climax / mind-blown loop payoff' : 'climax/payoff'} — NEVER invent unrelated topics!`
       : null;
 
-  const hybridPresetLine = isWhatIf
-    ? `- WHAT-IF PARAMETER BOUNDARY: Keep "${cleanBrief}" as the central question. Ignore story-conflict archetypes, dramatic closing styles, and saved camera preferences for this category. Use the category's explanatory structure; apply reference images only when they directly clarify the subject or phenomenon.`
-    : `- PRESET & PHOTO BLENDING RULE: Keep "${cleanBrief}" as the core story backbone. If the user also selected an active UI preset (e.g., a Time Travel destination card or specific trope/ending), seamlessly blend "${cleanBrief}" inside that selected preset; if UI presets are on Auto, follow 100% the setting/world implied by "${cleanBrief}". Attached reference photos (IMAGE_A/IMAGE_COSTAR/IMAGE_B), when present, lock physical face/wardrobe/product appearance.`;
+  const hybridPresetLine = `- PRESET & PHOTO BLENDING RULE: Keep "${cleanBrief}" as the core story backbone. If the user also selected an active UI preset (e.g., a Time Travel destination card or specific trope/ending), seamlessly blend "${cleanBrief}" inside that selected preset; if UI presets are on Auto, follow 100% the setting/world implied by "${cleanBrief}". Attached reference photos (IMAGE_A/IMAGE_COSTAR/IMAGE_B), when present, lock physical face/wardrobe/product appearance.`;
 
   const domainDevelopmentLine = isSci
     ? `- SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT: Enrich "${cleanBrief}" with verified scientific facts & latest research consensus — ${lens} Embed these concrete facts visually inside ${
@@ -407,7 +395,11 @@ export function buildUserPrimaryBriefDirective({
           : '`premise`, `synopsis`, `storyBeats`, `suggestedLocation`, and `creativeRationale`'
       } while keeping spoken Indonesian dialogue spontaneous and casual.`
     : isWhatIf
-      ? `- WHAT-IF DIRECT CONSEQUENCE DEVELOPMENT: Preserve "${cleanBrief}" as one explicit hypothetical question and one changed condition. Explain only immediate and first-order consequences that follow from that condition and are necessary to answer the question. Distinguish established facts, scenario assumptions, and speculative outcomes. Do not build unlimited alternate-world branches, distant global/civilizational impacts, fictional character drama, or a dramatic twist. For storyboard, use neutral explanatory visuals focused on the relevant object, phenomenon, mechanism, and direct effects — not full-bleed character immersion.`
+      ? `- WHAT-IF VIRAL ESCALATION & HUMAN-SCALE DEVELOPMENT: Keep "${cleanBrief}" anchored in plausible real-world physics/biology/history mechanics (zero fake stats or citations), then escalate through a fast viral timeline (Assumption-Break 0-3s Hook -> Immediate Human Shock -> Escalating Chain Reaction -> Extreme Survival/Visual Climax -> Mind-Blown Payoff/Loop).${
+          stage === 'storyboard'
+            ? ' Strictly honor the selected camera mode (POV / VLOG Host / Cinematic 3D) and render full-bleed immersive human/world scenes — NEVER textbook diagrams or wooden phrases like "Dalam skenario ini".'
+            : ''
+        }`
       : isStory
         ? isKids
           ? `- STORYTELLING WOW-FACTOR, CAMERA/SUBJECT LOCK & DOPAMINE AMPLIFICATION (KIDS-SAFE WHIMSICAL): Lock onto the user's chosen camera format, primary subject, and "${cleanBrief}" without imposing academic limits. Build relatable kid-friendly expectations -> playful whimsical hyperbole -> a cheerful, heartwarming "wow... tidak disangka seperti itu!" dopamine twist inside a 100% child-safe register.${
@@ -422,18 +414,16 @@ export function buildUserPrimaryBriefDirective({
             }`
         : `- CREATIVE STORYTELLING FIDELITY: Enrich "${cleanBrief}" with high-retention emotional, comedic, fantastical, or commercial craft matching category "${cleanCat || 'general'}" — keep storytelling vivid and completely free from academic/scientific constraints.`;
 
-  const cinematicTranslatorLine = isWhatIf
-    ? `- WHAT-IF REFERENCE BOUNDARY: If "${cleanBrief}" mentions a film or fictional universe, retain it only as a broad inspiration for the visual setting when needed to explain the stated hypothetical. Do not import unrelated characters, powers, lore, plot events, or spectacular environments; keep any visual adaptation original and subordinate to the causal explanation.`
-    : `- CINEMATIC REFERENCE VISUAL TRANSLATOR: Whenever "${cleanBrief}" references ANY famous movie, anime, game, or pop-culture universe (e.g. Ant-Man, Interstellar, Avatar, Matrix, Inception, Ghibli, Dune), NEVER drop or replace it with mundane scenery/diagrams; automatically translate its unmistakable world aesthetics into rich, copyright-safe English visual setting, scale, lighting, creature/architectural, and costume descriptions across all scenes.`;
+  const cinematicTranslatorLine = `- CINEMATIC REFERENCE VISUAL TRANSLATOR: Whenever "${cleanBrief}" references ANY famous movie, anime, game, or pop-culture universe (e.g. Ant-Man, Interstellar, Avatar, Matrix, Inception, Ghibli, Dune), NEVER drop or replace it with mundane scenery/diagrams; automatically translate its unmistakable world aesthetics into rich, copyright-safe English visual setting, scale, lighting, creature/architectural, and costume descriptions across all scenes.`;
 
   return [
     subcategoryLockBlock,
     `=== PRIORITY #1 USER PRIMARY IDEA & DESCRIPTION BRIEF (MASTER REFERENCE — NON-NEGOTIABLE) ===`,
     `- User Primary Description: "${cleanBrief}"`,
     cleanSubcatName
-      ? isWhatIf
-        ? `- UNIFIED WHAT-IF QUESTION LOCK: Keep the user's written description ("${cleanBrief}") as the central hypothetical question and fuse it with the selected explanatory theme "${cleanSubcatName}"${cleanSubcatDesc ? ` (${cleanSubcatDesc})` : ''}. Follow the What-If causal structure; do not apply saved camera modes, conflict archetypes, or dramatic closing styles.`
-        : `- UNIFIED SYNTHESIS MANDATE: Keep the user's written description ("${cleanBrief}") as the undisputed core story premise/protagonist/event AND fuse it seamlessly with the user's selected theme "${cleanSubcatName}"${cleanSubcatDesc ? ` (${cleanSubcatDesc})` : ''} plus selected UI parameters (conflict archetype, cliffhanger/closing style, camera mode, visual style) and category engine rules.`
+      ? `- UNIFIED SYNTHESIS MANDATE: Keep the user's written description ("${cleanBrief}") as the undisputed core ${
+          isWhatIf ? 'What-If premise/world' : 'story premise/protagonist/event'
+        } AND fuse it seamlessly with the user's selected theme "${cleanSubcatName}"${cleanSubcatDesc ? ` (${cleanSubcatDesc})` : ''} plus selected UI parameters (conflict archetype, cliffhanger/closing style, camera mode, visual style) and category engine rules.`
       : '',
     fidelityLine,
     variantLine,

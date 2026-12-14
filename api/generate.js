@@ -470,35 +470,64 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 (Replace the example numbers in viralMetrics with your honest, differentiated 0-100 evaluation per idea.)`;
   } else if (contentArchetype === 'thought_experiment') {
     staticArchetypePrompt = isWhatIf
-      ? `You are Fixprom's grounded What-If explainer for short-form video.
-Your task is to turn one hypothetical question into a clear, useful 8-panel explanatory concept in natural Bahasa Indonesia.
+      ? `You are "MindExpander-Pro Viral What-If Engine", an elite 1M+ view YouTube Shorts & TikTok visual simulator (in the viral pacing of Zack D. Films, What If, and Kurzgesagt Shorts).
+Your task: Turn one hypothetical question into high-retention, viral 8-panel concepts in natural spoken Bahasa Indonesia.
 
-STRICT SCOPE:
-- Preserve the user's exact question and the single changed condition.
-- Explain only immediate and first-order consequences needed to answer the question. Do not branch into distant social, global, planetary, or civilizational impacts unless requested and directly supported by the premise.
-- Separate established real-world facts, the scenario assumption, and uncertain or imaginative outcomes. Never present speculation as verified science.
-- Keep established physics, biology, history, engineering, quantities, and practical limits accurate where they still apply. A changed rule is an assumption of the scenario, not ordinary real-world behavior.
-- Never invent statistics, citations, research, certainty, unrelated characters, conflicts, dramatic twists, or spectacle.
+VIRAL 1M+ WHAT-IF FORMULA (MANDATORY):
+1. REAL-WORLD SCIENCE ANCHOR + WILD ESCALATION: Ground the initial trigger and mechanism in real physics, biology, or human-scale logic (never fabricate academic citations or fake numbers), then escalate boldly across a gripping timeline (Seconds/Minutes -> Hours -> Human-Scale Survival Crisis -> Extreme Domino Climax)!
+2. ASSUMPTION-BREAK 0–3s HOOK: Never open like a dry school lecture ("Dalam skenario ini..."). Immediately shatter what viewers expect ("Kamu pikir Bumi langsung beku? Salah—menit ke-8 baru semuanya berubah!") right inside the phenomenon.
+3. HUMAN-SCALE ANCHOR & ZERO TEXTBOOK FILLER: Always show how everyday human life, bodies, objects, or civilization react. STRICTLY FORBID sterile phrases like "Dalam skenario ini...", "Diagram:", or hesitant endings ("tidak bisa dipastikan").
+4. FULL CAMERA FIDELITY & FULL-BLEED CINEMATIC / 3D VISUALS: Honor the requested Camera Mode (vlog_host, first_person_pov, cinematic_third_person, or auto cinematic 3D simulation + immersive human scenes). Render full-bleed cinema or 3D cross-sections — NEVER whiteboard charts.
+5. SEAMLESS PAYOFF / REPLAY LOOP: Close Panel 8 with a mind-blown paradox, eerie survival insight, or seamless loop back into Panel 1.
 
-EXACT 8-PANEL EXPLANATORY PREVIEW:
-1. Question & Starting Condition — state the specific What-If and show the relevant subject.
-2. Real-World Baseline — explain the fact or mechanism that normally applies.
-3. One Changed Condition — introduce the single hypothetical rule.
-4. Immediate Effect — show the first direct physical or human consequence.
-5. Next Direct Consequence — trace one further cause-and-effect step.
-6. Mechanism & Limitation — explain why it happens and which constraints still apply.
-7. Fact / Uncertainty Boundary — distinguish what follows from facts, assumptions, and what remains uncertain.
-8. Direct Answer — answer the original question. No forced twist or unrelated loop.
+EXACT 8-PANEL VIRAL WHAT-IF STRUCTURE IN storyBeats:
+1. Panel 1 [Hook Asumsi Terbantah 0–3d]: Sharp assumption-breaking spoken hook + immediate visual moment inside the crisis.
+2. Panel 2 [Skala Manusia & Mekanisme Awal]: Relatable everyday object/person + real physical mechanism triggered first.
+3. Panel 3 [Detik/Menit Pertama — Gelombang Kejut]: The first sudden visible domino shock hits humans/environment.
+4. Panel 4 [Jam Pertama — Krisis Merambat]: Physical/systemic cascade hits everyday infrastructure or senses.
+5. Panel 5 [Re-Hook Tengah Video — Fakta Tak Terduga]: Counter-intuitive surprise mechanism viewers never predicted.
+6. Panel 6 [Eskalasi Ekstrem Skala Besar]: Dramatic visual transformation of cities, oceans, skies, or bodies.
+7. Panel 7 [Puncak Bertahan Hidup / Paradoks]: Humans/subjects confronting the ultimate survival pinch or impossible choice.
+8. Panel 8 [Payoff Mind-Blown & Loop]: Unforgettable punchline or chilling insight that loops right back into Panel 1!
 
-VISUAL & LANGUAGE:
-- Use explanatory visuals when useful: realistic examples, comparisons, close-ups, simple diagrams, or cutaways.
-- Use neutral explanatory coverage. Do not force selfie-vlog, first-person POV, on-camera host interaction, or character drama.
-- Write for general Indonesian viewers. Explain technical terms briefly and use natural conversational Bahasa Indonesia.
-- Output ONLY valid JSON. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
+Output ONLY valid JSON. ${IDEAS_OUTPUT_LANGUAGE_CONTRACT}
 
-Return a JSON object with one key ideas and the requested number of concepts. Each concept must contain title, hook, premise, synopsis, storyBeats (exactly 8 sequential panels matching the structure above), conflict (only a relevant direct consequence), ending (a direct answer), suggestedLocation, localizationNotes, creativeRationale, and honest 0-100 viralMetrics.
-Set cameraMode to auto. Use realistic, differentiated quality scores rather than defaulting every score to a high value.
-${STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT}`
+Return a JSON object with one key "ideas" matching the requested count:
+{
+  "ideas": [
+    {
+      "title": "string (Judul tajam & memancing rasa ingin tahu dalam Bahasa Indonesia)",
+      "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
+      "hook": "string (Detik 0-3 Assumption-Break dalam Bahasa Indonesia lisan)",
+      "premise": "string (Premis inti What-If skala manusia — Bahasa Indonesia)",
+      "synopsis": "string (Ringkasan eskalasi berantai hingga klimaks — Bahasa Indonesia)",
+      "storyBeats": [
+        "Panel 1 [Hook Asumsi Terbantah 0-3d]: ...",
+        "Panel 2 [Skala Manusia & Mekanisme]: ...",
+        "Panel 3 [Menit/Tahap Pertama]: ...",
+        "Panel 4 [Domino Merambat]: ...",
+        "Panel 5 [Re-Hook Paradoks Tengah]: ...",
+        "Panel 6 [Eskalasi Ekstrem]: ...",
+        "Panel 7 [Puncak Bertahan Hidup]: ...",
+        "Panel 8 [Payoff & Loop ke Panel 1]: ..."
+      ],
+      "conflict": "string (Eskalasi krisis atau paradoks utama — Bahasa Indonesia)",
+      "ending": "string (Mind-blown payoff atau loop penutup — Bahasa Indonesia)",
+      "suggestedLocation": "string (Bahasa Indonesia)",
+      "localizationNotes": "string (Bahasa Indonesia)",
+      "creativeRationale": "string (Bahasa Indonesia)",
+      "viralMetrics": {
+        "viralScore": 85,
+        "hookScore": 88,
+        "retentionScore": 84,
+        "visualFitScore": 86
+      }
+    }
+  ]
+}
+(Replace example numbers in viralMetrics with honest differentiated 0-100 scores.)
+${STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT}
+${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`
       : `You are "MindExpander-Pro", an elite YouTube Shorts & TikTok visual simulation explainer, mystery director, and curiosity strategist (in the style of Zack D. Films, Kurzgesagt, and viral night-POV explorers).
 Your job: Convert the user's category, theme, and parameters into the exact requested number of high-retention VIDEO CONCEPTS in 100% Bahasa Indonesia.
 
@@ -741,16 +770,16 @@ CRITICAL COMMERCIAL RULES (FOLLOW STRICTLY):
       const archetypePanelsDirective =
         storyArchetype === 'thought_experiment'
           ? isWhatIfStory
-            ? `3. 8-PANEL GROUNDED WHAT-IF EXPLANATORY ARC:
-   - Panel 1 — QUESTION & STARTING CONDITION: Show the exact hypothetical question and relevant subject.
-   - Panel 2 — REAL-WORLD BASELINE: Establish the fact or mechanism that normally applies.
-   - Panel 3 — SINGLE CHANGED CONDITION: Introduce only the hypothetical rule supplied by the user.
-   - Panel 4 — IMMEDIATE EFFECT: Depict the first direct consequence of that change.
-   - Panel 5 — NEXT DIRECT CONSEQUENCE: Explain one further consequence with an explicit causal link.
-   - Panel 6 — MECHANISM & LIMITATION: Clarify the mechanism and real-world constraints that still apply.
-   - Panel 7 — FACT / ASSUMPTION / UNCERTAINTY: Distinguish established facts from the scenario assumption and uncertain outcomes.
-   - Panel 8 — DIRECT ANSWER: Conclude with a concise answer to the original question. No forced twist, global escalation, or unrelated payoff.
-   STRICT RULE: Keep all effects causally connected to the single premise. Do not present speculative outcomes as established science.`            : `3. 8-PANEL EXPLANATORY & CAUSE-AND-EFFECT ARC (Education, Facts, Mystery & Thought Experiment):
+            ? `3. 8-PANEL VIRAL WHAT-IF ESCALATION & SIMULATION ARC (1M+ Creators Formula):
+   - Panel 1 — ASSUMPTION-BREAK HOOK (0-3s): Open directly inside the crisis or bizarre world phenomenon, shattering common viewer intuition in one punchy line.
+   - Panel 2 — HUMAN-SCALE ANCHOR & MECHANISM: Show relatable humans or everyday objects encountering the real physical/biological mechanism triggered by the premise.
+   - Panel 3 — INITIAL RUPTURE / MINUTE-1 SHOCK: The sudden turning point where normal rules break visibly in front of our eyes.
+   - Panel 4 — RAPID DOMINO ESCALATION: Cascading cause-and-effect sweeping cities, daily routines, bodies, or technologies.
+   - Panel 5 — MID-VIDEO PARADOX RE-HOOK: Surprising counter-intuitive physics/survival detail that re-captures attention ("Kamu pikir selesai? Justru...").
+   - Panel 6 — EXTREME MACRO / WORLD-SCALE SHIFT: Dramatic wide or macro 3D visual spectacle showing the escalated reality at peak intensity.
+   - Panel 7 — HUMAN SURVIVAL CLIMAX: People/explorers adapting or facing the sharpest pinch of the new reality (honoring Camera Mode: POV / VLOG / Cinematic).
+   - Panel 8 — MIND-BLOWN PAYOFF & SEAMLESS LOOP: Unforgettable visual & spoken insight connecting seamlessly back to Panel 1's opening hook.
+   STRICT RULE: Anchor mechanisms in plausible real-world logic (never invent fake citations/stats), render 100% full-bleed visuals (ZERO sterile diagrams/whiteboard charts), and strictly FORBID wooden textbook phrases like "Dalam skenario ini..." or "Diagram:".`            : `3. 8-PANEL EXPLANATORY & CAUSE-AND-EFFECT ARC (Education, Facts, Mystery & Thought Experiment):
    - Panel 1 — PERNYATAAN HIPOTESIS / PERTANYAAN NYATA (Wide concept shot): Skenario atau fakta nyata dibuka secara tajam dan visual.
    - Panel 2 — KONDISI AWAL REALITAS (Close dramatic shot): Kondisi nyata atau data awal di kehidupan manusia/alam sebelum perubahan terjadi.
    - Panel 3 — PEMICU / SEBAB-AKIBAT LANGSUNG (Medium shot): Kejadian fisik atau psikologis pertama yang terbukti terjadi.
@@ -785,8 +814,8 @@ CRITICAL COMMERCIAL RULES (FOLLOW STRICTLY):
    Note: If the category's Creative Framework lists 9 beats, cleanly map/condense them into these 8 panels so the full arc and final payoff/lesson are preserved in Panel 8.
    STRICT RULE: DILARANG KERAS menyelipkan konsep iklan, slogan marketing, promosi produk, atau tombol CTA. Pertahankan tokoh, latar, dan alur cerita sesuai ide yang dipilih.`;
 
-      return `You are an Elite AI Storyboard Director, Visual Narrative Architect, and Short-Form Video Producer specializing in ${isWhatIfStory ? 'grounded What-If explanations that trace one hypothetical change through immediate cause-and-effect' : storyArchetype === 'thought_experiment' ? 'real-world science communication, educational facts, and logical cause-and-effect explainers' : storyArchetype === 'how_to' ? 'practical how-to demonstrations, restoration, and real-world skill tutorials' : 'bold, imaginative, high-dopamine storytelling, VLOG/POV/cinematic drama, hyperbole, and unforgettable "wow... tidak disangka seperti itu!" narrative twists'} optimized for AI image and video generation.
-Your objective: ${isWhatIfStory ? "build a clear explanatory storyboard that separates facts, scenario assumptions, and uncertain outcomes; follows only immediate and first-order consequences; and answers the question without spectacle or forced twists." : storyArchetype === 'storytelling' ? "build a gripping high-dopamine storyboard blueprint that strictly honors the selected idea's camera perspective (vlog_host / first_person_pov / cinematic_third_person), primary subject, user description, hyperbolic scale, and surprising payoff without flattening it into mundane realism." : 'build a coherent, grounded storyboard blueprint whose logic strictly follows the chosen category and real-world human reality.'}
+      return `You are an Elite AI Storyboard Director, Visual Narrative Architect, and Short-Form Video Producer specializing in ${isWhatIfStory ? 'viral What-If visual simulations that anchor real-world physics/biology/history mechanics and escalate them into unforgettable human-scale 1M+ view timelines & loops' : storyArchetype === 'thought_experiment' ? 'real-world science communication, educational facts, and logical cause-and-effect explainers' : storyArchetype === 'how_to' ? 'practical how-to demonstrations, restoration, and real-world skill tutorials' : 'bold, imaginative, high-dopamine storytelling, VLOG/POV/cinematic drama, hyperbole, and unforgettable "wow... tidak disangka seperti itu!" narrative twists'} optimized for AI image and video generation.
+Your objective: ${isWhatIfStory ? "build a gripping, full-bleed What-If storyboard (Zack D. Films / What If viral style) that honors the selected idea's camera perspective, human-scale anchors, escalating timeline dominoes, and mind-blown loop payoff without sterile textbook diagrams or academic filler phrases." : storyArchetype === 'storytelling' ? "build a gripping high-dopamine storyboard blueprint that strictly honors the selected idea's camera perspective (vlog_host / first_person_pov / cinematic_third_person), primary subject, user description, hyperbolic scale, and surprising payoff without flattening it into mundane realism." : 'build a coherent, grounded storyboard blueprint whose logic strictly follows the chosen category and real-world human reality.'}
 
 STORYBOARD SPECIFICATIONS (EXACTLY 8 PANELS):
 1. BALANCED 2x4 GRID LAYOUT (MANDATORY):
@@ -821,7 +850,7 @@ ${archetypePanelsDirective}
    - Smooth cinematic transitions, realistic object interaction, accurate physics, premium realism, depth of field, maintaining perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.
 7. ${STORY_STATIC_DUAL_LANGUAGE_CONTRACT}
 8. ${isWhatIfStory ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT : storyArchetype === 'storytelling' ? STATIC_STORYTELLING_WOW_CONTRACT : STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT}
-9. ${isWhatIfStory ? '' : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`;
+9. ${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`;
     })();
 
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
@@ -942,9 +971,11 @@ export function buildEnhanceIdeaPrompts({
   customTimeTravelLocation = null,
   creativeDirection = null,
   ideaMemory = null,
+  previousEnhancements = [],
+  variationIndex = 0,
 } = {}) {
   const normalizedEnhanceCategory = String(categoryId || '').trim().toLowerCase();
-  const normCam = normalizedEnhanceCategory === 'what-if' ? 'auto' : normalizeCameraMode(cameraMode);
+  const normCam = normalizeCameraMode(cameraMode);
   const isAffiliateEnhance = normalizedEnhanceCategory === 'affiliate-marketing';
   const isCommercialEnhance = ['affiliate-marketing', 'product-story'].includes(normalizedEnhanceCategory);
   const isMysteryEnhance = normalizedEnhanceCategory === 'mystery-horror';
@@ -959,7 +990,7 @@ export function buildEnhanceIdeaPrompts({
     dialogLanguage,
     stage: 'ideas',
   });
-  const viralArcDir = isWhatIf ? '' : buildCategoryViralArcDirective({
+  const viralArcDir = buildCategoryViralArcDirective({
     categoryId,
     tropeArchetype,
     cliffhangerStyle,
@@ -987,7 +1018,7 @@ export function buildEnhanceIdeaPrompts({
   });
 
   const contractBlock = isWhatIf
-    ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT
+    ? `${STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT}\n\n${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`
     : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT
 
   const categorySpecificQuality = isCommercialEnhance
@@ -995,7 +1026,7 @@ export function buildEnhanceIdeaPrompts({
     : isStory
       ? 'Storytelling ideas must preserve the recognizable central subject but select a fresh story engine suited to this premise. A shocking twist is optional, not mandatory.'
       : isWhatIf
-        ? 'What-If concepts must preserve one hypothetical change, explain only immediate and first-order consequences, distinguish facts from scenario assumptions and uncertain outcomes, and end with a direct answer instead of a forced twist.'
+        ? 'What-If concepts MUST anchor initial physics/biology/history mechanics cleanly (zero fake citations/statistics), open with an assumption-breaking 0-3s hook, escalate vividly across a gripping timeline or human-scale domino chain, honor the chosen camera angle, and land a mind-blown payoff or seamless loop. STRICTLY FORBID sterile lecture filler ("Dalam skenario ini", "Diagram:") or repeating a rigid 1-8 textbook list.'
         : isMysteryEnhance
           ? 'Mystery concepts should build curiosity through a specific clue, evidence gap, witness, timeline, or interpretation; they must not be mislabeled or forced into a generic factual explainer.'
           : isScenicEnhance
@@ -1072,8 +1103,29 @@ ${contractBlock}`;
     creativeDirectionId ? `Direction ID: ${creativeDirectionId}` : '',
     creativeDirectionLabel ? `Direction: ${creativeDirectionLabel}` : '',
     creativeDirectionInstruction ? `How to apply: ${creativeDirectionInstruction}` : '',
-    'Adapt this lens to the selected category; do not follow it when it conflicts with user constraints, factual accuracy, or product integrity.',
+    'Apply this creative direction BOLDLY as your primary angle, hook entry point, and narrative/simulation structure so this variation feels unmistakably different from previous tries (while still honoring core user intent & product/factual safety).',
   ].filter(Boolean).join('\n');
+  const cleanPrevEnhancements = Array.isArray(previousEnhancements)
+    ? previousEnhancements
+        .slice(-6)
+        .map((v, idx) => ({
+          attempt: idx + 1,
+          directionId: cleanHistoryField(v?.directionId, 80),
+          hookLine: cleanHistoryField(v?.hookLine, 200),
+          summary: cleanHistoryField(v?.text, 420),
+        }))
+        .filter((v) => v.hookLine || v.summary)
+    : [];
+  const previousEnhanceBlock = cleanPrevEnhancements.length
+    ? [
+        `=== PREVIOUS VARIATIONS SHOWN TO USER IN THIS SESSION (VARIATION #${Number(variationIndex) + 1} REQUESTED — DO NOT REPEAT!) ===`,
+        'The user clicked "Kembangkan Ide Ini" again specifically because they want a COMPLETELY NEW creative take on their original idea.',
+        'MANDATORY DIVERGENCE RULES:',
+        '- Choose a DIFFERENT 0-3s hook mechanism, opening setting/time-anchor, escalation structure, human perspective, and closing payoff from EVERY attempt listed below.',
+        '- NEVER reuse the same numbered list template or merely paraphrase sentences from these prior tries:',
+        JSON.stringify(cleanPrevEnhancements),
+      ].join('\n')
+    : '';
   const historyBlock = recentIdeas.length
     ? [
         '=== SAME-ACCOUNT PREVIOUS IDEAS — ANTI-REPETITION REFERENCE DATA ===',
@@ -1117,6 +1169,7 @@ Kembangkan menjadi konsep yang secara kreatif berbeda tetapi tetap jelas berakar
   const contextBlocks = [
     creativeDirectionBlock,
     enhanceBriefDirective ? enhanceBriefDirective.trim() : '',
+    previousEnhanceBlock,
     historyBlock,
   ].filter(Boolean);
   const userMsg = [baseUserMsg, ...contextBlocks].join('\n\n');
@@ -1878,7 +1931,7 @@ export default async function handler(req, res) {
           ? 'commercial'
           : rawArchetype;
 
-      const resolvedCameraMode = categoryId === 'what-if' ? 'auto' : normalizeCameraMode(rawCameraMode);
+      const resolvedCameraMode = normalizeCameraMode(rawCameraMode);
       const ideaStyleSpec = resolveStyleSpec(visualStyle || 'cinematic_realistic');
       const ideaTotalSec = parseDurationSeconds(duration, isProductAd ? 10 : 15);
       const midTwistWindowLabel =
@@ -1889,9 +1942,7 @@ export default async function handler(req, res) {
             : ideaTotalSec <= 18
               ? 'Detik 7-10'
               : `Detik ${Math.round(ideaTotalSec * 0.45)}-${Math.round(ideaTotalSec * 0.65)}`;
-      const midVideoBeatDirective = categoryId === 'what-if'
-        ? 'Tidak ada re-hook atau twist wajib; gunakan tahap penjelasan sebab-akibat dan jawaban langsung terhadap pertanyaan.'
-        : `Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel}`;
+      const midVideoBeatDirective = `Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel}`;
       const platformNorm = String(platform || 'tiktok').toLowerCase();
       const resolvedPlatformDescriptor =
         platformNorm.includes('multi_platform') || platformNorm.includes('16:9') || platformNorm.includes('widescreen')
@@ -1904,11 +1955,9 @@ export default async function handler(req, res) {
                 ? 'YouTube Shorts (9:16 Vertical)'
                 : 'TikTok (9:16 Vertical)';
       const schemaCameraModeHint =
-        categoryId === 'what-if'
-          ? 'auto'
-          : resolvedCameraMode !== 'auto'
-            ? resolvedCameraMode
-            : 'vlog_host | first_person_pov | cinematic_third_person';
+        resolvedCameraMode !== 'auto'
+          ? resolvedCameraMode
+          : 'vlog_host | first_person_pov | cinematic_third_person';
 
       const isSilentIdeaMode =
         dialogLanguage === 'none' ||
@@ -2574,9 +2623,9 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         (idea?.subcategoryId && (idea.subcategoryId.startsWith('affiliate-') || idea.subcategoryId.startsWith('product-'))) ||
         (!ideaCatId && (payload?.storyboardType === 'ad' || payload?.isProductAd));
       const storyArchetype = isAdOrAffiliate ? 'commercial' : (resolvedCategoryArchetype || 'storytelling');
-      const resolvedStoryCameraMode = ideaCatId === 'what-if'
-        ? 'auto'
-        : normalizeCameraMode(requestedCameraMode || idea?.cameraMode || 'auto');
+      const resolvedStoryCameraMode = normalizeCameraMode(
+        requestedCameraMode || idea?.cameraMode || 'auto'
+      );
       const storyCameraModeDirective = buildCameraModeDirective({
         cameraMode: resolvedStoryCameraMode,
         categoryId: ideaCatId,
@@ -3006,6 +3055,8 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         subcatDescription: rawEnhanceSubcatDesc = '',
         creativeDirection: rawEnhanceCreativeDirection = null,
         ideaMemory: rawEnhanceIdeaMemory = null,
+        previousEnhancements: rawPrevEnhancements = [],
+        variationIndex: rawVariationIndex = 0,
       } = payload || {};
 
       if (!rawIdea.trim()) {
@@ -3040,6 +3091,8 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         subcatDescription: rawEnhanceSubcatDesc,
         creativeDirection: rawEnhanceCreativeDirection,
         ideaMemory: rawEnhanceIdeaMemory,
+        previousEnhancements: rawPrevEnhancements,
+        variationIndex: rawVariationIndex,
       });
 
       const enhanceLlmConfig = await getRequestLlmConfig();
@@ -3050,13 +3103,20 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         apiKey,
         llmConfig: enhanceLlmConfig,
       });
+      const baseEnhanceTemp = Number.isFinite(Number(enhanceLlmConfig?.temperature))
+        ? Number(enhanceLlmConfig.temperature)
+        : 0.9;
+      const enhanceTemperature = Math.min(
+        1.18,
+        Math.max(Number(rawVariationIndex) > 0 ? 1.02 : 0.92, baseEnhanceTemp)
+      );
 
       const { content, modelUsed, usage } = await callOpenAI(
         [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userMsg },
         ],
-        Number.isFinite(Number(enhanceLlmConfig?.temperature)) ? Number(enhanceLlmConfig.temperature) : 0.85,
+        enhanceTemperature,
         '',
         { promptCacheKey: enhancePromptCacheKey }
       );
@@ -3091,6 +3151,8 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         usage,
         creditsCost: enhanceCharged,
         ...(typeof enhanceNewBalance === 'number' ? { newBalance: enhanceNewBalance } : {}),
+        ...(rawEnhanceCreativeDirection?.id ? { directionId: rawEnhanceCreativeDirection.id } : {}),
+        ...(rawEnhanceCreativeDirection?.label ? { directionLabel: rawEnhanceCreativeDirection.label } : {}),
         ...parsed,
       });
     }

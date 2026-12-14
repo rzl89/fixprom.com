@@ -601,8 +601,8 @@ export const CATEGORY_VIRAL_PRESETS = Object.freeze({
     defaultTargetModel: 'universal-neutral',
     recommendedVideoModelId: 'openai-sora-2',
     recommendedVideoModelLabel: 'OpenAI Sora 2',
-    recommendedVideoModelReasonId: 'Simulasi fisika dunia, skala planet, dan rantai sebab-akibat 3D paling konsisten.',
-    viralPresetBadgeId: 'Preset Viral: Simulasi Sains 30d · Narasi Eksplanatori',
+    recommendedVideoModelReasonId: 'Simulasi fisika dunia, 3D makrokosmik, dan eskalasi domino berantai paling mulus.',
+    viralPresetBadgeId: 'Preset Viral: Countdown Eskalasi 30d · Hook Asumsi Terbantah',
   },
   'ai-transformation': {
     duration: '15s',

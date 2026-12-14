@@ -858,7 +858,7 @@ export default async function handler(req, res) {
         : rawIdeaDialogLang === 'none' && resolvedIdeaDialogueMode !== 'none'
           ? 'indonesian'
           : rawIdeaDialogLang;
-    const resolvedIdeaCameraMode = category === 'what-if' ? 'auto' : normalizeCameraMode(rawCameraMode);
+    const resolvedIdeaCameraMode = normalizeCameraMode(rawCameraMode);
     const ideaTimeTravelPreset =
       category === 'time-travel' && rawIdeaTimeTravelLoc
         ? getTimeTravelLocationById(rawIdeaTimeTravelLoc)
@@ -989,7 +989,7 @@ Each concept item in "ideas" must follow this structure:
 {
   "id": "idea-1",
   "title": "Judul tajam & memicu rasa ingin tahu (Bahasa Indonesia)",
-  "cameraMode": "${category === 'what-if' ? 'auto' : 'vlog_host | first_person_pov | cinematic_third_person'}",
+  "cameraMode": "vlog_host | first_person_pov | cinematic_third_person",
   "hook": "Kalimat & aksi pembuka detik 0-3 (Bahasa Indonesia)",
   "premise": "Premis alur cerita 3 kalimat (Bahasa Indonesia)",
   "storyBeats": [
@@ -1525,17 +1525,17 @@ Target Durasi: ${duration}`;
    - Panel 9: Takeaway / Celebration — presenter reaction + 1-line tip or call to action
    STRICT RULE: ZERO brand CTA panels, ZERO product logo end-cards. Pure tutorial arc.`
       : storyArchetype === 'thought_experiment'
-      ? `9-PANEL EXPLANATORY / THOUGHT EXPERIMENT ARC:
-   - Panel 1: What-If Question — state the exact hypothetical question and show its relevant subject
-   - Panel 2: Real-World Baseline — establish the normal fact or mechanism
-   - Panel 3: Single Changed Condition — introduce the one hypothetical assumption
-   - Panel 4: Immediate Effect — show the first direct consequence
-   - Panel 5: Next Direct Consequence — explain one additional causal step only
-   - Panel 6: Mechanism & Limits — clarify why it happens and what constraints remain
-   - Panel 7: Explanatory Evidence — use a relevant comparison, simple diagram, or visual demonstration if it improves understanding
-   - Panel 8: Facts & Uncertainty — distinguish established facts from scenario assumptions and unknown outcomes
-   - Panel 9: Direct Answer — answer the original question clearly; no forced twist or global escalation
-   STRICT RULE: Keep every effect directly connected to the single premise. Never present hypothetical outcomes as proven facts. No unrelated drama or brand CTA.`
+      ? `9-PANEL VIRAL THOUGHT EXPERIMENT / WHAT-IF ESCALATION ARC:
+   - Panel 1: Assumption-Break Hook (0-3s) — shatter common intuition directly inside the scenario/subject
+   - Panel 2: Human-Scale Anchor — relatable person/object interacting with the initial real-world physics or biological trigger
+   - Panel 3: Initial Rupture — sudden turning point where the hypothetical change visibly hits
+   - Panel 4: Rapid Domino Wave — cascading physical or everyday consequences sweeping people/surroundings
+   - Panel 5: Mid-Video Paradox Re-Hook — surprising counter-intuitive twist viewers never expected
+   - Panel 6: Extreme Escalation — large-scale visual peak (3D simulation, environment, or sensory reaction)
+   - Panel 7: Survival / Climax Moment — protagonists/subjects confronting the decisive pinch
+   - Panel 8: Peak Resolution — dramatic insight or survival reveal
+   - Panel 9: Mind-Blown Payoff & Seamless Loop — haunting or genius closing thought looping back to Panel 1
+   STRICT RULE: Ground initial mechanics in real logic (no fake citations/stats), honor active Camera Mode, render full-bleed visuals (zero sterile diagrams), and avoid wooden textbook phrases ("Dalam skenario ini", "Diagram:").`
       : `9-PANEL CINEMATIC STORY ARC:
    - Panel 1: Establishing Shot — set the world, mood, and stakes; introduce protagonist in context
    - Panel 2: Character & Desire — introduce character's goal, want, or daily reality up close
@@ -1578,7 +1578,7 @@ Target Durasi: ${duration}`;
     const effStoryVisual = storyCatOv.visualGuidance || storyCatDef.visualGuidance;
     const effStoryGlobal = storyCatOv.globalGuidance || storyCatDef.globalGuidance;
     const effStoryCustom = storyCatOv.customDirective || storyCatDef.customDirective;
-    const resolvedMcpCameraMode = categoryId === 'what-if' ? 'auto' : normalizeCameraMode(rawStoryCamMode);
+    const resolvedMcpCameraMode = normalizeCameraMode(rawStoryCamMode);
     const resolvedLockMode = normalizeReferenceLockMode(rawRefLockMode, categoryId || '');
     const storyActingSpec = getCategoryModelActingSpec(categoryId || '', {
       referenceLockMode: resolvedLockMode,

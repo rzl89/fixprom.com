@@ -52,19 +52,6 @@ export function buildCameraModeDirective({
   const mode = normalizeCameraMode(cameraMode);
   const cat = String(categoryId || '').trim();
   const isSilent = dialogLanguage === 'none';
-  if (cat.trim().toLowerCase() === 'what-if') {
-    return stage === 'ideas'
-      ? `=== WHAT-IF EXPLANATORY CAMERA & VISUAL RULES ===
-- Use neutral explanatory coverage rather than a user-selected camera persona: clear establishing views, close-up details, comparisons, and mechanism views where useful.
-- Keep the image focused on the premise, the relevant object/phenomenon, and its immediate consequence. Do not force a vlog host, selfie framing, first-person POV hands, or character-to-camera interaction.
-- Choose the clearest visual angle for each explanatory beat; visual clarity takes priority over cinematic spectacle.
-=== END WHAT-IF EXPLANATORY CAMERA RULES ===`
-      : `=== WHAT-IF EXPLANATORY VISUAL COVERAGE ===
-- Use neutral third-person explanatory coverage: clear establishing views, concise detail shots, side-by-side comparisons, and mechanism/cutaway views only when useful to explain the causal chain.
-- Do not use selfie-vlog framing, first-person POV hands, direct-to-camera host performance, or forced character interaction.
-- Every shot must explain the specific premise or one direct consequence; prioritize legibility and continuity over spectacle.
-=== END WHAT-IF EXPLANATORY VISUAL COVERAGE ===`;
-  }
 
   if (mode === 'vlog_host') {
     return stage === 'ideas'
@@ -231,12 +218,12 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "negativePrompt": "slapstick comedy expressions, flat sitcom lighting, physical domestic abuse, gore, commercial product placement, inconsistent actor faces, face swapping between protagonist and antagonist, staring blankly at camera lens"
   },
   "what-if": {
-    "creativeFramework": "Kerangka What If Eksplanatori (8 panel): Ajukan satu pertanyaan hipotetis yang jelas, tetapkan kondisi awal berdasarkan fakta yang relevan, ubah satu aturan atau kondisi, lalu jelaskan dampak langsung dan konsekuensi tingkat pertama secara berurutan. Batasi cakupan pada hal yang benar-benar mengikuti premis; jangan memperluas ke dampak global atau peradaban kecuali diminta dan punya hubungan sebab-akibat langsung. Pisahkan fakta nyata, asumsi skenario, dan hasil spekulatif. Akhiri dengan jawaban ringkas terhadap pertanyaan awal, bukan twist dramatis.",
-    "hookStyle": "0-3 detik: Tampilkan pertanyaan What If yang spesifik bersama objek, kondisi, atau fenomena utamanya. Hook harus memancing rasa ingin tahu melalui pertanyaan dan visual yang jelas, bukan hiperbola atau klaim sensasional.",
-    "visualGuidance": "Gunakan visual penjelas yang membantu pemahaman: demonstrasi realistis, perbandingan sebelum-sesudah, perbandingan skala, close-up mekanisme, atau diagram sederhana bila benar-benar diperlukan. Setiap visual harus menjelaskan satu tahap sebab-akibat. Hindari adegan manusia, lokasi, dan aksi yang tidak berhubungan langsung dengan pertanyaan.",
-    "globalGuidance": "Pertahankan satu premis hipotetis dan jelaskan hanya konsekuensi langsung yang relevan. Fakta dasar harus akurat; asumsi yang sengaja diubah harus dinyatakan sebagai aturan skenario; hasil yang belum pasti harus diberi batasan. Jangan mengarang angka, hasil riset, mekanisme, atau kesimpulan ilmiah.",
-    "customDirective": "Susun 8 panel eksplanatori: (1) pertanyaan dan kondisi awal, (2) fakta dasar, (3) satu perubahan hipotetis, (4) dampak langsung, (5) konsekuensi sebab-akibat berikutnya, (6) mekanisme atau batasan, (7) bagian yang masih tidak pasti atau imajinatif, (8) jawaban ringkas. Narasi Bahasa Indonesia harus alami, lugas, dan mudah dipahami. Jangan menambahkan konflik, twist, atau sub-plot yang tidak dibutuhkan.",
-    "negativePrompt": "unrelated subplot, arbitrary dramatic twist, unsupported scientific claims, fabricated statistics, fake research citations, unlimited cascading consequences, global catastrophe without direct causal basis, sensationalist exaggeration, misleading scientific certainty, unnecessary character drama, irrelevant cinematic spectacle"
+    "creativeFramework": "Kerangka What If Viral Creators 1M+ (8 panel): (Panel 1) Hook Asumsi Terbantah 0–3d langsung di detik krisis/realitas alternatif; (Panel 2) Jangkar Realita & Skala Manusia (efek instan pada benda/tubuh/lingkungan sekitar); (Panel 3–4) Eskalasi Cepat Tahap 1 (Menit/Jam Pertama berdasarkan logika fisika/biologi/sejarah nyata); (Panel 5) Re-Hook Pertengahan / Kejutan Paradoks Tak Terduga; (Panel 6) Eskalasi Ekstrem Skala Besar; (Panel 7) Puncak Survival & Krisis Manusia; (Panel 8) Mind-Blown Payoff & Seamless Replay Loop.",
+    "hookStyle": "0-3 detik Assumption-Break Hook: langsung patahkan dugaan umum penonton atau lempar mereka tepat ke momen perubahan terjadi dengan Bahasa Indonesia lisan yang tajam dan aktif (8–14 kata). DILARANG pembuka kaku seperti 'Dalam skenario ini' atau 'Diagram:'.",
+    "visualGuidance": "Wajib full-bleed sinematik, simulasi 3D ekstrem ala Zack D. Films / What If, VLOG Host, atau First-Person POV sesuai Mode Kamera pilihan user. Terjemahkan dunia imajinatif (mis. Dunia Kuantum) menjadi lingkungan bercahaya nyata dengan manusia aktif di dalamnya. DILARANG diagram papan tulis atau gambar textbook membosankan.",
+    "globalGuidance": "Jaga pemicu awal & mekanisme kausal berakar pada logika sains/realita nyata tanpa mengarang statistik/kutipan palsu, lalu bebaskan eskalasi berantai ekstrem ke skala manusia dan peradaban agar memicu dopamin & rasa penasaran hingga frame terakhir.",
+    "customDirective": "Tulis naskah berkecepatan tinggi dengan kalimat pendek (8–12 kata), ritme countdown/eskalasi jelas, dan ending loop/paradoks yang memancing komentar. DILARANG keras frasa akademis kaku ('Dalam skenario ini', 'Diagram:', 'tidak bisa dipastikan').",
+    "negativePrompt": "textbook diagram, whiteboard chart, ball-and-stick molecule diagram, wooden lecture tone, fabricated statistics, fake citations, off-topic unrelated subplot"
   },
   "ai-transformation": {
     "creativeFramework": "Alur 'Time-Lapse Evolution & Metamorfosis Terkunci' (adaptif 8/9 panel): Mengikuti format viral AI Transformation di TikTok & Shorts (renovasi ruang terbengkalai Hari 1 ke Hari 100, evolusi kota/zaman lintas dekade, atau objek biasa bertransformasi bertahap menjadi mahakarya futuristik). (Panel 1) Kondisi awal ekstrem yang kontras atau flash-teaser singkat wujud akhir; (Panel 2) Titik nol (Stage 1) terkunci rapi di tengah frame; (Panel 3-4) Perubahan struktur & pembersihan/pembentukan tahap awal; (Panel Tengah / Re-Hook detik 8-12) Lompatan evolusi paling mengejutkan saat elemen mewah/canggih mulai tumbuh; (Panel 6-7) Detail pencahayaan, tekstur 4K, dan kehidupan mulai mengisi ruang/subjek; (Panel Akhir) Reveal wujud paripurna yang memukau & match-cut mulus kembali ke Panel 1 untuk infinite replay loop.",

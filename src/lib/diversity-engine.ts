@@ -260,11 +260,14 @@ const IDEA_ENHANCEMENT_DIRECTION_BANKS: Record<string, IdeaEnhancementDirection[
     { id: 'single-moment', label: 'Satu Momen Penentu', instruction: 'Susun ulang konsep berpusat pada satu momen atau benda spesifik yang mengubah arah kejadian.' },
   ],
   whatIf: [
-    { id: 'everyday-adaptation', label: 'Dampak pada Rutinitas', instruction: 'Tunjukkan satu perubahan langsung pada rutinitas, benda, atau tindakan sehari-hari akibat asumsi What-If tersebut.' },
-    { id: 'resource-chain', label: 'Satu Konsekuensi Sumber Daya', instruction: 'Telusuri satu dampak langsung pada satu sumber daya yang benar-benar terkait dengan premis; jangan memperluasnya menjadi rantai sistemik yang jauh.' },
-    { id: 'social-system-shift', label: 'Aturan Harian yang Berubah', instruction: 'Fokus pada satu kebiasaan atau aturan sehari-hari yang terdampak langsung, bukan perubahan masyarakat atau kekuasaan secara luas.' },
-    { id: 'survival-perspective', label: 'Satu Masalah Langsung', instruction: 'Tampilkan satu masalah konkret yang langsung muncul dari perubahan hipotetis dan jelaskan penyebabnya secara sederhana.' },
-    { id: 'small-rule-big-impact', label: 'Satu Aturan, Satu Dampak', instruction: 'Pertahankan satu perubahan utama lalu jelaskan satu atau dua konsekuensi tingkat pertama yang paling relevan dan logis.' },
+    { id: 'assumption-break-countdown', label: 'Hook Asumsi Terbantah + Countdown', instruction: 'Buka dengan fakta mengejutkan yang mematahkan dugaan umum penonton di detik 0–3, lalu jalankan hitung mundur waktu (Detik 1 -> Menit 8 -> Jam 24 -> Krisis Puncak) di skala manusia.' },
+    { id: 'zack-d-micro-simulation', label: 'Simulasi 3D Tubuh & Benda Dekat', instruction: 'Fokus pada reaksi fisik ekstrem pada benda sehari-hari atau tubuh manusia dari jarak dekat (gaya simulasi 3D Zack D. Films), sebelum meluas ke puncak krisis.' },
+    { id: 'first-person-survival-pov', label: 'Simulasi Bertahan Hidup POV', instruction: 'Lempar audiens langsung sebagai penyintas di tengah kejadian; fokus pada sensasi nyata, keputusan bertahan hidup menit demi menit, dan paradoks titik aman tak terduga.' },
+    { id: 'reverse-domino-paradox', label: 'Paradoks Domino Tak Terduga', instruction: 'Mulai dari apa yang dianggap aman/sepele, lalu ungkap efek domino terbalik yang berujung pada kesimpulan mengejutkan dan memancing perdebatan.' },
+    { id: 'civilization-domino-scale', label: 'Kejutan Global ke Dapur & Jalanan', instruction: 'Hubungkan fenomena raksasa di alam/langit langsung ke hal paling dekat dengan hidup penonton (sinyal HP, listrik rumah, minuman, jalan raya) lalu ke klimaks besar.' },
+    { id: 'myth-vs-physics-clash', label: 'Mitos Film vs Fisika Ekstrem', instruction: 'Patahkan mitos populer dari film atau dugaan umum dengan konsekuensi fisika nyata yang ternyata jauh lebih liar dan tidak terduga.' },
+    { id: 'sensory-freeze-climax', label: 'Ketegangan Sensorik & Sunyi', instruction: 'Bangun atmosfer lewat detail cahaya yang padam, suara yang lenyap, atau perubahan gravitasi/tekanan secara mendadak hingga klimaks visual yang membekukan.' },
+    { id: 'historical-or-social-flip', label: 'Pembalikan Aturan & Sejarah', instruction: 'Sorot satu aturan sosial, hukum ekonomi, atau momen sejarah yang terbalik lalu telusuri efek kupu-kupu paling gila hingga era modern atau klimaks paradoks.' },
   ],
   factual: [
     { id: 'misconception-check', label: 'Uji Miskonsepsi', instruction: 'Mulai dari kesalahpahaman yang umum, lalu luruskan dengan penjelasan dan bukti yang akurat.' },
@@ -323,10 +326,15 @@ const STORY_ENHANCEMENT_CATEGORIES = new Set([
 ]);
 
 /**
- * Selects one category-appropriate creative lens for the "Kembangkan Ide Ini" action.
+ * Selects one category-appropriate creative lens for the "Kembangkan Ide Ini" action,
+ * excluding any `usedDirectionIds` already tried in the current session when unused lenses remain.
  * A caller may inject a deterministic random function for tests.
  */
-export function getIdeaEnhancementDirection(categoryId: string, random: () => number = Math.random): IdeaEnhancementDirection {
+export function getIdeaEnhancementDirection(
+  categoryId: string,
+  random: () => number = Math.random,
+  usedDirectionIds: string[] = []
+): IdeaEnhancementDirection {
   const category = String(categoryId || '').trim().toLowerCase();
   const bankKey =
     category === 'what-if' ? 'whatIf'
@@ -339,9 +347,12 @@ export function getIdeaEnhancementDirection(categoryId: string, random: () => nu
                   : STORY_ENHANCEMENT_CATEGORIES.has(category) ? 'storytelling'
                     : 'general';
   const bank = IDEA_ENHANCEMENT_DIRECTION_BANKS[bankKey];
+  const usedSet = new Set(Array.isArray(usedDirectionIds) ? usedDirectionIds : []);
+  const freshPool = bank.filter((d) => !usedSet.has(d.id));
+  const pool = freshPool.length > 0 ? freshPool : bank;
   const sample = Number(random());
   const index = Number.isFinite(sample)
-    ? Math.max(0, Math.min(bank.length - 1, Math.floor(sample * bank.length)))
+    ? Math.max(0, Math.min(pool.length - 1, Math.floor(sample * pool.length)))
     : 0;
-  return bank[index];
+  return pool[index];
 }

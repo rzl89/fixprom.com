@@ -36,6 +36,8 @@ export interface EnhanceIdeaParams {
   cliffhangerStyle?: string;
   timeTravelLocationId?: string;
   customTimeTravelLocation?: TimeTravelLocationItem;
+  previousEnhancements?: Array<{ directionId?: string; hookLine?: string; text: string }>;
+  usedDirectionIds?: string[];
   uiLanguage?: 'id' | 'en';
 }
 
@@ -48,6 +50,8 @@ export interface EnhanceIdeaResult {
   visualFitScore?: number;
   rationale: string;
   keyChanges: string[];
+  directionId?: string;
+  directionLabel?: string;
 }
 import {
   generateStoryboardImageJson,
@@ -1408,6 +1412,8 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
     cliffhangerStyle = 'auto',
     timeTravelLocationId = '',
     customTimeTravelLocation,
+    previousEnhancements = [],
+    usedDirectionIds = [],
   } = params;
 
   // Local fallback: return the raw idea unchanged if fetch fails
@@ -1436,7 +1442,13 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
     } catch (historyError) {
       console.warn('[enhanceUserIdea] Could not load same-account idea history:', historyError);
     }
-    const enhancementDirection = getIdeaEnhancementDirection(categoryId);
+    const combinedUsedIds = Array.from(
+      new Set([
+        ...usedDirectionIds,
+        ...previousEnhancements.map((p) => p?.directionId).filter((v): v is string => Boolean(v)),
+      ])
+    );
+    const enhancementDirection = getIdeaEnhancementDirection(categoryId, Math.random, combinedUsedIds);
     const clipHistoryField = (value: unknown, maxLength: number): string =>
       String(value || '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
     const recentIdeaMemory = recentIdeas.slice(0, 12).map((idea) => ({
@@ -1480,6 +1492,8 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
           timeTravelLocationId,
           customTimeTravelLocation,
           creativeDirection: enhancementDirection,
+          previousEnhancements: previousEnhancements.slice(-6),
+          variationIndex: previousEnhancements.length,
           ideaMemory: { recentIdeas: recentIdeaMemory },
           uiLanguage: 'id',
         },
@@ -1507,6 +1521,8 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
       visualFitScore: typeof data.visualFitScore === 'number' ? data.visualFitScore : undefined,
       rationale: data.rationale ?? '',
       keyChanges: Array.isArray(data.keyChanges) ? data.keyChanges : [],
+      directionId: data.directionId || enhancementDirection.id,
+      directionLabel: data.directionLabel || enhancementDirection.label,
     };
   } catch (err) {
     console.warn('[enhanceUserIdea] fetch failed, using fallback', err);

@@ -192,12 +192,10 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       ideaCount: 3,
     });
     expect(whatIfDirective).toContain('MULTI-IDEA PREMISE FIDELITY (3 ideas)');
-    expect(whatIfDirective).toContain('a different direct consequence or explanatory angle within the same single hypothetical condition');
-    expect(whatIfDirective).toContain('the clearest explanatory evidence or answer');
-    expect(whatIfDirective).toContain('WHAT-IF DIRECT CONSEQUENCE DEVELOPMENT');
-    expect(whatIfDirective).toContain('WHAT-IF REFERENCE BOUNDARY');
-    expect(whatIfDirective).not.toContain('INFINITE PROBABILITY');
-    expect(whatIfDirective).not.toContain('CINEMATIC REFERENCE VISUAL TRANSLATOR');
+    expect(whatIfDirective).toContain('a completely distinct entry timeline, human-scale angle, or escalation engine within the same premise');
+    expect(whatIfDirective).toContain('different survival climax / mind-blown loop payoff');
+    expect(whatIfDirective).toContain('WHAT-IF VIRAL ESCALATION & HUMAN-SCALE DEVELOPMENT');
+    expect(whatIfDirective).toContain('CINEMATIC REFERENCE VISUAL TRANSLATOR');
     expect(whatIfDirective).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
   });
 
@@ -347,42 +345,48 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     const quantumEnhance = buildEnhanceIdeaPrompts({
       rawIdea: 'bagaimana jika manusia hidup dalam dunia kuantum seperti pada film antman',
       categoryId: 'what-if',
+      previousEnhancements: [
+        {
+          directionId: 'assumption-break-countdown',
+          hookLine: 'Kamu pikir mengecil seukuran atom itu keren? Detik ke-3 kamu kehilangan napas!',
+          text: 'Variasi sebelumnya tentang hitung mundur oksigen.',
+        },
+      ],
+      variationIndex: 1,
     });
     expect(quantumEnhance.systemPrompt).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(quantumEnhance.systemPrompt).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(quantumEnhance.systemPrompt).toContain('immediate and first-order consequences');
-    expect(quantumEnhance.systemPrompt).toContain('FACTS, ASSUMPTIONS, AND IMAGINATION MUST BE DISTINCT');
-    expect(quantumEnhance.userMsg).toContain('WHAT-IF CATEGORY GUARDRAILS');
-    expect(quantumEnhance.userMsg).not.toContain('Selected Camera Mode');
+    expect(quantumEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(quantumEnhance.systemPrompt).toContain('Assumption-Break');
+    expect(quantumEnhance.systemPrompt).toContain('STRICTLY FORBID sterile lecture filler');
+    expect(quantumEnhance.userMsg).toContain('WHAT-IF VIRAL CREATORS GUARDRAILS');
+    expect(quantumEnhance.userMsg).toContain('PREVIOUS VARIATIONS SHOWN TO USER IN THIS SESSION');
+    expect(quantumEnhance.userMsg).toContain('MANDATORY DIVERGENCE RULES');
   });
 
-  it('keeps What-If enhancement independent from saved camera-mode preferences', () => {
+  it('honors selected camera-mode preferences across What-If ideas, enhancement, and storyboards', () => {
     const whatIfEnhance = buildEnhanceIdeaPrompts({
       rawIdea: 'Bagaimana jika gravitasi Bumi hilang selama 10 detik?',
       categoryId: 'what-if',
       cameraMode: 'vlog_host',
     });
-    expect(whatIfEnhance.systemPrompt).toContain('WHAT-IF EXPLANATORY CAMERA');
-    expect(whatIfEnhance.systemPrompt).not.toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
-    expect(whatIfEnhance.userMsg).not.toContain('Selected Camera Mode');
+    expect(whatIfEnhance.systemPrompt).toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
+    expect(whatIfEnhance.userMsg).toContain('Selected Camera Mode: vlog_host');
   });
 
-  it('keeps What-If ideation and storyboard neutral even when a saved camera mode is present', () => {
+  it('routes What-If ideation and storyboard to user-chosen camera perspective cleanly', () => {
     const whatIfIdeaCamera = buildCameraModeDirective({
       cameraMode: 'vlog_host',
       categoryId: 'what-if',
       stage: 'ideas',
     });
-    expect(whatIfIdeaCamera).toContain('WHAT-IF EXPLANATORY CAMERA');
-    expect(whatIfIdeaCamera).not.toContain('VLOG HOST ON-CAMERA');
+    expect(whatIfIdeaCamera).toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
 
     const whatIfStoryCamera = buildCameraModeDirective({
       cameraMode: 'first_person_pov',
       categoryId: 'what-if',
       stage: 'storyboard',
     });
-    expect(whatIfStoryCamera).toContain('WHAT-IF EXPLANATORY VISUAL COVERAGE');
-    expect(whatIfStoryCamera).not.toContain('FIRST-PERSON POV VLOGGER');
+    expect(whatIfStoryCamera).toContain('INTERACTIVE FIRST-PERSON POV VLOGGER');
 
     const timeTravelCamera = buildCameraModeDirective({
       cameraMode: 'vlog_host',
@@ -392,40 +396,36 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(timeTravelCamera).toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
   });
 
-  it('keeps the empty-topic What-If path grounded and removes universal re-hook requirements', () => {
+  it('keeps the empty-topic What-If path aligned with Viral Creators 1M+ engine', () => {
     const emptyWhatIf = buildUserPrimaryBriefDirective({
       userBrief: '',
       categoryId: 'what-if',
       stage: 'storyboard',
     });
-    expect(emptyWhatIf).toContain('WHAT-IF GROUNDED EXPLANATORY ENGINE');
-    expect(emptyWhatIf).toContain('immediate and first-order consequences');
-    expect(emptyWhatIf).not.toContain('INFINITE PROBABILITY');
-    expect(emptyWhatIf).not.toContain('immersive alternate reality engine');
+    expect(emptyWhatIf).toContain('WHAT-IF VIRAL CREATORS & SCIENCE-ANCHORED ENGINE');
+    expect(emptyWhatIf).toContain('viral countdown & human-scale domino escalation');
 
     const whatIfIdeas = buildStaticFirstIdeasSystemPrompt({
       contentArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveIdeasPrompt: 'One hypothetical change, one direct consequence.',
+      effectiveIdeasPrompt: 'Viral What-If countdown.',
     });
-    expect(whatIfIdeas.staticPrefix).not.toContain(VIRAL_ENGAGEMENT_RUBRIC_V3);
+    expect(whatIfIdeas.staticPrefix).toContain('ASSUMPTION-BREAK 0–3s HOOK');
   });
 
-  it('forces the What-If camera to automatic in the main API and hides the camera UI only for that category', () => {
+  it('unlocks Camera Mode across API, Idea Studio, and MCP widget for What-If', () => {
     const apiSource = fs.readFileSync(path.resolve(process.cwd(), 'api/generate.js'), 'utf-8');
-    expect(apiSource).toContain("const resolvedCameraMode = categoryId === 'what-if' ? 'auto' : normalizeCameraMode(rawCameraMode);");
-    expect(apiSource).toContain("const resolvedStoryCameraMode = ideaCatId === 'what-if'");
-    expect(apiSource).toContain("const midVideoBeatDirective = categoryId === 'what-if'");
-    expect(apiSource).toContain('Tidak ada re-hook atau twist wajib; gunakan tahap penjelasan sebab-akibat dan jawaban langsung terhadap pertanyaan.');
-    expect(apiSource).toContain('Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel}');
+    expect(apiSource).not.toContain("const resolvedCameraMode = categoryId === 'what-if' ? 'auto'");
+    expect(apiSource).not.toContain("const resolvedStoryCameraMode = ideaCatId === 'what-if'");
+    expect(apiSource).toContain('const midVideoBeatDirective = `Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel}`;');
 
     const ideaStudioSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'), 'utf-8');
-    expect(ideaStudioSource).toContain("{activeCategory.id !== 'what-if' && (");
+    expect(ideaStudioSource).not.toContain("{activeCategory.id !== 'what-if' && (");
 
     const quickStudioSource = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/flowstoryboard/mcp-quick-studio-widget.mjs'), 'utf-8');
-    expect(quickStudioSource).toContain("if (state.categoryId !== 'what-if')");
+    expect(quickStudioSource).not.toContain("if (state.categoryId !== 'what-if')");
   });
-  it('selects creative directions that fit storytelling, factual, tutorial, and commercial categories', () => {
+  it('selects and rotates creative directions across categories without repeating used directions', () => {
     const storyDirection = getIdeaEnhancementDirection('microdrama', () => 0);
     const factualDirection = getIdeaEnhancementDirection('educational-facts', () => 0);
     const howtoDirection = getIdeaEnhancementDirection('howto-diy', () => 0);
@@ -440,33 +440,40 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       howtoDirection.id,
       commercialDirection.id,
     ]).size).toBe(4);
+
+    // Rotation guarantees fresh What-If angles across repeated "Kembangkan Ide Ini" clicks
+    const seenWhatIfIds: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      const next = getIdeaEnhancementDirection('what-if', () => 0, seenWhatIfIds);
+      expect(seenWhatIfIds).not.toContain(next.id);
+      seenWhatIfIds.push(next.id);
+    }
+    expect(seenWhatIfIds.length).toBe(8);
   });
 
-  it('uses grounded cause-and-effect rules for What-If Static-First prefixes and storyboards', () => {
+  it('uses Viral Creators escalation & seamless loop rules for What-If Static-First prefixes and storyboards', () => {
     const whatIfIdeasA = buildStaticFirstIdeasSystemPrompt({
       contentArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Explain a single hypothetical change.',
+      effectiveIdeasPrompt: 'Viral What-If.',
     });
     const whatIfIdeasB = buildStaticFirstIdeasSystemPrompt({
       contentArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Explain a single hypothetical change.',
+      effectiveIdeasPrompt: 'Viral What-If.',
       cameraModeIdeasDirective: 'Dynamic camera tail C',
     });
     expect(whatIfIdeasA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(whatIfIdeasA.staticPrefix).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(whatIfIdeasA.staticPrefix).toContain('immediate and first-order consequences');
-    expect(whatIfIdeasA.staticPrefix).toContain('FACTS, ASSUMPTIONS, AND IMAGINATION MUST BE DISTINCT');
-    expect(whatIfIdeasA.staticPrefix).not.toContain('INFINITE IMAGINATIVE PROBABILITY');
-    expect(whatIfIdeasA.staticPrefix).not.toContain('detonate a surprising second-layer probability or twist');
+    expect(whatIfIdeasA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(whatIfIdeasA.staticPrefix).toContain('ASSUMPTION-BREAK 0–3s HOOK');
+    expect(whatIfIdeasA.staticPrefix).toContain('HUMAN-SCALE ANCHOR');
     expect(whatIfIdeasA.staticPrefix).toBe(whatIfIdeasB.staticPrefix);
 
     const whatIfStoryA = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
       storyArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Grounded What-If storyboard.',
+      effectiveStoryboardPrompt: 'Viral What-If storyboard.',
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 8),
     });
@@ -474,22 +481,20 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       isAdOrAffiliate: false,
       storyArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Grounded What-If storyboard.',
+      effectiveStoryboardPrompt: 'Viral What-If storyboard.',
       totalSec: 30,
       timelineSpec: buildPanelTimelineSpec(30, 8),
     });
     expect(whatIfStoryA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(whatIfStoryA.staticPrefix).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(whatIfStoryA.staticPrefix).toContain('8-PANEL GROUNDED WHAT-IF EXPLANATORY ARC');
-    expect(whatIfStoryA.staticPrefix).toContain('DIRECT ANSWER');
-    expect(whatIfStoryA.staticPrefix).toContain('FACT / ASSUMPTION / UNCERTAINTY');
-    expect(whatIfStoryA.staticPrefix).not.toContain('INFINITE-PROBABILITY ARC');
-    expect(whatIfStoryA.staticPrefix).not.toContain('Peak Hyperbolic Spectacle');
+    expect(whatIfStoryA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(whatIfStoryA.staticPrefix).toContain('8-PANEL VIRAL WHAT-IF ESCALATION & SIMULATION ARC');
+    expect(whatIfStoryA.staticPrefix).toContain('ASSUMPTION-BREAK HOOK');
+    expect(whatIfStoryA.staticPrefix).toContain('MIND-BLOWN PAYOFF & SEAMLESS LOOP');
     expect(whatIfStoryA.staticPrefix).toBe(whatIfStoryB.staticPrefix);
 
-    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework).toContain('dampak langsung');
-    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].customDirective).toContain('jawaban ringkas');
-    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('unrelated subplot');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework).toContain('Viral Creators 1M+');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].customDirective).toContain('DILARANG keras frasa akademis kaku');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('textbook diagram');
   });
 
   it('aligns buildTimeTravelLocationsPrompt & TIME_TRAVEL_LOCATIONS with mega-iconic, unexpected curiosity events and >= 70% Indonesia ratio', () => {

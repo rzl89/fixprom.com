@@ -617,6 +617,19 @@ export const IdeaStudioPage: React.FC = () => {
     return initialViralPreset.cameraMode;
   });
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
+  const [enhanceOriginalSeed, setEnhanceOriginalSeed] = useState<string>('');
+  const [enhanceVariations, setEnhanceVariations] = useState<
+    Array<{
+      id: string;
+      label: string;
+      text: string;
+      hookLine?: string;
+      directionId?: string;
+      directionLabel?: string;
+      rationale?: string;
+      isOriginal?: boolean;
+    }>
+  >([]);
   const [ideaCount, setIdeaCount] = useState<number>(() => initialViralPreset.defaultIdeaCount);
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
   const [generationPhase, setGenerationPhase] = useState<'ideas' | 'enhance' | 'storyboard' | null>(null);
@@ -1063,6 +1076,8 @@ export const IdeaStudioPage: React.FC = () => {
     setDismissedStoryboardProjectId(null);
 
     setAdditionalTheme(options?.nextIdeaText ?? '');
+    setEnhanceOriginalSeed('');
+    setEnhanceVariations([]);
     setProductBrandName(options?.nextBrandName ?? '');
     setSelectedTimeTravelLocationId(options?.nextTimeTravelLocationId ?? '');
     setIsReferenceBundleEnabled(false);
@@ -1129,6 +1144,8 @@ export const IdeaStudioPage: React.FC = () => {
     setActiveSessionStoryboardId(null);
     setDismissedStoryboardProjectId(null);
     setAdditionalTheme('');
+    setEnhanceOriginalSeed('');
+    setEnhanceVariations([]);
     setProductBrandName('');
     setIsReferenceBundleEnabled(false);
     setUploadedModelImage(null);
@@ -2796,9 +2813,7 @@ export const IdeaStudioPage: React.FC = () => {
               })()}
             </div>
 
-            {activeCategory.id !== 'what-if' && (
-              <>
-            {/* 2. Mode Kamera & Interaksi Visual (VLOG / POV / Sinematik) */}
+            {/* 2. Mode Kamera & Interaksi Visual (VLOG / POV / Sinematik) — aktif di semua kategori termasuk What If */}
                           <div className="space-y-2">
                             <Select
                               label="Mode Kamera & Interaksi"
@@ -2843,9 +2858,6 @@ export const IdeaStudioPage: React.FC = () => {
                               )}
                             </div>
                           </div>
-              
-                            </>
-            )}
 
             {/* 3. Target Platform / Aspek Rasio */}
             <div className="space-y-1.5">
@@ -3952,9 +3964,23 @@ export const IdeaStudioPage: React.FC = () => {
                     setIsEnhancingIdea(true);
                     setGenerationPhase('enhance');
                     try {
-                      const rawWords = additionalTheme.trim().split(/\s+/).filter(Boolean).length;
+                      const trimmedCurrent = additionalTheme.trim();
+                      const matchesKnownVariation = enhanceVariations.some(
+                        (v) => v.text.trim() === trimmedCurrent
+                      );
+                      const baseOriginalSeed =
+                        matchesKnownVariation && enhanceOriginalSeed.trim()
+                          ? enhanceOriginalSeed.trim()
+                          : trimmedCurrent;
+                      const priorAiVariations = matchesKnownVariation
+                        ? enhanceVariations.filter((v) => !v.isOriginal)
+                        : [];
+                      const usedDirs = priorAiVariations
+                        .map((v) => v.directionId)
+                        .filter((v): v is string => Boolean(v));
+                      const rawWords = baseOriginalSeed.split(/\s+/).filter(Boolean).length;
                       const result = await enhanceUserIdea({
-                        rawIdea: additionalTheme.trim(),
+                        rawIdea: baseOriginalSeed,
                         categoryId: selectedCategoryId,
                         subcategoryId: validSubcatId,
                         subcatName: activeSubcatObj?.name,
@@ -3971,15 +3997,46 @@ export const IdeaStudioPage: React.FC = () => {
                           activeCategory.id === 'time-travel' ? selectedTimeTravelLocationId : '',
                         customTimeTravelLocation:
                           activeCategory.id === 'time-travel' ? activeCustomTimeTravelLocation : undefined,
+                        previousEnhancements: priorAiVariations.map((v) => ({
+                          directionId: v.directionId,
+                          hookLine: v.hookLine,
+                          text: v.text,
+                        })),
+                        usedDirectionIds: usedDirs,
                         uiLanguage: 'id',
                       });
-                      if (result.enhancedText && result.enhancedText !== additionalTheme.trim()) {
+                      if (result.enhancedText && result.enhancedText !== trimmedCurrent) {
+                        const nextSeedList = matchesKnownVariation
+                          ? enhanceVariations
+                          : [{ id: 'orig', label: 'Ide Asli', text: baseOriginalSeed, isOriginal: true }];
+                        const nextNumber = nextSeedList.filter((v) => !v.isOriginal).length + 1;
+                        const newEntry = {
+                          id: `var_${Date.now()}_${nextNumber}`,
+                          label: `Variasi #${nextNumber}`,
+                          text: result.enhancedText,
+                          hookLine: result.hookLine,
+                          directionId: result.directionId,
+                          directionLabel: result.directionLabel,
+                          rationale: result.rationale,
+                        };
+                        if (!matchesKnownVariation) {
+                          setEnhanceOriginalSeed(baseOriginalSeed);
+                        }
+                        setEnhanceVariations([...nextSeedList, newEntry]);
                         setAdditionalTheme(result.enhancedText);
                         await deductCredits(enhanceCost, 'enhance_idea', { wordCount: rawWords });
                         showToast({
                           type: 'success',
-                          title: 'Ide Berhasil Dikembangkan (-1 Kredit AI)',
-                          message: result.rationale || 'Ide Anda telah dipertajam mengikuti seluruh aturan kamera & kategori aktif.',
+                          title: `Variasi #${nextNumber} Berhasil Dikembangkan (-1 Kredit AI)`,
+                          message:
+                            (result.directionLabel ? `[${result.directionLabel}] ` : '') +
+                            (result.rationale || 'Ide Anda telah dikembangkan dengan sudut pandang baru.'),
+                        });
+                      } else {
+                        showToast({
+                          type: 'info',
+                          title: 'Belum Ada Perubahan Baru',
+                          message: 'Coba klik ulang atau tambahkan detail kecil pada topik awal Anda.',
                         });
                       }
                     } catch {
@@ -4042,9 +4099,43 @@ export const IdeaStudioPage: React.FC = () => {
                     resetTopicInSameCategory({ nextIdeaText: nextText, showNotice: true });
                     return;
                   }
+                  if (!enhanceVariations.some((v) => v.text.trim() === nextText.trim())) {
+                    setEnhanceOriginalSeed('');
+                    setEnhanceVariations([]);
+                  }
                   setAdditionalTheme(nextText);
                 }}
               />
+              {enhanceVariations.length > 1 && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-ink-secondary font-medium mr-1">
+                    {t('Riwayat Variasi:', 'Variations:')}
+                  </span>
+                  {enhanceVariations.map((variant) => {
+                    const isSelected = additionalTheme.trim() === variant.text.trim();
+                    return (
+                      <button
+                        key={variant.id}
+                        type="button"
+                        onClick={() => setAdditionalTheme(variant.text)}
+                        title={variant.rationale || variant.hookLine || variant.text}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-ink text-paper border-ink font-semibold'
+                            : 'bg-white text-ink-secondary border-paper-line hover:border-ink/40 hover:text-ink'
+                        }`}
+                      >
+                        <span>{variant.label}</span>
+                        {variant.directionLabel && (
+                          <span className={isSelected ? 'text-paper/80' : 'text-ink-muted'}>
+                            · {variant.directionLabel}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 

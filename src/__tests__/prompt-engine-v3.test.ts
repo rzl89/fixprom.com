@@ -43,8 +43,8 @@ describe('Prompt Engine v3.0 — 31-Category Viral Matrix, 4 Engines & Live Tren
       // Non-commercial categories use adaptive 8/9-panel framing without hardcoded '(9) end frame'
       const arch = getArchetypeForCategory(cat.id);
       if (cat.id === 'what-if') {
-        expect(def.creativeFramework).toContain('Kerangka What If Eksplanatori (8 panel)');
-        expect(def.creativeFramework).toContain('dampak langsung');
+        expect(def.creativeFramework).toContain('Kerangka What If Viral Creators 1M+ (8 panel)');
+        expect(def.creativeFramework).toContain('Seamless Replay Loop');
       } else if (arch !== 'commercial') {
         expect(def.creativeFramework).toContain('adaptif 8/9 panel');
       } else {

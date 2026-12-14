@@ -80,14 +80,11 @@ describe('Unified User Parameters + User Brief Grounding Across Categories', () 
       expect(storyboardDirective).toContain(item.subcatName);
       expect(storyboardDirective).toContain('PRIORITY #1 USER PRIMARY IDEA & DESCRIPTION BRIEF');
       expect(storyboardDirective).toContain(item.userBrief);
+      expect(storyboardDirective).toContain('UNIFIED SYNTHESIS MANDATE');
       if (item.categoryId === 'what-if') {
-        expect(storyboardDirective).toContain('UNIFIED WHAT-IF QUESTION LOCK');
-        expect(storyboardDirective).not.toContain('Selected Conflict Archetype:');
-        expect(storyboardDirective).not.toContain('Selected Closing / Cliffhanger Style:');
-        expect(storyboardDirective).not.toContain('Selected Camera Mode:');
-        expect(storyboardDirective).toContain('WHAT-IF DIRECT CONSEQUENCE DEVELOPMENT');
+        expect(storyboardDirective).toContain('WHAT-IF VIRAL ESCALATION & HUMAN-SCALE DEVELOPMENT');
+        expect(storyboardDirective).toContain('Selected Camera Mode: first_person_pov');
       } else {
-        expect(storyboardDirective).toContain('UNIFIED SYNTHESIS MANDATE');
         expect(storyboardDirective).toContain(`Selected Conflict Archetype: ${item.trope}`);
         expect(storyboardDirective).toContain(`Selected Closing / Cliffhanger Style: ${item.closing}`);
         expect(storyboardDirective).toContain('Selected Camera Mode: first_person_pov');
@@ -95,7 +92,7 @@ describe('Unified User Parameters + User Brief Grounding Across Categories', () 
     }
   });
 
-  it('does not leak scientific textbook mode onto storytelling or what-if categories', () => {
+  it('does not leak scientific textbook mode onto what-if categories and uses viral escalation instead', () => {
     const whatIfDirective = buildUserPrimaryBriefDirective({
       userBrief: 'Manusia hidup di dunia kuantum penuh cahaya warna-warni',
       categoryId: 'what-if',
@@ -103,9 +100,9 @@ describe('Unified User Parameters + User Brief Grounding Across Categories', () 
       stage: 'storyboard',
     });
 
-    expect(whatIfDirective).toContain('WHAT-IF DIRECT CONSEQUENCE DEVELOPMENT');
-    expect(whatIfDirective).toContain('immediate and first-order consequences');
-    expect(whatIfDirective).not.toContain('INFINITE PROBABILITY');
+    expect(whatIfDirective).toContain('WHAT-IF VIRAL ESCALATION & HUMAN-SCALE DEVELOPMENT');
+    expect(whatIfDirective).toContain('Assumption-Break 0-3s Hook');
+    expect(whatIfDirective).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT');
   });
 });
 
