@@ -194,7 +194,10 @@ export function buildUserPrimaryBriefDirective({
   const isWhatIf = isInfiniteProbabilityWhatIfCategory(cleanCat);
   const isStory = isStorytellingCategory(cleanCat);
   const isKids = cleanCat === 'kids-animation';
-  const effectiveCameraMode = cleanCat === 'what-if' ? 'auto' : cameraMode;
+  const isGroundedWhatIf = cleanCat === 'what-if';
+  const effectiveCameraMode = isGroundedWhatIf ? 'auto' : cameraMode;
+  const effectiveTropeArchetype = isGroundedWhatIf ? 'auto' : tropeArchetype;
+  const effectiveCliffhangerStyle = isGroundedWhatIf ? 'auto' : cliffhangerStyle;
   const lens = getCategoryScientificResearchLens(cleanCat);
   const safeCount = Math.max(1, Number(ideaCount) || 1);
 
@@ -202,8 +205,8 @@ export function buildUserPrimaryBriefDirective({
     cleanSubcatName
       ? `Selected Specific Theme / Subcategory: "${cleanSubcatName}"${cleanSubcatDesc ? ` (${cleanSubcatDesc})` : ''}${cleanSubcatId ? ` [${cleanSubcatId}]` : ''}`
       : '',
-    tropeArchetype && tropeArchetype !== 'auto' ? `Selected Conflict Archetype: ${tropeArchetype}` : '',
-    cliffhangerStyle && cliffhangerStyle !== 'auto' ? `Selected Closing / Cliffhanger Style: ${cliffhangerStyle}` : '',
+    effectiveTropeArchetype && effectiveTropeArchetype !== 'auto' ? `Selected Conflict Archetype: ${effectiveTropeArchetype}` : '',
+    effectiveCliffhangerStyle && effectiveCliffhangerStyle !== 'auto' ? `Selected Closing / Cliffhanger Style: ${effectiveCliffhangerStyle}` : '',
     effectiveCameraMode && effectiveCameraMode !== 'auto' ? `Selected Camera Mode: ${effectiveCameraMode}` : '',
     visualStyle ? `Selected Visual Style: ${visualStyle}` : '',
   ]
