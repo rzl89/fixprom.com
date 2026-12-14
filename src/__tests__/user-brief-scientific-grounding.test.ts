@@ -379,28 +379,31 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     ]).size).toBe(4);
   });
 
-  it('unlocks infinite-probability alternate realities on what-if Static-First prefixes, removes infographic cutaways & translates cinematic film references', () => {
+  it('uses grounded cause-and-effect rules for What-If Static-First prefixes and storyboards', () => {
     const whatIfIdeasA = buildStaticFirstIdeasSystemPrompt({
       contentArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Explore infinite probability alternate realities.',
+      effectiveIdeasPrompt: 'Explain a single hypothetical change.',
     });
     const whatIfIdeasB = buildStaticFirstIdeasSystemPrompt({
       contentArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Explore infinite probability alternate realities.',
+      effectiveIdeasPrompt: 'Explain a single hypothetical change.',
       cameraModeIdeasDirective: 'Dynamic camera tail C',
     });
     expect(whatIfIdeasA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(whatIfIdeasA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(whatIfIdeasA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(whatIfIdeasA.staticPrefix).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(whatIfIdeasA.staticPrefix).toContain('immediate and first-order consequences');
+    expect(whatIfIdeasA.staticPrefix).toContain('facts, the scenario assumption, and uncertain outcomes');
+    expect(whatIfIdeasA.staticPrefix).not.toContain('INFINITE IMAGINATIVE PROBABILITY');
+    expect(whatIfIdeasA.staticPrefix).not.toContain('detonate a surprising second-layer probability or twist');
     expect(whatIfIdeasA.staticPrefix).toBe(whatIfIdeasB.staticPrefix);
 
     const whatIfStoryA = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
       storyArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Immersive alternate reality storyboard.',
+      effectiveStoryboardPrompt: 'Grounded What-If storyboard.',
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 8),
     });
@@ -408,19 +411,22 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       isAdOrAffiliate: false,
       storyArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Immersive alternate reality storyboard.',
+      effectiveStoryboardPrompt: 'Grounded What-If storyboard.',
       totalSec: 30,
       timelineSpec: buildPanelTimelineSpec(30, 8),
     });
     expect(whatIfStoryA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(whatIfStoryA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(whatIfStoryA.staticPrefix).toContain('8-PANEL IMMERSIVE ALTERNATE REALITY');
-    expect(whatIfStoryA.staticPrefix).not.toContain('(Infographic / cutaway)');
-    expect(whatIfStoryA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(whatIfStoryA.staticPrefix).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(whatIfStoryA.staticPrefix).toContain('8-PANEL GROUNDED WHAT-IF EXPLANATORY ARC');
+    expect(whatIfStoryA.staticPrefix).toContain('DIRECT ANSWER');
+    expect(whatIfStoryA.staticPrefix).toContain('FACT / ASSUMPTION / UNCERTAINTY');
+    expect(whatIfStoryA.staticPrefix).not.toContain('INFINITE-PROBABILITY ARC');
+    expect(whatIfStoryA.staticPrefix).not.toContain('Peak Hyperbolic Spectacle');
     expect(whatIfStoryA.staticPrefix).toBe(whatIfStoryB.staticPrefix);
 
-    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('textbook molecule diagram');
-    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('picture-in-picture inset box');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework).toContain('dampak langsung');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].customDirective).toContain('jawaban ringkas');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('unrelated subplot');
   });
 
   it('aligns buildTimeTravelLocationsPrompt & TIME_TRAVEL_LOCATIONS with mega-iconic, unexpected curiosity events and >= 70% Indonesia ratio', () => {
