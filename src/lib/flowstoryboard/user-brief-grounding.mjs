@@ -332,7 +332,7 @@ export function buildUserPrimaryBriefDirective({
           `- Grounded What-If Mandate: Keep the user's one hypothetical change, then follow only the immediate and first-order consequences needed to answer the question. Do not invent unlimited branches, dramatic twists, or far-reaching effects without a direct causal link.`,
           `- Facts vs. Assumptions: Separate established real-world mechanisms from the scenario's stipulated rule and uncertain outcomes. Mark hypothetical outcomes as scenario-based; never present them as verified facts or fabricate research or statistics.`,
           stage === 'storyboard'
-            ? `- Storyboard World-Lock: Embed the alternate reality vividly inside \`worldBible.englishEnvironment\`, \`characters[].englishAnchor\`, and every \`scenes[].englishSetting\` / \`scenes[].englishAction\`!`
+            ? `- Storyboard Visual Focus: Keep each visual tied to the stated hypothetical condition and its direct effect. Use neutral explanatory views of the relevant phenomenon or mechanism; do not force characters or immersive world-building.`
             : null,
         ]
           .filter(Boolean)
@@ -378,7 +378,9 @@ export function buildUserPrimaryBriefDirective({
 
   const fidelityLine =
     depth === 'detailed_brief'
-      ? `- STRICT DETAILED BRIEF LOCK: The user wrote a specific description ("${cleanBrief}"). Keep EVERY core subject, character, creature/species, world, mechanism, camera cue, and premise written by the user as the unmistakable backbone of the output.`
+      ? isWhatIf
+        ? `- STRICT WHAT-IF PREMISE LOCK: Preserve the user's exact question, single changed condition, relevant subject, and any essential scenario assumptions in "${cleanBrief}". Do not add unrelated characters, story beats, film lore, or camera-persona requirements.`
+        : `- STRICT DETAILED BRIEF LOCK: The user wrote a specific description ("${cleanBrief}"). Keep EVERY core subject, character, creature/species, world, mechanism, camera cue, and premise written by the user as the unmistakable backbone of the output.`
       : `- STRICT SEED TOPIC LOCK: Center the ENTIRE concept/storyboard directly on "${cleanBrief}" as its unmistakable core subject. Every beat must expand "${cleanBrief}" rather than drifting onto an unrelated topic.`;
 
   const variantLine =
@@ -387,15 +389,16 @@ export function buildUserPrimaryBriefDirective({
           isSci
             ? 'highlighted verified research/scientific fact'
             : isWhatIf
-              ? 'infinite-probability world-building escalation / immersive twist'
+              ? 'a different direct consequence or explanatory angle within the same single hypothetical condition'
               : isStory
                 ? 'hyperbolic escalation / relatable-probability twist'
                 : 'dramatic/creative angle'
         }, and climax/payoff — NEVER invent unrelated topics!`
       : null;
 
-  const hybridPresetLine =
-    `- PRESET & PHOTO BLENDING RULE: Keep "${cleanBrief}" as the core story backbone. If the user also selected an active UI preset (e.g., a Time Travel destination card or specific trope/ending), seamlessly blend "${cleanBrief}" inside that selected preset; if UI presets are on Auto, follow 100% the setting/world implied by "${cleanBrief}". Attached reference photos (IMAGE_A/IMAGE_COSTAR/IMAGE_B), when present, lock physical face/wardrobe/product appearance.`;
+  const hybridPresetLine = isWhatIf
+    ? `- WHAT-IF PARAMETER BOUNDARY: Keep "${cleanBrief}" as the central question. Ignore story-conflict archetypes, dramatic closing styles, and saved camera preferences for this category. Use the category's explanatory structure; apply reference images only when they directly clarify the subject or phenomenon.`
+    : `- PRESET & PHOTO BLENDING RULE: Keep "${cleanBrief}" as the core story backbone. If the user also selected an active UI preset (e.g., a Time Travel destination card or specific trope/ending), seamlessly blend "${cleanBrief}" inside that selected preset; if UI presets are on Auto, follow 100% the setting/world implied by "${cleanBrief}". Attached reference photos (IMAGE_A/IMAGE_COSTAR/IMAGE_B), when present, lock physical face/wardrobe/product appearance.`;
 
   const domainDevelopmentLine = isSci
     ? `- SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT: Enrich "${cleanBrief}" with verified scientific facts & latest research consensus — ${lens} Embed these concrete facts visually inside ${
@@ -404,11 +407,7 @@ export function buildUserPrimaryBriefDirective({
           : '`premise`, `synopsis`, `storyBeats`, `suggestedLocation`, and `creativeRationale`'
       } while keeping spoken Indonesian dialogue spontaneous and casual.`
     : isWhatIf
-      ? `- WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE WORLD RULE: Treat "${cleanBrief}" as a 100% real lived-in universe with INFINITE imaginative probability — completely FREE from rigid physics limits or academic debunking! Stage real expressive humans visibly living, moving, interacting, and surviving inside this transformed reality across ALL panels (NEVER render ball-and-stick molecule diagrams, grey electron cloud charts, inset boxes, cutaway overlays, or white human scale silhouettes!).${
-          stage === 'storyboard'
-            ? ' Populate `worldBible.englishEnvironment`, `characters[].englishAnchor`, and EVERY `scenes[].englishSetting` / `scenes[].englishAction` with full-bleed immersive world visuals & human action!'
-            : ''
-        }`
+      ? `- WHAT-IF DIRECT CONSEQUENCE DEVELOPMENT: Preserve "${cleanBrief}" as one explicit hypothetical question and one changed condition. Explain only immediate and first-order consequences that follow from that condition and are necessary to answer the question. Distinguish established facts, scenario assumptions, and speculative outcomes. Do not build unlimited alternate-world branches, distant global/civilizational impacts, fictional character drama, or a dramatic twist. For storyboard, use neutral explanatory visuals focused on the relevant object, phenomenon, mechanism, and direct effects — not full-bleed character immersion.`
       : isStory
         ? isKids
           ? `- STORYTELLING WOW-FACTOR, CAMERA/SUBJECT LOCK & DOPAMINE AMPLIFICATION (KIDS-SAFE WHIMSICAL): Lock onto the user's chosen camera format, primary subject, and "${cleanBrief}" without imposing academic limits. Build relatable kid-friendly expectations -> playful whimsical hyperbole -> a cheerful, heartwarming "wow... tidak disangka seperti itu!" dopamine twist inside a 100% child-safe register.${
@@ -423,8 +422,9 @@ export function buildUserPrimaryBriefDirective({
             }`
         : `- CREATIVE STORYTELLING FIDELITY: Enrich "${cleanBrief}" with high-retention emotional, comedic, fantastical, or commercial craft matching category "${cleanCat || 'general'}" — keep storytelling vivid and completely free from academic/scientific constraints.`;
 
-  const cinematicTranslatorLine =
-    `- CINEMATIC REFERENCE VISUAL TRANSLATOR: Whenever "${cleanBrief}" references ANY famous movie, anime, game, or pop-culture universe (e.g. Ant-Man, Interstellar, Avatar, Matrix, Inception, Ghibli, Dune), NEVER drop or replace it with mundane scenery/diagrams; automatically translate its unmistakable world aesthetics into rich, copyright-safe English visual setting, scale, lighting, creature/architectural, and costume descriptions across all scenes.`;
+  const cinematicTranslatorLine = isWhatIf
+    ? `- WHAT-IF REFERENCE BOUNDARY: If "${cleanBrief}" mentions a film or fictional universe, retain it only as a broad inspiration for the visual setting when needed to explain the stated hypothetical. Do not import unrelated characters, powers, lore, plot events, or spectacular environments; keep any visual adaptation original and subordinate to the causal explanation.`
+    : `- CINEMATIC REFERENCE VISUAL TRANSLATOR: Whenever "${cleanBrief}" references ANY famous movie, anime, game, or pop-culture universe (e.g. Ant-Man, Interstellar, Avatar, Matrix, Inception, Ghibli, Dune), NEVER drop or replace it with mundane scenery/diagrams; automatically translate its unmistakable world aesthetics into rich, copyright-safe English visual setting, scale, lighting, creature/architectural, and costume descriptions across all scenes.`;
 
   return [
     subcategoryLockBlock,
