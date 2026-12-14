@@ -1059,7 +1059,7 @@ Additional category contract:
 ${contractBlock}`;
 
   const cleanHistoryField = (value, maxLength = 360) =>
-    typeof value === 'string' ? value.replace(/\\s+/g, ' ').trim().slice(0, maxLength) : '';
+    typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, maxLength) : '';
   const recentIdeas = Array.isArray(ideaMemory?.recentIdeas)
     ? ideaMemory.recentIdeas.slice(0, 12).map((idea) => ({
         categoryId: cleanHistoryField(idea?.categoryId, 80),
