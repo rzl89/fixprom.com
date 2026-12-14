@@ -215,13 +215,13 @@ export function buildUserPrimaryBriefDirective({
       depth === 'detailed_brief'
         ? [
             '=== USER IDEA ANCHOR — KEEP THE INTENT, NOT EVERY STORY BEAT ===',
-            \`- Main anchor to preserve: "\${cleanBrief}". Keep its recognizable central subject, topic, core premise, intended outcome, and any explicitly non-negotiable details.\`,
+            `- Main anchor to preserve: "${cleanBrief}". Keep its recognizable central subject, topic, core premise, intended outcome, and any explicitly non-negotiable details.`,
             '- Do NOT merely rewrite the same sentence with synonyms. Deliver a genuinely re-imagined execution that remains recognizably about the user’s idea.',
-          ].join('\\n')
+          ].join('\n')
         : [
             '=== USER TOPIC ANCHOR — DEVELOP WITH CREATIVE FREEDOM ===',
-            \`- Keep "\${cleanBrief}" as the unmistakable main topic and intended outcome. Expand it with a fresh approach rather than padding or paraphrasing the phrase.\`,
-          ].join('\\n')
+            `- Keep "${cleanBrief}" as the unmistakable main topic and intended outcome. Expand it with a fresh approach rather than padding or paraphrasing the phrase.`,
+          ].join('\n')
     );
     enhanceParts.push([
       '=== CREATIVE REBUILD PERMISSION ===',
@@ -230,32 +230,32 @@ export function buildUserPrimaryBriefDirective({
       '- Do not preserve a conflict or action sequence just because it appeared in the draft unless it is clearly the core premise or an explicit user constraint. Preserve its intent while finding a fresher execution.',
       '- Choose a category-appropriate creative approach. Do not force the same opening, conflict, twist, emotional tone, or story arc across unrelated categories.',
       '- Make at least three substantive creative decisions different from a plain paraphrase; prioritize a distinct angle and structure over decorative wording.',
-    ].join('\\n'));
+    ].join('\n'));
     if (selectedParamsSummary) {
-      enhanceParts.push(\`=== ACTIVE USER-SELECTED PARAMETERS — RESPECT THESE ===\\n\${selectedParamsSummary}\`);
+      enhanceParts.push(`=== ACTIVE USER-SELECTED PARAMETERS — RESPECT THESE ===\n${selectedParamsSummary}`);
     }
     if (isSci) {
       enhanceParts.push([
-        \`=== FACTUAL / SCIENTIFIC CATEGORY GUARDRAILS (\${cleanCat}) ===\`,
-        \`- Research lens: \${lens}\`,
+        `=== FACTUAL / SCIENTIFIC CATEGORY GUARDRAILS (${cleanCat}) ===`,
+        `- Research lens: ${lens}`,
         '- Keep factual claims, explanations, mechanisms, quantities, and cause-and-effect accurate. Do not invent studies, statistics, citations, or scientific certainty.',
         '- Vary the teaching angle (for example: misconception check, everyday demonstration, comparison, consequence chain, or a concrete case) instead of reusing one generic dramatic arc.',
-      ].join('\\n'));
+      ].join('\n'));
     }
     if (isWhatIf) {
       enhanceParts.push([
         '=== WHAT-IF CATEGORY GUARDRAILS ===',
         '- Keep the user’s central changed rule or alternate-world premise, but explore a fresh consequence, human adaptation, resource problem, social change, or unexpected everyday implication.',
         '- Do not flatten the idea into an ordinary factual explainer. The imaginative world remains central, while the chosen consequence and narrative route should be distinct.',
-      ].join('\\n'));
+      ].join('\n'));
     }
     if (isStory) {
       enhanceParts.push([
-        \`=== STORYTELLING CATEGORY GUARDRAILS (\${cleanCat}) ===\`,
+        `=== STORYTELLING CATEGORY GUARDRAILS (${cleanCat}) ===`,
         '- Preserve the protagonist or primary subject and the central situation. You may reinvent the obstacle, relationship tension, point of discovery, scene order, and reveal unless the user explicitly locked them.',
         '- Do not default every concept to the same betrayal/secret/karma/confession formula or the same predictable-hook → exaggeration → shock-twist rhythm. Select a story engine that suits this specific idea.',
         '- A twist is optional when a different emotional, comic, adventurous, or satisfying payoff fits better.',
-      ].join('\\n'));
+      ].join('\n'));
       if (isKids) {
         enhanceParts.push('- KIDS-ANIMATION SAFETY: Keep every redesigned beat cheerful, warm, age-appropriate, non-scary, non-violent, and free of adult themes.');
       }
@@ -266,30 +266,30 @@ export function buildUserPrimaryBriefDirective({
         '- Keep the exact product identity and all user-supplied or visibly evidenced product details. Reframe the buyer angle, use case, demonstration, or objection being answered.',
         '- Never invent materials, comfort, performance, certification, price, discounts, stock scarcity, guarantees, testimonials, or medical claims.',
         '- Do not turn a product showcase into unrelated fictional drama. The product and buyer decision stay central.',
-      ].join('\\n'));
+      ].join('\n'));
     }
     if (cleanCat.startsWith('howto-') || cleanCat === 'satisfying-restoration') {
       enhanceParts.push([
         '=== PRACTICAL / HOW-TO CATEGORY GUARDRAILS ===',
         '- Preserve the task and useful outcome, but choose a fresh teaching route such as diagnosis-first, common-mistake correction, tool choice, comparison, process reveal, or before/after proof.',
         '- Keep steps safe, feasible, and technically accurate. Do not invent risky shortcuts or present uncertain claims as proven facts.',
-      ].join('\\n'));
+      ].join('\n'));
     }
     if (cleanCat === 'mystery-horror') {
       enhanceParts.push([
         '=== MYSTERY CATEGORY GUARDRAILS ===',
         '- Build novelty through a different clue, witness, timeline, evidence gap, or interpretation. Do not reuse a generic haunted-house or jump-scare formula unless explicitly requested.',
         '- Preserve the core mystery and avoid presenting invented events as real cases.',
-      ].join('\\n'));
+      ].join('\n'));
     }
     if (cleanCat === 'scenic-aesthetic') {
       enhanceParts.push([
         '=== SCENIC / AESTHETIC CATEGORY GUARDRAILS ===',
         '- Create variety through a distinct sensory anchor, scale, light/weather transition, movement, texture, or visual reveal rather than forcing a conflict-and-twist story.',
         '- Keep the selected place, subject, and requested visual mood recognizable.',
-      ].join('\\n'));
+      ].join('\n'));
     }
-    return enhanceParts.filter(Boolean).join('\\n\\n');
+    return enhanceParts.filter(Boolean).join('\n\n');
   }
 
   if (depth === 'none') {
