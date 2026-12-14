@@ -240,3 +240,108 @@ export function getDiverseAngles(count: number): CreativeDimension[] {
   const shuffled = [...CREATIVE_DIMENSIONS].sort(() => Math.random() - 0.5);
   return shuffled.slice(0, count);
 }
+
+
+// ─── CATEGORY-AWARE IDEA ENHANCEMENT DIRECTIONS ──────────────────────────────
+
+export interface IdeaEnhancementDirection {
+  id: string;
+  label: string;
+  instruction: string;
+}
+
+const IDEA_ENHANCEMENT_DIRECTION_BANKS: Record<string, IdeaEnhancementDirection[]> = {
+  storytelling: [
+    { id: 'consequence-chain', label: 'Konsekuensi Berantai', instruction: 'Bangun ulang jalannya ide dari satu keputusan kecil yang memicu rangkaian konsekuensi tidak terduga; pertahankan subjek utama, tetapi cari jalur sebab-akibat yang berbeda.' },
+    { id: 'unexpected-witness', label: 'Sudut Saksi Tak Terduga', instruction: 'Pertahankan tokoh utama, tetapi gunakan sudut saksi atau karakter pendamping yang mengubah cara penonton memahami situasi.' },
+    { id: 'role-reversal', label: 'Pembalikan Peran', instruction: 'Ubah dinamika peran atau siapa yang memiliki kendali, tanpa mengganti inti situasi yang diberikan pengguna.' },
+    { id: 'moral-dilemma', label: 'Dilema Pilihan', instruction: 'Jadikan pilihan sulit dengan dua konsekuensi yang sama-sama masuk akal sebagai mesin cerita; hindari konflik generik.' },
+    { id: 'hidden-cost', label: 'Harga di Balik Kejadian', instruction: 'Tampilkan sisi atau konsekuensi tersembunyi dari premis yang sama, bukan sekadar menambahkan kejutan acak.' },
+    { id: 'single-moment', label: 'Satu Momen Penentu', instruction: 'Susun ulang konsep berpusat pada satu momen atau benda spesifik yang mengubah arah kejadian.' },
+  ],
+  whatIf: [
+    { id: 'everyday-adaptation', label: 'Adaptasi Kehidupan Sehari-hari', instruction: 'Jelajahi bagaimana manusia menyesuaikan rutinitas, rumah, pekerjaan, dan hubungan ketika aturan realitas pada premis berubah.' },
+    { id: 'resource-chain', label: 'Rantai Dampak Sumber Daya', instruction: 'Ikuti satu sumber daya penting dan tunjukkan konsekuensi berantai yang tidak langsung terpikirkan.' },
+    { id: 'social-system-shift', label: 'Perubahan Tatanan Sosial', instruction: 'Fokus pada bagaimana aturan alternatif mengubah kebiasaan, pekerjaan, aturan sosial, atau pembagian kekuasaan.' },
+    { id: 'survival-perspective', label: 'Sudut Pandang Bertahan Hidup', instruction: 'Masuk melalui satu masalah konkret yang harus diatasi manusia dalam dunia alternatif tersebut.' },
+    { id: 'small-rule-big-impact', label: 'Satu Aturan, Dampak Besar', instruction: 'Pertahankan satu perubahan utama dari ide pengguna lalu bangun konsekuensi turunan yang unik dan logis di dalam premis imajinatif itu.' },
+  ],
+  factual: [
+    { id: 'misconception-check', label: 'Uji Miskonsepsi', instruction: 'Mulai dari kesalahpahaman yang umum, lalu luruskan dengan penjelasan dan bukti yang akurat.' },
+    { id: 'everyday-demonstration', label: 'Demonstrasi Sehari-hari', instruction: 'Jelaskan konsep lewat satu demonstrasi atau kejadian sehari-hari yang mudah divisualisasikan.' },
+    { id: 'comparison-angle', label: 'Perbandingan A/B', instruction: 'Gunakan perbandingan dua kondisi, proses, atau pilihan untuk memperlihatkan mekanisme yang relevan.' },
+    { id: 'cause-effect-chain', label: 'Rantai Sebab-Akibat', instruction: 'Telusuri satu mekanisme inti dari penyebab sampai dampaknya, dengan bukti dan batasan yang jelas.' },
+    { id: 'case-first', label: 'Kasus Konkret', instruction: 'Buka dengan satu kasus atau gejala konkret lalu ungkap prinsip umum yang menjelaskannya.' },
+    { id: 'counterintuitive-fact', label: 'Fakta Kontraintuitif', instruction: 'Pilih satu fakta terverifikasi yang berlawanan dengan dugaan umum, tanpa membesar-besarkan atau membuat klaim palsu.' },
+  ],
+  howto: [
+    { id: 'diagnosis-first', label: 'Diagnosis Sebelum Solusi', instruction: 'Mulai dari gejala atau kesalahan yang sering dialami pemula, kemudian tuntun ke penyebab dan solusi yang aman.' },
+    { id: 'common-mistake', label: 'Kesalahan yang Sering Terjadi', instruction: 'Bangun penjelasan di sekitar satu kesalahan umum, cara mengenalinya, dan cara memperbaikinya.' },
+    { id: 'tool-choice', label: 'Memilih Alat atau Metode', instruction: 'Jadikan keputusan memilih alat atau metode sebagai sudut utama, dengan kriteria praktis dan batasan yang jujur.' },
+    { id: 'before-after-proof', label: 'Bukti Sebelum–Sesudah', instruction: 'Atur konsep sebagai proses yang menunjukkan kondisi awal, langkah penting, dan hasil yang dapat diamati.' },
+    { id: 'beginner-first-success', label: 'Keberhasilan Pertama Pemula', instruction: 'Buat jalur paling mudah dipahami untuk pemula, dengan langkah kecil dan satu titik pemeriksaan hasil.' },
+    { id: 'constraint-solution', label: 'Solusi dengan Keterbatasan', instruction: 'Gunakan batasan nyata seperti waktu, alat, atau anggaran sebagai sudut penyelesaian yang realistis.' },
+  ],
+  commercial: [
+    { id: 'buyer-objection', label: 'Menjawab Keraguan Pembeli', instruction: 'Mulai dari satu keraguan pembeli yang masuk akal, lalu jawab hanya dengan informasi yang diberikan atau terlihat.' },
+    { id: 'use-case-first', label: 'Situasi Pemakaian', instruction: 'Tampilkan konteks pemakaian yang relevan dan bantu calon pembeli menilai kecocokan produk.' },
+    { id: 'visible-detail', label: 'Detail yang Terlihat', instruction: 'Jadikan satu detail visual produk sebagai fokus utama; jelaskan nilai yang bisa diamati tanpa mengarang spesifikasi.' },
+    { id: 'decision-criteria', label: 'Panduan Memilih', instruction: 'Susun ide sebagai panduan singkat tentang hal yang perlu diperiksa pembeli sebelum memutuskan.' },
+    { id: 'honest-demonstration', label: 'Demonstrasi Jujur', instruction: 'Pusatkan konsep pada demonstrasi yang benar-benar dapat dilakukan atau dibuktikan dari informasi produk.' },
+    { id: 'styling-context', label: 'Konteks Gaya dan Kebutuhan', instruction: 'Ambil sudut gaya, padu padan, kebutuhan, atau momen penggunaan yang sesuai dengan produk dan audiens.' },
+  ],
+  restoration: [
+    { id: 'mystery-diagnosis', label: 'Petunjuk Kerusakan', instruction: 'Mulai dari petunjuk kecil pada kondisi awal yang mengungkap apa yang perlu diperbaiki.' },
+    { id: 'precision-process', label: 'Proses Presisi', instruction: 'Sorot satu tahap pengerjaan presisi yang paling memuaskan atau menentukan hasil.' },
+    { id: 'material-reveal', label: 'Perubahan Material', instruction: 'Bangun urutan visual dari kondisi awal menuju perubahan material yang benar-benar terjadi.' },
+    { id: 'tool-and-technique', label: 'Alat dan Teknik', instruction: 'Jadikan pemilihan alat atau teknik yang tepat sebagai fokus penjelasan, termasuk alasan dan batasannya.' },
+  ],
+  mystery: [
+    { id: 'clue-first', label: 'Petunjuk Pertama', instruction: 'Buka dengan satu petunjuk spesifik yang tampak sepele tetapi mengubah tafsir kasus.' },
+    { id: 'timeline-gap', label: 'Celah Kronologi', instruction: 'Susun pengungkapan dari ketidaksesuaian waktu atau urutan kejadian yang bisa ditelusuri.' },
+    { id: 'witness-conflict', label: 'Perbedaan Kesaksian', instruction: 'Gunakan dua sudut pandang atau keterangan yang bertentangan untuk membangun pertanyaan baru.' },
+    { id: 'ordinary-object', label: 'Benda Sehari-hari yang Janggal', instruction: 'Jadikan satu objek biasa sebagai pusat misteri, lalu ungkap makna yang sebelumnya luput.' },
+  ],
+  scenic: [
+    { id: 'sensory-anchor', label: 'Satu Detail Sensorik', instruction: 'Fokus pada satu pengalaman sensorik kuat seperti suara, tekstur, embun, pantulan, atau gerak udara.' },
+    { id: 'scale-reveal', label: 'Pengungkapan Skala', instruction: 'Mulai dari detail dekat kemudian ungkap skala lingkungan atau lanskap secara bertahap.' },
+    { id: 'light-transition', label: 'Perubahan Cahaya', instruction: 'Bangun variasi visual lewat perubahan cahaya, cuaca, bayangan, atau waktu pada lokasi yang sama.' },
+    { id: 'human-scale', label: 'Skala Manusia', instruction: 'Gunakan satu gerak atau aktivitas manusia untuk memberi ukuran, ritme, dan konteks pada tempat.' },
+  ],
+  general: [
+    { id: 'contrast-first', label: 'Kontras Sejak Awal', instruction: 'Mulai dari kontras paling kuat yang memang relevan dengan ide, bukan dari pengantar generik.' },
+    { id: 'question-led', label: 'Pertanyaan Spesifik', instruction: 'Pilih satu pertanyaan spesifik yang belum terjawab oleh deskripsi awal dan jadikan itu penggerak konsep.' },
+    { id: 'process-reveal', label: 'Proses yang Mengungkap', instruction: 'Ungkap inti ide melalui proses atau perubahan yang dapat diikuti penonton.' },
+    { id: 'perspective-shift', label: 'Pergeseran Perspektif', instruction: 'Pertahankan topik, tetapi ubah perspektif atau cara penonton memahaminya secara bermakna.' },
+  ],
+};
+
+const STORY_ENHANCEMENT_CATEGORIES = new Set([
+  'time-travel', 'stickman', 'pov-experience', 'relatable-animated', 'microdrama',
+  'ai-transformation', 'miniature-giant', 'fantasy-mythology', 'kids-animation',
+  'animal-pet', 'comedy-meme', 'social-relationship', 'challenges-journey', 'food-imagination',
+]);
+
+/**
+ * Selects one category-appropriate creative lens for the "Kembangkan Ide Ini" action.
+ * A caller may inject a deterministic random function for tests.
+ */
+export function getIdeaEnhancementDirection(categoryId: string, random: () => number = Math.random): IdeaEnhancementDirection {
+  const category = String(categoryId || '').trim().toLowerCase();
+  const bankKey =
+    category === 'what-if' ? 'whatIf'
+      : category === 'product-story' || category === 'affiliate-marketing' ? 'commercial'
+        : category === 'educational-facts' || category === 'howto-science' ? 'factual'
+          : category === 'satisfying-restoration' ? 'restoration'
+            : category.startsWith('howto-') ? 'howto'
+              : category === 'mystery-horror' ? 'mystery'
+                : category === 'scenic-aesthetic' ? 'scenic'
+                  : STORY_ENHANCEMENT_CATEGORIES.has(category) ? 'storytelling'
+                    : 'general';
+  const bank = IDEA_ENHANCEMENT_DIRECTION_BANKS[bankKey];
+  const sample = Number(random());
+  const index = Number.isFinite(sample)
+    ? Math.max(0, Math.min(bank.length - 1, Math.floor(sample * bank.length)))
+    : 0;
+  return bank[index];
+}
