@@ -1878,7 +1878,7 @@ export default async function handler(req, res) {
           ? 'commercial'
           : rawArchetype;
 
-      const resolvedCameraMode = normalizeCameraMode(rawCameraMode);
+      const resolvedCameraMode = categoryId === 'what-if' ? 'auto' : normalizeCameraMode(rawCameraMode);
       const ideaStyleSpec = resolveStyleSpec(visualStyle || 'cinematic_realistic');
       const ideaTotalSec = parseDurationSeconds(duration, isProductAd ? 10 : 15);
       const midTwistWindowLabel =
@@ -1901,9 +1901,11 @@ export default async function handler(req, res) {
                 ? 'YouTube Shorts (9:16 Vertical)'
                 : 'TikTok (9:16 Vertical)';
       const schemaCameraModeHint =
-        resolvedCameraMode !== 'auto'
-          ? resolvedCameraMode
-          : 'vlog_host | first_person_pov | cinematic_third_person';
+        categoryId === 'what-if'
+          ? 'auto'
+          : resolvedCameraMode !== 'auto'
+            ? resolvedCameraMode
+            : 'vlog_host | first_person_pov | cinematic_third_person';
 
       const isSilentIdeaMode =
         dialogLanguage === 'none' ||
@@ -2569,9 +2571,9 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         (idea?.subcategoryId && (idea.subcategoryId.startsWith('affiliate-') || idea.subcategoryId.startsWith('product-'))) ||
         (!ideaCatId && (payload?.storyboardType === 'ad' || payload?.isProductAd));
       const storyArchetype = isAdOrAffiliate ? 'commercial' : (resolvedCategoryArchetype || 'storytelling');
-      const resolvedStoryCameraMode = normalizeCameraMode(
-        requestedCameraMode || idea?.cameraMode || 'auto'
-      );
+      const resolvedStoryCameraMode = ideaCatId === 'what-if'
+        ? 'auto'
+        : normalizeCameraMode(requestedCameraMode || idea?.cameraMode || 'auto');
       const storyCameraModeDirective = buildCameraModeDirective({
         cameraMode: resolvedStoryCameraMode,
         categoryId: ideaCatId,
