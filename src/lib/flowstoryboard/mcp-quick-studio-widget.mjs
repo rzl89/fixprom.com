@@ -583,12 +583,16 @@ ${buildMcpAppBridgeSnippet()}
         { value: '4:5', label: 'Feed Portrait (4:5)' }
       ], state.aspectRatio, function(v){ state.aspectRatio = v; });
 
-      addPillGroup(drawer, 'Mode Kamera & Interaksi', [
-        { value: 'auto', label: 'Otomatis Sesuai Kategori' },
-        { value: 'vlog_host', label: 'VLOG Host Pegang Kamera' },
-        { value: 'first_person_pov', label: 'First-Person POV Mata Kamera' },
-        { value: 'cinematic_third_person', label: 'Sinematik Multi-Angle' }
-      ], state.cameraMode, function(v){ state.cameraMode = v; });
+      if (state.categoryId !== 'what-if'){
+        addPillGroup(drawer, 'Mode Kamera & Interaksi', [
+          { value: 'auto', label: 'Otomatis Sesuai Kategori' },
+          { value: 'vlog_host', label: 'VLOG Host Pegang Kamera' },
+          { value: 'first_person_pov', label: 'First-Person POV Mata Kamera' },
+          { value: 'cinematic_third_person', label: 'Sinematik Multi-Angle' }
+        ], state.cameraMode, function(v){ state.cameraMode = v; });
+      } else {
+        state.cameraMode = 'auto';
+      }
 
       addPillGroup(drawer, 'Bahasa Dialog & Narasi', [
         { value: 'indonesian', label: 'Bahasa Indonesia' },

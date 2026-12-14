@@ -592,7 +592,7 @@ export const CATEGORY_VIRAL_PRESETS = Object.freeze({
   'what-if': {
     duration: '30s',
     platform: 'tiktok',
-    cameraMode: 'cinematic_third_person',
+    cameraMode: 'auto',
     dialogLanguage: 'indonesian',
     dialogueMode: 'narration',
     defaultEpisodes: 1,

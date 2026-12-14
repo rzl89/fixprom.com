@@ -17,7 +17,7 @@ import {
   isScientificResearchCategory,
   isStorytellingCategory,
 } from '@/lib/flowstoryboard/user-brief-grounding.mjs';
-import { DEFAULT_CATEGORY_PROMPTS } from '@/lib/flowstoryboard/category-defaults.mjs';
+import { DEFAULT_CATEGORY_PROMPTS, buildCameraModeDirective } from '@/lib/flowstoryboard/category-defaults.mjs';
 import {
   TIME_TRAVEL_LOCATIONS,
   buildTimeTravelLocationDirective,
@@ -39,6 +39,7 @@ import {
   buildVisionStoryDirective,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
 import { getIdeaEnhancementDirection } from '@/lib/diversity-engine';
+import { VIRAL_ENGAGEMENT_RUBRIC_V3 } from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
 
 const EXPECTED_12_SCIENTIFIC_CATEGORIES = [
   'educational-facts',
@@ -191,9 +192,12 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       ideaCount: 3,
     });
     expect(whatIfDirective).toContain('MULTI-IDEA PREMISE FIDELITY (3 ideas)');
-    expect(whatIfDirective).toContain('infinite-probability world-building escalation');
-    expect(whatIfDirective).toContain('WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE WORLD RULE');
-    expect(whatIfDirective).toContain('CINEMATIC REFERENCE VISUAL TRANSLATOR');
+    expect(whatIfDirective).toContain('a different direct consequence or explanatory angle within the same single hypothetical condition');
+    expect(whatIfDirective).toContain('the clearest explanatory evidence or answer');
+    expect(whatIfDirective).toContain('WHAT-IF DIRECT CONSEQUENCE DEVELOPMENT');
+    expect(whatIfDirective).toContain('WHAT-IF REFERENCE BOUNDARY');
+    expect(whatIfDirective).not.toContain('INFINITE PROBABILITY');
+    expect(whatIfDirective).not.toContain('CINEMATIC REFERENCE VISUAL TRANSLATOR');
     expect(whatIfDirective).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
   });
 
@@ -337,18 +341,90 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(sciEnhance.systemPrompt).not.toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
     expect(sciEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
     expect(sciEnhance.userMsg).toContain('FACTUAL / SCIENTIFIC CATEGORY GUARDRAILS');
-    expect(sciEnhance.userMsg).toContain('SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT');
+    expect(sciEnhance.userMsg).toContain('FACTUAL / SCIENTIFIC CATEGORY GUARDRAILS');
+    expect(sciEnhance.userMsg).toContain('Research lens:');
 
     const quantumEnhance = buildEnhanceIdeaPrompts({
       rawIdea: 'bagaimana jika manusia hidup dalam dunia kuantum seperti pada film antman',
       categoryId: 'what-if',
     });
     expect(quantumEnhance.systemPrompt).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(quantumEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(quantumEnhance.systemPrompt).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(quantumEnhance.systemPrompt).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(quantumEnhance.systemPrompt).toContain('immediate and first-order consequences');
+    expect(quantumEnhance.systemPrompt).toContain('FACTS, ASSUMPTIONS, AND IMAGINATION MUST BE DISTINCT');
     expect(quantumEnhance.userMsg).toContain('WHAT-IF CATEGORY GUARDRAILS');
+    expect(quantumEnhance.userMsg).not.toContain('Selected Camera Mode');
   });
 
+  it('keeps What-If enhancement independent from saved camera-mode preferences', () => {
+    const whatIfEnhance = buildEnhanceIdeaPrompts({
+      rawIdea: 'Bagaimana jika gravitasi Bumi hilang selama 10 detik?',
+      categoryId: 'what-if',
+      cameraMode: 'vlog_host',
+    });
+    expect(whatIfEnhance.systemPrompt).toContain('WHAT-IF EXPLANATORY CAMERA');
+    expect(whatIfEnhance.systemPrompt).not.toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
+    expect(whatIfEnhance.userMsg).not.toContain('Selected Camera Mode');
+  });
+
+  it('keeps What-If ideation and storyboard neutral even when a saved camera mode is present', () => {
+    const whatIfIdeaCamera = buildCameraModeDirective({
+      cameraMode: 'vlog_host',
+      categoryId: 'what-if',
+      stage: 'ideas',
+    });
+    expect(whatIfIdeaCamera).toContain('WHAT-IF EXPLANATORY CAMERA');
+    expect(whatIfIdeaCamera).not.toContain('VLOG HOST ON-CAMERA');
+
+    const whatIfStoryCamera = buildCameraModeDirective({
+      cameraMode: 'first_person_pov',
+      categoryId: 'what-if',
+      stage: 'storyboard',
+    });
+    expect(whatIfStoryCamera).toContain('WHAT-IF EXPLANATORY VISUAL COVERAGE');
+    expect(whatIfStoryCamera).not.toContain('FIRST-PERSON POV VLOGGER');
+
+    const timeTravelCamera = buildCameraModeDirective({
+      cameraMode: 'vlog_host',
+      categoryId: 'time-travel',
+      stage: 'ideas',
+    });
+    expect(timeTravelCamera).toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
+  });
+
+  it('keeps the empty-topic What-If path grounded and removes universal re-hook requirements', () => {
+    const emptyWhatIf = buildUserPrimaryBriefDirective({
+      userBrief: '',
+      categoryId: 'what-if',
+      stage: 'storyboard',
+    });
+    expect(emptyWhatIf).toContain('WHAT-IF GROUNDED EXPLANATORY ENGINE');
+    expect(emptyWhatIf).toContain('immediate and first-order consequences');
+    expect(emptyWhatIf).not.toContain('INFINITE PROBABILITY');
+    expect(emptyWhatIf).not.toContain('immersive alternate reality engine');
+
+    const whatIfIdeas = buildStaticFirstIdeasSystemPrompt({
+      contentArchetype: 'thought_experiment',
+      categoryId: 'what-if',
+      effectiveIdeasPrompt: 'One hypothetical change, one direct consequence.',
+    });
+    expect(whatIfIdeas.staticPrefix).not.toContain(VIRAL_ENGAGEMENT_RUBRIC_V3);
+  });
+
+  it('forces the What-If camera to automatic in the main API and hides the camera UI only for that category', () => {
+    const apiSource = fs.readFileSync(path.resolve(process.cwd(), 'api/generate.js'), 'utf-8');
+    expect(apiSource).toContain("const resolvedCameraMode = categoryId === 'what-if' ? 'auto' : normalizeCameraMode(rawCameraMode);");
+    expect(apiSource).toContain("const resolvedStoryCameraMode = ideaCatId === 'what-if'");
+    expect(apiSource).toContain("const midVideoBeatDirective = categoryId === 'what-if'");
+    expect(apiSource).toContain('Tidak ada re-hook atau twist wajib; gunakan tahap penjelasan sebab-akibat dan jawaban langsung terhadap pertanyaan.');
+    expect(apiSource).toContain('Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel}');
+
+    const ideaStudioSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'), 'utf-8');
+    expect(ideaStudioSource).toContain("{activeCategory.id !== 'what-if' && (");
+
+    const quickStudioSource = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/flowstoryboard/mcp-quick-studio-widget.mjs'), 'utf-8');
+    expect(quickStudioSource).toContain("if (state.categoryId !== 'what-if')");
+  });
   it('selects creative directions that fit storytelling, factual, tutorial, and commercial categories', () => {
     const storyDirection = getIdeaEnhancementDirection('microdrama', () => 0);
     const factualDirection = getIdeaEnhancementDirection('educational-facts', () => 0);
@@ -366,28 +442,31 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     ]).size).toBe(4);
   });
 
-  it('unlocks infinite-probability alternate realities on what-if Static-First prefixes, removes infographic cutaways & translates cinematic film references', () => {
+  it('uses grounded cause-and-effect rules for What-If Static-First prefixes and storyboards', () => {
     const whatIfIdeasA = buildStaticFirstIdeasSystemPrompt({
       contentArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Explore infinite probability alternate realities.',
+      effectiveIdeasPrompt: 'Explain a single hypothetical change.',
     });
     const whatIfIdeasB = buildStaticFirstIdeasSystemPrompt({
       contentArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Explore infinite probability alternate realities.',
+      effectiveIdeasPrompt: 'Explain a single hypothetical change.',
       cameraModeIdeasDirective: 'Dynamic camera tail C',
     });
     expect(whatIfIdeasA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(whatIfIdeasA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(whatIfIdeasA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(whatIfIdeasA.staticPrefix).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(whatIfIdeasA.staticPrefix).toContain('immediate and first-order consequences');
+    expect(whatIfIdeasA.staticPrefix).toContain('FACTS, ASSUMPTIONS, AND IMAGINATION MUST BE DISTINCT');
+    expect(whatIfIdeasA.staticPrefix).not.toContain('INFINITE IMAGINATIVE PROBABILITY');
+    expect(whatIfIdeasA.staticPrefix).not.toContain('detonate a surprising second-layer probability or twist');
     expect(whatIfIdeasA.staticPrefix).toBe(whatIfIdeasB.staticPrefix);
 
     const whatIfStoryA = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
       storyArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Immersive alternate reality storyboard.',
+      effectiveStoryboardPrompt: 'Grounded What-If storyboard.',
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 8),
     });
@@ -395,19 +474,22 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       isAdOrAffiliate: false,
       storyArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Immersive alternate reality storyboard.',
+      effectiveStoryboardPrompt: 'Grounded What-If storyboard.',
       totalSec: 30,
       timelineSpec: buildPanelTimelineSpec(30, 8),
     });
     expect(whatIfStoryA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(whatIfStoryA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(whatIfStoryA.staticPrefix).toContain('8-PANEL IMMERSIVE ALTERNATE REALITY');
-    expect(whatIfStoryA.staticPrefix).not.toContain('(Infographic / cutaway)');
-    expect(whatIfStoryA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(whatIfStoryA.staticPrefix).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(whatIfStoryA.staticPrefix).toContain('8-PANEL GROUNDED WHAT-IF EXPLANATORY ARC');
+    expect(whatIfStoryA.staticPrefix).toContain('DIRECT ANSWER');
+    expect(whatIfStoryA.staticPrefix).toContain('FACT / ASSUMPTION / UNCERTAINTY');
+    expect(whatIfStoryA.staticPrefix).not.toContain('INFINITE-PROBABILITY ARC');
+    expect(whatIfStoryA.staticPrefix).not.toContain('Peak Hyperbolic Spectacle');
     expect(whatIfStoryA.staticPrefix).toBe(whatIfStoryB.staticPrefix);
 
-    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('textbook molecule diagram');
-    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('picture-in-picture inset box');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework).toContain('dampak langsung');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].customDirective).toContain('jawaban ringkas');
+    expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('unrelated subplot');
   });
 
   it('aligns buildTimeTravelLocationsPrompt & TIME_TRAVEL_LOCATIONS with mega-iconic, unexpected curiosity events and >= 70% Indonesia ratio', () => {

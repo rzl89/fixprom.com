@@ -2796,51 +2796,56 @@ export const IdeaStudioPage: React.FC = () => {
               })()}
             </div>
 
+            {activeCategory.id !== 'what-if' && (
+              <>
             {/* 2. Mode Kamera & Interaksi Visual (VLOG / POV / Sinematik) */}
-            <div className="space-y-2">
-              <Select
-                label="Mode Kamera & Interaksi"
-                value={cameraMode}
-                onChange={(e) => handleCameraModeChange(e.target.value as CameraPerspectiveMode)}
-                options={[
-                  { value: 'auto', label: 'Otomatis Variatif (Sesuai Kategori Viral)' },
-                  { value: 'vlog_host', label: 'VLOG Host On-Camera (Pegang Kamera & Ngobrol)' },
-                  { value: 'first_person_pov', label: 'First-Person POV Vlogger (Mata Kamera + VO)' },
-                  { value: 'cinematic_third_person', label: 'Sinematik Orang Ketiga (Multi-Angle)' },
-                ]}
-              />
-              <div className="p-2.5 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary leading-snug">
-                {cameraMode === 'vlog_host' ? (
-                  <span>
-                    <strong className="text-ink">Mode VLOG Terkunci:</strong> Karakter utama memegang kamera selfie/handheld & mengajak ngobrol langsung warga/subjek di lokasi.
-                  </span>
-                ) : cameraMode === 'first_person_pov' ? (
-                  <span>
-                    <strong className="text-ink">Mode POV Terkunci:</strong> 100% sudut mata orang pertama (tanpa wajah pelaku dari luar) disertai interaksi langsung ke depan lensa.
-                  </span>
-                ) : cameraMode === 'cinematic_third_person' ? (
-                  <span>
-                    <strong className="text-ink">Mode Sinematik Terkunci:</strong> Penceritaan film multi-angle (wide, medium, close-up) tanpa gaya kamera selfie vlog.
-                  </span>
-                ) : activeCategory.id === 'satisfying-restoration' || activeCategory.id.startsWith('howto-') || activeCategory.id === 'food-imagination' ? (
-                  <span>
-                    <strong className="text-ink">Otomatis Tutorial & ASMR:</strong> AI memadukan First-Person Hands POV, Overhead Flat-Lay alat/bahan, & lensa Macro 100mm pada momen transformasi.
-                  </span>
-                ) : activeCategory.id === 'affiliate-marketing' || activeCategory.id === 'product-story' ? (
-                  <span>
-                    <strong className="text-ink">Otomatis Komersial & UGC:</strong> AI memadukan sapaan kreator UGC on-camera dengan cut-away macro produk & bukti pemakaian nyata.
-                  </span>
-                ) : activeCategory.id === 'time-travel' || activeCategory.id === 'pov-experience' ? (
-                  <span>
-                    <strong className="text-ink">Otomatis VLOG & POV Viral:</strong> AI menyesuaikan sudut VLOG lintas zaman atau First-Person POV interaktif terbaik sesuai konsep.
-                  </span>
-                ) : (
-                  <span>
-                    <strong className="text-ink">Otomatis Sesuai Kategori:</strong> AI menyusun variasi shot establishing, medium interaksi, & close-up ekspresi paling kuat untuk kategori <strong className="text-ink">{activeCategory.name}</strong>.
-                  </span>
-                )}
-              </div>
-            </div>
+                          <div className="space-y-2">
+                            <Select
+                              label="Mode Kamera & Interaksi"
+                              value={cameraMode}
+                              onChange={(e) => handleCameraModeChange(e.target.value as CameraPerspectiveMode)}
+                              options={[
+                                { value: 'auto', label: 'Otomatis Variatif (Sesuai Kategori Viral)' },
+                                { value: 'vlog_host', label: 'VLOG Host On-Camera (Pegang Kamera & Ngobrol)' },
+                                { value: 'first_person_pov', label: 'First-Person POV Vlogger (Mata Kamera + VO)' },
+                                { value: 'cinematic_third_person', label: 'Sinematik Orang Ketiga (Multi-Angle)' },
+                              ]}
+                            />
+                            <div className="p-2.5 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary leading-snug">
+                              {cameraMode === 'vlog_host' ? (
+                                <span>
+                                  <strong className="text-ink">Mode VLOG Terkunci:</strong> Karakter utama memegang kamera selfie/handheld & mengajak ngobrol langsung warga/subjek di lokasi.
+                                </span>
+                              ) : cameraMode === 'first_person_pov' ? (
+                                <span>
+                                  <strong className="text-ink">Mode POV Terkunci:</strong> 100% sudut mata orang pertama (tanpa wajah pelaku dari luar) disertai interaksi langsung ke depan lensa.
+                                </span>
+                              ) : cameraMode === 'cinematic_third_person' ? (
+                                <span>
+                                  <strong className="text-ink">Mode Sinematik Terkunci:</strong> Penceritaan film multi-angle (wide, medium, close-up) tanpa gaya kamera selfie vlog.
+                                </span>
+                              ) : activeCategory.id === 'satisfying-restoration' || activeCategory.id.startsWith('howto-') || activeCategory.id === 'food-imagination' ? (
+                                <span>
+                                  <strong className="text-ink">Otomatis Tutorial & ASMR:</strong> AI memadukan First-Person Hands POV, Overhead Flat-Lay alat/bahan, & lensa Macro 100mm pada momen transformasi.
+                                </span>
+                              ) : activeCategory.id === 'affiliate-marketing' || activeCategory.id === 'product-story' ? (
+                                <span>
+                                  <strong className="text-ink">Otomatis Komersial & UGC:</strong> AI memadukan sapaan kreator UGC on-camera dengan cut-away macro produk & bukti pemakaian nyata.
+                                </span>
+                              ) : activeCategory.id === 'time-travel' || activeCategory.id === 'pov-experience' ? (
+                                <span>
+                                  <strong className="text-ink">Otomatis VLOG & POV Viral:</strong> AI menyesuaikan sudut VLOG lintas zaman atau First-Person POV interaktif terbaik sesuai konsep.
+                                </span>
+                              ) : (
+                                <span>
+                                  <strong className="text-ink">Otomatis Sesuai Kategori:</strong> AI menyusun variasi shot establishing, medium interaksi, & close-up ekspresi paling kuat untuk kategori <strong className="text-ink">{activeCategory.name}</strong>.
+                                </span>
+                              )}
+                            </div>
+                          </div>
+              
+                            </>
+            )}
 
             {/* 3. Target Platform / Aspek Rasio */}
             <div className="space-y-1.5">
