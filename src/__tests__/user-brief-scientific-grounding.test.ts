@@ -344,9 +344,22 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       categoryId: 'what-if',
     });
     expect(quantumEnhance.systemPrompt).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(quantumEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(quantumEnhance.systemPrompt).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(quantumEnhance.systemPrompt).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(quantumEnhance.systemPrompt).toContain('immediate and first-order consequences');
+    expect(quantumEnhance.systemPrompt).toContain('facts, the scenario assumption, and uncertain outcomes');
     expect(quantumEnhance.userMsg).toContain('WHAT-IF CATEGORY GUARDRAILS');
+    expect(quantumEnhance.userMsg).not.toContain('Selected Camera Mode');
+  });
+
+  it('keeps What-If enhancement independent from saved camera-mode preferences', () => {
+    const whatIfEnhance = buildEnhanceIdeaPrompts({
+      rawIdea: 'Bagaimana jika gravitasi Bumi hilang selama 10 detik?',
+      categoryId: 'what-if',
+      cameraMode: 'vlog_host',
+    });
+    expect(whatIfEnhance.systemPrompt).toContain('WHAT-IF EXPLANATORY CAMERA');
+    expect(whatIfEnhance.systemPrompt).not.toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
+    expect(whatIfEnhance.userMsg).not.toContain('Selected Camera Mode');
   });
 
   it('selects creative directions that fit storytelling, factual, tutorial, and commercial categories', () => {
