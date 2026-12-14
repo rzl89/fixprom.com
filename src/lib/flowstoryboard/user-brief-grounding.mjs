@@ -328,7 +328,7 @@ export function buildUserPrimaryBriefDirective({
     if (isWhatIf) {
       modeParts.push(
         [
-          `=== WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE REALITY ENGINE (${cleanCat}) ===`,
+          `=== WHAT-IF GROUNDED EXPLANATORY ENGINE (${cleanCat}) ===`,
           `- Grounded What-If Mandate: Keep the user's one hypothetical change, then follow only the immediate and first-order consequences needed to answer the question. Do not invent unlimited branches, dramatic twists, or far-reaching effects without a direct causal link.`,
           `- Facts vs. Assumptions: Separate established real-world mechanisms from the scenario's stipulated rule and uncertain outcomes. Mark hypothetical outcomes as scenario-based; never present them as verified facts or fabricate research or statistics.`,
           stage === 'storyboard'
