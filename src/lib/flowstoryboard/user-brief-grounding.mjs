@@ -393,7 +393,7 @@ export function buildUserPrimaryBriefDirective({
               : isStory
                 ? 'hyperbolic escalation / relatable-probability twist'
                 : 'dramatic/creative angle'
-        }, and climax/payoff — NEVER invent unrelated topics!`
+        }, and ${isWhatIf ? 'the clearest explanatory evidence or answer' : 'climax/payoff'} — NEVER invent unrelated topics!`
       : null;
 
   const hybridPresetLine = isWhatIf
@@ -431,7 +431,9 @@ export function buildUserPrimaryBriefDirective({
     `=== PRIORITY #1 USER PRIMARY IDEA & DESCRIPTION BRIEF (MASTER REFERENCE — NON-NEGOTIABLE) ===`,
     `- User Primary Description: "${cleanBrief}"`,
     cleanSubcatName
-      ? `- UNIFIED SYNTHESIS MANDATE: Keep the user's written description ("${cleanBrief}") as the undisputed core story premise/protagonist/event AND fuse it seamlessly with the user's selected theme "${cleanSubcatName}"${cleanSubcatDesc ? ` (${cleanSubcatDesc})` : ''} plus selected UI parameters (conflict archetype, cliffhanger/closing style, camera mode, visual style) and category engine rules.`
+      ? isWhatIf
+        ? `- UNIFIED WHAT-IF QUESTION LOCK: Keep the user's written description ("${cleanBrief}") as the central hypothetical question and fuse it with the selected explanatory theme "${cleanSubcatName}"${cleanSubcatDesc ? ` (${cleanSubcatDesc})` : ''}. Follow the What-If causal structure; do not apply saved camera modes, conflict archetypes, or dramatic closing styles.`
+        : `- UNIFIED SYNTHESIS MANDATE: Keep the user's written description ("${cleanBrief}") as the undisputed core story premise/protagonist/event AND fuse it seamlessly with the user's selected theme "${cleanSubcatName}"${cleanSubcatDesc ? ` (${cleanSubcatDesc})` : ''} plus selected UI parameters (conflict archetype, cliffhanger/closing style, camera mode, visual style) and category engine rules.`
       : '',
     fidelityLine,
     variantLine,
