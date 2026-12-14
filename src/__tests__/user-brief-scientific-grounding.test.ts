@@ -415,6 +415,9 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     const apiSource = fs.readFileSync(path.resolve(process.cwd(), 'api/generate.js'), 'utf-8');
     expect(apiSource).toContain("const resolvedCameraMode = categoryId === 'what-if' ? 'auto' : normalizeCameraMode(rawCameraMode);");
     expect(apiSource).toContain("const resolvedStoryCameraMode = ideaCatId === 'what-if'");
+    expect(apiSource).toContain("const midVideoBeatDirective = categoryId === 'what-if'");
+    expect(apiSource).toContain('Tidak ada re-hook atau twist wajib; gunakan tahap penjelasan sebab-akibat dan jawaban langsung terhadap pertanyaan.');
+    expect(apiSource).toContain('Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel}');
 
     const ideaStudioSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'), 'utf-8');
     expect(ideaStudioSource).toContain("{activeCategory.id !== 'what-if' && (");
