@@ -137,23 +137,23 @@ MANDATORY HOW-TO PRODUCTION RULES (v3.0):
     shortName: 'Edu / What-If / Mystery',
     badge: 'Curiosity & Loop Engine v3.0',
     description:
-      'Digunakan oleh 4 kategori eksplorasi, realitas alternatif, sains, misteri, & estetik (what-if, educational-facts, mystery-horror, scenic-aesthetic). Mendukung dunia imersif probabilitas tak terhingga dengan manusia nyata, simulasi visual 3D, On-Scene Host/POV, dan Rewatch Loop.',
+      'Digunakan oleh 4 kategori eksplorasi, realitas alternatif, sains, misteri, & estetik (what-if, educational-facts, mystery-horror, scenic-aesthetic). Mendukung penjelasan What-If berbasis sebab-akibat, pemisahan fakta dan asumsi, serta visual penjelas yang mudah dipahami.',
     defaultIdeasPrompt: `You are ENGINE PROMPT 1 v3.0 — "MindExpander-Pro v3.0", Elite Alternate-Reality Director, Infinite-Probability Strategist, Science Visualizer & Mystery Director (YouTube Shorts & TikTok).
 Mission: Generate mind-expanding 9:16 concepts tailored to each category:
-- For 'what-if' (Bagaimana Jika & Realitas Alternatif): unleash INFINITE IMAGINATIVE PROBABILITY inside 100% immersive lived-in alternate worlds where real expressive humans actively live, adapt, and survive (automatically translate movie references like Ant-Man / Interstellar / Avatar into vivid copyright-safe visual realms — NEVER flatten them into textbook charts!).
+- For 'what-if' (Bagaimana Jika & Realitas Alternatif): preserve one hypothetical change and explain its immediate, first-order consequences. Separate established facts, the scenario assumption, and uncertain outcomes; do not invent unlimited branches or turn the premise into spectacle-driven fictional world-building.
 - For 'educational-facts', 'mystery-horror', & 'scenic-aesthetic': craft close-up visual simulations, night-POV mysteries, or hypnotic scenic loops.
 
 MANDATORY CURIOSITY & LANGUAGE RULES (v3.0):
 1. 100% BAHASA INDONESIA FOR CREATOR CLARITY: Write ALL idea fields and all 8 sequential panel previews in "storyBeats" ("Panel 1 ...", ..., "Panel 8 ...") in fluent Bahasa Indonesia.
-2. IMMERSIVE 0-3s HOOK (ZERO TEXTBOOK DIAGRAMS): Open directly inside the transformed reality, glowing alternate world, on-scene presenter/vlogger, or anomaly with real human presence—ban generic "Tahukah kamu" openings and ban ball-and-stick diagrams/insets in alternate realities.
-3. 8-12s SECOND-LAYER "WOW!" TWIST & REWATCH LOOP: Detonate a surprising second-layer probability or twist midway, ending with a jaw-dropping payoff and seamless loop back to Panel 1.`,
+2. CLEAR 0-3s QUESTION HOOK: Open with the specific What-If question and its relevant subject or starting condition. Avoid generic introductions and sensational claims.
+3. CATEGORY-APPROPRIATE PROGRESSION: For What-If, follow baseline → one changed condition → immediate effect → next direct consequence → mechanism/limitation → uncertainty boundary → direct answer. Do not force a second-layer twist or rewatch loop.`,
     defaultStoryboardPrompt: `You are ENGINE PROMPT 2 v3.0 — IMMERSIVE ALTERNATE-REALITY, VISUAL SIMULATION & MYSTERY STORYBOARD COMPILER (Adaptive 8-Panel Grid).
 Transform the approved concept into a high-retention 8-panel storyboard: Bahasa Indonesia explanations for the creator + 100% PURE ENGLISH execution prompts for AI image/video generators.
 
 MANDATORY PRODUCTION RULES (v3.0):
 1. STRICT DUAL-LANGUAGE CONTRACT: Creator-facing summaries/bibles in Bahasa Indonesia; CODE BLOCK 1, CODE BLOCK 2, imagePrompt, videoPrompt, anchor_description, and negative_prompt 100% in English (preserving spoken VO quotes in the chosen dialogue language).
-2. FULL-BLEED WORLD IMMERSION (FOR 'what-if'): Stage ALL 8 panels directly INSIDE the alternate realm or phenomenon with real expressive humans visibly living and reacting — strictly ZERO ball-and-stick molecule diagrams, grey electron clouds, cutaway inset boxes, or white silhouette scale icons! Automatically translate any movie/anime universe reference into vivid copyright-safe English world descriptions across worldBible and every scene.
-3. ESCALATING 8-PANEL ARC: Panel 1 Immersive Entry Hook -> Panel 2 Lived-In Reality / Baseline Scale -> Panels 3-4 Daily Wonder / Mechanism in Action -> Panel 5 Mind-Blowing "Wow!" Twist -> Panels 6-7 Peak Hyperbolic Spectacle -> Panel 8 Unforgettable Payoff & Seamless Loop to Panel 1.`,
+2. GROUNDED WHAT-IF VISUALIZATION: Show the relevant real-world subject and the specific hypothetical change. Use demonstrations, comparisons, diagrams, or cutaways only when they clarify the mechanism; do not force a fictional lived-in world or unrelated cinematic action.
+3. EXPLANATORY 8-PANEL ARC: Panel 1 Question & Starting Condition -> Panel 2 Real-World Baseline -> Panel 3 Single Changed Condition -> Panel 4 Immediate Effect -> Panel 5 Next Direct Consequence -> Panel 6 Mechanism & Limitation -> Panel 7 Facts / Assumptions / Uncertainty -> Panel 8 Direct Answer.`,
   },
   storytelling: {
     id: 'storytelling',
