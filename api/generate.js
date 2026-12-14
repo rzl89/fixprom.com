@@ -1889,6 +1889,9 @@ export default async function handler(req, res) {
             : ideaTotalSec <= 18
               ? 'Detik 7-10'
               : `Detik ${Math.round(ideaTotalSec * 0.45)}-${Math.round(ideaTotalSec * 0.65)}`;
+      const midVideoBeatDirective = categoryId === 'what-if'
+        ? 'Tidak ada re-hook atau twist wajib; gunakan tahap penjelasan sebab-akibat dan jawaban langsung terhadap pertanyaan.'
+        : `Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel}`;
       const platformNorm = String(platform || 'tiktok').toLowerCase();
       const resolvedPlatformDescriptor =
         platformNorm.includes('multi_platform') || platformNorm.includes('16:9') || platformNorm.includes('widescreen')
@@ -2188,7 +2191,7 @@ Content Archetype: ${contentArchetype} — ${contentArchetype === 'commercial' ?
 ${contentArchetype === 'commercial' && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${diversityInstruction}
 ${categoryQualityDirective}
 Target Platform & Framing Ratio: ${resolvedPlatformDescriptor}
-Target Duration: ${ideaTotalSec} seconds (preset: ${duration} | Mid-Video Re-Hook / Twist Window: ${midTwistWindowLabel})
+Target Duration: ${ideaTotalSec} seconds (preset: ${duration} | ${midVideoBeatDirective})
 Visual Style: ${ideaStyleSpec.label} (${ideaStyleSpec.id}) — ${ideaStyleSpec.promptKeywords}
 Target AI Video Model: ${payload?.targetModel || 'universal-neutral'}
 Target Audience: ${targetAudience}
