@@ -81,9 +81,16 @@ describe('Unified User Parameters + User Brief Grounding Across Categories', () 
       expect(storyboardDirective).toContain('PRIORITY #1 USER PRIMARY IDEA & DESCRIPTION BRIEF');
       expect(storyboardDirective).toContain(item.userBrief);
       expect(storyboardDirective).toContain('UNIFIED SYNTHESIS MANDATE');
-      expect(storyboardDirective).toContain(`Selected Conflict Archetype: ${item.trope}`);
-      expect(storyboardDirective).toContain(`Selected Closing / Cliffhanger Style: ${item.closing}`);
-      expect(storyboardDirective).toContain('Selected Camera Mode: first_person_pov');
+      if (item.categoryId === 'what-if') {
+        expect(storyboardDirective).not.toContain('Selected Conflict Archetype:');
+        expect(storyboardDirective).not.toContain('Selected Closing / Cliffhanger Style:');
+        expect(storyboardDirective).not.toContain('Selected Camera Mode:');
+        expect(storyboardDirective).toContain('WHAT-IF GROUNDED EXPLANATORY ENGINE');
+      } else {
+        expect(storyboardDirective).toContain(`Selected Conflict Archetype: ${item.trope}`);
+        expect(storyboardDirective).toContain(`Selected Closing / Cliffhanger Style: ${item.closing}`);
+        expect(storyboardDirective).toContain('Selected Camera Mode: first_person_pov');
+      }
     }
   });
 
@@ -95,8 +102,9 @@ describe('Unified User Parameters + User Brief Grounding Across Categories', () 
       stage: 'storyboard',
     });
 
-    expect(whatIfDirective).toContain('WHAT-IF INFINITE PROBABILITY & IMMERSIVE ALTERNATE WORLD RULE');
-    expect(whatIfDirective).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT');
+    expect(whatIfDirective).toContain('WHAT-IF GROUNDED EXPLANATORY ENGINE');
+    expect(whatIfDirective).toContain('immediate and first-order consequences');
+    expect(whatIfDirective).not.toContain('INFINITE PROBABILITY');
   });
 });
 
