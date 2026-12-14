@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
-import { useSubscriptionStore, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
+import { useSubscriptionStore, isPaidTier, canAccessVisualTools, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useByokStore } from '@/stores/byok-store';
@@ -211,6 +211,7 @@ export const PromptDeskPage: React.FC = () => {
   const { startToolFromStudio } = useStudioBridgeStore();
   const byokEnabled = useAdminStore((s) => s.settings.byokEnabled !== false);
   const isPaid = isPaidTier(subscription.tier);
+  const canRenderVisuals = canAccessVisualTools(subscription);
 
   const [activeModelId, setActiveModelId] = useState<string>(
     currentProject?.targetModel || 'universal-neutral'
@@ -342,7 +343,7 @@ export const PromptDeskPage: React.FC = () => {
     currentProject?.categoryId
   );
   const hasVisionRefs = Boolean(activeModelRefImg || activeProductRefImg);
-  const regenerateStoryboardCost = isPaid ? 15 : hasVisionRefs ? 4 : 3;
+  const regenerateStoryboardCost = canRenderVisuals ? 15 : hasVisionRefs ? 4 : 3;
   const deskActingSpec = getCategoryModelActingSpec(currentProject?.categoryId || 'time-travel', {
     referenceLockMode: activeReferenceLockMode,
     cameraMode: currentProject?.cameraMode,
@@ -357,12 +358,12 @@ export const PromptDeskPage: React.FC = () => {
 
   const handleDeskPreRenderExpression = async () => {
     if (!currentProject || !activeModelRefImg) return;
-    if (!isPaidTier(subscription.tier)) {
+    if (!canRenderVisuals) {
       showToast({
         type: 'warning',
-        title: 'Fitur Opsional Creator Pro',
+        title: 'Kuota Trial / Kredit Diperlukan',
         message:
-          'Pre-Render Lembar Ekspresi AI Image Tools memerlukan Creator Pro. Ekspresi dialog natural otomatis pada Storyboard sudah aktif!',
+          'Pre-Render Lembar Ekspresi AI Image Tools memerlukan sisa kredit Free Trial 24 jam aktif atau paket Creator Pro.',
       });
       return;
     }
@@ -768,7 +769,7 @@ export const PromptDeskPage: React.FC = () => {
           referenceLockMode: activeReferenceLockMode,
           cameraMode: currentProject.cameraMode || idea.cameraMode,
           timeTravelLocationId: activeDeskTimeTravelLocationId,
-          bundleImageRender: isPaid,
+          bundleImageRender: canRenderVisuals,
         }
       );
 
@@ -785,7 +786,7 @@ export const PromptDeskPage: React.FC = () => {
         sessionLosslessStoryboardPng.delete(currentProject.id);
       }
 
-      const shouldAutoRenderRegen = Boolean(isPaid && developed.includedImageRender !== false);
+      const shouldAutoRenderRegen = Boolean(canRenderVisuals && developed.includedImageRender !== false);
 
       useProjectStore.getState().updateCurrentProject({
         characters: developed.characters,
@@ -808,7 +809,7 @@ export const PromptDeskPage: React.FC = () => {
       incrementStoryboardCount();
       await deductCredits(
         regenerateStoryboardCost,
-        isPaid ? 'regenerate_storyboard_bundle' : 'regenerate_storyboard'
+        canRenderVisuals ? 'regenerate_storyboard_bundle' : 'regenerate_storyboard'
       );
 
       const lockedCount = scenes.filter((s) => s.locked).length;
@@ -1095,13 +1096,13 @@ export const PromptDeskPage: React.FC = () => {
       return;
     }
 
-    if (!isPaid) {
+    if (!canRenderVisuals) {
       if (!isAutoTrigger) {
         showToast({
           type: 'warning',
-          title: 'Fitur Creator Pro & Studio',
+          title: 'Kuota Trial / Paket Diperlukan',
           message:
-            'Render Gambar Storyboard Langsung khusus untuk akun Creator Pro & Studio Business. Naskah & CODE BLOCK 1/2 JSON Anda tetap gratis disalin!',
+            'Render Gambar Storyboard Langsung tersedia selama Free Trial 24 jam memiliki kredit atau di paket Creator Pro & Studio Business. Naskah & CODE BLOCK 1/2 JSON Anda tetap gratis disalin!',
         });
         navigate('/pricing');
       }
@@ -1197,10 +1198,10 @@ export const PromptDeskPage: React.FC = () => {
     });
   };
 
-  // Auto-render final storyboard image via gpt-6.1-terra immediately after Pro/Studio 15-credit storyboard bundle creation
+  // Auto-render final storyboard image via gpt-6.1-terra immediately after 15-credit storyboard bundle creation
   useEffect(() => {
     if (!currentProject?.id || !currentProject.pendingAutoStoryboardRender) return;
-    if (!isPaid) {
+    if (!canRenderVisuals) {
       useProjectStore.getState().updateCurrentProject({
         pendingAutoStoryboardRender: false,
         pendingStoryboardBundleToken: undefined,
@@ -1220,7 +1221,7 @@ export const PromptDeskPage: React.FC = () => {
     });
     void handleRenderStoryboardImage(true, tokenToRedeem);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentProject?.id, currentProject?.pendingAutoStoryboardRender, masterImageJson?.panels?.length, isPaid]);
+  }, [currentProject?.id, currentProject?.pendingAutoStoryboardRender, masterImageJson?.panels?.length, canRenderVisuals]);
 
   return (
     <div className="space-y-6 pb-16">
@@ -1512,19 +1513,19 @@ export const PromptDeskPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap shrink-0">
-              {!isPaid && (
-                <Badge variant="amber">Khusus Creator Pro &amp; Studio</Badge>
+              {!canRenderVisuals && (
+                <Badge variant="amber">Khusus Creator Pro &amp; Trial Aktif</Badge>
               )}
 
               <Button
                 variant="ink"
                 size="sm"
                 loading={isRenderingStoryboardImage}
-                icon={isPaid ? <Sparkles className="w-3.5 h-3.5 text-paper" /> : <Lock className="w-3.5 h-3.5 text-paper" />}
+                icon={canRenderVisuals ? <Sparkles className="w-3.5 h-3.5 text-paper" /> : <Lock className="w-3.5 h-3.5 text-paper" />}
                 onClick={() => void handleRenderStoryboardImage(false)}
               >
-                {!isPaid
-                  ? 'Buka Render Gambar di Creator Pro'
+                {!canRenderVisuals
+                  ? 'Upgrade ke Creator Pro untuk Render Gambar'
                   : activeStoryboardImage
                   ? `Render Ulang Gambar (${storyboardRenderCost} Kredit)`
                   : `Render Gambar Storyboard (${storyboardRenderCost} Kredit)`}
@@ -1622,12 +1623,12 @@ export const PromptDeskPage: React.FC = () => {
                   </div>
                   <div className="space-y-1 max-w-md">
                     <h4 className="font-display text-sm font-bold text-ink">
-                      {isPaid
+                      {canRenderVisuals
                         ? `Siap Merender Gambar Storyboard Final (${panelCount} Panel)`
                         : `Render Gambar Storyboard Langsung (${panelCount} Panel · Creator Pro & Studio)`}
                     </h4>
                     <p className="text-xs text-ink-secondary leading-relaxed">
-                      {isPaid ? (
+                      {canRenderVisuals ? (
                         <>
                           Klik tombol di bawah untuk merender contact sheet storyboard visual utuh langsung menggunakan{' '}
                           <strong className="text-ink">gpt-6.1-terra</strong>
@@ -1650,10 +1651,10 @@ export const PromptDeskPage: React.FC = () => {
                   <Button
                     variant="ink"
                     size="md"
-                    icon={isPaid ? <Sparkles className="w-4 h-4 text-paper" /> : <Lock className="w-4 h-4 text-paper" />}
+                    icon={canRenderVisuals ? <Sparkles className="w-4 h-4 text-paper" /> : <Lock className="w-4 h-4 text-paper" />}
                     onClick={() => void handleRenderStoryboardImage(false)}
                   >
-                    {isPaid
+                    {canRenderVisuals
                       ? `Render Gambar Storyboard Sekarang (${storyboardRenderCost} Kredit)`
                       : 'Upgrade ke Creator Pro untuk Render Gambar'}
                   </Button>
@@ -1721,7 +1722,7 @@ export const PromptDeskPage: React.FC = () => {
                       >
                         Pre-Render Ekspresi (AI Tool · 15 Kredit)
                       </Button>
-                      {isPaid && hasPendingVisionRewrite && (
+                      {canRenderVisuals && hasPendingVisionRewrite && (
                         <Button
                           variant="ink"
                           size="sm"

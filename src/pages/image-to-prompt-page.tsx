@@ -22,7 +22,7 @@ import { useToast } from '@/components/ui/toast';
 import { useLanguageStore } from '@/stores/language-store';
 import {
   useSubscriptionStore,
-  isPaidTier,
+  canAccessVisualTools,
   defaultCreditsForTier,
 } from '@/stores/subscription-store';
 import { useAdminStore } from '@/stores/admin-store';
@@ -116,8 +116,8 @@ export const ImageToPromptPage: React.FC = () => {
   const { completeToolToStudio, startToolFromStudio } = useStudioBridgeStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
-  const isPro = isPaidTier(subscription.tier);
-  const tierLabel = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
+  const isPro = canAccessVisualTools(subscription);
+  const tierLabel = subscription.tier === 'studio' ? 'Studio Business' : subscription.tier === 'pro' ? 'Creator Pro' : 'Free Trial (25 Kredit)';
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sessionDecodeCache, setSessionDecodeCache] = useState<

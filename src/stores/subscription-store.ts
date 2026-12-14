@@ -163,6 +163,8 @@ export function getPaymentAccounts(): BankAccountInfo[] {
   }
 }
 
+export const FREE_TRIAL_DEFAULT_CREDITS = 25;
+
 export const FREE_TRIAL_ALLOWED_CATEGORY_IDS = [
   'time-travel',
   'stickman',
@@ -175,10 +177,25 @@ export function isPaidTier(tier?: string | null): boolean {
   return tier === 'pro' || tier === 'studio';
 }
 
+export function isActiveFreeTrial(
+  subscription?: Pick<UserSubscription, 'tier' | 'status' | 'trialEndsAt' | 'creditsBalance'> | null
+): boolean {
+  if (!subscription || isPaidTier(subscription.tier)) return false;
+  if (subscription.status === 'expired') return false;
+  const trialEndsMs = subscription.trialEndsAt ? new Date(subscription.trialEndsAt).getTime() : 0;
+  return trialEndsMs > Date.now() && (subscription.creditsBalance ?? 0) > 0;
+}
+
+export function canAccessVisualTools(
+  subscription?: Pick<UserSubscription, 'tier' | 'status' | 'trialEndsAt' | 'creditsBalance'> | null
+): boolean {
+  return isPaidTier(subscription?.tier) || isActiveFreeTrial(subscription);
+}
+
 export function defaultCreditsForTier(tier?: string | null): number {
   if (tier === 'studio') return 1000;
   if (tier === 'pro') return 350;
-  return 20;
+  return FREE_TRIAL_DEFAULT_CREDITS;
 }
 
 export const PRICING_PLANS = {
@@ -186,10 +203,11 @@ export const PRICING_PLANS = {
     name: 'Free Trial (24 Jam)',
     monthlyPrice: 0,
     yearlyPrice: 0,
-    description: 'Akses uji coba untuk mengeksplorasi kualitas ide & storyboard naskah secara langsung.',
+    description: 'Akses uji coba 24 jam penuh dengan 25 Kredit AI untuk mencoba semua kategori, storyboard, dan tools gambar.',
     features: [
-      'Alokasi 20 Kredit AI (~5 paket ide & storyboard naskah)',
-      '3 Kategori Konten Unggulan (Time Travel, Stickman, POV)',
+      'Alokasi 25 Kredit AI berlaku 24 jam sejak pendaftaran',
+      'Semua Kategori Konten Terbuka Penuh (31 Kategori)',
+      'Akses AI Image Tools, Image-to-Prompt & Render Gambar Storyboard selama kredit tersedia',
       'Generator ide hook 1–3 detik & story beats',
       'Akses Content Idea Studio & Generator JSON Terpadu',
       'Ekspor Storyboard JSON & Markdown',
@@ -419,7 +437,7 @@ function loadInitialState(): {
     status: isTrialUsedOnDevice ? 'expired' : 'trial',
     trialStartedAt: new Date().toISOString(),
     trialEndsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-    creditsBalance: isTrialUsedOnDevice ? 0 : 20,
+    creditsBalance: isTrialUsedOnDevice ? 0 : FREE_TRIAL_DEFAULT_CREDITS,
   };
 
   if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
@@ -522,7 +540,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
         status: 'trial',
         trialStartedAt: new Date(now).toISOString(),
         trialEndsAt: new Date(now + trialHours * 60 * 60 * 1000).toISOString(),
-        creditsBalance: 20,
+        creditsBalance: FREE_TRIAL_DEFAULT_CREDITS,
       };
       set({ subscription: newSub });
       saveState({
@@ -690,10 +708,11 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
     return isTrialActive && get().hasSufficientCredits(3);
   },
 
-  isCategoryAccessible: (categoryId: string) => {
-    const { tier } = get().subscription;
+  isCategoryAccessible: (_categoryId: string) => {
+    const { tier, status, trialEndsAt } = get().subscription;
     if (isPaidTier(tier)) return true;
-    return (FREE_TRIAL_ALLOWED_CATEGORY_IDS as readonly string[]).includes(categoryId);
+    if (status === 'expired') return false;
+    return new Date(trialEndsAt).getTime() > Date.now();
   },
 
   isByokAccessible: () => {
@@ -1102,7 +1121,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
             tier: 'free',
             status: isExpired ? 'expired' : 'trial',
             trialEndsAt: resolvedTrialEndsAt,
-            creditsBalance: profile.credits_balance ?? (isExpired ? 0 : 20),
+            creditsBalance: profile.credits_balance ?? (isExpired ? 0 : FREE_TRIAL_DEFAULT_CREDITS),
           };
           set({ subscription: updatedSub, syncedUserId: uid, isSyncingProfile: false });
           saveState({

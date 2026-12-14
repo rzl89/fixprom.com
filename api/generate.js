@@ -142,11 +142,7 @@ const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI
 const consumedBundleNonces = new Map();
 const BUNDLE_TOKEN_TTL_MS = 4 * 60 * 1000;
 
-const FREE_TRIAL_ALLOWED_CATEGORY_IDS = new Set([
-  'time-travel',
-  'stickman',
-  'pov-experience',
-]);
+export const FREE_TRIAL_DEFAULT_CREDITS = 25;
 const FREE_TRIAL_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 
 function getBundleSigningSecret() {
@@ -1590,7 +1586,7 @@ export default async function handler(req, res) {
         return null;
       }
 
-      // Enforce 24-hour Free Trial expiry and 3-category trial sandbox server-side
+      // Enforce 24-hour Free Trial expiry server-side (active trial users have access to all categories & visual tools while credits last)
       if (!isPro && !isAdmin) {
         const trialAnchorRaw = profile?.trial_started_at || profile?.created_at;
         const trialStartMs = trialAnchorRaw ? Date.parse(trialAnchorRaw) : 0;
@@ -1605,16 +1601,6 @@ export default async function handler(req, res) {
             error: 'TRIAL_EXPIRED',
             message:
               'Masa berlaku Free Trial 24 jam akun Anda telah berakhir. Silakan upgrade ke Creator Pro untuk melanjutkan.',
-          });
-          return null;
-        }
-
-        const cleanCatId = String(requestedCategoryId || '').trim();
-        if (cleanCatId && !FREE_TRIAL_ALLOWED_CATEGORY_IDS.has(cleanCatId)) {
-          res.status(403).json({
-            error: 'CATEGORY_LOCKED_FOR_TRIAL',
-            message:
-              'Kategori ini khusus pelanggan Creator Pro & Studio Business. Akun Free Trial dapat mencoba kategori Perjalanan Waktu, Animasi Stickman, dan Pengalaman POV.',
           });
           return null;
         }
@@ -1665,7 +1651,7 @@ export default async function handler(req, res) {
     }
 
     async function requireCreatorProCredits(requiredCredits, featureLabel = 'AI Creative Tools') {
-      return requireAccountCredits(requiredCredits, `AI Creative Tools (${featureLabel})`, true);
+      return requireAccountCredits(requiredCredits, `AI Creative Tools (${featureLabel})`, false);
     }
 
     async function chargeCreatorProCredits(authCtx, requiredCredits, actionName, meta = {}) {
@@ -1722,7 +1708,7 @@ export default async function handler(req, res) {
           });
         }
       } else {
-        const proCtx = await requireCreatorProCredits(0, 'BYOK Connection Test');
+        const proCtx = await requireAccountCredits(0, 'BYOK Connection Test', true);
         if (!proCtx) return;
       }
       const result = await callOpenAI(
@@ -2672,11 +2658,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       ]);
       if (!storyAuthCtx) return;
 
-      // Creator Pro & Studio Business automatically receive the 15-Credit All-in-One Bundle (Naskah JSON + Render Gambar Medium).
-      // Free Trial accounts only generate Naskah & JSON (3 Credits + 1 Vision) because Image Render is locked to Pro/Studio.
-      const isPaidBundleActive = Boolean(
-        wantsBundledImageRender && (storyAuthCtx.isPro || storyAuthCtx.isAdmin)
-      );
+      // Active 24h Free Trial (with sufficient credits), Creator Pro & Studio Business can use the 15-Credit All-in-One Bundle (Naskah JSON + Render Gambar Medium).
+      const isPaidBundleActive = Boolean(wantsBundledImageRender);
       const requiredStoryCredits = isSingleSceneOnly
         ? 1
         : isPaidBundleActive
@@ -3893,7 +3876,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         ? 0
         : STORYBOARD_RENDER_CREDIT_COSTS.medium;
 
-      // Locked strictly to Creator Pro & Studio Business (plus Admin / BYOK) — Free Trial is blocked
+      // Accessible to Creator Pro, Studio Business, Admin/BYOK, and active 24h Free Trial accounts while credits last
       const [authCtx, llmConfig] = await Promise.all([
         requireCreatorProCredits(
           requiredCredits,

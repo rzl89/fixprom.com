@@ -274,11 +274,19 @@ describe('Studio UX & Cross-Menu Navigation Guards', () => {
         expect(offPaid.bundleImageRender).toBe(false);
         expect(calculateActionCredits(offPaid.storyboardAction, 80, { hasVisionImages: false }).totalCost).toBe(3);
 
-        // Toggle ON (Paid) -> 15 Credits across every category
+        // Toggle ON (Paid or active 24h Trial with visual bundle access) -> 15 Credits across every category
         const onPaid = resolveStoryboardCreditMode({ isReferenceBundleEnabled: true, isPaid: true });
         expect(onPaid.creditCost).toBe(15);
         expect(onPaid.bundleImageRender).toBe(true);
         expect(calculateActionCredits(onPaid.storyboardAction, 80, { hasVisionImages: true }).totalCost).toBe(15);
+
+        const onActiveTrial = resolveStoryboardCreditMode({
+          isReferenceBundleEnabled: true,
+          isPaid: false,
+          canAccessVisualBundle: true,
+        });
+        expect(onActiveTrial.creditCost).toBe(15);
+        expect(onActiveTrial.bundleImageRender).toBe(true);
       }
     });
   });

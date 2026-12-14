@@ -18,7 +18,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
-import { useSubscriptionStore, isPaidTier } from '@/stores/subscription-store';
+import { useSubscriptionStore, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { Modal } from '@/components/ui/modal';
 import { Input } from '@/components/ui/input';
@@ -71,7 +71,7 @@ export const UserProfileMenu: React.FC = () => {
 
   const displayName = profile?.display_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'Kreator';
   const initial = displayName.charAt(0).toUpperCase();
-  const credits = subscription.creditsBalance ?? (isPaid ? 350 : 20);
+  const credits = subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier);
 
   const joinedDate = profile?.created_at || user.created_at;
   const formattedJoinedDate = joinedDate

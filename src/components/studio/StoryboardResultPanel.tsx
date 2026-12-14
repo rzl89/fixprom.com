@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
-import { useSubscriptionStore, isPaidTier } from '@/stores/subscription-store';
+import { useSubscriptionStore, canAccessVisualTools } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { BentoTile, Button, Badge, Modal, Select } from '@/components/ui';
@@ -141,7 +141,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const currentProject = useProjectStore((s) => s.currentProject);
   const { subscription, hasSufficientCredits, deductCredits, incrementStoryboardCount } =
     useSubscriptionStore();
-  const isPaid = isPaidTier(subscription.tier);
+  const canRenderVisuals = canAccessVisualTools(subscription);
 
   const [activeTab, setActiveTab] = useState<
     'image_json' | 'video_json' | 'panels_id' | 'char_sheets_clips'
@@ -321,7 +321,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     undefined;
 
   const effectiveBundleMode =
-    isPaid &&
+    canRenderVisuals &&
     (typeof isVisualBundleEnabled === 'boolean'
       ? isVisualBundleEnabled
       : Boolean(activeStoryboardImage || activeModelRefImg || activeCoStarRefImg || activeProductRefImg));
@@ -574,12 +574,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   };
 
   const handleReRenderImageOnly = async () => {
-    if (!isPaid) {
+    if (!canRenderVisuals) {
       showToast({
         type: 'warning',
-        title: 'Khusus Creator Pro & Studio',
+        title: 'Kuota Trial / Paket Diperlukan',
         message:
-          'Render Gambar Storyboard Langsung tersedia di Creator Pro & Studio Business. Prompt JSON di sebelah kanan tetap bebas Anda salin!',
+          'Render Gambar Storyboard Langsung tersedia selama Free Trial 24 jam memiliki kredit atau di paket Creator Pro & Studio Business. Prompt JSON di sebelah kanan tetap bebas Anda salin!',
       });
       navigate('/pricing');
       return;
@@ -1762,12 +1762,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   </div>
                   <div className="space-y-1 max-w-xs">
                     <h4 className="font-display text-sm font-bold text-ink">
-                      {isPaid
+                      {canRenderVisuals
                         ? 'Gambar Storyboard Belum Tersimpan di Sesi Ini'
                         : 'Render Gambar Langsung (Creator Pro & Studio)'}
                     </h4>
                     <p className="text-xs text-ink-secondary leading-relaxed">
-                      {isPaid
+                      {canRenderVisuals
                         ? isAffiliateCategory
                           ? 'Anda dapat langsung menyalin Prompt Image-to-Video & Voiceover di sebelah kanan (0 Kredit) atau klik Render Gambar di bawah.'
                           : 'Riwayat menyimpan ringkasan & JSON tanpa beban file gambar. Anda dapat langsung menyalin Prompt JSON di sebelah kanan (0 Kredit) atau klik Render Gambar di bawah.'
@@ -1786,7 +1786,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     size="sm"
                     loading={isReRenderingImage}
                     icon={
-                      isPaid ? (
+                      canRenderVisuals ? (
                         <Sparkles className="w-3.5 h-3.5 text-paper" />
                       ) : (
                         <Lock className="w-3.5 h-3.5 text-paper" />
@@ -1794,7 +1794,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     }
                     onClick={() => void handleReRenderImageOnly()}
                   >
-                    {isPaid
+                    {canRenderVisuals
                       ? 'Render Gambar Storyboard (15 Kredit)'
                       : 'Buka Render Gambar di Creator Pro'}
                   </Button>

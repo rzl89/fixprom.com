@@ -289,11 +289,7 @@ const CONTENT_CATEGORIES = [
  * FIX #2: Periksa service role key TERLEBIH DAHULU sebelum query DB
  * FIX #3: Return plan 'unknown' jika token ada tapi tidak ditemukan di DB
  */
-const FREE_TRIAL_ALLOWED_CATEGORY_IDS = new Set([
-  'time-travel',
-  'stickman',
-  'pov-experience',
-]);
+const FREE_TRIAL_DEFAULT_CREDITS = 25;
 const FREE_TRIAL_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 
 async function deductGatewayCredits(userId, creditsCharged, actionName, reason) {
@@ -634,13 +630,6 @@ export default async function handler(req, res) {
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
     }
-    if (!auth.isPro && !auth.isAdmin) {
-      return res.status(403).json({
-        success: false,
-        error: 'CREATOR_PRO_REQUIRED',
-        message: 'Analisis referensi gambar AI Vision khusus pelanggan Creator Pro & Studio Business.',
-      });
-    }
     if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < 1) {
       return res.status(402).json({
         success: false,
@@ -706,18 +695,11 @@ export default async function handler(req, res) {
     });
   }
 
-  // ── 2e. Tool: Render Storyboard Grid Image Directly (15 Credits · Pro/Studio) ─
+  // ── 2e. Tool: Render Storyboard Grid Image Directly (15 Credits) ─
   if (action === 'render_storyboard_image') {
     const auth = await authenticateUser(authHeader, req);
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
-    }
-    if (!auth.isPro && !auth.isByok && !auth.isAdmin) {
-      return res.status(403).json({
-        success: false,
-        error: 'CREATOR_PRO_REQUIRED',
-        message: 'Render Gambar Storyboard Visual membutuhkan paket Creator Pro atau Studio Business aktif.',
-      });
     }
     if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < STORYBOARD_BUNDLE_CREDIT_COST) {
       return res.status(402).json({
@@ -881,15 +863,6 @@ export default async function handler(req, res) {
       category === 'time-travel' && rawIdeaTimeTravelLoc
         ? getTimeTravelLocationById(rawIdeaTimeTravelLoc)
         : null;
-
-    if (!auth.isPro && !auth.isAdmin && !FREE_TRIAL_ALLOWED_CATEGORY_IDS.has(category)) {
-      return res.status(403).json({
-        success: false,
-        error: 'CATEGORY_LOCKED_FOR_TRIAL',
-        message:
-          'Kategori ini khusus pelanggan Creator Pro & Studio Business. Akun Free Trial hanya dapat mengakses time-travel, stickman, dan pov-experience.',
-      });
-    }
 
     const hiddenSet = await getHiddenCategoryIdsSet();
     if (hiddenSet.has(category)) {
@@ -1315,14 +1288,6 @@ Target Durasi: ${duration}`;
     } = req.body || {};
 
     if (categoryId) {
-      if (!auth.isPro && !auth.isAdmin && !FREE_TRIAL_ALLOWED_CATEGORY_IDS.has(categoryId)) {
-        return res.status(403).json({
-          success: false,
-          error: 'CATEGORY_LOCKED_FOR_TRIAL',
-          message:
-            'Kategori ini khusus pelanggan Creator Pro & Studio Business. Akun Free Trial hanya dapat mengakses time-travel, stickman, dan pov-experience.',
-        });
-      }
       const hiddenSet = await getHiddenCategoryIdsSet();
       if (hiddenSet.has(categoryId)) {
         return res.status(403).json({
@@ -2231,7 +2196,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
       // Optional Simultaneous Storyboard Grid Image Render inside the 15-Credit Bundle when `renderImage: true`
       let renderedStoryboardImage = null;
-      if (renderImage && (auth.isPro || auth.isByok || auth.isAdmin)) {
+      if (renderImage) {
         const imageCtx = useGeminiStory
           ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
           : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });

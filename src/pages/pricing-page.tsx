@@ -574,8 +574,8 @@ export const PricingPage: React.FC = () => {
                   {t('Termasuk:', 'Included:')}
                 </p>
                 {[
-                  t('20 Kredit AI (~5 paket ide & storyboard naskah)', '20 AI Credits (~5 script idea & storyboard packs)'),
-                  t('3 Kategori Konten Unggulan (Time Travel, Stickman, POV)', '3 Featured Categories (Time Travel, Stickman, POV)'),
+                  t('25 Kredit AI (berlaku 24 jam penuh sejak pendaftaran)', '25 AI Credits (valid for 24 hours from signup)'),
+                  t('Semua Kategori Konten & AI Image Tools Terbuka Penuh', 'All Content Categories & AI Image Tools Unlocked'),
                   t('Generator ide hook 1–3 detik & story beats', '1–3s Viral hook & story beats generator'),
                   t('Akses Content Idea Studio & Generator JSON Terpadu', 'Access to Unified Content Idea & JSON Studio'),
                   t('Ekspor Storyboard JSON & Markdown', 'Storyboard JSON & Markdown export'),

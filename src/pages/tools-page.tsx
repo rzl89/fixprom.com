@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { BentoTile, Button, Badge, Input, Textarea } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
-import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
+import { useSubscriptionStore, calculateActionCredits, canAccessVisualTools, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
@@ -72,8 +72,8 @@ export const ToolsPage: React.FC = () => {
   }, [fetchAiModelGalleryOverrides]);
 
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
-  const isPro = isPaidTier(subscription.tier);
-  const tierLabel = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
+  const isPro = canAccessVisualTools(subscription);
+  const tierLabel = subscription.tier === 'studio' ? 'Studio Business' : subscription.tier === 'pro' ? 'Creator Pro' : 'Free Trial (25 Kredit)';
 
   const activeView: ActiveToolView = useMemo(() => {
     const params = new URLSearchParams(location.search);

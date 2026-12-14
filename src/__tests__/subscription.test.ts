@@ -1,5 +1,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useSubscriptionStore, PRICING_PLANS, TOPUP_PACKAGES, calculateActionCredits, isPaidTier } from '@/stores/subscription-store';
+import {
+  useSubscriptionStore,
+  PRICING_PLANS,
+  TOPUP_PACKAGES,
+  FREE_TRIAL_DEFAULT_CREDITS,
+  calculateActionCredits,
+  defaultCreditsForTier,
+  isPaidTier,
+  isActiveFreeTrial,
+  canAccessVisualTools,
+} from '@/stores/subscription-store';
 import { useAdminStore } from '@/stores/admin-store';
 
 describe('Fixprom â€” Subscription & Monetization System', () => {
@@ -17,12 +27,14 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     });
   });
 
-  it('initializes 1-day free trial correctly with ~24 hours remaining', () => {
+  it('initializes 1-day free trial correctly with ~24 hours remaining and 25 AI credits', () => {
     const store = useSubscriptionStore.getState();
     const remaining = store.getRemainingTrialHours();
     expect(remaining).toBeGreaterThanOrEqual(23);
     expect(remaining).toBeLessThanOrEqual(24);
     expect(store.subscription.tier).toBe('free');
+    expect(FREE_TRIAL_DEFAULT_CREDITS).toBe(25);
+    expect(defaultCreditsForTier('free')).toBe(25);
   });
 
   it('creates order with valid invoice number, unique verification code, and exact total amount', () => {
@@ -66,25 +78,28 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     expect(waLink).toContain('Creator%20Pro');
   });
 
-  it('handles feature access control based on subscription tier', () => {
+  it('handles feature access control based on subscription tier (24h trial unlocks all categories & image tools while credits remain)', () => {
     const store = useSubscriptionStore.getState();
 
-    // Active Trial tier allows basic, but locks BYOK, limits to 3 categories and 3 storyboards
+    // Active 24h Trial unlocks basic categories + visual tools while credits > 0, while locking BYOK
+    useSubscriptionStore.setState({
+      subscription: {
+        ...useSubscriptionStore.getState().subscription,
+        creditsBalance: 25,
+      },
+    });
     expect(store.isFeatureAccessible('basic')).toBe(true);
     expect(store.isFeatureAccessible('byok')).toBe(false);
     expect(store.isByokAccessible()).toBe(false);
     expect(store.isCategoryAccessible('time-travel')).toBe(true);
     expect(store.isCategoryAccessible('stickman')).toBe(true);
     expect(store.isCategoryAccessible('pov-experience')).toBe(true);
-    expect(store.isCategoryAccessible('microdrama')).toBe(false);
+    expect(store.isCategoryAccessible('microdrama')).toBe(true);
+    expect(store.isCategoryAccessible('affiliate-marketing')).toBe(true);
+    expect(isActiveFreeTrial(useSubscriptionStore.getState().subscription)).toBe(true);
+    expect(canAccessVisualTools(useSubscriptionStore.getState().subscription)).toBe(true);
 
-    // Storyboard quota check in Free Trial follows active 20 AI Credits (no artificial 3-storyboard cap)
-    useSubscriptionStore.setState({
-      subscription: {
-        ...useSubscriptionStore.getState().subscription,
-        creditsBalance: 20,
-      },
-    });
+    // Storyboard quota check in Free Trial follows active 25 AI Credits (no artificial 3-storyboard cap)
     expect(store.canGenerateStoryboard()).toBe(true);
     store.incrementStoryboardCount(); // 1
     store.incrementStoryboardCount(); // 2
@@ -92,7 +107,7 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     store.incrementStoryboardCount(); // 4 — still allowed while credits >= 3
     expect(store.canGenerateStoryboard()).toBe(true);
 
-    // Exhausted trial credits (< 3 credits) blocks storyboard generation cleanly
+    // Exhausted trial credits (< 3 credits) blocks storyboard generation; 0 credits locks visual tools
     useSubscriptionStore.setState({
       subscription: {
         ...useSubscriptionStore.getState().subscription,
@@ -100,6 +115,16 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
       },
     });
     expect(store.canGenerateStoryboard()).toBe(false);
+    expect(canAccessVisualTools(useSubscriptionStore.getState().subscription)).toBe(true);
+
+    useSubscriptionStore.setState({
+      subscription: {
+        ...useSubscriptionStore.getState().subscription,
+        creditsBalance: 0,
+      },
+    });
+    expect(isActiveFreeTrial(useSubscriptionStore.getState().subscription)).toBe(false);
+    expect(canAccessVisualTools(useSubscriptionStore.getState().subscription)).toBe(false);
 
     // Upgraded to Pro gives full access to all categories, unlimited storyboards, and BYOK
     store.manualUpgradeTier('pro');
@@ -126,45 +151,49 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     expect(store.isFeatureAccessible('byok')).toBe(true);
     expect(store.isCategoryAccessible('microdrama')).toBe(true);
 
-    // Expired trial without active subscription restricts access
+    // Expired trial without active subscription restricts access (including categories & visual tools)
     useSubscriptionStore.setState({
       subscription: {
         tier: 'free',
         status: 'expired',
+        creditsBalance: 25,
         trialStartedAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
         trialEndsAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
       },
     });
     expect(store.isFeatureAccessible('pro')).toBe(false);
+    expect(store.isCategoryAccessible('microdrama')).toBe(false);
+    expect(canAccessVisualTools(useSubscriptionStore.getState().subscription)).toBe(false);
   });
 
   it('manages AI credits correctly (deduction, sufficiency check, and top-up)', async () => {
     const store = useSubscriptionStore.getState();
-    // Default trial has 20 credits
+    // Default trial has 25 credits
     useSubscriptionStore.setState({
       subscription: {
         tier: 'free',
         status: 'trial',
         trialStartedAt: new Date().toISOString(),
         trialEndsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        creditsBalance: 20,
+        creditsBalance: 25,
       },
     });
 
     expect(store.hasSufficientCredits(1)).toBe(true);
     expect(store.hasSufficientCredits(3)).toBe(true);
-    expect(store.hasSufficientCredits(25)).toBe(false);
+    expect(store.hasSufficientCredits(25)).toBe(true);
+    expect(store.hasSufficientCredits(26)).toBe(false);
 
     // Deduct 1 credit for idea generation with metadata
     const res1 = await store.deductCredits(1, 'generate_ideas', { wordCount: 50 });
     expect(res1.success).toBe(true);
-    expect(res1.balance).toBe(19);
-    expect(useSubscriptionStore.getState().subscription.creditsBalance).toBe(19);
+    expect(res1.balance).toBe(24);
+    expect(useSubscriptionStore.getState().subscription.creditsBalance).toBe(24);
 
     // Deduct 3 credits for storyboard generation
     const res2 = await store.deductCredits(3, 'generate_storyboard', { wordCount: 150 });
     expect(res2.success).toBe(true);
-    expect(res2.balance).toBe(16);
+    expect(res2.balance).toBe(21);
 
     // Verify audit logs exist
     const logs = useSubscriptionStore.getState().auditLogs;
@@ -175,7 +204,7 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     const resFail = await store.deductCredits(50, 'test_overflow');
     expect(resFail.success).toBe(false);
     expect(resFail.error).toBe('INSUFFICIENT_CREDITS');
-    expect(useSubscriptionStore.getState().subscription.creditsBalance).toBe(16);
+    expect(useSubscriptionStore.getState().subscription.creditsBalance).toBe(21);
   });
 
   it('calculates hybrid credits correctly based on word count', () => {

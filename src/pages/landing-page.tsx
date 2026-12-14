@@ -471,7 +471,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               >
                 {user
                   ? t('Buka Ruang Produksi', 'Enter Production Studio')
-                  : t('Mulai Gratis · 20 Kredit AI', 'Start Free · 20 AI Credits')}
+                  : t('Mulai Gratis · 25 Kredit AI', 'Start Free · 25 AI Credits')}
               </Button>
 
               <Button
@@ -1194,8 +1194,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </h2>
             <p className="text-sm text-ink-secondary leading-relaxed">
               {t(
-                `Mulai gratis ${trialDurationHours} jam dengan 20 kredit AI. Tingkatkan ke Creator Pro untuk produksi harian atau Studio Business untuk skala katalog & agensi.`,
-                `Start with a ${trialDurationHours}-hour Free Trial and 20 AI credits. Upgrade to Creator Pro for daily publishing or Studio Business for catalog scale.`
+                `Mulai gratis ${trialDurationHours} jam dengan 25 kredit AI. Tingkatkan ke Creator Pro untuk produksi harian atau Studio Business untuk skala katalog & agensi.`,
+                `Start with a ${trialDurationHours}-hour Free Trial and 25 AI credits. Upgrade to Creator Pro for daily publishing or Studio Business for catalog scale.`
               )}
             </p>
           </div>
@@ -1257,8 +1257,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <ul className="space-y-2.5 text-xs text-ink-secondary pt-4 border-t border-[#E5DFD3]">
                 {[
-                  t('20 Kredit AI (~5 paket ide & storyboard naskah)', '20 AI Credits (~5 script & storyboard packs)'),
-                  t('3 Kategori Unggulan (Time Travel, Stickman, POV)', '3 Featured Categories (Time Travel, Stickman, POV)'),
+                  t('25 Kredit AI (berlaku 24 jam penuh sejak pendaftaran)', '25 AI Credits (valid for 24 hours from signup)'),
+                  t('Semua Kategori Konten & AI Image Tools Terbuka Penuh', 'All Content Categories & AI Image Tools Unlocked'),
                   t('Generator hook 1–3 detik & beat naskah', '1–3s Hook & narrative beat generator'),
                   t('Akses Content Idea Studio & Generator JSON Terpadu', 'Access to Unified Content Idea & JSON Studio'),
                   t('Ekspor storyboard Markdown & JSON', 'Markdown & JSON storyboard export'),

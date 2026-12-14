@@ -484,8 +484,8 @@ export const SignupPage: React.FC = () => {
 
         <p className="text-center text-xs text-ink-secondary">
           {t(
-            'Trial 24 jam gratis setelah email dikonfirmasi. Tanpa kartu kredit.',
-            '24-hour free trial after email confirmation. No credit card required.'
+            'Trial 24 jam gratis (25 Kredit AI · semua fitur terbuka) setelah email dikonfirmasi. Tanpa kartu kredit.',
+            '24-hour free trial (25 AI Credits · all features unlocked) after email confirmation. No credit card required.'
           )}
         </p>
       </div>

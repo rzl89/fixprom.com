@@ -188,19 +188,21 @@ export function shouldShowHeaderProjectBadge(params: {
 /**
  * Resolves the unified storyboard credit mode across ALL 31 categories based on the optional
  * "Upload Foto Referensi + Model" toggle:
- *  - Toggle ON (Creator Pro / Studio Business): 15 Credits (Reference + Model Lock + Simultaneous Storyboard Image Render)
+ *  - Toggle ON (Creator Pro / Studio Business / Active 24h Free Trial with credits): 15 Credits (Reference + Model Lock + Simultaneous Storyboard Image Render)
  *  - Toggle OFF: 3 Credits across ALL categories (Fast Storyboard JSON Prompt only)
  */
 export function resolveStoryboardCreditMode(params: {
   isReferenceBundleEnabled: boolean;
   isPaid: boolean;
+  canAccessVisualBundle?: boolean;
 }): {
   activeBundleMode: boolean;
   storyboardAction: 'generate_storyboard_bundle' | 'generate_storyboard';
   creditCost: 15 | 3;
   bundleImageRender: boolean;
 } {
-  const activeBundleMode = Boolean(params.isPaid && params.isReferenceBundleEnabled);
+  const canUseBundle = params.canAccessVisualBundle ?? params.isPaid;
+  const activeBundleMode = Boolean(canUseBundle && params.isReferenceBundleEnabled);
   return {
     activeBundleMode,
     storyboardAction: activeBundleMode ? 'generate_storyboard_bundle' : 'generate_storyboard',

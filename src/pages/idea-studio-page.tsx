@@ -23,7 +23,14 @@ import {
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useProjectStore } from '@/stores/project-store';
-import { useSubscriptionStore, calculateActionCredits, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
+import {
+  useSubscriptionStore,
+  calculateActionCredits,
+  isPaidTier,
+  canAccessVisualTools,
+  FREE_TRIAL_DEFAULT_CREDITS,
+  defaultCreditsForTier,
+} from '@/stores/subscription-store';
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import {
   useAdminStore,
@@ -383,12 +390,15 @@ export const IdeaStudioPage: React.FC = () => {
     subscription,
     isSyncingProfile,
     isCategoryAccessible,
+    getRemainingTrialHours,
     incrementStoryboardCount,
     hasSufficientCredits,
     deductCredits,
   } = useSubscriptionStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const isPaid = isPaidTier(subscription.tier);
+  const hasVisualBundleAccess = canAccessVisualTools(subscription);
+  const remainingTrialHours = getRemainingTrialHours();
   const tierDisplayName = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
   const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
   const categoryHighlights = useAdminStore((s) => s.settings.categoryHighlights || {});
@@ -457,7 +467,7 @@ export const IdeaStudioPage: React.FC = () => {
   const [productBrandName, setProductBrandName] = useState<string>('');
   const [isReferenceBundleEnabled, setIsReferenceBundleEnabled] = useState<boolean>(() =>
     Boolean(
-      isPaid &&
+      hasVisualBundleAccess &&
         isHydratingMatchingProject &&
         (currentProject?.modelReferenceImage ||
           currentProject?.coStarReferenceImage ||
@@ -798,6 +808,7 @@ export const IdeaStudioPage: React.FC = () => {
   const storyboardCreditMode = resolveStoryboardCreditMode({
     isReferenceBundleEnabled,
     isPaid,
+    canAccessVisualBundle: hasVisualBundleAccess,
   });
   const activeReferenceBundleMode = storyboardCreditMode.activeBundleMode;
   const activeProductImgDataUrl =
@@ -1208,12 +1219,12 @@ export const IdeaStudioPage: React.FC = () => {
       });
       return;
     }
-    // Check Free Trial category access
+    // Check Free Trial / category access (all categories open during active 24h trial)
     if (!isCategoryAccessible(selectedCategoryId)) {
       showToast({
         type: 'warning',
-        title: 'Fitur Eksklusif Creator Pro',
-        message: `Fitur ini eksklusif Creator Pro — ${proPriceLabel}. Kategori "${activeCategory.name}" terbuka penuh di paket Creator Pro.`,
+        title: t('Masa Free Trial Berakhir', 'Free Trial Ended'),
+        message: `Masa berlaku Free Trial 24 jam Anda telah berakhir. Upgrade ke Creator Pro (${proPriceLabel}) untuk membuka kembali seluruh kategori.`,
       });
       navigate('/pricing');
       return;
@@ -2050,7 +2061,7 @@ export const IdeaStudioPage: React.FC = () => {
       asset.categoryId === 'product-story' || asset.categoryId === 'affiliate-marketing';
     const rule = getCategoryMediaRule(asset.categoryId, isCommercialTransferred ? 'ad' : 'clip');
     if (asset.dataUrl) {
-      if (isPaid) {
+      if (hasVisualBundleAccess) {
         setIsReferenceBundleEnabled(true);
       }
       void compressDataUrlForMaxDim(asset.dataUrl, 896, 0.86).then((compactUrl) => {
@@ -2079,7 +2090,7 @@ export const IdeaStudioPage: React.FC = () => {
     setTimeout(() => {
       document.getElementById('idea-generator-form')?.scrollIntoView({ behavior: 'smooth' });
     }, 120);
-  }, [consumeTransferredAsset, isCategoryAccessible, isPaid, showToast, t]);
+  }, [consumeTransferredAsset, hasVisualBundleAccess, isCategoryAccessible, showToast, t]);
 
   const categoryToolBundle = useMemo(
     () => getCategoryToolRecommendations(selectedCategoryId, language),
@@ -2218,7 +2229,7 @@ export const IdeaStudioPage: React.FC = () => {
                   {isSyncingProfile ? null : !isPaid ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-cinema-accent/10 border border-cinema-accent/25 text-xs font-medium text-cinema-accent tabular-nums">
                       <Zap className="w-3 h-3 text-cinema-accent" />
-                      Free Trial: 3 Kategori Aktif · Saldo: {subscription.creditsBalance ?? 20} Kredit
+                      Free Trial ({remainingTrialHours}j): {activeCategoryCount} Kategori Terbuka · Saldo: {subscription.creditsBalance ?? FREE_TRIAL_DEFAULT_CREDITS} Kredit
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 tabular-nums">
@@ -2265,13 +2276,13 @@ export const IdeaStudioPage: React.FC = () => {
               ))}
             </div>
 
-            {/* Pro Banner for Free Trial Users */}
+            {/* Free Trial Info Banner (25 Credits · 24h Full Studio Access) */}
             {!isSyncingProfile && !isPaid && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/25 text-xs">
                 <div className="flex items-center gap-2 text-ink-secondary">
-                  <Lock className="w-4 h-4 text-cinema-accent shrink-0" />
+                  <Sparkles className="w-4 h-4 text-cinema-accent shrink-0" />
                   <span>
-                    <strong className="text-ink">Mulai {proPriceLabel} di Creator Pro.</strong> Buka seluruh {activeCategoryCount} kategori konten, 77 AI Image Tools, dan konektor BYOK video.
+                    <strong className="text-ink">Free Trial 24 Jam ({subscription.creditsBalance ?? FREE_TRIAL_DEFAULT_CREDITS} Kredit):</strong> Seluruh {activeCategoryCount} kategori &amp; AI Image Tools terbuka selama saldo kredit tersedia. Mulai {proPriceLabel} di Creator Pro untuk kuota bulanan penuh.
                   </span>
                 </div>
                 <Button
@@ -2311,8 +2322,8 @@ export const IdeaStudioPage: React.FC = () => {
                       if (!isAccessible) {
                         showToast({
                           type: 'warning',
-                          title: 'Fitur Eksklusif Creator Pro',
-                          message: `Fitur ini eksklusif Creator Pro — ${proPriceLabel}. Kategori "${cat.name}" terbuka penuh di paket Creator Pro.`,
+                          title: t('Masa Free Trial Berakhir', 'Free Trial Ended'),
+                          message: `Masa Free Trial 24 jam akun Anda telah berakhir. Tingkatkan ke Creator Pro (${proPriceLabel}) untuk membuka kembali "${cat.name}" dan seluruh kategori lainnya.`,
                         });
                         return;
                       }
@@ -3183,15 +3194,16 @@ export const IdeaStudioPage: React.FC = () => {
                   role="switch"
                   aria-checked={activeReferenceBundleMode}
                   onClick={() => {
-                    if (!isPaid) {
+                    if (!hasVisualBundleAccess) {
                       showToast({
                         type: 'warning',
-                        title: t('Khusus Creator Pro & Studio', 'Creator Pro & Studio Only'),
+                        title: t('Kuota Trial / Kredit Habis', 'Trial Expired or Credits Exhausted'),
                         message: t(
-                          'Fitur Upload Foto Referensi + Model & Render Visual (15 Kredit) tersedia di Creator Pro & Studio Business. Mode JSON 3 Kredit tetap aktif untuk Anda.',
-                          'Reference + Model Upload & Visual Render (15 Credits) is available on Creator Pro & Studio Business. 3-Credit JSON mode remains active.'
+                          'Upload Foto Referensi + Model & Render Visual (15 Kredit) terbuka selama Free Trial 24 jam memiliki sisa kredit atau pada paket Creator Pro & Studio Business.',
+                          'Reference + Model Upload & Visual Render (15 Credits) is open during active 24h Free Trial with remaining credits or on Creator Pro & Studio Business.'
                         ),
                       });
+                      navigate('/pricing');
                       return;
                     }
                     setIsReferenceBundleEnabled((prev) => !prev);

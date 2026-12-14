@@ -220,7 +220,7 @@ async function upsertGoogleProfile(user: User, isTrialEligible: boolean): Promis
         avatar_url: avatarUrl,
         plan_tier: 'free',
         subscription_status: isTrialEligible ? 'trial' : 'expired',
-        credits_balance: isTrialEligible ? 20 : 0,
+        credits_balance: isTrialEligible ? 25 : 0,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'id', ignoreDuplicates: true }

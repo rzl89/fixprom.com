@@ -18,7 +18,7 @@ import {
   Sparkles,
   ScanEye,
 } from 'lucide-react';
-import { useSubscriptionStore, isPaidTier, defaultCreditsForTier } from '@/stores/subscription-store';
+import { useSubscriptionStore, isPaidTier, canAccessVisualTools, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
@@ -80,14 +80,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           to: '/tools',
           label: t('AI Image Tools', 'AI Image Tools'),
           icon: <Sparkles className="w-4 h-4" />,
-          badge: isPaidTier(subscription.tier) ? String(AI_IMAGE_TOOLS_TOTAL) : 'PRO',
+          badge: canAccessVisualTools(subscription) ? String(AI_IMAGE_TOOLS_TOTAL) : 'PRO',
           end: true,
         },
         {
           to: '/tools/image-to-prompt',
           label: t('Image-to-Prompt', 'Image-to-Prompt'),
           icon: <ScanEye className="w-4 h-4" />,
-          badge: isPaidTier(subscription.tier) ? t('Baru', 'New') : 'PRO',
+          badge: canAccessVisualTools(subscription) ? t('Baru', 'New') : 'PRO',
         },
         {
           to: '/trends',
