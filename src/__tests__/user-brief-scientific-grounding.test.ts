@@ -337,7 +337,8 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(sciEnhance.systemPrompt).not.toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
     expect(sciEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
     expect(sciEnhance.userMsg).toContain('FACTUAL / SCIENTIFIC CATEGORY GUARDRAILS');
-    expect(sciEnhance.userMsg).toContain('SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT');
+    expect(sciEnhance.userMsg).toContain('FACTUAL / SCIENTIFIC CATEGORY GUARDRAILS');
+    expect(sciEnhance.userMsg).toContain('Research lens:');
 
     const quantumEnhance = buildEnhanceIdeaPrompts({
       rawIdea: 'bagaimana jika manusia hidup dalam dunia kuantum seperti pada film antman',
@@ -346,7 +347,7 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(quantumEnhance.systemPrompt).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
     expect(quantumEnhance.systemPrompt).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
     expect(quantumEnhance.systemPrompt).toContain('immediate and first-order consequences');
-    expect(quantumEnhance.systemPrompt).toContain('facts, the scenario assumption, and uncertain outcomes');
+    expect(quantumEnhance.systemPrompt).toContain('FACTS, ASSUMPTIONS, AND IMAGINATION MUST BE DISTINCT');
     expect(quantumEnhance.userMsg).toContain('WHAT-IF CATEGORY GUARDRAILS');
     expect(quantumEnhance.userMsg).not.toContain('Selected Camera Mode');
   });
@@ -394,7 +395,7 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(whatIfIdeasA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
     expect(whatIfIdeasA.staticPrefix).not.toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
     expect(whatIfIdeasA.staticPrefix).toContain('immediate and first-order consequences');
-    expect(whatIfIdeasA.staticPrefix).toContain('facts, the scenario assumption, and uncertain outcomes');
+    expect(whatIfIdeasA.staticPrefix).toContain('FACTS, ASSUMPTIONS, AND IMAGINATION MUST BE DISTINCT');
     expect(whatIfIdeasA.staticPrefix).not.toContain('INFINITE IMAGINATIVE PROBABILITY');
     expect(whatIfIdeasA.staticPrefix).not.toContain('detonate a surprising second-layer probability or twist');
     expect(whatIfIdeasA.staticPrefix).toBe(whatIfIdeasB.staticPrefix);
