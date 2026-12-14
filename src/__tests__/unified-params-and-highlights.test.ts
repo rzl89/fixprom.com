@@ -85,7 +85,7 @@ describe('Unified User Parameters + User Brief Grounding Across Categories', () 
         expect(storyboardDirective).not.toContain('Selected Conflict Archetype:');
         expect(storyboardDirective).not.toContain('Selected Closing / Cliffhanger Style:');
         expect(storyboardDirective).not.toContain('Selected Camera Mode:');
-        expect(storyboardDirective).toContain('WHAT-IF GROUNDED EXPLANATORY ENGINE');
+        expect(storyboardDirective).toContain('WHAT-IF DIRECT CONSEQUENCE DEVELOPMENT');
       } else {
         expect(storyboardDirective).toContain(`Selected Conflict Archetype: ${item.trope}`);
         expect(storyboardDirective).toContain(`Selected Closing / Cliffhanger Style: ${item.closing}`);
@@ -102,7 +102,7 @@ describe('Unified User Parameters + User Brief Grounding Across Categories', () 
       stage: 'storyboard',
     });
 
-    expect(whatIfDirective).toContain('WHAT-IF GROUNDED EXPLANATORY ENGINE');
+    expect(whatIfDirective).toContain('WHAT-IF DIRECT CONSEQUENCE DEVELOPMENT');
     expect(whatIfDirective).toContain('immediate and first-order consequences');
     expect(whatIfDirective).not.toContain('INFINITE PROBABILITY');
   });
