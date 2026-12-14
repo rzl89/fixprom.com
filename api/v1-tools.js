@@ -938,7 +938,7 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
     });
     const isWhatIfIdea = isInfiniteProbabilityWhatIfCategory(category);
     const isStoryIdea = isStorytellingCategory(category);
-    const ideaViralArcDir = buildCategoryViralArcDirective({
+    const ideaViralArcDir = isWhatIfIdea ? '' : buildCategoryViralArcDirective({
       categoryId: category,
       tropeArchetype,
       cliffhangerStyle,
@@ -967,7 +967,7 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
       category === 'stickman' && resolvedIdeaDialogueMode === 'none'
         ? 'STICKMAN SILENT PANTOMIME RULE: Default stickman stories communicate purely through exaggerated visual posture, facial expression lines, comic timing, and situational irony — ZERO spoken dialogue lines unless the user explicitly enables dialogue.'
         : null,
-      VIRAL_ENGAGEMENT_RUBRIC_V3,
+      isWhatIfIdea ? null : VIRAL_ENGAGEMENT_RUBRIC_V3,
       baseIdeaPrompt,
       effIdeaFramework ? `CREATIVE FRAMEWORK:\n${effIdeaFramework}` : null,
       effIdeaHook ? `HOOK STYLE:\n${effIdeaHook}` : null,
@@ -1596,7 +1596,7 @@ Target Durasi: ${duration}`;
     });
     const isWhatIfStory = isInfiniteProbabilityWhatIfCategory(categoryId);
     const isStorytellingCat = isStorytellingCategory(categoryId);
-    const storyViralArcDir = buildCategoryViralArcDirective({
+    const storyViralArcDir = isWhatIfStory ? '' : buildCategoryViralArcDirective({
       categoryId: categoryId || 'relatable-animated',
       tropeArchetype,
       cliffhangerStyle,
