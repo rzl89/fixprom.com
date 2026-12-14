@@ -100,8 +100,9 @@ const FAMILY_RULES = {
     'Avoid arbitrary levitating objects, unexplained identity reveals, sudden investors or powerful relatives, and abrupt genre changes unless the premise clearly establishes them. Characters need agency and understandable reasons for their actions.',
   ],
   what_if: [
-    'WHAT-IF / ALTERNATE REALITY QUALITY: State the changed rule or premise clearly and explore its consequences consistently across the world. Keep imagined scenarios visibly framed as hypothetical, not as verified facts.',
-    'Show human-scale consequences as well as spectacle; each beat should follow from the altered rule rather than introducing unrelated visual surprises.',
+    'WHAT-IF EXPLANATORY QUALITY: Preserve one clearly stated hypothetical change and explain its immediate and first-order consequences only. Every beat must have a direct causal relationship to the original question; do not add distant global impacts, unrelated spectacle, or a second premise.',
+    'FACT / ASSUMPTION / SPECULATION SEPARATION: Distinguish established real-world facts from the changed scenario rule and from uncertain or imaginative outcomes. Mark hypothetical outcomes clearly and never present them as proven science or support them with fabricated numbers or research.',
+    'EXPLANATORY STRUCTURE: Use a clear question, baseline condition, single changed rule, immediate effect, next direct consequence, mechanism or limitation, uncertainty boundary, and concise answer. Do not require a dramatic twist or cinematic character arc.',
   ],
   transformation: [
     'AI TRANSFORMATION QUALITY: Make the before-state, transformation mechanism, after-state, and visual continuity clear. Preserve the identity of the subject while changing only the attributes requested or logically implied.',
