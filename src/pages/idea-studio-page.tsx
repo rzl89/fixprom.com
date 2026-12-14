@@ -10,6 +10,11 @@ import {
   getArchetypeLabels,
 } from '@/context-engine';
 import { MODEL_CAPABILITIES } from '@/lib/model-catalog';
+import {
+  DIALOGUE_PSYCHOLOGY_PRESETS,
+  getDialoguePsychologyPreset,
+  isDialoguePsychologyCategory,
+} from '@/lib/flowstoryboard/dialogue-psychology.mjs';
 import { VISUAL_STYLES, getVisualStyleById } from '@/lib/visual-styles-catalog';
 import { recommendVisualStyle } from '@/lib/visual-style-recommender';
 import {
@@ -114,6 +119,7 @@ import type {
   ContextProfilePreset,
   DialogLanguage,
   DialogueMode,
+  DialoguePsychologyMode,
   CameraPerspectiveMode,
   EpisodeCountPreset,
   EpisodeCountMode,
@@ -240,6 +246,7 @@ function buildManualIdea(params: {
   platform: Platform;
   targetModel: string;
   dialogueMode?: DialogueMode;
+  dialoguePsychology?: DialoguePsychologyMode;
   cameraMode?: CameraPerspectiveMode;
   creativeFramework?: string;
   hookStyle?: string;
@@ -270,6 +277,7 @@ function buildManualIdea(params: {
     platform,
     targetModel,
     dialogueMode,
+    dialoguePsychology,
     cameraMode,
     creativeFramework,
     hookStyle,
@@ -356,6 +364,7 @@ function buildManualIdea(params: {
     productBrandName: productBrandName.trim(),
     targetModel: targetModel || 'universal-neutral',
     dialogueMode: dialogueMode || 'auto',
+    dialoguePsychology: dialoguePsychology || 'auto',
     cameraMode: cameraMode || 'auto',
     targetAudience: 'Audiens umum & kreator konten digital',
     saved: true,
@@ -611,6 +620,12 @@ export const IdeaStudioPage: React.FC = () => {
     }
     return initialViralPreset.dialogueMode;
   });
+  const [dialoguePsychology, setDialoguePsychology] = useState<DialoguePsychologyMode>(() => {
+    if (isHydratingMatchingProject && currentProject?.dialoguePsychology) {
+      return currentProject.dialoguePsychology;
+    }
+    return 'auto';
+  });
   const [cameraMode, setCameraMode] = useState<CameraPerspectiveMode>(() => {
     if (isHydratingMatchingProject && currentProject?.cameraMode) {
       return currentProject.cameraMode;
@@ -778,6 +793,11 @@ export const IdeaStudioPage: React.FC = () => {
   const handleCameraModeChange = (m: CameraPerspectiveMode) => {
     setCameraMode(m);
     mergeAndSaveLocalStudioPreferences({ defaultCameraMode: m }, { dispatchEvent: false });
+  };
+
+  const handleDialoguePsychologyChange = (p: DialoguePsychologyMode) => {
+    setDialoguePsychology(p);
+    mergeAndSaveLocalStudioPreferences({ defaultDialoguePsychology: p }, { dispatchEvent: false });
   };
 
   // Visual gallery & progressive disclosure state
@@ -1285,6 +1305,7 @@ export const IdeaStudioPage: React.FC = () => {
         contextProfile: CONTEXT_PRESETS[contextPreset],
         dialogLanguage,
         dialogueMode,
+        dialoguePsychology: isDialoguePsychologyCategory(selectedCategoryId) ? dialoguePsychology : 'auto',
         cameraMode,
         trendApproach: 'trend_first',
         additionalTheme: additionalTheme.trim(),
@@ -1509,6 +1530,9 @@ export const IdeaStudioPage: React.FC = () => {
           globalGuidance: idea.globalGuidance || activeCategory.globalGuidance,
           includeVoiceoverInVideo: dialogLanguage !== 'none' && dialogueMode !== 'none',
           dialogueMode: resolvedStoryDialogueMode,
+          dialoguePsychology: isDialoguePsychologyCategory(idea.categoryId)
+            ? idea.dialoguePsychology || dialoguePsychology
+            : 'auto',
           cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
           productImage: resolvedProductRef,
           modelImage: resolvedModelRef,
@@ -1810,6 +1834,7 @@ export const IdeaStudioPage: React.FC = () => {
         platform,
         targetModel,
         dialogueMode: dialogLanguage === 'none' || dialogueMode === 'none' ? 'none' : dialogueMode,
+        dialoguePsychology: isDialoguePsychologyCategory(activeCategory.id) ? dialoguePsychology : 'auto',
         cameraMode,
         creativeFramework: activeCategory.creativeFramework,
         hookStyle: activeCategory.hookStyle,
@@ -1865,6 +1890,7 @@ export const IdeaStudioPage: React.FC = () => {
           globalGuidance: activeCategory.globalGuidance,
           includeVoiceoverInVideo: dialogLanguage !== 'none' && dialogueMode !== 'none',
           dialogueMode: dialogLanguage === 'none' || dialogueMode === 'none' ? 'none' : dialogueMode,
+          dialoguePsychology: isDialoguePsychologyCategory(activeCategory.id) ? dialoguePsychology : 'auto',
           cameraMode,
           productImage: activeProductImgDataUrl,
           modelImage: activeModelImgDataUrl,
@@ -1958,6 +1984,7 @@ export const IdeaStudioPage: React.FC = () => {
         platform,
         cameraMode,
         dialogueMode: dialogLanguage === 'none' || dialogueMode === 'none' ? 'none' : dialogueMode,
+        dialoguePsychology: isDialoguePsychologyCategory(activeCategory.id) ? dialoguePsychology : 'auto',
         includeVoiceoverInVideo: dialogLanguage !== 'none' && dialogueMode !== 'none',
         contextProfile: {
           ...(createdManualProj.contextProfile || CONTEXT_PRESETS[contextPreset]),
@@ -3102,6 +3129,27 @@ export const IdeaStudioPage: React.FC = () => {
                     ]}
                   />
 
+                  {isDialoguePsychologyCategory(activeCategory.id) &&
+                    dialogLanguage !== 'none' &&
+                    dialogueMode !== 'none' && (
+                      <div className="sm:col-span-2 space-y-1.5">
+                        <Select
+                          label="Psikologi & Emosi Dialog (Situasi Nyata)"
+                          value={dialoguePsychology}
+                          onChange={(e) =>
+                            handleDialoguePsychologyChange(e.target.value as DialoguePsychologyMode)
+                          }
+                          options={DIALOGUE_PSYCHOLOGY_PRESETS.map((preset) => ({
+                            value: preset.id,
+                            label: language === 'en' ? preset.labelEn : preset.labelId,
+                          }))}
+                        />
+                        <p className="text-xs text-ink-secondary px-1 leading-snug">
+                          {getDialoguePsychologyPreset(dialoguePsychology).descriptionId}
+                        </p>
+                      </div>
+                    )}
+
                   {activeCategory.id !== 'affiliate-marketing' && (
                     <Select
                       label="Jumlah Ide AI (1 Ide = 1 Kredit)"
@@ -3997,6 +4045,9 @@ export const IdeaStudioPage: React.FC = () => {
                         visualStyle,
                         dialogLanguage,
                         dialogueMode,
+                        dialoguePsychology: isDialoguePsychologyCategory(selectedCategoryId)
+                          ? dialoguePsychology
+                          : 'auto',
                         duration,
                         cameraMode,
                         tropeArchetype: effectiveTropeArchetype,

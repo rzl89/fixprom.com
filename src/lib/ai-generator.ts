@@ -15,6 +15,7 @@ import type {
   Platform,
   DialogLanguage,
   DialogueMode,
+  DialoguePsychologyMode,
   CameraPerspectiveMode,
   TimeTravelLocationItem,
 } from '@/types';
@@ -30,6 +31,7 @@ export interface EnhanceIdeaParams {
   visualStyle: VisualStyle;
   dialogLanguage: DialogLanguage;
   dialogueMode?: DialogueMode;
+  dialoguePsychology?: DialoguePsychologyMode;
   duration?: DurationRange;
   cameraMode?: CameraPerspectiveMode;
   tropeArchetype?: string;
@@ -172,6 +174,7 @@ export async function generateContentIdeas(
           targetAudience: config.targetAudience,
           dialogLanguage: config.dialogLanguage || 'indonesian',
           dialogueMode: config.dialogueMode || 'auto',
+          dialoguePsychology: config.dialoguePsychology || 'auto',
           cameraMode: normalizeCameraMode(config.cameraMode || 'auto'),
           trendApproach: config.trendApproach || 'trend_first',
           storyboardType: config.storyboardType || 'clip',
@@ -320,6 +323,7 @@ export async function generateContentIdeas(
               ? normalizeCameraMode(config.cameraMode)
               : normalizeCameraMode(raw.cameraMode || 'auto'),
           dialogueMode: config.dialogueMode || 'auto',
+          dialoguePsychology: config.dialoguePsychology || 'auto',
           conflict: raw.conflict || 'Konflik utama dalam narasi.',
           ending: raw.ending || 'Penyelesaian berkesan.',
           estimatedDuration: config.duration || '30-60s',
@@ -793,6 +797,7 @@ export async function developStoryFromIdea(
             getCategoryById(idea?.categoryId || '')?.customDirective,
           includeVoiceoverInVideo,
           dialogueMode: options?.dialogueMode || idea?.dialogueMode || 'auto',
+          dialoguePsychology: options?.dialoguePsychology || idea?.dialoguePsychology || 'auto',
           cameraMode: normalizeCameraMode(options?.cameraMode || idea?.cameraMode || 'auto'),
           ...(options?.panelMode ? { panelMode: options.panelMode } : {}),
           ...(typeof options?.singleSceneOnly === 'boolean' ? { singleSceneOnly: options.singleSceneOnly } : {}),
@@ -1406,6 +1411,7 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
     visualStyle,
     dialogLanguage,
     dialogueMode = 'auto',
+    dialoguePsychology = 'auto',
     duration = '15-30s',
     cameraMode = 'auto',
     tropeArchetype = 'auto',
@@ -1485,6 +1491,7 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
           visualStyle,
           dialogLanguage,
           dialogueMode,
+          dialoguePsychology,
           duration,
           cameraMode: normalizeCameraMode(cameraMode),
           tropeArchetype,

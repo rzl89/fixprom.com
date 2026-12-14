@@ -6,6 +6,7 @@ import type {
   DurationRange,
   DialogLanguage,
   DialogueMode,
+  DialoguePsychologyMode,
   CameraPerspectiveMode,
 } from '@/types';
 
@@ -22,6 +23,7 @@ export interface StudioPreferences {
   defaultDuration: DurationRange;
   defaultDialogLanguage: DialogLanguage;
   defaultDialogueMode: DialogueMode;
+  defaultDialoguePsychology?: DialoguePsychologyMode;
   defaultIdeaCount: number;
   updatedAt?: string;
 }

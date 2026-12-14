@@ -27,6 +27,9 @@ import {
   buildCameraModeDirective,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import {
+  buildDialoguePsychologyDirective,
+} from '../src/lib/flowstoryboard/dialogue-psychology.mjs';
+import {
   buildCategoryViralArcDirective,
 } from '../src/lib/flowstoryboard/category-viral-presets.mjs';
 import {
@@ -960,6 +963,7 @@ export function buildEnhanceIdeaPrompts({
   visualStyle = 'cinematic-realism',
   dialogLanguage = 'indonesian',
   dialogueMode = 'auto',
+  dialoguePsychology = 'auto',
   duration = '15-30s',
   cameraMode = 'auto',
   tropeArchetype = 'auto',
@@ -1166,9 +1170,20 @@ Kategori: ${categoryId} | Platform: ${platform} | Durasi Target: ${duration} | G
 Mode Kamera: ${normCam}${cameraLockNote}${dialogueModeRule}
 Kembangkan menjadi konsep yang secara kreatif berbeda tetapi tetap jelas berakar pada ide utama pengguna. Jangan sekadar mengganti kata atau menambahkan kalimat sensasional.`;
 
+  const dialoguePsychologyEnhanceDirective = buildDialoguePsychologyDirective({
+    categoryId,
+    dialoguePsychology,
+    tropeArchetype,
+    cliffhangerStyle,
+    cameraMode: normCam,
+    dialogueMode,
+    dialogLanguage,
+  });
+
   const contextBlocks = [
     creativeDirectionBlock,
     enhanceBriefDirective ? enhanceBriefDirective.trim() : '',
+    dialoguePsychologyEnhanceDirective,
     previousEnhanceBlock,
     historyBlock,
   ].filter(Boolean);
@@ -1848,6 +1863,7 @@ export default async function handler(req, res) {
         targetAudience = 'General digital audience',
         dialogLanguage = 'indonesian',
         dialogueMode = 'auto',
+        dialoguePsychology = 'auto',
         cameraMode: rawCameraMode = 'auto',
         trendApproach: _trendApproach = 'trend_first',
         storyboardType = 'clip',
@@ -2125,12 +2141,27 @@ export default async function handler(req, res) {
         history: recentList,
       });
 
-      const cameraModeIdeasDirective = buildCameraModeDirective({
-        cameraMode: resolvedCameraMode,
+      const dialoguePsychologyIdeasDirective = buildDialoguePsychologyDirective({
         categoryId,
+        dialoguePsychology,
+        tropeArchetype: normIdeaEpisodic.tropeArchetype,
+        cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
+        cameraMode: resolvedCameraMode,
+        dialogueMode,
         dialogLanguage,
-        stage: 'ideas',
       });
+
+      const cameraModeIdeasDirective = [
+        buildCameraModeDirective({
+          cameraMode: resolvedCameraMode,
+          categoryId,
+          dialogLanguage,
+          stage: 'ideas',
+        }),
+        dialoguePsychologyIdeasDirective,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
       const timeTravelIdeasLocationDirective = buildTimeTravelLocationDirective({
         categoryId,
         locationId: payload?.timeTravelLocationId || '',
@@ -2835,6 +2866,18 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         })
         : '';
 
+      const requestedStoryDialoguePsychology =
+        payload?.dialoguePsychology || idea?.dialoguePsychology || 'auto';
+      const dialoguePsychologyStoryDirective = buildDialoguePsychologyDirective({
+        categoryId: ideaCatId,
+        dialoguePsychology: requestedStoryDialoguePsychology,
+        tropeArchetype: requestedStoryTrope,
+        cliffhangerStyle: requestedStoryClosing,
+        cameraMode: resolvedStoryCameraMode,
+        dialogueMode: requestedDialogueMode,
+        dialogLanguage,
+      });
+
       const { systemPrompt } = buildStaticFirstStorySystemPrompt({
         isAdOrAffiliate,
         storyArchetype,
@@ -2847,7 +2890,9 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         timelineSpec,
         includeVoiceover,
         languageInstruction,
-        dialogueModeDirective,
+        dialogueModeDirective: [dialogueModeDirective, dialoguePsychologyStoryDirective]
+          .filter(Boolean)
+          .join('\n\n'),
         styleSpec,
         targetAspectRatio,
         resolvedTargetModel,
@@ -3044,6 +3089,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         visualStyle = 'cinematic-realism',
         dialogLanguage = 'indonesian',
         dialogueMode: rawEnhanceDialogueMode = 'auto',
+        dialoguePsychology: rawEnhanceDialoguePsychology = 'auto',
         duration: rawEnhanceDuration = '15-30s',
         cameraMode: rawEnhanceCamMode = 'auto',
         tropeArchetype: rawEnhanceTrope = 'auto',
@@ -3080,6 +3126,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         visualStyle,
         dialogLanguage,
         dialogueMode: rawEnhanceDialogueMode,
+        dialoguePsychology: rawEnhanceDialoguePsychology,
         duration: rawEnhanceDuration,
         cameraMode: rawEnhanceCamMode,
         tropeArchetype: rawEnhanceTrope,

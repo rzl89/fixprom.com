@@ -98,6 +98,14 @@ export type DialogueMode =
   | 'character_dialogue' // Dialog langsung antar 2+ karakter (tanpa narasi)
   | 'none';              // Tanpa dialog & tanpa suara (ekspresi, perilaku, aksi visual)
 
+export type DialoguePsychologyMode =
+  | 'auto'
+  | 'escalating_curious_to_panic'
+  | 'panic_urgent'
+  | 'fear_dread'
+  | 'awe_wonder'
+  | 'curious_puzzled';
+
 export type CameraPerspectiveMode =
   | 'auto'                   // Otomatis variatif sesuai format viral kategori (VLOG / POV / Sinematik)
   | 'vlog_host'              // Karakter utama / model tampil memegang kamera VLOG & berinteraksi langsung
@@ -390,6 +398,7 @@ export interface ContentIdea {
   productReferenceImage?: string;
   referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
+  dialoguePsychology?: DialoguePsychologyMode;
   cameraMode?: CameraPerspectiveMode;
   /** Strictly used ONLY when categoryId === 'time-travel' */
   timeTravelLocationId?: string;
@@ -447,6 +456,7 @@ export interface DevelopStoryOptions {
   };
   includeVoiceoverInVideo?: boolean;
   dialogueMode?: DialogueMode;
+  dialoguePsychology?: DialoguePsychologyMode;
   cameraMode?: CameraPerspectiveMode;
   productImage?: string;
   modelImage?: string;
@@ -494,6 +504,7 @@ export interface IdeaGenerationConfig {
   coStarImage?: string;
   referenceLockMode?: ReferenceLockMode;
   dialogueMode?: DialogueMode;
+  dialoguePsychology?: DialoguePsychologyMode;
   cameraMode?: CameraPerspectiveMode;
   timeTravelLocationId?: string;
   customTimeTravelLocation?: TimeTravelLocationItem;
@@ -834,6 +845,7 @@ export interface Project {
   platform?: Platform;
   cameraMode?: CameraPerspectiveMode;
   dialogueMode?: DialogueMode;
+  dialoguePsychology?: DialoguePsychologyMode;
   creativeFramework?: string;
   hookStyle?: string;
   globalGuidance?: string;
