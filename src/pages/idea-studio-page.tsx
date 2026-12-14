@@ -22,6 +22,7 @@ import {
   Modal,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
+import { QuarksMotionCanvas } from '@/components/visual/QuarksMotionCanvas';
 import { useProjectStore } from '@/stores/project-store';
 import {
   useSubscriptionStore,
@@ -2748,6 +2749,13 @@ export const IdeaStudioPage: React.FC = () => {
                         </p>
                       </div>
                     </div>
+                    {cur.id === 'motion_explainer' && (
+                      <QuarksMotionCanvas
+                        variant="motion_explainer_21"
+                        interactive
+                        showControls
+                      />
+                    )}
                     <div
                       className={`flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg border text-xs leading-snug ${
                         isUsingRecommended
@@ -4582,6 +4590,11 @@ export const IdeaStudioPage: React.FC = () => {
                     <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-ink/85 text-paper border border-white/15">
                       {style.category}
                     </span>
+                    {style.id === 'motion_explainer' && (
+                      <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/90 text-slate-950 shadow-sm">
+                        3D Live VFX
+                      </span>
+                    )}
                     {isCategoryCurated && (
                       <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-700 text-white">
                         {style.id === styleRecommendation.styleId ? 'Rekomendasi' : 'Cocok'}

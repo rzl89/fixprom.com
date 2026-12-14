@@ -359,9 +359,9 @@ export const VISUAL_STYLES_REGISTRY = [
     name: '21 — Motion Graphic / Infographic Explainer',
     category: 'Commercial',
     description:
-      'Visualisasi edukasi & sains 2.5D modern ala Kurzgesagt/Vox dengan ikonografi geometris tajam, metafora visual bersih, dan kontras warna zamrud-amber.',
+      'Visualisasi edukasi & sains 2.5D modern ala Kurzgesagt/Vox dengan ikonografi geometris tajam, partikel orbital 3D bercahaya, dan kontras warna zamrud-amber.',
     promptKeywords:
-      'Clean 2.5D modern vector motion-graphics explainer, deep slate canvas, luminous geometric visual metaphors and clean cutaway diagrams, emerald and amber accent glow, Kurzgesagt-grade visual clarity, zero unreadable tiny text',
+      'Clean 2.5D modern vector motion-graphics explainer, deep slate canvas, luminous geometric visual metaphors and clean cutaway diagrams, volumetric orbital particle streams, emerald and amber accent glow, Kurzgesagt-grade visual clarity, zero unreadable tiny text',
     negativePrompt:
       'photorealistic human skin pores, messy hand-drawn comic ink, gibberish unreadable chart labels, shaky handheld camera',
     mcpNegativePrompt:

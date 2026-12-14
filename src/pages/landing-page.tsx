@@ -21,6 +21,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
+import { QuarksMotionCanvas } from '@/components/visual/QuarksMotionCanvas';
 import { useAuthStore, hasPersistedAuthSessionHint } from '@/stores/auth-store';
 import {
   useAdminStore,
@@ -443,8 +444,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       </header>
 
       {/* Hero: Asymmetric Production Stage ("Prove, Don't Claim") */}
-      <section className="px-4 sm:px-6 pt-10 pb-14 sm:pt-14 sm:pb-20 border-b border-paper-line">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-start">
+      <section className="relative overflow-hidden px-4 sm:px-6 pt-10 pb-14 sm:pt-14 sm:pb-20 border-b border-paper-line">
+        <QuarksMotionCanvas
+          variant="editorial_hero"
+          className="absolute inset-0 pointer-events-none"
+        />
+        <div className="relative z-10 max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-start">
           {/* Left Column: Editorial Headline + Direct Action */}
           <div className="lg:col-span-5 space-y-6 lg:pt-2">
             <h1 className="font-display text-3xl sm:text-5xl lg:text-[3.1rem] font-bold tracking-[-0.03em] text-ink leading-[1.07]">
