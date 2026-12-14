@@ -27,6 +27,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { verifyJwt, looksLikeJwt } from '../src/lib/flowstoryboard/crypto.mjs';
+import { buildDialoguePsychologyDirective } from '../src/lib/flowstoryboard/dialogue-psychology.mjs';
 import {
   getSigningSecret,
   recordApiKeyUse,
@@ -1254,6 +1255,7 @@ Target Durasi: ${duration}`;
       tropeArchetype = 'auto',
       cliffhangerStyle = 'auto',
       dialogueMode: rawDialogueMode = 'auto',
+      dialoguePsychology: rawDialoguePsychology = 'auto',
       episodeNumber = 1,
       totalEpisodes = 1,
       culturalStylePreset = 'indonesia_modern',
@@ -1614,6 +1616,15 @@ Target Durasi: ${duration}`;
             cliffhangerStyle,
           })
         : '';
+    const storyPsychologyDir = buildDialoguePsychologyDirective({
+      categoryId: categoryId || 'relatable-animated',
+      dialoguePsychology: rawDialoguePsychology,
+      tropeArchetype,
+      cliffhangerStyle,
+      cameraMode: resolvedStoryCamMode,
+      dialogueMode: effectiveDialogueMode,
+      dialogLanguage: !includeVo ? 'none' : voLang === 'EN' ? 'english' : 'indonesian',
+    });
     const storyAdminBlock = [
       `CORE STORYBOARD ENGINE v3.0 (${storyArchetype}):\n${effectiveMcpStoryEngine.storyboardPrompt}`,
       STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
@@ -1628,6 +1639,7 @@ Target Durasi: ${duration}`;
         : null,
       storyViralArcDir ? storyViralArcDir.trim() : null,
       storyEpisodicDir ? storyEpisodicDir.trim() : null,
+      storyPsychologyDir ? storyPsychologyDir.trim() : null,
       mcpStoryTrendBlock ? mcpStoryTrendBlock.trim() : null,
       mcpCameraModeBlock ? mcpCameraModeBlock.trim() : null,
       storyTimeTravelPreset

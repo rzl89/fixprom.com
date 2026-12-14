@@ -149,6 +149,20 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             aspectRatio: { type: 'string', enum: ['9:16', '16:9', '1:1', '4:5'], default: '9:16' },
             voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
             dialogueMode: { type: 'string', enum: ['auto', 'none', 'character_dialogue', 'narration'], default: 'auto' },
+            dialoguePsychology: {
+              type: 'string',
+              enum: [
+                'auto',
+                'escalating_curious_to_panic',
+                'panic_urgent',
+                'fear_dread',
+                'awe_wonder',
+                'curious_puzzled',
+              ],
+              default: 'auto',
+              description:
+                'Psikologi & emosi dialog realistis untuk time-travel, mystery-horror, what-if, microdrama (escalating_curious_to_panic, panic_urgent, fear_dread, awe_wonder, curious_puzzled, atau auto).',
+            },
             visualStyleId: {
               type: 'string',
               description:

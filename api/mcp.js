@@ -444,6 +444,19 @@ const TOOLS = [
           default: 'auto',
           description: 'Format dialog & suara: auto (sesuai kategori — stickman default visual ekspresi tanpa suara), none (tanpa dialog & tanpa suara, ekspresi/tingkah laku visual saja), character_dialogue (dialog langsung antar 2+ karakter tanpa narator), atau narration (voiceover pencerita).',
         },
+        dialoguePsychology: {
+          type: 'string',
+          enum: [
+            'auto',
+            'escalating_curious_to_panic',
+            'panic_urgent',
+            'fear_dread',
+            'awe_wonder',
+            'curious_puzzled',
+          ],
+          default: 'auto',
+          description: 'Psikologi & emosi dialog realistis untuk kategori time-travel, mystery-horror, what-if, dan microdrama agar ucapan terasa spontan dan terikat pada situasi/arketipe yang dipilih.',
+        },
         targetModel: {
           type: 'string',
           enum: MCP_TARGET_VIDEO_MODELS.map((m) => m.id),

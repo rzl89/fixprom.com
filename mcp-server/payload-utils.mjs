@@ -41,7 +41,7 @@ const TOOL_ALLOWED_ARG_KEYS = Object.freeze({
   fixprom_generate_storyboard: [
     'ideaTitle','premise','categoryId','subcategoryId','subcatName','subcatDescription',
     'tropeArchetype','cliffhangerStyle','visualStyleId','targetModel','duration','panelCount',
-    'aspectRatio','projectType','cameraMode','voiceoverLanguage','dialogueMode',
+    'aspectRatio','projectType','cameraMode','voiceoverLanguage','dialogueMode','dialoguePsychology',
     'includeVoiceover','timeTravelLocationId','episodeNumber','totalEpisodes',
   ],
 });
