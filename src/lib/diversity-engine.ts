@@ -260,11 +260,11 @@ const IDEA_ENHANCEMENT_DIRECTION_BANKS: Record<string, IdeaEnhancementDirection[
     { id: 'single-moment', label: 'Satu Momen Penentu', instruction: 'Susun ulang konsep berpusat pada satu momen atau benda spesifik yang mengubah arah kejadian.' },
   ],
   whatIf: [
-    { id: 'everyday-adaptation', label: 'Adaptasi Kehidupan Sehari-hari', instruction: 'Jelajahi bagaimana manusia menyesuaikan rutinitas, rumah, pekerjaan, dan hubungan ketika aturan realitas pada premis berubah.' },
-    { id: 'resource-chain', label: 'Rantai Dampak Sumber Daya', instruction: 'Ikuti satu sumber daya penting dan tunjukkan konsekuensi berantai yang tidak langsung terpikirkan.' },
-    { id: 'social-system-shift', label: 'Perubahan Tatanan Sosial', instruction: 'Fokus pada bagaimana aturan alternatif mengubah kebiasaan, pekerjaan, aturan sosial, atau pembagian kekuasaan.' },
-    { id: 'survival-perspective', label: 'Sudut Pandang Bertahan Hidup', instruction: 'Masuk melalui satu masalah konkret yang harus diatasi manusia dalam dunia alternatif tersebut.' },
-    { id: 'small-rule-big-impact', label: 'Satu Aturan, Dampak Besar', instruction: 'Pertahankan satu perubahan utama dari ide pengguna lalu bangun konsekuensi turunan yang unik dan logis di dalam premis imajinatif itu.' },
+    { id: 'everyday-adaptation', label: 'Dampak pada Rutinitas', instruction: 'Tunjukkan satu perubahan langsung pada rutinitas, benda, atau tindakan sehari-hari akibat asumsi What-If tersebut.' },
+    { id: 'resource-chain', label: 'Satu Konsekuensi Sumber Daya', instruction: 'Telusuri satu dampak langsung pada satu sumber daya yang benar-benar terkait dengan premis; jangan memperluasnya menjadi rantai sistemik yang jauh.' },
+    { id: 'social-system-shift', label: 'Aturan Harian yang Berubah', instruction: 'Fokus pada satu kebiasaan atau aturan sehari-hari yang terdampak langsung, bukan perubahan masyarakat atau kekuasaan secara luas.' },
+    { id: 'survival-perspective', label: 'Satu Masalah Langsung', instruction: 'Tampilkan satu masalah konkret yang langsung muncul dari perubahan hipotetis dan jelaskan penyebabnya secara sederhana.' },
+    { id: 'small-rule-big-impact', label: 'Satu Aturan, Satu Dampak', instruction: 'Pertahankan satu perubahan utama lalu jelaskan satu atau dua konsekuensi tingkat pertama yang paling relevan dan logis.' },
   ],
   factual: [
     { id: 'misconception-check', label: 'Uji Miskonsepsi', instruction: 'Mulai dari kesalahpahaman yang umum, lalu luruskan dengan penjelasan dan bukti yang akurat.' },
