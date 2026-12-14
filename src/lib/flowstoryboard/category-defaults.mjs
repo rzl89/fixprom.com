@@ -52,6 +52,19 @@ export function buildCameraModeDirective({
   const mode = normalizeCameraMode(cameraMode);
   const cat = String(categoryId || '').trim();
   const isSilent = dialogLanguage === 'none';
+  if (cat.trim().toLowerCase() === 'what-if') {
+    return stage === 'ideas'
+      ? `=== WHAT-IF EXPLANATORY CAMERA & VISUAL RULES ===
+- Use neutral explanatory coverage rather than a user-selected camera persona: clear establishing views, close-up details, comparisons, and mechanism views where useful.
+- Keep the image focused on the premise, the relevant object/phenomenon, and its immediate consequence. Do not force a vlog host, selfie framing, first-person POV hands, or character-to-camera interaction.
+- Choose the clearest visual angle for each explanatory beat; visual clarity takes priority over cinematic spectacle.
+=== END WHAT-IF EXPLANATORY CAMERA RULES ===`
+      : `=== WHAT-IF EXPLANATORY VISUAL COVERAGE ===
+- Use neutral third-person explanatory coverage: clear establishing views, concise detail shots, side-by-side comparisons, and mechanism/cutaway views only when useful to explain the causal chain.
+- Do not use selfie-vlog framing, first-person POV hands, direct-to-camera host performance, or forced character interaction.
+- Every shot must explain the specific premise or one direct consequence; prioritize legibility and continuity over spectacle.
+=== END WHAT-IF EXPLANATORY VISUAL COVERAGE ===`;
+  }
 
   if (mode === 'vlog_host') {
     return stage === 'ideas'
@@ -218,12 +231,12 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "negativePrompt": "slapstick comedy expressions, flat sitcom lighting, physical domestic abuse, gore, commercial product placement, inconsistent actor faces, face swapping between protagonist and antagonist, staring blankly at camera lens"
   },
   "what-if": {
-    "creativeFramework": "Alur 'Realitas Alternatif & Probabilitas Tak Terhingga' (adaptif 8/9 panel): Mode Adaptif Cerdas — bebaskan sepenuhnya dari aturan fisika atau buku teks kaku! Jika user meminta dunia alternatif / sci-fi / referensi film (mis. hidup di dunia kuantum ala Ant-Man, planet asing, atau naga di kota modern), MASUK 100% KE DALAM DUNIA TERSEBUT sejak Panel 1 bersama manusia nyata yang hidup, bernapas, bergerak, dan berinteraksi di dalamnya; jika topik berupa eksperimen skala dunia, visualisasikan dampak nyatanya melalui adegan penuh manusia dan hiperbola memukau yang memancing respons 'wow... tidak disangka seperti itu!'. DILARANG KERAS diagram molekul bola-tongkat, kotak inset, atau grafik buku teks!",
-    "hookStyle": "0-3 detik Immediate World Immersion Hook: Dilarang keras memakai pembuka lambat atau diagram buku teks! Langsung lempar penonton ke tengah dunia alternatif / realitas baru yang memukau secara visual disertai manusia nyata dan klaim hook tinggi dopamin.",
-    "visualGuidance": "100% adegan sinematik penuh layar (full-bleed) yang memperlihatkan manusia nyata hidup, berjalan, menyentuh lingkungan surealis, dan bereaksi langsung di dalam dunia alternatif/kuantum/fantasi tersebut. Terjemahkan otomatis referensi film (mis. Ant-Man, Interstellar, Avatar) menjadi visual dunia bioluminescent, fraktal subatomik, kosmik, dan kostum penjelajah bercahaya yang aman hak cipta. NOL inset diagram, NOL ikon siluet manusia putih!",
-    "globalGuidance": "Eksplorasi probabilitas tak terhingga dengan imajinasi liar namun terasa nyata dialami manusia di layar—bebas dari sanggahan ilmiah atau kekakuan akademis. Pertahankan konsistensi tokoh manusia dan lingkungan dunia barunya di seluruh panel.",
-    "customDirective": "Dipimpin oleh narator atau dialog antartokoh Bahasa Indonesia yang alami dan penuh rasa takjub. Jika foto model IMAGE_A diunggah atau mode VLOG/POV aktif, hadirkan karakter tersebut hidup langsung di dalam dunia alternatif tersebut. Tanamkan twist probabilitas tak terduga di tengah cerita dan klimaks 'wow... tidak disangka seperti itu!' di akhir.",
-    "negativePrompt": "textbook molecule diagram, ball-and-stick chemistry model, grey electron probability cloud chart, picture-in-picture inset box, white stick-figure silhouette scale icon, floating infographic overlay, sterile laboratory schematic, unreadable gibberish chart text, mundane earth rock background replacing requested quantum/sci-fi world, teen romance drama, blurry muddy dark visuals"
+    "creativeFramework": "Kerangka What If Eksplanatori (8 panel): Ajukan satu pertanyaan hipotetis yang jelas, tetapkan kondisi awal berdasarkan fakta yang relevan, ubah satu aturan atau kondisi, lalu jelaskan dampak langsung dan konsekuensi tingkat pertama secara berurutan. Batasi cakupan pada hal yang benar-benar mengikuti premis; jangan memperluas ke dampak global atau peradaban kecuali diminta dan punya hubungan sebab-akibat langsung. Pisahkan fakta nyata, asumsi skenario, dan hasil spekulatif. Akhiri dengan jawaban ringkas terhadap pertanyaan awal, bukan twist dramatis.",
+    "hookStyle": "0-3 detik: Tampilkan pertanyaan What If yang spesifik bersama objek, kondisi, atau fenomena utamanya. Hook harus memancing rasa ingin tahu melalui pertanyaan dan visual yang jelas, bukan hiperbola atau klaim sensasional.",
+    "visualGuidance": "Gunakan visual penjelas yang membantu pemahaman: demonstrasi realistis, perbandingan sebelum-sesudah, perbandingan skala, close-up mekanisme, atau diagram sederhana bila benar-benar diperlukan. Setiap visual harus menjelaskan satu tahap sebab-akibat. Hindari adegan manusia, lokasi, dan aksi yang tidak berhubungan langsung dengan pertanyaan.",
+    "globalGuidance": "Pertahankan satu premis hipotetis dan jelaskan hanya konsekuensi langsung yang relevan. Fakta dasar harus akurat; asumsi yang sengaja diubah harus dinyatakan sebagai aturan skenario; hasil yang belum pasti harus diberi batasan. Jangan mengarang angka, hasil riset, mekanisme, atau kesimpulan ilmiah.",
+    "customDirective": "Susun 8 panel eksplanatori: (1) pertanyaan dan kondisi awal, (2) fakta dasar, (3) satu perubahan hipotetis, (4) dampak langsung, (5) konsekuensi sebab-akibat berikutnya, (6) mekanisme atau batasan, (7) bagian yang masih tidak pasti atau imajinatif, (8) jawaban ringkas. Narasi Bahasa Indonesia harus alami, lugas, dan mudah dipahami. Jangan menambahkan konflik, twist, atau sub-plot yang tidak dibutuhkan.",
+    "negativePrompt": "unrelated subplot, arbitrary dramatic twist, unsupported scientific claims, fabricated statistics, fake research citations, unlimited cascading consequences, global catastrophe without direct causal basis, sensationalist exaggeration, misleading scientific certainty, unnecessary character drama, irrelevant cinematic spectacle"
   },
   "ai-transformation": {
     "creativeFramework": "Alur 'Time-Lapse Evolution & Metamorfosis Terkunci' (adaptif 8/9 panel): Mengikuti format viral AI Transformation di TikTok & Shorts (renovasi ruang terbengkalai Hari 1 ke Hari 100, evolusi kota/zaman lintas dekade, atau objek biasa bertransformasi bertahap menjadi mahakarya futuristik). (Panel 1) Kondisi awal ekstrem yang kontras atau flash-teaser singkat wujud akhir; (Panel 2) Titik nol (Stage 1) terkunci rapi di tengah frame; (Panel 3-4) Perubahan struktur & pembersihan/pembentukan tahap awal; (Panel Tengah / Re-Hook detik 8-12) Lompatan evolusi paling mengejutkan saat elemen mewah/canggih mulai tumbuh; (Panel 6-7) Detail pencahayaan, tekstur 4K, dan kehidupan mulai mengisi ruang/subjek; (Panel Akhir) Reveal wujud paripurna yang memukau & match-cut mulus kembali ke Panel 1 untuk infinite replay loop.",
