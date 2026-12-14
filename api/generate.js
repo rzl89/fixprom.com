@@ -962,7 +962,12 @@ export function buildEnhanceIdeaPrompts({
   ideaMemory = null,
 } = {}) {
   const normCam = normalizeCameraMode(cameraMode);
-  const isAffiliateEnhance = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
+  const normalizedEnhanceCategory = String(categoryId || '').trim().toLowerCase();
+  const isAffiliateEnhance = normalizedEnhanceCategory === 'affiliate-marketing';
+  const isCommercialEnhance = ['affiliate-marketing', 'product-story'].includes(normalizedEnhanceCategory);
+  const isMysteryEnhance = normalizedEnhanceCategory === 'mystery-horror';
+  const isScenicEnhance = normalizedEnhanceCategory === 'scenic-aesthetic';
+  const isRestorationEnhance = normalizedEnhanceCategory === 'satisfying-restoration';
   const isStory = isStorytellingCategory(categoryId);
   const isWhatIf = isInfiniteProbabilityWhatIfCategory(categoryId);
   const enhanceCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
@@ -1003,13 +1008,19 @@ export function buildEnhanceIdeaPrompts({
     ? `${STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT}\n\n${CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT}`
     : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT;
 
-  const categorySpecificQuality = isAffiliateEnhance
+  const categorySpecificQuality = isCommercialEnhance
     ? 'Commercial ideas must stay product-led, buyer-useful, and factually honest; never invent product features, prices, discounts, testimonials, scarcity, or claims.'
     : isStory
       ? 'Storytelling ideas must preserve the recognizable central subject but select a fresh story engine suited to this premise. A shocking twist is optional, not mandatory.'
       : isWhatIf
         ? 'What-if concepts must remain inside the alternate-world premise while exploring a fresh, coherent consequence.'
-        : 'Factual and practical concepts must teach or demonstrate something accurate, useful, and safe without manufacturing drama or unsupported facts.';
+        : isMysteryEnhance
+          ? 'Mystery concepts should build curiosity through a specific clue, evidence gap, witness, timeline, or interpretation; they must not be mislabeled or forced into a generic factual explainer.'
+          : isScenicEnhance
+            ? 'Scenic concepts should develop through distinct visual and sensory progression, atmosphere, scale, texture, and light; do not force an artificial conflict or twist.'
+            : isRestorationEnhance
+              ? 'Restoration concepts should focus on a believable diagnosis, careful process, material change, and observable result. Keep claims about materials and techniques accurate.'
+              : 'Factual and practical concepts must teach or demonstrate something accurate, useful, and safe without manufacturing drama or unsupported facts.';
 
   const systemPrompt = `You are Fixprom's category-aware Creative Development Director for short-form content.
 Your job is to transform the user's draft into a meaningfully fresh, production-ready concept while keeping the central idea recognizable.
