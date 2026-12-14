@@ -94,6 +94,7 @@ import { useSubscriptionStore } from '@/stores/subscription-store';
 import { saveIdeasToSupabase, fetchRecentIdeasFromSupabase, supabase } from '@/lib/supabase';
 import {
   getDiverseAngles,
+  getIdeaEnhancementDirection,
   filterDiverseBatch,
   CREATIVE_DIMENSIONS,
 } from '@/lib/diversity-engine';
@@ -1423,6 +1424,30 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
 
   try {
     const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
+    let recentIdeas: Array<{
+      title: string; hook: string; premise: string; synopsis?: string;
+      conflict?: string; ending?: string; categoryId?: string;
+    }> = [];
+    try {
+      recentIdeas = await fetchRecentIdeasFromSupabase(
+        categoryId,
+        categoryId === 'microdrama' ? 40 : 20
+      );
+    } catch (historyError) {
+      console.warn('[enhanceUserIdea] Could not load same-account idea history:', historyError);
+    }
+    const enhancementDirection = getIdeaEnhancementDirection(categoryId);
+    const clipHistoryField = (value: unknown, maxLength: number): string =>
+      String(value || '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
+    const recentIdeaMemory = recentIdeas.slice(0, 12).map((idea) => ({
+      categoryId: clipHistoryField(idea.categoryId || categoryId, 80),
+      title: clipHistoryField(idea.title, 180),
+      hook: clipHistoryField(idea.hook, 240),
+      premise: clipHistoryField(idea.premise, 420),
+      synopsis: clipHistoryField(idea.synopsis, 420),
+      conflict: clipHistoryField(idea.conflict, 280),
+      ending: clipHistoryField(idea.ending, 240),
+    })).filter((idea) => idea.title || idea.hook || idea.premise);
     const { data: { session } } = typeof window !== 'undefined'
       ? await supabase.auth.getSession()
       : { data: { session: null } };
@@ -1454,6 +1479,8 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
           cliffhangerStyle,
           timeTravelLocationId,
           customTimeTravelLocation,
+          creativeDirection: enhancementDirection,
+          ideaMemory: { recentIdeas: recentIdeaMemory },
           uiLanguage: 'id',
         },
       }),

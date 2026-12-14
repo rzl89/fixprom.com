@@ -38,6 +38,7 @@ import {
   buildVisionIdeasDirective,
   buildVisionStoryDirective,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
+import { getIdeaEnhancementDirection } from '@/lib/diversity-engine';
 
 const EXPECTED_12_SCIENTIFIC_CATEGORIES = [
   'educational-facts',
@@ -291,7 +292,7 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(studioSource).toContain('userBrief: additionalTheme.trim() || undefined');
   });
 
-  it('aligns buildEnhanceIdeaPrompts with Generate Ide AI contracts (wow/dopamine + camera/trope/cliffhanger/location for storytelling vs scientific research for what-if)', () => {
+  it('buildEnhanceIdeaPrompts preserves the idea anchor while enabling category-aware creative variation and same-account anti-repetition', () => {
     const storyEnhance = buildEnhanceIdeaPrompts({
       rawIdea: 'Kameramen masuk ke ruang mesin Titanic tepat 10 menit sebelum tabrakan gunung es',
       categoryId: 'time-travel',
@@ -300,20 +301,42 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       tropeArchetype: 'secret_identity',
       cliffhangerStyle: 'shock_reveal',
       timeTravelLocationId: 'world_titanic_1912',
+      creativeDirection: {
+        id: 'unexpected-witness',
+        label: 'Sudut Saksi Tak Terduga',
+        instruction: 'Gunakan sudut saksi yang mengubah pemahaman penonton.',
+      },
+      ideaMemory: {
+        recentIdeas: [{
+          categoryId: 'time-travel',
+          title: 'Konsep sebelumnya tentang ruang mesin kapal',
+          hook: 'Satu petunjuk mengubah semuanya',
+          premise: 'Seorang kru menemukan catatan tersembunyi di ruang mesin.',
+          conflict: 'Kru berbeda pendapat soal arti catatan itu.',
+        }],
+      },
     });
-    expect(storyEnhance.systemPrompt).toContain(STATIC_STORYTELLING_WOW_CONTRACT);
-    expect(storyEnhance.systemPrompt).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(storyEnhance.systemPrompt).not.toContain(STATIC_STORYTELLING_WOW_CONTRACT);
+    expect(storyEnhance.systemPrompt).toContain('Do not force one universal formula');
+    expect(storyEnhance.systemPrompt).toContain('Category framework:');
     expect(storyEnhance.systemPrompt).toContain('MODE KAMERA WAJIB: SINEMATIK ORANG KETIGA');
     expect(storyEnhance.systemPrompt).toContain('Titanic');
+    expect(storyEnhance.userMsg).toContain('USER IDEA ANCHOR');
+    expect(storyEnhance.userMsg).toContain('CREATIVE REBUILD PERMISSION');
+    expect(storyEnhance.userMsg).toContain('Direction ID: unexpected-witness');
+    expect(storyEnhance.userMsg).toContain('SAME-ACCOUNT PREVIOUS IDEAS');
+    expect(storyEnhance.userMsg).toContain('Konsep sebelumnya tentang ruang mesin kapal');
     expect(storyEnhance.userMsg).toContain('CHARACTER-TO-CHARACTER DIALOGUE ONLY');
     expect(storyEnhance.userMsg).toContain('cinematic_third_person');
+    expect(storyEnhance.systemPrompt).toContain('Do NOT force a fixed 3–5 sentence template');
 
     const sciEnhance = buildEnhanceIdeaPrompts({
       rawIdea: 'Apa jadinya kalau gravitasi Bumi melemah setengahnya selama 10 detik dan penjelasannya secara sains',
       categoryId: 'educational-facts',
     });
-    expect(sciEnhance.systemPrompt).toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
+    expect(sciEnhance.systemPrompt).not.toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
     expect(sciEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
+    expect(sciEnhance.userMsg).toContain('FACTUAL / SCIENTIFIC CATEGORY GUARDRAILS');
     expect(sciEnhance.userMsg).toContain('SCIENTIFIC FACTS & LATEST RESEARCH DEVELOPMENT');
 
     const quantumEnhance = buildEnhanceIdeaPrompts({
@@ -323,7 +346,24 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(quantumEnhance.systemPrompt).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
     expect(quantumEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
     expect(quantumEnhance.systemPrompt).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
-    expect(quantumEnhance.userMsg).toContain('WHAT-IF INFINITE PROBABILITY');
+    expect(quantumEnhance.userMsg).toContain('WHAT-IF CATEGORY GUARDRAILS');
+  });
+
+  it('selects creative directions that fit storytelling, factual, tutorial, and commercial categories', () => {
+    const storyDirection = getIdeaEnhancementDirection('microdrama', () => 0);
+    const factualDirection = getIdeaEnhancementDirection('educational-facts', () => 0);
+    const howtoDirection = getIdeaEnhancementDirection('howto-diy', () => 0);
+    const commercialDirection = getIdeaEnhancementDirection('product-story', () => 0);
+    expect(storyDirection.id).toBe('consequence-chain');
+    expect(factualDirection.id).toBe('misconception-check');
+    expect(howtoDirection.id).toBe('diagnosis-first');
+    expect(commercialDirection.id).toBe('buyer-objection');
+    expect(new Set([
+      storyDirection.id,
+      factualDirection.id,
+      howtoDirection.id,
+      commercialDirection.id,
+    ]).size).toBe(4);
   });
 
   it('unlocks infinite-probability alternate realities on what-if Static-First prefixes, removes infographic cutaways & translates cinematic film references', () => {
