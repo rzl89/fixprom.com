@@ -615,7 +615,7 @@ Respond with a JSON object containing a single key "ideas" which is an array of 
 
   const staticPrefix = [
     coreEngineIdeasBlock,
-    VIRAL_ENGAGEMENT_RUBRIC_V3,
+    isWhatIf ? null : VIRAL_ENGAGEMENT_RUBRIC_V3,
     staticArchetypePrompt,
     foundationalDirective ? foundationalDirective.trim() : null,
     liveTrendDirective ? liveTrendDirective.trim() : null,
@@ -959,7 +959,7 @@ export function buildEnhanceIdeaPrompts({
     dialogLanguage,
     stage: 'ideas',
   });
-  const viralArcDir = buildCategoryViralArcDirective({
+  const viralArcDir = isWhatIf ? '' : buildCategoryViralArcDirective({
     categoryId,
     tropeArchetype,
     cliffhangerStyle,
