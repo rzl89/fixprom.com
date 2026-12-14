@@ -858,7 +858,7 @@ export default async function handler(req, res) {
         : rawIdeaDialogLang === 'none' && resolvedIdeaDialogueMode !== 'none'
           ? 'indonesian'
           : rawIdeaDialogLang;
-    const resolvedIdeaCameraMode = normalizeCameraMode(rawCameraMode);
+    const resolvedIdeaCameraMode = category === 'what-if' ? 'auto' : normalizeCameraMode(rawCameraMode);
     const ideaTimeTravelPreset =
       category === 'time-travel' && rawIdeaTimeTravelLoc
         ? getTimeTravelLocationById(rawIdeaTimeTravelLoc)
@@ -1525,17 +1525,17 @@ Target Durasi: ${duration}`;
    - Panel 9: Takeaway / Celebration — presenter reaction + 1-line tip or call to action
    STRICT RULE: ZERO brand CTA panels, ZERO product logo end-cards. Pure tutorial arc.`
       : storyArchetype === 'thought_experiment'
-      ? `9-PANEL EXPLANATORY / THOUGHT EXPERIMENT ARC (Kurzgesagt / Vsauce style):
-   - Panel 1: Hook Question — sharp scenario question posed visually, wide dramatic shot
-   - Panel 2: Initial Condition — show the world as it currently is (baseline reality)
-   - Panel 3: Scenario Trigger — the pivotal event begins, first physical effect visible
-   - Panel 4: Immediate Cascade — direct cause-and-effect domino shown in close detail
-   - Panel 5: Systemic Spread — effects ripple across ecosystems, infrastructure, or society
-   - Panel 6: Global Scale Impact — consequences at civilizational or planetary scale
-   - Panel 7: Scientific Mechanism — diagram overlay or explainer of why this happens
-   - Panel 8: Counterpoint / Paradox — unexpected twist or overlooked reality check
-   - Panel 9: Conclusion & Insight — final takeaway: what reality teaches us from this scenario
-   STRICT RULE: NO fictional teen drama, NO romantic subplot, NO brand CTA. Subject = phenomenon, science, civilization.`
+      ? `9-PANEL EXPLANATORY / THOUGHT EXPERIMENT ARC:
+   - Panel 1: What-If Question — state the exact hypothetical question and show its relevant subject
+   - Panel 2: Real-World Baseline — establish the normal fact or mechanism
+   - Panel 3: Single Changed Condition — introduce the one hypothetical assumption
+   - Panel 4: Immediate Effect — show the first direct consequence
+   - Panel 5: Next Direct Consequence — explain one additional causal step only
+   - Panel 6: Mechanism & Limits — clarify why it happens and what constraints remain
+   - Panel 7: Explanatory Evidence — use a relevant comparison, simple diagram, or visual demonstration if it improves understanding
+   - Panel 8: Facts & Uncertainty — distinguish established facts from scenario assumptions and unknown outcomes
+   - Panel 9: Direct Answer — answer the original question clearly; no forced twist or global escalation
+   STRICT RULE: Keep every effect directly connected to the single premise. Never present hypothetical outcomes as proven facts. No unrelated drama or brand CTA.`
       : `9-PANEL CINEMATIC STORY ARC:
    - Panel 1: Establishing Shot — set the world, mood, and stakes; introduce protagonist in context
    - Panel 2: Character & Desire — introduce character's goal, want, or daily reality up close
@@ -1578,7 +1578,7 @@ Target Durasi: ${duration}`;
     const effStoryVisual = storyCatOv.visualGuidance || storyCatDef.visualGuidance;
     const effStoryGlobal = storyCatOv.globalGuidance || storyCatDef.globalGuidance;
     const effStoryCustom = storyCatOv.customDirective || storyCatDef.customDirective;
-    const resolvedMcpCameraMode = normalizeCameraMode(rawStoryCamMode);
+    const resolvedMcpCameraMode = categoryId === 'what-if' ? 'auto' : normalizeCameraMode(rawStoryCamMode);
     const resolvedLockMode = normalizeReferenceLockMode(rawRefLockMode, categoryId || '');
     const storyActingSpec = getCategoryModelActingSpec(categoryId || '', {
       referenceLockMode: resolvedLockMode,
