@@ -69,6 +69,31 @@ export function resolveCategoryPrompt(categoryId = '', overrides = {}) {
   };
 }
 
+/**
+ * Merakit lima direktif kategori dan aturan bawaan kategori menjadi satu system prompt.
+ * Tidak menyisipkan prompt/archetype global.
+ */
+export function buildCategorySystemPrompt(categoryPrompt = {}) {
+  const id = String(categoryPrompt?.id || '').trim();
+  if (!id || !DEFAULT_CATEGORY_PROMPTS[id]) return '';
+  const fields = [
+    ['CREATIVE FRAMEWORK', categoryPrompt.creativeFramework],
+    ['HOOK STYLE', categoryPrompt.hookStyle],
+    ['VISUAL GUIDANCE', categoryPrompt.visualGuidance],
+    ['GLOBAL GUIDANCE', categoryPrompt.globalGuidance],
+    ['CUSTOM DIRECTIVE', categoryPrompt.customDirective],
+    ['NEGATIVE PROMPT', categoryPrompt.negativePrompt],
+  ];
+  const sections = fields
+    .filter(([, value]) => typeof value === 'string' && value.trim())
+    .map(([label, value]) => `### ${label}\n${value.trim()}`);
+  if (!categoryPrompt.disableBuiltinDirective) {
+    const builtin = getBuiltinCategoryDirective(id);
+    if (builtin) sections.push(`### CATEGORY-SPECIFIC BUILT-IN RULES\n${builtin}`);
+  }
+  return `=== SYSTEM PROMPT KHUSUS KATEGORI: ${id} ===\n${sections.join('\n\n')}\n=== AKHIR SYSTEM PROMPT KATEGORI ===`;
+}
+
 export function resolveCategoryWithOverrides(categoryObj, overrides = {}) {
   if (!categoryObj?.id) return null;
   const resolvedPrompt = resolveCategoryPrompt(categoryObj.id, overrides);
