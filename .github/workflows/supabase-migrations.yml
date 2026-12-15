@@ -38,15 +38,23 @@ jobs:
         with:
           version: v2.stable
 
+      - name: Prepare isolated Supabase CLI workspace
+        run: |
+          mkdir -p .supabase-ci
+          cp -R supabase/migrations .supabase-ci/migrations
+          cp supabase/config.toml .supabase-ci/config.toml
+          sed -i "s/project_id = \"contentfinder\"/project_id = \"fp${GITHUB_RUN_ID}\"/" .supabase-ci/config.toml
+          sed -i '/^\[db\]/a port = 55432\nshadow_port = 55430' .supabase-ci/config.toml
+
       - name: Start local Supabase stack
-        run: supabase start
+        run: supabase start --workdir .supabase-ci
 
       - name: Rebuild local database from migrations
-        run: supabase db reset
+        run: supabase db reset --workdir .supabase-ci
 
       - name: Stop local Supabase stack
         if: always() && steps.setup_supabase_cli.outcome == 'success'
-        run: supabase stop
+        run: supabase stop --workdir .supabase-ci
 
   deploy-production:
     name: Deploy migrations to production
