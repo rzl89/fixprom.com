@@ -1388,7 +1388,7 @@ export const AdminPanelPage: React.FC = () => {
       ],
     },
     {
-      section: 'ENGINE AI & KONTEN',
+      section: 'KONFIGURASI AI & KONTEN',
       items: [
         {
           id: 'llm' as const,
