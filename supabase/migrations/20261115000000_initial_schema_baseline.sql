@@ -235,6 +235,34 @@ CREATE INDEX IF NOT EXISTS idx_subscription_orders_inv ON public.subscription_or
 CREATE INDEX IF NOT EXISTS idx_subscription_orders_user ON public.subscription_orders USING btree (user_id);
 CREATE INDEX IF NOT EXISTS idx_video_jobs_user ON public.video_generation_jobs USING btree (user_id);
 
+-- Core configuration and support tables defined in server/db/schema.sql.
+-- These are required by later security migrations and app admin/runtime settings.
+CREATE TABLE IF NOT EXISTS public.system_settings (
+  key text NOT NULL,
+  value jsonb DEFAULT '{}'::jsonb NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT system_settings_pkey PRIMARY KEY (key)
+);
+
+CREATE TABLE IF NOT EXISTS public.contact_messages (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  name text NOT NULL,
+  email text NOT NULL,
+  whatsapp text,
+  category text DEFAULT 'general'::text NOT NULL,
+  subject text NOT NULL,
+  message text NOT NULL,
+  status text DEFAULT 'unread'::text NOT NULL,
+  user_id uuid,
+  admin_notes text,
+  replied_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT contact_messages_pkey PRIMARY KEY (id),
+  CONSTRAINT contact_messages_status_check CHECK (status = ANY (ARRAY['unread'::text, 'read'::text, 'replied'::text])),
+  CONSTRAINT contact_messages_user_id_fkey FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE SET NULL
+);
+
 -- Ensure all existing application tables have RLS enabled before any grants
 -- or policies are applied by the subsequent security migration.
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -249,6 +277,8 @@ ALTER TABLE public.provider_credentials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.video_generation_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.trend_observations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subscription_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.system_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
 
 -- The next security migration revokes direct execution of this function.
 -- The event trigger itself is platform/privilege-managed and is not recreated
