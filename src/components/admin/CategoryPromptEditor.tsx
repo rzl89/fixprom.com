@@ -77,7 +77,8 @@ export const CategoryPromptEditor: React.FC = () => {
   );
 
   const activeCategoryResolved = useMemo(
-    () => resolveCategoryWithOverrides(activeCategoryRaw, draftOverrides) || activeCategoryRaw,
+    () => (resolveCategoryWithOverrides(activeCategoryRaw, draftOverrides) || activeCategoryRaw) as
+      typeof activeCategoryRaw & { isCustomized?: boolean; disableBuiltinDirective?: boolean },
     [activeCategoryRaw, draftOverrides]
   );
 
@@ -229,10 +230,12 @@ export const CategoryPromptEditor: React.FC = () => {
     ];
 
     for (const category of CONTENT_CATEGORIES) {
-      const resolved = resolveCategoryWithOverrides(category, draftOverrides) || category;
+      const resolved = resolveCategoryWithOverrides(category, draftOverrides);
+      const values = (resolved || category) as typeof category & Record<string, unknown>;
+      const negativePrompt = DEFAULT_CATEGORY_PROMPTS[category.id]?.negativePrompt;
       lines.push(`## ${category.name} (${category.id})`, '');
       lines.push(`- Grup: ${category.group}`);
-      lines.push(`- Status: ${resolved.isCustomized ? 'Override kategori aktif' : 'Default kategori'}`, '');
+      lines.push(`- Status: ${resolved?.isCustomized ? 'Override kategori aktif' : 'Default kategori'}`, '');
       for (const [label, field] of [
         ['Creative Framework', 'creativeFramework'],
         ['Hook Style', 'hookStyle'],
@@ -241,7 +244,7 @@ export const CategoryPromptEditor: React.FC = () => {
         ['Custom Directive', 'customDirective'],
         ['Negative Prompt', 'negativePrompt'],
       ] as const) {
-        const value = resolved[field];
+        const value = field === 'negativePrompt' ? negativePrompt : values[field];
         if (typeof value === 'string' && value.trim()) {
           lines.push(`### ${label}`, '', value, '');
         }
