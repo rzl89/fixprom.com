@@ -261,7 +261,7 @@ export function buildStaticFirstIdeasSystemPrompt({
 
 /**
  * Static-First Prefix builder for `develop_story`.
- * Places 100% invariant Storyboard Engine + 8/9-Panel Rules + Dual-Language Contract + Static Blueprint Schema
+ * Combines the selected category System Prompt with a technical storyboard output schema
  * + Category Foundational Directives at the leading prefix (~2,400+ tokens), while appending runtime duration,
  * visual style, camera mode, episodic bridge, and vision grounding at the tail without losing a single creative rule.
  */
@@ -504,8 +504,7 @@ Kembangkan menjadi konsep yang secara kreatif berbeda tetapi tetap jelas berakar
 
 /**
  * Builds system & user prompts for "Generate Ulang Lokasi AI (1 Kredit)" (`action === 'generate_time_travel_locations'`)
- * aligned with Fixprom Storytelling Wow-Dopamine rules: globally recognizable mega-iconic events
- * & unexpected behind-the-scenes vantage points that trigger intense viewer curiosity.
+ * Uses only the selected Time Travel category System Prompt plus the output schema and request context.
  */
 export function buildTimeTravelLocationsPrompt({
   requestedGroup = 'nusantara_history',
@@ -541,7 +540,7 @@ export function buildTimeTravelLocationsPrompt({
   const ttSystemPrompt = [
     resolvedCategorySystemPrompt,
     '=== OUTPUT FORMAT CONTRACT (TECHNICAL ONLY) ===',
-    `Return only one valid JSON object with a top-level \\\"locations\\\" array containing exactly ${safeCount} items.`,
+    `Return only one valid JSON object with a top-level "locations" array containing exactly ${safeCount} items.`,
     'Each item must contain eraBadge, region, titleId, titleEn, researchFactId, englishSettingAnchor, and eraWardrobeHint.',
     'Write eraBadge, region, titleId, and researchFactId in natural Bahasa Indonesia. Write titleEn, englishSettingAnchor, and eraWardrobeHint in English as required by the output fields.',
     'Do not add markdown fences or explanations outside the JSON object.',
@@ -1188,8 +1187,8 @@ export default async function handler(req, res) {
         customDirective,
       } = payload || {};
 
-      // ── CONTENT ARCHETYPE DETECTION ──────────────────────────────────────
-      // Determine which of the 4 production engines to use based on category ID or category Name.
+      // ── CATEGORY IDENTIFICATION ─────────────────────────────────────────
+      // Resolve a category ID from the supplied name only when the caller omitted categoryId.
       let categoryId = payload?.categoryId || '';
       const catName = (payload?.categoryName || '').toLowerCase();
       if (!categoryId && catName) {
@@ -1842,7 +1841,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
                     ? 'None (ambient SFX only)'
                     : 'Bahasa Indonesia santai kontemporer';
 
-      // Determine story archetype from idea's category
+      // Resolve the story category from the selected idea
       let ideaCatId = idea?.categoryId || '';
       const ideaTitle = (idea?.title || '').toLowerCase();
       if (!ideaCatId && (ideaTitle.includes('bagaimana jika') || ideaTitle.includes('what if'))) {
@@ -1996,7 +1995,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const wantsBundledImageRender = !isSingleSceneOnly && payload?.bundleImageRender !== false;
       const minInitialCredits = isSingleSceneOnly ? 1 : 3 + (hasVisionImages ? 1 : 0);
 
-      // Parallelize profile/credit check + LLM config + prompt engine + trend radar in 1 single batch
+      // Parallelize profile/credit check + LLM config + category prompt + trend radar in one batch
       const [storyAuthCtx, storyLlmConfig, categoryPromptOverridesStory, activeStoryTrendRadar] = await Promise.all([
         requireAccountCredits(minInitialCredits, 'Generate Storyboard', false, ideaCatId),
         getRequestLlmConfig(),
