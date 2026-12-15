@@ -1411,7 +1411,7 @@ export const AdminPanelPage: React.FC = () => {
         },
         {
           id: 'prompts' as const,
-          label: 'Prompt Engine 31 Kategori',
+          label: 'System Prompt 31 Kategori',
           icon: <Sparkles className="w-4 h-4 shrink-0" />,
         },
         {
@@ -2174,26 +2174,6 @@ export const AdminPanelPage: React.FC = () => {
                 <span>
                   Default Model (gpt-6.1-terra) dipakai di seluruh generator teks, AI Vision, Fashion Studio (/tools), dan MCP tanpa fallback otomatis ke model lain. Pada gpt-6.1-terra, reasoning_effort default=&quot;none&quot; sehingga slider Temperature &amp; Vision Temperature aktif penuh; Vision Temperature &le; 0.35 otomatis mengaktifkan input_fidelity=&quot;high&quot;. Model reasoning murni (gpt-6-luna, o1, o3) mengabaikan temperature.
                 </span>
-              </div>
-
-              {/* Centralized Prompt Engine Notice */}
-              <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                    Pengaturan System Prompt 100% Terpusat di Prompt Engine 31 Kategori
-                  </p>
-                  <p className="text-[11px] text-zinc-400">
-                    Edit instruksi per-kategori maupun 4 engine utama (Storytelling, Commercial, How-To, Educational) langsung di tab Prompt Engine 31 Kategori tanpa risiko tertimpa override global.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('prompts')}
-                  className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition-colors"
-                >
-                  Buka Prompt Engine →
-                </button>
               </div>
 
               <div className="flex justify-end">
