@@ -41,13 +41,12 @@ import {
   PILOT_VIRAL_CATEGORY_IDS,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
-  fetchPromptEngineOverrides,
-  getArchetypeForCategory,
-  VIRAL_ENGAGEMENT_RUBRIC_V3,
-  resolveEffectiveEnginePrompts,
+  fetchCategoryPromptOverrides,
+  resolveCategoryPrompt,
+  buildCategorySystemPrompt,
   buildLiveTrendDirectiveForCategory,
-  fetchActiveTrendRadarForPromptEngine,
-} from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
+  fetchActiveTrendRadar,
+} from '../src/lib/flowstoryboard/category-prompt-registry.mjs';
 import {
   DEFAULT_CATEGORY_PROMPTS,
   SILENT_BY_DEFAULT_CATEGORIES,
@@ -107,12 +106,7 @@ import {
 import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
   buildUserPrimaryBriefDirective,
-  STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
-  STATIC_STORYTELLING_WOW_CONTRACT,
-  STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT,
-  CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
   isInfiniteProbabilityWhatIfCategory,
-  isStorytellingCategory,
 } from '../src/lib/flowstoryboard/user-brief-grounding.mjs';
 import {
   buildCategoryViralArcDirective,
@@ -905,32 +899,24 @@ export default async function handler(req, res) {
       });
     }
 
-    const baseIdeaPrompt = `You are Fixprom AI Creative Engine — a viral short-form video strategist grounded in real-world human behavior, social research, and high-retention storytelling for TikTok, Instagram Reels, and YouTube Shorts.
-
-CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
-- CATEGORY-TRUE AUTHENTICITY: Strictly obey the selected category's v3.0 Creative Framework, Hook Style, Visual Guidance, Global Guidance, and Custom Directive. Anchor realistic categories in authentic human psychology, and fully embrace stylized/imaginative worlds for animation, mythology, miniature/giant, or speculative what-if categories without forcing unrelated soap-opera drama.
-- RESEARCH-BACKED VIRALITY: Base each idea on proven 2026 viral triggers (0-3s curiosity gap, 8-12s mid-video re-hook, DM-share social currency, bookmark-save utility, or balanced two-sided comment debate).
-- Hook (0-3 detik) MUST START MID-ACTION, MID-TENSION, or OUTCOME-FIRST with concrete visual details. No generic greetings or slow intros.
-- Return output strictly as a JSON object with a key "ideas" containing an array of distinct concepts matching the requested count.`;
-
-    const [promptOverrides, activeTrendRadar] = await Promise.all([
-      fetchPromptEngineOverrides(supabase),
-      fetchActiveTrendRadarForPromptEngine(supabase),
+    const [categoryPromptOverrides, activeTrendRadar] = await Promise.all([
+      fetchCategoryPromptOverrides(supabase),
+      fetchActiveTrendRadar(supabase),
     ]);
-    const ideaArchetype = getArchetypeForCategory(category);
-    const ideaCatOv = promptOverrides?.categories?.[category] || {};
-    const ideaCatDef = DEFAULT_CATEGORY_PROMPTS[category] || {};
-    const effectiveIdeaEngine = resolveEffectiveEnginePrompts(ideaArchetype, promptOverrides);
+    const ideaCategoryPrompt = resolveCategoryPrompt(category, categoryPromptOverrides);
+    if (!ideaCategoryPrompt) {
+      return res.status(400).json({
+        success: false,
+        error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
+        message: `System Prompt kategori "${category || 'tidak dipilih'}" tidak ditemukan atau tidak valid. Gunakan salah satu dari 31 kategori Fixprom.`,
+      });
+    }
+    const categorySystemPrompt = buildCategorySystemPrompt(ideaCategoryPrompt);
     const { directiveBlock: mcpTrendDirective } = buildLiveTrendDirectiveForCategory(
       activeTrendRadar,
       category,
       'trend_first'
     );
-    const effIdeaFramework = ideaCatOv.creativeFramework || ideaCatDef.creativeFramework;
-    const effIdeaHook = ideaCatOv.hookStyle || ideaCatDef.hookStyle;
-    const effIdeaVisual = ideaCatOv.visualGuidance || ideaCatDef.visualGuidance;
-    const effIdeaGlobal = ideaCatOv.globalGuidance || ideaCatDef.globalGuidance;
-    const effIdeaCustom = ideaCatOv.customDirective || ideaCatDef.customDirective;
     const ideaCameraDir = buildCameraModeDirective({
       cameraMode: resolvedIdeaCameraMode,
       categoryId: category,
@@ -938,7 +924,6 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
       stage: 'ideas',
     });
     const isWhatIfIdea = isInfiniteProbabilityWhatIfCategory(category);
-    const isStoryIdea = isStorytellingCategory(category);
     const ideaViralArcDir = isWhatIfIdea ? '' : buildCategoryViralArcDirective({
       categoryId: category,
       tropeArchetype,
@@ -957,30 +942,16 @@ CRITICAL RULES (REAL-WORLD GROUNDING & VIRAL RETENTION):
           })
         : '';
     const ideaStaticBlock = [
-      `CORE ENGINE v3.0 (${ideaArchetype}):\n${effectiveIdeaEngine.ideasPrompt}`,
-      STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
-      isWhatIfIdea ? null : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
-      isWhatIfIdea ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT : null,
-      isStoryIdea && !isWhatIfIdea ? STATIC_STORYTELLING_WOW_CONTRACT : null,
-      category === 'affiliate-marketing'
-        ? 'AFFILIATE PRODUCT REVIEW DIRECTIVE: Focus strictly on product benefits, direct honesty/stress-test proof, crisp spoken creator voiceover, and yellow-basket / link conversion trigger. ZERO fictional storytelling or soap-opera framing.'
-        : null,
-      category === 'stickman' && resolvedIdeaDialogueMode === 'none'
-        ? 'STICKMAN SILENT PANTOMIME RULE: Default stickman stories communicate purely through exaggerated visual posture, facial expression lines, comic timing, and situational irony — ZERO spoken dialogue lines unless the user explicitly enables dialogue.'
-        : null,
-      isWhatIfIdea ? null : VIRAL_ENGAGEMENT_RUBRIC_V3,
-      baseIdeaPrompt,
-      effIdeaFramework ? `CREATIVE FRAMEWORK:\n${effIdeaFramework}` : null,
-      effIdeaHook ? `HOOK STYLE:\n${effIdeaHook}` : null,
-      effIdeaVisual ? `VISUAL GUIDANCE:\n${effIdeaVisual}` : null,
-      effIdeaGlobal ? `GLOBAL GUIDANCE:\n${effIdeaGlobal}` : null,
-      effIdeaCustom ? `CUSTOM DIRECTIVE:\n${effIdeaCustom}` : null,
+      categorySystemPrompt,
+      '=== OUTPUT FORMAT CONTRACT ===',
+      'Return only valid JSON with a top-level ideas array. Include all required fields for each idea and maintain the API response schema. Creator-facing ideas must be clear natural Bahasa Indonesia.',
+      ideaCameraDir ? ideaCameraDir.trim() : null,
+      ideaViralArcDir ? ideaViralArcDir.trim() : null,
+      ideaEpisodicDir ? ideaEpisodicDir.trim() : null,
       mcpTrendDirective ? mcpTrendDirective.trim() : null,
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+    ].filter(Boolean).join('\n\n');
 
-    const panelTargetCount = ideaArchetype === 'commercial' ? 9 : 8;
+    const panelTargetCount = ['product-story', 'affiliate-marketing'].includes(category) ? 9 : 8;
     const systemPrompt = `${ideaStaticBlock}
 
 MANDATORY INDONESIAN CREATOR LANGUAGE RULE:
@@ -1093,7 +1064,7 @@ Target Durasi: ${duration}`;
 
         const ideaCacheKey = buildOpenAIPromptCacheKey({
           scope: 'mcp_ideas',
-          archetype: ideaArchetype,
+          archetype: category,
           categoryId: category,
           isByok: Boolean(auth.isByok),
           apiKey: openAiKey,
@@ -1229,17 +1200,6 @@ Target Durasi: ${duration}`;
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
     }
 
-    // ─── ARCHETYPE MAP (mirrors generate.js & _archetype-engine.ts) ──────────
-    const STORYBOARD_ARCHETYPE_MAP = {
-      'product-story': 'commercial', 'affiliate-marketing': 'commercial',
-      'howto-cooking': 'how_to', 'howto-diy': 'how_to', 'howto-survival': 'how_to',
-      'howto-repair': 'how_to', 'howto-home-hacks': 'how_to', 'howto-gardening': 'how_to',
-      'howto-outdoor': 'how_to', 'howto-science': 'how_to', 'howto-art': 'how_to',
-      'howto-productivity': 'how_to', 'satisfying-restoration': 'how_to',
-      'what-if': 'thought_experiment', 'educational-facts': 'thought_experiment',
-      'mystery-horror': 'thought_experiment', 'scenic-aesthetic': 'thought_experiment',
-    };
-
     const {
       ideaTitle = '',
       brandName = '',
@@ -1322,16 +1282,16 @@ Target Durasi: ${duration}`;
     const timelineSlots = activeTimeline.slots;
     const voWindows = activeTimeline.voiceover_windows;
 
-    // Auto-detect archetype from categoryId; legacy projectType='ad' kept for backward compat
-    const rawProjectType = req.body?.projectType;
-    const detectedArchetype = STORYBOARD_ARCHETYPE_MAP[categoryId] || null;
-    const isCommercialCategory = detectedArchetype === 'commercial';
-    // isAd only when: commercial ad category, OR explicit projectType='ad' with no categoryId override
-    const isExplicitAd = rawProjectType === 'ad' && !categoryId;
-    const isAd = isCommercialCategory || isExplicitAd;
+    if (!DEFAULT_CATEGORY_PROMPTS[categoryId]) {
+      return res.status(400).json({
+        success: false,
+        error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
+        message: 'Storyboard harus menggunakan salah satu dari 31 kategori Fixprom yang valid. Tidak ada fallback ke prompt global atau kategori lain.',
+      });
+    }
+    const isCommercialCategory = ['product-story', 'affiliate-marketing'].includes(categoryId);
+    const isAd = isCommercialCategory;
     const projectType = isAd ? 'ad' : 'cinematic';
-    // Fine-grained archetype for prompt branching
-    const storyArchetype = detectedArchetype || (isAd ? 'commercial' : 'storytelling');
 
     const CATEGORY_DEFAULTS = {
       '1': { title: 'HydraGlow Skin Renewal Serum', premise: 'Kulit kusam dan lelah akibat polusi kota langsung bertransformasi menjadi glowing dan kenyal seketika dengan formula micro-hydrating serum.' },
@@ -1502,54 +1462,6 @@ Target Durasi: ${duration}`;
     const finalImageNegative = composedNegatives.image_negative_prompt;
     const finalVideoNegative = composedNegatives.video_negative_prompt;
 
-    // Build archetype-specific beat structure for the system prompt
-    const archetypeBeatStructure = isAd
-      ? `9-PANEL COMMERCIAL ARC (Product Ad):
-   - Panel 1: Hook — attention-grabbing opener (consumer problem statement, 0-3s visual)
-   - Panel 2: Pain Amplification — close-up showing the consumer's frustration or need
-   - Panel 3: Product Reveal — first appearance of the hero product in premium framing
-   - Panel 4: Feature Demo — close-up of key feature or ingredient in action
-   - Panel 5: Feature Callout — second feature or USP with graphic callout
-   - Panel 6: Benefit / Before-After — transformation scene or lifestyle benefit
-   - Panel 7: Lifestyle Shot — aspirational scene of product integrated into ideal life
-   - Panel 8: Social Proof / Result — testimonial, rating badge, or visible end result
-   - Panel 9: CTA + Brand End-Card — price, offer, urgency cue, brand logo, website`
-      : storyArchetype === 'how_to'
-      ? `9-PANEL HOW-TO / TUTORIAL ARC:
-   - Panel 1: Goal Reveal — show the finished result first (reverse hook), tease the wow outcome
-   - Panel 2: Problem / Starting Point — show the messy or unfinished starting state
-   - Panel 3: Materials & Tools — lay out what is needed, clean flat-lay or hands-presenting shot
-   - Panel 4: First Action — the process begins, hands in motion, first visible step
-   - Panel 5: Key Technique — the most important or surprising technique, extreme close-up
-   - Panel 6: Mid-Progress — clear visible improvement, satisfying transformation underway
-   - Panel 7: Final Step — almost done, anticipation building, hands in final motion
-   - Panel 8: Dramatic Reveal — finished product unveiled, satisfying beauty shot
-   - Panel 9: Takeaway / Celebration — presenter reaction + 1-line tip or call to action
-   STRICT RULE: ZERO brand CTA panels, ZERO product logo end-cards. Pure tutorial arc.`
-      : storyArchetype === 'thought_experiment'
-      ? `9-PANEL VIRAL THOUGHT EXPERIMENT / WHAT-IF ESCALATION ARC:
-   - Panel 1: Assumption-Break Hook (0-3s) — shatter common intuition directly inside the scenario/subject
-   - Panel 2: Human-Scale Anchor — relatable person/object interacting with the initial real-world physics or biological trigger
-   - Panel 3: Initial Rupture — sudden turning point where the hypothetical change visibly hits
-   - Panel 4: Rapid Domino Wave — cascading physical or everyday consequences sweeping people/surroundings
-   - Panel 5: Mid-Video Paradox Re-Hook — surprising counter-intuitive twist viewers never expected
-   - Panel 6: Extreme Escalation — large-scale visual peak (3D simulation, environment, or sensory reaction)
-   - Panel 7: Survival / Climax Moment — protagonists/subjects confronting the decisive pinch
-   - Panel 8: Peak Resolution — dramatic insight or survival reveal
-   - Panel 9: Mind-Blown Payoff & Seamless Loop — haunting or genius closing thought looping back to Panel 1
-   STRICT RULE: Ground initial mechanics in real logic (no fake citations/stats), honor active Camera Mode, render full-bleed visuals (zero sterile diagrams), and avoid wooden textbook phrases ("Dalam skenario ini", "Diagram:").`
-      : `9-PANEL CINEMATIC STORY ARC:
-   - Panel 1: Establishing Shot — set the world, mood, and stakes; introduce protagonist in context
-   - Panel 2: Character & Desire — introduce character's goal, want, or daily reality up close
-   - Panel 3: Inciting Incident — the disruption that sets the story in motion
-   - Panel 4: Rising Tension — stakes escalate, internal or external conflict intensifies
-   - Panel 5: Obstacle / Complication — biggest barrier or misunderstanding appears
-   - Panel 6: Turning Point — character makes a crucial decision or takes a risk
-   - Panel 7: Climax Build-Up — maximum emotional or physical tension, the point of no return
-   - Panel 8: Climax Moment — the peak: confrontation, revelation, or most emotional beat
-   - Panel 9: Resolution / Payoff — emotional release, twist, or earned transformation end frame
-   STRICT RULE: ZERO product CTA, ZERO brand taglines, ZERO commercial end-cards. Pure story arc.`;
-
     // On-screen text rule varies by archetype: ads get 3 placements, cinematic gets zero on-screen text overlays
     const onScreenTextRule = isAd
       ? `MINIMAL premium typography — maximum 3 text placements across all 9 panels (panel 1 hook, panel 5 spec callout, panel 9 brand end-card).`
@@ -1563,23 +1475,24 @@ Target Durasi: ${duration}`;
       ]`
       : `[]`;
 
-    const [storyOverrides, storyTrendRadar] = await Promise.all([
-      fetchPromptEngineOverrides(supabase),
-      fetchActiveTrendRadarForPromptEngine(supabase),
+    const [categoryPromptOverridesStory, storyTrendRadar] = await Promise.all([
+      fetchCategoryPromptOverrides(supabase),
+      fetchActiveTrendRadar(supabase),
     ]);
-    const storyCatOv = storyOverrides?.categories?.[categoryId || ''] || {};
-    const storyCatDef = DEFAULT_CATEGORY_PROMPTS[categoryId || ''] || {};
-    const effectiveMcpStoryEngine = resolveEffectiveEnginePrompts(storyArchetype, storyOverrides);
+    const storyCategoryPrompt = resolveCategoryPrompt(categoryId, categoryPromptOverridesStory);
+    if (!storyCategoryPrompt) {
+      return res.status(400).json({
+        success: false,
+        error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
+        message: `System Prompt kategori "${categoryId}" tidak ditemukan atau tidak valid. Storyboard tidak dibuat tanpa prompt kategori yang valid.`,
+      });
+    }
+    const categorySystemPrompt = buildCategorySystemPrompt(storyCategoryPrompt);
     const { directiveBlock: mcpStoryTrendBlock } = buildLiveTrendDirectiveForCategory(
       storyTrendRadar,
-      categoryId || '',
+      categoryId,
       'balanced'
     );
-    const effStoryFramework = storyCatOv.creativeFramework || storyCatDef.creativeFramework;
-    const effStoryHook = storyCatOv.hookStyle || storyCatDef.hookStyle;
-    const effStoryVisual = storyCatOv.visualGuidance || storyCatDef.visualGuidance;
-    const effStoryGlobal = storyCatOv.globalGuidance || storyCatDef.globalGuidance;
-    const effStoryCustom = storyCatOv.customDirective || storyCatDef.customDirective;
     const resolvedMcpCameraMode = normalizeCameraMode(rawStoryCamMode);
     const resolvedLockMode = normalizeReferenceLockMode(rawRefLockMode, categoryId || '');
     const storyActingSpec = getCategoryModelActingSpec(categoryId || '', {
@@ -1626,43 +1539,22 @@ Target Durasi: ${duration}`;
       dialogLanguage: !includeVo ? 'none' : voLang === 'EN' ? 'english' : 'indonesian',
     });
     const storyAdminBlock = [
-      `CORE STORYBOARD ENGINE v3.0 (${storyArchetype}):\n${effectiveMcpStoryEngine.storyboardPrompt}`,
-      STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
-      isWhatIfStory ? null : CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
-      isWhatIfStory ? STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT : null,
-      isStorytellingCat && !isWhatIfStory ? STATIC_STORYTELLING_WOW_CONTRACT : null,
-      categoryId === 'affiliate-marketing'
-        ? 'AFFILIATE VOICEOVER & I2V FOCUS: Craft crisp, authentic TikTok/Shopee affiliate presenter voiceover highlighting product proof and direct yellow-basket conversion WITHOUT fictional storytelling subplots.'
-        : null,
-      categoryId === 'stickman' && !includeVo
-        ? 'STICKMAN ZERO-DIALOGUE VISUAL PANTOMIME: Tell the entire comedic/emotional arc purely through expressive stick-figure body language, exaggerated pose silhouettes, facial expression lines, props, and SFX — ZERO spoken voiceover.'
-        : null,
-      storyViralArcDir ? storyViralArcDir.trim() : null,
-      storyEpisodicDir ? storyEpisodicDir.trim() : null,
-      storyPsychologyDir ? storyPsychologyDir.trim() : null,
+      categorySystemPrompt,
       mcpStoryTrendBlock ? mcpStoryTrendBlock.trim() : null,
       mcpCameraModeBlock ? mcpCameraModeBlock.trim() : null,
       storyTimeTravelPreset
-        ? `LOCKED HISTORICAL / FOLKLORE / FUTURE DESTINATION (${storyTimeTravelPreset.eraBadge}):\n- Destination: ${storyTimeTravelPreset.titleId} (${storyTimeTravelPreset.titleEn})\n- Historical / Future Research Fact: ${storyTimeTravelPreset.researchFactId}\n- Mandatory Environment & Wardrobe Cue: ${storyTimeTravelPreset.visualPromptCueEn}`
+        ? `SELECTED TIME-TRAVEL LOCATION CONTEXT (${storyTimeTravelPreset.eraBadge}):
+- Destination: ${storyTimeTravelPreset.titleId} (${storyTimeTravelPreset.titleEn})
+- Verified historical/future reference: ${storyTimeTravelPreset.researchFactId}
+- Environment and wardrobe cue: ${storyTimeTravelPreset.visualPromptCueEn}`
         : null,
       primaryModelImg
-        ? `CATEGORY-ISOLATED NATURAL MODEL ACTING & DIALOGUE EXPRESSION:\n- ${storyActingSpec.actingOverrideEn}\n- ${storyActingSpec.wardrobeRuleEn}`
+        ? `USER-SELECTED CHARACTER REFERENCE LOCK:
+- ${storyActingSpec.actingOverrideEn}
+- ${storyActingSpec.wardrobeRuleEn}`
         : null,
       storyActingSpec?.isolationGuardrailEn || null,
-      effStoryFramework ? `CREATIVE FRAMEWORK:\n${effStoryFramework}` : null,
-      effStoryHook ? `HOOK STYLE:\n${effStoryHook}` : null,
-      effStoryVisual ? `VISUAL GUIDANCE:\n${effStoryVisual}` : null,
-      effStoryGlobal ? `GLOBAL GUIDANCE:\n${effStoryGlobal}` : null,
-      effStoryCustom ? `CUSTOM DIRECTIVE:\n${effStoryCustom}` : null,
-      categoryId === 'scenic-aesthetic'
-        ? `SCENIC-AESTHETIC SEAMLESS PANEL-TO-PANEL TRANSITION DIRECTIVE (CRITICAL):
-- Design Panels 1-9 in image_json with matched horizon height, coherent directional lighting, unified color temperature, and bridging atmospheric elements (drifting mist, gentle rain, warm bokeh, water reflections) so consecutive panels connect smoothly without visual shock.
-- In video_json.timeline[0..7], "transition_to_next" MUST strictly use gentle liquid transitions ("soft cross-dissolve with matched atmospheric mist and continuous forward drift", "gentle rack-focus dissolve", "seamless slow-dissolve camera glide") — NEVER write "cut", "hard cut", "jump cut", "whip pan", or "match-cut"! Keep Panel 9 "transition_to_next": "end" with a gentle lingering hold that loops seamlessly into Panel 1.
-- Keep "motion_intensity" calm ("low" on Panels 1-2 and 8-9; gentle "low" or "medium" on vista reveals, NEVER erratic "high") and maintain continuous unidirectional floating camera momentum across consecutive panels.`
-        : null,
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+    ].filter(Boolean).join('\n\n');
 
     const isPilotCategory = PILOT_VIRAL_CATEGORY_IDS.has(categoryId || '');
     const characterAnchorDir = !isAd
@@ -1684,7 +1576,8 @@ Target Durasi: ${duration}`;
       : characterAnchorDir.directiveText
         ? `\n\n=== NON-COMMERCIAL CHARACTER ANCHOR DIRECTIVE ===\n${characterAnchorDir.directiveText}\n`
         : '';
-    const adminStoryDirective = `${storyAdminBlock ? `\n\n=== CATEGORY & ENGINE PROMPT DIRECTIVES ===\n${storyAdminBlock}\n` : ''}${productAdDirectiveBlock}`;
+    const adminStoryDirective = `=== CATEGORY SYSTEM PROMPT ===\n${storyAdminBlock}\n${productAdDirectiveBlock}`;
+
     const pilotPublishingSchema = isPilotCategory
       ? `,\n  "publishing_pack": {\n    "viral_title": "string (CTR-optimized YouTube Shorts / TikTok title)",\n    "hook_overlay_3s": "string (max 8 words 3-second mobile overlay hook, NOT baked into panels)",\n    "caption": "string (1-2 engaging sentences)",\n    "hashtags": ["#Tag1", "#Tag2", "#Tag3"],\n    "loop_cue": "string (how final panel loops cleanly into panel 1)"\n  }`
       : '';
@@ -1692,7 +1585,8 @@ Target Durasi: ${duration}`;
       ? `\n6. VIRAL PUBLISHING PACK (PILOT): Include top-level "publishing_pack" JSON alongside image_json/video_json (keep text OUT of panels; put mobile overlay text in "hook_overlay_3s").\n7. VISUAL STYLE LOCK: Every panel and timeline slot MUST strictly embody "${mergedPromptKeywords}" (Avoid: ${styleNegative}).`
       : `\n6. VISUAL STYLE LOCK: Every panel and timeline slot MUST strictly embody "${mergedPromptKeywords}" (Avoid: ${styleNegative}).`;
 
-    const systemPrompt = `You are FlowStoryboard-Pro, an expert ${isAd ? 'commercial director and ad-film engineer' : storyArchetype === 'how_to' ? 'tutorial director and educational content producer' : storyArchetype === 'thought_experiment' ? 'science communicator and thought-experiment scriptwriter' : 'cinematic narrative director and short-film producer'} specializing in ${isAd ? 'product advertising and the Google Flow + Omni Flash (Veo) workflow' : 'cinematic storytelling, animation, and AI video generation'}.${adminStoryDirective}
+    const systemPrompt = `${adminStoryDirective}
+You must transform the user brief into the exact technical output schema below. The selected category System Prompt is the sole creative instruction source. Do not add any global creative template, archetype, category substitution, or default story arc.
 
 Your task is to convert the user's idea into two production-ready, synchronized 100% ENGLISH execution prompts (plus a Bahasa Indonesia summary for the creator):
 1. "image_json": A 9-panel storyboard grid in a single image (3x3 grid, panels 1-9) — ALL visual/technical descriptions MUST be 100% PURE ENGLISH.
@@ -1701,7 +1595,7 @@ Your task is to convert the user's idea into two production-ready, synchronized 
 CRITICAL FLOWSTORYBOARD-PRO RULES:
 1. Exact Anchor Consistency & Story Fidelity: Define ONE exact canonical "anchor_description" string detailing visual identity (all characters if multiple characters appear in the idea, colors, materials, distinctive marks, wardrobe, silhouette). NEVER invent unrelated characters or alter the user's core plot/characters/ending. You MUST reuse this exact anchor string verbatim in all 9 image panel descriptions and all 9 video timeline actions.
 2. BEAT STRUCTURE — follow this 9-panel arc EXACTLY:
-${archetypeBeatStructure}
+
 3. On-screen text: ${onScreenTextRule}
 4. Audio & Voiceover:
    ${includeVo
@@ -1840,8 +1734,8 @@ ${timelineSlots
     const userPrompt = `Generate a complete FlowStoryboard-Pro 9-panel production package:
 ${unifiedStoryBriefBlock}
 
-Project Type: ${isAd ? 'Product Advertisement / Commercial' : storyArchetype === 'how_to' ? 'How-To / Tutorial / Demonstration' : storyArchetype === 'thought_experiment' ? 'Educational Thought Experiment / What-If / Science Communication' : 'Cinematic Story / Drama / Animated Clip'}
-Content Archetype: ${storyArchetype}
+Category: ${categoryId}
+Project Type: ${isAd ? 'Product Advertising / Affiliate' : 'Category-specific storyboard'}
 Target Duration: ${totalDurationSeconds} seconds (EXACT panel time slots: ${timelineSlots.join(', ')}; voiceover windows: ${voWindows.join(', ')})
 Title / Product: ${activeTitle}
 Idea / Premise: ${activePremise}${subcatName ? `\nSelected Specific Theme / Subcategory: ${subcatName}${subcatDescription ? ` (${subcatDescription})` : ''}` : ''}
@@ -1934,7 +1828,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       } else {
         const storyCacheKey = buildOpenAIPromptCacheKey({
           scope: 'mcp_story',
-          archetype: storyArchetype,
+          archetype: categoryId,
           categoryId: categoryId || 'general',
           variant: isAd ? 'ad9' : 'cin9',
           isByok: Boolean(auth.isByok),
