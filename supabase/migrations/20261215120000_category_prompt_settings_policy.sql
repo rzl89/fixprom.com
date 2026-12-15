@@ -11,6 +11,8 @@ CREATE POLICY "Public read non-secret system_settings" ON public.system_settings
       'duitku_config',
       'notification_config',
       'admin_auth_config',
+      'system_prompt_override',
+      'prompt_engine_overrides',
       'category_prompt_overrides'
     )
   );
