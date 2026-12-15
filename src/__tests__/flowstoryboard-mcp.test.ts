@@ -58,6 +58,29 @@ import {
 } from '../lib/flowstoryboard/mcp-quick-studio-widget.mjs';
 
 describe('FlowStoryboard MCP Engine & Helpers', () => {
+  describe('OAuth consent form feedback', () => {
+    it('shows accessible verification progress and uses a nonce-protected inline handler', () => {
+      const html = renderForm(
+        {
+          client_id: 'claude-client',
+          redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+          state: 'test-state',
+          code_challenge: 'a'.repeat(43),
+          code_challenge_method: 'S256',
+        },
+        'API Key tidak valid.',
+        { clientName: 'Claude' },
+        'test-nonce-123'
+      );
+      expect(html).toContain('role="alert"');
+      expect(html).toContain('role="status"');
+      expect(html).toContain('aria-live="polite"');
+      expect(html).toContain('Memverifikasi API Key...');
+      expect(html).toContain('test-nonce-123');
+      expect(html).toContain('Sedang memeriksa API Key dan status langganan');
+    });
+  });
+
   describe('1. Timing Engine (timing.mjs)', () => {
     it('builds standard 10-second timeline with 9 panels', () => {
       const tl = buildTimeline();
