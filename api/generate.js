@@ -1326,32 +1326,22 @@ export default async function handler(req, res) {
         SUPABASE_URL,
         process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
       );
-      const [ideaAuthCtx, promptOverrides, activeTrendRadar] = await Promise.all([
+      const [ideaAuthCtx, categoryPromptOverrides, activeTrendRadar] = await Promise.all([
         requireAccountCredits(requiredIdeaCredits, 'Generate Content Ideas', false, categoryId),
-        fetchPromptEngineOverrides(adminSbForEngine),
-        fetchActiveTrendRadarForPromptEngine(adminSbForEngine),
+        fetchCategoryPromptOverrides(adminSbForEngine),
+        fetchActiveTrendRadar(adminSbForEngine),
         getRequestLlmConfig(),
       ]);
       if (!ideaAuthCtx) return;
 
-      const ARCHETYPE_MAP = {
-        // Commercial (2)
-        'product-story': 'commercial', 'affiliate-marketing': 'commercial',
-        // How-To (11)
-        'howto-cooking': 'how_to', 'howto-diy': 'how_to', 'howto-survival': 'how_to',
-        'howto-repair': 'how_to', 'howto-home-hacks': 'how_to', 'howto-gardening': 'how_to',
-        'howto-outdoor': 'how_to', 'howto-science': 'how_to', 'howto-art': 'how_to',
-        'howto-productivity': 'how_to', 'satisfying-restoration': 'how_to',
-        // Thought Experiment / Explanatory / Scenic (4)
-        'what-if': 'thought_experiment', 'educational-facts': 'thought_experiment',
-        'mystery-horror': 'thought_experiment', 'scenic-aesthetic': 'thought_experiment',
-      };
-      const rawArchetype = ARCHETYPE_MAP[categoryId] || 'storytelling';
-      // Commercial ad format is strictly limited to commercial/product/affiliate categories (or ad-only calls with no category)
-      const contentArchetype =
-        rawArchetype === 'commercial' || (!categoryId && isProductAd)
-          ? 'commercial'
-          : rawArchetype;
+      const categoryPrompt = resolveCategoryPrompt(categoryId, categoryPromptOverrides);
+      if (!categoryPrompt) {
+        return res.status(400).json({
+          error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
+          message: `System Prompt kategori "${categoryId || 'tidak dipilih'}" tidak ditemukan atau tidak valid. Pilih salah satu dari 31 kategori Fixprom.`,
+        });
+      }
+      const isCommercialCategory = ['product-story', 'affiliate-marketing'].includes(categoryId);
 
       const resolvedCameraMode = normalizeCameraMode(rawCameraMode);
       const ideaStyleSpec = resolveStyleSpec(visualStyle || 'cinematic_realistic');
@@ -1426,79 +1416,36 @@ export default async function handler(req, res) {
             .join('\n')}\n`
           : '';
 
-      const catOverride = promptOverrides?.categories?.[categoryId] || {};
-      const catDefault = DEFAULT_CATEGORY_PROMPTS[categoryId] || {};
-      const effectiveEngine = resolveEffectiveEnginePrompts(contentArchetype, promptOverrides);
       const { directiveBlock: liveTrendDirective, matchedTrends } =
         buildLiveTrendDirectiveForCategory(
           activeTrendRadar,
           categoryId,
           payload?.trendApproach || 'trend_first'
         );
-
-      const effFramework =
-        typeof catOverride.creativeFramework === 'string'
-          ? catOverride.creativeFramework
-          : catDefault.creativeFramework || creativeFramework || '';
-      const effHookStyle =
-        typeof catOverride.hookStyle === 'string'
-          ? catOverride.hookStyle
-          : catDefault.hookStyle || hookStyle || '';
-      const effGlobalGuidance =
-        typeof catOverride.globalGuidance === 'string'
-          ? catOverride.globalGuidance
-          : catDefault.globalGuidance || globalGuidance || '';
-      const effVisualGuidance =
-        typeof catOverride.visualGuidance === 'string'
-          ? catOverride.visualGuidance
-          : catDefault.visualGuidance || visualGuidance || '';
-      const effCustomDirective =
-        typeof catOverride.customDirective === 'string'
-          ? catOverride.customDirective.trim()
-          : (catDefault.customDirective || customDirective || '').trim();
-
-      // Build foundational creative directives block from category data (always injected)
-      const foundationalBlock = [
-        effFramework
-          ? `CREATIVE FRAMEWORK (MANDATORY — apply to every idea's beat structure):\n${effFramework}`
-          : null,
-        effHookStyle
-          ? `HOOK STYLE (0-3s) (MANDATORY — every idea's hook MUST follow this pattern):\n${effHookStyle}`
-          : null,
-        effVisualGuidance
-          ? `VISUAL GUIDANCE:\n${effVisualGuidance}`
-          : null,
-        effGlobalGuidance
-          ? `GLOBAL CULTURAL & VISUAL REFERENCE (apply as contextual foundation for settings, visual cues, and world-building):\n${effGlobalGuidance}`
-          : null,
-        effCustomDirective
-          ? `ADMIN CUSTOM DIRECTIVE (${categoryId || 'Category'}):\n${effCustomDirective}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join('\n\n');
-
-      const foundationalDirective = foundationalBlock
-        ? `=== FOUNDATIONAL CREATIVE DIRECTIVES (NON-NEGOTIABLE) ===\n${foundationalBlock}\n=== END DIRECTIVES ===`
-        : '';
+      const categorySystemPrompt = buildCategorySystemPrompt(categoryPrompt);
+      const effFramework = categoryPrompt.creativeFramework;
+      const effHookStyle = categoryPrompt.hookStyle;
+      const effGlobalGuidance = categoryPrompt.globalGuidance || '';
+      const effVisualGuidance = categoryPrompt.visualGuidance || '';
+      const effCustomDirective = categoryPrompt.customDirective || '';
 
       const ideaRefImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
       const explicitIdeaProd = isSafeVisionImageSource(payload?.productImage) ? payload.productImage : '';
       const explicitIdeaModel = isSafeVisionImageSource(payload?.modelImage) ? payload.modelImage : '';
       const explicitIdeaCoStar =
-        contentArchetype !== 'commercial' && isSafeVisionImageSource(payload?.coStarImage)
+        !isCommercialCategory && isSafeVisionImageSource(payload?.coStarImage)
           ? payload.coStarImage
           : '';
       const hasExplicitIdeaSlots = Boolean(explicitIdeaProd || explicitIdeaModel || explicitIdeaCoStar);
       const ideaProductImg =
         explicitIdeaProd ||
-        (!hasExplicitIdeaSlots && contentArchetype === 'commercial' && isSafeVisionImageSource(ideaRefImgs[0])
+        (!hasExplicitIdeaSlots && isCommercialCategory && isSafeVisionImageSource(ideaRefImgs[0])
           ? ideaRefImgs[0]
           : '');
       const ideaModelImg =
         explicitIdeaModel ||
         (!hasExplicitIdeaSlots
-          ? [contentArchetype !== 'commercial' ? ideaRefImgs[0] : ideaRefImgs[1]].find(
+          ? [!isCommercialCategory ? ideaRefImgs[0] : ideaRefImgs[1]].find(
             (u) => isSafeVisionImageSource(u) && u !== ideaProductImg
           ) || ''
           : '');
@@ -1577,10 +1524,8 @@ export default async function handler(req, res) {
       });
 
       const { systemPrompt } = buildStaticFirstIdeasSystemPrompt({
-        contentArchetype,
         categoryId,
-        effectiveIdeasPrompt: effectiveEngine.ideasPrompt,
-        foundationalDirective,
+        categorySystemPrompt,
         liveTrendDirective,
         cameraModeIdeasDirective,
         timeTravelIdeasLocationDirective,
@@ -1621,7 +1566,7 @@ export default async function handler(req, res) {
         categoryId,
         subcategoryId: payload?.subcategoryId || '',
         duration,
-        isAdOrAffiliate: contentArchetype === 'commercial',
+        isAdOrAffiliate: isCommercialCategory,
         totalEpisodes: normIdeaEpisodic.totalEpisodes,
       });
 
@@ -1673,15 +1618,15 @@ export default async function handler(req, res) {
 
 Category: ${categoryName}${payload?.subcatName ? `\nSelected Specific Theme / Subcategory: ${payload.subcatName}${payload?.subcatDescription ? ` — ${payload.subcatDescription}` : ''}` : ''}
 Description: ${categoryDescription || ''}
-Content Archetype: ${contentArchetype} — ${contentArchetype === 'commercial' ? 'High-converting product commercial / affiliate ad' : contentArchetype === 'how_to' ? 'Practical step-by-step tutorial / DIY / demonstration' : isInfiniteProbabilityWhatIfCategory(categoryId) ? 'Immersive alternate reality & infinite-probability "What If" cinema — real humans living inside the transformed world, zero sterile textbook diagrams' : contentArchetype === 'thought_experiment' ? 'Educational thought experiment / mystery / scenic — NO fictional teen drama, NO romantic storylines' : 'Cinematic narrative / character-driven story / comedy / animation'}
-${contentArchetype === 'commercial' && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${diversityInstruction}
+Category System Prompt: ${categoryId} — ${categoryName}
+${isCommercialCategory && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${diversityInstruction}
 ${categoryQualityDirective}
 Target Platform & Framing Ratio: ${resolvedPlatformDescriptor}
 Target Duration: ${ideaTotalSec} seconds (preset: ${duration} | ${midVideoBeatDirective})
 Visual Style: ${ideaStyleSpec.label} (${ideaStyleSpec.id}) — ${ideaStyleSpec.promptKeywords}
 Target AI Video Model: ${payload?.targetModel || 'universal-neutral'}
 Target Audience: ${targetAudience}
-Camera & Interaction Mode: ${resolvedCameraMode} (Allowed JSON "cameraMode" value: ${schemaCameraModeHint})${resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : contentArchetype === 'storytelling' ? ' (Strictly respect the camera perspective, primary subject, and premise implied by the user description — never force VLOG/POV over Cinematic Third-Person or ignore the user brief!)' : ''}
+Camera & Interaction Mode: ${resolvedCameraMode} (Allowed JSON "cameraMode" value: ${schemaCameraModeHint})${resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : contentArchetype === 'storytelling' ? ' (Respect the selected category System Prompt, the explicit camera-mode choice, and the user's primary subject.)' : ''}
 Output Language for Ideas & Panel Previews: WAJIB 100% Bahasa Indonesia (agar kreator memahami utuh rencana storyboard)
 Dialogue Language: ${languageInstruction}
 ${isSilentIdeaMode
@@ -1738,7 +1683,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const ideaLlmConfig = await getRequestLlmConfig();
       const ideaPromptCacheKey = buildOpenAIPromptCacheKey({
         scope: 'ideas',
-        archetype: contentArchetype,
+        archetype: categoryId,
         categoryId,
         isByok: Boolean(ideaAuthCtx?.isByok),
         apiKey,
@@ -1964,11 +1909,6 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         dialogLanguage = 'indonesian',
         temperature = 0.7,
         uiLanguage = 'id',
-        creativeFramework: storyCreativeFramework,
-        hookStyle: storyHookStyle,
-        visualGuidance: storyVisualGuidance,
-        globalGuidance: storyGlobalGuidance,
-        customDirective: storyCustomDirective,
         includeVoiceoverInVideo: requestedIncludeVoiceover,
         dialogueMode: requestedDialogueMode = 'auto',
         cameraMode: requestedCameraMode,
@@ -1976,44 +1916,17 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       } = payload || {};
 
       const resolvedUserBrief = String(customTopic || idea?.userBrief || '').trim();
-
-      // Also pull from idea object & 31-category default registry as fallback
-      const storyCatDefault = DEFAULT_CATEGORY_PROMPTS[idea?.categoryId || ''] || {};
-      const resolvedCreativeFramework =
-        storyCreativeFramework || idea?.creativeFramework || storyCatDefault.creativeFramework;
-      const resolvedHookStyle =
-        storyHookStyle || idea?.hookStyle || storyCatDefault.hookStyle;
-      const resolvedVisualGuidance =
-        storyVisualGuidance || storyCatDefault.visualGuidance;
-      const resolvedGlobalGuidance =
-        storyGlobalGuidance || idea?.globalGuidance || storyCatDefault.globalGuidance;
-      const resolvedCustomDirective =
-        storyCustomDirective || storyCatDefault.customDirective;
-
-      // Build foundational directives block for story development
-      const storyFoundationalBlock = [
-        resolvedCreativeFramework
-          ? `CREATIVE FRAMEWORK (MANDATORY — apply to the full narrative arc, beat structure, and Scene 1 hook; if this framework lists 9 beats for a non-commercial 8-panel playbook, cleanly map/condense all 9 beats into the 8 panels without losing the climax or final payoff):\n${resolvedCreativeFramework}`
-          : null,
-        resolvedHookStyle
-          ? `HOOK STYLE (0-3s) (MANDATORY — Scene 1 MUST implement this exact hook pattern):\n${resolvedHookStyle}`
-          : null,
-        resolvedVisualGuidance
-          ? `VISUAL GUIDANCE (camera, lighting & composition):\n${resolvedVisualGuidance}`
-          : null,
-        resolvedGlobalGuidance
-          ? `GLOBAL CULTURAL & VISUAL REFERENCE (apply as the primary foundation for world-building, character setting, and scene environments):\n${resolvedGlobalGuidance}`
-          : null,
-        resolvedCustomDirective
-          ? `CATEGORY RULES & DIRECTIVES:\n${resolvedCustomDirective}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join('\n\n');
-
-      const storyFoundationalDirective = storyFoundationalBlock
-        ? `=== FOUNDATIONAL CREATIVE DIRECTIVES (NON-NEGOTIABLE — apply to ALL scenes) ===\n${storyFoundationalBlock}\n=== END DIRECTIVES ===`
-        : '';
+      let ideaCatId = String(idea?.categoryId || '').trim();
+      const ideaTitle = (idea?.title || '').toLowerCase();
+      if (!ideaCatId && (ideaTitle.includes('bagaimana jika') || ideaTitle.includes('what if'))) {
+        ideaCatId = 'what-if';
+      }
+      if (!DEFAULT_CATEGORY_PROMPTS[ideaCatId]) {
+        return res.status(400).json({
+          error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
+          message: 'Storyboard harus memiliki salah satu dari 31 kategori Fixprom yang valid. Tidak ada fallback ke prompt global atau kategori lain.',
+        });
+      }
 
       const languageInstruction =
         dialogLanguage === 'javanese'
@@ -2045,22 +1958,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
               ? true
               : !SILENT_BY_DEFAULT_CATEGORIES.has(ideaCatId);
 
-      const storyArchetypeMap = {
-        'product-story': 'commercial', 'affiliate-marketing': 'commercial',
-        'howto-cooking': 'how_to', 'howto-diy': 'how_to', 'howto-survival': 'how_to',
-        'howto-repair': 'how_to', 'howto-home-hacks': 'how_to', 'howto-gardening': 'how_to',
-        'howto-outdoor': 'how_to', 'howto-science': 'how_to', 'howto-art': 'how_to',
-        'howto-productivity': 'how_to', 'satisfying-restoration': 'how_to',
-        'what-if': 'thought_experiment', 'educational-facts': 'thought_experiment',
-        'mystery-horror': 'thought_experiment', 'scenic-aesthetic': 'thought_experiment',
-      };
-      const resolvedCategoryArchetype = ideaCatId ? (storyArchetypeMap[ideaCatId] || 'storytelling') : null;
-      // Check whether this request is for Advertisement / Affiliate ONLY (commercial categories or explicit ad with no non-commercial category)
-      const isAdOrAffiliate =
-        resolvedCategoryArchetype === 'commercial' ||
-        (idea?.subcategoryId && (idea.subcategoryId.startsWith('affiliate-') || idea.subcategoryId.startsWith('product-'))) ||
-        (!ideaCatId && (payload?.storyboardType === 'ad' || payload?.isProductAd));
-      const storyArchetype = isAdOrAffiliate ? 'commercial' : (resolvedCategoryArchetype || 'storytelling');
+      const isAdOrAffiliate = ['product-story', 'affiliate-marketing'].includes(ideaCatId);
       const resolvedStoryCameraMode = normalizeCameraMode(
         requestedCameraMode || idea?.cameraMode || 'auto'
       );
@@ -2200,11 +2098,11 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const minInitialCredits = isSingleSceneOnly ? 1 : 3 + (hasVisionImages ? 1 : 0);
 
       // Parallelize profile/credit check + LLM config + prompt engine + trend radar in 1 single batch
-      const [storyAuthCtx, storyLlmConfig, promptOverridesStory, activeStoryTrendRadar] = await Promise.all([
+      const [storyAuthCtx, storyLlmConfig, categoryPromptOverridesStory, activeStoryTrendRadar] = await Promise.all([
         requireAccountCredits(minInitialCredits, 'Generate Storyboard', false, ideaCatId),
         getRequestLlmConfig(),
-        fetchPromptEngineOverrides(adminSbForStory),
-        fetchActiveTrendRadarForPromptEngine(adminSbForStory),
+        fetchCategoryPromptOverrides(adminSbForStory),
+        fetchActiveTrendRadar(adminSbForStory),
       ]);
       if (!storyAuthCtx) return;
 
@@ -2229,8 +2127,14 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         });
       }
 
-      const catOverrideStory = promptOverridesStory?.categories?.[ideaCatId] || {};
-      const effectiveStoryEngine = resolveEffectiveEnginePrompts(storyArchetype, promptOverridesStory);
+      const storyCategoryPrompt = resolveCategoryPrompt(ideaCatId, categoryPromptOverridesStory);
+      if (!storyCategoryPrompt) {
+        return res.status(400).json({
+          error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
+          message: `System Prompt kategori "${ideaCatId}" tidak ditemukan atau tidak valid. Storyboard dihentikan tanpa fallback global.`,
+        });
+      }
+      const categorySystemPrompt = buildCategorySystemPrompt(storyCategoryPrompt);
       const { directiveBlock: storyLiveTrendBlock } = buildLiveTrendDirectiveForCategory(
         activeStoryTrendRadar,
         ideaCatId,
@@ -2287,11 +2191,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 
       const { systemPrompt } = buildStaticFirstStorySystemPrompt({
         isAdOrAffiliate,
-        storyArchetype,
         categoryId: ideaCatId,
-        effectiveStoryboardPrompt: effectiveStoryEngine.storyboardPrompt,
-        storyFoundationalDirective,
-        catOverrideStory,
+        categorySystemPrompt,
         storyLiveTrendBlock,
         totalSec,
         timelineSpec,
@@ -2390,7 +2291,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
 
       const storyPromptCacheKey = buildOpenAIPromptCacheKey({
         scope: 'story',
-        archetype: storyArchetype,
+        categoryId: ideaCatId,
         categoryId: ideaCatId,
         variant: isAdOrAffiliate ? 'ad9' : 'play8',
         isByok: Boolean(storyAuthCtx?.isByok),
