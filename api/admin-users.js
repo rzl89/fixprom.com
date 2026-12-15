@@ -17,11 +17,10 @@ import {
 } from '../src/lib/flowstoryboard/llm-config.mjs';
 import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
-  PROMPT_ENGINE_SETTINGS_KEY,
-  getArchetypeForCategory,
+  CATEGORY_PROMPT_SETTINGS_KEY,
   buildLiveTrendDirectiveForCategory,
-  clearPromptEngineCache,
-} from '../src/lib/flowstoryboard/prompt-engine-registry.mjs';
+  clearCategoryPromptCache,
+} from '../src/lib/flowstoryboard/category-prompt-registry.mjs';
 import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { NANO_BANANA_TOOLS } from '../src/data/nano-banana-tools.mjs';
 import {
@@ -1315,8 +1314,7 @@ export default async function handler(req, res) {
           : [
               'duitku_config',
               'notification_config',
-              'system_prompt_override',
-              PROMPT_ENGINE_SETTINGS_KEY,
+              CATEGORY_PROMPT_SETTINGS_KEY,
             ];
         const { data: rows, error: settingsErr } = await supabase
           .from('system_settings')
@@ -1567,8 +1565,7 @@ export default async function handler(req, res) {
         'save_category_visibility',
         'save_deleted_categories',
         'save_category_highlights',
-        'save_system_prompt',
-        'save_prompt_engine_overrides',
+        'save_category_prompt_overrides',
         'save_payment_methods',
         'save_duitku_config',
         'save_pricing_config',
@@ -1620,19 +1617,36 @@ export default async function handler(req, res) {
             }
             break;
           }
-          case 'save_system_prompt': {
-            const prompt = typeof payload?.prompt === 'string' ? payload.prompt : '';
-            await upsertSetting('system_prompt_override', { prompt });
-            clearPromptEngineCache();
-            break;
-          }
-          case 'save_prompt_engine_overrides': {
-            const overrides = {
-              engines: payload?.engines || {},
-              categories: payload?.categories || {},
-            };
-            await upsertSetting('prompt_engine_overrides', overrides);
-            clearPromptEngineCache();
+          case 'save_category_prompt_overrides': {
+            const rawCategories =
+              payload?.categories && typeof payload.categories === 'object' && !Array.isArray(payload.categories)
+                ? payload.categories
+                : {};
+            const allowedFields = [
+              'creativeFramework',
+              'hookStyle',
+              'visualGuidance',
+              'globalGuidance',
+              'customDirective',
+            ];
+            const categories = {};
+            for (const [categoryId, rawOverride] of Object.entries(rawCategories)) {
+              if (!Object.prototype.hasOwnProperty.call(DEFAULT_CATEGORY_PROMPTS, categoryId)) continue;
+              if (!rawOverride || typeof rawOverride !== 'object' || Array.isArray(rawOverride)) continue;
+              const cleaned = {};
+              for (const field of allowedFields) {
+                if (typeof rawOverride[field] !== 'string') continue;
+                const value = rawOverride[field].trim();
+                if ((field === 'creativeFramework' || field === 'hookStyle') && value.length < 20) continue;
+                cleaned[field] = value;
+              }
+              if (typeof rawOverride.disableBuiltinDirective === 'boolean') {
+                cleaned.disableBuiltinDirective = rawOverride.disableBuiltinDirective;
+              }
+              if (Object.keys(cleaned).length > 0) categories[categoryId] = cleaned;
+            }
+            await upsertSetting(CATEGORY_PROMPT_SETTINGS_KEY, { categories });
+            clearCategoryPromptCache();
             break;
           }
           case 'save_payment_methods': {
@@ -1773,9 +1787,9 @@ export default async function handler(req, res) {
             const { data: settingsRows } = await supabase
               .from('system_settings')
               .select('key, value')
-              .in('key', [PROMPT_ENGINE_SETTINGS_KEY, TREND_RADAR_SETTINGS_KEY, LLM_CONFIG_SETTINGS_KEY]);
+              .in('key', [CATEGORY_PROMPT_SETTINGS_KEY, TREND_RADAR_SETTINGS_KEY, LLM_CONFIG_SETTINGS_KEY]);
 
-            const promptRow = (settingsRows || []).find((r) => r.key === PROMPT_ENGINE_SETTINGS_KEY);
+            const promptRow = (settingsRows || []).find((r) => r.key === CATEGORY_PROMPT_SETTINGS_KEY);
             const trendRow = (settingsRows || []).find((r) => r.key === TREND_RADAR_SETTINGS_KEY);
             const llmRow = (settingsRows || []).find((r) => r.key === LLM_CONFIG_SETTINGS_KEY);
 
@@ -1796,10 +1810,6 @@ export default async function handler(req, res) {
             }
 
             const currentOverrides = {
-              engines:
-                promptRow?.value?.engines && typeof promptRow.value.engines === 'object'
-                  ? promptRow.value.engines
-                  : {},
               categories:
                 promptRow?.value?.categories && typeof promptRow.value.categories === 'object'
                   ? promptRow.value.categories
@@ -1812,7 +1822,6 @@ export default async function handler(req, res) {
             );
             const { directiveBlock: liveTrendContext, matchedTrends } =
               buildLiveTrendDirectiveForCategory(trendConfig, categoryId, 'trend_first');
-            const archetype = getArchetypeForCategory(categoryId);
             const currentFields = {
               creativeFramework:
                 payload?.currentFields?.creativeFramework ||
@@ -1842,10 +1851,10 @@ export default async function handler(req, res) {
                 : [llmCfg.defaultModel || 'gpt-6.1-terra', 'gpt-4.1', 'gpt-4o-mini'];
 
             const optimizerSystem = `Anda adalah Principal Short-Form Viral Prompt Architect untuk Fixprom (YouTube Shorts, TikTok & Instagram Reels Edition).
-Tugas Anda: Mempertajam 5 kolom direktif kategori "${categoryName}" (ID: "${categoryId}", Engine: "${archetype}") agar menghasilkan ide (100% Bahasa Indonesia) & prompt eksekusi storyboard (100% Bahasa Inggris murni) yang benar-benar sesuai format kreator viral di TikTok & YouTube Shorts.
+Tugas Anda: Mempertajam 5 kolom System Prompt khusus kategori "${categoryName}" (ID: "${categoryId}") agar menghasilkan ide (100% Bahasa Indonesia) & prompt eksekusi storyboard (100% Bahasa Inggris murni) yang benar-benar sesuai format kategori tersebut di TikTok & YouTube Shorts.
 
 WAJIB PERTAHANKAN & TINGKATKAN:
-1. Gunakan struktur "${archetype === 'commercial' ? '9-Panel Grid' : 'adaptif 8/9 panel'}" pada "creativeFramework" (jangan mengunci angka kaku "panel 9" pada kategori non-iklan).
+1. Pertahankan format, jumlah panel, dan urutan kreatif yang sudah didefinisikan oleh creativeFramework kategori ini. Jangan menerapkan template atau pola panel dari kategori lain.
 2. Sertakan penanda "0-3 detik" atau "0-2 detik" Scroll-Stop Hook pada "hookStyle".
 3. Pastikan formatnya autentik dengan tren nyata YouTube Shorts/TikTok kategori ini (misal untuk Time Travel wajib mendukung VLOG Host On-Camera yang berinteraksi dengan warga lokal & First-Person POV Vlogger ber-VO orang pertama; untuk POV wajib interaksi mata kamera; untuk Animasi Relatable/Stickman mendukung VO storytime ekspresif; untuk What-If/Edu mendukung simulasi visual 3D jarak dekat atau host di lokasi).
 4. Tanamkan 8-12s Mid-Video Pattern Interrupt / Re-Hook dan fisika kamera AI Video (Veo 3.1, Sora 2, Kling 3.0, Runway Gen-4.5) pada "visualGuidance".
@@ -1947,7 +1956,6 @@ Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam d
             }
 
             const nextOverrides = {
-              engines: currentOverrides.engines,
               categories: {
                 ...currentOverrides.categories,
                 [categoryId]: {
@@ -1957,8 +1965,8 @@ Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam d
               },
             };
 
-            await upsertSetting(PROMPT_ENGINE_SETTINGS_KEY, nextOverrides);
-            clearPromptEngineCache();
+            await upsertSetting(CATEGORY_PROMPT_SETTINGS_KEY, nextOverrides);
+            clearCategoryPromptCache();
 
             return res.status(200).json({
               ok: true,
