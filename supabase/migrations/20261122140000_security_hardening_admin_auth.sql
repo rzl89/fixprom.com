@@ -272,7 +272,7 @@ GRANT EXECUTE ON FUNCTION public.grant_user_credits(uuid, integer, text, jsonb) 
 -- Some clean migration baselines intentionally omit optional legacy payment functions.
 -- Guarding these ALTER/REVOKE statements keeps a fresh reset reproducible without
 -- weakening any function that actually exists in production.
-DO $
+DO $guard$
 BEGIN
   IF to_regprocedure('public.activate_subscription_from_payment(text,text,integer,text)') IS NOT NULL THEN
     REVOKE EXECUTE ON FUNCTION public.activate_subscription_from_payment(text, text, integer, text) FROM anon, authenticated, public;
@@ -292,7 +292,7 @@ BEGIN
     ALTER FUNCTION public.check_duitku_order_status(text) SET search_path = public, auth;
   END IF;
 END;
-$;
+$guard$;
 
 -- 8. Hardening RLS on system_settings
 DROP POLICY IF EXISTS "Allow all system settings access" ON public.system_settings;
