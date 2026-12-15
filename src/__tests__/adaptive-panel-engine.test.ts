@@ -18,7 +18,7 @@ import {
   validateStoryboardPackage,
 } from '@/lib/prompt-compiler';
 import { buildStaticFirstStorySystemPrompt } from '../../api/generate.js';
-import { ENGINE_ARCHETYPE_DEFAULTS } from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
+import { buildCategorySystemPrompt } from '@/lib/flowstoryboard/category-prompt-registry.mjs';
 import { DEFAULT_CATEGORY_PROMPTS } from '@/lib/flowstoryboard/category-defaults.mjs';
 
 describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', () => {
@@ -282,27 +282,22 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
     expect(toggledSilent.timeline).toHaveLength(4);
     expect(toggledSilent.audio_design.voiceover.lines).toHaveLength(0);
 
-    // Verify Static-First Prompt Cache prefix invariance between 8-panel and 4-panel calls in the same category
+    // Static creative prefix comes from the selected category; panel and duration are runtime parameters.
     const catDef = DEFAULT_CATEGORY_PROMPTS['comedy-meme'];
-    const foundational = `=== FOUNDATIONAL CREATIVE DIRECTIVES ===\n${catDef.creativeFramework}\n=== END ===`;
-    const enginePrompt = ENGINE_ARCHETYPE_DEFAULTS.storytelling.defaultStoryboardPrompt;
+    const categorySystemPrompt = buildCategorySystemPrompt({ ...catDef, id: 'comedy-meme' });
     const spec4 = resolveEffectivePanelSpec({ mode: '4', categoryId: 'comedy-meme', duration: '15s' });
 
     const sys8 = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'storytelling',
       categoryId: 'comedy-meme',
-      effectiveStoryboardPrompt: enginePrompt,
-      storyFoundationalDirective: foundational,
+      categorySystemPrompt,
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 8),
     });
     const sys4 = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'storytelling',
       categoryId: 'comedy-meme',
-      effectiveStoryboardPrompt: enginePrompt,
-      storyFoundationalDirective: foundational,
+      categorySystemPrompt,
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 4),
       adaptivePanelDirective: buildAdaptivePanelPromptDirective({

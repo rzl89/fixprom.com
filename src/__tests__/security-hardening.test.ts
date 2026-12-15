@@ -15,11 +15,10 @@ import {
   resolveStyleSpec,
 } from '../lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
-  CATEGORY_ARCHETYPE_MAP,
-  ENGINE_ARCHETYPE_DEFAULTS,
   resolveCategoryWithOverrides,
   getBuiltinCategoryDirective,
-} from '../lib/flowstoryboard/prompt-engine-registry.mjs';
+} from '../lib/flowstoryboard/category-prompt-registry.mjs';
+import { DEFAULT_CATEGORY_PROMPTS } from '../lib/flowstoryboard/category-defaults.mjs';
 
 describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth', () => {
   const originalEnv = { ...process.env };
@@ -159,39 +158,38 @@ describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth'
     expect(spec.negativePrompt).toContain('heavy black ink outlines');
   });
 
-  it('provides 31-category archetype mappings, 4 core engines, and category override resolution', () => {
-    expect(Object.keys(CATEGORY_ARCHETYPE_MAP).length).toBe(31);
-    expect(Object.keys(ENGINE_ARCHETYPE_DEFAULTS).sort()).toEqual([
-      'commercial',
-      'how_to',
-      'storytelling',
-      'thought_experiment',
-    ]);
+  it('uses only the 31 category prompts and category-isolated built-in directives', () => {
+    expect(Object.keys(DEFAULT_CATEGORY_PROMPTS)).toHaveLength(31);
     expect(getBuiltinCategoryDirective('kids-animation')).toContain('BABY ELEPHANT');
     expect(getBuiltinCategoryDirective('stickman')).toContain('ANIMASI STICKMAN');
 
-    const base = {
+    const category = {
       id: 'stickman',
       name: 'Animasi Stickman',
-      creativeFramework: 'DEFAULT_FW',
-      hookStyle: 'DEFAULT_HOOK',
-      visualGuidance: 'DEFAULT_VIS',
-      globalGuidance: 'DEFAULT_GLOBAL',
+      creativeFramework: DEFAULT_CATEGORY_PROMPTS.stickman.creativeFramework,
+      hookStyle: DEFAULT_CATEGORY_PROMPTS.stickman.hookStyle,
+      visualGuidance: DEFAULT_CATEGORY_PROMPTS.stickman.visualGuidance,
+      globalGuidance: DEFAULT_CATEGORY_PROMPTS.stickman.globalGuidance,
+      customDirective: DEFAULT_CATEGORY_PROMPTS.stickman.customDirective,
     };
-    const overridden = resolveCategoryWithOverrides(base, {
+    const customHook = 'CUSTOM CATEGORY HOOK RULE — this is a long category-local test override.';
+    const overridden = resolveCategoryWithOverrides(category, {
       categories: {
         stickman: {
-          hookStyle: 'CUSTOM_HOOK',
-          customDirective: 'ALWAYS_LOOP',
+          hookStyle: customHook,
+          customDirective: 'CATEGORY-LOCAL LOOP RULE — do not borrow instructions from another category.',
           disableBuiltinDirective: true,
+        },
+        microdrama: {
+          hookStyle: 'This override belongs to another category and must remain isolated.',
         },
       },
     });
-    expect(overridden.creativeFramework).toBe('DEFAULT_FW');
-    expect(overridden.hookStyle).toBe('CUSTOM_HOOK');
-    expect(overridden.customDirective).toBe('ALWAYS_LOOP');
-    expect(overridden.disableBuiltinDirective).toBe(true);
-    expect(overridden.isCustomized).toBe(true);
+    expect(overridden?.hookStyle).toBe(customHook);
+    expect(overridden?.customDirective).toContain('CATEGORY-LOCAL LOOP RULE');
+    expect(overridden?.disableBuiltinDirective).toBe(true);
+    expect(overridden?.isCustomized).toBe(true);
+    expect(overridden?.creativeFramework).toBe(category.creativeFramework);
   });
 
   it('enforces admin authentication in api/admin-users.js and server-side price validation in Duitku endpoints', async () => {
