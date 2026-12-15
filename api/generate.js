@@ -351,8 +351,8 @@ ${staticBlueprintSchema}`;
 
 /**
  * Builds system & user prompts for "Kembangkan Ide Ini (1 Kredit)" (`action === 'enhance_idea'`)
- * using the exact same Storytelling / Research contracts, Camera Mode, Dialogue Mode,
- * Trope/Cliffhanger & Time Travel rules as `Generate Ide AI`.
+ * using the selected category System Prompt as the only creative instruction source.
+ * User intent, camera, dialogue, history, and format are passed as request context.
  */
 export function buildEnhanceIdeaPrompts({
   rawIdea = '',
