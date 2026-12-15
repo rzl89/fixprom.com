@@ -6,6 +6,18 @@
 // Core Enums / Union Types
 // ---------------------------------------------------------------------------
 
+
+export interface CategoryPromptOverrides {
+  categories: Record<string, {
+    creativeFramework?: string;
+    hookStyle?: string;
+    visualGuidance?: string;
+    globalGuidance?: string;
+    customDirective?: string;
+    disableBuiltinDirective?: boolean;
+  }>;
+}
+
 export type EnvironmentType =
   | 'urban'
   | 'suburban'

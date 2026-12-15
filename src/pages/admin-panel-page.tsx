@@ -84,7 +84,7 @@ import {
   Menu,
   X,
 } from 'lucide-react';
-import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
+import { CategoryPromptEditor } from '@/components/admin/CategoryPromptEditor';
 import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
 import { TrendRadarAdminEditor } from '@/components/admin/TrendRadarAdminEditor';
 import { PlatformLlmKeyManager } from '@/components/admin/PlatformLlmKeyManager';
@@ -114,7 +114,7 @@ export const AdminPanelPage: React.FC = () => {
     resetPaymentMethodsToDefault,
     fetchDuitkuConfig,
     saveDuitkuConfig,
-    fetchPromptEngineOverrides,
+    fetchCategoryPromptOverrides,
     fetchPricingConfig,
     savePricingConfig,
     fetchByokConfig,
@@ -443,13 +443,13 @@ export const AdminPanelPage: React.FC = () => {
     showToast({ type: 'success', title: 'Pengaturan Disimpan ke Cloud', message: 'Semua perubahan Model LLM, Harga Pro/Studio, Durasi Trial & Status BYOK telah tersinkronisasi realtime ke seluruh web.' });
   };
 
-  // Sync payment methods, Duitku config & prompt engine overrides from Supabase on mount
+  // Sync payment methods, Duitku config & 31-category System Prompt from Supabase on mount
   useEffect(() => {
     if (isAuthenticated) {
       void fetchPaymentMethods();
       void fetchPricingConfig();
       void fetchByokConfig();
-      void fetchPromptEngineOverrides();
+      void fetchCategoryPromptOverrides();
       void fetchLlmConfig();
       void fetchAiModelGalleryOverrides();
       void fetchDuitkuConfig().then((cfg) => {
@@ -460,7 +460,7 @@ export const AdminPanelPage: React.FC = () => {
       });
       void fetchContactMessages();
     }
-  }, [isAuthenticated, fetchPaymentMethods, fetchPricingConfig, fetchByokConfig, fetchPromptEngineOverrides, fetchLlmConfig, fetchAiModelGalleryOverrides, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
+  }, [isAuthenticated, fetchPaymentMethods, fetchPricingConfig, fetchByokConfig, fetchCategoryPromptOverrides, fetchLlmConfig, fetchAiModelGalleryOverrides, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
 
   // Keep localSettings in sync with store
   const prevSettingsRef = useRef(settings);
@@ -1388,7 +1388,7 @@ export const AdminPanelPage: React.FC = () => {
       ],
     },
     {
-      section: 'ENGINE AI & KONTEN',
+      section: 'KONFIGURASI AI & KONTEN',
       items: [
         {
           id: 'llm' as const,
@@ -1411,7 +1411,7 @@ export const AdminPanelPage: React.FC = () => {
         },
         {
           id: 'prompts' as const,
-          label: 'Prompt Engine 31 Kategori',
+          label: 'System Prompt 31 Kategori',
           icon: <Sparkles className="w-4 h-4 shrink-0" />,
         },
         {
@@ -2176,26 +2176,6 @@ export const AdminPanelPage: React.FC = () => {
                 </span>
               </div>
 
-              {/* Centralized Prompt Engine Notice */}
-              <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                    Pengaturan System Prompt 100% Terpusat di Prompt Engine 31 Kategori
-                  </p>
-                  <p className="text-[11px] text-zinc-400">
-                    Edit instruksi per-kategori maupun 4 engine utama (Storytelling, Commercial, How-To, Educational) langsung di tab Prompt Engine 31 Kategori tanpa risiko tertimpa override global.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('prompts')}
-                  className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition-colors"
-                >
-                  Buka Prompt Engine →
-                </button>
-              </div>
-
               <div className="flex justify-end">
                 <Button variant="primary" size="md" icon={<CheckCircle2 className="w-4 h-4 text-black" />} onClick={handleSaveSettings}>
                   Simpan Konfigurasi LLM
@@ -2244,8 +2224,8 @@ export const AdminPanelPage: React.FC = () => {
         {activeTab === 'models' && <AiModelGalleryEditor />}
         {activeTab === 'aiImageTools' && <AiImageToolsManager />}
 
-        {/* ══ TAB: Prompt Engine 31 Kategori & 4 Engine Utama ════════════════ */}
-        {activeTab === 'prompts' && <PromptEngineEditor />}
+        {/* ══ TAB: 31 System Prompt Kategori ════════════════ */}
+        {activeTab === 'prompts' && <CategoryPromptEditor />}
 
         {/* ══ TAB: Trend Radar & Auto-Update Mingguan ════════════════════════ */}
         {activeTab === 'trends' && <TrendRadarAdminEditor />}

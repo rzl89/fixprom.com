@@ -35,3 +35,6 @@ reference/
 .vercel
 tutorial-videos/
 remotion-video/
+
+# Temporary legacy prompt export; never commit production overrides
+/overrides.json

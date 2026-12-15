@@ -957,7 +957,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       <section id="fitur" className="px-4 sm:px-6 py-14 sm:py-20 max-w-6xl mx-auto space-y-8">
         <div className="max-w-2xl space-y-2">
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-            {t('Empat Mesin Inti di Dalam Satu Ruang Kerja', 'Four Production Engines in One Workspace')}
+            {t('31 System Prompt Kategori dalam Satu Alur Produksi', '31 Category System Prompts, One Production Workflow')}
           </h2>
           <p className="text-sm text-ink-secondary leading-relaxed">
             {t(
@@ -970,14 +970,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
         <div className="rounded-xl bg-white border border-paper-line overflow-hidden grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#E5DFD3]">
           <div className="divide-y divide-[#E5DFD3]">
             <div className="p-6 sm:p-7 space-y-3">
-              <div className="font-mono text-xs font-semibold text-cinema-accent">01 / NARRATIVE & CONTEXT</div>
+              <div className="font-mono text-xs font-semibold text-cinema-accent">01 / CATEGORY SYSTEM PROMPTS</div>
               <h3 className="font-display text-lg font-bold text-ink">
-                {t('Naskah & Konteks Budaya Natural', 'Grounded Cultural & Narrative Scripts')}
+                {t('31 System Prompt sesuai Kategori', '31 Category-Specific System Prompts')}
               </h3>
               <p className="text-sm text-ink-secondary leading-relaxed">
                 {t(
-                  'Susun hook 3 detik pertama, beat cerita, dan dialog yang hidup dalam Bahasa Indonesia kasual, nuansa lokal Nusantara, maupun Inggris internasional.',
-                  'Develop 3-second retention hooks, story beats, and natural dialogue across Indonesian regional nuances or global English.'
+                  'Setiap kategori memiliki arahan kreatif, gaya hook, visual, batasan, dan standar hasilnya sendiri. Generator hanya memakai System Prompt kategori yang dipilih, tanpa empat engine global atau fallback lintas kategori.',
+                  'Each category has its own creative framework, hook style, visual guidance, and guardrails. Generators use only the selected category prompt—without shared global creative engines or cross-category fallback.'
                 )}
               </p>
               <p className="pt-2 text-xs font-mono text-ink-secondary">
@@ -1004,7 +1004,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
           <div className="divide-y divide-[#E5DFD3]">
             <div className="p-6 sm:p-7 space-y-3">
-              <div className="font-mono text-xs font-semibold text-cinema-accent">02 / MULTI-ENGINE COMPILER</div>
+              <div className="font-mono text-xs font-semibold text-cinema-accent">02 / VIDEO MODEL COMPILER</div>
               <h3 className="font-display text-lg font-bold text-ink">
                 {t('Kompilator Timecode Presisi 11 Engine Video', 'Precision Timecode Compiler for 11 Engines')}
               </h3>

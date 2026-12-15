@@ -268,15 +268,31 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.grant_user_credits(uuid, integer, text, jsonb) FROM anon, public;
 GRANT EXECUTE ON FUNCTION public.grant_user_credits(uuid, integer, text, jsonb) TO authenticated, service_role;
 
--- 6. Lock down activate_subscription_from_payment (service_role only)
-REVOKE EXECUTE ON FUNCTION public.activate_subscription_from_payment(text, text, integer, text) FROM anon, authenticated, public;
-GRANT EXECUTE ON FUNCTION public.activate_subscription_from_payment(text, text, integer, text) TO service_role;
-ALTER FUNCTION public.activate_subscription_from_payment(text, text, integer, text) SET search_path = public, auth;
+-- 6–7. Harden payment RPCs when they are present in the current schema.
+-- Some clean migration baselines intentionally omit optional legacy payment functions.
+-- Guarding these ALTER/REVOKE statements keeps a fresh reset reproducible without
+-- weakening any function that actually exists in production.
+DO $guard$
+BEGIN
+  IF to_regprocedure('public.activate_subscription_from_payment(text,text,integer,text)') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.activate_subscription_from_payment(text, text, integer, text) FROM anon, authenticated, public;
+    GRANT EXECUTE ON FUNCTION public.activate_subscription_from_payment(text, text, integer, text) TO service_role;
+    ALTER FUNCTION public.activate_subscription_from_payment(text, text, integer, text) SET search_path = public, auth;
+  END IF;
 
--- 7. Fix search_path on remaining Duitku functions
-ALTER FUNCTION public.create_duitku_order(text, uuid, text, text, text, integer, text, text) SET search_path = public, auth;
-ALTER FUNCTION public.update_duitku_order_reference(text, text, text) SET search_path = public, auth;
-ALTER FUNCTION public.check_duitku_order_status(text) SET search_path = public, auth;
+  IF to_regprocedure('public.create_duitku_order(text,uuid,text,text,text,integer,text,text)') IS NOT NULL THEN
+    ALTER FUNCTION public.create_duitku_order(text, uuid, text, text, text, integer, text, text) SET search_path = public, auth;
+  END IF;
+
+  IF to_regprocedure('public.update_duitku_order_reference(text,text,text)') IS NOT NULL THEN
+    ALTER FUNCTION public.update_duitku_order_reference(text, text, text) SET search_path = public, auth;
+  END IF;
+
+  IF to_regprocedure('public.check_duitku_order_status(text)') IS NOT NULL THEN
+    ALTER FUNCTION public.check_duitku_order_status(text) SET search_path = public, auth;
+  END IF;
+END;
+$guard$;
 
 -- 8. Hardening RLS on system_settings
 DROP POLICY IF EXISTS "Allow all system settings access" ON public.system_settings;

@@ -237,8 +237,9 @@ describe('Anti-Glitch Storyboard Grid Cropper & Affiliate I2V Guardrails', () =>
     expect(aff.negativePrompt).toContain('twin clone holding phone in mirror');
 
     const generateJs = readFileSync(resolve(process.cwd(), 'api/generate.js'), 'utf8');
-    expect(generateJs).toContain('STRICT ANTI-MIRROR-CLONE');
-    expect(generateJs).toContain('lengan padu');
+    expect(generateJs).toContain('buildCategorySystemPrompt');
+    expect(generateJs).toContain('resolveCategoryPrompt(categoryId');
+    expect(generateJs).toContain('getCategoryNegativePrompt');
 
     const resultPanel = readFileSync(
       resolve(process.cwd(), 'src/components/studio/StoryboardResultPanel.tsx'),

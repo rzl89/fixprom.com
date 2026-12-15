@@ -1,6 +1,8 @@
 name: CI Build, Lint & Test Verification
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -16,7 +18,7 @@ concurrency:
 jobs:
   verify:
     name: Lint, Test & Production Build
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: read

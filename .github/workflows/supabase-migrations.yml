@@ -33,24 +33,33 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v1
+        id: setup_supabase_cli
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: v2.stable
+
+      - name: Prepare isolated Supabase CLI workspace
+        run: |
+          mkdir -p .supabase-ci
+          cp -R supabase/migrations .supabase-ci/migrations
+          cp supabase/config.toml .supabase-ci/config.toml
+          sed -i "s/project_id = \"contentfinder\"/project_id = \"fp${GITHUB_RUN_ID}\"/" .supabase-ci/config.toml
+          sed -i '/^\[db\]/a port = 55432\nshadow_port = 55430' .supabase-ci/config.toml
 
       - name: Start local Supabase stack
-        run: supabase start
+        run: supabase start --workdir .supabase-ci
 
       - name: Rebuild local database from migrations
-        run: supabase db reset
+        run: supabase db reset --workdir .supabase-ci
 
       - name: Stop local Supabase stack
-        if: always()
-        run: supabase stop
+        if: always() && steps.setup_supabase_cli.outcome == 'success'
+        run: supabase stop --workdir .supabase-ci
 
   deploy-production:
     name: Deploy migrations to production
     needs: validate
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.AUTO_APPLY_SUPABASE_MIGRATIONS == 'true'
     runs-on: ubuntu-latest
     environment: production
     env:
@@ -75,9 +84,9 @@ jobs:
 
       - name: Set up Supabase CLI
         if: steps.credentials.outputs.ready == 'true'
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: v2.stable
 
       - name: Link production project
         if: steps.credentials.outputs.ready == 'true'

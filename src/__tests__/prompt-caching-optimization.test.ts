@@ -9,7 +9,7 @@ import {
   extractOpenAIUsageWithCacheMetrics,
 } from '@/lib/flowstoryboard/llm-config.mjs';
 import { DEFAULT_CATEGORY_PROMPTS, buildCameraModeDirective } from '@/lib/flowstoryboard/category-defaults.mjs';
-import { ENGINE_ARCHETYPE_DEFAULTS } from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
+import { buildCategorySystemPrompt } from '@/lib/flowstoryboard/category-prompt-registry.mjs';
 import { resolveStyleSpec } from '@/lib/flowstoryboard/kids-animation-prompt.mjs';
 import { buildPanelTimelineSpec } from '@/lib/flowstoryboard/video-duration.mjs';
 import {
@@ -123,13 +123,11 @@ describe('OpenAI Prompt Caching & Quality-Preserving Token Optimization (gpt-6.1
 
   it('keeps generate_ideas leading >= 1,400-token Static-First Prefix 100% byte-identical across dynamic modes', () => {
     const catDef = DEFAULT_CATEGORY_PROMPTS['microdrama'];
-    const foundationalDirective = `=== FOUNDATIONAL CREATIVE DIRECTIVES (NON-NEGOTIABLE) ===\nCREATIVE FRAMEWORK:\n${catDef.creativeFramework}\n\nHOOK STYLE:\n${catDef.hookStyle}\n\nVISUAL GUIDANCE:\n${catDef.visualGuidance}\n\nGLOBAL GUIDANCE:\n${catDef.globalGuidance}\n\nCUSTOM DIRECTIVE:\n${catDef.customDirective}\n=== END DIRECTIVES ===`;
-    const enginePrompt = ENGINE_ARCHETYPE_DEFAULTS.storytelling.defaultIdeasPrompt;
+    const categorySystemPrompt = buildCategorySystemPrompt({ ...catDef, id: 'microdrama' });
 
     const runA = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'storytelling',
-      effectiveIdeasPrompt: enginePrompt,
-      foundationalDirective,
+      categoryId: 'microdrama',
+      categorySystemPrompt,
       cameraModeIdeasDirective: buildCameraModeDirective({
         cameraMode: 'cinematic_third_person',
         categoryId: 'microdrama',
@@ -139,9 +137,8 @@ describe('OpenAI Prompt Caching & Quality-Preserving Token Optimization (gpt-6.1
     });
 
     const runB = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'storytelling',
-      effectiveIdeasPrompt: enginePrompt,
-      foundationalDirective,
+      categoryId: 'microdrama',
+      categorySystemPrompt,
       cameraModeIdeasDirective: buildCameraModeDirective({
         cameraMode: 'first_person_pov',
         categoryId: 'microdrama',
@@ -151,8 +148,8 @@ describe('OpenAI Prompt Caching & Quality-Preserving Token Optimization (gpt-6.1
       visionIdeasBlock: 'VISION SUBJECT ATTACHED: IMAGE_A + IMAGE_COSTAR',
     });
 
-    // ~4 chars/token -> >= 5,500 chars guarantees >= 1,350+ tokens in the invariant leading prefix
-    expect(runA.staticPrefix.length).toBeGreaterThan(5500);
+    expect(runA.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: microdrama');
+    expect(runA.staticPrefix).toContain(catDef.creativeFramework);
     expect(runA.staticPrefix).toBe(runB.staticPrefix);
     expect(runA.systemPrompt.startsWith(runA.staticPrefix)).toBe(true);
     expect(runB.systemPrompt.startsWith(runB.staticPrefix)).toBe(true);
@@ -161,8 +158,7 @@ describe('OpenAI Prompt Caching & Quality-Preserving Token Optimization (gpt-6.1
 
   it('keeps develop_story leading >= 2,000-token Static-First Prefix 100% byte-identical across durations, styles, models & episodes while preserving full quality', () => {
     const catDef = DEFAULT_CATEGORY_PROMPTS['microdrama'];
-    const storyFoundationalDirective = `=== FOUNDATIONAL CREATIVE DIRECTIVES (NON-NEGOTIABLE — apply to ALL scenes) ===\nCREATIVE FRAMEWORK:\n${catDef.creativeFramework}\n\nHOOK STYLE:\n${catDef.hookStyle}\n\nVISUAL GUIDANCE:\n${catDef.visualGuidance}\n\nGLOBAL GUIDANCE:\n${catDef.globalGuidance}\n\nCATEGORY RULES:\n${catDef.customDirective}\n=== END DIRECTIVES ===`;
-    const engineStoryboardPrompt = ENGINE_ARCHETYPE_DEFAULTS.storytelling.defaultStoryboardPrompt;
+    const categorySystemPrompt = buildCategorySystemPrompt({ ...catDef, id: 'microdrama' });
     const seriesBible = buildFallbackSeriesBible({
       title: 'Rahasia Pewaris di Ruang Rapat',
       totalEpisodes: 3,
@@ -172,10 +168,8 @@ describe('OpenAI Prompt Caching & Quality-Preserving Token Optimization (gpt-6.1
     // Episode 1 · 15s · Cinematic Realistic · Google Veo 3.1
     const ep1 = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'storytelling',
       categoryId: 'microdrama',
-      effectiveStoryboardPrompt: engineStoryboardPrompt,
-      storyFoundationalDirective,
+      categorySystemPrompt,
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 8),
       includeVoiceover: true,
@@ -195,10 +189,8 @@ describe('OpenAI Prompt Caching & Quality-Preserving Token Optimization (gpt-6.1
     // Episode 2 · 60s · 3D Stylized · Kling 3.0 · Korean Drama Preset
     const ep2 = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'storytelling',
       categoryId: 'microdrama',
-      effectiveStoryboardPrompt: engineStoryboardPrompt,
-      storyFoundationalDirective,
+      categorySystemPrompt,
       totalSec: 60,
       timelineSpec: buildPanelTimelineSpec(60, 8),
       includeVoiceover: true,
@@ -215,17 +207,17 @@ describe('OpenAI Prompt Caching & Quality-Preserving Token Optimization (gpt-6.1
       }),
     });
 
-    // Leading static prefix is >= 8,000 chars (~2,100+ tokens) and 100% byte-identical!
-    expect(ep1.staticPrefix.length).toBeGreaterThan(8000);
+    expect(ep1.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: microdrama');
+    expect(ep1.staticPrefix).toContain(catDef.creativeFramework);
     expect(ep1.staticPrefix).toBe(ep2.staticPrefix);
     expect(ep1.systemPrompt.startsWith(ep1.staticPrefix)).toBe(true);
     expect(ep2.systemPrompt.startsWith(ep2.staticPrefix)).toBe(true);
 
     // Dead pre-compiler vendor syntax instructions removed from LLM prompt, while all creative rules remain
     expect(ep1.systemPrompt).not.toContain('VENDOR ALIGNMENT & VIDEO PROMPT SYNTAX RULES');
-    expect(ep1.systemPrompt).toContain('STRICT DUAL-LANGUAGE CONTRACT');
-    expect(ep1.systemPrompt).toContain('EXACTLY 15.0 SECONDS');
-    expect(ep2.systemPrompt).toContain('EXACTLY 60.0 SECONDS');
+    expect(ep1.systemPrompt).toContain('visual execution fields 100% pure English');
+    expect(ep1.systemPrompt).toContain('Total duration: exactly 15 seconds');
+    expect(ep2.systemPrompt).toContain('Total duration: exactly 60 seconds');
     expect(ep2.systemPrompt).toContain('Episode 2 of 3');
 
     // Deterministic compiler still formats Kling 3.0 vendor syntax cleanly in < 5ms

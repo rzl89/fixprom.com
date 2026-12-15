@@ -1,11 +1,8 @@
 import { create } from 'zustand';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { SupportConfig, SupportFaqItem, ContactMessage, TrendRadarConfig, TrendRefreshSource } from '@/types';
-import {
-  PROMPT_ENGINE_SETTINGS_KEY,
-  stripLegacyEngineOverrides,
-  type PromptEngineOverrides,
-} from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
+import { CATEGORY_PROMPT_SETTINGS_KEY } from '@/lib/flowstoryboard/category-prompt-registry.mjs';
+import type { CategoryPromptOverrides } from '@/types';
 import {
   LLM_CONFIG_SETTINGS_KEY,
   DEFAULT_LLM_CONFIG,
@@ -156,8 +153,7 @@ export interface AdminSettings {
   visionReasoningEffort: VisionReasoningEffort;
   enablePromptCaching?: boolean;
   openAiApiKey: string;
-  systemPromptOverride: string;
-  promptEngineOverrides?: PromptEngineOverrides;
+  categoryPromptOverrides?: CategoryPromptOverrides;
   aiModelGalleryOverrides?: GalleryModelOverrides;
 
   // BYOK Security Config
@@ -220,14 +216,10 @@ interface AdminState {
   fetchDuitkuConfig: () => Promise<DuitkuConfig>;
   saveDuitkuConfig: (config: Partial<DuitkuConfig>) => Promise<void>;
 
-  // System Prompt Cloud Sync
-  fetchSystemPrompt: () => Promise<string>;
-  saveSystemPrompt: (prompt: string) => Promise<void>;
-
-  // 31-Category & 4-Engine Prompt Overrides Cloud Sync
-  fetchPromptEngineOverrides: () => Promise<PromptEngineOverrides>;
-  savePromptEngineOverrides: (overrides: PromptEngineOverrides) => Promise<void>;
-  resetPromptEngineOverrides: () => Promise<void>;
+  // Authoritative 31-category System Prompt cloud sync
+  fetchCategoryPromptOverrides: () => Promise<CategoryPromptOverrides>;
+  saveCategoryPromptOverrides: (overrides: CategoryPromptOverrides) => Promise<void>;
+  resetCategoryPromptOverrides: () => Promise<void>;
   optimizeCategoryPromptWithAi: (params: {
     categoryId: string;
     categoryName: string;
@@ -237,7 +229,7 @@ interface AdminState {
     error?: string;
     matchedTrendsCount?: number;
     optimizedCategory?: Record<string, string>;
-    overrides?: PromptEngineOverrides;
+    overrides?: CategoryPromptOverrides;
   }>;
 
   // Dynamic Pricing & Platform Config Cloud Sync
@@ -417,8 +409,7 @@ function sanitizeSettingsForLocalStorage(settings: AdminSettings): AdminSettings
     ...settings,
     openAiApiKey: '',
     duitkuConfig: safeDuitku,
-    systemPromptOverride: '',
-    promptEngineOverrides: { engines: {}, categories: {} },
+    categoryPromptOverrides: { categories: {} },
   };
 }
 
@@ -577,8 +568,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   visionReasoningEffort: DEFAULT_LLM_CONFIG.visionReasoningEffort,
   enablePromptCaching: DEFAULT_LLM_CONFIG.enablePromptCaching,
   openAiApiKey: '',
-  systemPromptOverride: '',
-  promptEngineOverrides: { engines: {}, categories: {} },
+  categoryPromptOverrides: { categories: {} },
   aiModelGalleryOverrides: {},
 
   byokEnabled: true,
@@ -1197,75 +1187,43 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     notifyAdminSync('duitku_config');
   },
 
-  fetchSystemPrompt: async () => {
+  fetchCategoryPromptOverrides: async () => {
     if (!get().isAuthenticated) {
-      return get().settings.systemPromptOverride || '';
+      return get().settings.categoryPromptOverrides || { categories: {} };
     }
     try {
-      const res = await adminApiPost('get_admin_settings', { keys: ['system_prompt_override'] });
-      const remote = res.settings?.system_prompt_override as { prompt?: string } | undefined;
-      if (res.ok && remote && typeof remote.prompt === 'string') {
-        get().updateSettings({ systemPromptOverride: remote.prompt });
-        return remote.prompt;
+      const res = await adminApiPost('get_admin_settings', { keys: [CATEGORY_PROMPT_SETTINGS_KEY] });
+      const remote = res.settings?.[CATEGORY_PROMPT_SETTINGS_KEY] as Partial<CategoryPromptOverrides> | undefined;
+      const normalized: CategoryPromptOverrides = {
+        categories: remote?.categories && typeof remote.categories === 'object'
+          ? remote.categories
+          : {},
+      };
+      if (res.ok) {
+        get().updateSettings({ categoryPromptOverrides: normalized });
+        return normalized;
       }
     } catch (e) {
-      console.warn('Failed to fetch system_prompt_override from Admin API', e);
+      console.warn('Failed to fetch category_prompt_overrides from Admin API', e);
     }
-    return get().settings.systemPromptOverride || '';
+    return get().settings.categoryPromptOverrides || { categories: {} };
   },
 
-  saveSystemPrompt: async (prompt: string) => {
-    get().updateSettings({ systemPromptOverride: prompt });
-
-    const sysPromptResult = await adminApiPost('save_system_prompt', { prompt });
-    if (!sysPromptResult.ok) {
-      console.warn('Failed to persist system_prompt_override:', sysPromptResult.error);
-      throw new Error(sysPromptResult.error || 'Gagal menyimpan system_prompt_override ke Supabase');
-    }
-
-    notifyAdminSync('system_prompt_override');
-  },
-
-  fetchPromptEngineOverrides: async () => {
-    if (!get().isAuthenticated) {
-      return get().settings.promptEngineOverrides || { engines: {}, categories: {} };
-    }
-    try {
-      const res = await adminApiPost('get_admin_settings', { keys: [PROMPT_ENGINE_SETTINGS_KEY] });
-      const val = res.settings?.[PROMPT_ENGINE_SETTINGS_KEY] as Partial<PromptEngineOverrides> | undefined;
-      if (res.ok && val && typeof val === 'object') {
-        const { cleaned, changed } = stripLegacyEngineOverrides(val);
-        get().updateSettings({ promptEngineOverrides: cleaned });
-        if (changed) {
-          void get().savePromptEngineOverrides(cleaned);
-        }
-        return cleaned;
-      }
-    } catch (e) {
-      console.warn('Failed to fetch prompt_engine_overrides from Admin API', e);
-    }
-    return get().settings.promptEngineOverrides || { engines: {}, categories: {} };
-  },
-
-  savePromptEngineOverrides: async (overrides: PromptEngineOverrides) => {
-    const normalized: PromptEngineOverrides = {
-      engines: overrides?.engines || {},
+  saveCategoryPromptOverrides: async (overrides: CategoryPromptOverrides) => {
+    const normalized: CategoryPromptOverrides = {
       categories: overrides?.categories || {},
     };
-    get().updateSettings({ promptEngineOverrides: normalized });
-
-    const peResult = await adminApiPost('save_prompt_engine_overrides', normalized);
-    if (!peResult.ok) {
-      console.warn('Failed to persist prompt_engine_overrides:', peResult.error);
-      throw new Error(peResult.error || 'Gagal menyimpan prompt_engine_overrides ke Supabase');
+    get().updateSettings({ categoryPromptOverrides: normalized });
+    const result = await adminApiPost('save_category_prompt_overrides', normalized);
+    if (!result.ok) {
+      console.warn('Failed to persist category_prompt_overrides:', result.error);
+      throw new Error(result.error || 'Gagal menyimpan System Prompt kategori ke Supabase');
     }
-
-    notifyAdminSync(PROMPT_ENGINE_SETTINGS_KEY);
+    notifyAdminSync(CATEGORY_PROMPT_SETTINGS_KEY);
   },
 
-  resetPromptEngineOverrides: async () => {
-    const empty: PromptEngineOverrides = { engines: {}, categories: {} };
-    await get().savePromptEngineOverrides(empty);
+  resetCategoryPromptOverrides: async () => {
+    await get().saveCategoryPromptOverrides({ categories: {} });
   },
 
   optimizeCategoryPromptWithAi: async ({ categoryId, categoryName, currentFields }) => {
@@ -1280,12 +1238,11 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         error: res.error || 'Gagal mengoptimasi prompt kategori dengan AI.',
       };
     }
-    const nextOverrides: PromptEngineOverrides = {
-      engines: res.overrides?.engines || get().settings.promptEngineOverrides?.engines || {},
-      categories: res.overrides?.categories || get().settings.promptEngineOverrides?.categories || {},
+    const nextOverrides: CategoryPromptOverrides = {
+      categories: res.overrides?.categories || get().settings.categoryPromptOverrides?.categories || {},
     };
-    get().updateSettings({ promptEngineOverrides: nextOverrides });
-    notifyAdminSync(PROMPT_ENGINE_SETTINGS_KEY);
+    get().updateSettings({ categoryPromptOverrides: nextOverrides });
+    notifyAdminSync(CATEGORY_PROMPT_SETTINGS_KEY);
     return {
       ok: true,
       matchedTrendsCount: Number(res.matchedTrendsCount) || 0,
@@ -1441,11 +1398,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
                 ...map.duitku_public,
               };
             }
-            if (map.system_prompt_override && typeof map.system_prompt_override.prompt === 'string') {
-              partial.systemPromptOverride = map.system_prompt_override.prompt;
-            }
-            if (map[PROMPT_ENGINE_SETTINGS_KEY] && typeof map[PROMPT_ENGINE_SETTINGS_KEY] === 'object') {
-              partial.promptEngineOverrides = stripLegacyEngineOverrides(map[PROMPT_ENGINE_SETTINGS_KEY]).cleaned;
+            if (map[CATEGORY_PROMPT_SETTINGS_KEY] && typeof map[CATEGORY_PROMPT_SETTINGS_KEY] === 'object') {
+              partial.categoryPromptOverrides = {
+                categories: map[CATEGORY_PROMPT_SETTINGS_KEY].categories || {},
+              };
             }
             if (map.pricing_config && typeof map.pricing_config === 'object') {
               const p = map.pricing_config;
@@ -2110,10 +2066,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchPaymentMethods();
         } else if (data.key === 'duitku_config') {
           void get().fetchDuitkuConfig();
-        } else if (data.key === 'system_prompt_override') {
-          void get().fetchSystemPrompt();
-        } else if (data.key === PROMPT_ENGINE_SETTINGS_KEY) {
-          void get().fetchPromptEngineOverrides();
+        } else if (data.key === CATEGORY_PROMPT_SETTINGS_KEY) {
+          void get().fetchCategoryPromptOverrides();
         } else if (data.key === 'pricing_config') {
           void get().fetchPricingConfig();
         } else if (data.key === 'byok_config') {
@@ -2163,13 +2117,11 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             rec?.key === 'duitku_config' ||
             rec?.key === 'notification_config' ||
             rec?.key === 'admin_auth_config' ||
-            rec?.key === 'system_prompt_override' ||
-            rec?.key === PROMPT_ENGINE_SETTINGS_KEY
+            rec?.key === CATEGORY_PROMPT_SETTINGS_KEY
           ) {
             if (get().isAuthenticated) {
               if (rec?.key === 'duitku_config') void get().fetchDuitkuConfig();
-              if (rec?.key === 'system_prompt_override') void get().fetchSystemPrompt();
-              if (rec?.key === PROMPT_ENGINE_SETTINGS_KEY) void get().fetchPromptEngineOverrides();
+              if (rec?.key === CATEGORY_PROMPT_SETTINGS_KEY) void get().fetchCategoryPromptOverrides();
             }
             void get().syncAllRemoteSettings();
           } else if (rec?.key === 'pricing_config') {

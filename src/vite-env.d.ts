@@ -120,96 +120,6 @@ declare module '@/lib/flowstoryboard/category-defaults.mjs' {
   export function getCategoryNegativePrompt(categoryId?: string): string;
 }
 
-declare module '@/lib/flowstoryboard/prompt-engine-registry.mjs' {
-  export const PROMPT_ENGINE_SETTINGS_KEY: string;
-  export const CATEGORY_ARCHETYPE_MAP: Record<
-    string,
-    'commercial' | 'how_to' | 'thought_experiment' | 'storytelling'
-  >;
-
-  export interface EngineArchetypeDefault {
-    id: 'commercial' | 'how_to' | 'thought_experiment' | 'storytelling';
-    name: string;
-    shortName: string;
-    badge: string;
-    description: string;
-    defaultIdeasPrompt: string;
-    defaultStoryboardPrompt: string;
-  }
-
-  export const ENGINE_ARCHETYPE_DEFAULTS: Record<string, EngineArchetypeDefault>;
-
-  export interface EngineOverrideEntry {
-    ideasPrompt?: string;
-    storyboardPrompt?: string;
-  }
-
-  export interface CategoryPromptOverrideEntry {
-    creativeFramework?: string;
-    hookStyle?: string;
-    visualGuidance?: string;
-    globalGuidance?: string;
-    customDirective?: string;
-    disableBuiltinDirective?: boolean;
-  }
-
-  export interface PromptEngineOverrides {
-    engines: Record<string, EngineOverrideEntry>;
-    categories: Record<string, CategoryPromptOverrideEntry>;
-  }
-
-  export function getArchetypeForCategory(
-    categoryId?: string
-  ): 'commercial' | 'how_to' | 'thought_experiment' | 'storytelling';
-
-  export function getBuiltinCategoryDirective(categoryId?: string): string;
-
-  export function resolveCategoryWithOverrides<
-    T extends {
-      id: string;
-      creativeFramework: string;
-      hookStyle: string;
-      visualGuidance: string;
-      globalGuidance?: string;
-      customDirective?: string;
-    },
-  >(
-    categoryObj: T,
-    overrides?: Partial<PromptEngineOverrides>
-  ): T & { customDirective: string; disableBuiltinDirective: boolean; isCustomized: boolean };
-
-  export function clearPromptEngineCache(): void;
-
-  export const VIRAL_ENGAGEMENT_RUBRIC_V3: string;
-
-  export function resolveEffectiveEnginePrompts(
-    archetype?: string,
-    overrides?: Partial<PromptEngineOverrides>
-  ): {
-    ideasPrompt: string;
-    storyboardPrompt: string;
-    isIdeasOverridden: boolean;
-    isStoryboardOverridden: boolean;
-  };
-
-  export function buildLiveTrendDirectiveForCategory(
-    trendRadarConfig: unknown,
-    categoryId?: string,
-    trendApproach?: string
-  ): {
-    directiveBlock: string;
-    matchedTrends: Array<Record<string, unknown>>;
-  };
-
-  export function stripLegacyEngineOverrides(overrides?: Partial<PromptEngineOverrides>): {
-    cleaned: PromptEngineOverrides;
-    changed: boolean;
-  };
-  export function fetchPromptEngineOverrides(supabaseClient: unknown): Promise<PromptEngineOverrides>;
-  export function fetchGlobalSystemPromptOverride(supabaseClient: unknown): Promise<string | null>;
-  export function fetchActiveTrendRadarForPromptEngine(supabaseClient: unknown): Promise<Record<string, unknown> | null>;
-}
-
 declare module '@/lib/flowstoryboard/visual-styles-registry.mjs' {
   export interface VisualStyleRegistryEntry {
     code: string;
@@ -637,37 +547,6 @@ declare module '@/data/time-travel-locations.mjs' {
     customLocation?: TimeTravelLocationPreset | null;
     userBrief?: string;
     stage?: 'ideas' | 'storyboard';
-  }): string;
-}
-
-declare module '@/lib/flowstoryboard/user-brief-grounding.mjs' {
-  export const SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES: ReadonlySet<string>;
-  export const STORYTELLING_DOPAMINE_CATEGORIES: ReadonlySet<string>;
-  export const STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT: string;
-  export const STATIC_STORYTELLING_WOW_CONTRACT: string;
-  export const STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT: string;
-  export const CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT: string;
-  export function isScientificResearchCategory(categoryId?: string): boolean;
-  export function isStorytellingCategory(categoryId?: string): boolean;
-  export function isInfiniteProbabilityWhatIfCategory(categoryId?: string): boolean;
-  export function classifyUserBriefDepth(rawText?: string): {
-    cleanBrief: string;
-    wordCount: number;
-    depth: 'none' | 'seed_keywords' | 'detailed_brief';
-  };
-  export function getCategoryScientificResearchLens(categoryId?: string): string;
-  export function buildUserPrimaryBriefDirective(params?: {
-    userBrief?: string;
-    categoryId?: string;
-    subcategoryId?: string;
-    subcatName?: string;
-    subcatDescription?: string;
-    tropeArchetype?: string;
-    cliffhangerStyle?: string;
-    cameraMode?: string;
-    visualStyle?: string;
-    stage?: 'ideas' | 'storyboard';
-    ideaCount?: number;
   }): string;
 }
 
