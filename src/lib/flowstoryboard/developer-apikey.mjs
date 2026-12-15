@@ -17,6 +17,12 @@ const SERVER_TEMP_ERROR_MSG =
   'Verifikasi ke server Fixprom gagal sementara, silakan coba lagi atau cek konfigurasi server.';
 const INVALID_KEY_MSG =
   'API Key Fixprom salah atau sudah dicabut — buat key baru di Developer Tools → API Key.';
+const VERIFY_QUERY_TIMEOUT_MS = 8_000;
+
+function createVerificationSignal(parentSignal, timeoutMs = VERIFY_QUERY_TIMEOUT_MS) {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  return parentSignal ? AbortSignal.any([parentSignal, timeoutSignal]) : timeoutSignal;
+}
 
 function getVerifierUrl() {
   const baseUrl = String(process.env.FIXPROM_BASE_URL || 'https://www.fixprom.com').replace(/\/+$/, '');
@@ -27,7 +33,7 @@ function hashKey(rawKey) {
   return createHash('sha256').update(rawKey).digest('hex');
 }
 
-async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey }) {
+async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey, signal }) {
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL;
   const adminSupabase = createClient(supabaseUrl, serviceRoleKey);
 
@@ -42,9 +48,14 @@ async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey }) {
     query = query.eq('id', keyId);
   }
 
+  const keyLookupStartedAt = Date.now();
   const { data: row, error } = await query
-    .abortSignal(AbortSignal.timeout(8_000))
+    .abortSignal(createVerificationSignal(signal))
     .maybeSingle();
+  console.info('[Fixprom] API key database lookup finished', {
+    durationMs: Date.now() - keyLookupStartedAt,
+    found: Boolean(row),
+  });
   if (error) {
     console.warn('[Fixprom] Direct Supabase api_keys lookup error:', error.message);
     return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
@@ -53,12 +64,17 @@ async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey }) {
     return { ok: false, status: 401, reason: INVALID_KEY_MSG };
   }
 
+  const profileLookupStartedAt = Date.now();
   const { data: profile, error: profErr } = await adminSupabase
     .from('profiles')
     .select('plan_tier, subscription_expires_at, credits_balance')
     .eq('id', row.user_id)
-    .abortSignal(AbortSignal.timeout(8_000))
+    .abortSignal(createVerificationSignal(signal))
     .maybeSingle();
+  console.info('[Fixprom] Subscription database lookup finished', {
+    durationMs: Date.now() - profileLookupStartedAt,
+    found: Boolean(profile),
+  });
 
   if (profErr) {
     console.warn('[Fixprom] Direct Supabase profiles lookup error:', profErr.message);
@@ -94,7 +110,7 @@ async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey }) {
  * Verify an existing Developer Tools fxp_ key or its database key ID.
  * The internal server secret stays inside the server runtime.
  */
-export async function verifyDeveloperApiKey({ key, keyId } = {}) {
+export async function verifyDeveloperApiKey({ key, keyId, signal } = {}) {
   let payload;
   if (typeof key === 'string') {
     if (!API_KEY_RE.test(key)) {
@@ -113,7 +129,7 @@ export async function verifyDeveloperApiKey({ key, keyId } = {}) {
   const serviceRoleKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (serviceRoleKey.length >= 16) {
     try {
-      return await verifyDirectViaSupabase({ key, keyId, serviceRoleKey });
+      return await verifyDirectViaSupabase({ key, keyId, serviceRoleKey, signal });
     } catch (err) {
       console.warn('[Fixprom] Direct Supabase verification exception:', err?.message || err);
       return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
@@ -134,7 +150,7 @@ export async function verifyDeveloperApiKey({ key, keyId } = {}) {
         'x-server-secret': serverSecret,
       },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(10_000),
+      signal: createVerificationSignal(signal, 10_000),
       cache: 'no-store',
     });
   } catch (err) {
