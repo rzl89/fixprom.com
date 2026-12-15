@@ -1841,12 +1841,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
                     ? 'None (ambient SFX only)'
                     : 'Bahasa Indonesia santai kontemporer';
 
-      // Resolve the story category from the selected idea
-      let ideaCatId = idea?.categoryId || '';
-      const ideaTitle = (idea?.title || '').toLowerCase();
-      if (!ideaCatId && (ideaTitle.includes('bagaimana jika') || ideaTitle.includes('what if'))) {
-        ideaCatId = 'what-if';
-      }
+      // Story category was validated above; reuse that resolved category for storyboard-specific rules.
       const includeVoiceover =
         requestedDialogueMode === 'none' || dialogLanguage === 'none'
           ? false
