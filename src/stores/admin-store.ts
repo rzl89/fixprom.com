@@ -229,7 +229,7 @@ interface AdminState {
     error?: string;
     matchedTrendsCount?: number;
     optimizedCategory?: Record<string, string>;
-    overrides?: PromptEngineOverrides;
+    overrides?: CategoryPromptOverrides;
   }>;
 
   // Dynamic Pricing & Platform Config Cloud Sync

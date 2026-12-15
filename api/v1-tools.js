@@ -1510,7 +1510,6 @@ Target Durasi: ${duration}`;
       stage: 'storyboard',
     });
     const isWhatIfStory = isInfiniteProbabilityWhatIfCategory(categoryId);
-    const isStorytellingCat = isStorytellingCategory(categoryId);
     const storyViralArcDir = isWhatIfStory ? '' : buildCategoryViralArcDirective({
       categoryId: categoryId || 'relatable-animated',
       tropeArchetype,

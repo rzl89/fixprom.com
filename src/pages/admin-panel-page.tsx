@@ -84,7 +84,7 @@ import {
   Menu,
   X,
 } from 'lucide-react';
-import { PromptEngineEditor } from '@/components/admin/PromptEngineEditor';
+import { CategoryPromptEditor } from '@/components/admin/CategoryPromptEditor';
 import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
 import { TrendRadarAdminEditor } from '@/components/admin/TrendRadarAdminEditor';
 import { PlatformLlmKeyManager } from '@/components/admin/PlatformLlmKeyManager';
@@ -114,7 +114,7 @@ export const AdminPanelPage: React.FC = () => {
     resetPaymentMethodsToDefault,
     fetchDuitkuConfig,
     saveDuitkuConfig,
-    fetchPromptEngineOverrides,
+    fetchCategoryPromptOverrides,
     fetchPricingConfig,
     savePricingConfig,
     fetchByokConfig,
@@ -443,13 +443,13 @@ export const AdminPanelPage: React.FC = () => {
     showToast({ type: 'success', title: 'Pengaturan Disimpan ke Cloud', message: 'Semua perubahan Model LLM, Harga Pro/Studio, Durasi Trial & Status BYOK telah tersinkronisasi realtime ke seluruh web.' });
   };
 
-  // Sync payment methods, Duitku config & prompt engine overrides from Supabase on mount
+  // Sync payment methods, Duitku config & 31-category System Prompt from Supabase on mount
   useEffect(() => {
     if (isAuthenticated) {
       void fetchPaymentMethods();
       void fetchPricingConfig();
       void fetchByokConfig();
-      void fetchPromptEngineOverrides();
+      void fetchCategoryPromptOverrides();
       void fetchLlmConfig();
       void fetchAiModelGalleryOverrides();
       void fetchDuitkuConfig().then((cfg) => {
@@ -460,7 +460,7 @@ export const AdminPanelPage: React.FC = () => {
       });
       void fetchContactMessages();
     }
-  }, [isAuthenticated, fetchPaymentMethods, fetchPricingConfig, fetchByokConfig, fetchPromptEngineOverrides, fetchLlmConfig, fetchAiModelGalleryOverrides, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
+  }, [isAuthenticated, fetchPaymentMethods, fetchPricingConfig, fetchByokConfig, fetchCategoryPromptOverrides, fetchLlmConfig, fetchAiModelGalleryOverrides, fetchDuitkuConfig, fetchSupportConfig, fetchContactMessages]);
 
   // Keep localSettings in sync with store
   const prevSettingsRef = useRef(settings);
@@ -2245,7 +2245,7 @@ export const AdminPanelPage: React.FC = () => {
         {activeTab === 'aiImageTools' && <AiImageToolsManager />}
 
         {/* ══ TAB: Prompt Engine 31 Kategori & 4 Engine Utama ════════════════ */}
-        {activeTab === 'prompts' && <PromptEngineEditor />}
+        {activeTab === 'prompts' && <CategoryPromptEditor />}
 
         {/* ══ TAB: Trend Radar & Auto-Update Mingguan ════════════════════════ */}
         {activeTab === 'trends' && <TrendRadarAdminEditor />}
