@@ -123,8 +123,7 @@ describe('OpenAI Prompt Caching & Quality-Preserving Token Optimization (gpt-6.1
 
   it('keeps generate_ideas leading >= 1,400-token Static-First Prefix 100% byte-identical across dynamic modes', () => {
     const catDef = DEFAULT_CATEGORY_PROMPTS['microdrama'];
-    const foundationalDirective = `=== FOUNDATIONAL CREATIVE DIRECTIVES (NON-NEGOTIABLE) ===\nCREATIVE FRAMEWORK:\n${catDef.creativeFramework}\n\nHOOK STYLE:\n${catDef.hookStyle}\n\nVISUAL GUIDANCE:\n${catDef.visualGuidance}\n\nGLOBAL GUIDANCE:\n${catDef.globalGuidance}\n\nCUSTOM DIRECTIVE:\n${catDef.customDirective}\n=== END DIRECTIVES ===`;
-    const enginePrompt = ENGINE_ARCHETYPE_DEFAULTS.storytelling.defaultIdeasPrompt;
+    const categorySystemPrompt = buildCategorySystemPrompt({ ...catDef, id: 'microdrama' });
 
     const runA = buildStaticFirstIdeasSystemPrompt({
       categoryId: 'microdrama',
@@ -159,8 +158,7 @@ describe('OpenAI Prompt Caching & Quality-Preserving Token Optimization (gpt-6.1
 
   it('keeps develop_story leading >= 2,000-token Static-First Prefix 100% byte-identical across durations, styles, models & episodes while preserving full quality', () => {
     const catDef = DEFAULT_CATEGORY_PROMPTS['microdrama'];
-    const storyFoundationalDirective = `=== FOUNDATIONAL CREATIVE DIRECTIVES (NON-NEGOTIABLE — apply to ALL scenes) ===\nCREATIVE FRAMEWORK:\n${catDef.creativeFramework}\n\nHOOK STYLE:\n${catDef.hookStyle}\n\nVISUAL GUIDANCE:\n${catDef.visualGuidance}\n\nGLOBAL GUIDANCE:\n${catDef.globalGuidance}\n\nCATEGORY RULES:\n${catDef.customDirective}\n=== END DIRECTIVES ===`;
-    const engineStoryboardPrompt = ENGINE_ARCHETYPE_DEFAULTS.storytelling.defaultStoryboardPrompt;
+    const categorySystemPrompt = buildCategorySystemPrompt({ ...catDef, id: 'microdrama' });
     const seriesBible = buildFallbackSeriesBible({
       title: 'Rahasia Pewaris di Ruang Rapat',
       totalEpisodes: 3,

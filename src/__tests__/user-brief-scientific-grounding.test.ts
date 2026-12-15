@@ -6,10 +6,6 @@ import { CONTENT_CATEGORIES, getArchetypeLabels } from '@/context-engine';
 import {
   SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES,
   STORYTELLING_DOPAMINE_CATEGORIES,
-  CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT,
-  STATIC_STORYTELLING_WOW_CONTRACT,
-  STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT,
-  STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT,
   buildUserPrimaryBriefDirective,
   classifyUserBriefDepth,
   getCategoryScientificResearchLens,
@@ -39,7 +35,6 @@ import {
   buildVisionStoryDirective,
 } from '@/lib/flowstoryboard/category-media-rules.mjs';
 import { getIdeaEnhancementDirection } from '@/lib/diversity-engine';
-import { VIRAL_ENGAGEMENT_RUBRIC_V3 } from '@/lib/flowstoryboard/prompt-engine-registry.mjs';
 
 const EXPECTED_12_SCIENTIFIC_CATEGORIES = [
   'educational-facts',
@@ -221,50 +216,39 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(customEpoch).not.toContain('paleontological');
   });
 
-  it('embeds STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT for science/thought_experiment and STATIC_STORYTELLING_WOW_CONTRACT for storytelling with byte-identical KV prefixes', () => {
-    const sciIdeasA = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'thought_experiment',
-      effectiveIdeasPrompt: 'Explore realistic physics and Earth systems.',
-    });
+  it('uses the selected category prompt as the creative source for ideas and storyboards', () => {
+    const sciIdeasA = buildStaticFirstIdeasSystemPrompt({ categoryId: 'howto-science' });
     const sciIdeasB = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'thought_experiment',
-      effectiveIdeasPrompt: 'Explore realistic physics and Earth systems.',
+      categoryId: 'howto-science',
       timeTravelIdeasLocationDirective: 'Dynamic tail change A',
     });
-    expect(sciIdeasA.staticPrefix).toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
+    expect(sciIdeasA.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: howto-science');
+    expect(sciIdeasA.staticPrefix).toContain(DEFAULT_CATEGORY_PROMPTS['howto-science'].creativeFramework);
     expect(sciIdeasA.staticPrefix).toBe(sciIdeasB.staticPrefix);
 
-    const storyIdeasA = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'storytelling',
-      effectiveIdeasPrompt: 'Craft high-dopamine storytelling.',
-    });
+    const storyIdeasA = buildStaticFirstIdeasSystemPrompt({ categoryId: 'microdrama' });
     const storyIdeasB = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'storytelling',
-      effectiveIdeasPrompt: 'Craft high-dopamine storytelling.',
+      categoryId: 'microdrama',
       cameraModeIdeasDirective: 'Dynamic camera tail B',
     });
-    expect(storyIdeasA.staticPrefix).toContain(STATIC_STORYTELLING_WOW_CONTRACT);
+    expect(storyIdeasA.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: microdrama');
     expect(storyIdeasA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
     expect(storyIdeasA.staticPrefix).toBe(storyIdeasB.staticPrefix);
 
     const storyBoardA = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'storytelling',
       categoryId: 'microdrama',
-      effectiveStoryboardPrompt: 'High-dopamine storytelling storyboard.',
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 8),
     });
     const storyBoardB = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'storytelling',
       categoryId: 'microdrama',
-      effectiveStoryboardPrompt: 'High-dopamine storytelling storyboard.',
       totalSec: 30,
       timelineSpec: buildPanelTimelineSpec(30, 8),
     });
-    expect(storyBoardA.staticPrefix).toContain(STATIC_STORYTELLING_WOW_CONTRACT);
-    expect(storyBoardA.staticPrefix).not.toContain('SCIENTIFIC FACTS & LATEST RESEARCH');
+    expect(storyBoardA.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: microdrama');
+    expect(storyBoardA.staticPrefix).toContain(DEFAULT_CATEGORY_PROMPTS.microdrama.creativeFramework);
     expect(storyBoardA.staticPrefix).toBe(storyBoardB.staticPrefix);
   });
 
@@ -406,9 +390,9 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(emptyWhatIf).toContain('viral countdown & human-scale domino escalation');
 
     const whatIfIdeas = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'thought_experiment',
+
       categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Viral What-If countdown.',
+
     });
     expect(whatIfIdeas.staticPrefix).toContain('ASSUMPTION-BREAK 0–3s HOOK');
   });
@@ -451,47 +435,32 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(seenWhatIfIds.length).toBe(8);
   });
 
-  it('uses Viral Creators escalation & seamless loop rules for What-If Static-First prefixes and storyboards', () => {
-    const whatIfIdeasA = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'thought_experiment',
-      categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Viral What-If.',
-    });
+  it('uses the What-If category System Prompt for its ideation and storyboard requirements', () => {
+    const whatIfIdeasA = buildStaticFirstIdeasSystemPrompt({ categoryId: 'what-if' });
     const whatIfIdeasB = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Viral What-If.',
       cameraModeIdeasDirective: 'Dynamic camera tail C',
     });
-    expect(whatIfIdeasA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(whatIfIdeasA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(whatIfIdeasA.staticPrefix).toContain('ASSUMPTION-BREAK 0–3s HOOK');
-    expect(whatIfIdeasA.staticPrefix).toContain('HUMAN-SCALE ANCHOR');
+    expect(whatIfIdeasA.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: what-if');
+    expect(whatIfIdeasA.staticPrefix).toContain('Kerangka What If Viral Creators');
+    expect(whatIfIdeasA.staticPrefix).toContain('Assumption-Break Hook');
     expect(whatIfIdeasA.staticPrefix).toBe(whatIfIdeasB.staticPrefix);
 
     const whatIfStoryA = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Viral What-If storyboard.',
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 8),
     });
     const whatIfStoryB = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: false,
-      storyArchetype: 'thought_experiment',
       categoryId: 'what-if',
-      effectiveStoryboardPrompt: 'Viral What-If storyboard.',
       totalSec: 30,
       timelineSpec: buildPanelTimelineSpec(30, 8),
     });
-    expect(whatIfStoryA.staticPrefix).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(whatIfStoryA.staticPrefix).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(whatIfStoryA.staticPrefix).toContain('8-PANEL VIRAL WHAT-IF ESCALATION & SIMULATION ARC');
-    expect(whatIfStoryA.staticPrefix).toContain('ASSUMPTION-BREAK HOOK');
-    expect(whatIfStoryA.staticPrefix).toContain('MIND-BLOWN PAYOFF & SEAMLESS LOOP');
+    expect(whatIfStoryA.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: what-if');
+    expect(whatIfStoryA.staticPrefix).toContain(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework);
     expect(whatIfStoryA.staticPrefix).toBe(whatIfStoryB.staticPrefix);
-
     expect(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework).toContain('Viral Creators 1M+');
     expect(DEFAULT_CATEGORY_PROMPTS['what-if'].customDirective).toContain('DILARANG keras frasa akademis kaku');
     expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('textbook diagram');
@@ -524,22 +493,11 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'world_apollo11_1969')).toBe(true);
   });
 
-  it('enforces natural Indonesian anti-translationese in IDEAS_OUTPUT_LANGUAGE_CONTRACT and plain readable UI labels/cards', () => {
-    const { systemPrompt } = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'thought_experiment',
-      categoryId: 'what-if',
-      effectiveIdeasPrompt: 'Explore alternate worlds.',
-    });
-    expect(systemPrompt).toContain('kamera lebar');
-    expect(systemPrompt).toContain('selang waktu');
-    expect(systemPrompt).toContain('manusia mungil');
-    expect(systemPrompt).toContain('tamu kecil');
-    expect(systemPrompt).toContain('butiran kehilangan sentuhan');
-    expect(systemPrompt).toContain('ATURAN ALUR BICARA NARATOR MENGALIR');
-    expect(systemPrompt).toContain('Cahayanya membangunkan hutan.');
-    expect(systemPrompt).toContain('Itu makhluk hidup.');
-    expect(systemPrompt).toContain('Eh, lihat ini...');
-    expect(systemPrompt).not.toContain('Bayangin kalau...');
+  it('keeps What-If language and presentation rules scoped to its own category prompt', () => {
+    const { systemPrompt } = buildStaticFirstIdeasSystemPrompt({ categoryId: 'what-if' });
+    expect(systemPrompt).toContain('SYSTEM PROMPT KHUSUS KATEGORI: what-if');
+    expect(systemPrompt).toContain(DEFAULT_CATEGORY_PROMPTS['what-if'].hookStyle);
+    expect(systemPrompt).toContain(DEFAULT_CATEGORY_PROMPTS['what-if'].globalGuidance);
 
     const labels = getArchetypeLabels('thought_experiment', 'id');
     expect(labels.primaryLabel).toBe('Premis Utama');
@@ -586,7 +544,7 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(studioSource).toContain('danglingSpeaker');
   });
 
-  it('overhauls affiliate-marketing into pure zero-storytelling TikTok/Shopee direct product showcase across ideation, vision, CODE BLOCK 1 & CODE BLOCK 2', () => {
+  it('uses the affiliate-marketing category prompt for direct product showcases without a global commercial engine', () => {
     const affTax = getCategoryNarrativeTaxonomy('affiliate-marketing');
     expect(affTax.tropes.some((t) => t.id === 'direct_detail_and_material_spill')).toBe(true);
     expect(affTax.tropes[0].promptRuleEn).toContain('ZERO fictional storytelling');
@@ -599,85 +557,35 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     });
     expect(affArc).not.toContain('ENDING / PAYOFF / CLIFFHANGER');
 
-    const affIdeasA = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'commercial',
-      categoryId: 'affiliate-marketing',
-      effectiveIdeasPrompt: 'Direct viral affiliate showcase.',
-    });
+    const affIdeasA = buildStaticFirstIdeasSystemPrompt({ categoryId: 'affiliate-marketing' });
     const affIdeasB = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'commercial',
       categoryId: 'affiliate-marketing',
-      effectiveIdeasPrompt: 'Direct viral affiliate showcase.',
       visionIdeasBlock: 'IMAGE_B attached gamis lace dress',
     });
-    expect(affIdeasA.staticPrefix).toContain('VOICEOVER PROMOSI SAJA — ZERO STORYTELLING & ZERO SCENE/CAMERA DESCRIPTIONS');
-    expect(affIdeasA.staticPrefix).toContain('FULL CONTINUOUS AFFILIATE VOICEOVER SCRIPT');
-    expect(affIdeasA.staticPrefix).toContain('mauve berdebu');
+    expect(affIdeasA.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: affiliate-marketing');
+    expect(affIdeasA.staticPrefix).toContain(DEFAULT_CATEGORY_PROMPTS['affiliate-marketing'].creativeFramework);
     expect(affIdeasA.staticPrefix).toBe(affIdeasB.staticPrefix);
 
     const affStoryA = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: true,
-      storyArchetype: 'commercial',
       categoryId: 'affiliate-marketing',
-      effectiveStoryboardPrompt: 'Viral affiliate 9-panel showcase.',
       totalSec: 15,
       timelineSpec: buildPanelTimelineSpec(15, 9),
     });
     const affStoryB = buildStaticFirstStorySystemPrompt({
       isAdOrAffiliate: true,
-      storyArchetype: 'commercial',
       categoryId: 'affiliate-marketing',
-      effectiveStoryboardPrompt: 'Viral affiliate 9-panel showcase.',
       totalSec: 30,
       timelineSpec: buildPanelTimelineSpec(30, 9),
     });
-    expect(affStoryA.staticPrefix).toContain('FlowStoryboard-AffiliatePro');
-    expect(affStoryA.staticPrefix).toContain('VIRAL 9-PANEL PRODUCT SHOWCASE');
+    expect(affStoryA.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: affiliate-marketing');
+    expect(affStoryA.staticPrefix).toContain(DEFAULT_CATEGORY_PROMPTS['affiliate-marketing'].creativeFramework);
     expect(affStoryA.staticPrefix).toBe(affStoryB.staticPrefix);
 
-    const prodStory = buildStaticFirstIdeasSystemPrompt({
-      contentArchetype: 'commercial',
-      categoryId: 'product-story',
-      effectiveIdeasPrompt: 'Commercial brand story.',
-    });
-    expect(prodStory.staticPrefix).toContain('Consumer Friction');
-
-    const visionIdeasAff = buildVisionIdeasDirective({
-      categoryId: 'affiliate-marketing',
-      hasProductImg: true,
-      hasModelImg: true,
-    });
-    const visionStoryAff = buildVisionStoryDirective({
-      categoryId: 'affiliate-marketing',
-      isAdOrAffiliate: true,
-      hasProductImg: true,
-      hasModelImg: true,
-    });
-    expect(visionIdeasAff).toContain('pink keunguan lembut');
-    expect(visionStoryAff).toContain('VIRAL AFFILIATE SHOWCASE ACTING OVERRIDE');
-
-    const compiledAff = compileCanonicalStoryboardBlueprint(
-      {
-        scenes: Array.from({ length: 9 }, (_, idx) => ({
-          sceneNumber: idx + 1,
-          voiceoverLine: `Detail bahan gamis lembut ke ${idx + 1}`,
-        })),
-      },
-      {
-        categoryId: 'affiliate-marketing',
-        isAdOrAffiliate: true,
-        totalSec: 15,
-        productBrandName: 'Yumna Fashion',
-        includeVoiceover: true,
-      }
-    ) as {
-      imagePromptJson: { on_screen_text: { placements: Array<{ style: string; text: string }> } };
-      videoPromptJson: { task: string; on_screen_text: { placements: Array<{ text: string }> } };
-    };
-    expect(compiledAff.videoPromptJson.task).toContain('viral affiliate product-showcase video');
-    expect(compiledAff.imagePromptJson.on_screen_text.placements.every((p) => !p.style.includes('clean end-card typography'))).toBe(true);
-    expect(compiledAff.videoPromptJson.on_screen_text.placements.every((p) => !p.text.includes('— Official'))).toBe(true);
+    const prodStory = buildStaticFirstIdeasSystemPrompt({ categoryId: 'product-story' });
+    expect(prodStory.staticPrefix).toContain(DEFAULT_CATEGORY_PROMPTS['product-story'].creativeFramework);
   });
+
 
   it('displays VO-only Affiliate idea cards, removes CODE BLOCK 1 & Ringkasan Panel on Affiliate results, and renames output tab to Prompt Image-to-Video & Voiceover', () => {
     const studioSource = fs.readFileSync(
