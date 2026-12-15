@@ -44,6 +44,69 @@ describe('Category-adaptive idea result presentation', () => {
     expect(directive).toContain('must not merely narrate the camera action');
   });
 
+  it('adds spoken-dialogue, cause-and-effect, and Moon-environment rules to storytelling quality gates', () => {
+    const timeTravelRules = buildCategoryQualityDirective('time-travel');
+    expect(timeTravelRules).toContain('NATURAL SPOKEN INDONESIAN');
+    expect(timeTravelRules).toContain('STORY CAUSE AND EFFECT');
+    expect(timeTravelRules).toContain('MOON ENVIRONMENT RULE');
+  });
+
+  it('rejects Moon scenes that incorrectly attribute movement to wind', () => {
+    const lunarIdea = {
+      title: 'Bendera Kecil di Bulan',
+      hook: 'Dua penjelajah waktu menemukan bendera mereka tersangkut dekat modul pendarat.',
+      premise: 'Mereka harus membetulkan bendera tanpa merusak tiang penyangga dan kamera.',
+      synopsis: 'Keduanya menemukan kain bendera yang kusut, lalu memeriksa batang penyangga dan tali kamera sebelum memperbaikinya.',
+      conflict: 'Tali kamera tersangkut pada tiang sehingga bendera bisa roboh jika ditarik.',
+      ending: 'Mereka melepaskan tali, memasang ulang kain, lalu melihat modul pendarat mulai turun.',
+      storyBeats: [
+        'Panel 1: Dina melihat bendera kecil di dekat modul pendarat. Dina: "Rak, lihat bendera kita!"',
+        'Panel 2: Raka memeriksa batang penyangga yang menahan kain. Raka: "Bagian atasnya terpasang terbalik."',
+        'Panel 3: Dina melihat tali kamera melilit tiang. Dina: "Eh, tali kameraku nyangkut di sini."',
+        'Panel 4: Raka menahan tiang sambil Dina membuka pengait. Raka: "Pegang dulu, aku lepas talinya."',
+        'Panel 5: Pengait terlepas dan tiang kembali tegak. Dina: "Sudah! Tiangnya aman."',
+        'Panel 6: Mereka memasang kain pada batang horizontal. Raka: "Sekarang masukkan ujung kainnya ke sini."',
+        'Panel 7: Bendera kembali terpasang rapi dan Dina mengambil foto. Dina: "Nah, sekarang sudah benar."',
+        'Panel 8: Modul pendarat mulai terlihat mendekat dari kejauhan. Raka: "Lihat ke belakang, modulnya mulai turun!"',
+      ],
+    };
+    expect(validateGeneratedIdeaStructure(lunarIdea, 'time-travel', 8, { requireSpokenLines: true }).valid).toBe(true);
+
+    const contradictoryIdea = {
+      ...lunarIdea,
+      storyBeats: lunarIdea.storyBeats.map((beat, index) =>
+        index === 2 ? beat.replace('tali kamera melilit tiang', 'bendera berkibar tertiup angin') : beat
+      ),
+    };
+    const report = validateGeneratedIdeaStructure(contradictoryIdea, 'time-travel', 8, { requireSpokenLines: true });
+    expect(report.valid).toBe(false);
+    expect(report.issues).toContain('moon_environment_wind_contradiction');
+  });
+
+  it('rejects sparse, duplicated, and mechanically phrased spoken dialogue', () => {
+    const idea = {
+      title: 'Kunci yang Hilang',
+      hook: 'Pintu studio terkunci saat semua orang sudah harus pulang.',
+      premise: 'Dua rekan harus mencari kunci cadangan sebelum penjaga menutup gedung.',
+      synopsis: 'Mereka memeriksa meja, mengingat siapa yang terakhir memakai kunci, lalu menemukan kunci tertinggal di tas kamera.',
+      conflict: 'Pintu terkunci dan kunci cadangan tidak ada di tempat biasanya.',
+      ending: 'Mereka menemukan kunci di tas kamera dan bisa meninggalkan studio bersama-sama.',
+      storyBeats: [
+        'Panel 1: Dina menarik gagang pintu yang terkunci. Dina: "Lho, kok nggak bisa dibuka?"',
+        'Panel 2: Raka memeriksa saku dan meja. Raka: "Kunci cadangannya nggak ada."',
+        'Panel 3: Dina melihat tas kamera tergeletak. Dina: "Mungkin tadi masuk ke tas."',
+        'Panel 4: Raka membuka tas dan mengeluarkan kunci. Raka: "Ketemu! Ada di kantong depan."',
+        'Panel 5: Dina memeriksa gagang pintu. Dina: "Coba sekarang, ya."',
+        'Panel 6: Raka memasukkan kunci ke lubang pintu. Raka: "Aku lepasan kuncinya."',
+        'Panel 7: Pintu akhirnya terbuka dan mereka tersenyum lega. Dina: "Akhirnya bisa pulang."',
+        'Panel 8: Mereka berjalan keluar dan mematikan lampu studio. Raka: "Ayo, sebelum gedung dikunci."',
+      ],
+    };
+    const report = validateGeneratedIdeaStructure(idea, 'microdrama', 8, { requireSpokenLines: true });
+    expect(report.valid).toBe(false);
+    expect(report.issues).toContain('unnatural_spoken_indonesian');
+  });
+
   it('adapts subcategories using their parent category family', () => {
     expect(resolveIdeaCategoryFamily('affiliate-before-after')).toBe('affiliate');
     expect(resolveIdeaCategoryFamily('edu-history')).toBe('education');
