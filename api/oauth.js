@@ -26,7 +26,18 @@ const ISSUER = 'https://www.fixprom.com';
 const RESOURCE = 'https://www.fixprom.com/api/mcp';
 
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
+const DEFAULT_OAUTH_SCOPE = 'mcp offline_access';
+const SUPPORTED_OAUTH_SCOPES = new Set(['mcp', 'offline_access']);
 export const PKCE_CHALLENGE_RE = /^[A-Za-z0-9_-]{43,128}$/;
+
+function normalizeOAuthScope(value) {
+  const raw = String(value || DEFAULT_OAUTH_SCOPE).trim();
+  const scopes = [...new Set(raw.split(/\\s+/).filter(Boolean))];
+  if (!scopes.includes('mcp') || scopes.some((scope) => !SUPPORTED_OAUTH_SCOPES.has(scope))) {
+    return null;
+  }
+  return ['mcp', ...(scopes.includes('offline_access') ? ['offline_access'] : [])].join(' ');
+}
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 // Strict callback path allowlist (no broad root wildcards like https://chatgpt.com/* or https://claude.ai/*)
@@ -338,6 +349,8 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
       <input type="hidden" name="state" value="${escapeHtml(params.state || '')}">
       <input type="hidden" name="code_challenge" value="${escapeHtml(params.code_challenge || '')}">
       <input type="hidden" name="code_challenge_method" value="${escapeHtml(params.code_challenge_method || '')}">
+      <input type="hidden" name="scope" value="${escapeHtml(params.scope || DEFAULT_OAUTH_SCOPE)}">
+      <input type="hidden" name="resource" value="${escapeHtml(params.resource || RESOURCE)}">
       <input type="hidden" name="auth_mode" value="apikey">
 
       <label for="api_key">Fixprom Developer API Key (Format: fxp_...)</label>
@@ -501,7 +514,7 @@ export default async function handler(req, res) {
       authorization_endpoint: `${ISSUER}/api/oauth/authorize`,
       token_endpoint: `${ISSUER}/api/oauth/token`,
       registration_endpoint: `${ISSUER}/api/oauth/register`,
-      scopes_supported: ['mcp'],
+      scopes_supported: ['mcp', 'offline_access'],
       response_types_supported: ['code'],
       response_modes_supported: ['query'],
       grant_types_supported: ['authorization_code', 'refresh_token'],
@@ -542,7 +555,7 @@ export default async function handler(req, res) {
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
-      scope: 'mcp',
+      scope: DEFAULT_OAUTH_SCOPE,
     });
   }
 
@@ -561,6 +574,14 @@ export default async function handler(req, res) {
       const verifier = body.code_verifier || req.query?.code_verifier;
       const redirectUri = body.redirect_uri || req.query?.redirect_uri;
       const tokenClientId = String(body.client_id || req.query?.client_id || '').trim();
+      const tokenResource = String(body.resource || req.query?.resource || RESOURCE).trim();
+
+      if (tokenResource !== RESOURCE) {
+        return res.status(400).json({
+          error: 'invalid_target',
+          error_description: 'Resource token harus sama dengan resource MCP Fixprom.',
+        });
+      }
 
       if (!codeStr) {
         return res.status(400).json({ error: 'invalid_request', error_description: 'Missing code.' });
@@ -573,6 +594,15 @@ export default async function handler(req, res) {
         return res.status(400).json({
           error: 'invalid_grant',
           error_description: `Kode otorisasi tidak valid atau telah kedaluwarsa (${err.message}).`,
+        });
+      }
+
+      const codeResource = String(codePayload.resource || RESOURCE);
+      const grantedScope = normalizeOAuthScope(codePayload.scope || DEFAULT_OAUTH_SCOPE);
+      if (codeResource !== tokenResource || !grantedScope) {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Resource atau scope pada kode otorisasi tidak cocok.',
         });
       }
 
@@ -662,7 +692,7 @@ export default async function handler(req, res) {
           typ: 'access',
           sub: codePayload.sub,
           kid: codePayload.kid,
-          aud: RESOURCE,
+          aud: tokenResource,
           key_type: codePayload.key_type || 'fixprom',
           scope: 'mcp',
           iat: now,
@@ -672,27 +702,30 @@ export default async function handler(req, res) {
         'access'
       );
 
-      const refresh_token = signJwt(
-        {
-          typ: 'refresh',
-          sub: codePayload.sub,
-          kid: codePayload.kid,
-          cid: codePayload.cid || null,
-          key_type: codePayload.key_type || 'fixprom',
-          scope: 'mcp',
-          iat: now,
-          exp: now + 30 * 86400,
-        },
-        signingSecret,
-        'refresh'
-      );
+      const refresh_token = grantedScope.split(' ').includes('offline_access')
+        ? signJwt(
+            {
+              typ: 'refresh',
+              sub: codePayload.sub,
+              kid: codePayload.kid,
+              cid: codePayload.cid || null,
+              resource: tokenResource,
+              key_type: codePayload.key_type || 'fixprom',
+              scope: grantedScope,
+              iat: now,
+              exp: now + 30 * 86400,
+            },
+            signingSecret,
+            'refresh'
+          )
+        : null;
 
       return res.status(200).json({
         access_token,
         token_type: 'Bearer',
         expires_in: 3600,
-        refresh_token,
-        scope: 'mcp',
+        ...(refresh_token ? { refresh_token } : {}),
+        scope: grantedScope,
       });
     }
 
@@ -700,6 +733,13 @@ export default async function handler(req, res) {
     if (grantType === 'refresh_token') {
       const refreshStr = body.refresh_token || req.query?.refresh_token;
       const tokenClientId = String(body.client_id || req.query?.client_id || '').trim();
+      const tokenResource = String(body.resource || req.query?.resource || RESOURCE).trim();
+      if (tokenResource !== RESOURCE) {
+        return res.status(400).json({
+          error: 'invalid_target',
+          error_description: 'Resource token harus sama dengan resource MCP Fixprom.',
+        });
+      }
       if (!refreshStr) {
         return res.status(400).json({ error: 'invalid_request', error_description: 'Missing refresh_token.' });
       }
@@ -718,6 +758,14 @@ export default async function handler(req, res) {
         return res.status(400).json({
           error: 'invalid_grant',
           error_description: 'client_id tidak cocok dengan refresh token.',
+        });
+      }
+      const refreshResource = String(refreshPayload.resource || RESOURCE);
+      const refreshScope = normalizeOAuthScope(refreshPayload.scope || DEFAULT_OAUTH_SCOPE);
+      if (refreshResource !== tokenResource || !refreshScope) {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Resource atau scope refresh token tidak cocok.',
         });
       }
 
@@ -752,7 +800,7 @@ export default async function handler(req, res) {
           typ: 'access',
           sub: refreshPayload.sub,
           kid: refreshPayload.kid,
-          aud: RESOURCE,
+          aud: tokenResource,
           key_type: refreshPayload.key_type || 'fixprom',
           scope: 'mcp',
           iat: now,
@@ -768,8 +816,9 @@ export default async function handler(req, res) {
           sub: refreshPayload.sub,
           kid: refreshPayload.kid,
           cid: refreshPayload.cid || null,
+          resource: tokenResource,
           key_type: refreshPayload.key_type || 'fixprom',
-          scope: 'mcp',
+          scope: refreshScope,
           iat: now,
           exp: now + 30 * 86400,
         },
@@ -782,7 +831,7 @@ export default async function handler(req, res) {
         token_type: 'Bearer',
         expires_in: 3600,
         refresh_token: newRefreshToken,
-        scope: 'mcp',
+        scope: refreshScope,
       });
     }
 
@@ -799,6 +848,8 @@ export default async function handler(req, res) {
     state: req.query?.state || '',
     code_challenge: req.query?.code_challenge || '',
     code_challenge_method: req.query?.code_challenge_method || 'S256',
+    scope: req.query?.scope || DEFAULT_OAUTH_SCOPE,
+    resource: req.query?.resource || RESOURCE,
   };
 
   if (req.method === 'POST') {
@@ -811,6 +862,8 @@ export default async function handler(req, res) {
     const codeChallengeMethod = String(
       body.code_challenge_method || params.code_challenge_method || 'S256'
     ).trim();
+    const requestedScope = normalizeOAuthScope(body.scope || params.scope || DEFAULT_OAUTH_SCOPE);
+    const requestedResource = String(body.resource || params.resource || RESOURCE).trim();
 
     const formParams = {
       client_id: clientId,
@@ -818,6 +871,8 @@ export default async function handler(req, res) {
       state: stateParam,
       code_challenge: codeChallenge,
       code_challenge_method: codeChallengeMethod,
+      scope: requestedScope || DEFAULT_OAUTH_SCOPE,
+      resource: requestedResource,
     };
 
     if (!isAllowedRedirect(redirectUri)) {
@@ -827,6 +882,12 @@ export default async function handler(req, res) {
         'Alamat callback tidak diizinkan',
         'Aplikasi peminta mengirim alamat callback yang tidak terdaftar. Tutup halaman ini dan periksa kembali konfigurasi konektor MCP.'
       );
+    }
+    if (!requestedScope) {
+      return sendOAuthErrorPage(res, 400, 'Scope OAuth tidak didukung', 'Fixprom hanya menerima scope mcp dan offline_access.');
+    }
+    if (requestedResource !== RESOURCE) {
+      return sendOAuthErrorPage(res, 400, 'Resource OAuth tidak cocok', 'Koneksi ini harus menggunakan resource https://www.fixprom.com/api/mcp.');
     }
 
     const clientCheck = resolveRegisteredClient(clientId, signingSecret);
@@ -893,6 +954,8 @@ export default async function handler(req, res) {
         auth_method: verified.authMethod || 'apikey',
         key_type: 'fixprom',
         ru: redirectUri,
+        resource: requestedResource,
+        scope: requestedScope,
         cc: codeChallenge,
         ccm: 'S256',
         iat: now,
@@ -953,6 +1016,15 @@ export default async function handler(req, res) {
       'Permintaan koneksi tidak menyertakan PKCE S256 yang valid. Hapus lalu tambahkan kembali konektor MCP di aplikasi AI Anda.'
     );
   }
+
+  const requestedScope = normalizeOAuthScope(params.scope);
+  if (!requestedScope) {
+    return sendOAuthErrorPage(res, 400, 'Scope OAuth tidak didukung', 'Fixprom hanya menerima scope mcp dan offline_access.');
+  }
+  if (String(params.resource || '') !== RESOURCE) {
+    return sendOAuthErrorPage(res, 400, 'Resource OAuth tidak cocok', 'Koneksi ini harus menggunakan resource https://www.fixprom.com/api/mcp.');
+  }
+  params.scope = requestedScope;
 
   return sendConsentForm(res, params, '', getClientCheck);
 }

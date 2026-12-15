@@ -462,6 +462,88 @@ describe('Security Audit Remediation Suite (Run-1 — Priorities 1 to 4)', () =>
   });
 
   describe('Priority 4 — OAuth 2.1 PKCE/Single-Use, MCP Security, Tenant ImageHash Cache & Vite Path Guard', () => {
+    it('publishes ChatGPT-compatible OAuth refresh metadata, resource binding, and a valid PNG app icon', async () => {
+      process.env.OAUTH_SIGNING_SECRET = 'oauth_test_signing_secret_32_bytes_long!!';
+
+      const discoveryRes = createMockRes();
+      await oauthHandler(
+        { method: 'GET', url: '/.well-known/oauth-authorization-server', headers: {}, query: {} },
+        discoveryRes
+      );
+      expect(discoveryRes.statusCode).toBe(200);
+      expect(discoveryRes.body?.issuer).toBe('https://www.fixprom.com');
+      expect(discoveryRes.body?.authorization_endpoint).toBe('https://www.fixprom.com/api/oauth/authorize');
+      expect(discoveryRes.body?.token_endpoint).toBe('https://www.fixprom.com/api/oauth/token');
+      expect(discoveryRes.body?.scopes_supported).toEqual(['mcp', 'offline_access']);
+      expect(discoveryRes.body?.grant_types_supported).toEqual(['authorization_code', 'refresh_token']);
+      expect(discoveryRes.body?.token_endpoint_auth_methods_supported).toEqual(['none']);
+      expect(discoveryRes.body?.code_challenge_methods_supported).toEqual(['S256']);
+
+      const resourceRes = createMockRes();
+      await oauthHandler(
+        { method: 'GET', url: '/.well-known/oauth-protected-resource', headers: {}, query: {} },
+        resourceRes
+      );
+      expect(resourceRes.statusCode).toBe(200);
+      expect(resourceRes.body?.resource).toBe('https://www.fixprom.com/api/mcp');
+      expect(resourceRes.body?.authorization_servers).toEqual(['https://www.fixprom.com']);
+
+      const consentRes = createMockRes();
+      await oauthHandler(
+        {
+          method: 'GET',
+          url: '/api/oauth/authorize',
+          headers: {},
+          query: {
+            client_id: 'chatgpt_connector',
+            redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+            code_challenge: 'a'.repeat(43),
+            code_challenge_method: 'S256',
+            scope: 'mcp offline_access',
+            resource: 'https://www.fixprom.com/api/mcp',
+          },
+        },
+        consentRes
+      );
+      expect(consentRes.statusCode).toBe(200);
+      expect(String(consentRes.body)).toContain('name="scope" value="mcp offline_access"');
+      expect(String(consentRes.body)).toContain('name="resource" value="https://www.fixprom.com/api/mcp"');
+
+      const badScopeRes = createMockRes();
+      await oauthHandler(
+        {
+          method: 'GET',
+          url: '/api/oauth/authorize',
+          headers: {},
+          query: {
+            client_id: 'chatgpt_connector',
+            redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+            code_challenge: 'a'.repeat(43),
+            code_challenge_method: 'S256',
+            scope: 'mcp openid',
+            resource: 'https://www.fixprom.com/api/mcp',
+          },
+        },
+        badScopeRes
+      );
+      expect(badScopeRes.statusCode).toBe(400);
+
+      const metadataPath = path.resolve(process.cwd(), 'public/.well-known/oauth-authorization-server');
+      const staticMetadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
+      expect(staticMetadata).toMatchObject({
+        issuer: 'https://www.fixprom.com',
+        scopes_supported: ['mcp', 'offline_access'],
+        grant_types_supported: ['authorization_code', 'refresh_token'],
+        token_endpoint_auth_methods_supported: ['none'],
+      });
+
+      const icon = fs.readFileSync(path.resolve(process.cwd(), 'public/fixprom-mcp-icon.png'));
+      expect(icon.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
+      expect(icon.readUInt32BE(16)).toBeGreaterThanOrEqual(256);
+      expect(icon.readUInt32BE(20)).toBeGreaterThanOrEqual(256);
+      expect(icon.length).toBeLessThanOrEqual(10 * 1024);
+    });
+
     it('tightens OAuth redirect allowlist and enforces mandatory PKCE S256 + single-use authorization codes', async () => {
       // Redirect allowlist blocks broad wildcard paths on chatgpt.com & claude.ai
       expect(isAllowedRedirect('https://chatgpt.com/connector_platform_oauth_redirect')).toBe(true);

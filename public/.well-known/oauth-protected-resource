@@ -1,8 +1,8 @@
 {
   "resource": "https://www.fixprom.com/api/mcp",
+  "resource_name": "Fixprom - FlowStoryboard-Pro MCP",
   "authorization_servers": [
-    "https://www.fixprom.com",
-    "https://fixprom.com"
+    "https://www.fixprom.com"
   ],
   "scopes_supported": [
     "mcp"
