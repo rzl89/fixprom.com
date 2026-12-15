@@ -32,7 +32,7 @@ export const PKCE_CHALLENGE_RE = /^[A-Za-z0-9_-]{43,128}$/;
 
 function normalizeOAuthScope(value) {
   const raw = String(value || DEFAULT_OAUTH_SCOPE).trim();
-  const scopes = [...new Set(raw.split(/\\s+/).filter(Boolean))];
+  const scopes = [...new Set(raw.split(/\s+/).filter(Boolean))];
   if (!scopes.includes('mcp') || scopes.some((scope) => !SUPPORTED_OAUTH_SCOPES.has(scope))) {
     return null;
   }
