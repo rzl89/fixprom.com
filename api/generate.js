@@ -395,7 +395,7 @@ export function buildEnhanceIdeaPrompts({
     'All score fields must be numbers from 0 to 100 and reflect the actual concept. keyChanges must be an array of 3 to 5 substantive changes from the original idea.',
     'Do not add markdown fences, explanations outside JSON, or keys outside the required response contract.',
     '=== END OUTPUT FORMAT CONTRACT ===',
-  ].join('\\n\\n');
+  ].join('\n\n');
 
   const cleanHistoryField = (value, maxLength = 360) =>
     typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, maxLength) : '';
@@ -545,7 +545,7 @@ export function buildTimeTravelLocationsPrompt({
     'Write eraBadge, region, titleId, and researchFactId in natural Bahasa Indonesia. Write titleEn, englishSettingAnchor, and eraWardrobeHint in English as required by the output fields.',
     'Do not add markdown fences or explanations outside the JSON object.',
     '=== END OUTPUT FORMAT CONTRACT ===',
-  ].join('\\n\\n');
+  ].join('\n\n');
 
   const briefNote = cleanBrief
     ? `\n- User Active Topic/Idea Flavor: "${cleanBrief}" (Feel free to include locations that complement this mood or offer exciting iconic alternatives without duplicating existing titles).`
@@ -559,11 +559,11 @@ export function buildTimeTravelLocationsPrompt({
     `Generate exactly ${safeCount} new Time Travel destination moments for the selected group "${requestedGroup}".`,
     `Category group scope: ${scopeDesc}`,
     existingTitles.length
-      ? `Do not duplicate these existing titles:\\n${existingTitles.map((title) => `- ${title}`).join('\\n')}`
+      ? `Do not duplicate these existing titles:\n${existingTitles.map((title) => `- ${title}`).join('\n')}`
       : 'There are no existing titles to avoid.',
     briefNote,
     camNote,
-  ].filter(Boolean).join('\\n\\n');
+  ].filter(Boolean).join('\n\n');
 
   return { systemPrompt: ttSystemPrompt, userMsg };
 }
