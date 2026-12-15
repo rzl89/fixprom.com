@@ -308,8 +308,8 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(storyEnhance.systemPrompt).not.toContain('Creative Development Director');
     expect(storyEnhance.systemPrompt).not.toContain('Do not force one universal formula');
     expect(storyEnhance.systemPrompt).not.toContain('CINEMATIC REFERENCE VISUAL TRANSLATOR');
-    expect(storyEnhance.userMsg).toContain('USER IDEA ANCHOR');
-    expect(storyEnhance.userMsg).toContain('CREATIVE REBUILD PERMISSION');
+    expect(storyEnhance.userMsg).toContain('Ide mentah pengguna (REFERENSI UTAMA)');
+    expect(storyEnhance.userMsg).toContain('Kembangkan menjadi konsep yang secara kreatif berbeda');
     expect(storyEnhance.userMsg).toContain('Direction ID: unexpected-witness');
     expect(storyEnhance.userMsg).toContain('SAME-ACCOUNT PREVIOUS IDEAS');
     expect(storyEnhance.userMsg).toContain('Konsep sebelumnya tentang ruang mesin kapal');
@@ -342,8 +342,8 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       cameraMode: 'vlog_host',
     });
     expect(whatIfEnhance.systemPrompt).toContain('SYSTEM PROMPT KHUSUS KATEGORI: what-if');
-    expect(whatIfEnhance.userMsg).toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
-    expect(whatIfEnhance.userMsg).toContain('Selected Camera Mode: vlog_host');
+    expect(whatIfEnhance.userMsg).toContain("MANDATORY USER CAMERA LOCK: strictly honor 'vlog_host'");
+    expect(whatIfEnhance.userMsg).toContain('Mode Kamera: vlog_host');
   });
 
   it('routes What-If ideation and storyboard to user-chosen camera perspective cleanly', () => {
