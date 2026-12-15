@@ -164,7 +164,8 @@ describe('Category Prompt Integration and Production Rules', () => {
     expect(quantumEnhance.systemPrompt).toContain('SYSTEM PROMPT KHUSUS KATEGORI: what-if');
     expect(quantumEnhance.systemPrompt).toContain(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework);
     expect(quantumEnhance.systemPrompt).not.toContain('Viral Short-Form Time-Travel Director');
-    expect(quantumEnhance.userMsg).toContain('WHAT-IF VIRAL CREATORS GUARDRAILS');
+    expect(quantumEnhance.userMsg).toContain('Ide mentah pengguna (REFERENSI UTAMA)');
+    expect(quantumEnhance.userMsg).not.toContain('WHAT-IF VIRAL CREATORS GUARDRAILS');
     expect(quantumEnhance.userMsg).toContain('PREVIOUS VARIATIONS SHOWN TO USER IN THIS SESSION');
     expect(quantumEnhance.userMsg).toContain('MANDATORY DIVERGENCE RULES');
   });
