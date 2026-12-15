@@ -480,8 +480,10 @@ export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expec
       ...beats,
     ].map(text).join(' ');
     const lunarSetting = /\b(?:di bulan|permukaan bulan|bulan (?:satelit|bumi)|moon|lunar|apollo 11)\b/i.test(fullText);
-    const windClaim = /\b(?:angin|berangin|hembusan angin|tertiup angin|berkibar karena angin)\b/i.test(fullText);
-    if (lunarSetting && windClaim) issues.push('moon_environment_wind_contradiction');
+    const windDrivenMovement =
+      /\b(?:berkibar|melambai|tertiup|bergerak|tergoyang|terbang)\b.{0,48}\b(?:angin|hembusan)\b/i.test(fullText) ||
+      /\b(?:angin|hembusan)\b.{0,48}\b(?:membuat|meniup|menggerakkan|mengibarkan|menerbangkan|menggoyangkan)\b/i.test(fullText);
+    if (lunarSetting && windDrivenMovement) issues.push('moon_environment_wind_contradiction');
   }
 
   if (['time_travel', 'drama', 'mystery', 'relationships'].includes(family)) {
