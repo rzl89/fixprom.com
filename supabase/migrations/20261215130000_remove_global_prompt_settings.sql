@@ -37,7 +37,7 @@ VALUES (
 )
 ON CONFLICT (backup_id) DO NOTHING;
 
-DO $$
+DO $verify$
 DECLARE
   legacy_engines jsonb;
   legacy_system_prompt jsonb;
@@ -82,7 +82,7 @@ BEGIN
     END IF;
   END IF;
 END;
-$$;
+$verify$;
 
 DELETE FROM public.system_settings
 WHERE key IN ('prompt_engine_overrides', 'system_prompt_override');
