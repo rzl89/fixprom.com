@@ -23,9 +23,9 @@ INSERT INTO private.fixprom_prompt_migration_backup (
   payload
 )
 VALUES (
-  'remove-global-engines-final-20261215',
+  'remove-global-engines-20261215',
   'refactor/remove-global-engines',
-  'PR-35',
+  '9dfb7154f512d205658b8dc2aacd268fd8d8e4e1',
   jsonb_build_object(
     'prompt_engine_overrides',
       (SELECT value FROM public.system_settings WHERE key = 'prompt_engine_overrides'),
@@ -34,6 +34,11 @@ VALUES (
     'category_prompt_overrides',
       (SELECT value FROM public.system_settings WHERE key = 'category_prompt_overrides')
   )
+)
+WHERE EXISTS (
+  SELECT 1
+  FROM public.system_settings
+  WHERE key IN ('prompt_engine_overrides', 'system_prompt_override')
 )
 ON CONFLICT (backup_id) DO NOTHING;
 
