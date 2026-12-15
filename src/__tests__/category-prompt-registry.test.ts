@@ -55,8 +55,9 @@ describe('Category System Prompt Registry — 31 isolated category instructions'
     const whatIf = resolveCategoryPrompt('what-if', overrides);
     expect(microdrama?.creativeFramework).toBe(customFramework);
     expect(microdrama?.hookStyle).toBe(customHook);
-    expect(whatIf?.creativeFramework).toBe(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework);
+    expect(whatIf?.creativeFramework).toBe('This belongs to What-If only and must not be inherited by Microdrama.');
     expect(whatIf?.creativeFramework).not.toBe(customFramework);
+    expect(microdrama?.creativeFramework).not.toBe(whatIf?.creativeFramework);
     expect(resolveCategoryPrompt('not-a-category', overrides)).toBeNull();
   });
 
