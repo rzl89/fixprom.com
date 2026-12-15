@@ -543,7 +543,7 @@ describe('Security Audit Remediation Suite (Run-1 — Priorities 1 to 4)', () =>
       expect(verifierSource).toContain('AbortSignal.any([parentSignal, timeoutSignal])');
       expect(verifierSource).toContain('API key database lookup finished');
 
-            const metadataPath = path.resolve(process.cwd(), 'public/.well-known/oauth-authorization-server');
+      const metadataPath = path.resolve(process.cwd(), 'public/.well-known/oauth-authorization-server');
       const staticMetadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
       expect(staticMetadata).toMatchObject({
         issuer: 'https://www.fixprom.com',
