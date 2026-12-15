@@ -30,5 +30,5 @@ export function validateGeneratedIdeaStructure(
   idea?: Record<string, unknown>,
   categoryId?: string,
   expectedPanelCount?: number,
-  options?: { requireVoiceover?: boolean }
+  options?: { requireVoiceover?: boolean; requireSpokenLines?: boolean }
 ): GeneratedIdeaStructureReport;
