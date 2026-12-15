@@ -142,12 +142,12 @@ export function buildLiveTrendDirectiveForCategory(
       trend.platform === 'tiktok' ? 'TikTok' :
       trend.platform === 'youtube_shorts' ? 'YouTube Shorts' :
       trend.platform === 'instagram_reels' ? 'Instagram Reels' : 'Multi-Platform';
-    return \`\${index + 1}. [\${platform}] "\${trend.title}" (\${trend.format || '9:16'}) — Pola Hook & Retensi: \${trend.description} | Bukti: \${trend.evidence}\`;
+    return `${index + 1}. [${platform}] "${trend.title}" (${trend.format || '9:16'}) — Pola Hook & Retensi: ${trend.description} | Bukti: ${trend.evidence}`;
   });
   const modeInstruction = trendApproach === 'trend_first'
     ? 'Adaptasikan pola hook, pacing, dan pemicu retensi dari sinyal tren berikut secara orisinal, tanpa mengubah identitas prompt kategori.'
     : 'Gunakan sinyal tren berikut sebagai konteks tambahan; jangan menimpa aturan inti kategori atau brief pengguna.';
-  const directiveBlock = \`=== KONTEKS TREN TERKINI (\${periodLabel}) ===\n\${lines.join('\n')}\n\${modeInstruction}\n=== AKHIR KONTEKS TREN ===\`;
+  const directiveBlock = `=== KONTEKS TREN TERKINI (${periodLabel}) ===\n${lines.join('\n')}\n${modeInstruction}\n=== AKHIR KONTEKS TREN ===`;
   return { directiveBlock, matchedTrends: selected };
 }
 
