@@ -59,6 +59,12 @@ export default async function handler(req, res) {
     if (!serverSecret || serverSecret.length < 16) {
       return res.status(503).json({ error: 'not_configured', message: 'Secret verifikasi server belum dikonfigurasi.' });
     }
+    const a = Buffer.from(givenSecret);
+    const b = Buffer.from(serverSecret);
+    const isSecretOk = a.length === b.length && timingSafeEqual(a, b);
+    if (!isSecretOk) {
+      return res.status(401).json({ error: 'unauthorized', message: 'Invalid server secret.' });
+    }
     if (!String(SUPABASE_SERVICE_ROLE_KEY || '').trim()) {
       return res.status(503).json({
         error: 'admin_database_not_configured',
@@ -66,12 +72,6 @@ export default async function handler(req, res) {
       });
     }
     res.setHeader('Cache-Control', 'no-store, max-age=0');
-    const a = Buffer.from(givenSecret);
-    const b = Buffer.from(serverSecret);
-    const isSecretOk = a.length === b.length && timingSafeEqual(a, b);
-    if (!isSecretOk) {
-      return res.status(401).json({ error: 'unauthorized', message: 'Invalid server secret.' });
-    }
 
     const { key, key_id: keyId } = req.body || req.query || {};
     const KEY_RE = /^fxp_[0-9a-f]{64}$/;
