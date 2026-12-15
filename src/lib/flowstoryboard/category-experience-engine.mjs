@@ -90,6 +90,8 @@ const FAMILY_RULES = {
   time_travel: [
     'TIME-TRAVEL / HISTORICAL POV QUALITY: Keep the chosen era, place, clothing, tools, architecture, transport, and social behavior internally consistent. Make the time shift immediately legible and avoid obvious anachronisms.',
     'When depicting real history, distinguish established context from fictionalized interaction; do not invent quotations or claim fictional characters are historical figures. Keep the selected camera perspective consistent.',
+    'HISTORICAL SCENE CONTINUITY: Keep the order of real events correct. If a fictional visitor changes or interacts with a historical event, make that fictional intervention clear instead of presenting it as the documented event.',
+    'MOON ENVIRONMENT RULE: For scenes on the Moon, never explain movement with wind, breeze, or air; the Moon has no wind. A planted Apollo-era flag should be described with its support rod and natural fabric folds, not as freely fluttering in a breeze. Keep the astronauts’ actions, suits, tools, and mission sequence physically plausible.',
   ],
   immersive: [
     'POV / IMMERSIVE EXPERIENCE QUALITY: Keep the viewer’s point of view physically consistent. Show what the viewer can plausibly see, touch, or hear; avoid switching to an external camera angle unless the selected format explicitly allows it.',
@@ -391,23 +393,47 @@ export function buildCategoryQualityDirective(categoryId = '') {
   if (normalizedId === 'howto-cooking' || normalizedId.startsWith('cooking-')) {
     rules.push('FOOD-SAFETY CHECK: Make ingredient handling, cooking sequence, heat, storage and doneness cues plausible. Do not invent nutrition or health claims.');
   }
+  rules.push(
+    'NATURAL SPOKEN INDONESIAN: When speech is enabled, write lines the character would genuinely say in that exact moment. Use contemporary, simple Bahasa Indonesia, natural contractions and sentence rhythm; avoid stiff translation, poetic fragments, excessive slang, formal exposition, and generic AI filler.',
+    'DIALOGUE CONTEXT: Every spoken line must react to a visible clue, answer or challenge the previous line, reveal a believable emotion, or prompt an immediate action. Characters must not explain facts they already know to one another or speak camera directions aloud.',
+    'CHARACTER CONTINUITY: Give recurring speakers clear, consistent names or first-person identities. Keep who says each line obvious. Do not alternate between labels such as Host, Rekan, Ucapan, and Narator when one character identity is already established.',
+    'STORY CAUSE AND EFFECT: Build a legible progression from hook to clue, reaction, decision, consequence, and payoff. Every beat must move the story forward; do not repeat the same obstacle in several panels. Plant a clue before a reveal, explain why the conflict matters, and show how the resolution follows from the characters’ actions.',
+    'VIEWER CLARITY: Describe one main action per beat in everyday language. A first-time viewer should understand who is doing what, what went wrong, why it matters, and what changes by the end without needing to infer missing steps.'
+  );
   return [
     '=== CATEGORY-SPECIFIC QUALITY GATE (MANDATORY) ===',
     'Before returning each idea, silently review it against the active category. Reject and rewrite any concept that breaks the category rules below.',
     ...rules.map((rule, index) => `${index + 1}. ${rule}`),
-    'COMMON FINAL REVIEW: The title, opening hook, summary and every scene/voiceover beat must describe the same concept. Each beat must add a new action, fact, clue, step or visual discovery. The ending must answer the idea’s promise. Use plain, natural Bahasa Indonesia for all creator-facing text; do not expose production jargon unless it is explained.',
+    'COMMON FINAL REVIEW: The title, opening hook, premise, conflict, synopsis, and every scene/voiceover beat must describe the same central idea. The conflict must have a clear cause and understandable stakes. Each beat must add a new action, clue, consequence, step, or discovery. The final beat must resolve or deliberately pay off the opening promise. Use plain Bahasa Indonesia understandable to a general viewer; explain any technical term briefly.',
+    'DIALOGUE PASS: Read every quoted line aloud mentally. Rewrite it if it sounds like written narration, translated text, a slogan, or an explanation for the audience rather than something a person would naturally say to another person.',
     'Do not claim that you performed external fact-checking or consulted sources unless sources were actually supplied in the request.',
     '=== END CATEGORY-SPECIFIC QUALITY GATE ===',
-  ].join('\n');
+  ].join('\\n');
+}
+
+function extractQuotedSpeech(beat) {
+  const matches = String(beat || '').matchAll(/["“]([^"”]{2,})["”]/g);
+  return Array.from(matches, (match) => String(match[1] || '').trim()).filter(Boolean);
+}
+
+function normalizeQualityText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[^a-z0-9\\s]/g, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim();
 }
 
 /**
- * Deterministic completeness check. It does not pretend to judge creativity or fact truth;
- * semantic/category rules are enforced through the category-specific generation directive.
+ * Deterministic quality gate for completeness, dialogue coverage, repeated beats,
+ * and a small set of hard factual contradictions. Semantic review remains in the prompt.
  */
 export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expectedPanelCount = 8, options = {}) {
   const family = resolveFamily(categoryId);
   const requireProductVoiceover = options?.requireVoiceover !== false;
+  const requireSpokenLines = options?.requireSpokenLines === true;
   const issues = [];
   const text = (value) => String(value || '').trim();
   const beats = Array.isArray(idea.storyBeats) ? idea.storyBeats : [];
@@ -420,12 +446,55 @@ export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expec
   if (beats.length !== expected) issues.push('wrong_beat_count');
   if (beats.some((beat) => text(beat).length < 10)) issues.push('incomplete_beat');
 
+  const normalizedBeats = beats.map(normalizeQualityText).filter(Boolean);
+  if (new Set(normalizedBeats).size !== normalizedBeats.length) {
+    issues.push('repeated_story_beat');
+  }
+
+  const spokenLines = beats.flatMap(extractQuotedSpeech);
+  if (requireSpokenLines && family !== 'affiliate' && family !== 'product') {
+    const minimumSpokenBeats = Math.max(1, Math.ceil(expected * 0.4));
+    const spokenBeatCount = beats.filter((beat) => extractQuotedSpeech(beat).length > 0).length;
+    if (spokenBeatCount < minimumSpokenBeats) issues.push('spoken_dialogue_coverage_low');
+
+    const unnaturalPatterns = [
+      /\\baku lepasan\\b/i,
+      /\\bsaya lepasan\\b/i,
+      /\\bdi mana saya sedang berada\\b/i,
+      /\\bapa yang sedang terjadi\\b/i,
+      /\\bterdapat sesuatu yang sedang terjadi\\b/i,
+    ];
+    if (spokenLines.some((line) => unnaturalPatterns.some((pattern) => pattern.test(line)))) {
+      issues.push('unnatural_spoken_indonesian');
+    }
+
+    const normalizedLines = spokenLines.map(normalizeQualityText).filter(Boolean);
+    if (new Set(normalizedLines).size !== normalizedLines.length) {
+      issues.push('repeated_spoken_line');
+    }
+  }
+
+  if (family === 'time_travel') {
+    const fullText = [
+      idea.title, idea.hook, idea.premise, idea.synopsis, idea.conflict, idea.ending,
+      ...beats,
+    ].map(text).join(' ');
+    const lunarSetting = /\\b(?:di bulan|permukaan bulan|bulan (?:satelit|bumi)|moon|lunar|apollo 11)\\b/i.test(fullText);
+    const windClaim = /\\b(?:angin|berangin|hembusan angin|tertiup angin|berkibar karena angin)\\b/i.test(fullText);
+    if (lunarSetting && windClaim) issues.push('moon_environment_wind_contradiction');
+  }
+
+  if (['time_travel', 'drama', 'mystery', 'relationships'].includes(family)) {
+    if (text(idea.conflict).length < 12) issues.push('missing_clear_conflict');
+    if (text(idea.ending).length < 12) issues.push('missing_story_payoff');
+  }
+
   if (family === 'affiliate' && text(idea.synopsis).length < 80) {
     issues.push('affiliate_script_too_short');
   }
   if (family === 'product' && requireProductVoiceover) {
     if (text(idea.synopsis).length < 60) issues.push('product_story_vo_too_short');
-    const spokenBeatCount = beats.filter((beat) => /["“][^"”]{6,}["”]/.test(text(beat))).length;
+    const spokenBeatCount = beats.filter((beat) => extractQuotedSpeech(beat).some((line) => line.length >= 7)).length;
     if (spokenBeatCount < Math.max(1, Math.ceil(expected * 0.75))) {
       issues.push('product_story_voiceover_incomplete');
     }
