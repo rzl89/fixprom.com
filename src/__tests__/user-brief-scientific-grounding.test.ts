@@ -538,7 +538,8 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(systemPrompt).toContain('ATURAN ALUR BICARA NARATOR MENGALIR');
     expect(systemPrompt).toContain('Cahayanya membangunkan hutan.');
     expect(systemPrompt).toContain('Itu makhluk hidup.');
-    expect(systemPrompt).toContain('Bayangin kalau...');
+    expect(systemPrompt).toContain('Eh, lihat ini...');
+    expect(systemPrompt).not.toContain('Bayangin kalau...');
 
     const labels = getArchetypeLabels('thought_experiment', 'id');
     expect(labels.primaryLabel).toBe('Premis Utama');
