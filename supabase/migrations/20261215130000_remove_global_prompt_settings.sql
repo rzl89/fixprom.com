@@ -63,7 +63,7 @@ BEGIN
 
   SELECT payload INTO archived_payload
   FROM private.fixprom_prompt_migration_backup
-  WHERE backup_id = 'remove-global-engines-final-20261215';
+  WHERE backup_id = 'remove-global-engines-20261215';
 
   IF legacy_engines IS NOT NULL OR legacy_system_prompt IS NOT NULL THEN
     IF archived_payload IS NULL
