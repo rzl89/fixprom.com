@@ -2244,7 +2244,7 @@ export const AdminPanelPage: React.FC = () => {
         {activeTab === 'models' && <AiModelGalleryEditor />}
         {activeTab === 'aiImageTools' && <AiImageToolsManager />}
 
-        {/* ══ TAB: Prompt Engine 31 Kategori & 4 Engine Utama ════════════════ */}
+        {/* ══ TAB: 31 System Prompt Kategori ════════════════ */}
         {activeTab === 'prompts' && <CategoryPromptEditor />}
 
         {/* ══ TAB: Trend Radar & Auto-Update Mingguan ════════════════════════ */}
