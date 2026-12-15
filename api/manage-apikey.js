@@ -57,7 +57,7 @@ export default async function handler(req, res) {
     const serverSecret = process.env.MCP_VERIFY_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
     const givenSecret = String(req.headers['x-server-secret'] || '');
     if (!serverSecret || serverSecret.length < 16) {
-      return res.status(503).json({ error: 'not_configured', message: 'MCP_VERIFY_SECRET is not configured.' });
+      return res.status(503).json({ error: 'not_configured', message: 'Secret verifikasi server belum dikonfigurasi.' });
     }
     const a = Buffer.from(givenSecret);
     const b = Buffer.from(serverSecret);
@@ -65,6 +65,13 @@ export default async function handler(req, res) {
     if (!isSecretOk) {
       return res.status(401).json({ error: 'unauthorized', message: 'Invalid server secret.' });
     }
+    if (!String(SUPABASE_SERVICE_ROLE_KEY || '').trim()) {
+      return res.status(503).json({
+        error: 'admin_database_not_configured',
+        message: 'Verifikasi API Key belum dapat dijalankan karena akses database khusus server belum dikonfigurasi.',
+      });
+    }
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
 
     const { key, key_id: keyId } = req.body || req.query || {};
     const KEY_RE = /^fxp_[0-9a-f]{64}$/;
@@ -82,15 +89,51 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'bad_request', message: 'Missing key or key_id.' });
     }
 
-    const { data: row, error } = await query.maybeSingle();
-    if (error) return res.status(502).json({ error: 'db_error', message: error.message });
+    let keyLookup;
+    try {
+      keyLookup = await query
+        .abortSignal(AbortSignal.timeout(8_000))
+        .maybeSingle();
+    } catch (error) {
+      console.error('[manage-apikey] Internal key lookup failed:', error?.name || 'unknown_error');
+      return res.status(503).json({
+        error: 'verification_unavailable',
+        message: 'Database verifikasi belum merespons. Silakan coba lagi.',
+      });
+    }
+    const { data: row, error } = keyLookup;
+    if (error) {
+      console.error('[manage-apikey] Internal key lookup returned an error:', error.code || 'database_error');
+      return res.status(503).json({
+        error: 'verification_unavailable',
+        message: 'Database verifikasi belum dapat memeriksa API Key. Silakan coba lagi.',
+      });
+    }
     if (!row) return res.status(200).json({ valid: false });
 
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('plan_tier, subscription_expires_at, credits_balance')
-      .eq('id', row.user_id)
-      .maybeSingle();
+    let profileLookup;
+    try {
+      profileLookup = await adminSupabase
+        .from('profiles')
+        .select('plan_tier, subscription_expires_at, credits_balance')
+        .eq('id', row.user_id)
+        .abortSignal(AbortSignal.timeout(8_000))
+        .maybeSingle();
+    } catch (error) {
+      console.error('[manage-apikey] Internal profile lookup failed:', error?.name || 'unknown_error');
+      return res.status(503).json({
+        error: 'verification_unavailable',
+        message: 'Status langganan belum dapat diperiksa. Silakan coba lagi.',
+      });
+    }
+    if (profileLookup.error) {
+      console.error('[manage-apikey] Internal profile lookup returned an error:', profileLookup.error.code || 'database_error');
+      return res.status(503).json({
+        error: 'verification_unavailable',
+        message: 'Status langganan belum dapat diperiksa. Silakan coba lagi.',
+      });
+    }
+    const { data: profile } = profileLookup;
 
     const planActive = (profile?.plan_tier === 'pro' || profile?.plan_tier === 'studio') &&
       (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());

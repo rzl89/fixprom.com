@@ -42,7 +42,9 @@ async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey }) {
     query = query.eq('id', keyId);
   }
 
-  const { data: row, error } = await query.maybeSingle();
+  const { data: row, error } = await query
+    .abortSignal(AbortSignal.timeout(8_000))
+    .maybeSingle();
   if (error) {
     console.warn('[Fixprom] Direct Supabase api_keys lookup error:', error.message);
     return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
@@ -55,6 +57,7 @@ async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey }) {
     .from('profiles')
     .select('plan_tier, subscription_expires_at, credits_balance')
     .eq('id', row.user_id)
+    .abortSignal(AbortSignal.timeout(8_000))
     .maybeSingle();
 
   if (profErr) {
@@ -131,10 +134,19 @@ export async function verifyDeveloperApiKey({ key, keyId } = {}) {
         'x-server-secret': serverSecret,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10_000),
+      cache: 'no-store',
     });
   } catch (err) {
-    console.warn('[Fixprom] Verifier network error:', err?.message || err);
-    return { ok: false, status: 503, reason: SERVER_TEMP_ERROR_MSG };
+    const timedOut = err?.name === 'AbortError' || err?.name === 'TimeoutError';
+    console.warn('[Fixprom] Verifier request failed:', timedOut ? 'timeout' : (err?.name || 'network_error'));
+    return {
+      ok: false,
+      status: 503,
+      reason: timedOut
+        ? 'Server verifikasi Fixprom tidak merespons dalam 10 detik. Silakan coba lagi.'
+        : SERVER_TEMP_ERROR_MSG,
+    };
   }
 
   let rawText = '';
