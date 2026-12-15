@@ -299,7 +299,7 @@ export function buildStaticFirstStorySystemPrompt({
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
   const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
-  const spec = timelineSpec || buildPanelTimelineSpec(totalSec, expectedPanelCount);
+  const spec = timelineSpec || { panelCount: expectedPanelCount, slots: [] };
   const activeSlotCount = spec.panelCount || expectedPanelCount;
 
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
@@ -1626,7 +1626,7 @@ Target Duration: ${ideaTotalSec} seconds (preset: ${duration} | ${midVideoBeatDi
 Visual Style: ${ideaStyleSpec.label} (${ideaStyleSpec.id}) — ${ideaStyleSpec.promptKeywords}
 Target AI Video Model: ${payload?.targetModel || 'universal-neutral'}
 Target Audience: ${targetAudience}
-Camera & Interaction Mode: ${resolvedCameraMode} (Allowed JSON "cameraMode" value: ${schemaCameraModeHint})${resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : contentArchetype === 'storytelling' ? ' (Respect the selected category System Prompt, the explicit camera-mode choice, and the user's primary subject.)' : ''}
+Camera & Interaction Mode: ${resolvedCameraMode} (Allowed JSON "cameraMode" value: ${schemaCameraModeHint})${resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : ' (Respect the selected category System Prompt, the explicit camera-mode choice, and the user's primary subject.)'}
 Output Language for Ideas & Panel Previews: WAJIB 100% Bahasa Indonesia (agar kreator memahami utuh rencana storyboard)
 Dialogue Language: ${languageInstruction}
 ${isSilentIdeaMode
