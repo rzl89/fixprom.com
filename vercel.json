@@ -5,6 +5,13 @@
   "trailingSlash": false,
   "fluid": true,
   "functions": {
+    "api/oauth.js": {
+      "regions": ["sin1"],
+      "maxDuration": 30
+    },
+    "api/manage-apikey.js": {
+      "regions": ["sin1"]
+    },
     "api/generate.js": {
       "maxDuration": 300
     },
