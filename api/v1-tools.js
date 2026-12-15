@@ -105,9 +105,6 @@ import {
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
 import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
-  isInfiniteProbabilityWhatIfCategory,
-} from '../src/lib/flowstoryboard/user-brief-grounding.mjs';
-import {
   buildCategoryViralArcDirective,
   getCategoryViralPreset,
 } from '../src/lib/flowstoryboard/category-viral-presets.mjs';
@@ -922,7 +919,7 @@ export default async function handler(req, res) {
       dialogLanguage: effectiveIdeaDialogLang,
       stage: 'ideas',
     });
-    const isWhatIfIdea = isInfiniteProbabilityWhatIfCategory(category);
+    const isWhatIfIdea = category === 'what-if';
     const ideaViralArcDir = isWhatIfIdea ? '' : buildCategoryViralArcDirective({
       categoryId: category,
       tropeArchetype,
@@ -1514,7 +1511,7 @@ Target Durasi: ${duration}`;
       dialogLanguage: !includeVo ? 'none' : voLang === 'EN' ? 'english' : 'indonesian',
       stage: 'storyboard',
     });
-    const isWhatIfStory = isInfiniteProbabilityWhatIfCategory(categoryId);
+    const isWhatIfStory = categoryId === 'what-if';
     const storyViralArcDir = isWhatIfStory ? '' : buildCategoryViralArcDirective({
       categoryId: categoryId || 'relatable-animated',
       tropeArchetype,
