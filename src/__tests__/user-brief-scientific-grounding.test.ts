@@ -369,21 +369,16 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(timeTravelCamera).toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
   });
 
-  it('keeps the empty-topic What-If path aligned with Viral Creators 1M+ engine', () => {
-    const emptyWhatIf = buildUserPrimaryBriefDirective({
-      userBrief: '',
-      categoryId: 'what-if',
-      stage: 'storyboard',
-    });
-    expect(emptyWhatIf).toContain('WHAT-IF VIRAL CREATORS & SCIENCE-ANCHORED ENGINE');
-    expect(emptyWhatIf).toContain('viral countdown & human-scale domino escalation');
-
+  it('uses the What-If category System Prompt when no additional topic is supplied', () => {
     const whatIfIdeas = buildStaticFirstIdeasSystemPrompt({
-
       categoryId: 'what-if',
-
+      userBrief: '',
     });
-    expect(whatIfIdeas.staticPrefix).toContain('ASSUMPTION-BREAK 0–3s HOOK');
+    expect(whatIfIdeas.staticPrefix).toContain('SYSTEM PROMPT KHUSUS KATEGORI: what-if');
+    expect(whatIfIdeas.staticPrefix).toContain(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework);
+    expect(whatIfIdeas.staticPrefix).toContain('0-3 detik Assumption-Break Hook');
+    expect(whatIfIdeas.staticPrefix).not.toContain('WHAT-IF VIRAL CREATORS & SCIENCE-ANCHORED ESCALATION ENGINE');
+    expect(whatIfIdeas.staticPrefix).not.toContain('STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT');
   });
 
   it('unlocks Camera Mode across API, Idea Studio, and MCP widget for What-If', () => {
