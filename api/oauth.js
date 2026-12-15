@@ -193,6 +193,19 @@ async function verifyApiKey(rawKey) {
   }
 }
 
+async function verifyDeveloperApiKeyById(keyId) {
+  try {
+    return await verifyDeveloperApiKey({ keyId });
+  } catch (error) {
+    console.error('[oauth] Developer API Key status recheck failed:', error?.name || 'unknown_error');
+    return {
+      ok: false,
+      status: 503,
+      reason: 'Server Fixprom belum dapat memeriksa kembali status API Key. Silakan coba ulangi koneksi.',
+    };
+  }
+}
+
 export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '') {
   let redirectHost = '';
   try {
@@ -306,7 +319,7 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
 
     <h2>Otorisasi FlowStoryboard Pro — ChatGPT &amp; Claude</h2>
     <p class="desc">
-      Masukkan API Key <strong>fxp_...</strong> yang sudah diterbitkan di <strong>Developer Tools → API Key</strong>. API Key dan status langganan Creator Pro akan diverifikasi melalui endpoint Developer Tools yang sama.
+      Masukkan API Key <strong>fxp_...</strong> yang sudah diterbitkan di <strong>Developer Tools → API Key</strong>. Server Fixprom akan memeriksa API Key dan status langganan Creator Pro sebelum mengizinkan koneksi.
     </p>
 
     ${
@@ -624,7 +637,13 @@ export default async function handler(req, res) {
       // Mark code jti consumed BEFORE issuing tokens
       consumedAuthCodes.set(codePayload.jti, (Number(codePayload.exp) || now + 120) * 1000);
 
-      const codeKey = await verifyDeveloperApiKey({ keyId: String(codePayload.kid) });
+      const codeKey = await verifyDeveloperApiKeyById(String(codePayload.kid));
+      if (!codeKey.ok && Number(codeKey.status) >= 500) {
+        return res.status(503).json({
+          error: 'temporarily_unavailable',
+          error_description: codeKey.reason || 'Layanan verifikasi API Key sementara tidak tersedia.',
+        });
+      }
       if (!codeKey.ok || codeKey.userId !== String(codePayload.sub)) {
         return res.status(400).json({
           error: 'invalid_grant',
@@ -708,7 +727,13 @@ export default async function handler(req, res) {
           error_description: 'Refresh token tidak terikat ke API Key Developer Tools.',
         });
       }
-      const refreshKey = await verifyDeveloperApiKey({ keyId: String(refreshPayload.kid) });
+      const refreshKey = await verifyDeveloperApiKeyById(String(refreshPayload.kid));
+      if (!refreshKey.ok && Number(refreshKey.status) >= 500) {
+        return res.status(503).json({
+          error: 'temporarily_unavailable',
+          error_description: refreshKey.reason || 'Layanan verifikasi API Key sementara tidak tersedia.',
+        });
+      }
       if (!refreshKey.ok || refreshKey.userId !== String(refreshPayload.sub)) {
         return res.status(400).json({
           error: 'invalid_grant',
