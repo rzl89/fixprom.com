@@ -247,11 +247,14 @@ export function buildStaticFirstIdeasSystemPrompt({
   episodicIdeasDirective = '',
   visionIdeasBlock = '',
 } = {}) {
-  if (!categoryId || !categorySystemPrompt.trim()) {
+  const resolvedPrompt = categorySystemPrompt.trim()
+    ? categorySystemPrompt.trim()
+    : buildCategorySystemPrompt(resolveCategoryPrompt(categoryId));
+  if (!categoryId || !resolvedPrompt) {
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
   const staticPrefix = [
-    categorySystemPrompt.trim(),
+    resolvedPrompt,
     liveTrendDirective ? liveTrendDirective.trim() : null,
   ].filter(Boolean).join('\n\n').trim();
   const tailBlocks = [
@@ -295,7 +298,10 @@ export function buildStaticFirstStorySystemPrompt({
   visionDirectives = '',
   adaptivePanelDirective = '',
 } = {}) {
-  if (!categoryId || !categorySystemPrompt.trim()) {
+  const resolvedCategoryPrompt = categorySystemPrompt.trim()
+    ? categorySystemPrompt.trim()
+    : buildCategorySystemPrompt(resolveCategoryPrompt(categoryId));
+  if (!categoryId || !resolvedCategoryPrompt) {
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
   const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
@@ -316,7 +322,7 @@ export function buildStaticFirstStorySystemPrompt({
 ${staticBlueprintSchema}`;
 
   const categoryStaticBlock = [
-    categorySystemPrompt.trim(),
+    resolvedCategoryPrompt,
     staticBlueprintContract,
     storyLiveTrendBlock ? storyLiveTrendBlock.trim() : null,
   ].filter(Boolean).join('\n\n').trim();

@@ -265,14 +265,15 @@ export const CategoryPromptEditor: React.FC = () => {
     return <BentoTile className="p-5 bg-[#111115] border-white/10">Tidak ada definisi kategori yang tersedia.</BentoTile>;
   }
 
+  const defaultPrompt = DEFAULT_CATEGORY_PROMPTS[activeCategoryRaw.id] || {};
   const previewText = [
-    ['Creative Framework', activeCategoryRaw.creativeFramework],
-    ['Hook Style', activeCategoryRaw.hookStyle],
-    ['Visual Guidance', activeCategoryRaw.visualGuidance],
-    ['Global Guidance', activeCategoryRaw.globalGuidance || ''],
-    ['Custom Directive', activeCategoryRaw.customDirective || ''],
-    ['Negative Prompt', activeCategoryRaw.negativePrompt || ''],
-  ].map(([label, value]) => `[${label}]\n${value || '-'}`).join('\n\n');
+    ['Creative Framework', defaultPrompt.creativeFramework],
+    ['Hook Style', defaultPrompt.hookStyle],
+    ['Visual Guidance', defaultPrompt.visualGuidance],
+    ['Global Guidance', defaultPrompt.globalGuidance || ''],
+    ['Custom Directive', defaultPrompt.customDirective || ''],
+    ['Negative Prompt', defaultPrompt.negativePrompt || ''],
+  ].map(([label, value]) => `[${label}]\\n${value || '-'}`).join('\\n\\n');
 
   return (
     <div className="space-y-5">
