@@ -403,12 +403,12 @@ export function buildCategoryQualityDirective(categoryId = '') {
   return [
     '=== CATEGORY-SPECIFIC QUALITY GATE (MANDATORY) ===',
     'Before returning each idea, silently review it against the active category. Reject and rewrite any concept that breaks the category rules below.',
-    ...rules.map((rule, index) => `${index + 1}. ${rule}`),
+    ...rules.map((rule, index) => String(index + 1) + '. ' + rule),
     'COMMON FINAL REVIEW: The title, opening hook, premise, conflict, synopsis, and every scene/voiceover beat must describe the same central idea. The conflict must have a clear cause and understandable stakes. Each beat must add a new action, clue, consequence, step, or discovery. The final beat must resolve or deliberately pay off the opening promise. Use plain Bahasa Indonesia understandable to a general viewer; explain any technical term briefly.',
     'DIALOGUE PASS: Read every quoted line aloud mentally. Rewrite it if it sounds like written narration, translated text, a slogan, or an explanation for the audience rather than something a person would naturally say to another person.',
     'Do not claim that you performed external fact-checking or consulted sources unless sources were actually supplied in the request.',
     '=== END CATEGORY-SPECIFIC QUALITY GATE ===',
-  ].join('\\n');
+  ].join('\n');
 }
 
 function extractQuotedSpeech(beat) {
@@ -420,9 +420,9 @@ function normalizeQualityText(value) {
   return String(value || '')
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[\\u0300-\\u036f]/g, '')
-    .replace(/[^a-z0-9\\s]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -458,11 +458,11 @@ export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expec
     if (spokenBeatCount < minimumSpokenBeats) issues.push('spoken_dialogue_coverage_low');
 
     const unnaturalPatterns = [
-      /\\baku lepasan\\b/i,
-      /\\bsaya lepasan\\b/i,
-      /\\bdi mana saya sedang berada\\b/i,
-      /\\bapa yang sedang terjadi\\b/i,
-      /\\bterdapat sesuatu yang sedang terjadi\\b/i,
+      /\baku lepasan\b/i,
+      /\bsaya lepasan\b/i,
+      /\bdi mana saya sedang berada\b/i,
+      /\bapa yang sedang terjadi\b/i,
+      /\bterdapat sesuatu yang sedang terjadi\b/i,
     ];
     if (spokenLines.some((line) => unnaturalPatterns.some((pattern) => pattern.test(line)))) {
       issues.push('unnatural_spoken_indonesian');
@@ -479,8 +479,8 @@ export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expec
       idea.title, idea.hook, idea.premise, idea.synopsis, idea.conflict, idea.ending,
       ...beats,
     ].map(text).join(' ');
-    const lunarSetting = /\\b(?:di bulan|permukaan bulan|bulan (?:satelit|bumi)|moon|lunar|apollo 11)\\b/i.test(fullText);
-    const windClaim = /\\b(?:angin|berangin|hembusan angin|tertiup angin|berkibar karena angin)\\b/i.test(fullText);
+    const lunarSetting = /\b(?:di bulan|permukaan bulan|bulan (?:satelit|bumi)|moon|lunar|apollo 11)\b/i.test(fullText);
+    const windClaim = /\b(?:angin|berangin|hembusan angin|tertiup angin|berkibar karena angin)\b/i.test(fullText);
     if (lunarSetting && windClaim) issues.push('moon_environment_wind_contradiction');
   }
 
