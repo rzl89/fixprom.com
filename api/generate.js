@@ -32,9 +32,7 @@ import {
 import {
   buildCategoryViralArcDirective,
 } from '../src/lib/flowstoryboard/category-viral-presets.mjs';
-import {
-  buildUserPrimaryBriefDirective,
-} from '../src/lib/flowstoryboard/user-brief-grounding.mjs';
+
 import {
   isSafeVisionImageSource,
 } from '../src/lib/flowstoryboard/ai-vision.mjs';
@@ -1433,23 +1431,25 @@ export default async function handler(req, res) {
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       const entropyNum = parseInt(entropyVal.toString().replace(/\D/g, '').substring(0, 6), 10) || Math.floor(Math.random() * 999999);
-      const userBriefIdeasDirective = buildUserPrimaryBriefDirective({
-        userBrief: effectiveTopic,
-        categoryId,
-        subcategoryId: payload?.subcategoryId || '',
-        subcatName: payload?.subcatName || '',
-        subcatDescription: payload?.subcatDescription || '',
-        tropeArchetype: normIdeaEpisodic.tropeArchetype,
-        cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
-        cameraMode: resolvedCameraMode,
-        visualStyle: visualStyle || '',
-        stage: 'ideas',
-        ideaCount: count,
-      });
-      const diversityInstruction = effectiveTopic
-        ? userBriefIdeasDirective
-        : `No specific written topic given — stay 100% locked to the user's selected theme/subcategory ("${payload?.subcatName || categoryName}") & selected parameters while exploring DIVERSE dramatic angles within this exact theme.${userBriefIdeasDirective ? `\n${userBriefIdeasDirective}` : ''
-        }`;
+      const userTopicContextBlock = [
+        '=== USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===',
+        JSON.stringify({
+          userTopic: effectiveTopic || '',
+          categoryId,
+          subcategory: {
+            id: payload?.subcategoryId || '',
+            name: payload?.subcatName || '',
+            description: payload?.subcatDescription || '',
+          },
+          selectedParameters: {
+            tropeArchetype: normIdeaEpisodic.tropeArchetype,
+            cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
+            cameraMode: resolvedCameraMode,
+            visualStyle: visualStyle || '',
+          },
+        }),
+        '=== END USER INPUT CONTEXT ===',
+      ].join('\\n');
 
       const ideaPanelSpec = resolveEffectivePanelSpec({
         mode: payload?.panelMode || 'auto',
@@ -1516,7 +1516,7 @@ export default async function handler(req, res) {
 Category: ${categoryName}${payload?.subcatName ? `\nSelected Specific Theme / Subcategory: ${payload.subcatName}${payload?.subcatDescription ? ` — ${payload.subcatDescription}` : ''}` : ''}
 Description: ${categoryDescription || ''}
 Category System Prompt: ${categoryId} — ${categoryName}
-${isCommercialCategory && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${diversityInstruction}
+${isCommercialCategory && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${userTopicContextBlock}
 ${categoryQualityDirective}
 Target Platform & Framing Ratio: ${resolvedPlatformDescriptor}
 Target Duration: ${ideaTotalSec} seconds (preset: ${duration} | ${midVideoBeatDirective})
@@ -2103,21 +2103,16 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         adaptivePanelDirective,
       });
 
-      const resolvedStorySubcatId = payload?.subcategoryId || idea?.subcategoryId || '';
       const resolvedStorySubcatName = payload?.subcatName || idea?.subcatName || '';
       const resolvedStorySubcatDesc = payload?.subcatDescription || idea?.subcatDescription || '';
-      const userPrimaryBriefStoryBlock = buildUserPrimaryBriefDirective({
-        userBrief: resolvedUserBrief,
-        categoryId: ideaCatId,
-        subcategoryId: resolvedStorySubcatId,
-        subcatName: resolvedStorySubcatName,
-        subcatDescription: resolvedStorySubcatDesc,
-        tropeArchetype: normStoryEpisodic.tropeArchetype,
-        cliffhangerStyle: normStoryEpisodic.cliffhangerStyle,
-        cameraMode: resolvedStoryCameraMode,
-        visualStyle: payload?.visualStyle || idea?.visualStyle || '',
-        stage: 'storyboard',
-        ideaCount: 1,
+      const storyInputReferenceData = JSON.stringify({
+        userTopic: resolvedUserBrief,
+        selectedCategory: ideaCatId,
+        selectedSubcategory: {
+          id: payload?.subcategoryId || idea?.subcategoryId || '',
+          name: resolvedStorySubcatName,
+          description: resolvedStorySubcatDesc,
+        },
       });
 
       const hasStoryBeats = Array.isArray(idea?.storyBeats)
@@ -2149,7 +2144,7 @@ ${includeVoiceover
 ${resolvedAudience ? `- Target Audience: ${resolvedAudience}` : ''}
 ${!isAdOrAffiliate && normStoryEpisodic.totalEpisodes > 1 ? `- Multi-Episode Series Mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'MUST END ON UNRESOLVED CLIFFHANGER IN PANEL 8' : 'SERIES FINALE — DELIVER FULL CATHARTIC PAYOFF IN PANEL 8'})` : ''}
 
-${userPrimaryBriefStoryBlock ? `${userPrimaryBriefStoryBlock}\n\n` : ''}=== STORY IDEA TO DEVELOP ===
+=== USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===\n${storyInputReferenceData}\n=== END USER INPUT CONTEXT ===\n=== STORY IDEA TO DEVELOP ===
 Title: ${idea.title}
 Hook: ${idea.hook}
 Premise: ${idea.premise}
