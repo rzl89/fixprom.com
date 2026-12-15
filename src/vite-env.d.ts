@@ -550,37 +550,6 @@ declare module '@/data/time-travel-locations.mjs' {
   }): string;
 }
 
-declare module '@/lib/flowstoryboard/user-brief-grounding.mjs' {
-  export const SCIENTIFIC_RESEARCH_GROUNDED_CATEGORIES: ReadonlySet<string>;
-  export const STORYTELLING_DOPAMINE_CATEGORIES: ReadonlySet<string>;
-  export const STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT: string;
-  export const STATIC_STORYTELLING_WOW_CONTRACT: string;
-  export const STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT: string;
-  export const CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT: string;
-  export function isScientificResearchCategory(categoryId?: string): boolean;
-  export function isStorytellingCategory(categoryId?: string): boolean;
-  export function isInfiniteProbabilityWhatIfCategory(categoryId?: string): boolean;
-  export function classifyUserBriefDepth(rawText?: string): {
-    cleanBrief: string;
-    wordCount: number;
-    depth: 'none' | 'seed_keywords' | 'detailed_brief';
-  };
-  export function getCategoryScientificResearchLens(categoryId?: string): string;
-  export function buildUserPrimaryBriefDirective(params?: {
-    userBrief?: string;
-    categoryId?: string;
-    subcategoryId?: string;
-    subcatName?: string;
-    subcatDescription?: string;
-    tropeArchetype?: string;
-    cliffhangerStyle?: string;
-    cameraMode?: string;
-    visualStyle?: string;
-    stage?: 'ideas' | 'storyboard';
-    ideaCount?: number;
-  }): string;
-}
-
 declare module '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs' {
   export interface McpCategoryGroup {
     id: string;
