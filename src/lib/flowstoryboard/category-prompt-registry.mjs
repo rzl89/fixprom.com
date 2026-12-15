@@ -129,11 +129,8 @@ export function buildLiveTrendDirectiveForCategory(
   const exactMatches = items.filter(
     (item) => Array.isArray(item?.categoryRelevance) && item.categoryRelevance.includes(categoryId)
   );
-  const fallbackVerified =
-    exactMatches.length > 0
-      ? exactMatches
-      : items.filter((item) => item?.status === 'verified_trend').slice(0, 2);
-  const selected = fallbackVerified.slice(0, 3);
+  // Never borrow verified trends from another category when there is no exact match.
+  const selected = exactMatches.slice(0, 3);
   if (selected.length === 0) return { directiveBlock: '', matchedTrends: [] };
 
   const periodLabel = trendRadarConfig?.weekLabelId || 'Minggu Berjalan';
