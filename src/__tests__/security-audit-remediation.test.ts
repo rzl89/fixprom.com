@@ -531,7 +531,19 @@ describe('Security Audit Remediation Suite (Run-1 — Priorities 1 to 4)', () =>
       );
       expect(badScopeRes.statusCode).toBe(400);
 
-      const metadataPath = path.resolve(process.cwd(), 'public/.well-known/oauth-authorization-server');
+      const vercelConfig = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8'));
+      expect(vercelConfig.functions['api/oauth.js'].regions).toEqual(['sin1']);
+      expect(vercelConfig.functions['api/oauth.js'].maxDuration).toBe(30);
+      expect(vercelConfig.functions['api/manage-apikey.js'].regions).toEqual(['sin1']);
+
+      const oauthSource = fs.readFileSync(path.resolve(process.cwd(), 'api/oauth.js'), 'utf8');
+      expect(oauthSource).toContain('API_KEY_VERIFY_DEADLINE_MS = 18_000');
+      expect(oauthSource).toContain('API Key belum dinyatakan salah atau dicabut');
+      const verifierSource = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/flowstoryboard/developer-apikey.mjs'), 'utf8');
+      expect(verifierSource).toContain('AbortSignal.any([parentSignal, timeoutSignal])');
+      expect(verifierSource).toContain('API key database lookup finished');
+
+            const metadataPath = path.resolve(process.cwd(), 'public/.well-known/oauth-authorization-server');
       const staticMetadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
       expect(staticMetadata).toMatchObject({
         issuer: 'https://www.fixprom.com',
