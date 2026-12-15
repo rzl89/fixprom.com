@@ -278,7 +278,7 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(studioSource).toContain('userBrief: additionalTheme.trim() || undefined');
   });
 
-  it('buildEnhanceIdeaPrompts preserves the idea anchor while enabling category-aware creative variation and same-account anti-repetition', () => {
+  it('buildEnhanceIdeaPrompts uses the selected category System Prompt as its only creative source', () => {
     const storyEnhance = buildEnhanceIdeaPrompts({
       rawIdea: 'Kameramen masuk ke ruang mesin Titanic tepat 10 menit sebelum tabrakan gunung es',
       categoryId: 'time-travel',
@@ -302,11 +302,12 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
         }],
       },
     });
-    expect(storyEnhance.systemPrompt).not.toContain(STATIC_STORYTELLING_WOW_CONTRACT);
-    expect(storyEnhance.systemPrompt).toContain('Do not force one universal formula');
-    expect(storyEnhance.systemPrompt).toContain('Category framework:');
-    expect(storyEnhance.systemPrompt).toContain('MODE KAMERA WAJIB: SINEMATIK ORANG KETIGA');
-    expect(storyEnhance.systemPrompt).toContain('Titanic');
+    expect(storyEnhance.systemPrompt).toContain('SYSTEM PROMPT KHUSUS KATEGORI: time-travel');
+    expect(storyEnhance.systemPrompt).toContain(DEFAULT_CATEGORY_PROMPTS['time-travel'].creativeFramework);
+    expect(storyEnhance.systemPrompt).toContain('OUTPUT FORMAT CONTRACT (TECHNICAL ONLY)');
+    expect(storyEnhance.systemPrompt).not.toContain('Creative Development Director');
+    expect(storyEnhance.systemPrompt).not.toContain('Do not force one universal formula');
+    expect(storyEnhance.systemPrompt).not.toContain('CINEMATIC REFERENCE VISUAL TRANSLATOR');
     expect(storyEnhance.userMsg).toContain('USER IDEA ANCHOR');
     expect(storyEnhance.userMsg).toContain('CREATIVE REBUILD PERMISSION');
     expect(storyEnhance.userMsg).toContain('Direction ID: unexpected-witness');
@@ -314,34 +315,21 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(storyEnhance.userMsg).toContain('Konsep sebelumnya tentang ruang mesin kapal');
     expect(storyEnhance.userMsg).toContain('CHARACTER-TO-CHARACTER DIALOGUE ONLY');
     expect(storyEnhance.userMsg).toContain('cinematic_third_person');
-    expect(storyEnhance.systemPrompt).toContain('Do NOT force a fixed 3–5 sentence template');
-
-    const sciEnhance = buildEnhanceIdeaPrompts({
-      rawIdea: 'Apa jadinya kalau gravitasi Bumi melemah setengahnya selama 10 detik dan penjelasannya secara sains',
-      categoryId: 'educational-facts',
-    });
-    expect(sciEnhance.systemPrompt).not.toContain(STATIC_USER_BRIEF_AND_RESEARCH_CONTRACT);
-    expect(sciEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(sciEnhance.userMsg).toContain('FACTUAL / SCIENTIFIC CATEGORY GUARDRAILS');
-    expect(sciEnhance.userMsg).toContain('FACTUAL / SCIENTIFIC CATEGORY GUARDRAILS');
-    expect(sciEnhance.userMsg).toContain('Research lens:');
+    expect(storyEnhance.userMsg).toContain('Titanic');
 
     const quantumEnhance = buildEnhanceIdeaPrompts({
       rawIdea: 'bagaimana jika manusia hidup dalam dunia kuantum seperti pada film antman',
       categoryId: 'what-if',
-      previousEnhancements: [
-        {
-          directionId: 'assumption-break-countdown',
-          hookLine: 'Kamu pikir mengecil seukuran atom itu keren? Detik ke-3 kamu kehilangan napas!',
-          text: 'Variasi sebelumnya tentang hitung mundur oksigen.',
-        },
-      ],
+      previousEnhancements: [{
+        directionId: 'assumption-break-countdown',
+        hookLine: 'Kamu pikir mengecil seukuran atom itu keren? Detik ke-3 kamu kehilangan napas!',
+        text: 'Variasi sebelumnya tentang hitung mundur oksigen.',
+      }],
       variationIndex: 1,
     });
-    expect(quantumEnhance.systemPrompt).toContain(STATIC_WHAT_IF_INFINITE_PROBABILITY_CONTRACT);
-    expect(quantumEnhance.systemPrompt).toContain(CINEMATIC_REFERENCE_VISUAL_TRANSLATOR_CONTRACT);
-    expect(quantumEnhance.systemPrompt).toContain('Assumption-Break');
-    expect(quantumEnhance.systemPrompt).toContain('STRICTLY FORBID sterile lecture filler');
+    expect(quantumEnhance.systemPrompt).toContain('SYSTEM PROMPT KHUSUS KATEGORI: what-if');
+    expect(quantumEnhance.systemPrompt).toContain(DEFAULT_CATEGORY_PROMPTS['what-if'].creativeFramework);
+    expect(quantumEnhance.systemPrompt).not.toContain('Viral Short-Form Time-Travel Director');
     expect(quantumEnhance.userMsg).toContain('WHAT-IF VIRAL CREATORS GUARDRAILS');
     expect(quantumEnhance.userMsg).toContain('PREVIOUS VARIATIONS SHOWN TO USER IN THIS SESSION');
     expect(quantumEnhance.userMsg).toContain('MANDATORY DIVERGENCE RULES');
@@ -353,7 +341,8 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       categoryId: 'what-if',
       cameraMode: 'vlog_host',
     });
-    expect(whatIfEnhance.systemPrompt).toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
+    expect(whatIfEnhance.systemPrompt).toContain('SYSTEM PROMPT KHUSUS KATEGORI: what-if');
+    expect(whatIfEnhance.userMsg).toContain('MODE KAMERA & INTERAKSI WAJIB: VLOG HOST');
     expect(whatIfEnhance.userMsg).toContain('Selected Camera Mode: vlog_host');
   });
 
@@ -466,7 +455,7 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
     expect(DEFAULT_CATEGORY_PROMPTS['what-if'].negativePrompt).toContain('textbook diagram');
   });
 
-  it('aligns buildTimeTravelLocationsPrompt & TIME_TRAVEL_LOCATIONS with mega-iconic, unexpected curiosity events and >= 70% Indonesia ratio', () => {
+  it('builds Time Travel location research from the Time Travel category System Prompt only', () => {
     const ttPrompt = buildTimeTravelLocationsPrompt({
       requestedGroup: 'world_history_future',
       targetLocCount: 6,
@@ -474,14 +463,16 @@ describe('Priority #1 User Primary Brief, Scoped Research & Storytelling Wow-Dop
       userBrief: 'momen tepat sebelum bencana besar',
       cameraMode: 'first_person_pov',
     });
-    expect(ttPrompt.systemPrompt).toContain('Titanic');
-    expect(ttPrompt.systemPrompt).toContain('Apollo 11');
-    expect(ttPrompt.systemPrompt).toContain('Pompeii');
-    expect(ttPrompt.systemPrompt).toContain('Colosseum');
-    expect(ttPrompt.systemPrompt).toContain('Ziggurat of Ur');
-    expect(ttPrompt.systemPrompt).toContain('LARANGAN KERAS');
-    expect(ttPrompt.systemPrompt).toContain('wow... tidak disangka seperti itu!');
-    expect(ttPrompt.systemPrompt).not.toContain('historical archaeologist');
+    expect(ttPrompt.systemPrompt).toContain('SYSTEM PROMPT KHUSUS KATEGORI: time-travel');
+    expect(ttPrompt.systemPrompt).toContain('OUTPUT FORMAT CONTRACT (TECHNICAL ONLY)');
+    expect(ttPrompt.systemPrompt).not.toContain('Viral Short-Form Time-Travel Director');
+    expect(ttPrompt.systemPrompt).not.toContain('Ziggurat of Ur');
+    expect(ttPrompt.userMsg).toContain('Titanic');
+    expect(ttPrompt.userMsg).toContain('Apollo 11');
+    expect(ttPrompt.userMsg).toContain('Pompeii');
+    expect(ttPrompt.userMsg).toContain('Colosseum');
+    expect(ttPrompt.userMsg).toContain('Ziggurat of Ur');
+    expect(ttPrompt.userMsg).toContain('LARANGAN KERAS');
     expect(ttPrompt.userMsg).toContain('first_person_pov');
     expect(ttPrompt.userMsg).toContain('momen tepat sebelum bencana besar');
 
