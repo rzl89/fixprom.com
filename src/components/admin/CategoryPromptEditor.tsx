@@ -240,7 +240,7 @@ export const CategoryPromptEditor: React.FC = () => {
         ['Creative Framework', 'creativeFramework'],
         ['Hook Style', 'hookStyle'],
         ['Visual Guidance', 'visualGuidance'],
-        ['Global Guidance', 'globalGuidance'],
+        ['Panduan Umum Kategori', 'globalGuidance'],
         ['Custom Directive', 'customDirective'],
         ['Negative Prompt', 'negativePrompt'],
       ] as const) {
@@ -270,7 +270,7 @@ export const CategoryPromptEditor: React.FC = () => {
     ['Creative Framework', defaultPrompt.creativeFramework],
     ['Hook Style', defaultPrompt.hookStyle],
     ['Visual Guidance', defaultPrompt.visualGuidance],
-    ['Global Guidance', defaultPrompt.globalGuidance || ''],
+    ['Panduan Umum Kategori', defaultPrompt.globalGuidance || ''],
     ['Custom Directive', defaultPrompt.customDirective || ''],
     ['Negative Prompt', defaultPrompt.negativePrompt || ''],
   ].map(([label, value]) => `[${label}]\\n${value || '-'}`).join('\\n\\n');
