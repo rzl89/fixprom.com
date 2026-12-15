@@ -105,7 +105,6 @@ import {
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
 import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
-  buildUserPrimaryBriefDirective,
   isInfiniteProbabilityWhatIfCategory,
 } from '../src/lib/flowstoryboard/user-brief-grounding.mjs';
 import {
@@ -981,21 +980,27 @@ Each concept item in "ideas" must follow this structure:
   }
 }${ideaCameraDir ? `\n\n${ideaCameraDir.trim()}` : ''}`;
 
-    const unifiedIdeaBriefBlock = buildUserPrimaryBriefDirective({
-      userBrief: topic,
-      categoryId: category,
-      subcategoryId,
-      subcatName,
-      subcatDescription,
-      tropeArchetype,
-      cliffhangerStyle,
-      cameraMode: resolvedIdeaCameraMode,
-      stage: 'ideas',
-      ideaCount: safeCount,
+    const ideaInputReferenceData = JSON.stringify({
+      userTopic: String(topic || '').trim(),
+      selectedCategory: category,
+      selectedSubcategory: {
+        id: subcategoryId || '',
+        name: subcatName || '',
+        description: subcatDescription || '',
+      },
+      selectedParameters: {
+        tropeArchetype: tropeArchetype || 'auto',
+        cliffhangerStyle: cliffhangerStyle || 'auto',
+        cameraMode: resolvedIdeaCameraMode,
+        dialogLanguage: effectiveIdeaDialogLang,
+        dialogueMode: resolvedIdeaDialogueMode,
+        duration,
+        targetAudience,
+      },
     });
 
     const userPrompt = `Generate ${safeCount} konsep ide video pendek viral (100% dalam Bahasa Indonesia) dengan parameter terpadu:
-${unifiedIdeaBriefBlock}
+=== USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===\n${ideaInputReferenceData}\n=== END USER INPUT CONTEXT ===
 ${ideaViralArcDir ? `\n${ideaViralArcDir}` : ''}
 ${ideaEpisodicDir ? `\n${ideaEpisodicDir}` : ''}
 Topik / Deskripsi User: ${topic}
@@ -1716,22 +1721,25 @@ ${timelineSlots
   }${pilotPublishingSchema}
 }`;
 
-    const unifiedStoryBriefBlock = buildUserPrimaryBriefDirective({
-      userBrief: premise || idea || activePremise,
-      categoryId: categoryId || 'relatable-animated',
-      subcategoryId,
-      subcatName,
-      subcatDescription,
-      tropeArchetype,
-      cliffhangerStyle,
-      cameraMode: resolvedMcpCameraMode,
-      visualStyle: selectedStyle.name,
-      stage: 'storyboard',
-      ideaCount: 1,
+    const storyInputReferenceData = JSON.stringify({
+      userTopic: String(premise || idea || activePremise || '').trim(),
+      selectedCategory: categoryId,
+      selectedSubcategory: {
+        id: subcategoryId || '',
+        name: subcatName || '',
+        description: subcatDescription || '',
+      },
+      selectedParameters: {
+        tropeArchetype: tropeArchetype || 'auto',
+        cliffhangerStyle: cliffhangerStyle || 'auto',
+        cameraMode: resolvedMcpCameraMode,
+        visualStyle: selectedStyle.name,
+        voiceoverLanguage: includeVo ? (voLang === 'ID' ? 'id' : 'en') : 'none',
+      },
     });
 
     const userPrompt = `Generate a complete FlowStoryboard-Pro 9-panel production package:
-${unifiedStoryBriefBlock}
+=== USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===\n${storyInputReferenceData}\n=== END USER INPUT CONTEXT ===
 
 Category: ${categoryId}
 Project Type: ${isAd ? 'Product Advertising / Affiliate' : 'Category-specific storyboard'}
