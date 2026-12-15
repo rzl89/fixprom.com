@@ -2,6 +2,7 @@
 -- Admin API continues to read and write this setting with service-role access.
 BEGIN;
 
+DROP POLICY IF EXISTS "Public read system settings" ON public.system_settings;
 DROP POLICY IF EXISTS "Public read non-secret system_settings" ON public.system_settings;
 
 CREATE POLICY "Public read non-secret system_settings" ON public.system_settings
