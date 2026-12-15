@@ -134,10 +134,14 @@ function cors(req, res) {
   }
 }
 
-function setConsentSecurityHeaders(res) {
+function setConsentSecurityHeaders(res, nonce = '') {
+  const scriptPolicy = nonce ? `'nonce-${nonce}'` : "'none'";
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader(
+    'Content-Security-Policy',
+    `default-src 'self'; style-src 'unsafe-inline'; script-src ${scriptPolicy}; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`
+  );
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 }
 
@@ -162,22 +166,34 @@ function escapeHtml(str) {
 
 async function verifyApiKey(rawKey) {
   if (!KEY_RE.test(rawKey)) return { error: 'Format API Key Fixprom tidak valid.' };
-  const verified = await verifyDeveloperApiKey({ key: rawKey });
-  if (!verified.ok) return { error: verified.reason || 'API Key Fixprom tidak valid.' };
-  if (!verified.planActive) {
-    return { error: 'Akses FlowStoryboard Pro hanya tersedia selama langganan Creator Pro atau Studio Business aktif.' };
+  try {
+    const verified = await verifyDeveloperApiKey({ key: rawKey });
+    if (!verified.ok) return { error: verified.reason || 'API Key Fixprom tidak valid.' };
+    if (!verified.planActive) {
+      return { error: 'Akses FlowStoryboard Pro hanya tersedia selama langganan Creator Pro atau Studio Business aktif.' };
+    }
+    if (!verified.userId || !verified.keyId) {
+      return { error: 'Data akun atau API Key tidak lengkap. Periksa kembali API Key di Developer Tools.' };
+    }
+    return {
+      userId: verified.userId,
+      keyId: verified.keyId,
+      keyPrefix: verified.keyPrefix,
+      planTier: verified.planTier,
+      isPro: true,
+      authMethod: 'apikey',
+    };
+  } catch (error) {
+    console.error('[oauth] Developer API Key verification failed:', error?.name || 'unknown_error');
+    return {
+      error: error?.name === 'AbortError' || error?.name === 'TimeoutError'
+        ? 'Server verifikasi Fixprom terlalu lama merespons. Silakan coba lagi.'
+        : 'Verifikasi API Key gagal karena layanan server sementara tidak tersedia. Silakan coba lagi.',
+    };
   }
-  return {
-    userId: verified.userId,
-    keyId: verified.keyId,
-    keyPrefix: verified.keyPrefix,
-    planTier: verified.planTier,
-    isPro: true,
-    authMethod: 'apikey',
-  };
 }
 
-export function renderForm(params = {}, error = '', clientMeta = {}) {
+export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '') {
   let redirectHost = '';
   try {
     if (params.redirect_uri) {
@@ -271,6 +287,9 @@ export function renderForm(params = {}, error = '', clientMeta = {}) {
       transition: background 0.15s;
     }
     button:hover { background: #fbbf24; }
+    button:disabled { opacity: .78; cursor: wait; }
+    .form-status { color: #fde68a; font-size: 12px; line-height: 1.5; margin-top: 12px; min-height: 18px; }
+    .form-status:empty { display: none; }
     .divider { border-top: 1px solid rgba(255,255,255,0.06); margin: 24px 0; }
     .footnote { font-size: 11px; color: #52525b; text-align: center; line-height: 1.6; }
   </style>
@@ -298,7 +317,7 @@ export function renderForm(params = {}, error = '', clientMeta = {}) {
         : ''
     }
 
-    ${error ? `<div class="error">⚠ ${escapeHtml(error)}</div>` : ''}
+    ${error ? `<div class="error" role="alert" aria-live="assertive">⚠ ${escapeHtml(error)}</div>` : ''}
 
     <form method="POST" action="/api/oauth/authorize" id="oauth-form">
       <input type="hidden" name="client_id" value="${escapeHtml(params.client_id || '')}">
@@ -324,8 +343,35 @@ export function renderForm(params = {}, error = '', clientMeta = {}) {
         Gunakan key aktif dari integrasi Developer Tools Anda. API Key hanya ditampilkan <strong>1× saat dibuat</strong> — jika lupa atau gagal verifikasi, buka <a href="https://www.fixprom.com/#/developer-tools" target="_blank" rel="noopener noreferrer">Developer Tools Fixprom → API Key</a> lalu klik <strong>Rotasi Key Baru</strong>.
       </p>
 
-      <button type="submit">Verifikasi &amp; Izinkan Akses</button>
+      <button id="oauth-submit" type="submit">Verifikasi &amp; Izinkan Akses</button>
+      <p id="oauth-submit-status" class="form-status" role="status" aria-live="polite"></p>
     </form>
+    <script nonce="${escapeHtml(nonce)}">
+      (function () {
+        const form = document.getElementById('oauth-form');
+        const button = document.getElementById('oauth-submit');
+        const status = document.getElementById('oauth-submit-status');
+        if (!form || !button || !status) return;
+        form.addEventListener('submit', function (event) {
+          if (!form.reportValidity()) {
+            event.preventDefault();
+            return;
+          }
+          if (form.dataset.submitting === 'true') {
+            event.preventDefault();
+            return;
+          }
+          form.dataset.submitting = 'true';
+          button.disabled = true;
+          button.setAttribute('aria-busy', 'true');
+          button.textContent = 'Memverifikasi API Key...';
+          status.textContent = 'Sedang memeriksa API Key dan status langganan. Jangan tutup halaman ini.';
+          window.setTimeout(function () {
+            status.textContent = 'Server belum memberikan respons. Jangan kirim API Key berulang kali. Muat ulang halaman untuk mencoba kembali.';
+          }, 12000);
+        });
+      })();
+    </script>
 
     <div class="divider"></div>
     <p class="footnote">
@@ -337,19 +383,64 @@ export function renderForm(params = {}, error = '', clientMeta = {}) {
 </html>`;
 }
 
+
+function sendConsentForm(res, params = {}, error = '', clientMeta = {}, status = 200) {
+  const nonce = randomId();
+  setConsentSecurityHeaders(res, nonce);
+  return res.status(status).end(renderForm(params, error, clientMeta, nonce));
+}
+
+function renderOAuthErrorPage(title, message) {
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fixprom — Otorisasi MCP</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #09090c; color: #e4e4e7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    main { width: 100%; max-width: 440px; padding: 28px; border: 1px solid rgba(255,255,255,.1); border-radius: 18px; background: #111115; }
+    h1 { font-size: 19px; margin: 0 0 12px; color: #fff; }
+    p { font-size: 13px; line-height: 1.65; color: #a1a1aa; }
+    a { color: #fbbf24; text-decoration: none; }
+    .status { margin-top: 18px; padding: 12px; border-radius: 10px; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.28); color: #fecaca; font-size: 12px; }
+  </style>
+</head>
+<body><main>
+  <h1>${escapeHtml(title)}</h1>
+  <p>${escapeHtml(message)}</p>
+  <div class="status">Kode respons: layanan otorisasi tidak dapat menyelesaikan permintaan.</div>
+  <p>Anda dapat kembali ke <a href="https://www.fixprom.com/#/developer-tools">Developer Tools Fixprom</a> untuk memeriksa API Key dan status layanan.</p>
+</main></body></html>`;
+}
+
+function sendOAuthErrorPage(res, status, title, message) {
+  setConsentSecurityHeaders(res);
+  return res.status(status).end(renderOAuthErrorPage(title, message));
+}
+
 export default async function handler(req, res) {
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
-  const signingSecret = getSigningSecret();
-  if (!signingSecret) {
-    return res.status(503).json({
-      error: 'server_misconfigured',
-      error_description: 'OAUTH_SIGNING_SECRET / SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi di server.',
-    });
-  }
 
   const url = req.url || '';
   const action = req.query?.action || '';
+  const signingSecret = getSigningSecret();
+  if (!signingSecret) {
+    if (url.includes('/authorize') || action === 'authorize') {
+      return sendOAuthErrorPage(
+        res,
+        503,
+        'Otorisasi Fixprom belum tersedia',
+        'Layanan otorisasi sedang mengalami gangguan konfigurasi. API Key Anda belum diperiksa. Coba kembali beberapa saat lagi atau hubungi admin Fixprom.'
+      );
+    }
+    return res.status(503).json({
+      error: 'server_misconfigured',
+      error_description: 'Layanan OAuth belum siap. Periksa konfigurasi signing secret server Fixprom.',
+    });
+  }
   const now = Math.floor(Date.now() / 1000);
 
   // ── 0. Discovery: ChatGPT Plugin Manifest /.well-known/ai-plugin.json ───────
@@ -705,14 +796,22 @@ export default async function handler(req, res) {
     };
 
     if (!isAllowedRedirect(redirectUri)) {
-      res.statusCode = 400;
-      return res.end('redirect_uri tidak terdaftar pada allowlist callback resmi ChatGPT / Claude.');
+      return sendOAuthErrorPage(
+        res,
+        400,
+        'Alamat callback tidak diizinkan',
+        'Aplikasi peminta mengirim alamat callback yang tidak terdaftar. Tutup halaman ini dan periksa kembali konfigurasi konektor MCP.'
+      );
     }
 
     const clientCheck = resolveRegisteredClient(clientId, signingSecret);
     if (!clientCheck.ok) {
-      res.statusCode = 400;
-      return res.end(clientCheck.error || 'client_id tidak valid.');
+      return sendOAuthErrorPage(
+        res,
+        400,
+        'Identitas aplikasi tidak valid',
+        'Identitas aplikasi peminta tidak dapat diverifikasi. Hapus konektor yang gagal lalu tambahkan kembali dari aplikasi AI Anda.'
+      );
     }
     if (
       clientCheck.isRegisteredJwt &&
@@ -733,16 +832,12 @@ export default async function handler(req, res) {
     if (KEY_RE.test(rawKey)) {
       verified = await verifyApiKey(rawKey);
     } else {
-      setConsentSecurityHeaders(res);
-      return res
-        .status(200)
-        .end(
-          renderForm(
-            formParams,
-            'Format API Key salah. Salin API Key fxp_... lengkap (68 karakter) dari Developer Tools → API Key Fixprom.',
-            clientCheck
-          )
-        );
+      return sendConsentForm(
+        res,
+        formParams,
+        'Format API Key salah. Salin API Key lengkap yang diawali fxp_ dari Developer Tools → API Key Fixprom.',
+        clientCheck
+      );
     }
 
     if (!verified || verified.error) {
@@ -751,8 +846,7 @@ export default async function handler(req, res) {
         ? 'Verifikasi ke server Fixprom gagal sementara, silakan coba lagi atau cek konfigurasi server.'
         : safeError ||
           'API Key Fixprom salah atau sudah dicabut — buat key baru di Developer Tools → API Key.';
-      setConsentSecurityHeaders(res);
-      return res.status(200).end(renderForm(formParams, cleanError, clientCheck));
+      return sendConsentForm(res, formParams, cleanError, clientCheck);
     }
 
     // Generate signed single-use 120-second authorization code bound to client_id, redirect_uri & PKCE S256
@@ -785,14 +879,22 @@ export default async function handler(req, res) {
 
   // GET: Validate redirect_uri, registered client_id & PKCE before rendering consent form
   if (!params.redirect_uri || !isAllowedRedirect(params.redirect_uri)) {
-    res.statusCode = 400;
-    return res.end('redirect_uri wajib disertakan dan terdaftar pada allowlist resmi.');
+    return sendOAuthErrorPage(
+      res,
+      400,
+      'Permintaan otorisasi tidak lengkap',
+      'Alamat callback tidak ditemukan atau tidak diizinkan. Tutup halaman ini dan mulai ulang proses koneksi dari Claude atau ChatGPT.'
+    );
   }
 
   const getClientCheck = resolveRegisteredClient(params.client_id, signingSecret);
   if (!getClientCheck.ok) {
-    res.statusCode = 400;
-    return res.end(getClientCheck.error || 'client_id tidak valid.');
+    return sendOAuthErrorPage(
+      res,
+      400,
+      'Identitas aplikasi tidak valid',
+      'Identitas aplikasi peminta tidak dapat diverifikasi. Mulai ulang proses koneksi dari Claude atau ChatGPT.'
+    );
   }
   if (
     getClientCheck.isRegisteredJwt &&
@@ -811,6 +913,5 @@ export default async function handler(req, res) {
     return res.end('OAuth 2.1 mewajibkan parameter code_challenge (S256) yang valid.');
   }
 
-  setConsentSecurityHeaders(res);
-  return res.status(200).end(renderForm(params, '', getClientCheck));
+  return sendConsentForm(res, params, '', getClientCheck);
 }
