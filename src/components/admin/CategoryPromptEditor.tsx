@@ -223,7 +223,7 @@ export const CategoryPromptEditor: React.FC = () => {
       '',
       `Diekspor pada: ${new Date().toISOString()}`,
       '',
-      'Sumber instruksi kreatif: System Prompt kategori yang dipilih. Tidak ada global engine atau fallback lintas kategori.',
+      'Sumber instruksi kreatif: System Prompt dari kategori yang dipilih.',
       '',
       '---',
       '',
@@ -287,7 +287,7 @@ export const CategoryPromptEditor: React.FC = () => {
               <Badge variant="emerald">Satu sumber instruksi per kategori</Badge>
             </h3>
             <p className="text-xs text-zinc-400 mt-1">
-              Kelola prompt bawaan dan override untuk setiap kategori. Setiap generator hanya menggunakan prompt kategori yang dipilih; kategori tidak valid dihentikan tanpa fallback ke prompt global.
+              Kelola System Prompt bawaan dan penyesuaian untuk seluruh 31 kategori. Setiap generator mengikuti instruksi kategori yang dipilih.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
