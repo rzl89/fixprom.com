@@ -818,14 +818,22 @@ export default async function handler(req, res) {
       Array.isArray(clientCheck.redirectUris) &&
       !clientCheck.redirectUris.includes(redirectUri)
     ) {
-      res.statusCode = 400;
-      return res.end('redirect_uri tidak cocok dengan daftar redirect_uris pada client_id terdaftar.');
+      return sendOAuthErrorPage(
+        res,
+        400,
+        'Alamat callback tidak cocok',
+        'Alamat callback yang dikirim tidak sesuai dengan aplikasi yang terdaftar. Mulai ulang koneksi MCP dari aplikasi AI Anda.'
+      );
     }
 
     // OAuth 2.1 requires PKCE S256 on all authorization code requests
     if (codeChallengeMethod !== 'S256' || !PKCE_CHALLENGE_RE.test(codeChallenge)) {
-      res.statusCode = 400;
-      return res.end('OAuth 2.1 mewajibkan code_challenge PKCE dengan metode S256 yang valid.');
+      return sendOAuthErrorPage(
+        res,
+        400,
+        'Parameter keamanan tidak valid',
+        'Permintaan koneksi tidak menyertakan pemeriksaan PKCE S256 yang valid. Tutup halaman ini dan mulai ulang koneksi MCP.'
+      );
     }
 
     let verified;
@@ -901,16 +909,24 @@ export default async function handler(req, res) {
     Array.isArray(getClientCheck.redirectUris) &&
     !getClientCheck.redirectUris.includes(params.redirect_uri)
   ) {
-    res.statusCode = 400;
-    return res.end('redirect_uri tidak cocok dengan client_id yang terdaftar.');
+    return sendOAuthErrorPage(
+      res,
+      400,
+      'Alamat callback tidak cocok',
+      'Alamat callback tidak terdaftar untuk aplikasi peminta. Mulai ulang koneksi MCP dari Claude atau ChatGPT.'
+    );
   }
 
   if (
     params.code_challenge_method !== 'S256' ||
     !PKCE_CHALLENGE_RE.test(String(params.code_challenge || ''))
   ) {
-    res.statusCode = 400;
-    return res.end('OAuth 2.1 mewajibkan parameter code_challenge (S256) yang valid.');
+    return sendOAuthErrorPage(
+      res,
+      400,
+      'Parameter keamanan tidak valid',
+      'Permintaan koneksi tidak menyertakan PKCE S256 yang valid. Hapus lalu tambahkan kembali konektor MCP di aplikasi AI Anda.'
+    );
   }
 
   return sendConsentForm(res, params, '', getClientCheck);
