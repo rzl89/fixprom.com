@@ -493,7 +493,6 @@ Kembangkan menjadi konsep yang secara kreatif berbeda tetapi tetap jelas berakar
 
   const contextBlocks = [
     creativeDirectionBlock,
-    enhanceBriefDirective ? enhanceBriefDirective.trim() : '',
     dialoguePsychologyEnhanceDirective,
     previousEnhanceBlock,
     historyBlock,
