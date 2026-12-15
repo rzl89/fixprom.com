@@ -22,7 +22,7 @@ INSERT INTO private.fixprom_prompt_migration_backup (
   source_commit,
   payload
 )
-VALUES (
+SELECT
   'remove-global-engines-20261215',
   'refactor/remove-global-engines',
   '9dfb7154f512d205658b8dc2aacd268fd8d8e4e1',
@@ -34,7 +34,6 @@ VALUES (
     'category_prompt_overrides',
       (SELECT value FROM public.system_settings WHERE key = 'category_prompt_overrides')
   )
-)
 WHERE EXISTS (
   SELECT 1
   FROM public.system_settings
