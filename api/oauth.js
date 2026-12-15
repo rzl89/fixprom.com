@@ -392,9 +392,17 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
           button.setAttribute('aria-busy', 'true');
           button.textContent = 'Memverifikasi API Key...';
           status.textContent = 'Sedang memeriksa API Key dan status langganan. Jangan tutup halaman ini.';
-          window.setTimeout(function () {
-            status.textContent = 'Server belum memberikan respons. Jangan kirim API Key berulang kali. Muat ulang halaman untuk mencoba kembali.';
-          }, 12000);
+          const pendingTimers = [];
+          const clearPendingTimers = function () {
+            while (pendingTimers.length) window.clearTimeout(pendingTimers.pop());
+          };
+          pendingTimers.push(window.setTimeout(function () {
+            status.textContent = 'Verifikasi masih diproses oleh server. Ini belum berarti API Key bermasalah. Jangan kirim ulang atau muat ulang halaman selama proses berlangsung.';
+          }, 12000));
+          pendingTimers.push(window.setTimeout(function () {
+            status.textContent = 'Proses verifikasi memerlukan waktu lebih lama dari biasanya. Permintaan yang sama masih berjalan; jangan kirim API Key lagi.';
+          }, 45000));
+          window.addEventListener('pagehide', clearPendingTimers, { once: true });
         });
       })();
     </script>
