@@ -175,16 +175,59 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+const API_KEY_VERIFY_DEADLINE_MS = 18_000;
+
 async function verifyApiKey(rawKey) {
-  if (!KEY_RE.test(rawKey)) return { error: 'Format API Key Fixprom tidak valid.' };
+  if (!KEY_RE.test(rawKey)) {
+    return { error: 'Format API Key Fixprom tidak valid.', status: 400 };
+  }
+
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  let deadlineTimer;
+  console.info('[oauth] Developer API Key verification started');
+
   try {
-    const verified = await verifyDeveloperApiKey({ key: rawKey });
-    if (!verified.ok) return { error: verified.reason || 'API Key Fixprom tidak valid.' };
+    const deadline = new Promise((resolve) => {
+      deadlineTimer = setTimeout(() => {
+        controller.abort();
+        resolve({
+          ok: false,
+          status: 503,
+          reason: 'Server verifikasi Fixprom tidak menyelesaikan pemeriksaan dalam 18 detik. API Key belum dinyatakan salah atau dicabut. Silakan mulai ulang koneksi setelah layanan stabil.',
+        });
+      }, API_KEY_VERIFY_DEADLINE_MS);
+    });
+
+    const verification = verifyDeveloperApiKey({
+      key: rawKey,
+      signal: controller.signal,
+    });
+    const verified = await Promise.race([verification, deadline]);
+
+    console.info('[oauth] Developer API Key verification finished', {
+      durationMs: Date.now() - startedAt,
+      ok: Boolean(verified?.ok),
+      status: Number(verified?.status || 200),
+    });
+
+    if (!verified?.ok) {
+      return {
+        error: verified?.reason || 'API Key Fixprom tidak dapat diverifikasi.',
+        status: Number(verified?.status) || 401,
+      };
+    }
     if (!verified.planActive) {
-      return { error: 'Akses FlowStoryboard Pro hanya tersedia selama langganan Creator Pro atau Studio Business aktif.' };
+      return {
+        error: 'Akses FlowStoryboard Pro hanya tersedia selama langganan Creator Pro atau Studio Business aktif.',
+        status: 403,
+      };
     }
     if (!verified.userId || !verified.keyId) {
-      return { error: 'Data akun atau API Key tidak lengkap. Periksa kembali API Key di Developer Tools.' };
+      return {
+        error: 'Data akun atau API Key tidak lengkap. Periksa kembali API Key di Developer Tools.',
+        status: 503,
+      };
     }
     return {
       userId: verified.userId,
@@ -195,12 +238,20 @@ async function verifyApiKey(rawKey) {
       authMethod: 'apikey',
     };
   } catch (error) {
-    console.error('[oauth] Developer API Key verification failed:', error?.name || 'unknown_error');
+    const timedOut = controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError';
+    console.error('[oauth] Developer API Key verification failed', {
+      durationMs: Date.now() - startedAt,
+      errorName: error?.name || 'unknown_error',
+      timedOut,
+    });
     return {
-      error: error?.name === 'AbortError' || error?.name === 'TimeoutError'
-        ? 'Server verifikasi Fixprom terlalu lama merespons. Silakan coba lagi.'
+      error: timedOut
+        ? 'Server verifikasi Fixprom tidak merespons tepat waktu. API Key belum dinyatakan salah atau dicabut. Silakan coba lagi setelah layanan stabil.'
         : 'Verifikasi API Key gagal karena layanan server sementara tidak tersedia. Silakan coba lagi.',
+      status: 503,
     };
+  } finally {
+    if (deadlineTimer) clearTimeout(deadlineTimer);
   }
 }
 
@@ -400,8 +451,8 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
             status.textContent = 'Verifikasi masih diproses oleh server. Ini belum berarti API Key bermasalah. Jangan kirim ulang atau muat ulang halaman selama proses berlangsung.';
           }, 12000));
           pendingTimers.push(window.setTimeout(function () {
-            status.textContent = 'Proses verifikasi memerlukan waktu lebih lama dari biasanya. Permintaan yang sama masih berjalan; jangan kirim API Key lagi.';
-          }, 45000));
+            status.textContent = 'Server belum mengirim hasil verifikasi dalam waktu normal. Jangan kirim API Key lagi. Server akan mengembalikan pesan kegagalan yang jelas bila pemeriksaan melewati batas waktunya.';
+          }, 20000));
           window.addEventListener('pagehide', clearPendingTimers, { once: true });
         });
       })();
@@ -948,7 +999,8 @@ export default async function handler(req, res) {
         ? 'Verifikasi ke server Fixprom gagal sementara, silakan coba lagi atau cek konfigurasi server.'
         : safeError ||
           'API Key Fixprom salah atau sudah dicabut — buat key baru di Developer Tools → API Key.';
-      return sendConsentForm(res, formParams, cleanError, clientCheck);
+      const responseStatus = Number(verified?.status) >= 500 ? 503 : 200;
+      return sendConsentForm(res, formParams, cleanError, clientCheck, responseStatus);
     }
 
     // Generate signed single-use 120-second authorization code bound to client_id, redirect_uri & PKCE S256
