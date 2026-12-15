@@ -209,6 +209,7 @@ ALTER TABLE public.device_trial_fingerprints ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.image_prompt_decodes ENABLE ROW LEVEL SECURITY;
 
 GRANT SELECT ON TABLE public.system_settings TO anon, authenticated;
+DROP POLICY IF EXISTS "Public read system settings" ON public.system_settings;
 DROP POLICY IF EXISTS "Public read non-secret system_settings" ON public.system_settings;
 CREATE POLICY "Public read non-secret system_settings" ON public.system_settings
   FOR SELECT TO anon, authenticated
