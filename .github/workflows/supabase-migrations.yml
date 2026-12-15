@@ -59,7 +59,7 @@ jobs:
   deploy-production:
     name: Deploy migrations to production
     needs: validate
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.AUTO_APPLY_SUPABASE_MIGRATIONS == 'true'
     runs-on: ubuntu-latest
     environment: production
     env:
@@ -84,9 +84,9 @@ jobs:
 
       - name: Set up Supabase CLI
         if: steps.credentials.outputs.ready == 'true'
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: v2.stable
 
       - name: Link production project
         if: steps.credentials.outputs.ready == 'true'
