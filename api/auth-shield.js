@@ -56,14 +56,6 @@ export function checkAuthShieldRateLimit(scope, ip) {
 }
 
 function getBlockedTrialMessages(reason) {
-  if (reason === 'EMAIL_ALREADY_USED_TRIAL') {
-    return {
-      messageId:
-        'Alamat email ini (atau variasi aliasnya) sudah pernah mengklaim kuota Free Trial. Silakan login atau upgrade ke Creator Pro.',
-      messageEn:
-        'This email address (or an alias variant) has already claimed the Free Trial quota. Please sign in or upgrade to Creator Pro.',
-    };
-  }
   if (reason === 'IP_NETWORK_ALREADY_USED_TRIAL') {
     return {
       messageId:
