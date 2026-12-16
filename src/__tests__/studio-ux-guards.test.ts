@@ -439,19 +439,24 @@ describe('Studio UX & Cross-Menu Navigation Guards', () => {
       expect(kidsPlaceholder).not.toContain('pasar tradisional');
     });
 
-    it('removes infographics from Content Idea Studio, uses a centered processing popup, and clears old ideas after storyboard creation', async () => {
+    it('uses a centered processing infographic overlay and clears old ideas after storyboard creation', async () => {
       const fs = await import('fs');
       const path = await import('path');
       const studioSrc = fs.readFileSync(
         path.resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'),
         'utf-8'
       );
+      const overlaySrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'src/components/studio/StudioProcessingOverlay.tsx'),
+        'utf-8'
+      );
 
       expect(studioSrc).not.toContain('ScoreInfographicCard');
       expect(studioSrc).not.toContain('GenerationProgressInfographic');
       expect(studioSrc).not.toContain('progressInfographicRef');
-      expect(studioSrc).toContain('role="dialog"');
-      expect(studioSrc).toContain('aria-live="polite"');
+      expect(studioSrc).toContain('<StudioProcessingOverlay');
+      expect(overlaySrc).toContain('role="dialog"');
+      expect(overlaySrc).toContain('aria-live="polite"');
       expect(studioSrc).toContain('{!showStoryboardResultPanel && ideas.length > 0 && (');
 
       const clearMatches = studioSrc.match(/setIdeas\(\[\]\);/g) || [];

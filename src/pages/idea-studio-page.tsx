@@ -62,6 +62,11 @@ import {
   setSessionStoryboardLosslessPng,
   clearSessionStoryboardLosslessPngExcept,
 } from '@/components/studio/StoryboardResultPanel';
+import {
+  StudioProcessingOverlay,
+  type StudioProcessingKind,
+  type StudioStoryboardStage,
+} from '@/components/studio/StudioProcessingOverlay';
 import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
 import {
   deriveConflict,
@@ -169,7 +174,6 @@ import {
   MapPin,
   ZoomIn,
   RotateCcw,
-  Loader2,
   Copy,
   Flame,
 } from 'lucide-react';
@@ -686,6 +690,12 @@ export const IdeaStudioPage: React.FC = () => {
   const [ideaCount, setIdeaCount] = useState<number>(() => initialViralPreset.defaultIdeaCount);
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
   const [generationPhase, setGenerationPhase] = useState<'ideas' | 'enhance' | 'storyboard' | null>(null);
+  // Real stage signals for the animated processing infographic (no timer-driven fake progress).
+  const [storyboardProgressStage, setStoryboardProgressStage] = useState<StudioStoryboardStage>('writing');
+  const [storyboardRenderExpected, setStoryboardRenderExpected] = useState(false);
+  const [processingCompleted, setProcessingCompleted] = useState(false);
+  const [completedProcessingKind, setCompletedProcessingKind] = useState<StudioProcessingKind>('storyboard');
+  const processingDoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [targetModelOverride, setTargetModelOverride] = useState<string | null>(null);
   const matchingProjectTargetModel =
     isHydratingMatchingProject && currentProject?.categoryId === selectedCategoryId
@@ -1019,6 +1029,24 @@ export const IdeaStudioPage: React.FC = () => {
     allCustomTimeTravelLocations.some((l) => l.id === activeTimeTravelPreset.id)
       ? activeTimeTravelPreset
       : undefined;
+  // Holds the final "all green" frame briefly so the creator sees real completion before the overlay closes.
+  const flashProcessingDone = (kind: StudioProcessingKind) => {
+    if (processingDoneTimerRef.current) clearTimeout(processingDoneTimerRef.current);
+    setCompletedProcessingKind(kind);
+    setProcessingCompleted(true);
+    processingDoneTimerRef.current = setTimeout(() => {
+      processingDoneTimerRef.current = null;
+      setProcessingCompleted(false);
+    }, 700);
+  };
+
+  useEffect(
+    () => () => {
+      if (processingDoneTimerRef.current) clearTimeout(processingDoneTimerRef.current);
+    },
+    []
+  );
+
   const handleRegenerateTimeTravelLocations = async () => {
     if (!hasSufficientCredits(1)) {
       showToast({
@@ -1057,6 +1085,7 @@ export const IdeaStudioPage: React.FC = () => {
         title: `${freshLocations.length} Lokasi Time Travel Baru Siap! (-1 Kredit AI)`,
         message: 'Daftar lokasi pada tab aktif telah diperbarui dengan kejadian terkenal & sudut tak terduga.',
       });
+      flashProcessingDone('time_travel');
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -1097,6 +1126,18 @@ export const IdeaStudioPage: React.FC = () => {
 
   // Register global navigation lock whenever AI generation / storyboard bundle render is actively running
   const isStudioBusy = isGenerating || isEnhancingIdea || Boolean(developingIdeaId);
+  const activeProcessingKind: StudioProcessingKind | null = isGeneratingTtLocations
+    ? 'time_travel'
+    : generationPhase === 'ideas'
+    ? 'ideas'
+    : generationPhase === 'enhance'
+    ? 'enhance'
+    : generationPhase === 'storyboard' || Boolean(developingIdeaId)
+    ? 'storyboard'
+    : null;
+  const processingOverlayKind = activeProcessingKind || completedProcessingKind;
+  const processingOverlayVisible = Boolean(activeProcessingKind) || processingCompleted;
+  const processingOverlayCompleted = processingCompleted && !activeProcessingKind;
   useRegisterActiveRenderTask(
     'idea-studio-active-render',
     isStudioBusy,
@@ -1414,6 +1455,7 @@ export const IdeaStudioPage: React.FC = () => {
       setTimeout(() => {
         ideasResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 80);
+      flashProcessingDone('ideas');
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -1455,6 +1497,8 @@ export const IdeaStudioPage: React.FC = () => {
 
     setDevelopingIdeaId(idea.id);
     setGenerationPhase('storyboard');
+    setStoryboardProgressStage('writing');
+    setStoryboardRenderExpected(Boolean(activeReferenceBundleMode));
     try {
       // 1. Generate Storyboard scenes, Character Bible & World Bible first
       const isAdOrAffiliate =
@@ -1623,6 +1667,7 @@ export const IdeaStudioPage: React.FC = () => {
       const shouldAutoRenderImage = Boolean(
         activeReferenceBundleMode && developed.includedImageRender !== false
       );
+      setStoryboardRenderExpected(shouldAutoRenderImage);
 
       // Simultaneous 1-click execution: render the 8/9-panel Storyboard Image right inside the same 15-Credit flow
       let compactRenderedImg: string | undefined;
@@ -1633,6 +1678,7 @@ export const IdeaStudioPage: React.FC = () => {
       let imageRenderWarning = '';
 
       if (shouldAutoRenderImage) {
+        setStoryboardProgressStage('rendering');
         try {
           const rendered = await renderStoryboardImageForProject({
             imagePromptJson: developed.imagePromptJson,
@@ -1667,6 +1713,8 @@ export const IdeaStudioPage: React.FC = () => {
             'Prompt JSON siap, namun render gambar tertunda sementara — silakan klik Render Gambar di panel hasil.';
         }
       }
+
+      setStoryboardProgressStage('finalizing');
 
       // 2. Always create a fresh isolated Project entry for this storyboard so previous category storyboards
       // move cleanly into lightweight per-category History (and never leak cached images across categories!)
@@ -1808,6 +1856,7 @@ export const IdeaStudioPage: React.FC = () => {
       setTimeout(() => {
         storyboardResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
+      flashProcessingDone('storyboard');
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -1864,6 +1913,8 @@ export const IdeaStudioPage: React.FC = () => {
 
     setIsGenerating(true);
     setGenerationPhase('storyboard');
+    setStoryboardProgressStage('writing');
+    setStoryboardRenderExpected(Boolean(activeReferenceBundleMode));
     try {
       const manualSeriesBible =
         isEpisodicSupported && effectiveTotalEpisodes > 1
@@ -1976,6 +2027,7 @@ export const IdeaStudioPage: React.FC = () => {
       const shouldAutoRenderManual = Boolean(
         activeReferenceBundleMode && developed.includedImageRender !== false
       );
+      setStoryboardRenderExpected(shouldAutoRenderManual);
 
       let compactRenderedImg: string | undefined;
       let losslessPng: string | undefined;
@@ -1985,6 +2037,7 @@ export const IdeaStudioPage: React.FC = () => {
       let imageRenderWarning = '';
 
       if (shouldAutoRenderManual) {
+        setStoryboardProgressStage('rendering');
         try {
           const rendered = await renderStoryboardImageForProject({
             imagePromptJson: developed.imagePromptJson,
@@ -2013,6 +2066,8 @@ export const IdeaStudioPage: React.FC = () => {
             'Prompt JSON siap, namun render gambar tertunda sementara — silakan klik Render Gambar di panel hasil.';
         }
       }
+
+      setStoryboardProgressStage('finalizing');
 
       // Always create a fresh isolated Project entry so previous storyboards are archived cleanly per category without image bleed
       const createdManualProj = createProject(manualIdea.title, activeCategory.id, contextPreset);
@@ -2126,6 +2181,7 @@ export const IdeaStudioPage: React.FC = () => {
       setTimeout(() => {
         storyboardResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
+      flashProcessingDone('storyboard');
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -4226,6 +4282,7 @@ export const IdeaStudioPage: React.FC = () => {
                           message: 'Coba klik ulang atau tambahkan detail kecil pada topik awal Anda.',
                         });
                       }
+                      flashProcessingDone('enhance');
                     } catch {
                       showToast({ type: 'error', title: 'Gagal mengembangkan ide', message: 'Coba lagi sebentar.' });
                     } finally {
@@ -4706,59 +4763,15 @@ export const IdeaStudioPage: React.FC = () => {
             </>
           )}
 
-      {/* Clean Centered Processing Pop-up Overlay when AI is working */}
-      {(isGenerating || isEnhancingIdea || Boolean(developingIdeaId) || isGeneratingTtLocations) && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-live="polite"
-        >
-          <div className="max-w-sm w-full rounded-2xl bg-white border border-paper-line shadow-2xl p-6 text-center space-y-3.5 animate-in fade-in zoom-in-95 duration-200">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center">
-              <Loader2 className="w-6 h-6 text-cinema-accent animate-spin" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="font-display text-base font-bold text-ink">
-                {isGeneratingTtLocations
-                  ? t('Meriset Lokasi Time Travel Baru...', 'Researching New Time Travel Locations...')
-                  : generationPhase === 'ideas'
-                  ? t(`Sedang Memproses ${ideaCount} Ide AI...`, `Generating ${ideaCount} AI Ideas...`)
-                  : generationPhase === 'enhance'
-                  ? t('Sedang Mempertajam Ide Anda...', 'Enhancing Your Idea...')
-                  : activeReferenceBundleMode
-                  ? t('Menyusun Storyboard & Merender Gambar...', 'Building Storyboard & Rendering Image...')
-                  : t('Sedang Menyusun Storyboard...', 'Developing Your Storyboard...')}
-              </h3>
-              <p className="text-xs text-ink-secondary leading-relaxed">
-                {isGeneratingTtLocations
-                  ? t(
-                      'AI sedang menyusun daftar destinasi sejarah, cerita rakyat, dan masa depan yang baru.',
-                      'AI is crafting a fresh set of historical, folklore, and future destinations.'
-                    )
-                  : generationPhase === 'ideas'
-                  ? t(
-                      'Perintah Anda sedang diproses sesuai kategori, gaya visual, dan parameter pilihan.',
-                      'Processing your request using the active category, visual style, and parameters.'
-                    )
-                  : generationPhase === 'enhance'
-                  ? t(
-                      'AI sedang merapikan hook, premis, dan alur cerita utama Anda.',
-                      'AI is refining your opening hook, premise, and core narrative flow.'
-                    )
-                  : activeReferenceBundleMode
-                  ? t(
-                      `Menyusun naskah ${activePanelSpec.badgeId}, prompt JSON, sekaligus merender gambar storyboard. Jendela ini otomatis tertutup saat selesai.`,
-                      `Building ${activePanelSpec.badgeId}, JSON prompts, and rendering the visual storyboard. This pop-up closes automatically when ready.`
-                    )
-                  : t(
-                      `Menyusun Character Bible, World Bible, ${activePanelSpec.badgeId}, dan prompt JSON siap pakai. Jendela ini otomatis tertutup saat selesai.`,
-                      `Building Character Bible, World Bible, ${activePanelSpec.badgeId}, and production JSON prompts. This pop-up closes automatically when ready.`
-                    )}
-              </p>
-            </div>
-          </div>
-        </div>
+      {/* Animated processing infographic — stages follow real application milestones. */}
+      {processingOverlayVisible && (
+        <StudioProcessingOverlay
+          kind={processingOverlayKind}
+          completed={processingOverlayCompleted}
+          storyboardStage={storyboardProgressStage}
+          renderExpected={storyboardRenderExpected}
+          ideaCount={ideaCount}
+        />
       )}
 
       {/* Unified Storyboard Image + Copy-Paste JSON Output Section (Visible only for active matching category) */}

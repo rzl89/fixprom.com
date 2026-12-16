@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { StudioProcessingOverlay } from '@/components/studio/StudioProcessingOverlay';
 import {
   buildFinalPromptUsageTutorial,
   formatFinalPromptUsageTutorialText,
@@ -54,6 +57,94 @@ describe('Simplified Idea Studio UI', () => {
     expect(panel).toContain('formatFinalPromptUsageTutorialText');
     expect(panel).toContain('handleDownloadTutorial');
     expect(panel).toContain('const showLegacyResultControls = false;');
+  });
+
+  it('replaces the static spinner with a real-stage animated infographic overlay', () => {
+    const page = read('src/pages/idea-studio-page.tsx');
+    const overlay = read('src/components/studio/StudioProcessingOverlay.tsx');
+    expect(page).toContain('StudioProcessingOverlay,');
+    expect(page).toContain("from '@/components/studio/StudioProcessingOverlay';");
+    expect(page).toContain('processingOverlayVisible && (');
+    expect(page).toContain("setStoryboardProgressStage('writing')");
+    expect(page).toContain("setStoryboardProgressStage('rendering')");
+    expect(page).toContain("setStoryboardProgressStage('finalizing')");
+    expect(page).toContain("flashProcessingDone('storyboard')");
+    expect(page).toContain("flashProcessingDone('ideas')");
+    expect(page).toContain("flashProcessingDone('time_travel')");
+    expect(page).toContain('storyboardRenderExpected');
+    expect(page).toContain('renderExpected={storyboardRenderExpected}');
+    expect(page).toContain('completed={processingOverlayCompleted}');
+    // The old static spinner copy is gone from the live overlay path.
+    expect(page).not.toContain('Menyusun Storyboard &amp; Merender Gambar...');
+    expect(overlay).toContain('formatElapsed');
+    expect(overlay).toContain('motion-safe:animate-spin');
+    expect(overlay).toContain('motion-safe:animate-ping');
+    expect(overlay).toContain("aria-pressed={isSelected}");
+    expect(overlay).toContain("t('Klik untuk melihat detail tahap', 'Click to view stage detail')");
+    expect(overlay).toContain("role=\"dialog\"");
+    expect(overlay).toContain('Progres mengikuti tahap yang sedang berjalan.');
+  });
+
+  it('renders the animated processing overlay for every real stage without errors', () => {
+    const activeStoryboard = renderToStaticMarkup(
+      React.createElement(StudioProcessingOverlay, {
+        kind: 'storyboard',
+        completed: false,
+        storyboardStage: 'writing',
+        renderExpected: true,
+        ideaCount: 2,
+      })
+    );
+    expect(activeStoryboard).toContain('role="dialog"');
+    expect(activeStoryboard).toContain('00:00');
+    expect(activeStoryboard).toContain('Brief');
+    expect(activeStoryboard).toContain('Prompt JSON');
+    expect(activeStoryboard).toContain('Render Gambar');
+    expect(activeStoryboard).toContain('Cerita &amp; Karakter');
+
+    const rendering = renderToStaticMarkup(
+      React.createElement(StudioProcessingOverlay, {
+        kind: 'storyboard',
+        completed: false,
+        storyboardStage: 'rendering',
+        renderExpected: true,
+      })
+    );
+    expect(rendering).toContain('Merender gambar storyboard');
+    expect(rendering).toContain('sedang berjalan');
+
+    const noRender = renderToStaticMarkup(
+      React.createElement(StudioProcessingOverlay, {
+        kind: 'storyboard',
+        completed: false,
+        storyboardStage: 'finalizing',
+        renderExpected: false,
+      })
+    );
+    expect(noRender).not.toContain('Render Gambar');
+    expect(noRender).toContain('Menyiapkan panel hasil');
+
+    const done = renderToStaticMarkup(
+      React.createElement(StudioProcessingOverlay, {
+        kind: 'storyboard',
+        completed: true,
+        storyboardStage: 'finalizing',
+        renderExpected: true,
+      })
+    );
+    expect(done).toContain('Selesai!');
+    expect(done).toContain('Membuka panel hasil');
+    expect(done).not.toContain('sedang berjalan');
+
+    const ideas = renderToStaticMarkup(
+      React.createElement(StudioProcessingOverlay, {
+        kind: 'ideas',
+        completed: false,
+        ideaCount: 3,
+      })
+    );
+    expect(ideas).toContain('AI menulis 3 ide');
+    expect(ideas).toContain('Brief');
   });
 
   it('formats the usage tutorial as a neat, structured plain-text download with sequential sections', () => {
