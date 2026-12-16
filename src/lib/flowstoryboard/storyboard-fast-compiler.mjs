@@ -1405,6 +1405,16 @@ export function compileCanonicalStoryboardBlueprint(
   const microdramaDialogueRuleCompliant =
     String(categoryId || '').trim().toLowerCase() !== 'microdrama' ||
     (validCharacterDialogueLines.length >= minimumMicrodramaDialogueTurns && distinctDialogueSpeakers.size >= 2);
+  const microdramaWardrobeRuleCompliant =
+    String(categoryId || '').trim().toLowerCase() !== 'microdrama' ||
+    [...distinctDialogueSpeakers].every((speakerName) =>
+      rawChars.some((character) =>
+        String(character?.name || '').trim().toLowerCase() === speakerName &&
+        String(character?.clothing || '').trim().length >= 16
+      )
+    );
+  const microdramaQualityRuleCompliant =
+    microdramaDialogueRuleCompliant && microdramaWardrobeRuleCompliant;
   const hasLateCutoffRisk =
     !isCommercialNineGrid &&
     expectedPanelCount > 1 &&
@@ -1440,8 +1450,10 @@ export function compileCanonicalStoryboardBlueprint(
         syncedWordTotal <= maxAllowedVoWords &&
         !hasStageLeak &&
         !hasLateCutoffRisk &&
-        microdramaDialogueRuleCompliant,
+        microdramaQualityRuleCompliant,
       microdramaDialogueRuleCompliant,
+      microdramaWardrobeRuleCompliant,
+      microdramaQualityRuleCompliant,
       microdramaDialogueTurns: validCharacterDialogueLines.length,
       microdramaDialogueSpeakers: distinctDialogueSpeakers.size,
       timestamp: new Date().toISOString(),
