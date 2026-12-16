@@ -139,6 +139,31 @@ describe('Microdrama Codeblock 2 — visual/dialogue alignment', () => {
     expect(finalLine?.line).toBe('Saya sudah minta maaf.');
   });
 
+  it('keeps complete Microdrama utterances within short-runtime speech slots and reserves the final panel as silence', () => {
+    const spec = buildPanelTimelineSpec(10, 8);
+    const candidates = [
+      'Raka: Kita harus bicara sekarang.',
+      'Sari: Aku sudah menunggu dari tadi.',
+      'Raka: Surat itu ada di meja.',
+      'Sari: Aku tidak pernah menyentuhnya.',
+      'Raka: Lalu siapa yang membukanya?',
+      'Sari: Aku belum tahu jawabannya.',
+      'Raka: Kita cari bersama sekarang.',
+      'Sari: Baik, aku ikut denganmu.',
+    ];
+    const allocated = allocateVoiceoverAcrossPanels(
+      candidates.map((rawVo, index) => ({ rawVo, faceVisible: true, voiceTag: '' })),
+      spec,
+      { preserveSpeakerPrefix: true, preserveFullLine: true }
+    );
+    const selected = allocated.panelLines.filter(Boolean);
+    const totalWords = selected.map(line => line.replace(/^[^:]+:\s*/, '').split(/\s+/).length).reduce((sum, n) => sum + n, 0);
+    expect(selected.length).toBeLessThanOrEqual(spec.maxSpokenPanels);
+    expect(totalWords).toBeLessThanOrEqual(spec.maxTotalVoWords);
+    expect(allocated.panelLines[7]).toBe('');
+    for (const line of selected) expect(candidates).toContain(line);
+  });
+
   it('keeps valid Character Bible names longer than 24 characters through duration synchronization', () => {
     const longSpeaker = 'Arianna Maharani Kusumawardhani';
     const spec = buildPanelTimelineSpec(15, 8);

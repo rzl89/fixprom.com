@@ -530,8 +530,9 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
   });
 
   const lastIdx = cleaned.length - 1;
-  if (!preserveFullLine && lastIdx >= 1 && finalPanelWordLimit === 0 && cleaned[lastIdx].line) {
-    // Rescue closing line into penultimate panel if penultimate was empty, keeping final slot 100% buffer-safe
+  if (lastIdx >= 1 && finalPanelWordLimit === 0 && cleaned[lastIdx].line) {
+    // The final slot is a mandatory silent landing hold. Rescue the complete final
+    // utterance only when the preceding panel is empty; never splice two speakers together.
     if (!cleaned[lastIdx - 1].line) {
       cleaned[lastIdx - 1].line = cleaned[lastIdx].line;
       cleaned[lastIdx - 1].rawVoiceTag = cleaned[lastIdx].rawVoiceTag;
@@ -549,8 +550,21 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
 
   let chosenSet;
   if (preserveFullLine) {
-    // Keep all turns intact; the compiler rejects excessive turns instead of deleting speech.
-    chosenSet = new Set(nonEmptyIndices);
+    // Preserve each chosen utterance verbatim while limiting legacy projects to the
+    // available spoken slots. New Microdrama requests are separately pre-validated
+    // and already meet these constraints before they are compiled/charged.
+    const selected = [];
+    let selectedWords = 0;
+    for (const idx of nonEmptyIndices) {
+      if (selected.length >= maxSpokenPanels) break;
+      const spoken = stripSpeakerPrefix(cleaned[idx].line);
+      const words = spoken ? spoken.split(/\s+/).filter(Boolean).length : 0;
+      if (words < 2) continue;
+      if (selectedWords + words > maxTotalVoWords) break;
+      selected.push(idx);
+      selectedWords += words;
+    }
+    chosenSet = new Set(selected);
   } else if (nonEmptyIndices.length <= maxSpokenPanels) {
     chosenSet = new Set(nonEmptyIndices);
   } else {
@@ -575,7 +589,9 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     const remainingBudget = maxTotalVoWords - runningWords;
     if (preserveFullLine) {
       const spokenOnly = stripSpeakerPrefix(entry.line);
-      runningWords += spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
+      const wordCount = spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
+      if (wordCount < 2 || runningWords + wordCount > maxTotalVoWords) return '';
+      runningWords += wordCount;
       return entry.line;
     }
     if (remainingBudget < 2) return '';
