@@ -74,7 +74,7 @@ SECURITY DEFINER
 SET search_path = public, auth, pg_temp
 AS $$
 BEGIN
-  IF COALESCE(current_setting('request.jwt.claim.role', true), '') <> 'service_role' THEN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
     NEW.plan_tier := 'free';
     NEW.subscription_status := 'expired';
     NEW.credits_balance := 0;
@@ -102,7 +102,7 @@ LANGUAGE plpgsql
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_request_role text := COALESCE(current_setting('request.jwt.claim.role', true), '');
+  v_request_role text := COALESCE(auth.jwt() ->> 'role', '');
 BEGIN
   IF v_request_role = 'service_role'
      OR current_user IN ('postgres', 'service_role', 'supabase_admin') THEN
