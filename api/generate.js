@@ -1827,30 +1827,40 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         });
       }
 
+      // Microdrama must remain a spoken character-to-character story, including legacy projects
+      // whose saved parameters still contain auto, narration, none, or a silent language setting.
+      const effectiveDialogueMode =
+        ideaCatId === 'microdrama' ? 'character_dialogue' : requestedDialogueMode;
+      const effectiveDialogLanguage =
+        ideaCatId === 'microdrama' && (!dialogLanguage || dialogLanguage === 'none')
+          ? 'indonesian'
+          : dialogLanguage;
+
       const languageInstruction =
-        dialogLanguage === 'javanese'
+        effectiveDialogLanguage === 'javanese'
           ? 'Bahasa Jawa natural sehari-hari'
-          : dialogLanguage === 'sundanese'
+          : effectiveDialogLanguage === 'sundanese'
             ? 'Bahasa Sunda natural'
-            : dialogLanguage === 'malay'
+            : effectiveDialogLanguage === 'malay'
               ? 'Bahasa Melayu natural'
-              : dialogLanguage === 'english'
+              : effectiveDialogLanguage === 'english'
                 ? 'English dialogue'
-                : dialogLanguage === 'mixed'
+                : effectiveDialogLanguage === 'mixed'
                   ? 'Campuran / Code-switching natural (Bahasa Indonesia + English)'
-                  : dialogLanguage === 'none'
+                  : effectiveDialogLanguage === 'none'
                     ? 'None (ambient SFX only)'
                     : 'Bahasa Indonesia santai kontemporer';
 
-      // Story category was validated above; reuse that resolved category for storyboard-specific rules.
       const includeVoiceover =
-        requestedDialogueMode === 'none' || dialogLanguage === 'none'
-          ? false
-          : typeof requestedIncludeVoiceover === 'boolean'
-            ? requestedIncludeVoiceover
-            : requestedDialogueMode === 'character_dialogue' || requestedDialogueMode === 'narration'
-              ? true
-              : !SILENT_BY_DEFAULT_CATEGORIES.has(ideaCatId);
+        ideaCatId === 'microdrama'
+          ? true
+          : effectiveDialogueMode === 'none' || effectiveDialogLanguage === 'none'
+            ? false
+            : typeof requestedIncludeVoiceover === 'boolean'
+              ? requestedIncludeVoiceover
+              : effectiveDialogueMode === 'character_dialogue' || effectiveDialogueMode === 'narration'
+                ? true
+                : !SILENT_BY_DEFAULT_CATEGORIES.has(ideaCatId);
 
       const isAdOrAffiliate = ['product-story', 'affiliate-marketing'].includes(ideaCatId);
       const resolvedStoryCameraMode = normalizeCameraMode(
@@ -1859,25 +1869,42 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const storyCameraModeDirective = buildCameraModeDirective({
         cameraMode: resolvedStoryCameraMode,
         categoryId: ideaCatId,
-        dialogLanguage,
+        dialogLanguage: effectiveDialogLanguage,
         stage: 'storyboard',
       });
 
-      const isCharacterDialogueMode = includeVoiceover && requestedDialogueMode === 'character_dialogue';
-      const isNarrationMode = includeVoiceover && requestedDialogueMode === 'narration';
+      const isCharacterDialogueMode = includeVoiceover && effectiveDialogueMode === 'character_dialogue';
+      const isNarrationMode = includeVoiceover && effectiveDialogueMode === 'narration';
       const dialogueModeDirective = !includeVoiceover
         ? `\nSILENT EXPRESSIVE VISUAL PANTOMIME MODE (MANDATORY — ZERO DIALOGUE / ZERO VOICEOVER):
 - Set "dialogue": "", "narration": "", "voiceoverLine": "", and "voiceTag": "" on EVERY scene! ZERO spoken words and ZERO speech bubbles anywhere.
-- Communicate 100% of the story's humor, irony, conflict, and implied meaning visually through exaggerated facial expressions, character behavior/attitude, body posture, comic props, and tactile SFX cues ("englishSfx") so audiences immediately read the implied punchline silently.`
+- Communicate the story visually through expressions, behavior, posture, story props, and SFX.`
         : isCharacterDialogueMode
           ? `\nCHARACTER-TO-CHARACTER DIALOGUE MODE (MANDATORY):
-- Create AT LEAST 2 distinct speaking characters in the "characters" array with contrasting "voiceStyle" descriptions.
-- ZERO NARRATOR / ZERO STORYTELLING VOICEOVER: Do NOT use a narrator or off-screen storyteller. Set "narration": "" on every scene.
-- Every spoken line in "dialogue" and "voiceoverLine" MUST be direct back-and-forth conversation between the characters formatted as "[Character Name]: \\"...\\"" with clear active-speaker lip-sync, silent-listener micro-reactions, and eye-line interaction in the visual prompts.`
+- Create AT LEAST 2 distinct named speaking characters in "characters[]" with contrasting, age-appropriate "voiceStyle" descriptions.
+- ZERO NARRATOR / ZERO STORYTELLING VOICEOVER. Set "narration": "" on EVERY scene.
+- Every spoken line in "dialogue" MUST contain a COMPLETE audible utterance using EXACT format "Character Name: \\"full spoken sentence\\"". Never output only a speaker name, "Speaker → Listener", an empty pair, an unfinished fragment, or stage directions.
+- Every reply must directly answer, challenge, question, or react to the immediately previous spoken line. Keep one coherent subject, reveal one new fact per turn, and repeat key names/objects when needed for clarity.
+- For Microdrama: include at least ${Math.min(3, Math.max(2, timelineSpec.maxSpokenPanels || 2))} complete dialogue turns when the selected runtime allows. Open mid-conflict, build pressure, let the other character answer, reveal evidence or a reversal, and end with a motivated payoff or cliffhanger. Keep each line concise, complete, and pronounceable inside its time slot.
+- Use natural everyday language suited to each speaker's age, job, relationship, social position, location, and emotional state. Avoid random one-liners, repetitive exposition, stiff formal speech, and forced slang.
+- "englishAction" and "englishReaction" must identify the active speaker and silent listener on every dialogue panel. Only the active speaker lip-syncs; listeners keep lips closed and react through eye contact, blinking, and micro-expressions.`
           : isNarrationMode
             ? `\nNARRATION / VOICEOVER MODE (MANDATORY):
 - Use a clear storyteller/narrator voiceover guiding the scenes, with concise spoken narration aligned to the visual progression.`
             : '';
+
+      const microdramaDialogueQualityDirective = ideaCatId === 'microdrama'
+        ? `MICRODRAMA DIALOGUE & WARDROBE QUALITY GATE (NON-NEGOTIABLE):
+- Dialogue is mandatory in Microdrama. This must be a scene between characters, NOT a narrated summary. At least two distinct named characters must speak.
+- Format every audible line as "Character Name: \\"a complete, natural spoken sentence\\"". The speaker label is metadata only and MUST NOT be the only text in the line. Never output "Alya → Raka" without the words Alya actually says.
+- The next line must make sense as a direct response to the preceding line. Keep the same immediate conflict, answer the question or accusation, add relevant evidence, and make the twist/payoff/cliffhanger understandable without captions or narrator explanation.
+- Use clear contemporary speech suited to the character's age, work, relationship, social context, location, and emotional state. No unrelated lines, exposition dumps, incomplete thoughts, or unnatural slang.
+- Put speech in "dialogue"; keep "narration": "" in every scene. Do not substitute generic narrator voiceover for character speech. All spoken lines must flow into Codeblock 2 timeline audio and audio_design.voiceover.lines.
+- Silent/SFX-only panels are permitted only for a purposeful reaction or dramatic pause; they must not replace the conversational exchange.
+- CHARACTER WARDROBE BIBLE: Give every named character a distinct, specific "clothing" description (garment type, cut, color, material, shoes, and relevant accessories), grounded in age, personality, role/job, socioeconomic context, location, weather, and story time. Never use generic clothing or copy one character's outfit onto another.
+- Keep each character's chosen outfit identical across panels in the same continuous day/event. Change it only for a clear story reason (new day/event or required costume change), state that reason, and keep the new outfit consistent afterward.
+- When a reference photo is supplied, lock face, apparent age, hairstyle/hijab, skin tone, and identity, but let AI adapt the outfit to the story unless the user explicitly selected full face-and-outfit lock.`
+        : '';
 
       // Target Platform & Aspect Ratio Synchronization
       const platformRaw = (payload?.platform || idea?.platform || '').toLowerCase();
@@ -2079,8 +2106,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         tropeArchetype: requestedStoryTrope,
         cliffhangerStyle: requestedStoryClosing,
         cameraMode: resolvedStoryCameraMode,
-        dialogueMode: requestedDialogueMode,
-        dialogLanguage,
+        dialogueMode: effectiveDialogueMode,
+        dialogLanguage: effectiveDialogLanguage,
       });
 
       const { systemPrompt } = buildStaticFirstStorySystemPrompt({
@@ -2092,7 +2119,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         timelineSpec,
         includeVoiceover,
         languageInstruction,
-        dialogueModeDirective: [dialogueModeDirective, dialoguePsychologyStoryDirective]
+        dialogueModeDirective: [dialogueModeDirective, dialoguePsychologyStoryDirective, microdramaDialogueQualityDirective]
           .filter(Boolean)
           .join('\n\n'),
         styleSpec,
@@ -2212,8 +2239,8 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         resolvedTargetModel,
         aiPlaybookEngine: resolvedTargetModel,
         includeVoiceover,
-        dialogLanguage: includeVoiceover ? dialogLanguage : 'none',
-        dialogueMode: includeVoiceover ? requestedDialogueMode : 'auto',
+        dialogLanguage: includeVoiceover ? effectiveDialogLanguage : 'none',
+        dialogueMode: includeVoiceover ? effectiveDialogueMode : 'auto',
         hasModelImg: Boolean(primaryModelImg),
         hasCoStarImg: Boolean(primaryCoStarImg),
         hasProductImg: Boolean(primaryProductImg),
