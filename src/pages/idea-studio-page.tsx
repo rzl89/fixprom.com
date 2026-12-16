@@ -4142,8 +4142,8 @@ export const IdeaStudioPage: React.FC = () => {
                   activeCategory.id === 'affiliate-marketing'
                     ? 'Isi detail produk dan fokus promosi. Klik "Susun Image-to-Video"; AI akan menyusun storyboard sekaligus voiceover secara otomatis dalam satu proses.'
                     : isAdOrAffiliateCategory
-                    ? 'Ketik topik/produk Anda lalu klik "Generate Ide AI" untuk variasi sudut iklan, atau klik "Langsung Susun Storyboard".'
-                    : `Kosongkan agar AI meriset ${ideaCount} ide viral untuk kategori "${activeCategory.name}", atau ketik ide mandiri Anda sendiri.`
+                    ? 'Ketik topik/produk Anda lalu buka "Butuh variasi ide?" untuk variasi sudut iklan, atau klik "Langsung Susun Storyboard".'
+                    : `Kosongkan agar AI meriset ${ideaCount} ide viral untuk kategori "${activeCategory.name}", atau ketik ide mandiri Anda sendiri. Buka "Butuh variasi ide?" bila ingin variasi sudut.`
                 }
                 value={additionalTheme}
                 onChange={(e) => {
@@ -4201,20 +4201,28 @@ export const IdeaStudioPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-4 border-t border-paper-line">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
               {activeCategory.id !== 'affiliate-marketing' && (
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  loading={isGenerating && generationPhase === 'ideas'}
-                  disabled={isGenerating || isEnhancingIdea}
-                  icon={<Sparkles className="w-4 h-4 text-cinema-accent" />}
-                  onClick={() => void handleGenerateIdeas('ai_generate')}
-                  className="w-full sm:w-auto font-semibold"
-                >
-                  {t(
-                    `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
-                    `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
-                  )}
-                </Button>
+                <details className="group w-full sm:w-auto rounded-xl border border-paper-line bg-white">
+                  <summary className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs font-semibold text-ink cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    <span>{t('Butuh variasi ide?', 'Need idea variations?')}</span>
+                    <ChevronDown className="w-4 h-4 shrink-0 text-ink-secondary transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="px-3 pb-3">
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      loading={isGenerating && generationPhase === 'ideas'}
+                      disabled={isGenerating || isEnhancingIdea}
+                      icon={<Sparkles className="w-4 h-4 text-cinema-accent" />}
+                      onClick={() => void handleGenerateIdeas('ai_generate')}
+                      className="w-full font-semibold"
+                    >
+                      {t(
+                        `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
+                        `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
+                      )}
+                    </Button>
+                  </div>
+                </details>
               )}
 
               <Button

@@ -1,14 +1,126 @@
 import type { Scene, QCResult, QCIssue, QCStatus } from '@/types';
 import { getModelCapability } from './model-catalog';
+import { normalizeCategoryId } from '@/lib/flowstoryboard/category-aliases.mjs';
 
 interface QCValidationOptions {
   scenes: Scene[];
   expectedSceneCount?: number;
   targetModelId?: string;
+  categoryId?: string;
+}
+
+const DIALOGUE_STOPWORDS = new Set([
+  'yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'aku', 'kamu', 'gue', 'lo',
+  'saya', 'kita', 'kami', 'dia', 'mau', 'akan', 'sudah', 'udah', 'belum', 'ada',
+  'dengan', 'untuk', 'karena', 'tapi', 'kalau', 'bisa', 'tidak', 'nggak', 'gak',
+  'aja', 'deh', 'sih', 'kok', 'ya', 'eh', 'kan', 'lah', 'pun', 'pada', 'juga',
+  'sangat', 'lebih', 'lagi', 'sama', 'the', 'and', 'you', 'your', 'with', 'that',
+]);
+
+const DIALOGUE_RESPONSE_MARKERS =
+  /\b(eh|tapi|jadi|makanya|kok|kenapa|gimana|serius|tunggu|sebentar|denger|dengar|lihat|liat|bukan|nggak|gak|tidak|belum|iya|ya|siap|oke|ok|baik|hati|jangan|awas|nanti|makasih)\b/i;
+
+const CAMERA_IN_DIALOGUE =
+  /\b(kamera|close[ -]?up|medium shot|wide shot|cut to|zoom|pan to|angle|frame)\b/i;
+
+function normalizeDialogueLine(line: string): string {
+  return line
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function significantDialogueWords(line: string): Set<string> {
+  return new Set(
+    normalizeDialogueLine(line)
+      .split(' ')
+      .filter((word) => word.length > 2 && !DIALOGUE_STOPWORDS.has(word))
+  );
+}
+
+/** Heuristik khusus microdrama: dialog berantai, tidak berulang, dan mudah diucapkan. */
+function checkMicrodramaDialogue(scenes: Scene[], issues: QCIssue[]): void {
+  const seenLines = new Map<string, number>();
+  let previous: { words: Set<string>; sceneNumber: number; wasQuestion: boolean } | null = null;
+
+  for (const scene of scenes) {
+    const rawDialogue = String(scene.dialogue || '').trim();
+    if (!rawDialogue) {
+      previous = null;
+      continue;
+    }
+
+    const lines = rawDialogue.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length > 3) {
+      issues.push({
+        field: `scenes[${scene.sceneNumber - 1}].dialogue`,
+        severity: 'REVIEW',
+        message: `Adegan ${scene.sceneNumber}: dialog menumpuk (${lines.length} baris).`,
+        suggestion: 'Pecah ke beberapa panel atau pertahankan maksimal 3 baris per adegan.',
+      });
+    }
+
+    for (const line of lines) {
+      const wordCount = line.split(/\s+/).filter(Boolean).length;
+      if (wordCount > 12) {
+        issues.push({
+          field: `scenes[${scene.sceneNumber - 1}].dialogue`,
+          severity: 'REVIEW',
+          message: `Adegan ${scene.sceneNumber}: satu baris dialog ${wordCount} kata, terlalu panjang.`,
+          suggestion: 'Pecah menjadi kalimat 4-10 kata agar mudah diucapkan dan di-lip-sync.',
+        });
+      }
+
+      const normalized = normalizeDialogueLine(line);
+      const repeatedIn = seenLines.get(normalized);
+      if (repeatedIn !== undefined) {
+        issues.push({
+          field: `scenes[${scene.sceneNumber - 1}].dialogue`,
+          severity: 'REVIEW',
+          message: `Adegan ${scene.sceneNumber}: dialog mengulang baris dari adegan ${repeatedIn}.`,
+          suggestion: 'Ganti dengan reaksi baru atau hapus baris yang mengulang informasi.',
+        });
+      } else {
+        seenLines.set(normalized, scene.sceneNumber);
+      }
+
+      if (CAMERA_IN_DIALOGUE.test(line) || /^\(.+\)$/.test(line)) {
+        issues.push({
+          field: `scenes[${scene.sceneNumber - 1}].dialogue`,
+          severity: 'REVIEW',
+          message: `Adegan ${scene.sceneNumber}: dialog berisi arahan kamera/gerakan, bukan ucapan.`,
+          suggestion: 'Pindahkan arahan kamera ke summary atau field aksi; dialog hanya berisi ucapan.',
+        });
+      }
+
+      const words = significantDialogueWords(line);
+      if (
+        previous &&
+        previous.sceneNumber !== scene.sceneNumber &&
+        words.size >= 2 &&
+        previous.words.size >= 2
+      ) {
+        const sharesSubject = [...words].some((word) => previous?.words.has(word));
+        const reacts =
+          DIALOGUE_RESPONSE_MARKERS.test(line) || line.includes('?') || previous.wasQuestion;
+        if (!sharesSubject && !reacts) {
+          issues.push({
+            field: `scenes[${scene.sceneNumber - 1}].dialogue`,
+            severity: 'REVIEW',
+            message: `Adegan ${scene.sceneNumber}: dialog tampak tidak menyambung dengan baris sebelumnya.`,
+            suggestion:
+              'Pastikan baris ini menjawab, membantah, atau bereaksi terhadap baris sebelumnya; satu fakta baru per baris.',
+          });
+        }
+      }
+      previous = { words, sceneNumber: scene.sceneNumber, wasQuestion: line.includes('?') };
+    }
+  }
 }
 
 export function runQualityControl(options: QCValidationOptions): QCResult {
-  const { scenes, expectedSceneCount, targetModelId = 'universal-neutral' } = options;
+  const { scenes, expectedSceneCount, targetModelId = 'universal-neutral', categoryId = '' } = options;
   const issues: QCIssue[] = [];
 
   // Check 1: Scene Count exact match
@@ -132,6 +244,11 @@ export function runQualityControl(options: QCValidationOptions): QCResult {
         suggestion: 'Dialog akan diproduksi sebagai audio terpisah atau overlay caption narasi.',
       });
     }
+  }
+
+  // Check 9: Microdrama dialogue chain, repetition, and readability
+  if (normalizeCategoryId(categoryId) === 'microdrama') {
+    checkMicrodramaDialogue(scenes, issues);
   }
 
   // Derive overall status

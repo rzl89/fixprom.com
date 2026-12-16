@@ -182,7 +182,7 @@ export function getCategoryModelActingSpec(
       actingOverrideEn:
         'CINEMATIC DRAMA ACTING & EYE-LINE OVERRIDE: Preserve exact facial bone structure and identity from IMAGE_A, NEVER copy a cheerful studio smile! Render authentic screen-acting micro-expressions per beat (tense confrontation, parted lips speaking dialogue directly AT the scene partner in shot-reverse-shot eye-line, glistening emotional eyes, subtle jaw tension, or warm relief). Characters MUST look at each other during dialogue, NEVER staring blankly into the camera lens.',
       wardrobeRuleEn:
-        'Maintain realistic contemporary everyday wardrobe consistent across all 8 panels with natural indoor/evening lighting.',
+        'Per-character contemporary Indonesian wardrobe bible: lock one distinct outfit per named character (color, cut, fabric, accessories) matched to age, role, occupation, social class, and story time; never swap or duplicate outfits between characters; change clothing only for a visible story reason such as a new day or formal event, and keep that reason readable in the scene.',
       isolationGuardrailEn:
         'CATEGORY ISOLATION: Grounded contemporary human drama—zero historical costumes, zero vlogger selfie sticks unless specified, zero product sales.',
     };

@@ -267,6 +267,7 @@ export const PromptDeskPage: React.FC = () => {
       const qc = runQualityControl({
         scenes,
         targetModelId: activeModelId,
+        categoryId: currentProject?.categoryId || currentProject?.selectedIdea?.categoryId || '',
       });
       setQCResult(qc);
     }
@@ -292,6 +293,7 @@ export const PromptDeskPage: React.FC = () => {
         runQualityControl({
           scenes: patch.scenes,
           targetModelId: activeModelId,
+          categoryId: patch.categoryId || currentProject?.categoryId || '',
         })
       );
     }

@@ -80,4 +80,36 @@ describe('Quality Control (QC) Engine', () => {
     expect(qc.overallStatus).toBe('FAIL');
     expect(qc.issues.some((i) => i.field.includes('promptContradiction'))).toBe(true);
   });
+
+  it('should REVIEW repeated, overlong, or disconnected microdrama dialogue', () => {
+    const scenes: Scene[] = [
+      { ...validScene1, sceneNumber: 1, dialogue: 'Mbak, uangnya hilang dari lemari.' },
+      { ...validScene2, sceneNumber: 2, dialogue: 'Mbak, uangnya hilang dari lemari.' },
+      {
+        ...validScene2,
+        id: 's-3',
+        sceneNumber: 3,
+        dialogue:
+          'Langit sore ini warnanya benar-benar berbeda dari kemarin dan saya merasa ada sesuatu yang aneh sedang terjadi di rumah ini sekarang juga tanpa alasan yang jelas.',
+      },
+    ];
+
+    const qc = runQualityControl({ scenes, categoryId: 'microdrama' });
+
+    expect(qc.overallStatus).toBe('REVIEW');
+    expect(qc.issues.some((i) => i.message.includes('mengulang baris'))).toBe(true);
+    expect(qc.issues.some((i) => i.message.includes('terlalu panjang'))).toBe(true);
+    expect(qc.issues.some((i) => i.message.includes('tidak menyambung'))).toBe(true);
+  });
+
+  it('should not flag a connected microdrama dialogue chain', () => {
+    const scenes: Scene[] = [
+      { ...validScene1, sceneNumber: 1, dialogue: 'Raka, kamu yang ambil uangnya?' },
+      { ...validScene2, sceneNumber: 2, dialogue: 'Bukan aku, aku baru pulang.' },
+    ];
+
+    const qc = runQualityControl({ scenes, categoryId: 'microdrama' });
+
+    expect(qc.issues.some((i) => i.field.includes('dialogue'))).toBe(false);
+  });
 });
