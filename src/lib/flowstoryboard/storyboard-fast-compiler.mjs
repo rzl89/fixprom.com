@@ -74,6 +74,7 @@ export function formatVendorVideoPrompt({
   dialogue = '',
   voiceTag = '',
   includeVoiceover = true,
+  dialogueMode = 'auto',
   hasModelImg = false,
   hasProductImg = false,
 }) {
@@ -85,6 +86,7 @@ export function formatVendorVideoPrompt({
   let core = `Cinematic sequence in ${cleanSet}. Camera movement: ${cleanMove}. ${cleanAct}. Lighting: ${cleanLight}. Smooth temporal motion, accurate physical momentum.`;
 
   const modelId = String(targetModel || 'universal-neutral').toLowerCase();
+  const characterDialogueMode = Boolean(includeVoiceover && dialogueMode === 'character_dialogue');
   if (modelId.startsWith('kling')) {
     core = `[Camera: ${cleanMove}] ${core} --camera ${cleanMove.toLowerCase().replace(/\s+/g, '_')} --cfg 0.5`;
   } else if (modelId.startsWith('runway')) {
@@ -112,13 +114,27 @@ export function formatVendorVideoPrompt({
   }
 
   if (includeVoiceover && dialogue && String(dialogue).trim()) {
-    const cleanQuote = sanitizeVoiceoverLine(String(dialogue), 10);
-    if (cleanQuote && (modelId.startsWith('google-veo-3') || modelId === 'kling-3-0' || modelId === 'wan-2-2')) {
-      const delivery = classifyPanelVoiceoverDelivery({
-        shot: cleanMove,
-        actionText: cleanAct,
-      });
-      const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
+    const cleanQuote = sanitizeVoiceoverLine(String(dialogue), 10, {
+      preserveSpeakerPrefix: characterDialogueMode,
+    });
+    const speakerMatch = characterDialogueMode
+      ? /^([^:]{1,24}):\\s*(.+)$/.exec(cleanQuote)
+      : null;
+    const speakerName = speakerMatch?.[1]?.trim() || 'the active on-screen character';
+    const spokenWords = speakerMatch?.[2]?.trim() || cleanQuote;
+    const delivery = classifyPanelVoiceoverDelivery({
+      shot: cleanMove,
+      actionText: cleanAct,
+    });
+    const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
+
+    if (characterDialogueMode) {
+      if (delivery.faceVisible) {
+        core += ` On-camera character dialogue: ONLY ${speakerName} speaks ${deliveryPhrase ? `${deliveryPhrase} ` : 'naturally '}with accurate visible lip synchronization (~130 WPM, balanced -14 LUFS vocal mix): "${spokenWords}". All visible listener characters keep their lips closed and react only through eye contact and micro-expressions.`;
+      } else {
+        core += ` Off-screen character dialogue spoken by ${speakerName}${deliveryPhrase ? ` ${deliveryPhrase}` : ''}: "${spokenWords}". This is diegetic dialogue from the named character, NOT narrator voiceover; any visible listener keeps lips closed and reacts naturally.`;
+      }
+    } else if (cleanQuote && (modelId.startsWith('google-veo-3') || modelId === 'kling-3-0' || modelId === 'wan-2-2')) {
       if (delivery.faceVisible) {
         core += ` Character speaks ${deliveryPhrase ? `${deliveryPhrase} ` : 'naturally '}(~130 WPM, balanced -14 LUFS vocal mix): "${cleanQuote}".`;
       } else {
@@ -417,6 +433,14 @@ export function compileCanonicalStoryboardBlueprint(
     (aiPlaybookEngine && aiPlaybookEngine !== 'Omni Flesh' && aiPlaybookEngine !== 'Seedance'
       ? aiPlaybookEngine
       : 'universal-neutral');
+
+  // Microdrama is always a spoken character-to-character format; never downgrade it to generic VO.
+  if (String(categoryId || '').trim().toLowerCase() === 'microdrama') {
+    includeVoiceover = true;
+    dialogueMode = 'character_dialogue';
+    if (!dialogLanguage || dialogLanguage === 'none') dialogLanguage = 'indonesian';
+  }
+
   const isCharacterDialogueMode = Boolean(includeVoiceover && dialogueMode === 'character_dialogue');
   const isNarrationMode = Boolean(includeVoiceover && dialogueMode === 'narration');
   const effectiveDialogLanguage = includeVoiceover ? (dialogLanguage || 'indonesian') : 'none';
@@ -518,11 +542,16 @@ export function compileCanonicalStoryboardBlueprint(
     : '';
 
   const primaryChar = rawChars[0] || {};
-  const baseEnglishAnchor = String(
-    primaryChar.englishAnchor ||
-      pkg.imagePromptJson?.global_consistency?.anchor_description ||
-      `${primaryChar.name || 'Primary Subject'}: expressive consistent protagonist with canonical wardrobe and distinct visual traits.`
-  ).trim();
+  const baseEnglishAnchor = [
+    String(
+      primaryChar.englishAnchor ||
+        pkg.imagePromptJson?.global_consistency?.anchor_description ||
+        `${primaryChar.name || 'Primary Subject'}: expressive consistent protagonist with canonical wardrobe and distinct visual traits.`
+    ).trim(),
+    primaryChar.clothing
+      ? `Canonical wardrobe locked across all Microdrama shots: ${String(primaryChar.clothing).trim()}.`
+      : '',
+  ].filter(Boolean).join(' ');
 
   const rawSecondAnchor =
     rawChars.length >= 2 && rawChars[1]?.englishAnchor
@@ -535,7 +564,7 @@ export function compileCanonicalStoryboardBlueprint(
         hasCoStarImg && !isAdOrAffiliate && !rawSecondAnchor.includes('IMAGE_COSTAR')
           ? `[IMAGE_COSTAR Co-Star Lock] ${rawSecondAnchor}`
           : rawSecondAnchor
-      }`
+      }${rawChars[1]?.clothing ? ` Canonical wardrobe locked across all Microdrama shots: ${String(rawChars[1].clothing).trim()}.` : ''}`
     : '';
 
   const combinedAnchor = `${baseEnglishAnchor}${secondaryEnglishAnchor}`.trim();
@@ -552,10 +581,14 @@ export function compileCanonicalStoryboardBlueprint(
     clothing: ch?.clothing || 'Busana kanonis konsisten.',
     personality: ch?.personality || 'Ekspresif dan natural.',
     voiceStyle: ch?.voiceStyle || 'Intonasi natural dan jelas.',
-    consistencyAnchors:
-      Array.isArray(ch?.consistencyAnchors) && ch.consistencyAnchors.length > 0
+    consistencyAnchors: [
+      ...(Array.isArray(ch?.consistencyAnchors) && ch.consistencyAnchors.length > 0
         ? ch.consistencyAnchors
-        : ['Identitas visual konsisten antar panel'],
+        : ['Identitas visual konsisten antar panel']),
+      ...(String(categoryId || '').trim().toLowerCase() === 'microdrama' && ch?.clothing
+        ? [`WARDROBE LOCK: ${String(ch.clothing).trim()}`]
+        : []),
+    ],
     englishAnchor: idx === 0 ? canonicalAnchor : ch?.englishAnchor || undefined,
   }));
 
@@ -771,6 +804,7 @@ export function compileCanonicalStoryboardBlueprint(
             dialogue: cleanVo,
             voiceTag,
             includeVoiceover,
+            dialogueMode,
             hasModelImg,
             hasProductImg,
           });
@@ -876,12 +910,20 @@ export function compileCanonicalStoryboardBlueprint(
       /\b(wrist|cuff|sleeve|fabric|lace|brocade|stitching|button|bottle|packaging|macro|close-?up of\b|hands?\b)\b/i.test(
         englishAction
       ) && !/\b(face|smiling|eye contact|looking into camera|speaking to viewer)\b/i.test(englishAction);
+    const activeSpeakerName =
+      isCharacterDialogueMode
+        ? (/^([^:]{1,24}):\\s+/.exec(cleanVo)?.[1] || 'the named speaking character')
+        : '';
     const orientationActionSuffix = attachVoHere
-      ? isMacroProductOrSleeveCloseup
-        ? ' [Off-Camera Voiceover — keep model mouth relaxed or hands/product close-up only; ZERO mismatched lip-sync]'
-        : delivery.actionSyncNote
-        ? ` ${delivery.actionSyncNote}`
-        : ''
+      ? isCharacterDialogueMode
+        ? delivery.faceVisible
+          ? ` [On-camera character dialogue: ONLY ${activeSpeakerName} is the active speaker and visibly lip-syncs this exact line; all other visible characters are silent listeners with closed lips.]`
+          : ` [Off-screen character dialogue from ${activeSpeakerName}; this is NOT narration. Any visible listener keeps lips closed and reacts silently; do not invent lip-sync on a non-speaker.]`
+        : isMacroProductOrSleeveCloseup
+          ? ' [Off-Camera Voiceover — keep model mouth relaxed or hands/product close-up only; ZERO mismatched lip-sync]'
+          : delivery.actionSyncNote
+            ? ` ${delivery.actionSyncNote}`
+            : ''
       : '';
     const landingHoldSuffix =
       isLast && includeVoiceover
@@ -1314,6 +1356,17 @@ export function compileCanonicalStoryboardBlueprint(
     .filter(Boolean).length;
   const maxAllowedVoWords = isCommercialNineGrid ? timelineSpec.commercialMaxWords : timelineSpec.maxTotalVoWords;
   const hasStageLeak = syncedVoLines.some((l) => isStageDirectionNotDialogue(stripSpeakerPrefix(l?.line || '')));
+  const validCharacterDialogueLines = syncedVoLines.filter((entry) => {
+    const match = /^([^:]{1,24}):\\s*(.+)$/.exec(String(entry?.line || '').trim());
+    return Boolean(match && match[2].trim().split(/\\s+/).filter(Boolean).length >= 2);
+  });
+  const distinctDialogueSpeakers = new Set(
+    validCharacterDialogueLines.map((entry) => String(entry.line).split(':', 1)[0].trim().toLowerCase())
+  );
+  const minimumMicrodramaDialogueTurns = Math.min(3, Math.max(1, timelineSpec.maxSpokenPanels || 1));
+  const microdramaDialogueRuleCompliant =
+    String(categoryId || '').trim().toLowerCase() !== 'microdrama' ||
+    (validCharacterDialogueLines.length >= minimumMicrodramaDialogueTurns && distinctDialogueSpeakers.size >= 2);
   const hasLateCutoffRisk =
     !isCommercialNineGrid &&
     expectedPanelCount > 1 &&
@@ -1345,7 +1398,14 @@ export function compileCanonicalStoryboardBlueprint(
       ingredientRefsMatch: true,
       styleAspectIdentical: imagePromptJson.aspect_ratio === synchronizedVideoJson.aspect_ratio,
       onScreenTextRuleCompliant: true,
-      voiceoverRuleCompliant: syncedWordTotal <= maxAllowedVoWords && !hasStageLeak && !hasLateCutoffRisk,
+      voiceoverRuleCompliant:
+        syncedWordTotal <= maxAllowedVoWords &&
+        !hasStageLeak &&
+        !hasLateCutoffRisk &&
+        microdramaDialogueRuleCompliant,
+      microdramaDialogueRuleCompliant,
+      microdramaDialogueTurns: validCharacterDialogueLines.length,
+      microdramaDialogueSpeakers: distinctDialogueSpeakers.size,
       timestamp: new Date().toISOString(),
     },
   };
