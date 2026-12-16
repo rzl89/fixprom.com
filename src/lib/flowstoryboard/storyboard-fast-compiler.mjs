@@ -49,7 +49,8 @@ function normalizeMicrodramaDialogueAttribution(rawLine = '', characterNames = [
   }
 
   const directedLabelOnly = /^[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}\s*(?:→|->)\s*[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}$/i;
-  if (directedLabelOnly.test(line)) return '';
+  const emptySpeakerLabel = /^(?:\[?[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}\]?\s*:\s*["“']?\s*|[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}\s*(?:→|->)\s*[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}\s*:\s*["“']?\s*)$/i;
+  if (directedLabelOnly.test(line) || emptySpeakerLabel.test(line)) return '';
 
   const normalizedLine = line.replace(/^\[|\]$/g, '').trim().toLowerCase();
   const bareCharacterName = characterNames.some(
@@ -1395,7 +1396,7 @@ export function compileCanonicalStoryboardBlueprint(
   const distinctDialogueSpeakers = new Set(
     validCharacterDialogueLines.map((entry) => String(entry.line).split(':', 1)[0].trim().toLowerCase())
   );
-  const minimumMicrodramaDialogueTurns = Math.min(3, Math.max(1, timelineSpec.maxSpokenPanels || 1));
+  const minimumMicrodramaDialogueTurns = Math.min(3, Math.max(2, timelineSpec.maxSpokenPanels || 2));
   const microdramaDialogueRuleCompliant =
     String(categoryId || '').trim().toLowerCase() !== 'microdrama' ||
     (validCharacterDialogueLines.length >= minimumMicrodramaDialogueTurns && distinctDialogueSpeakers.size >= 2);
