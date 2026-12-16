@@ -1286,6 +1286,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           timeSlot: ln.time,
           voiceTag: matchedVoiceTag,
           line: ln.line,
+          speaker: ln.speaker,
         });
       })
       .join('\n') || 'Mode Tanpa Voiceover (Murni Visual & SFX)';
