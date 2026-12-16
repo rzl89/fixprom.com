@@ -48,7 +48,7 @@ function normalizeMicrodramaDialogueAttribution(rawLine = '', characterNames = [
   let speaker = '';
   let speech = line;
   const arrow = /^([^:]{1,64})\s*(?:→|->)\s*([^:]{1,64}):\s*([\s\S]+)$/i.exec(line);
-  const labelled = /^([^:]{1,64}):\s*([\s\S]+)$/i.exec(line);
+  const labelled = /^\[?([^:\]]{1,64})\]?:\s*([\s\S]+)$/i.exec(line);
   if (arrow) { speaker = arrow[1].trim(); speech = arrow[3].trim(); }
   else if (labelled) { speaker = labelled[1].trim(); speech = labelled[2].trim(); }
   else speaker = String(explicitSpeaker || '').trim();
@@ -1444,11 +1444,13 @@ export function compileCanonicalStoryboardBlueprint(
       return Boolean(speaker && knownSpeaker && visibleSpeakerMatches && semanticMetadataComplete);
     });
   const rawMicrodramaDialoguePanels = isMicrodrama
-    ? rawScenes.filter((scene) => Boolean(normalizeMicrodramaDialogueAttribution(
-        scene?.dialogue || '',
-        normalizedCharacters.map((character) => character.name),
-        scene?.dialogueSpeaker || ''
-      ))).length
+    ? rawScenes.filter((scene) => {
+        const line = String(scene?.dialogue || '').trim();
+        const isSpeakerOnlyLabel =
+          /^[^:]{1,64}\s*(?:→|->)\s*[^:]{1,64}$/i.test(line) ||
+          /^\[?[^:\]]{1,64}\]?:\s*["'“”‘’]?$/i.test(line);
+        return Boolean(line && !isSpeakerOnlyLabel);
+      }).length
     : 0;
   const compiledMicrodramaDialoguePanels = spokenScenes.length;
   const microdramaNoDialogueDropRuleCompliant =

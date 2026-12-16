@@ -1143,7 +1143,7 @@ export function generateStoryboardVideoJson(
       const rawVo =
         project.categoryId === 'microdrama' &&
         rawVoCandidate &&
-        !/^([^:]{1,64}):\\s+/.test(rawVoCandidate) &&
+        !/^([^:]{1,64}):\s+/.test(rawVoCandidate) &&
         project.characters?.[0]?.name
           ? `${project.characters[0].name}: ${rawVoCandidate}`
           : rawVoCandidate;
@@ -1594,7 +1594,7 @@ export function applyVoiceoverModeToVideoJson(
       const rawLine =
         project.categoryId === 'microdrama' &&
         rawLineCandidate &&
-        !/^([^:]{1,64}):\\s+/.test(rawLineCandidate) &&
+        !/^([^:]{1,64}):\s+/.test(rawLineCandidate) &&
         (scene?.dialogueSpeaker || project.characters?.[0]?.name)
           ? `${scene?.dialogueSpeaker || project.characters[0].name}: ${rawLineCandidate}`
           : rawLineCandidate;
