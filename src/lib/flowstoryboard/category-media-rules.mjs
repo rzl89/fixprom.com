@@ -67,7 +67,8 @@ export function normalizeReferenceLockMode(rawMode, categoryId = '') {
   if (rawMode === 'face_and_outfit' || rawMode === 'face_only_adaptive') {
     return rawMode;
   }
-  return ERA_TRANSFORM_CATEGORY_IDS.has(String(categoryId || '').trim())
+  const normalizedCategoryId = normalizeCategoryId(String(categoryId || '').trim());
+  return ERA_TRANSFORM_CATEGORY_IDS.has(normalizedCategoryId) || normalizedCategoryId === 'microdrama'
     ? 'face_only_adaptive'
     : 'face_and_outfit';
 }
@@ -579,7 +580,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
     usesOutfit3QuarterView: false,
     allowProductCta: false,
     supportsLockModeToggle: true,
-    defaultLockMode: 'face_and_outfit',
+    defaultLockMode: id === 'microdrama' ? 'face_only_adaptive' : 'face_and_outfit',
     uploadTitle: supportsObjectSlot
       ? 'Upload Foto Referensi Objek + Karakter Visual Kreatif (Opsional)'
       : 'Upload Foto Referensi + Model / Karakter Cerita (Opsional)',

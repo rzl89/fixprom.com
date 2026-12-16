@@ -69,6 +69,20 @@ const VOICEOVER_VIDEO_NEGATIVE_CLAUSES = [
   'voiceover that contradicts or changes the supplied script',
 ] as const;
 
+function splitSpeakerAttributedDialogue(rawLine = '', fallbackSpeaker = ''): { speaker: string; spokenText: string } {
+  const line = String(rawLine || '').trim();
+  const cleanSpeech = (value: string) => String(value || '').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '').trim();
+  const directed = /^([^:]{1,24})\s*(?:→|->)\s*([^:]{1,24}):\s*(.+)$/i.exec(line);
+  if (directed) return { speaker: directed[1].trim(), spokenText: cleanSpeech(directed[3]) };
+  if (/^[^:]{1,24}\s*(?:→|->)\s*[^:]{1,24}$/i.test(line)) {
+    return { speaker: '', spokenText: '' };
+  }
+  const match = /^([^:]{1,24}):\s*(.+)$/.exec(line);
+  if (match) return { speaker: match[1].trim(), spokenText: cleanSpeech(match[2]) };
+  if (/^[^:]{1,24}:\s*["'“”‘’]?$/i.test(line)) return { speaker: '', spokenText: '' };
+  return { speaker: String(fallbackSpeaker || '').trim(), spokenText: cleanSpeech(line) };
+}
+
 function mergeVoiceoverNegativeClauses(basePrompt: string): string {
   const clauses = String(basePrompt || '')
     .split(',')
@@ -90,6 +104,7 @@ function mergeVoiceoverNegativeClauses(basePrompt: string): string {
 export function shouldIncludeVoiceoverInVideo(
   project: Pick<Project, 'categoryId' | 'contextProfile' | 'includeVoiceoverInVideo' | 'dialogueMode'>
 ): boolean {
+  if (project.categoryId === 'microdrama') return true;
   if (typeof project.includeVoiceoverInVideo === 'boolean') {
     return project.includeVoiceoverInVideo;
   }
@@ -1084,9 +1099,11 @@ export function generateStoryboardVideoJson(
   const isPlaybook = panelCount !== 9;
   const categoryNegative = getCategoryNegativePrompt(project.categoryId);
   const includeVo =
-    typeof options?.includeVoiceover === 'boolean'
-      ? options.includeVoiceover
-      : shouldIncludeVoiceoverInVideo(project);
+    project.categoryId === 'microdrama'
+      ? true
+      : typeof options?.includeVoiceover === 'boolean'
+        ? options.includeVoiceover
+        : shouldIncludeVoiceoverInVideo(project);
   const silentNegClause = includeVo
     ? `, ${VOICEOVER_VIDEO_NEGATIVE_CLAUSES.join(', ')}`
     : ', no voiceover, no spoken narration, no talking, no speech';
@@ -1097,7 +1114,10 @@ export function generateStoryboardVideoJson(
   );
   const timelineSpec = buildPanelTimelineSpec(durationSec, panelCount);
   const targetEngine = project.targetModel || project.selectedIdea?.targetModel || 'universal-neutral';
-  const projectDialogueMode = project.dialogueMode || project.selectedIdea?.dialogueMode || 'auto';
+  const projectDialogueMode =
+    project.categoryId === 'microdrama'
+      ? 'character_dialogue'
+      : project.dialogueMode || project.selectedIdea?.dialogueMode || 'auto';
   const isCharacterDialogue = Boolean(includeVo && projectDialogueMode === 'character_dialogue');
 
   const hookWords = imgData.on_screen_text.placements[0]?.text || '';
@@ -1159,10 +1179,18 @@ export function generateStoryboardVideoJson(
         baseAction: `${panel?.action || 'Key process action'}. Accurate physics and realistic tool interaction.${syncNote}${landingNote}`,
         lighting: imgData.global_consistency?.lighting || 'Natural cinematic lighting',
       });
+      const dialogueParts = isCharacterDialogue
+        ? splitSpeakerAttributedDialogue(voSentence)
+        : null;
       const baseSpeechLabel = isCharacterDialogue
-        ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
+        ? (delivery.faceVisible
+            ? 'Dialogue [Character Lip-Sync, speaker: ' + (dialogueParts?.speaker || 'named character') + ', natural ~130 WPM]'
+            : 'Dialogue [Off-screen character dialogue, speaker: ' + (dialogueParts?.speaker || 'named character') + ']')
         : delivery.audioVoLabel;
-      const speechLabel = deliveryPhrase ? `${baseSpeechLabel} (${deliveryPhrase})` : baseSpeechLabel;
+      const speechLabel = !isCharacterDialogue && deliveryPhrase
+        ? `${baseSpeechLabel} (${deliveryPhrase})`
+        : baseSpeechLabel;
+      const spokenLine = isCharacterDialogue ? dialogueParts?.spokenText || voSentence : voSentence;
 
       timeline.push({
         frame_ref: `panel ${i + 1}`,
@@ -1182,8 +1210,8 @@ export function generateStoryboardVideoJson(
           ? 'continuous keyframe morph transition'
           : 'natural motion cut',
         audio:
-          includeVo && voSentence
-            ? `SFX: Tactile Foley & ambient room sound (-8 dB ducked under speech) | ${speechLabel}: "${voSentence}"`
+          includeVo && voSentence && (!isCharacterDialogue || Boolean(spokenLine))
+            ? `SFX: Tactile Foley & ambient room sound (-8 dB ducked under speech) | ${speechLabel}: "${spokenLine}"`
             : includeVo
             ? `SFX: Tactile Foley, kinetic impact & ambient environment sound — breathing pause, no spoken ${isCharacterDialogue ? 'dialogue' : 'VO'}`
             : 'SFX: Tactile Foley, kinetic impact & ambient environment sound (no spoken voiceover)',
@@ -1240,7 +1268,13 @@ export function generateStoryboardVideoJson(
       aspect_ratio: aspectRatio,
       duration_seconds: durationSec,
       model_target: targetEngine,
-      dialogue_language: includeVo ? (project.contextProfile?.dialogLanguage || 'indonesian') : 'none',
+      dialogue_language: includeVo
+        ? project.categoryId === 'microdrama'
+          ? project.contextProfile?.dialogLanguage && project.contextProfile.dialogLanguage !== 'none'
+            ? project.contextProfile.dialogLanguage
+            : 'indonesian'
+          : project.contextProfile?.dialogLanguage || 'indonesian'
+        : 'none',
       dialogue_mode: includeVo ? projectDialogueMode : 'none',
       ingredients_references: (imgData.ingredients_references || []).map((r) => r.id),
       on_screen_text: {
@@ -1258,10 +1292,19 @@ export function generateStoryboardVideoJson(
           ? {
               coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
               voice_match_rule:
-                panelCount === 2
-                  ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
-                  : 'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
-              lines: allocated.voTimelineLines,
+                isCharacterDialogue
+                  ? 'Each dialogue line has separate speaker metadata. lines[].speaker identifies the character voice; lines[].line contains ONLY the spoken sentence. Never pronounce speaker names, arrows, colons, or labels. Match each character to a distinct stable voiceStyle from the Character Bible. Only the named speaker lip-syncs; visible listeners keep lips closed.'
+                  : panelCount === 2
+                    ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
+                    : 'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
+              lines: isCharacterDialogue
+                ? allocated.voTimelineLines.map((entry) => {
+                    const parsed = splitSpeakerAttributedDialogue(entry?.line || '');
+                    return parsed.speaker && parsed.spokenText
+                      ? { ...entry, speaker: parsed.speaker, line: parsed.spokenText }
+                      : entry;
+                  })
+                : allocated.voTimelineLines,
               total_word_limit: timelineSpec.playbookWordBudgetLabel,
             }
           : {
@@ -1458,6 +1501,8 @@ export function applyVoiceoverModeToVideoJson(
         !voQualityNegTokens.includes(s.toLowerCase())
     );
 
+  if (project.categoryId === 'microdrama') includeVoiceover = true;
+
   if (!includeVoiceover) {
     const cleanedTimeline = (videoJson.timeline || []).map((t) => ({
       ...t,
@@ -1501,10 +1546,17 @@ export function applyVoiceoverModeToVideoJson(
   const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
 
   if (isPlaybook) {
+    const isCharacterDialogueMode =
+      project.categoryId === 'microdrama' || videoJson.dialogue_mode === 'character_dialogue';
     const existingSlotMap = new Map<string, string>();
     const existingTagMap = new Map<string, string>();
     (videoJson.audio_design?.voiceover?.lines || []).forEach((ln) => {
-      if (ln?.time && ln?.line) existingSlotMap.set(ln.time, ln.line);
+      if (ln?.time && ln?.line) {
+        existingSlotMap.set(
+          ln.time,
+          isCharacterDialogueMode && ln.speaker ? String(ln.speaker) + ': ' + ln.line : ln.line
+        );
+      }
       if (ln?.time && ln?.voice_tag) existingTagMap.set(ln.time, ln.voice_tag);
     });
 
@@ -1537,33 +1589,51 @@ export function applyVoiceoverModeToVideoJson(
         faceVisible: c.delivery.faceVisible,
         voiceTag: c.rawVoiceTag,
       })),
-      spec
+      spec,
+      { preserveSpeakerPrefix: isCharacterDialogueMode }
     );
 
     const updatedPlaybookTimeline = timelineItems.map((t, idx) => {
       const cleanSfx = String(t.audio || 'SFX: Tactile Foley & ambient sound')
         .replace(/\s*\(-8 dB ducked under speech\)/gi, '')
-        .replace(/\s*—\s*breathing pause, no spoken VO/gi, '')
-        .replace(/\|\s*VO(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
+        .replace(/\s*—\s*breathing pause, no spoken (?:VO|dialogue)/gi, '')
+        .replace(/\|\s*(?:VO|Dialogue)(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
         .replace(/\(no spoken voiceover\)/gi, '')
         .trim();
       const voLine = allocated.panelLines[idx];
       const voiceTag = allocated.panelVoiceTags?.[idx] || '';
       const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
       const delivery = candidates[idx].delivery;
-      const speechLabel = deliveryPhrase
-        ? `${delivery.audioVoLabel} (${deliveryPhrase})`
-        : delivery.audioVoLabel;
+      const dialogueParts = isCharacterDialogueMode
+        ? splitSpeakerAttributedDialogue(voLine || '')
+        : null;
+      const speechLabel = isCharacterDialogueMode
+        ? (delivery.faceVisible
+            ? 'Dialogue [Character Lip-Sync, speaker: ' + (dialogueParts?.speaker || 'named character') + ']'
+            : 'Dialogue [Off-screen character dialogue, speaker: ' + (dialogueParts?.speaker || 'named character') + ']')
+        : deliveryPhrase
+          ? `${delivery.audioVoLabel} (${deliveryPhrase})`
+          : delivery.audioVoLabel;
+      const spokenLine = isCharacterDialogueMode ? dialogueParts?.spokenText || voLine : voLine;
       return {
         ...t,
-        audio: voLine
-          ? `${cleanSfx} (-8 dB ducked under speech) | ${speechLabel}: "${voLine}"`
-          : `${cleanSfx} — breathing pause, no spoken VO`,
+        audio: voLine && (!isCharacterDialogueMode || Boolean(spokenLine))
+          ? `${cleanSfx} (-8 dB ducked under speech) | ${speechLabel}: "${spokenLine}"`
+          : `${cleanSfx} — breathing pause, no spoken ${isCharacterDialogueMode ? 'dialogue' : 'VO'}`,
       };
     });
 
     return {
       ...videoJson,
+      ...(isCharacterDialogueMode
+        ? {
+            dialogue_mode: 'character_dialogue' as const,
+            dialogue_language:
+              project.contextProfile?.dialogLanguage && project.contextProfile.dialogLanguage !== 'none'
+                ? project.contextProfile.dialogLanguage
+                : 'indonesian',
+          }
+        : {}),
       on_screen_text: {
         rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
         placements: [],
@@ -1574,8 +1644,18 @@ export function applyVoiceoverModeToVideoJson(
         voiceover: {
           coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${spec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${spec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
           voice_match_rule:
-            'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
-          lines: allocated.voTimelineLines,
+            'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey the active speaker and silent listener on each panel.' +
+            (isCharacterDialogueMode
+              ? ' Speaker metadata rule: lines[].speaker identifies the character voice; lines[].line contains ONLY spoken words. Never read names, colons, arrows, or labels aloud. Each character has a distinct stable voiceStyle.'
+              : ''),
+          lines: isCharacterDialogueMode
+            ? allocated.voTimelineLines.map((entry) => {
+                const parsed = splitSpeakerAttributedDialogue(entry?.line || '');
+                return parsed.speaker && parsed.spokenText
+                  ? { ...entry, speaker: parsed.speaker, line: parsed.spokenText }
+                  : entry;
+              })
+            : allocated.voTimelineLines,
           total_word_limit: spec.playbookWordBudgetLabel,
         },
       },

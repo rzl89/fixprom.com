@@ -375,6 +375,83 @@ describe('Prompt Compiler & Exporter', () => {
     expect(vidVoEnabled.negative_prompt).not.toContain('no voiceover');
   });
 
+  it('forces connected Microdrama dialogue and keeps speaker identity separate from spoken text in Codeblock 2', () => {
+    const dialogue = [
+      'Raka: "Kamu bilang suratnya hilang?"',
+      'Alya: "Aku menemukannya di laci Ibu."',
+      'Raka: "Kenapa namamu tertulis?"',
+      'Alya: "Ibu menitipkannya padaku."',
+      'Raka: "Segelnya sudah terbuka?"',
+      'Alya: "Ibu menyuruhku membukanya."',
+      'Raka: "Kenapa baru sekarang?"',
+      'Alya: "Kamu harus tahu malam ini."',
+    ];
+    const microdramaProject: Project = {
+      ...sampleProject,
+      categoryId: 'microdrama',
+      dialogueMode: 'auto',
+      includeVoiceoverInVideo: false,
+      contextProfile: { ...DEFAULT_CONTEXT_PROFILE, dialogLanguage: 'none' },
+      characters: [
+        {
+          ...sampleProject.characters[0],
+          id: 'raka',
+          name: 'Raka',
+          role: 'Kakak',
+          clothing: 'Kemeja linen charcoal, celana chino cokelat tua, sepatu kulit hitam.',
+          personality: 'Tertutup dan curiga',
+          consistencyAnchors: ['WARDROBE LOCK: kemeja linen charcoal'],
+        },
+        {
+          ...sampleProject.characters[0],
+          id: 'alya',
+          name: 'Alya',
+          role: 'Adik',
+          clothing: 'Blus katun biru muda, celana bahan krem, sepatu flat cokelat.',
+          personality: 'Tenang tetapi menyimpan rahasia',
+          consistencyAnchors: ['WARDROBE LOCK: blus katun biru muda'],
+        },
+      ],
+      scenes: Array.from({ length: 8 }, (_, idx) => ({
+        ...sampleScene,
+        id: 'micro-' + (idx + 1),
+        sceneNumber: idx + 1,
+        dialogue: dialogue[idx],
+        narration: '',
+        characterActions: idx % 2 === 0
+          ? 'Raka speaks directly to Alya while she listens silently with closed lips.'
+          : 'Alya replies directly to Raka while he listens silently with closed lips.',
+      })),
+    };
+
+    expect(shouldIncludeVoiceoverInVideo(microdramaProject)).toBe(true);
+
+    const imageJson = generateStoryboardImageJson(microdramaProject);
+    imageJson.panels = imageJson.panels.map((panel, idx) => ({
+      ...panel,
+      voiceover: dialogue[idx],
+      action: idx % 2 === 0
+        ? 'Raka speaks to Alya; Alya listens with closed lips.'
+        : 'Alya answers Raka; Raka listens with closed lips.',
+    }));
+
+    const videoJson = generateStoryboardVideoJson(microdramaProject, imageJson);
+    expect(videoJson.dialogue_mode).toBe('character_dialogue');
+    expect(videoJson.dialogue_language).toBe('indonesian');
+    expect(videoJson.audio_design.voiceover.lines.length).toBeGreaterThanOrEqual(3);
+    expect(videoJson.audio_design.voiceover.lines.every((entry) => Boolean(entry.speaker))).toBe(true);
+    expect(videoJson.audio_design.voiceover.lines.every((entry) => !entry.line.startsWith(entry.speaker + ':'))).toBe(true);
+    expect(videoJson.timeline.some((entry) => entry.audio.includes('speaker: Raka'))).toBe(true);
+    expect(videoJson.timeline.some((entry) => entry.audio.includes('speaker: Alya'))).toBe(true);
+    expect(videoJson.timeline.every((entry) => !entry.audio.includes('"Raka:') && !entry.audio.includes('"Alya:'))).toBe(true);
+    expect(videoJson.audio_design.voiceover.voice_match_rule).toContain('distinct stable voiceStyle');
+
+    const forcedOn = applyVoiceoverModeToVideoJson(videoJson, microdramaProject, false);
+    expect(forcedOn.dialogue_mode).toBe('character_dialogue');
+    expect(forcedOn.audio_design.voiceover.lines.length).toBeGreaterThanOrEqual(3);
+    expect(forcedOn.audio_design.voiceover.lines.every((entry) => Boolean(entry.speaker))).toBe(true);
+  });
+
   it('applyVisualStyleToProject updates scenes, master image JSON, master video JSON, and validation report together', () => {
     const patch = applyVisualStyleToProject(sampleProject, 'anime_ghibli', 'universal-neutral');
 

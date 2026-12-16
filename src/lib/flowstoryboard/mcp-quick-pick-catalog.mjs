@@ -343,7 +343,7 @@ export function resolveMcpCategorySmartDefaults(categoryId = 'time-travel', prod
     aspectRatio: '9:16',
     cameraMode: 'auto',
     voiceoverLanguage: isSilentDefault ? 'NONE' : 'ID',
-    dialogueMode: 'auto',
+    dialogueMode: cleanCat === 'microdrama' ? 'character_dialogue' : 'auto',
     targetModel: 'universal-neutral',
     useReferenceBundle: false,
   };

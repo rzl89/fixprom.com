@@ -198,7 +198,7 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "hookStyle": "0-3 detik In Medias Res Cold Open + Mute-Proof Visual Prop Hook: Haram membuka dengan rutinitas pagi atau sapaan lambat! Mulai tepat saat kalimat tuduhan/pengakuan tajam diucapkan berpadu close-up objek bukti kunci (surat, layar transfer/chat, cincin, kunci, kontrak) dan mikro-ekspresi wajah tegang.",
     "visualGuidance": "Sinematografi drama vertikal sinematik (lensa 50-85mm f/1.8 shallow depth of field): two-shot & shot-reverse-shot intim dengan eye-line menghadap lawan bicara (bukan menatap lensa kamera), over-the-shoulder penekan psikologis, insert macro pada objek bukti tangan, serta pencahayaan kontras hangat-dingin dramatis dalam 1-2 lokasi terkunci.",
     "globalGuidance": "Angkat konflik manusia yang sangat dekat dengan realita penonton Indonesia & global: identitas tersembunyi & karma instan terhadap kesombongan, beban sandwich generation & pengorbanan keluarga yang disalahpahami, pengkhianatan rekan/pasangan dengan kebangkitan bermartabat, serta rahasia warisan/masa lalu. Beri motivasi manusiawi agar penonton terbelah di komentar. Bebas kekerasan fisik/KDRT, bebas SARA, dan bebas konten vulgar.",
-    "customDirective": "Kunci 100% identitas wajah, usia, gaya rambut/hijab, dan busana Pemeran Utama (REF_CHARACTER_01 / IMAGE_A) maupun Lawan Main/Antagonis (REF_CHARACTER_02 / IMAGE_COSTAR) di Character Bible serta seluruh panel dan lintas episode! Maksimal 3 karakter bernama dan 1-2 lokasi berkesinambungan. Gunakan dialog pendek tajam (4-10 kata per panel bicara) yang ramah lip-sync AI Video. DIALOG BERANTAI (WAJIB): setiap baris menjawab, membantah, atau bereaksi pada baris sebelumnya; satu baris satu fakta baru; ulangi nama/objek penting agar jelas siapa bicara soal apa; alur harus terbaca tanpa caption (tuduhan → bantahan → bukti → pengakuan/twist); tanpa narasi kamera di dalam dialog. WARDROBE BIBLE PER PEMAIN (WAJIB): kunci satu outfit spesifik per karakter bernama (warna, potongan, bahan, aksesori) yang berbeda antar pemain dan tidak boleh tertukar; sesuaikan dengan usia, peran, pekerjaan/kelas sosial, waktu cerita, dan gaya kontemporer Indonesia 2026, bukan kostum generik; ganti outfit hanya jika alasan cerita jelas (hari lain/acara resmi) dan sebutkan alasannya.",
+    "customDirective": "Kunci 100% identitas wajah, kesan usia, warna kulit, proporsi, dan gaya rambut/hijab Pemeran Utama (REF_CHARACTER_01 / IMAGE_A) maupun Lawan Main/Antagonis (REF_CHARACTER_02 / IMAGE_COSTAR) di Character Bible serta seluruh panel dan lintas episode. Secara default, AI wajib merancang busana cerita yang sesuai peran dan latar masing-masing karakter (jangan menyalin outfit foto referensi); pertahankan outfit pilihan itu konsisten di seluruh panel dan lintas episode, kecuali ada alasan pergantian kostum yang jelas di alur cerita. Hormati outfit foto hanya jika pengguna secara eksplisit memilih full face-and-outfit lock! Maksimal 3 karakter bernama dan 1-2 lokasi berkesinambungan. Gunakan dialog pendek tajam (4-10 kata per panel bicara) yang ramah lip-sync AI Video. DIALOG BERANTAI (WAJIB): setiap baris menjawab, membantah, atau bereaksi pada baris sebelumnya; satu baris satu fakta baru; ulangi nama/objek penting agar jelas siapa bicara soal apa; alur harus terbaca tanpa caption (tuduhan → bantahan → bukti → pengakuan/twist); tanpa narasi kamera di dalam dialog. WARDROBE BIBLE PER PEMAIN (WAJIB): kunci satu outfit spesifik per karakter bernama (warna, potongan, bahan, aksesori) yang berbeda antar pemain dan tidak boleh tertukar; sesuaikan dengan usia, peran, pekerjaan/kelas sosial, waktu cerita, dan gaya kontemporer Indonesia 2026, bukan kostum generik; ganti outfit hanya jika alasan cerita jelas (hari lain/acara resmi) dan sebutkan alasannya.",
     "negativePrompt": "slapstick comedy expressions, flat sitcom lighting, physical domestic abuse, gore, commercial product placement, inconsistent actor faces, face swapping between protagonist and antagonist, staring blankly at camera lens"
   },
   "what-if": {
@@ -527,16 +527,19 @@ export function formatTtsExportLine({
   timeSlot = '',
   voiceTag = '',
   line = '',
+  speaker = '',
 } = {}) {
   const cleanLine = String(line || '').trim();
   const normTag = String(voiceTag || '').trim();
-  const tagPrefix = normTag ? `${normTag} ` : '';
+  const tagPrefix = normTag ? normTag + ' ' : '';
   const speakerMatch = /^([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}):\s*(.+)$/i.exec(cleanLine);
-  const body = speakerMatch
-    ? `${speakerMatch[1].trim()}: "${speakerMatch[2].trim().replace(/^["“”]+|["“”]+$/g, '')}"`
-    : `"${cleanLine.replace(/^["“”]+|["“”]+$/g, '')}"`;
-  const timePrefix = timeSlot ? `[${timeSlot}] ` : '';
-  return `${index}. ${timePrefix}${tagPrefix}${body}`;
+  const spokenText = (speakerMatch ? speakerMatch[2] : cleanLine).replace(/^["“”]+|["“”]+$/g, '');
+  const speakerName = String(speaker || speakerMatch?.[1] || '').trim();
+  const body = speakerName
+    ? speakerName + ': "' + spokenText + '"'
+    : '"' + spokenText + '"';
+  const timePrefix = timeSlot ? '[' + timeSlot + '] ' : '';
+  return String(index) + '. ' + timePrefix + tagPrefix + body;
 }
 
 const STAGE_DIRECTION_PATTERNS = [

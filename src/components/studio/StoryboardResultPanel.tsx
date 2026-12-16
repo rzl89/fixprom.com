@@ -368,6 +368,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   };
 
   const handleToggleVoiceover = () => {
+    if (currentProject.categoryId === 'microdrama' && includeVo) {
+      showToast({
+        type: 'warning',
+        title: 'Dialog Microdrama Wajib Aktif',
+        message: 'Microdrama selalu menggunakan percakapan antarkarakter. Jeda hening tetap dapat dibuat pada panel tertentu, tetapi dialog tidak dapat dimatikan sepenuhnya.',
+      });
+      return;
+    }
     const nextVo = !includeVo;
     const updatedProject = { ...currentProject, includeVoiceoverInVideo: nextVo };
     const nextImageJson = generateStoryboardImageJson(updatedProject);
@@ -697,11 +705,18 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     setRenderError(null);
     try {
       const activeDialogLang =
-        currentProject.contextProfile?.dialogLanguage ||
-        (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
-      const activeIncludeVo = shouldIncludeVoiceoverInVideo(currentProject);
+        currentProject.categoryId === 'microdrama'
+          ? currentProject.contextProfile?.dialogLanguage && currentProject.contextProfile.dialogLanguage !== 'none'
+            ? currentProject.contextProfile.dialogLanguage
+            : 'indonesian'
+          : currentProject.contextProfile?.dialogLanguage ||
+            (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
+      const activeIncludeVo =
+        currentProject.categoryId === 'microdrama' ? true : shouldIncludeVoiceoverInVideo(currentProject);
       const activeDialogueMode =
-        currentProject.dialogueMode || fallbackIdea.dialogueMode || 'auto';
+        currentProject.categoryId === 'microdrama'
+          ? 'character_dialogue'
+          : currentProject.dialogueMode || fallbackIdea.dialogueMode || 'auto';
 
       const developed = await developStoryFromIdea(
         fallbackIdea,
@@ -1062,11 +1077,18 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     setRenderError(null);
     try {
       const activeDialogLang =
-        currentProject.contextProfile?.dialogLanguage ||
-        (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
-      const activeIncludeVo = shouldIncludeVoiceoverInVideo(currentProject);
+        currentProject.categoryId === 'microdrama'
+          ? currentProject.contextProfile?.dialogLanguage && currentProject.contextProfile.dialogLanguage !== 'none'
+            ? currentProject.contextProfile.dialogLanguage
+            : 'indonesian'
+          : currentProject.contextProfile?.dialogLanguage ||
+            (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
+      const activeIncludeVo =
+        currentProject.categoryId === 'microdrama' ? true : shouldIncludeVoiceoverInVideo(currentProject);
       const activeDialogueMode =
-        currentProject.dialogueMode || baseIdea?.dialogueMode || 'auto';
+        currentProject.categoryId === 'microdrama'
+          ? 'character_dialogue'
+          : currentProject.dialogueMode || baseIdea?.dialogueMode || 'auto';
 
       const developed = await developStoryFromIdea(
         episodeIdea,
@@ -1263,7 +1285,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           index: idx + 1,
           timeSlot: ln.time,
           voiceTag: matchedVoiceTag,
-          line: ln.line,
+          line: ln.speaker ? String(ln.speaker) + ': ' + ln.line : ln.line,
         });
       })
       .join('\n') || 'Mode Tanpa Voiceover (Murni Visual & SFX)';
@@ -2353,10 +2375,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-2.5 max-h-135 overflow-y-auto">
                 {scenes.map((scene, idx) => {
                   const slotTime = timelineSpec.slots[idx] || scene.timeHint || '';
-                  const voLine =
+                  const voEntry =
                     masterVideoJson.audio_design?.voiceover?.lines?.find(
                       (l) => l.time === slotTime
-                    )?.line || '';
+                    );
+                  const voLine = voEntry?.line || '';
+                  const voSpeaker = voEntry?.speaker || '';
                   return (
                     <div
                       key={scene.id || idx}
@@ -2405,7 +2429,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       {includeVo && voLine && (
                         <p className="text-emerald-900 bg-emerald-50/70 border border-emerald-200/80 px-2.5 py-1 rounded-md font-medium">
                           <Film className="w-3 h-3 inline mr-1.5 text-emerald-700" />
-                          VO: &ldquo;{voLine}&rdquo;
+                          {currentProject.categoryId === 'microdrama' ? `Dialog ${voSpeaker ? `— ${voSpeaker}: ` : ''}` : 'VO: '} &ldquo;{voLine}&rdquo;
                         </p>
                       )}
                     </div>
