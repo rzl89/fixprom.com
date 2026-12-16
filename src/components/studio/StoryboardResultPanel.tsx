@@ -239,13 +239,22 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       }
     : rawImageJson;
 
+  const hasActiveMicrodramaScenes =
+    currentProject.categoryId === 'microdrama' &&
+    Array.isArray(currentProject.scenes) &&
+    currentProject.scenes.length > 0;
+
+  // Microdrama Codeblock 2 must be rebuilt from the active scene dialogue.
+  // A saved timeline can have valid timestamps while containing audio from another story.
   const rawVideoJson: StoryboardVideoPromptJSON =
-    typeof currentProject.masterStoryboardVideoPrompt === 'object' &&
-    currentProject.masterStoryboardVideoPrompt &&
-    Array.isArray(currentProject.masterStoryboardVideoPrompt.timeline) &&
-    currentProject.masterStoryboardVideoPrompt.timeline.length > 0
-      ? currentProject.masterStoryboardVideoPrompt
-      : generateStoryboardVideoJson(currentProject, masterImageJson);
+    hasActiveMicrodramaScenes
+      ? generateStoryboardVideoJson(currentProject, masterImageJson)
+      : typeof currentProject.masterStoryboardVideoPrompt === 'object' &&
+        currentProject.masterStoryboardVideoPrompt &&
+        Array.isArray(currentProject.masterStoryboardVideoPrompt.timeline) &&
+        currentProject.masterStoryboardVideoPrompt.timeline.length > 0
+        ? currentProject.masterStoryboardVideoPrompt
+        : generateStoryboardVideoJson(currentProject, masterImageJson);
 
   const masterVideoJson: StoryboardVideoPromptJSON = synchronizeVideoJsonDuration(
     rawVideoJson,
