@@ -95,7 +95,8 @@ describe('Category Prompt Integration and Production Rules', () => {
     expect(uiSource).not.toContain('Flux, atau Midjourney');
     expect(uiSource).not.toContain('generateStoryboardNaturalPrompt');
     expect(uiSource).toContain('Salin JSON Gambar');
-    expect(uiSource).toContain('Tempel langsung ke Gemini, ChatGPT, atau Google Flow.');
+    // Helper prose was removed for a cleaner result page; only the copy action stays.
+    expect(uiSource).not.toContain('Tempel langsung ke Gemini, ChatGPT, atau Google Flow.');
   });
 
   it('removes Ide dioptimalkan badge and aligns Idea Studio enhance_idea & Time Travel regenerator payloads with Generate Ide AI', () => {

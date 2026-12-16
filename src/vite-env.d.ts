@@ -1102,6 +1102,17 @@ declare module '@/lib/flowstoryboard/video-generator-tutorials.mjs' {
     } | null;
     avoidLegacyRules: string[];
   };
+  export function formatFinalPromptUsageTutorialText(
+    tutorial?: Record<string, any>,
+    meta?: {
+      projectTitle?: string;
+      generatorName?: string;
+      panelCount?: number;
+      totalSeconds?: number;
+      aspectRatio?: string;
+      updatedLabel?: string;
+    }
+  ): string;
 }
 
 declare module '@/lib/flowstoryboard/nano-banana-engine.mjs' {

@@ -457,3 +457,75 @@ export function buildFinalPromptUsageTutorial({
       : spec.avoidLegacyRules,
   };
 }
+
+/**
+ * Formats the usage tutorial as a clean, structured plain-text download.
+ * Keeps the on-screen result page quiet; the detailed guide is available as a file.
+ */
+export function formatFinalPromptUsageTutorialText(
+  tutorial = {},
+  meta = {}
+) {
+  const divider = '='.repeat(64);
+  const subDivider = '-'.repeat(64);
+  const lines = [];
+  lines.push('FIXPROM — PANDUAN PENGGUNAAN STORYBOARD');
+  lines.push(divider);
+  if (meta.projectTitle) lines.push(`Judul       : ${meta.projectTitle}`);
+  if (meta.generatorName || tutorial.generatorName) {
+    lines.push(`Generator   : ${meta.generatorName || tutorial.generatorName}`);
+  }
+  if (meta.panelCount) lines.push(`Panel       : ${meta.panelCount}`);
+  if (meta.totalSeconds) lines.push(`Durasi      : ${meta.totalSeconds} detik`);
+  if (meta.aspectRatio) lines.push(`Rasio       : ${meta.aspectRatio}`);
+  if (meta.updatedLabel || tutorial.updatedLabel) {
+    lines.push(`Diperbarui  : ${meta.updatedLabel || tutorial.updatedLabel}`);
+  }
+  lines.push('');
+
+  let sectionNumber = 1;
+  lines.push(`${sectionNumber++}. RINGKASAN FORMAT`);
+  lines.push(subDivider);
+  if (tutorial.maxSingleClipSpec) lines.push(`Batas klip     : ${tutorial.maxSingleClipSpec}`);
+  if (tutorial.referenceSlotsSpec) lines.push(`Referensi      : ${tutorial.referenceSlotsSpec}`);
+  if (tutorial.audioSpec) lines.push(`Audio          : ${tutorial.audioSpec}`);
+  lines.push('');
+
+  if (Array.isArray(tutorial.steps) && tutorial.steps.length > 0) {
+    lines.push(`${sectionNumber++}. LANGKAH PENGGUNAAN`);
+    lines.push(subDivider);
+    for (const step of tutorial.steps) {
+      lines.push(`${step.stepNumber || ''}. ${String(step.title || '').trim()}`.trim());
+      if (step.detail) lines.push(`   ${String(step.detail).trim()}`);
+      lines.push('');
+    }
+  }
+
+  const recommendations = tutorial.recommendations;
+  if (recommendations) {
+    lines.push(`${sectionNumber++}. REKOMENDASI TAMBAHAN`);
+    lines.push(subDivider);
+    if (recommendations.summary) lines.push(String(recommendations.summary).trim());
+    if (recommendations.durationNotice) lines.push(String(recommendations.durationNotice).trim());
+    if (Array.isArray(recommendations.parameters)) {
+      for (const parameter of recommendations.parameters) {
+        lines.push(`- ${String(parameter).trim()}`);
+      }
+    }
+    if (recommendations.promptIntegrityNote) lines.push(String(recommendations.promptIntegrityNote).trim());
+    lines.push('');
+  }
+
+  if (Array.isArray(tutorial.avoidLegacyRules) && tutorial.avoidLegacyRules.length > 0) {
+    lines.push(`${sectionNumber++}. YANG HARUS DIHINDARI`);
+    lines.push(subDivider);
+    for (const rule of tutorial.avoidLegacyRules) {
+      lines.push(`- ${String(rule).trim()}`);
+    }
+    lines.push('');
+  }
+
+  lines.push(divider);
+  lines.push('Dibuat oleh Fixprom — simpan panduan ini bersama naskah storyboard Anda.');
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}

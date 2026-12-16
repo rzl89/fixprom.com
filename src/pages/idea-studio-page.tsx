@@ -855,12 +855,16 @@ export const IdeaStudioPage: React.FC = () => {
     ? getCategoryById(selectedCategoryId, language)
     : null) || localizedCategories[0];
   const resultPresentation = getIdeaResultPresentation(activeCategory.id, language);
-  const validSubcatId = activeCategory.subcategories.some((s) => s.id === selectedSubcatId)
+  const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);
+  // Microdrama theme/story type are chosen by AI; never send the first subcategory as a hidden choice.
+  const validSubcatId = isMicrodramaCategory
+    ? ''
+    : activeCategory.subcategories.some((s) => s.id === selectedSubcatId)
     ? selectedSubcatId
     : activeCategory.subcategories[0]?.id || '';
-  const activeSubcatObj =
-    activeCategory.subcategories.find((s) => s.id === validSubcatId) ||
-    activeCategory.subcategories[0];
+  const activeSubcatObj = validSubcatId
+    ? activeCategory.subcategories.find((s) => s.id === validSubcatId)
+    : undefined;
 
   // Archetype-aware format & labels (commercial/ad strictly limited to commercial categories)
   const activeArchetype = getContentArchetype(activeCategory.id);
@@ -895,7 +899,6 @@ export const IdeaStudioPage: React.FC = () => {
       ? uploadedCoStarImage?.dataUrl
       : undefined;
   const isEpisodicSupported = isEpisodicCategorySupported(activeCategory.id);
-  const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);
   const activeViralPreset = useMemo(() => getCategoryViralPreset(activeCategory.id), [activeCategory.id]);
   const activeNarrativeTaxonomy = useMemo(
     () => getCategoryNarrativeTaxonomy(activeCategory.id),
@@ -1159,6 +1162,7 @@ export const IdeaStudioPage: React.FC = () => {
     setTransferredCoverAsset(null);
     setBridgedToolBadge(null);
     setManualLockModeOverride(null);
+    setShowAdvancedParams(false);
     setIdeas([]);
 
     if (location.search.includes('view=result')) {
@@ -1239,6 +1243,7 @@ export const IdeaStudioPage: React.FC = () => {
     setSelectedEpisodeCountMode(nextCategoryId === 'microdrama' ? 'manual' : 'auto');
     setSelectedStoryType('auto');
     setSelectedCulturalStylePreset('indonesia_modern');
+    setShowAdvancedParams(false);
     setDuration(nextPreset.duration);
     setPlatform(nextPreset.platform);
     setCameraMode(nextPreset.cameraMode);
@@ -2224,9 +2229,65 @@ export const IdeaStudioPage: React.FC = () => {
     navigate(url);
   };
 
+  // The full legacy parameter form stays out of the simplified Studio UI.
+  const showLegacyParameterForm = false;
+  const minimalStyleChoices = Array.from(
+    new Set<VisualStyle>([
+      styleRecommendation.styleId,
+      ...styleRecommendation.alternatives,
+      visualStyle,
+    ])
+  );
+  const handleMinimalReferenceUpload = async (
+    file: File,
+    slot: 'product' | 'model' | 'coStar'
+  ) => {
+    if (!hasVisualBundleAccess) {
+      showToast({
+        type: 'warning',
+        title: t('Upload Foto Memerlukan Paket', 'Photo Upload Requires a Plan'),
+        message: t(
+          'Upload foto referensi tersedia selama Free Trial 24 jam memiliki kredit atau pada paket Creator Pro & Studio Business.',
+          'Reference photo upload is available during an active 24h Free Trial or on Creator Pro & Studio Business.'
+        ),
+      });
+      navigate('/pricing');
+      return;
+    }
+    const dataUrl = await compressImageToDataUrl(file);
+    if (slot === 'product') setUploadedProductImage({ name: file.name, dataUrl });
+    else if (slot === 'model') setUploadedModelImage({ name: file.name, dataUrl });
+    else setUploadedCoStarImage({ name: file.name, dataUrl });
+    setIsReferenceBundleEnabled(true);
+  };
+  const handleMinimalReferenceRemove = (slot: 'product' | 'model' | 'coStar') => {
+    if (slot === 'product') setUploadedProductImage(null);
+    else if (slot === 'model') setUploadedModelImage(null);
+    else setUploadedCoStarImage(null);
+    const remaining = {
+      product: slot === 'product' ? null : uploadedProductImage,
+      model: slot === 'model' ? null : uploadedModelImage,
+      coStar: slot === 'coStar' ? null : uploadedCoStarImage,
+    };
+    if (!remaining.product && !remaining.model && !remaining.coStar) {
+      setIsReferenceBundleEnabled(false);
+    }
+  };
+  const handleEditStoryboardParameters = () => {
+    if (currentProject?.id) setDismissedStoryboardProjectId(currentProject.id);
+    setShowAdvancedParams(false);
+    setStudioStep('configure_params');
+    if (location.search.includes('view=result')) {
+      navigate('/studio?step=params', { replace: true });
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  };
+
   return (
     <div className="space-y-6 pb-12">
-      {studioStep === 'select_category' ? (
+      {studioStep === 'select_category' && !showStoryboardResultPanel ? (
         <>
           {/* Studio Header (Warm Editorial Paper) */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
@@ -2574,6 +2635,8 @@ export const IdeaStudioPage: React.FC = () => {
         </>
       ) : (
         <>
+          {showStoryboardResultPanel ? null : showLegacyParameterForm ? (
+            <>
           {/* Top Focused Parameter Header Bar with Instant "← Ganti Kategori" Action */}
           <BentoTile className="p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-paper-line">
@@ -4315,6 +4378,333 @@ export const IdeaStudioPage: React.FC = () => {
           </div>
         </BentoTile>
       </section>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<ArrowLeft className="w-3.5 h-3.5" />}
+                  onClick={handleReturnToCategoryGallery}
+                >
+                  {t('Ganti Kategori', 'Change Category')}
+                </Button>
+                <GuardedNavLink
+                  to="/pricing"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white hover:bg-paper-subtle border border-paper-line text-xs font-semibold text-ink transition-colors tabular-nums"
+                >
+                  <Zap className="w-3.5 h-3.5 text-cinema-accent" />
+                  <span>
+                    {t('Saldo:', 'Balance:')} {subscription.creditsBalance ?? defaultCreditsForTier(subscription.tier)}{' '}
+                    {t('Kredit', 'Credits')}
+                  </span>
+                </GuardedNavLink>
+              </div>
+
+              <section id="idea-generator-form" className="space-y-4">
+                <BentoTile className="p-5 sm:p-6 space-y-5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {activeCategory.thumbnailUrl && (
+                      <img
+                        src={activeCategory.thumbnailUrl}
+                        alt={activeCategory.name}
+                        className="w-12 h-12 rounded-lg object-cover border border-paper-line shrink-0"
+                      />
+                    )}
+                    <h1 className="font-display text-lg sm:text-xl font-bold text-ink truncate">{activeCategory.name}</h1>
+                  </div>
+
+                  {mediaRule.supportsUpload && hasVisualBundleAccess && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                        <ImageIcon className="w-3.5 h-3.5 text-cinema-accent" />
+                        <span>{t('Foto referensi (opsional)', 'Reference photos (optional)')}</span>
+                      </div>
+                      <div
+                        className={`grid grid-cols-1 ${
+                          mediaRule.supportsCoStarUpload && mediaRule.supportsProductUpload
+                            ? 'sm:grid-cols-2 lg:grid-cols-3'
+                            : mediaRule.supportsProductUpload || mediaRule.supportsCoStarUpload
+                            ? 'sm:grid-cols-2'
+                            : ''
+                        } gap-2.5`}
+                      >
+                        {mediaRule.supportsProductUpload && (
+                          <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
+                            <div className="text-xs font-semibold text-ink">{mediaRule.productSlotLabel}</div>
+                            {uploadedProductImage ? (
+                              <div className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setZoomPreviewAsset(uploadedProductImage)}
+                                  className="flex items-center gap-2 min-w-0 text-left cursor-zoom-in"
+                                >
+                                  <img src={uploadedProductImage.dataUrl} alt="Preview referensi" className="w-12 h-12 rounded-lg object-cover border border-paper-line shrink-0" />
+                                  <span className="text-[11px] text-ink truncate">{uploadedProductImage.name}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleMinimalReferenceRemove('product')}
+                                  className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer shrink-0"
+                                  aria-label={t('Hapus foto referensi', 'Remove reference photo')}
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <label className="flex items-center justify-center gap-2 px-3 py-3 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
+                                <Upload className="w-3.5 h-3.5 text-cinema-accent" />
+                                <span>{t('Pilih foto', 'Choose photo')}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const f = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!f) return;
+                                    await handleMinimalReferenceUpload(f, 'product');
+                                  }}
+                                />
+                              </label>
+                            )}
+                          </div>
+                        )}
+
+                        {mediaRule.supportsModelUpload && (
+                          <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
+                            <div className="text-xs font-semibold text-ink">{mediaRule.modelSlotLabel}</div>
+                            {uploadedModelImage ? (
+                              <div className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setZoomPreviewAsset(uploadedModelImage)}
+                                  className="flex items-center gap-2 min-w-0 text-left cursor-zoom-in"
+                                >
+                                  <img src={uploadedModelImage.dataUrl} alt="Preview model" className="w-12 h-12 rounded-lg object-cover border border-paper-line shrink-0" />
+                                  <span className="text-[11px] text-ink truncate">{uploadedModelImage.name}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleMinimalReferenceRemove('model')}
+                                  className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer shrink-0"
+                                  aria-label={t('Hapus foto model', 'Remove model photo')}
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <label className="flex items-center justify-center gap-2 px-3 py-3 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
+                                <Upload className="w-3.5 h-3.5 text-cinema-accent" />
+                                <span>{t('Pilih foto', 'Choose photo')}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const f = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!f) return;
+                                    await handleMinimalReferenceUpload(f, 'model');
+                                  }}
+                                />
+                              </label>
+                            )}
+                          </div>
+                        )}
+
+                        {mediaRule.supportsCoStarUpload && (
+                          <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
+                            <div className="text-xs font-semibold text-ink">{mediaRule.coStarSlotLabel}</div>
+                            {uploadedCoStarImage ? (
+                              <div className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setZoomPreviewAsset(uploadedCoStarImage)}
+                                  className="flex items-center gap-2 min-w-0 text-left cursor-zoom-in"
+                                >
+                                  <img src={uploadedCoStarImage.dataUrl} alt="Preview karakter kedua" className="w-12 h-12 rounded-lg object-cover border border-paper-line shrink-0" />
+                                  <span className="text-[11px] text-ink truncate">{uploadedCoStarImage.name}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleMinimalReferenceRemove('coStar')}
+                                  className="p-1.5 rounded-md bg-paper hover:bg-red-50 text-ink-muted hover:text-red-700 cursor-pointer shrink-0"
+                                  aria-label={t('Hapus foto karakter kedua', 'Remove second character photo')}
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <label className="flex items-center justify-center gap-2 px-3 py-3 rounded-lg border border-dashed border-[#c7bfb0] hover:border-cinema-accent text-xs text-ink-secondary hover:text-ink cursor-pointer transition-colors">
+                                <Upload className="w-3.5 h-3.5 text-cinema-accent" />
+                                <span>{t('Pilih foto', 'Choose photo')}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const f = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!f) return;
+                                    await handleMinimalReferenceUpload(f, 'coStar');
+                                  }}
+                                />
+                              </label>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {isAdOrAffiliateCategory && (
+                    <Input
+                      label={t('Nama produk / brand (opsional)', 'Product / brand name (optional)')}
+                      placeholder={t('Contoh: Kopi Senja', 'Example: Kopi Senja')}
+                      value={productBrandName}
+                      onChange={(e) => setProductBrandName(e.target.value)}
+                    />
+                  )}
+
+                  <div ref={ideaInputSectionRef} className="space-y-2">
+                    <label className="text-xs font-semibold text-ink">
+                      {activeCategory.id === 'affiliate-marketing'
+                        ? t('Detail produk dan fokus promosi', 'Product details and promotion focus')
+                        : t('Ide atau topik', 'Idea or topic')}
+                    </label>
+                    <Textarea
+                      rows={4}
+                      placeholder={
+                        activeCategory.id === 'affiliate-marketing'
+                          ? t('Tulis detail produk dan fokus promosi...', 'Write product details and promotion focus...')
+                          : t('Tulis ide atau topik Anda di sini...', 'Write your idea or topic here...')
+                      }
+                      value={additionalTheme}
+                      onChange={(e) => {
+                        const nextText = e.target.value;
+                        if (!enhanceVariations.some((v) => v.text.trim() === nextText.trim())) {
+                          setEnhanceOriginalSeed('');
+                          setEnhanceVariations([]);
+                        }
+                        setAdditionalTheme(nextText);
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      {activeCategory.id !== 'affiliate-marketing' && (
+                        <details className="rounded-xl border border-paper-line bg-white">
+                          <summary className="flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-ink cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            <span>{t('Butuh variasi ide?', 'Need idea variations?')}</span>
+                            <ChevronDown className="w-4 h-4 shrink-0 text-ink-secondary" />
+                          </summary>
+                          <div className="px-3 pb-3">
+                            <Button
+                              variant="secondary"
+                              size="md"
+                              loading={isGenerating && generationPhase === 'ideas'}
+                              disabled={isGenerating || isEnhancingIdea}
+                              icon={<Sparkles className="w-4 h-4 text-cinema-accent" />}
+                              onClick={() => void handleGenerateIdeas('ai_generate')}
+                              className="w-full font-semibold"
+                            >
+                              {t(
+                                `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
+                                `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
+                              )}
+                            </Button>
+                          </div>
+                        </details>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowAdvancedParams((v) => !v)}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-paper-line bg-white hover:bg-paper-subtle text-xs font-semibold text-ink-secondary hover:text-ink transition-colors cursor-pointer"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <span>{t('Pengaturan lanjutan', 'Advanced settings')}</span>
+                        {showAdvancedParams ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+
+                    <Button
+                      variant="ink"
+                      size="lg"
+                      loading={isGenerating && generationPhase === 'storyboard'}
+                      disabled={isGenerating || isEnhancingIdea}
+                      icon={<ArrowRight className="w-4 h-4 text-paper" />}
+                      onClick={handleDevelopManualIdea}
+                      className="w-full sm:w-auto font-semibold"
+                    >
+                      {activeCategory.id === 'affiliate-marketing'
+                        ? activeReferenceBundleMode
+                          ? `Susun Image-to-Video + Gambar (${activeStoryboardCost} Kredit)`
+                          : `Susun Image-to-Video (${activeStoryboardCost} Kredit)`
+                        : activeReferenceBundleMode
+                        ? effectiveTotalEpisodes > 1
+                          ? `Susun Ep 1/${effectiveTotalEpisodes} + Gambar (${activeStoryboardCost} Kredit)`
+                          : `Susun Storyboard + Gambar (${activeStoryboardCost} Kredit)`
+                        : effectiveTotalEpisodes > 1
+                        ? `Susun Storyboard Ep 1/${effectiveTotalEpisodes} (${activeStoryboardCost} Kredit)`
+                        : `Susun Storyboard (${activeStoryboardCost} Kredit)`}
+                    </Button>
+                  </div>
+
+                  {showAdvancedParams && (
+                    <div className="pt-4 border-t border-paper-line space-y-4">
+                      <div className="space-y-2">
+                        <div className="text-xs font-semibold text-ink">
+                          {t('Gaya visual rekomendasi', 'Recommended visual style')}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {minimalStyleChoices.map((styleId) => {
+                            const styleOption = getVisualStyleById(styleId);
+                            const isSelected = visualStyle === styleId;
+                            return (
+                              <button
+                                key={styleId}
+                                type="button"
+                                onClick={() => handleVisualStyleChange(styleId)}
+                                className={`flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-ink text-paper border-ink'
+                                    : 'bg-white text-ink border-paper-line hover:border-cinema-accent/60'
+                                }`}
+                              >
+                                <img
+                                  src={styleOption.sampleImageUrl}
+                                  alt={styleOption.name}
+                                  className="w-12 h-12 rounded-lg object-cover border border-paper-line shrink-0"
+                                />
+                                <span className="text-[11px] font-semibold leading-snug">{styleOption.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div className="sm:w-64">
+                        <Select
+                          label={t('Bahasa dialog', 'Dialogue language')}
+                          value={dialogLanguage}
+                          onChange={(e) => handleDialogLanguageChange(e.target.value as DialogLanguage)}
+                          options={[
+                            { value: 'indonesian', label: t('Bahasa Indonesia', 'Indonesian') },
+                            { value: 'english', label: 'English' },
+                            { value: 'javanese', label: 'Bahasa Jawa' },
+                            { value: 'sundanese', label: 'Bahasa Sunda' },
+                            { value: 'mixed', label: 'Campuran ID + EN' },
+                          ]}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </BentoTile>
+              </section>
+            </>
+          )}
 
       {/* Clean Centered Processing Pop-up Overlay when AI is working */}
       {(isGenerating || isEnhancingIdea || Boolean(developingIdeaId) || isGeneratingTtLocations) && (
@@ -4382,6 +4772,7 @@ export const IdeaStudioPage: React.FC = () => {
                 scrollToInput: true,
               })
             }
+            onEditParameters={handleEditStoryboardParameters}
           />
         )}
       </div>

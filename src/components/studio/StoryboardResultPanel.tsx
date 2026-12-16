@@ -7,10 +7,10 @@ import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { BentoTile, Button, Badge, Modal, Select } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { VISUAL_STYLES, getVisualStyleById } from '@/lib/visual-styles-catalog';
-import { MODEL_CAPABILITIES } from '@/lib/model-catalog';
 import { getCategoryById } from '@/context-engine';
 import {
   buildFinalPromptUsageTutorial,
+  formatFinalPromptUsageTutorialText,
   normalizeTutorialModelId,
 } from '@/lib/flowstoryboard/video-generator-tutorials.mjs';
 import {
@@ -60,10 +60,7 @@ import { compressDataUrlForMaxDim } from '@/lib/image-compress';
 import {
   AlertTriangle,
   ArrowRight,
-  BookOpen,
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Download,
   Film,
@@ -74,6 +71,7 @@ import {
   RotateCcw,
   RotateCw,
   Scissors,
+  SlidersHorizontal,
   Sparkles,
   UserCheck,
   VolumeX,
@@ -130,11 +128,13 @@ const QUICK_DURATION_OPTIONS: Array<{ value: DurationRange; label: string }> = [
 interface StoryboardResultPanelProps {
   isVisualBundleEnabled?: boolean;
   onStartNewTopic?: () => void;
+  onEditParameters?: () => void;
 }
 
 export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   isVisualBundleEnabled,
   onStartNewTopic,
+  onEditParameters,
 }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -158,8 +158,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const [croppedGridPanels, setCroppedGridPanels] = useState<
     Array<{ panelNumber: number; dataUrl: string }>
   >([]);
-  const [showMorphGuide, setShowMorphGuide] = useState(false);
-  const [tutorialModelOverride, setTutorialModelOverride] = useState<string>('');
+  // The result page is now intentionally action-only. Post-generation style/duration/VO pickers
+  // are kept in the codebase but not shown to creators.
+  const showLegacyResultControls = false;
 
   useRegisterActiveRenderTask(
     'storyboard-result-panel-render',
@@ -1371,8 +1372,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   });
 
   const activeTutorialModelId = normalizeTutorialModelId(
-    tutorialModelOverride ||
-      masterVideoJson.model_target ||
+    masterVideoJson.model_target ||
       currentProject.targetModel ||
       'universal-neutral'
   );
@@ -1389,6 +1389,27 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     avgClipSeconds: continuousClipsPack.avgClipSeconds,
     aspectRatio: masterImageJson.aspect_ratio || '9:16',
   });
+
+  const handleDownloadTutorial = () => {
+    const text = formatFinalPromptUsageTutorialText(finalUsageTutorial, {
+      projectTitle: currentProject.name,
+      panelCount,
+      totalSeconds: expectedDurationSec,
+      aspectRatio: masterImageJson.aspect_ratio || '9:16',
+    });
+    const slug =
+      (currentProject.name || 'fixprom_storyboard')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'storyboard';
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}_tutorial_penggunaan.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <section className="space-y-4 pt-2 animate-fade-in">
@@ -1429,15 +1450,19 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               <Badge variant="blue">{masterImageJson.aspect_ratio}</Badge>
               {activeCategory && <Badge variant="zinc">{activeCategory.name}</Badge>}
             </div>
-            <p className="text-xs text-ink-secondary">
-              {t(
-                'Gambar storyboard visual dan kode Prompt JSON (Gambar & Video) siap diunduh atau langsung di-copy paste ke generator AI lain.',
-                'Your rendered storyboard image and copy-paste JSON prompts (Image & Video) are ready below.'
-              )}
-            </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {onEditParameters && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<SlidersHorizontal className="w-3.5 h-3.5 text-cinema-accent" />}
+                onClick={onEditParameters}
+              >
+                {t('Ubah pengaturan', 'Edit settings')}
+              </Button>
+            )}
             {onStartNewTopic && (
               <Button
                 variant="ink"
@@ -1467,6 +1492,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             >
               Unduh Naskah (.md)
             </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Download className="w-3.5 h-3.5" />}
+              onClick={handleDownloadTutorial}
+            >
+              {t('Unduh Tutorial (.txt)', 'Download tutorial (.txt)')}
+            </Button>
           </div>
         </div>
 
@@ -1483,9 +1516,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   </span>
                   <Badge variant="amber">{activeEpisodeRole.roleLabelId}</Badge>
                 </div>
-                <p className="text-xs text-ink-secondary">
-                  Klik episode yang sudah tersusun untuk berpindah instan (<strong>0 Kredit</strong>), atau lanjut susun episode berikutnya dengan <strong>Character Bible &amp; Cliffhanger</strong> terkunci otomatis.
-                </p>
+
               </div>
 
               {activeEpisodeNumber < activeSeriesBible.totalEpisodes && (
@@ -1581,28 +1612,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               })}
             </div>
 
-            {activeEpisodeNumber < activeSeriesBible.totalEpisodes &&
-              activeSeriesBible.episodesOutline[activeEpisodeNumber] && (
-                <div className="p-2.5 rounded-lg bg-white border border-paper-line text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="text-ink-secondary leading-relaxed">
-                    <strong className="text-cinema-accent">
-                      Jembatan Match-Cut ke Episode {activeEpisodeNumber + 1}:
-                    </strong>{' '}
-                    Panel 8 berakhir pada{' '}
-                    <span className="italic text-ink">
-                      &ldquo;{activeSeriesBible.episodesOutline[activeEpisodeNumber - 1]?.endingCliffhanger}&rdquo;
-                    </span>{' '}
-                    → lanjut 1 detik tanpa rekap ke Cold Open Ep {activeEpisodeNumber + 1}:{' '}
-                    <span className="font-medium text-ink">
-                      {activeSeriesBible.episodesOutline[activeEpisodeNumber]?.hook0to3s}
-                    </span>
-                  </div>
-                </div>
-              )}
           </div>
         )}
 
-        {/* Instant 0-Credit Sync Bar (Visual Style, Duration, Voiceover) */}
+        {showLegacyResultControls && (
         <div className="p-3 rounded-xl bg-paper border border-paper-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
             <Select
@@ -1647,6 +1660,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             </button>
           </div>
         </div>
+        )}
 
         {/* Side-by-Side Output: LEFT = Storyboard Image | RIGHT = Copy-Paste JSON Prompts */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -1798,14 +1812,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </div>
                   )}
 
-                  {panelCount >= 4 && isAffiliateCategory && (
-                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs leading-relaxed">
-                      <p className="font-semibold text-emerald-950 mb-1">Satu Gambar Grid = Sumber Seluruh Adegan</p>
-                      <p className="text-emerald-900">
-                        Gunakan satu gambar grid storyboard utuh sebagai referensi visual untuk prompt Image-to-Video. AI harus membaca panel secara berurutan dan membangun ulang setiap panel menjadi adegan layar penuh. Grid hanya panduan adegan — bukan frame pembuka dan tidak boleh terlihat di video.
-                      </p>
-                    </div>
-                  )}
                 </div>
               ) : (
                 <div className="p-6 rounded-xl bg-white border border-dashed border-[#c7bfb0] flex flex-col items-center justify-center text-center min-h-64 space-y-3">
@@ -1818,15 +1824,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                         ? 'Gambar Storyboard Belum Tersimpan di Sesi Ini'
                         : 'Render Gambar Langsung (Creator Pro & Studio)'}
                     </h4>
-                    <p className="text-xs text-ink-secondary leading-relaxed">
-                      {canRenderVisuals
-                        ? isAffiliateCategory
-                          ? 'Anda dapat langsung menyalin Prompt Image-to-Video & Voiceover di sebelah kanan (0 Kredit) atau klik Render Gambar di bawah.'
-                          : 'Riwayat menyimpan ringkasan & JSON tanpa beban file gambar. Anda dapat langsung menyalin Prompt JSON di sebelah kanan (0 Kredit) atau klik Render Gambar di bawah.'
-                        : isAffiliateCategory
-                        ? 'Salin Prompt Image-to-Video & Voiceover di sebelah kanan secara gratis ke generator AI lain, atau upgrade ke Creator Pro untuk merender gambar referensi di sini.'
-                        : 'Salin Prompt Gambar & Video JSON di sebelah kanan secara gratis ke generator AI lain, atau upgrade ke Creator Pro untuk merender gambar otomatis di sini.'}
-                    </p>
                   </div>
                   {renderError && (
                     <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
@@ -1926,9 +1923,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     <h4 className="text-xs font-bold text-ink">
                       Naskah Siap Unggah — Format Short Drama Studio
                     </h4>
-                    <p className="text-[11px] text-ink-secondary">
-                      Naskah polos satu blok, diturunkan dari scene storyboard yang sama: judul, EPISODE {activeEpisodeNumber}, CHARACTERS, lalu SCENE dan DIALOGUE. Tanpa narator dan tanpa teks di layar.
-                    </p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
                     <Button
@@ -1959,9 +1953,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   }`}
                 >
                   {microdramaShootingScript.checkLine}
-                  {microdramaShootingScript.withinTolerance
-                    ? ' Panjang sudah dalam toleransi 10%.'
-                    : ' Panjang di luar toleransi 10% — perpendek dialog lebih dulu, lalu aksi, sebelum diunggah.'}
                 </p>
                 <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20 whitespace-pre-wrap">
                   {microdramaShootingScript.text}
@@ -1976,9 +1967,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     <h4 className="text-xs font-bold text-ink">
                       Prompt Gambar Storyboard {panelCount}-Panel (Siap Copy-Paste)
                     </h4>
-                    <p className="text-[11px] text-ink-secondary">
-                      Tempel langsung ke Gemini, ChatGPT, atau Google Flow.
-                    </p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
                     <Button
@@ -2017,11 +2005,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     <h4 className="text-xs font-bold text-ink">
                       Prompt Image-to-Video &amp; Voiceover ({expectedDurationSec}.0 Detik)
                     </h4>
-                    <p className="text-[11px] text-ink-secondary">
-                      {isAffiliateCategory
-                        ? 'Gunakan bersama foto produk atau gambar referensi di samping untuk langsung merender video Affiliate di Veo / Flow / Kling / Seedance.'
-                        : 'Gunakan bersama Gambar Storyboard di samping untuk merender video utuh di Veo / Flow / Kling / Seedance.'}
-                    </p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
                     <Button
@@ -2105,9 +2088,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                           : 'Salin Prompt I2V Langsung'}
                       </Button>
                     </div>
-                    <p className="text-[11px] text-ink-secondary leading-relaxed">
-                      {masterVideoJson.continuous_shot_spec.loop_bridge_instruction}
-                    </p>
                   </div>
                 )}
 
@@ -2251,34 +2231,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                         </div>
                       )}
 
-                      <div className="rounded-lg bg-white border border-paper-line">
-                        <button
-                          type="button"
-                          onClick={() => setShowMorphGuide((v) => !v)}
-                          className="w-full flex items-center justify-between gap-2 px-2.5 py-2 font-semibold text-ink cursor-pointer"
-                        >
-                          <span>Cara Pakai Mode 2-Keyframe (4 Langkah)</span>
-                          {showMorphGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        </button>
-                        {showMorphGuide && (
-                          <ol className="list-decimal pl-7 pr-3 pb-3 space-y-1.5 text-ink-secondary leading-relaxed">
-                            <li>
-                              Pastikan gambar storyboard 2-Keyframe sudah dirender, lalu klik <strong className="text-ink">Unduh Start Frame</strong> dan <strong className="text-ink">Unduh End Frame</strong> (dipotong otomatis, 0 kredit).
-                            </li>
-                            <li>
-                              Buka engine video yang mendukung First &amp; Last Frame (Kling 3.0, Runway, Luma, Veo, atau Wan), lalu unggah Start Frame ke slot <em>Start / First Frame</em> dan End Frame ke slot <em>End / Last Frame</em>.
-                            </li>
-                            <li>
-                              Klik <strong className="text-ink">Salin Prompt Morphing</strong>, tempel ke kolom prompt, atur durasi klip {liveMorphSpec.clip_duration_seconds} detik dengan rasio {masterImageJson.aspect_ratio || '9:16'}, lalu generate.
-                            </li>
-                            <li>
-                              {voForEditing.length > 0
-                                ? 'Tambahkan dialog/voiceover hasil "Salin Dialog untuk Editing" beserta musik di aplikasi editing (CapCut, VN, dsb.).'
-                                : 'Tambahkan musik atau efek suara di aplikasi editing (CapCut, VN, dsb.) jika diperlukan.'}
-                            </li>
-                          </ol>
-                        )}
-                      </div>
                     </div>
                   );
                 })()}
@@ -2296,11 +2248,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                             <Badge variant="emerald">Hybrid Google Flow</Badge>
                           )}
                         </div>
-                        <p className="text-[11px] text-ink-secondary leading-relaxed">
-                          Durasi {continuousClipsPack.totalSeconds} detik dibagi otomatis menjadi{' '}
-                          <strong className="text-ink">{continuousClipsPack.segmentCount} klip berkelanjutan</strong>{' '}
-                          agar gambar tetap konsisten (Hybrid Frame + Referensi) dan voiceover selesai rapi di jeda napas tanpa terpotong.
-                        </p>
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                         <Button
@@ -2426,10 +2373,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                             </div>
                           </div>
 
-                          <p className="text-[11px] text-ink-secondary">
-                            {seg.flowUploadGuideId}
-                          </p>
-
                           {includeVo && seg.voiceoverText && (
                             <div className="p-2 rounded-md bg-[#fbf7f2] border border-cinema-accent/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <div className="text-[11px] text-ink leading-snug">
@@ -2533,9 +2476,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       <h4 className="text-xs font-bold text-ink">
                         A. Character Design Sheet Prompts (Turnaround + 4 Ekspresi · 0 Kredit)
                       </h4>
-                      <p className="text-[11px] text-ink-secondary">
-                        Tempel ke Gemini / ChatGPT / Flux / Midjourney untuk membuat gambar referensi tokoh (Depan, Belakang, Kiri, Kanan + 4 Ekspresi) sebelum masuk ke Kling Elements / Veo Ingredients.
-                      </p>
                     </div>
                     {characterSheetPack.items.length > 0 && (
                       <Button
@@ -2611,9 +2551,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       <h4 className="text-xs font-bold text-ink">
                         B. Prompt Video Individual Per-Scene (~{individualClipsPack.clipDurationSeconds}d/Klip · Pembicara → Lawan Bicara)
                       </h4>
-                      <p className="text-[11px] text-ink-secondary">
-                        Setiap scene berdiri sendiri, hanya memuat karakter yang terlihat di frame, dan mengunci lip-sync hanya pada pembicara aktif agar lawan bicara tidak ikut komat-kamit.
-                      </p>
                     </div>
                     <Button
                       variant="ink"
@@ -2688,108 +2625,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           </div>
         </div>
 
-        {/* Complete Step-by-Step Final Prompt Usage Tutorial (Updated Per 11 Dec 2026) */}
-        <div className="pt-4 border-t border-paper-line space-y-3.5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <BookOpen className="w-4 h-4 text-cinema-accent shrink-0" />
-                <h4 className="font-display text-sm font-bold text-ink">
-                  Tutorial Lengkap &amp; Tata Cara Pakai Prompt Final
-                </h4>
-                <Badge variant="emerald">{finalUsageTutorial.updatedLabel}</Badge>
-              </div>
-              <p className="text-xs text-ink-secondary">
-                Panduan praktis resmi menyesuaikan struktur hasil di atas (<strong className="text-ink">{panelCount} Panel · {expectedDurationSec} Detik</strong>) serta aturan terbaru masing-masing AI Video Generator — bebas aturan lawas.
-              </p>
-            </div>
-
-            <div className="w-full lg:w-72 shrink-0">
-              <Select
-                label="Pilih AI Video Generator Tujuan"
-                value={activeTutorialModelId}
-                onChange={(e) => setTutorialModelOverride(e.target.value)}
-                options={MODEL_CAPABILITIES.map((m) => ({
-                  value: m.modelId,
-                  label:
-                    m.modelId === 'google-veo-3-1'
-                      ? 'Google Flow — Animate (Omni Flash 1.2 / Veo 3.1 Lite)'
-                      : m.displayName,
-                }))}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
-            <div className="p-2.5 rounded-lg bg-paper border border-paper-line">
-              <span className="font-bold text-ink block mb-0.5">Batas Klip Resmi Engine:</span>
-              <span className="text-ink-secondary">{finalUsageTutorial.maxSingleClipSpec}</span>
-            </div>
-            <div className="p-2.5 rounded-lg bg-paper border border-paper-line">
-              <span className="font-bold text-ink block mb-0.5">Slot Upload Gambar / Referensi:</span>
-              <span className="text-ink-secondary">{finalUsageTutorial.referenceSlotsSpec}</span>
-            </div>
-            <div className="p-2.5 rounded-lg bg-paper border border-paper-line">
-              <span className="font-bold text-ink block mb-0.5">Mode Audio &amp; Voiceover:</span>
-              <span className="text-ink-secondary">{finalUsageTutorial.audioSpec}</span>
-            </div>
-          </div>
-
-          {finalUsageTutorial.recommendations && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 space-y-2 text-[11px]">
-              <div className="font-bold text-ink">
-                Rekomendasi Durasi & Parameter Google Flow
-              </div>
-              <p className="text-ink-secondary leading-relaxed">
-                {finalUsageTutorial.recommendations.summary}
-              </p>
-              {finalUsageTutorial.recommendations.durationNotice && (
-                <p className="font-semibold text-ink leading-relaxed">
-                  {finalUsageTutorial.recommendations.durationNotice}
-                </p>
-              )}
-              <ul className="list-disc pl-5 space-y-1 text-ink-secondary leading-relaxed">
-                {finalUsageTutorial.recommendations.parameters.map((item, index) => (
-                  <li key={`flow_recommendation_${index}`}>{item}</li>
-                ))}
-              </ul>
-              <p className="text-ink-secondary leading-relaxed">
-                {finalUsageTutorial.recommendations.promptIntegrityNote}
-              </p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {finalUsageTutorial.steps.map((st) => (
-              <div
-                key={`final_tut_step_${st.stepNumber}`}
-                className="p-3.5 rounded-xl bg-paper border border-paper-line space-y-1.5"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-ink text-paper text-[11px] font-bold flex items-center justify-center shrink-0">
-                    {st.stepNumber}
-                  </span>
-                  <h5 className="text-xs font-bold text-ink leading-snug">{st.title}</h5>
-                </div>
-                <p className="text-[11px] text-ink-secondary leading-relaxed pl-7">{st.detail}</p>
-              </div>
-            ))}
-          </div>
-
-          {finalUsageTutorial.avoidLegacyRules.length > 0 && (
-            <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-300/80 space-y-1.5 text-[11px]">
-              <div className="font-bold text-amber-950 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                <span>Yang Wajib Dihindari di {finalUsageTutorial.generatorName} (Jangan Pakai Aturan Lama):</span>
-              </div>
-              <ul className="list-disc pl-5 space-y-1 text-amber-950/90 leading-relaxed">
-                {finalUsageTutorial.avoidLegacyRules.map((rule, rIdx) => (
-                  <li key={`legacy_avoid_${rIdx}`}>{rule}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
       </BentoTile>
 
       {/* Lightbox Modal Perbesar Gambar Storyboard */}

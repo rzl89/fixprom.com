@@ -248,7 +248,8 @@ describe('Anti-Glitch Storyboard Grid Cropper & Affiliate I2V Guardrails', () =>
     expect(resultPanel).toContain('splitStoryboardGridPanels');
     expect(resultPanel).toContain('Unduh Panel 1 (Frame Awal I2V)');
     expect(resultPanel).toContain('panelCount >= 4 && !isAffiliateCategory');
-    expect(resultPanel).toContain('panelCount >= 4 && isAffiliateCategory');
+    // The verbose affiliate instruction box was intentionally removed from the clean result page.
+    expect(resultPanel).not.toContain('Satu Gambar Grid = Sumber Seluruh Adegan');
 
     const studioPage = readFileSync(
       resolve(process.cwd(), 'src/pages/idea-studio-page.tsx'),
