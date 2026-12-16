@@ -386,6 +386,22 @@
         "no speech bubbles or text overlays"
       ]
     },
+    "27": {
+      "label": "Vertical microdrama realism",
+      "negatives": [
+        "no vlog selfie framing",
+        "no first-person POV",
+        "no cartoon or anime look",
+        "no sitcom flat lighting",
+        "no oversaturated neon",
+        "no plastic CGI skin",
+        "no text overlays, captions, subtitles, speech bubbles or name labels",
+        "no extra fingers",
+        "no inconsistent faces or wardrobe",
+        "no graphic violence",
+        "no nudity"
+      ]
+    },
     "01": {
       "label": "Ultra photorealistic cinematic",
       "negatives": [

@@ -16,6 +16,16 @@ interface CategoryRecommendationRule {
   reasonEn: string;
 }
 
+/** New style dedicated to microdrama; every older Fixprom style stays selectable. */
+const MICRODRAMA_STYLE_RECOMMENDATION: CategoryRecommendationRule = {
+  styleId: 'microdrama_vertical',
+  alternatives: ['cinematic_realistic', 'korean_webtoon'],
+  reasonId:
+    'Gaya baru khusus microdrama: drama vertikal 9:16 dengan wajah natural, dua-shot intim, dan cahaya praktis yang terkendali. Gaya lama tetap bisa dipilih manual.',
+  reasonEn:
+    'A new microdrama-only style: vertical 9:16 drama with natural faces, intimate two-shots and restrained practical light. Older styles remain selectable.',
+};
+
 /**
  * Hand-Calibrated 24-Category Visual Style Matrix (December 2026)
  * Fixes all legacy mismatches (e.g. Gardening/DIY/Art no longer default to Ghibli/Felt cartoon,
@@ -41,12 +51,7 @@ const CATEGORY_STYLE_MAP: Record<string, CategoryRecommendationRule> = {
     reasonId: 'Karakter animasi 3D ekspresif sangat kuat menangkap kebiasaan & ekspresi canggung sehari-hari.',
     reasonEn: 'Expressive 3D characters capture relatable daily habits and awkward reactions vividly.',
   },
-  microdrama: {
-    styleId: 'cinematic_realistic',
-    alternatives: ['korean_webtoon', 'dark_noir_mystery'],
-    reasonId: 'Sinematografi 35mm dengan depth-of-field tipis mengunci emosi mikro & ketegangan drama pendek.',
-    reasonEn: '35mm shallow depth-of-field cinematography heightens micro-expressions and dramatic stakes.',
-  },
+  microdrama: MICRODRAMA_STYLE_RECOMMENDATION,
   'what-if': {
     styleId: 'imax_epic_historical',
     alternatives: ['cinematic_realistic', 'motion_explainer'],
@@ -354,7 +359,16 @@ export function recommendVisualStyle(params: {
   subcategoryId?: string;
   topic?: string;
 }): VisualStyleRecommendation {
-  const catRule = CATEGORY_STYLE_MAP[normalizeCategoryId(params.categoryId)];
+  const normalizedCategoryId = normalizeCategoryId(params.categoryId);
+  // Microdrama always recommends its dedicated style; older styles and the previous
+  // subcategory-specific picks stay available when the creator chooses them manually.
+  if (normalizedCategoryId === 'microdrama') {
+    return {
+      ...MICRODRAMA_STYLE_RECOMMENDATION,
+      source: 'category',
+    };
+  }
+  const catRule = CATEGORY_STYLE_MAP[normalizedCategoryId];
   const baseAlts: VisualStyle[] = catRule
     ? [catRule.styleId, ...catRule.alternatives]
     : ['cinematic_realistic', 'quiet_luxury_editorial', 'ugc_handheld'];

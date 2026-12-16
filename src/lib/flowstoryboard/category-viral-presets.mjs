@@ -560,14 +560,14 @@ export const CATEGORY_VIRAL_PRESETS = Object.freeze({
     "cameraMode": "cinematic_third_person",
     "dialogLanguage": "indonesian",
     "dialogueMode": "character_dialogue",
-    "defaultEpisodes": 3,
+    "defaultEpisodes": 4,
     "storyboardType": "clip",
     "defaultIdeaCount": 2,
     "defaultTargetModel": "universal-neutral",
     "recommendedVideoModelId": "kling-3-0",
     "recommendedVideoModelLabel": "Kling 3.0 Omni",
     "recommendedVideoModelReasonId": "Akting mikro-ekspresi drama manusia & multi-speaker lip-sync paling natural untuk microdrama.",
-    "viralPresetBadgeId": "Preset Viral: Mini-Seri 3 Ep · 60d · Dialog Antar Karakter"
+    "viralPresetBadgeId": "Preset Viral: Short Drama Studio · 4 Ep · 60d · Dialog"
   },
   "what-if": {
     "duration": "30s",

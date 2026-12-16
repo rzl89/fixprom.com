@@ -67,7 +67,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             <div className="leading-tight">
               <span className="font-display font-bold text-base text-ink block">Fixprom</span>
               <span className="text-[11px] text-ink-secondary hidden sm:block">
-                {t('Direktori 24 Kategori & 26 Gaya Visual AI', '24 Categories & 26 AI Visual Styles Directory')}
+                {t('Direktori 24 Kategori & 27 Gaya Visual AI', '24 Categories & 27 AI Visual Styles Directory')}
               </span>
             </div>
           </NavLink>
@@ -121,7 +121,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
 
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink tracking-tight leading-[1.12]">
               {t(
-                '24 Kategori Ide Konten TikTok, Reels & YouTube Shorts Viral + 26 Gaya Visual Video AI',
+                '24 Kategori Ide Konten TikTok, Reels & YouTube Shorts Viral + 27 Gaya Visual Video AI',
                 '24 Viral TikTok, Reels & YouTube Shorts Categories + 26 Cinematic AI Video Styles'
               )}
             </h1>
@@ -257,11 +257,11 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             <div className="space-y-2 max-w-3xl">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cinema-accent">
                 <Palette className="w-4 h-4" />
-                <span>{t('26 Gaya Visual Sinematik Resmi', '26 Official Cinematic Visual Styles')}</span>
+                <span>{t('27 Gaya Visual Sinematik Resmi', '27 Official Cinematic Visual Styles')}</span>
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
                 {t(
-                  'Galeri 26 Gaya Visual Video AI dengan Negative Prompt Terkunci',
+                  'Galeri 27 Gaya Visual Video AI dengan Negative Prompt Terkunci',
                   '26 AI Video Visual Styles with Built-In Anti-Drift Negative Prompts'
                 )}
               </h2>

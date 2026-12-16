@@ -68,15 +68,17 @@ describe('Dynamic Story Engine and persistent Story DNA', () => {
     expect(scoreStorySimilarity(original, different)).toBeLessThan(0.35);
   });
 
-  it('automatically selects different episode ranges for Microdrama and Mini Series', () => {
+  it('auto-selects the Short Drama Studio season presets (4/8/12) for microdrama and keeps legacy manual counts', () => {
     const simple = 'Seorang penjaga warung harus memilih antara menutup usaha atau menolong pelanggan yang tertinggal dompet.';
     const layered = Array(210).fill('keluarga tetangga sekolah pekerjaan rahasia hubungan pilihan konsekuensi penyelidikan').join(' ');
 
-    expect(resolveStoryEpisodeCount({ storyFormat: 'microdrama', episodeCountMode: 'auto', premise: simple })).toBe(1);
-    expect(resolveStoryEpisodeCount({ storyFormat: 'microdrama', episodeCountMode: 'auto', premise: layered })).toBe(6);
-    expect(resolveStoryEpisodeCount({ storyFormat: 'mini_series', episodeCountMode: 'auto', premise: simple })).toBe(3);
-    expect(resolveStoryEpisodeCount({ storyFormat: 'mini_series', episodeCountMode: 'auto', premise: layered })).toBe(10);
+    expect(resolveStoryEpisodeCount({ storyFormat: 'microdrama', episodeCountMode: 'auto', premise: simple })).toBe(4);
+    expect(resolveStoryEpisodeCount({ storyFormat: 'microdrama', episodeCountMode: 'auto', premise: layered })).toBe(12);
+    expect(resolveStoryEpisodeCount({ storyFormat: 'mini_series', episodeCountMode: 'auto', premise: simple })).toBe(4);
+    expect(resolveStoryEpisodeCount({ storyFormat: 'mini_series', episodeCountMode: 'auto', premise: layered })).toBe(12);
+    expect(resolveStoryEpisodeCount({ storyFormat: 'microdrama', episodeCountMode: 'manual', totalEpisodes: 12 })).toBe(12);
     expect(resolveStoryEpisodeCount({ storyFormat: 'mini_series', episodeCountMode: 'manual', totalEpisodes: 7 })).toBe(7);
+    expect(resolveStoryEpisodeCount({ storyFormat: 'microdrama', episodeCountMode: 'manual', totalEpisodes: 1 })).toBe(1);
   });
 
   it('builds format-specific creative rules with recognizable Indonesian social settings', () => {

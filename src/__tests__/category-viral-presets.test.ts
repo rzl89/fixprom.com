@@ -46,9 +46,9 @@ describe('24-Category Viral Social Media Presets & Isolated Narrative/Hook Taxon
   });
 
   it('calibrates key category presets to cross-platform viral retention standards (Microdrama, Time Travel, Stickman, Scenic, Affiliate, Step-by-Step How-To)', () => {
-    // Microdrama: 3 Ep, 60s, character_dialogue, cinematic_third_person, Kling 3.0 Omni
+    // Microdrama: Short Drama Studio default 4 Ep, 60s, character_dialogue, cinematic_third_person, Kling 3.0 Omni
     const micro = getCategoryViralPreset('microdrama');
-    expect(micro.defaultEpisodes).toBe(3);
+    expect(micro.defaultEpisodes).toBe(4);
     expect(micro.duration).toBe('60s');
     expect(micro.dialogueMode).toBe('character_dialogue');
     expect(micro.cameraMode).toBe('cinematic_third_person');

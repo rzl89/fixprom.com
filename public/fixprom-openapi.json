@@ -15,14 +15,14 @@
     "/": {
       "get": {
         "operationId": "listCategoriesOrStyles",
-        "summary": "Mendapatkan daftar 24 kategori konten viral, 26 gaya visual, lokasi Time Travel, atau model AI Fixprom",
-        "description": "Mengambil katalog 24 kategori konten viral realistis, daftar 26 gaya visual sinematik (01–26), katalog lokasi riset sejarah/masa depan Time Travel, atau 9 model AI Product Ad.",
+        "summary": "Mendapatkan daftar 24 kategori konten viral, 27 gaya visual, lokasi Time Travel, atau model AI Fixprom",
+        "description": "Mengambil katalog 24 kategori konten viral realistis, daftar 27 gaya visual sinematik (01–27), katalog lokasi riset sejarah/masa depan Time Travel, atau 9 model AI Product Ad.",
         "parameters": [
           {
             "name": "action",
             "in": "query",
             "required": true,
-            "description": "Pilihan data yang ingin diambil: 'list_categories', 'list_visual_styles' (26 gaya visual), 'list_time_travel_locations', atau 'list_models'.",
+            "description": "Pilihan data yang ingin diambil: 'list_categories', 'list_visual_styles' (27 gaya visual), 'list_time_travel_locations', atau 'list_models'.",
             "schema": {
               "type": "string",
               "enum": ["list_categories", "list_visual_styles", "list_time_travel_locations", "list_models"],
@@ -161,7 +161,7 @@
                       "imax_epic_historical",
                       "korean_webtoon_manhwa"
                     ],
-                    "description": "Salah satu dari 26 gaya visual resmi Fixprom yang digunakan untuk menyusun prompt gambar dan video AI"
+                    "description": "Salah satu dari 27 gaya visual resmi Fixprom yang digunakan untuk menyusun prompt gambar dan video AI"
                   },
                   "targetModel": {
                     "type": "string",

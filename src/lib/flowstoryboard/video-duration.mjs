@@ -15,6 +15,7 @@ import {
   stripSpeakerPrefix,
   voiceTagToVideoDeliveryPhrase,
 } from './category-defaults.mjs';
+import { getMicrodramaDialogueBudget } from './microdrama-studio-rules.mjs';
 
 function splitCharacterDialogueLine(rawLine = '', fallbackSpeaker = '') {
   const line = String(rawLine || '').trim();
@@ -332,10 +333,33 @@ export function computeAutoClipSegmentationSpec(
 }
 
 /**
+ * Builds exact tenth-of-a-second panel time slots, durations and spoken-word budgets.
+ * For `microdrama` the spoken-word budget comes ONLY from the Short Drama Studio rules:
+ * 60s = 70–90 words (ceiling 100), 90s = 110–135 (ceiling 150), 120s = 145–180 (ceiling 200),
+ * with one line up to 15 words at the key moment. Other categories keep the legacy pacing.
+ */
+export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput = 8, categoryId = '') {
+  const spec = buildStandardPanelTimelineSpec(totalSecondsInput, panelCountInput);
+  if (String(categoryId || '').trim().toLowerCase() !== 'microdrama') return spec;
+  const budget = getMicrodramaDialogueBudget(spec.totalSeconds);
+  return {
+    ...spec,
+    perPanelWordLimit: 15,
+    finalPanelWordLimit: 15,
+    maxSpokenPanels: spec.panelCount,
+    recommendedSpokenPanels: Array.from({ length: spec.panelCount }, (_, idx) => idx + 1),
+    maxTotalVoWords: budget.ceiling,
+    commercialMaxWords: budget.ceiling,
+    playbookWordBudgetLabel: `${budget.minWords}–${budget.maxWords} spoken words across the ${spec.totalSeconds}-second episode (Short Drama Studio; ceiling ${budget.ceiling}; lines 3–8 words, one long line up to 15 words at the key moment)`,
+    microdramaDialogueBudget: budget,
+  };
+}
+
+/**
  * Builds exact tenth-of-a-second panel time slots (`0.0s-...-${totalSeconds}.0s`),
  * per-panel durations, commercial VO windows, and scaled spoken word budgets.
  */
-export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput = 8) {
+function buildStandardPanelTimelineSpec(totalSecondsInput = 15, panelCountInput = 8) {
   const totalSeconds = parseDurationSeconds(totalSecondsInput, 15);
   const panelCount =
     panelCountInput === 9
@@ -654,7 +678,11 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
   const resolvedPanelCount =
     panelCountInput ||
     (existingTimeline.length >= 1 ? existingTimeline.length : 8);
-  const spec = buildPanelTimelineSpec(totalSecondsInput, resolvedPanelCount);
+  const spec = buildPanelTimelineSpec(
+    totalSecondsInput,
+    resolvedPanelCount,
+    String(videoJson.category_id || '').toLowerCase()
+  );
   const { totalSeconds, panelCount, slots } = spec;
 
   // 1. Rewrite task string to reflect exact durationSeconds

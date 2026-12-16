@@ -484,7 +484,7 @@ export function compileCanonicalStoryboardBlueprint(
   });
   const expectedPanelCount = panelSpec.panelCount;
   const isCommercialNineGrid = isAdOrAffiliate && expectedPanelCount === 9;
-  const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount);
+  const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount, categoryId);
   const resolvedStyleLabel = `${styleSpec.label} — ${styleSpec.promptKeywords}`;
   const catNegative = getCategoryNegativePrompt(categoryId);
   const styleNegativeClause = [styleSpec.negativePrompt, catNegative].filter(Boolean).join(', ');

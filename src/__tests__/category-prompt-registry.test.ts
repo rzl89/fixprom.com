@@ -35,8 +35,16 @@ describe('Category System Prompt Registry — 24 isolated category instructions'
       expect(category.visualGuidance).toBe(prompt.visualGuidance);
 
       const built = buildCategorySystemPrompt(category);
-      expect(built).toContain('DIALOGUE NATURALNESS (BAHASA INDONESIA)');
-      expect(built).toContain('4-10 kata per baris');
+      if (category.id === 'microdrama') {
+        // Microdrama uses ONLY the Short Drama Studio rules: the generic 4-10 word
+        // category dialogue register is intentionally not mixed into its System Prompt.
+        expect(built).toContain('SHORT DRAMA STUDIO — ABSOLUTE CREATIVE SOURCE OF TRUTH FOR MICRODRAMA');
+        expect(built).not.toContain('DIALOGUE NATURALNESS (BAHASA INDONESIA)');
+        expect(built).toContain('3–8 words');
+      } else {
+        expect(built).toContain('DIALOGUE NATURALNESS (BAHASA INDONESIA)');
+        expect(built).toContain('4-10 kata per baris');
+      }
     }
   });
 

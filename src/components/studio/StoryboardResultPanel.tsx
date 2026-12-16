@@ -50,6 +50,7 @@ import {
   KEYFRAME_MORPH_MAX_SECONDS,
   buildKeyframeInterpolationSpec,
 } from '@/lib/flowstoryboard/adaptive-panel-engine.mjs';
+import { buildMicrodramaShootingScript } from '@/lib/flowstoryboard/microdrama-studio-rules.mjs';
 import {
   downloadDataUrl,
   splitKeyframeSheetImage,
@@ -227,7 +228,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     isPlaybook ? 15 : 10
   );
   const activeDurationPreset = (formatDurationPreset(expectedDurationSec) || '15s') as DurationRange;
-  const timelineSpec = buildPanelTimelineSpec(expectedDurationSec, panelCount);
+  const timelineSpec = buildPanelTimelineSpec(expectedDurationSec, panelCount, currentProject.categoryId);
 
   const masterImageJson: StoryboardImagePromptJSON = isPlaybook
     ? {
@@ -301,6 +302,26 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       )
     : null;
   const activeEpisodeRole = resolveEpisodeNarrativeRole(activeEpisodeNumber, totalSeriesEpisodes);
+  const microdramaShootingScript = hasActiveMicrodramaScenes
+    ? buildMicrodramaShootingScript({
+        title: currentProject.selectedIdea?.title || currentProject.name || '',
+        seriesTitle: activeSeriesBible?.seriesTitle || '',
+        episodeTitle:
+          activeSeriesBible?.episodesOutline?.[activeEpisodeNumber - 1]?.title ||
+          currentProject.selectedIdea?.title ||
+          '',
+        episodeNumber: activeEpisodeNumber,
+        totalEpisodes: totalSeriesEpisodes,
+        durationSeconds: expectedDurationSec,
+        styleLabel: getVisualStyleById(activeVisualStyle).name,
+        characters: currentProject.characters || [],
+        scenes: currentProject.scenes || [],
+        worldBible: currentProject.worldBible,
+        culturalStylePreset: currentProject.episodicConfig?.culturalStylePreset || 'indonesia_modern',
+        visualStyleId: activeVisualStyle,
+        dialogLanguage: currentProject.contextProfile?.dialogLanguage || 'indonesian',
+      })
+    : null;
 
   const activeLosslessKey =
     currentProject.id && isMultiEpisodeSeries
@@ -1895,6 +1916,56 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     4. Character Sheets &amp; Klip
                   </button>
                 )}
+              </div>
+            )}
+
+            {hasActiveMicrodramaScenes && microdramaShootingScript && (
+              <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-ink">
+                      Naskah Siap Unggah — Format Short Drama Studio
+                    </h4>
+                    <p className="text-[11px] text-ink-secondary">
+                      Naskah polos satu blok, diturunkan dari scene storyboard yang sama: judul, EPISODE {activeEpisodeNumber}, CHARACTERS, lalu SCENE dan DIALOGUE. Tanpa narator dan tanpa teks di layar.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    <Button
+                      variant="ink"
+                      size="sm"
+                      icon={
+                        copiedKey === 'micro_script' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-300" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5 text-paper" />
+                        )
+                      }
+                      onClick={() =>
+                        copyWithFeedback(
+                          'micro_script',
+                          microdramaShootingScript.text,
+                          'Naskah Siap Unggah'
+                        )
+                      }
+                    >
+                      {copiedKey === 'micro_script' ? 'Naskah Tersalin!' : 'Salin Naskah'}
+                    </Button>
+                  </div>
+                </div>
+                <p
+                  className={`text-[11px] leading-relaxed ${
+                    microdramaShootingScript.withinTolerance ? 'text-emerald-800' : 'text-amber-800'
+                  }`}
+                >
+                  {microdramaShootingScript.checkLine}
+                  {microdramaShootingScript.withinTolerance
+                    ? ' Panjang sudah dalam toleransi 10%.'
+                    : ' Panjang di luar toleransi 10% — perpendek dialog lebih dulu, lalu aksi, sebelum diunggah.'}
+                </p>
+                <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20 whitespace-pre-wrap">
+                  {microdramaShootingScript.text}
+                </pre>
               </div>
             )}
 

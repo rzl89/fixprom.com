@@ -93,7 +93,9 @@ export function buildCategorySystemPrompt(categoryPrompt = {}) {
   const sections = fields
     .filter(([, value]) => typeof value === 'string' && value.trim())
     .map(([label, value]) => `### ${label}\n${value.trim()}`);
-  const dialogueGuidance = getCategoryDialogueGuidance(id);
+  // Microdrama is governed exclusively by the Short Drama Studio rules; the generic
+  // per-category dialogue register and every other category layer are intentionally skipped.
+  const dialogueGuidance = id === 'microdrama' ? '' : getCategoryDialogueGuidance(id);
   if (dialogueGuidance) {
     sections.push(`### DIALOGUE NATURALNESS (BAHASA INDONESIA)\n${dialogueGuidance}`);
   }

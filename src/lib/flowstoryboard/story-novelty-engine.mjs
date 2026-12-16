@@ -80,6 +80,26 @@ export function resolveStoryEpisodeCount({
   conflict = '',
   categoryId = 'microdrama',
 } = {}) {
+  const briefText = [premise, synopsis, conflict].filter(Boolean).join(' ').toLowerCase();
+  const briefWords = words(briefText).length;
+  const signals = [
+    /dua|tiga|beberapa|berlapis|rahasia|masa lalu|investigasi|misteri|pengkhianatan|konspirasi|keluarga besar|dua keluarga|generasi/,
+    /bersamaan|sementara|di sisi lain|subplot|saksi|jejak|petunjuk|konsekuensi|dilema|pilihan sulit/,
+    /perjalanan|berubah|berkembang|perjuangan|penyelidikan|hubungan|konflik baru|konflik lain/,
+  ].reduce((score, pattern) => score + (pattern.test(briefText) ? 1 : 0), 0);
+
+  // Microdrama follows the Short Drama Studio season presets: 4 (default), 8 or 12 episodes.
+  // 1 standalone and the legacy counts stay accepted when chosen manually.
+  if (String(categoryId || '').trim() === 'microdrama') {
+    if (episodeCountMode !== 'auto') {
+      const manual = Math.round(Number(totalEpisodes) || 4);
+      return Math.min(12, Math.max(1, manual));
+    }
+    if (briefWords < 50 && signals <= 1) return 4;
+    if (briefWords < 120 && signals <= 2) return 8;
+    return 12;
+  }
+
   const format = normalizeStoryFormat(storyFormat, categoryId);
   const min = format === 'mini_series' ? 3 : 1;
   const max = format === 'mini_series' ? 10 : 6;

@@ -23,10 +23,10 @@ export const LANDING_FAQ_ITEMS = [
     id: 'faq-what-is-fixprom',
     questionId: 'Apa itu Fixprom dan bagaimana cara membuat prompt video AI yang konsisten?',
     answerId:
-      'Fixprom adalah studio generator prompt video AI dan storyboard visual 8/9 panel untuk kreator TikTok, YouTube Shorts, dan Instagram Reels. Anda cukup memilih 1 dari 24 kategori konten viral, memilih gaya sinematik dari 26 gaya visual, opsional mengunggah foto referensi wajah (IMAGE_A), lalu Fixprom otomatis menyusun gambar storyboard serta kode JSON Image-to-Video siap tempel ke Google Veo 3.1 (Google Flow), Kling 3.0, Seedance 2.5, OpenAI Sora 2, dan Runway Gen-4.5.',
+      'Fixprom adalah studio generator prompt video AI dan storyboard visual 8/9 panel untuk kreator TikTok, YouTube Shorts, dan Instagram Reels. Anda cukup memilih 1 dari 24 kategori konten viral, memilih gaya sinematik dari 27 gaya visual, opsional mengunggah foto referensi wajah (IMAGE_A), lalu Fixprom otomatis menyusun gambar storyboard serta kode JSON Image-to-Video siap tempel ke Google Veo 3.1 (Google Flow), Kling 3.0, Seedance 2.5, OpenAI Sora 2, dan Runway Gen-4.5.',
     questionEn: 'What is Fixprom and how do I create consistent AI video prompts?',
     answerEn:
-      'Fixprom is an AI video prompt generator and 8/9-panel visual storyboard studio for TikTok, YouTube Shorts, and Instagram Reels creators. Pick 1 of 24 viral content categories, choose from 26 cinematic visual styles, optionally attach a face reference photo (IMAGE_A), and Fixprom compiles both a visual storyboard contact sheet and synchronized Image-to-Video JSON prompts for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, OpenAI Sora 2, and Runway Gen-4.5.',
+      'Fixprom is an AI video prompt generator and 8/9-panel visual storyboard studio for TikTok, YouTube Shorts, and Instagram Reels creators. Pick 1 of 24 viral content categories, choose from 27 cinematic visual styles, optionally attach a face reference photo (IMAGE_A), and Fixprom compiles both a visual storyboard contact sheet and synchronized Image-to-Video JSON prompts for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, OpenAI Sora 2, and Runway Gen-4.5.',
   },
   {
     id: 'faq-character-consistency',
@@ -83,7 +83,7 @@ export const SEO_ROUTE_META = {
     titleEn:
       'Fixprom — Consistent Character AI Video Prompt Generator & 9-Panel Storyboard Studio (Veo 3.1, Kling 3.0, Sora 2)',
     descriptionId:
-      'Generator prompt video AI Bahasa Indonesia dengan pengunci wajah & konsistensi karakter otomatis untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, dan Sora 2. Dilengkapi 24 kategori konten viral (Time Travel Sejarah, Animasi 3D Anak, Stickman, POV), 26 gaya visual, dan MCP ChatGPT/Claude/Gemini.',
+      'Generator prompt video AI Bahasa Indonesia dengan pengunci wajah & konsistensi karakter otomatis untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, dan Sora 2. Dilengkapi 24 kategori konten viral (Time Travel Sejarah, Animasi 3D Anak, Stickman, POV), 27 gaya visual, dan MCP ChatGPT/Claude/Gemini.',
     descriptionEn:
       'AI video prompt generator and 8/9-panel visual storyboard studio with automatic face & character consistency lock for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, and OpenAI Sora 2 across 24 viral TikTok, Reels & YouTube Shorts categories.',
     keywords:
@@ -92,13 +92,13 @@ export const SEO_ROUTE_META = {
   '/katalog-kategori': {
     path: '/katalog-kategori',
     titleId:
-      '24 Kategori Ide Konten TikTok, Reels & Shorts Viral + 26 Gaya Visual Video AI — Fixprom',
+      '24 Kategori Ide Konten TikTok, Reels & Shorts Viral + 27 Gaya Visual Video AI — Fixprom',
     titleEn:
       '24 Viral TikTok, Reels & Shorts Content Categories + 26 AI Video Visual Styles — Fixprom',
     descriptionId:
-      'Katalog lengkap 24 kategori ide konten video pendek viral dan 26 gaya visual sinematik di Fixprom: Time Travel Sejarah Nusantara, Animasi 3D Anak, Stickman Storytime, First-Person POV, Microdrama, Simulasi Sains 3D, hingga Iklan Affiliate.',
+      'Katalog lengkap 24 kategori ide konten video pendek viral dan 27 gaya visual sinematik di Fixprom: Time Travel Sejarah Nusantara, Animasi 3D Anak, Stickman Storytime, First-Person POV, Microdrama, Simulasi Sains 3D, hingga Iklan Affiliate.',
     descriptionEn:
-      'Explore all 24 viral short-form video categories and 26 cinematic AI visual styles in Fixprom, from Historical Time-Travel Vlogs, 3D Pixar Kids Animation, and Stickman Comedy to First-Person POV and Product Ads.',
+      'Explore all 24 viral short-form video categories and 27 cinematic AI visual styles in Fixprom, from Historical Time-Travel Vlogs, 3D Pixar Kids Animation, and Stickman Comedy to First-Person POV and Product Ads.',
     keywords:
       'ide konten tiktok viral, ide konten youtube shorts, kategori konten reels viral, gaya visual video ai, storyboard ai 9 panel, prompt time travel sejarah, prompt animasi 3d anak, prompt stickman storytime',
   },

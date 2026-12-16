@@ -1,5 +1,5 @@
 /**
- * Fixprom — Authoritative 26 Visual Styles Registry (December 2026 Edition)
+ * Fixprom — Authoritative 27 Visual Styles Registry (Short Drama Studio edition)
  *
  * Single source of truth shared across:
  * 1. Web Idea Studio & Prompt Production Desk (`src/lib/visual-styles-catalog.ts`)
@@ -453,6 +453,24 @@ export const VISUAL_STYLES_REGISTRY = [
     mcpNegativePrompt:
       'no photorealism, no 3D CGI render, no western caricature cartoon, no speech bubbles or text overlays',
     sampleImageUrl: '/previews/styles/26_korean-webtoon-manhwa.jpg',
+  },
+  // ── SHORT DRAMA STUDIO VISUAL STYLE (27) — microdrama / mini-drama only ────
+  {
+    code: '27',
+    id: 'microdrama_vertical',
+    mcpId: '27_microdrama_vertical',
+    label: 'Vertical Microdrama Realism',
+    name: '27 — Vertical Microdrama Realism',
+    category: 'Cinematic',
+    description:
+      'Sinematografi drama vertikal 9:16 untuk microdrama: aktor realistis dengan tekstur kulit natural, warna tanah dan hangat yang terkendali, serta framing intim dua orang yang membuat konflik terbaca dalam sekali tatap.',
+    promptKeywords:
+      'Vertical 9:16 contemporary short-drama cinematography, grounded live-action realism, natural skin texture and authentic micro-expressions, intimate two-shots and off-axis shot-reverse-shot with eyes on the scene partner, shallow depth of field, motivated practical interior light, restrained warm-versus-cool color contrast, clean uncluttered frames, premium streaming drama look, zero text overlays',
+    negativePrompt:
+      'vlog selfie framing, first-person POV, documentary interview look, sitcom flat lighting, cartoon or anime cel shading, plastic oversmoothed CGI skin, oversaturated neon filter, captions, subtitles, title cards, speech bubbles, name labels, on-screen text, distorted hands, extra fingers, inconsistent faces or wardrobe, graphic violence, nudity',
+    mcpNegativePrompt:
+      'no vlog selfie framing, no first-person POV, no cartoon or anime look, no sitcom flat lighting, no oversaturated neon, no plastic CGI skin, no text overlays, no captions or subtitles, no speech bubbles or name labels, no extra fingers, no inconsistent faces or wardrobe, no graphic violence, no nudity',
+    sampleImageUrl: '/previews/styles/27_vertical-microdrama-realism.svg',
   },
 ];
 

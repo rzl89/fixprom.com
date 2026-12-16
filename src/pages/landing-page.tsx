@@ -461,8 +461,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
             <p className="text-sm sm:text-base text-ink-secondary leading-relaxed">
               {t(
-                `Kunci identitas wajah & busana model pada ${activeCategoryCount} kategori cerita, 26 gaya sinematik 2026, dan 77 AI Visual Tools. Kompilasi otomatis ke timecode multi-adegan untuk Google Veo 3.1, Kling 3.0, Sora 2, Runway, serta MCP ChatGPT, Claude & Gemini.`,
-                `Lock facial identity and wardrobe across ${activeCategoryCount} narrative formats, 26 cinematic 2026 styles, and 77 AI Visual Tools. Compile multi-shot timecodes directly for Google Veo 3.1, Kling 3.0, Sora 2, Runway, and MCP for ChatGPT, Claude & Gemini.`
+                `Kunci identitas wajah & busana model pada ${activeCategoryCount} kategori cerita, 27 gaya sinematik 2026, dan 77 AI Visual Tools. Kompilasi otomatis ke timecode multi-adegan untuk Google Veo 3.1, Kling 3.0, Sora 2, Runway, serta MCP ChatGPT, Claude & Gemini.`,
+                `Lock facial identity and wardrobe across ${activeCategoryCount} narrative formats, 27 cinematic 2026 styles, and 77 AI Visual Tools. Compile multi-shot timecodes directly for Google Veo 3.1, Kling 3.0, Sora 2, Runway, and MCP for ChatGPT, Claude & Gemini.`
               )}
             </p>
 
@@ -494,7 +494,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <div>
                 <dt className="text-ink-secondary">{t('Format Cerita & Gaya', 'Formats & Visual Styles')}</dt>
                 <dd className="font-semibold text-ink mt-0.5">
-                  {activeCategoryCount} {t('Kategori', 'Categories')} · 26 {t('Gaya 2026', '2026 Styles')}
+                  {activeCategoryCount} {t('Kategori', 'Categories')} · 27 {t('Gaya 2026', '2026 Styles')}
                 </dd>
               </div>
               <div>
@@ -1463,7 +1463,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               className="inline-flex items-center gap-1.5 text-xs font-bold text-ink bg-white hover:bg-paper-subtle border border-paper-line px-4 py-2.5 rounded-xl shrink-0 transition-colors"
             >
               <Grid3X3 className="w-3.5 h-3.5 text-cinema-accent" />
-              {t('Jelajahi Katalog 24 Kategori & 26 Gaya', 'Browse All 24 Categories & 26 Styles')}
+              {t('Jelajahi Katalog 24 Kategori & 27 Gaya', 'Browse All 24 Categories & 27 Styles')}
               <ArrowRight className="w-3.5 h-3.5" />
             </NavLink>
           </div>

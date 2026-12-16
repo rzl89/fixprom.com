@@ -252,6 +252,14 @@ export interface IdeaEnhancementDirection {
 }
 
 const IDEA_ENHANCEMENT_DIRECTION_BANKS: Record<string, IdeaEnhancementDirection[]> = {
+  microdrama: [
+    { id: 'same-type-new-surface', label: 'Tipe Sama, Permukaan Baru', instruction: 'Pertahankan tipe cerita dan inti ide pengguna. Ganti tokoh utama, lokasi yang punya saksi, dan objek fisik pentingnya supaya tidak mengulang situasi dari film, serial, atau video viral yang sudah dikenal.' },
+    { id: 'physical-stake', label: 'Taruhan Fisik yang Terlihat', instruction: 'Ubah taruhan menjadi sesuatu yang bisa difilmkan dan diucapkan: sejumlah uang, cincin, kunci, kartu akses, kursi, atau jam di dinding. Beri satu tujuan dan satu tenggat yang jelas.' },
+    { id: 'and-so-chain', label: 'Rantai "Dan Juga"', instruction: 'Susun ulang peristiwa sehingga tiap kejadian dipaksa oleh kejadian sebelumnya. Jika perlu "sementara itu", "kebetulan", atau "ceritanya dulu", ganti dengan sebab yang terlihat di layar.' },
+    { id: 'visible-reason', label: 'Alasan yang Terlihat', instruction: 'Pastikan setiap keputusan penting punya alasan fisik yang tampak di episode yang sama: apa yang dikatakan atau dilakukan tokoh sehingga orang lain memilihnya, atau apa yang menyakitinya sampai membelot.' },
+    { id: 'honest-twist', label: 'Twist yang Jujur', instruction: 'Pilih twist yang benihnya sudah tampak lebih dulu (objek, kalimat, atau orang), ditunjukkan lewat satu aksi atau satu kalimat tanpa dijelaskan, lalu mengubah siapa yang berkuasa dan meninggalkan pertanyaan.' },
+    { id: 'new-cliffhanger', label: 'Cliffhanger Jenis Baru', instruction: 'Kalau ide ini bersambung, akhiri episode dengan potongan yang berbeda jenis dari episode sebelumnya: kebenaran terbongkar, keputusan dituntut, bahaya masuk, semuanya terbalik, orang yang tak boleh melihat masuk, atau waktu habis. Potong tepat setelah kejadian, sebelum jawabannya.' },
+  ],
   storytelling: [
     { id: 'consequence-chain', label: 'Konsekuensi Berantai', instruction: 'Bangun ulang jalannya ide dari satu keputusan kecil yang memicu rangkaian konsekuensi tidak terduga; pertahankan subjek utama, tetapi cari jalur sebab-akibat yang berbeda.' },
     { id: 'unexpected-witness', label: 'Sudut Saksi Tak Terduga', instruction: 'Pertahankan tokoh utama, tetapi gunakan sudut saksi atau karakter pendamping yang mengubah cara penonton memahami situasi.' },
@@ -338,7 +346,8 @@ export function getIdeaEnhancementDirection(
 ): IdeaEnhancementDirection {
   const category = normalizeCategoryId(String(categoryId || '').trim().toLowerCase());
   const bankKey =
-    category === 'what-if' ? 'whatIf'
+    category === 'microdrama' ? 'microdrama'
+      : category === 'what-if' ? 'whatIf'
       : category === 'product-story' || category === 'affiliate-marketing' ? 'commercial'
         : category === 'educational-facts' || category === 'howto-science' ? 'factual'
           : category === 'satisfying-restoration' ? 'restoration'

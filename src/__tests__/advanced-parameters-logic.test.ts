@@ -306,7 +306,7 @@ describe('Advanced Parameters End-to-End Logic (Language, Dialogue Format, Idea 
     const v1ToolsSrc = readFileSync(resolve(process.cwd(), 'api/v1-tools.js'), 'utf8');
 
     expect(generateSrc).toContain('const requiredIdeaCredits = count + extraIdeaCredits;');
-    expect(generateSrc).toContain("dialogLanguage === 'mixed'");
+    expect(generateSrc).toContain("effectiveIdeaDialogLanguage === 'mixed'");
     expect(v1ToolsSrc).toContain('Number(auth.credits || 0) < safeCount');
     expect(v1ToolsSrc).toContain('grant_amount: -creditsCharged');
   });

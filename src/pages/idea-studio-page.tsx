@@ -94,6 +94,11 @@ import {
   normalizeSeriesBible,
 } from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
 import { resolveStoryEpisodeCount } from '@/lib/flowstoryboard/story-novelty-engine.mjs';
+import {
+  MICRODRAMA_EPISODE_PRESETS,
+  MICRODRAMA_STORY_TYPES,
+  normalizeMicrodramaStoryType,
+} from '@/lib/flowstoryboard/microdrama-studio-rules.mjs';
 import { getIdeaResultPresentation } from '@/lib/flowstoryboard/category-experience-engine.mjs';
 import {
   getCategoryNarrativeTaxonomy,
@@ -135,6 +140,7 @@ import type {
   MicrodramaCliffhangerStyle,
   MicrodramaCulturalStylePreset,
   MicrodramaSeriesBible,
+  MicrodramaStoryType,
   MicrodramaTropeArchetype,
   TimeTravelLocationItem,
 } from '@/types';
@@ -529,9 +535,13 @@ export const IdeaStudioPage: React.FC = () => {
   const [selectedStoryFormat, setSelectedStoryFormat] = useState<StoryFormat>(() =>
     (isHydratingMatchingProject && currentProject?.episodicConfig?.storyFormat) || 'microdrama'
   );
-  const [selectedEpisodeCountMode, setSelectedEpisodeCountMode] = useState<EpisodeCountMode>(() =>
-    (isHydratingMatchingProject && currentProject?.episodicConfig?.episodeCountMode) || 'auto'
-  );
+  const [selectedEpisodeCountMode, setSelectedEpisodeCountMode] = useState<EpisodeCountMode>(() => {
+    if (isHydratingMatchingProject && currentProject?.episodicConfig?.episodeCountMode) {
+      return currentProject.episodicConfig.episodeCountMode;
+    }
+    // Short Drama Studio preset default: 4 episodes, fixed manually until the creator changes it.
+    return initialCategoryId === 'microdrama' ? 'manual' : 'auto';
+  });
   const [selectedEpisodeCount, setSelectedEpisodeCount] = useState<EpisodeCountPreset>(() => {
     if (
       isHydratingMatchingProject &&
@@ -559,6 +569,15 @@ export const IdeaStudioPage: React.FC = () => {
     return hydratedClosing
       ? (normalizeCategoryClosingId(hydratedClosing, initialCategoryId) as MicrodramaCliffhangerStyle)
       : 'auto';
+  });
+  const [selectedStoryType, setSelectedStoryType] = useState<MicrodramaStoryType>(() => {
+    const hydratedStoryType =
+      isHydratingMatchingProject &&
+      (currentProject?.episodicConfig?.storyType ||
+        currentProject?.selectedIdea?.seriesBible?.storyType);
+    return (hydratedStoryType
+      ? normalizeMicrodramaStoryType(hydratedStoryType)
+      : 'auto') as MicrodramaStoryType;
   });
   const [selectedCulturalStylePreset, setSelectedCulturalStylePreset] =
     useState<MicrodramaCulturalStylePreset>(() =>
@@ -892,6 +911,9 @@ export const IdeaStudioPage: React.FC = () => {
       : normalizeCategoryClosingId(selectedCliffhangerStyle, activeCategory.id)
   ) as MicrodramaCliffhangerStyle;
   const effectiveStoryFormat: StoryFormat = isMicrodramaCategory ? selectedStoryFormat : 'mini_series';
+  const effectiveStoryType: MicrodramaStoryType = isMicrodramaCategory
+    ? (normalizeMicrodramaStoryType(selectedStoryType) as MicrodramaStoryType)
+    : 'auto';
   const effectiveTotalEpisodes: EpisodeCountPreset = isEpisodicSupported
     ? (isMicrodramaCategory
         ? resolveStoryEpisodeCount({
@@ -912,7 +934,12 @@ export const IdeaStudioPage: React.FC = () => {
         episodeCountMode: isMicrodramaCategory ? selectedEpisodeCountMode : 'manual',
         tropeArchetype: effectiveTropeArchetype,
         cliffhangerStyle: effectiveCliffhangerStyle,
-        ...(isMicrodramaCategory ? { culturalStylePreset: selectedCulturalStylePreset } : {}),
+        ...(isMicrodramaCategory
+          ? {
+              culturalStylePreset: selectedCulturalStylePreset,
+              storyType: effectiveStoryType,
+            }
+          : {}),
       }
     : undefined;
   const activeStoryboardCost = storyboardCreditMode.creditCost;
@@ -958,6 +985,12 @@ export const IdeaStudioPage: React.FC = () => {
     setManualVisualStyle(null);
     setSelectedTropeArchetype('auto');
     setSelectedCliffhangerStyle('auto');
+    if (isMicrodramaCategory) {
+      setSelectedEpisodeCountMode('manual');
+      setSelectedStoryFormat('microdrama');
+      setSelectedStoryType('auto');
+      setSelectedCulturalStylePreset('indonesia_modern');
+    }
   };
   const activeModelActingSpec = getCategoryModelActingSpec(activeCategory.id, {
     referenceLockMode: effectiveReferenceLockMode,
@@ -1202,6 +1235,9 @@ export const IdeaStudioPage: React.FC = () => {
     setSelectedEpisodeCount(nextPreset.defaultEpisodes);
     setSelectedTropeArchetype('auto');
     setSelectedCliffhangerStyle('auto');
+    setSelectedStoryFormat('microdrama');
+    setSelectedEpisodeCountMode(nextCategoryId === 'microdrama' ? 'manual' : 'auto');
+    setSelectedStoryType('auto');
     setSelectedCulturalStylePreset('indonesia_modern');
     setDuration(nextPreset.duration);
     setPlatform(nextPreset.platform);
@@ -1480,6 +1516,11 @@ export const IdeaStudioPage: React.FC = () => {
               idea.categoryId
             )
       ) as MicrodramaCliffhangerStyle;
+      const resolvedIdeaStoryType = normalizeMicrodramaStoryType(
+        idea.categoryId === activeCategory.id
+          ? selectedStoryType
+          : idea.episodicConfig?.storyType || idea.seriesBible?.storyType || 'auto'
+      ) as MicrodramaStoryType;
       const resolvedStoryDialogueMode: DialogueMode =
         dialogLanguage === 'none' || dialogueMode === 'none'
           ? 'none'
@@ -1500,6 +1541,7 @@ export const IdeaStudioPage: React.FC = () => {
               suggestedLocation: idea.suggestedLocation,
               totalEpisodes: ideaTotalEpisodes,
               tropeArchetype: resolvedIdeaTrope,
+              storyType: resolvedIdeaStoryType,
             })
           : undefined;
       const resolvedIdeaEpisodicCfg: EpisodicProductionConfig | undefined =
@@ -1519,6 +1561,7 @@ export const IdeaStudioPage: React.FC = () => {
                       idea.episodicConfig?.culturalStylePreset || selectedCulturalStylePreset,
                       idea.categoryId
                     ),
+                    storyType: resolvedIdeaStoryType,
                   }
                 : {}),
               ...(resolvedIdeaSeriesBible ? { seriesBible: resolvedIdeaSeriesBible } : {}),
@@ -1827,6 +1870,7 @@ export const IdeaStudioPage: React.FC = () => {
               conflict: userPromptText,
               totalEpisodes: effectiveTotalEpisodes,
               tropeArchetype: effectiveTropeArchetype,
+              storyType: effectiveStoryType,
             })
           : undefined;
       const manualEpisodicCfg: EpisodicProductionConfig | undefined =
@@ -2106,6 +2150,8 @@ export const IdeaStudioPage: React.FC = () => {
       setDialogueMode(transferredPreset.dialogueMode);
       setCommercialStoryboardType(transferredPreset.storyboardType);
       setSelectedEpisodeCount(transferredPreset.defaultEpisodes);
+      setSelectedEpisodeCountMode(targetCat.id === 'microdrama' ? 'manual' : 'auto');
+      setSelectedStoryType('auto');
       setSelectedTropeArchetype('auto');
       setSelectedCliffhangerStyle('auto');
       setPanelModeOverride(null);
@@ -3620,7 +3666,7 @@ export const IdeaStudioPage: React.FC = () => {
                     <Layers className="w-4 h-4 text-cinema-accent shrink-0" />
                     <span className="text-xs font-bold text-ink">
                       {isMicrodramaCategory
-                        ? 'Format Microdrama & Mini Series (episode adaptif 1–10)'
+                        ? 'Format Short Drama Studio (episode 1 / 4 / 8 / 12 · default 4)'
                         : 'Mode Mini-Seri / Multi-Episode Bersambung (Opsional)'}
                     </span>
                     <Badge variant={effectiveTotalEpisodes > 1 ? 'amber' : 'zinc'}>
@@ -3647,12 +3693,12 @@ export const IdeaStudioPage: React.FC = () => {
                     onChange={(e) => {
                       const nextFormat = e.target.value as StoryFormat;
                       setSelectedStoryFormat(nextFormat);
-                      setSelectedEpisodeCountMode('auto');
-                      setSelectedEpisodeCount(nextFormat === 'mini_series' ? 5 : 1);
+                      setSelectedEpisodeCountMode('manual');
+                      setSelectedEpisodeCount(nextFormat === 'mini_series' ? 8 : 4);
                     }}
                     options={[
-                      { value: 'microdrama', label: 'Microdrama — cerita pendek / 1–6 episode' },
-                      { value: 'mini_series', label: 'Mini Series — alur serial / 3–10 episode' },
+                      { value: 'microdrama', label: 'Microdrama — 1 atau 4 episode (Short Drama Studio)' },
+                      { value: 'mini_series', label: 'Mini Series — 8 atau 12 episode (Short Drama Studio)' },
                     ]}
                   />
                   <Select
@@ -3667,18 +3713,22 @@ export const IdeaStudioPage: React.FC = () => {
                       setSelectedEpisodeCount(Number(e.target.value) as EpisodeCountPreset);
                     }}
                     options={[
-                      { value: 'auto', label: 'Otomatis berdasarkan kompleksitas cerita' },
-                      ...(selectedStoryFormat === 'microdrama'
-                        ? EPISODE_COUNT_PRESETS.filter((preset) => preset.count <= 6).map((preset) => ({
-                            value: String(preset.count), label: preset.shortId + ' — ' + preset.badgeId,
-                          }))
-                        : EPISODE_COUNT_PRESETS.filter((preset) => preset.count >= 3).map((preset) => ({
-                            value: String(preset.count), label: preset.shortId + ' — ' + preset.badgeId,
-                          }))),
+                      { value: 'auto', label: 'Otomatis — AI memilih 4, 8, atau 12 episode' },
+                      ...EPISODE_COUNT_PRESETS.filter((preset) => MICRODRAMA_EPISODE_PRESETS.includes(preset.count)).map((preset) => ({
+                        value: String(preset.count),
+                        label:
+                          preset.count === 8 || preset.count === 12
+                            ? `${preset.shortId} — ${preset.badgeId} (Mini Series)`
+                            : `${preset.shortId} — ${preset.count === 4 ? 'Rekomendasi · 4 episode' : preset.badgeId}`,
+                      })),
+                      ...EPISODE_COUNT_PRESETS.filter((preset) => !MICRODRAMA_EPISODE_PRESETS.includes(preset.count)).map((preset) => ({
+                        value: String(preset.count),
+                        label: `${preset.shortId} — ${preset.badgeId} (opsi lama)`,
+                      })),
                     ]}
                   />
                   <p className="sm:col-span-2 text-[11px] text-ink-secondary">
-                    Mode otomatis memilih 1–6 episode untuk Microdrama atau 3–10 episode untuk Mini Series berdasarkan ruang konflik, jumlah lapisan cerita, dan perkembangan karakter. Pilih angka manual untuk mengunci durasi serial.
+                    Short Drama Studio: 4 episode (default), 8 episode, atau 12 episode; 1 episode untuk cerita tuntas. Mode otomatis memilih 4, 8, atau 12 sesuai kompleksitas. Pilihan lama 2–10 episode tetap tersedia.
                   </p>
                 </div>
               ) : (
@@ -3759,9 +3809,9 @@ export const IdeaStudioPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     <Select
-                      label="Tema Spesifik Microdrama (10 Subkategori Viral)"
+                      label="Tema Spesifik Microdrama (10 Subkategori)"
                       value={validSubcatId}
                       onChange={(e) => setSelectedSubcatId(e.target.value)}
                       options={activeCategory.subcategories.map((sub) => ({
@@ -3770,36 +3820,33 @@ export const IdeaStudioPage: React.FC = () => {
                       }))}
                     />
                     <Select
-                      label={
-                        language === 'en'
-                          ? activeNarrativeTaxonomy.tropeFieldLabelEn
-                          : activeNarrativeTaxonomy.tropeFieldLabelId
-                      }
-                      value={effectiveTropeArchetype}
-                      onChange={(e) =>
-                        setSelectedTropeArchetype(e.target.value as MicrodramaTropeArchetype)
-                      }
-                      options={activeNarrativeTaxonomy.tropes.map((tr) => ({
-                        value: tr.id,
-                        label: language === 'en' ? tr.labelEn : tr.labelId,
-                      }))}
-                    />
-                    <Select
-                      label={
-                        language === 'en'
-                          ? activeNarrativeTaxonomy.closingFieldLabelEn
-                          : activeNarrativeTaxonomy.closingFieldLabelId
-                      }
-                      value={effectiveCliffhangerStyle}
-                      onChange={(e) =>
-                        setSelectedCliffhangerStyle(e.target.value as MicrodramaCliffhangerStyle)
-                      }
-                      options={activeNarrativeTaxonomy.closings.map((cl) => ({
-                        value: cl.id,
-                        label: language === 'en' ? cl.labelEn : cl.labelId,
-                      }))}
+                      label={language === 'en' ? 'Story Type (12 canonical types)' : 'Tipe Cerita / Story Type (12 tipe kanonis)'}
+                      value={effectiveStoryType}
+                      onChange={(e) => setSelectedStoryType(e.target.value as MicrodramaStoryType)}
+                      options={[
+                        {
+                          value: 'auto',
+                          label:
+                            language === 'en'
+                              ? 'Auto — AI picks a different type for every idea'
+                              : 'Otomatis — AI memilih tipe berbeda untuk tiap ide',
+                        },
+                        ...MICRODRAMA_STORY_TYPES.map((type) => ({
+                          value: type.id,
+                          label:
+                            language === 'en'
+                              ? `${type.labelEn} — ${type.promiseEn}`
+                              : `${type.labelId} — ${type.promiseId}`,
+                        })),
+                      ]}
                     />
                   </div>
+                  <p className="text-[11px] text-ink-secondary leading-relaxed">
+                    Subkategori tetap menjadi tema cerita. Story Type adalah parameter baru dari Short Drama Studio: ia menentukan apa yang ditunggu penonton dari episode ke episode. Gaya
+                    <strong> arketipe viral </strong>
+                    dan <strong>gaya cliffhanger lama tidak dipakai untuk Microdrama</strong>
+                    ; cliffhanger mengikuti aturan musim (Opening → Rise → Midpoint → Three quarters → Finale).
+                  </p>
                 </div>
               )}
             </div>

@@ -21,7 +21,7 @@ describe('OpenAI Timeout Guard, Fluid Compute, Parallel Sharding & Key Sanitatio
     expect(generateSrc).toContain('keySource');
     // Preserve invariant checks required by existing credit/language tests
     expect(generateSrc).toContain('const requiredIdeaCredits = count + extraIdeaCredits;');
-    expect(generateSrc).toContain("dialogLanguage === 'mixed'");
+    expect(generateSrc).toContain("effectiveIdeaDialogLanguage === 'mixed'");
   });
 
   it('strips openAiApiKey from persistent localStorage in sanitizeSettingsForLocalStorage and loadSettings', () => {

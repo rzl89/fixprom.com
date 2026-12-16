@@ -129,6 +129,11 @@ import {
   buildEpisodicIdeasDirective,
   buildEpisodicStoryboardDirective,
 } from '../src/lib/flowstoryboard/microdrama-series-engine.mjs';
+import {
+  buildMicrodramaIdeasRules,
+  buildMicrodramaStoryboardRules,
+  buildMicrodramaDialogueRules,
+} from '../src/lib/flowstoryboard/microdrama-studio-rules.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
@@ -272,6 +277,7 @@ export function buildStaticFirstStorySystemPrompt({
   totalSec = 15,
   timelineSpec,
   includeVoiceover = true,
+  characterDialogueOnly = false,
   languageInstruction = 'Bahasa Indonesia santai kontemporer',
   dialogueModeDirective = '',
   styleSpec = { id: 'cinematic_realistic', label: 'Cinematic Realistic', promptKeywords: 'cinematic photorealistic 35mm film' },
@@ -317,13 +323,15 @@ ${staticBlueprintSchema}`;
 - Total duration: exactly ${totalSec} seconds across ${activeSlotCount} time slots: ${spec.slots.join(', ')}.
 - Selected visual style: ${styleSpec.label} (${styleSpec.id}) — ${styleSpec.promptKeywords}
 - ${includeVoiceover
-    ? `Voiceover is enabled. Spoken lines must be natural ${languageInstruction}; visual/camera/lighting fields remain pure English. Keep speech concise, complete, synchronized to the selected duration, and free of camera directions. ${dialogueModeDirective}`
+    ? characterDialogueOnly
+      ? `CHARACTER-TO-CHARACTER DIALOGUE ONLY is enabled. There is NO narrator and NO voice-over. Spoken lines must be natural ${languageInstruction}; visual/camera/lighting fields remain pure English. Keep speech concise, complete, synchronized to the selected duration, and free of camera directions. ${dialogueModeDirective}`
+      : `Voiceover is enabled. Spoken lines must be natural ${languageInstruction}; visual/camera/lighting fields remain pure English. Keep speech concise, complete, synchronized to the selected duration, and free of camera directions. ${dialogueModeDirective}`
     : `Voiceover is disabled. Set voiceoverLine, dialogue, narration, and voiceTag to empty strings on all ${activeSlotCount} scenes; use visuals and SFX only.`}
 === END SESSION RUNTIME PARAMETERS ===`;
 
   const clipSegSpec = computeAutoClipSegmentationSpec(totalSec, resolvedTargetModel);
   const flowAndLongSegmentDirective = [
-    includeVoiceover
+    includeVoiceover && !characterDialogueOnly
       ? '- VOICEOVER QUALITY: Use natural spoken language, complete phrases, and avoid robotic filler or camera directions inside dialogue.'
       : '',
     clipSegSpec.shouldSegment
@@ -379,6 +387,7 @@ export function buildEnhanceIdeaPrompts({
   const normalizedEnhanceCategory = String(categoryId || '').trim().toLowerCase();
   const normCam = normalizeCameraMode(cameraMode);
   const isAffiliateEnhance = normalizedEnhanceCategory === 'affiliate-marketing';
+  const isMicrodramaEnhance = normalizedEnhanceCategory === 'microdrama';
   const resolvedCategorySystemPrompt =
     String(categorySystemPrompt || '').trim() ||
     buildCategorySystemPrompt(resolveCategoryPrompt(normalizedEnhanceCategory));
@@ -388,13 +397,16 @@ export function buildEnhanceIdeaPrompts({
 
   const systemPrompt = [
     resolvedCategorySystemPrompt,
+    isMicrodramaEnhance
+      ? buildMicrodramaDialogueRules({ dialogLanguage: dialogLanguage === 'none' ? 'indonesian' : dialogLanguage })
+      : null,
     '=== OUTPUT FORMAT CONTRACT (TECHNICAL ONLY) ===',
     'Return ONLY one valid JSON object. Required keys: enhancedText, hookLine, viralScore, hookScore, retentionScore, visualFitScore, rationale, keyChanges.',
     'enhancedText must be a concise, production-ready concept that follows the selected category System Prompt. hookLine must be a natural Bahasa Indonesia opening hook (maximum 15 words).',
     'All score fields must be numbers from 0 to 100 and reflect the actual concept. keyChanges must be an array of 3 to 5 substantive changes from the original idea.',
     'Do not add markdown fences, explanations outside JSON, or keys outside the required response contract.',
     '=== END OUTPUT FORMAT CONTRACT ===',
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
 
   const cleanHistoryField = (value, maxLength = 360) =>
     typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, maxLength) : '';
@@ -449,20 +461,21 @@ export function buildEnhanceIdeaPrompts({
     : '';
 
   const isSilentNoVoice =
-    dialogLanguage === 'none' ||
-    dialogueMode === 'none' ||
-    (dialogueMode === 'auto' && SILENT_BY_DEFAULT_CATEGORIES.has(String(categoryId || '').toLowerCase()));
+    !isMicrodramaEnhance &&
+    (dialogLanguage === 'none' ||
+      dialogueMode === 'none' ||
+      (dialogueMode === 'auto' && SILENT_BY_DEFAULT_CATEGORIES.has(String(categoryId || '').toLowerCase())));
 
   const dialogueModeRule = isSilentNoVoice
     ? '\nDialogue & Audio Format (MANDATORY — ZERO DIALOGUE / EXPRESSIVE VISUAL PANTOMIME): ZERO spoken dialogue, ZERO narrator voiceover, ZERO "Narator: ..." or quoted speech! Convey 100% of the story and comedy purely through unmistakable facial expressions (bulging eyes, nervous sweat drops, smug smirk, slumped defeat), posture, attitude, behavioral gags, and clear visual cause-and-effect events (SFX/ambience only) so any viewer instantly understands the implied meaning silently.'
-    : dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
+    : !isMicrodramaEnhance && dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
       ? '\nDialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — sharpen this idea around direct spoken interaction between characters, NOT passive narrator voiceover.'
-      : dialogueMode === 'narration' && dialogLanguage !== 'none'
+      : !isMicrodramaEnhance && dialogueMode === 'narration' && dialogLanguage !== 'none'
         ? '\nDialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — frame this idea clearly for punchy storyteller/narrator voiceover.'
         : '';
 
   const cameraLockNote =
-    normCam !== 'auto'
+    !isMicrodramaEnhance && normCam !== 'auto'
       ? ` (MANDATORY USER CAMERA LOCK: strictly honor '${normCam}', NEVER convert into another perspective!)`
       : '';
 
@@ -480,15 +493,17 @@ Kategori: ${categoryId} | Platform: ${platform} | Durasi Target: ${duration} | G
 Mode Kamera: ${normCam}${cameraLockNote}${dialogueModeRule}
 Kembangkan menjadi konsep yang secara kreatif berbeda tetapi tetap jelas berakar pada ide utama pengguna. Jangan sekadar mengganti kata atau menambahkan kalimat sensasional.`;
 
-  const dialoguePsychologyEnhanceDirective = buildDialoguePsychologyDirective({
-    categoryId,
-    dialoguePsychology,
-    tropeArchetype,
-    cliffhangerStyle,
-    cameraMode: normCam,
-    dialogueMode,
-    dialogLanguage,
-  });
+  const dialoguePsychologyEnhanceDirective = isMicrodramaEnhance
+    ? ''
+    : buildDialoguePsychologyDirective({
+        categoryId,
+        dialoguePsychology,
+        tropeArchetype,
+        cliffhangerStyle,
+        cameraMode: normCam,
+        dialogueMode,
+        dialogLanguage,
+      });
 
   const contextBlocks = [
     creativeDirectionBlock,
@@ -1239,8 +1254,15 @@ export default async function handler(req, res) {
         });
       }
       const isCommercialCategory = ['product-story', 'affiliate-marketing'].includes(categoryId);
+      const isMicrodramaIdeas = categoryId === 'microdrama';
+      // Microdrama is governed only by the Short Drama Studio rules: character dialogue is mandatory.
+      const effectiveIdeaDialogueMode = isMicrodramaIdeas ? 'character_dialogue' : dialogueMode;
+      const effectiveIdeaDialogLanguage =
+        isMicrodramaIdeas && (!dialogLanguage || dialogLanguage === 'none') ? 'indonesian' : dialogLanguage;
 
       const resolvedCameraMode = normalizeCameraMode(rawCameraMode);
+      // Microdrama ignores the vlog/POV/cinematic camera-mode framework (the Short Drama Studio rules own the shots).
+      const effectiveIdeaCameraMode = isMicrodramaIdeas ? 'cinematic_third_person' : resolvedCameraMode;
       const ideaStyleSpec = resolveStyleSpec(visualStyle || 'cinematic_realistic');
       const ideaTotalSec = parseDurationSeconds(duration, isProductAd ? 10 : 15);
       const midTwistWindowLabel =
@@ -1264,27 +1286,28 @@ export default async function handler(req, res) {
                 ? 'YouTube Shorts (9:16 Vertical)'
                 : 'TikTok (9:16 Vertical)';
       const schemaCameraModeHint =
-        resolvedCameraMode !== 'auto'
-          ? resolvedCameraMode
+        effectiveIdeaCameraMode !== 'auto'
+          ? effectiveIdeaCameraMode
           : 'vlog_host | first_person_pov | cinematic_third_person';
 
       const isSilentIdeaMode =
-        dialogLanguage === 'none' ||
-        dialogueMode === 'none' ||
-        (dialogueMode === 'auto' && SILENT_BY_DEFAULT_CATEGORIES.has(String(categoryId || '').toLowerCase()));
+        !isMicrodramaIdeas &&
+        (dialogLanguage === 'none' ||
+          dialogueMode === 'none' ||
+          (dialogueMode === 'auto' && SILENT_BY_DEFAULT_CATEGORIES.has(String(categoryId || '').toLowerCase())));
 
       const languageInstruction =
         isSilentIdeaMode
           ? 'None (Tanpa Dialog / Tanpa Suara — ekspresi, tingkah laku, sikap & SFX visual saja)'
-          : dialogLanguage === 'javanese'
+          : effectiveIdeaDialogLanguage === 'javanese'
             ? 'Bahasa Jawa'
-            : dialogLanguage === 'sundanese'
+            : effectiveIdeaDialogLanguage === 'sundanese'
               ? 'Bahasa Sunda'
-              : dialogLanguage === 'malay'
+              : effectiveIdeaDialogLanguage === 'malay'
                 ? 'Bahasa Melayu natural'
-                : dialogLanguage === 'english'
+                : effectiveIdeaDialogLanguage === 'english'
                   ? 'English'
-                  : dialogLanguage === 'mixed'
+                  : effectiveIdeaDialogLanguage === 'mixed'
                     ? 'Campuran / Code-switching (Bahasa Indonesia + English natural)'
                     : 'Bahasa Indonesia santai kontemporer';
 
@@ -1302,8 +1325,9 @@ export default async function handler(req, res) {
             .join('\n')}\n`
           : '';
 
-      const anglesContext =
-        assignedAngles.length > 0
+      const anglesContext = isMicrodramaIdeas
+        ? ''
+        : assignedAngles.length > 0
           ? `\nASSIGNED CREATIVE ANGLES:\n${assignedAngles
             .map((ang, idx) =>
               effectiveTopic
@@ -1370,48 +1394,63 @@ export default async function handler(req, res) {
         },
         categoryId
       );
-      const viralArcIdeasDirective = buildCategoryViralArcDirective({
-        categoryId,
-        tropeArchetype: requestedIdeaTrope,
-        cliffhangerStyle: requestedIdeaClosing,
-        stage: 'ideas',
-      });
-      const episodicIdeasDirective = buildEpisodicIdeasDirective({
-        categoryId,
-        totalEpisodes: normIdeaEpisodic.totalEpisodes,
-        tropeArchetype: normIdeaEpisodic.tropeArchetype,
-        cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
-        culturalStylePreset: normIdeaEpisodic.culturalStylePreset,
-        hasModelImg: Boolean(ideaModelImg),
-        hasCoStarImg: Boolean(ideaCoStarImg),
-        storyFormat: normIdeaEpisodic.storyFormat,
-        episodeCountMode: normIdeaEpisodic.episodeCountMode,
-        userBrief: payload?.episodeComplexityBrief || effectiveTopic,
-        creativeEntropy: creativeEntropy || '',
-        history: recentList,
-      });
+      const viralArcIdeasDirective = isMicrodramaIdeas
+        ? ''
+        : buildCategoryViralArcDirective({
+            categoryId,
+            tropeArchetype: requestedIdeaTrope,
+            cliffhangerStyle: requestedIdeaClosing,
+            stage: 'ideas',
+          });
+      const episodicIdeasDirective = isMicrodramaIdeas
+        ? buildMicrodramaIdeasRules({
+            totalEpisodes: normIdeaEpisodic.totalEpisodes,
+            storyType: normIdeaEpisodic.storyType,
+            culturalStylePreset: normIdeaEpisodic.culturalStylePreset,
+            visualStyleId: visualStyle,
+            hasModelImg: Boolean(ideaModelImg),
+            hasCoStarImg: Boolean(ideaCoStarImg),
+          })
+        : buildEpisodicIdeasDirective({
+            categoryId,
+            totalEpisodes: normIdeaEpisodic.totalEpisodes,
+            tropeArchetype: normIdeaEpisodic.tropeArchetype,
+            cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
+            culturalStylePreset: normIdeaEpisodic.culturalStylePreset,
+            hasModelImg: Boolean(ideaModelImg),
+            hasCoStarImg: Boolean(ideaCoStarImg),
+            storyFormat: normIdeaEpisodic.storyFormat,
+            episodeCountMode: normIdeaEpisodic.episodeCountMode,
+            userBrief: payload?.episodeComplexityBrief || effectiveTopic,
+            creativeEntropy: creativeEntropy || '',
+            history: recentList,
+          });
 
-      const dialoguePsychologyIdeasDirective = buildDialoguePsychologyDirective({
-        categoryId,
-        dialoguePsychology,
-        tropeArchetype: normIdeaEpisodic.tropeArchetype,
-        cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
-        cameraMode: resolvedCameraMode,
-        dialogueMode,
-        dialogLanguage,
-      });
+      const dialoguePsychologyIdeasDirective = isMicrodramaIdeas
+        ? ''
+        : buildDialoguePsychologyDirective({
+            categoryId,
+            dialoguePsychology,
+            tropeArchetype: normIdeaEpisodic.tropeArchetype,
+            cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
+            cameraMode: resolvedCameraMode,
+            dialogueMode,
+            dialogLanguage,
+          });
 
-      const cameraModeIdeasDirective = [
-        buildCameraModeDirective({
-          cameraMode: resolvedCameraMode,
-          categoryId,
-          dialogLanguage,
-          stage: 'ideas',
-        }),
-        dialoguePsychologyIdeasDirective,
-      ]
-        .filter(Boolean)
-        .join('\n\n');
+      const cameraModeIdeasDirective = isMicrodramaIdeas
+        ? ''
+        : [
+            buildCameraModeDirective({
+              cameraMode: resolvedCameraMode,
+              categoryId,
+              dialogLanguage,
+              stage: 'ideas',
+            }),
+            dialoguePsychologyIdeasDirective,
+          ]
+            .filter(Boolean)
+            .join('\n\n');
       const timeTravelIdeasLocationDirective = buildTimeTravelLocationDirective({
         categoryId,
         locationId: payload?.timeTravelLocationId || '',
@@ -1444,10 +1483,13 @@ export default async function handler(req, res) {
             description: payload?.subcatDescription || '',
           },
           selectedParameters: {
+            storyType: normIdeaEpisodic.storyType,
             tropeArchetype: normIdeaEpisodic.tropeArchetype,
             cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
-            cameraMode: resolvedCameraMode,
+            cameraMode: effectiveIdeaCameraMode,
             visualStyle: visualStyle || '',
+            totalEpisodes: normIdeaEpisodic.totalEpisodes,
+            episodeCountMode: normIdeaEpisodic.episodeCountMode,
           },
         }),
         '=== END USER INPUT CONTEXT ===',
@@ -1470,16 +1512,20 @@ export default async function handler(req, res) {
       });
 
       const isProductStoryDirectCategory = String(categoryId || '').trim().toLowerCase() === 'product-story';
-      const conciseIdeaDensityRule = isSilentIdeaMode
-        ? 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO DIALOGUE PANTOMIME): Keep every field crisp and vividly visual — "hook" 14-24 words (pure silent visual/expression hook, ZERO spoken quotes); "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 16-26 words describing unmistakable facial expressions, body language, character behavior, attitude, and visual cause-and-effect event ONLY — STRICTLY ZERO "Narator:", ZERO dialog, ZERO quoted speech!; "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.'
-        : isProductStoryDirectCategory
-          ? 'PRODUCT AD COPY DENSITY: Keep "hook" as one strong spoken line; "premise" as a 16-26 word buyer-focused ad angle; "synopsis" as the complete natural Indonesian voiceover timed to the selected duration (usually 5-8 short sentences); each "storyBeats" item as one distinct visual cue plus one separate, complete spoken VO line. For a 15-second video, keep each spoken line concise (about 3-7 words) and make the full script flow naturally from hook to CTA.'
-          : 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO QUALITY LOSS): Keep every field sharp, clear, and free of filler — "hook" 14-24 words; "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 18-30 words containing one distinct visual action and, when audio is enabled, one natural spoken line of roughly 5-14 words. The spoken line must react to that exact moment or move the story forward; use everyday Indonesian, consistent character names, and clear speaker labels. Never put camera directions in a quote, repeat the same obstacle, or use a stiff 3-word poetic caption. Keep the cause-and-effect chain clear from opening to payoff; "conflict", "ending", "localizationNotes", and "creativeRationale" should each be 12-20 words. If "seriesBible" is present, keep each episode outline field 8-15 words.';
+      const conciseIdeaDensityRule = isMicrodramaIdeas
+        ? 'SHORT DRAMA STUDIO IDEA DENSITY (MANDATORY): Keep every creator-facing field in natural Bahasa Indonesia: "hook" is the opening event (one physical event or one unmissable line); each "storyBeats" item is one visible event of Episode 1, 8–28 words, with a quoted spoken line in the chosen language when that panel speaks (normal spoken budget: 3–8 words; one long line up to 15 words at the key moment only); "premise" and "synopsis" state the unfair wrong, the goal and the deadline — not vague themes; "conflict" and "ending" are concrete. If "seriesBible" is present, each episode outline field must be one complete sentence; together the five fields of one episode read as a 3–5 sentence mini-story with a visible reason in every decision. Never put camera directions inside a quote.'
+        : isSilentIdeaMode
+          ? 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO DIALOGUE PANTOMIME): Keep every field crisp and vividly visual — "hook" 14-24 words (pure silent visual/expression hook, ZERO spoken quotes); "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 16-26 words describing unmistakable facial expressions, body language, character behavior, attitude, and visual cause-and-effect event ONLY — STRICTLY ZERO "Narator:", ZERO dialog, ZERO quoted speech!; "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.'
+          : isProductStoryDirectCategory
+            ? 'PRODUCT AD COPY DENSITY: Keep "hook" as one strong spoken line; "premise" as a 16-26 word buyer-focused ad angle; "synopsis" as the complete natural Indonesian voiceover timed to the selected duration (usually 5-8 short sentences); each "storyBeats" item as one distinct visual cue plus one separate, complete spoken VO line. For a 15-second video, keep each spoken line concise (about 3-7 words) and make the full script flow naturally from hook to CTA.'
+            : 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO QUALITY LOSS): Keep every field sharp, clear, and free of filler — "hook" 14-24 words; "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 18-30 words containing one distinct visual action and, when audio is enabled, one natural spoken line of roughly 5-14 words. The spoken line must react to that exact moment or move the story forward; use everyday Indonesian, consistent character names, and clear speaker labels. Never put camera directions in a quote, repeat the same obstacle, or use a stiff 3-word poetic caption. Keep the cause-and-effect chain clear from opening to payoff; "conflict", "ending", "localizationNotes", and "creativeRationale" should each be 12-20 words. If "seriesBible" is present, keep each episode outline field 8-15 words.';
 
       const ideaStoryBeatsFormatRule = `Storyboard Format for This Session: ${ideaPanelSpec.badgeEn} — Write EXACTLY ${ideaPanelSpec.panelCount} concise Indonesian beat ${ideaPanelSpec.panelCount === 1 ? 'preview' : 'previews'
         } in "storyBeats" (Panel 1${ideaPanelSpec.panelCount > 1 ? `..Panel ${ideaPanelSpec.panelCount}` : ' Master Continuous Shot / Loop'
         }).`;
-      const categoryQualityDirective = buildCategoryQualityDirective(categoryId);
+      const categoryQualityDirective = isMicrodramaIdeas
+        ? ''
+        : buildCategoryQualityDirective(categoryId);
 
       const SHARD_SUB_LENSES = [
         'SUDUT DRAMATIK A — Konflik Status / Rahasia Terbongkar di Ruang Publik atau Momen Krusial',
@@ -1498,7 +1544,9 @@ export default async function handler(req, res) {
       const buildIdeasPromptForSlot = ({ slotCount = count, shardIdx = 0 } = {}) => {
         const slotSeed = entropyNum + shardIdx * 7919;
         const isParallelShard = count > 1 && slotCount === 1;
-        const slotAnglesBlock = isParallelShard
+        const slotAnglesBlock = isMicrodramaIdeas
+          ? ''
+          : isParallelShard
           ? `\nASSIGNED CREATIVE ANGLE FOR THIS IDEA (Variant #${shardIdx + 1} of ${count}):\n- Primary ${effectiveTopic ? 'Hook / Pacing Lens' : 'Angle'}: ${assignedAngles[shardIdx] || assignedAngles[0] || 'Fresh high-retention viral angle'
           }\n- Mandatory Distinct Sub-Lens: ${SHARD_SUB_LENSES[shardIdx % SHARD_SUB_LENSES.length]}${assignedAngles.length > 1
             ? effectiveTopic
@@ -1525,14 +1573,14 @@ Target Duration: ${ideaTotalSec} seconds (preset: ${duration} | ${midVideoBeatDi
 Visual Style: ${ideaStyleSpec.label} (${ideaStyleSpec.id}) — ${ideaStyleSpec.promptKeywords}
 Target AI Video Model: ${payload?.targetModel || 'universal-neutral'}
 Target Audience: ${targetAudience}
-Camera & Interaction Mode: ${resolvedCameraMode} (Allowed JSON "cameraMode" value: ${schemaCameraModeHint})${resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : ' (Respect the selected category System Prompt, the explicit camera-mode choice, and the main subject.)'}
+Camera & Interaction Mode: ${effectiveIdeaCameraMode} (Allowed JSON "cameraMode" value: ${schemaCameraModeHint})${isMicrodramaIdeas ? ' (microdrama uses cinematic third-person coverage; do not use vlog or POV framing)' : resolvedCameraMode !== 'auto' ? ' (MANDATORY USER LOCK — every idea MUST strictly set "cameraMode" to this exact mode!)' : ' (Respect the selected category System Prompt, the explicit camera-mode choice, and the main subject.)'}
 Output Language for Ideas & Panel Previews: WAJIB 100% Bahasa Indonesia (agar kreator memahami utuh rencana storyboard)
 Dialogue Language: ${languageInstruction}
 ${isSilentIdeaMode
             ? `Dialogue & Audio Format (MANDATORY — ZERO DIALOGUE / VISUAL EXPRESSIVE PANTOMIME): SILENT PANTOMIME STORYTELLING ONLY! Write ZERO spoken dialogue, ZERO narrator voiceover, ZERO "Narator: ...", ZERO "Vlogger: ...", and ZERO quoted speech in hook or storyBeats! Tell the ENTIRE joke/drama/implied message through clear visual behavior, exaggerated facial expressions (bulging eyes, cold sweat, frozen panic, smug grin, slumped shoulders), character attitude, physical reaction, and visual chain of events that the viewer immediately understands silently without a single spoken word!`
-            : dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
+            : effectiveIdeaDialogueMode === 'character_dialogue' && effectiveIdeaDialogLanguage !== 'none'
               ? `Dialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — Design every idea as a direct back-and-forth spoken conversation between at least 2 distinct characters interacting with each other. DO NOT use a storyteller/narrator voiceover or narration-based storytelling concept.`
-              : dialogueMode === 'narration' && dialogLanguage !== 'none'
+              : effectiveIdeaDialogueMode === 'narration' && effectiveIdeaDialogLanguage !== 'none'
                 ? `Dialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — Use a clear storyteller/narrator voiceover format to guide the video.`
                 : ''}${historyContext}${slotAnglesBlock}
 ${conciseIdeaDensityRule}
@@ -1827,10 +1875,12 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         });
       }
 
-      // Microdrama must remain a spoken character-to-character story, including legacy projects
-      // whose saved parameters still contain auto, narration, none, or a silent language setting.
+      // Microdrama is governed exclusively by the Short Drama Studio rules. It stays a spoken
+      // character-to-character story, including legacy projects whose saved parameters still
+      // contain auto, narration, none, or a silent language setting.
+      const isMicrodramaStory = ideaCatId === 'microdrama';
       const effectiveDialogueMode =
-        ideaCatId === 'microdrama' ? 'character_dialogue' : requestedDialogueMode;
+        isMicrodramaStory ? 'character_dialogue' : requestedDialogueMode;
       const effectiveDialogLanguage =
         ideaCatId === 'microdrama' && (!dialogLanguage || dialogLanguage === 'none')
           ? 'indonesian'
@@ -1866,12 +1916,14 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const resolvedStoryCameraMode = normalizeCameraMode(
         requestedCameraMode || idea?.cameraMode || 'auto'
       );
-      const storyCameraModeDirective = buildCameraModeDirective({
-        cameraMode: resolvedStoryCameraMode,
-        categoryId: ideaCatId,
-        dialogLanguage: effectiveDialogLanguage,
-        stage: 'storyboard',
-      });
+      const storyCameraModeDirective = isMicrodramaStory
+        ? ''
+        : buildCameraModeDirective({
+            cameraMode: resolvedStoryCameraMode,
+            categoryId: ideaCatId,
+            dialogLanguage: effectiveDialogLanguage,
+            stage: 'storyboard',
+          });
 
       const isCharacterDialogueMode = includeVoiceover && effectiveDialogueMode === 'character_dialogue';
       const isNarrationMode = includeVoiceover && effectiveDialogueMode === 'narration';
@@ -1893,22 +1945,11 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 - Use a clear storyteller/narrator voiceover guiding the scenes, with concise spoken narration aligned to the visual progression.`
             : '';
 
-      const microdramaDialogueQualityDirective = ideaCatId === 'microdrama'
-        ? `MICRODRAMA DIALOGUE & WARDROBE QUALITY GATE (NON-NEGOTIABLE):
-- Dialogue is mandatory in Microdrama. This must be a scene between characters, NOT a narrated summary. At least two distinct named characters must speak.
-- Format every audible line as "Character Name: \\"a complete, natural spoken sentence\\"". The speaker label is metadata only and MUST NOT be the only text in the line. Never output "Alya → Raka" without the words Alya actually says.
-- The next line must make sense as a direct response to the preceding line. Keep the same immediate conflict, answer the question or accusation, add relevant evidence, and make the twist/payoff/cliffhanger understandable without captions or narrator explanation.
-- Use clear contemporary speech suited to the character's age, work, relationship, social context, location, and emotional state. No unrelated lines, exposition dumps, incomplete thoughts, or unnatural slang.
-- VISUAL-TO-DIALOGUE LOCK: every line must match what is visibly happening in THAT SAME numbered scene, using only its action, expression, props, setting, and character positions. Never invent a different setting, activity, mystery, danger, or reaction.
-- Include "dialogueSpeaker" (exact canonical Character Bible name or empty), "dialogueIntent", "dialogueRespondsTo", "visibleCharacters" (only Character Bible names), and "silentBeatReason" when silent. Never use "named character", "Tema", "Pilihan", or "Lawan Bicara".
-- Keep every spoken line concise enough for its panel time (~2.2 words/sec). Write a shorter complete sentence instead of truncating it; end with natural punctuation. No dangling final fragments.
-- If the last panel is <=2.4 seconds, reserve it as a silent reaction/landing hold. Put the payoff in an earlier panel.
-- Put speech in "dialogue"; keep "narration": "" in every scene. Do not substitute generic narrator voiceover for character speech. All spoken lines must flow into Codeblock 2 timeline audio and audio_design.voiceover.lines.
-- Silent/SFX-only panels are permitted only for a purposeful reaction or dramatic pause; they must not replace the conversational exchange.
-- CHARACTER WARDROBE BIBLE: Give every named character a distinct, specific "clothing" description (garment type, cut, color, material, shoes, and relevant accessories), grounded in age, personality, role/job, socioeconomic context, location, weather, and story time. Never use generic clothing or copy one character's outfit onto another.
-- Keep each character's chosen outfit identical across panels in the same continuous day/event. Change it only for a clear story reason (new day/event or required costume change), state that reason, and keep the new outfit consistent afterward.
-- When a reference photo is supplied, lock face, apparent age, hairstyle/hijab, skin tone, and identity, but let AI adapt the outfit to the story unless the user explicitly selected full face-and-outfit lock.`
-        : '';
+      // Legacy Fixprom microdrama dialogue gate is retired: the Short Drama Studio rules own it.
+      const microdramaDialogueQualityDirective = '';
+      const effectiveStoryDialogueDirective = isMicrodramaStory
+        ? buildMicrodramaDialogueRules({ dialogLanguage: effectiveDialogLanguage })
+        : dialogueModeDirective;
 
       // Target Platform & Aspect Ratio Synchronization
       const platformRaw = (payload?.platform || idea?.platform || '').toLowerCase();
@@ -1945,17 +1986,24 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           premise: idea?.premise || '',
           synopsis: idea?.synopsis || '',
           conflict: idea?.conflict || '',
+          storyType:
+            rawStoryEpisodic?.storyType ||
+            idea?.episodicConfig?.storyType ||
+            idea?.seriesBible?.storyType ||
+            'auto',
           tropeArchetype: requestedStoryTrope,
           cliffhangerStyle: requestedStoryClosing,
         },
         ideaCatId
       );
-      const viralArcStoryDirective = buildCategoryViralArcDirective({
-        categoryId: ideaCatId,
-        tropeArchetype: requestedStoryTrope,
-        cliffhangerStyle: requestedStoryClosing,
-        stage: 'storyboard',
-      });
+      const viralArcStoryDirective = isMicrodramaStory
+        ? ''
+        : buildCategoryViralArcDirective({
+            categoryId: ideaCatId,
+            tropeArchetype: requestedStoryTrope,
+            cliffhangerStyle: requestedStoryClosing,
+            stage: 'storyboard',
+          });
       const storyPanelSpec = resolveEffectivePanelSpec({
         mode: payload?.panelMode || (payload?.singleSceneOnly ? '1' : 'auto'),
         explicitPanelCount: payload?.singleSceneOnly
@@ -1973,7 +2021,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         aspectRatio: targetAspectRatio,
       });
       const expectedPanelCount = storyPanelSpec.panelCount;
-      const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount);
+      const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount, ideaCatId);
       const adaptivePanelDirective = buildAdaptivePanelPromptDirective({
         panelSpec: storyPanelSpec,
         totalSec,
@@ -2085,34 +2133,51 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         rawStoryEpisodic?.seriesBible || idea?.seriesBible || null;
       const activePrevEpisodeCtx =
         rawStoryEpisodic?.previousEpisodeContext || null;
-      const episodicStoryDirective = !isAdOrAffiliate
-        ? buildEpisodicStoryboardDirective({
-          categoryId: ideaCatId,
-          episodeNumber: normStoryEpisodic.episodeNumber,
-          totalEpisodes: normStoryEpisodic.totalEpisodes,
-          tropeArchetype: normStoryEpisodic.tropeArchetype,
-          cliffhangerStyle: normStoryEpisodic.cliffhangerStyle,
-          culturalStylePreset: normStoryEpisodic.culturalStylePreset,
-          storyFormat: normStoryEpisodic.storyFormat,
-          episodeCountMode: normStoryEpisodic.episodeCountMode,
-          seriesBible: activeStorySeriesBible,
-          previousEpisodeContext: activePrevEpisodeCtx,
-          hasModelImg: Boolean(primaryModelImg),
-          hasCoStarImg: Boolean(primaryCoStarImg),
-        })
-        : '';
+      const episodicStoryDirective = isAdOrAffiliate
+        ? ''
+        : isMicrodramaStory
+          ? buildMicrodramaStoryboardRules({
+              episodeNumber: normStoryEpisodic.episodeNumber,
+              totalEpisodes: normStoryEpisodic.totalEpisodes,
+              storyType: normStoryEpisodic.storyType,
+              seriesBible: activeStorySeriesBible,
+              previousEpisodeContext: activePrevEpisodeCtx,
+              hasModelImg: Boolean(primaryModelImg),
+              hasCoStarImg: Boolean(primaryCoStarImg),
+              durationSeconds: totalSec,
+              panelCount: expectedPanelCount,
+              culturalStylePreset: normStoryEpisodic.culturalStylePreset,
+              visualStyleId: payload?.visualStyle || idea?.visualStyle || 'microdrama_vertical',
+              dialogLanguage: effectiveDialogLanguage,
+            })
+          : buildEpisodicStoryboardDirective({
+              categoryId: ideaCatId,
+              episodeNumber: normStoryEpisodic.episodeNumber,
+              totalEpisodes: normStoryEpisodic.totalEpisodes,
+              tropeArchetype: normStoryEpisodic.tropeArchetype,
+              cliffhangerStyle: normStoryEpisodic.cliffhangerStyle,
+              culturalStylePreset: normStoryEpisodic.culturalStylePreset,
+              storyFormat: normStoryEpisodic.storyFormat,
+              episodeCountMode: normStoryEpisodic.episodeCountMode,
+              seriesBible: activeStorySeriesBible,
+              previousEpisodeContext: activePrevEpisodeCtx,
+              hasModelImg: Boolean(primaryModelImg),
+              hasCoStarImg: Boolean(primaryCoStarImg),
+            });
 
       const requestedStoryDialoguePsychology =
         payload?.dialoguePsychology || idea?.dialoguePsychology || 'auto';
-      const dialoguePsychologyStoryDirective = buildDialoguePsychologyDirective({
-        categoryId: ideaCatId,
-        dialoguePsychology: requestedStoryDialoguePsychology,
-        tropeArchetype: requestedStoryTrope,
-        cliffhangerStyle: requestedStoryClosing,
-        cameraMode: resolvedStoryCameraMode,
-        dialogueMode: effectiveDialogueMode,
-        dialogLanguage: effectiveDialogLanguage,
-      });
+      const dialoguePsychologyStoryDirective = isMicrodramaStory
+        ? ''
+        : buildDialoguePsychologyDirective({
+            categoryId: ideaCatId,
+            dialoguePsychology: requestedStoryDialoguePsychology,
+            tropeArchetype: requestedStoryTrope,
+            cliffhangerStyle: requestedStoryClosing,
+            cameraMode: resolvedStoryCameraMode,
+            dialogueMode: effectiveDialogueMode,
+            dialogLanguage: effectiveDialogLanguage,
+          });
 
       const { systemPrompt } = buildStaticFirstStorySystemPrompt({
         isAdOrAffiliate,
@@ -2122,8 +2187,9 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         totalSec,
         timelineSpec,
         includeVoiceover,
+        characterDialogueOnly: isMicrodramaStory,
         languageInstruction,
-        dialogueModeDirective: [dialogueModeDirective, dialoguePsychologyStoryDirective, microdramaDialogueQualityDirective]
+        dialogueModeDirective: [effectiveStoryDialogueDirective, dialoguePsychologyStoryDirective, microdramaDialogueQualityDirective]
           .filter(Boolean)
           .join('\n\n'),
         styleSpec,
@@ -2159,7 +2225,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 ${isAdOrAffiliate && resolvedProductBrand ? `- Product / Brand Name: ${resolvedProductBrand}` : ''}
 - Target Platform: ${platformRaw || 'Standard'} (Aspect Ratio: ${targetAspectRatio})
 - Visual Style: ${resolvedVisualStyle}${styleNegativeClause ? `\n- Visual Negative Guardrails (Avoid): ${styleNegativeClause}` : ''}
-- Camera & Interaction Mode: ${resolvedStoryCameraMode}
+- Camera & Interaction Mode: ${isMicrodramaStory ? 'cinematic_third_person — Short Drama Studio framing rules in the system prompt are authoritative' : resolvedStoryCameraMode}
 - Total Duration: ${totalSec} Seconds (Time Slots: ${timelineSpec.slots.join(', ')})
 - Creator Explanation Language: WAJIB 100% Bahasa Indonesia (planSummary, Character/World Bible, scene summaries)
 - AI Execution Prompt Language (VISUALS ONLY): WAJIB 100% PURE ENGLISH ONLY for visual, camera, lighting, physical action, and environment fields (englishAnchor, englishEnvironment, englishBeat, englishAction, englishReaction, englishKeyObject, englishSetting, englishSfx, camera.*, lighting)
@@ -2175,7 +2241,9 @@ ${includeVoiceover
           }`
           : `- Dialogue & Voiceover Mode: SILENT / TANPA VOICEOVER (VISUAL & SFX ONLY) — MANDATORY. Set "voiceoverLine": "", "dialogue": "", and "narration": "" on EVERY scene. Zero spoken words.`}
 ${resolvedAudience ? `- Target Audience: ${resolvedAudience}` : ''}
-${!isAdOrAffiliate && normStoryEpisodic.totalEpisodes > 1 ? `- Multi-Episode Series Mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'MUST END ON UNRESOLVED CLIFFHANGER IN PANEL 8' : 'SERIES FINALE — DELIVER FULL CATHARTIC PAYOFF IN PANEL 8'})` : ''}
+${!isAdOrAffiliate && normStoryEpisodic.totalEpisodes > 1 ? (isMicrodramaStory
+            ? `- Short Drama Studio series mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'NOT the finale — cut on a clear event before the reply, with a new cliffhanger of a different kind than the previous episode' : 'FINALE — enemies fall from smallest to biggest, the goal is resolved on screen, the last shot mirrors the first, plus one honest twist toward the future'})`
+            : `- Multi-Episode Series Mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'MUST END ON UNRESOLVED CLIFFHANGER IN PANEL 8' : 'SERIES FINALE — DELIVER FULL CATHARTIC PAYOFF IN PANEL 8'})`) : ''}
 
 === USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===\n${storyInputReferenceData}\n=== END USER INPUT CONTEXT ===\n=== STORY IDEA TO DEVELOP ===
 Title: ${idea.title}
@@ -2274,12 +2342,15 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
             location: scene?.location || {},
             camera: scene?.camera || {},
             imagePrompt: scene?.imagePrompt || '',
+            dialogueDraft: scene?.dialogue || '',
           })),
           timing: {
             totalSeconds: totalSec,
             panelSeconds: timelineSpec.panelSeconds,
             maxSpokenPanels: timelineSpec.maxSpokenPanels,
             maxTotalWords: timelineSpec.maxTotalVoWords,
+            targetWordsMin: timelineSpec.microdramaDialogueBudget?.minWords || Math.round(timelineSpec.maxTotalVoWords * 0.7),
+            targetWordsMax: timelineSpec.microdramaDialogueBudget?.maxWords || timelineSpec.maxTotalVoWords,
             endingPanelMustBeSilent: expectedPanelCount > 1 && Number(timelineSpec.panelSeconds[expectedPanelCount - 1] || 0) <= 2.4,
           },
         };
@@ -2290,8 +2361,9 @@ RULES:
 2. Replace generic placeholder visual actions with concrete 18-32 word actions preserving the supplied visible event; never write "Tema & Pilihan acts according to the story beat".
 3. Dialogue MUST match the same numbered panel's visible action and expression. Each next spoken turn directly answers, challenges, explains, or reacts to the previous spoken turn within one continuous conflict. Never add unrelated "guys look", exploration, mystery, or generic filler lines.
 4. Use ONLY exact, distinct Character Bible names. An on-camera speaker must also appear in visibleCharacters. Never use placeholders ("named character", "speaker", "Tema", "Pilihan", "Lawan Bicara") or invent a speaker.
-5. Return 2-6 concise spoken turns with at least two different speakers, never exceeding the supplied maxSpokenPanels. Silent panels require a reason in silentBeatReason.
-6. Every dialogue is a complete natural sentence with terminal punctuation, not a fragment. Use at most floor(panelSeconds*2.2) words in its panel. Never shorten by deleting trailing words.
+5. Return 2 to ${timelineSpec.maxSpokenPanels} spoken turns with two to four different speakers. Use as many panels as the timing budget needs (up to all ${timelineSpec.maxSpokenPanels} spoken panels) so the WHOLE dialogue lands within targetWordsMin–targetWordsMax words (hard ceiling maxTotalWords); do NOT compress the episode into a few 3-word fragments. Silent panels require a reason in silentBeatReason. FIXPROM PANEL ADAPTATION: one speaker per panel; a spoken turn may contain one to four short sentences by that same speaker (each sentence 3–8 words; one longer sentence up to 15 words at the key moment). To meet the target with 8 speaking panels: about 9–11 words / about 2 sentences per turn at 60 seconds, 14–17 words / about 3 sentences at 90 seconds, and 18–23 words / about 3–4 sentences at 120 seconds.
+6. Every dialogue is a complete natural utterance ending with terminal punctuation, not a fragment; it may hold one to four complete short sentences from the same speaker. Use at most floor(panelSeconds*2.2) words in its panel. Never shorten by deleting trailing words.
+6b. Each panel includes dialogueDraft from the episode writer. Preserve its speaker and words whenever they match the visible panel and these rules; do not drop a supplied turn and do not shorten the episode's dialogue to fewer turns. Only fix genuine speaker/visual/timing mismatches.
 7. If endingPanelMustBeSilent is true, the final panel MUST be silent; never move its line to another panel.
 8. Every spoken line requires dialogueIntent and dialogueRespondsTo. The first line responds to the opening visual hook; subsequent lines respond directly to the preceding turn.
 9. Use the selected project dialogue language. This is character dialogue only; never add narration.

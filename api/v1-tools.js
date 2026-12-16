@@ -115,6 +115,10 @@ import {
   buildContinuousClipSegmentsPack,
 } from '../src/lib/flowstoryboard/microdrama-series-engine.mjs';
 import {
+  buildMicrodramaIdeasRules,
+  buildMicrodramaStoryboardRules,
+} from '../src/lib/flowstoryboard/microdrama-studio-rules.mjs';
+import {
   parseDurationSeconds,
   formatDurationPreset,
   buildPanelTimelineSpec,
@@ -817,6 +821,9 @@ export default async function handler(req, res) {
       subcatDescription = '',
       tropeArchetype = 'auto',
       cliffhangerStyle = 'auto',
+      storyType = 'auto',
+      culturalStylePreset = 'indonesia_modern',
+      visualStyleId = '',
       episodeNumber = 1,
       totalEpisodes = 1,
       count: rawCount = 1,
@@ -831,8 +838,10 @@ export default async function handler(req, res) {
     } = req.body || {};
     const category = normalizeCategoryId(rawCategory || categoryId || 'relatable-animated');
     const ideaPreset = getCategoryViralPreset(category);
-    const resolvedIdeaDialogueMode =
-      rawIdeaDialogueMode && rawIdeaDialogueMode !== 'auto'
+    const isMicrodramaIdeas = category === 'microdrama';
+    const resolvedIdeaDialogueMode = isMicrodramaIdeas
+      ? 'character_dialogue'
+      : rawIdeaDialogueMode && rawIdeaDialogueMode !== 'auto'
         ? rawIdeaDialogueMode
         : category === 'stickman'
           ? 'none'
@@ -907,14 +916,16 @@ export default async function handler(req, res) {
       category,
       'trend_first'
     );
-    const ideaCameraDir = buildCameraModeDirective({
-      cameraMode: resolvedIdeaCameraMode,
-      categoryId: category,
-      dialogLanguage: effectiveIdeaDialogLang,
-      stage: 'ideas',
-    });
+    const ideaCameraDir = isMicrodramaIdeas
+      ? ''
+      : buildCameraModeDirective({
+          cameraMode: resolvedIdeaCameraMode,
+          categoryId: category,
+          dialogLanguage: effectiveIdeaDialogLang,
+          stage: 'ideas',
+        });
     const isWhatIfIdea = category === 'what-if';
-    const ideaViralArcDir = isWhatIfIdea ? '' : buildCategoryViralArcDirective({
+    const ideaViralArcDir = isWhatIfIdea || isMicrodramaIdeas ? '' : buildCategoryViralArcDirective({
       categoryId: category,
       tropeArchetype,
       cliffhangerStyle,
@@ -922,8 +933,14 @@ export default async function handler(req, res) {
       totalEpisodes,
       stage: 'ideas',
     });
-    const ideaEpisodicDir =
-      category === 'microdrama' || Number(totalEpisodes) > 1
+    const ideaEpisodicDir = isMicrodramaIdeas
+      ? buildMicrodramaIdeasRules({
+          totalEpisodes,
+          storyType,
+          culturalStylePreset,
+          visualStyleId,
+        })
+      : Number(totalEpisodes) > 1
         ? buildEpisodicIdeasDirective({
             categoryId: category,
             episodeCount: totalEpisodes,
@@ -1210,6 +1227,7 @@ Target Durasi: ${duration}`;
       subcatDescription = '',
       tropeArchetype = 'auto',
       cliffhangerStyle = 'auto',
+      storyType = 'auto',
       dialogueMode: rawDialogueMode = 'auto',
       dialoguePsychology: rawDialoguePsychology = 'auto',
       episodeNumber = 1,
@@ -1245,6 +1263,7 @@ Target Durasi: ${duration}`;
       model = 'gpt-6.1-terra',
     } = req.body || {};
     const categoryId = normalizeCategoryId(rawCategoryId);
+    const isMicrodramaStory = categoryId === 'microdrama';
 
     if (categoryId) {
       const hiddenSet = await getHiddenCategoryIdsSet();
@@ -1403,14 +1422,16 @@ Target Durasi: ${duration}`;
     }
 
     const rawVoLang = typeof voiceoverLanguage === 'string' ? voiceoverLanguage.trim().toUpperCase() : '';
-    const effectiveDialogueMode =
-      rawDialogueMode && rawDialogueMode !== 'auto'
+    const effectiveDialogueMode = isMicrodramaStory
+      ? 'character_dialogue'
+      : rawDialogueMode && rawDialogueMode !== 'auto'
         ? rawDialogueMode
         : categoryId === 'stickman'
           ? 'none'
           : 'auto';
-    const includeVo =
-      typeof includeVoiceover === 'boolean'
+    const includeVo = isMicrodramaStory
+      ? true
+      : typeof includeVoiceover === 'boolean'
         ? includeVoiceover
         : effectiveDialogueMode === 'none'
           ? false
@@ -1500,14 +1521,16 @@ Target Durasi: ${duration}`;
       categoryId === 'time-travel' && rawStoryTimeTravelLoc
         ? getTimeTravelLocationById(rawStoryTimeTravelLoc)
         : null;
-    const mcpCameraModeBlock = buildCameraModeDirective({
-      cameraMode: resolvedMcpCameraMode,
-      categoryId: categoryId || '',
-      dialogLanguage: !includeVo ? 'none' : voLang === 'EN' ? 'english' : 'indonesian',
-      stage: 'storyboard',
-    });
+    const mcpCameraModeBlock = isMicrodramaStory
+      ? ''
+      : buildCameraModeDirective({
+          cameraMode: resolvedMcpCameraMode,
+          categoryId: categoryId || '',
+          dialogLanguage: !includeVo ? 'none' : voLang === 'EN' ? 'english' : 'indonesian',
+          stage: 'storyboard',
+        });
     const isWhatIfStory = categoryId === 'what-if';
-    const storyViralArcDir = isWhatIfStory ? '' : buildCategoryViralArcDirective({
+    const storyViralArcDir = isWhatIfStory || isMicrodramaStory ? '' : buildCategoryViralArcDirective({
       categoryId: categoryId || 'relatable-animated',
       tropeArchetype,
       cliffhangerStyle,
@@ -1515,8 +1538,22 @@ Target Durasi: ${duration}`;
       totalEpisodes,
       stage: 'storyboard',
     });
-    const storyEpisodicDir =
-      categoryId === 'microdrama' || Number(totalEpisodes) > 1
+    const storyEpisodicDir = isMicrodramaStory
+      ? buildMicrodramaStoryboardRules({
+          episodeNumber,
+          totalEpisodes,
+          storyType,
+          seriesBible: null,
+          previousEpisodeContext: null,
+          hasModelImg: Boolean(primaryModelImg),
+          hasCoStarImg: false,
+          durationSeconds: resolvedDurationSecs,
+          panelCount: 8,
+          culturalStylePreset,
+          visualStyleId,
+          dialogLanguage: voLang === 'EN' ? 'english' : 'indonesian',
+        })
+      : Number(totalEpisodes) > 1
         ? buildEpisodicStoryboardDirective({
             categoryId: categoryId || 'microdrama',
             episodeNumber,
@@ -1525,15 +1562,17 @@ Target Durasi: ${duration}`;
             cliffhangerStyle,
           })
         : '';
-    const storyPsychologyDir = buildDialoguePsychologyDirective({
-      categoryId: categoryId || 'relatable-animated',
-      dialoguePsychology: rawDialoguePsychology,
-      tropeArchetype,
-      cliffhangerStyle,
-      cameraMode: resolvedStoryCamMode,
-      dialogueMode: effectiveDialogueMode,
-      dialogLanguage: !includeVo ? 'none' : voLang === 'EN' ? 'english' : 'indonesian',
-    });
+    const storyPsychologyDir = isMicrodramaStory
+      ? ''
+      : buildDialoguePsychologyDirective({
+          categoryId: categoryId || 'relatable-animated',
+          dialoguePsychology: rawDialoguePsychology,
+          tropeArchetype,
+          cliffhangerStyle,
+          cameraMode: resolvedStoryCamMode,
+          dialogueMode: effectiveDialogueMode,
+          dialogLanguage: !includeVo ? 'none' : voLang === 'EN' ? 'english' : 'indonesian',
+        });
     const storyAdminBlock = [
       categorySystemPrompt,
       mcpStoryTrendBlock ? mcpStoryTrendBlock.trim() : null,

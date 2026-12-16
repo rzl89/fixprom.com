@@ -183,6 +183,7 @@ declare module '@/lib/flowstoryboard/video-duration.mjs' {
     commercialMaxWords: number;
     playbookWordBudgetLabel: string;
     sliceSummaryLabel: string;
+    microdramaDialogueBudget?: { seconds: number; minWords: number; maxWords: number; ceiling: number };
   }
 
   export function parseDurationSeconds(rawInput?: unknown, fallbackSeconds?: number): number;
@@ -200,7 +201,7 @@ declare module '@/lib/flowstoryboard/video-duration.mjs' {
     slots: string[];
     segmentSeconds: number[];
   };
-  export function buildPanelTimelineSpec(totalSecondsInput?: unknown, panelCountInput?: number): PanelTimelineSpec;
+  export function buildPanelTimelineSpec(totalSecondsInput?: unknown, panelCountInput?: number, categoryId?: string): PanelTimelineSpec;
   export function allocateVoiceoverAcrossPanels(
     panelCandidates?: Array<string | { rawVo?: string; faceVisible?: boolean; voiceTag?: string }>,
     specInput?: PanelTimelineSpec | null,

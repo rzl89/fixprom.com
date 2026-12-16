@@ -752,7 +752,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
     });
     const includeVo = shouldIncludeVoiceoverInVideo(project);
     const adaptiveDurationSec = parseDurationSeconds(project.selectedIdea?.estimatedDuration, 15);
-    const adaptiveTimelineSpec = buildPanelTimelineSpec(adaptiveDurationSec, adaptiveCountCandidate);
+    const adaptiveTimelineSpec = buildPanelTimelineSpec(adaptiveDurationSec, adaptiveCountCandidate, project.categoryId);
     const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
     const defBeats = adaptiveSpec.defaultBeats || DEFAULT_8_STORY_BEATS;
 
@@ -908,7 +908,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
   const active8Beats = isHowToCategory ? DEFAULT_8_PLAYBOOK_BEATS : DEFAULT_8_STORY_BEATS;
   const includeVo = shouldIncludeVoiceoverInVideo(project);
   const playbookDurationSec = parseDurationSeconds(project.selectedIdea?.estimatedDuration, 15);
-  const playbookTimelineSpec = buildPanelTimelineSpec(playbookDurationSec, 8);
+  const playbookTimelineSpec = buildPanelTimelineSpec(playbookDurationSec, 8, project.categoryId);
   const projectCameraMode = project.selectedIdea?.cameraMode || 'auto';
   const panels: StoryboardPanelItem[] = [];
 
@@ -1117,7 +1117,7 @@ export function generateStoryboardVideoJson(
     options?.durationOverride ?? project.selectedIdea?.estimatedDuration,
     isPlaybook ? 15 : 10
   );
-  const timelineSpec = buildPanelTimelineSpec(durationSec, panelCount);
+  const timelineSpec = buildPanelTimelineSpec(durationSec, panelCount, project.categoryId);
   const targetEngine = project.targetModel || project.selectedIdea?.targetModel || 'universal-neutral';
   const projectDialogueMode =
     project.categoryId === 'microdrama'
@@ -1567,7 +1567,7 @@ export function applyVoiceoverModeToVideoJson(
     videoJson.duration_seconds ?? project.selectedIdea?.estimatedDuration,
     isPlaybook ? 15 : 10
   );
-  const spec = buildPanelTimelineSpec(durationSec, activePanelTotal);
+  const spec = buildPanelTimelineSpec(durationSec, activePanelTotal, project.categoryId);
   const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
 
   if (isPlaybook) {
@@ -1817,7 +1817,7 @@ export function validateStoryboardPackage(
     (imageJson.on_screen_text?.placements?.length || 0) <= 3;
 
   // 6. Voiceover rule compliance: realistic human speech word budget, zero stage-direction leak, and anti-cutoff tail buffer
-  const spec = buildPanelTimelineSpec(durSec || 15, totalPanels);
+  const spec = buildPanelTimelineSpec(durSec || 15, totalPanels, String(videoJson.category_id || ''));
   const voLines = videoJson.audio_design?.voiceover?.lines || [];
   const voWords = voLines
     .map((l) => stripSpeakerPrefix(l.line))
@@ -1926,7 +1926,7 @@ export function applyDurationToProject(
     rawImageJson.grid_layout?.total_panels || project.scenes?.length || 8,
     rawImageJson.grid_layout?.total_panels === 9
   );
-  const spec = buildPanelTimelineSpec(totalSec, panelCount);
+  const spec = buildPanelTimelineSpec(totalSec, panelCount, project.categoryId);
   const nextImageJson: StoryboardImagePromptJSON =
     panelCount !== 9
       ? {

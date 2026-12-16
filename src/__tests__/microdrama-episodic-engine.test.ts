@@ -84,7 +84,7 @@ describe('Microdrama & Multi-Episode Mini-Series Engine (TikTok / Shorts / FB Re
   });
 
   it('exposes the 4 curated Episode Count Presets (1, 3, 5, 8) and assigns deterministic narrative roles per episode', () => {
-    expect(EPISODE_COUNT_PRESETS.map((p) => p.count)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(EPISODE_COUNT_PRESETS.map((p) => p.count)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
     expect(MICRODRAMA_TROPE_ARCHETYPES.length).toBeGreaterThanOrEqual(6);
     expect(MICRODRAMA_CLIFFHANGER_STYLES.length).toBeGreaterThanOrEqual(6);
 

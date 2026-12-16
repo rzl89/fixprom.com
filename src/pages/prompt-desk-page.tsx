@@ -941,7 +941,7 @@ export const PromptDeskPage: React.FC = () => {
     ? parseDurationSeconds(currentProject.selectedIdea.estimatedDuration, isPlaybookFormat ? 15 : 10)
     : Number((currentProject?.masterStoryboardVideoPrompt as any)?.duration_seconds) || (isPlaybookFormat ? 15 : 10);
   const activeDurationPreset = (formatDurationPreset(expectedDurationSec) || (isPlaybookFormat ? '15s' : '10s')) as DurationRange;
-  const timelineSpec = buildPanelTimelineSpec(expectedDurationSec, panelCount);
+  const timelineSpec = buildPanelTimelineSpec(expectedDurationSec, panelCount, currentProject?.categoryId || '');
 
   const masterImageJson: StoryboardImagePromptJSON =
     currentProject && isPlaybookFormat && Array.isArray(rawMasterImageJson.panels)

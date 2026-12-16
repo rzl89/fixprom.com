@@ -6,7 +6,7 @@
  * ReelShort / DramaBox retention playbooks):
  *  - Tier 1 (`SeriesBible`): Overarching series logline, locked 2–3 character registry,
  *    1–2 contiguous locations, signature visual prop, and backward hook-chained
- *    per-episode outline (1, 3, 5, or 8 episodes).
+ *    per-episode outline (microdrama: 1, 4, 8, or 12 episodes; legacy counts remain accepted).
  *  - Tier 2 (`EpisodicStoryboardDirective` & `PreviousEpisodeBridge`): Step-by-step
  *    8-panel episode generation with Zero-Recap 1-Second Match-Cut Cold Open from
  *    Episode N-1's Panel 8 cliffhanger, verbatim Character Bible anchor locking across
@@ -22,6 +22,10 @@ import {
   normalizeCategoryClosingId,
 } from './category-viral-presets.mjs';
 import { computeAutoClipSegmentationSpec } from './video-duration.mjs';
+import {
+  getMicrodramaEpisodePlan,
+  normalizeMicrodramaStoryType,
+} from './microdrama-studio-rules.mjs';
 import { buildStoryCreativityDirective, normalizeStoryFormat, resolveStoryEpisodeCount } from './story-novelty-engine.mjs';
 import {
   classifyPanelVoiceoverDelivery,
@@ -49,7 +53,7 @@ export const EPISODIC_CAPABLE_CATEGORY_IDS = new Set([
   'food-imagination',
 ]);
 
-export const VALID_EPISODE_COUNTS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+export const VALID_EPISODE_COUNTS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
 
 export const EPISODE_COUNT_PRESETS = Object.freeze(
   VALID_EPISODE_COUNTS.map((count) => ({
@@ -270,6 +274,7 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
       culturalStylePreset: 'indonesia_modern',
       storyFormat: normalizeStoryFormat(raw?.storyFormat, categoryId),
       episodeCountMode: 'manual',
+      storyType: 'auto',
     };
   }
   const storyFormat = normalizeStoryFormat(raw?.storyFormat, categoryId);
@@ -303,6 +308,9 @@ export function normalizeEpisodicConfig(raw = {}, categoryId = '') {
     culturalStylePreset,
     storyFormat,
     episodeCountMode,
+    storyType: isPrimaryMicrodramaCategory(categoryId)
+      ? normalizeMicrodramaStoryType(raw?.storyType)
+      : 'auto',
   };
 }
 
@@ -433,25 +441,34 @@ export function buildFallbackSeriesBible({
   suggestedLocation = 'Ruang utama & koridor lokasi cerita yang terkunci konsisten',
   totalEpisodes = 1,
   tropeArchetype = 'auto',
+  storyType = 'auto',
 } = {}) {
   const normTotal = categoryId
     ? normalizeEpisodeCountPreset(totalEpisodes, categoryId)
     : (VALID_EPISODE_COUNTS.includes(Number(totalEpisodes)) ? Number(totalEpisodes) : 1);
   const normTrope = normalizeTropeArchetype(tropeArchetype, categoryId);
+  const normStoryType = normalizeMicrodramaStoryType(storyType);
   const taxonomy = getCategoryNarrativeTaxonomy(categoryId || 'microdrama');
   const cleanTitle = String(title || 'Mini-Seri Drama Vertikal').trim();
+  // Microdrama fallback uses the Short Drama Studio season roles, never the legacy hook-chain copy.
+  const microPlan = isPrimaryMicrodramaCategory(categoryId)
+    ? getMicrodramaEpisodePlan(normTotal)
+    : null;
 
   const episodesOutline = Array.from({ length: normTotal }, (_, idx) => {
     const epNum = idx + 1;
     const role = resolveEpisodeNarrativeRole(epNum, normTotal);
     const isFirst = epNum === 1;
     const isLast = epNum === normTotal;
+    const planItem = microPlan?.[idx];
 
     return {
       episodeNumber: epNum,
       title:
         normTotal === 1
           ? cleanTitle
+          : planItem
+          ? `Ep ${epNum}: ${planItem.role}`
           : `Ep ${epNum}: ${
               isFirst
                 ? 'Konfrontasi Pembuka & Bukti Awal'
@@ -461,9 +478,11 @@ export function buildFallbackSeriesBible({
                 ? 'Titik Kritis Pra-Finale'
                 : `Eskalasi & Balikan Fakta Bagian ${epNum}`
             }`.trim(),
-      roleLabel: role.roleLabelId,
+      roleLabel: planItem ? planItem.duty : role.roleLabelId,
       hook0to3s: isFirst
         ? String(hook || premise || `Detik 0-3 dibuka langsung di tengah ketegangan utama "${cleanTitle}".`).trim()
+        : planItem
+        ? `Episode ${epNum} dimulai tepat saat Episode ${epNum - 1} terpotong; pertanyaan cliffhanger dijawab dalam 10 detik pertama.`
         : `Lanjut 1 detik tepat setelah cliffhanger Episode ${epNum - 1} tanpa rekap—reaksi langsung memuncak.`,
       coreConflict: String(
         conflict ||
@@ -472,10 +491,21 @@ export function buildFallbackSeriesBible({
       ).trim(),
       keyVisualProp: taxonomy.signaturePropDefaultId,
       midTwist: isLast
-        ? 'Titik balik penentu terakhir menjawab inti ketegangan sejak Episode 1'
+        ? planItem
+          ? 'Twist jujur yang benihnya sudah tampak mengubah siapa yang berkuasa dan meninggalkan pertanyaan.'
+          : 'Titik balik penentu terakhir menjawab inti ketegangan sejak Episode 1'
+        : planItem
+        ? `Satu twist mengubah siapa yang tahu, siapa yang berkuasa, atau siapa yang terancam.`
         : `Kejutan tersembunyi lapis ke-${epNum} terungkap di Panel 5 dan mengubah arah cerita`,
       endingCliffhanger: isLast
-        ? String(ending || 'Resolusi tuntas yang memuaskan sekaligus memancing diskusi penonton di komentar.').trim()
+        ? String(
+            ending ||
+              (planItem
+                ? 'Tujuan selesai di layar; tembakan terakhir mencerminkan tembakan pertama; twist menuju masa depan.'
+                : 'Resolusi tuntas yang memuaskan sekaligus memancing diskusi penonton di komentar.')
+          ).trim()
+        : planItem
+        ? `Potong tepat setelah kejadian, sebelum jawaban—cliffhanger Episode ${epNum} berbeda jenis dari sebelumnya.`
         : `Tepat di puncak ketegangan Panel 8, kejutan baru muncul—bersambung ke Episode ${epNum + 1}!`,
     };
   });
@@ -484,6 +514,7 @@ export function buildFallbackSeriesBible({
     seriesTitle: cleanTitle,
     logline: String(premise || hook || cleanTitle).trim(),
     totalEpisodes: normTotal,
+    storyType: normStoryType,
     tropeArchetype: normTrope,
     locationLock: String(suggestedLocation || '1-2 lokasi utama yang konsisten di seluruh episode').trim(),
     signatureProp: episodesOutline[0]?.keyVisualProp || 'Objek bukti fisik utama cerita',
@@ -522,6 +553,7 @@ export function normalizeSeriesBible(rawBible, fallbackOpts = {}) {
     categoryId: catId,
     totalEpisodes: normTotal,
     tropeArchetype: rawBible?.tropeArchetype || fallbackOpts.tropeArchetype || 'auto',
+    storyType: rawBible?.storyType || fallbackOpts.storyType || 'auto',
   });
 
   if (!rawBible || typeof rawBible !== 'object') {
@@ -571,6 +603,9 @@ export function normalizeSeriesBible(rawBible, fallbackOpts = {}) {
     seriesTitle: String(rawBible.seriesTitle || fallback.seriesTitle).trim(),
     logline: String(rawBible.logline || fallback.logline).trim(),
     totalEpisodes: normTotal,
+    storyType: normalizeMicrodramaStoryType(
+      rawBible.storyType || fallbackOpts.storyType || fallback.storyType
+    ),
     tropeArchetype: normalizeTropeArchetype(rawBible.tropeArchetype || fallback.tropeArchetype, catId),
     locationLock: String(rawBible.locationLock || fallback.locationLock).trim(),
     signatureProp: String(rawBible.signatureProp || normalizedOutline[0]?.keyVisualProp || fallback.signatureProp).trim(),

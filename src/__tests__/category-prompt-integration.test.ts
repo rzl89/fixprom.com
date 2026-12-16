@@ -233,7 +233,7 @@ describe('Category Prompt Integration and Production Rules', () => {
     const factualDirection = getIdeaEnhancementDirection('educational-facts', () => 0);
     const howtoDirection = getIdeaEnhancementDirection('howto-diy', () => 0);
     const commercialDirection = getIdeaEnhancementDirection('product-story', () => 0);
-    expect(storyDirection.id).toBe('consequence-chain');
+    expect(storyDirection.id).toBe('same-type-new-surface');
     expect(factualDirection.id).toBe('misconception-check');
     expect(howtoDirection.id).toBe('diagnosis-first');
     expect(commercialDirection.id).toBe('buyer-objection');

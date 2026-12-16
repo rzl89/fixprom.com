@@ -193,9 +193,9 @@ export const MCP_CATEGORY_STYLE_MAP = {
     reason: 'Karakter animasi 3D ekspresif kuat menangkap kebiasaan & ekspresi harian.',
   },
   microdrama: {
-    styleId: '01_cinematic_realistic',
-    alternatives: ['26_korean_webtoon', '22_dark_noir_mystery'],
-    reason: 'Sinematografi 35mm mengunci emosi mikro & ketegangan drama vertikal.',
+    styleId: '27_microdrama_vertical',
+    alternatives: ['01_cinematic_realistic', '26_korean_webtoon'],
+    reason: 'Gaya baru khusus microdrama: drama vertikal 9:16, wajah natural, dua-shot intim, cahaya praktis terkendali.',
   },
   'what-if': {
     styleId: '25_imax_epic_historical',
@@ -425,7 +425,7 @@ export function buildGuidedQuickPickStepText({
       `1. **⚡ Langsung Buat Storyboard (3 Kredit — Prompt JSON Cepat)** *(atau sertakan topik singkat Anda)*\n` +
       `2. **🖼️ Aktifkan Foto Referensi + Model & Render Visual (15 Kredit)** *(lampirkan foto \`IMAGE_B\` / \`IMAGE_A\` di chat atau pilih model \`f_01..f_07, m_01..m_02\`)*\n` +
       `3. **💡 Carikan 3 Ide Konten Viral Dulu (3 Kredit)**\n` +
-      `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif/26 gaya, ubah Durasi \`5s/10s/15s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, Bahasa \`EN/Jawa/Sunda/Campuran/NONE\`, atau 12 Engine Video AI)*\n` +
+      `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif/27 gaya, ubah Durasi \`5s/10s/15s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, Bahasa \`EN/Jawa/Sunda/Campuran/NONE\`, atau 12 Engine Video AI)*\n` +
       `5. **🔄 Ganti ke Salah Satu dari 24 Kategori Lainnya**\n\n` +
       `*(Panduan Asisten: Tampilkan 5 aksi cepat di atas sebagai tombol 1-klik. Jangan menanyakan parameter panjang secara manual.)*`
     );

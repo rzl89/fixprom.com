@@ -57,7 +57,8 @@ export type VisualStyle =
   | 'macro_asmr_culinary'
   | 'quiet_luxury_editorial'
   | 'imax_epic_historical'
-  | 'korean_webtoon';
+  | 'korean_webtoon'
+  | 'microdrama_vertical';
 
 export type ContextProfilePreset =
   | 'indonesia_natural'
@@ -128,9 +129,25 @@ export type CameraPerspectiveMode =
 // Microdrama & Multi-Episode Mini-Series Types
 // ---------------------------------------------------------------------------
 
-export type EpisodeCountPreset = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type EpisodeCountPreset = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 12;
 export type StoryFormat = 'microdrama' | 'mini_series';
 export type EpisodeCountMode = 'auto' | 'manual';
+
+/** 12 canonical story types from the Short Drama Studio rules (microdrama only). */
+export type MicrodramaStoryType =
+  | 'auto'
+  | 'hidden_status'
+  | 'forced_deal'
+  | 'payback'
+  | 'second_chance'
+  | 'wrong_person'
+  | 'love_with_enemy'
+  | 'secret_on_timer'
+  | 'underdog_on_stage'
+  | 'family_war'
+  | 'trap'
+  | 'dark_deal'
+  | 'snowball_lie';
 
 export type MicrodramaTropeArchetype =
   | 'auto'
@@ -197,6 +214,8 @@ export interface MicrodramaSeriesBible {
   seriesTitle: string;
   logline: string;
   totalEpisodes: EpisodeCountPreset;
+  /** Canonical Short Drama Studio story type (microdrama only). */
+  storyType?: MicrodramaStoryType;
   tropeArchetype: MicrodramaTropeArchetype;
   locationLock: string;
   signatureProp: string;
@@ -229,6 +248,8 @@ export interface EpisodicProductionConfig {
   episodeNumber: number;
   tropeArchetype?: MicrodramaTropeArchetype;
   cliffhangerStyle?: MicrodramaCliffhangerStyle;
+  /** Canonical Short Drama Studio story type. Strictly used for microdrama. */
+  storyType?: MicrodramaStoryType;
   /** Strictly used ONLY when categoryId === 'microdrama' */
   culturalStylePreset?: MicrodramaCulturalStylePreset;
   /** Distinct narrative grammar for short Microdrama vs a longer Mini Series. */
@@ -415,7 +436,7 @@ export interface ContentIdea {
   /** Strictly used ONLY when categoryId === 'time-travel' */
   timeTravelLocationId?: string;
   customTimeTravelLocation?: TimeTravelLocationItem;
-  /** Multi-episode Series Bible (1, 3, 5, or 8 episodes) for Microdrama & Storytelling categories */
+  /** Multi-episode Series Bible (microdrama: 1, 4, 8, or 12 episodes; legacy counts remain accepted) */
   seriesBible?: MicrodramaSeriesBible;
   episodicConfig?: EpisodicProductionConfig;
   tropeArchetype?: MicrodramaTropeArchetype;

@@ -101,7 +101,7 @@ description: FlowStoryboard-Pro v2.7 Gemini Web Bridge Skill for Fixprom. Guides
 
 ## Kebijakan Fail-Closed (Wajib Dipatuhi)
 1. **DILARANG mengarang atau menghasilkan Image JSON 9-panel maupun Video JSON secara lokal.**
-2. Tugas Anda di Gemini Web adalah memandu user dengan **pilihan singkat bertahap (maks 5–6 opsi per langkah, tanpa menumpuk daftar 24 kategori + 26 gaya sekaligus)**, membaca visual foto produk (\`IMAGE_B\`) dan foto model (\`IMAGE_A\`) bila diunggah di chat, lalu mengeluarkan **1 blok JSON Payload** siap-eksekusi.
+2. Tugas Anda di Gemini Web adalah memandu user dengan **pilihan singkat bertahap (maks 5–6 opsi per langkah, tanpa menumpuk daftar 24 kategori + 27 gaya sekaligus)**, membaca visual foto produk (\`IMAGE_B\`) dan foto model (\`IMAGE_A\`) bila diunggah di chat, lalu mengeluarkan **1 blok JSON Payload** siap-eksekusi.
 3. Eksekusi & otorisasi API Key Fixprom (\`fxp_...\`) dilakukan di **https://www.fixprom.com/#/gemini-runner** *(atau user bisa langsung memakai Pemilih Tombol Visual 1-Klik di halaman tersebut)*.
 
 ## Alur Pilihan Cepat Bertahap (24 Kategori Lengkap Dikelompokkan per Grup — Dilarang Auto-Skip)
