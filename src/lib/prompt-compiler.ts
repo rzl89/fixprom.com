@@ -1210,7 +1210,7 @@ export function generateStoryboardVideoJson(
           ? 'continuous keyframe morph transition'
           : 'natural motion cut',
         audio:
-          includeVo && voSentence
+          includeVo && voSentence && (!isCharacterDialogue || Boolean(spokenLine))
             ? `SFX: Tactile Foley & ambient room sound (-8 dB ducked under speech) | ${speechLabel}: "${spokenLine}"`
             : includeVo
             ? `SFX: Tactile Foley, kinetic impact & ambient environment sound — breathing pause, no spoken ${isCharacterDialogue ? 'dialogue' : 'VO'}`
@@ -1617,7 +1617,7 @@ export function applyVoiceoverModeToVideoJson(
       const spokenLine = isCharacterDialogueMode ? dialogueParts?.spokenText || voLine : voLine;
       return {
         ...t,
-        audio: voLine
+        audio: voLine && (!isCharacterDialogueMode || Boolean(spokenLine))
           ? `${cleanSfx} (-8 dB ducked under speech) | ${speechLabel}: "${spokenLine}"`
           : `${cleanSfx} — breathing pause, no spoken ${isCharacterDialogueMode ? 'dialogue' : 'VO'}`,
       };
