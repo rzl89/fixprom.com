@@ -39,6 +39,25 @@ import {
   resolveEffectivePanelSpec,
 } from './adaptive-panel-engine.mjs';
 
+function normalizeMicrodramaDialogueAttribution(rawLine = '', characterNames = []) {
+  const line = String(rawLine || '').trim();
+  if (!line) return '';
+
+  const directedSpeech = /^([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22})\s*(?:→|->)\s*[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}:\s*["“']?(.+?)["”']?\s*$/i.exec(line);
+  if (directedSpeech) {
+    return directedSpeech[1].trim() + ': "' + directedSpeech[2].trim() + '"';
+  }
+
+  const directedLabelOnly = /^[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}\s*(?:→|->)\s*[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}$/i;
+  if (directedLabelOnly.test(line)) return '';
+
+  const normalizedLine = line.replace(/^\[|\]$/g, '').trim().toLowerCase();
+  const bareCharacterName = characterNames.some(
+    (name) => String(name || '').trim().toLowerCase() === normalizedLine
+  );
+  return bareCharacterName ? '' : line;
+}
+
 const DEFAULT_9_COMMERCIAL_BEATS = [
   { beat: 'Opening Scroll-Stop Hook (0-2s)', shot: 'Close-Up / Dynamic Hook', angle: 'Eye-level', movement: 'Slow push in', framing: 'Center framed' },
   { beat: 'Consumer Friction & Pain Point', shot: 'Medium Shot', angle: 'Eye-level', movement: 'Subtle pan left', framing: 'Rule of thirds' },
@@ -118,7 +137,7 @@ export function formatVendorVideoPrompt({
       preserveSpeakerPrefix: characterDialogueMode,
     });
     const speakerMatch = characterDialogueMode
-      ? /^([^:]{1,24}):\\s*(.+)$/.exec(cleanQuote)
+      ? /^([^:]{1,24}):\s*(.+)$/.exec(cleanQuote)
       : null;
     const speakerName = speakerMatch?.[1]?.trim() || 'the active on-screen character';
     const spokenWords = speakerMatch?.[2]?.trim() || cleanQuote;
@@ -683,11 +702,18 @@ export function compileCanonicalStoryboardBlueprint(
       rawScene?.englishSfx || 'Crisp tactile Foley and natural room ambience'
     ).trim();
 
-    const rawVo = isCharacterDialogueMode
+    const rawVoCandidate = isCharacterDialogueMode
       ? rawScene?.dialogue || rawScene?.voiceoverLine || ''
       : isNarrationMode
       ? rawScene?.narration || rawScene?.voiceoverLine || rawScene?.dialogue || ''
       : rawScene?.voiceoverLine || rawScene?.dialogue || rawScene?.narration || '';
+    const rawVo =
+      isCharacterDialogueMode && String(categoryId || '').trim().toLowerCase() === 'microdrama'
+        ? normalizeMicrodramaDialogueAttribution(
+            rawVoCandidate,
+            normalizedCharacters.map((character) => character.name)
+          )
+        : rawVoCandidate;
     const voiceTag = String(
       rawScene?.voiceTag || rawScene?.voice_tag || extractLeadingVoiceTag(rawVo).voiceTag || ''
     ).trim();
@@ -767,6 +793,12 @@ export function compileCanonicalStoryboardBlueprint(
         ? sanitizeVoiceoverLine(rawVo, adWordCap, { preserveSpeakerPrefix: isCharacterDialogueMode })
         : playbookVoAllocation.panelLines[idx] || ''
       : '';
+    if (isCharacterDialogueMode && String(categoryId || '').trim().toLowerCase() === 'microdrama') {
+      cleanVo = normalizeMicrodramaDialogueAttribution(
+        cleanVo,
+        normalizedCharacters.map((character) => character.name)
+      );
+    }
     if (isCharacterDialogueMode && cleanVo && !/^[^:]{1,24}:\s+/.test(cleanVo)) {
       const speakerChar = normalizedCharacters[idx % normalizedCharacters.length]?.name || 'Karakter';
       cleanVo = `${speakerChar}: ${cleanVo}`;
@@ -912,7 +944,7 @@ export function compileCanonicalStoryboardBlueprint(
       ) && !/\b(face|smiling|eye contact|looking into camera|speaking to viewer)\b/i.test(englishAction);
     const activeSpeakerName =
       isCharacterDialogueMode
-        ? (/^([^:]{1,24}):\\s+/.exec(cleanVo)?.[1] || 'the named speaking character')
+        ? (/^([^:]{1,24}):\s+/.exec(cleanVo)?.[1] || 'the named speaking character')
         : '';
     const orientationActionSuffix = attachVoHere
       ? isCharacterDialogueMode
@@ -1357,8 +1389,8 @@ export function compileCanonicalStoryboardBlueprint(
   const maxAllowedVoWords = isCommercialNineGrid ? timelineSpec.commercialMaxWords : timelineSpec.maxTotalVoWords;
   const hasStageLeak = syncedVoLines.some((l) => isStageDirectionNotDialogue(stripSpeakerPrefix(l?.line || '')));
   const validCharacterDialogueLines = syncedVoLines.filter((entry) => {
-    const match = /^([^:]{1,24}):\\s*(.+)$/.exec(String(entry?.line || '').trim());
-    return Boolean(match && match[2].trim().split(/\\s+/).filter(Boolean).length >= 2);
+    const match = /^([^:]{1,24}):\s*(.+)$/.exec(String(entry?.line || '').trim());
+    return Boolean(match && match[2].trim().split(/\s+/).filter(Boolean).length >= 2);
   });
   const distinctDialogueSpeakers = new Set(
     validCharacterDialogueLines.map((entry) => String(entry.line).split(':', 1)[0].trim().toLowerCase())
