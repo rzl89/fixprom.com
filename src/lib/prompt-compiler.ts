@@ -1539,10 +1539,17 @@ export function applyVoiceoverModeToVideoJson(
   const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
 
   if (isPlaybook) {
+    const isCharacterDialogueMode =
+      project.categoryId === 'microdrama' || videoJson.dialogue_mode === 'character_dialogue';
     const existingSlotMap = new Map<string, string>();
     const existingTagMap = new Map<string, string>();
     (videoJson.audio_design?.voiceover?.lines || []).forEach((ln) => {
-      if (ln?.time && ln?.line) existingSlotMap.set(ln.time, ln.line);
+      if (ln?.time && ln?.line) {
+        existingSlotMap.set(
+          ln.time,
+          isCharacterDialogueMode && ln.speaker ? String(ln.speaker) + ': ' + ln.line : ln.line
+        );
+      }
       if (ln?.time && ln?.voice_tag) existingTagMap.set(ln.time, ln.voice_tag);
     });
 
@@ -1575,7 +1582,8 @@ export function applyVoiceoverModeToVideoJson(
         faceVisible: c.delivery.faceVisible,
         voiceTag: c.rawVoiceTag,
       })),
-      spec
+      spec,
+      { preserveSpeakerPrefix: isCharacterDialogueMode }
     );
 
     const updatedPlaybookTimeline = timelineItems.map((t, idx) => {
@@ -1589,19 +1597,30 @@ export function applyVoiceoverModeToVideoJson(
       const voiceTag = allocated.panelVoiceTags?.[idx] || '';
       const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
       const delivery = candidates[idx].delivery;
-      const speechLabel = deliveryPhrase
-        ? `${delivery.audioVoLabel} (${deliveryPhrase})`
-        : delivery.audioVoLabel;
+      const dialogueParts = isCharacterDialogueMode
+        ? splitSpeakerAttributedDialogue(voLine || '')
+        : null;
+      const speechLabel = isCharacterDialogueMode
+        ? (delivery.faceVisible
+            ? 'Dialogue [Character Lip-Sync, speaker: ' + (dialogueParts?.speaker || 'named character') + ']'
+            : 'Dialogue [Off-screen character dialogue, speaker: ' + (dialogueParts?.speaker || 'named character') + ']')
+        : deliveryPhrase
+          ? `${delivery.audioVoLabel} (${deliveryPhrase})`
+          : delivery.audioVoLabel;
+      const spokenLine = isCharacterDialogueMode ? dialogueParts?.spokenText || voLine : voLine;
       return {
         ...t,
         audio: voLine
-          ? `${cleanSfx} (-8 dB ducked under speech) | ${speechLabel}: "${voLine}"`
-          : `${cleanSfx} — breathing pause, no spoken VO`,
+          ? `${cleanSfx} (-8 dB ducked under speech) | ${speechLabel}: "${spokenLine}"`
+          : `${cleanSfx} — breathing pause, no spoken ${isCharacterDialogueMode ? 'dialogue' : 'VO'}`,
       };
     });
 
     return {
       ...videoJson,
+      ...(isCharacterDialogueMode
+        ? { dialogue_mode: 'character_dialogue' as const, dialogue_language: 'indonesian' as const }
+        : {}),
       on_screen_text: {
         rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
         placements: [],
@@ -1612,8 +1631,18 @@ export function applyVoiceoverModeToVideoJson(
         voiceover: {
           coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${spec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${spec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
           voice_match_rule:
-            'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
-          lines: allocated.voTimelineLines,
+            'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey the active speaker and silent listener on each panel.' +
+            (isCharacterDialogueMode
+              ? ' Speaker metadata rule: lines[].speaker identifies the character voice; lines[].line contains ONLY spoken words. Never read names, colons, arrows, or labels aloud. Each character has a distinct stable voiceStyle.'
+              : ''),
+          lines: isCharacterDialogueMode
+            ? allocated.voTimelineLines.map((entry) => {
+                const parsed = splitSpeakerAttributedDialogue(entry?.line || '', entry?.speaker || '');
+                return parsed.speaker && parsed.spokenText
+                  ? { ...entry, speaker: parsed.speaker, line: parsed.spokenText }
+                  : entry;
+              })
+            : allocated.voTimelineLines,
           total_word_limit: spec.playbookWordBudgetLabel,
         },
       },
