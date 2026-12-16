@@ -527,16 +527,19 @@ export function formatTtsExportLine({
   timeSlot = '',
   voiceTag = '',
   line = '',
+  speaker = '',
 } = {}) {
   const cleanLine = String(line || '').trim();
   const normTag = String(voiceTag || '').trim();
-  const tagPrefix = normTag ? `${normTag} ` : '';
-  const speakerMatch = /^([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}):\s*(.+)$/i.exec(cleanLine);
-  const body = speakerMatch
-    ? `${speakerMatch[1].trim()}: "${speakerMatch[2].trim().replace(/^["“”]+|["“”]+$/g, '')}"`
-    : `"${cleanLine.replace(/^["“”]+|["“”]+$/g, '')}"`;
-  const timePrefix = timeSlot ? `[${timeSlot}] ` : '';
-  return `${index}. ${timePrefix}${tagPrefix}${body}`;
+  const tagPrefix = normTag ? normTag + ' ' : '';
+  const speakerMatch = /^([A-ZÀ-ÖØ-Ý][\\w\\s.'-]{0,22}):\\s*(.+)$/i.exec(cleanLine);
+  const spokenText = (speakerMatch ? speakerMatch[2] : cleanLine).replace(/^["“”]+|["“”]+$/g, '');
+  const speakerName = String(speaker || speakerMatch?.[1] || '').trim();
+  const body = speakerName
+    ? speakerName + ': "' + spokenText + '"'
+    : '"' + spokenText + '"';
+  const timePrefix = timeSlot ? '[' + timeSlot + '] ' : '';
+  return String(index) + '. ' + timePrefix + tagPrefix + body;
 }
 
 const STAGE_DIRECTION_PATTERNS = [
