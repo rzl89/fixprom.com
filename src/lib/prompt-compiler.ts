@@ -1299,7 +1299,7 @@ export function generateStoryboardVideoJson(
                     : 'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
               lines: isCharacterDialogue
                 ? allocated.voTimelineLines.map((entry) => {
-                    const parsed = splitSpeakerAttributedDialogue(entry?.line || '', entry?.speaker || '');
+                    const parsed = splitSpeakerAttributedDialogue(entry?.line || '');
                     return parsed.speaker && parsed.spokenText
                       ? { ...entry, speaker: parsed.speaker, line: parsed.spokenText }
                       : entry;
@@ -1650,7 +1650,7 @@ export function applyVoiceoverModeToVideoJson(
               : ''),
           lines: isCharacterDialogueMode
             ? allocated.voTimelineLines.map((entry) => {
-                const parsed = splitSpeakerAttributedDialogue(entry?.line || '', entry?.speaker || '');
+                const parsed = splitSpeakerAttributedDialogue(entry?.line || '');
                 return parsed.speaker && parsed.spokenText
                   ? { ...entry, speaker: parsed.speaker, line: parsed.spokenText }
                   : entry;
