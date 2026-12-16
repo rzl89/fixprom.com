@@ -786,11 +786,18 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         ? `Natural conversational pacing (~2.0 words/sec, max ${spec.maxSpokenPanels} spoken beats across ${totalSeconds}s; -14 LUFS vocal mix with -3 dBTP headroom, ambient SFX foregrounded during pauses & ducked -8 dB under speech; all VO finishes >= ${spec.endBufferSeconds.toFixed(1)}s before ${totalSeconds}.0s so final word never cuts off).`
         : nextAudioDesign.voiceover.coverage_rule;
 
+    const baseVoiceMatchRule = String(nextAudioDesign.voiceover.voice_match_rule || '');
+    const speakerMetadataRule =
+      isCharDialogue && !baseVoiceMatchRule.includes('Speaker metadata rule:')
+        ? ' Speaker metadata rule: each lines[].speaker identifies the character whose voice is heard; lines[].line contains ONLY the spoken sentence. Never read the speaker name, colon, labels, or arrows aloud. Give each named character a distinct, stable voice matching their Character Bible voiceStyle. Only the named active speaker lip-syncs; all other visible characters remain silent listeners.'
+        : '';
+
     nextAudioDesign = {
       ...nextAudioDesign,
       voiceover: {
         ...nextAudioDesign.voiceover,
         coverage_rule: updatedCoverage,
+        voice_match_rule: baseVoiceMatchRule + speakerMetadataRule,
         lines: isCharDialogue
           ? syncedLines.map((entry) => {
               const dialogueParts = splitCharacterDialogueLine(entry?.line || '', entry?.speaker || '');
