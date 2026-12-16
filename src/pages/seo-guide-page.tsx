@@ -81,7 +81,7 @@ export const SeoGuidePage: React.FC = () => {
               className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink px-3 py-1.5 rounded-lg hover:bg-paper-subtle transition-colors"
             >
               <Grid3X3 className="w-3.5 h-3.5 text-cinema-accent" />
-              {t('31 Kategori Viral', '31 Viral Categories')}
+              {t('24 Kategori Viral', '24 Viral Categories')}
             </NavLink>
 
             <div className="inline-flex items-center rounded-full border border-paper-line bg-paper-subtle p-0.5 text-[11px] font-semibold">
@@ -277,8 +277,8 @@ export const SeoGuidePage: React.FC = () => {
               </h2>
               <p className="text-xs sm:text-sm text-[#CEC7B8] leading-relaxed">
                 {t(
-                  'Tidak perlu menyusun kode JSON manual. Pilih dari 31 kategori viral, kunci foto karakter IMAGE_A, dan ekspor langsung ke Google Flow / Veo 3.1, Kling 3.0, Seedance 2.5, atau ChatGPT/Claude MCP.',
-                  'Skip manual JSON formatting. Pick from 31 viral categories, lock your IMAGE_A character face, and export straight to Google Flow / Veo 3.1, Kling 3.0, Seedance 2.5, or MCP.'
+                  'Tidak perlu menyusun kode JSON manual. Pilih dari 24 kategori viral, kunci foto karakter IMAGE_A, dan ekspor langsung ke Google Flow / Veo 3.1, Kling 3.0, Seedance 2.5, atau ChatGPT/Claude MCP.',
+                  'Skip manual JSON formatting. Pick from 24 viral categories, lock your IMAGE_A character face, and export straight to Google Flow / Veo 3.1, Kling 3.0, Seedance 2.5, or MCP.'
                 )}
               </p>
             </div>
@@ -325,7 +325,7 @@ export const SeoGuidePage: React.FC = () => {
                 to="/katalog-kategori"
                 className="text-xs font-bold text-cinema-accent hover:underline inline-flex items-center gap-1"
               >
-                {t('Lihat Semua 31 Kategori', 'View All 31 Categories')}
+                {t('Lihat Semua 24 Kategori', 'View All 24 Categories')}
                 <ArrowRight className="w-3.5 h-3.5" />
               </NavLink>
             </div>
@@ -368,7 +368,7 @@ export const SeoGuidePage: React.FC = () => {
               {t('Beranda', 'Home')}
             </NavLink>
             <NavLink to="/katalog-kategori" className="hover:text-ink">
-              {t('31 Kategori Viral', '31 Categories')}
+              {t('24 Kategori Viral', '24 Categories')}
             </NavLink>
             <NavLink to="/pricing" className="hover:text-ink">
               {t('Harga', 'Pricing')}

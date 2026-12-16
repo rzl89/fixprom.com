@@ -33,8 +33,8 @@ import { stripProjectImagesForHistory } from '../stores/project-store';
 import { CONTENT_CATEGORIES, CONTEXT_PRESETS } from '../context-engine';
 
 describe('Microdrama & Multi-Episode Mini-Series Engine (TikTok / Shorts / FB Reels)', () => {
-  it('enables episodic & dual-character face lock strictly on the 15 Storytelling + Mystery categories and isolates the other 16 categories', () => {
-    expect(EPISODIC_CAPABLE_CATEGORY_IDS.size).toBe(15);
+  it('enables episodic & dual-character face lock strictly on the 12 Storytelling + Mystery categories and isolates the other 12 categories', () => {
+    expect(EPISODIC_CAPABLE_CATEGORY_IDS.size).toBe(12);
     expect(isPrimaryMicrodramaCategory('microdrama')).toBe(true);
     expect(isPrimaryMicrodramaCategory('stickman')).toBe(false);
 
@@ -44,15 +44,12 @@ describe('Microdrama & Multi-Episode Mini-Series Engine (TikTok / Shorts / FB Re
       'relatable-animated',
       'mystery-horror',
       'time-travel',
-      'pov-experience',
       'ai-transformation',
       'miniature-giant',
       'fantasy-mythology',
       'kids-animation',
       'animal-pet',
       'comedy-meme',
-      'social-relationship',
-      'challenges-journey',
       'food-imagination',
     ];
     for (const id of expectedSupported) {
@@ -66,7 +63,7 @@ describe('Microdrama & Multi-Episode Mini-Series Engine (TikTok / Shorts / FB Re
     const excludedIds = CONTENT_CATEGORIES.map((c) => c.id).filter(
       (id) => !expectedSupported.includes(id)
     );
-    expect(excludedIds.length).toBe(16);
+    expect(excludedIds.length).toBe(12);
     for (const id of excludedIds) {
       expect(isEpisodicCategorySupported(id)).toBe(false);
       expect(normalizeEpisodeCountPreset(5, id)).toBe(1);

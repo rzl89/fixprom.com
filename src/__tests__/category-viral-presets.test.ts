@@ -17,11 +17,11 @@ import {
   normalizeSeriesBible,
 } from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
 
-describe('31-Category Viral Social Media Presets & Isolated Narrative/Hook Taxonomies', () => {
+describe('24-Category Viral Social Media Presets & Isolated Narrative/Hook Taxonomies', () => {
   const validModelIds = new Set(MODEL_CAPABILITIES.map((m) => m.modelId));
 
-  it('defines a complete, calibrated viral parameter preset for every single one of the 31 categories', () => {
-    expect(CONTENT_CATEGORIES.length).toBe(31);
+  it('defines a complete, calibrated viral parameter preset for every single one of the 24 categories', () => {
+    expect(CONTENT_CATEGORIES.length).toBe(24);
 
     for (const cat of CONTENT_CATEGORIES) {
       expect(CATEGORY_VIRAL_PRESETS[cat.id]).toBeDefined();
@@ -108,12 +108,11 @@ describe('31-Category Viral Social Media Presets & Isolated Narrative/Hook Taxon
     });
     expect(affPanels.panelCount).toBe(4);
 
-    // 5 Practical Step-by-Step How-To categories: 15s -> 6-Panel Compact Tutorial (2x3)
+    // 4 Practical Step-by-Step How-To categories: 15s -> 6-Panel Compact Tutorial (2x3)
     for (const howToId of [
       'howto-cooking',
       'howto-diy',
       'howto-survival',
-      'howto-repair',
       'howto-gardening',
     ]) {
       const preset = getCategoryViralPreset(howToId);

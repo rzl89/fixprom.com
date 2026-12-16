@@ -61,7 +61,7 @@ Unlike SaaS wrappers that charge monthly fees or require third-party API account
 
 - **2 Core Creative Workflows:**
   1. **Product Advertisement:** 9-beat commercial arc (*Hook → Problem → Product Reveal → Feature Close-ups → Benefit → Lifestyle → Social Proof → CTA End Card*) with support for uploaded product/logo/model reference images.
-  2. **Cinematic Storyboard (31 Viral Categories):** Realistic human-behavior categories including *Microdrama, POV Experience, Stickman Animation, Time Travel, Satisfying Restoration ASMR, Kids Animation, Food Macro, What-If, How-To Tutorials*, and more.
+  2. **Cinematic Storyboard (24 Viral Categories):** Realistic human-behavior categories including *Microdrama, POV Experience, Stickman Animation, Time Travel, Satisfying Restoration ASMR, Kids Animation, Food Macro, What-If, How-To Tutorials*, and more.
 - **22 Cinematic Visual Styles (`01`–`22`):** From *Ultra Photorealistic 35mm*, *Studio Ghibli Anime*, and *Pixar 3D*, to *UGC Smartphone Handheld*, *Spider-Verse Halftone*, *Isometric Diorama*, and *Dark Noir*.
 - **Weighted Dynamic Durations:** Built-in timing presets for **10s, 15s, 30s, and 60s** videos + automatic voiceover window calculation.
 - **Strict Negative Prompt Composer & Self-Validator:** Automatically locks base, style-specific, and language/silent negative prompts and audits JSON consistency before you render.

@@ -28,7 +28,7 @@ import {
 } from '@/data/time-travel-locations.mjs';
 
 describe('Keyframe Restriction, Bilingual Execution Lock, Natural Indonesian TTS & Time Travel AI Locations', () => {
-  it('restricts 2-Keyframe strictly to satisfying-restoration (<=10s) across all 31 categories', () => {
+  it('restricts 2-Keyframe strictly to satisfying-restoration (<=10s) across all 24 categories', () => {
     for (const cat of CONTENT_CATEGORIES) {
       const rec10 = resolveRecommendedPanelCount({ categoryId: cat.id, duration: '10s' });
       const effManual2 = resolveEffectivePanelSpec({
@@ -194,8 +194,8 @@ describe('Keyframe Restriction, Bilingual Execution Lock, Natural Indonesian TTS
     expect(alloc30.panelVoiceTags[7]).toBe('[gasps, whispering]');
   });
 
-  it('provides non-empty 0-3s Panel 1 genre-hook rules across all 31 categories', () => {
-    expect(CONTENT_CATEGORIES.length).toBe(31);
+  it('provides non-empty 0-3s Panel 1 genre-hook rules across all 24 categories', () => {
+    expect(CONTENT_CATEGORIES.length).toBe(24);
     for (const cat of CONTENT_CATEGORIES) {
       const tax = getCategoryNarrativeTaxonomy(cat.id);
       expect(typeof tax.panel1GenreHookRuleEn).toBe('string');

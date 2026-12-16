@@ -11,6 +11,7 @@
  */
 
 import type { ContentIdea } from '@/types';
+import { normalizeCategoryId } from '@/lib/flowstoryboard/category-aliases.mjs';
 
 // Common Indonesian stopwords for cleaner token similarity
 const ID_STOPWORDS = new Set([
@@ -320,9 +321,9 @@ const IDEA_ENHANCEMENT_DIRECTION_BANKS: Record<string, IdeaEnhancementDirection[
 };
 
 const STORY_ENHANCEMENT_CATEGORIES = new Set([
-  'time-travel', 'stickman', 'pov-experience', 'relatable-animated', 'microdrama',
+  'time-travel', 'stickman', 'relatable-animated', 'microdrama',
   'ai-transformation', 'miniature-giant', 'fantasy-mythology', 'kids-animation',
-  'animal-pet', 'comedy-meme', 'social-relationship', 'challenges-journey', 'food-imagination',
+  'animal-pet', 'comedy-meme', 'food-imagination',
 ]);
 
 /**
@@ -335,7 +336,7 @@ export function getIdeaEnhancementDirection(
   random: () => number = Math.random,
   usedDirectionIds: string[] = []
 ): IdeaEnhancementDirection {
-  const category = String(categoryId || '').trim().toLowerCase();
+  const category = normalizeCategoryId(String(categoryId || '').trim().toLowerCase());
   const bankKey =
     category === 'what-if' ? 'whatIf'
       : category === 'product-story' || category === 'affiliate-marketing' ? 'commercial'

@@ -158,8 +158,8 @@ describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth'
     expect(spec.negativePrompt).toContain('heavy black ink outlines');
   });
 
-  it('uses only the 31 category prompts and category-isolated built-in directives', () => {
-    expect(Object.keys(DEFAULT_CATEGORY_PROMPTS)).toHaveLength(31);
+  it('uses only the 24 category prompts and category-isolated built-in directives', () => {
+    expect(Object.keys(DEFAULT_CATEGORY_PROMPTS)).toHaveLength(24);
     expect(getBuiltinCategoryDirective('kids-animation')).toContain('BABY ELEPHANT');
     expect(getBuiltinCategoryDirective('stickman')).toContain('ANIMASI STICKMAN');
 

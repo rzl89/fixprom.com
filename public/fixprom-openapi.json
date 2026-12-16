@@ -15,8 +15,8 @@
     "/": {
       "get": {
         "operationId": "listCategoriesOrStyles",
-        "summary": "Mendapatkan daftar 31 kategori konten viral, 26 gaya visual, lokasi Time Travel, atau model AI Fixprom",
-        "description": "Mengambil katalog 31 kategori konten viral realistis, daftar 26 gaya visual sinematik (01–26), katalog lokasi riset sejarah/masa depan Time Travel, atau 9 model AI Product Ad.",
+        "summary": "Mendapatkan daftar 24 kategori konten viral, 26 gaya visual, lokasi Time Travel, atau model AI Fixprom",
+        "description": "Mengambil katalog 24 kategori konten viral realistis, daftar 26 gaya visual sinematik (01–26), katalog lokasi riset sejarah/masa depan Time Travel, atau 9 model AI Product Ad.",
         "parameters": [
           {
             "name": "action",
@@ -51,7 +51,7 @@
       "post": {
         "operationId": "executeFixpromAction",
         "summary": "Menjalankan Generator Ide Viral (1–5 Ide + Skor AI) atau Storyboard 9-Panel",
-        "description": "Menghasilkan 1–5 konsep ide video pendek berdaya retensi tinggi yang realistis dan didasarkan pada riset perilaku manusia nyata (hook 0-3s, premis, realWorldBasis, viralMetrics) dari 31 kategori atau merancang storyboard 9-panel siap produksi dengan prompt AI bahasa Inggris.",
+        "description": "Menghasilkan 1–5 konsep ide video pendek berdaya retensi tinggi yang realistis dan didasarkan pada riset perilaku manusia nyata (hook 0-3s, premis, realWorldBasis, viralMetrics) dari 24 kategori atau merancang storyboard 9-panel siap produksi dengan prompt AI bahasa Inggris.",
         "requestBody": {
           "required": true,
           "content": {
@@ -103,7 +103,7 @@
                   },
                   "category": {
                     "type": "string",
-                    "description": "ID kategori Fixprom dari 31 kategori resmi (misal: 'time-travel', 'relatable-animated', 'stickman', 'mystery-horror', 'scenic-aesthetic', 'product-story')"
+                    "description": "ID kategori Fixprom dari 24 kategori resmi (misal: 'time-travel', 'relatable-animated', 'stickman', 'mystery-horror', 'scenic-aesthetic', 'product-story')"
                   },
                   "count": {
                     "type": "integer",

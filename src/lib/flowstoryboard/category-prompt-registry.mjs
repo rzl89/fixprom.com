@@ -1,10 +1,12 @@
 /**
- * Fixprom — Registry khusus System Prompt 31 kategori.
+ * Fixprom — Registry khusus System Prompt 24 kategori.
  * Tidak ada global engine, archetype prompt, maupun fallback lintas kategori.
  */
 import {
   DEFAULT_CATEGORY_PROMPTS,
+  getCategoryDialogueGuidance,
 } from './category-defaults.mjs';
+import { normalizeCategoryId } from './category-aliases.mjs';
 import {
   KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
   KIDS_ANIMATION_STORY_SYSTEM_PROMPT,
@@ -44,11 +46,15 @@ function cleanCategoryOverride(categoryId, raw = {}) {
  * Kategori tidak dikenal atau prompt bawaan tidak lengkap tidak boleh fallback ke kategori lain.
  */
 export function resolveCategoryPrompt(categoryId = '', overrides = {}) {
-  const id = String(categoryId || '').trim();
+  const rawId = String(categoryId || '').trim().toLowerCase();
+  const id = normalizeCategoryId(rawId);
   const base = DEFAULT_CATEGORY_PROMPTS[id];
   if (!base || typeof base !== 'object') return null;
 
-  const override = cleanCategoryOverride(id, overrides?.categories?.[id] || {});
+  const override = cleanCategoryOverride(
+    id,
+    overrides?.categories?.[id] || overrides?.categories?.[rawId] || {}
+  );
   const resolved = { ...base };
   for (const field of CATEGORY_PROMPT_FIELDS) {
     const value = override[field];
@@ -87,6 +93,10 @@ export function buildCategorySystemPrompt(categoryPrompt = {}) {
   const sections = fields
     .filter(([, value]) => typeof value === 'string' && value.trim())
     .map(([label, value]) => `### ${label}\n${value.trim()}`);
+  const dialogueGuidance = getCategoryDialogueGuidance(id);
+  if (dialogueGuidance) {
+    sections.push(`### DIALOGUE NATURALNESS (BAHASA INDONESIA)\n${dialogueGuidance}`);
+  }
   if (!categoryPrompt.disableBuiltinDirective) {
     const builtin = getBuiltinCategoryDirective(id);
     if (builtin) sections.push(`### CATEGORY-SPECIFIC BUILT-IN RULES\n${builtin}`);

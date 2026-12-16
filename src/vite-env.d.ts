@@ -81,6 +81,9 @@ declare module '@/lib/flowstoryboard/category-defaults.mjs' {
   >;
 
   export const SILENT_BY_DEFAULT_CATEGORIES: Set<string>;
+  export const NATURAL_INDONESIAN_DIALOGUE_STANDARD: string;
+  export const CATEGORY_DIALOGUE_REGISTERS: Readonly<Record<string, string>>;
+  export function getCategoryDialogueGuidance(categoryId?: string): string;
   export const ALLOWED_VOICE_TAG_MAP: Readonly<Record<string, string>>;
   export function extractLeadingVoiceTag(rawText?: string): {
     voiceTag: string;
@@ -118,6 +121,11 @@ declare module '@/lib/flowstoryboard/category-defaults.mjs' {
   };
   export function polishNaturalIndonesianVo(rawText?: string): string;
   export function getCategoryNegativePrompt(categoryId?: string): string;
+}
+
+declare module '@/lib/flowstoryboard/category-aliases.mjs' {
+  export const LEGACY_CATEGORY_ALIASES: Readonly<Record<string, string>>;
+  export function normalizeCategoryId(categoryId?: string): string;
 }
 
 declare module '@/lib/flowstoryboard/visual-styles-registry.mjs' {
@@ -571,8 +579,8 @@ declare module '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs' {
   }
   export const MCP_CATEGORY_GROUPS: McpCategoryGroup[];
   export const MCP_PRODUCT_AD_SUBCATEGORIES: McpProductAdSubcategory[];
-  export const MCP_ALL_31_CATEGORIES: Array<{ id: string; name: string; groupId: string }>;
-  export function buildGrouped31CategoriesCatalog(categories?: Array<Record<string, unknown>>): Array<{
+  export const MCP_ALL_24_CATEGORIES: Array<{ id: string; name: string; groupId: string }>;
+  export function buildGroupedCategoriesCatalog(categories?: Array<Record<string, unknown>>): Array<{
     id: string;
     categories: Array<Record<string, unknown>>;
     [key: string]: unknown;

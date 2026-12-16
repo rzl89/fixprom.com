@@ -39,7 +39,7 @@ const EMPTY_TREND_DRAFT: TrendObservation = {
   evidence: '',
   evidenceEn: '',
   status: 'verified_trend',
-  categoryRelevance: ['pov-experience'],
+  categoryRelevance: ['time-travel'],
   pinned: true,
   isManual: true,
 };
@@ -840,11 +840,11 @@ export const TrendRadarAdminEditor: React.FC = () => {
             </div>
           </div>
 
-          {/* 31-Category Relevance Selector */}
+          {/* 24-Category Relevance Selector */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs text-zinc-300 font-medium">
-                Kategori Fixprom yang Relevan (Pilih 1–4 dari 31 Kategori)
+                Kategori Fixprom yang Relevan (Pilih 1–4 dari 24 Kategori)
               </label>
               <span className="text-[11px] text-amber-400 font-mono">
                 {formDraft.categoryRelevance.length}/4 dipilih

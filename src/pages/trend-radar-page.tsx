@@ -80,7 +80,7 @@ export const TrendRadarPage: React.FC = () => {
   }, [config.lastRefreshSource, config.weekLabelEn, config.weekLabelId, language]);
 
   const handleCreateFromTrend = (trend: TrendObservation) => {
-    const targetCat = trend.categoryRelevance[0] || 'pov-experience';
+    const targetCat = trend.categoryRelevance[0] || 'time-travel';
     const trendTitle = language === 'en' ? (trend.titleEn || trend.title) : trend.title;
     createProject(`Trend: ${trendTitle}`, targetCat, 'indonesia_natural');
 

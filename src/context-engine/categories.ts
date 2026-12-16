@@ -1,8 +1,9 @@
 import type { ContentCategory } from '@/types';
 import { DEFAULT_CATEGORY_PROMPTS } from '@/lib/flowstoryboard/category-defaults.mjs';
+import { normalizeCategoryId } from '@/lib/flowstoryboard/category-aliases.mjs';
 
 /**
- * Fixprom — Full 21-Category Content Catalog
+ * Fixprom — Full Content Category Catalog
  *
  * Every category carries its own creative framework, hook style,
  * visual guidance, and (where relevant) Indonesia-specific context.
@@ -164,82 +165,6 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     icon: 'Pencil',
   },
 
-  {
-    id: 'pov-experience',
-    thumbnailUrl: '/previews/categories/03_pengalaman-pov.png',
-    name: 'Pengalaman POV',
-    nameEn: 'First-Person POV Experience',
-    description:
-      'Konten immersive yang menempatkan penonton langsung di perspektif orang pertama — seolah-olah mereka yang mengalami situasi tersebut.',
-    descriptionEn: 'High-immersion content placing viewers directly into a first-person perspective — making them feel as if they are experiencing the event firsthand.',
-    group: 'Storytelling & Entertainment',
-    groupEn: 'Storytelling & Entertainment',
-    subcategories: [
-      {
-        id: 'pov-daily-life',
-        name: 'POV Keseharian Unik & Ganjil',
-        nameEn: 'POV Unique Daily Situations',
-        description: 'Merasakan momen sehari-hari dari sudut pandang mata yang tak biasa',
-        descriptionEn: 'Experiencing daily life moments from unconventional first-person perspectives',
-      },
-      {
-        id: 'pov-profession',
-        name: 'POV Profesi Ekstrem & Berisiko',
-        nameEn: 'POV Extreme High-Risk Professions',
-        description: 'Sudut pandang pilot jet tempur, pemadam kebakaran, dan penyelam laut dalam',
-        descriptionEn: 'Cockpit views of fighter pilots, firefighters, and deep-sea divers',
-      },
-      {
-        id: 'pov-extreme',
-        name: 'POV Situasi Darurat & Survival',
-        nameEn: 'POV Survival & Emergency Escape',
-        description: 'Ketegangan meloloskan diri dari bencana atau situasi terjepit',
-        descriptionEn: 'Intense first-person survival escaping natural hazards or tight spots',
-      },
-      {
-        id: 'pov-fantasy',
-        name: 'POV Alam Gaib & Eksplorasi Fantasi',
-        nameEn: 'POV Fantasy & Mystical Realm',
-        description: 'Mata manusia pertama kali menembus gerbang dunia mistis',
-        descriptionEn: 'First-person gaze crossing the threshold of mythological realms',
-      },
-      {
-        id: 'pov-inanimate-object',
-        name: 'POV Benda Mati (Kamera HP Jatuh, Bola)',
-        nameEn: 'POV Inanimate Objects',
-        description: 'Sudut pandang barang yang terlempar, smartphone jatuh, atau kacamata',
-        descriptionEn: 'First-person perspective of falling objects, rolling balls, or glasses',
-      },
-      {
-        id: 'pov-first-time',
-        name: 'POV Pengalaman Pertama Kali Berdebar',
-        nameEn: 'POV First-Time Adrenaline Moments',
-        description: 'Merasakan pertama kali naik roller coaster, panggung besar, atau jumpa idola',
-        descriptionEn: 'The raw sensory rush of first-time milestones and stage performances',
-      },
-    ],
-    creativeFramework: "One experience felt directly from a first-person point of view (riding an attraction, exploring a place, doing a job, getting through an unusual situation). Arc: entering the experience → exploration → intense moment → peak sensation → calm or surprising ending. One experience, one place, no location jumps.",
-    creativeFrameworkEn: "One experience felt directly from a first-person point of view (riding an attraction, exploring a place, doing a job, getting through an unusual situation). Arc: entering the experience → exploration → intense moment → peak sensation → calm or surprising ending. One experience, one place, no location jumps.",
-    hookStyle: "Panel 1 is already inside the experience: the viewer's hands touch or grip something, or the vehicle starts moving. No establishing shot from the outside.",
-    hookStyleEn: "Panel 1 is already inside the experience: the viewer's hands touch or grip something, or the vehicle starts moving. No establishing shot from the outside.",
-    visualGuidance: "Eye-level first-person camera with a wide lens. The viewer's hands and sleeves are always visible at the bottom of the frame. Camera motion follows the head (slight sway, turns, glances), with gentle motion blur during fast movement. Lighting matches the location and time of day.",
-    visualGuidanceEn: "Eye-level first-person camera with a wide lens. The viewer's hands and sleeves are always visible at the bottom of the frame. Camera motion follows the head (slight sway, turns, glances), with gentle motion blur during fast movement. Lighting matches the location and time of day.",
-    globalGuidance: "The experience must feel realistic and safe. Avoid extreme stunts that viewers could imitate. Environmental details (sound, weather, materials) must match the location.",
-    globalGuidanceEn: "The experience must feel realistic and safe. Avoid extreme stunts that viewers could imitate. Environmental details (sound, weather, materials) must match the location.",
-    customDirective: "Mandatory: the viewer's hands and sleeves stay consistent (skin tone, jewelry, fabric) in every panel. Forbidden: the viewer's face visible, face reflections in mirrors or water, readable text inside frames, switching to a third-person view.",
-    suggestedDuration: ['15-30s', '30-60s'],
-    exampleIdeas: [
-      'POV: Kamu driver ojol yang ternyata penumpangnya mantan yang belum move on',
-      'POV: Hari pertama kerja di perusahaan besar, tapi kamu salah masuk ruangan rapat direksi',
-      'POV: Terbangun di tahun 3024 dan semua orang berbicara bahasa yang tidak kamu mengerti',
-    ],
-    exampleIdeasEn: [
-      "POV: You are a ride-share driver and your late-night passenger turns out to be your unresolved ex",
-      "POV: First day at a corporate headquarters and you accidentally walk into an executive board meeting",
-      "POV: Waking up in the year 3024 where everyone communicates in a language you cannot decode"
-],
-    icon: 'Eye',
-  },
 
   {
     id: 'relatable-animated',
@@ -1209,145 +1134,7 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     icon: 'Laugh',
   },
 
-  {
-    id: 'social-relationship',
-    thumbnailUrl: '/previews/categories/17_kehidupan-sosial-hubungan.png',
-    name: 'Kehidupan Sosial & Hubungan',
-    nameEn: 'Social Life & Relationships',
-    description:
-      'Konten tentang dinamika hubungan — pertemanan, pacaran, pernikahan, keluarga, dan interaksi sosial yang emosional dan relatable.',
-    descriptionEn: 'Intimate and relatable explorations of friendships, dating, romance, family dynamics, and workplace camaraderie.',
-    group: 'Social & Short-form Formats',
-    groupEn: 'Social & Short-form Formats',
-    subcategories: [
-      {
-        id: 'social-romance',
-        name: 'Kisah Cinta Pertama, PDKT & Momen Manis',
-        nameEn: 'First Love, Crushes & Sweet Milestones',
-        description: 'Berbagi payung saat gerimis dan pesan teks yang ragu-ragu dikirim',
-        descriptionEn: 'Sharing an umbrella in sudden drizzle and hesitant drafted texts',
-      },
-      {
-        id: 'social-friendship',
-        name: 'Solidaritas Persahabatan Sejati',
-        nameEn: 'Unshakable Friendship Bonds',
-        description: 'Sahabat yang rela datang jam 3 pagi saat motor mogok di pinggir jalan',
-        descriptionEn: 'A true pal showing up at 3 AM to tow a broken-down motorbike',
-      },
-      {
-        id: 'social-family',
-        name: 'Kehangatan Kasih Sayang Orang Tua & Anak',
-        nameEn: 'Parental Love & Generational Warmth',
-        description: 'Bapak yang diam-diam menaruh bekal ekstra di dalam tas ransel anaknya',
-        descriptionEn: 'A father discreetly tucking an extra packed lunch into his son pack',
-      },
-      {
-        id: 'social-workplace',
-        name: 'Dinamika Pertemanan di Lingkungan Kerja',
-        nameEn: 'Workplace Friendships & Alliances',
-        description: 'Teman seperjuangan yang saling back up saat presentasi sulit',
-        descriptionEn: 'Colleagues silently covering for each other during tough client reviews',
-      },
-      {
-        id: 'social-letting-go',
-        name: 'Proses Mengikhlaskan & Melepaskan Masa Lalu',
-        nameEn: 'Letting Go & Emotional Closure',
-        description: 'Momen tersenyum damai saat mengembalikan barang kenangan lama',
-        descriptionEn: 'Smiling in peace while letting go of an old keepsake at long last',
-      },
-    ],
-    creativeFramework: "One intimate, relatable moment in friendship, dating, family, or the workplace. Arc: ordinary scene → small tension or awkward moment → emotional turn → warm, funny, or bittersweet resolution. Two or three characters, one location. Focus on feeling, not plot complexity.",
-    creativeFrameworkEn: "One intimate, relatable moment in friendship, dating, family, or the workplace. Arc: ordinary scene → small tension or awkward moment → emotional turn → warm, funny, or bittersweet resolution. Two or three characters, one location. Focus on feeling, not plot complexity.",
-    hookStyle: "Panel 1 shows the awkward or tender moment already happening (a message read but unanswered, a long silence at the dinner table).",
-    hookStyleEn: "Panel 1 shows the awkward or tender moment already happening (a message read but unanswered, a long silence at the dinner table).",
-    visualGuidance: "Natural cinematic style, soft shallow depth of field, medium shots and close-ups of faces and hands, warm everyday lighting. Each character has a fixed description repeated in every panel.",
-    visualGuidanceEn: "Natural cinematic style, soft shallow depth of field, medium shots and close-ups of faces and hands, warm everyday lighting. Each character has a fixed description repeated in every panel.",
-    globalGuidance: "Indonesian social context (family gatherings, boarding-house friends, office colleagues, polite expressions and hierarchy). Wholesome content: no explicit sexual content, and no abuse or controlling behavior presented as romantic.",
-    globalGuidanceEn: "Indonesian social context (family gatherings, boarding-house friends, office colleagues, polite expressions and hierarchy). Wholesome content: no explicit sexual content, and no abuse or controlling behavior presented as romantic.",
-    customDirective: "Mandatory: consistent character descriptions, with the emotional beat clearly visible. Forbidden: glorifying toxic behavior, explicit content, ethnic or religious conflict, readable text inside frames.",
-    suggestedDuration: ['15-30s', '30-60s', '1-3min'],
-    exampleIdeas: [
-      'Perjalanan hubungan dari "siapa sih ini?" di DM Instagram sampai "bismillah, temuin orangtua"',
-      'Saat kamu dan sahabat SMA ketemu lagi setelah 10 tahun — semua berubah tapi persahabatan tetap sama',
-      'Chat terakhir dari ibu sebelum kamu berangkat merantau vs chat pertama saat kamu sampai',
-    ],
-    exampleIdeasEn: [
-      "The evolution of a relationship: from awkward direct messages to meeting each other family",
-      "Reuniting with your high school best friend after a decade — everything changed yet nothing did",
-      "The difference between your first corporate job interview vs your fifth year on the job"
-],
-    icon: 'Heart',
-  },
 
-  {
-    id: 'challenges-journey',
-    thumbnailUrl: '/previews/categories/18_tantangan-perjalanan-pribadi.png',
-    name: 'Tantangan & Perjalanan Pribadi',
-    nameEn: 'Personal Challenges & Journeys',
-    description:
-      'Konten motivasi, transformasi diri, tantangan viral, dan dokumentasi perjalanan pribadi yang menginspirasi dan memicu engagement.',
-    descriptionEn: 'Inspiring 30-day challenges, physical and mental transformations, creative growth diaries, and resilience chronicles that inspire action.',
-    group: 'Social & Short-form Formats',
-    groupEn: 'Social & Short-form Formats',
-    subcategories: [
-      {
-        id: 'challenge-viral',
-        name: 'Tantangan Viral 24 Jam Penuh Keseruan',
-        nameEn: '24-Hour Viral Endurance Challenge',
-        description: 'Tantangan seru mencoba hal baru selama 24 jam berturut-turut',
-        descriptionEn: 'Exciting 24-hour sprints testing new endurance or daily constraints',
-      },
-      {
-        id: 'challenge-transformation',
-        name: 'Transformasi Kebiasaan & Fisik 30 Hari',
-        nameEn: '30-Day Physical & Habit Shift',
-        description: 'Perjalanan konsisten dari malas olahraga hingga bisa lari 10K',
-        descriptionEn: 'A gritty day-by-day documentation from sedentary to running 10K',
-      },
-      {
-        id: 'challenge-motivation',
-        name: 'Perjalanan Menaklukkan Ketakutan Terbesar',
-        nameEn: 'Overcoming Deepest Phobias',
-        description: 'Kisah memberanikan diri berbicara di depan ribuan orang',
-        descriptionEn: 'A nervous student facing the fear of stepping onto a public stage',
-      },
-      {
-        id: 'challenge-zero-budget',
-        name: 'Tantangan Bertahan Hidup Nol Rupiah',
-        nameEn: 'Zero-Budget City Survival Challenge',
-        description: 'Cara makan dan berkeliling kota mengandalkan kreativitas tanpa uang',
-        descriptionEn: 'Navigating city transportation and meals purely through resourceful barter',
-      },
-      {
-        id: 'challenge-skill-mastery',
-        name: 'Belajar Skill Sulit dari Nol Sampai Mahir',
-        nameEn: 'Learning Complex Skill From Scratch',
-        description: 'Mendokumentasikan proses belajar piano dari kunci dasar hingga konser kecil',
-        descriptionEn: 'Documenting piano practice from stiff beginner scales to an intimate recital',
-      },
-    ],
-    creativeFramework: "One personal challenge told as a progression: starting point → commitment → struggle in the middle → turning point → visible result and reflection. Examples: a 30-day habit, a creative growth diary, learning a skill, a resilience story. Time passing is shown visually (day or week markers are added during editing).",
-    creativeFrameworkEn: "One personal challenge told as a progression: starting point → commitment → struggle in the middle → turning point → visible result and reflection. Examples: a 30-day habit, a creative growth diary, learning a skill, a resilience story. Time passing is shown visually (day or week markers are added during editing).",
-    hookStyle: "Panel 1 contrasts the starting state with the goal in one image, or shows the moment of commitment.",
-    hookStyleEn: "Panel 1 contrasts the starting state with the goal in one image, or shows the moment of commitment.",
-    visualGuidance: "Documentary style with a handheld feel. Use the same location and framing for check-in moments so change over time is visible. Hands, tools, and progress objects (notebook, plant, instrument) are the subjects. Warm, hopeful lighting toward the end.",
-    visualGuidanceEn: "Documentary style with a handheld feel. Use the same location and framing for check-in moments so change over time is visible. Hands, tools, and progress objects (notebook, plant, instrument) are the subjects. Warm, hopeful lighting toward the end.",
-    globalGuidance: "Positive and realistic. No extreme dieting, dangerous physical challenges, or medical claims, and no weight, calorie, or body-measurement numbers. Progress is gradual and honest, with no fake overnight miracles.",
-    globalGuidanceEn: "Positive and realistic. No extreme dieting, dangerous physical challenges, or medical claims, and no weight, calorie, or body-measurement numbers. Progress is gradual and honest, with no fake overnight miracles.",
-    customDirective: "Mandatory: show setbacks, not only success; the same generic fictional person stays consistent across stages. Forbidden: body shaming, weight-loss before/after framing, unsafe challenges, readable text inside frames.",
-    suggestedDuration: ['30-60s', '1-3min'],
-    exampleIdeas: [
-      'Tantangan 30 hari: belajar membatik dari nol sampai bisa membuat karya sendiri',
-      'Perjalanan seorang anak warung kelontong menjadi founder startup — told in 60 seconds',
-      'Challenge: hidup dengan Rp50.000/hari selama seminggu di Jakarta — day by day documentation',
-    ],
-    exampleIdeasEn: [
-      "30-Day Mastery Challenge: Learning digital animation from zero to producing a finished short film",
-      "From small-town beginner to thriving creative director: an honest 60-second visual diary",
-      "The 7-day smartphone detox challenge: What actually happened to my sleep and productivity"
-],
-    icon: 'Trophy',
-  },
 
   {
     id: 'food-imagination',
@@ -1650,6 +1437,69 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
         description: 'Mengubah barang tak terpakai menjadi alat bernilai tinggi',
         descriptionEn: 'Transforming discarded items into useful creative inventions',
       },
+      {
+        id: 'home-folding-wardrobe',
+        name: 'Melipat Kaos & Baju dalam 2 Detik',
+        nameEn: '2-Second T-Shirt Folding Technique',
+        description: 'Trik pinch-and-pull melipat pakaian sekejap mata seperti mesin laundry',
+        descriptionEn: 'The pinch-and-fold method to fold shirts perfectly in a single motion',
+      },
+      {
+        id: 'home-deep-clearing',
+        name: 'Menghilangkan Noda & Kerak Kamar Mandi',
+        nameEn: 'Removing Stubborn Stains & Limescale',
+        description: 'Ramuan cuka dan baking soda melenyapkan kerak air secara instan',
+        descriptionEn: 'Instant stain dissolving using simple eco-friendly baking soda solutions',
+      },
+      {
+        id: 'home-cable-organizing',
+        name: 'Manajemen Kabel & Meja Bebas Kusut',
+        nameEn: 'Cable Management & Desk Decluttering',
+        description: 'Menyembunyikan kabel semrawut agar meja tampak bersih minimalis',
+        descriptionEn: 'Hiding cable clutter for a sleek aesthetic minimalist desk',
+      },
+      {
+        id: 'repair-car-wash',
+        name: 'Cuci & Detailing Mobil Seperti Pro',
+        nameEn: 'How to Wash a Car Like a Pro',
+        description: 'Teknik cuci dua ember, pembersihan velg, dan pengeringan microfiber anti gores',
+        descriptionEn: 'Professional car wash workflow: pre-rinse, foam mitts, wheel deep-clean, and microfiber drying',
+      },
+      {
+        id: 'repair-home-drywall',
+        name: 'Menambal Lubang Dinding & Cat Ulang',
+        nameEn: 'Patching Holes in Drywall & Seamless Paint',
+        description: 'Memperbaiki dinding bolong atau retak agar kembali mulus tanpa bekas',
+        descriptionEn: 'Repairing drywall punctures with mesh patches, spackle compound, and sanders',
+      },
+      {
+        id: 'repair-tools-knives',
+        name: 'Mengasah Pisau Dapur Setajam Silet',
+        nameEn: 'Sharpening Kitchen Knives to Razor Edge',
+        description: 'Metode mengasah pisau dapur menggunakan batu asah bertingkat',
+        descriptionEn: 'Sharpening dull blades with whetstones to slice paper effortlessly',
+      },
+      {
+        id: 'art-character-sketch',
+        name: 'Menggambar Wajah & Karakter dengan Angka',
+        nameEn: 'Drawing Characters from Numbers Hack',
+        description: 'Trik menyulap angka sederhana menjadi ilustrasi kartun memikat dalam hitungan detik',
+        descriptionEn: 'Transforming simple digits into expressive cartoon characters',
+      },
+      {
+        id: 'art-watercolor-blending',
+        name: 'Gradasi Cat Air Basah-ke-Basah Sempurna',
+        nameEn: 'Wet-on-Wet Watercolor Gradient Mastery',
+        description: 'Pencampuran pigmen warna lembut di atas kertas bertekstur tanpa garis batas keras',
+        descriptionEn: 'Seamless pigment blooming on damp cotton paper',
+      },
+      {
+        id: 'art-perspective-room',
+        name: 'Menggambar Perspektif 1 Titik Lenyap',
+        nameEn: '1-Point Perspective Room Sketch in 60s',
+        description: 'Menciptakan ilusi ruang kamar 3 dimensi yang presisi dengan satu penggaris',
+        descriptionEn: 'Creating dramatic interior depth using 1-point focal lines',
+      },
     ],
     creativeFramework: "One craft or gadget made from simple everyday materials: materials laid out → cut or prepare → assemble in sequence → finishing touch → finished item in use. One project, at most 6 materials.",
     creativeFrameworkEn: "One craft or gadget made from simple everyday materials: materials laid out → cut or prepare → assemble in sequence → finishing touch → finished item in use. One project, at most 6 materials.",
@@ -1706,6 +1556,27 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
         description: 'Menyaring air keruh menjadi layak minum dengan arang dan pasir',
         descriptionEn: 'Purifying wild water using layered sand, charcoal, and stone filtration',
       },
+      {
+        id: 'outdoor-knots-rigging',
+        name: 'Simpul Tali Kemping Terkuat & Cepat Lepas',
+        nameEn: 'Tie the Strongest Camping Knot',
+        description: 'Trik mengikat simpul bowline atau taut-line hitch yang kokoh namun mudah dibuka',
+        descriptionEn: 'Tying unbreakable load-bearing knots with rapid-release loops',
+      },
+      {
+        id: 'outdoor-tarp-setup',
+        name: 'Mendirikan Tarp & Flysheet Tahan Badai',
+        nameEn: 'Stormproof Tarp Pitching in 3 Minutes',
+        description: 'Sudut kemiringan terbaik dan pasak kokoh agar terpal tidak roboh diterpa angin',
+        descriptionEn: 'Aerodynamic guy-line anchoring and tarp geometry for torrential downpours',
+      },
+      {
+        id: 'outdoor-pack-organization',
+        name: 'Packing Ransel Gunung Efisien & Seimbang',
+        nameEn: 'Backpack Weight Distribution Mastery',
+        description: 'Menata barang berat di dekat punggung agar hiking berjam-jam tidak pegal',
+        descriptionEn: 'Ergonomic backpack loading to preserve center of gravity and stamina',
+      },
     ],
     creativeFramework: "One emergency outdoor skill (primitive fire-starting, tin-can camp stove, water purification, shelter hack): the situation or need → gather materials → build or prepare → perform the technique → successful result (fire, clean water, shelter). One skill per video.",
     creativeFrameworkEn: "One emergency outdoor skill (primitive fire-starting, tin-can camp stove, water purification, shelter hack): the situation or need → gather materials → build or prepare → perform the technique → successful result (fire, clean water, shelter). One skill per video.",
@@ -1730,117 +1601,7 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     icon: 'Flame',
   },
 
-  {
-    id: 'howto-repair',
-    thumbnailUrl: '/previews/categories/25_reparasi-perawatan-mandiri.png',
-    name: 'Reparasi & Perawatan Mandiri',
-    nameEn: 'DIY Repair & Vehicle Detailing',
-    description:
-      'Panduan merawat dan memperbaiki barang sehari-hari seperti profesional: cuci mobil detailing, menambal dinding, dan perbaikan perabot.',
-    descriptionEn: 'Mastering daily repairs and deep-cleaning maintenance: car wash detailing, wall drywall patching, and hardware fixing.',
-    group: 'How-To & Viral Knowledge',
-    groupEn: 'How-To & Viral Knowledge',
-    subcategories: [
-      {
-        id: 'repair-car-wash',
-        name: 'Cuci & Detailing Mobil Seperti Pro',
-        nameEn: 'How to Wash a Car Like a Pro',
-        description: 'Teknik cuci dua ember, pembersihan velg, dan pengeringan microfiber anti gores',
-        descriptionEn: 'Professional car wash workflow: pre-rinse, foam mitts, wheel deep-clean, and microfiber drying',
-      },
-      {
-        id: 'repair-home-drywall',
-        name: 'Menambal Lubang Dinding & Cat Ulang',
-        nameEn: 'Patching Holes in Drywall & Seamless Paint',
-        description: 'Memperbaiki dinding bolong atau retak agar kembali mulus tanpa bekas',
-        descriptionEn: 'Repairing drywall punctures with mesh patches, spackle compound, and sanders',
-      },
-      {
-        id: 'repair-tools-knives',
-        name: 'Mengasah Pisau Dapur Setajam Silet',
-        nameEn: 'Sharpening Kitchen Knives to Razor Edge',
-        description: 'Metode mengasah pisau dapur menggunakan batu asah bertingkat',
-        descriptionEn: 'Sharpening dull blades with whetstones to slice paper effortlessly',
-      },
-    ],
-    creativeFramework: "One repair or detailing job from damaged or dirty to fixed or gleaming: the problem → tools and materials → preparation → repair or cleaning steps → final result. Examples: car wash detailing, drywall patching, fixing a loose fixture. Beginner-level jobs only.",
-    creativeFrameworkEn: "One repair or detailing job from damaged or dirty to fixed or gleaming: the problem → tools and materials → preparation → repair or cleaning steps → final result. Examples: car wash detailing, drywall patching, fixing a loose fixture. Beginner-level jobs only.",
-    hookStyle: "Panel 1 shows the worst-looking \"before\" state (a hole in the wall, a muddy car) or the flawless result.",
-    hookStyleEn: "Panel 1 shows the worst-looking \"before\" state (a hole in the wall, a muddy car) or the flawless result.",
-    visualGuidance: "Bright, even workshop or garage lighting, close-ups of the damaged area and tools in use, hands only. Same camera angle on the repaired area before and after.",
-    visualGuidanceEn: "Bright, even workshop or garage lighting, close-ups of the damaged area and tools in use, hands only. Same camera angle on the repaired area before and after.",
-    globalGuidance: "Common tools and materials sold in Indonesia. Safe practice: power switched off before electrical work, protective gloves and eyewear, well-ventilated space for chemicals.",
-    globalGuidanceEn: "Common tools and materials sold in Indonesia. Safe practice: power switched off before electrical work, protective gloves and eyewear, well-ventilated space for chemicals.",
-    customDirective: "Mandatory: same angle before and after, consistent hands and tools. Forbidden: live-electrical work, mixing chemicals, unsafe vehicle procedures (working under an unsupported vehicle), brand logos, readable text inside frames.",
-    suggestedDuration: ['10s', '15s', '15-30s'],
-    exampleIdeas: [
-      'How to Wash a Car Like a Pro',
-      'How to Sharpen a Kitchen Knife Like a Chef',
-      'How to Patch a Hole in Drywall in 5 Minutes',
-    ],
-    exampleIdeasEn: [
-      'How to Wash a Car Like a Pro',
-      'How to Sharpen a Kitchen Knife Like a Chef',
-      'How to Patch a Hole in Drywall in 5 Minutes',
-    ],
-    icon: 'Wrench',
-  },
 
-  {
-    id: 'howto-home-hacks',
-    thumbnailUrl: '/previews/categories/26_home-hacks-trik-rumah-tangga.png',
-    name: 'Home Hacks & Trik Rumah Tangga',
-    nameEn: 'Home Hacks & Clever Living',
-    description:
-      'Trik cerdas menghemat waktu dan tenaga di rumah: melipat baju dalam 2 detik, membersihkan kerak membandel, dan trik penyimpanan rapi.',
-    descriptionEn: 'Genius time-saving household hacks: 2-second shirt folding, stubborn stain removal, and clutter-free organization.',
-    group: 'How-To & Viral Knowledge',
-    groupEn: 'How-To & Viral Knowledge',
-    subcategories: [
-      {
-        id: 'home-folding-wardrobe',
-        name: 'Melipat Kaos & Baju dalam 2 Detik',
-        nameEn: '2-Second T-Shirt Folding Technique',
-        description: 'Trik pinch-and-pull melipat pakaian sekejap mata seperti mesin laundry',
-        descriptionEn: 'The pinch-and-fold method to fold shirts perfectly in a single motion',
-      },
-      {
-        id: 'home-deep-clearing',
-        name: 'Menghilangkan Noda & Kerak Kamar Mandi',
-        nameEn: 'Removing Stubborn Stains & Limescale',
-        description: 'Ramuan cuka dan baking soda melenyapkan kerak air secara instan',
-        descriptionEn: 'Instant stain dissolving using simple eco-friendly baking soda solutions',
-      },
-      {
-        id: 'home-cable-organizing',
-        name: 'Manajemen Kabel & Meja Bebas Kusut',
-        nameEn: 'Cable Management & Desk Decluttering',
-        description: 'Menyembunyikan kabel semrawut agar meja tampak bersih minimalis',
-        descriptionEn: 'Hiding cable clutter for a sleek aesthetic minimalist desk',
-      },
-    ],
-    creativeFramework: "One time-saving household hack: the annoying problem → the simple trick → quick demonstration → instant result → bonus tip. Examples: 2-second shirt folding, stain removal, clutter-free organization. One hack, immediate payoff.",
-    creativeFrameworkEn: "One time-saving household hack: the annoying problem → the simple trick → quick demonstration → instant result → bonus tip. Examples: 2-second shirt folding, stain removal, clutter-free organization. One hack, immediate payoff.",
-    hookStyle: "Panel 1 shows the annoying problem in an exaggerated but relatable way.",
-    hookStyleEn: "Panel 1 shows the annoying problem in an exaggerated but relatable way.",
-    visualGuidance: "Bright, tidy home settings, hands only, clean close-ups of the trick and the result. Show before (mess) and after (order) in the same framing.",
-    visualGuidanceEn: "Bright, tidy home settings, hands only, clean close-ups of the trick and the result. Show before (mess) and after (order) in the same framing.",
-    globalGuidance: "Household items and spaces common in Indonesian homes. Safe, non-toxic methods only; never mix cleaning chemicals (for example bleach with other cleaners).",
-    globalGuidanceEn: "Household items and spaces common in Indonesian homes. Safe, non-toxic methods only; never mix cleaning chemicals (for example bleach with other cleaners).",
-    customDirective: "Mandatory: the hack must actually work as shown, with consistent hands and setting. Forbidden: hazardous mixtures, misleading hacks, faces, brand logos, readable text inside frames.",
-    suggestedDuration: ['10s', '15s', '15-30s'],
-    exampleIdeas: [
-      'How to Fold a T-Shirt in 2 Seconds Flat',
-      'How to Remove Tough Stains with Baking Soda',
-      'How to Organize Loose Wires on Your Work Desk',
-    ],
-    exampleIdeasEn: [
-      'How to Fold a T-Shirt in 2 Seconds Flat',
-      'How to Remove Tough Stains with Baking Soda',
-      'How to Organize Loose Wires on Your Work Desk',
-    ],
-    icon: 'Sparkles',
-  },
 
   {
     id: 'howto-gardening',
@@ -1898,61 +1659,6 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     icon: 'Leaf',
   },
 
-  {
-    id: 'howto-outdoor',
-    thumbnailUrl: '/previews/categories/28_keterampilan-outdoor-petualangan.png',
-    name: 'Keterampilan Outdoor & Petualangan',
-    nameEn: 'Outdoor Skills & Knot Tying',
-    description:
-      'Keahlian praktis untuk kemping, hiking, dan tali-temali: simpul tali terkuat, mendirikan hammock, dan orientasi medan.',
-    descriptionEn: 'Essential outdoor mastery: tying the strongest camping knots, shelter rigging, and trailcraft fundamentals.',
-    group: 'How-To & Viral Knowledge',
-    groupEn: 'How-To & Viral Knowledge',
-    subcategories: [
-      {
-        id: 'outdoor-knots-rigging',
-        name: 'Simpul Tali Kemping Terkuat & Cepat Lepas',
-        nameEn: 'Tie the Strongest Camping Knot',
-        description: 'Trik mengikat simpul bowline atau taut-line hitch yang kokoh namun mudah dibuka',
-        descriptionEn: 'Tying unbreakable load-bearing knots with rapid-release loops',
-      },
-      {
-        id: 'outdoor-tarp-setup',
-        name: 'Mendirikan Tarp & Flysheet Tahan Badai',
-        nameEn: 'Stormproof Tarp Pitching in 3 Minutes',
-        description: 'Sudut kemiringan terbaik dan pasak kokoh agar terpal tidak roboh diterpa angin',
-        descriptionEn: 'Aerodynamic guy-line anchoring and tarp geometry for torrential downpours',
-      },
-      {
-        id: 'outdoor-pack-organization',
-        name: 'Packing Ransel Gunung Efisien & Seimbang',
-        nameEn: 'Backpack Weight Distribution Mastery',
-        description: 'Menata barang berat di dekat punggung agar hiking berjam-jam tidak pegal',
-        descriptionEn: 'Ergonomic backpack loading to preserve center of gravity and stamina',
-      },
-    ],
-    creativeFramework: "One outdoor skill: the need (securing a tarp, tying down gear) → rope handling → tie the knot in clearly separated moves → test the strength or use → finished rig. Examples: camping knots, shelter rigging, trailcraft basics. One knot or rig per video.",
-    creativeFrameworkEn: "One outdoor skill: the need (securing a tarp, tying down gear) → rope handling → tie the knot in clearly separated moves → test the strength or use → finished rig. Examples: camping knots, shelter rigging, trailcraft basics. One knot or rig per video.",
-    hookStyle: "Panel 1 shows the knot or rig holding a load, proving the result.",
-    hookStyleEn: "Panel 1 shows the knot or rig holding a load, proving the result.",
-    visualGuidance: "Close-ups of hands and rope with strong contrast between rope color and background. Each move is shown from the same angle so loops and crossings stay readable. Outdoor camp setting, consistent rope color and thickness.",
-    visualGuidanceEn: "Close-ups of hands and rope with strong contrast between rope color and background. Each move is shown from the same angle so loops and crossings stay readable. Outdoor camp setting, consistent rope color and thickness.",
-    globalGuidance: "Accurate, standard knots with correct names. Safe use: test loads gradually, protect trees (use wide straps), and make no life-safety or climbing claims.",
-    globalGuidanceEn: "Accurate, standard knots with correct names. Safe use: test loads gradually, protect trees (use wide straps), and make no life-safety or climbing claims.",
-    customDirective: "Mandatory: every move distinct and visible, same rope across panels. Forbidden: knots presented for climbing or rescue without a safety caution, incorrect or tangled knots, faces, readable text inside frames.",
-    suggestedDuration: ['10s', '15s', '15-30s'],
-    exampleIdeas: [
-      'How to Tie the Strongest Camping Knot (Bowline Hitch)',
-      'How to Pitch a Tarp Shelter Against High Winds',
-      'How to Pack a 50L Hiking Backpack with Zero Back Pain',
-    ],
-    exampleIdeasEn: [
-      'How to Tie the Strongest Camping Knot (Bowline Hitch)',
-      'How to Pitch a Tarp Shelter Against High Winds',
-      'How to Pack a 50L Hiking Backpack with Zero Back Pain',
-    ],
-    icon: 'Compass',
-  },
 
   {
     id: 'howto-science',
@@ -2010,61 +1716,6 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     icon: 'Atom',
   },
 
-  {
-    id: 'howto-art',
-    thumbnailUrl: '/previews/categories/30_seni-ilustrasi-gambar-kreatif.png',
-    name: 'Seni, Ilustrasi & Gambar Kreatif',
-    nameEn: 'Art, Drawing & Creative Design',
-    description:
-      'Metode cepat belajar menggambar karakter, gradasi warna cat air, dan tipografi estetis step-by-step.',
-    descriptionEn: 'Step-by-step drawing techniques, watercolor blending hacks, and modern creative lettering for beginners.',
-    group: 'How-To & Viral Knowledge',
-    groupEn: 'How-To & Viral Knowledge',
-    subcategories: [
-      {
-        id: 'art-character-sketch',
-        name: 'Menggambar Wajah & Karakter dengan Angka',
-        nameEn: 'Drawing Characters from Numbers Hack',
-        description: 'Trik menyulap angka sederhana menjadi ilustrasi kartun memikat dalam hitungan detik',
-        descriptionEn: 'Transforming simple digits into expressive cartoon characters',
-      },
-      {
-        id: 'art-watercolor-blending',
-        name: 'Gradasi Cat Air Basah-ke-Basah Sempurna',
-        nameEn: 'Wet-on-Wet Watercolor Gradient Mastery',
-        description: 'Pencampuran pigmen warna lembut di atas kertas bertekstur tanpa garis batas keras',
-        descriptionEn: 'Seamless pigment blooming on damp cotton paper',
-      },
-      {
-        id: 'art-perspective-room',
-        name: 'Menggambar Perspektif 1 Titik Lenyap',
-        nameEn: '1-Point Perspective Room Sketch in 60s',
-        description: 'Menciptakan ilusi ruang kamar 3 dimensi yang presisi dengan satu penggaris',
-        descriptionEn: 'Creating dramatic interior depth using 1-point focal lines',
-      },
-    ],
-    creativeFramework: "One drawing or lettering technique from blank page to finished piece: blank surface → light sketch and guidelines → build shapes → add color or shading → detail and final touch → finished piece. Examples: watercolor blending, beginner lettering. One piece, one technique.",
-    creativeFrameworkEn: "One drawing or lettering technique from blank page to finished piece: blank surface → light sketch and guidelines → build shapes → add color or shading → detail and final touch → finished piece. Examples: watercolor blending, beginner lettering. One piece, one technique.",
-    hookStyle: "Panel 1 shows the finished artwork, or the most satisfying brushstroke or blend.",
-    hookStyleEn: "Panel 1 shows the finished artwork, or the most satisfying brushstroke or blend.",
-    visualGuidance: "Top-down desk view, soft even light, hands with brush or pen only. Same paper position and framing throughout so progress is visible. Close-ups of pigment blending and line quality. Lettering is shown as brush strokes and shapes; the actual words are added during editing.",
-    visualGuidanceEn: "Top-down desk view, soft even light, hands with brush or pen only. Same paper position and framing throughout so progress is visible. Close-ups of pigment blending and line quality. Lettering is shown as brush strokes and shapes; the actual words are added during editing.",
-    globalGuidance: "Beginner-friendly tools and materials available in Indonesia (pencils, watercolor sets, markers). The technique must be realistic for a beginner. Original artwork only.",
-    globalGuidanceEn: "Beginner-friendly tools and materials available in Indonesia (pencils, watercolor sets, markers). The technique must be realistic for a beginner. Original artwork only.",
-    customDirective: "Mandatory: the same artwork progresses visibly panel by panel, with consistent hands. Forbidden: copying named artists' styles or copyrighted characters, faces, readable text inside frames.",
-    suggestedDuration: ['10s', '15s', '15-30s'],
-    exampleIdeas: [
-      'How to Draw a 3D Hole in Paper that Tricks Your Brain',
-      'How to Blend Watercolors Without Hard Edges',
-      'How to Draw Expressive Eyes in 3 Simple Strokes',
-    ],
-    exampleIdeasEn: [
-      'How to Draw a 3D Hole in Paper that Tricks Your Brain',
-      'How to Blend Watercolors Without Hard Edges',
-      'How to Draw Expressive Eyes in 3 Simple Strokes',
-    ],
-    icon: 'Palette',
-  },
 
   {
     id: 'howto-productivity',
@@ -2097,6 +1748,20 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
         nameEn: 'Real 25-Minute Focus Sprint Setup',
         description: 'Menyingkirkan ponsel dan menyetel timer analog untuk menuntaskan tugas sulit',
         descriptionEn: 'Setting tactile timers and environmental blocks to eliminate micro-distractions',
+      },
+      {
+        id: 'challenge-skill-mastery',
+        name: 'Belajar Skill Sulit dari Nol Sampai Mahir',
+        nameEn: 'Learning Complex Skill From Scratch',
+        description: 'Mendokumentasikan proses belajar piano dari kunci dasar hingga konser kecil',
+        descriptionEn: 'Documenting piano practice from stiff beginner scales to an intimate recital',
+      },
+      {
+        id: 'challenge-motivation',
+        name: 'Perjalanan Menaklukkan Ketakutan Terbesar',
+        nameEn: 'Overcoming Deepest Phobias',
+        description: 'Kisah memberanikan diri berbicara di depan ribuan orang',
+        descriptionEn: 'A nervous student facing the fear of stepping onto a public stage',
       },
     ],
     creativeFramework: "One productivity habit or workflow: the messy problem (cluttered desk, scattered notes) → the system → set up in steps → the method in action (25-minute focus intervals, rapid note-taking) → a calm, organized result. One habit per video.",
@@ -2144,7 +1809,7 @@ export const CONTENT_CATEGORIES: ContentCategory[] = RAW_CONTENT_CATEGORIES.map(
 
 /** Find a category by its stable id. Returns `undefined` if not found. */
 export function getCategoryById(id: string, lang: 'id' | 'en' = 'id'): ContentCategory | undefined {
-  const cat = CONTENT_CATEGORIES.find((c) => c.id === id);
+  const cat = CONTENT_CATEGORIES.find((c) => c.id === normalizeCategoryId(id));
   if (!cat) return undefined;
   if (lang === 'en') {
     return {

@@ -1,10 +1,12 @@
 /**
- * Fixprom — Authoritative 31-Category Viral & High-Engagement Prompt Matrix (v3.0 — YouTube Shorts, TikTok & Reels Edition)
+ * Fixprom — Authoritative 24-Category Viral & High-Engagement Prompt Matrix (v3.0 — YouTube Shorts, TikTok & Reels Edition)
  *
  * Engineered around real-world short-form creator formats (Historical Selfie Vlog, Interactive First-Person POV Vlogger,
  * Animated Relatable Storytime, Talking Pet Vlog, 3D Visual Simulation Explainer, Tiny Workers Crew, Honest UGC Spill,
  * and Outcome-First Cheat-Sheet Tutorials) + strict continuity locks for AI Image & Video Generators.
  */
+
+import { normalizeCategoryId } from './category-aliases.mjs';
 
 export const CAMERA_PERSPECTIVE_MODES = [
   'auto',
@@ -50,7 +52,7 @@ export function buildCameraModeDirective({
   stage = 'ideas', // 'ideas' | 'storyboard'
 } = {}) {
   const mode = normalizeCameraMode(cameraMode);
-  const cat = String(categoryId || '').trim();
+  const cat = normalizeCategoryId(categoryId);
   const isSilent = dialogLanguage === 'none';
 
   if (mode === 'vlog_host') {
@@ -111,16 +113,6 @@ ${isSilent ? '' : '- Voiceover & spoken lines MUST be written in engaging First-
 === END TIME TRAVEL FORMAT ===`;
   }
 
-  if (cat === 'pov-experience') {
-    return stage === 'ideas'
-      ? `=== MODE OTOMATIS PENGALAMAN POV (INTERACTIVE FIRST-PERSON POV) ===
-- Wajib dari sudut mata orang pertama (First-Person POV) di mana pemilik POV mengalami situasi secara langsung dan berinteraksi aktif (lewat suara/voiceover orang pertama ala vlogger/pelaku maupun reaksi karakter di depan kamera yang menatap lurus ke lensa).
-=== AKHIR PANDUAN POV ===`
-      : `=== AUTO FORMAT FOR POV EXPERIENCE ===
-- Strictly maintain First-Person Eye-Level POV across all panels; characters in the environment look directly into the camera lens when speaking or reacting to the viewer, paired with natural first-person voiceover/dialogue unless voiceover is disabled.
-=== END POV FORMAT ===`;
-  }
-
   if (cat === 'affiliate-marketing' || cat === 'product-story') {
     return stage === 'ideas'
       ? `=== MODE KAMERA OTOMATIS KATEGORI KOMERSIAL & AFFILIATE (${cat}) ===
@@ -149,13 +141,13 @@ ${isSilent ? '' : '- Voiceover & spoken lines MUST be written in engaging First-
 === END CAMERA FORMAT ===`;
   }
 
-  if (cat === 'challenges-journey' || cat === 'comedy-meme' || cat === 'animal-pet') {
+  if (cat === 'comedy-meme' || cat === 'animal-pet') {
     return stage === 'ideas'
       ? `=== MODE KAMERA OTOMATIS SOSIAL, KOMEDI & VLOG HARIAN (${cat}) ===
 - ${
           cat === 'animal-pet'
             ? 'Gunakan sudut kamera sejajar mata hewan peliharaan (eye-level pet cam / paw-selfie vlog) yang menangkap ekspresi menggemaskan dan interaksi dekat dengan pemiliknya.'
-            : 'Variasikan antara gaya VLOG Handheld spontan on-camera dan sudut kamera observasional candid jarak dekat agar reaksi komedi atau progres tantangan terasa jujur dan organik.'
+            : 'Variasikan antara gaya VLOG Handheld spontan on-camera dan sudut kamera observasional candid jarak dekat agar reaksi komedi terasa jujur dan organik.'
         }
 === AKHIR PANDUAN KAMERA ===`
       : `=== AUTO CAMERA FORMAT FOR SOCIAL, PET & CANDID VLOG (${cat}) ===
@@ -192,14 +184,6 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "globalGuidance": "Angkat realita keseharian penonton Indonesia & generasi digital yang mudah dipahami lewat gestur universal: gengsi traktiran, panik dikejar deadline, sok kuat padahal gemetar, atau drama antrean/parkir/kasir. Aman untuk semua umur, bebas SARA, bebas body shaming, dan tanpa darah.",
     "customDirective": "MODE DEFAULT TANPA DIALOG / PANTOMIM EKSPERSIF: Utamakan cerita bisu visual murni tanpa baris Narator/Dialog (kecuali user mengganti Format Dialog & Suara ke Narasi atau Dialog). Pastikan setiap panel menunjukkan sebab-akibat visual yang jelas melalui perilaku, reaksi wajah, postur tubuh, dan kejadian tak terduga sehingga makna cerita tersirat kuat di benak penonton. Kunci proporsi stickman & aksesoris konsisten di seluruh panel.",
     "negativePrompt": "photorealistic human anatomy, photorealistic human skin, realistic 3D anatomy, cluttered photo background, inconsistent line thickness, speech bubbles, text captions burned on image, graphic blood"
-  },
-  "pov-experience": {
-    "creativeFramework": "Alur 'First-Person POV Interaktif & Imersif' (adaptif 8/9 panel): Menempatkan penonton 100% di balik mata pelaku utama seperti tren POV viral TikTok & Shorts—baik POV Situasi Sosial Relatable (ojol, hari pertama kerja, salah masuk ruangan, dilayani kasir unik) maupun POV Eksplorasi/Profesi Menegangkan (penyelam, pilot, penjelajah gua). (Panel 1) Mata kamera langsung berhadapan dengan situasi/orang di depan lensa yang memulai momen mengejutkan; (Panel 2-3) Pemilik POV merespons lewat suara orang pertama & gerak tangan natural; (Panel Tengah / Re-Hook detik 8-12) Kejutan mendadak—identitas lawan bicara terungkap atau rintangan tak terduga muncul di depan mata; (Panel Klimaks) Puncak ketegangan, tawa canggung, atau pemandangan paling spektakuler dari mata pelaku; (Panel Akhir) Reaksi penutup tak terduga atau seamless loop kembali ke Panel 1.",
-    "hookStyle": "0-3 detik Direct Eye-Contact / Action POV Hook: Mulai tepat di tengah kejadian dari sudut mata pelaku—lawan bicara langsung menatap lurus ke lensa kamera mengajak bicara, atau tangan pemilik POV sedang memegang kemudi/alat di detik krusial tanpa establishing shot luar.",
-    "visualGuidance": "Kamera first-person setinggi mata (18-24mm wide) dengan pergerakan kepala manusia alami (menoleh, melirik ke bawah melihat tangan sendiri, mundur sedikit saat kaget). Lawan bicara wajib melakukan eye-contact langsung ke lensa kamera saat berbicara. Sepasang tangan/lengan pemilik POV dengan warna kulit & pakaian konsisten sesekali masuk di tepi bawah frame.",
-    "globalGuidance": "Skenario harus terasa hidup, imersif, dan aman secara fisik (tidak mempromosikan aksi ilegal berbahaya yang berisiko ditiru). Untuk POV sosial, gunakan latar keseharian yang sangat akrab (lobi kantor, kabin mobil/motor berhenti aman, kafe, ruang kelas); untuk POV profesi/petualangan, tonjolkan detail peralatan autentik.",
-    "customDirective": "Dilarang keras berpindah ke kamera orang ketiga yang memperlihatkan punggung/wajah pemilik POV dari jauh! Pertahankan sudut mata orang pertama 100%. Aktifkan voiceover/dialog orang pertama ('Gue/Aku') yang berinteraksi alami dengan orang atau situasi di depan kamera. Engagement Trigger: buat penonton merasa benar-benar berada di posisi tersebut hingga terdorong berkomentar 'kalau gue di posisi itu udah langsung...'.",
-    "negativePrompt": "third-person camera showing cameraman from outside, selfie stick visible, floating disembodied hands, stiff lifeless stare, unsafe illegal stunts, burned-in text subtitles"
   },
   "relatable-animated": {
     "creativeFramework": "Alur 'Animated Storytime Kebiasaan Sehari-hari' (adaptif 8/9 panel): Mengadopsi format animasi curhat pendek yang meledak di TikTok & Reels (gaya ilustrasi menggemaskan + VO monolog jujur tentang kelakuan sehari-hari). (Panel 1) Buka dengan kebiasaan mikro super spesifik yang langsung bikin penonton merasa 'kok dia tahu hidup gue?!'; (Panel 2-3) Niat awal yang mulia vs godaan receh di depan mata; (Panel Tengah / Re-Hook detik 8-12) Pembenaran diri yang makin konyol saat rencana mulai gagal total; (Panel Klimaks) Kekacauan puncak dengan ekspresi wajah kartun super dramatis; (Panel Akhir) Momen pasrah kocak yang wajib di-share ke sahabat atau pasangan.",
@@ -305,22 +289,6 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "customDirective": "Kunci wajah, ekspresi khas, dan pakaian karakter utama maupun lawan mainnya secara konsisten di seluruh panel. Gunakan dialog lisan singkat yang natural dan nendang dalam Bahasa Indonesia santai (jangan menjelaskan lelucon secara bertele-tele). Engagement Trigger: pancing penonton mengutip kalimat terlucu atau berbagi kejadian memalukan serupa.",
     "negativePrompt": "offensive slurs, body shaming, watermarked meme text bars, stiff robotic faces, over-explained text paragraphs"
   },
-  "social-relationship": {
-    "creativeFramework": "Alur 'Realita Hubungan & Kasih Tak Terucap' (adaptif 8/9 panel): Format cerita hangat/emosional dengan tingkat DM-Share tertinggi di TikTok & Reels. (Panel 1) Satu kalimat atau gestur kecil yang sangat dekat dengan hati (orang tua, pasangan, atau sahabat lama); (Panel 2-3) Kesalahpahaman kecil, gengsi, atau kesibukan yang membuat jarak; (Panel Tengah / Re-Hook detik 8-12) Tokoh tanpa sengaja melihat bukti perhatian/pengorbanan diam-diam dari orang terdekatnya; (Panel Klimaks) Momen hening penuh makna saat ego luruh menjadi rasa syukur/haru; (Panel Akhir) Tindakan balasan sederhana yang hangat & kalimat penutup yang membuat penonton langsung teringat seseorang.",
-    "hookStyle": "0-3 detik Heartfelt Relatable Hook: Buka dengan situasi emosional nyata yang pernah dirasakan hampir semua orang ('Dulu gue selalu kesel tiap nyokap nanya udah makan belum—sampai malam itu gue pulang ke rumah kosong...').",
-    "visualGuidance": "Sinematografi humanis hangat (lensa 35-50mm natural light): cahaya sore menembus jendela rumah, lampu meja makan malam yang teduh, fokus pada gestur tangan (menyiapkan makanan, merapikan jaket) dan mata yang berbicara jujur tanpa akting berlebihan.",
-    "globalGuidance": "Gali budaya kasih sayang khas keluarga Indonesia/Asia & relasi modern di mana cinta sering diungkapkan lewat perbuatan kecil daripada kata-kata puitis. Sehat, tulus, menghormati martabat keluarga, tanpa kekerasan.",
-    "customDirective": "Maksimal 2-3 karakter dengan identitas wajah, usia, dan pakaian terkunci utuh di seluruh panel. Padukan dialog percakapan pendek yang tulus atau narasi storytime orang pertama yang hangat dalam Bahasa Indonesia. Engagement Trigger: rancang agar penonton terdorong mengirim video ini ke orang tua, pasangan, atau sahabat mereka.",
-    "negativePrompt": "melodramatic soap-opera screaming, domestic violence, explicit adult scenes, artificial green-screen background, product ad pitch"
-  },
-  "challenges-journey": {
-    "creativeFramework": "Alur 'Vlog Dokumenter Tantangan Hari 1 ke Hari 30' (adaptif 8/9 panel): Format dokumentasi progres pribadi yang sangat viral di TikTok & Shorts. (Panel 1) Hook kontras nyata Hari ke-1 yang kaku/ragu vs cuplikan keberhasilan di Hari ke-30 sambil vlogger bicara jujur ke kamera; (Panel 2) Alasan memulai tantangan & kondisi awal tanpa dibuat-buat; (Panel 3-4) Proses latihan konsisten di Hari ke-5 sampai Hari ke-10 (POV/vlog meja belajar, lapangan, atau studio); (Panel Tengah / Re-Hook detik 8-12) Titik terberat di Hari ke-14 saat hampir menyerah karena lelah/gagal namun tetap lanjut; (Panel 6-7) Terobosan nyata ketika kebiasaan/skill mulai terasa ringan; (Panel Akhir) Bukti hasil Hari ke-30 & 1 pelajaran jujur yang memotivasi penonton ikut mencoba.",
-    "hookStyle": "0-3 detik Day 1 vs Day 30 Vlogger Hook: Buka dengan vlogger menghadap kamera atau POV tangan memulai aksi disertai kalimat pembuka jujur ('Gue menantang diri sendiri latihan skill ini 30 menit sehari selama sebulan—dan Hari ke-14 hampir bikin gue nyerah').",
-    "visualGuidance": "Gaya dokumenter kreator autentik (kombinasi on-camera vlog di ruang latihan, POV tangan mencatat/berlatih, dan match-cut progres di sudut ruangan yang sama dari pagi ke malam) dengan transisi pencahayaan yang semakin cerah dan percaya diri.",
-    "globalGuidance": "Fokus pada tantangan pengembangan diri yang sehat, realistis, dan terukur (lari pagi, belajar bahasa/menggambar/gitar, bangun jam 5 pagi, decluttering kamar, public speaking). Dilarang mengklaim diet kelaparan ekstrem atau skema cepat kaya palsu.",
-    "customDirective": "Satu karakter utama dengan wajah & lokasi latihan konsisten di semua panel; progres terlihat dari keluwesan teknik, kerapian karya, dan ekspresi percaya diri. Gunakan VO/monolog vlogger Bahasa Indonesia yang jujur dan membumi. Engagement Trigger: ajak penonton menyimpan (Save) video & menulis tantangan Hari ke-1 mereka di komentar.",
-    "negativePrompt": "unrealistic overnight body builder morph, extreme starvation diet claims, fake crypto wealth dashboards, inconsistent bedroom layout, supplement sales pitch"
-  },
   "food-imagination": {
     "creativeFramework": "Alur 'Kuliner Imajinatif ASMR & Vlogger Eksplorasi Rasa' (adaptif 8/9 panel): Berbeda tegas dari tutorial resep biasa—kategori ini mengangkat 2 format kuliner paling viral di TikTok & Shorts: (A) SURREAL / FANTASY FOOD CINEMA (memotong buah kaca kristal berkilau ASMR, hidangan raksasa/miniatur ajaib, kue awan bercahaya, kuliner dunia Ghibli) ATAU (B) FOOD VLOGGER / MUKBANG EKSPLORASI (vlogger mencicipi street-food unik/legendaris dari dekat dengan reaksi gigitan pertama yang bikin ngiler). (Panel 1) Visual hidangan paling memukau/unik atau gigitan renyah pertama di detik ke-0; (Panel 2-3) Detail tekstur ekstrem (uap, lelehan, kilau kristal/saus); (Panel Tengah / Re-Hook detik 8-12) Kejutan isi di dalam makanan saat dibelah atau twist perpaduan rasa tak terduga; (Panel Klimaks) Momen suapan/penyajian puncak paling memanjakan mata; (Panel Akhir) Reaksi puas vlogger atau seamless loop belahan makanan.",
     "hookStyle": "0-3 detik Sensory Craving / Surreal Food Hook: Langsung tampilkan pisau membelah tekstur makanan unik dengan suara renyah/lumer ekstrem ATAU vlogger kuliner mengangkat porsi hidangan paling menggoda tepat di depan lensa kamera.",
@@ -369,22 +337,6 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "customDirective": "Anchor = tangan/jaket outdoor praktisi dan peralatan utama (paracord, ferro rod, botol stainless) konsisten di semua panel. VO Bahasa Indonesia tegas, tenang, dan edukatif. Engagement Trigger: ilmu penyelamatan praktis sangat tinggi rasio Bookmark/Save & Share-nya.",
     "negativePrompt": "illegal animal snares, eating unknown wild mushrooms, uncontrolled wildfire hazard, fake indoor plastic plants, dangerous explosives"
   },
-  "howto-repair": {
-    "creativeFramework": "Alur 'Perbaikan Mandiri Presisi & Hemat Biaya' (adaptif 8/9 panel): (Panel 1) Kontras tajam barang rusak menyebalkan vs hasil perbaikan mulus seperti baru; (Panel 2) Tunjukkan titik kerusakan dari dekat beserta alat/bahan perbaikan yang dibutuhkan; (Panel 3-4) Pembersihan permukaan & langkah perbaikan dasar; (Panel Tengah / Re-Hook detik 8-12) Trik bengkel/tukang berpengalaman agar sambungan kuat dan bekas perbaikan rata tak terlihat; (Panel Pra-Akhir) Finishing rapi; (Panel Akhir) Uji tarik/fungsi kuat + estimasi penghematan praktis.",
-    "hookStyle": "0-3 detik Don't-Throw-It-Away Fix Hook: Buka dengan masalah kerusakan harian yang sering bikin orang beli baru atau keluar biaya mahal, lalu tunjukkan sekilas hasil mulusnya ('Engsel lemari jebol jangan langsung ganti pintu—cukup 5 menit pakai trik ini').",
-    "visualGuidance": "Sudut POV teknisi 45 derajat dengan pencahayaan samping yang jujur memperlihatkan tekstur kerusakan awal hingga tertutup mulus di titik yang sama persis.",
-    "globalGuidance": "Prosedur pertukangan/perbaikan ringan wajib logis dan mengutamakan keselamatan (pakai sarung tangan/kacamata saat mengamplas atau mengelem; dilarang mengutak-atik panel listrik induk PLN, pipa gas bertekanan, atau sistem rem vital).",
-    "customDirective": "Anchor = tangan bersarung tangan kerja + objek yang diperbaiki terkunci di titik kerusakan yang konsisten. VO Bahasa Indonesia lugas ala teknisi ramah yang membocorkan trik rapi. Engagement Trigger: solusi hemat pengeluaran rumah tangga memicu tombol Save masif.",
-    "negativePrompt": "live mains electrical hazard, gas pipe tampering, bare hands on harsh adhesives, damage spot jumping locations, brand advertisement"
-  },
-  "howto-home-hacks": {
-    "creativeFramework": "Alur 'Trik Rumah Tangga Cerdas 30 Detik' (adaptif 8/9 panel): (Panel 1) Masalah berantakan/merepotkan di rumah langsung beres rapi dalam satu gerakan cerdas; (Panel 2) Kondisi masalah awal & benda sederhana di rumah yang digunakan; (Panel 3-4) Langkah lipat/susun/bersih tahap awal dengan gerakan jelas; (Panel Tengah / Re-Hook detik 8-12) Kunci lipatan atau sudut penataan yang membuat hasilnya mengunci rapi dan tidak mudah berantakan lagi; (Panel Pra-Akhir) Penyelesaian cepat; (Panel Akhir) Perbandingan sudut rumah semrawut vs tertata lega.",
-    "hookStyle": "0-3 detik Everyday Home Relief Hook: Sentuh langsung kerepotan harian di rumah/kos dalam 3 detik pertama ('Kabel casan selalu melilit atau sprei karet susah dilipat rapi? Pakai cara kunci sudut ini').",
-    "visualGuidance": "Pencahayaan rumah pagi yang terang-hangat (editorial home clean), sudut POV mata/top-down jernih, tempo tangan cukup jelas pada langkah kuncian agar penonton bisa langsung mempraktikkan sambil memegang HP.",
-    "globalGuidance": "100% aman untuk keluarga & berdasar fisika nyata: dilarang keras mencampur bahan pembersih berbahaya (seperti pemutih + cuka/amonia) dan dilarang memakai trik edit video mundur palsu.",
-    "customDirective": "Anchor = tangan pelaku + warna kain/wadah/meja rumah tangga konsisten di seluruh panel. VO Bahasa Indonesia ramah, jelas, dan cepat. Engagement Trigger: format 'Life-Hack Wajib Simpan' yang sangat sering diteruskan ke grup WA keluarga.",
-    "negativePrompt": "mixing bleach and vinegar or ammonia, fake reverse-cleaning trick, dark dirty room clutter, cloth changing color mid-fold, hard-sell detergent ad"
-  },
   "howto-gardening": {
     "creativeFramework": "Alur 'Berkebun Subur di Pot & Lahan Sempit' (adaptif 8/9 panel): (Panel 1) Panen cabai/sayur segar atau tanaman hias rimbun sehat di teras sempit sebagai pembuka; (Panel 2) Bibit/sisa dapur, komposisi media tanam gembur, dan pot berlubang drainase; (Panel 3-4) Cara potong pangkal/tanam dengan kedalaman yang tepat; (Panel Tengah / Re-Hook detik 8-12) Kesalahan #1 yang bikin tanaman pemula cepat kuning/busuk akar beserta takaran siram & sinar yang benar; (Panel Pra-Akhir) Pertumbuhan tunas & akar putih sehat secara bertahap; (Panel Akhir) Tanaman rimbun siap panen + rangkuman jadwal perawatan.",
     "hookStyle": "0-3 detik Harvest-in-Small-Space Hook: Tunjukkan hasil panen segar dari pot kecil terlebih dahulu untuk mematahkan anggapan bahwa berkebun butuh halaman luas.",
@@ -393,14 +345,6 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "customDirective": "Anchor = jenis tanaman spesifik (bentuk daun & batang tidak berganti spesies di tengah video!), pot yang sama, dan tangan berkebun konsisten. VO Bahasa Indonesia hangat & informatif. Engagement Trigger: takaran media tanam & jadwal siram memicu tingkat Save tinggi.",
     "negativePrompt": "plant morphing into different species mid-growth, fake overnight tree miracle, indoor toxic pesticide spray, artificial plastic leaves"
   },
-  "howto-outdoor": {
-    "creativeFramework": "Alur 'Simpul Tali & Trik Kemah Anti-Ribet' (adaptif 8/9 panel): (Panel 1) Bukti simpul menahan tarikan beban kencang lalu terbuka bersih hanya dengan 1 tarikan ujung tali; (Panel 2) Tali kontras & tiang/cincin tambatan yang digunakan; (Panel 3-4) Lingkaran pertama & jalur silang tali diperlihatkan perlahan dari dekat; (Panel Tengah / Re-Hook detik 8-12) Lipatan pengunci (quick-release loop) yang membedakan simpul benar vs simpul kusut; (Panel Pra-Akhir) Pengencangan rapi menahan beban tenda/flysheet/barang; (Panel Akhir) Demonstrasi buka-cepat 1 detik + fungsi utamanya di lapangan.",
-    "hookStyle": "0-3 detik Lock-and-Quick-Release Hook: Tunjukkan langsung keajaiban fungsional simpul—menegang sekuat baja saat ditarik beban, namun langsung lepas rapi begitu ujung kuncinya ditarik.",
-    "visualGuidance": "Wajib menggunakan tali berwarna kontras cerah (oranye/kuning) di depan latar kayu/hutan teduh dari sudut POV atas tangan sehingga alur silang tali terbaca 100% jelas di layar HP.",
-    "globalGuidance": "Gunakan simpul standar kepanduan & pengikatan aman (taut-line hitch, trucker's hitch, bowline, Siberian hitch) untuk kemah, ikat barang, atau jemuran—bukan jerat berbahaya.",
-    "customDirective": "Anchor mutlak = warna & diameter tali serta batang tambatan tidak berubah di seluruh panel; geometri lilitan tali harus berkesinambungan logis. VO Bahasa Indonesia memandu arah tangan ('silangkan ke atas, masukkan kolong...'). Engagement Trigger: video simpul praktis punya rasio Save & Replay tertinggi di kategori outdoor.",
-    "negativePrompt": "impossible tangled rope glitch, rope changing color between shots, dangerous neck noose, motion-blurred hands hiding knot"
-  },
   "howto-science": {
     "creativeFramework": "Alur 'Eksperimen Sains Visual Rumah yang Ajaib' (adaptif 8/9 panel): (Panel 1) Momen puncak fenomena fisika/optik tampak melawan logika tepat di depan kamera; (Panel 2) Bahan-bahan rumah tangga aman tertata rapi di meja; (Panel 3-4) Langkah penyiapan & pencampuran dengan takaran jelas; (Panel Tengah / Re-Hook detik 8-12) Pemicu reaksi dijalankan dalam macro slow-motion memperlihatkan perubahan wujud/gerak fluida/cahaya; (Panel Pra-Akhir) Sudut dekat memperjelas bukti ilmiahnya; (Panel Akhir) Penjelasan alasan sainsnya dalam 1 kalimat sederhana yang bikin manggut-manggut.",
     "hookStyle": "0-3 detik Counter-Intuitive Physics Hook: Buka langsung saat reaksi visual paling ajaib terjadi di depan mata tanpa penjelasan panjang di awal ('Air di gelas terbalik ini nggak tumpah setetes pun cuma gara-gara selembar tisu tipis—kok bisa?').",
@@ -408,14 +352,6 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "globalGuidance": "100% aman dipraktikkan oleh pelajar, orang tua, dan anak di rumah menggunakan bahan dapur/alat tulis aman. Dilarang keras menampilkan asam keras, ledakan api, gas tertutup bertekanan, atau klaim listrik gratis abadi (free-energy hoax).",
     "customDirective": "Anchor = wadah bening, warna cairan/alat, dan tangan pelaku eksperimen konsisten penuh. VO Bahasa Indonesia antusias menjelaskan langkah sekaligus rahasia fisika di baliknya secara populer. Engagement Trigger: sangat disukai untuk disimpan (Save) sebagai ide eksperimen akhir pekan.",
     "negativePrompt": "hazardous explosive chemicals, lab acid burns, fake free-energy perpetual motion, messy cluttered background, gibberish math formulas"
-  },
-  "howto-art": {
-    "creativeFramework": "Alur 'Trik Menggambar & Lukis Langsung Hidup' (adaptif 8/9 panel): (Panel 1) Perbandingan cara menggambar kaku pemula ( ❌ ) vs hasil berdimensi hidup ( ✓ ) atau sapuan highlight terakhir yang menghidupkan karya; (Panel 2) Kertas bertekstur & alat gambar sederhana di meja; (Panel 3-4) Garis bantu bentuk dasar geometris yang mudah ditiru siapa pun; (Panel Tengah / Re-Hook detik 8-12) Trik penempatan gelap-terang (shading/blend) yang mengubah sketsa datar langsung tampak timbul 3D; (Panel Pra-Akhir) Detail tekstur & titik cahaya (catchlight/highlight); (Panel Akhir) Reveal karya selesai dari dekat + dorongan mencoba sendiri.",
-    "hookStyle": "0-3 detik Beginner-vs-Pro Art Fix Hook: Buka dengan kontras visual cepat 'Berhenti menggambar mata/pohon/wajah kaku seperti ini—mulai dari bentuk dasar sederhana ini!' atau reveal sapuan akhir paling memuaskan.",
-    "visualGuidance": "Top-down flat-lay bebas bayangan tangan dengan pencahayaan CRI tinggi di atas meja gambar estetik, diselingi macro 30 derajat memperlihatkan goresan pensil/kuas di serat kertas.",
-    "globalGuidance": "Objek gambar wajib 100% orisinal (potret karakter fiktif, lanskap alam, perspektif bangunan, bunga, makanan)—jangan menjiplak karakter komik/anime berhak cipta.",
-    "customDirective": "Anchor mutlak = posisi gambar di halaman kertas, subjek lukisan yang sama berkembang bertahap secara logis (tidak berubah jadi lukisan lain!), dan alat gambar konsisten. VO Bahasa Indonesia santai membimbing proporsi & trik bayangan. Engagement Trigger: format koreksi cara gambar sangat tinggi rasio Bookmark/Save-nya.",
-    "negativePrompt": "drawing morphing into completely different artwork mid-video, copyrighted anime characters, dark hand shadow blocking sketch, digital glitch artifacts"
   },
   "howto-productivity": {
     "creativeFramework": "Alur 'Sistem Fokus & Kerja Rapi Anti-Kewalahan' (adaptif 8/9 panel): (Panel 1) Kontras jujur antara kepala penuh distraksi/daftar tugas menumpuk vs sistem meja & catatan ringkas yang bikin kerjaan beres tepat waktu; (Panel 2) Kesalahan umum penyebab sibuk seharian tapi tak produktif; (Panel 3-4) Setup metode sederhana dalam 2 menit (aturan 3 prioritas inti, blok waktu fokus); (Panel Tengah / Re-Hook detik 8-12) Trik praktis menahan godaan buka HP di menit ke-10 yang jarang disadari orang; (Panel Pra-Akhir) Progres tugas tercentang tuntas satu per satu; (Panel Akhir) Menutup laptop tepat waktu dengan pikiran tenang + ringkasan metode 1-2-3.",
@@ -428,10 +364,67 @@ export const DEFAULT_CATEGORY_PROMPTS = {
 };
 
 /**
+ * Standar dialog Bahasa Indonesia natural untuk seluruh kategori.
+ * Dipasang oleh category-prompt-registry ke setiap System Prompt kategori.
+ */
+export const NATURAL_INDONESIAN_DIALOGUE_STANDARD = [
+  'Untuk dialog berbahasa Indonesia (default Fixprom), tulis seperti orang Indonesia sungguhan ngomong, bukan seperti teks pidato atau berita.',
+  '- 4-10 kata per baris. Satu baris hanya satu ucapan; jangan campur aksi kamera ke dalam dialog.',
+  '- Pakai bahasa percakapan: "gue/lo" untuk teman sebaya, "aku/kamu" untuk pasangan/keluarga dekat, "saya/mbak/mas/pak/bu" untuk konteks sopan, layanan, atau orang lebih tua.',
+  '- Dilarang bahasa baku koridor: "apakah Anda", "tersebut", "merupakan", "dalam hal ini", "adapun", "sebagaimana".',
+  '- Beri reaksi pendek yang hidup: "Hah?", "Serius?", "Masa sih?", "Duh.", "Ya udah.", "Nah, itu dia."',
+  '- Dialog harus menanggapi lawan bicara, bukan monolog menjelaskan. Perlihatkan emosi lewat pilihan kata, bukan lewat keterangan "(marah)".',
+  '- Jangan memaksakan logat daerah. Kalau latar daerah, pakai kosakata yang wajar tanpa karikatur.',
+  '- Ramah TTS: tulis angka dengan kata, hindari singkatan tidak lazim, tanpa emoji di dalam dialog.',
+  '- Kategori bisu tetap bisu secara default; dialog hanya diisi kalau user mengaktifkannya.',
+].join('\n');
+
+/**
+ * Register bicara per kategori aktif. Kategori bisu tetap punya catatan
+ * supaya dialog opsionalnya tidak merusak format visual/ASMR.
+ */
+export const CATEGORY_DIALOGUE_REGISTERS = Object.freeze({
+  'time-travel': 'Vlogger menyapa warga era itu dengan santai; warga boleh terdengar sedikit formal khas zamannya, tapi tetap manusiawi dan tidak seperti naskah kuno.',
+  stickman: 'Bisu default. Jika dialog diaktifkan, cukup satu-dua kata atau suara reaksi; jangan merusak pantomim.',
+  'relatable-animated': 'Curhat ke teman dekat: "gue", "banget", "kan", "jadi gitu deh". Reaksi kecil seperti "ya kan" atau "aduh" lebih hidup daripada kalimat panjang.',
+  microdrama: 'Konfrontasi keluarga atau pasangan. Contoh natural: "Mbak, ini kok bisa?" / "Jangan bohong deh." Hindari bahasa sinetron: "Apakah engkau tega melakukan semua ini?"',
+  'what-if': 'Narator yang penasaran dan ngobrol ke penonton: "Bayangin deh..." / "Nah, ini yang bikin gila." Bukan dosen yang membaca makalah.',
+  'ai-transformation': 'Bisu default. Jika VO diaktifkan, cukup komentar singkat yang mengagumi perubahan: "Sabar ya, ini baru setengah."',
+  'miniature-giant': 'Bisu default. Jika dialog diaktifkan, reaksi wajar manusia yang melihat skala aneh: "Ini kecil banget... atau gue yang gede?"',
+  'fantasy-mythology': 'Penutur legenda boleh khidmat, tapi tokoh bicara wajar: "Eyang, ini pusaka apa?" Bukan bahasa kuno palsu yang penuh "adapun" dan "sesampainya".',
+  'satisfying-restoration': 'Bisu default. Jika VO diaktifkan, bisikan santai: "Nah, ini bagian yang gue tunggu."',
+  'scenic-aesthetic': 'Bisu default. Jika VO diaktifkan, monolog reflektif pendek: "Hujan di sini tuh beda rasanya."',
+  'kids-animation': 'Anak-anak: kalimat pendek, ceria, tanpa slang dewasa. "Wah, warnanya biru!" / "Ayo kita hitung bareng!"',
+  'educational-facts': 'Teman yang seru, bukan guru baku: "Jadi gini..." / "Tapi tunggu, ini yang aneh."',
+  'mystery-horror': 'Bisikan pendek dan terpotong. "Eh... tadi pintunya ketutup, kan?" Jangan kalimat panjang yang tenang.',
+  'animal-pet': 'Monolog hewan yang polos atau julid: "Hari ini babu gue telat tiga menit." Owner bicara santai ke hewan: "Mau makan, nih?"',
+  'comedy-meme': 'Sketsa. Timing pendek, saling potong, reaksi datar: "Gak usah ditanya." / "Bener gak sih?"',
+  'food-imagination': 'Vlogger kuliner: "Ini lumer banget, sumpah." / "Eh, enak." Bukan deskripsi menu restoran.',
+  'product-story': 'UGC/iklan natural: "Gue pakai ini dari kemarin, dan..." Hindari bahasa marketing baku: "namun demikian", "produk ini memiliki".',
+  'affiliate-marketing': 'Seperti ngerekomendasiin ke teman: "Ini bahannya adem banget pas dipakai." / "Cek keranjang kuning deh." Harga disebut wajar.',
+  'howto-cooking': 'Instruktur ramah: "Tinggal tumis bumbunya, ya." / "Api kecil aja." Bukan "langkah selanjutnya adalah memasukkan bahan".',
+  'howto-diy': 'Teman yang ngajarin sambil ngerjain: "Lipat di sini dulu, nah." / "Ini trik paling gampang."',
+  'howto-survival': 'Tenang dan tegas: "Jangan panik. Cari air dulu." / "Api jangan ditinggal."',
+  'howto-science': 'Antusias: "Lihat, ternyata bisa kan?" / "Ini kenapa bisa gitu?"',
+  'howto-gardening': 'Hangat dan santai: "Jangan kebanyakan siram, nanti busuk."',
+  'howto-productivity': 'Jernih dan menenangkan: "Coba mulai dari tiga hal ini aja." / "Gak perlu semua beres hari ini."',
+});
+
+/** Gabungan standar dialog + register kategori untuk dipasang ke System Prompt. */
+export function getCategoryDialogueGuidance(categoryId = '') {
+  const id = normalizeCategoryId(categoryId);
+  if (!DEFAULT_CATEGORY_PROMPTS[id]) return '';
+  const register = CATEGORY_DIALOGUE_REGISTERS[id];
+  return register
+    ? `${NATURAL_INDONESIAN_DIALOGUE_STANDARD}\n- Register kategori: ${register}`
+    : NATURAL_INDONESIAN_DIALOGUE_STANDARD;
+}
+
+/**
  * Categories that rely strictly on pure visual motion, facial/body expression,
  * pantomime behavior, or ASMR soundscape without spoken voiceover by default.
- * NOTE: `time-travel` and `pov-experience` are EXCLUDED here so their voiced
- * VLOG / First-Person POV formats remain enabled by default, while `stickman`
+ * NOTE: `time-travel` is EXCLUDED here so its voiced VLOG / First-Person POV
+ * format remains enabled by default, while `stickman`
  * defaults to pure silent expressive visual storytelling (overridable via UI).
  */
 export const SILENT_BY_DEFAULT_CATEGORIES = new Set([
@@ -833,9 +826,9 @@ export function polishNaturalIndonesianVo(rawText = '') {
 }
 
 /**
- * Returns the category-specific negative prompt tokens for any of the 31 categories,
+ * Returns the category-specific negative prompt tokens for any of the 24 categories,
  * or an empty string if the category ID is unknown or unset.
  */
 export function getCategoryNegativePrompt(categoryId = '') {
-  return DEFAULT_CATEGORY_PROMPTS[categoryId]?.negativePrompt || '';
+  return DEFAULT_CATEGORY_PROMPTS[normalizeCategoryId(categoryId)]?.negativePrompt || '';
 }

@@ -158,7 +158,7 @@ export const CategoryPromptEditor: React.FC = () => {
       showToast({
         type: 'info',
         title: 'Override Kategori Direset',
-        message: 'Seluruh 31 kategori kembali menggunakan System Prompt bawaan masing-masing.',
+        message: 'Seluruh 24 kategori kembali menggunakan System Prompt bawaan masing-masing.',
       });
     } catch (error) {
       showToast({
@@ -219,7 +219,7 @@ export const CategoryPromptEditor: React.FC = () => {
 
   const handleExportMarkdown = () => {
     const lines: string[] = [
-      '# Fixprom — 31 Category System Prompts',
+      '# Fixprom — 24 Category System Prompts',
       '',
       `Diekspor pada: ${new Date().toISOString()}`,
       '',
@@ -256,7 +256,7 @@ export const CategoryPromptEditor: React.FC = () => {
     const url = URL.createObjectURL(file);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `fixprom-31-category-system-prompts-${new Date().toISOString().slice(0, 10)}.md`;
+    anchor.download = `fixprom-24-category-system-prompts-${new Date().toISOString().slice(0, 10)}.md`;
     anchor.click();
     URL.revokeObjectURL(url);
   };
@@ -282,12 +282,12 @@ export const CategoryPromptEditor: React.FC = () => {
           <div>
             <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>Editor System Prompt 31 Kategori</span>
+              <span>Editor System Prompt 24 Kategori</span>
               <Badge variant="amber">{CONTENT_CATEGORIES.length} Kategori</Badge>
               <Badge variant="emerald">Satu sumber instruksi per kategori</Badge>
             </h3>
             <p className="text-xs text-zinc-400 mt-1">
-              Kelola System Prompt bawaan dan penyesuaian untuk seluruh 31 kategori. Setiap generator mengikuti instruksi kategori yang dipilih.
+              Kelola System Prompt bawaan dan penyesuaian untuk seluruh 24 kategori. Setiap generator mengikuti instruksi kategori yang dipilih.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -316,7 +316,7 @@ export const CategoryPromptEditor: React.FC = () => {
         <BentoTile className="lg:col-span-4 p-4 bg-[#111115] border-white/10 space-y-3 h-fit max-h-190 flex flex-col">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cari 31 kategori..." className="pl-8 text-xs" />
+            <Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cari 24 kategori..." className="pl-8 text-xs" />
           </div>
           <div className="space-y-1.5 overflow-y-auto pr-1 max-h-150">
             {filteredCategories.map((category) => {

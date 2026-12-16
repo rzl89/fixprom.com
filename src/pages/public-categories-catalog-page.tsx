@@ -67,7 +67,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             <div className="leading-tight">
               <span className="font-display font-bold text-base text-ink block">Fixprom</span>
               <span className="text-[11px] text-ink-secondary hidden sm:block">
-                {t('Direktori 31 Kategori & 26 Gaya Visual AI', '31 Categories & 26 AI Visual Styles Directory')}
+                {t('Direktori 24 Kategori & 26 Gaya Visual AI', '24 Categories & 26 AI Visual Styles Directory')}
               </span>
             </div>
           </NavLink>
@@ -121,8 +121,8 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
 
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink tracking-tight leading-[1.12]">
               {t(
-                '31 Kategori Ide Konten TikTok, Reels & YouTube Shorts Viral + 26 Gaya Visual Video AI',
-                '31 Viral TikTok, Reels & YouTube Shorts Categories + 26 Cinematic AI Video Styles'
+                '24 Kategori Ide Konten TikTok, Reels & YouTube Shorts Viral + 26 Gaya Visual Video AI',
+                '24 Viral TikTok, Reels & YouTube Shorts Categories + 26 Cinematic AI Video Styles'
               )}
             </h1>
 
@@ -179,8 +179,8 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 31 Categories Grid */}
-          <section aria-label="31 Kategori Konten" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* 24 Categories Grid */}
+          <section aria-label="24 Kategori Konten" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredCategories.map((cat, index) => {
               const smart = resolveMcpCategorySmartDefaults(cat.id);
               const matchingGuide = getSeoGuideByCategoryId(cat.id);

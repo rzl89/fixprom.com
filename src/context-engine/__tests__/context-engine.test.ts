@@ -13,12 +13,12 @@ import {
 import type { Scene } from '@/types';
 
 describe('Context Engine & Categories Catalog', () => {
-  it('should have exactly 31 unique content categories', () => {
-    expect(CONTENT_CATEGORIES.length).toBe(31);
+  it('should have exactly 24 unique content categories', () => {
+    expect(CONTENT_CATEGORIES.length).toBe(24);
 
     const ids = CONTENT_CATEGORIES.map((c) => c.id);
     const uniqueIds = new Set(ids);
-    expect(uniqueIds.size).toBe(31);
+    expect(uniqueIds.size).toBe(24);
   });
 
   it('every category should have unique creative frameworks and hooks', () => {
@@ -35,7 +35,7 @@ describe('Context Engine & Categories Catalog', () => {
 
     // Ensure they don't share identical creative framework templates
     const frameworks = new Set(CONTENT_CATEGORIES.map((c) => c.creativeFramework));
-    expect(frameworks.size).toBe(31);
+    expect(frameworks.size).toBe(24);
   });
 
   it('should retrieve category by id and search correctly', () => {
@@ -44,7 +44,11 @@ describe('Context Engine & Categories Catalog', () => {
     expect(timeTravel?.name).toContain('Perjalanan Waktu');
 
     const storytellingCategories = getCategoriesByGroup('Storytelling & Entertainment');
-    expect(storytellingCategories.length).toBe(6);
+    expect(storytellingCategories.length).toBe(5);
+
+    // Legacy category ids keep resolving to their consolidated category.
+    expect(getCategoryById('pov-experience')?.id).toBe('time-travel');
+    expect(getCategoryById('howto-home-hacks')?.id).toBe('howto-diy');
 
     const searchResults = searchCategories('stickman');
     expect(searchResults.length).toBeGreaterThanOrEqual(1);

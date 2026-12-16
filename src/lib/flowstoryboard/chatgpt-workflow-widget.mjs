@@ -1,7 +1,7 @@
 /**
  * Universal interactive Studio widget for FlowStoryboard Pro (100% click-first, zero-typing).
  * Integrates Main Menu, Product Ad Studio (dropzone + Vision + AI Model Gallery + Ratio Cards),
- * Cinematic Storyboard Studio (31 categories + topic presets + AI Idea Cards), and direct
+ * Cinematic Storyboard Studio (24 categories + topic presets + AI Idea Cards), and direct
  * `tools/call` 9-Panel Storyboard Result Viewer with silent ChatGPT `ui/update-model-context` sync.
  */
 import { buildMcpAppBridgeSnippet, SHARED_RESULT_CSS } from './mcp-app-bridge.mjs';
@@ -110,7 +110,7 @@ ${SHARED_RESULT_CSS}
     <div class="choices" id="menu-choices">
       <button type="button" class="choice" data-menu="ad_model"><strong>Product Ad WITH Model</strong><small>Upload produk + model (OUTFIT_3QV • 22 Gaya Visual Presisi)</small></button>
       <button type="button" class="choice" data-menu="ad_no_model"><strong>Product Ad WITHOUT Model</strong><small>Upload foto produk &amp; visual kemasan (22 Gaya Visual Presisi)</small></button>
-      <button type="button" class="choice" data-menu="cinematic"><strong>Cinematic Storyboard</strong><small>Film pendek, drama, animasi &amp; 31 kategori viral</small></button>
+      <button type="button" class="choice" data-menu="cinematic"><strong>Cinematic Storyboard</strong><small>Film pendek, drama, animasi &amp; 24 kategori viral</small></button>
     </div>
   </section>
 
@@ -131,7 +131,7 @@ ${SHARED_RESULT_CSS}
   <!-- 2. KATEGORI & TOPIK KLIK (untuk Cinematic) -->
   <section class="section hidden" id="cinematic-section">
     <h2>2. Kategori Konten &amp; Topik (Cukup Klik)</h2>
-    <label>Kategori Konten (31 Pilihan)<select id="category"></select></label>
+    <label>Kategori Konten (24 Pilihan)<select id="category"></select></label>
 
     <!-- Upload Referensi Model / Karakter Non-Iklan (otomatis tampil untuk kategori berkarakter manusia) -->
     <div id="char-upload-section" class="hidden" style="padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(43,43,43,.45);display:grid;gap:10px">

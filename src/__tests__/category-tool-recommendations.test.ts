@@ -9,9 +9,9 @@ import {
 } from '@/lib/category-tool-recommendations';
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 
-describe('31-Category AI Visual Tools Integration & Landing Showcase', () => {
-  it('maps every single one of the 31 categories to valid, existing AI Image Tools', () => {
-    expect(CONTENT_CATEGORIES).toHaveLength(31);
+describe('24-Category AI Visual Tools Integration & Landing Showcase', () => {
+  it('maps every single one of the 24 categories to valid, existing AI Image Tools', () => {
+    expect(CONTENT_CATEGORIES).toHaveLength(24);
     const validToolIds = new Set(
       (NANO_BANANA_TOOLS as Array<{ id: string }>).map((tool) => tool.id)
     );
@@ -42,7 +42,7 @@ describe('31-Category AI Visual Tools Integration & Landing Showcase', () => {
         expect(bundle.isCommercial).toBe(false);
         expect(bundle.fashionPrimary).toBeUndefined();
         expect(bundle.nonFashionPrimary).toBeUndefined();
-        if (['microdrama', 'relatable-animated', 'ai-transformation', 'kids-animation', 'fantasy-mythology', 'social-relationship', 'mystery-horror'].includes(cat.id)) {
+        if (['microdrama', 'relatable-animated', 'ai-transformation', 'kids-animation', 'fantasy-mythology', 'mystery-horror'].includes(cat.id)) {
           expect(bundle.featuredStudios.map((studio) => studio.studioTab)).toContain('character_turnaround');
         } else {
           expect(bundle.featuredStudios).toHaveLength(0);

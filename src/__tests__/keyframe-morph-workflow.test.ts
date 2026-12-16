@@ -62,7 +62,7 @@ describe('2-Keyframe Morphing Workflow (10s cap, visual-only prompt, crop-ready 
     expect(limited30.panelCount).toBe(8);
     expect(limited30.keyframeDurationLimited).toBe(true);
 
-    // Non-restoration categories (challenges-journey, time-travel, ai-transformation) NEVER use 2-Keyframe
+    // Non-restoration categories (howto-productivity, time-travel, ai-transformation) NEVER use 2-Keyframe
     const nonRestTimeTravel = resolveEffectivePanelSpec({ mode: '2', categoryId: 'time-travel', duration: '10s' });
     expect(nonRestTimeTravel.panelCount).toBe(8);
     const nonRestTransform = resolveEffectivePanelSpec({ mode: '2', categoryId: 'ai-transformation', duration: '10s' });
@@ -93,7 +93,7 @@ describe('2-Keyframe Morphing Workflow (10s cap, visual-only prompt, crop-ready 
     ];
 
     const spec = buildKeyframeInterpolationSpec({
-      categoryId: 'challenges-journey',
+      categoryId: 'howto-productivity',
       totalSec: 30,
       aspectRatio: '9:16',
       scenes,

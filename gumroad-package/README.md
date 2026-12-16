@@ -56,7 +56,7 @@ Turn any product idea, short-film concept, or reference photo into two productio
 ## Local MCP Tools Included (Zero Auth)
 
 1. `start_flowstoryboard` — Launches the 2-path interactive workflow (Product Ads vs. Cinematic Storyboard).
-2. `list_categories` — Lists all **31 human-behavior viral & commercial categories**.
+2. `list_categories` — Lists all **24 human-behavior viral & commercial categories**.
 3. `list_visual_styles` — Lists all **22 cinematic visual styles** (`01`–`22`) + negative prompts.
 4. `flowstoryboard_get_templates` — Returns official 9-panel Image JSON & Video JSON schemas.
 5. `flowstoryboard_build_timeline` — Computes exact 9-panel slots & voiceover windows (`10s`, `15s`, `30s`, `60s`, or custom).

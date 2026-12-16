@@ -959,7 +959,7 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
     path: '/panduan/prompt-tutorial-diy-lifehacks-howto-ai',
     clusterBadgeId: ' Edukasi Praktis • How-To, DIY & Home Hacks',
     clusterBadgeEn: 'Practical Tutorials • DIY, Home Hacks & Productivity',
-    recommendedCategoryId: 'howto-home-hacks',
+    recommendedCategoryId: 'howto-diy',
     titleId:
       'Prompt Video Tutorial How-To, DIY Kerajinan & Trik Rumah Tangga (Life Hacks) AI',
     titleEn:
@@ -982,7 +982,7 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
     comparisonTitleEn: '3 High-Save How-To Categories Available in Fixprom Studio',
     comparisonRows: [
       {
-        model: 'Home Hacks & Trik Rumah Tangga',
+        model: 'Trik Rumah Tangga & DIY Kreatif',
         strengthId: 'Solusi cerdas merapikan kabel, dapur sempit, dan perawatan perabot dengan bahan sehari-hari',
         strengthEn: 'Clever cable organization, small-kitchen storage, and everyday household fixes',
         syntaxCue: 'Gaya 10: Documentary Daylight Realism + Clear Hands-On Action + Tips Ringkas ID',
@@ -1022,11 +1022,10 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
     faqs: [
       {
         qId: 'Berapa total sub-kategori tutorial How-To yang tersedia di Fixprom Studio?',
-        aId: 'Fixprom memiliki 10 kategori khusus di grup Tutorial & How-To: Memasak, DIY Kerajinan, Reparasi Mandiri, Home Hacks, Berkebun, Survival Alam, Keterampilan Outdoor, Sains Eksperimen, Seni Ilustrasi, dan Produktivitas.',
+        aId: 'Fixprom memiliki 6 kategori khusus di grup Tutorial & How-To: Memasak, DIY (termasuk reparasi & trik rumah), Berkebun, Survival Alam, Sains Eksperimen, dan Produktivitas.',
         qEn: 'How many dedicated How-To categories are included in Fixprom?',
-        aEn: 'Fixprom includes 10 specialized How-To categories spanning Cooking, DIY Crafts, Home Repair, Home Hacks, Gardening, Outdoor Skills, Science Experiments, Art, and Productivity.',
+        aEn: 'Fixprom includes 6 specialized How-To categories spanning Cooking, DIY (including home repair and hacks), Gardening, Outdoor Survival, Science Experiments, and Productivity.',
       },
     ],
   },
 ];
-

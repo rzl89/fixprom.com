@@ -3,21 +3,19 @@
 //  Injected into categories.ts via re-export from context-engine/index.ts
 // =============================================================================
 
+import { normalizeCategoryId } from '@/lib/flowstoryboard/category-aliases.mjs';
+
 /** Maps each category ID to one of the 4 content archetypes. */
 const ARCHETYPE_MAP: Record<string, 'how_to' | 'thought_experiment' | 'commercial' | 'storytelling'> = {
   // ── COMMERCIAL (2) ──
   'product-story': 'commercial',
   'affiliate-marketing': 'commercial',
-  // ── HOW-TO (11) ──
+  // ── HOW-TO (7) ──
   'howto-cooking': 'how_to',
   'howto-diy': 'how_to',
   'howto-survival': 'how_to',
-  'howto-repair': 'how_to',
-  'howto-home-hacks': 'how_to',
   'howto-gardening': 'how_to',
-  'howto-outdoor': 'how_to',
   'howto-science': 'how_to',
-  'howto-art': 'how_to',
   'howto-productivity': 'how_to',
   'satisfying-restoration': 'how_to',
   // ── THOUGHT EXPERIMENT / EXPLANATORY (4) ──
@@ -25,10 +23,9 @@ const ARCHETYPE_MAP: Record<string, 'how_to' | 'thought_experiment' | 'commercia
   'educational-facts': 'thought_experiment',
   'mystery-horror': 'thought_experiment',
   'scenic-aesthetic': 'thought_experiment',
-  // ── STORYTELLING (14) ──
+  // ── STORYTELLING (11) ──
   'time-travel': 'storytelling',
   'stickman': 'storytelling',
-  'pov-experience': 'storytelling',
   'relatable-animated': 'storytelling',
   'microdrama': 'storytelling',
   'ai-transformation': 'storytelling',
@@ -37,8 +34,6 @@ const ARCHETYPE_MAP: Record<string, 'how_to' | 'thought_experiment' | 'commercia
   'kids-animation': 'storytelling',
   'animal-pet': 'storytelling',
   'comedy-meme': 'storytelling',
-  'social-relationship': 'storytelling',
-  'challenges-journey': 'storytelling',
   'food-imagination': 'storytelling',
 };
 
@@ -50,7 +45,7 @@ export type { ContentArchetype, ArchetypeLabels };
  * Defaults to 'storytelling' for unknown categories.
  */
 export function getContentArchetype(categoryId: string): ContentArchetype {
-  return (ARCHETYPE_MAP[categoryId] ?? 'storytelling') as ContentArchetype;
+  return (ARCHETYPE_MAP[normalizeCategoryId(categoryId)] ?? 'storytelling') as ContentArchetype;
 }
 
 /** Internal archetype label shape */

@@ -466,8 +466,8 @@ describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
     expect(patch10.storyboardValidationReport?.voiceoverRuleCompliant).toBe(true);
   });
 
-  it('Enforces all 5 voiceover guardrails across all 31 categories tailored per archetype without cross-category mixing', () => {
-    expect(CONTENT_CATEGORIES).toHaveLength(31);
+  it('Enforces all 5 voiceover guardrails across all 24 categories tailored per archetype without cross-category mixing', () => {
+    expect(CONTENT_CATEGORIES).toHaveLength(24);
 
     // Category-specific stage notes in How-To, Commercial, and Thought Experiment must also be blocked
     expect(sanitizeVoiceoverLine('Overhead flat-lay alat dan bahan di atas meja.', 8)).toBe('');
@@ -520,7 +520,7 @@ describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
           id: `idea_${cat.id}`,
           title: `Uji ${cat.name}`,
           hook: 'Pembuka tajam!',
-          premise: 'Uji lintas 31 kategori.',
+          premise: 'Uji lintas 24 kategori.',
           synopsis: 'Alur utuh.',
           storyBeats: ['1', '2', '3', '4'],
           conflict: 'Tantangan',

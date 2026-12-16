@@ -59,11 +59,10 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "pov-experience",
+    "primaryContentCategory": "time-travel",
     "relatedContentCategories": [
       "microdrama",
-      "time-travel",
-      "social-relationship"
+      "relatable-animated"
     ]
   },
   {
@@ -113,8 +112,8 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "product-story",
     "relatedContentCategories": [
       "affiliate-marketing",
-      "challenges-journey",
-      "social-relationship"
+      "howto-productivity",
+      "relatable-animated"
     ]
   },
   {
@@ -211,10 +210,10 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "challenges-journey",
+    "primaryContentCategory": "howto-productivity",
     "relatedContentCategories": [
       "microdrama",
-      "pov-experience",
+      "time-travel",
       "product-story"
     ]
   },
@@ -314,7 +313,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "time-travel",
     "relatedContentCategories": [
       "microdrama",
-      "social-relationship",
+      "relatable-animated",
       "fantasy-mythology"
     ]
   },
@@ -365,7 +364,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "product-story",
     "relatedContentCategories": [
       "satisfying-restoration",
-      "howto-repair"
+      "howto-diy"
     ]
   },
   {
@@ -464,8 +463,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "relatable-animated",
     "relatedContentCategories": [
       "comedy-meme",
-      "kids-animation",
-      "social-relationship"
+      "kids-animation"
     ]
   },
   {
@@ -732,7 +730,7 @@ export const NANO_BANANA_TOOLS = [
     ],
     "primaryContentCategory": "product-story",
     "relatedContentCategories": [
-      "howto-home-hacks",
+      "howto-diy",
       "howto-gardening"
     ]
   },
@@ -958,7 +956,7 @@ export const NANO_BANANA_TOOLS = [
     },
     "primaryContentCategory": "product-story",
     "relatedContentCategories": [
-      "howto-repair"
+      "howto-diy"
     ]
   },
   {
@@ -1008,7 +1006,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "product-story",
     "relatedContentCategories": [
       "affiliate-marketing",
-      "howto-home-hacks"
+      "howto-diy"
     ]
   },
   {
@@ -1379,7 +1377,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "affiliate-marketing",
     "relatedContentCategories": [
       "product-story",
-      "social-relationship"
+      "relatable-animated"
     ]
   },
   {
@@ -1479,7 +1477,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "product-story",
     "relatedContentCategories": [
       "affiliate-marketing",
-      "social-relationship"
+      "relatable-animated"
     ]
   },
   {
@@ -1526,9 +1524,9 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "challenges-journey",
+    "primaryContentCategory": "howto-productivity",
     "relatedContentCategories": [
-      "pov-experience",
+      "time-travel",
       "product-story"
     ]
   },
@@ -1590,7 +1588,7 @@ export const NANO_BANANA_TOOLS = [
     },
     "primaryContentCategory": "scenic-aesthetic",
     "relatedContentCategories": [
-      "howto-outdoor"
+      "howto-survival"
     ]
   },
   {
@@ -1637,9 +1635,9 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "howto-art",
+    "primaryContentCategory": "howto-diy",
     "relatedContentCategories": [
-      "challenges-journey",
+      "howto-productivity",
       "ai-transformation"
     ]
   },
@@ -1737,9 +1735,9 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "pov-experience",
+    "primaryContentCategory": "time-travel",
     "relatedContentCategories": [
-      "challenges-journey",
+      "howto-productivity",
       "scenic-aesthetic"
     ]
   },
@@ -1789,7 +1787,7 @@ export const NANO_BANANA_TOOLS = [
     },
     "primaryContentCategory": "microdrama",
     "relatedContentCategories": [
-      "social-relationship"
+      "relatable-animated"
     ]
   },
   {
@@ -1836,11 +1834,10 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "social-relationship",
+    "primaryContentCategory": "relatable-animated",
     "relatedContentCategories": [
       "comedy-meme",
-      "relatable-animated",
-      "challenges-journey"
+      "howto-productivity"
     ]
   },
   {
@@ -1890,7 +1887,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "product-story",
     "relatedContentCategories": [
       "affiliate-marketing",
-      "social-relationship"
+      "relatable-animated"
     ]
   },
   {
@@ -1937,9 +1934,9 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "social-relationship",
+    "primaryContentCategory": "relatable-animated",
     "relatedContentCategories": [
-      "challenges-journey",
+      "howto-productivity",
       "microdrama"
     ]
   },
@@ -2040,7 +2037,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "comedy-meme",
     "relatedContentCategories": [
       "microdrama",
-      "social-relationship"
+      "relatable-animated"
     ]
   },
   {
@@ -2087,11 +2084,10 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "challenges-journey",
+    "primaryContentCategory": "howto-productivity",
     "relatedContentCategories": [
-      "pov-experience",
-      "howto-survival",
-      "howto-outdoor"
+      "time-travel",
+      "howto-survival"
     ]
   },
   {
@@ -2188,12 +2184,11 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "howto-outdoor",
+    "primaryContentCategory": "howto-survival",
     "relatedContentCategories": [
       "time-travel",
       "scenic-aesthetic",
-      "challenges-journey",
-      "howto-survival"
+      "howto-productivity"
     ]
   },
   {
@@ -2240,7 +2235,7 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "howto-art",
+    "primaryContentCategory": "howto-diy",
     "relatedContentCategories": [
       "stickman",
       "educational-facts",
@@ -2490,12 +2485,11 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "howto-art",
+    "primaryContentCategory": "howto-diy",
     "relatedContentCategories": [
       "stickman",
       "ai-transformation",
-      "miniature-giant",
-      "howto-diy"
+      "miniature-giant"
     ]
   },
   {
@@ -2928,7 +2922,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "affiliate-marketing",
     "relatedContentCategories": [
       "product-story",
-      "challenges-journey"
+      "howto-productivity"
     ]
   },
   {
@@ -2978,7 +2972,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "product-story",
     "relatedContentCategories": [
       "affiliate-marketing",
-      "howto-art"
+      "howto-diy"
     ]
   },
   {
@@ -3078,7 +3072,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "affiliate-marketing",
     "relatedContentCategories": [
       "product-story",
-      "pov-experience"
+      "time-travel"
     ]
   },
   {
@@ -3128,7 +3122,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "product-story",
     "relatedContentCategories": [
       "satisfying-restoration",
-      "howto-home-hacks",
+      "howto-diy",
       "howto-gardening"
     ]
   },
@@ -3549,8 +3543,7 @@ export const NANO_BANANA_TOOLS = [
     "primaryContentCategory": "howto-cooking",
     "relatedContentCategories": [
       "food-imagination",
-      "howto-productivity",
-      "challenges-journey"
+      "howto-productivity"
     ]
   },
   {
@@ -3647,10 +3640,10 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "challenges-journey",
+    "primaryContentCategory": "howto-productivity",
     "relatedContentCategories": [
       "microdrama",
-      "pov-experience"
+      "time-travel"
     ]
   },
   {
@@ -3697,7 +3690,7 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "social-relationship",
+    "primaryContentCategory": "relatable-animated",
     "relatedContentCategories": [
       "product-story",
       "comedy-meme"
@@ -3747,7 +3740,7 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "howto-art",
+    "primaryContentCategory": "howto-diy",
     "relatedContentCategories": [
       "mystery-horror"
     ]
@@ -3901,8 +3894,6 @@ export const NANO_BANANA_TOOLS = [
       "educational-facts",
       "howto-diy",
       "howto-survival",
-      "howto-repair",
-      "howto-home-hacks",
       "howto-gardening",
       "howto-productivity"
     ]
@@ -4050,10 +4041,9 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "howto-art",
+    "primaryContentCategory": "howto-diy",
     "relatedContentCategories": [
-      "stickman",
-      "howto-diy"
+      "stickman"
     ]
   },
   {
@@ -4100,10 +4090,9 @@ export const NANO_BANANA_TOOLS = [
       "license": "CC BY 4.0",
       "modified": true
     },
-    "primaryContentCategory": "howto-art",
+    "primaryContentCategory": "howto-diy",
     "relatedContentCategories": [
-      "product-story",
-      "howto-diy"
+      "product-story"
     ]
   }
 ];

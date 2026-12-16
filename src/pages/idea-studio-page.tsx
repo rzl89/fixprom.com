@@ -2882,7 +2882,7 @@ export const IdeaStudioPage: React.FC = () => {
                                 <span>
                                   <strong className="text-ink">Otomatis Komersial & UGC:</strong> AI memadukan sapaan kreator UGC on-camera dengan cut-away macro produk & bukti pemakaian nyata.
                                 </span>
-                              ) : activeCategory.id === 'time-travel' || activeCategory.id === 'pov-experience' ? (
+                              ) : activeCategory.id === 'time-travel' ? (
                                 <span>
                                   <strong className="text-ink">Otomatis VLOG & POV Viral:</strong> AI menyesuaikan sudut VLOG lintas zaman atau First-Person POV interaktif terbaik sesuai konsep.
                                 </span>

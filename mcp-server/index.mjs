@@ -43,7 +43,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'fixprom_list_categories',
         description:
-          'Mendapatkan daftar 31 kategori konten video viral Fixprom (beserta status Highlight Viral 🔥 & urutan Pin ke Atas dari Admin Panel) dan framework ceritanya.',
+          'Mendapatkan daftar 24 kategori konten video viral Fixprom (beserta status Highlight Viral 🔥 & urutan Pin ke Atas dari Admin Panel) dan framework ceritanya.',
         inputSchema: {
           type: 'object',
           properties: {},
@@ -129,7 +129,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             },
             categoryId: {
               type: 'string',
-              description: 'ID kategori resmi Fixprom (31 kategori)',
+              description: 'ID kategori resmi Fixprom (24 kategori)',
             },
             subcategoryId: { type: 'string', description: 'ID subkategori / tema pilihan user' },
             subcatName: { type: 'string', description: 'Nama subkategori pilihan user' },

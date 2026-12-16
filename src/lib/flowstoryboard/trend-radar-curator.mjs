@@ -3,7 +3,7 @@
  * Shared between Admin Panel, Trend Store, and Serverless Weekly Auto-Refresh (/api/admin-users).
  *
  * Features:
- * 1. Authoritative normalization & schema sanitization across all 31 Fixprom categories.
+ * 1. Authoritative normalization & schema sanitization across all 24 Fixprom categories.
  * 2. Smart Merge & Pinning: preserves Admin-pinned (`pinned: true`) and `evergreen` formats
  *    while rotating weekly `verified_trend` and `trend_inspired` slots every 7 days.
  * 3. Live AI Web Search via OpenAI Responses API (`web_search`) with resilient fallback.
@@ -48,7 +48,7 @@ export const SEED_EVERGREEN_TRENDS = [
     evidenceEn:
       'Minimalist animations consistently lead in direct share rates across WhatsApp & Instagram DMs due to instant message clarity within 5 seconds.',
     status: 'evergreen',
-    categoryRelevance: ['stickman', 'comedy-meme', 'challenges-journey'],
+    categoryRelevance: ['stickman', 'comedy-meme', 'howto-productivity'],
     pinned: false,
     isManual: false,
   },
@@ -72,7 +72,7 @@ export const SEED_EVERGREEN_TRENDS = [
     evidenceEn:
       'High-sensory culinary visuals consistently rank in top retention percentiles across TikTok, Reels, and Shorts irrespective of seasonal shifts.',
     status: 'evergreen',
-    categoryRelevance: ['food-imagination', 'satisfying-restoration', 'pov-experience'],
+    categoryRelevance: ['food-imagination', 'satisfying-restoration', 'time-travel'],
     pinned: false,
     isManual: false,
   },
@@ -187,7 +187,7 @@ export function normalizeTrendItem(raw = {}, index = 0, fallbackNowIso = new Dat
     if (validCats.length >= 4) break;
   }
   if (validCats.length === 0) {
-    validCats.push('pov-experience');
+    validCats.push('time-travel');
   }
 
   const id =
@@ -427,7 +427,7 @@ function parseJsonTrendArray(rawText = '') {
 
 /**
  * Calls OpenAI Responses API with live `web_search` (and automatic fallback)
- * to research current-week short-form video trends and map them to Fixprom's 31 categories.
+ * to research current-week short-form video trends and map them to Fixprom's 24 categories.
  */
 export async function curateWeeklyTrendsWithAi({
   apiKey,
@@ -474,13 +474,13 @@ Return STRICT JSON ONLY with shape:
       "evidence": "Ringkasan bukti performa/pola retensi nyata minggu ini dalam Bahasa Indonesia (tanpa klaim angka palsu).",
       "evidenceEn": "Concise factual retention/engagement pattern observed this week in English (no fabricated metrics).",
       "status": "verified_trend" | "trend_inspired",
-      "categoryRelevance": ["pov-experience", "microdrama"]
+      "categoryRelevance": ["time-travel", "microdrama"]
     }
   ]
 }
 Do NOT include markdown fences or commentary outside JSON.`;
 
-  const userPrompt = `Research the latest short-form video creator trends, viral storytelling formats, hook structures, and visual styles active during ${weekLabelEn} across TikTok Creative Center, YouTube Shorts Trends, and Instagram Reels Creators (Indonesia & Global). Produce 9 bilingual (Indonesian + English) trend observations mapped strictly to Fixprom's 31 category IDs.`;
+  const userPrompt = `Research the latest short-form video creator trends, viral storytelling formats, hook structures, and visual styles active during ${weekLabelEn} across TikTok Creative Center, YouTube Shorts Trends, and Instagram Reels Creators (Indonesia & Global). Produce 9 bilingual (Indonesian + English) trend observations mapped strictly to Fixprom's 24 category IDs.`;
 
   const attempts = [
     { model: preferredModel || 'gpt-6.1-terra', toolType: 'web_search' },

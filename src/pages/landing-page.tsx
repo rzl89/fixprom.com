@@ -602,7 +602,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
                       <div className="pt-2 border-t border-[#E5DFD3] space-y-1.5 text-xs">
                         <div className="font-mono text-cinema-accent font-semibold">
-                          AI VISION CHARACTER BIBLE (31 KATEGORI)
+                          AI VISION CHARACTER BIBLE (24 KATEGORI)
                         </div>
                         <p className="text-ink-secondary leading-relaxed">
                           {t(
@@ -957,7 +957,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       <section id="fitur" className="px-4 sm:px-6 py-14 sm:py-20 max-w-6xl mx-auto space-y-8">
         <div className="max-w-2xl space-y-2">
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-            {t('31 System Prompt Kategori dalam Satu Alur Produksi', '31 Category System Prompts, One Production Workflow')}
+            {t('24 System Prompt Kategori dalam Satu Alur Produksi', '24 Category System Prompts, One Production Workflow')}
           </h2>
           <p className="text-sm text-ink-secondary leading-relaxed">
             {t(
@@ -972,7 +972,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             <div className="p-6 sm:p-7 space-y-3">
               <div className="font-mono text-xs font-semibold text-cinema-accent">01 / CATEGORY SYSTEM PROMPTS</div>
               <h3 className="font-display text-lg font-bold text-ink">
-                {t('31 System Prompt sesuai Kategori', '31 Category-Specific System Prompts')}
+                {t('24 System Prompt sesuai Kategori', '24 Category-Specific System Prompts')}
               </h3>
               <p className="text-sm text-ink-secondary leading-relaxed">
                 {t(
@@ -992,7 +992,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               </h3>
               <p className="text-sm text-ink-secondary leading-relaxed">
                 {t(
-                  'Unggah foto wajah model atau kemasan produk — AI Vision membaca atribut fisik secara akurat dan menguncinya dari panel pembuka hingga penutup di seluruh 31 kategori.',
+                  'Unggah foto wajah model atau kemasan produk — AI Vision membaca atribut fisik secara akurat dan menguncinya dari panel pembuka hingga penutup di seluruh 24 kategori.',
                   'Upload model portraits or product packaging — AI Vision extracts exact visual traits and locks them across every storyboard shot.'
                 )}
               </p>
@@ -1038,7 +1038,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
         </div>
       </section>
 
-      {/* 31 Categories Showcase — Compacted via Interactive Group Tabs */}
+      {/* 24 Categories Showcase — Compacted via Interactive Group Tabs */}
       <section id="kategori" className="px-4 sm:px-6 py-14 sm:py-20 bg-[#EFECE4] border-y border-paper-line">
         <div className="max-w-6xl mx-auto space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -1435,7 +1435,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
         </div>
       </section>
 
-      {/* Topic-Cluster Guides & 31-Category Public Hub (SEO & Creator Education) */}
+      {/* Topic-Cluster Guides & 24-Category Public Hub (SEO & Creator Education) */}
       <section
         id="panduan"
         className="px-4 sm:px-6 py-14 sm:py-16 bg-paper border-t border-paper-line"
@@ -1463,7 +1463,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               className="inline-flex items-center gap-1.5 text-xs font-bold text-ink bg-white hover:bg-paper-subtle border border-paper-line px-4 py-2.5 rounded-xl shrink-0 transition-colors"
             >
               <Grid3X3 className="w-3.5 h-3.5 text-cinema-accent" />
-              {t('Jelajahi Katalog 31 Kategori & 26 Gaya', 'Browse All 31 Categories & 26 Styles')}
+              {t('Jelajahi Katalog 24 Kategori & 26 Gaya', 'Browse All 24 Categories & 26 Styles')}
               <ArrowRight className="w-3.5 h-3.5" />
             </NavLink>
           </div>
@@ -1617,7 +1617,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               {t('Buka Studio', 'Studio')}
             </NavLink>
             <NavLink to="/katalog-kategori" className="hover:text-ink transition-colors">
-              {t('31 Kategori Viral', '31 Categories')}
+              {t('24 Kategori Viral', '24 Categories')}
             </NavLink>
             <NavLink to="/panduan/prompt-video-ai" className="hover:text-ink transition-colors">
               {t('Panduan Prompt Veo 3.1 & Kling', 'Veo 3.1 & Kling Guide')}

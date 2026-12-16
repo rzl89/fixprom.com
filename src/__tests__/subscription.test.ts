@@ -93,7 +93,7 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     expect(store.isByokAccessible()).toBe(false);
     expect(store.isCategoryAccessible('time-travel')).toBe(true);
     expect(store.isCategoryAccessible('stickman')).toBe(true);
-    expect(store.isCategoryAccessible('pov-experience')).toBe(true);
+    expect(store.isCategoryAccessible('time-travel')).toBe(true);
     expect(store.isCategoryAccessible('microdrama')).toBe(true);
     expect(store.isCategoryAccessible('affiliate-marketing')).toBe(true);
     expect(isActiveFreeTrial(useSubscriptionStore.getState().subscription)).toBe(true);
@@ -236,4 +236,3 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     expect(hugeStoryboard.isExtended).toBe(true);
   });
 });
-

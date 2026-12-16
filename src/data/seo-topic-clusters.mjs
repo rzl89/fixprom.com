@@ -4,9 +4,11 @@
  *
  * Primary Focus:
  *  - Cluster 1: AI Video Prompt Generator & Character Consistency (Google Veo 3.1, Google Flow, Kling 3.0, Seedance 2.5, OpenAI Sora 2, Runway Gen-4.5)
- *  - Cluster 3: Viral Short-Form Creator Formats (Time Travel Historical VLOG, 3D Kids Animation, Stickman Storytime, Interactive First-Person POV, 31 Categories)
+ *  - Cluster 3: Viral Short-Form Creator Formats (Time Travel Historical VLOG, 3D Kids Animation, Stickman Storytime, 24 Categories)
  *  - Language Priority: Bahasa Indonesia Primary + English International Support
  */
+
+import { normalizeCategoryId } from '../lib/flowstoryboard/category-aliases.mjs';
 
 import { LONGTAIL_VIRAL_CATEGORY_GUIDES } from './seo-longtail-category-guides.mjs';
 
@@ -21,10 +23,10 @@ export const LANDING_FAQ_ITEMS = [
     id: 'faq-what-is-fixprom',
     questionId: 'Apa itu Fixprom dan bagaimana cara membuat prompt video AI yang konsisten?',
     answerId:
-      'Fixprom adalah studio generator prompt video AI dan storyboard visual 8/9 panel untuk kreator TikTok, YouTube Shorts, dan Instagram Reels. Anda cukup memilih 1 dari 31 kategori konten viral, memilih gaya sinematik dari 26 gaya visual, opsional mengunggah foto referensi wajah (IMAGE_A), lalu Fixprom otomatis menyusun gambar storyboard serta kode JSON Image-to-Video siap tempel ke Google Veo 3.1 (Google Flow), Kling 3.0, Seedance 2.5, OpenAI Sora 2, dan Runway Gen-4.5.',
+      'Fixprom adalah studio generator prompt video AI dan storyboard visual 8/9 panel untuk kreator TikTok, YouTube Shorts, dan Instagram Reels. Anda cukup memilih 1 dari 24 kategori konten viral, memilih gaya sinematik dari 26 gaya visual, opsional mengunggah foto referensi wajah (IMAGE_A), lalu Fixprom otomatis menyusun gambar storyboard serta kode JSON Image-to-Video siap tempel ke Google Veo 3.1 (Google Flow), Kling 3.0, Seedance 2.5, OpenAI Sora 2, dan Runway Gen-4.5.',
     questionEn: 'What is Fixprom and how do I create consistent AI video prompts?',
     answerEn:
-      'Fixprom is an AI video prompt generator and 8/9-panel visual storyboard studio for TikTok, YouTube Shorts, and Instagram Reels creators. Pick 1 of 31 viral content categories, choose from 26 cinematic visual styles, optionally attach a face reference photo (IMAGE_A), and Fixprom compiles both a visual storyboard contact sheet and synchronized Image-to-Video JSON prompts for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, OpenAI Sora 2, and Runway Gen-4.5.',
+      'Fixprom is an AI video prompt generator and 8/9-panel visual storyboard studio for TikTok, YouTube Shorts, and Instagram Reels creators. Pick 1 of 24 viral content categories, choose from 26 cinematic visual styles, optionally attach a face reference photo (IMAGE_A), and Fixprom compiles both a visual storyboard contact sheet and synchronized Image-to-Video JSON prompts for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, OpenAI Sora 2, and Runway Gen-4.5.',
   },
   {
     id: 'faq-character-consistency',
@@ -48,10 +50,10 @@ export const LANDING_FAQ_ITEMS = [
     id: 'faq-viral-creator-formats',
     questionId: 'Format konten kreator viral apa saja yang bisa dibuat di Fixprom?',
     answerId:
-      'Fixprom menyediakan 31 kategori konten berbasis riset tren TikTok, Reels, dan YouTube Shorts, termasuk VLOG Perjalanan Waktu & POV Sejarah Nusantara (Majapahit, Sunda Kelapa, Borobudur), Animasi 3D Edukasi & Cerita Anak bergaya Pixar + ASMR, Animasi Stickman Storytime Komedi, Pengalaman First-Person POV Interaktif, Microdrama Plot-Twist, Simulasi Sains Bagaimana Jika, hingga Iklan Produk & Affiliate UGC.',
+      'Fixprom menyediakan 24 kategori konten berbasis riset tren TikTok, Reels, dan YouTube Shorts, termasuk VLOG Perjalanan Waktu & POV Sejarah Nusantara (Majapahit, Sunda Kelapa, Borobudur), Animasi 3D Edukasi & Cerita Anak bergaya Pixar + ASMR, Animasi Stickman Storytime Komedi, Pengalaman First-Person POV Interaktif, Microdrama Plot-Twist, Simulasi Sains Bagaimana Jika, hingga Iklan Produk & Affiliate UGC.',
     questionEn: 'What viral short-form creator formats can I build with Fixprom?',
     answerEn:
-      'Fixprom covers 31 research-backed short-form categories including Historical Time-Travel Selfie Vlogs & POV, Stylized 3D Pixar Kids Animation with ASMR, Relatable Stickman Storytime Comedy, Interactive First-Person POV, Vertical Microdrama, 3D Science What-If Explainers, Satisfying ASMR Restoration, and UGC Product Ads.',
+      'Fixprom covers 24 research-backed short-form categories including Historical Time-Travel Selfie Vlogs & POV, Stylized 3D Pixar Kids Animation with ASMR, Relatable Stickman Storytime Comedy, Interactive First-Person POV, Vertical Microdrama, 3D Science What-If Explainers, Satisfying ASMR Restoration, and UGC Product Ads.',
   },
   {
     id: 'faq-indonesian-voiceover',
@@ -66,10 +68,10 @@ export const LANDING_FAQ_ITEMS = [
     id: 'faq-mcp-integration',
     questionId: 'Bagaimana cara menghubungkan Fixprom ke ChatGPT, Claude, dan Gemini?',
     answerId:
-      'Fixprom menyediakan Remote MCP Server resmi di https://www.fixprom.com/api/mcp dengan autentikasi OAuth 2.1 dan API Key Creator Pro. Anda dapat langsung memilih dari 31 kategori konten, mengunci karakter, menghasilkan storyboard JSON tervalidasi, serta mendapatkan paket prompt per-panel langsung di dalam ChatGPT, Claude, maupun Gemini.',
+      'Fixprom menyediakan Remote MCP Server resmi di https://www.fixprom.com/api/mcp dengan autentikasi OAuth 2.1 dan API Key Creator Pro. Anda dapat langsung memilih dari 24 kategori konten, mengunci karakter, menghasilkan storyboard JSON tervalidasi, serta mendapatkan paket prompt per-panel langsung di dalam ChatGPT, Claude, maupun Gemini.',
     questionEn: 'How do I connect Fixprom to ChatGPT, Claude, and Gemini via MCP?',
     answerEn:
-      'Fixprom provides an official Remote MCP Server at https://www.fixprom.com/api/mcp secured with OAuth 2.1 and Creator Pro API Keys, enabling interactive 31-category selection, character locking, deterministic JSON validation, and per-panel image/video prompts inside ChatGPT, Claude, and Gemini.',
+      'Fixprom provides an official Remote MCP Server at https://www.fixprom.com/api/mcp secured with OAuth 2.1 and Creator Pro API Keys, enabling interactive 24-category selection, character locking, deterministic JSON validation, and per-panel image/video prompts inside ChatGPT, Claude, and Gemini.',
   },
 ];
 
@@ -81,22 +83,22 @@ export const SEO_ROUTE_META = {
     titleEn:
       'Fixprom — Consistent Character AI Video Prompt Generator & 9-Panel Storyboard Studio (Veo 3.1, Kling 3.0, Sora 2)',
     descriptionId:
-      'Generator prompt video AI Bahasa Indonesia dengan pengunci wajah & konsistensi karakter otomatis untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, dan Sora 2. Dilengkapi 31 kategori konten viral (Time Travel Sejarah, Animasi 3D Anak, Stickman, POV), 26 gaya visual, dan MCP ChatGPT/Claude/Gemini.',
+      'Generator prompt video AI Bahasa Indonesia dengan pengunci wajah & konsistensi karakter otomatis untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, dan Sora 2. Dilengkapi 24 kategori konten viral (Time Travel Sejarah, Animasi 3D Anak, Stickman, POV), 26 gaya visual, dan MCP ChatGPT/Claude/Gemini.',
     descriptionEn:
-      'AI video prompt generator and 8/9-panel visual storyboard studio with automatic face & character consistency lock for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, and OpenAI Sora 2 across 31 viral TikTok, Reels & YouTube Shorts categories.',
+      'AI video prompt generator and 8/9-panel visual storyboard studio with automatic face & character consistency lock for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, and OpenAI Sora 2 across 24 viral TikTok, Reels & YouTube Shorts categories.',
     keywords:
       'generator prompt video ai, prompt google veo 3.1 bahasa indonesia, prompt google flow, prompt kling 3.0 konsisten karakter, prompt seedance 2.5, prompt sora 2, cara konsisten wajah di video ai, prompt ai time travel sejarah indonesia, prompt animasi 3d anak ai, prompt animasi stickman, prompt pov tiktok viral, storyboard video ai, fixprom',
   },
   '/katalog-kategori': {
     path: '/katalog-kategori',
     titleId:
-      '31 Kategori Ide Konten TikTok, Reels & Shorts Viral + 26 Gaya Visual Video AI — Fixprom',
+      '24 Kategori Ide Konten TikTok, Reels & Shorts Viral + 26 Gaya Visual Video AI — Fixprom',
     titleEn:
-      '31 Viral TikTok, Reels & Shorts Content Categories + 26 AI Video Visual Styles — Fixprom',
+      '24 Viral TikTok, Reels & Shorts Content Categories + 26 AI Video Visual Styles — Fixprom',
     descriptionId:
-      'Katalog lengkap 31 kategori ide konten video pendek viral dan 26 gaya visual sinematik di Fixprom: Time Travel Sejarah Nusantara, Animasi 3D Anak, Stickman Storytime, First-Person POV, Microdrama, Simulasi Sains 3D, hingga Iklan Affiliate.',
+      'Katalog lengkap 24 kategori ide konten video pendek viral dan 26 gaya visual sinematik di Fixprom: Time Travel Sejarah Nusantara, Animasi 3D Anak, Stickman Storytime, First-Person POV, Microdrama, Simulasi Sains 3D, hingga Iklan Affiliate.',
     descriptionEn:
-      'Explore all 31 viral short-form video categories and 26 cinematic AI visual styles in Fixprom, from Historical Time-Travel Vlogs, 3D Pixar Kids Animation, and Stickman Comedy to First-Person POV and Product Ads.',
+      'Explore all 24 viral short-form video categories and 26 cinematic AI visual styles in Fixprom, from Historical Time-Travel Vlogs, 3D Pixar Kids Animation, and Stickman Comedy to First-Person POV and Product Ads.',
     keywords:
       'ide konten tiktok viral, ide konten youtube shorts, kategori konten reels viral, gaya visual video ai, storyboard ai 9 panel, prompt time travel sejarah, prompt animasi 3d anak, prompt stickman storytime',
   },
@@ -105,9 +107,9 @@ export const SEO_ROUTE_META = {
     titleId: 'Harga & Paket Kredit Generator Prompt Video AI & Storyboard Visual — Fixprom',
     titleEn: 'Pricing & AI Credit Plans — Fixprom AI Video Storyboard & Prompt Studio',
     descriptionId:
-      'Mulai gratis di Fixprom atau tingkatkan ke Creator Pro & Studio Business untuk akses penuh 31 kategori viral, render gambar storyboard 8/9 panel, kunci wajah IMAGE_A, 77 AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
+      'Mulai gratis di Fixprom atau tingkatkan ke Creator Pro & Studio Business untuk akses penuh 24 kategori viral, render gambar storyboard 8/9 panel, kunci wajah IMAGE_A, 77 AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
     descriptionEn:
-      'Start free on Fixprom or upgrade to Creator Pro & Studio Business for all 31 viral categories, direct 8/9-panel visual storyboard rendering, IMAGE_A face lock, 77 AI Visual Tools, and MCP integration.',
+      'Start free on Fixprom or upgrade to Creator Pro & Studio Business for all 24 viral categories, direct 8/9-panel visual storyboard rendering, IMAGE_A face lock, 77 AI Visual Tools, and MCP integration.',
     keywords:
       'harga fixprom, langganan generator prompt video ai, paket kreator video ai indonesia, studio storyboard ai pro',
   },
@@ -438,12 +440,6 @@ export const PILLAR_SEO_GUIDES = [
         strengthEn: 'High shareability via relatable daily life satire, exaggerated slapstick & punchy voiceover',
         syntaxCue: 'Gaya 11: Stickman Minimalist 2D + 0-2s Mid-Action Hook + Monolog Komedi Deadpan',
       },
-      {
-        model: 'Pengalaman First-Person POV (pov-experience)',
-        strengthId: 'Memicu komentar tinggi ("kalau gue di posisi itu...") karena penonton merasakan langsung dari sudut mata pelaku',
-        strengthEn: 'Triggers massive comment engagement by placing viewers directly behind the protagonist’s eyes',
-        syntaxCue: '18-24mm First-Person Eye-Level POV + Direct Lens Eye-Contact + Zero 3rd-Person Cut',
-      },
     ],
     sections: [
       {
@@ -501,19 +497,17 @@ export function getSeoGuideBySlug(slug = '') {
 
 const CATEGORY_TO_GUIDE_OVERRIDE = {
   'stickman': 'prompt-animasi-3d-stickman-pov',
-  'pov-experience': 'prompt-animasi-3d-stickman-pov',
   'relatable-animated': 'prompt-komedi-meme-relatable-harian-ai',
   'educational-facts': 'prompt-fakta-unik-edukasi-sains-3d',
   'howto-science': 'prompt-fakta-unik-edukasi-sains-3d',
   'howto-cooking': 'prompt-kuliner-masak-makanan-asmr-ai',
   'howto-diy': 'prompt-tutorial-diy-lifehacks-howto-ai',
-  'howto-repair': 'prompt-tutorial-diy-lifehacks-howto-ai',
   'howto-gardening': 'prompt-tutorial-diy-lifehacks-howto-ai',
   'howto-productivity': 'prompt-tutorial-diy-lifehacks-howto-ai',
 };
 
 export function getSeoGuideByCategoryId(categoryId = '') {
-  const clean = String(categoryId || '').trim().toLowerCase();
+  const clean = normalizeCategoryId(String(categoryId || '').trim().toLowerCase());
   if (!clean) return null;
   if (CATEGORY_TO_GUIDE_OVERRIDE[clean]) {
     return getSeoGuideBySlug(CATEGORY_TO_GUIDE_OVERRIDE[clean]);

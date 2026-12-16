@@ -43,11 +43,11 @@ import {
   buildMcpProjectWizardHtml,
 } from '../lib/flowstoryboard/mcp-project-wizard-widget.mjs';
 import {
-  MCP_ALL_31_CATEGORIES,
+  MCP_ALL_24_CATEGORIES,
   MCP_CATEGORY_GROUPS,
   MCP_CATEGORY_STYLE_MAP,
   resolveMcpCategorySmartDefaults,
-  buildGrouped31CategoriesCatalog,
+  buildGroupedCategoriesCatalog,
   buildGuidedQuickPickStepText,
 } from '../lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 import {
@@ -761,24 +761,24 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       const devToolsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/developer-tools-page.tsx'), 'utf-8');
       const geminiRunnerSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/gemini-runner-page.tsx'), 'utf-8');
 
-      // Verify all 31 official categories are mapped with Indonesian names + grouped into 6 sections
+      // Verify all 24 official categories are mapped with Indonesian names + grouped into 6 sections
       const groupedCatIds = new Set(MCP_CATEGORY_GROUPS.flatMap((g) => g.categoryIds));
-      expect(groupedCatIds.size).toBe(31);
-      expect(MCP_ALL_31_CATEGORIES.length).toBe(31);
-      expect(Object.keys(MCP_CATEGORY_STYLE_MAP).length).toBe(31);
+      expect(groupedCatIds.size).toBe(24);
+      expect(MCP_ALL_24_CATEGORIES.length).toBe(24);
+      expect(Object.keys(MCP_CATEGORY_STYLE_MAP).length).toBe(24);
 
-      const groupedCatalog = buildGrouped31CategoriesCatalog();
+      const groupedCatalog = buildGroupedCategoriesCatalog();
       expect(groupedCatalog.length).toBe(6);
-      expect(groupedCatalog.reduce((acc, g) => acc + g.categories.length, 0)).toBe(31);
+      expect(groupedCatalog.reduce((acc, g) => acc + g.categories.length, 0)).toBe(24);
 
       const restorationDefaults = resolveMcpCategorySmartDefaults('satisfying-restoration');
       expect(restorationDefaults.visualStyleId).toBe('23_macro_asmr_culinary');
       expect(restorationDefaults.voiceoverLanguage).toBe('NONE');
       expect(restorationDefaults.alternatives).toHaveLength(2);
 
-      // Verify ALL 31 categories (grouped cleanly) are shown on initial load & when clicking Storytelling (NEVER auto-skipping!)
+      // Verify ALL 24 categories (grouped cleanly) are shown on initial load & when clicking Storytelling (NEVER auto-skipping!)
       const step1Text = buildGuidedQuickPickStepText({});
-      expect(step1Text).toContain('Pilih 1 dari 31 Kategori Konten');
+      expect(step1Text).toContain('Pilih 1 dari 24 Kategori Konten');
       expect(step1Text).toContain('Perjalanan Waktu & POV Sejarah');
       expect(step1Text).toContain('Animasi Stickman');
       expect(step1Text).toContain('howto-productivity');

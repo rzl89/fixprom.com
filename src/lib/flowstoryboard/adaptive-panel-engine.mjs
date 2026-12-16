@@ -1,7 +1,7 @@
 /**
  * Fixprom — Adaptive Storyboard Format & Panel Engine
  *
- * Solves the creative & technical mismatch of forcing all 31 categories into 8/9 panels by
+ * Solves the creative & technical mismatch of forcing all 24 categories into 8/9 panels by
  * supporting 5 adaptive visual formats tailored to short-form platforms & modern AI video generators:
  *   - 1 Panel (1x1 Full Canvas)     : 1-Shot Continuous Take / Seamless Ambient Loop
  *   - 2 Panels (1x2 / 2x1 Keyframes): Start-Frame -> End-Frame Keyframe Morphing / Split Contrast
@@ -11,6 +11,7 @@
  */
 
 import { parseDurationSeconds } from './video-duration.mjs';
+import { normalizeCategoryId } from './category-aliases.mjs';
 
 export const SUPPORTED_PANEL_COUNTS = Object.freeze([1, 2, 4, 6, 8, 9]);
 
@@ -71,15 +72,12 @@ export const ADAPTIVE_PANEL_MODE_OPTIONS = Object.freeze([
 
 const COMPACT_4_STEP_HOWTO_IDS = new Set([
   'howto-science',
-  'howto-outdoor',
-  'howto-art',
 ]);
 
 const COMPACT_6_STEP_HOWTO_IDS = new Set([
   'howto-cooking',
   'howto-diy',
   'howto-survival',
-  'howto-repair',
   'howto-gardening',
   'satisfying-restoration',
 ]);
@@ -110,7 +108,7 @@ export function normalizeAdaptivePanelMode(rawMode) {
 }
 
 /**
- * Computes the Smart Auto-Default recommended panel count & explanation for any of the 31 categories
+ * Computes the Smart Auto-Default recommended panel count & explanation for any of the 24 categories
  * combined with active subcategory, video duration, commercial mode, and episodic series settings.
  */
 export function resolveRecommendedPanelCount({
@@ -120,7 +118,7 @@ export function resolveRecommendedPanelCount({
   isAdOrAffiliate = false,
   totalEpisodes = 1,
 } = {}) {
-  const cat = String(categoryId || '').trim().toLowerCase();
+  const cat = normalizeCategoryId(String(categoryId || '').trim().toLowerCase());
   const sub = String(subcategoryId || '').trim().toLowerCase();
   const sec = parseDurationSeconds(duration, isAdOrAffiliate ? 10 : 15);
   const epCount = Math.max(1, Number(totalEpisodes) || 1);
@@ -182,8 +180,8 @@ export function resolveRecommendedPanelCount({
     };
   }
 
-  // 4. Home Hacks (2-Second Tricks) & Productivity Workflows
-  if (cat === 'howto-home-hacks' || cat === 'howto-productivity') {
+  // 4. Productivity Workflows
+  if (cat === 'howto-productivity') {
     if (sec <= 35) {
       return {
         panelCount: 4,

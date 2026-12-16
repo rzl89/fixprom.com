@@ -216,7 +216,7 @@ interface AdminState {
   fetchDuitkuConfig: () => Promise<DuitkuConfig>;
   saveDuitkuConfig: (config: Partial<DuitkuConfig>) => Promise<void>;
 
-  // Authoritative 31-category System Prompt cloud sync
+  // Authoritative 24-category System Prompt cloud sync
   fetchCategoryPromptOverrides: () => Promise<CategoryPromptOverrides>;
   saveCategoryPromptOverrides: (overrides: CategoryPromptOverrides) => Promise<void>;
   resetCategoryPromptOverrides: () => Promise<void>;
@@ -509,7 +509,7 @@ export const DEFAULT_SUPPORT_FAQS: SupportFaqItem[] = [
   {
     id: 'faq-4',
     question: 'Berapa lama masa aktif Free Trial dan apa saja yang didapat?',
-    answer: 'Free Trial aktif selama 24 jam sejak pendaftaran pertama dengan alokasi 25 Kredit AI untuk mencoba seluruh 31 kategori konten, AI Image Tools (77 Tools dalam 6 Kategori + 4 studio), Image-to-Prompt, render gambar storyboard, dan ekspor prompt JSON selama sisa kredit dan masa 24 jam masih berlaku. Untuk kuota bulanan penuh serta BYOK Video Connectors & MCP API, Anda dapat upgrade ke Creator Pro atau Studio Business.',
+    answer: 'Free Trial aktif selama 24 jam sejak pendaftaran pertama dengan alokasi 25 Kredit AI untuk mencoba seluruh 24 kategori konten, AI Image Tools (77 Tools dalam 6 Kategori + 4 studio), Image-to-Prompt, render gambar storyboard, dan ekspor prompt JSON selama sisa kredit dan masa 24 jam masih berlaku. Untuk kuota bulanan penuh serta BYOK Video Connectors & MCP API, Anda dapat upgrade ke Creator Pro atau Studio Business.',
     category: 'Langganan & Kredit',
     isActive: true,
     order: 4,

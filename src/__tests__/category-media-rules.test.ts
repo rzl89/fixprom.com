@@ -23,16 +23,16 @@ import {
 } from '../lib/prompt-compiler';
 import { CONTEXT_PRESETS, CONTENT_CATEGORIES } from '../context-engine';
 
-describe('31-Category Visual Reference, Model Photo Lock & AI Vision Pipeline', () => {
-  it('covers all 31 categories with tailored upload rules and zero unsupported blind spots', () => {
+describe('24-Category Visual Reference, Model Photo Lock & AI Vision Pipeline', () => {
+  it('covers all 24 categories with tailored upload rules and zero unsupported blind spots', () => {
     const allIds = [
       ...COMMERCIAL_CATEGORY_IDS,
       ...NON_MODEL_CATEGORY_IDS,
       ...HOW_TO_PRESENTER_CATEGORY_IDS,
       ...HUMAN_CHARACTER_CATEGORY_IDS,
     ];
-    expect(allIds.length).toBe(31);
-    expect(new Set(allIds).size).toBe(31);
+    expect(allIds.length).toBe(24);
+    expect(new Set(allIds).size).toBe(24);
 
     for (const cat of CONTENT_CATEGORIES) {
       const rule = getCategoryMediaRule(cat.id);

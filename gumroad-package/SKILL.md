@@ -40,7 +40,7 @@ Present **3 main paths** first:
 
 1. **Product Advertisement WITH Model** — Commercial 9-panel storyboard featuring a human presenter + product. User uploads their product photo and chooses a model (AI gallery or own photo). Uses OUTFIT_3QV fusion rule across all panels.
 2. **Product Advertisement WITHOUT Model** — Product-only commercial storyboard (no human presenter). Great for product close-ups, lifestyle scenes without a model, or brand animation.
-3. **Cinematic Storyboard (31 Viral Categories)** — Short film, drama, animation, POV, or high-retention viral concept grounded in 31 human-behavior categories.
+3. **Cinematic Storyboard (24 Viral Categories)** — Short film, drama, animation, POV, or high-retention viral concept grounded in 24 human-behavior categories.
 
 Also note: Users can type their own custom story/ad idea or upload a custom visual style/reference image at any time.
 
@@ -68,9 +68,9 @@ Do **not** ask for Visual Style, Duration, Aspect Ratio, or Voiceover until Cate
 
 - **If Menu 3 (Cinematic Storyboard):**
   - Lock **Path B (Movie, Drama, or Animated Clip)**.
-  - Let the user pick from the **31 Official Categories** (via `list_categories` if MCP is connected, or the directory below), then ask for their **Topic / Story Idea** (or offer to generate 3 realistic, human-behavior-grounded viral ideas + option `4. Write my own custom idea`).
+  - Let the user pick from the **24 Official Categories** (via `list_categories` if MCP is connected, or the directory below), then ask for their **Topic / Story Idea** (or offer to generate 3 realistic, human-behavior-grounded viral ideas + option `4. Write my own custom idea`).
   - **Strict Grounding Rule:** All generated viral ideas must feel grounded in real human behavior, relatable dilemmas, tangible curiosity, or real-world craftsmanship. Avoid generic sci-fi clichés (e.g., "zero-gravity Earth") unless explicitly requested.
-  - **Commercial vs. Cinematic Arc Separation:** Never insert ad slogans or "buy now" CTAs into non-ad categories (`product-story` and `affiliate-marketing` are the only ad categories in the 31-category list).
+  - **Commercial vs. Cinematic Arc Separation:** Never insert ad slogans or "buy now" CTAs into non-ad categories (`product-story` and `affiliate-marketing` are the only ad categories in the 24-category list).
 
 ---
 
@@ -106,7 +106,7 @@ Once Category + Topic/Idea are locked, present all 4 remaining production choice
 4. **Voiceover Mode (with Smart Recommendation):**
    - `EN` — English (neutral accent)
    - `ID` — Indonesian / Bahasa Indonesia (neutral accent)
-   - `NONE` — Silent / ASMR / Music + SFX only *(Recommended for: `stickman`, `pov-experience`, `time-travel`, `scenic-aesthetic`, `satisfying-restoration`, `ai-transformation`, `miniature-giant`)*
+   - `NONE` — Silent / ASMR / Music + SFX only *(Recommended for: `stickman`, `time-travel`, `scenic-aesthetic`, `satisfying-restoration`, `ai-transformation`, `miniature-giant`)*
 
 As soon as the user replies to Step 2, immediately generate the full output.
 
@@ -201,14 +201,14 @@ Use exact panel timing presets (or `flowstoryboard_build_timeline` via MCP):
 
 ---
 
-## 31 Built-In Viral & Commercial Categories
+## 24 Built-In Viral & Commercial Categories
 
 | Group | Category IDs |
 |---|---|
-| **Visual & Cinematic** | `time-travel`, `stickman`, `pov-experience`, `relatable-animated`, `microdrama`, `what-if`, `ai-transformation`, `miniature-giant`, `fantasy-mythology`, `satisfying-restoration`, `scenic-aesthetic` |
+| **Visual & Cinematic** | `time-travel`, `stickman`, `relatable-animated`, `microdrama`, `what-if`, `ai-transformation`, `miniature-giant`, `fantasy-mythology`, `satisfying-restoration`, `scenic-aesthetic` |
 | **Storytelling & Education** | `kids-animation`, `educational-facts`, `mystery-horror`, `animal-pet` |
-| **Social & Commercial** | `comedy-meme`, `social-relationship`, `challenges-journey`, `food-imagination`, `product-story`, `affiliate-marketing` |
-| **How-To & Tutorials** | `howto-cooking`, `howto-diy`, `howto-survival`, `howto-repair`, `howto-home-hacks`, `howto-gardening`, `howto-outdoor`, `howto-science`, `howto-art`, `howto-productivity` |
+| **Social & Commercial** | `comedy-meme`, `food-imagination`, `product-story`, `affiliate-marketing` |
+| **How-To & Tutorials** | `howto-cooking`, `howto-diy`, `howto-survival`, `howto-gardening`, `howto-science`, `howto-productivity` |
 
 **9-Panel Beat Structures:**
 - **Path A (Ads / `product-story` / `affiliate-marketing`)**:
@@ -363,7 +363,7 @@ Verify and report each check:
 | Tool | Purpose |
 |---|---|
 | `start_flowstoryboard` | Shows main menu with all 3 workflow paths |
-| `list_categories` | Lists all 31 viral + commercial categories |
+| `list_categories` | Lists all 24 viral + commercial categories |
 | `list_visual_styles` | Lists all 22 visual styles with negative prompts |
 | `flowstoryboard_get_templates` | Returns full beat structure + template for a category + style |
 | `flowstoryboard_build_timeline` | Computes deterministic timing for a given duration |

@@ -5,17 +5,9 @@ import {
   resolveIdeaCategoryFamily,
   validateGeneratedIdeaStructure,
 } from '../lib/flowstoryboard/category-experience-engine.mjs';
+import { CONTENT_CATEGORIES } from '../context-engine';
 
-const MAIN_CATEGORIES = [
-  'time-travel', 'stickman', 'pov-experience', 'relatable-animated', 'microdrama',
-  'what-if', 'ai-transformation', 'miniature-giant', 'fantasy-mythology',
-  'satisfying-restoration', 'scenic-aesthetic', 'kids-animation', 'educational-facts',
-  'mystery-horror', 'animal-pet', 'comedy-meme', 'social-relationship',
-  'challenges-journey', 'food-imagination', 'product-story', 'affiliate-marketing',
-  'howto-cooking', 'howto-diy', 'howto-survival', 'howto-repair',
-  'howto-home-hacks', 'howto-gardening', 'howto-outdoor', 'howto-science',
-  'howto-art', 'howto-productivity',
-];
+const MAIN_CATEGORIES = CONTENT_CATEGORIES.map((category) => category.id);
 
 describe('Category-adaptive idea result presentation', () => {
   it('provides Indonesian labels for all main Fixprom categories', () => {

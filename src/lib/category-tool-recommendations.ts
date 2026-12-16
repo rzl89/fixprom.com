@@ -3,6 +3,7 @@ import {
   getAiImageToolDisplay,
   getAiImageToolPreview,
 } from '@/data/ai-image-tools-meta';
+import { normalizeCategoryId } from '@/lib/flowstoryboard/category-aliases.mjs';
 import type { BridgeTargetSlot } from '@/stores/studio-bridge-store';
 
 export type StudioToolTabTarget = 'fashion_3qv' | 'packshot_studio' | 'character_turnaround' | 'nano_banana_studio';
@@ -130,7 +131,7 @@ function buildPackshotPrimary(lang: 'id' | 'en'): RecommendedStudioTool {
 }
 
 /**
- * Exact hand-curated AI Image Tools mapping for all 31 Fixprom Content Categories.
+ * Exact hand-curated AI Image Tools mapping for all 24 Fixprom Content Categories.
  */
 const CATEGORY_TOOL_MAP: Record<string, RawToolSpec[]> = {
   'time-travel': [
@@ -142,11 +143,6 @@ const CATEGORY_TOOL_MAP: Record<string, RawToolSpec[]> = {
     { toolId: 'minimalist-black-white-illustration', targetSlot: 'cover', reasonId: 'Siapkan referensi ilustrasi sederhana untuk konsep stickman 2D.', reasonEn: 'Prepare a simple illustration reference for a 2D stickman concept.' },
     { toolId: 'object-meets-hand-drawn-doodle-ad', targetSlot: 'cover', reasonId: 'Gunakan gaya coretan tangan sebagai referensi visual pendukung.', reasonEn: 'Use a hand-drawn doodle look as supporting visual inspiration.' },
     { toolId: 'notebook-breakout-3d-illusion', targetSlot: 'cover', reasonId: 'Buat konsep karakter yang muncul dari media gambar.', reasonEn: 'Create a character concept emerging from a drawing surface.' },
-  ],
-  'pov-experience': [
-    { toolId: 'cinematic-selfie-identity-lock', targetSlot: 'model', reasonId: 'Jaga konsistensi wajah kreator atau tokoh yang tampil di kamera.', reasonEn: 'Keep the on-camera creator or character visually consistent.' },
-    { toolId: 'extreme-wide-angle-portrait', targetSlot: 'cover', reasonId: 'Buat perspektif kamera lebar yang terasa dekat dengan penonton.', reasonEn: 'Create a wide-angle perspective that feels close to the viewer.' },
-    { toolId: 'transparent-floor-perspective-shot', targetSlot: 'cover', reasonId: 'Hadirkan sudut pandang unik dari bawah objek atau permukaan.', reasonEn: 'Create an unusual upward point of view beneath a surface.' },
   ],
   'relatable-animated': [
     { toolId: '3d-character-caricature', targetSlot: 'model', reasonId: 'Ubah tokoh menjadi karikatur 3D yang ekspresif.', reasonEn: 'Turn a character into an expressive 3D caricature.' },
@@ -213,16 +209,6 @@ const CATEGORY_TOOL_MAP: Record<string, RawToolSpec[]> = {
     { toolId: 'multi-expression-portrait-grid', targetSlot: 'model', reasonId: 'Siapkan banyak ekspresi untuk meme dan reaksi.', reasonEn: 'Prepare multiple expressions for memes and reactions.' },
     { toolId: 'bobblehead-collectible-character', targetSlot: 'model', reasonId: 'Buat figur kepala besar yang unik dan menghibur.', reasonEn: 'Create a distinctive and humorous oversized-head figure.' },
   ],
-  'social-relationship': [
-    { toolId: 'multi-expression-portrait-grid', targetSlot: 'model', reasonId: 'Rancang ekspresi tokoh untuk momen hubungan dan percakapan.', reasonEn: 'Design character expressions for relationship moments and conversations.' },
-    { toolId: 'gen-z-photo-collage-generator', targetSlot: 'cover', reasonId: 'Buat kolase suasana pertemanan dan kehidupan sosial.', reasonEn: 'Create a collage of friendship and social-life moments.' },
-    { toolId: '9-panel-consistent-photoshoot', targetSlot: 'model', reasonId: 'Siapkan variasi pose tokoh dengan penampilan konsisten.', reasonEn: 'Prepare consistent character poses from different angles.' },
-  ],
-  'challenges-journey': [
-    { toolId: 'sports-tribute-double-exposure-poster', targetSlot: 'model', reasonId: 'Buat poster perjalanan, perjuangan, atau pencapaian.', reasonEn: 'Create a poster about a journey, struggle, or achievement.' },
-    { toolId: 'extreme-wide-angle-portrait', targetSlot: 'model', reasonId: 'Buat visual perspektif lebar yang terasa dinamis.', reasonEn: 'Create a dynamic wide-perspective visual.' },
-    { toolId: '3d-country-travel-guide', targetSlot: 'cover', reasonId: 'Tampilkan rute atau tujuan perjalanan secara visual.', reasonEn: 'Show a journey route or destination visually.' },
-  ],
   'food-imagination': [
     { toolId: 'food-identity-preservation-ad', targetSlot: 'product', reasonId: 'Pertahankan bentuk hidangan saat membuat visual promosi.', reasonEn: 'Preserve the dish while creating a promotional visual.' },
     { toolId: 'food-commercial-hero-studio', targetSlot: 'product', reasonId: 'Buat foto utama makanan dengan gaya sinematik atau komersial.', reasonEn: 'Create a food hero image in cinematic or commercial style.' },
@@ -254,35 +240,15 @@ const CATEGORY_TOOL_MAP: Record<string, RawToolSpec[]> = {
     { toolId: 'extreme-wide-angle-portrait', targetSlot: 'cover', reasonId: 'Buat visual sudut lebar untuk konteks petualangan.', reasonEn: 'Create a wide-angle visual for an adventure setting.' },
     { toolId: 'isometric-technical-infographic', targetSlot: 'cover', reasonId: 'Jelaskan peralatan atau bagian perlengkapan secara visual.', reasonEn: 'Explain equipment or gear components visually.' },
   ],
-  'howto-repair': [
-    { toolId: 'isometric-technical-infographic', targetSlot: 'cover', reasonId: 'Tunjukkan bagian dan komponen yang perlu diperiksa.', reasonEn: 'Show the parts and components to inspect.' },
-    { toolId: 'multi-view-product-reference-sheet', targetSlot: 'product', reasonId: 'Buat referensi beberapa sisi objek sebelum diperbaiki.', reasonEn: 'Create a multi-view reference before repair.' },
-    { toolId: 'industrial-packaging-reference-sheet', targetSlot: 'product', reasonId: 'Perlihatkan bentuk dan detail perangkat secara terstruktur.', reasonEn: 'Present device shape and details in a structured sheet.' },
-  ],
-  'howto-home-hacks': [
-    { toolId: 'product-flat-lay-studio', targetSlot: 'product', reasonId: 'Susun alat dan bahan rumah tangga secara jelas dari atas.', reasonEn: 'Arrange household tools and materials in a clear top-down view.' },
-    { toolId: 'minimal-warm-studio-product-photography', targetSlot: 'product', reasonId: 'Buat foto benda rumah tangga dengan latar sederhana.', reasonEn: 'Create a clean photo of a household object.' },
-    { toolId: 'isometric-technical-infographic', targetSlot: 'cover', reasonId: 'Jelaskan susunan atau cara kerja alat rumah tangga.', reasonEn: 'Explain the layout or operation of a household tool.' },
-  ],
   'howto-gardening': [
     { toolId: 'product-flat-lay-studio', targetSlot: 'product', reasonId: 'Tata benih, media tanam, dan perlengkapan berkebun dari atas.', reasonEn: 'Arrange seeds, growing media, and gardening supplies from above.' },
     { toolId: 'isometric-technical-infographic', targetSlot: 'cover', reasonId: 'Tunjukkan bagian tanaman atau susunan alat berkebun.', reasonEn: 'Show plant parts or the layout of gardening tools.' },
     { toolId: 'minimal-warm-studio-product-photography', targetSlot: 'product', reasonId: 'Buat foto tanaman atau produk berkebun dengan latar bersih.', reasonEn: 'Create a clean visual of a plant or gardening product.' },
   ],
-  'howto-outdoor': [
-    { toolId: '3d-country-travel-guide', targetSlot: 'cover', reasonId: 'Buat peta destinasi dan area petualangan.', reasonEn: 'Create a map of an outdoor destination or adventure area.' },
-    { toolId: 'character-and-background-composite', targetSlot: 'model', reasonId: 'Tempatkan karakter di lingkungan alam yang sesuai.', reasonEn: 'Place a character in a matching outdoor environment.' },
-    { toolId: 'extreme-wide-angle-portrait', targetSlot: 'model', reasonId: 'Buat perspektif action-camera yang dinamis.', reasonEn: 'Create a dynamic action-camera perspective.' },
-  ],
   'howto-science': [
     { toolId: '3d-translucent-anatomy-visualization', targetSlot: 'cover', reasonId: 'Visualisasikan organ dan struktur tubuh secara tiga dimensi.', reasonEn: 'Visualize organs and body structures in 3D.' },
     { toolId: 'isometric-technical-infographic', targetSlot: 'cover', reasonId: 'Jelaskan mekanisme atau komponen eksperimen.', reasonEn: 'Explain the mechanism or components of an experiment.' },
     { toolId: 'minimalist-black-white-illustration', targetSlot: 'cover', reasonId: 'Buat ilustrasi sederhana untuk membantu pemahaman konsep.', reasonEn: 'Create a simple illustration to explain a concept.' },
-  ],
-  'howto-art': [
-    { toolId: 'notebook-breakout-3d-illusion', targetSlot: 'cover', reasonId: 'Buat konsep gambar yang seolah keluar dari buku sketsa.', reasonEn: 'Create an illustration that appears to emerge from a sketchbook.' },
-    { toolId: 'fragmented-paper-portrait-poster', targetSlot: 'cover', reasonId: 'Eksplorasi teknik kolase dan tekstur kertas.', reasonEn: 'Explore collage techniques and paper textures.' },
-    { toolId: 'object-meets-hand-drawn-doodle-ad', targetSlot: 'cover', reasonId: 'Gabungkan objek nyata dengan gambar doodle kreatif.', reasonEn: 'Combine a real object with creative doodle artwork.' },
   ],
   'howto-productivity': [
     { toolId: 'glassmorphism-ui-mockup-generator', targetSlot: 'cover', reasonId: 'Buat mockup dashboard, aplikasi, atau alur kerja digital.', reasonEn: 'Create a dashboard, app, or digital-workflow mockup.' },
@@ -310,14 +276,14 @@ function buildCharacterTurnaroundPrimary(lang: 'id' | 'en'): RecommendedStudioTo
 
 const CHARACTER_STUDIO_CATEGORIES = new Set([
   'microdrama', 'relatable-animated', 'ai-transformation', 'kids-animation',
-  'fantasy-mythology', 'social-relationship', 'mystery-horror',
+  'fantasy-mythology', 'mystery-horror',
 ]);
 
 export function getCategoryToolRecommendations(
   categoryId: string,
   lang: 'id' | 'en' = 'id'
 ): CategoryToolBundle {
-  const id = String(categoryId || '').trim();
+  const id = normalizeCategoryId(String(categoryId || '').trim());
   const prioritySpecs = CATEGORY_TOOL_MAP[id] || [];
   const priorityIds = new Set(prioritySpecs.map((spec) => spec.toolId));
   const additionalSpecs: RawToolSpec[] = [...RAW_TOOLS_BY_ID.values()]

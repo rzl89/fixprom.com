@@ -57,6 +57,7 @@ import {
   normalizeCameraMode,
   buildCameraModeDirective,
 } from '../src/lib/flowstoryboard/category-defaults.mjs';
+import { normalizeCategoryId } from '../src/lib/flowstoryboard/category-aliases.mjs';
 import { VISUAL_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 import { buildTimeline } from '../src/lib/flowstoryboard/timing.mjs';
 import { composeNegativePrompts } from '../src/lib/flowstoryboard/spec.mjs';
@@ -239,11 +240,10 @@ const VISUAL_STYLES = VISUAL_STYLES_REGISTRY.map((s) => ({
   negativePrompt: s.negativePrompt,
 }));
 
-// ─── 31 Kategori Konten Resmi Fixprom (Sinkron dengan Context Engine) ─────────
+// ─── 24 Kategori Konten Resmi Fixprom (Sinkron dengan Context Engine) ─────────
 const CONTENT_CATEGORIES = [
   { id: 'time-travel', name: 'Perjalanan Waktu & POV Sejarah', group: 'Storytelling & Entertainment', desc: 'VLOG perjalanan waktu & POV orang pertama melintasi era sejarah/masa depan lengkap dengan interaksi bersama warga zaman tersebut.' },
   { id: 'stickman', name: 'Animasi Stickman', group: 'Storytelling & Entertainment', desc: 'Cerita visual figur stik sederhana tentang realita keseharian, kerja, dan dilema manusia.' },
-  { id: 'pov-experience', name: 'Pengalaman POV', group: 'Storytelling & Entertainment', desc: 'Sudut pandang orang pertama dalam profesi nyata, situasi sosial, atau keseharian manusia.' },
   { id: 'relatable-animated', name: 'Cerita Animasi Relatable', group: 'Storytelling & Entertainment', desc: 'Kisah animasi dekat dengan realitas sosial, tekanan ekonomi, keluarga, dan pertemanan.' },
   { id: 'microdrama', name: 'Microdrama & Mini Seri', group: 'Storytelling & Entertainment', desc: 'Drama pendek berkonflik emosional nyata dengan alur tajam dan plot twist realistis.' },
   { id: 'what-if', name: 'Bagaimana Jika & Realitas Alternatif', group: 'Storytelling & Entertainment', desc: 'Skenario "bagaimana jika" yang tetap realistis secara sosial, ekonomi, atau sejarah manusia.' },
@@ -257,20 +257,14 @@ const CONTENT_CATEGORIES = [
   { id: 'mystery-horror', name: 'Misteri, Horor & Tak Terjelaskan', group: 'Education, Facts & Mystery', desc: 'Kisah misteri berbasis urban legend lokal, kejadian nyata, atau fenomena psikologis manusia.' },
   { id: 'animal-pet', name: 'Hewan & POV Peliharaan', group: 'Social & Short-form Formats', desc: 'Perilaku unik hewan peliharaan dan ikatan emosional nyata dengan pemiliknya.' },
   { id: 'comedy-meme', name: 'Komedi, Meme & Reaksi', group: 'Social & Short-form Formats', desc: 'Humor observasional dari kejadian nyata sehari-hari, kantor, dan interaksi sosial.' },
-  { id: 'social-relationship', name: 'Kehidupan Sosial & Hubungan', group: 'Social & Short-form Formats', desc: 'Dinamika nyata keluarga, pasangan, persahabatan, dan komunikasi antarmanusia.' },
-  { id: 'challenges-journey', name: 'Tantangan & Perjalanan Pribadi', group: 'Social & Short-form Formats', desc: 'Dokumentasi progres nyata, perubahan kebiasaan, perjuangan karier, dan pencapaian diri.' },
   { id: 'food-imagination', name: 'Makanan & Imajinasi', group: 'Social & Short-form Formats', desc: 'Eksplorasi kuliner nyata, tekstur makanan menggugah selera, dan budaya makan masyarakat.' },
   { id: 'product-story', name: 'Cerita Produk & Iklan AI', group: 'Social & Short-form Formats', desc: 'Narasi iklan produk yang berangkat dari masalah nyata konsumen menuju solusi konkret.' },
   { id: 'affiliate-marketing', name: 'Affiliate & Review Produk TikTok/Shopee', group: 'Social & Short-form Formats', desc: 'Ulasan produk jujur berbasis pengalaman pemakaian nyata dan perbandingan value.' },
   { id: 'howto-cooking', name: 'Memasak & Resep Viral', group: 'How-To & Viral Knowledge', desc: 'Resep praktis, teknik dapur rumahan, dan trik kuliner nyata yang mudah ditiru.' },
   { id: 'howto-diy', name: 'DIY & Kerajinan Kreatif', group: 'How-To & Viral Knowledge', desc: 'Proyek kerajinan fungsional dari bahan terjangkau untuk kebutuhan rumah tangga nyata.' },
   { id: 'howto-survival', name: 'Survival & Alam Terbuka', group: 'How-To & Viral Knowledge', desc: 'Keterampilan bertahan hidup nyata di alam bebas, mitigasi darurat, dan teknik lapangan.' },
-  { id: 'howto-repair', name: 'Reparasi & Perawatan Mandiri', group: 'How-To & Viral Knowledge', desc: 'Panduan perbaikan alat rumah tangga, elektronik, atau kendaraan secara mandiri dan aman.' },
-  { id: 'howto-home-hacks', name: 'Home Hacks & Trik Rumah Tangga', group: 'How-To & Viral Knowledge', desc: 'Trik praktis menata ruang, membersihkan noda, dan menghemat waktu pekerjaan rumah.' },
   { id: 'howto-gardening', name: 'Berkebun & Tanaman Hijau', group: 'How-To & Viral Knowledge', desc: 'Cara merawat tanaman hias, hidroponik, atau kebun sayur di lahan sempit perkotaan.' },
-  { id: 'howto-outdoor', name: 'Keterampilan Outdoor & Petualangan', group: 'How-To & Viral Knowledge', desc: 'Tips hiking, berkemah, dan persiapan perjalanan alam yang aman serta realistis.' },
   { id: 'howto-science', name: 'Sains & Eksperimen Visual', group: 'How-To & Viral Knowledge', desc: 'Demonstrasi prinsip fisika/kimia nyata dalam kehidupan sehari-hari yang mengejutkan.' },
-  { id: 'howto-art', name: 'Seni, Ilustrasi & Gambar Kreatif', group: 'How-To & Viral Knowledge', desc: 'Proses kreatif menggambar, melukis, atau tipografi dengan teknik yang bisa dipelajari.' },
   { id: 'howto-productivity', name: 'Produktivitas & Alur Kerja Efisien', group: 'How-To & Viral Knowledge', desc: 'Strategi manajemen waktu, fokus kerja, dan kebiasaan produktif berbasis riset perilaku.' },
 ];
 
@@ -835,7 +829,7 @@ export default async function handler(req, res) {
       targetModel: rawIdeaTargetModel = 'universal-neutral',
       timeTravelLocationId: rawIdeaTimeTravelLoc = '',
     } = req.body || {};
-    const category = rawCategory || categoryId || 'relatable-animated';
+    const category = normalizeCategoryId(rawCategory || categoryId || 'relatable-animated');
     const ideaPreset = getCategoryViralPreset(category);
     const resolvedIdeaDialogueMode =
       rawIdeaDialogueMode && rawIdeaDialogueMode !== 'auto'
@@ -904,7 +898,7 @@ export default async function handler(req, res) {
       return res.status(400).json({
         success: false,
         error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
-        message: `System Prompt kategori "${category || 'tidak dipilih'}" tidak ditemukan atau tidak valid. Gunakan salah satu dari 31 kategori Fixprom.`,
+        message: `System Prompt kategori "${category || 'tidak dipilih'}" tidak ditemukan atau tidak valid. Gunakan salah satu dari 24 kategori Fixprom.`,
       });
     }
     const categorySystemPrompt = buildCategorySystemPrompt(ideaCategoryPrompt);
@@ -1210,7 +1204,7 @@ Target Durasi: ${duration}`;
       idea = '',
       productOrTitle = '',
       productCategory = '',
-      categoryId = '',
+      categoryId: rawCategoryId = '',
       subcategoryId = '',
       subcatName = '',
       subcatDescription = '',
@@ -1250,6 +1244,7 @@ Target Durasi: ${duration}`;
       panelCount: _rawPanelCount = 9,
       model = 'gpt-6.1-terra',
     } = req.body || {};
+    const categoryId = normalizeCategoryId(rawCategoryId);
 
     if (categoryId) {
       const hiddenSet = await getHiddenCategoryIdsSet();
@@ -1288,7 +1283,7 @@ Target Durasi: ${duration}`;
       return res.status(400).json({
         success: false,
         error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
-        message: 'Storyboard harus menggunakan salah satu dari 31 kategori Fixprom yang valid. Tidak ada fallback ke prompt global atau kategori lain.',
+        message: 'Storyboard harus menggunakan salah satu dari 24 kategori Fixprom yang valid. Tidak ada fallback ke prompt global atau kategori lain.',
       });
     }
     const isCommercialCategory = ['product-story', 'affiliate-marketing'].includes(categoryId);
@@ -1761,7 +1756,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
     }
 
     const hasVisionImages = visionAttachments.length > 0;
-    // Unified Credit Mode: Reference + Model / Visual Render Bundle ON = 15 Credits; OFF = 3 Credits across ALL 31 categories
+    // Unified Credit Mode: Reference + Model / Visual Render Bundle ON = 15 Credits; OFF = 3 Credits across ALL 24 categories
     const isReferenceBundleActive = Boolean(useReferenceBundle || renderImage || hasVisionImages);
     const storyboardCreditCost = isReferenceBundleActive ? STORYBOARD_BUNDLE_CREDIT_COST : 3;
 
@@ -2139,7 +2134,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         }
       }
 
-      // Deduct 3 credits (Toggle OFF: JSON-only across all 31 categories) or 15 credits (Toggle ON: Reference+Model + Visual Bundle)
+      // Deduct 3 credits (Toggle OFF: JSON-only across all 24 categories) or 15 credits (Toggle ON: Reference+Model + Visual Bundle)
       if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
         const chargeRes = await deductGatewayCredits(
           auth.user.id,
@@ -2237,7 +2232,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
       viralIdeasPerConcept: 1,
     },
     tools: [
-      { name: 'list_categories', description: 'Ambil daftar 31 kategori konten viral realistis Fixprom sebagai dasar pembuatan storyboard' },
+      { name: 'list_categories', description: 'Ambil daftar 24 kategori konten viral realistis Fixprom sebagai dasar pembuatan storyboard' },
       { name: 'list_visual_styles', description: 'Ambil daftar 26 gaya visual sinematik resmi Fixprom (01–26)' },
       { name: 'list_time_travel_locations', description: 'Ambil daftar lokasi riset sejarah Nusantara, folklore Indonesia, & masa depan khusus kategori time-travel' },
       { name: 'list_models', description: 'Ambil daftar 9 AI Model Gallery untuk Product Advertisement WITH Model' },

@@ -1,4 +1,5 @@
 import type { VisualStyle } from '@/types';
+import { normalizeCategoryId } from '@/lib/flowstoryboard/category-aliases.mjs';
 
 export interface VisualStyleRecommendation {
   styleId: VisualStyle;
@@ -16,7 +17,7 @@ interface CategoryRecommendationRule {
 }
 
 /**
- * Hand-Calibrated 31-Category Visual Style Matrix (December 2026)
+ * Hand-Calibrated 24-Category Visual Style Matrix (December 2026)
  * Fixes all legacy mismatches (e.g. Gardening/DIY/Art no longer default to Ghibli/Felt cartoon,
  * Food no longer defaults to plastic 3D CGI podium, What-If & Pet use crisp photorealism,
  * Productivity uses Warm Quiet Luxury Editorial).
@@ -33,12 +34,6 @@ const CATEGORY_STYLE_MAP: Record<string, CategoryRecommendationRule> = {
     alternatives: ['2d_cartoon', 'motion_explainer'],
     reasonId: 'Figur stik kontras tinggi memaksimalkan kecepatan komedi & retensi penonton medsos.',
     reasonEn: 'High-contrast minimalist stickman maximizes punchy comedic pacing and short-form retention.',
-  },
-  'pov-experience': {
-    styleId: 'ugc_handheld',
-    alternatives: ['cinematic_realistic', 'dark_noir_mystery'],
-    reasonId: 'Kamera POV handheld natural membuat penonton merasa langsung berada di dalam adegan nyata.',
-    reasonEn: 'Authentic handheld POV framing immerses viewers directly inside first-person action.',
   },
   'relatable-animated': {
     styleId: '3d_animation',
@@ -118,18 +113,6 @@ const CATEGORY_STYLE_MAP: Record<string, CategoryRecommendationRule> = {
     reasonId: 'Kamera smartphone spontan membuat ekspresi deadpan & sketsa komedi harian langsung terasa relate.',
     reasonEn: 'Candid smartphone framing makes deadpan comedy and relatable sketches hit harder.',
   },
-  'social-relationship': {
-    styleId: 'cinematic_realistic',
-    alternatives: ['korean_webtoon', 'ugc_handheld'],
-    reasonId: 'Lensa humanis 50mm hangat memperdalam bahasa mata & emosi tak terucap dalam hubungan.',
-    reasonEn: 'Warm 50mm humanist cinema deepens unspoken emotional gestures in relationships.',
-  },
-  'challenges-journey': {
-    styleId: 'documentary_realism',
-    alternatives: ['ugc_handheld', 'cinematic_realistic'],
-    reasonId: 'Realisme dokumenter menjaga kejujuran progres latihan dari Hari ke-1 hingga berhasil.',
-    reasonEn: 'Observational documentary realism preserves authentic Day-1-to-Day-30 credibility.',
-  },
   'food-imagination': {
     styleId: 'macro_asmr_culinary',
     alternatives: ['cinematic_realistic', 'anime_ghibli'],
@@ -166,41 +149,17 @@ const CATEGORY_STYLE_MAP: Record<string, CategoryRecommendationRule> = {
     reasonId: 'Cahaya alam terbuka autentik menjaga kredibilitas teknik survival dan kesiapsiagaan lapangan.',
     reasonEn: 'Natural outdoor daylight preserves authentic field survival and bushcraft clarity.',
   },
-  'howto-repair': {
-    styleId: 'documentary_realism',
-    alternatives: ['macro_asmr_culinary', 'ugc_handheld'],
-    reasonId: 'Pencahayaan tekstur jujur memperlihatkan kondisi rusak hingga mulus kembali secara presisi.',
-    reasonEn: 'Honest surface lighting reveals damage-to-smooth repair progression with precision.',
-  },
-  'howto-home-hacks': {
-    styleId: 'ugc_handheld',
-    alternatives: ['quiet_luxury_editorial', 'documentary_realism'],
-    reasonId: 'Sudut pandang rumah tangga nyata membuat trik kerapian 30 detik mudah langsung ditiru penonton.',
-    reasonEn: 'Everyday home camera framing makes 30-second household hacks effortless to replicate.',
-  },
   'howto-gardening': {
     styleId: 'documentary_realism',
     alternatives: ['macro_asmr_culinary', 'quiet_luxury_editorial'],
     reasonId: 'Cahaya matahari pagi alami menampilkan tekstur tanah, akar stek, dan daun segar secara nyata (bukan kartun).',
     reasonEn: 'Natural morning daylight renders real soil, healthy roots, and fresh leaves accurately.',
   },
-  'howto-outdoor': {
-    styleId: 'documentary_realism',
-    alternatives: ['cinematic_realistic', 'macro_asmr_culinary'],
-    reasonId: 'Fokus tajam lapangan memastikan setiap lilitan tali simpul dan pasak tenda terbaca 100% jelas.',
-    reasonEn: 'Sharp field focus ensures every rope knot loop and shelter anchor reads clearly.',
-  },
   'howto-science': {
     styleId: 'macro_asmr_culinary',
     alternatives: ['cinematic_realistic', 'motion_explainer'],
     reasonId: 'Lensa makro slow-motion menangkap reaksi fluida, tekanan udara, dan pembiasan optik secara memukau.',
     reasonEn: 'High-speed macro optics capture fluid physics, refraction, and experiments vividly.',
-  },
-  'howto-art': {
-    styleId: 'documentary_realism',
-    alternatives: ['quiet_luxury_editorial', 'paper_felt_craft'],
-    reasonId: 'Top-down studio jernih menampilkan tangan pelukis asli, tekstur kertas, dan sapuan kuas secara akurat.',
-    reasonEn: 'Clean overhead studio realism captures real artist hands, paper grain, and brushstrokes.',
   },
   'howto-productivity': {
     styleId: 'quiet_luxury_editorial',
@@ -395,7 +354,7 @@ export function recommendVisualStyle(params: {
   subcategoryId?: string;
   topic?: string;
 }): VisualStyleRecommendation {
-  const catRule = CATEGORY_STYLE_MAP[params.categoryId];
+  const catRule = CATEGORY_STYLE_MAP[normalizeCategoryId(params.categoryId)];
   const baseAlts: VisualStyle[] = catRule
     ? [catRule.styleId, ...catRule.alternatives]
     : ['cinematic_realistic', 'quiet_luxury_editorial', 'ugc_handheld'];

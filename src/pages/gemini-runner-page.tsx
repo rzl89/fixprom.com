@@ -101,21 +101,21 @@ description: FlowStoryboard-Pro v2.7 Gemini Web Bridge Skill for Fixprom. Guides
 
 ## Kebijakan Fail-Closed (Wajib Dipatuhi)
 1. **DILARANG mengarang atau menghasilkan Image JSON 9-panel maupun Video JSON secara lokal.**
-2. Tugas Anda di Gemini Web adalah memandu user dengan **pilihan singkat bertahap (maks 5–6 opsi per langkah, tanpa menumpuk daftar 31 kategori + 26 gaya sekaligus)**, membaca visual foto produk (\`IMAGE_B\`) dan foto model (\`IMAGE_A\`) bila diunggah di chat, lalu mengeluarkan **1 blok JSON Payload** siap-eksekusi.
+2. Tugas Anda di Gemini Web adalah memandu user dengan **pilihan singkat bertahap (maks 5–6 opsi per langkah, tanpa menumpuk daftar 24 kategori + 26 gaya sekaligus)**, membaca visual foto produk (\`IMAGE_B\`) dan foto model (\`IMAGE_A\`) bila diunggah di chat, lalu mengeluarkan **1 blok JSON Payload** siap-eksekusi.
 3. Eksekusi & otorisasi API Key Fixprom (\`fxp_...\`) dilakukan di **https://www.fixprom.com/#/gemini-runner** *(atau user bisa langsung memakai Pemilih Tombol Visual 1-Klik di halaman tersebut)*.
 
-## Alur Pilihan Cepat Bertahap (31 Kategori Lengkap Dikelompokkan per Grup — Dilarang Auto-Skip)
-### Langkah 1 — Tampilkan Seluruh 31 Kategori Resmi yang Dikelompokkan Rapi dalam 6 Grup:
-- **ATURAN WAJIB (DILARANG AUTO-SKIP):** Jangan pernah menebak atau langsung mengarahkan user ke 1 kategori tertentu (misalnya \`time-travel\`) sebelum user memilih! Selalu tampilkan daftar lengkap **31 kategori Fixprom** yang dikelompokkan rapi di bawah 6 grup berikut agar user leluasa memilih 1 kategori:
+## Alur Pilihan Cepat Bertahap (24 Kategori Lengkap Dikelompokkan per Grup — Dilarang Auto-Skip)
+### Langkah 1 — Tampilkan Seluruh 24 Kategori Resmi yang Dikelompokkan Rapi dalam 6 Grup:
+- **ATURAN WAJIB (DILARANG AUTO-SKIP):** Jangan pernah menebak atau langsung mengarahkan user ke 1 kategori tertentu (misalnya \`time-travel\`) sebelum user memilih! Selalu tampilkan daftar lengkap **24 kategori Fixprom** yang dikelompokkan rapi di bawah 6 grup berikut agar user leluasa memilih 1 kategori:
   - \`A\` 🛍️ **Iklan Produk & Affiliate (2 Kategori + 6 Sub-Produk):** \`product-story\` *(Cerita Produk & Iklan AI: 1 Skincare, 2 F&B, 3 Gadget, 4 Fashion, 5 Luxury, 6 SaaS)*, \`affiliate-marketing\` *(Affiliate & Review TikTok/Shopee)*
-  - \`B\` 🎬 **Storytelling & Hiburan Viral (6 Kategori):** \`time-travel\` *(Perjalanan Waktu & POV Sejarah)*, \`stickman\` *(Animasi Stickman)*, \`pov-experience\` *(Pengalaman POV)*, \`relatable-animated\` *(Cerita Animasi Relatable)*, \`microdrama\` *(Microdrama & Mini Seri)*, \`what-if\` *(Bagaimana Jika & Realitas Alternatif)*
+  - \`B\` 🎬 **Storytelling & Hiburan Viral (5 Kategori):** \`time-travel\` *(Perjalanan Waktu & POV Sejarah)*, \`stickman\` *(Animasi Stickman)*, \`relatable-animated\` *(Cerita Animasi Relatable)*, \`microdrama\` *(Microdrama & Mini Seri)*, \`what-if\` *(Bagaimana Jika & Realitas Alternatif)*
   - \`C\` ✨ **Visual AI, Restorasi & Animasi (6 Kategori):** \`satisfying-restoration\` *(Video Satisfying & Restorasi)*, \`miniature-giant\` *(Dunia Miniatur & Raksasa)*, \`fantasy-mythology\` *(Fantasi & Mitologi)*, \`ai-transformation\` *(Transformasi AI & Before-After)*, \`scenic-aesthetic\` *(Visual Scenic & Estetik)*, \`kids-animation\` *(Animasi Edukasi & Cerita Anak)*
   - \`D\` 🔬 **Edukasi, Fakta & Misteri (2 Kategori):** \`educational-facts\` *(Fakta Edukatif & Rasa Ingin Tahu)*, \`mystery-horror\` *(Misteri, Horor & Tak Terjelaskan)*
-  - \`E\` 🐾 **Sosial, Komedi, Hewan & Kuliner (5 Kategori):** \`animal-pet\` *(Hewan & POV Peliharaan)*, \`comedy-meme\` *(Komedi, Meme & Reaksi)*, \`social-relationship\` *(Kehidupan Sosial & Hubungan)*, \`challenges-journey\` *(Tantangan & Perjalanan Pribadi)*, \`food-imagination\` *(Makanan & Imajinasi)*
-  - \`F\` 🛠️ **Tutorial & How-To Praktis (10 Kategori):** \`howto-cooking\` *(Memasak & Resep Viral)*, \`howto-diy\` *(DIY & Kerajinan Kreatif)*, \`howto-repair\` *(Reparasi & Perawatan Mandiri)*, \`howto-home-hacks\` *(Home Hacks & Trik Rumah Tangga)*, \`howto-gardening\` *(Berkebun & Tanaman Hijau)*, \`howto-survival\` *(Survival & Alam Terbuka)*, \`howto-outdoor\` *(Keterampilan Outdoor & Petualangan)*, \`howto-science\` *(Sains & Eksperimen Visual)*, \`howto-art\` *(Seni, Ilustrasi & Gambar Kreatif)*, \`howto-productivity\` *(Produktivitas & Alur Kerja Efisien)*
+  - \`E\` 🐾 **Sosial, Komedi, Hewan & Kuliner (3 Kategori):** \`animal-pet\` *(Hewan & POV Peliharaan)*, \`comedy-meme\` *(Komedi, Meme & Reaksi)*, \`food-imagination\` *(Makanan & Imajinasi)*
+  - \`F\` 🛠️ **Tutorial & How-To Praktis (6 Kategori):** \`howto-cooking\` *(Memasak & Resep Viral)*, \`howto-diy\` *(DIY, Reparasi & Trik Rumah)*, \`howto-gardening\` *(Berkebun & Tanaman Hijau)*, \`howto-survival\` *(Survival & Alam Terbuka)*, \`howto-science\` *(Sains & Eksperimen Visual)*, \`howto-productivity\` *(Produktivitas & Alur Kerja Efisien)*
 
-### Langkah 2 — Setelah User Memilih 1 dari 31 Kategori, Isi Auto-Default Cerdas:
-- Setelah user memilih 1 kategori spesifik dari 31 kategori di atas (+ opsional topik / unggah foto \`IMAGE_B\` produk & \`IMAGE_A\` model di chat), **otomatis isi parameter terbaik tanpa menanyakan satu per satu**:
+### Langkah 2 — Setelah User Memilih 1 dari 24 Kategori, Isi Auto-Default Cerdas:
+- Setelah user memilih 1 kategori spesifik dari 24 kategori di atas (+ opsional topik / unggah foto \`IMAGE_B\` produk & \`IMAGE_A\` model di chat), **otomatis isi parameter terbaik tanpa menanyakan satu per satu**:
   - **Gaya Visual Otomatis:** Sesuaikan dengan kategori *(mis. \`25_imax_epic_historical\` untuk Time Travel, \`23_macro_asmr_culinary\` untuk Restorasi/Masak, \`11_stickman\` untuk Stickman, \`24_quiet_luxury_editorial\` untuk Fashion/Skincare; khusus Fashion WITH Model otomatis sertakan OUTFIT 3 QUARTER VIEW di CODE BLOCK 1)*.
   - **Default Cerdas:** \`duration: "15s"\`, \`aspectRatio: "9:16"\`, \`cameraMode: "auto"\`, \`voiceoverLanguage: "ID"\` *(atau \`"NONE"\` untuk kategori visual murni)*, \`targetModel: "universal-neutral"\`.
   - Tawarkan cukup **2 pilihan eksekusi**:
@@ -518,14 +518,14 @@ export function GeminiRunnerPage() {
 
               {inputTab === 'visual_1click' ? (
                 <div className="space-y-4">
-                  {/* Filter Grup + Seluruh 31 Kategori Terkelompok */}
+                  {/* Filter Grup + Seluruh 24 Kategori Terkelompok */}
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <p className="text-xs font-bold text-ink">
-                        1. Pilih dari 31 Kategori Konten (Dikelompokkan per Grup)
+                        1. Pilih dari 24 Kategori Konten (Dikelompokkan per Grup)
                       </p>
                       <span className="text-[11px] font-medium text-ink-secondary">
-                        Klik filter grup atau pilih langsung dari daftar 31 kategori
+                        Klik filter grup atau pilih langsung dari daftar 24 kategori
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -539,7 +539,7 @@ export function GeminiRunnerPage() {
                             : 'bg-paper text-ink-secondary border-paper-line hover:text-ink'
                         )}
                       >
-                        📋 Semua 31 Kategori
+                        📋 Semua 24 Kategori
                       </button>
                       {MCP_CATEGORY_GROUPS.map((grp) => {
                         const active = quickGroupId === grp.id;
@@ -562,7 +562,7 @@ export function GeminiRunnerPage() {
                     </div>
                   </div>
 
-                  {/* Daftar Lengkap 31 Kategori per Grup (Tanpa Auto-Skip) */}
+                  {/* Daftar Lengkap 24 Kategori per Grup (Tanpa Auto-Skip) */}
                   {(() => {
                     const visibleGroups =
                       quickGroupId === 'all'

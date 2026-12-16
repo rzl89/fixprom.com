@@ -42,17 +42,16 @@ Removal means the entry, display metadata, output description, input assistance,
 |---|---|
 | Outfit 3 Quarter View Studio | Product Story, Affiliate Marketing |
 | Product Packshot Studio v3 | Product Story, Affiliate Marketing |
-| Character Turnaround Studio v3 | Microdrama, Relatable Animated, AI Transformation, Kids Animation, Fantasy & Mythology, Social Relationship, Mystery & Horror |
+| Character Turnaround Studio v3 | Microdrama, Relatable Animated, AI Transformation, Kids Animation, Fantasy & Mythology, Mystery & Horror |
 
 ## Fixprom content-category mapping
 
-All 31 main categories have three hand-curated primary recommendations. Up to four additional tools may appear when their primary/related category metadata supports the category. Special studios are displayed separately from Nano Banana templates.
+All 24 main categories have three hand-curated primary recommendations. Up to four additional tools may appear when their primary/related category metadata supports the category. Special studios are displayed separately from Nano Banana templates.
 
 | Fixprom content category | Primary visual recommendations |
 |---|---|
 | Perjalanan Waktu & POV Sejarah (`time-travel`) | `vintage-character-fashion-editorial`, `3d-country-travel-guide`, `futuristic-civilization-worldbuilding` |
 | Animasi Stickman (`stickman`) | `minimalist-black-white-illustration`, `object-meets-hand-drawn-doodle-ad`, `notebook-breakout-3d-illusion` |
-| Pengalaman POV (`pov-experience`) | `cinematic-selfie-identity-lock`, `extreme-wide-angle-portrait`, `transparent-floor-perspective-shot` |
 | Cerita Animasi Relatable (`relatable-animated`) | `3d-character-caricature`, `3d-character-sticker-generator`, `photo-to-3d-character-transfer` |
 | Microdrama & Mini Seri (`microdrama`) | `9-panel-consistent-photoshoot`, `multi-expression-portrait-grid`, `rainy-window-cinematic-photography` |
 | Bagaimana Jika & Realitas Alternatif (`what-if`) | `futuristic-civilization-worldbuilding`, `fictional-world-3d-map-generator`, `smartphone-surreal-portrait-composite` |
@@ -66,20 +65,14 @@ All 31 main categories have three hand-curated primary recommendations. Up to fo
 | Misteri, Horor & Tak Terjelaskan (`mystery-horror`) | `motion-blur-silhouette-photography`, `rainy-window-cinematic-photography`, `fragmented-paper-portrait-poster` |
 | Hewan & POV Peliharaan (`animal-pet`) | `anthropomorphic-streetwear-pet`, `3d-plush-character-generator`, `palm-sized-chibi-character` |
 | Komedi, Meme & Reaksi (`comedy-meme`) | `3d-character-caricature`, `multi-expression-portrait-grid`, `bobblehead-collectible-character` |
-| Kehidupan Sosial & Hubungan (`social-relationship`) | `multi-expression-portrait-grid`, `gen-z-photo-collage-generator`, `9-panel-consistent-photoshoot` |
-| Tantangan & Perjalanan Pribadi (`challenges-journey`) | `sports-tribute-double-exposure-poster`, `extreme-wide-angle-portrait`, `3d-country-travel-guide` |
 | Makanan & Imajinasi (`food-imagination`) | `food-identity-preservation-ad`, `food-commercial-hero-studio`, `pizza-cheese-pull-macro` |
 | Cerita Produk & Iklan AI (`product-story`) | `product-9-panel-campaign-storyboard`, `product-identity-protection-ad`, `brand-semantic-editorial-campaign` |
 | Affiliate & Review Produk TikTok/Shopee (`affiliate-marketing`) | `pov-retail-advertisement-poster`, `luxury-skincare-campaign`, `low-angle-hero-product-campaign` |
 | Memasak & Resep Viral (`howto-cooking`) | `step-by-step-recipe-visual`, `indonesian-food-explainer-infographic`, `technical-food-infographic` |
 | DIY & Kerajinan Kreatif (`howto-diy`) | `isometric-technical-infographic`, `notebook-breakout-3d-illusion`, `object-meets-hand-drawn-doodle-ad` |
 | Survival & Alam Terbuka (`howto-survival`) | `3d-country-travel-guide`, `extreme-wide-angle-portrait`, `isometric-technical-infographic` |
-| Reparasi & Perawatan Mandiri (`howto-repair`) | `isometric-technical-infographic`, `multi-view-product-reference-sheet`, `industrial-packaging-reference-sheet` |
-| Home Hacks & Trik Rumah Tangga (`howto-home-hacks`) | `product-flat-lay-studio`, `minimal-warm-studio-product-photography`, `isometric-technical-infographic` |
 | Berkebun & Tanaman Hijau (`howto-gardening`) | `product-flat-lay-studio`, `isometric-technical-infographic`, `minimal-warm-studio-product-photography` |
-| Keterampilan Outdoor & Petualangan (`howto-outdoor`) | `3d-country-travel-guide`, `character-and-background-composite`, `extreme-wide-angle-portrait` |
 | Sains & Eksperimen Visual (`howto-science`) | `3d-translucent-anatomy-visualization`, `isometric-technical-infographic`, `minimalist-black-white-illustration` |
-| Seni, Ilustrasi & Gambar Kreatif (`howto-art`) | `notebook-breakout-3d-illusion`, `fragmented-paper-portrait-poster`, `object-meets-hand-drawn-doodle-ad` |
 | Produktivitas & Alur Kerja Efisien (`howto-productivity`) | `glassmorphism-ui-mockup-generator`, `isometric-technical-infographic`, `3d-kinetic-brand-typography` |
 
 Each retained template also carries `primaryContentCategory` and `relatedContentCategories`, allowing the category page to surface cross-category tools without duplicating their definitions.
@@ -88,22 +81,22 @@ Each retained template also carries `primaryContentCategory` and `relatedContent
 
 | Template ID | Visual family | Primary Fixprom category | Related content categories |
 |---|---|---|---|
-| `cinematic-selfie-identity-lock` | Photography | `pov-experience` | — |
+| `cinematic-selfie-identity-lock` | Photography | `time-travel` | — |
 | `face-preserved-fashion-editorial` | Photography | `product-story` | — |
 | `black-white-fashion-portrait` | Photography | `mystery-horror` | — |
-| `night-station-streetwear-portrait` | Photography | `challenges-journey` | — |
+| `night-station-streetwear-portrait` | Photography | `howto-productivity` | — |
 | `smartphone-surreal-portrait-composite` | Photography | `ai-transformation` | `what-if` |
 | `vintage-character-fashion-editorial` | Photography | `time-travel` | — |
-| `industrial-packaging-reference-sheet` | Illustration & 3D | `product-story` | `satisfying-restoration`, `howto-repair` |
+| `industrial-packaging-reference-sheet` | Illustration & 3D | `product-story` | `satisfying-restoration`, `howto-diy` |
 | `3d-character-caricature` | Illustration & 3D | `comedy-meme` | `relatable-animated` |
 | `3d-character-sticker-generator` | Illustration & 3D | `relatable-animated` | — |
 | `palm-sized-chibi-character` | Illustration & 3D | `miniature-giant` | `kids-animation`, `animal-pet` |
 | `photo-to-3d-character-transfer` | Illustration & 3D | `relatable-animated` | `ai-transformation`, `kids-animation` |
 | `frosted-glass-product-packaging` | Illustration & 3D | `product-story` | — |
-| `product-flat-lay-studio` | Product & Brand | `product-story` | `howto-home-hacks`, `howto-gardening` |
+| `product-flat-lay-studio` | Product & Brand | `product-story` | `howto-diy`, `howto-gardening` |
 | `product-9-panel-campaign-storyboard` | Product & Brand | `product-story` | — |
 | `product-identity-protection-ad` | Product & Brand | `product-story` | — |
-| `multi-view-product-reference-sheet` | Product & Brand | `product-story` | `howto-repair` |
+| `multi-view-product-reference-sheet` | Product & Brand | `product-story` | `howto-diy` |
 | `product-jar-hero-advertisement` | Product & Brand | `product-story` | — |
 | `luxury-skincare-campaign` | Product & Brand | `affiliate-marketing` | — |
 | `food-identity-preservation-ad` | Food & Drink | `food-imagination` | — |
@@ -113,26 +106,26 @@ Each retained template also carries `primaryContentCategory` and `relatedContent
 | `fashion-editorial-poster` | Poster Design | `affiliate-marketing` | — |
 | `oversized-product-fashion-poster` | Poster Design | `affiliate-marketing` | — |
 | `model-reference-fashion-campaign` | Poster Design | `product-story` | — |
-| `vehicle-reference-social-poster` | Poster Design | `challenges-journey` | — |
-| `character-and-background-composite` | Poster Design | `scenic-aesthetic` | `howto-outdoor` |
-| `typographic-portrait-from-user-photo` | UI & Graphic | `howto-art` | — |
+| `vehicle-reference-social-poster` | Poster Design | `howto-productivity` | — |
+| `character-and-background-composite` | Poster Design | `scenic-aesthetic` | `howto-survival` |
+| `typographic-portrait-from-user-photo` | UI & Graphic | `howto-diy` | — |
 | `motion-blur-silhouette-photography` | Photography | `mystery-horror` | — |
-| `transparent-floor-perspective-shot` | Photography | `pov-experience` | — |
-| `9-panel-consistent-photoshoot` | Photography | `microdrama` | `social-relationship` |
-| `gen-z-photo-collage-generator` | Photography | `social-relationship` | — |
+| `transparent-floor-perspective-shot` | Photography | `time-travel` | — |
+| `9-panel-consistent-photoshoot` | Photography | `microdrama` | `relatable-animated` |
+| `gen-z-photo-collage-generator` | Photography | `relatable-animated` | — |
 | `fashion-magazine-portrait` | Photography | `product-story` | — |
-| `monochrome-studio-headshot` | Photography | `social-relationship` | — |
+| `monochrome-studio-headshot` | Photography | `relatable-animated` | — |
 | `minimalist-tailored-editorial-portrait` | Photography | `product-story` | — |
-| `multi-expression-portrait-grid` | Photography | `comedy-meme` | `microdrama`, `social-relationship` |
-| `extreme-wide-angle-portrait` | Photography | `challenges-journey` | `pov-experience`, `howto-survival`, `howto-outdoor` |
+| `multi-expression-portrait-grid` | Photography | `comedy-meme` | `microdrama`, `relatable-animated` |
+| `extreme-wide-angle-portrait` | Photography | `howto-productivity` | `time-travel`, `howto-survival`|
 | `rainy-window-cinematic-photography` | Photography | `scenic-aesthetic` | `microdrama`, `mystery-horror` |
-| `3d-country-travel-guide` | Illustration & 3D | `howto-outdoor` | `time-travel`, `scenic-aesthetic`, `challenges-journey`, `howto-survival` |
-| `minimalist-black-white-illustration` | Illustration & 3D | `howto-art` | `stickman`, `educational-facts`, `howto-science` |
+| `3d-country-travel-guide` | Illustration & 3D | `howto-survival` | `time-travel`, `scenic-aesthetic`, `howto-productivity`, `howto-survival` |
+| `minimalist-black-white-illustration` | Illustration & 3D | `howto-diy` | `stickman`, `educational-facts`, `howto-science` |
 | `fictional-world-3d-map-generator` | Illustration & 3D | `fantasy-mythology` | `what-if` |
 | `giant-fountain-pen-fantasy-artwork` | Illustration & 3D | `miniature-giant` | `fantasy-mythology` |
 | `3d-plush-character-generator` | Illustration & 3D | `kids-animation` | `fantasy-mythology`, `animal-pet` |
 | `anthropomorphic-streetwear-pet` | Illustration & 3D | `animal-pet` | — |
-| `notebook-breakout-3d-illusion` | Illustration & 3D | `howto-art` | `stickman`, `ai-transformation`, `miniature-giant`, `howto-diy` |
+| `notebook-breakout-3d-illusion` | Illustration & 3D | `howto-diy` | `stickman`, `ai-transformation`, `miniature-giant`, `howto-diy` |
 | `brand-logo-sculpture-studio` | Product & Brand | `product-story` | — |
 | `3d-translucent-anatomy-visualization` | Illustration & 3D | `howto-science` | `educational-facts` |
 | `bobblehead-collectible-character` | Illustration & 3D | `comedy-meme` | — |
@@ -142,7 +135,7 @@ Each retained template also carries `primaryContentCategory` and `relatedContent
 | `typography-mask-brand-poster` | Product & Brand | `product-story` | — |
 | `macro-embroidered-textile-campaign` | Product & Brand | `affiliate-marketing` | — |
 | `pov-retail-advertisement-poster` | Product & Brand | `affiliate-marketing` | — |
-| `minimal-warm-studio-product-photography` | Product & Brand | `product-story` | `satisfying-restoration`, `howto-home-hacks`, `howto-gardening` |
+| `minimal-warm-studio-product-photography` | Product & Brand | `product-story` | `satisfying-restoration`, `howto-diy`, `howto-gardening` |
 | `indonesian-food-explainer-infographic` | Food & Drink | `howto-cooking` | — |
 | `food-commercial-hero-studio` | Food & Drink | `food-imagination` | — |
 | `technical-food-infographic` | Food & Drink | `howto-cooking` | — |
@@ -151,16 +144,16 @@ Each retained template also carries `primaryContentCategory` and `relatedContent
 | `minimalist-recipe-infographic` | Food & Drink | `howto-cooking` | — |
 | `weekly-meal-prep-visual-planner` | Food & Drink | `howto-cooking` | — |
 | `step-by-step-recipe-visual` | Food & Drink | `howto-cooking` | — |
-| `sports-tribute-double-exposure-poster` | Poster Design | `challenges-journey` | — |
-| `youth-brand-digital-collage` | Poster Design | `social-relationship` | — |
-| `fragmented-paper-portrait-poster` | Poster Design | `howto-art` | `mystery-horror` |
+| `sports-tribute-double-exposure-poster` | Poster Design | `howto-productivity` | — |
+| `youth-brand-digital-collage` | Poster Design | `relatable-animated` | — |
+| `fragmented-paper-portrait-poster` | Poster Design | `howto-diy` | `mystery-horror` |
 | `futuristic-civilization-worldbuilding` | Poster Design | `what-if` | `time-travel` |
 | `geometric-high-end-advertisement` | Poster Design | `product-story` | — |
-| `isometric-technical-infographic` | UI & Graphic | `howto-science` | `satisfying-restoration`, `educational-facts`, `howto-diy`, `howto-survival`, `howto-repair`, `howto-home-hacks`, `howto-gardening`, `howto-productivity` |
+| `isometric-technical-infographic` | UI & Graphic | `howto-science` | `satisfying-restoration`, `educational-facts`, `howto-diy`, `howto-survival`, , `howto-gardening`, `howto-productivity` |
 | `3d-kinetic-brand-typography` | UI & Graphic | `product-story` | `howto-productivity` |
 | `glassmorphism-ui-mockup-generator` | UI & Graphic | `howto-productivity` | — |
-| `object-meets-hand-drawn-doodle-ad` | UI & Graphic | `howto-art` | `stickman`, `howto-diy` |
-| `typographic-object-silhouette` | UI & Graphic | `howto-art` | — |
+| `object-meets-hand-drawn-doodle-ad` | UI & Graphic | `howto-diy` | `stickman`, `howto-diy` |
+| `typographic-object-silhouette` | UI & Graphic | `howto-diy` | — |
 
 ## Key implementation files
 
@@ -178,7 +171,7 @@ Each retained template also carries `primaryContentCategory` and `relatedContent
 ## Validation targets before release
 
 - [ ] All 73 template IDs unique; metadata, input assistance, outcome description and preview exist.
-- [ ] All 31 content categories have valid mapped recommendations.
+- [ ] All 24 content categories have valid mapped recommendations.
 - [ ] Five merged tool families expose every original creative variation.
 - [ ] The 3 special studio workspaces still open and return assets to Storyboard correctly.
 - [ ] Unit tests, TypeScript, Vite build and Vercel Preview deployment pass.

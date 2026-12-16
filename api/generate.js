@@ -29,6 +29,7 @@ import {
 import {
   buildDialoguePsychologyDirective,
 } from '../src/lib/flowstoryboard/dialogue-psychology.mjs';
+import { normalizeCategoryId } from '../src/lib/flowstoryboard/category-aliases.mjs';
 import {
   buildCategoryViralArcDirective,
 } from '../src/lib/flowstoryboard/category-viral-presets.mjs';
@@ -1196,17 +1197,18 @@ export default async function handler(req, res) {
         else if (catName.includes('masak') || catName.includes('cooking')) categoryId = 'howto-cooking';
         else if (catName.includes('diy') || catName.includes('kerajinan')) categoryId = 'howto-diy';
         else if (catName.includes('survival')) categoryId = 'howto-survival';
-        else if (catName.includes('reparasi') || catName.includes('repair')) categoryId = 'howto-repair';
-        else if (catName.includes('hacks') || catName.includes('rumah tangga')) categoryId = 'howto-home-hacks';
+        else if (catName.includes('reparasi') || catName.includes('repair')) categoryId = 'howto-diy';
+        else if (catName.includes('hacks') || catName.includes('rumah tangga')) categoryId = 'howto-diy';
         else if (catName.includes('kebun') || catName.includes('gardening')) categoryId = 'howto-gardening';
-        else if (catName.includes('outdoor')) categoryId = 'howto-outdoor';
+        else if (catName.includes('outdoor')) categoryId = 'howto-survival';
         else if (catName.includes('sains') || catName.includes('science')) categoryId = 'howto-science';
-        else if (catName.includes('seni') || catName.includes('art')) categoryId = 'howto-art';
+        else if (catName.includes('seni') || catName.includes('art')) categoryId = 'howto-diy';
         else if (catName.includes('produktivitas') || catName.includes('productivity')) categoryId = 'howto-productivity';
         else if (catName.includes('restorasi')) categoryId = 'satisfying-restoration';
         else if (catName.includes('afiliasi') || catName.includes('affiliate')) categoryId = 'affiliate-marketing';
         else if (catName.includes('produk') || catName.includes('product')) categoryId = 'product-story';
       }
+      categoryId = normalizeCategoryId(categoryId);
 
       const maxIdeaCount = 5; // Match UI dropdown (1–5 ide)
       const defaultIdeaCount = 1;
@@ -1233,7 +1235,7 @@ export default async function handler(req, res) {
       if (!categoryPrompt) {
         return res.status(400).json({
           error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
-          message: `System Prompt kategori "${categoryId || 'tidak dipilih'}" tidak ditemukan atau tidak valid. Pilih salah satu dari 31 kategori Fixprom.`,
+          message: `System Prompt kategori "${categoryId || 'tidak dipilih'}" tidak ditemukan atau tidak valid. Pilih salah satu dari 24 kategori Fixprom.`,
         });
       }
       const isCommercialCategory = ['product-story', 'affiliate-marketing'].includes(categoryId);
@@ -1813,7 +1815,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       } = payload || {};
 
       const resolvedUserBrief = String(customTopic || idea?.userBrief || '').trim();
-      let ideaCatId = String(idea?.categoryId || '').trim();
+      let ideaCatId = normalizeCategoryId(String(idea?.categoryId || '').trim());
       const ideaTitle = (idea?.title || '').toLowerCase();
       if (!ideaCatId && (ideaTitle.includes('bagaimana jika') || ideaTitle.includes('what if'))) {
         ideaCatId = 'what-if';
@@ -1821,7 +1823,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       if (!DEFAULT_CATEGORY_PROMPTS[ideaCatId]) {
         return res.status(400).json({
           error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
-          message: 'Storyboard harus memiliki salah satu dari 31 kategori Fixprom yang valid. Tidak ada fallback ke prompt global atau kategori lain.',
+          message: 'Storyboard harus memiliki salah satu dari 24 kategori Fixprom yang valid. Tidak ada fallback ke prompt global atau kategori lain.',
         });
       }
 
@@ -3376,4 +3378,3 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
     });
   }
 }
-

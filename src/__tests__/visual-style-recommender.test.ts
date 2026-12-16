@@ -20,7 +20,7 @@ describe('Visual Style Recommender & 26-Style Registry (December 2026)', () => {
   });
 
   it('maps every official category to a valid primary style and 2 distinct curated alternatives', () => {
-    expect(CONTENT_CATEGORIES.length).toBe(31);
+    expect(CONTENT_CATEGORIES.length).toBe(24);
     for (const cat of CONTENT_CATEGORIES) {
       const rec = recommendVisualStyle({ categoryId: cat.id });
       expect(validStyleIds.has(rec.styleId)).toBe(true);
@@ -35,7 +35,7 @@ describe('Visual Style Recommender & 26-Style Registry (December 2026)', () => {
     // Verify all legacy mismatches are eliminated
     expect(recommendVisualStyle({ categoryId: 'howto-gardening' }).styleId).toBe('documentary_realism');
     expect(recommendVisualStyle({ categoryId: 'howto-diy' }).styleId).toBe('documentary_realism');
-    expect(recommendVisualStyle({ categoryId: 'howto-art' }).styleId).toBe('documentary_realism');
+    expect(recommendVisualStyle({ categoryId: 'howto-diy' }).styleId).toBe('documentary_realism');
     expect(recommendVisualStyle({ categoryId: 'howto-science' }).styleId).toBe('macro_asmr_culinary');
     expect(recommendVisualStyle({ categoryId: 'food-imagination' }).styleId).toBe('macro_asmr_culinary');
     expect(recommendVisualStyle({ categoryId: 'howto-productivity' }).styleId).toBe('quiet_luxury_editorial');

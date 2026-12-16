@@ -254,7 +254,7 @@ export function compileScenePrompt(
   let finalImagePrompt = scene.imagePrompt || compiledImagePrompt;
   let finalVideoPrompt = scene.videoPrompt || compiledVideoPrompt;
 
-  // Append visual subject/product reference continuity tags for ALL 31 categories (HTTP URLs & local data URLs)
+  // Append visual subject/product reference continuity tags for ALL 24 categories (HTTP URLs & local data URLs)
   const effectiveModelImg =
     referenceOptions?.modelReferenceImage || characters[0]?.photoReference || '';
   const effectiveProdImg = referenceOptions?.productReferenceImage || '';

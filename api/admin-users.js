@@ -1780,7 +1780,7 @@ export default async function handler(req, res) {
               return res.status(400).json({
                 ok: false,
                 success: false,
-                error: `Kategori '${categoryId}' tidak ditemukan pada matriks 31 kategori.`,
+                error: `Kategori '${categoryId}' tidak ditemukan pada matriks 24 kategori.`,
               });
             }
 

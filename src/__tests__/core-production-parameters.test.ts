@@ -16,8 +16,8 @@ import { compileCanonicalStoryboardBlueprint } from '@/lib/flowstoryboard/storyb
 import type { Project, StoryboardVideoPromptJSON } from '@/types';
 
 describe('Core Production Parameters End-to-End Audit (Visual Style, Camera Mode, Target Platform, Duration)', () => {
-  it('provides non-empty category-aware auto camera directives across ALL 31 categories', () => {
-    expect(CONTENT_CATEGORIES.length).toBe(31);
+  it('provides non-empty category-aware auto camera directives across ALL 24 categories', () => {
+    expect(CONTENT_CATEGORIES.length).toBe(24);
     for (const cat of CONTENT_CATEGORIES) {
       const ideasDir = buildCameraModeDirective({
         cameraMode: 'auto',

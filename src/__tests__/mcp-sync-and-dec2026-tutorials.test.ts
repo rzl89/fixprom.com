@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MODEL_CAPABILITIES } from '@/lib/model-catalog';
 import {
-  buildGrouped31CategoriesCatalog,
+  buildGroupedCategoriesCatalog,
   buildGuidedQuickPickStepText,
 } from '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 import { buildMcpQuickStudioHtml } from '@/lib/flowstoryboard/mcp-quick-studio-widget.mjs';
@@ -30,9 +30,9 @@ describe('Fixprom MCP Server v2.8 Sync (Highlights, Unified Params & Stdio Paylo
       },
     ];
 
-    const grouped = buildGrouped31CategoriesCatalog(sampleCategories);
+    const grouped = buildGroupedCategoriesCatalog(sampleCategories);
     const totalCount = grouped.reduce((acc, g) => acc + g.categories.length, 0);
-    expect(totalCount).toBe(31);
+    expect(totalCount).toBe(24);
 
     const guided = buildGuidedQuickPickStepText({ categories: sampleCategories });
     expect(guided).toContain('Kategori Sedang Viral / Highlight Admin (2)');

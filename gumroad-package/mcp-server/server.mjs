@@ -16,7 +16,6 @@ const SERVER_INFO = {
 const CATEGORIES = [
   { id: 'time-travel', group: 'Visual & Cinematic', name: 'Time Travel POV', defaultVoiceover: 'NONE', beatFocus: 'First-person portal transition into a historical or futuristic era' },
   { id: 'stickman', group: 'Visual & Cinematic', name: 'Stickman Minimalist Animation', defaultVoiceover: 'NONE', beatFocus: 'High-contrast 2D stick-figure escalation and visual punchline' },
-  { id: 'pov-experience', group: 'Visual & Cinematic', name: 'First-Person POV Experience', defaultVoiceover: 'NONE', beatFocus: 'Immersive 16-24mm eye-level experience with hands in frame' },
   { id: 'relatable-animated', group: 'Visual & Cinematic', name: 'Relatable Animated', defaultVoiceover: 'EN', beatFocus: 'Everyday relatable dilemma with expressive animation and twist' },
   { id: 'microdrama', group: 'Visual & Cinematic', name: 'Cinematic Microdrama', defaultVoiceover: 'EN', beatFocus: 'In-medias-res emotional tension building to a cliffhanger' },
   { id: 'what-if', group: 'Visual & Cinematic', name: 'What-If Cause & Effect', defaultVoiceover: 'EN', beatFocus: 'Logical visual chain reaction from a striking premise' },
@@ -30,20 +29,14 @@ const CATEGORIES = [
   { id: 'mystery-horror', group: 'Storytelling & Education', name: 'Slow-Burn Mystery & Urban Legend', defaultVoiceover: 'EN', beatFocus: 'Atmospheric anomaly, mounting clues, and ambiguous ending' },
   { id: 'animal-pet', group: 'Storytelling & Education', name: 'Animal & Pet Perspective', defaultVoiceover: 'EN', beatFocus: 'Eye-level animal antics, scheme escalation, and sweet payoff' },
   { id: 'comedy-meme', group: 'Social & Commercial', name: 'Comedy & Original Meme Sketch', defaultVoiceover: 'EN', beatFocus: 'Rule-of-three setup, rapid escalation, and reaction punchline' },
-  { id: 'social-relationship', group: 'Social & Commercial', name: 'Human Relationships & Slice of Life', defaultVoiceover: 'EN', beatFocus: 'Subtle emotional tension and honest human resolution' },
-  { id: 'challenges-journey', group: 'Social & Commercial', name: '30-Day Progress & Challenge Journey', defaultVoiceover: 'EN', beatFocus: 'Day 1 vs Day N hook, daily grind montage, realistic milestone' },
   { id: 'food-imagination', group: 'Social & Commercial', name: 'Culinary Storytelling & Food Macro', defaultVoiceover: 'EN', beatFocus: 'Sensory sizzle hook, creative prep twist, hero plating bite' },
   { id: 'product-story', group: 'Social & Commercial', name: 'Brand & Product Story Ad', defaultVoiceover: 'EN', beatFocus: 'Human emotion hook -> organic reveal -> benefit -> brand end card' },
   { id: 'affiliate-marketing', group: 'Social & Commercial', name: 'UGC Affiliate Conversion Ad', defaultVoiceover: 'EN', beatFocus: 'Relatable pain-point hook -> instant demo -> social proof -> CTA' },
   { id: 'howto-cooking', group: 'How-To & Tutorials', name: 'How-To Cooking Hack', defaultVoiceover: 'EN', beatFocus: 'Finished dish hook -> ingredients -> 6 sequential prep steps -> tip' },
   { id: 'howto-diy', group: 'How-To & Tutorials', name: 'How-To DIY Craft', defaultVoiceover: 'EN', beatFocus: 'Working craft hook -> everyday materials -> assembly -> demo' },
   { id: 'howto-survival', group: 'How-To & Tutorials', name: 'How-To Outdoor Survival', defaultVoiceover: 'EN', beatFocus: 'Success payoff -> minimal gear -> safe step-by-step -> safety tip' },
-  { id: 'howto-repair', group: 'How-To & Tutorials', name: 'How-To Surface & Item Repair', defaultVoiceover: 'EN', beatFocus: 'Before/after split -> tools -> prep/fix/finish -> maintenance tip' },
-  { id: 'howto-home-hacks', group: 'How-To & Tutorials', name: 'How-To Home Organization Hacks', defaultVoiceover: 'EN', beatFocus: 'Instant neat payoff -> common clutter -> fast repeatable motion' },
   { id: 'howto-gardening', group: 'How-To & Tutorials', name: 'How-To Home Gardening', defaultVoiceover: 'EN', beatFocus: 'Thriving plant hook -> soil/cuttings -> care steps -> schedule tip' },
-  { id: 'howto-outdoor', group: 'How-To & Tutorials', name: 'How-To Knots & Outdoor Gear', defaultVoiceover: 'EN', beatFocus: 'Load-test hook -> rope contrast -> step-by-step wraps -> safety test' },
   { id: 'howto-science', group: 'How-To & Tutorials', name: 'How-To Safe Home Science', defaultVoiceover: 'EN', beatFocus: 'Visual phenomenon hook -> household items -> reaction -> science fact' },
-  { id: 'howto-art', group: 'How-To & Tutorials', name: 'How-To Drawing & Painting', defaultVoiceover: 'EN', beatFocus: 'Finished artwork hook -> sketch -> color block -> shading -> detail' },
   { id: 'howto-productivity', group: 'How-To & Tutorials', name: 'How-To Productivity Workflow', defaultVoiceover: 'EN', beatFocus: 'Focused desk contrast -> method steps -> realistic habit takeaway' },
 ];
 
@@ -690,7 +683,7 @@ function validateStoryboard(args) {
 const TOOLS = [
   {
     name: 'start_flowstoryboard',
-    description: 'Start an interactive FlowStoryboard-Pro session. Introduces the 3 core workflows: (1) Product Advertisement with Model, (2) Product Advertisement product-only, and (3) Cinematic Storyboard (31 viral categories).',
+    description: 'Start an interactive FlowStoryboard-Pro session. Introduces the 3 core workflows: (1) Product Advertisement with Model, (2) Product Advertisement product-only, and (3) Cinematic Storyboard (24 viral categories).',
     inputSchema: { type: 'object', properties: {} },
   },
   // ── PRODUCT ADVERTISEMENT TOOLS ──────────────────────────────────────────
@@ -794,7 +787,7 @@ OUTPUT:
   },
   {
     name: 'list_categories',
-    description: 'Return all 31 human-behavior viral and commercial categories with default voiceover guidance and beat focus.',
+    description: 'Return all 24 human-behavior viral and commercial categories with default voiceover guidance and beat focus.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -885,7 +878,7 @@ function handleToolCall(name, args = {}) {
 
 ---
 
-### 3. 🎬 Cinematic Storyboard (31 Viral Categories)
+### 3. 🎬 Cinematic Storyboard (24 Viral Categories)
 **Best for:** Short films, microdramas, animations, POV, tutorials, educational content.
 
 **Start with:** \`list_categories\` → describe your story idea → build storyboard manually using \`flowstoryboard_get_templates\`
@@ -903,7 +896,7 @@ function handleToolCall(name, args = {}) {
 
   if (name === 'list_categories') {
     const lines = CATEGORIES.map((c, i) => `${i + 1}. **${c.name}** (\`${c.id}\`) [${c.group}] — Default VO: \`${c.defaultVoiceover}\` — ${c.beatFocus}`);
-    return { content: [{ type: 'text', text: `# 31 Official FlowStoryboard Categories\n\n${lines.join('\n')}` }] };
+    return { content: [{ type: 'text', text: `# 24 Official FlowStoryboard Categories\n\n${lines.join('\n')}` }] };
   }
 
   // ── PRODUCT ADVERTISEMENT HANDLERS ───────────────────────────────────────

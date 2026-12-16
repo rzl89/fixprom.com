@@ -1,9 +1,10 @@
 /**
- * Single Source of Truth: 31-Category Visual Reference, Model Photo Upload & AI Vision Rules
+ * Single Source of Truth: 24-Category Visual Reference, Model Photo Upload & AI Vision Rules
  * Shared across MCP widgets, api/mcp.js, api/v1-tools.js, api/generate.js, and Web Studio.
  */
 
 import { EPISODIC_CAPABLE_CATEGORY_IDS } from './microdrama-series-engine.mjs';
+import { normalizeCategoryId } from './category-aliases.mjs';
 
 export const COMMERCIAL_CATEGORY_IDS = new Set([
   'product-story',
@@ -22,20 +23,13 @@ export const HOW_TO_PRESENTER_CATEGORY_IDS = new Set([
   'howto-cooking',
   'howto-diy',
   'howto-survival',
-  'howto-repair',
-  'howto-home-hacks',
   'howto-gardening',
-  'howto-outdoor',
   'howto-science',
-  'howto-art',
   'howto-productivity',
 ]);
 
 export const HUMAN_CHARACTER_CATEGORY_IDS = new Set([
   'microdrama',
-  'social-relationship',
-  'challenges-journey',
-  'pov-experience',
   'time-travel',
   'comedy-meme',
   'ai-transformation',
@@ -80,16 +74,15 @@ export function normalizeReferenceLockMode(rawMode, categoryId = '') {
 
 /**
  * Strictly isolated per-category uploaded model acting, dialogue expression, wardrobe adaptation,
- * and AI Image Tools mapping across ALL 31 Fixprom categories.
+ * and AI Image Tools mapping across ALL 24 Fixprom categories.
  * Guarantees zero rule/schema leakage between categories AND eliminates frozen studio portrait smiles.
  */
 export function getCategoryModelActingSpec(
   categoryId = '',
-  { referenceLockMode, cameraMode = 'auto' } = {}
+  { referenceLockMode } = {}
 ) {
-  const id = String(categoryId || '').trim();
+  const id = normalizeCategoryId(categoryId);
   const lockMode = normalizeReferenceLockMode(referenceLockMode, id);
-  const cam = String(cameraMode || 'auto').toLowerCase();
 
   // 1. TIME TRAVEL (Strictly isolated to Historical, Nusantara Folklore & Future Exploration)
   if (id === 'time-travel') {
@@ -177,8 +170,8 @@ export function getCategoryModelActingSpec(
     };
   }
 
-  // 5. MICRODRAMA & SOCIAL RELATIONSHIP
-  if (id === 'microdrama' || id === 'social-relationship') {
+  // 5. MICRODRAMA
+  if (id === 'microdrama') {
     return {
       categoryId: id,
       roleSummaryId: 'Pemeran Utama Drama Emosional (Wajah Terkunci · Akting Dialog & Tatapan Lawan Main)',
@@ -317,25 +310,7 @@ export function getCategoryModelActingSpec(
     };
   }
 
-  // 13. POV EXPERIENCE, CHALLENGES JOURNEY, FOOD IMAGINATION, MINIATURE GIANT, SCENIC AESTHETIC
-  if (id === 'pov-experience') {
-    return {
-      categoryId: id,
-      roleSummaryId:
-        cam === 'first_person_pov' || cam === 'auto'
-          ? ' Sudut Mata Orang Pertama / Lawan Bicara Interaktif (Eye-Contact Natural ke Lensa)'
-          : 'Pelaku Utama Pengalaman Imersif (Ekspresi Reaksi Spontan)',
-      recommendedAiToolId: 'extreme-wide-angle-portrait',
-      recommendedAiToolLabelId: 'Pre-Render Perspektif POV Dinamis (AI Image Tool)',
-      recommendedAiToolBrief:
-        'Preserve exact person identity from the uploaded photo in dynamic wide-angle interactive POV framing, speaking naturally with spontaneous real-life facial expression.',
-      actingOverrideEn:
-        'IMMERSIVE POV INTERACTION RULE: Maintain true first-person eye-level perspective (or natural reverse-angle reaction if vlogger host), where characters in front of the lens make natural eye contact and speak with parted-lip conversational realism—zero stiff posed smiles.',
-      wardrobeRuleEn: 'Consistent sleeves/hands and realistic everyday attire matching the POV situation.',
-      isolationGuardrailEn: 'CATEGORY ISOLATION: Immersive real-situation POV—no unrelated fantasy or ad pitches.',
-    };
-  }
-
+  // 13. FOOD IMAGINATION, SCENIC AESTHETIC
   if (id === 'food-imagination') {
     return {
       categoryId: id,
@@ -381,14 +356,14 @@ export function getCategoryModelActingSpec(
 }
 
 function resolveCoStarSlotConfig(categoryId = '', isCommercial = false) {
-  const id = String(categoryId || '').trim();
+  const id = normalizeCategoryId(categoryId);
   if (isCommercial || !EPISODIC_CAPABLE_CATEGORY_IDS.has(id)) {
     return {
       supportsCoStarUpload: false,
       coStarSlotLabel: '',
     };
   }
-  if (id === 'microdrama' || id === 'social-relationship' || id === 'comedy-meme') {
+  if (id === 'microdrama' || id === 'comedy-meme') {
     return {
       supportsCoStarUpload: true,
       coStarSlotLabel: 'Foto Wajah Lawan Main / Antagonis (CHARACTER_2 — Opsional)',
@@ -419,12 +394,12 @@ function resolveCoStarSlotConfig(categoryId = '', isCommercial = false) {
 }
 
 /**
- * Determine upload slots, lock modes, and labels for ANY of the 31 categories.
+ * Determine upload slots, lock modes, and labels for ANY of the 24 categories.
  * @param {string} categoryId
  * @param {string} [storyboardType] - Optional explicit 'ad' | 'clip'
  */
 export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
-  const id = String(categoryId || '').trim();
+  const id = normalizeCategoryId(categoryId);
   const isCommercial =
     COMMERCIAL_CATEGORY_IDS.has(id) ||
     (COMMERCIAL_CATEGORY_IDS.has(id) && String(storyboardType || '').toLowerCase() === 'ad') ||

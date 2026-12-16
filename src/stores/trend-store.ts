@@ -51,7 +51,7 @@ export const VERIFIED_TREND_OBSERVATIONS: TrendObservation[] = [
     evidenceEn:
       'TikTok Creative Center reports that 3-second hooks featuring personal emotional keywords generate significantly stronger retention compared to passive vlog commentary.',
     status: 'verified_trend',
-    categoryRelevance: ['pov-experience', 'relatable-animated', 'comedy-meme', 'social-relationship'],
+    categoryRelevance: ['time-travel', 'relatable-animated', 'comedy-meme'],
   },
   {
     id: 'trend-tt-02',
@@ -73,7 +73,7 @@ export const VERIFIED_TREND_OBSERVATIONS: TrendObservation[] = [
     evidenceEn:
       'Sharp visual contrast formats trigger elevated comment rates as viewers actively debate or share relatable daily pain points.',
     status: 'verified_trend',
-    categoryRelevance: ['comedy-meme', 'stickman', 'challenges-journey'],
+    categoryRelevance: ['comedy-meme', 'stickman', 'howto-productivity'],
   },
   {
     id: 'trend-tt-03',
@@ -187,7 +187,7 @@ export const VERIFIED_TREND_OBSERVATIONS: TrendObservation[] = [
     evidenceEn:
       'Meta for Creators confirms the Reels algorithm prioritizes Direct Message (DM) shares and saves on emotionally resonant narrative content.',
     status: 'verified_trend',
-    categoryRelevance: ['microdrama', 'social-relationship', 'emotional-story'],
+    categoryRelevance: ['microdrama', 'relatable-animated', 'emotional-story'],
   },
   {
     id: 'trend-ig-02',
@@ -209,7 +209,7 @@ export const VERIFIED_TREND_OBSERVATIONS: TrendObservation[] = [
     evidenceEn:
       'Aesthetic calm-paced reels record elevated bookmark and save rates across lifestyle, commercial product, and fashion niches.',
     status: 'verified_trend',
-    categoryRelevance: ['product-story', 'affiliate-marketing', 'satisfying-restoration', 'pov-experience'],
+    categoryRelevance: ['product-story', 'affiliate-marketing', 'satisfying-restoration', 'time-travel'],
   },
   {
     id: 'trend-ig-03',
@@ -255,7 +255,7 @@ export const VERIFIED_TREND_OBSERVATIONS: TrendObservation[] = [
     evidenceEn:
       'Minimalist animations consistently lead in direct share rates across WhatsApp & Instagram DMs due to instant message clarity within 5 seconds.',
     status: 'evergreen',
-    categoryRelevance: ['stickman', 'comedy-meme', 'challenges-journey'],
+    categoryRelevance: ['stickman', 'comedy-meme', 'howto-productivity'],
   },
   {
     id: 'trend-ev-02',
@@ -277,7 +277,7 @@ export const VERIFIED_TREND_OBSERVATIONS: TrendObservation[] = [
     evidenceEn:
       'High-sensory culinary visuals consistently rank in top retention percentiles across TikTok, Reels, and Shorts irrespective of seasonal shifts.',
     status: 'evergreen',
-    categoryRelevance: ['food-imagination', 'satisfying-restoration', 'pov-experience'],
+    categoryRelevance: ['food-imagination', 'satisfying-restoration', 'time-travel'],
   },
 ];
 

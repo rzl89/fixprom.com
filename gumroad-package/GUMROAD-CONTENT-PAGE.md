@@ -13,7 +13,7 @@ With this kit, your AI assistant turns any idea or reference photo into two prod
 ## 2. Download Package
 Download all 4 files attached below into one dedicated folder on your computer (for example: `C:/FlowStoryboard/` on Windows or `~/FlowStoryboard/` on macOS/Linux):
 
-1. `SKILL.md` — Standalone AI Director skill (2 workflows, 31 categories, 22 visual styles, JSON schemas).
+1. `SKILL.md` — Standalone AI Director skill (2 workflows, 24 categories, 22 visual styles, JSON schemas).
 2. `README.md` — Quickstart & workflow documentation.
 3. `mcp.json` — Ready-to-use Local MCP configuration template.
 4. `server.mjs.txt` — Zero-auth Local MCP Server source code (`v2.1.0`).
@@ -78,7 +78,7 @@ To unlock the **7 deterministic local MCP tools** (`start_flowstoryboard`, `list
 ---
 
 ## 6. How to Generate Your First 9-Panel Video (Step-by-Step)
-1. **Start in Your AI Chat:** Type `Start FlowStoryboard` and choose either **1. Product Advertisement** or **2. Cinematic Storyboard (31 Viral Categories)**. Optionally upload product/character/style reference photos.
+1. **Start in Your AI Chat:** Type `Start FlowStoryboard` and choose either **1. Product Advertisement** or **2. Cinematic Storyboard (24 Viral Categories)**. Optionally upload product/character/style reference photos.
 2. **Complete the 2 Quick Steps:** Confirm your Category & Idea (Step 1), then reply with your Visual Style (`01–22`), Duration (`10s`, `15s`, `30s`, `60s`), Aspect Ratio (`9:16`, `16:9`, `1:1`), and Voiceover (`EN`, `ID`, or `NONE`) (Step 2).
 3. **Render the 3×3 Grid (Image JSON):** Paste **Code Block 1 (Image JSON)** into Midjourney, Flux, Gemini, or Google Flow Image to generate your 9-panel storyboard sheet.
 4. **Animate the Video (Video JSON):** Open **Google Flow** (enable **OMNI FLASH**) or **Kling / Runway**, upload your reference photos + the 9-panel storyboard image, paste **Code Block 2 (Video JSON)**, and render.

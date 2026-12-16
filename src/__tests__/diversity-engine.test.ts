@@ -156,7 +156,7 @@ describe('Creative Diversity Engine — Dimensions & Generator', () => {
 
   it('generates the exact requested number of diverse ideas even in offline fallback', async () => {
     const config: IdeaGenerationConfig = {
-      categoryId: 'pov-experience',
+      categoryId: 'time-travel',
       platform: 'tiktok',
       duration: '15-30s',
       visualStyle: 'cinematic_realistic',
@@ -185,7 +185,7 @@ describe('Creative Diversity Engine — Dimensions & Generator', () => {
   it('incorporates user custom topic into the generated output', async () => {
     const customTopic = 'Kucing Oyen Pemilik Warung Kopi';
     const config: IdeaGenerationConfig = {
-      categoryId: 'pov-experience',
+      categoryId: 'time-travel',
       additionalTheme: customTopic,
       platform: 'tiktok',
       duration: '15-30s',

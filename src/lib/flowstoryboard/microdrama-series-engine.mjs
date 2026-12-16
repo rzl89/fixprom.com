@@ -35,20 +35,17 @@ import {
 export const EPISODIC_CAPABLE_CATEGORY_IDS = new Set([
   // Primary episodic category (expanded by default in Studio)
   'microdrama',
-  // All 13 remaining Storytelling categories + Mystery/Horror (optional episodic toggle)
+  // Remaining Storytelling/visual categories (optional episodic toggle)
   'stickman',
   'relatable-animated',
   'mystery-horror',
   'time-travel',
-  'pov-experience',
   'ai-transformation',
   'miniature-giant',
   'fantasy-mythology',
   'kids-animation',
   'animal-pet',
   'comedy-meme',
-  'social-relationship',
-  'challenges-journey',
   'food-imagination',
 ]);
 

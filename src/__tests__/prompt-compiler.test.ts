@@ -282,8 +282,8 @@ describe('Prompt Compiler & Exporter', () => {
     expect(result.imagePromptJson?.negative_prompt).not.toContain('human bystander');
   });
 
-  it('provides category-specific negativePrompt for all 31 categories and injects them into storyboard outputs without kids-animation human hardcode', () => {
-    expect(CONTENT_CATEGORIES.length).toBe(31);
+  it('provides category-specific negativePrompt for all 24 categories and injects them into storyboard outputs without kids-animation human hardcode', () => {
+    expect(CONTENT_CATEGORIES.length).toBe(24);
     for (const cat of CONTENT_CATEGORIES) {
       const catNeg = getCategoryNegativePrompt(cat.id);
       expect(catNeg.length).toBeGreaterThan(10);

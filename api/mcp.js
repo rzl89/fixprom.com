@@ -63,12 +63,12 @@ import {
 } from '../src/data/time-travel-locations.mjs';
 import { FLOWSTORYBOARD_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 import {
-  MCP_ALL_31_CATEGORIES,
+  MCP_ALL_24_CATEGORIES,
   MCP_CATEGORY_GROUPS,
   MCP_PRODUCT_AD_SUBCATEGORIES,
   MCP_TARGET_VIDEO_MODELS,
   resolveMcpCategorySmartDefaults,
-  buildGrouped31CategoriesCatalog,
+  buildGroupedCategoriesCatalog,
   buildGuidedQuickPickStepText,
 } from '../src/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 import {
@@ -161,7 +161,7 @@ const TOOLS = [
   // 3. Tool Susun Negative Prompts
   {
     name: 'flowstoryboard_build_negative_prompts',
-    description: 'Menyusun negative_prompt final untuk Image JSON dan Video JSON: base string + negatif gaya (Q1: 01-26) + negatif kategori (opsional dari 31 kategori) + negatif bahasa voiceover (ID/EN/NONE). Set include_voiceover=false atau voiceover_language="NONE" untuk mode visual & SFX tanpa suara narasi.',
+    description: 'Menyusun negative_prompt final untuk Image JSON dan Video JSON: base string + negatif gaya (Q1: 01-26) + negatif kategori (opsional dari 24 kategori) + negatif bahasa voiceover (ID/EN/NONE). Set include_voiceover=false atau voiceover_language="NONE" untuk mode visual & SFX tanpa suara narasi.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -267,7 +267,7 @@ const TOOLS = [
         },
         category_id: {
           type: 'string',
-          description: 'Opsional: ID kategori dari 31 kategori Fixprom (misal: "scenic-aesthetic" untuk mengaktifkan aturan transisi lembut antar-panel otomatis)',
+          description: 'Opsional: ID kategori dari 24 kategori Fixprom (misal: "scenic-aesthetic" untuk mengaktifkan aturan transisi lembut antar-panel otomatis)',
         },
         user_dialogue_supplied: {
           type: 'boolean',
@@ -350,10 +350,10 @@ const TOOLS = [
       required: ['productCategory'],
     },
   },
-  // 7. Tool Menu Awal FlowStoryboard (All 31 Categories Grouped + Smart Auto-Defaults)
+  // 7. Tool Menu Awal FlowStoryboard (All 24 Categories Grouped + Smart Auto-Defaults)
   {
     name: 'start_flowstoryboard',
-    description: 'Membuka katalog lengkap 31 Kategori Resmi FlowStoryboard-Pro yang dikelompokkan rapi dalam 6 grup (Hybrid MCP App Widget + tampilan pilihan klik 31 kategori). DILARANG auto-skip/menebak 1 kategori sendiri saat user baru mengeklik nama grup (mis. Storytelling) — wajib tampilkan pilihan seluruh 31 kategori dan tunggu user memilih 1 kategori sebelum memuat Auto-Default Cerdas (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan opsi 3 vs 15 Kredit).',
+    description: 'Membuka katalog lengkap 24 Kategori Resmi FlowStoryboard-Pro yang dikelompokkan rapi dalam 6 grup (Hybrid MCP App Widget + tampilan pilihan klik 24 kategori). DILARANG auto-skip/menebak 1 kategori sendiri saat user baru mengeklik nama grup (mis. Storytelling) — wajib tampilkan pilihan seluruh 24 kategori dan tunggu user memilih 1 kategori sebelum memuat Auto-Default Cerdas (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan opsi 3 vs 15 Kredit).',
     _meta: getMcpQuickStudioToolMeta(),
     inputSchema: {
       type: 'object',
@@ -384,11 +384,11 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    description: 'FlowStoryboard-Pro Master Engine (Sinkron Web Studio v2.8). Tanpa toggle foto referensi+model / tanpa render gambar = 3 Kredit untuk semua 31 kategori; dengan foto referensi+model atau renderImage=true = 15 Kredit. Mendukung Unified User Brief + Subcategory Lock, Google Flow <= 8s Auto-Segmentation untuk >= 30s, dan 12 Engine Video AI Dec 2026.',
+    description: 'FlowStoryboard-Pro Master Engine (Sinkron Web Studio v2.8). Tanpa toggle foto referensi+model / tanpa render gambar = 3 Kredit untuk semua 24 kategori; dengan foto referensi+model atau renderImage=true = 15 Kredit. Mendukung Unified User Brief + Subcategory Lock, Google Flow <= 8s Auto-Segmentation untuk >= 30s, dan 12 Engine Video AI Dec 2026.',
     inputSchema: {
       type: 'object',
       properties: {
-        categoryId: { type: 'string', description: 'ID kategori dari 31 kategori resmi Fixprom (misal: time-travel, relatable-animated, microdrama, what-if, stickman, educational-facts, howto-cooking, product-story, affiliate-marketing).' },
+        categoryId: { type: 'string', description: 'ID kategori dari 24 kategori resmi Fixprom (misal: time-travel, relatable-animated, microdrama, what-if, stickman, educational-facts, howto-cooking, product-story, affiliate-marketing).' },
         subcategoryId: { type: 'string', description: 'ID subkategori / tema spesifik pilihan user (mis. subkategori Microdrama) agar menyatu sebagai referensi utama.' },
         subcatName: { type: 'string', description: 'Nama subkategori / tema spesifik pilihan user untuk digabung sebagai Priority #1 dengan deskripsi user.' },
         subcatDescription: { type: 'string', description: 'Deskripsi subkategori pilihan user.' },
@@ -424,7 +424,7 @@ const TOOLS = [
         voiceoverLanguage: {
           type: 'string',
           enum: ['ID', 'EN', 'NONE'],
-          description: 'Bahasa voiceover: ID (default untuk storytelling, time-travel VLOG/POV, pov-experience, stickman, tutorial, iklan), EN, atau NONE (kosongkan voiceover / visual & SFX saja; default untuk scenic-aesthetic, satisfying-restoration, ai-transformation, miniature-giant).',
+          description: 'Bahasa voiceover: ID (default untuk storytelling, time-travel VLOG/POV, relatable-animated, stickman, tutorial, iklan), EN, atau NONE (kosongkan voiceover / visual & SFX saja; default untuk scenic-aesthetic, satisfying-restoration, ai-transformation, miniature-giant).',
         },
         cameraMode: {
           type: 'string',
@@ -480,12 +480,12 @@ const TOOLS = [
   // 10. Tool Ide Konten Viral
   {
     name: 'generate_viral_ideas',
-    description: 'Generate 1–5 konsep ide video pendek viral berbasis parameter pilihan user, subkategori, deskripsi kustom (Priority #1), dan aturan engine masing-masing dari 31 kategori Fixprom (1 ide = 1 kredit).',
+    description: 'Generate 1–5 konsep ide video pendek viral berbasis parameter pilihan user, subkategori, deskripsi kustom (Priority #1), dan aturan engine masing-masing dari 24 kategori Fixprom (1 ide = 1 kredit).',
     inputSchema: {
       type: 'object',
       properties: {
         topic: { type: 'string', description: 'Ide kustom, premis, atau topik yang ditulis mandiri oleh user (Priority #1)' },
-        category: { type: 'string', default: 'relatable-animated', description: 'ID kategori dari 31 kategori resmi Fixprom' },
+        category: { type: 'string', default: 'relatable-animated', description: 'ID kategori dari 24 kategori resmi Fixprom' },
         subcategoryId: { type: 'string', description: 'ID subkategori pilihan user (opsional)' },
         subcatName: { type: 'string', description: 'Nama subkategori / tema pilihan user (dikunci agar ide 100% relevan)' },
         subcatDescription: { type: 'string', description: 'Fokus subkategori pilihan user' },
@@ -511,7 +511,7 @@ const TOOLS = [
   // 11. Tool List Kategori
   {
     name: 'list_categories',
-    description: 'Ambil daftar 31 kategori konten viral Fixprom (sudah diurutkan dengan kategori Highlight Viral 🔥 / Pin ke Atas dari Admin Panel di urutan teratas).',
+    description: 'Ambil daftar 24 kategori konten viral Fixprom (sudah diurutkan dengan kategori Highlight Viral 🔥 / Pin ke Atas dari Admin Panel di urutan teratas).',
     inputSchema: { type: 'object', properties: {} },
   },
   // 12. Tool List Visual Styles (Alias)
@@ -590,7 +590,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         imageJson: { type: 'object', description: 'Objek CODE BLOCK 1 (Image JSON) yang akan dirender menjadi gambar grid storyboard' },
-        categoryId: { type: 'string', description: 'ID kategori dari 31 kategori Fixprom untuk mengisolasi gaya akting & kostum' },
+        categoryId: { type: 'string', description: 'ID kategori dari 24 kategori Fixprom untuk mengisolasi gaya akting & kostum' },
         aspectRatio: { type: 'string', enum: ['9:16', '16:9', '1:1', '4:5'], default: '9:16' },
         modelImage: { type: 'string', description: 'Opsional: Data URL atau URL HTTPS foto model IMAGE_A' },
         productImage: { type: 'string', description: 'Opsional: Data URL atau URL HTTPS foto referensi/produk IMAGE_B' },
@@ -915,7 +915,7 @@ async function executeTool(toolName, args, auth) {
     const smartDefaults = args?.categoryId || args?.productCategory
       ? resolveMcpCategorySmartDefaults(args?.categoryId || 'product-story', args?.productCategory || '')
       : null;
-    const grouped31Categories = buildGrouped31CategoriesCatalog(categories);
+    const groupedCategories = buildGroupedCategoriesCatalog(categories);
     const awaitingCategorySelection = !args?.categoryId && !args?.productCategory;
 
     return {
@@ -925,12 +925,13 @@ async function executeTool(toolName, args, auth) {
         awaitingCategorySelection,
         initialGroupId: args?.groupId || '',
         selectedCategoryId: args?.categoryId || '',
-        grouped31Categories,
-        all31Categories: MCP_ALL_31_CATEGORIES,
+        // Legacy key names are kept for MCP client compatibility; both now carry 24 categories.
+        grouped31Categories: groupedCategories,
+        all31Categories: MCP_ALL_24_CATEGORIES,
         groups: MCP_CATEGORY_GROUPS,
         productSubcategories: MCP_PRODUCT_AD_SUBCATEGORIES,
         smartDefaults,
-        categories: categories.length ? categories : MCP_ALL_31_CATEGORIES,
+        categories: categories.length ? categories : MCP_ALL_24_CATEGORIES,
         styles: FLOWSTORYBOARD_STYLES.map((style) => ({
           id: style.id,
           name: style.name,
@@ -1647,10 +1648,10 @@ export default async function handler(req, res) {
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.8 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Smart Auto-Defaults + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.8 (OAuth / Creator Pro Authorized — Complete 31-Category Grouped Picker + Admin Viral Highlights + Unified Parameters):
-- COMPLETE 31-CATEGORY GROUPED PICKER & ADMIN VIRAL HIGHLIGHTS (NEVER AUTO-SKIP):
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.8 (OAuth / Creator Pro Authorized — Complete 24-Category Grouped Picker + Admin Viral Highlights + Unified Parameters):
+- COMPLETE 24-CATEGORY GROUPED PICKER & ADMIN VIRAL HIGHLIGHTS (NEVER AUTO-SKIP):
   1. Always start a new workflow by calling \`start_flowstoryboard\` (or \`start_product_ad\` when user specifically requests a Product Ad). Categories marked with Admin Highlight (🔥 Lagi Viral / Trending / Booming + Pin ke Atas) are surfaced at the top automatically.
-  2. When the host renders the interactive MCP App Widget (\`ui://widget/flowstoryboard-quick-studio.html\`), keep your chat message super concise (1–2 sentences) and let the user click directly on **any of the 31 categories grouped under the 6 category groups** inside the widget.
+  2. When the host renders the interactive MCP App Widget (\`ui://widget/flowstoryboard-quick-studio.html\`), keep your chat message super concise (1–2 sentences) and let the user click directly on **any of the 24 categories grouped under the 6 category groups** inside the widget.
   3. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name without selecting a specific \`categoryId\` yet, NEVER guess or auto-pick a single category — show the clickable categories and WAIT.
   4. **UNIFIED PARAMETER + USER BRIEF LOCK (PRIORITY #1):** Forward user-chosen \`subcategoryId\`/\`subcatName\`, \`tropeArchetype\`, \`cliffhangerStyle\`, \`cameraMode\`, and custom \`premise\`/\`topic\` intact to \`generate_viral_ideas\` & \`flowstoryboard_pro\`.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:

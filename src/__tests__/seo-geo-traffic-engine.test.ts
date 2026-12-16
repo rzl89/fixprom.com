@@ -40,7 +40,7 @@ describe('Fixprom SEO, GEO & Topic-Cluster Traffic Engine', () => {
       expect(locMatches).not.toContain(`${SITE_ORIGIN}${forbidden}`);
     }
 
-    // Must contain homepage, 31-category directory, and all 4 Topic-Cluster pillar guides
+    // Must contain homepage, 24-category directory, and all 4 Topic-Cluster pillar guides
     expect(locMatches).toContain(`${SITE_ORIGIN}/`);
     expect(locMatches).toContain(`${SITE_ORIGIN}/katalog-kategori`);
     for (const guide of SEO_TOPIC_GUIDES) {

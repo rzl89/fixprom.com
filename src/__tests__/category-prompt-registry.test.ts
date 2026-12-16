@@ -15,12 +15,12 @@ import {
 } from '@/lib/flowstoryboard/category-prompt-registry.mjs';
 import { VERIFIED_TREND_OBSERVATIONS } from '@/stores/trend-store';
 
-describe('Category System Prompt Registry — 31 isolated category instructions', () => {
+describe('Category System Prompt Registry — 24 isolated category instructions', () => {
   it('contains exactly one complete default System Prompt for every content category', () => {
     const keys = Object.keys(DEFAULT_CATEGORY_PROMPTS).sort();
     const ids = CONTENT_CATEGORIES.map((category) => category.id).sort();
     expect(CATEGORY_PROMPT_SETTINGS_KEY).toBe('category_prompt_overrides');
-    expect(keys).toHaveLength(31);
+    expect(keys).toHaveLength(24);
     expect(keys).toEqual(ids);
 
     for (const category of CONTENT_CATEGORIES) {
@@ -33,6 +33,10 @@ describe('Category System Prompt Registry — 31 isolated category instructions'
       expect(category.creativeFramework).toBe(prompt.creativeFramework);
       expect(category.hookStyle).toBe(prompt.hookStyle);
       expect(category.visualGuidance).toBe(prompt.visualGuidance);
+
+      const built = buildCategorySystemPrompt(category);
+      expect(built).toContain('DIALOGUE NATURALNESS (BAHASA INDONESIA)');
+      expect(built).toContain('4-10 kata per baris');
     }
   });
 
@@ -59,6 +63,12 @@ describe('Category System Prompt Registry — 31 isolated category instructions'
     expect(whatIf?.creativeFramework).not.toBe(customFramework);
     expect(microdrama?.creativeFramework).not.toBe(whatIf?.creativeFramework);
     expect(resolveCategoryPrompt('not-a-category', overrides)).toBeNull();
+  });
+
+  it('resolves retired category ids through the legacy alias map', () => {
+    expect(resolveCategoryPrompt('social-relationship')?.id).toBe('relatable-animated');
+    expect(resolveCategoryPrompt('howto-home-hacks')?.id).toBe('howto-diy');
+    expect(resolveCategoryPrompt('pov-experience')?.id).toBe('time-travel');
   });
 
   it('recovers invalid overrides with the same category default and never falls back globally', () => {
@@ -98,7 +108,7 @@ describe('Category System Prompt Registry — 31 isolated category instructions'
 
   it('preserves VLOG/POV support and category-specific silent defaults', () => {
     expect(SILENT_BY_DEFAULT_CATEGORIES.has('time-travel')).toBe(false);
-    expect(SILENT_BY_DEFAULT_CATEGORIES.has('pov-experience')).toBe(false);
+    expect(SILENT_BY_DEFAULT_CATEGORIES.has('microdrama')).toBe(false);
     expect(SILENT_BY_DEFAULT_CATEGORIES.has('stickman')).toBe(true);
     expect(SILENT_BY_DEFAULT_CATEGORIES.has('satisfying-restoration')).toBe(true);
     expect(normalizeCameraMode('vlog')).toBe('vlog_host');

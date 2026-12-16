@@ -254,9 +254,9 @@ describe('Studio UX & Cross-Menu Navigation Guards', () => {
     });
   });
 
-  describe('resolveStoryboardCreditMode & 31-Category Reference+Model Toggle', () => {
-    it('charges 3 credits across all 31 categories when Reference+Model toggle is OFF and 15 credits when ON', () => {
-      expect(CONTENT_CATEGORIES.length).toBe(31);
+  describe('resolveStoryboardCreditMode & 24-Category Reference+Model Toggle', () => {
+    it('charges 3 credits across all 24 categories when Reference+Model toggle is OFF and 15 credits when ON', () => {
+      expect(CONTENT_CATEGORIES.length).toBe(24);
 
       for (const cat of CONTENT_CATEGORIES) {
         const rule = getCategoryMediaRule(cat.id);
@@ -417,11 +417,11 @@ describe('Studio UX & Cross-Menu Navigation Guards', () => {
   });
 
   describe('Category-Matched Placeholders, Clean Processing Popup & Clean Post-Storyboard View', () => {
-    it('defines dedicated bilingual placeholders for all 31 categories including kids-animation without mismatched group examples', async () => {
+    it('defines dedicated bilingual placeholders for all 24 categories including kids-animation without mismatched group examples', async () => {
       const { CONTENT_CATEGORIES } = await import('@/context-engine');
       const { CATEGORY_IDEA_PLACEHOLDERS, getCategoryIdeaPlaceholder } = await import('@/lib/studio-ux-guards');
 
-      expect(CONTENT_CATEGORIES.length).toBe(31);
+      expect(CONTENT_CATEGORIES.length).toBe(24);
       for (const cat of CONTENT_CATEGORIES) {
         expect(CATEGORY_IDEA_PLACEHOLDERS[cat.id]).toBeDefined();
         expect(CATEGORY_IDEA_PLACEHOLDERS[cat.id].id.length).toBeGreaterThan(20);

@@ -1783,7 +1783,7 @@ export const PromptDeskPage: React.FC = () => {
         </BentoTile>
       )}
 
-      {/* Kartu Visual Anchor & Character Bible (31-Category Reference Lock) */}
+      {/* Kartu Visual Anchor & Character Bible (24-Category Reference Lock) */}
       {currentProject && deskMediaRule.supportsUpload && (
         <BentoTile className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-paper-line">

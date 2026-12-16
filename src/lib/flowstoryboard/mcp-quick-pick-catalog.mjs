@@ -5,14 +5,14 @@
  */
 
 import { SILENT_BY_DEFAULT_CATEGORIES } from './category-defaults.mjs';
+import { normalizeCategoryId } from './category-aliases.mjs';
 import { FLOWSTORYBOARD_STYLES_REGISTRY } from './visual-styles-registry.mjs';
 
-export const MCP_ALL_31_CATEGORIES = [
+export const MCP_ALL_24_CATEGORIES = [
   { id: 'product-story', name: 'Cerita Produk & Iklan AI', groupId: 'commercial_ad' },
   { id: 'affiliate-marketing', name: 'Affiliate & Review Produk TikTok/Shopee', groupId: 'commercial_ad' },
   { id: 'time-travel', name: 'Perjalanan Waktu & POV Sejarah', groupId: 'storytelling' },
   { id: 'stickman', name: 'Animasi Stickman', groupId: 'storytelling' },
-  { id: 'pov-experience', name: 'Pengalaman POV', groupId: 'storytelling' },
   { id: 'relatable-animated', name: 'Cerita Animasi Relatable', groupId: 'storytelling' },
   { id: 'microdrama', name: 'Microdrama & Mini Seri', groupId: 'storytelling' },
   { id: 'what-if', name: 'Bagaimana Jika & Realitas Alternatif', groupId: 'storytelling' },
@@ -26,18 +26,12 @@ export const MCP_ALL_31_CATEGORIES = [
   { id: 'mystery-horror', name: 'Misteri, Horor & Tak Terjelaskan', groupId: 'education_mystery' },
   { id: 'animal-pet', name: 'Hewan & POV Peliharaan', groupId: 'social_life' },
   { id: 'comedy-meme', name: 'Komedi, Meme & Reaksi', groupId: 'social_life' },
-  { id: 'social-relationship', name: 'Kehidupan Sosial & Hubungan', groupId: 'social_life' },
-  { id: 'challenges-journey', name: 'Tantangan & Perjalanan Pribadi', groupId: 'social_life' },
   { id: 'food-imagination', name: 'Makanan & Imajinasi', groupId: 'social_life' },
   { id: 'howto-cooking', name: 'Memasak & Resep Viral', groupId: 'howto' },
   { id: 'howto-diy', name: 'DIY & Kerajinan Kreatif', groupId: 'howto' },
-  { id: 'howto-repair', name: 'Reparasi & Perawatan Mandiri', groupId: 'howto' },
-  { id: 'howto-home-hacks', name: 'Home Hacks & Trik Rumah Tangga', groupId: 'howto' },
   { id: 'howto-gardening', name: 'Berkebun & Tanaman Hijau', groupId: 'howto' },
   { id: 'howto-survival', name: 'Survival & Alam Terbuka', groupId: 'howto' },
-  { id: 'howto-outdoor', name: 'Keterampilan Outdoor & Petualangan', groupId: 'howto' },
   { id: 'howto-science', name: 'Sains & Eksperimen Visual', groupId: 'howto' },
-  { id: 'howto-art', name: 'Seni, Ilustrasi & Gambar Kreatif', groupId: 'howto' },
   { id: 'howto-productivity', name: 'Produktivitas & Alur Kerja Efisien', groupId: 'howto' },
 ];
 
@@ -56,12 +50,11 @@ export const MCP_CATEGORY_GROUPS = [
     code: 'B',
     icon: '🎬',
     title: 'Storytelling & Hiburan Viral',
-    shortDesc: 'Time Travel, Stickman, POV, Animasi Relatable, Microdrama, What-If',
+    shortDesc: 'Time Travel, Stickman, Animasi Relatable, Microdrama, What-If',
     isCommercialGroup: false,
     categoryIds: [
       'time-travel',
       'stickman',
-      'pov-experience',
       'relatable-animated',
       'microdrama',
       'what-if',
@@ -97,13 +90,11 @@ export const MCP_CATEGORY_GROUPS = [
     code: 'E',
     icon: '🐾',
     title: 'Sosial, Komedi, Hewan & Kuliner',
-    shortDesc: 'POV Hewan, Komedi/Meme, Hubungan Sosial, Tantangan, Kuliner',
+    shortDesc: 'POV Hewan, Komedi/Meme, Kuliner',
     isCommercialGroup: false,
     categoryIds: [
       'animal-pet',
       'comedy-meme',
-      'social-relationship',
-      'challenges-journey',
       'food-imagination',
     ],
   },
@@ -112,18 +103,14 @@ export const MCP_CATEGORY_GROUPS = [
     code: 'F',
     icon: '🛠️',
     title: 'Tutorial & How-To Praktis',
-    shortDesc: 'Masak, DIY, Reparasi, Home Hacks, Kebun, Outdoor, Sains, Seni, Produktivitas',
+    shortDesc: 'Masak, DIY, Kebun, Survival, Sains, Produktivitas',
     isCommercialGroup: false,
     categoryIds: [
       'howto-cooking',
       'howto-diy',
-      'howto-repair',
-      'howto-home-hacks',
       'howto-gardening',
       'howto-survival',
-      'howto-outdoor',
       'howto-science',
-      'howto-art',
       'howto-productivity',
     ],
   },
@@ -187,7 +174,7 @@ export const MCP_PRODUCT_AD_SUBCATEGORIES = [
 ];
 
 /**
- * Mirrors Web Studio's 31-category `CATEGORY_STYLE_MAP` using MCP `01_..26_` style IDs.
+ * Mirrors Web Studio's 24-category `CATEGORY_STYLE_MAP` using MCP `01_..26_` style IDs.
  */
 export const MCP_CATEGORY_STYLE_MAP = {
   'time-travel': {
@@ -199,11 +186,6 @@ export const MCP_CATEGORY_STYLE_MAP = {
     styleId: '11_stickman',
     alternatives: ['04_2d_cartoon', '21_motion_explainer'],
     reason: 'Figur stik kontras tinggi memaksimalkan kecepatan komedi & retensi medsos.',
-  },
-  'pov-experience': {
-    styleId: '15_ugc_handheld',
-    alternatives: ['01_cinematic_realistic', '22_dark_noir_mystery'],
-    reason: 'Kamera POV handheld natural membuat penonton merasa langsung di dalam adegan.',
   },
   'relatable-animated': {
     styleId: '03_3d_animation',
@@ -270,16 +252,6 @@ export const MCP_CATEGORY_STYLE_MAP = {
     alternatives: ['04_2d_cartoon', '01_cinematic_realistic'],
     reason: 'Kamera smartphone spontan membuat sketsa komedi harian langsung relate.',
   },
-  'social-relationship': {
-    styleId: '01_cinematic_realistic',
-    alternatives: ['26_korean_webtoon', '15_ugc_handheld'],
-    reason: 'Lensa humanis hangat memperdalam bahasa mata & emosi hubungan.',
-  },
-  'challenges-journey': {
-    styleId: '10_documentary_realism',
-    alternatives: ['15_ugc_handheld', '01_cinematic_realistic'],
-    reason: 'Realisme dokumenter menjaga kejujuran progres Hari ke-1 hingga berhasil.',
-  },
   'food-imagination': {
     styleId: '23_macro_asmr_culinary',
     alternatives: ['01_cinematic_realistic', '02_anime_ghibli'],
@@ -310,35 +282,15 @@ export const MCP_CATEGORY_STYLE_MAP = {
     alternatives: ['01_cinematic_realistic', '15_ugc_handheld'],
     reason: 'Cahaya alam terbuka autentik menjaga kredibilitas teknik survival.',
   },
-  'howto-repair': {
-    styleId: '10_documentary_realism',
-    alternatives: ['23_macro_asmr_culinary', '15_ugc_handheld'],
-    reason: 'Pencahayaan tekstur jujur memperlihatkan kondisi rusak hingga mulus kembali.',
-  },
-  'howto-home-hacks': {
-    styleId: '15_ugc_handheld',
-    alternatives: ['24_quiet_luxury_editorial', '10_documentary_realism'],
-    reason: 'Sudut pandang rumah nyata membuat trik praktis mudah langsung ditiru.',
-  },
   'howto-gardening': {
     styleId: '10_documentary_realism',
     alternatives: ['23_macro_asmr_culinary', '24_quiet_luxury_editorial'],
     reason: 'Cahaya pagi alami menampilkan tanah, akar, & daun segar secara nyata.',
   },
-  'howto-outdoor': {
-    styleId: '10_documentary_realism',
-    alternatives: ['01_cinematic_realistic', '23_macro_asmr_culinary'],
-    reason: 'Fokus lapangan tajam memastikan simpul tali & peralatan terbaca jelas.',
-  },
   'howto-science': {
     styleId: '23_macro_asmr_culinary',
     alternatives: ['01_cinematic_realistic', '21_motion_explainer'],
     reason: 'Makro kecepatan tinggi menangkap reaksi fluida & eksperimen sains.',
-  },
-  'howto-art': {
-    styleId: '10_documentary_realism',
-    alternatives: ['24_quiet_luxury_editorial', '20_paper_felt_craft'],
-    reason: 'Sudut meja studio menangkap goresan kuas, tekstur kertas, & pigmen asli.',
   },
   'howto-productivity': {
     styleId: '24_quiet_luxury_editorial',
@@ -363,7 +315,7 @@ export const MCP_TARGET_VIDEO_MODELS = [
 ];
 
 export function resolveMcpCategorySmartDefaults(categoryId = 'time-travel', productCategory = '') {
-  const cleanCat = String(categoryId || 'time-travel').trim();
+  const cleanCat = normalizeCategoryId(String(categoryId || 'time-travel').trim());
   const prodSub = productCategory
     ? MCP_PRODUCT_AD_SUBCATEGORIES.find(
         (p) => p.id === String(productCategory).trim() || p.slug === String(productCategory).trim().toLowerCase()
@@ -397,9 +349,9 @@ export function resolveMcpCategorySmartDefaults(categoryId = 'time-travel', prod
   };
 }
 
-export function buildGrouped31CategoriesCatalog(categories = []) {
+export function buildGroupedCategoriesCatalog(categories = []) {
   const catLookup = new Map();
-  for (const base of MCP_ALL_31_CATEGORIES) {
+  for (const base of MCP_ALL_24_CATEGORIES) {
     catLookup.set(base.id, base);
   }
   for (const dynamicCat of Array.isArray(categories) ? categories : []) {
@@ -434,8 +386,8 @@ export function buildGrouped31CategoriesCatalog(categories = []) {
 }
 
 /**
- * Builds structured grouped 31-category quick-choice menu for chat & Generative UI hosts (ChatGPT, Claude, Gemini).
- * NEVER hides the 31 categories and NEVER auto-selects a category before the user explicitly picks one!
+ * Builds structured grouped 24-category quick-choice menu for chat & Generative UI hosts (ChatGPT, Claude, Gemini).
+ * NEVER hides the 24 categories and NEVER auto-selects a category before the user explicitly picks one!
  */
 export function buildGuidedQuickPickStepText({
   groupId = '',
@@ -443,12 +395,12 @@ export function buildGuidedQuickPickStepText({
   productCategory = '',
   categories = [],
 } = {}) {
-  const catLookup = new Map(MCP_ALL_31_CATEGORIES.map((c) => [c.id, c]));
+  const catLookup = new Map(MCP_ALL_24_CATEGORIES.map((c) => [c.id, c]));
   for (const c of Array.isArray(categories) ? categories : []) {
     if (c?.id) catLookup.set(c.id, { ...catLookup.get(c.id), ...c });
   }
 
-  // STEP 2 (Confirmation & Execute): User has explicitly selected 1 of the 31 categories (or 1-6 product ad subcategory)!
+  // STEP 2 (Confirmation & Execute): User has explicitly selected 1 of the 24 categories (or 1-6 product ad subcategory)!
   if (categoryId || productCategory) {
     const defaults = resolveMcpCategorySmartDefaults(
       categoryId || 'product-story',
@@ -474,14 +426,14 @@ export function buildGuidedQuickPickStepText({
       `2. **🖼️ Aktifkan Foto Referensi + Model & Render Visual (15 Kredit)** *(lampirkan foto \`IMAGE_B\` / \`IMAGE_A\` di chat atau pilih model \`f_01..f_07, m_01..m_02\`)*\n` +
       `3. **💡 Carikan 3 Ide Konten Viral Dulu (3 Kredit)**\n` +
       `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif/26 gaya, ubah Durasi \`5s/10s/15s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, Bahasa \`EN/Jawa/Sunda/Campuran/NONE\`, atau 12 Engine Video AI)*\n` +
-      `5. **🔄 Ganti ke Salah Satu dari 31 Kategori Lainnya**\n\n` +
+      `5. **🔄 Ganti ke Salah Satu dari 24 Kategori Lainnya**\n\n` +
       `*(Panduan Asisten: Tampilkan 5 aksi cepat di atas sebagai tombol 1-klik. Jangan menanyakan parameter panjang secara manual.)*`
     );
   }
 
-  // STEP 1 (Category Selection): ALWAYS show ALL 31 categories grouped cleanly by their 6 groups!
-  // If `groupId` was clicked (e.g. user clicked "Storytelling"), highlight that group at the very top AND keep all remaining groups visible right below so all 31 categories remain accessible!
-  const groupedCatalog = buildGrouped31CategoriesCatalog(categories);
+  // STEP 1 (Category Selection): ALWAYS show ALL 24 categories grouped cleanly by their 6 groups!
+  // If `groupId` was clicked (e.g. user clicked "Storytelling"), highlight that group at the very top AND keep all remaining groups visible right below so all 24 categories remain accessible!
+  const groupedCatalog = buildGroupedCategoriesCatalog(categories);
   const cleanGroup = String(groupId || '').trim().toLowerCase();
   const focusedGroup = cleanGroup
     ? groupedCatalog.find(
@@ -536,14 +488,14 @@ export function buildGuidedQuickPickStepText({
     .join('\n\n');
 
   const headingTitle = focusedGroup
-    ? `# ${focusedGroup.icon} Pilih 1 Kategori Spesifik (${focusedGroup.title} + Seluruh 31 Kategori Fixprom)`
-    : `# ⚡ FlowStoryboard-Pro — Pilih 1 dari 31 Kategori Konten (Dikelompokkan per Grup)`;
+    ? `# ${focusedGroup.icon} Pilih 1 Kategori Spesifik (${focusedGroup.title} + Seluruh 24 Kategori Fixprom)`
+    : `# ⚡ FlowStoryboard-Pro — Pilih 1 dari 24 Kategori Konten (Dikelompokkan per Grup)`;
 
   return (
     `${headingTitle}\n\n` +
-    `Klik atau sebutkan **1 kategori** dari **31 kategori resmi** di bawah ini *(begitu dipilih, Gaya Visual terbaik, Kamera, Durasi 15s, & Rasio 9:16 langsung terisi otomatis)*:\n\n` +
+    `Klik atau sebutkan **1 kategori** dari **24 kategori resmi** di bawah ini *(begitu dipilih, Gaya Visual terbaik, Kamera, Durasi 15s, & Rasio 9:16 langsung terisi otomatis)*:\n\n` +
     `${highlightBannerMd}${sectionsMd}\n\n` +
     `---\n` +
-    `*(⛔ ATURAN WAJIB ASISTEN — DILARANG KERAS AUTO-SKIP KATEGORI: User **BELUM** memilih \`categoryId\` spesifik! Walaupun user baru mengeklik nama grup seperti "Storytelling", Anda **DILARANG** menebak/memilihkan 1 kategori sendiri (seperti \`time-travel\` atau \`relatable-animated\`), dan **DILARANG** langsung memanggil \`generate_viral_ideas\` atau \`flowstoryboard_pro\`. Tampilkan **seluruh 31 kategori yang dikelompokkan dalam 6 grup di atas** sebagai kartu/tombol pilihan klik yang rapi dan TUNGGU sampai user memilih 1 kategori spesifik!)*`
+    `*(⛔ ATURAN WAJIB ASISTEN — DILARANG KERAS AUTO-SKIP KATEGORI: User **BELUM** memilih \`categoryId\` spesifik! Walaupun user baru mengeklik nama grup seperti "Storytelling", Anda **DILARANG** menebak/memilihkan 1 kategori sendiri (seperti \`time-travel\` atau \`relatable-animated\`), dan **DILARANG** langsung memanggil \`generate_viral_ideas\` atau \`flowstoryboard_pro\`. Tampilkan **seluruh 24 kategori yang dikelompokkan dalam 6 grup di atas** sebagai kartu/tombol pilihan klik yang rapi dan TUNGGU sampai user memilih 1 kategori spesifik!)*`
   );
 }

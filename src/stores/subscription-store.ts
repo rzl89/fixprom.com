@@ -168,7 +168,7 @@ export const FREE_TRIAL_DEFAULT_CREDITS = 25;
 export const FREE_TRIAL_ALLOWED_CATEGORY_IDS = [
   'time-travel',
   'stickman',
-  'pov-experience',
+  'relatable-animated',
 ] as const;
 
 export const FREE_TRIAL_MAX_STORYBOARD_GENERATIONS = 3;
@@ -206,7 +206,7 @@ export const PRICING_PLANS = {
     description: 'Akses uji coba 24 jam penuh dengan 25 Kredit AI untuk mencoba semua kategori, storyboard, dan tools gambar.',
     features: [
       'Alokasi 25 Kredit AI berlaku 24 jam sejak pendaftaran',
-      'Semua Kategori Konten Terbuka Penuh (31 Kategori)',
+      'Semua Kategori Konten Terbuka Penuh (24 Kategori)',
       'Akses AI Image Tools, Image-to-Prompt & Render Gambar Storyboard selama kredit tersedia',
       'Generator ide hook 1–3 detik & story beats',
       'Akses Content Idea Studio & Generator JSON Terpadu',
@@ -1202,4 +1202,3 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
     }
   },
 }));
-

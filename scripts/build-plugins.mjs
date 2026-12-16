@@ -172,7 +172,7 @@ function buildWithNodeFallback() {
     name: 'flowstoryboard-pro',
     version: '2.6.0',
     description:
-      'Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.6 (31 isolated categories, 26 visual styles, optional Reference+Model Toggle: 3 Credits JSON vs 15 Credits Visual Bundle, Time Travel locations, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).',
+      'Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.6 (24 isolated categories, 26 visual styles, optional Reference+Model Toggle: 3 Credits JSON vs 15 Credits Visual Bundle, Time Travel locations, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).',
     author: {
       name: 'Fixprom Creative Engine',
       url: 'https://www.fixprom.com',
@@ -206,7 +206,7 @@ function buildWithNodeFallback() {
       defaultPrompt: [
         'Mulai FlowStoryboard Pro — tampilkan semua pilihan cepat parameter sekaligus dalam 1 pesan',
         'Buatkan iklan produk dengan upload foto produk dan model di chat',
-        'Buat storyboard sinematik 9 panel dari 31 kategori viral',
+        'Buat storyboard sinematik 9 panel dari 24 kategori viral',
       ],
     },
   };

@@ -1,4 +1,5 @@
 import type { ContentIdea, Project } from '@/types';
+import { normalizeCategoryId } from '@/lib/flowstoryboard/category-aliases.mjs';
 
 export interface StudioCategoryDraftSnapshot {
   currentCategoryId: string;
@@ -186,7 +187,7 @@ export function shouldShowHeaderProjectBadge(params: {
 }
 
 /**
- * Resolves the unified storyboard credit mode across ALL 31 categories based on the optional
+ * Resolves the unified storyboard credit mode across ALL 24 categories based on the optional
  * "Upload Foto Referensi + Model" toggle:
  *  - Toggle ON (Creator Pro / Studio Business / Active 24h Free Trial with credits): 15 Credits (Reference + Model Lock + Simultaneous Storyboard Image Render)
  *  - Toggle OFF: 3 Credits across ALL categories (Fast Storyboard JSON Prompt only)
@@ -256,7 +257,7 @@ export function shouldRedirectAuthenticatedLanding(params: {
 /**
  * Determines the initial view step inside `Content Idea Studio`:
  *  - `'configure_params'` when deep-linked from Trend Radar (`routeState.categoryId`) or Proyek Saya (`?view=result`)
- *  - `'select_category'` by default so the user picks one of 31 categories and immediately enters Parameter Configuration
+ *  - `'select_category'` by default so the user picks one of 24 categories and immediately enters Parameter Configuration
  */
 export function resolveInitialStudioStep(params: {
   hasRouteCategoryId: boolean;
@@ -277,10 +278,6 @@ export const CATEGORY_IDEA_PLACEHOLDERS: Readonly<Record<string, { id: string; e
   stickman: {
     id: 'Contoh: Dua karakter stickman minimalis di papan tulis putih memperagakan bedanya kerja sibuk vs kerja fokus dengan ilustrasi baterai energi yang terkuras lucu',
     en: 'Example: Two minimalist stickman figures on a clean whiteboard demonstrating busy work vs deep focus with a funny draining battery meter',
-  },
-  'pov-experience': {
-    id: 'Contoh: POV hari pertama kerja jadi barista di kafe ramai pagi hari — tangan menyeduh espresso sambil menghadapi pelanggan terburu-buru yang memberi tip mengejutkan',
-    en: 'Example: First-person POV of a rookie barista’s chaotic morning rush — pouring latte art for an impatient regular who leaves an unexpected note',
   },
   'relatable-animated': {
     id: 'Contoh: Animasi curhat lucu malam Minggu: niat awal tidur jam 9 malam supaya produktif, eh berujung marathon scroll HP sampai jam 3 pagi dengan mata panda',
@@ -334,14 +331,6 @@ export const CATEGORY_IDEA_PLACEHOLDERS: Readonly<Record<string, { id: string; e
     id: 'Contoh: Ekspektasi tampil rapi seperti CEO muda di meeting Zoom vs realita cuma pakai kemeja atas doang sementara bawahan celana tidur dan sendal jepit',
     en: 'Example: Looking crisp like a startup executive from the waist up on Zoom vs wearing pajama shorts and flip-flops underneath',
   },
-  'social-relationship': {
-    id: 'Contoh: Ayah yang selalu bilang "udah makan" lewat telepon ternyata hanya makan nasi hangat dengan kecap agar uang saku anaknya di rantau tetap utuh bulan ini',
-    en: 'Example: A quiet father who insists he already ate well on the phone is actually eating plain rice with soy sauce to wire full allowance to his child',
-  },
-  'challenges-journey': {
-    id: 'Contoh: Tantangan jujur Hari ke-1 sampai Hari ke-30 latihan menggambar perspektif 15 menit tiap pagi — dari sketsa berantakan hingga gambar arsitektur bersih',
-    en: 'Example: Honest 30-day daily sketching challenge (15 minutes each morning) progressing from shaky Day-1 boxes to crisp architectural ink scenes',
-  },
   'food-imagination': {
     id: 'Contoh: Close-up makro adonan martabak manis bersarang sempurna — mentega meleleh perlahan di atas permukaan panas, taburan cokelat-keju renyah & uap hangat menggiurkan',
     en: 'Example: Mouthwatering macro close-up of honeycomb sweet martabak bubbling on cast iron as golden butter melts into crisp chocolate-cheese layers',
@@ -366,29 +355,13 @@ export const CATEGORY_IDEA_PLACEHOLDERS: Readonly<Record<string, { id: string; e
     id: 'Contoh: Teknik menyaring air sungai keruh saat berkemah darurat memakai botol bekas, arang kayu, pasir halus & kain bersih sebelum direbus mendidih',
     en: 'Example: Emergency backcountry gravity water filter using a cut bottle layered with clean cloth, crushed charcoal, and fine sand prior to boiling',
   },
-  'howto-repair': {
-    id: 'Contoh: Cara memperbaiki resleting tas ransel yang macet atau menganga hanya dengan tang tumpul, lilin parafin dan pelumas kering tanpa perlu ganti satu set',
-    en: 'Example: Fixing a separating backpack zipper track using gentle needle-nose pliers tensioning and paraffin wax lubrication in under 2 minutes',
-  },
-  'howto-home-hacks': {
-    id: 'Contoh: Trik menghilangkan bau apek di lemari pakaian & sepatu lembap memakai soda kue aktif dan ampas kopi kering tanpa pewangi kimia menyengat',
-    en: 'Example: Deodorizing damp closet shoes overnight using breathable pouches of baking soda and thoroughly dried used coffee grounds',
-  },
   'howto-gardening': {
     id: 'Contoh: Cara membuat kompos dapur bebas bau di balkon apartemen sempit memakai ember berlubang, serbuk gergaji kering & sisa sayur dalam 7 hari',
     en: 'Example: Making odor-free apartment balcony compost in 7 days by balancing damp kitchen scraps with dry carbon-rich sawdust in an aerated bucket',
   },
-  'howto-outdoor': {
-    id: 'Contoh: Panduan aman membaca arah mata angin & jejak embun saat mendaki jalur berkabut menggunakan kompas bidik dan pengamatan bayangan matahari',
-    en: 'Example: Practical trail navigation in mountain mist using a baseplate compass, topographic contour checks, and solar shadow bearings',
-  },
   'howto-science': {
     id: 'Contoh: Eksperimen fisika tekanan udara di meja belajar: mengapa bola pingpong bisa melayang stabil di atas corong hairdryer tanpa jatuh meski dimiringkan',
     en: 'Example: Tabletop Bernoulli & Coanda fluid-dynamics demonstration suspending a ping-pong ball steadily inside an angled airflow stream',
-  },
-  'howto-art': {
-    id: 'Contoh: Teknik shading arsir silang (cross-hatching) memakai pulpen tinta gel agar gambar sketsa wajah langsung berdimensi dramatis dalam 3 tahap sederhana',
-    en: 'Example: Three-stage contour cross-hatching technique with a fine-liner pen to build realistic cheekbone depth and rim light on portrait sketches',
   },
   'howto-productivity': {
     id: 'Contoh: Metode aturan 2-menit & blok fokus 25 menit untuk mengatasi menumpuknya tugas kuliah tanpa begadang dan tanpa aplikasi rumit',
@@ -403,7 +376,7 @@ export function getCategoryIdeaPlaceholder(
   lang: string
 ): string {
   const isEn = lang === 'en';
-  const entry = CATEGORY_IDEA_PLACEHOLDERS[categoryId];
+  const entry = CATEGORY_IDEA_PLACEHOLDERS[normalizeCategoryId(categoryId)];
   if (entry) {
     const baseText = isEn ? entry.en : entry.id;
     if (mode === 'manual_input') {
@@ -415,7 +388,7 @@ export function getCategoryIdeaPlaceholder(
   }
 
   const byGroup: Record<string, { id: string; en: string }> = {
-    'Storytelling & Entertainment': CATEGORY_IDEA_PLACEHOLDERS['social-relationship'],
+    'Storytelling & Entertainment': CATEGORY_IDEA_PLACEHOLDERS['time-travel'],
     'Visual & AI Creativity': CATEGORY_IDEA_PLACEHOLDERS['ai-transformation'],
     'Education, Facts & Mystery': CATEGORY_IDEA_PLACEHOLDERS['educational-facts'],
     'Social & Short-form Formats': CATEGORY_IDEA_PLACEHOLDERS['animal-pet'],
@@ -431,5 +404,4 @@ export function getCategoryIdeaPlaceholder(
   }
   return fallbackText;
 }
-
 

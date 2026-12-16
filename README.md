@@ -1,16 +1,18 @@
 # Fixprom — AI Content Idea & Prompt Studio
 
-> **Fixprom: AI Content Idea & Prompt Studio** untuk kreator video pendek. Temukan ide berbasis 19 kategori dan pola tren terverifikasi, kunci identitas karakter dan dunia cerita, lalu kompilasi image prompt dan video prompt siap pakai untuk berbagai model AI (Universal, Google Veo, Kling, Runway, Luma).
+> **Fixprom: AI Content Idea & Prompt Studio** untuk kreator video pendek. Temukan ide berbasis 24 kategori dan pola tren terverifikasi, kunci identitas karakter dan dunia cerita, lalu kompilasi image prompt dan video prompt siap pakai untuk berbagai model AI (Universal, Google Veo, Kling, Runway, Luma).
 
 ---
 
 ## 🌟 Fitur Utama
 
-- **19 Kategori Konten dengan Creative Logic Mandiri**:
-  - Storytelling & Entertainment: Perjalanan Waktu, Stickman Animation, POV Experience, Relatable Animated Stories, Microdrama, What If.
-  - Visual & AI Creativity: AI Transformation, Miniature/Giant World, Fantasy & Mythology, Satisfying/Restoration, Scenic Visuals.
+- **24 Kategori Konten dengan Creative Logic Mandiri**:
+  - Storytelling & Entertainment: Perjalanan Waktu, Stickman Animation, Relatable Animated Stories, Microdrama, What If.
+  - Visual & AI Creativity: AI Transformation, Miniature/Giant World, Fantasy & Mythology, Satisfying/Restoration, Scenic Visuals, Kids Animation.
   - Education, Facts & Mystery: Educational Facts, Mystery & Horror.
-  - Social & Short-form: Animal/Pet POV, Comedy & Meme, Social Life, Challenges, Food & Imagination, Product Story & AI Ad.
+  - Social & Short-form: Animal/Pet POV, Comedy & Meme, Food & Imagination.
+  - Commercial: Product Story & AI Ad, Affiliate Marketing.
+  - How-To: Cooking, DIY (termasuk reparasi & trik rumah), Gardening, Survival, Science, Productivity.
 - **Context Engine Terintegrasi (Default: Indonesia Natural)**:
   - 9 Golden Rules of Context Authenticity: Menghindari stereotip buatan (warung/motor bebek sembarangan), tidak memaksa Jakarta-sentris, dan menjaga dialog bahasa Indonesia kasual natural.
   - Prompt teknis visual otomatis berbahasa Inggris untuk kompatibilitas maksimal dengan model AI dunia.

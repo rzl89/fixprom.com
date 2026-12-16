@@ -15,8 +15,8 @@ describe('Trend Radar Curator, Smart Merge & Weekly Schedule', () => {
     expect(labels.weekLabelEn).toBe('Week 1, December 2026');
   });
 
-  it('validates categoryRelevance against all 31 Fixprom categories and enforces HTTPS sourceUrl', () => {
-    expect(VALID_TREND_CATEGORY_IDS.length).toBe(31);
+  it('validates categoryRelevance against all 24 Fixprom categories and enforces HTTPS sourceUrl', () => {
+    expect(VALID_TREND_CATEGORY_IDS.length).toBe(24);
 
     const sanitized = normalizeTrendItem({
       title: 'Test Trend',
@@ -50,7 +50,7 @@ describe('Trend Radar Curator, Smart Merge & Weekly Schedule', () => {
         platform: 'instagram_reels',
         status: 'verified_trend',
         pinned: false,
-        categoryRelevance: ['pov-experience'],
+        categoryRelevance: ['time-travel'],
       }),
       normalizeTrendItem({
         id: 'evergreen-1',
@@ -70,7 +70,7 @@ describe('Trend Radar Curator, Smart Merge & Weekly Schedule', () => {
         description: 'Tren baru hasil riset minggu ini',
         platform: 'tiktok' as const,
         status: 'verified_trend' as const,
-        categoryRelevance: ['microdrama', 'pov-experience'],
+        categoryRelevance: ['microdrama', 'time-travel'],
       },
       {
         // Duplicate title of pinned card — should be skipped cleanly

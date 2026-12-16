@@ -443,7 +443,7 @@ export const AdminPanelPage: React.FC = () => {
     showToast({ type: 'success', title: 'Pengaturan Disimpan ke Cloud', message: 'Semua perubahan Model LLM, Harga Pro/Studio, Durasi Trial & Status BYOK telah tersinkronisasi realtime ke seluruh web.' });
   };
 
-  // Sync payment methods, Duitku config & 31-category System Prompt from Supabase on mount
+  // Sync payment methods, Duitku config & 24-category System Prompt from Supabase on mount
   useEffect(() => {
     if (isAuthenticated) {
       void fetchPaymentMethods();
@@ -1411,7 +1411,7 @@ export const AdminPanelPage: React.FC = () => {
         },
         {
           id: 'prompts' as const,
-          label: 'System Prompt 31 Kategori',
+          label: 'System Prompt 24 Kategori',
           icon: <Sparkles className="w-4 h-4 shrink-0" />,
         },
         {
@@ -2224,7 +2224,7 @@ export const AdminPanelPage: React.FC = () => {
         {activeTab === 'models' && <AiModelGalleryEditor />}
         {activeTab === 'aiImageTools' && <AiImageToolsManager />}
 
-        {/* ══ TAB: 31 System Prompt Kategori ════════════════ */}
+        {/* ══ TAB: 24 System Prompt Kategori ════════════════ */}
         {activeTab === 'prompts' && <CategoryPromptEditor />}
 
         {/* ══ TAB: Trend Radar & Auto-Update Mingguan ════════════════════════ */}

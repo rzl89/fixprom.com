@@ -164,15 +164,15 @@ export const ToolsPage: React.FC = () => {
             </p>
             <p className="text-xs text-ink-secondary leading-relaxed pt-1">
               {t(
-                'Buka 77 alat visual AI yang dikurasi berdasarkan 31 kategori konten Fixprom, termasuk 4 studio khusus.',
-                'Unlock 77 curated AI visual tools organized around all 31 Fixprom content categories, including 4 dedicated studios.'
+                'Buka 77 alat visual AI yang dikurasi berdasarkan 24 kategori konten Fixprom, termasuk 4 studio khusus.',
+                'Unlock 77 curated AI visual tools organized around all 24 Fixprom content categories, including 4 dedicated studios.'
               )}
             </p>
           </div>
 
           <div className="p-4 rounded-xl bg-paper border border-paper-line text-left space-y-2.5">
             {[
-              '31 Kategori Konten dengan 73 Template Visual + 4 Studio Khusus',
+              '24 Kategori Konten dengan 73 Template Visual + 4 Studio Khusus',
               'Outfit 3 Quarter View Studio (Kategori Fotografi & Editorial)',
               'Product Packshot Studio v3 + Vision QA (Kategori Produk & Brand)',
               'Copy prompt Bahasa Inggris lengkap — 1 kredit pada copy pertama per tool',
@@ -361,7 +361,7 @@ export const ToolsPage: React.FC = () => {
         <div className="space-y-1 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-cinema-accent text-xs font-bold tracking-wide uppercase">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>FIXPROM · 31 KATEGORI KONTEN · 77 TOOLS</span>
+            <span>FIXPROM · 24 KATEGORI KONTEN · 77 TOOLS</span>
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
             AI Image Tools
@@ -413,7 +413,7 @@ export const ToolsPage: React.FC = () => {
             className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>{t('Kembali ke 31 Kategori Konten (77 Tools)', 'Back to 31 Content Categories (77 AI Visual Tools)')}</span>
+            <span>{t('Kembali ke 24 Kategori Konten (77 Tools)', 'Back to 24 Content Categories (77 AI Visual Tools)')}</span>
           </button>
           <CharacterTurnaroundWorkspace />
         </div>
@@ -425,7 +425,7 @@ export const ToolsPage: React.FC = () => {
             className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>{t('Kembali ke 31 Kategori Konten (77 Tools)', 'Back to 31 Content Categories (77 AI Visual Tools)')}</span>
+            <span>{t('Kembali ke 24 Kategori Konten (77 Tools)', 'Back to 24 Content Categories (77 AI Visual Tools)')}</span>
           </button>
           <PackshotStudioWorkspace />
         </div>
@@ -438,7 +438,7 @@ export const ToolsPage: React.FC = () => {
           className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{t('Kembali ke 31 Kategori Konten (77 Tools)', 'Back to 31 Content Categories (77 AI Visual Tools)')}</span>
+          <span>{t('Kembali ke 24 Kategori Konten (77 Tools)', 'Back to 24 Content Categories (77 AI Visual Tools)')}</span>
         </button>
       <BentoTile className="p-5 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-paper-line">

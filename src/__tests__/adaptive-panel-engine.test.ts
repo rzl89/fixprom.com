@@ -83,10 +83,10 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
       resolveRecommendedPanelCount({ categoryId: 'comedy-meme', duration: '60s' }).panelCount
     ).toBe(6);
 
-    // Home Hacks & Productivity: 4-Panel Quick Hack
+    // Practical How-To: 6-Panel Compact Tutorial; Productivity: 4-Panel Quick Hack
     expect(
-      resolveRecommendedPanelCount({ categoryId: 'howto-home-hacks', duration: '15s' }).panelCount
-    ).toBe(4);
+      resolveRecommendedPanelCount({ categoryId: 'howto-diy', duration: '15s' }).panelCount
+    ).toBe(6);
     expect(
       resolveRecommendedPanelCount({ categoryId: 'howto-productivity', duration: '15s' }).panelCount
     ).toBe(4);
@@ -247,7 +247,7 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
     const quadPkg = compileCanonicalStoryboardBlueprint(
       {},
       {
-        categoryId: 'howto-home-hacks',
+        categoryId: 'howto-productivity',
         isAdOrAffiliate: false,
         totalSec: 15,
         targetAspectRatio: '9:16',
@@ -264,7 +264,7 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
     const mockProject: any = {
       id: 'p4',
       name: 'Lipat Baju 2 Detik',
-      categoryId: 'howto-home-hacks',
+      categoryId: 'howto-productivity',
       scenes: quadPkg.scenes,
       masterStoryboardImagePrompt: quadPkg.imagePromptJson,
       masterStoryboardVideoPrompt: quadPkg.videoPromptJson,
