@@ -235,6 +235,8 @@ describe('Advanced Parameters End-to-End Logic (Language, Dialogue Format, Idea 
       validationReport: {
         voiceoverRuleCompliant: boolean;
         microdramaDialogueRuleCompliant: boolean;
+        microdramaWardrobeRuleCompliant: boolean;
+        microdramaQualityRuleCompliant: boolean;
         microdramaDialogueTurns: number;
         microdramaDialogueSpeakers: number;
       };
@@ -255,6 +257,8 @@ describe('Advanced Parameters End-to-End Logic (Language, Dialogue Format, Idea 
     expect(pkg.characters[0].consistencyAnchors.join(' ')).toContain('WARDROBE LOCK');
     expect(pkg.characters[1].consistencyAnchors.join(' ')).toContain('WARDROBE LOCK');
     expect(pkg.validationReport.microdramaDialogueRuleCompliant).toBe(true);
+    expect(pkg.validationReport.microdramaWardrobeRuleCompliant).toBe(true);
+    expect(pkg.validationReport.microdramaQualityRuleCompliant).toBe(true);
     expect(pkg.validationReport.microdramaDialogueTurns).toBeGreaterThanOrEqual(3);
     expect(pkg.validationReport.microdramaDialogueSpeakers).toBe(2);
     expect(pkg.validationReport.voiceoverRuleCompliant).toBe(true);
