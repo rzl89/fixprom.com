@@ -1,5 +1,6 @@
 // @ts-nocheck
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { developStoryFromIdea } from '../lib/ai-generator';
 import {
   MICRODRAMA_CORE_PROMPT_FIELDS,
   MICRODRAMA_DIALOGUE_BUDGETS,
@@ -27,6 +28,7 @@ import {
   resolveCategoryPrompt,
 } from '../lib/flowstoryboard/category-prompt-registry.mjs';
 import {
+  buildContinuousClipSegmentsPack,
   normalizeEpisodicConfig,
   normalizeSeriesBible,
 } from '../lib/flowstoryboard/microdrama-series-engine.mjs';
@@ -410,6 +412,205 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     expect(allocated.panelLines.filter(Boolean)).toHaveLength(8);
     expect(allocated.panelLines[7]).toContain('h11');
     expect(allocated.voTimelineLines).toHaveLength(8);
+  });
+
+  it('keeps the full microdrama dialogue in the continuous clip pack and strips speaker labels only from the 1-file TTS text', () => {
+    const spoken = [
+      'Pak, meja Anda sudah siap. Silakan duduk sekarang juga.',
+      'Saya tidak minta meja ini. Panggil manajer Anda sekarang.',
+      'Maaf, Pak. Saya akan memanggil beliau segera mungkin.',
+      'Cepat sedikit. Saya tidak punya waktu lama hari ini.',
+      'Beliau sedang datang. Mohon tunggu sebentar di sini.',
+      'Saya sudah menunggu cukup lama. Ini benar-benar buruk.',
+      'Maafkan saya. Saya akan segera memperbaikinya sekarang juga.',
+      'Baiklah. Saya memberi Anda satu kesempatan lagi hari ini.',
+    ];
+    const speakers = ['Sari', 'Raka'];
+    const scenes = spoken.map((line, idx) => ({
+      sceneNumber: idx + 1,
+      beatTitle: `Panel ${idx + 1}`,
+      purpose: 'Advance the conflict',
+      summary: `Aksi panel ${idx + 1}`,
+      englishAction: `Raka and Sari face each other at the hotel restaurant table in panel ${idx + 1}.`,
+      action: `Aksi panel ${idx + 1}`,
+      reaction: 'Tense reaction',
+      englishReaction: 'Tense restrained micro-expression',
+      dialogue: `${speakers[idx % 2]}: ${line}`,
+      dialogueSpeaker: speakers[idx % 2],
+      dialogueIntent: 'Answers the previous line',
+      dialogueRespondsTo: idx === 0 ? 'Opening event' : 'Previous line',
+      visibleCharacters: ['Raka', 'Sari'],
+      voiceTag: '',
+      camera: { shot: 'Medium Close-Up', angle: 'Eye-level', movement: 'Slow push in', framing: '9:16' },
+      lighting: 'Warm practical interior light',
+      location: { environmentType: 'indoor', description: 'Restoran hotel', timeOfDay: 'Malam', weather: 'Cerah' },
+      props: ['Meja'],
+    }));
+    const pack = buildContinuousClipSegmentsPack({
+      scenes: scenes as any,
+      characters: [
+        { name: 'Raka', englishAnchor: 'Indonesian man, black suit' },
+        { name: 'Sari', englishAnchor: 'Indonesian woman, black service dress' },
+      ],
+      totalSeconds: 60,
+      categoryId: 'microdrama',
+      targetModel: 'universal-neutral',
+      includeVoiceover: true,
+      // Legacy saved projects may still say 'auto'; microdrama must still be character dialogue.
+      dialogueMode: 'auto',
+      panelCount: 8,
+    });
+
+    expect(pack.segmentCount).toBe(8);
+    expect(pack.items.filter((item) => item.voiceoverText).length).toBe(8);
+    spoken.forEach((line, idx) => {
+      expect(pack.items[idx].voiceoverText).toContain(line);
+      expect(pack.fullContinuousVoiceoverScript).toContain(line);
+    });
+    // The 1-file TTS text must never make the TTS read "Sari:" / "Raka:" aloud.
+    expect(pack.fullContinuousVoiceoverScript).not.toContain('Sari:');
+    expect(pack.fullContinuousVoiceoverScript).not.toContain('Raka:');
+    expect(pack.fullContinuousVoiceoverScript).not.toContain('Tema:');
+    expect(pack.fullContinuousVoiceoverScript).not.toContain('[Detik');
+    // The per-segment prompt keeps speaker attribution for lip-sync.
+    expect(pack.items[0].voiceoverText).toContain('Sari:');
+    expect(pack.items[0].promptText).toContain('Synchronized Spoken Dialogue');
+    expect(pack.items[0].voiceoverText).not.toBe(pack.fullContinuousVoiceoverScript);
+  });
+
+  it('keeps full microdrama dialogue, speaker metadata and age when a successful server package is mapped on the client', async () => {
+    const spoken = [
+      'Pak, meja Anda sudah siap. Silakan duduk sekarang juga.',
+      'Saya tidak minta meja ini. Panggil manajer Anda sekarang.',
+      'Maaf, Pak. Saya akan memanggil beliau segera mungkin.',
+      'Cepat sedikit. Saya tidak punya waktu lama hari ini.',
+      'Beliau sedang datang. Mohon tunggu sebentar di sini.',
+      'Saya sudah menunggu cukup lama. Ini benar-benar buruk.',
+      'Maafkan saya. Saya akan segera memperbaikinya sekarang juga.',
+      'Baiklah. Saya memberi Anda satu kesempatan lagi hari ini.',
+    ];
+    const speakers = ['Sari', 'Raka'];
+    const scenes = spoken.map((line, idx) => ({
+      sceneNumber: idx + 1,
+      beatTitle: `Panel ${idx + 1}`,
+      purpose: 'Advance the conflict',
+      summary: `Aksi panel ${idx + 1}`,
+      action: `Aksi panel ${idx + 1}`,
+      englishAction: `Raka and Sari face each other at the hotel restaurant table in panel ${idx + 1}.`,
+      reaction: 'Tense reaction',
+      englishReaction: 'Tense restrained micro-expression',
+      dialogue: `${speakers[idx % 2]}: "${line}"`,
+      dialogueSpeaker: speakers[idx % 2],
+      dialogueIntent: 'Answers the previous line',
+      dialogueRespondsTo: idx === 0 ? 'Opening event' : 'Previous line',
+      visibleCharacters: ['Raka', 'Sari'],
+      silentBeatReason: '',
+      voiceTag: '',
+      camera: { shot: 'Medium Close-Up', angle: 'Eye-level', movement: 'Slow push in', framing: '9:16' },
+      lighting: 'Warm practical interior light',
+      location: { environmentType: 'indoor', description: 'Restoran hotel', timeOfDay: 'Malam', weather: 'Cerah' },
+      props: ['Meja'],
+    }));
+    const fakePackage = {
+      characters: [
+        {
+          name: 'Sari',
+          age: 27,
+          role: 'Pelayan',
+          appearance: 'Wanita muda rambut diikat',
+          clothing: 'Gaun pelayan hitam dengan kerah putih dan celemek',
+          personality: 'Tegas',
+          voiceStyle: 'Suara perempuan muda',
+          consistencyAnchors: ['Rambut diikat'],
+          englishAnchor: 'Sari, 27-year-old Indonesian waitress, black service dress with white collar and apron',
+        },
+        {
+          name: 'Raka',
+          age: 34,
+          role: 'Tamu',
+          appearance: 'Pria berjas hitam',
+          clothing: 'Jas hitam dengan dasi emas dan saputangan saku',
+          personality: 'Arogan',
+          voiceStyle: 'Suara laki-laki rendah',
+          consistencyAnchors: ['Dasi emas'],
+          englishAnchor: 'Raka, 34-year-old Indonesian guest, black tailored suit with gold tie and pocket square',
+        },
+      ],
+      worldBible: {
+        name: 'Restoran Hotel',
+        environmentType: 'indoor',
+        description: 'Restoran hotel kelas menengah',
+        englishEnvironment: 'Warm middle-class hotel restaurant at night',
+        timeOfDay: 'Malam',
+        weather: 'Cerah',
+        props: ['Meja'],
+        rules: ['Konsisten'],
+        moodAndTone: 'Tegang',
+        colorPalette: ['#0A0A0E', '#F59E0B', '#27272A', '#E4E4E7'],
+      },
+      scenes,
+      planSummary: ['Gaya Visual & Rasio: Vertical Microdrama Realism (9:16)'],
+    };
+
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, package: fakePackage, includedImageRender: false }),
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const result = await developStoryFromIdea(
+        {
+          id: 'idea-microdrama-online',
+          categoryId: 'microdrama',
+          title: 'Meja untuk Raka',
+          hook: 'Raka duduk tanpa dipersilakan.',
+          premise: 'Seorang tamu meremehkan pelayan di depan para saksi.',
+          synopsis: 'Pelayan harus mempertahankan martabatnya sebelum manajer datang.',
+          storyBeats: [],
+          conflict: 'Tamu sombong menuntut dilayani lebih cepat.',
+          ending: 'Pelayan mendapat kesempatan kedua.',
+          estimatedDuration: '60s',
+          visualStyle: 'microdrama_vertical',
+          platform: 'tiktok',
+          suggestedLocation: 'Restoran hotel',
+          saved: false,
+          createdAt: new Date().toISOString(),
+        } as any,
+        8,
+        'universal-neutral',
+        'indonesian',
+        {
+          duration: '60s',
+          visualStyle: 'microdrama_vertical' as any,
+          dialogueMode: 'character_dialogue',
+          includeVoiceoverInVideo: true,
+          targetSceneCount: 8,
+        } as any
+      );
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      // Client mapping must NOT cut the 18-word, two-sentence utterance to 10 words.
+      expect(result.scenes[0].dialogue).toContain(spoken[0]);
+      expect(result.scenes[0].dialogue).toContain('Silakan duduk sekarang juga.');
+      expect(result.scenes[0].dialogueSpeaker).toBe('Sari');
+      expect(result.scenes[0].dialogueIntent).toBe('Answers the previous line');
+      expect(result.scenes[0].dialogueRespondsTo).toBe('Opening event');
+      expect(result.scenes[0].visibleCharacters).toEqual(['Raka', 'Sari']);
+      expect(result.scenes[0].voiceoverLine).toBe('');
+      expect(result.scenes[0].narration).toBe('');
+      expect(result.characters[0].age).toBe(27);
+      expect(result.characters[1].age).toBe(34);
+
+      // The rebuilt video JSON reads the same full dialogue as the final storyboard scenes.
+      const voLines = result.videoPromptJson.audio_design?.voiceover?.lines || [];
+      expect(voLines).toHaveLength(8);
+      expect(voLines[0].speaker).toBe('Sari');
+      expect(voLines[0].line).toBe(spoken[0]);
+      expect(result.videoPromptJson.timeline[0].audio).toContain(spoken[0]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('injects the new rules into the static-first ideas prompt with no legacy microdrama engine block', () => {

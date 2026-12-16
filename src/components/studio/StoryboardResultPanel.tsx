@@ -2340,13 +2340,17 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                               copyWithFeedback(
                                 'continuous_full_vo',
                                 continuousClipsPack.fullContinuousVoiceoverScript,
-                                'Naskah Voiceover Utuh (Natural 1-File)'
+                                hasActiveMicrodramaScenes
+                                  ? 'Naskah Dialog Utuh (Tanpa Label Pembicara · 1 File TTS)'
+                                  : 'Naskah Voiceover Utuh (Natural 1-File)'
                               )
                             }
                           >
                             {copiedKey === 'continuous_full_vo'
                               ? 'Naskah Utuh Tersalin!'
-                              : 'Salin Naskah VO Utuh (1 File)'}
+                              : hasActiveMicrodramaScenes
+                                ? 'Salin Naskah Dialog (1 File)'
+                                : 'Salin Naskah VO Utuh (1 File)'}
                           </Button>
                         )}
                       </div>
@@ -2355,7 +2359,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     {includeVo && continuousClipsPack.fullContinuousVoiceoverScript && (
                       <div className="p-2.5 rounded-lg bg-white border border-emerald-200 space-y-1">
                         <div className="text-[11px] font-bold text-emerald-950">
-                          Naskah Voiceover Utuh (Siap Baca / 1 File TTS Natural):
+                          {hasActiveMicrodramaScenes
+                            ? 'Naskah Dialog Utuh (Tanpa Label Pembicara · 1 File TTS Natural):'
+                            : 'Naskah Voiceover Utuh (Siap Baca / 1 File TTS Natural):'}
                         </div>
                         <p className="text-xs text-ink leading-relaxed">
                           &ldquo;{continuousClipsPack.fullContinuousVoiceoverScript}&rdquo;

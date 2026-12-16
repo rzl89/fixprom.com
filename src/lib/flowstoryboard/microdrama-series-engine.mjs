@@ -1304,7 +1304,11 @@ export function buildContinuousClipSegmentsPack({
   const segCount = segSpec.segmentCount;
   const isAffiliateOrCommercial =
     categoryId === 'affiliate-marketing' || categoryId === 'product-story';
-  const isCharDialogue = Boolean(includeVoiceover && dialogueMode === 'character_dialogue');
+  const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
+  // Microdrama is ALWAYS character-to-character dialogue (no narrator), even if an older
+  // saved project still carries dialogueMode 'auto' or 'none'.
+  const effectiveDialogueMode = isMicrodrama ? 'character_dialogue' : dialogueMode;
+  const isCharDialogue = Boolean(includeVoiceover && effectiveDialogueMode === 'character_dialogue');
   const normCultural = normalizeMicrodramaCulturalStylePreset(culturalStylePreset, categoryId);
   const isKDrama = isPrimaryMicrodramaCategory(categoryId) && normCultural === 'korean_drama_realistic';
 
@@ -1382,11 +1386,21 @@ export function buildContinuousClipSegmentsPack({
     let voiceTag = '';
     let speakerAttribution = '';
     if (includeVoiceover && panelScenesForSeg.length > 0) {
-      const segMaxWords = Math.max(5, Math.min(18, Math.round((segSec - 0.75) * 1.9)));
+      // Microdrama dialogue is already budgeted by the Short Drama Studio rules (whole episode)
+      // and compiled line-for-line in the storyboard. NEVER trim a character utterance to the
+      // generic ~13-word clip ceiling here: that made the 1-file TTS script shorter than the
+      // dialogue in the final storyboard panels.
+      const segMaxWords = isMicrodrama
+        ? Number.MAX_SAFE_INTEGER
+        : Math.max(5, Math.min(18, Math.round((segSec - 0.75) * 1.9)));
       const collectedParts = [];
       let firstTag = '';
       for (const sc of panelScenesForSeg) {
-        const rawLine = String(sc?.dialogue || sc?.voiceoverLine || sc?.narration || '').trim();
+        const rawLine = String(
+          isMicrodrama
+            ? sc?.dialogue || ''
+            : sc?.dialogue || sc?.voiceoverLine || sc?.narration || ''
+        ).trim();
         if (!rawLine) continue;
         const { voiceTag: extractedTag } = extractLeadingVoiceTag(rawLine);
         if (!firstTag && (sc?.voiceTag || extractedTag)) {
@@ -1397,7 +1411,7 @@ export function buildContinuousClipSegmentsPack({
         });
         if (!cleanedLine) continue;
         const spokenBody = isCharDialogue ? cleanedLine : stripSpeakerPrefix(cleanedLine);
-        const polished = polishNaturalIndonesianVo(spokenBody);
+        const polished = isMicrodrama ? spokenBody : polishNaturalIndonesianVo(spokenBody);
         if (polished) collectedParts.push(ensureTerminalPunctuation(polished));
       }
 
@@ -1493,7 +1507,7 @@ export function buildContinuousClipSegmentsPack({
           delivery.faceVisible
             ? `Synchronized Spoken ${isCharDialogue ? 'Dialogue' : 'Voiceover'}${deliveryPhrase ? ` (${deliveryPhrase})` : ''}`
             : `Off-Camera Voiceover${deliveryPhrase ? ` (${deliveryPhrase})` : ''} (mouth natural/unmoving)`
-        } in natural Indonesian (~130 WPM, -14 LUFS vocal clarity, SFX ducked -8 dB): "${voiceoverText}". Finish every syllable cleanly with >= ${breathingBufferSeconds.toFixed(1)}s breathing settle before ${segSec}s end so speech NEVER cuts off.`
+        } in ${isCharDialogue ? "the character's spoken dialogue language" : 'natural Indonesian'} (~130 WPM, -14 LUFS vocal clarity, SFX ducked -8 dB): "${voiceoverText}". Finish every syllable cleanly with >= ${breathingBufferSeconds.toFixed(1)}s breathing settle before ${segSec}s end so speech NEVER cuts off.`
       : `Pure Visual & Tactile Foley Audio (~${segSec}s): crisp ambient room/environment SFX and kinetic motion foley only (zero spoken voiceover or narrator).`;
 
     const modelHeader = segSpec.isGoogleFlow
@@ -1568,7 +1582,13 @@ export function buildContinuousClipSegmentsPack({
   const spokenSegments = segmentItems.filter((it) => Boolean(it.voiceoverText));
   const fullContinuousVoiceoverScript =
     spokenSegments.length > 0
-      ? spokenSegments.map((it) => ensureTerminalPunctuation(it.voiceoverText)).join(' ')
+      ? spokenSegments
+          .map((it) => {
+            const withPunctuation = ensureTerminalPunctuation(it.voiceoverText);
+            // Single-file TTS must read ONLY the spoken words — never the speaker label.
+            return isCharDialogue ? stripSpeakerPrefix(withPunctuation) : withPunctuation;
+          })
+          .join(' ')
       : '';
   const fullTimedVoiceoverScript =
     spokenSegments.length > 0

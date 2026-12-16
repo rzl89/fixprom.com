@@ -672,6 +672,7 @@ export async function developStoryFromIdea(
   const resolvedStyleNeg = getStyleNegativePrompt(resolvedStyleSpec.id);
   const resolvedCategoryNeg = getCategoryNegativePrompt(idea.categoryId);
   const isKidsAnimationCategory = idea.categoryId === 'kids-animation';
+  const isMicrodramaCategory = idea.categoryId === 'microdrama';
   const defaultSceneCount = isAdOrAffiliate ? 9 : 8;
   const effectiveCount =
     typeof options?.targetSceneCount === 'number' && options.targetSceneCount >= 1
@@ -807,8 +808,18 @@ export async function developStoryFromIdea(
       }),
     });
 
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(
+        errBody?.message || errBody?.error || `Server storyboard error (HTTP ${res.status}).`
+      );
+    }
+
     if (res.ok) {
       const data = await res.json();
+      if (!data.success || !data.package) {
+        throw new Error(data?.message || data?.error || 'Server tidak mengembalikan paket storyboard.');
+      }
       if (data.success && data.package) {
         if (typeof window !== 'undefined' && typeof data.newBalance === 'number') {
           useSubscriptionStore.getState().syncCreditsBalance(data.newBalance, 'develop_story', data.creditsCost ?? 3);
@@ -828,6 +839,9 @@ export async function developStoryFromIdea(
           id: `char_${Date.now()}_${idx + 1}`,
           projectId,
           name: c.name || (idx === 0 ? 'Protagonis Utama' : `Karakter ${idx + 1}`),
+          ...(Number.isFinite(Number(c.age)) && Number(c.age) > 0
+            ? { age: Math.round(Number(c.age)) }
+            : {}),
           role: c.role || (idx === 0 ? 'Protagonis Utama' : 'Protagonis Pendukung'),
           appearance: c.appearance || 'Karakter utama dengan penampilan khas.',
           clothing: c.clothing || 'Kostum kanonis karakter.',
@@ -874,6 +888,29 @@ export async function developStoryFromIdea(
             : ['#0A0A0E', '#F59E0B', '#27272A', '#E4E4E7'],
         };
 
+        // Microdrama dialogue is one utterance with 1–4 short sentences per panel (9–22 words).
+        // The old 10-word sanitize cap silently truncated it, so TTS read a different script
+        // than the generated storyboard. Keep the full speaker-prefixed line for microdrama.
+        const mapSceneDialogueForClient = (rawScene: any): string | undefined => {
+          const rawDialogue = String(rawScene?.dialogue || '').trim();
+          if (isMicrodramaCategory) {
+            if (!rawDialogue) return '';
+            return (
+              sanitizeVoiceoverLine(rawDialogue, 100000, { preserveSpeakerPrefix: true }) ||
+              rawDialogue
+            );
+          }
+          return includeVoiceoverInVideo
+            ? sanitizeVoiceoverLine(rawScene?.dialogue, 10) || rawScene?.dialogue
+            : undefined;
+        };
+        const mapSceneNarrationForClient = (rawScene: any): string | undefined => {
+          if (isMicrodramaCategory) return '';
+          return includeVoiceoverInVideo
+            ? sanitizeVoiceoverLine(rawScene?.narration, 12) || rawScene?.narration
+            : undefined;
+        };
+
         const scenes: Scene[] = rawScenes.map((s: any, idx: number): Scene => ({
           id: `scene_${Date.now()}_${idx + 1}`,
           projectId,
@@ -889,8 +926,8 @@ export async function developStoryFromIdea(
           },
           characterActions: s.characterActions || `${character.name} mengamati situasi di sekelilingnya.`,
           props: Array.isArray(s.props) ? s.props : ['Perangkat digital'],
-          dialogue: includeVoiceoverInVideo ? sanitizeVoiceoverLine(s.dialogue, 10) || s.dialogue : undefined,
-          narration: includeVoiceoverInVideo ? sanitizeVoiceoverLine(s.narration, 12) || s.narration : undefined,
+          dialogue: mapSceneDialogueForClient(s),
+          narration: mapSceneNarrationForClient(s),
           camera: {
             shot: s.camera?.shot || 'Medium Close-Up',
             angle: s.camera?.angle || 'Eye-level',
@@ -925,22 +962,42 @@ export async function developStoryFromIdea(
           emotion: s.emotion,
           ...(includeVoiceoverInVideo
             ? (() => {
-                const cleanSceneVo = sanitizeVoiceoverLine(
-                  s.voiceoverLine || s.voiceover || s.dialogue || s.narration,
-                  10
-                );
-                const rawVoForTag =
-                  s.voiceoverLine || s.voiceover || s.dialogue || s.narration || '';
+                const rawVoForTag = isMicrodramaCategory
+                  ? s.dialogue || ''
+                  : s.voiceoverLine || s.voiceover || s.dialogue || s.narration || '';
+                const cleanSceneVo = isMicrodramaCategory
+                  ? ''
+                  : sanitizeVoiceoverLine(rawVoForTag, 10);
+                const hasSpokenSpeech = isMicrodramaCategory
+                  ? Boolean(String(s.dialogue || '').trim())
+                  : Boolean(cleanSceneVo);
                 const resolvedVoiceTag = normalizeSceneVoiceTag(
                   s.voiceTag || s.voice_tag || extractLeadingVoiceTag(rawVoForTag).voiceTag,
-                  { hasSpeech: Boolean(cleanSceneVo) }
+                  { hasSpeech: hasSpokenSpeech }
                 );
                 return {
                   ...(resolvedVoiceTag ? { voiceTag: resolvedVoiceTag } : {}),
-                  voiceoverLine: sanitizeVoiceoverLine(s.voiceoverLine || s.voiceover, 10),
+                  // Microdrama has no narrator/voiceover field: all speech stays in `dialogue`.
+                  voiceoverLine: isMicrodramaCategory
+                    ? ''
+                    : sanitizeVoiceoverLine(s.voiceoverLine || s.voiceover, 10),
                 };
               })()
             : { voiceoverLine: '' }),
+          ...(isMicrodramaCategory
+            ? {
+                dialogueSpeaker:
+                  s.dialogueSpeaker || s.dialogue_speaker || '',
+                dialogueIntent:
+                  s.dialogueIntent || s.dialogue_intent || '',
+                dialogueRespondsTo:
+                  s.dialogueRespondsTo || s.dialogue_responds_to || '',
+                visibleCharacters: Array.isArray(s.visibleCharacters)
+                  ? s.visibleCharacters
+                  : [],
+                silentBeatReason: s.silentBeatReason || '',
+              }
+            : {}),
         }));
 
         // Mock project representation to compute or validate FlowStoryboard package
@@ -1053,10 +1110,25 @@ export async function developStoryFromIdea(
               : {}),
           };
         }
+        throw new Error('Paket storyboard dari server kosong (tidak ada scene).');
       }
     }
   } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err || '');
+    if (isMicrodramaCategory) {
+      // Never fabricate a microdrama storyboard from summaries. The old local fallback turned
+      // the premise/title into fake "dialogue", so the TTS script could not match the final
+      // storyboard image. Surface the real server error and let the creator retry instead.
+      console.info('Backend story develop proxy failed for microdrama; refusing synthetic fallback.', err);
+      throw new Error(
+        `Gagal menyusun storyboard Microdrama dari server. Storyboard sintetis tidak dibuat. ${detail || 'Silakan coba lagi.'}`.trim()
+      );
+    }
     console.info('Backend story develop proxy offline, utilizing Algorithmic Context Engine.', err);
+  }
+
+  if (isMicrodramaCategory) {
+    throw new Error('Gagal menyusun storyboard Microdrama dari server. Storyboard sintetis tidak dibuat. Silakan coba lagi.');
   }
 
   // 2. Deterministic Algorithmic Fallback — derive characters from idea data, not hardcoded names

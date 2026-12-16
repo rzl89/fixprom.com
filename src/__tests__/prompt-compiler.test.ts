@@ -282,51 +282,35 @@ describe('Prompt Compiler & Exporter', () => {
     expect(result.imagePromptJson?.negative_prompt).not.toContain('human bystander');
   });
 
-  it('keeps theme labels out of character names and syncs fallback VO with each scene visual', async () => {
+  it('refuses to fabricate a microdrama storyboard from theme summaries when the server is unavailable', async () => {
     const themeBrief =
       'Tema Pilihan: Keadilan Sosial & Karma Instan — Orang sombong yang mempermalukan pelayan ternyata bos investornya';
-    const result = await developStoryFromIdea(
-      {
-        id: 'idea-theme-brief',
-        categoryId: 'microdrama',
-        title: themeBrief,
-        hook: themeBrief,
-        premise: themeBrief,
-        synopsis: themeBrief,
-        storyBeats: [],
-        conflict: '',
-        ending: '',
-        estimatedDuration: '15s',
-        visualStyle: 'cinematic_realistic',
-        platform: 'tiktok',
-        suggestedLocation: 'Restoran modern di Jakarta',
-        localizationNotes: 'Bahasa Indonesia santai',
-        creativeRationale: 'Karma instan',
-        saved: false,
-        createdAt: new Date().toISOString(),
-      },
-      8,
-      'universal-neutral',
-      'indonesian'
-    );
-
-    const names = result.characters.map((character) => character.name);
-    expect(names).not.toContain('Tema');
-    expect(names).not.toContain('Pilihan');
-    expect(names).toContain('Pelayan');
-    expect(names).toContain('Bos');
-
-    for (const scene of result.scenes) {
-      if (!scene.dialogue) continue;
-      expect(scene.dialogueSpeaker).toBeTruthy();
-      expect(scene.dialogueRespondsTo).toBeTruthy();
-      expect(scene.dialogue).not.toMatch(/\([^)]*$/);
-      const spokenWords = new Set(scene.dialogue.toLowerCase().match(/\p{L}{4,}/gu) || []);
-      const visualText = `${scene.action || ''} ${scene.summary} ${scene.imagePrompt}`.toLowerCase();
-      expect([...spokenWords].some((word) => visualText.includes(word))).toBe(true);
-    }
-    expect(new Set(result.scenes.map((scene) => scene.dialogueSpeaker).filter(Boolean)).size)
-      .toBeGreaterThanOrEqual(2);
+    await expect(
+      developStoryFromIdea(
+        {
+          id: 'idea-theme-brief',
+          categoryId: 'microdrama',
+          title: themeBrief,
+          hook: themeBrief,
+          premise: themeBrief,
+          synopsis: themeBrief,
+          storyBeats: [],
+          conflict: '',
+          ending: '',
+          estimatedDuration: '15s',
+          visualStyle: 'cinematic_realistic',
+          platform: 'tiktok',
+          suggestedLocation: 'Restoran modern di Jakarta',
+          localizationNotes: 'Bahasa Indonesia santai',
+          creativeRationale: 'Karma instan',
+          saved: false,
+          createdAt: new Date().toISOString(),
+        },
+        8,
+        'universal-neutral',
+        'indonesian'
+      )
+    ).rejects.toThrow(/Gagal menyusun storyboard Microdrama dari server/i);
   });
 
   it('provides category-specific negativePrompt for all 24 categories and injects them into storyboard outputs without kids-animation human hardcode', () => {
