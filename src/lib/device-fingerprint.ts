@@ -258,7 +258,6 @@ export interface TrialEligibilityResult {
   reason?:
     | 'ALLOWED'
     | 'DEVICE_ALREADY_USED_TRIAL'
-    | 'EMAIL_ALREADY_USED_TRIAL'
     | 'TRIAL_USED_COOKIE'
     | 'DATABASE_BLOCKED'
     | 'IP_NETWORK_ALREADY_USED_TRIAL'
