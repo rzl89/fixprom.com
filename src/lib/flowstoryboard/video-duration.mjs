@@ -18,11 +18,16 @@ import {
 
 function splitCharacterDialogueLine(rawLine = '', fallbackSpeaker = '') {
   const line = String(rawLine || '').trim();
+  const cleanSpeech = (value) => String(value || '').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '').trim();
+  const directed = /^([^:]{1,24})\s*(?:→|->)\s*([^:]{1,24}):\s*(.+)$/i.exec(line);
+  if (directed) return { speaker: directed[1].trim(), spokenText: cleanSpeech(directed[3]) };
+  if (/^[^:]{1,24}\s*(?:→|->)\s*[^:]{1,24}$/i.test(line)) return { speaker: '', spokenText: '' };
   const match = /^([^:]{1,24}):\s*(.+)$/.exec(line);
-  if (match) return { speaker: match[1].trim(), spokenText: match[2].trim() };
+  if (match) return { speaker: match[1].trim(), spokenText: cleanSpeech(match[2]) };
+  if (/^[^:]{1,24}:\s*["'“”‘’]?$/i.test(line)) return { speaker: '', spokenText: '' };
   return {
     speaker: String(fallbackSpeaker || '').trim(),
-    spokenText: line,
+    spokenText: cleanSpeech(line),
   };
 }
 
