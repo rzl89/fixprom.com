@@ -580,7 +580,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
     usesOutfit3QuarterView: false,
     allowProductCta: false,
     supportsLockModeToggle: true,
-    defaultLockMode: 'face_and_outfit',
+    defaultLockMode: id === 'microdrama' ? 'face_only_adaptive' : 'face_and_outfit',
     uploadTitle: supportsObjectSlot
       ? 'Upload Foto Referensi Objek + Karakter Visual Kreatif (Opsional)'
       : 'Upload Foto Referensi + Model / Karakter Cerita (Opsional)',
