@@ -122,10 +122,62 @@ export function extractTrustedClientIp(req) {
   return raw.toLowerCase().replace(/^::ffff:/, '');
 }
 
+export function normalizeClientIpForAbuse(ip) {
+  let address = String(ip || '').trim().toLowerCase();
+  if (!address) return null;
+
+  // Collapse IPv4-mapped IPv6 to the same IPv4 identity.
+  if (address.startsWith('::ffff:')) {
+    const mappedV4 = address.slice('::ffff:'.length);
+    if (isIP(mappedV4) === 4) return mappedV4;
+  }
+
+  const version = isIP(address);
+  if (version === 4) return address;
+  if (version !== 6) return null;
+
+  // IPv6 privacy addresses can rotate within one LAN. Group by the /64
+  // network prefix so devices in the same subnet share the same network key.
+  if (address.includes('.')) {
+    const lastColon = address.lastIndexOf(':');
+    const ipv4Tail = address.slice(lastColon + 1);
+    const octets = ipv4Tail.split('.').map(Number);
+    if (
+      octets.length !== 4 ||
+      octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)
+    ) return null;
+
+    const high = ((octets[0] << 8) | octets[1]).toString(16);
+    const low = ((octets[2] << 8) | octets[3]).toString(16);
+    address = `${address.slice(0, lastColon + 1)}${high}:${low}`;
+  }
+
+  const halves = address.split('::');
+  if (halves.length > 2) return null;
+  const parseHalf = (value) =>
+    value
+      ? value.split(':').map((part) => Number.parseInt(part || '0', 16))
+      : [];
+  const left = parseHalf(halves[0] || '');
+  const right = parseHalf(halves[1] || '');
+  const missing = 8 - left.length - right.length;
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return null;
+
+  const groups = [...left, ...Array(missing).fill(0), ...right];
+  if (
+    groups.length !== 8 ||
+    groups.some((group) => !Number.isInteger(group) || group < 0 || group > 0xffff)
+  ) return null;
+
+  return `${groups.slice(0, 4).map((group) => group.toString(16)).join(':')}::/64`;
+}
+
 export function hashClientIp(ip, secret = SUPABASE_SERVICE_ROLE_KEY) {
-  if (!ip || !secret || String(secret).length < 32) return null;
+  if (!secret || String(secret).length < 32) return null;
+  const normalizedNetwork = normalizeClientIpForAbuse(ip);
+  if (!normalizedNetwork) return null;
   return createHmac('sha256', String(secret))
-    .update(String(ip).trim().toLowerCase())
+    .update(normalizedNetwork)
     .digest('hex');
 }
 
