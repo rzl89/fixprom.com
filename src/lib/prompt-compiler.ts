@@ -1133,11 +1133,13 @@ export function generateStoryboardVideoJson(
       const sceneSource = project.scenes?.[i];
       // NEVER fall back to sceneSource?.summary!
       const rawVo =
-        panel?.voiceover ||
-        sceneSource?.voiceoverLine ||
-        sceneSource?.dialogue ||
-        sceneSource?.narration ||
-        '';
+        project.categoryId === 'microdrama'
+          ? sceneSource?.dialogue || sceneSource?.voiceoverLine || panel?.voiceover || ''
+          : panel?.voiceover ||
+            sceneSource?.voiceoverLine ||
+            sceneSource?.dialogue ||
+            sceneSource?.narration ||
+            '';
       const delivery = classifyPanelVoiceoverDelivery({
         shot: panel?.shot_type || '',
         angle: panel?.camera || '',
@@ -1563,12 +1565,14 @@ export function applyVoiceoverModeToVideoJson(
     const timelineItems = videoJson.timeline || [];
     const candidates = timelineItems.map((t, idx) => {
       const scene = project.scenes?.[idx];
+      const currentSceneLine =
+        isCharacterDialogueMode
+          ? scene?.dialogue || scene?.voiceoverLine || ''
+          : scene?.voiceoverLine || scene?.dialogue || scene?.narration || '';
       const rawLine =
-        existingSlotMap.get(t.time) ||
-        scene?.voiceoverLine ||
-        scene?.dialogue ||
-        scene?.narration ||
-        '';
+        project.categoryId === 'microdrama'
+          ? currentSceneLine || existingSlotMap.get(t.time) || ''
+          : existingSlotMap.get(t.time) || currentSceneLine;
       const rawVoiceTag =
         existingTagMap.get(t.time) ||
         scene?.voiceTag ||
