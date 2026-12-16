@@ -587,7 +587,7 @@ export async function handleClaimWelcomeCredits(req, res, options = {}) {
 
   const body = parseBodySafe(req.body);
   const authHeader = String(req.headers?.authorization || req.headers?.Authorization || '').trim();
-  const bearerMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+  const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
   if (!bearerMatch) {
     return res.status(401).json({ success: false, error: 'AUTHENTICATION_REQUIRED' });
   }
