@@ -4,6 +4,7 @@ import {
   extractTrustedClientIp,
   hashClientIp,
   isDisposableEmailServer,
+  checkAuthShieldRateLimit,
 } from './auth-shield.js';
 
 const SUPABASE_URL =
@@ -84,6 +85,16 @@ export async function handleClaimWelcomeCredits(req, res, options = {}) {
   }
 
   const clientIp = (options.getClientIp || extractTrustedClientIp)(req);
+  const rateLimit = (options.rateLimit || checkAuthShieldRateLimit)('device', clientIp || '');
+  if (!rateLimit.allowed) {
+    return sendJson(res, 429, {
+      success: false,
+      error: 'RATE_LIMITED',
+      retryAfterSeconds: rateLimit.retryAfterSeconds,
+      message: `Terlalu banyak percobaan klaim. Coba lagi dalam ${rateLimit.retryAfterSeconds} detik.`,
+    });
+  }
+
   const ipHashSecret = options.ipHashSecret || SUPABASE_SERVICE_ROLE_KEY;
   const ipHash = (options.hashClientIp || hashClientIp)(clientIp, ipHashSecret);
   if (!ipHash) {
