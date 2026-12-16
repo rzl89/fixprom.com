@@ -1778,9 +1778,7 @@ export const IdeaStudioPage: React.FC = () => {
       (activeTimeTravelPreset
         ? `Perjalanan waktu ke ${activeTimeTravelPreset.titleId} (${activeTimeTravelPreset.eraBadge}) — ${activeTimeTravelPreset.researchFactId}`
         : activeSubcatObj
-        ? activeSubcatObj.description
-          ? `${activeSubcatObj.description} (tema: ${activeSubcatObj.name})`
-          : activeSubcatObj.name
+        ? activeSubcatObj.description || activeSubcatObj.name
         : '');
     if (!userPromptText) {
       showToast({

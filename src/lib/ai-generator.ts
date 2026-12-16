@@ -1287,19 +1287,50 @@ export async function developStoryFromIdea(
   const spokenPrefixes = ['', 'Jadi, ', 'Tunggu, ', 'Terus, ', 'Serius, '];
   const beatOpeners = ['Eh,', 'Tunggu,', 'Serius?', 'Jadi,', 'Aduh,', 'Masa?', 'Astaga,', 'Ya udah,'];
   const seenLines = new Set<string>();
+  const seenBodies = new Set<string>();
+  const TRAILING_DANGLING_WORDS = new Set([
+    'yang', 'dan', 'di', 'ke', 'dari', 'untuk', 'dengan', 'karena', 'tapi', 'namun',
+    'jadi', 'itu', 'ini', 'adalah', 'akan', 'sedang', 'lagi', 'sih', 'deh', 'ya', 'kan',
+    'tema',
+  ]);
+
+  // Klausa panjang dipecah di titik reveal agar tiap scene memakai bagian yang utuh.
+  const expandStoryClause = (clause: string): string[] => {
+    const match = clause.match(/^(.{8,}?)\s+(ternyata|tapi|namun|karena|lalu|kemudian)\s+(.{8,})$/i);
+    if (!match) return [clause];
+    return [match[1].trim(), `${match[2]} ${match[3]}`.trim()];
+  };
+  const sceneClauses = fallbackClauses.flatMap(expandStoryClause);
 
   const toSpokenLine = (clause: string, index: number): string => {
-    const cleaned = String(clause || '').replace(/^beat\s+\d+[^:]*:\s*/i, '').trim();
+    const cleaned = String(clause || '')
+      .replace(/^beat\s+\d+[^:]*:\s*/i, '')
+      .replace(/\([^)]*\)?/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     const quoted = cleaned.match(/["“”'']([^"“”'']{4,140})["“”'']/);
     if (quoted) return quoted[1].trim();
     const prefix = index === 0 ? '' : spokenPrefixes[index % spokenPrefixes.length];
     const prefixWords = prefix.split(/\s+/).filter(Boolean).length;
-    const words = cleaned.split(/\s+/).filter(Boolean).slice(0, Math.max(3, 10 - prefixWords));
+    const rawWords = cleaned.split(/\s+/).filter(Boolean);
+    const budget = Math.max(3, 10 - prefixWords);
+    let words = rawWords.slice(0, budget);
+    if (seenBodies.has(words.join(' ').toLowerCase()) && rawWords.length > budget) {
+      words = rawWords.slice(-budget);
+    }
+    while (
+      words.length > 3 &&
+      TRAILING_DANGLING_WORDS.has(words[words.length - 1].toLowerCase().replace(/[^\p{L}]/gu, ''))
+    ) {
+      words.pop();
+    }
     const body = words.join(' ').replace(/[.,;:!?]+$/, '');
+    const spokenBody = prefix ? body.charAt(0).toLowerCase() + body.slice(1) : body;
     const asks =
-      /^(kenapa|kok|apa|siapa|gimana|mengapa|apakah)\b/i.test(body) ||
+      /^(kenapa|kok|apa|siapa|gimana|mengapa|apakah)\b/i.test(spokenBody) ||
       (index > 0 && index % 2 === 0);
-    return `${prefix}${body}${asks ? '?' : '.'}`;
+    seenBodies.add(words.join(' ').toLowerCase());
+    return `${prefix}${spokenBody}${asks ? '?' : '.'}`;
   };
 
   const scenes: Scene[] = [];
@@ -1308,7 +1339,7 @@ export async function developStoryFromIdea(
 
   for (let s = 1; s <= effectiveCount; s++) {
     const beat = beats[(s - 1) % beats.length];
-    const clause = fallbackClauses[(s - 1) % fallbackClauses.length];
+    const clause = sceneClauses[(s - 1) % sceneClauses.length];
     const speaker = characters[(s - 1) % characters.length];
     const listener = characters.length > 1 ? characters[s % characters.length] : undefined;
     let spokenLine = includeVoiceoverInVideo ? toSpokenLine(clause, s - 1) : undefined;

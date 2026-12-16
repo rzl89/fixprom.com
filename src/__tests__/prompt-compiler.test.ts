@@ -320,10 +320,13 @@ describe('Prompt Compiler & Exporter', () => {
       if (!scene.dialogue) continue;
       expect(scene.dialogueSpeaker).toBeTruthy();
       expect(scene.dialogueRespondsTo).toBeTruthy();
+      expect(scene.dialogue).not.toMatch(/\([^)]*$/);
       const spokenWords = new Set(scene.dialogue.toLowerCase().match(/\p{L}{4,}/gu) || []);
       const visualText = `${scene.action || ''} ${scene.summary} ${scene.imagePrompt}`.toLowerCase();
       expect([...spokenWords].some((word) => visualText.includes(word))).toBe(true);
     }
+    expect(new Set(result.scenes.map((scene) => scene.dialogueSpeaker).filter(Boolean)).size)
+      .toBeGreaterThanOrEqual(2);
   });
 
   it('provides category-specific negativePrompt for all 24 categories and injects them into storyboard outputs without kids-animation human hardcode', () => {
