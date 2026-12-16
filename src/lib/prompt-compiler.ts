@@ -71,9 +71,16 @@ const VOICEOVER_VIDEO_NEGATIVE_CLAUSES = [
 
 function splitSpeakerAttributedDialogue(rawLine = '', fallbackSpeaker = ''): { speaker: string; spokenText: string } {
   const line = String(rawLine || '').trim();
+  const cleanSpeech = (value: string) => String(value || '').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '').trim();
+  const directed = /^([^:]{1,24})\s*(?:→|->)\s*([^:]{1,24}):\s*(.+)$/i.exec(line);
+  if (directed) return { speaker: directed[1].trim(), spokenText: cleanSpeech(directed[3]) };
+  if (/^[^:]{1,24}\s*(?:→|->)\s*[^:]{1,24}$/i.test(line)) {
+    return { speaker: '', spokenText: '' };
+  }
   const match = /^([^:]{1,24}):\s*(.+)$/.exec(line);
-  if (match) return { speaker: match[1].trim(), spokenText: match[2].trim() };
-  return { speaker: String(fallbackSpeaker || '').trim(), spokenText: line };
+  if (match) return { speaker: match[1].trim(), spokenText: cleanSpeech(match[2]) };
+  if (/^[^:]{1,24}:\s*["'“”‘’]?$/i.test(line)) return { speaker: '', spokenText: '' };
+  return { speaker: String(fallbackSpeaker || '').trim(), spokenText: cleanSpeech(line) };
 }
 
 function mergeVoiceoverNegativeClauses(basePrompt: string): string {
