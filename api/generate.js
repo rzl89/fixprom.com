@@ -2269,13 +2269,13 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       }
       if (
         ideaCatId === 'microdrama' &&
-        parsed.validationReport?.microdramaDialogueRuleCompliant !== true
+        parsed.validationReport?.microdramaQualityRuleCompliant !== true
       ) {
         return res.status(422).json({
           success: false,
           error: 'MICRODRAMA_DIALOGUE_QUALITY_CHECK_FAILED',
           message:
-            'Dialog Microdrama yang dihasilkan belum memenuhi standar: diperlukan percakapan lengkap dari minimal dua karakter, dengan sedikitnya dua giliran dialog yang saling berkaitan. Kredit akun tidak dipotong; silakan buat ulang storyboard.',
+            'Dialog atau wardrobe Microdrama belum memenuhi standar: diperlukan percakapan lengkap dan saling berkaitan dari minimal dua karakter, serta outfit spesifik untuk setiap karakter yang berbicara. Kredit akun tidak dipotong; silakan buat ulang storyboard.',
           validationReport: parsed.validationReport,
         });
       }
