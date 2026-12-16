@@ -762,6 +762,11 @@ export interface StoryboardValidationReport {
   styleAspectIdentical: boolean;
   onScreenTextRuleCompliant: boolean;
   voiceoverRuleCompliant: boolean;
+  microdramaDialogueRuleCompliant?: boolean;
+  microdramaWardrobeRuleCompliant?: boolean;
+  microdramaQualityRuleCompliant?: boolean;
+  microdramaDialogueTurns?: number;
+  microdramaDialogueSpeakers?: number;
   timestamp: string;
 }
 
