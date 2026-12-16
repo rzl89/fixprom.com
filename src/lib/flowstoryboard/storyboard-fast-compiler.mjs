@@ -1391,10 +1391,15 @@ export function compileCanonicalStoryboardBlueprint(
   const hasStageLeak = syncedVoLines.some((l) => isStageDirectionNotDialogue(stripSpeakerPrefix(l?.line || '')));
   const validCharacterDialogueLines = syncedVoLines.filter((entry) => {
     const match = /^([^:]{1,24}):\s*(.+)$/.exec(String(entry?.line || '').trim());
-    return Boolean(match && match[2].trim().split(/\s+/).filter(Boolean).length >= 2);
+    const speaker = String(entry?.speaker || match?.[1] || '').trim();
+    const spokenText = String(match?.[2] || entry?.line || '').trim();
+    return Boolean(speaker && spokenText.split(/\s+/).filter(Boolean).length >= 2);
   });
   const distinctDialogueSpeakers = new Set(
-    validCharacterDialogueLines.map((entry) => String(entry.line).split(':', 1)[0].trim().toLowerCase())
+    validCharacterDialogueLines.map((entry) => {
+      const match = /^([^:]{1,24}):\s*(.+)$/.exec(String(entry?.line || '').trim());
+      return String(entry?.speaker || match?.[1] || '').trim().toLowerCase();
+    })
   );
   const minimumMicrodramaDialogueTurns = Math.min(3, Math.max(2, timelineSpec.maxSpokenPanels || 2));
   const microdramaDialogueRuleCompliant =
