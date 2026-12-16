@@ -2,11 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 // @ts-expect-error Serverless JavaScript handlers are exercised directly by Vitest.
 import { handleClaimWelcomeCredits } from '../../api/claim-welcome-credits.js';
 // @ts-expect-error Serverless JavaScript handlers have no companion declaration file.
-import {
-  hashClientIp,
-  extractTrustedClientIp,
-  normalizeClientIpForAbuse,
-} from '../../api/auth-shield.js';
+import { hashClientIp, extractTrustedClientIp, normalizeClientIpForAbuse } from '../../api/auth-shield.js';
 
 function createResponse() {
   return {
