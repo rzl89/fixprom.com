@@ -368,6 +368,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   };
 
   const handleToggleVoiceover = () => {
+    if (currentProject.categoryId === 'microdrama' && includeVo) {
+      showToast({
+        type: 'warning',
+        title: 'Dialog Microdrama Wajib Aktif',
+        message: 'Microdrama selalu menggunakan percakapan antarkarakter. Jeda hening tetap dapat dibuat pada panel tertentu, tetapi dialog tidak dapat dimatikan sepenuhnya.',
+      });
+      return;
+    }
     const nextVo = !includeVo;
     const updatedProject = { ...currentProject, includeVoiceoverInVideo: nextVo };
     const nextImageJson = generateStoryboardImageJson(updatedProject);
@@ -697,11 +705,18 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     setRenderError(null);
     try {
       const activeDialogLang =
-        currentProject.contextProfile?.dialogLanguage ||
-        (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
-      const activeIncludeVo = shouldIncludeVoiceoverInVideo(currentProject);
+        currentProject.categoryId === 'microdrama'
+          ? currentProject.contextProfile?.dialogLanguage && currentProject.contextProfile.dialogLanguage !== 'none'
+            ? currentProject.contextProfile.dialogLanguage
+            : 'indonesian'
+          : currentProject.contextProfile?.dialogLanguage ||
+            (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
+      const activeIncludeVo =
+        currentProject.categoryId === 'microdrama' ? true : shouldIncludeVoiceoverInVideo(currentProject);
       const activeDialogueMode =
-        currentProject.dialogueMode || fallbackIdea.dialogueMode || 'auto';
+        currentProject.categoryId === 'microdrama'
+          ? 'character_dialogue'
+          : currentProject.dialogueMode || fallbackIdea.dialogueMode || 'auto';
 
       const developed = await developStoryFromIdea(
         fallbackIdea,
@@ -1062,11 +1077,18 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     setRenderError(null);
     try {
       const activeDialogLang =
-        currentProject.contextProfile?.dialogLanguage ||
-        (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
-      const activeIncludeVo = shouldIncludeVoiceoverInVideo(currentProject);
+        currentProject.categoryId === 'microdrama'
+          ? currentProject.contextProfile?.dialogLanguage && currentProject.contextProfile.dialogLanguage !== 'none'
+            ? currentProject.contextProfile.dialogLanguage
+            : 'indonesian'
+          : currentProject.contextProfile?.dialogLanguage ||
+            (currentProject.includeVoiceoverInVideo === false ? 'none' : 'indonesian');
+      const activeIncludeVo =
+        currentProject.categoryId === 'microdrama' ? true : shouldIncludeVoiceoverInVideo(currentProject);
       const activeDialogueMode =
-        currentProject.dialogueMode || baseIdea?.dialogueMode || 'auto';
+        currentProject.categoryId === 'microdrama'
+          ? 'character_dialogue'
+          : currentProject.dialogueMode || baseIdea?.dialogueMode || 'auto';
 
       const developed = await developStoryFromIdea(
         episodeIdea,
