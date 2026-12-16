@@ -336,29 +336,6 @@ export async function handleCheckDevice(req, res, options = {}) {
     return res.status(200).end();
   }
 
-  const clientIp = (options.extractClientIp || extractTrustedClientIp)(req);
-  const ipHash = (options.hashClientIp || hashClientIp)(
-    clientIp,
-    options.ipHashSecret || SUPABASE_SERVICE_ROLE_KEY
-  );
-  const rl = checkAuthShieldRateLimit('device', clientIp || '');
-  if (!rl.allowed) {
-    return res.status(429).json({
-      eligible: false,
-      reason: 'RATE_LIMITED',
-      messageId: `Terlalu banyak percobaan pendaftaran. Silakan tunggu ${rl.retryAfterSeconds} detik.`,
-      messageEn: `Too many signup attempts. Please retry in ${rl.retryAfterSeconds} seconds.`,
-    });
-  }
-
-  if (!clientIp || !ipHash) {
-    return res.status(503).json({
-      eligible: false,
-      reason: 'VERIFICATION_UNAVAILABLE',
-      messageId: 'Alamat IP jaringan tidak dapat diverifikasi. Silakan coba kembali.',
-      messageEn: 'The network IP could not be verified. Please retry.',
-    });
-  }
 
   const body = parseBodySafe(req.body);
   const deviceHash = String(req.query?.deviceHash || body?.deviceHash || '').trim();
@@ -397,6 +374,30 @@ export async function handleCheckDevice(req, res, options = {}) {
       reason: 'DISPOSABLE_EMAIL_BLOCKED',
       messageId: 'Penyedia email sementara tidak diizinkan mengklaim kredit sambutan.',
       messageEn: 'Disposable email providers are not eligible for welcome credits.',
+    });
+  }
+
+  const clientIp = (options.extractClientIp || extractTrustedClientIp)(req);
+  const ipHash = (options.hashClientIp || hashClientIp)(
+    clientIp,
+    options.ipHashSecret || SUPABASE_SERVICE_ROLE_KEY
+  );
+  const rl = checkAuthShieldRateLimit('device', clientIp || '');
+  if (!rl.allowed) {
+    return res.status(429).json({
+      eligible: false,
+      reason: 'RATE_LIMITED',
+      messageId: `Terlalu banyak percobaan pendaftaran. Silakan tunggu ${rl.retryAfterSeconds} detik.`,
+      messageEn: `Too many signup attempts. Please retry in ${rl.retryAfterSeconds} seconds.`,
+    });
+  }
+
+  if (!clientIp || !ipHash) {
+    return res.status(503).json({
+      eligible: false,
+      reason: 'VERIFICATION_UNAVAILABLE',
+      messageId: 'Alamat IP jaringan tidak dapat diverifikasi. Silakan coba kembali.',
+      messageEn: 'The network IP could not be verified. Please retry.',
     });
   }
 
@@ -569,17 +570,120 @@ export async function handleVerifyTurnstile(req, res, options = {}) {
   }
 }
 
+
+/**
+ * Authenticated, server-side welcome credit claim. Routed through the existing
+ * auth-shield serverless function to preserve Fixprom's Vercel function budget.
+ */
+export async function handleClaimWelcomeCredits(req, res, options = {}) {
+  applyRestrictedCors(req, res);
+  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, error: 'METHOD_NOT_ALLOWED' });
+  }
+
+  const body = parseBodySafe(req.body);
+  const authHeader = String(req.headers?.authorization || req.headers?.Authorization || '').trim();
+  const bearerMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+  if (!bearerMatch) {
+    return res.status(401).json({ success: false, error: 'AUTHENTICATION_REQUIRED' });
+  }
+
+  try {
+    const verifyClient = options.authClient || supabase;
+    const { data: authData, error: authError } = await verifyClient.auth.getUser(bearerMatch[1]);
+    const user = authData?.user;
+    if (authError || !user?.id || !user.email) {
+      return res.status(401).json({ success: false, error: 'INVALID_SESSION' });
+    }
+
+    const disposableCheck = (options.isDisposableEmailServer || isDisposableEmailServer)(user.email);
+    if (disposableCheck) {
+      return res.status(403).json({
+        success: false,
+        error: 'DISPOSABLE_EMAIL_BLOCKED',
+        message: 'Penyedia email sementara tidak diizinkan menerima kredit sambutan.',
+      });
+    }
+
+    const deviceHash = String(body.deviceHash || '').trim();
+    const hardwareHash = String(body.hardwareHash || '').trim();
+    if (
+      deviceHash.length < 16 ||
+      deviceHash.length > 128 ||
+      (hardwareHash && (hardwareHash.length < 16 || hardwareHash.length > 128))
+    ) {
+      return res.status(400).json({ success: false, error: 'INVALID_DEVICE_FINGERPRINT' });
+    }
+
+    const clientIp = (options.getClientIp || extractTrustedClientIp)(req);
+    const rateLimit = (options.rateLimit || checkAuthShieldRateLimit)('device', clientIp || '');
+    if (!rateLimit.allowed) {
+      return res.status(429).json({
+        success: false,
+        error: 'RATE_LIMITED',
+        retryAfterSeconds: rateLimit.retryAfterSeconds,
+        message: `Terlalu banyak percobaan klaim. Coba lagi dalam ${rateLimit.retryAfterSeconds} detik.`,
+      });
+    }
+
+    const ipHashSecret = options.ipHashSecret || SUPABASE_SERVICE_ROLE_KEY;
+    const ipHash = (options.hashClientIp || hashClientIp)(clientIp, ipHashSecret);
+    if (!ipHash) {
+      return res.status(503).json({
+        success: false,
+        error: 'IP_VERIFICATION_UNAVAILABLE',
+        message: 'Verifikasi jaringan tidak tersedia. Silakan coba kembali.',
+      });
+    }
+
+    if (!SUPABASE_SERVICE_ROLE_KEY && !options.supabaseClient) {
+      return res.status(503).json({ success: false, error: 'CREDIT_CLAIM_SERVICE_UNAVAILABLE' });
+    }
+
+    const dbClient = options.supabaseClient || supabase;
+    const { data, error } = await dbClient.rpc('claim_welcome_credits', {
+      p_user_id: user.id,
+      p_device_hash: deviceHash,
+      p_hardware_hash: hardwareHash || null,
+      p_ip_hash: ipHash,
+    });
+
+    if (error || !data) {
+      console.error('claim_welcome_credits RPC failed:', error);
+      return res.status(503).json({
+        success: false,
+        error: 'CREDIT_CLAIM_VERIFICATION_FAILED',
+        message: 'Verifikasi klaim kredit sedang tidak tersedia. Silakan masuk kembali beberapa saat lagi.',
+      });
+    }
+
+    return res.status(200).json({ success: true, ...data });
+  } catch (error) {
+    console.error('Welcome credit claim failed:', error);
+    return res.status(503).json({
+      success: false,
+      error: 'CREDIT_CLAIM_VERIFICATION_FAILED',
+    });
+  }
+}
+
 export function resolveAuthShieldScope(req) {
   const explicitScope = String(req.query?.scope || '').trim().toLowerCase();
   if (
     explicitScope === 'email' ||
     explicitScope === 'device' ||
-    explicitScope === 'turnstile'
+    explicitScope === 'turnstile' ||
+    explicitScope === 'welcome-credits'
   ) {
     return explicitScope;
   }
 
   const urlStr = String(req.url || '');
+  if (urlStr.includes('claim-welcome-credits')) return 'welcome-credits';
   if (urlStr.includes('check-email')) return 'email';
   if (urlStr.includes('check-device')) return 'device';
   if (urlStr.includes('verify-turnstile')) return 'turnstile';
@@ -592,6 +696,9 @@ export function resolveAuthShieldScope(req) {
 
 export default async function handler(req, res) {
   const scope = resolveAuthShieldScope(req);
+  if (scope === 'welcome-credits') {
+    return handleClaimWelcomeCredits(req, res);
+  }
   if (scope === 'device') {
     return handleCheckDevice(req, res);
   }
