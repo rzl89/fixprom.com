@@ -282,6 +282,50 @@ describe('Prompt Compiler & Exporter', () => {
     expect(result.imagePromptJson?.negative_prompt).not.toContain('human bystander');
   });
 
+  it('keeps theme labels out of character names and syncs fallback VO with each scene visual', async () => {
+    const themeBrief =
+      'Tema Pilihan: Keadilan Sosial & Karma Instan — Orang sombong yang mempermalukan pelayan ternyata bos investornya';
+    const result = await developStoryFromIdea(
+      {
+        id: 'idea-theme-brief',
+        categoryId: 'microdrama',
+        title: themeBrief,
+        hook: themeBrief,
+        premise: themeBrief,
+        synopsis: themeBrief,
+        storyBeats: [],
+        conflict: '',
+        ending: '',
+        estimatedDuration: '15s',
+        visualStyle: 'cinematic_realistic',
+        platform: 'tiktok',
+        suggestedLocation: 'Restoran modern di Jakarta',
+        localizationNotes: 'Bahasa Indonesia santai',
+        creativeRationale: 'Karma instan',
+        saved: false,
+        createdAt: new Date().toISOString(),
+      },
+      8,
+      'universal-neutral',
+      'indonesian'
+    );
+
+    const names = result.characters.map((character) => character.name);
+    expect(names).not.toContain('Tema');
+    expect(names).not.toContain('Pilihan');
+    expect(names).toContain('Pelayan');
+    expect(names).toContain('Bos');
+
+    for (const scene of result.scenes) {
+      if (!scene.dialogue) continue;
+      expect(scene.dialogueSpeaker).toBeTruthy();
+      expect(scene.dialogueRespondsTo).toBeTruthy();
+      const spokenWords = new Set(scene.dialogue.toLowerCase().match(/\p{L}{4,}/gu) || []);
+      const visualText = `${scene.action || ''} ${scene.summary} ${scene.imagePrompt}`.toLowerCase();
+      expect([...spokenWords].some((word) => visualText.includes(word))).toBe(true);
+    }
+  });
+
   it('provides category-specific negativePrompt for all 24 categories and injects them into storyboard outputs without kids-animation human hardcode', () => {
     expect(CONTENT_CATEGORIES.length).toBe(24);
     for (const cat of CONTENT_CATEGORIES) {

@@ -136,6 +136,7 @@ export interface CompiledScenePrompts {
   videoPrompt: string;
   negativePrompt: string;
   dialogueQuote?: string;
+  dialogueSpeaker?: string;
   audioInstruction?: string;
   technicalMetadata: {
     targetModel: string;
@@ -201,11 +202,12 @@ export function compileScenePrompt(
   let audioInstruction: string | undefined = undefined;
   if (scene.dialogue?.trim()) {
     const voiceNote = primaryVoiceStyle ? ` [Voice style: ${primaryVoiceStyle}]` : '';
+    const speakerNote = scene.dialogueSpeaker ? ` by ${scene.dialogueSpeaker}` : '';
     if (model.dialogueLipSync === true) {
-      audioInstruction = `Spoken dialogue (exact): "${scene.dialogue}"${voiceNote}`;
-      compiledVideoPrompt += ` Character speaks line: "${scene.dialogue}".`;
+      audioInstruction = `Spoken dialogue (exact)${speakerNote}: "${scene.dialogue}"${voiceNote}`;
+      compiledVideoPrompt += ` Character${scene.dialogueSpeaker ? ` ${scene.dialogueSpeaker}` : ''} speaks line: "${scene.dialogue}".`;
     } else {
-      audioInstruction = `Dialogue to be dubbed in post-production: "${scene.dialogue}"${voiceNote}`;
+      audioInstruction = `Dialogue to be dubbed in post-production${speakerNote}: "${scene.dialogue}"${voiceNote}`;
     }
   }
 
@@ -316,6 +318,7 @@ export function compileScenePrompt(
       return hasSpeech ? mergeVoiceoverNegativeClauses(baseNegative) : baseNegative;
     })(),
     dialogueQuote: scene.dialogue,
+    dialogueSpeaker: scene.dialogueSpeaker,
     audioInstruction,
     technicalMetadata: {
       targetModel: model.displayName,
@@ -498,7 +501,9 @@ export function exportProductionSheetMarkdown(project: Project): string {
     lines.push(`\`\`\``);
     lines.push('');
     if (s.dialogueQuote) {
-      lines.push(`**💬 Dialog Kanonis (Bahasa Indonesia):** "${s.dialogueQuote}"`);
+      lines.push(
+        `**💬 Dialog Kanonis (Bahasa Indonesia)${s.dialogueSpeaker ? ` — ${s.dialogueSpeaker}` : ''}:** "${s.dialogueQuote}"`
+      );
     }
     if (s.audioInstruction) {
       lines.push(`**🔊 Audio Direction:** ${s.audioInstruction}`);

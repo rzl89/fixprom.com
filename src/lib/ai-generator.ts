@@ -19,6 +19,7 @@ import type {
   CameraPerspectiveMode,
   TimeTravelLocationItem,
 } from '@/types';
+import { splitStoryClauses, stripThemeLabel } from '@/lib/story-brief';
 
 // ── Idea Enhancer Types ──────────────────────────────────────────────────────
 export interface EnhanceIdeaParams {
@@ -1059,12 +1060,15 @@ export async function developStoryFromIdea(
   }
 
   // 2. Deterministic Algorithmic Fallback — derive characters from idea data, not hardcoded names
-  await new Promise((resolve) => setTimeout(resolve, 800));
 
   // --- Idea-derived character extraction for fallback ---
   const multiCharSeparators = /\b(dan|and|&|bersama|with|vs|versus)\b/i;
   const hasMultiCharTitle = multiCharSeparators.test(idea.title || '');
   const ideaCombinedText = `${idea.hook || ''} ${idea.premise || ''} ${idea.synopsis || ''}`;
+  // Label UI ("Tema Pilihan: ...") bukan bagian cerita: buang sebelum menebak nama.
+  const storySourceText = stripThemeLabel(
+    [idea.title, idea.hook, idea.premise, idea.synopsis].filter(Boolean).join(' ')
+  );
   const mentionsCanonicalAnimals = /(gajah|elephant|bebek|duck)/i.test(`${idea.title || ''} ${ideaCombinedText}`);
 
   // Build appearance snippet from hook or synopsis
@@ -1079,12 +1083,12 @@ export async function developStoryFromIdea(
   // Extract character names: 1) from title if multi-char separator, 2) capitalized nouns mid-text in hook/premise/synopsis
   let charNamesFromIdea: string[] = [];
   if (hasMultiCharTitle) {
-    const parts = (idea.title || '').split(/\b(dan|and|&|bersama|vs|versus)\b/i);
+    const parts = stripThemeLabel(idea.title || '').split(/\b(dan|and|&|bersama|vs|versus)\b/i);
     charNamesFromIdea = parts.filter((_: string, i: number) => i % 2 === 0).map((p: string) => p.trim()).filter(Boolean);
   }
   if (charNamesFromIdea.length < 2) {
-    const stopWords = new Set(['Detik', 'Panel', 'Saat', 'Ketika', 'Namun', 'Tetapi', 'Karena', 'Untuk', 'Dengan', 'Yang', 'Dari', 'Pada', 'Dalam', 'Jika', 'Apakah', 'Bagaimana', 'Mereka', 'Kami', 'Kita', 'Saya', 'Aku', 'Dia', 'Ini', 'Itu', 'Taman', 'Sudut', 'Gunakan', 'Bahasa', 'Indonesia', 'English', 'Scene', 'Hook', 'Premis', 'Sinopsis', 'Usahanya', 'Permintaan', 'Susunan', 'Cerita']);
-    const candidateMatches = ideaCombinedText.match(/\b[A-Z][a-z]{2,}\b/g) || [];
+    const stopWords = new Set(['Detik', 'Panel', 'Saat', 'Ketika', 'Namun', 'Tetapi', 'Karena', 'Untuk', 'Dengan', 'Yang', 'Dari', 'Pada', 'Dalam', 'Jika', 'Apakah', 'Bagaimana', 'Mereka', 'Kami', 'Kita', 'Saya', 'Aku', 'Dia', 'Ini', 'Itu', 'Taman', 'Sudut', 'Gunakan', 'Bahasa', 'Indonesia', 'English', 'Scene', 'Hook', 'Premis', 'Sinopsis', 'Usahanya', 'Permintaan', 'Susunan', 'Cerita', 'Tema', 'Pilihan', 'Keadilan', 'Sosial', 'Karma', 'Instan', 'Orang', 'Dunia', 'Hidup', 'Cinta', 'Keluarga', 'Kerja', 'Uang', 'Malam', 'Pagi', 'Hari']);
+    const candidateMatches = storySourceText.match(/\b[A-Z][a-z]{2,}\b/g) || [];
     const counts = new Map<string, number>();
     for (const word of candidateMatches) {
       if (!stopWords.has(word)) {
@@ -1094,38 +1098,80 @@ export async function developStoryFromIdea(
     const frequentNames = Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1])
       .map(([w]) => w);
-    if (frequentNames.length >= 2) {
-      charNamesFromIdea = frequentNames.slice(0, 2);
-    } else if (charNamesFromIdea.length === 0 && frequentNames.length === 1) {
-      charNamesFromIdea = [frequentNames[0]];
+    for (const name of frequentNames) {
+      if (!charNamesFromIdea.includes(name)) charNamesFromIdea.push(name);
+      if (charNamesFromIdea.length >= 2) break;
     }
   }
+
+  if (charNamesFromIdea.length < 2) {
+    const roleNames: Array<[RegExp, string]> = [
+      [/\bpelayan|waitress\b/i, 'Pelayan'],
+      [/\bbos|boss|atasan\b/i, 'Bos'],
+      [/\binvestor\b/i, 'Investor'],
+      [/\bceo|direktur\b/i, 'CEO'],
+      [/\bmanajer|manager\b/i, 'Manajer'],
+      [/\bkaryawan\b/i, 'Karyawan'],
+      [/\bguru\b/i, 'Guru'],
+      [/\bpolisi\b/i, 'Polisi'],
+      [/\bibu\b/i, 'Ibu'],
+      [/\bayah\b/i, 'Ayah'],
+      [/\bkakak\b/i, 'Kakak'],
+      [/\badik\b/i, 'Adik'],
+      [/\bnenek\b/i, 'Nenek'],
+      [/\bdokter\b/i, 'Dokter'],
+      [/\bpetani\b/i, 'Petani'],
+      [/\bojol|ojek\b/i, 'Ojol'],
+      [/\bkurir\b/i, 'Kurir'],
+    ];
+    for (const [pattern, label] of roleNames) {
+      if (charNamesFromIdea.includes(label)) continue;
+      if (pattern.test(storySourceText)) charNamesFromIdea.push(label);
+      if (charNamesFromIdea.length >= 2) break;
+    }
+  }
+  if (charNamesFromIdea.length === 0) charNamesFromIdea = ['Tokoh Utama'];
+  if (charNamesFromIdea.length === 1) charNamesFromIdea.push('Lawan Bicara');
 
   const isStickmanCategory = idea.categoryId === 'stickman';
   const isKidsOrAnimal = isKidsAnimationCategory || idea.categoryId === 'animal-pet' || idea.categoryId === 'relatable-animated';
 
-  const buildFallbackChar = (name: string, role: string, idx: number): CharacterBible => ({
-    id: `char_${Date.now()}_${idx + 1}`,
-    projectId,
-    name,
-    age: isKidsOrAnimal ? 4 : isStickmanCategory ? 20 : 25,
-    gender: isKidsOrAnimal ? 'Karakter Hewan/Animasi' : isStickmanCategory ? 'Minimalist Stickman Figure' : 'Karakter Utama',
-    appearance: ideaHookSnippet || `Karakter utama "${name}" dari cerita "${idea.title}".`,
-    clothing: isKidsOrAnimal
-      ? 'Natural animal/animated character matching the story description — zero random human clothes.'
+  const FALLBACK_WARDROBES = [
+    'Kemeja linen krem, celana chino coklat muda, dan sepatu putih',
+    'Blazer navy terstruktur, blouse putih, dan celana hitam',
+    'Kaos oversize abu, jaket denim, dan sneakers hitam',
+    'Hoodie hijau zaitun, cargo pants, dan sepatu kanvas',
+  ];
+  const FALLBACK_VOICES = [
+    'Suara hangat dan tegas, tempo bicara natural seperti orang mengobrol.',
+    'Suara lebih ringan dan reaktif, sering berhenti untuk berpikir.',
+    'Suara tenang dengan jeda pendek sebelum menjawab.',
+  ];
+  const buildFallbackChar = (name: string, role: string, idx: number): CharacterBible => {
+    const clothing = isKidsOrAnimal
+      ? 'Natural animal/animated character matching the story description, zero random human clothes.'
       : isStickmanCategory
-        ? 'Minimalist stick silhouette — no textures.'
-        : `Kostum khas ${name} yang konsisten sepanjang cerita.`,
-    personality: (idea.premise || idea.synopsis || '').slice(0, 120) || 'Ekspresif dan berkarakter kuat.',
-    role,
-    backstory: `Karakter dari cerita "${idea.title}": ${(idea.premise || idea.synopsis || '').slice(0, 120)}`,
-    voiceStyle: isKidsOrAnimal
-      ? 'Suara imut ekspresif khas animasi anak, ceria dan hangat.'
-      : isStickmanCategory
-        ? 'Dialog singkat tajam dipadu SFX kartun.'
-        : 'Suara alami ekspresif sesuai emosi cerita.',
-    consistencyAnchors: ideaAnchors,
-  });
+        ? 'Minimalist stick silhouette, no textures or human clothes.'
+        : FALLBACK_WARDROBES[idx % FALLBACK_WARDROBES.length];
+    return {
+      id: `char_${Date.now()}_${idx + 1}`,
+      projectId,
+      name,
+      age: isKidsOrAnimal ? 4 : isStickmanCategory ? 20 : idx === 0 ? 28 : 34,
+      gender: isKidsOrAnimal ? 'Karakter Hewan/Animasi' : isStickmanCategory ? 'Minimalist Stickman Figure' : 'Karakter Utama',
+      appearance: `${ideaHookSnippet || `Karakter "${name}" dari cerita "${idea.title}".`} Peran: ${role}.`,
+      clothing,
+      personality: `${(idea.premise || idea.synopsis || '').slice(0, 100) || 'Ekspresif dan berkarakter kuat.'} Sikap: ${idx === 0 ? 'dominan dan langsung' : 'reaktif dan penuh curiga'}.`,
+      role,
+      backstory: `Karakter dari cerita "${idea.title}": ${(idea.premise || idea.synopsis || '').slice(0, 120)}`,
+      voiceStyle: isKidsOrAnimal
+        ? 'Suara imut ekspresif khas animasi anak, ceria dan hangat.'
+        : isStickmanCategory
+          ? 'Dialog singkat tajam dipadu SFX kartun.'
+          : FALLBACK_VOICES[idx % FALLBACK_VOICES.length],
+      consistencyAnchors: [...ideaAnchors.slice(0, 2), `Wardrobe ${name}: ${clothing}`],
+    };
+  };
 
   // Only default to Baby Elephant + Baby Duck if kids-animation idea uses them AND no custom model photo is uploaded
   const rawFallbackCharacters: CharacterBible[] = isKidsAnimationCategory && !effectiveModelImage && (mentionsCanonicalAnimals || !ideaCombinedText.trim())
@@ -1216,105 +1262,116 @@ export async function developStoryFromIdea(
     colorPalette: ['#0A0A0E', '#F59E0B', '#27272A', '#E4E4E7'],
   };
 
-  // Idea-derived beat titles — use idea.storyBeats if available, otherwise generic narrative arc
-  const beats = idea.storyBeats && idea.storyBeats.length >= 1
-    ? idea.storyBeats.map((b: string, i: number) => ({ title: `Scene ${i + 1} Beat`, purpose: b }))
-    : [
-        { title: 'Opening Hook (0-2s)', purpose: 'Menghentikan scroll penonton dalam 2 detik pertama' },
-        { title: 'Character & Situation', purpose: 'Memperkenalkan tokoh dan kondisi awal' },
-        { title: 'Inciting Incident', purpose: 'Peristiwa pemicu konflik atau tantangan' },
-        { title: 'Rising Action', purpose: 'Eskalasi konflik atau usaha mengatasi tantangan' },
-        { title: 'Complication', purpose: 'Hambatan atau komplikasi emosional' },
-        { title: 'Turning Point', purpose: 'Titik balik atau momen kunci' },
-        { title: 'Climax', purpose: 'Puncak ketegangan atau momen paling berkesan' },
-        { title: 'Resolution & Payoff', purpose: 'Resolusi akhir yang memuaskan sesuai ide' },
-        { title: 'End Card', purpose: 'Meninggalkan kesan mendalam pada penonton' },
-      ];
+  // Eight generic narrative beats; the brief supplies the concrete content per scene.
+  const beats = [
+    { title: 'Opening Hook (0-2s)', purpose: 'Menghentikan scroll penonton dalam 2 detik pertama', emotion: 'curious' },
+    { title: 'Character & Situation', purpose: 'Memperkenalkan tokoh dan kondisi awal', emotion: 'grounded' },
+    { title: 'Inciting Incident', purpose: 'Peristiwa pemicu konflik atau tantangan', emotion: 'alert' },
+    { title: 'Rising Action', purpose: 'Eskalasi konflik atau usaha mengatasi tantangan', emotion: 'tense' },
+    { title: 'Complication', purpose: 'Hambatan atau komplikasi emosional', emotion: 'pressured' },
+    { title: 'Turning Point', purpose: 'Titik balik atau momen kunci', emotion: 'hopeful' },
+    { title: 'Climax', purpose: 'Puncak ketegangan atau momen paling berkesan', emotion: 'shocked' },
+    { title: 'Resolution & Payoff', purpose: 'Resolusi akhir yang memuaskan sesuai ide', emotion: 'relieved' },
+  ];
 
-  // Build cast description from actual characters
-  const charNames = characters.map((c) => c.name).join(' & ');
-  const char0 = characters[0];
-  const castDescBase = characters.length >= 2
-    ? `${char0.name} (${char0.appearance?.slice(0, 60) || 'karakter utama'}) and ${characters[1].name} (${characters[1].appearance?.slice(0, 60) || 'karakter pendukung'})`
-    : `${char0.name} — ${char0.appearance?.slice(0, 80) || 'karakter utama'}`;
+  const storyClauses = splitStoryClauses(
+    [idea.premise, idea.synopsis, idea.hook, idea.title].filter(Boolean).join('. ')
+  );
+  const fallbackClauses =
+    storyClauses.length > 0 ? storyClauses : [stripThemeLabel(idea.title || 'Cerita utama')];
 
   // Location description from idea
   const ideaLocation = idea.suggestedLocation ||
     (isKidsOrAnimal ? 'Lush colorful sunny meadow with gentle wildflowers' : 'Contemporary setting matching the story premise');
 
-  const defaultSpokenFallbacks =
-    dialogLanguage === 'english'
-      ? [
-          'Wait, look right over there!',
-          'This place feels completely unreal.',
-          'Hold on, stay really quiet.',
-          'Did you just see that move?',
-          'Okay, we need a smart plan.',
-          'Look how close it actually is!',
-          'That was way too close!',
-          'Nobody is going to believe this.',
-        ]
-      : [
-          'Guys, lihat langsung di depan!',
-          'Tempat ini terasa nyata banget.',
-          'Tunggu, jangan berisik dulu ya.',
-          'Kalian barusan lihat itu bergerak?',
-          'Oke, kita harus tetap tenang.',
-          'Lihat deh sedekat ini jaraknya!',
-          'Astaga, barusan hampir saja kena!',
-          'Gak bakal ada yang percaya ini.',
-        ];
+  const spokenPrefixes = ['', 'Jadi, ', 'Tunggu, ', 'Terus, ', 'Serius, '];
+  const beatOpeners = ['Eh,', 'Tunggu,', 'Serius?', 'Jadi,', 'Aduh,', 'Masa?', 'Astaga,', 'Ya udah,'];
+  const seenLines = new Set<string>();
 
-  const extractedBeatQuotes = includeVoiceoverInVideo && Array.isArray(idea.storyBeats)
-    ? idea.storyBeats
-        .map((b: string) => sanitizeVoiceoverLine(b, 8))
-        .filter(Boolean)
-    : [];
-
-  const fallbackDialogues = includeVoiceoverInVideo
-    ? (extractedBeatQuotes.length >= 3 ? extractedBeatQuotes : defaultSpokenFallbacks)
-    : [];
+  const toSpokenLine = (clause: string, index: number): string => {
+    const cleaned = String(clause || '').replace(/^beat\s+\d+[^:]*:\s*/i, '').trim();
+    const quoted = cleaned.match(/["“”'']([^"“”'']{4,140})["“”'']/);
+    if (quoted) return quoted[1].trim();
+    const prefix = index === 0 ? '' : spokenPrefixes[index % spokenPrefixes.length];
+    const prefixWords = prefix.split(/\s+/).filter(Boolean).length;
+    const words = cleaned.split(/\s+/).filter(Boolean).slice(0, Math.max(3, 10 - prefixWords));
+    const body = words.join(' ').replace(/[.,;:!?]+$/, '');
+    const asks =
+      /^(kenapa|kok|apa|siapa|gimana|mengapa|apakah)\b/i.test(body) ||
+      (index > 0 && index % 2 === 0);
+    return `${prefix}${body}${asks ? '?' : '.'}`;
+  };
 
   const scenes: Scene[] = [];
+  let previousLine = '';
+  let previousAction = '';
 
   for (let s = 1; s <= effectiveCount; s++) {
     const beat = beats[(s - 1) % beats.length];
-    const beatSummary = beat.purpose || `Adegan ke-${s} dari cerita "${idea.title}"`;
-    const cleanVo = includeVoiceoverInVideo && fallbackDialogues.length > 0
-      ? fallbackDialogues[(s - 1) % fallbackDialogues.length]
-      : undefined;
+    const clause = fallbackClauses[(s - 1) % fallbackClauses.length];
+    const speaker = characters[(s - 1) % characters.length];
+    const listener = characters.length > 1 ? characters[s % characters.length] : undefined;
+    let spokenLine = includeVoiceoverInVideo ? toSpokenLine(clause, s - 1) : undefined;
+    if (spokenLine) {
+      if (seenLines.has(spokenLine)) {
+        const opener = beatOpeners[(s - 1) % beatOpeners.length];
+        const trimmed = spokenLine.split(/\s+/).slice(0, 9).join(' ');
+        spokenLine = `${opener} ${trimmed.charAt(0).toLowerCase()}${trimmed.slice(1)}`;
+      }
+      seenLines.add(spokenLine);
+    }
+    const castForScene = listener ? `${speaker.name} dan ${listener.name}` : speaker.name;
+    const camera = {
+      shot: s === 1 ? 'Medium Close-Up' : s === 7 ? 'Hero Close-Up' : 'Tracking Shot',
+      angle: isKidsOrAnimal ? 'Low-angle adorable character perspective' : 'Eye-level cinematic angle',
+      movement: s === 1 ? 'Gentle push-in' : 'Smooth tracking shot',
+      framing: 'Rule of thirds, strong subject separation from background',
+    };
+    const respondsTo = previousLine
+      ? `"${previousLine}"`
+      : previousAction
+        ? `Adegan sebelumnya: ${previousAction}`
+        : 'Pembuka cerita';
 
     scenes.push({
       id: `scene_${Date.now()}_${s}`,
       projectId,
       sceneNumber: s,
       beatTitle: `Scene ${s}: ${beat.title}`,
-      purpose: beatSummary,
-      summary: `${charNames} — ${beatSummary}`,
+      purpose: beat.purpose,
+      summary: `${speaker.name}: ${clause}`,
       location: {
         environmentType: isKidsOrAnimal ? 'natural' : isStickmanCategory ? 'urban' : 'mixed',
         description: ideaLocation,
         timeOfDay: s <= 2 ? 'Warm golden morning' : s >= 7 ? 'Warm sunset' : 'Bright afternoon',
         weather: 'Clear warm atmosphere',
       },
-      characterActions: `${charNames} ${beatSummary.toLowerCase().includes('climax') ? 'reaches the peak emotional moment' : 'acts according to the story beat'}.`,
-      props: idea.suggestedLocation ? [idea.suggestedLocation.slice(0, 50)] : ['Properti cerita'],
-      dialogue: cleanVo,
-      voiceoverLine: cleanVo,
-      narration: includeVoiceoverInVideo && s === 2 ? (idea.premise ? sanitizeVoiceoverLine(idea.premise, 12) : undefined) : undefined,
-      camera: {
-        shot: s === 1 ? 'Medium Close-Up' : s === 7 ? 'Hero Close-Up' : 'Tracking Shot',
-        angle: isKidsOrAnimal ? 'Low-angle adorable character perspective' : 'Eye-level cinematic angle',
-        movement: s === 1 ? 'Gentle push-in' : 'Smooth tracking shot',
-        framing: 'Rule of thirds, strong subject separation from background',
-      },
+      characterActions: `${clause} (${speaker.name}${listener ? ` berinteraksi dengan ${listener.name}` : ''}).`,
+      props: idea.suggestedLocation ? [idea.suggestedLocation.slice(0, 60)] : ['Properti cerita'],
+      action: clause,
+      reaction: listener ? `${listener.name} menanggapi ${speaker.name}.` : undefined,
+      emotion: beat.emotion,
+      dialogue: spokenLine,
+      dialogueSpeaker: spokenLine ? speaker.name : undefined,
+      dialogueIntent: spokenLine ? beat.purpose : undefined,
+      dialogueRespondsTo: spokenLine ? respondsTo : undefined,
+      visibleCharacters: [speaker.name, ...(listener ? [listener.name] : [])],
+      silentBeatReason: spokenLine ? undefined : 'Mode bisu: fokus pada ekspresi visual, gerak, dan SFX.',
+      voiceoverLine: spokenLine,
+      camera,
       lighting: 'Warm key light at 45 degrees, soft rim light along character silhouette',
-      continuityAnchors: characters[0].consistencyAnchors,
-      imagePrompt: `${resolvedStyleSpec.promptKeywords}. ${castDescBase}. ${beat.title}. ${ideaLocation}. Rich tactile lighting, accurate anatomy.`,
-      videoPrompt: `${resolvedStyleSpec.promptKeywords}. Smooth tracking shot featuring ${castDescBase}. ${beatSummary}. Accurate physics, natural expressive motion.`,
+      continuityAnchors: [
+        ...characters[0].consistencyAnchors.slice(0, 2),
+        `Wardrobe ${speaker.name}: ${speaker.clothing}`,
+      ],
+      imagePrompt: `${resolvedStyleSpec.promptKeywords}. ${castForScene}. ${clause}. ${beat.title}. ${ideaLocation}. Rich tactile lighting, accurate anatomy.`,
+      videoPrompt: `${resolvedStyleSpec.promptKeywords}. ${camera.movement}. ${castForScene}. ${clause}. ${beat.purpose}. Accurate physics, natural expressive motion.`,
       negativePrompt: `${resolvedStyleNeg}, blurry, distorted facial features, extra limbs, watermark, bad anatomy${resolvedCategoryNeg ? `, ${resolvedCategoryNeg}` : ''}`,
       locked: false,
     });
+
+    if (spokenLine) previousLine = spokenLine;
+    previousAction = clause;
   }
 
   const fallbackProject: Project = {
@@ -1389,6 +1446,7 @@ export async function developStoryFromIdea(
       `Narrative Arc: ${imagePromptJson.grid_layout?.total_panels || 8}-Panel cinematic contact sheet with high-retention hook`,
       `Typography: Minimal premium typography (max 3 placements)`,
       `Audio & VO: ${effectiveDurationSeconds}.0s total runtime, synchronized per-panel timeline`,
+      'Catatan: disusun dengan fallback lokal (layanan AI tidak tersedia); VO diturunkan dari aksi scene yang sama, periksa sebelum produksi.',
     ],
     validationReport,
     publishingPack: buildPublishingPackFallback(idea, scenes, dialogLanguage),

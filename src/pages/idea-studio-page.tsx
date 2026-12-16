@@ -64,6 +64,13 @@ import {
 } from '@/components/studio/StoryboardResultPanel';
 import { SILENT_BY_DEFAULT_CATEGORIES } from '@/lib/prompt-compiler';
 import {
+  deriveConflict,
+  deriveEnding,
+  deriveIdeaTitle,
+  deriveStoryBeats,
+  stripThemeLabel,
+} from '@/lib/story-brief';
+import {
   getCategoryMediaRule,
   getCategoryModelActingSpec,
   normalizeReferenceLockMode,
@@ -295,12 +302,14 @@ function buildManualIdea(params: {
     cliffhangerStyle,
   } = params;
 
-  const cleanUserBrief = userPromptText.trim();
+  const rawUserBrief = userPromptText.trim();
+  const cleanUserBrief = stripThemeLabel(rawUserBrief);
   const isAd = storyboardType === 'ad' && archetype === 'commercial';
+  const derivedTitle = deriveIdeaTitle(cleanUserBrief);
   const generatedTitle =
     isAd && productBrandName.trim()
       ? `${productBrandName.trim()} Commercial`
-      : cleanUserBrief.slice(0, 50) + (cleanUserBrief.length > 50 ? '...' : '');
+      : derivedTitle || cleanUserBrief.slice(0, 48);
 
   const fallbackStoryBeats = isAd
     ? [
@@ -330,25 +339,34 @@ function buildManualIdea(params: {
         'Beat 4 (Resolusi): Akibat akhir dan makna cerita yang terasa manusiawi.',
       ];
 
-  const storyBeats = cleanUserBrief ? [] : fallbackStoryBeats;
+  const derivedBeats = deriveStoryBeats(cleanUserBrief);
+  const storyBeats = derivedBeats.length > 0 ? derivedBeats : fallbackStoryBeats;
+  const derivedConflict = deriveConflict(cleanUserBrief);
+  const derivedEnding = deriveEnding(cleanUserBrief);
 
   return {
     id: `idea_manual_${Date.now()}`,
     title: generatedTitle,
-    hook: cleanUserBrief || `[Detik 0-3] Pembuka visual: ${userPromptText.slice(0, 80)}`,
+    hook: cleanUserBrief
+      ? `[Detik 0-3] ${generatedTitle}`
+      : `[Detik 0-3] Pembuka visual: ${userPromptText.slice(0, 80)}`,
     premise: cleanUserBrief,
-    synopsis: cleanUserBrief,
+    synopsis: cleanUserBrief
+      ? [cleanUserBrief, subcatName ? `Tema: ${subcatName}.` : ''].filter(Boolean).join(' ')
+      : '',
     storyBeats,
-    conflict: cleanUserBrief
-      ? ''
-      : isAd
-      ? 'Hambatan atau kebutuhan nyata konsumen sebelum memakai produk'
-      : 'Konflik, tantangan nyata, atau titik kritis utama dalam cerita',
-    ending: cleanUserBrief
-      ? ''
-      : isAd
-      ? 'Ajakan bertindak (CTA) dan identitas brand penutup'
-      : 'Resolusi logis dan dampak emosional atau pengetahuan penutup',
+    conflict:
+      derivedConflict ||
+      (isAd
+        ? 'Hambatan atau kebutuhan nyata konsumen sebelum memakai produk'
+        : 'Konflik, tantangan nyata, atau titik kritis utama dalam cerita'),
+    ending:
+      derivedEnding ||
+      (cleanUserBrief
+        ? ''
+        : isAd
+          ? 'Ajakan bertindak (CTA) dan identitas brand penutup'
+          : 'Resolusi logis dan dampak emosional atau pengetahuan penutup'),
     ...(cleanUserBrief ? { userBrief: cleanUserBrief, isDirectUserBrief: true } : {}),
     estimatedDuration: duration,
     visualStyle,
@@ -1760,7 +1778,9 @@ export const IdeaStudioPage: React.FC = () => {
       (activeTimeTravelPreset
         ? `Perjalanan waktu ke ${activeTimeTravelPreset.titleId} (${activeTimeTravelPreset.eraBadge}) — ${activeTimeTravelPreset.researchFactId}`
         : activeSubcatObj
-        ? `Tema Pilihan: ${activeSubcatObj.name} — ${activeSubcatObj.description}`
+        ? activeSubcatObj.description
+          ? `${activeSubcatObj.description} (tema: ${activeSubcatObj.name})`
+          : activeSubcatObj.name
         : '');
     if (!userPromptText) {
       showToast({
