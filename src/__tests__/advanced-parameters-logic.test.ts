@@ -125,7 +125,10 @@ describe('Advanced Parameters End-to-End Logic (Language, Dialogue Format, Idea 
 
     const pkg = compileCanonicalStoryboardBlueprint(
       {
-        characters: [{ name: 'Raka', englishAnchor: 'Young man in navy shirt' }],
+        characters: [
+          { name: 'Raka', englishAnchor: 'Young man in navy shirt', clothing: 'Navy cotton shirt, dark trousers and black leather shoes.' },
+          { name: 'Nadia', englishAnchor: 'Young Indonesian woman with dark shoulder-length hair', clothing: 'Cream blouse, charcoal trousers and simple black flats.' },
+        ],
         scenes: [
           {
             sceneNumber: 1,

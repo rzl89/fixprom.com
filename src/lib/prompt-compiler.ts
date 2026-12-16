@@ -1132,7 +1132,7 @@ export function generateStoryboardVideoJson(
       const panel = imgData.panels[i] || imgData.panels[0];
       const sceneSource = project.scenes?.[i];
       // NEVER fall back to sceneSource?.summary!
-      const rawVo =
+      const rawVoCandidate =
         project.categoryId === 'microdrama'
           ? sceneSource?.dialogue || sceneSource?.voiceoverLine || panel?.voiceover || ''
           : panel?.voiceover ||
@@ -1140,6 +1140,13 @@ export function generateStoryboardVideoJson(
             sceneSource?.dialogue ||
             sceneSource?.narration ||
             '';
+      const rawVo =
+        project.categoryId === 'microdrama' &&
+        rawVoCandidate &&
+        !/^([^:]{1,64}):\\s+/.test(rawVoCandidate) &&
+        project.characters?.[0]?.name
+          ? `${project.characters[0].name}: ${rawVoCandidate}`
+          : rawVoCandidate;
       const delivery = classifyPanelVoiceoverDelivery({
         shot: panel?.shot_type || '',
         angle: panel?.camera || '',
@@ -1580,10 +1587,17 @@ export function applyVoiceoverModeToVideoJson(
         isCharacterDialogueMode
           ? scene?.dialogue || scene?.voiceoverLine || ''
           : scene?.voiceoverLine || scene?.dialogue || scene?.narration || '';
-      const rawLine =
+      const rawLineCandidate =
         project.categoryId === 'microdrama'
           ? currentSceneLine || existingSlotMap.get(t.time) || ''
           : existingSlotMap.get(t.time) || currentSceneLine;
+      const rawLine =
+        project.categoryId === 'microdrama' &&
+        rawLineCandidate &&
+        !/^([^:]{1,64}):\\s+/.test(rawLineCandidate) &&
+        (scene?.dialogueSpeaker || project.characters?.[0]?.name)
+          ? `${scene?.dialogueSpeaker || project.characters[0].name}: ${rawLineCandidate}`
+          : rawLineCandidate;
       const rawVoiceTag =
         existingTagMap.get(t.time) ||
         scene?.voiceTag ||

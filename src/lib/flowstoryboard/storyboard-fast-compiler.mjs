@@ -134,14 +134,14 @@ export function formatVendorVideoPrompt({
   }
 
   if (includeVoiceover && dialogue && String(dialogue).trim()) {
-    const cleanQuote = sanitizeVoiceoverLine(String(dialogue), 10, {
-      preserveSpeakerPrefix: characterDialogueMode,
-    });
+    const cleanQuote = characterDialogueMode
+      ? String(dialogue).replace(/\s+/g, ' ').trim()
+      : sanitizeVoiceoverLine(String(dialogue), 10);
     const speakerMatch = characterDialogueMode
-      ? /^([^:]{1,24}):\s*(.+)$/.exec(cleanQuote)
+      ? /^([^:]{1,64}):\s*(.+)$/.exec(cleanQuote)
       : null;
     const speakerName = speakerMatch?.[1]?.trim() || 'the active on-screen character';
-    const spokenWords = speakerMatch?.[2]?.trim() || cleanQuote;
+    const spokenWords = speakerMatch?.[2]?.trim() || (characterDialogueMode ? '' : cleanQuote);
     const delivery = classifyPanelVoiceoverDelivery({
       shot: cleanMove,
       actionText: cleanAct,
@@ -798,6 +798,10 @@ export function compileCanonicalStoryboardBlueprint(
       );
     }
     if (isMicrodrama && cleanVo && !/^([^:]{1,64}):\s+(.+)$/.test(cleanVo)) cleanVo = '';
+    else if (!isMicrodrama && isCharacterDialogueMode && cleanVo && !/^([^:]{1,64}):\s+(.+)$/.test(cleanVo)) {
+      const fallbackSpeaker = normalizedCharacters[idx % normalizedCharacters.length]?.name || 'Karakter';
+      cleanVo = `${fallbackSpeaker}: ${cleanVo}`;
+    }
     const voiceTag =
       includeVoiceover && cleanVo
         ? isCommercialNineGrid
@@ -950,7 +954,7 @@ export function compileCanonicalStoryboardBlueprint(
     const orientationActionSuffix = attachVoHere
       ? isCharacterDialogueMode
         ? delivery.faceVisible
-          ? ` [On-camera character dialogue: ONLY ${activeSpeakerName} is the active speaker and visibly lip-syncs this exact line; all other visible characters are silent listeners with closed lips.]`
+          ? ` [On-camera character dialogue: ONLY ${activeSpeakerName} speaks and visibly lip-syncs this exact line; all other visible characters are silent listeners with closed lips.]`
           : ` [Off-screen character dialogue from ${activeSpeakerName}; this is NOT narration. Any visible listener keeps lips closed and reacts silently; do not invent lip-sync on a non-speaker.]`
         : isMacroProductOrSleeveCloseup
           ? ' [Off-Camera Voiceover — keep model mouth relaxed or hands/product close-up only; ZERO mismatched lip-sync]'
@@ -1440,7 +1444,11 @@ export function compileCanonicalStoryboardBlueprint(
       return Boolean(speaker && knownSpeaker && visibleSpeakerMatches && semanticMetadataComplete);
     });
   const rawMicrodramaDialoguePanels = isMicrodrama
-    ? rawScenes.filter((scene) => String(scene?.dialogue || '').trim()).length
+    ? rawScenes.filter((scene) => Boolean(normalizeMicrodramaDialogueAttribution(
+        scene?.dialogue || '',
+        normalizedCharacters.map((character) => character.name),
+        scene?.dialogueSpeaker || ''
+      ))).length
     : 0;
   const compiledMicrodramaDialoguePanels = spokenScenes.length;
   const microdramaNoDialogueDropRuleCompliant =
