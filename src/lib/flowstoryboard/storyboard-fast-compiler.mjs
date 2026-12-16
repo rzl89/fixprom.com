@@ -39,24 +39,24 @@ import {
   resolveEffectivePanelSpec,
 } from './adaptive-panel-engine.mjs';
 
-function normalizeMicrodramaDialogueAttribution(rawLine = '', characterNames = []) {
+function normalizeMicrodramaDialogueAttribution(rawLine = '', characterNames = [], explicitSpeaker = '') {
   const line = String(rawLine || '').trim();
   if (!line) return '';
-
-  const directedSpeech = /^([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22})\s*(?:→|->)\s*[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}:\s*["“']?(.+?)["”']?\s*$/i.exec(line);
-  if (directedSpeech) {
-    return directedSpeech[1].trim() + ': "' + directedSpeech[2].trim() + '"';
-  }
-
-  const directedLabelOnly = /^[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}\s*(?:→|->)\s*[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}$/i;
-  const emptySpeakerLabel = /^(?:\[?[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}\]?\s*:\s*["“']?\s*|[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}\s*(?:→|->)\s*[A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}\s*:\s*["“']?\s*)$/i;
-  if (directedLabelOnly.test(line) || emptySpeakerLabel.test(line)) return '';
-
-  const normalizedLine = line.replace(/^\[|\]$/g, '').trim().toLowerCase();
-  const bareCharacterName = characterNames.some(
-    (name) => String(name || '').trim().toLowerCase() === normalizedLine
-  );
-  return bareCharacterName ? '' : line;
+  const names = (Array.isArray(characterNames) ? characterNames : []).map((name) => String(name || '').trim()).filter(Boolean);
+  const known = (name) => names.find((candidate) => candidate.toLowerCase() === String(name || '').trim().toLowerCase());
+  const placeholder = /^(?:named character|character|speaker|tema|pilihan|tema\s*&\s*pilihan|lawan bicara|karakter|tokoh)$/i;
+  let speaker = '';
+  let speech = line;
+  const arrow = /^([^:]{1,64})\s*(?:→|->)\s*([^:]{1,64}):\s*([\s\S]+)$/i.exec(line);
+  const labelled = /^([^:]{1,64}):\s*([\s\S]+)$/i.exec(line);
+  if (arrow) { speaker = arrow[1].trim(); speech = arrow[3].trim(); }
+  else if (labelled) { speaker = labelled[1].trim(); speech = labelled[2].trim(); }
+  else speaker = String(explicitSpeaker || '').trim();
+  if (!speaker || placeholder.test(speaker) || !known(speaker)) return '';
+  if (explicitSpeaker && (!known(explicitSpeaker) || ((arrow || labelled) && explicitSpeaker.trim().toLowerCase() !== speaker.toLowerCase()))) return '';
+  const spoken = speech.replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '').trim();
+  if (!spoken || placeholder.test(spoken)) return '';
+  return `${known(speaker)}: ${spoken}`;
 }
 
 const DEFAULT_9_COMMERCIAL_BEATS = [
@@ -463,6 +463,7 @@ export function compileCanonicalStoryboardBlueprint(
 
   const isCharacterDialogueMode = Boolean(includeVoiceover && dialogueMode === 'character_dialogue');
   const isNarrationMode = Boolean(includeVoiceover && dialogueMode === 'narration');
+  const isMicrodrama = String(categoryId || '').trim().toLowerCase() === 'microdrama';
   const effectiveDialogLanguage = includeVoiceover ? (dialogLanguage || 'indonesian') : 'none';
 
   const hasExplicitAdaptiveSelection =
@@ -704,17 +705,13 @@ export function compileCanonicalStoryboardBlueprint(
     ).trim();
 
     const rawVoCandidate = isCharacterDialogueMode
-      ? rawScene?.dialogue || rawScene?.voiceoverLine || ''
+      ? (isMicrodrama ? rawScene?.dialogue || '' : rawScene?.dialogue || rawScene?.voiceoverLine || '')
       : isNarrationMode
       ? rawScene?.narration || rawScene?.voiceoverLine || rawScene?.dialogue || ''
       : rawScene?.voiceoverLine || rawScene?.dialogue || rawScene?.narration || '';
-    const rawVo =
-      isCharacterDialogueMode && String(categoryId || '').trim().toLowerCase() === 'microdrama'
-        ? normalizeMicrodramaDialogueAttribution(
-            rawVoCandidate,
-            normalizedCharacters.map((character) => character.name)
-          )
-        : rawVoCandidate;
+    const rawVo = isMicrodrama
+      ? normalizeMicrodramaDialogueAttribution(rawVoCandidate, normalizedCharacters.map((character) => character.name), rawScene?.dialogueSpeaker || '')
+      : rawVoCandidate;
     const voiceTag = String(
       rawScene?.voiceTag || rawScene?.voice_tag || extractLeadingVoiceTag(rawVo).voiceTag || ''
     ).trim();
@@ -756,7 +753,7 @@ export function compileCanonicalStoryboardBlueprint(
             voiceTag: p.voiceTag,
           })),
           timelineSpec,
-          { preserveSpeakerPrefix: isCharacterDialogueMode }
+          { preserveSpeakerPrefix: isCharacterDialogueMode, preserveFullLine: isMicrodrama }
         )
       : {
           panelLines: Array(expectedPanelCount).fill(''),
@@ -800,10 +797,7 @@ export function compileCanonicalStoryboardBlueprint(
         normalizedCharacters.map((character) => character.name)
       );
     }
-    if (isCharacterDialogueMode && cleanVo && !/^[^:]{1,24}:\s+/.test(cleanVo)) {
-      const speakerChar = normalizedCharacters[idx % normalizedCharacters.length]?.name || 'Karakter';
-      cleanVo = `${speakerChar}: ${cleanVo}`;
-    }
+    if (isMicrodrama && cleanVo && !/^([^:]{1,64}):\s+(.+)$/.test(cleanVo)) cleanVo = '';
     const voiceTag =
       includeVoiceover && cleanVo
         ? isCommercialNineGrid
@@ -880,6 +874,11 @@ export function compileCanonicalStoryboardBlueprint(
       },
       lighting,
       dialogue: cleanDialogue,
+      dialogueSpeaker: isMicrodrama ? (/^([^:]{1,64}):\s+/.exec(cleanVo)?.[1] || '') : undefined,
+      dialogueIntent: isMicrodrama ? String(rawScene?.dialogueIntent || '') : undefined,
+      dialogueRespondsTo: isMicrodrama ? String(rawScene?.dialogueRespondsTo || '') : undefined,
+      visibleCharacters: isMicrodrama && Array.isArray(rawScene?.visibleCharacters) ? rawScene.visibleCharacters : undefined,
+      silentBeatReason: isMicrodrama ? String(rawScene?.silentBeatReason || '') : undefined,
       narration: cleanNarration,
       continuityAnchors:
         Array.isArray(rawScene?.continuityAnchors) && rawScene.continuityAnchors.length > 0
@@ -912,6 +911,8 @@ export function compileCanonicalStoryboardBlueprint(
         key_object: englishKeyObject,
         emotion: englishEmotion,
         voiceover: cleanVo,
+        ...(isMicrodrama && cleanVo ? { dialogue_speaker: /^([^:]{1,64}):\s+/.exec(cleanVo)?.[1] || '' } : {}),
+        ...(isMicrodrama && rawScene?.dialogueIntent ? { dialogue_intent: String(rawScene.dialogueIntent) } : {}),
       });
     }
 
@@ -943,10 +944,9 @@ export function compileCanonicalStoryboardBlueprint(
       /\b(wrist|cuff|sleeve|fabric|lace|brocade|stitching|button|bottle|packaging|macro|close-?up of\b|hands?\b)\b/i.test(
         englishAction
       ) && !/\b(face|smiling|eye contact|looking into camera|speaking to viewer)\b/i.test(englishAction);
-    const activeSpeakerName =
-      isCharacterDialogueMode
-        ? (/^([^:]{1,24}):\s+/.exec(cleanVo)?.[1] || 'the named speaking character')
-        : '';
+    const activeSpeakerName = isCharacterDialogueMode
+      ? (/^([^:]{1,64}):\s+/.exec(cleanVo)?.[1] || '')
+      : '';
     const orientationActionSuffix = attachVoHere
       ? isCharacterDialogueMode
         ? delivery.faceVisible
@@ -972,7 +972,7 @@ export function compileCanonicalStoryboardBlueprint(
     });
 
     const baseSpeechAudioLabel = isCharacterDialogueMode
-      ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
+      ? `Dialogue [Character Lip-Sync, speaker: ${activeSpeakerName || 'UNRESOLVED'}, natural ~130 WPM]`
       : isNarrationMode
       ? 'VO [Storyteller Narration, ~130 WPM]'
       : delivery.audioVoLabel;
@@ -999,7 +999,7 @@ export function compileCanonicalStoryboardBlueprint(
         ? 'hard cut'
         : 'natural motion cut',
       audio: attachVoHere
-        ? `SFX: ${englishSfx} (-8 dB ducked under speech) | ${speechAudioLabel}: "${cleanVo}"`
+        ? `SFX: ${englishSfx} (-8 dB ducked under speech) | ${speechAudioLabel}: "${isCharacterDialogueMode ? cleanVo.replace(/^[^:]{1,64}:\s+/, '') : cleanVo}"`
         : includeVoiceover
         ? `SFX: ${englishSfx} — breathing pause, no spoken ${isCharacterDialogueMode ? 'dialogue' : 'VO'}`
         : `SFX: ${englishSfx} (no spoken voiceover)`,
@@ -1208,7 +1208,7 @@ export function compileCanonicalStoryboardBlueprint(
       : `image-to-video, single continuous ${totalSec}-second multi-shot video built from the ${expectedPanelCount}-panel storyboard grid, optimized for ${effectiveTargetModel}`;
 
   const rawBaseVideoPromptJson =
-    pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline) && pkg.videoPromptJson.timeline.length === expectedPanelCount
+    !isMicrodrama && pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline) && pkg.videoPromptJson.timeline.length === expectedPanelCount
       ? pkg.videoPromptJson
       : isAdOrAffiliate
       ? {
@@ -1375,11 +1375,21 @@ export function compileCanonicalStoryboardBlueprint(
       })()
     : rawBaseVideoPromptJson;
 
-  const synchronizedVideoJson = synchronizeVideoJsonDuration(
-    baseVideoPromptJson,
-    totalSec,
-    expectedPanelCount
-  );
+  const gridReferenceOnlyRule = 'The complete storyboard grid is a visual shot-list reference only, never footage or the opening frame. Read panels in row-major order and reconstruct each as a consecutive edge-to-edge full-screen scene. Show only ONE scene at a time. NEVER display the grid/contact sheet, multiple panels, collage, split-screen, picture-in-picture, thumbnails, white gutters, borders, corner numbers, panel labels, or a first-frame flash of the source grid.';
+  const finalVideoPromptJson = {
+    ...baseVideoPromptJson,
+    category_id: categoryId,
+    ...(isMicrodrama && expectedPanelCount > 1
+      ? {
+          task: `image-to-video, single continuous ${totalSec}-second sequential full-screen Microdrama built from the storyboard grid as a non-rendered visual reference, optimized for ${effectiveTargetModel}`,
+          source_image: 'ONE complete storyboard grid image used only as a non-rendered visual sequence reference.',
+          storyboard_reference_rule: gridReferenceOnlyRule,
+          single_frame_i2v_rule: gridReferenceOnlyRule,
+          negative_prompt: [String(baseVideoPromptJson.negative_prompt || ''), 'visible storyboard grid', 'visible contact sheet', 'multi-panel collage', 'simultaneous panels', 'split-screen', 'picture-in-picture', 'white panel gutters', 'grid borders', 'corner panel numbers', 'panel labels', 'first-frame storyboard flash'].filter(Boolean).join(', '),
+        }
+      : {}),
+  };
+  const synchronizedVideoJson = synchronizeVideoJsonDuration(finalVideoPromptJson, totalSec, expectedPanelCount);
 
   const syncedVoLines = synchronizedVideoJson.audio_design?.voiceover?.lines || [];
   const syncedWordTotal = syncedVoLines
@@ -1413,8 +1423,26 @@ export function compileCanonicalStoryboardBlueprint(
         String(character?.clothing || '').trim().length >= 16
       )
     );
+  const microdramaPanelAlignmentRuleCompliant =
+    String(categoryId || '').trim().toLowerCase() !== 'microdrama' ||
+    compiledScenes.filter((scene) => String(scene.dialogue || '').trim()).every((scene) =>
+      scene.dialogueSpeaker &&
+      scene.dialogueIntent &&
+      scene.dialogueRespondsTo &&
+      Array.isArray(scene.visibleCharacters) &&
+      scene.visibleCharacters.some((name) => String(name).trim().toLowerCase() === String(scene.dialogueSpeaker).trim().toLowerCase())
+    );
+  const rawMicrodramaDialoguePanels = isMicrodrama
+    ? rawScenes.filter((scene) => String(scene?.dialogue || '').trim()).length
+    : 0;
+  const compiledMicrodramaDialoguePanels = spokenScenes.length;
+  const microdramaNoDialogueDropRuleCompliant =
+    !isMicrodrama || rawMicrodramaDialoguePanels === compiledMicrodramaDialoguePanels;
   const microdramaQualityRuleCompliant =
-    microdramaDialogueRuleCompliant && microdramaWardrobeRuleCompliant;
+    microdramaDialogueRuleCompliant &&
+    microdramaWardrobeRuleCompliant &&
+    microdramaPanelAlignmentRuleCompliant &&
+    microdramaNoDialogueDropRuleCompliant;
   const hasLateCutoffRisk =
     !isCommercialNineGrid &&
     expectedPanelCount > 1 &&
@@ -1453,6 +1481,8 @@ export function compileCanonicalStoryboardBlueprint(
         microdramaQualityRuleCompliant,
       microdramaDialogueRuleCompliant,
       microdramaWardrobeRuleCompliant,
+      microdramaPanelAlignmentRuleCompliant,
+      microdramaNoDialogueDropRuleCompliant,
       microdramaQualityRuleCompliant,
       microdramaDialogueTurns: validCharacterDialogueLines.length,
       microdramaDialogueSpeakers: distinctDialogueSpeakers.size,

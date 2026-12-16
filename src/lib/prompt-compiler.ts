@@ -72,14 +72,14 @@ const VOICEOVER_VIDEO_NEGATIVE_CLAUSES = [
 function splitSpeakerAttributedDialogue(rawLine = '', fallbackSpeaker = ''): { speaker: string; spokenText: string } {
   const line = String(rawLine || '').trim();
   const cleanSpeech = (value: string) => String(value || '').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '').trim();
-  const directed = /^([^:]{1,24})\s*(?:→|->)\s*([^:]{1,24}):\s*(.+)$/i.exec(line);
+  const directed = /^([^:]{1,64})\s*(?:→|->)\s*([^:]{1,64}):\s*(.+)$/i.exec(line);
   if (directed) return { speaker: directed[1].trim(), spokenText: cleanSpeech(directed[3]) };
-  if (/^[^:]{1,24}\s*(?:→|->)\s*[^:]{1,24}$/i.test(line)) {
+  if (/^[^:]{1,64}\s*(?:→|->)\s*[^:]{1,64}$/i.test(line)) {
     return { speaker: '', spokenText: '' };
   }
-  const match = /^([^:]{1,24}):\s*(.+)$/.exec(line);
+  const match = /^([^:]{1,64}):\s*(.+)$/.exec(line);
   if (match) return { speaker: match[1].trim(), spokenText: cleanSpeech(match[2]) };
-  if (/^[^:]{1,24}:\s*["'“”‘’]?$/i.test(line)) return { speaker: '', spokenText: '' };
+  if (/^[^:]{1,64}:\s*["'“”‘’]?$/i.test(line)) return { speaker: '', spokenText: '' };
   return { speaker: String(fallbackSpeaker || '').trim(), spokenText: cleanSpeech(line) };
 }
 
@@ -1158,7 +1158,7 @@ export function generateStoryboardVideoJson(
             voiceTag: p.rawVoiceTag,
           })),
           timelineSpec,
-          { preserveSpeakerPrefix: isCharacterDialogue }
+          { preserveSpeakerPrefix: isCharacterDialogue, preserveFullLine: project.categoryId === 'microdrama' }
         )
       : { panelLines: Array(panelCount).fill(''), panelVoiceTags: Array(panelCount).fill(''), voTimelineLines: [] };
 
@@ -1185,14 +1185,18 @@ export function generateStoryboardVideoJson(
         ? splitSpeakerAttributedDialogue(voSentence)
         : null;
       const baseSpeechLabel = isCharacterDialogue
-        ? (delivery.faceVisible
-            ? 'Dialogue [Character Lip-Sync, speaker: ' + (dialogueParts?.speaker || 'named character') + ', natural ~130 WPM]'
-            : 'Dialogue [Off-screen character dialogue, speaker: ' + (dialogueParts?.speaker || 'named character') + ']')
+        ? dialogueParts?.speaker
+          ? (delivery.faceVisible
+              ? 'Dialogue [Character Lip-Sync, speaker: ' + dialogueParts.speaker + ', natural ~130 WPM]'
+              : 'Dialogue [Off-screen character dialogue, speaker: ' + dialogueParts.speaker + ']')
+          : 'Dialogue [unresolved speaker — do not synthesize speech]'
         : delivery.audioVoLabel;
       const speechLabel = !isCharacterDialogue && deliveryPhrase
         ? `${baseSpeechLabel} (${deliveryPhrase})`
         : baseSpeechLabel;
-      const spokenLine = isCharacterDialogue ? dialogueParts?.spokenText || voSentence : voSentence;
+      const spokenLine = isCharacterDialogue
+        ? (dialogueParts?.speaker && dialogueParts?.spokenText ? dialogueParts.spokenText : '')
+        : voSentence;
 
       timeline.push({
         frame_ref: `panel ${i + 1}`,
@@ -1259,6 +1263,13 @@ export function generateStoryboardVideoJson(
         : undefined;
 
     return {
+      category_id: project.categoryId,
+      ...(project.categoryId === 'microdrama' && panelCount > 1
+        ? {
+            storyboard_reference_rule: 'The complete storyboard grid is a non-rendered shot-list reference only. Reconstruct one panel at a time in row-major order as consecutive edge-to-edge full-screen scenes. Never display the contact sheet, grid, multiple panels, white gutters, borders, corner numbers, labels, split-screen, picture-in-picture, or a first-frame flash of the storyboard.',
+            single_frame_i2v_rule: 'Use the storyboard grid only to understand the sequential scene references. Render exactly one corresponding scene full-screen at a time; the grid itself is never visible footage.',
+          }
+        : {}),
       task:
         panelCount === 1
           ? `image-to-video, single continuous ${durationSec}-second ${isScenicLoopSingle ? 'seamless ambient loop' : 'single-take shot'} animated from the 1x1 master frame, optimized for ${targetEngine}`
@@ -1318,7 +1329,7 @@ export function generateStoryboardVideoJson(
       },
       consistency_lock: charAnchor,
       negative_prompt:
-        `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs, discontinuous objects${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
+        `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs, discontinuous objects${project.categoryId === 'microdrama' ? ', visible storyboard grid, visible contact sheet, multi-panel collage, simultaneous panels, split-screen, picture-in-picture, white panel gutters, grid borders, corner panel numbers, panel labels, first-frame storyboard flash' : ''}${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
     };
   }
 
@@ -1594,7 +1605,7 @@ export function applyVoiceoverModeToVideoJson(
         voiceTag: c.rawVoiceTag,
       })),
       spec,
-      { preserveSpeakerPrefix: isCharacterDialogueMode }
+      { preserveSpeakerPrefix: isCharacterDialogueMode, preserveFullLine: project.categoryId === 'microdrama' }
     );
 
     const updatedPlaybookTimeline = timelineItems.map((t, idx) => {
@@ -1612,13 +1623,17 @@ export function applyVoiceoverModeToVideoJson(
         ? splitSpeakerAttributedDialogue(voLine || '')
         : null;
       const speechLabel = isCharacterDialogueMode
-        ? (delivery.faceVisible
-            ? 'Dialogue [Character Lip-Sync, speaker: ' + (dialogueParts?.speaker || 'named character') + ']'
-            : 'Dialogue [Off-screen character dialogue, speaker: ' + (dialogueParts?.speaker || 'named character') + ']')
+        ? dialogueParts?.speaker
+          ? (delivery.faceVisible
+              ? 'Dialogue [Character Lip-Sync, speaker: ' + dialogueParts.speaker + ']'
+              : 'Dialogue [Off-screen character dialogue, speaker: ' + dialogueParts.speaker + ']')
+          : 'Dialogue [unresolved speaker — do not synthesize speech]'
         : deliveryPhrase
           ? `${delivery.audioVoLabel} (${deliveryPhrase})`
           : delivery.audioVoLabel;
-      const spokenLine = isCharacterDialogueMode ? dialogueParts?.spokenText || voLine : voLine;
+      const spokenLine = isCharacterDialogueMode
+        ? (dialogueParts?.speaker && dialogueParts?.spokenText ? dialogueParts.spokenText : '')
+        : voLine;
       return {
         ...t,
         audio: voLine && (!isCharacterDialogueMode || Boolean(spokenLine))

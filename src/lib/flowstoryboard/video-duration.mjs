@@ -19,12 +19,12 @@ import {
 function splitCharacterDialogueLine(rawLine = '', fallbackSpeaker = '') {
   const line = String(rawLine || '').trim();
   const cleanSpeech = (value) => String(value || '').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '').trim();
-  const directed = /^([^:]{1,24})\s*(?:→|->)\s*([^:]{1,24}):\s*(.+)$/i.exec(line);
+  const directed = /^([^:]{1,64})\s*(?:→|->)\s*([^:]{1,64}):\s*(.+)$/i.exec(line);
   if (directed) return { speaker: directed[1].trim(), spokenText: cleanSpeech(directed[3]) };
-  if (/^[^:]{1,24}\s*(?:→|->)\s*[^:]{1,24}$/i.test(line)) return { speaker: '', spokenText: '' };
-  const match = /^([^:]{1,24}):\s*(.+)$/.exec(line);
+  if (/^[^:]{1,64}\s*(?:→|->)\s*[^:]{1,64}$/i.test(line)) return { speaker: '', spokenText: '' };
+  const match = /^([^:]{1,64}):\s*(.+)$/.exec(line);
   if (match) return { speaker: match[1].trim(), spokenText: cleanSpeech(match[2]) };
-  if (/^[^:]{1,24}:\s*["'“”‘’]?$/i.test(line)) return { speaker: '', spokenText: '' };
+  if (/^[^:]{1,64}:\s*["'“”‘’]?$/i.test(line)) return { speaker: '', spokenText: '' };
   return {
     speaker: String(fallbackSpeaker || '').trim(),
     spokenText: cleanSpeech(line),
@@ -483,6 +483,7 @@ export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput =
  */
 export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = null, options = {}) {
   const preserveSpeakerPrefix = Boolean(options?.preserveSpeakerPrefix);
+  const preserveFullLine = Boolean(options?.preserveFullLine);
   const panelCount = panelCandidates.length || 8;
   const spec = specInput || buildPanelTimelineSpec(15, panelCount);
   const {
@@ -504,7 +505,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     const isFinal = idx === panelCount - 1;
     let effectiveCap = perPanelWordLimit;
     if (isFinal && finalPanelWordLimit > 0) {
-      const strippedRaw = extracted.cleanedText.replace(/^[^:]{1,24}:\s*/, '').replace(/^["“”]+|["“”]+$/g, '').trim();
+      const strippedRaw = extracted.cleanedText.replace(/^[^:]{1,64}:\s*/, '').replace(/^["“”]+|["“”]+$/g, '').trim();
       const rawSpokenWords = strippedRaw ? strippedRaw.split(/\s+/).filter(Boolean).length : 0;
       const finalSlotSec = Array.isArray(spec.panelSeconds) && spec.panelSeconds[idx] ? spec.panelSeconds[idx] : 3.5;
       const safeCapByTime =
@@ -516,7 +517,10 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
       effectiveCap = safeCapByTime;
     }
     return {
-      line: sanitizeVoiceoverLine(raw, effectiveCap, { preserveSpeakerPrefix }),
+      // Never silently clip Microdrama dialogue; validate the complete utterance instead.
+      line: preserveFullLine
+        ? String(extracted.cleanedText || raw).trim()
+        : sanitizeVoiceoverLine(raw, effectiveCap, { preserveSpeakerPrefix }),
       rawVoiceTag: explicitTag || extracted.voiceTag || '',
       faceVisible,
       effectiveCap,
@@ -524,7 +528,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
   });
 
   const lastIdx = cleaned.length - 1;
-  if (lastIdx >= 1 && finalPanelWordLimit === 0 && cleaned[lastIdx].line) {
+  if (!preserveFullLine && lastIdx >= 1 && finalPanelWordLimit === 0 && cleaned[lastIdx].line) {
     // Rescue closing line into penultimate panel if penultimate was empty, keeping final slot 100% buffer-safe
     if (!cleaned[lastIdx - 1].line) {
       cleaned[lastIdx - 1].line = cleaned[lastIdx].line;
@@ -542,7 +546,10 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
   );
 
   let chosenSet;
-  if (nonEmptyIndices.length <= maxSpokenPanels) {
+  if (preserveFullLine) {
+    // Keep all turns intact; the compiler rejects excessive turns instead of deleting speech.
+    chosenSet = new Set(nonEmptyIndices);
+  } else if (nonEmptyIndices.length <= maxSpokenPanels) {
     chosenSet = new Set(nonEmptyIndices);
   } else {
     const ranked = [...nonEmptyIndices].sort((a, b) => {
@@ -564,6 +571,11 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
   const allocatedLines = cleaned.map((entry, idx) => {
     if (!chosenSet.has(idx) || !entry.line) return '';
     const remainingBudget = maxTotalVoWords - runningWords;
+    if (preserveFullLine) {
+      const spokenOnly = stripSpeakerPrefix(entry.line);
+      runningWords += spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
+      return entry.line;
+    }
     if (remainingBudget < 2) return '';
 
     const panelCap = Math.min(entry.effectiveCap, remainingBudget);
@@ -668,6 +680,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
   let nextAudioDesign = videoJson.audio_design;
   if (nextAudioDesign && nextAudioDesign.voiceover) {
     const isCharDialogue = videoJson.dialogue_mode === 'character_dialogue';
+    const isMicrodrama = String(videoJson.category_id || '').toLowerCase() === 'microdrama';
     const rawLines = Array.isArray(nextAudioDesign.voiceover.lines)
       ? nextAudioDesign.voiceover.lines
       : [];
@@ -745,7 +758,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
           faceVisible: panelDeliveries[idx].faceVisible,
         })),
         spec,
-        { preserveSpeakerPrefix: isCharDialogue }
+        { preserveSpeakerPrefix: isCharDialogue, preserveFullLine: isMicrodrama }
       );
 
       syncedLines = allocated.voTimelineLines;
@@ -764,13 +777,16 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         const delivery = panelDeliveries[idx];
         const dialogueParts = isCharDialogue ? splitCharacterDialogueLine(voLine || '') : null;
         const baseLabel = isCharDialogue
-          ? 'Dialogue [Character Lip-Sync, speaker: ' + (dialogueParts?.speaker || 'named character') + ', natural ~130 WPM]'
+          ? dialogueParts?.speaker
+            ? 'Dialogue [Character Lip-Sync, speaker: ' + dialogueParts.speaker + ', natural ~130 WPM]'
+            : 'Dialogue [unresolved speaker — do not synthesize speech]'
           : delivery.audioVoLabel;
         const audioSpeechLabel = deliveryPhrase ? `${baseLabel} (${deliveryPhrase})` : baseLabel;
-        if (voLine) {
+        const hasValidDialogueSpeaker = !isCharDialogue || Boolean(dialogueParts?.speaker && dialogueParts?.spokenText);
+        if (voLine && hasValidDialogueSpeaker) {
           nextTimeline[idx] = {
             ...nextTimeline[idx],
-            audio: `${baseSfx} (-8 dB ducked under speech) | ${audioSpeechLabel}: "${isCharDialogue ? dialogueParts?.spokenText || voLine : voLine}"`,
+            audio: `${baseSfx} (-8 dB ducked under speech) | ${audioSpeechLabel}: "${isCharDialogue ? dialogueParts.spokenText : voLine}"`,
           };
         } else {
           nextTimeline[idx] = {
@@ -804,11 +820,11 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         coverage_rule: updatedCoverage,
         voice_match_rule: baseVoiceMatchRule + speakerMetadataRule,
         lines: isCharDialogue
-          ? syncedLines.map((entry) => {
+          ? syncedLines.flatMap((entry) => {
               const dialogueParts = splitCharacterDialogueLine(entry?.line || '', entry?.speaker || '');
               return dialogueParts.speaker && dialogueParts.spokenText
-                ? { ...entry, speaker: dialogueParts.speaker, line: dialogueParts.spokenText }
-                : entry;
+                ? [{ ...entry, speaker: dialogueParts.speaker, line: dialogueParts.spokenText }]
+                : [];
             })
           : syncedLines,
         total_word_limit:

@@ -1899,6 +1899,10 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 - Format every audible line as "Character Name: \\"a complete, natural spoken sentence\\"". The speaker label is metadata only and MUST NOT be the only text in the line. Never output "Alya → Raka" without the words Alya actually says.
 - The next line must make sense as a direct response to the preceding line. Keep the same immediate conflict, answer the question or accusation, add relevant evidence, and make the twist/payoff/cliffhanger understandable without captions or narrator explanation.
 - Use clear contemporary speech suited to the character's age, work, relationship, social context, location, and emotional state. No unrelated lines, exposition dumps, incomplete thoughts, or unnatural slang.
+- VISUAL-TO-DIALOGUE LOCK: every line must match what is visibly happening in THAT SAME numbered scene, using only its action, expression, props, setting, and character positions. Never invent a different setting, activity, mystery, danger, or reaction.
+- Include "dialogueSpeaker" (exact canonical Character Bible name or empty), "dialogueIntent", "dialogueRespondsTo", "visibleCharacters" (only Character Bible names), and "silentBeatReason" when silent. Never use "named character", "Tema", "Pilihan", or "Lawan Bicara".
+- Keep every spoken line concise enough for its panel time (~2.2 words/sec). Write a shorter complete sentence instead of truncating it; end with natural punctuation. No dangling final fragments.
+- If the last panel is <=2.4 seconds, reserve it as a silent reaction/landing hold. Put the payoff in an earlier panel.
 - Put speech in "dialogue"; keep "narration": "" in every scene. Do not substitute generic narrator voiceover for character speech. All spoken lines must flow into Codeblock 2 timeline audio and audio_design.voiceover.lines.
 - Silent/SFX-only panels are permitted only for a purposeful reaction or dramatic pause; they must not replace the conversational exchange.
 - CHARACTER WARDROBE BIBLE: Give every named character a distinct, specific "clothing" description (garment type, cut, color, material, shoes, and relevant accessories), grounded in age, personality, role/job, socioeconomic context, location, weather, and story time. Never use generic clothing or copy one character's outfit onto another.
@@ -2229,6 +2233,162 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       );
 
       const rawParsed = JSON.parse(content);
+
+      if (ideaCatId === 'microdrama') {
+        const cast = Array.isArray(rawParsed.characters) ? rawParsed.characters : [];
+        const scenes = Array.isArray(rawParsed.scenes) ? rawParsed.scenes : [];
+        if (cast.length < 2 || scenes.length !== expectedPanelCount) {
+          return res.status(422).json({
+            success: false,
+            error: 'MICRODRAMA_STORYBOARD_ALIGNMENT_FAILED',
+            message: 'Character Bible atau jumlah adegan Microdrama tidak lengkap. Kredit tidak dipotong; silakan buat ulang storyboard.',
+          });
+        }
+        const alignmentInput = {
+          story: {
+            title: idea?.title || '',
+            hook: idea?.hook || '',
+            premise: idea?.premise || '',
+            synopsis: idea?.synopsis || '',
+            storyBeats: idea?.storyBeats || [],
+            conflict: idea?.conflict || '',
+            ending: idea?.ending || '',
+          },
+          characterBible: cast.map((character) => ({
+            name: character?.name || '',
+            role: character?.role || '',
+            appearance: character?.appearance || '',
+            clothing: character?.clothing || '',
+            voiceStyle: character?.voiceStyle || '',
+          })),
+          panels: scenes.map((scene, index) => ({
+            sceneNumber: Number(scene?.sceneNumber) || index + 1,
+            beatTitle: scene?.beatTitle || '',
+            purpose: scene?.purpose || '',
+            summary: scene?.summary || '',
+            visibleAction: scene?.action || scene?.characterActions || '',
+            englishVisualAction: scene?.englishAction || '',
+            reaction: scene?.reaction || '',
+            englishReaction: scene?.englishReaction || '',
+            props: scene?.props || [],
+            location: scene?.location || {},
+            camera: scene?.camera || {},
+            imagePrompt: scene?.imagePrompt || '',
+          })),
+          timing: {
+            totalSeconds: totalSec,
+            panelSeconds: timelineSpec.panelSeconds,
+            maxSpokenPanels: timelineSpec.maxSpokenPanels,
+            maxTotalWords: timelineSpec.maxTotalVoWords,
+            endingPanelMustBeSilent: expectedPanelCount > 1 && Number(timelineSpec.panelSeconds[expectedPanelCount - 1] || 0) <= 2.4,
+          },
+        };
+        const alignmentSystemPrompt = `You are Fixprom's strict Microdrama visual-continuity and dialogue editor.
+Return ONLY valid JSON: {"panels":[{"sceneNumber":1,"englishAction":"18-32 words of specific cinematic physical action in English matching this exact visual beat","dialogueSpeaker":"exact Character Bible name or empty","dialogue":"complete spoken words only, no speaker prefix, or empty","dialogueIntent":"why this utterance belongs to this exact visible panel","dialogueRespondsTo":"the previous line/event answered, or opening hook","visibleCharacters":["exact Character Bible names actually visible"],"silentBeatReason":"why this panel intentionally has no speech","voiceTag":"optional short delivery cue or empty"}]}.
+RULES:
+1. Each panel's supplied action, reaction, props, location, and imagePrompt are the source of truth for the image that will be rendered. Do not invent a different setting, activity, danger, prop, or event.
+2. Replace generic placeholder visual actions with concrete 18-32 word actions preserving the supplied visible event; never write "Tema & Pilihan acts according to the story beat".
+3. Dialogue MUST match the same numbered panel's visible action and expression. Each next spoken turn directly answers, challenges, explains, or reacts to the previous spoken turn within one continuous conflict. Never add unrelated "guys look", exploration, mystery, or generic filler lines.
+4. Use ONLY exact, distinct Character Bible names. An on-camera speaker must also appear in visibleCharacters. Never use placeholders ("named character", "speaker", "Tema", "Pilihan", "Lawan Bicara") or invent a speaker.
+5. Return 2-6 concise spoken turns with at least two different speakers, never exceeding the supplied maxSpokenPanels. Silent panels require a reason in silentBeatReason.
+6. Every dialogue is a complete natural sentence with terminal punctuation, not a fragment. Use at most floor(panelSeconds*2.2) words in its panel. Never shorten by deleting trailing words.
+7. If endingPanelMustBeSilent is true, the final panel MUST be silent; never move its line to another panel.
+8. Every spoken line requires dialogueIntent and dialogueRespondsTo. The first line responds to the opening visual hook; subsequent lines respond directly to the preceding turn.
+9. Use the selected project dialogue language. This is character dialogue only; never add narration.
+10. Preserve the story ending and character wardrobe. Return exactly one row per input panel in ascending sceneNumber order.`;
+        let alignmentText = '';
+        try {
+          const alignmentResponse = await callOpenAI(
+            [
+              { role: 'system', content: alignmentSystemPrompt },
+              { role: 'user', content: JSON.stringify(alignmentInput) },
+            ],
+            0.15,
+            '',
+            { hasVisionImages: false }
+          );
+          alignmentText = alignmentResponse?.content || '';
+        } catch (alignmentError) {
+          console.error('[Microdrama alignment review failed before credit charge]', alignmentError);
+          return res.status(502).json({
+            success: false,
+            error: 'MICRODRAMA_ALIGNMENT_REVIEW_UNAVAILABLE',
+            message: 'Pemeriksaan kesesuaian dialog dan adegan tidak tersedia. Kredit tidak dipotong; silakan coba lagi.',
+          });
+        }
+        let alignmentResult;
+        try {
+          alignmentResult = JSON.parse(alignmentText);
+        } catch {
+          return res.status(502).json({
+            success: false,
+            error: 'MICRODRAMA_ALIGNMENT_REVIEW_INVALID',
+            message: 'Hasil pemeriksaan dialog tidak valid. Kredit tidak dipotong; silakan coba lagi.',
+          });
+        }
+        const reviewRows = Array.isArray(alignmentResult?.panels)
+          ? [...alignmentResult.panels].sort((a, b) => Number(a?.sceneNumber) - Number(b?.sceneNumber))
+          : [];
+        const canonicalNames = new Set(cast.map((character) => String(character?.name || '').trim()).filter(Boolean));
+        const reviewIssues = [];
+        if (reviewRows.length !== expectedPanelCount) reviewIssues.push('jumlah panel hasil pemeriksaan tidak lengkap');
+        let dialogueTurns = 0;
+        let dialogueWords = 0;
+        const activeSpeakers = new Set();
+        reviewRows.forEach((row, index) => {
+          const scene = scenes[index];
+          if (!scene) return;
+          const expectedSceneNumber = index + 1;
+          const speaker = String(row?.dialogueSpeaker || '').trim();
+          const spoken = String(row?.dialogue || '').replace(/\s+/g, ' ').trim();
+          const visualAction = String(row?.englishAction || '').trim();
+          const visibleCharacters = Array.isArray(row?.visibleCharacters)
+            ? row.visibleCharacters.map((name) => String(name || '').trim()).filter(Boolean)
+            : [];
+          const words = spoken ? spoken.split(/\s+/).filter(Boolean).length : 0;
+          const panelWordLimit = Math.max(2, Math.floor(Number(timelineSpec.panelSeconds[index] || 0) * 2.2));
+          if (Number(row?.sceneNumber) !== expectedSceneNumber) reviewIssues.push(`panel ${expectedSceneNumber}: urutan tidak cocok`);
+          if (visualAction.split(/\s+/).length < 12 || /(?:named character|tema\s*&\s*pilihan|acts? according to the story beat)/i.test(visualAction)) reviewIssues.push(`panel ${expectedSceneNumber}: aksi visual masih placeholder`);
+          if (speaker || spoken) {
+            dialogueTurns += 1;
+            dialogueWords += words;
+            if (!canonicalNames.has(speaker)) reviewIssues.push(`panel ${expectedSceneNumber}: pembicara bukan karakter terdaftar`);
+            if (words < 2 || !/[.!?…][\s"'”’)]*$/u.test(spoken)) reviewIssues.push(`panel ${expectedSceneNumber}: dialog tidak lengkap`);
+            if (words > panelWordLimit) reviewIssues.push(`panel ${expectedSceneNumber}: dialog melebihi waktu panel`);
+            if (!String(row?.dialogueIntent || '').trim() || !String(row?.dialogueRespondsTo || '').trim()) reviewIssues.push(`panel ${expectedSceneNumber}: hubungan dialog belum jelas`);
+            if (!visibleCharacters.some((name) => name.toLowerCase() === speaker.toLowerCase())) reviewIssues.push(`panel ${expectedSceneNumber}: pembicara tidak tampak pada panel`);
+            if (visibleCharacters.some((name) => !canonicalNames.has(name))) reviewIssues.push(`panel ${expectedSceneNumber}: terdapat karakter yang tidak terdaftar`);
+            activeSpeakers.add(speaker);
+          } else if (!String(row?.silentBeatReason || '').trim()) {
+            reviewIssues.push(`panel ${expectedSceneNumber}: jeda tanpa dialog tidak memiliki alasan`);
+          }
+          scene.englishAction = visualAction;
+          scene.dialogue = speaker && spoken ? `${speaker}: "${spoken}"` : '';
+          scene.dialogueSpeaker = speaker && spoken ? speaker : '';
+          scene.dialogueIntent = speaker && spoken ? String(row?.dialogueIntent || '').trim() : '';
+          scene.dialogueRespondsTo = speaker && spoken ? String(row?.dialogueRespondsTo || '').trim() : '';
+          scene.visibleCharacters = visibleCharacters;
+          scene.silentBeatReason = !spoken ? String(row?.silentBeatReason || '').trim() : '';
+          scene.voiceTag = speaker && spoken ? String(row?.voiceTag || scene.voiceTag || '').trim() : '';
+          scene.voiceoverLine = '';
+          scene.narration = '';
+        });
+        if (dialogueTurns < 2 || dialogueTurns > timelineSpec.maxSpokenPanels || activeSpeakers.size < 2) reviewIssues.push('jumlah giliran dialog atau pembicara tidak memenuhi standar');
+        if (dialogueWords > timelineSpec.maxTotalVoWords) reviewIssues.push('total kata dialog melebihi kapasitas durasi');
+        if (expectedPanelCount > 1 && Number(timelineSpec.panelSeconds[expectedPanelCount - 1] || 0) <= 2.4 &&
+          (reviewRows[expectedPanelCount - 1]?.dialogue || reviewRows[expectedPanelCount - 1]?.dialogueSpeaker)) {
+          reviewIssues.push('panel terakhir harus menjadi jeda visual penutup tanpa dialog');
+        }
+        if (reviewIssues.length) {
+          return res.status(422).json({
+            success: false,
+            error: 'MICRODRAMA_DIALOGUE_ALIGNMENT_FAILED',
+            message: `Dialog tidak lolos pencocokan terhadap aksi storyboard (${[...new Set(reviewIssues)].join('; ')}). Kredit tidak dipotong; silakan buat ulang storyboard.`,
+            validationReport: { dialogueTurns, dialogueSpeakers: activeSpeakers.size, dialogueWords, issues: [...new Set(reviewIssues)] },
+          });
+        }
+      }
+
       const parsed = compileCanonicalStoryboardBlueprint(rawParsed, {
         idea,
         categoryId: ideaCatId,
@@ -2275,7 +2435,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
           success: false,
           error: 'MICRODRAMA_DIALOGUE_QUALITY_CHECK_FAILED',
           message:
-            'Dialog atau wardrobe Microdrama belum memenuhi standar: diperlukan percakapan lengkap dan saling berkaitan dari minimal dua karakter, serta outfit spesifik untuk setiap karakter yang berbicara. Kredit akun tidak dipotong; silakan buat ulang storyboard.',
+            'Dialog Microdrama harus cocok dengan aksi setiap panel, memakai pembicara Character Bible, kalimat lengkap, saling merespons, sesuai durasi, dan memiliki wardrobe spesifik. Kredit tidak dipotong; silakan buat ulang storyboard.',
           validationReport: parsed.validationReport,
         });
       }

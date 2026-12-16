@@ -598,6 +598,16 @@ export interface Scene {
   characterActions: string;
   props: string[];
   dialogue?: string;
+  /** Exact Character Bible name of the on-camera speaker for this scene. */
+  dialogueSpeaker?: string;
+  /** Reason this utterance belongs to the visible panel. */
+  dialogueIntent?: string;
+  /** Previous dialogue/event this utterance answers. */
+  dialogueRespondsTo?: string;
+  /** Canonical Character Bible names visible in this panel. */
+  visibleCharacters?: string[];
+  /** Required rationale for an intentional silent reaction beat. */
+  silentBeatReason?: string;
   narration?: string;
   camera: SceneCamera;
   lighting: string;
@@ -634,6 +644,8 @@ export interface StoryboardPanelItem {
   key_object?: string;
   emotion?: string;
   voiceover?: string;
+  dialogue_speaker?: string;
+  dialogue_intent?: string;
 }
 
 export interface StoryboardOnScreenPlacement {
@@ -698,6 +710,9 @@ export interface StoryboardTimelineEntry {
 
 export interface StoryboardVideoPromptJSON {
   task: string;
+  category_id?: string;
+  storyboard_reference_rule?: string;
+  single_frame_i2v_rule?: string;
   source_image: string;
   style: string;
   aspect_ratio: string;
