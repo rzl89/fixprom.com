@@ -1,4 +1,6 @@
 // @ts-nocheck
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { developStoryFromIdea } from '../lib/ai-generator';
 import {
@@ -611,6 +613,18 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('never reads timelineSpec before its declaration inside the develop_story handler', () => {
+    const source = fs.readFileSync(path.resolve(process.cwd(), 'api/generate.js'), 'utf8');
+    const handlerStart = source.indexOf("if (action === 'develop_story')");
+    expect(handlerStart).toBeGreaterThan(-1);
+    const declarationIndex = source.indexOf('const timelineSpec = buildPanelTimelineSpec', handlerStart);
+    expect(declarationIndex).toBeGreaterThan(handlerStart);
+    // A template-literal mention before the `const timelineSpec = ...` line caused
+    // "Cannot access 'timelineSpec' before initialization" on every dialogue storyboard.
+    const beforeDeclaration = source.slice(handlerStart, declarationIndex);
+    expect(beforeDeclaration).not.toMatch(/\btimelineSpec\b/);
   });
 
   it('injects the new rules into the static-first ideas prompt with no legacy microdrama engine block', () => {
