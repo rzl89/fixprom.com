@@ -2,7 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 // @ts-expect-error Serverless JavaScript handlers are exercised directly by Vitest.
 import { handleClaimWelcomeCredits } from '../../api/claim-welcome-credits.js';
 // @ts-expect-error Serverless JavaScript handlers have no companion declaration file.
-import { hashClientIp, extractTrustedClientIp } from '../../api/auth-shield.js';
+import {
+  hashClientIp,
+  extractTrustedClientIp,
+  normalizeClientIpForAbuse,
+} from '../../api/auth-shield.js';
 
 function createResponse() {
   return {
@@ -72,6 +76,21 @@ describe('Authenticated signup welcome-credit claim', () => {
     });
   });
 
+
+  it('groups rotating IPv6 privacy addresses by their /64 network', () => {
+    const secret = '0123456789abcdef0123456789abcdef';
+    const first = '2001:db8:abcd:12::1';
+    const second = '2001:db8:abcd:12:dead:beef:cafe:5';
+    const otherNetwork = '2001:db8:abcd:13::1';
+
+    expect(normalizeClientIpForAbuse(first)).toBe('2001:db8:abcd:12::/64');
+    expect(normalizeClientIpForAbuse(second)).toBe('2001:db8:abcd:12::/64');
+    expect(hashClientIp(first, secret)).toBe(hashClientIp(second, secret));
+    expect(hashClientIp(first, secret)).not.toBe(hashClientIp(otherNetwork, secret));
+    expect(hashClientIp('::ffff:203.0.113.15', secret)).toBe(
+      hashClientIp('203.0.113.15', secret)
+    );
+  });
 
   it('uses the verified Cloudflare visitor IP only on Fixprom production hosts', () => {
     expect(
