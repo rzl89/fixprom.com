@@ -149,8 +149,7 @@ describe('Keyframe Restriction, Bilingual Execution Lock, Natural Indonesian TTS
       index: 1,
       timeSlot: lastLine?.time,
       voiceTag: lastLine?.voice_tag,
-      line: lastLine?.line,
-      speaker: lastLine?.speaker,
+      line: lastLine?.speaker ? String(lastLine.speaker) + ': ' + lastLine.line : lastLine?.line,
     });
     expect(ttsLine).toContain('[gasps, whispering] Raka: "');
   });
