@@ -1589,8 +1589,8 @@ export function applyVoiceoverModeToVideoJson(
     const updatedPlaybookTimeline = timelineItems.map((t, idx) => {
       const cleanSfx = String(t.audio || 'SFX: Tactile Foley & ambient sound')
         .replace(/\s*\(-8 dB ducked under speech\)/gi, '')
-        .replace(/\s*—\s*breathing pause, no spoken VO/gi, '')
-        .replace(/\|\s*VO(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
+        .replace(/\s*—\s*breathing pause, no spoken (?:VO|dialogue)/gi, '')
+        .replace(/\|\s*(?:VO|Dialogue)(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
         .replace(/\(no spoken voiceover\)/gi, '')
         .trim();
       const voLine = allocated.panelLines[idx];
@@ -1619,7 +1619,13 @@ export function applyVoiceoverModeToVideoJson(
     return {
       ...videoJson,
       ...(isCharacterDialogueMode
-        ? { dialogue_mode: 'character_dialogue' as const, dialogue_language: 'indonesian' as const }
+        ? {
+            dialogue_mode: 'character_dialogue' as const,
+            dialogue_language:
+              project.contextProfile?.dialogLanguage && project.contextProfile.dialogLanguage !== 'none'
+                ? project.contextProfile.dialogLanguage
+                : 'indonesian',
+          }
         : {}),
       on_screen_text: {
         rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
