@@ -17,6 +17,8 @@ import {
   evaluateMicrodramaEpisodeLength,
   getMicrodramaDialogueBudget,
   getMicrodramaEpisodePlan,
+  getMicrodramaPanelWordLimit,
+  MICRODRAMA_PANEL_WORDS_PER_SECOND,
   getMicrodramaStoryType,
   normalizeMicrodramaStoryType,
   resolveMicrodramaLocale,
@@ -212,8 +214,13 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     expect(mid).toContain('Whole-episode dialogue budget: 70–90 spoken words; hard ceiling 100');
     expect(mid).toContain('A spoken sentence is 3–8 words');
     expect(mid).toContain('FIXPROM PANEL ADAPTATION');
-    expect(mid).toContain('one to four short sentences by that same speaker');
-    expect(mid).toContain('about 9–11 spoken words per speaking panel at 60 seconds');
+    // The validator-enforced per-panel cap is now stated to the writer with exact numbers.
+    expect(mid).toContain('HARD PER-PANEL CAP (VALIDATOR-ENFORCED)');
+    expect(mid).toContain('MUST NOT exceed 16 words');
+    expect(mid).toContain('2.2 words × 7.50s per panel');
+    expect(mid).toContain('16 words at 60s, 24 at 90s, 33 at 120s');
+    expect(mid).toContain('aim for about 9–11 words per panel at 60s');
+    expect(mid).not.toContain('one to four short sentences');
     expect(mid).toContain('Two to four people speak');
     expect(mid).toContain('One location per episode; two is the limit');
     expect(mid).toContain('No establishing shot. The episode opens on:');
@@ -229,9 +236,11 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     expect(finale).toContain('last shot mirrors the first');
     expect(finale).toContain('twist toward the future');
     expect(finale).toContain('145–180 spoken words; hard ceiling 200');
+    expect(finale).toContain('MUST NOT exceed 33 words');
 
     const ninety = buildMicrodramaStoryboardRules({ episodeNumber: 1, totalEpisodes: 4, durationSeconds: 90 });
     expect(ninety).toContain('110–135 spoken words; hard ceiling 150');
+    expect(ninety).toContain('MUST NOT exceed 24 words');
 
     const standalone = buildMicrodramaStoryboardRules({ episodeNumber: 1, totalEpisodes: 1 });
     expect(standalone).toContain('STANDALONE EPISODE');
@@ -247,15 +256,24 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     expect(id).toContain('Character Name: "complete spoken sentence"');
     expect(id).toContain('a spoken sentence is 3–8 words');
     expect(id).toContain('one longer sentence, up to 15 words');
-    expect(id).toContain('FIXPROM PANEL ADAPTATION');
+    expect(id).toContain('FIXPROM PANEL ADAPTATION & HARD CAP');
+    expect(id).toContain('2.2 × panel seconds rounded down');
+    expect(id).toContain('8-panel guide: 16 words at 60 seconds, 24 at 90 seconds, 33 at 120 seconds');
     expect(id).toContain('NEVER put two speakers in one panel');
     expect(id).toContain('two to four people speak in the episode');
+    expect(id).not.toContain('one to four short sentences');
 
     expect(buildMicrodramaDialogueRules({ dialogLanguage: 'english' })).toContain('English — natural spoken English.');
     expect(buildMicrodramaDialogueRules({ dialogLanguage: 'none' })).toContain('Bahasa Indonesia');
   });
 
-  it('uses the source word budgets and the exact length formula', () => {
+  it('uses the source word budgets, the per-panel 2.2 words/sec cap, and the exact length formula', () => {
+    expect(MICRODRAMA_PANEL_WORDS_PER_SECOND).toBe(2.2);
+    expect(getMicrodramaPanelWordLimit(7.5)).toBe(16);
+    expect(getMicrodramaPanelWordLimit(11.25)).toBe(24);
+    expect(getMicrodramaPanelWordLimit(15)).toBe(33);
+    expect(getMicrodramaPanelWordLimit(1.9)).toBe(4);
+    expect(getMicrodramaPanelWordLimit(0)).toBe(2);
     expect(MICRODRAMA_DIALOGUE_BUDGETS[60]).toEqual({ minWords: 70, maxWords: 90, ceiling: 100 });
     expect(MICRODRAMA_DIALOGUE_BUDGETS[90]).toEqual({ minWords: 110, maxWords: 135, ceiling: 150 });
     expect(MICRODRAMA_DIALOGUE_BUDGETS[120]).toEqual({ minWords: 145, maxWords: 180, ceiling: 200 });
@@ -613,6 +631,21 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('passes the exact per-panel word limits to the reviewer and auto-repairs a panel overflow once', () => {
+    const source = fs.readFileSync(path.resolve(process.cwd(), 'api/generate.js'), 'utf8');
+    expect(source).toContain('panelWordLimits: timelineSpec.panelSeconds.map((sec) => getMicrodramaPanelWordLimit(sec))');
+    expect(source).toContain('panelWordLimits[index] ?? getMicrodramaPanelWordLimit(timelineSpec.panelSeconds[index])');
+    expect(source).toContain('timing.panelWordLimits[panelIndex]');
+    expect(source).toContain('panelWordOverflow');
+    expect(source).toContain('canAutoRepair');
+    expect(source).toContain('alignmentRepairAttempted');
+    expect(source).toContain('for (let alignmentAttempt = 0; alignmentAttempt < 2; alignmentAttempt += 1)');
+    expect(source).toContain('pindahkan kalimat pendek UTUH ke panel bicara lain yang masih punya ruang');
+    // The old conflicting instruction ("preserve the draft, never shorten") must be gone.
+    expect(source).not.toContain("do not drop a supplied turn and do not shorten the episode's dialogue to fewer turns");
+    expect(source).not.toContain('a spoken turn may contain one to four short sentences by that same speaker');
   });
 
   it('never reads timelineSpec before its declaration inside the develop_story handler', () => {

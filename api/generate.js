@@ -133,6 +133,7 @@ import {
   buildMicrodramaIdeasRules,
   buildMicrodramaStoryboardRules,
   buildMicrodramaDialogueRules,
+  getMicrodramaPanelWordLimit,
 } from '../src/lib/flowstoryboard/microdrama-studio-rules.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
@@ -2351,6 +2352,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
             maxTotalWords: timelineSpec.maxTotalVoWords,
             targetWordsMin: timelineSpec.microdramaDialogueBudget?.minWords || Math.round(timelineSpec.maxTotalVoWords * 0.7),
             targetWordsMax: timelineSpec.microdramaDialogueBudget?.maxWords || timelineSpec.maxTotalVoWords,
+            panelWordLimits: timelineSpec.panelSeconds.map((sec) => getMicrodramaPanelWordLimit(sec)),
             endingPanelMustBeSilent: expectedPanelCount > 1 && Number(timelineSpec.panelSeconds[expectedPanelCount - 1] || 0) <= 2.4,
           },
         };
@@ -2361,102 +2363,161 @@ RULES:
 2. Replace generic placeholder visual actions with concrete 18-32 word actions preserving the supplied visible event; never write "Tema & Pilihan acts according to the story beat".
 3. Dialogue MUST match the same numbered panel's visible action and expression. Each next spoken turn directly answers, challenges, explains, or reacts to the previous spoken turn within one continuous conflict. Never add unrelated "guys look", exploration, mystery, or generic filler lines.
 4. Use ONLY exact, distinct Character Bible names. An on-camera speaker must also appear in visibleCharacters. Never use placeholders ("named character", "speaker", "Tema", "Pilihan", "Lawan Bicara") or invent a speaker.
-5. Return 2 to ${timelineSpec.maxSpokenPanels} spoken turns with two to four different speakers. Use as many panels as the timing budget needs (up to all ${timelineSpec.maxSpokenPanels} spoken panels) so the WHOLE dialogue lands within targetWordsMin–targetWordsMax words (hard ceiling maxTotalWords); do NOT compress the episode into a few 3-word fragments. Silent panels require a reason in silentBeatReason. FIXPROM PANEL ADAPTATION: one speaker per panel; a spoken turn may contain one to four short sentences by that same speaker (each sentence 3–8 words; one longer sentence up to 15 words at the key moment). To meet the target with 8 speaking panels: about 9–11 words / about 2 sentences per turn at 60 seconds, 14–17 words / about 3 sentences at 90 seconds, and 18–23 words / about 3–4 sentences at 120 seconds.
-6. Every dialogue is a complete natural utterance ending with terminal punctuation, not a fragment; it may hold one to four complete short sentences from the same speaker. Use at most floor(panelSeconds*2.2) words in its panel. Never shorten by deleting trailing words.
-6b. Each panel includes dialogueDraft from the episode writer. Preserve its speaker and words whenever they match the visible panel and these rules; do not drop a supplied turn and do not shorten the episode's dialogue to fewer turns. Only fix genuine speaker/visual/timing mismatches.
+5. Return 2 to ${timelineSpec.maxSpokenPanels} spoken turns with two to four different speakers. Use as many panels as the timing budget needs (up to all ${timelineSpec.maxSpokenPanels} spoken panels) so the WHOLE dialogue lands within targetWordsMin–targetWordsMax words (hard ceiling maxTotalWords). Spread the dialogue across panels; do NOT compress the episode into a few 3-word fragments and do NOT overstuff one dramatic panel. Silent panels require a reason in silentBeatReason. FIXPROM PANEL ADAPTATION: one speaker per panel. Each panel's dialogue MUST respect timing.panelWordLimits[panelIndex] (2.2 words × panelSeconds, rounded down — 16 words for a 7.5s panel, 24 for 11.25s, 33 for 15s). A spoken turn may hold several complete short sentences by that same speaker ONLY while the whole panel stays at or below this limit; each sentence is 3–8 words (one sentence up to 15 words at the key moment only). With 8 speaking panels aim for about 9–11 words per panel at 60s, 14–17 at 90s, 18–23 at 120s.
+6. Every dialogue is a complete natural utterance ending with terminal punctuation, not a fragment; never cut off a trailing word. Before returning, count the words in each panel's dialogue (excluding the speaker label) and enforce timing.panelWordLimits[panelIndex]. If a panel is over the limit, move complete short sentences to another speaking panel that still has room or rewrite shorter complete sentences; never resolve it by truncating a sentence.
+6b. Each panel includes dialogueDraft from the episode writer. Preserve its speaker and full wording ONLY where it fits the visible panel AND that panel's hard word limit. If the draft exceeds the panel limit, keep its meaning and move complete short sentences to another speaking panel with room, or split into shorter complete sentences within the limit. Never delete a story fact to make room and never drop a whole supplied turn unless it violates a hard rule. Return every panel.
 7. If endingPanelMustBeSilent is true, the final panel MUST be silent; never move its line to another panel.
 8. Every spoken line requires dialogueIntent and dialogueRespondsTo. The first line responds to the opening visual hook; subsequent lines respond directly to the preceding turn.
 9. Use the selected project dialogue language. This is character dialogue only; never add narration.
 10. Preserve the story ending and character wardrobe. Return exactly one row per input panel in ascending sceneNumber order.`;
-        let alignmentText = '';
-        try {
-          const alignmentResponse = await callOpenAI(
-            [
+        const canonicalNames = new Set(cast.map((character) => String(character?.name || '').trim()).filter(Boolean));
+        const panelWordLimits = timelineSpec.panelSeconds.map((sec) => getMicrodramaPanelWordLimit(sec));
+        const originalSceneVoiceTags = scenes.map((scene) => String(scene?.voiceTag || ''));
+
+        const evaluateAlignmentResult = (alignmentResult) => {
+          const reviewRows = Array.isArray(alignmentResult?.panels)
+            ? [...alignmentResult.panels].sort((a, b) => Number(a?.sceneNumber) - Number(b?.sceneNumber))
+            : [];
+          const issues = [];
+          if (reviewRows.length !== expectedPanelCount) issues.push('jumlah panel hasil pemeriksaan tidak lengkap');
+          let turns = 0;
+          let wordsTotal = 0;
+          const speakers = new Set();
+          let panelWordOverflow = false;
+          reviewRows.forEach((row, index) => {
+            const scene = scenes[index];
+            if (!scene) return;
+            const expectedSceneNumber = index + 1;
+            const speaker = String(row?.dialogueSpeaker || '').trim();
+            const spoken = String(row?.dialogue || '').replace(/\s+/g, ' ').trim();
+            const visualAction = String(row?.englishAction || '').trim();
+            const visibleCharacters = Array.isArray(row?.visibleCharacters)
+              ? row.visibleCharacters.map((name) => String(name || '').trim()).filter(Boolean)
+              : [];
+            const words = spoken ? spoken.split(/\s+/).filter(Boolean).length : 0;
+            const panelWordLimit =
+              panelWordLimits[index] ?? getMicrodramaPanelWordLimit(timelineSpec.panelSeconds[index]);
+            if (Number(row?.sceneNumber) !== expectedSceneNumber) issues.push(`panel ${expectedSceneNumber}: urutan tidak cocok`);
+            if (visualAction.split(/\s+/).length < 12 || /(?:named character|tema\s*&\s*pilihan|acts? according to the story beat)/i.test(visualAction)) issues.push(`panel ${expectedSceneNumber}: aksi visual masih placeholder`);
+            if (speaker || spoken) {
+              turns += 1;
+              wordsTotal += words;
+              if (!canonicalNames.has(speaker)) issues.push(`panel ${expectedSceneNumber}: pembicara bukan karakter terdaftar`);
+              if (words < 2 || !/[.!?…][\s"'”’)]*$/u.test(spoken)) issues.push(`panel ${expectedSceneNumber}: dialog tidak lengkap`);
+              if (words > panelWordLimit) {
+                issues.push(`panel ${expectedSceneNumber}: dialog melebihi waktu panel (${words} kata > batas ${panelWordLimit} kata)`);
+                panelWordOverflow = true;
+              }
+              if (!String(row?.dialogueIntent || '').trim() || !String(row?.dialogueRespondsTo || '').trim()) issues.push(`panel ${expectedSceneNumber}: hubungan dialog belum jelas`);
+              if (!visibleCharacters.some((name) => name.toLowerCase() === speaker.toLowerCase())) issues.push(`panel ${expectedSceneNumber}: pembicara tidak tampak pada panel`);
+              if (visibleCharacters.some((name) => !canonicalNames.has(name))) issues.push(`panel ${expectedSceneNumber}: terdapat karakter yang tidak terdaftar`);
+              speakers.add(speaker);
+            } else if (!String(row?.silentBeatReason || '').trim()) {
+              issues.push(`panel ${expectedSceneNumber}: jeda tanpa dialog tidak memiliki alasan`);
+            }
+            scene.englishAction = visualAction;
+            scene.dialogue = speaker && spoken ? `${speaker}: "${spoken}"` : '';
+            scene.dialogueSpeaker = speaker && spoken ? speaker : '';
+            scene.dialogueIntent = speaker && spoken ? String(row?.dialogueIntent || '').trim() : '';
+            scene.dialogueRespondsTo = speaker && spoken ? String(row?.dialogueRespondsTo || '').trim() : '';
+            scene.visibleCharacters = visibleCharacters;
+            scene.silentBeatReason = !spoken ? String(row?.silentBeatReason || '').trim() : '';
+            scene.voiceTag = speaker && spoken ? String(row?.voiceTag || originalSceneVoiceTags[index] || '').trim() : '';
+            scene.voiceoverLine = '';
+            scene.narration = '';
+          });
+          if (turns < 2 || turns > timelineSpec.maxSpokenPanels || speakers.size < 2) issues.push('jumlah giliran dialog atau pembicara tidak memenuhi standar');
+          if (wordsTotal > timelineSpec.maxTotalVoWords) issues.push('total kata dialog melebihi kapasitas durasi');
+          if (
+            expectedPanelCount > 1 &&
+            Number(timelineSpec.panelSeconds[expectedPanelCount - 1] || 0) <= 2.4 &&
+            (reviewRows[expectedPanelCount - 1]?.dialogue || reviewRows[expectedPanelCount - 1]?.dialogueSpeaker)
+          ) {
+            issues.push('panel terakhir harus menjadi jeda visual penutup tanpa dialog');
+          }
+          return {
+            issues: [...new Set(issues)],
+            dialogueTurns: turns,
+            dialogueWords: wordsTotal,
+            activeSpeakers: speakers,
+            panelWordOverflow,
+          };
+        };
+
+        const reviewMinWords =
+          timelineSpec.microdramaDialogueBudget?.minWords || Math.round(timelineSpec.maxTotalVoWords * 0.7);
+        const reviewMaxWords =
+          timelineSpec.microdramaDialogueBudget?.maxWords || timelineSpec.maxTotalVoWords;
+        let reviewOutcome = null;
+        let priorAlignmentRaw = '';
+        let alignmentRepairAttempted = false;
+
+        for (let alignmentAttempt = 0; alignmentAttempt < 2; alignmentAttempt += 1) {
+          let alignmentText = '';
+          try {
+            const alignmentMessages = [
               { role: 'system', content: alignmentSystemPrompt },
               { role: 'user', content: JSON.stringify(alignmentInput) },
-            ],
-            0.15,
-            '',
-            { hasVisionImages: false }
-          );
-          alignmentText = alignmentResponse?.content || '';
-        } catch (alignmentError) {
-          console.error('[Microdrama alignment review failed before credit charge]', alignmentError);
-          return res.status(502).json({
-            success: false,
-            error: 'MICRODRAMA_ALIGNMENT_REVIEW_UNAVAILABLE',
-            message: 'Pemeriksaan kesesuaian dialog dan adegan tidak tersedia. Kredit tidak dipotong; silakan coba lagi.',
-          });
-        }
-        let alignmentResult;
-        try {
-          alignmentResult = JSON.parse(alignmentText);
-        } catch {
-          return res.status(502).json({
-            success: false,
-            error: 'MICRODRAMA_ALIGNMENT_REVIEW_INVALID',
-            message: 'Hasil pemeriksaan dialog tidak valid. Kredit tidak dipotong; silakan coba lagi.',
-          });
-        }
-        const reviewRows = Array.isArray(alignmentResult?.panels)
-          ? [...alignmentResult.panels].sort((a, b) => Number(a?.sceneNumber) - Number(b?.sceneNumber))
-          : [];
-        const canonicalNames = new Set(cast.map((character) => String(character?.name || '').trim()).filter(Boolean));
-        const reviewIssues = [];
-        if (reviewRows.length !== expectedPanelCount) reviewIssues.push('jumlah panel hasil pemeriksaan tidak lengkap');
-        let dialogueTurns = 0;
-        let dialogueWords = 0;
-        const activeSpeakers = new Set();
-        reviewRows.forEach((row, index) => {
-          const scene = scenes[index];
-          if (!scene) return;
-          const expectedSceneNumber = index + 1;
-          const speaker = String(row?.dialogueSpeaker || '').trim();
-          const spoken = String(row?.dialogue || '').replace(/\s+/g, ' ').trim();
-          const visualAction = String(row?.englishAction || '').trim();
-          const visibleCharacters = Array.isArray(row?.visibleCharacters)
-            ? row.visibleCharacters.map((name) => String(name || '').trim()).filter(Boolean)
-            : [];
-          const words = spoken ? spoken.split(/\s+/).filter(Boolean).length : 0;
-          const panelWordLimit = Math.max(2, Math.floor(Number(timelineSpec.panelSeconds[index] || 0) * 2.2));
-          if (Number(row?.sceneNumber) !== expectedSceneNumber) reviewIssues.push(`panel ${expectedSceneNumber}: urutan tidak cocok`);
-          if (visualAction.split(/\s+/).length < 12 || /(?:named character|tema\s*&\s*pilihan|acts? according to the story beat)/i.test(visualAction)) reviewIssues.push(`panel ${expectedSceneNumber}: aksi visual masih placeholder`);
-          if (speaker || spoken) {
-            dialogueTurns += 1;
-            dialogueWords += words;
-            if (!canonicalNames.has(speaker)) reviewIssues.push(`panel ${expectedSceneNumber}: pembicara bukan karakter terdaftar`);
-            if (words < 2 || !/[.!?…][\s"'”’)]*$/u.test(spoken)) reviewIssues.push(`panel ${expectedSceneNumber}: dialog tidak lengkap`);
-            if (words > panelWordLimit) reviewIssues.push(`panel ${expectedSceneNumber}: dialog melebihi waktu panel`);
-            if (!String(row?.dialogueIntent || '').trim() || !String(row?.dialogueRespondsTo || '').trim()) reviewIssues.push(`panel ${expectedSceneNumber}: hubungan dialog belum jelas`);
-            if (!visibleCharacters.some((name) => name.toLowerCase() === speaker.toLowerCase())) reviewIssues.push(`panel ${expectedSceneNumber}: pembicara tidak tampak pada panel`);
-            if (visibleCharacters.some((name) => !canonicalNames.has(name))) reviewIssues.push(`panel ${expectedSceneNumber}: terdapat karakter yang tidak terdaftar`);
-            activeSpeakers.add(speaker);
-          } else if (!String(row?.silentBeatReason || '').trim()) {
-            reviewIssues.push(`panel ${expectedSceneNumber}: jeda tanpa dialog tidak memiliki alasan`);
+            ];
+            if (alignmentAttempt > 0 && priorAlignmentRaw) {
+              alignmentMessages.push({ role: 'assistant', content: priorAlignmentRaw });
+              alignmentMessages.push({
+                role: 'user',
+                content: [
+                  'Perbaiki hasil sebelumnya. Masalah validasi:',
+                  ...(reviewOutcome?.issues || []),
+                  `Batas kata keras per panel (panel 1..${expectedPanelCount}): ${panelWordLimits.join(', ')} kata.`,
+                  `Target total episode: ${reviewMinWords}–${reviewMaxWords} kata (ceiling ${timelineSpec.maxTotalVoWords} kata).`,
+                  'Pertahankan semua fakta dan urutan konflik. Jika satu panel melebihi batasnya, pindahkan kalimat pendek UTUH ke panel bicara lain yang masih punya ruang, atau tulis ulang menjadi kalimat lengkap yang lebih pendek. Jangan memotong kata di tengah kalimat, jangan menghapus fakta cerita, dan jangan mengubah batasnya. Kembalikan JSON lengkap dengan bentuk yang sama untuk SEMUA panel.',
+                ].join('\n'),
+              });
+            }
+            const alignmentResponse = await callOpenAI(
+              alignmentMessages,
+              0.15,
+              '',
+              { hasVisionImages: false }
+            );
+            alignmentText = alignmentResponse?.content || '';
+          } catch (alignmentError) {
+            console.error('[Microdrama alignment review failed before credit charge]', alignmentError);
+            return res.status(502).json({
+              success: false,
+              error: 'MICRODRAMA_ALIGNMENT_REVIEW_UNAVAILABLE',
+              message: 'Pemeriksaan kesesuaian dialog dan adegan tidak tersedia. Kredit tidak dipotong; silakan coba lagi.',
+            });
           }
-          scene.englishAction = visualAction;
-          scene.dialogue = speaker && spoken ? `${speaker}: "${spoken}"` : '';
-          scene.dialogueSpeaker = speaker && spoken ? speaker : '';
-          scene.dialogueIntent = speaker && spoken ? String(row?.dialogueIntent || '').trim() : '';
-          scene.dialogueRespondsTo = speaker && spoken ? String(row?.dialogueRespondsTo || '').trim() : '';
-          scene.visibleCharacters = visibleCharacters;
-          scene.silentBeatReason = !spoken ? String(row?.silentBeatReason || '').trim() : '';
-          scene.voiceTag = speaker && spoken ? String(row?.voiceTag || scene.voiceTag || '').trim() : '';
-          scene.voiceoverLine = '';
-          scene.narration = '';
-        });
-        if (dialogueTurns < 2 || dialogueTurns > timelineSpec.maxSpokenPanels || activeSpeakers.size < 2) reviewIssues.push('jumlah giliran dialog atau pembicara tidak memenuhi standar');
-        if (dialogueWords > timelineSpec.maxTotalVoWords) reviewIssues.push('total kata dialog melebihi kapasitas durasi');
-        if (expectedPanelCount > 1 && Number(timelineSpec.panelSeconds[expectedPanelCount - 1] || 0) <= 2.4 &&
-          (reviewRows[expectedPanelCount - 1]?.dialogue || reviewRows[expectedPanelCount - 1]?.dialogueSpeaker)) {
-          reviewIssues.push('panel terakhir harus menjadi jeda visual penutup tanpa dialog');
+          let alignmentResult;
+          try {
+            alignmentResult = JSON.parse(alignmentText);
+          } catch {
+            return res.status(502).json({
+              success: false,
+              error: 'MICRODRAMA_ALIGNMENT_REVIEW_INVALID',
+              message: 'Hasil pemeriksaan dialog tidak valid. Kredit tidak dipotong; silakan coba lagi.',
+            });
+          }
+          reviewOutcome = evaluateAlignmentResult(alignmentResult);
+          if (reviewOutcome.issues.length === 0) break;
+          const canAutoRepair = reviewOutcome.panelWordOverflow && alignmentAttempt === 0;
+          if (!canAutoRepair) break;
+          priorAlignmentRaw = alignmentText;
+          alignmentRepairAttempted = true;
         }
+
+        const reviewIssues = reviewOutcome?.issues || [];
         if (reviewIssues.length) {
           return res.status(422).json({
             success: false,
             error: 'MICRODRAMA_DIALOGUE_ALIGNMENT_FAILED',
-            message: `Dialog tidak lolos pencocokan terhadap aksi storyboard (${[...new Set(reviewIssues)].join('; ')}). Kredit tidak dipotong; silakan buat ulang storyboard.`,
-            validationReport: { dialogueTurns, dialogueSpeakers: activeSpeakers.size, dialogueWords, issues: [...new Set(reviewIssues)] },
+            message: `Dialog tidak lolos pencocokan terhadap aksi storyboard (${reviewIssues.join('; ')}). Kredit tidak dipotong; silakan buat ulang storyboard.`,
+            validationReport: {
+              dialogueTurns: reviewOutcome?.dialogueTurns || 0,
+              dialogueSpeakers: reviewOutcome?.activeSpeakers?.size || 0,
+              dialogueWords: reviewOutcome?.dialogueWords || 0,
+              alignmentRepairAttempted,
+              issues: reviewIssues,
+            },
           });
         }
       }

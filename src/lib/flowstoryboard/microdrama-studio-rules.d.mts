@@ -24,6 +24,9 @@ export const MICRODRAMA_DIALOGUE_BUDGETS: Readonly<
   Record<number, { minWords: number; maxWords: number; ceiling: number }>
 >;
 
+export const MICRODRAMA_PANEL_WORDS_PER_SECOND: number;
+export function getMicrodramaPanelWordLimit(panelSeconds?: number): number;
+
 export function getMicrodramaDialogueBudget(durationSeconds?: number): {
   seconds: number;
   minWords: number;

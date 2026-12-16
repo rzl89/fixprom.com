@@ -138,6 +138,18 @@ export const MICRODRAMA_DIALOGUE_BUDGETS = Object.freeze({
   120: Object.freeze({ minWords: 145, maxWords: 180, ceiling: 200 }),
 });
 
+/**
+ * Fixprom per-panel speech ceiling: 2.2 spoken words per panel second.
+ * This is a technical pacing guard, not a creative rule from the source file. It keeps a panel's
+ * dialogue speakable inside its slot while the Short Drama Studio whole-episode budget stays intact.
+ */
+export const MICRODRAMA_PANEL_WORDS_PER_SECOND = 2.2;
+
+export function getMicrodramaPanelWordLimit(panelSecondsInput = 7.5) {
+  const panelSeconds = Number(panelSecondsInput) || 0;
+  return Math.max(2, Math.floor(panelSeconds * MICRODRAMA_PANEL_WORDS_PER_SECOND));
+}
+
 export function getMicrodramaDialogueBudget(durationSecondsInput = 60) {
   const seconds = Math.round(Number(durationSecondsInput) || MICRODRAMA_DEFAULT_DURATION_SECONDS);
   const exact = MICRODRAMA_DIALOGUE_BUDGETS[seconds];
@@ -405,7 +417,7 @@ export const MICRODRAMA_CORE_PROMPT_FIELDS = Object.freeze({
   globalGuidance: [
     'SEASON. Decide the season silently (goal + deadline for the whole season, the main enemy, a second line that grows, one new person per block of four episodes). Presets: 4, 8 or 12 episodes; 4 is the default; 1 standalone is allowed when the creator asks for one. The source file\'s frame: Opening -> Rise -> Midpoint (a false victory, then someone stronger walks in) -> Three quarters (she loses everything she has gained) -> Finale (the enemies fall from smallest to biggest, the goal is resolved on screen, the last shot mirrors the first, plus one twist toward the future). 8 episodes: midpoint in episode 4, loss in 5–6. 12 episodes: midpoint in episode 6, loss in episode 9. 4 episodes: opening, strike, loss, finale.',
     'NUMBERS — SPOKEN DIALOGUE FOR THE WHOLE EPISODE: 60 seconds = 70–90 words (ceiling 100); 90 seconds = 110–135 words (ceiling 150); 120 seconds = 145–180 words (ceiling 200). Speech runs at about 2.7 words per second and roughly half the episode is action without words. If the dialogue is not in English, keep the same time budget and adjust to that language\'s speaking rate. Length check for every script: speech = words / 2.7 + 0.3 x number of lines; silence = 3 s for the wordless opening + 2 s per action paragraph + 4 s for the final look; total = speech + silence, within 10% of the target length.',
-    'A spoken sentence is 3–8 words. One longer sentence, up to 15 words, is allowed at the key moment. Two to four people speak. One location per episode; two is the limit. One or two important objects. FIXPROM PANEL ADAPTATION: the schema gives at most one speaker per panel and 8 panels per episode, so a single `dialogue` utterance may contain one to four short sentences from that same speaker. Use that to reach the whole-episode word budget without putting two speakers in one panel: at 60 seconds with 8 speaking panels, each utterance averages about 9–11 words (about 2 short sentences); at 90 seconds about 14–17 words (about 3 sentences); at 120 seconds about 18–23 words (about 3–4 sentences).',
+    'A spoken sentence is 3–8 words. One longer sentence, up to 15 words, is allowed at the key moment. Two to four people speak. One location per episode; two is the limit. One or two important objects. FIXPROM PANEL ADAPTATION: the schema gives at most one speaker per panel and 8 panels per episode. A single `dialogue` utterance may contain several short sentences from that same speaker, but the whole panel must stay within the HARD PER-PANEL CAP: 2.2 words per panel second, rounded down (for 8 panels: 16 words at 60 seconds, 24 words at 90 seconds, 33 words at 120 seconds). Never put two speakers in one panel and never overstuff one panel to reach the total. Spread the whole-episode budget across the episode: roughly 9–11 words per panel at 60 seconds, 14–17 at 90 seconds, and 18–23 at 120 seconds when all 8 panels speak.',
     'SITE LIMITS (hard ceilings from the source file): an episode up to 180 seconds, up to 8 characters, up to 4 locations, up to 4 important objects. The tighter writing limits above are the target for every single episode.',
     'DIALOGUE LANGUAGE: Indonesian by default; English only when the creator chooses English (or another language explicitly chosen in the Fixprom dialog language control). Sound like real people in that language; for Indonesian use everyday natural speech, not stiff baku and not sinetron phrasing.',
     'NO VOICE-OVER. All speech is character-to-character dialogue. No narrator, no storytelling voiceover, no captions, no titles, no name labels, no on-screen text. Nothing has to be read: amounts, names and the contents of papers are said out loud. Names are said out loud early.',
@@ -543,7 +555,7 @@ export function buildMicrodramaDialogueRules({ dialogLanguage = 'indonesian' } =
     `- LANGUAGE: ${language}`,
     '- ALL speech is character-to-character dialogue. There is NO narrator, NO voice-over, NO captions, NO titles and NO on-screen text. Set `narration` and `voiceoverLine` to exactly "" on every scene; put all spoken lines in `dialogue`.',
     '- FORMAT: every `dialogue` value is exactly `Character Name: "complete spoken sentence"` using a name from `characters[]`. The speaker label is metadata and is never spoken. Never output only a name, a speaker -> listener arrow, an empty pair, an unfinished fragment or stage directions inside the utterance.',
-    '- LENGTH: a spoken sentence is 3–8 words; one longer sentence, up to 15 words, is allowed only at the key moment. FIXPROM PANEL ADAPTATION: one panel carries one speaker, and an episode has at most 8 panels, so an utterance in `dialogue` may contain one to four short sentences by that same speaker, as many as the runtime budget needs. NEVER put two speakers in one panel. Use full utterances so the whole episode reaches its word budget: with 8 speaking panels that is about 9–11 words / about 2 sentences per utterance at 60 seconds, 14–17 words / about 3 sentences at 90 seconds, and 18–23 words / about 3–4 sentences at 120 seconds.',
+    '- LENGTH: a spoken sentence is 3–8 words; one longer sentence, up to 15 words, is allowed only at the key moment. FIXPROM PANEL ADAPTATION & HARD CAP: one panel carries one speaker, and an episode has at most 8 panels. An utterance in `dialogue` may contain several short sentences by that same speaker, but the TOTAL words in one panel must NEVER exceed 2.2 × panel seconds rounded down (8-panel guide: 16 words at 60 seconds, 24 at 90 seconds, 33 at 120 seconds). NEVER put two speakers in one panel. Spread the whole-episode budget: about 9–11 words per panel at 60 seconds, 14–17 at 90 seconds, and 18–23 at 120 seconds when all 8 panels speak. If a sentence does not fit, move a complete short sentence to another speaking panel with room; never leave a sentence unfinished.',
     '- SPEAKERS: two to four people speak in the episode, at least two distinct named characters. Do not let the same two characters exchange only 3-word fragments for the whole minute: the total word count for the episode must reach the target budget above.',
     '- CHAIN: each line answers, challenges, asks, or reacts to the previous line; one new fact per line; repeat a key name or object when clarity needs it. The chain must read without captions: accusation -> denial -> evidence -> confession/twist.',
     '- NATURAL SPEECH: suit the line to the speaker\'s age, job, relationship, social position and emotion. Avoid stiff formal sentences, exposition dumps, random one-liners and forced slang. No camera directions or stage directions inside dialogue.',
@@ -579,6 +591,8 @@ export function buildMicrodramaStoryboardRules({
   const seconds = Math.round(Number(durationSeconds) || 60);
   const panels = Math.max(1, Math.round(Number(panelCount) || 8));
   const budget = getMicrodramaDialogueBudget(seconds);
+  const panelSeconds = seconds / panels;
+  const panelWordCap = getMicrodramaPanelWordLimit(panelSeconds);
   const lines = [
     '=== SHORT DRAMA STUDIO — EPISODE SCRIPT DIRECTIVE (MICRODRAMA ONLY, MANDATORY) ===',
     `- ACTIVE EPISODE: Episode ${ep} of ${total}. STRICT CREATIVE DUTY: ${role.duty}`,
@@ -678,9 +692,10 @@ export function buildMicrodramaStoryboardRules({
   lines.push(
     '',
     '--- SPOKEN-DIALOGUE BUDGET FOR THIS EPISODE ---',
-    `• Target length: about ${seconds} seconds. Whole-episode dialogue budget: ${budget.minWords}–${budget.maxWords} spoken words; hard ceiling ${budget.ceiling}.`,
+    `• Target length: about ${seconds} seconds across ${panels} panels (${panelSeconds.toFixed(2)}s per panel). Whole-episode dialogue budget: ${budget.minWords}–${budget.maxWords} spoken words; hard ceiling ${budget.ceiling}.`,
     '• A spoken sentence is 3–8 words. One longer sentence, up to 15 words, is allowed at the key moment only.',
-    '• FIXPROM PANEL ADAPTATION: there is at most one speaker per panel and only 8 panels. A panel\'s `dialogue` utterance may therefore contain one to four short sentences by that same speaker (each sentence 3–8 words; one sentence up to 15 at the key moment). Never mix two speakers in one panel. To hit the whole-episode target with 8 panels, aim for about 9–11 spoken words per speaking panel at 60 seconds (about 2 sentences), 14–17 words at 90 seconds (about 3 sentences), and 18–23 words at 120 seconds (about 3–4 sentences).',
+    `• HARD PER-PANEL CAP (VALIDATOR-ENFORCED): each panel's spoken words (after the speaker label, outside quotes) MUST NOT exceed ${panelWordCap} words. This is 2.2 words × ${panelSeconds.toFixed(2)}s per panel, rounded down. For 8 panels: 16 words at 60s, 24 at 90s, 33 at 120s. The validator rejects the storyboard if ANY panel exceeds this cap.`,
+    '• FIXPROM PANEL ADAPTATION: there is at most one speaker per panel. A panel\'s `dialogue` utterance may contain several short sentences by that same speaker ONLY while the whole panel stays at or below the hard cap above. Never mix two speakers in one panel. Spread the episode words across panels instead of overstuffing a dramatic panel: with 8 speaking panels aim for about 9–11 words per panel at 60s, 14–17 at 90s, 18–23 at 120s. If a sentence does not fit, move a complete short sentence to another speaking panel that still has room.',
     '• Two to four people speak. At least two distinct named characters must speak. Do not shrink the episode into a few 3-word fragments: the total dialogue must reach the whole-episode target above.',
     '• One location per episode; two is the limit. One or two important objects only.',
     '• Length check (apply it to your own script before returning): speech seconds = total spoken words / 2.7 + 0.3 x number of spoken lines; silence seconds = 3 s wordless opening + 2 s per action paragraph + 4 s final look; total = speech + silence, within 10% of the target length. Too long: cut words first, then actions.',
@@ -708,7 +723,7 @@ export function buildMicrodramaStoryboardRules({
     '',
     buildMicrodramaDialogueRules({ dialogLanguage }),
     '',
-    '- FINAL SELF-CHECK (silent, before returning): could it have happened; every decision has a visible reason; all action fits the length with no time jump; not similar to a known film or an example; the stake is simple and visible with a goal and a deadline; options differ by type/location/object; names read unambiguously; each outline is a 3–5 sentence mini-story; the first action line is an event; by second 3 the wronged party and wrongdoer are clear; words counted and within limits; lines 3–8 words, 2–4 speakers, 1–2 locations, 1–2 important objects; all entrances/exits/handovers written; nothing has to be read; no voice-over/camera words in dialogue/tears; everyone has an age; no real people/brands; a middle twist; the episode cuts on a clear event before the reply.'
+    '- FINAL SELF-CHECK (silent, before returning): could it have happened; every decision has a visible reason; all action fits the length with no time jump; not similar to a known film or an example; the stake is simple and visible with a goal and a deadline; options differ by type/location/object; names read unambiguously; each outline is a 3–5 sentence mini-story; the first action line is an event; by second 3 the wronged party and wrongdoer are clear; words counted and within limits; every panel at or below the hard per-panel word cap; sentences 3–8 words, 2–4 speakers, 1–2 locations, 1–2 important objects; all entrances/exits/handovers written; nothing has to be read; no voice-over/camera words in dialogue/tears; everyone has an age; no real people/brands; a middle twist; the episode cuts on a clear event before the reply.'
   );
 
   return lines.filter(Boolean).join('\n');
