@@ -717,7 +717,7 @@ export interface StoryboardVideoPromptJSON {
     voiceover: {
       coverage_rule: string;
       voice_match_rule: string;
-      lines: Array<{ time: string; line: string; voice_tag?: string }>;
+      lines: Array<{ time: string; line: string; speaker?: string; voice_tag?: string }>;
       total_word_limit: string;
     };
     dialogue_for_cinematic?: string;
