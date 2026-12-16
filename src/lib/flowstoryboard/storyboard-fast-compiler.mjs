@@ -1423,15 +1423,22 @@ export function compileCanonicalStoryboardBlueprint(
         String(character?.clothing || '').trim().length >= 16
       )
     );
+  const spokenScenes = compiledScenes.filter((scene) => String(scene.dialogue || '').trim());
   const microdramaPanelAlignmentRuleCompliant =
-    String(categoryId || '').trim().toLowerCase() !== 'microdrama' ||
-    compiledScenes.filter((scene) => String(scene.dialogue || '').trim()).every((scene) =>
-      scene.dialogueSpeaker &&
-      scene.dialogueIntent &&
-      scene.dialogueRespondsTo &&
-      Array.isArray(scene.visibleCharacters) &&
-      scene.visibleCharacters.some((name) => String(name).trim().toLowerCase() === String(scene.dialogueSpeaker).trim().toLowerCase())
-    );
+    !isMicrodrama ||
+    spokenScenes.every((scene) => {
+      const speaker = String(scene.dialogueSpeaker || '').trim().toLowerCase();
+      const knownSpeaker = rawChars.some((character) => String(character?.name || '').trim().toLowerCase() === speaker);
+      const visibleCastProvided = Array.isArray(scene.visibleCharacters);
+      const visibleSpeakerMatches = !visibleCastProvided ||
+        scene.visibleCharacters.some((name) => String(name).trim().toLowerCase() === speaker);
+      // Legacy saved storyboards predate semantic dialogue metadata. Keep them usable;
+      // the API's pre-charge review enforces all semantic fields for every newly generated storyboard.
+      const semanticMetadataProvided = Boolean(scene.dialogueIntent || scene.dialogueRespondsTo || visibleCastProvided);
+      const semanticMetadataComplete = !semanticMetadataProvided ||
+        Boolean(scene.dialogueIntent && scene.dialogueRespondsTo && visibleCastProvided);
+      return Boolean(speaker && knownSpeaker && visibleSpeakerMatches && semanticMetadataComplete);
+    });
   const rawMicrodramaDialoguePanels = isMicrodrama
     ? rawScenes.filter((scene) => String(scene?.dialogue || '').trim()).length
     : 0;

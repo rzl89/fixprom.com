@@ -1158,7 +1158,7 @@ export function generateStoryboardVideoJson(
             voiceTag: p.rawVoiceTag,
           })),
           timelineSpec,
-          { preserveSpeakerPrefix: isCharacterDialogue, preserveFullLine: project.categoryId === 'microdrama' }
+          { preserveSpeakerPrefix: isCharacterDialogue, preserveFullLine: project.categoryId === 'microdrama' } as any
         )
       : { panelLines: Array(panelCount).fill(''), panelVoiceTags: Array(panelCount).fill(''), voTimelineLines: [] };
 
@@ -1605,7 +1605,7 @@ export function applyVoiceoverModeToVideoJson(
         voiceTag: c.rawVoiceTag,
       })),
       spec,
-      { preserveSpeakerPrefix: isCharacterDialogueMode, preserveFullLine: project.categoryId === 'microdrama' }
+      { preserveSpeakerPrefix: isCharacterDialogueMode, preserveFullLine: project.categoryId === 'microdrama' } as any
     );
 
     const updatedPlaybookTimeline = timelineItems.map((t, idx) => {
