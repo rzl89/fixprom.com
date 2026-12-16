@@ -9,6 +9,8 @@
 
 import fs from 'fs';
 import path from 'path';
+import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import { createClient } from '@supabase/supabase-js';
 import { applyRestrictedCors, getSigningSecret } from '../src/lib/flowstoryboard/security.mjs';
 import { signJwt, verifyJwt } from '../src/lib/flowstoryboard/crypto.mjs';
@@ -102,21 +104,23 @@ export function isAllowedTurnstileHostname(hostname) {
 }
 
 export function extractTrustedClientIp(req) {
-  const vercelIp = String(req.headers?.['x-vercel-forwarded-for'] || '').split(',')[0].trim();
-  if (vercelIp) return vercelIp;
-  const cfIp = String(req.headers?.['cf-connecting-ip'] || '').trim();
-  if (cfIp) return cfIp;
-  const realIp = String(req.headers?.['x-real-ip'] || '').trim();
-  if (realIp) return realIp;
-  const xffParts = String(req.headers?.['x-forwarded-for'] || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (xffParts.length > 0) {
-    // Use rightmost entry appended by nearest proxy rather than spoofable leftmost entry
-    return xffParts[xffParts.length - 1];
-  }
-  return String(req.socket?.remoteAddress || '').trim();
+  // Vercel overwrites these headers with the client IP. Do not trust arbitrary
+  // client-controlled CF/X-Real-IP headers or socket addresses for credit decisions.
+  const raw = String(
+    req.headers?.['x-vercel-forwarded-for'] ||
+    req.headers?.['x-forwarded-for'] ||
+    ''
+  ).split(',')[0].trim();
+
+  if (!raw || !isIP(raw)) return null;
+  return raw.toLowerCase().replace(/^::ffff:/, '');
+}
+
+export function hashClientIp(ip, secret = SUPABASE_SERVICE_ROLE_KEY) {
+  if (!ip || !secret || String(secret).length < 32) return null;
+  return createHmac('sha256', String(secret))
+    .update(String(ip).trim().toLowerCase())
+    .digest('hex');
 }
 
 export function mintTurnstileProofToken({ action = 'submit', hostname = '', ip = '' } = {}) {
@@ -274,8 +278,12 @@ export async function handleCheckDevice(req, res, options = {}) {
     return res.status(200).end();
   }
 
-  const clientIp = extractTrustedClientIp(req);
-  const rl = checkAuthShieldRateLimit('device', clientIp);
+  const clientIp = (options.extractClientIp || extractTrustedClientIp)(req);
+  const ipHash = (options.hashClientIp || hashClientIp)(
+    clientIp,
+    options.ipHashSecret || SUPABASE_SERVICE_ROLE_KEY
+  );
+  const rl = checkAuthShieldRateLimit('device', clientIp || '');
   if (!rl.allowed) {
     return res.status(429).json({
       eligible: false,
@@ -285,13 +293,19 @@ export async function handleCheckDevice(req, res, options = {}) {
     });
   }
 
+  if (!clientIp || !ipHash) {
+    return res.status(503).json({
+      eligible: false,
+      reason: 'VERIFICATION_UNAVAILABLE',
+      messageId: 'Alamat IP jaringan tidak dapat diverifikasi. Silakan coba kembali.',
+      messageEn: 'The network IP could not be verified. Please retry.',
+    });
+  }
+
   const body = parseBodySafe(req.body);
   const deviceHash = String(req.query?.deviceHash || body?.deviceHash || '').trim();
   const hardwareHash = String(req.query?.hardwareHash || body?.hardwareHash || '').trim();
   const email = String(req.query?.email || body?.email || '').trim().toLowerCase();
-  const userId = String(req.query?.userId || body?.userId || '').trim();
-  const modeRaw = String(req.query?.mode || body?.mode || 'claim').trim().toLowerCase();
-  const shouldRegister = modeRaw !== 'check';
   const turnstileProof = String(body?.turnstileProof || req.headers?.['x-turnstile-proof'] || '').trim();
 
   if (!deviceHash || deviceHash.length < 16 || deviceHash.length > 128) {
@@ -299,6 +313,14 @@ export async function handleCheckDevice(req, res, options = {}) {
       eligible: false,
       reason: 'INVALID_DEVICE_FINGERPRINT',
       message: 'Sidik jari perangkat tidak valid.',
+    });
+  }
+
+  if (hardwareHash && (hardwareHash.length < 16 || hardwareHash.length > 128)) {
+    return res.status(400).json({
+      eligible: false,
+      reason: 'INVALID_DEVICE_FINGERPRINT',
+      message: 'Identitas perangkat tidak valid.',
     });
   }
 
@@ -315,9 +337,8 @@ export async function handleCheckDevice(req, res, options = {}) {
     return res.status(200).json({
       eligible: false,
       reason: 'DISPOSABLE_EMAIL_BLOCKED',
-      messageId:
-        'Penyedia email sementara (disposable email) tidak diizinkan mengklaim kuota Free Trial.',
-      messageEn: 'Disposable email providers are not eligible for Free Trial quota.',
+      messageId: 'Penyedia email sementara tidak diizinkan mengklaim kredit sambutan.',
+      messageEn: 'Disposable email providers are not eligible for welcome credits.',
     });
   }
 
@@ -333,29 +354,21 @@ export async function handleCheckDevice(req, res, options = {}) {
     }
   }
 
-  const canonicalEmail = email ? normalizeCanonicalEmail(email) : '';
   const dbClient = options.supabaseClient || supabase;
-
   try {
-    const { data, error } = await dbClient.rpc('check_or_register_trial_device', {
+    const { data, error } = await dbClient.rpc('check_trial_device_eligibility', {
       p_device_hash: deviceHash,
-      p_email: email || null,
-      p_ip: clientIp || null,
       p_hardware_hash: hardwareHash || null,
-      p_user_id: userId || null,
-      p_canonical_email: canonicalEmail || null,
-      p_register: shouldRegister,
+      p_ip_hash: ipHash,
     });
 
     if (error) {
-      console.warn('RPC check_or_register_trial_device error', error);
-      // Fail closed against multi-account trial abuse when verification backend errors
+      console.warn('RPC check_trial_device_eligibility error', error);
       return res.status(503).json({
         eligible: false,
         reason: 'VERIFICATION_UNAVAILABLE',
-        messageId:
-          'Layanan verifikasi kuota perangkat sedang tidak tersedia. Silakan coba sesaat lagi.',
-        messageEn: 'Device trial verification service is temporarily unavailable. Please retry shortly.',
+        messageId: 'Layanan verifikasi klaim sedang tidak tersedia. Silakan coba sesaat lagi.',
+        messageEn: 'Signup claim verification is temporarily unavailable. Please retry shortly.',
       });
     }
 
@@ -371,16 +384,15 @@ export async function handleCheckDevice(req, res, options = {}) {
 
     return res.status(200).json({
       eligible: true,
-      reason: data?.reason || (shouldRegister ? 'NEW_DEVICE_REGISTERED' : 'ELIGIBLE_CHECK_ONLY'),
+      reason: data?.reason || 'ELIGIBLE_CHECK_ONLY',
     });
   } catch (err) {
     console.error('Error verifying device eligibility', err);
     return res.status(503).json({
       eligible: false,
       reason: 'VERIFICATION_UNAVAILABLE',
-      messageId:
-        'Layanan verifikasi kuota perangkat sedang tidak tersedia. Silakan coba sesaat lagi.',
-      messageEn: 'Device trial verification service is temporarily unavailable. Please retry shortly.',
+      messageId: 'Layanan verifikasi pendaftaran sedang tidak tersedia. Silakan coba kembali.',
+      messageEn: 'Signup verification service is temporarily unavailable. Please retry.',
     });
   }
 }
