@@ -446,6 +446,43 @@ describe('Prompt Compiler & Exporter', () => {
     expect(videoJson.timeline.every((entry) => !entry.audio.includes('"Raka:') && !entry.audio.includes('"Alya:'))).toBe(true);
     expect(videoJson.audio_design.voiceover.voice_match_rule).toContain('distinct stable voiceStyle');
 
+    // A stale image-panel VO must not override the current scene's dialogue.
+    const stalePanelJson = {
+      ...imageJson,
+      panels: imageJson.panels.map((panel) => ({
+        ...panel,
+        voiceover: 'Penjelajah: "Tempat ini terasa nyata banget."',
+      })),
+    };
+    const rebuiltFromScenes = generateStoryboardVideoJson(microdramaProject, stalePanelJson);
+    expect(JSON.stringify(rebuiltFromScenes.audio_design.voiceover.lines))
+      .not.toContain('Tempat ini terasa nyata banget');
+    expect(rebuiltFromScenes.audio_design.voiceover.lines.some((entry) =>
+      entry.line === 'Kamu bilang suratnya hilang?' || entry.line === 'Aku menemukannya di laci Ibu.'
+    )).toBe(true);
+
+    // A saved Codeblock 2 with matching timestamps but unrelated lines must also lose to active scenes.
+    const staleSavedVideo = {
+      ...videoJson,
+      audio_design: {
+        ...videoJson.audio_design,
+        voiceover: {
+          ...videoJson.audio_design.voiceover,
+          lines: videoJson.audio_design.voiceover.lines.map((entry) => ({
+            ...entry,
+            speaker: 'Penjelajah',
+            line: 'Tempat ini terasa nyata banget.',
+          })),
+        },
+      },
+    };
+    const rebuiltSavedVideo = applyVoiceoverModeToVideoJson(staleSavedVideo, microdramaProject, true);
+    expect(JSON.stringify(rebuiltSavedVideo.audio_design.voiceover.lines))
+      .not.toContain('Tempat ini terasa nyata banget');
+    expect(rebuiltSavedVideo.audio_design.voiceover.lines.some((entry) =>
+      entry.line === 'Kamu bilang suratnya hilang?' || entry.line === 'Aku menemukannya di laci Ibu.'
+    )).toBe(true);
+
     const forcedOn = applyVoiceoverModeToVideoJson(videoJson, microdramaProject, false);
     expect(forcedOn.dialogue_mode).toBe('character_dialogue');
     expect(forcedOn.audio_design.voiceover.lines.length).toBeGreaterThanOrEqual(3);
