@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 // @ts-expect-error Serverless JavaScript handlers are exercised directly by Vitest.
 import { handleClaimWelcomeCredits } from '../../api/claim-welcome-credits.js';
 // @ts-expect-error Serverless JavaScript handlers have no companion declaration file.
-import { hashClientIp } from '../../api/auth-shield.js';
+import { hashClientIp, extractTrustedClientIp } from '../../api/auth-shield.js';
 
 function createResponse() {
   return {
@@ -70,6 +70,38 @@ describe('Authenticated signup welcome-credit claim', () => {
       p_hardware_hash: 'hardware_fingerprint_1234567890',
       p_ip_hash: hashClientIp('203.0.113.77', secret),
     });
+  });
+
+
+  it('uses the verified Cloudflare visitor IP only on Fixprom production hosts', () => {
+    expect(
+      extractTrustedClientIp({
+        headers: {
+          host: 'fixprom.com',
+          'cf-connecting-ip': '198.51.100.42',
+          'x-vercel-forwarded-for': '192.0.2.10',
+        },
+      })
+    ).toBe('198.51.100.42');
+
+    expect(
+      extractTrustedClientIp({
+        headers: {
+          host: 'fixprom-preview.vercel.app',
+          'cf-connecting-ip': '198.51.100.42',
+          'x-vercel-forwarded-for': '192.0.2.11',
+        },
+      })
+    ).toBe('192.0.2.11');
+
+    expect(
+      extractTrustedClientIp({
+        headers: {
+          host: 'fixprom.com',
+          'x-real-ip': '198.51.100.43',
+        },
+      })
+    ).toBe(null);
   });
 
   it('rejects unauthenticated requests before reaching the database', async () => {
