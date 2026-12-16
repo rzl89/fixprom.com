@@ -201,6 +201,10 @@
       "destination": "/api/auth-shield?scope=turnstile"
     },
     {
+      "source": "/api/claim-welcome-credits",
+      "destination": "/api/auth-shield?scope=welcome-credits"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
