@@ -18,7 +18,7 @@ import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { TurnstileWidget } from '@/components/ui/turnstile-widget';
 import { validateEmailAddress, validateEmailOnline } from '@/lib/disposable-email-validator';
-import { checkTrialDeviceEligibility, markDeviceTrialClaimed } from '@/lib/device-fingerprint';
+import { checkTrialDeviceEligibility } from '@/lib/device-fingerprint';
 import { isTurnstileEnabled, verifyTurnstileToken } from '@/lib/turnstile';
 
 export const SignupPage: React.FC = () => {
@@ -107,7 +107,6 @@ export const SignupPage: React.FC = () => {
       return;
     }
 
-    let verifiedTurnstileProof: string | undefined;
     if (turnstileEnabled) {
       if (!turnstileToken) {
         setError(
@@ -124,7 +123,6 @@ export const SignupPage: React.FC = () => {
         setError(cfVerify.message);
         return;
       }
-      verifiedTurnstileProof = cfVerify.turnstileProof;
     }
 
     const eligibility = await checkTrialDeviceEligibility(cleanEmail);
@@ -132,11 +130,6 @@ export const SignupPage: React.FC = () => {
       setError(language === 'en' ? eligibility.messageEn : eligibility.messageId);
       return;
     }
-    if (!eligibility.eligible && eligibility.reason === 'EMAIL_ALREADY_USED_TRIAL') {
-      setError(language === 'en' ? eligibility.messageEn : eligibility.messageId);
-      return;
-    }
-
     const isExhausted = !eligibility.eligible;
     if (isExhausted) {
       setDeviceWarning(language === 'en' ? eligibility.messageEn : eligibility.messageId);
@@ -144,9 +137,8 @@ export const SignupPage: React.FC = () => {
     setIsTrialExhaustedAccount(isExhausted);
 
     const chosenDisplayName = fullName.trim() || cleanEmail.split('@')[0];
-    const { error: authError, session, user: registeredUser } = await signUp(cleanEmail, password, {
+    const { error: authError, session } = await signUp(cleanEmail, password, {
       display_name: chosenDisplayName,
-      is_trial_exhausted: isExhausted,
     });
 
     if (authError) {
@@ -164,14 +156,8 @@ export const SignupPage: React.FC = () => {
         setError(authError.message);
       }
     } else if (session) {
-      if (!isExhausted) {
-        await markDeviceTrialClaimed(cleanEmail, registeredUser?.id, verifiedTurnstileProof);
-      }
       navigate('/studio', { replace: true });
     } else {
-      if (!isExhausted) {
-        await markDeviceTrialClaimed(cleanEmail, registeredUser?.id, verifiedTurnstileProof);
-      }
       setSubmitted(true);
     }
   };

@@ -4,8 +4,7 @@
  * to prevent multi-accounting across browsers and Incognito sessions on the same physical machine.
  */
 
-import { supabase, isSupabaseConfigured } from './supabase';
-import { normalizeCanonicalEmail } from '@/lib/flowstoryboard/email-normalization.mjs';
+import { supabase } from './supabase';
 
 const isTestHarnessRuntime = (): boolean =>
   Boolean(import.meta.env?.VITEST) ||
@@ -259,7 +258,6 @@ export interface TrialEligibilityResult {
   reason?:
     | 'ALLOWED'
     | 'DEVICE_ALREADY_USED_TRIAL'
-    | 'EMAIL_ALREADY_USED_TRIAL'
     | 'TRIAL_USED_COOKIE'
     | 'DATABASE_BLOCKED'
     | 'IP_NETWORK_ALREADY_USED_TRIAL'
@@ -321,21 +319,30 @@ export async function checkTrialDeviceEligibility(email?: string): Promise<Trial
     }
   } catch { }
 
-  // 4. Server-Side Edge Check (IP + Hardware + Canonical Email via /api/check-device?mode=check)
-  // Does NOT claim/consume the trial slot yet until registration actually succeeds.
-  const canonicalEmail = email ? normalizeCanonicalEmail(email) : '';
+  // 4. Server-side preflight checks only IP and device. The final credit claim is
+  // separately authenticated and atomically enforced by /api/claim-welcome-credits.
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(
-      `/api/check-device?mode=check&deviceHash=${encodeURIComponent(deviceHash)}&hardwareHash=${encodeURIComponent(hardwareHash)}&email=${encodeURIComponent(email || '')}`,
-      { signal: controller.signal }
-    );
-    clearTimeout(timeout);
+    let res: Response;
+    try {
+      res = await fetch('/api/check-device', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'check',
+          deviceHash,
+          hardwareHash,
+          email: email || '',
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
 
     const edgeData = await res.json().catch(() => ({}));
     if (!res.ok) {
-      // Fail closed in browser production whenever server verification fails or errors
       return {
         eligible: false,
         reason: edgeData?.reason || 'VERIFICATION_UNAVAILABLE',
@@ -349,10 +356,7 @@ export async function checkTrialDeviceEligibility(email?: string): Promise<Trial
     }
 
     if (edgeData.eligible === false) {
-      if (
-        edgeData.reason === 'DEVICE_ALREADY_USED_TRIAL' ||
-        edgeData.reason === 'DATABASE_BLOCKED'
-      ) {
+      if (edgeData.reason === 'DEVICE_ALREADY_USED_TRIAL') {
         markDeviceTrialClaimedLocally(deviceHash);
         markDeviceTrialClaimedLocally(hardwareHash);
       }
@@ -364,7 +368,7 @@ export async function checkTrialDeviceEligibility(email?: string): Promise<Trial
       };
     }
   } catch {
-    // Allow fallback ONLY inside Vitest / SSR offline test harness; fail closed in production browsers
+    // Fail closed in production. Only allow offline test/SSR harnesses to proceed.
     if (typeof window !== 'undefined' && !isTestHarnessRuntime()) {
       return {
         eligible: false,
@@ -372,32 +376,15 @@ export async function checkTrialDeviceEligibility(email?: string): Promise<Trial
         messageId:
           'Tidak dapat terhubung ke server verifikasi keamanan. Periksa koneksi internet Anda lalu coba lagi.',
         messageEn:
-          'Could not reach security verification server. Please check your internet connection and retry.',
+          'Could not reach the signup security verification server. Please check your internet connection and retry.',
       };
     }
-    if (isSupabaseConfigured()) {
-      try {
-        const { data, error } = await supabase.rpc('check_or_register_trial_device', {
-          p_device_hash: deviceHash,
-          p_email: email || null,
-          p_ip: null,
-          p_hardware_hash: hardwareHash,
-          p_canonical_email: canonicalEmail || null,
-          p_register: false,
-        });
-
-        if (!error && data && data.allowed === false) {
-          markDeviceTrialClaimedLocally(deviceHash);
-          markDeviceTrialClaimedLocally(hardwareHash);
-          return {
-            eligible: false,
-            reason: data.reason || 'DATABASE_BLOCKED',
-            ...blockedMessage,
-          };
-        }
-      } catch (e) {
-        console.warn('Device verification RPC fallback', e);
-      }
+    if (!isTestHarnessRuntime()) {
+      return {
+        eligible: false,
+        reason: 'VERIFICATION_UNAVAILABLE',
+        ...blockedMessage,
+      };
     }
   }
 
@@ -405,40 +392,82 @@ export async function checkTrialDeviceEligibility(email?: string): Promise<Trial
 }
 
 /**
- * Marks the device as having claimed the Free Trial (binds device, hardware, IP, canonical email & userId)
+ * Atomically requests the 25-credit welcome grant for the currently authenticated user.
+ * The server derives the user ID from the verified Supabase access token and the IP from Vercel.
+ */
+export async function claimWelcomeCreditsForAuthenticatedUser(
+  expectedUserId?: string
+): Promise<{ success: boolean; allowed?: boolean; granted?: boolean; reason?: string }> {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') {
+    return { success: false, reason: 'BROWSER_SESSION_UNAVAILABLE' };
+  }
+
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    const session = data?.session;
+    if (error || !session?.access_token || !session.user?.id) {
+      return { success: false, reason: 'SESSION_NOT_READY' };
+    }
+    if (expectedUserId && session.user.id !== expectedUserId) {
+      return { success: false, reason: 'SESSION_USER_MISMATCH' };
+    }
+
+    const deviceHash = await getDeviceFingerprint();
+    const hardwareHash = await getHardwareFingerprint();
+    const response = await fetch('/api/claim-welcome-credits', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ deviceHash, hardwareHash }),
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        success: false,
+        allowed: false,
+        reason: result?.error || 'CREDIT_CLAIM_VERIFICATION_FAILED',
+      };
+    }
+
+    if (
+      result?.granted === true ||
+      result?.reason === 'ALREADY_GRANTED' ||
+      result?.reason === 'DEVICE_ALREADY_USED_TRIAL'
+    ) {
+      markDeviceTrialClaimedLocally(deviceHash);
+      markDeviceTrialClaimedLocally(hardwareHash);
+    }
+
+    return {
+      success: true,
+      allowed: result?.allowed === true,
+      granted: result?.granted === true,
+      reason: result?.reason || 'UNKNOWN',
+    };
+  } catch (error) {
+    console.warn('Welcome credit claim request failed', error);
+    return { success: false, reason: 'CREDIT_CLAIM_VERIFICATION_FAILED' };
+  }
+}
+
+/**
+ * Backward-compatible wrapper for older signup call sites.
+ * The authoritative claim is handled by the authenticated server endpoint.
  */
 export async function markDeviceTrialClaimed(
-  email?: string,
+  _email?: string,
   userId?: string,
-  turnstileProof?: string
+  _turnstileProof?: string
 ): Promise<void> {
   const deviceHash = await getDeviceFingerprint();
   const hardwareHash = await getHardwareFingerprint();
   markDeviceTrialClaimedLocally(deviceHash);
   markDeviceTrialClaimedLocally(hardwareHash);
-
-  // Server-side registration is handled via /api/check-device (service_role) so
-  // browser clients never require direct table write access to device_trial_fingerprints.
-  if (typeof window !== 'undefined' && typeof fetch === 'function') {
-    try {
-      await fetch('/api/check-device', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'claim',
-          deviceHash,
-          hardwareHash,
-          email: email || '',
-          ...(userId ? { userId } : {}),
-          ...(turnstileProof ? { turnstileProof } : {}),
-        }),
-      });
-    } catch {
-      // Ignore offline/unit-test environments where serverless route is unavailable
-    }
-  }
+  await claimWelcomeCreditsForAuthenticatedUser(userId);
 }
-
 function markDeviceTrialClaimedLocally(deviceHash: string): void {
   // 1. In-memory mark
   inMemoryClaimedDevices.add(deviceHash);

@@ -9,6 +9,8 @@
 
 import fs from 'fs';
 import path from 'path';
+import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import { createClient } from '@supabase/supabase-js';
 import { applyRestrictedCors, getSigningSecret } from '../src/lib/flowstoryboard/security.mjs';
 import { signJwt, verifyJwt } from '../src/lib/flowstoryboard/crypto.mjs';
@@ -54,14 +56,6 @@ export function checkAuthShieldRateLimit(scope, ip) {
 }
 
 function getBlockedTrialMessages(reason) {
-  if (reason === 'EMAIL_ALREADY_USED_TRIAL') {
-    return {
-      messageId:
-        'Alamat email ini (atau variasi aliasnya) sudah pernah mengklaim kuota Free Trial. Silakan login atau upgrade ke Creator Pro.',
-      messageEn:
-        'This email address (or an alias variant) has already claimed the Free Trial quota. Please sign in or upgrade to Creator Pro.',
-    };
-  }
   if (reason === 'IP_NETWORK_ALREADY_USED_TRIAL') {
     return {
       messageId:
@@ -102,21 +96,89 @@ export function isAllowedTurnstileHostname(hostname) {
 }
 
 export function extractTrustedClientIp(req) {
-  const vercelIp = String(req.headers?.['x-vercel-forwarded-for'] || '').split(',')[0].trim();
-  if (vercelIp) return vercelIp;
-  const cfIp = String(req.headers?.['cf-connecting-ip'] || '').trim();
-  if (cfIp) return cfIp;
-  const realIp = String(req.headers?.['x-real-ip'] || '').trim();
-  if (realIp) return realIp;
-  const xffParts = String(req.headers?.['x-forwarded-for'] || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (xffParts.length > 0) {
-    // Use rightmost entry appended by nearest proxy rather than spoofable leftmost entry
-    return xffParts[xffParts.length - 1];
+  const host = String(req.headers?.host || '').split(':')[0].trim().toLowerCase();
+  const isFixpromProductionHost = host === 'fixprom.com' || host === 'www.fixprom.com';
+
+  // Vercel Verified Proxy Lite trusts the provider's built-in CF-Connecting-IP
+  // header when Cloudflare is the configured proxy. Use it only on Fixprom's
+  // custom production hosts; never accept this header from arbitrary preview hosts.
+  const cloudflareIp = isFixpromProductionHost
+    ? String(req.headers?.['cf-connecting-ip'] || '').trim()
+    : '';
+  if (cloudflareIp && isIP(cloudflareIp)) {
+    return cloudflareIp.toLowerCase().replace(/^::ffff:/, '');
   }
-  return String(req.socket?.remoteAddress || '').trim();
+
+  // For direct Vercel traffic (including *.vercel.app previews), Vercel supplies
+  // the client IP in these platform-managed headers. Never fall back to
+  // client-controlled x-real-ip or socket headers for an anti-abuse decision.
+  const raw = String(
+    req.headers?.['x-vercel-forwarded-for'] ||
+    req.headers?.['x-forwarded-for'] ||
+    ''
+  ).split(',')[0].trim();
+
+  if (!raw || !isIP(raw)) return null;
+  return raw.toLowerCase().replace(/^::ffff:/, '');
+}
+
+export function normalizeClientIpForAbuse(ip) {
+  let address = String(ip || '').trim().toLowerCase();
+  if (!address) return null;
+
+  // Collapse IPv4-mapped IPv6 to the same IPv4 identity.
+  if (address.startsWith('::ffff:')) {
+    const mappedV4 = address.slice('::ffff:'.length);
+    if (isIP(mappedV4) === 4) return mappedV4;
+  }
+
+  const version = isIP(address);
+  if (version === 4) return address;
+  if (version !== 6) return null;
+
+  // IPv6 privacy addresses can rotate within one LAN. Group by the /64
+  // network prefix so devices in the same subnet share the same network key.
+  if (address.includes('.')) {
+    const lastColon = address.lastIndexOf(':');
+    const ipv4Tail = address.slice(lastColon + 1);
+    const octets = ipv4Tail.split('.').map(Number);
+    if (
+      octets.length !== 4 ||
+      octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)
+    ) return null;
+
+    const high = ((octets[0] << 8) | octets[1]).toString(16);
+    const low = ((octets[2] << 8) | octets[3]).toString(16);
+    address = `${address.slice(0, lastColon + 1)}${high}:${low}`;
+  }
+
+  const halves = address.split('::');
+  if (halves.length > 2) return null;
+  const parseHalf = (value) =>
+    value
+      ? value.split(':').map((part) => Number.parseInt(part || '0', 16))
+      : [];
+  const left = parseHalf(halves[0] || '');
+  const right = parseHalf(halves[1] || '');
+  const missing = 8 - left.length - right.length;
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return null;
+
+  const groups = [...left, ...Array(missing).fill(0), ...right];
+  if (
+    groups.length !== 8 ||
+    groups.some((group) => !Number.isInteger(group) || group < 0 || group > 0xffff)
+  ) return null;
+
+  return `${groups.slice(0, 4).map((group) => group.toString(16)).join(':')}::/64`;
+}
+
+export function hashClientIp(ip, secret = SUPABASE_SERVICE_ROLE_KEY) {
+  if (!secret || String(secret).length < 32) return null;
+  const normalizedNetwork = normalizeClientIpForAbuse(ip);
+  if (!normalizedNetwork) return null;
+  return createHmac('sha256', String(secret))
+    .update(normalizedNetwork)
+    .digest('hex');
 }
 
 export function mintTurnstileProofToken({ action = 'submit', hostname = '', ip = '' } = {}) {
@@ -274,24 +336,11 @@ export async function handleCheckDevice(req, res, options = {}) {
     return res.status(200).end();
   }
 
-  const clientIp = extractTrustedClientIp(req);
-  const rl = checkAuthShieldRateLimit('device', clientIp);
-  if (!rl.allowed) {
-    return res.status(429).json({
-      eligible: false,
-      reason: 'RATE_LIMITED',
-      messageId: `Terlalu banyak percobaan pendaftaran. Silakan tunggu ${rl.retryAfterSeconds} detik.`,
-      messageEn: `Too many signup attempts. Please retry in ${rl.retryAfterSeconds} seconds.`,
-    });
-  }
 
   const body = parseBodySafe(req.body);
   const deviceHash = String(req.query?.deviceHash || body?.deviceHash || '').trim();
   const hardwareHash = String(req.query?.hardwareHash || body?.hardwareHash || '').trim();
   const email = String(req.query?.email || body?.email || '').trim().toLowerCase();
-  const userId = String(req.query?.userId || body?.userId || '').trim();
-  const modeRaw = String(req.query?.mode || body?.mode || 'claim').trim().toLowerCase();
-  const shouldRegister = modeRaw !== 'check';
   const turnstileProof = String(body?.turnstileProof || req.headers?.['x-turnstile-proof'] || '').trim();
 
   if (!deviceHash || deviceHash.length < 16 || deviceHash.length > 128) {
@@ -299,6 +348,14 @@ export async function handleCheckDevice(req, res, options = {}) {
       eligible: false,
       reason: 'INVALID_DEVICE_FINGERPRINT',
       message: 'Sidik jari perangkat tidak valid.',
+    });
+  }
+
+  if (hardwareHash && (hardwareHash.length < 16 || hardwareHash.length > 128)) {
+    return res.status(400).json({
+      eligible: false,
+      reason: 'INVALID_DEVICE_FINGERPRINT',
+      message: 'Identitas perangkat tidak valid.',
     });
   }
 
@@ -315,9 +372,32 @@ export async function handleCheckDevice(req, res, options = {}) {
     return res.status(200).json({
       eligible: false,
       reason: 'DISPOSABLE_EMAIL_BLOCKED',
-      messageId:
-        'Penyedia email sementara (disposable email) tidak diizinkan mengklaim kuota Free Trial.',
-      messageEn: 'Disposable email providers are not eligible for Free Trial quota.',
+      messageId: 'Penyedia email sementara tidak diizinkan mengklaim kredit sambutan.',
+      messageEn: 'Disposable email providers are not eligible for welcome credits.',
+    });
+  }
+
+  const clientIp = (options.extractClientIp || extractTrustedClientIp)(req);
+  const ipHash = (options.hashClientIp || hashClientIp)(
+    clientIp,
+    options.ipHashSecret || SUPABASE_SERVICE_ROLE_KEY
+  );
+  const rl = checkAuthShieldRateLimit('device', clientIp || '');
+  if (!rl.allowed) {
+    return res.status(429).json({
+      eligible: false,
+      reason: 'RATE_LIMITED',
+      messageId: `Terlalu banyak percobaan pendaftaran. Silakan tunggu ${rl.retryAfterSeconds} detik.`,
+      messageEn: `Too many signup attempts. Please retry in ${rl.retryAfterSeconds} seconds.`,
+    });
+  }
+
+  if (!clientIp || !ipHash) {
+    return res.status(503).json({
+      eligible: false,
+      reason: 'VERIFICATION_UNAVAILABLE',
+      messageId: 'Alamat IP jaringan tidak dapat diverifikasi. Silakan coba kembali.',
+      messageEn: 'The network IP could not be verified. Please retry.',
     });
   }
 
@@ -333,29 +413,21 @@ export async function handleCheckDevice(req, res, options = {}) {
     }
   }
 
-  const canonicalEmail = email ? normalizeCanonicalEmail(email) : '';
   const dbClient = options.supabaseClient || supabase;
-
   try {
-    const { data, error } = await dbClient.rpc('check_or_register_trial_device', {
+    const { data, error } = await dbClient.rpc('check_trial_device_eligibility', {
       p_device_hash: deviceHash,
-      p_email: email || null,
-      p_ip: clientIp || null,
       p_hardware_hash: hardwareHash || null,
-      p_user_id: userId || null,
-      p_canonical_email: canonicalEmail || null,
-      p_register: shouldRegister,
+      p_ip_hash: ipHash,
     });
 
     if (error) {
-      console.warn('RPC check_or_register_trial_device error', error);
-      // Fail closed against multi-account trial abuse when verification backend errors
+      console.warn('RPC check_trial_device_eligibility error', error);
       return res.status(503).json({
         eligible: false,
         reason: 'VERIFICATION_UNAVAILABLE',
-        messageId:
-          'Layanan verifikasi kuota perangkat sedang tidak tersedia. Silakan coba sesaat lagi.',
-        messageEn: 'Device trial verification service is temporarily unavailable. Please retry shortly.',
+        messageId: 'Layanan verifikasi klaim sedang tidak tersedia. Silakan coba sesaat lagi.',
+        messageEn: 'Signup claim verification is temporarily unavailable. Please retry shortly.',
       });
     }
 
@@ -371,16 +443,15 @@ export async function handleCheckDevice(req, res, options = {}) {
 
     return res.status(200).json({
       eligible: true,
-      reason: data?.reason || (shouldRegister ? 'NEW_DEVICE_REGISTERED' : 'ELIGIBLE_CHECK_ONLY'),
+      reason: data?.reason || 'ELIGIBLE_CHECK_ONLY',
     });
   } catch (err) {
     console.error('Error verifying device eligibility', err);
     return res.status(503).json({
       eligible: false,
       reason: 'VERIFICATION_UNAVAILABLE',
-      messageId:
-        'Layanan verifikasi kuota perangkat sedang tidak tersedia. Silakan coba sesaat lagi.',
-      messageEn: 'Device trial verification service is temporarily unavailable. Please retry shortly.',
+      messageId: 'Layanan verifikasi pendaftaran sedang tidak tersedia. Silakan coba kembali.',
+      messageEn: 'Signup verification service is temporarily unavailable. Please retry.',
     });
   }
 }
@@ -499,17 +570,120 @@ export async function handleVerifyTurnstile(req, res, options = {}) {
   }
 }
 
+
+/**
+ * Authenticated, server-side welcome credit claim. Routed through the existing
+ * auth-shield serverless function to preserve Fixprom's Vercel function budget.
+ */
+export async function handleClaimWelcomeCredits(req, res, options = {}) {
+  applyRestrictedCors(req, res);
+  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, error: 'METHOD_NOT_ALLOWED' });
+  }
+
+  const body = parseBodySafe(req.body);
+  const authHeader = String(req.headers?.authorization || req.headers?.Authorization || '').trim();
+  const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!bearerMatch) {
+    return res.status(401).json({ success: false, error: 'AUTHENTICATION_REQUIRED' });
+  }
+
+  try {
+    const verifyClient = options.authClient || supabase;
+    const { data: authData, error: authError } = await verifyClient.auth.getUser(bearerMatch[1]);
+    const user = authData?.user;
+    if (authError || !user?.id || !user.email) {
+      return res.status(401).json({ success: false, error: 'INVALID_SESSION' });
+    }
+
+    const disposableCheck = (options.isDisposableEmailServer || isDisposableEmailServer)(user.email);
+    if (disposableCheck) {
+      return res.status(403).json({
+        success: false,
+        error: 'DISPOSABLE_EMAIL_BLOCKED',
+        message: 'Penyedia email sementara tidak diizinkan menerima kredit sambutan.',
+      });
+    }
+
+    const deviceHash = String(body.deviceHash || '').trim();
+    const hardwareHash = String(body.hardwareHash || '').trim();
+    if (
+      deviceHash.length < 16 ||
+      deviceHash.length > 128 ||
+      (hardwareHash && (hardwareHash.length < 16 || hardwareHash.length > 128))
+    ) {
+      return res.status(400).json({ success: false, error: 'INVALID_DEVICE_FINGERPRINT' });
+    }
+
+    const clientIp = (options.getClientIp || extractTrustedClientIp)(req);
+    const rateLimit = (options.rateLimit || checkAuthShieldRateLimit)('device', clientIp || '');
+    if (!rateLimit.allowed) {
+      return res.status(429).json({
+        success: false,
+        error: 'RATE_LIMITED',
+        retryAfterSeconds: rateLimit.retryAfterSeconds,
+        message: `Terlalu banyak percobaan klaim. Coba lagi dalam ${rateLimit.retryAfterSeconds} detik.`,
+      });
+    }
+
+    const ipHashSecret = options.ipHashSecret || SUPABASE_SERVICE_ROLE_KEY;
+    const ipHash = (options.hashClientIp || hashClientIp)(clientIp, ipHashSecret);
+    if (!ipHash) {
+      return res.status(503).json({
+        success: false,
+        error: 'IP_VERIFICATION_UNAVAILABLE',
+        message: 'Verifikasi jaringan tidak tersedia. Silakan coba kembali.',
+      });
+    }
+
+    if (!SUPABASE_SERVICE_ROLE_KEY && !options.supabaseClient) {
+      return res.status(503).json({ success: false, error: 'CREDIT_CLAIM_SERVICE_UNAVAILABLE' });
+    }
+
+    const dbClient = options.supabaseClient || supabase;
+    const { data, error } = await dbClient.rpc('claim_welcome_credits', {
+      p_user_id: user.id,
+      p_device_hash: deviceHash,
+      p_hardware_hash: hardwareHash || null,
+      p_ip_hash: ipHash,
+    });
+
+    if (error || !data) {
+      console.error('claim_welcome_credits RPC failed:', error);
+      return res.status(503).json({
+        success: false,
+        error: 'CREDIT_CLAIM_VERIFICATION_FAILED',
+        message: 'Verifikasi klaim kredit sedang tidak tersedia. Silakan masuk kembali beberapa saat lagi.',
+      });
+    }
+
+    return res.status(200).json({ success: true, ...data });
+  } catch (error) {
+    console.error('Welcome credit claim failed:', error);
+    return res.status(503).json({
+      success: false,
+      error: 'CREDIT_CLAIM_VERIFICATION_FAILED',
+    });
+  }
+}
+
 export function resolveAuthShieldScope(req) {
   const explicitScope = String(req.query?.scope || '').trim().toLowerCase();
   if (
     explicitScope === 'email' ||
     explicitScope === 'device' ||
-    explicitScope === 'turnstile'
+    explicitScope === 'turnstile' ||
+    explicitScope === 'welcome-credits'
   ) {
     return explicitScope;
   }
 
   const urlStr = String(req.url || '');
+  if (urlStr.includes('claim-welcome-credits')) return 'welcome-credits';
   if (urlStr.includes('check-email')) return 'email';
   if (urlStr.includes('check-device')) return 'device';
   if (urlStr.includes('verify-turnstile')) return 'turnstile';
@@ -522,6 +696,9 @@ export function resolveAuthShieldScope(req) {
 
 export default async function handler(req, res) {
   const scope = resolveAuthShieldScope(req);
+  if (scope === 'welcome-credits') {
+    return handleClaimWelcomeCredits(req, res);
+  }
   if (scope === 'device') {
     return handleCheckDevice(req, res);
   }
