@@ -2267,6 +2267,19 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
           referenceLockMode: resolvedLockMode,
         });
       }
+      if (
+        ideaCatId === 'microdrama' &&
+        parsed.validationReport?.microdramaDialogueRuleCompliant !== true
+      ) {
+        return res.status(422).json({
+          success: false,
+          error: 'MICRODRAMA_DIALOGUE_QUALITY_CHECK_FAILED',
+          message:
+            'Dialog Microdrama yang dihasilkan belum memenuhi standar: diperlukan percakapan lengkap dari minimal dua karakter, dengan sedikitnya dua giliran dialog yang saling berkaitan. Kredit akun tidak dipotong; silakan buat ulang storyboard.',
+          validationReport: parsed.validationReport,
+        });
+      }
+
       const { newBalance: storyNewBalance, chargedCredits: storyCharged } = await chargeAccountCredits(
         storyAuthCtx,
         requiredStoryCredits,
