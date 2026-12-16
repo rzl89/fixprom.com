@@ -532,7 +532,7 @@ export function formatTtsExportLine({
   const cleanLine = String(line || '').trim();
   const normTag = String(voiceTag || '').trim();
   const tagPrefix = normTag ? normTag + ' ' : '';
-  const speakerMatch = /^([A-ZÀ-ÖØ-Ý][\\w\\s.'-]{0,22}):\\s*(.+)$/i.exec(cleanLine);
+  const speakerMatch = /^([A-ZÀ-ÖØ-Ý][\w\s.'-]{0,22}):\s*(.+)$/i.exec(cleanLine);
   const spokenText = (speakerMatch ? speakerMatch[2] : cleanLine).replace(/^["“”]+|["“”]+$/g, '');
   const speakerName = String(speaker || speakerMatch?.[1] || '').trim();
   const body = speakerName
