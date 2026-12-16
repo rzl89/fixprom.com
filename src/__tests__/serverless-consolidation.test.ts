@@ -85,6 +85,7 @@ describe('Serverless Consolidation — 8/12 Vercel Function Footprint & Backward
     expect(sources.get('/api/check-email')).toBe('/api/auth-shield?scope=email');
     expect(sources.get('/api/check-device')).toBe('/api/auth-shield?scope=device');
     expect(sources.get('/api/verify-turnstile')).toBe('/api/auth-shield?scope=turnstile');
+    expect(sources.get('/api/claim-welcome-credits')).toBe('/api/auth-shield?scope=welcome-credits');
   });
 
   it('routes all 3 Duitku scopes cleanly (return 302 redirect preserving params, create price validation, callback signature guard)', async () => {
@@ -147,6 +148,7 @@ describe('Serverless Consolidation — 8/12 Vercel Function Footprint & Backward
     expect(resolveAuthShieldScope({ url: '/api/check-email?email=a@b.com', query: {} })).toBe('email');
     expect(resolveAuthShieldScope({ url: '/api/check-device?deviceHash=123', query: {} })).toBe('device');
     expect(resolveAuthShieldScope({ url: '/api/verify-turnstile', method: 'POST', body: { token: 't' } })).toBe('turnstile');
+    expect(resolveAuthShieldScope({ url: '/api/claim-welcome-credits', method: 'POST', body: {} })).toBe('welcome-credits');
 
     // 1. Disposable email check blocks yopmail.com and allows gmail.com
     const resTempMail = createMockRes();
