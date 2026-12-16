@@ -101,6 +101,13 @@ describe('24-Category Visual Reference, Model Photo Lock & AI Vision Pipeline', 
     expect(fullLockDirective).toContain('FULL FACE + WARDROBE CONTINUITY LOCK');
   });
 
+  it('defaults Microdrama reference photos to face lock with story-adaptive wardrobe while preserving explicit full lock', () => {
+    const rule = getCategoryMediaRule('microdrama');
+    expect(rule.defaultLockMode).toBe('face_only_adaptive');
+    expect(normalizeReferenceLockMode(rule.defaultLockMode, 'microdrama')).toBe('face_only_adaptive');
+    expect(normalizeReferenceLockMode('face_and_outfit', 'microdrama')).toBe('face_and_outfit');
+  });
+
   it('overrides default Baby Elephant & Baby Duck in kids-animation when IMAGE_A photo is uploaded and aligns generate_ideas', () => {
     const kidsIdeasVision = buildVisionIdeasDirective({
       categoryId: 'kids-animation',
