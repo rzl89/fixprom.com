@@ -104,8 +104,22 @@ export function isAllowedTurnstileHostname(hostname) {
 }
 
 export function extractTrustedClientIp(req) {
-  // Vercel overwrites these headers with the client IP. Do not trust arbitrary
-  // client-controlled CF/X-Real-IP headers or socket addresses for credit decisions.
+  const host = String(req.headers?.host || '').split(':')[0].trim().toLowerCase();
+  const isFixpromProductionHost = host === 'fixprom.com' || host === 'www.fixprom.com';
+
+  // Vercel Verified Proxy Lite trusts the provider's built-in CF-Connecting-IP
+  // header when Cloudflare is the configured proxy. Use it only on Fixprom's
+  // custom production hosts; never accept this header from arbitrary preview hosts.
+  const cloudflareIp = isFixpromProductionHost
+    ? String(req.headers?.['cf-connecting-ip'] || '').trim()
+    : '';
+  if (cloudflareIp && isIP(cloudflareIp)) {
+    return cloudflareIp.toLowerCase().replace(/^::ffff:/, '');
+  }
+
+  // For direct Vercel traffic (including *.vercel.app previews), Vercel supplies
+  // the client IP in these platform-managed headers. Never fall back to
+  // client-controlled x-real-ip or socket headers for an anti-abuse decision.
   const raw = String(
     req.headers?.['x-vercel-forwarded-for'] ||
     req.headers?.['x-forwarded-for'] ||
