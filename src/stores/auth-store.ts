@@ -5,10 +5,7 @@ import { useSubscriptionStore } from './subscription-store';
 import { useLanguageStore } from './language-store';
 import { hydrateStudioPreferencesFromCloudUser } from '@/lib/studio-preferences';
 import { validateEmailAddress } from '@/lib/disposable-email-validator';
-import {
-  checkTrialDeviceEligibility,
-  markDeviceTrialClaimed,
-} from '@/lib/device-fingerprint';
+import { claimWelcomeCreditsForAuthenticatedUser } from '@/lib/device-fingerprint';
 
 export interface UserProfile {
   id: string;
@@ -114,6 +111,10 @@ async function fetchProfileForUser(userId: string): Promise<UserProfile | null> 
 }
 
 async function hydrateAuthenticatedUser(user: User): Promise<UserProfile | null> {
+  // A new account is created with zero credits by the database trigger.
+  // This verified, server-side claim is the only path that can grant its 25 welcome credits.
+  await claimWelcomeCreditsForAuthenticatedUser(user.id);
+
   const subStore = useSubscriptionStore.getState();
   const isInitialUserHydration = subStore.syncedUserId !== user.id;
   if (isInitialUserHydration) {
@@ -204,7 +205,7 @@ function redirectHashToStudioTarget(targetRoute = '/studio') {
  * Upsert Google profile on first OAuth sign-in.
  * Uses ignoreDuplicates=true so existing users are NOT overwritten.
  */
-async function upsertGoogleProfile(user: User, isTrialEligible: boolean): Promise<void> {
+async function upsertGoogleProfile(user: User): Promise<void> {
   try {
     const meta = user.user_metadata || {};
     const displayName =
@@ -219,8 +220,9 @@ async function upsertGoogleProfile(user: User, isTrialEligible: boolean): Promis
         display_name: displayName,
         avatar_url: avatarUrl,
         plan_tier: 'free',
-        subscription_status: isTrialEligible ? 'trial' : 'expired',
-        credits_balance: isTrialEligible ? 25 : 0,
+        subscription_status: 'expired',
+        credits_balance: 0,
+        monthly_credits_allowance: 0,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'id', ignoreDuplicates: true }
@@ -246,16 +248,10 @@ async function handleGoogleSignInSecurity(user: User): Promise<void> {
       .eq('id', user.id)
       .maybeSingle();
 
-    let isEligible = true;
-
-    // Profile doesn't exist yet = first Google login = new account
+    // New OAuth profiles are created without credits. The common authenticated
+    // hydration path performs the authoritative IP + device claim afterwards.
     if (!existingProfile) {
-      const eligibility = await checkTrialDeviceEligibility(user.email);
-      isEligible = eligibility.eligible;
-      if (eligibility.eligible) {
-        await markDeviceTrialClaimed(user.email, user.id);
-      }
-      await upsertGoogleProfile(user, isEligible);
+      await upsertGoogleProfile(user);
     } else {
       // Sync Google display_name / avatar_url if not yet populated
       const meta = user.user_metadata || {};
