@@ -16,6 +16,28 @@ import {
   voiceTagToVideoDeliveryPhrase,
 } from './category-defaults.mjs';
 
+function splitCharacterDialogueLine(rawLine = '', fallbackSpeaker = '') {
+  const line = String(rawLine || '').trim();
+  const match = /^([^:]{1,24}):\s*(.+)$/.exec(line);
+  if (match) return { speaker: match[1].trim(), spokenText: match[2].trim() };
+  return {
+    speaker: String(fallbackSpeaker || '').trim(),
+    spokenText: line,
+  };
+}
+
+function toSpeakerPrefixedLine(entry = {}) {
+  const parsed = splitCharacterDialogueLine(entry.line || '', entry.speaker || '');
+  return parsed.speaker && parsed.spokenText
+    ? parsed.speaker + ': ' + parsed.spokenText
+    : parsed.spokenText;
+}
+
+function getDialogueSpeakerFromAudio(audio = '') {
+  const match = /\bDialogue\s*\[[^\]]*\bspeaker\s*:\s*([^,\]]+)/i.exec(String(audio || ''));
+  return match?.[1]?.trim() || '';
+}
+
 const fmtTenths = (tenths) => `${(tenths / 10).toFixed(1)}s`;
 
 /**
@@ -674,8 +696,17 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       const perPanelRaw = Array.from({ length: panelCount }, (_, idx) => {
         const audioStr = String(existingTimeline[idx]?.audio || '');
         const audioQuoteMatch = /\b(?:VO|Dialogue)(?:\s*\[[^\]]*\])?\s*:\s*["“]([^"”]+)["”]/i.exec(audioStr);
-        if (audioQuoteMatch) return audioQuoteMatch[1];
-        if (rawLines.length === panelCount) return rawLines[idx]?.line || '';
+        if (audioQuoteMatch) {
+          if (!isCharDialogue) return audioQuoteMatch[1];
+          const parsed = splitCharacterDialogueLine(
+            audioQuoteMatch[1],
+            getDialogueSpeakerFromAudio(audioStr)
+          );
+          return parsed.speaker ? parsed.speaker + ': ' + parsed.spokenText : parsed.spokenText;
+        }
+        if (rawLines.length === panelCount) {
+          return isCharDialogue ? toSpeakerPrefixedLine(rawLines[idx] || {}) : rawLines[idx]?.line || '';
+        }
         return '';
       });
 
@@ -683,14 +714,14 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         if (!ln?.line) return;
         const matchedIdx = oldSlotToIdx.get(String(ln.time || '').trim());
         if (typeof matchedIdx === 'number' && matchedIdx >= 0 && matchedIdx < panelCount && !perPanelRaw[matchedIdx]) {
-          perPanelRaw[matchedIdx] = ln.line;
+          perPanelRaw[matchedIdx] = isCharDialogue ? toSpeakerPrefixedLine(ln) : ln.line;
         }
       });
 
       // Fallback if timestamps came from a custom external format with no slot match
       if (perPanelRaw.every((v) => !v)) {
         rawLines.slice(0, panelCount).forEach((ln, idx) => {
-          perPanelRaw[idx] = ln?.line || '';
+          perPanelRaw[idx] = isCharDialogue ? toSpeakerPrefixedLine(ln || {}) : ln?.line || '';
         });
       }
 
@@ -726,14 +757,15 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         const voiceTag = allocated.panelVoiceTags?.[idx] || '';
         const deliveryPhrase = voiceTagToVideoDeliveryPhrase(voiceTag);
         const delivery = panelDeliveries[idx];
+        const dialogueParts = isCharDialogue ? splitCharacterDialogueLine(voLine || '') : null;
         const baseLabel = isCharDialogue
-          ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
+          ? 'Dialogue [Character Lip-Sync, speaker: ' + (dialogueParts?.speaker || 'named character') + ', natural ~130 WPM]'
           : delivery.audioVoLabel;
         const audioSpeechLabel = deliveryPhrase ? `${baseLabel} (${deliveryPhrase})` : baseLabel;
         if (voLine) {
           nextTimeline[idx] = {
             ...nextTimeline[idx],
-            audio: `${baseSfx} (-8 dB ducked under speech) | ${audioSpeechLabel}: "${voLine}"`,
+            audio: `${baseSfx} (-8 dB ducked under speech) | ${audioSpeechLabel}: "${isCharDialogue ? dialogueParts?.spokenText || voLine : voLine}"`,
           };
         } else {
           nextTimeline[idx] = {
@@ -759,7 +791,14 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       voiceover: {
         ...nextAudioDesign.voiceover,
         coverage_rule: updatedCoverage,
-        lines: syncedLines,
+        lines: isCharDialogue
+          ? syncedLines.map((entry) => {
+              const dialogueParts = splitCharacterDialogueLine(entry?.line || '', entry?.speaker || '');
+              return dialogueParts.speaker && dialogueParts.spokenText
+                ? { ...entry, speaker: dialogueParts.speaker, line: dialogueParts.spokenText }
+                : entry;
+            })
+          : syncedLines,
         total_word_limit:
           syncedLines.length === 0
             ? '0 words'
