@@ -172,6 +172,91 @@ describe('Advanced Parameters End-to-End Logic (Language, Dialogue Format, Idea 
     expect(report.voiceoverRuleCompliant).toBe(true);
   });
 
+
+  it('forces Microdrama character dialogue, removes speaker-only labels, and locks story-selected outfits', () => {
+    const pkg = compileCanonicalStoryboardBlueprint(
+      {
+        characters: [
+          {
+            name: 'Raka',
+            appearance: 'Pria Indonesia usia 29 tahun, rambut hitam pendek, wajah tegas.',
+            clothing: 'Kemeja linen charcoal lengan digulung, celana chino cokelat tua, sepatu kulit hitam, jam tangan hitam.',
+            englishAnchor: 'Raka is a 29-year-old Indonesian man with short black hair and a softly square face.',
+          },
+          {
+            name: 'Alya',
+            appearance: 'Perempuan Indonesia usia 27 tahun, rambut hitam sebahu.',
+            clothing: 'Blus katun biru muda lengan panjang, celana bahan krem, sepatu flat cokelat, anting perak kecil.',
+            englishAnchor: 'Alya is a 27-year-old Indonesian woman with shoulder-length black hair and expressive brown eyes.',
+          },
+        ],
+        scenes: [
+          {
+            sceneNumber: 1,
+            dialogue: 'Raka → Alya: "Kamu ambil surat Ibu?"',
+            englishAction: 'Raka faces Alya and speaks with clearly visible lip movement while Alya listens silently with closed lips.',
+          },
+          {
+            sceneNumber: 2,
+            dialogue: 'Alya: "Tidak, aku baru datang."',
+            englishAction: 'Alya faces Raka and answers with visible lip movement while Raka listens silently with closed lips.',
+          },
+          {
+            sceneNumber: 3,
+            dialogue: 'Raka → Alya',
+            englishAction: 'Raka studies the envelope while Alya watches him silently.',
+          },
+          {
+            sceneNumber: 4,
+            dialogue: 'Raka → Alya: "Tapi sidik jarimu ada."',
+            englishAction: 'Raka faces Alya and speaks with clearly visible lip movement while Alya listens silently.',
+          },
+          {
+            sceneNumber: 5,
+            dialogue: 'Alya: "Karena aku menemukannya."',
+            englishAction: 'Alya looks directly at Raka and replies with visible lip movement while Raka keeps his lips closed.',
+          },
+        ],
+      },
+      {
+        categoryId: 'microdrama',
+        isAdOrAffiliate: false,
+        totalSec: 30,
+        resolvedTargetModel: 'kling-3-0',
+        includeVoiceover: false,
+        dialogLanguage: 'none',
+        dialogueMode: 'auto',
+      }
+    ) as {
+      characters: Array<{ name: string; clothing: string; consistencyAnchors: string[] }>;
+      scenes: Array<{ dialogue?: string; narration?: string; voiceoverLine?: string; videoPrompt: string }>;
+      videoPromptJson: StoryboardVideoPromptJSON;
+      validationReport: {
+        voiceoverRuleCompliant: boolean;
+        microdramaDialogueRuleCompliant: boolean;
+        microdramaDialogueTurns: number;
+        microdramaDialogueSpeakers: number;
+      };
+    };
+
+    expect(pkg.videoPromptJson.dialogue_mode).toBe('character_dialogue');
+    expect(pkg.videoPromptJson.dialogue_language).toBe('indonesian');
+    expect(pkg.videoPromptJson.audio_design.voiceover.lines.length).toBeGreaterThanOrEqual(3);
+    expect(pkg.videoPromptJson.audio_design.voiceover.lines.every((entry) => /^\w[\w ]{0,22}:\s+\S/.test(entry.line))).toBe(true);
+    expect(pkg.videoPromptJson.audio_design.voiceover.lines.some((entry) => entry.line.includes('→'))).toBe(false);
+    expect(pkg.videoPromptJson.audio_design.voiceover.lines.map((entry) => entry.line).join(' ')).not.toContain('Raka → Alya');
+    expect(pkg.scenes.every((scene) => scene.narration === '')).toBe(true);
+    expect(pkg.scenes.some((scene) => scene.videoPrompt.includes('ONLY Raka speaks'))).toBe(true);
+    expect(pkg.videoPromptJson.consistency_lock).toContain('Kemeja linen charcoal');
+    expect(pkg.videoPromptJson.consistency_lock).toContain('Blus katun biru muda');
+    expect(pkg.characters[0].consistencyAnchors.join(' ')).toContain('WARDROBE LOCK');
+    expect(pkg.characters[1].consistencyAnchors.join(' ')).toContain('WARDROBE LOCK');
+    expect(pkg.validationReport.microdramaDialogueRuleCompliant).toBe(true);
+    expect(pkg.validationReport.microdramaDialogueTurns).toBeGreaterThanOrEqual(3);
+    expect(pkg.validationReport.microdramaDialogueSpeakers).toBe(2);
+    expect(pkg.validationReport.voiceoverRuleCompliant).toBe(true);
+  });
+
   it('produces clean non-contradictory silent mode when dialogLanguage is none', () => {
     const schema = buildCanonicalStoryboardSchemaPrompt({
       isAdOrAffiliate: false,
