@@ -518,8 +518,10 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     }
     return {
       // Never silently clip Microdrama dialogue; validate the complete utterance instead.
+      // Keep the complete utterance, but still run the normal stage-direction and pronunciation cleanup.
+      // A generous cap prevents truncation while preserving the safety filters.
       line: preserveFullLine
-        ? String(extracted.cleanedText || raw).trim()
+        ? sanitizeVoiceoverLine(raw, 100000, { preserveSpeakerPrefix })
         : sanitizeVoiceoverLine(raw, effectiveCap, { preserveSpeakerPrefix }),
       rawVoiceTag: explicitTag || extracted.voiceTag || '',
       faceVisible,

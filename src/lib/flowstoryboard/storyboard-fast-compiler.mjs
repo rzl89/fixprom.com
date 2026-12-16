@@ -1444,7 +1444,9 @@ export function compileCanonicalStoryboardBlueprint(
       return Boolean(speaker && knownSpeaker && visibleSpeakerMatches && semanticMetadataComplete);
     });
   const rawMicrodramaDialoguePanels = isMicrodrama
-    ? rawScenes.filter((scene) => {
+    ? Array.from({ length: expectedPanelCount }, (_, index) =>
+        rawScenes[index] || rawScenes[index % Math.max(1, rawScenes.length)] || {}
+      ).filter((scene) => {
         const line = String(scene?.dialogue || '').trim();
         const isSpeakerOnlyLabel =
           /^[^:]{1,64}\s*(?:→|->)\s*[^:]{1,64}$/i.test(line) ||
