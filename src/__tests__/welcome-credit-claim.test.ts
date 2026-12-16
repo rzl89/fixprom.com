@@ -1,11 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 // @ts-expect-error Serverless JavaScript handler has no companion declaration file.
-import {
-  handleClaimWelcomeCredits,
-  hashClientIp,
-  extractTrustedClientIp,
-  normalizeClientIpForAbuse,
-} from '../../api/auth-shield.js';
+import { handleClaimWelcomeCredits, hashClientIp, extractTrustedClientIp, normalizeClientIpForAbuse } from '../../api/auth-shield.js';
 
 function createResponse() {
   return {
