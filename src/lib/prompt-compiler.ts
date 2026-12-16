@@ -69,6 +69,13 @@ const VOICEOVER_VIDEO_NEGATIVE_CLAUSES = [
   'voiceover that contradicts or changes the supplied script',
 ] as const;
 
+function splitSpeakerAttributedDialogue(rawLine = '', fallbackSpeaker = ''): { speaker: string; spokenText: string } {
+  const line = String(rawLine || '').trim();
+  const match = /^([^:]{1,24}):\s*(.+)$/.exec(line);
+  if (match) return { speaker: match[1].trim(), spokenText: match[2].trim() };
+  return { speaker: String(fallbackSpeaker || '').trim(), spokenText: line };
+}
+
 function mergeVoiceoverNegativeClauses(basePrompt: string): string {
   const clauses = String(basePrompt || '')
     .split(',')
@@ -90,6 +97,7 @@ function mergeVoiceoverNegativeClauses(basePrompt: string): string {
 export function shouldIncludeVoiceoverInVideo(
   project: Pick<Project, 'categoryId' | 'contextProfile' | 'includeVoiceoverInVideo' | 'dialogueMode'>
 ): boolean {
+  if (project.categoryId === 'microdrama') return true;
   if (typeof project.includeVoiceoverInVideo === 'boolean') {
     return project.includeVoiceoverInVideo;
   }
@@ -1162,372 +1170,17 @@ export function generateStoryboardVideoJson(
       const baseSpeechLabel = isCharacterDialogue
         ? 'Dialogue [Character Lip-Sync, natural ~130 WPM]'
         : delivery.audioVoLabel;
-      const speechLabel = deliveryPhrase ? `${baseSpeechLabel} (${deliveryPhrase})` : baseSpeechLabel;
-
-      timeline.push({
-        frame_ref: `panel ${i + 1}`,
-        time: timeSlotsN[i],
-        action: vendorShot.action,
-        camera_move: vendorShot.cameraMove,
-        motion_intensity: isScenicLoopSingle
-          ? 'low'
-          : i === Math.floor(panelCount / 2) || i === panelCount - 1
-          ? 'high'
-          : 'medium',
-        transition_to_next: isScenicLoopSingle
-          ? 'seamless loop bridge back to 0.0s opening frame'
-          : isLast
-          ? 'smooth final hold'
-          : panelCount === 2
-          ? 'continuous keyframe morph transition'
-          : 'natural motion cut',
-        audio:
-          includeVo && voSentence
-            ? `SFX: Tactile Foley & ambient room sound (-8 dB ducked under speech) | ${speechLabel}: "${voSentence}"`
-            : includeVo
-            ? `SFX: Tactile Foley, kinetic impact & ambient environment sound — breathing pause, no spoken ${isCharacterDialogue ? 'dialogue' : 'VO'}`
-            : 'SFX: Tactile Foley, kinetic impact & ambient environment sound (no spoken voiceover)',
-      });
-    }
-
-    const panelSpecForVid = resolveEffectivePanelSpec({
-      explicitPanelCount: panelCount,
-      categoryId: project.categoryId,
-      subcategoryId: project.selectedIdea?.subcategoryId || '',
-      duration: durationSec,
-      aspectRatio,
-    });
-
-    const continuousShotSpec =
-      panelCount === 1
-        ? buildContinuousShotSpec({
-            categoryId: project.categoryId,
-            totalSec: durationSec,
-            aspectRatio,
-            targetModel: targetEngine,
-            scene: project.scenes?.[0] || {},
-            anchor: charAnchor,
-            styleLabel: style,
-            includeVoiceover: includeVo,
-            voLine: allocated.voTimelineLines[0]?.line || '',
-          })
-        : undefined;
-
-    const keyframeInterpolationSpec =
-      panelCount === 2
-        ? buildKeyframeInterpolationSpec({
-            categoryId: project.categoryId,
-            subcategoryId: project.selectedIdea?.subcategoryId || '',
-            totalSec: durationSec,
-            aspectRatio,
-            targetModel: targetEngine,
-            scenes: project.scenes || [],
-            anchor: charAnchor,
-            styleLabel: style,
-            voLines: includeVo ? allocated.voTimelineLines : [],
-          })
-        : undefined;
-
-    return {
-      task:
-        panelCount === 1
-          ? `image-to-video, single continuous ${durationSec}-second ${isScenicLoopSingle ? 'seamless ambient loop' : 'single-take shot'} animated from the 1x1 master frame, optimized for ${targetEngine}`
-          : panelCount === 2
-          ? `image-to-video, ${durationSec}-second Start-Frame to End-Frame keyframe transition built from the 2-panel keyframe pair, optimized for ${targetEngine}`
-          : `image-to-video, single continuous ${durationSec}-second video built from the ${panelCount}-panel storyboard grid, optimized for ${targetEngine}`,
-      source_image: panelSpecForVid.sourceImageLabel,
-      style,
-      aspect_ratio: aspectRatio,
-      duration_seconds: durationSec,
-      model_target: targetEngine,
-      dialogue_language: includeVo ? (project.contextProfile?.dialogLanguage || 'indonesian') : 'none',
-      dialogue_mode: includeVo ? projectDialogueMode : 'none',
-      ingredients_references: (imgData.ingredients_references || []).map((r) => r.id),
-      on_screen_text: {
-        rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
-        placements: [],
-      },
-      timeline,
-      ...(continuousShotSpec ? { continuous_shot_spec: continuousShotSpec } : {}),
-      ...(keyframeInterpolationSpec ? { keyframe_interpolation_spec: keyframeInterpolationSpec } : {}),
-      audio_design: {
-        music_mood: 'Upbeat, expressive background score matching story pacing',
-        sfx_layers:
-          'Crisp Foley: footsteps, kinetic impacts, environment ambience — Dynamic mix: foreground Foley during speech pauses; duck background bed -8 dB beneath spoken VO.',
-        voiceover: includeVo
-          ? {
-              coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
-              voice_match_rule:
-                panelCount === 2
-                  ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
-                  : 'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
-              lines: allocated.voTimelineLines,
-              total_word_limit: timelineSpec.playbookWordBudgetLabel,
-            }
-          : {
-              coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
-              voice_match_rule: 'none',
-              lines: [],
-              total_word_limit: '0 words',
-            },
-      },
-      consistency_lock: charAnchor,
-      negative_prompt:
-        `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs, discontinuous objects${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
-    };
-  }
-
-  // Standard 9-panel commercial / ad timeline (supports 5s, 10s, 15s, 30s, 60s, 90s, 120s dynamically)
-  const timeSlots = timelineSpec.slots;
-
-  const cameraMoves = [
-    'slow push-in',
-    'subtle pan left',
-    'crane shot down',
-    'tracking right',
-    'slow push-in',
-    'orbit around subject',
-    'smooth push-in',
-    'pull out',
-    'static tripod hold',
-  ];
-
-  const isIndonesianDialog = project.contextProfile?.dialogLanguage !== 'english';
-  const defaultCommercialLine1 = isIndonesianDialog
-    ? 'Solusi praktis yang langsung terasa bedanya.'
-    : 'Smart everyday comfort that feels effortless.';
-  const defaultCommercialLine2 = isIndonesianDialog
-    ? 'Cek sekarang sebelum kehabisan.'
-    : 'Experience the difference today.';
-
-  const adWordCap = Math.max(4, Math.floor(timelineSpec.commercialMaxWords / 2));
-  const rawCommercialLine1 =
-    project.scenes?.[1]?.voiceoverLine || project.scenes?.[1]?.dialogue || defaultCommercialLine1;
-  const rawCommercialLine2 =
-    project.scenes?.[6]?.voiceoverLine || project.scenes?.[6]?.dialogue || defaultCommercialLine2;
-  const voLine1 = includeVo ? sanitizeVoiceoverLine(rawCommercialLine1, adWordCap) : '';
-  const voLine2 = includeVo ? sanitizeVoiceoverLine(rawCommercialLine2, adWordCap) : '';
-  const voTag1 = includeVo
-    ? normalizeSceneVoiceTag(project.scenes?.[1]?.voiceTag || extractLeadingVoiceTag(rawCommercialLine1).voiceTag, {
-        hasSpeech: Boolean(voLine1),
-      })
-    : '';
-  const voTag2 = includeVo
-    ? normalizeSceneVoiceTag(project.scenes?.[6]?.voiceTag || extractLeadingVoiceTag(rawCommercialLine2).voiceTag, {
-        hasSpeech: Boolean(voLine2),
-      })
-    : '';
-
-  const timeline: StoryboardTimelineEntry[] = [];
-  const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
-
-  for (let i = 0; i < 9; i++) {
-    const sceneSource = project.scenes?.[i] || project.scenes?.[i % (project.scenes.length || 1)];
-    const act = sceneSource?.characterActions || `Subject initiates beat ${i + 1} narrative motion`;
-    const move = sceneSource?.camera?.movement || cameraMoves[i];
-    const shot = sceneSource?.camera?.shot || imgData.panels?.[i]?.shot_type || 'Medium Shot';
-    const isLast = i === 8;
-    const baseSfx =
-      i === 0 ? 'Ambient cinematic riser' : isLast ? 'Warm sub-bass outro' : 'Crisp environmental Foley';
-    const slotVo = i === 1 ? voLine1 : i === 6 ? voLine2 : '';
-    const slotVoiceTag = i === 1 ? voTag1 : i === 6 ? voTag2 : '';
-    const delivery = classifyPanelVoiceoverDelivery({
-      shot,
-      angle: sceneSource?.camera?.angle || '',
-      actionText: act,
-      cameraMode: projectCameraMode,
-    });
-    const slotDeliveryPhrase = slotVoiceTag ? voiceTagToVideoDeliveryPhrase(slotVoiceTag) : '';
-    const slotSpeechLabel = slotDeliveryPhrase
-      ? `${delivery.audioVoLabel} (${slotDeliveryPhrase})`
-      : delivery.audioVoLabel;
-
-    const vendorShot9 = formatVendorTimelineShot({
-      targetModel: targetEngine,
-      shot,
-      movement: move,
-      baseAction: `${act}. Consistent appearance maintained throughout motion vector.${isLast && includeVo ? ` Hold clean CTA end-card for >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer.` : ''}`,
-      lighting: imgData.global_consistency?.lighting || 'Commercial studio lighting',
-    });
-
-    timeline.push({
-      frame_ref: `panel ${i + 1}`,
-      time: timeSlots[i],
-      action: vendorShot9.action,
-      camera_move: vendorShot9.cameraMove,
-      motion_intensity: i === 6 ? 'high' : i === 0 || i === 8 ? 'low' : 'medium',
-      transition_to_next: isLast ? 'smooth fade-out' : 'hard cut',
-      audio:
-        includeVo && slotVo
-          ? `SFX: ${baseSfx} (-8 dB ducked under speech) | ${slotSpeechLabel}: "${slotVo}"`
-          : includeVo
-          ? `SFX: ${baseSfx} — breathing pause, no spoken VO`
-          : `SFX: ${baseSfx} (no spoken voiceover)`,
-    });
-  }
-
-  return {
-    task: `image-to-video, single continuous ${durationSec}-second video built from the 9-panel storyboard grid, panels become sequential scenes`,
-    source_image: 'the generated 9-panel storyboard grid',
-    style,
-    aspect_ratio: aspectRatio,
-    duration_seconds: durationSec,
-    model_target: targetEngine,
-    dialogue_language: includeVo ? (project.contextProfile?.dialogLanguage || 'indonesian') : 'none',
-    dialogue_mode: includeVo ? projectDialogueMode : 'none',
-    ingredients_references: (imgData.ingredients_references || []).map((r) => r.id),
-    on_screen_text: {
-      rule: "same minimal placements as the image JSON; each text animates in only during its panel's time slot with a soft fade/slide, then disappears",
-      placements: [
-        ...(hookWords ? [{ appears_at: timelineSpec.hookWindow, text: hookWords, animation: 'soft fade-in, hold, fade-out' }] : []),
-        { appears_at: timelineSpec.endWindow, text: endcardWords, animation: 'clean end-card reveal' },
-      ],
-    },
-    timeline,
-    audio_design: {
-      music_mood: 'Cinematic tension building to an impactful, memorable climax',
-      sfx_layers:
-        'Subtle atmospheric ambience, footsteps on concrete, gentle wind and riser swells — Dynamic mix: foreground Foley during speech pauses; duck background bed -8 dB beneath spoken VO.',
-      voiceover: includeVo
-        ? {
-            coverage_rule: `LIGHT background narration (~50% runtime coverage, about ${Math.round(durationSec * 0.5)} seconds of speech out of ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; -8 dB SFX ducking; >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
-            voice_match_rule:
-              'voice MUST match the on-screen character from ingredients with crisp ~130 WPM articulation; strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] on macro product shots',
-            lines: [
-              ...(voLine1
-                ? [
-                    {
-                      time: timelineSpec.commercialVoWindows[0],
-                      line: voLine1,
-                      ...(voTag1 ? { voice_tag: voTag1 } : {}),
-                    },
-                  ]
-                : []),
-              ...(voLine2
-                ? [
-                    {
-                      time: timelineSpec.commercialVoWindows[1],
-                      line: voLine2,
-                      ...(voTag2 ? { voice_tag: voTag2 } : {}),
-                    },
-                  ]
-                : []),
-            ],
-            total_word_limit: `maximum ${timelineSpec.commercialMaxWords} spoken words across the whole video`,
-          }
-        : {
-            coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
-            voice_match_rule: 'none',
-            lines: [],
-            total_word_limit: '0 words',
-          },
-      dialogue_for_cinematic: includeVo && project.scenes?.[0]?.dialogue ? `Dialogue excerpts in ${sanitizeVoiceoverLine(project.scenes[0].dialogue, 10)}` : undefined,
-    },
-    consistency_lock: charAnchor,
-    negative_prompt:
-      `no morphing product shape, no style drift, no new panels appearing, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested, no voiceover covering the full duration${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
-  };
-}
-
-/**
- * Applies an explicit "include vs empty voiceover" toggle to an existing StoryboardVideoPromptJSON
- * without discarding AI-generated camera moves, visual actions, or SFX descriptions.
- */
-export function applyVoiceoverModeToVideoJson(
-  videoJson: StoryboardVideoPromptJSON,
-  project: Project,
-  includeVoiceover: boolean
-): StoryboardVideoPromptJSON {
-  const activePanelTotal = normalizeSupportedPanelCount(
-    videoJson.timeline?.length || project.scenes?.length || 8,
-    (videoJson.timeline?.length || 0) === 9
-  );
-  const isPlaybook = activePanelTotal !== 9;
-  const silentTokens = ['no voiceover', 'no spoken narration', 'no talking', 'no speech'];
-  const voQualityNegTokens = VOICEOVER_VIDEO_NEGATIVE_CLAUSES.map((clause) =>
-    clause.toLowerCase()
-  );
-
-  const baseNegative = String(videoJson.negative_prompt || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(
-      (s) =>
-        s &&
-        !silentTokens.includes(s.toLowerCase()) &&
-        !voQualityNegTokens.includes(s.toLowerCase())
-    );
-
-  if (!includeVoiceover) {
-    const cleanedTimeline = (videoJson.timeline || []).map((t) => ({
-      ...t,
-      audio:
-        String(t.audio || '')
-          .replace(/\s*\(-8 dB ducked under speech\)/gi, '')
-          .replace(/\s*—\s*breathing pause, no spoken VO/gi, '')
-          .replace(/\|\s*VO(?:\s*\[[^\]]*\])?\s*:.*$/i, '')
-          .replace(/VO(?:\s*\[[^\]]*\])?\s*:\s*["']?[^|]*["']?/i, '')
-          .trim() || 'SFX: Tactile Foley & ambient environment sound (no spoken voiceover)',
-    }));
-    return {
-      ...videoJson,
-      on_screen_text: isPlaybook
-        ? {
-            rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
-            placements: [],
-          }
-        : videoJson.on_screen_text,
-      timeline: cleanedTimeline,
-      audio_design: {
-        ...videoJson.audio_design,
-        voiceover: {
-          coverage_rule: 'No voiceover — pure visual motion, music, and SFX only',
-          voice_match_rule: 'none',
-          lines: [],
-          total_word_limit: '0 words',
-        },
-        dialogue_for_cinematic: undefined,
-      },
-      negative_prompt: [...baseNegative, ...silentTokens].join(', '),
-    };
-  }
-
-  // Re-enable VO using sanitized scene dialogue/voiceoverLine/narration (NEVER scene.summary!) scaled to active duration
-  const durationSec = parseDurationSeconds(
-    videoJson.duration_seconds ?? project.selectedIdea?.estimatedDuration,
-    isPlaybook ? 15 : 10
-  );
-  const spec = buildPanelTimelineSpec(durationSec, activePanelTotal);
-  const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
-
-  if (isPlaybook) {
-    const existingSlotMap = new Map<string, string>();
-    const existingTagMap = new Map<string, string>();
-    (videoJson.audio_design?.voiceover?.lines || []).forEach((ln) => {
-      if (ln?.time && ln?.line) existingSlotMap.set(ln.time, ln.line);
-      if (ln?.time && ln?.voice_tag) existingTagMap.set(ln.time, ln.voice_tag);
-    });
-
-    const timelineItems = videoJson.timeline || [];
-    const candidates = timelineItems.map((t, idx) => {
-      const scene = project.scenes?.[idx];
-      const rawLine =
-        existingSlotMap.get(t.time) ||
-        scene?.voiceoverLine ||
-        scene?.dialogue ||
-        scene?.narration ||
-        '';
-      const rawVoiceTag =
-        existingTagMap.get(t.time) ||
-        scene?.voiceTag ||
-        extractLeadingVoiceTag(rawLine).voiceTag ||
-        '';
-      const delivery = classifyPanelVoiceoverDelivery({
-        shot: t.camera_move || scene?.camera?.shot || '',
-        angle: scene?.camera?.angle || '',
-        actionText: `${t.action || ''} ${scene?.action || ''} ${scene?.characterActions || ''}`,
-        cameraMode: projectCameraMode,
-      });
+      const dialogueParts = isCharacterDialogueMode
+        ? splitSpeakerAttributedDialogue(voLine || '')
+        : null;
+      const speechLabel = isCharacterDialogueMode
+        ? (delivery.faceVisible
+            ? 'Dialogue [Character Lip-Sync, speaker: ' + (dialogueParts?.speaker || 'named character') + ']'
+            : 'Dialogue [Off-screen character dialogue, speaker: ' + (dialogueParts?.speaker || 'named character') + ']')
+        : deliveryPhrase
+          ? `${delivery.audioVoLabel} (${deliveryPhrase})`
+          : delivery.audioVoLabel;
+      const spokenLine = isCharacterDialogueMode ? dialogueParts?.spokenText || voLine : voLine;
       return { rawVo: rawLine, rawVoiceTag, delivery };
     });
 
@@ -1537,7 +1190,8 @@ export function applyVoiceoverModeToVideoJson(
         faceVisible: c.delivery.faceVisible,
         voiceTag: c.rawVoiceTag,
       })),
-      spec
+      spec,
+      { preserveSpeakerPrefix: isCharacterDialogueMode }
     );
 
     const updatedPlaybookTimeline = timelineItems.map((t, idx) => {
@@ -1557,13 +1211,16 @@ export function applyVoiceoverModeToVideoJson(
       return {
         ...t,
         audio: voLine
-          ? `${cleanSfx} (-8 dB ducked under speech) | ${speechLabel}: "${voLine}"`
-          : `${cleanSfx} — breathing pause, no spoken VO`,
+          ? `${cleanSfx} (-8 dB ducked under speech) | ${speechLabel}: "${spokenLine}"`
+          : `${cleanSfx} — breathing pause, no spoken ${isCharacterDialogueMode ? 'dialogue' : 'VO'}`,
       };
     });
 
     return {
       ...videoJson,
+      ...(isCharacterDialogueMode
+        ? { dialogue_mode: 'character_dialogue' as const, dialogue_language: 'indonesian' as const }
+        : {}),
       on_screen_text: {
         rule: 'STRICT ZERO TEXT OVERLAY: pure visual motion only, no on-screen text placements',
         placements: [],
@@ -1574,8 +1231,18 @@ export function applyVoiceoverModeToVideoJson(
         voiceover: {
           coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${spec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${spec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
           voice_match_rule:
-            'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey [On-Camera Lip-Sync] vs [Off-Camera Voiceover — NO lip-sync] per timeline slot',
-          lines: allocated.voTimelineLines,
+            'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey the active speaker and silent listener on each panel.' +
+            (isCharacterDialogueMode
+              ? ' Speaker metadata rule: lines[].speaker identifies the character voice; lines[].line contains ONLY spoken words. Never read names, colons, arrows, or labels aloud. Each character has a distinct stable voiceStyle.'
+              : ''),
+          lines: isCharacterDialogueMode
+            ? allocated.voTimelineLines.map((entry) => {
+                const parsed = splitSpeakerAttributedDialogue(entry?.line || '', entry?.speaker || '');
+                return parsed.speaker && parsed.spokenText
+                  ? { ...entry, speaker: parsed.speaker, line: parsed.spokenText }
+                  : entry;
+              })
+            : allocated.voTimelineLines,
           total_word_limit: spec.playbookWordBudgetLabel,
         },
       },
