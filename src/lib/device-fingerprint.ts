@@ -463,6 +463,10 @@ export async function markDeviceTrialClaimed(
   userId?: string,
   _turnstileProof?: string
 ): Promise<void> {
+  const deviceHash = await getDeviceFingerprint();
+  const hardwareHash = await getHardwareFingerprint();
+  markDeviceTrialClaimedLocally(deviceHash);
+  markDeviceTrialClaimedLocally(hardwareHash);
   await claimWelcomeCreditsForAuthenticatedUser(userId);
 }
 function markDeviceTrialClaimedLocally(deviceHash: string): void {
