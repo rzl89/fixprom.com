@@ -166,7 +166,8 @@ describe('Advanced Parameters End-to-End Logic (Language, Dialogue Format, Idea 
 
     const resynced30s = synchronizeVideoJsonDuration(pkg.videoPromptJson, 30, 8);
     expect(resynced30s.timeline[0].audio).toContain('Dialogue [Character Lip-Sync');
-    expect(resynced30s.audio_design.voiceover.lines[0].line).toContain('Raka:');
+    expect(resynced30s.audio_design.voiceover.lines[0].speaker).toBe('Raka');
+    expect(resynced30s.audio_design.voiceover.lines[0].line).not.toMatch(/^Raka:\s*/);
 
     const report = validateStoryboardPackage(pkg.imagePromptJson, resynced30s);
     expect(report.voiceoverRuleCompliant).toBe(true);
@@ -242,9 +243,11 @@ describe('Advanced Parameters End-to-End Logic (Language, Dialogue Format, Idea 
     expect(pkg.videoPromptJson.dialogue_mode).toBe('character_dialogue');
     expect(pkg.videoPromptJson.dialogue_language).toBe('indonesian');
     expect(pkg.videoPromptJson.audio_design.voiceover.lines.length).toBeGreaterThanOrEqual(3);
-    expect(pkg.videoPromptJson.audio_design.voiceover.lines.every((entry) => /^\w[\w ]{0,22}:\s+\S/.test(entry.line))).toBe(true);
+    expect(pkg.videoPromptJson.audio_design.voiceover.lines.every((entry) => Boolean(entry.speaker) && entry.line.split(/\s+/).filter(Boolean).length >= 2)).toBe(true);
     expect(pkg.videoPromptJson.audio_design.voiceover.lines.some((entry) => entry.line.includes('→'))).toBe(false);
-    expect(pkg.videoPromptJson.audio_design.voiceover.lines.map((entry) => entry.line).join(' ')).not.toContain('Raka → Alya');
+    expect(pkg.videoPromptJson.audio_design.voiceover.lines.every((entry) => !entry.line.startsWith(entry.speaker + ':'))).toBe(true);
+    expect(pkg.videoPromptJson.timeline[0].audio).toContain('speaker: Raka');
+    expect(pkg.videoPromptJson.timeline[0].audio).not.toContain('"Raka:');
     expect(pkg.scenes.every((scene) => scene.narration === '')).toBe(true);
     expect(pkg.scenes.some((scene) => scene.videoPrompt.includes('ONLY Raka speaks'))).toBe(true);
     expect(pkg.videoPromptJson.consistency_lock).toContain('Kemeja linen charcoal');
