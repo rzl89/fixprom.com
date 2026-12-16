@@ -668,7 +668,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       : [];
     let syncedLines = rawLines;
 
-    if (rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2) {
+    if (rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2 && !isCharDialogue) {
       const cap = Math.max(4, Math.floor(spec.commercialMaxWords / 2));
       syncedLines = [
         {
