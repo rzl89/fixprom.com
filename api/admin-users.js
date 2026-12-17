@@ -186,13 +186,30 @@ async function aiImagePermanentlyDeleteTool(tool, actor) {
   if (tool.is_protected) {
     throw aiImageAdminError('Studio sistem utama dilindungi dari penghapusan permanen.', 403, 'AI_IMAGE_PROTECTED_STUDIO');
   }
-  const { data, error } = await supabase.schema('private').rpc('admin_permanently_delete_ai_image_tool', {
+  if (tool.status !== 'trash') {
+    throw aiImageAdminError('Pindahkan tool ke Trash sebelum menghapus permanen.', 409, 'AI_IMAGE_TOOL_NOT_IN_TRASH');
+  }
+  // PostgREST only exposes the public schema. The private implementation is reached through
+  // the public service-role-only wrapper created in the permanent-delete migration.
+  const { data, error } = await supabase.rpc('admin_permanently_delete_ai_image_tool', {
     p_tool_id: tool.tool_id,
     p_actor_user_id: actor.userId,
     p_actor_email: actor.email,
     p_actor_role: actor.role,
   });
-  if (error) throw aiImageAdminError(error.message || 'Penghapusan permanen gagal.', 500, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
+  if (error) {
+    console.error('[admin-users API] Permanent delete RPC failed:', error.code || 'unknown_error');
+    const rpcCode = String(error.code || '');
+    const status = rpcCode === '42501' ? 403
+      : rpcCode === 'P0002' || rpcCode === 'PGRST116' ? 404
+        : rpcCode === '22023' ? 400
+          : rpcCode === '55000' || rpcCode === '40001' || rpcCode === '23505' ? 409
+            : 500;
+    const message = status === 500
+      ? 'Penghapusan permanen gagal karena layanan database sementara tidak tersedia. Silakan coba lagi.'
+      : String(error.message || 'Penghapusan permanen gagal.');
+    throw aiImageAdminError(message, status, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
+  }
   if (!data?.success || data.status !== 'permanently_deleted') {
     throw aiImageAdminError('Penghapusan permanen tidak memberikan konfirmasi sukses.', 500, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
   }

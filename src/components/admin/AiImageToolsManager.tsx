@@ -1,16 +1,74 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronRight, History, Image as ImageIcon, Layers, Loader2, Power, RefreshCw, RotateCcw, Search, ShieldCheck, Trash2, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  History,
+  Image as ImageIcon,
+  Layers,
+  Loader2,
+  Power,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
 import { NANO_BANANA_CATALOG_STATS, NANO_BANANA_TOOLS } from '@/data/nano-banana-tools.mjs';
 import { getAiImageCategoryMeta, getAiImageToolDisplay, getAiImageToolPreview } from '@/data/ai-image-tools-meta';
 import { getAdminAuthHeaders } from '@/stores/admin-store';
 import { useToast } from '@/components/ui/toast';
+import {
+  canPermanentlyDeleteAiImageTool,
+  getAiImageBulkTargets,
+  summarizeAiImageAction,
+  type AiImageAdminActionResult,
+  type AiImageToolStatus,
+} from '@/lib/ai-image-tools-admin';
 
-type ToolStatus = 'active' | 'inactive' | 'trash' | 'permanently_deleted';
+type ToolStatus = AiImageToolStatus;
 type ViewTab = 'all' | ToolStatus | 'activity';
-type ToolRow = { tool_id: string; tool_name: string; tool_type: 'nano_banana' | 'studio'; category: string; status: ToolStatus; is_protected: boolean; created_at?: string; updated_at?: string; deleted_at?: string | null };
-type ActivityRow = { id: number; tool_id: string; tool_name: string; action: string; actor_email?: string | null; actor_role: string; details?: Record<string, unknown>; created_at: string };
-type NanoTool = { id: string; title: string; description: string; category: string; inputMode?: 'image_required' | 'image_optional' | 'text_only'; inputSlots?: Array<{ id: string; required?: boolean }>; variants?: Array<{ id: string }> };
-type Presentation = { title: string; description: string; output: string; bestFor: string; inputBadge: { label: string; kind: 'required' | 'optional' | 'text' }; preview: string; fallback: string; category: string; searchText: string };
+type ToolRow = {
+  tool_id: string;
+  tool_name: string;
+  tool_type: 'nano_banana' | 'studio';
+  category: string;
+  status: ToolStatus;
+  is_protected: boolean;
+  created_at?: string;
+  updated_at?: string;
+  deleted_at?: string | null;
+};
+type ActivityRow = {
+  id: number;
+  tool_id: string;
+  tool_name: string;
+  action: string;
+  actor_email?: string | null;
+  actor_role: string;
+  details?: Record<string, unknown>;
+  created_at: string;
+};
+type NanoTool = {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  inputMode?: 'image_required' | 'image_optional' | 'text_only';
+  inputSlots?: Array<{ id: string; required?: boolean }>;
+  variants?: Array<{ id: string }>;
+};
+type Presentation = {
+  title: string;
+  description: string;
+  output: string;
+  bestFor: string;
+  inputBadge: { label: string; kind: 'required' | 'optional' | 'text' };
+  preview: string;
+  fallback: string;
+  category: string;
+  searchText: string;
+};
 
 const NANO_TOOLS = NANO_BANANA_TOOLS as NanoTool[];
 const NANO_BY_ID = new Map(NANO_TOOLS.map((item) => [item.id, item]));
@@ -58,27 +116,72 @@ const STUDIOS: Record<string, Omit<Presentation, 'searchText'>> = {
   },
 };
 const TABS: Array<{ id: ViewTab; label: string }> = [
-  { id: 'all', label: 'Semua' }, { id: 'active', label: 'Aktif' }, { id: 'inactive', label: 'Nonaktif' },
-  { id: 'trash', label: 'Trash' }, { id: 'permanently_deleted', label: 'Dihapus Permanen' }, { id: 'activity', label: 'Riwayat Aktivitas' },
+  { id: 'active', label: 'Aktif' },
+  { id: 'inactive', label: 'Nonaktif' },
+  { id: 'trash', label: 'Trash' },
+  { id: 'all', label: 'Semua' },
+  { id: 'permanently_deleted', label: 'Dihapus Permanen' },
+  { id: 'activity', label: 'Riwayat Aktivitas' },
 ];
+
+const ACTION_BUTTON =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9';
+const ACTION_NEUTRAL = ACTION_BUTTON + ' border-white/10 bg-white/5 text-zinc-200 hover:border-white/20 hover:bg-white/10';
+const ACTION_POSITIVE = ACTION_BUTTON + ' border-emerald-400/25 bg-emerald-400/10 text-emerald-200 hover:border-emerald-400/40 hover:bg-emerald-400/15';
+const ACTION_DANGER = ACTION_BUTTON + ' border-rose-500/25 bg-rose-500/10 text-rose-200 hover:border-rose-400/40 hover:bg-rose-500/15';
+const ACTION_PERMANENT = ACTION_BUTTON + ' border-rose-500/35 bg-rose-500/15 text-rose-100 hover:border-rose-400/55 hover:bg-rose-500/25';
+const ACTION_QUIET =
+  'inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70';
 
 async function requestAdminApi(path: string, method: 'GET' | 'POST' = 'GET', body?: Record<string, unknown>) {
   const headers = await getAdminAuthHeaders();
-  const response = await fetch('/api/admin-users' + path, { method, headers, cache: 'no-store', ...(body ? { body: JSON.stringify(body) } : {}) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data?.ok) throw new Error(data?.message || data?.error || 'Permintaan pengelolaan AI Image Tools gagal.');
+  const response = await fetch('/api/admin-users' + path, {
+    method,
+    headers,
+    cache: 'no-store',
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const raw = await response.text();
+  let data: Record<string, any> = {};
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    data = {};
+  }
+  if (!response.ok || !data?.ok) {
+    throw new Error(data?.message || data?.error || `Permintaan pengelolaan AI Image Tools gagal (HTTP ${response.status}).`);
+  }
   return data;
 }
-function statusLabel(status: ToolStatus) { return status === 'active' ? 'Aktif' : status === 'inactive' ? 'Nonaktif' : status === 'trash' ? 'Trash' : 'Dihapus permanen'; }
-function formatDate(value?: string | null) {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+
+function statusLabel(status: ToolStatus) {
+  return status === 'active' ? 'Aktif' : status === 'inactive' ? 'Nonaktif' : status === 'trash' ? 'Trash' : 'Dihapus permanen';
 }
+
+function statusBadgeClass(status: ToolStatus) {
+  if (status === 'active') return 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300';
+  if (status === 'inactive') return 'border-amber-400/20 bg-amber-400/10 text-amber-200';
+  if (status === 'trash') return 'border-rose-400/20 bg-rose-400/10 text-rose-200';
+  return 'border-white/10 bg-white/5 text-zinc-400';
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return '-';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 function actionLabel(action: string) {
-  const labels: Record<string, string> = { activate: 'Mengaktifkan', deactivate: 'Menonaktifkan', move_to_trash: 'Memindahkan ke Trash', restore: 'Memulihkan dari Trash', permanent_delete: 'Menghapus permanen' };
+  const labels: Record<string, string> = {
+    activate: 'Mengaktifkan',
+    deactivate: 'Menonaktifkan',
+    move_to_trash: 'Memindahkan ke Trash',
+    restore: 'Memulihkan dari Trash',
+    permanent_delete: 'Menghapus permanen',
+  };
   return labels[action] || action.replace(/_/g, ' ');
 }
+
 function getPresentation(tool: ToolRow): Presentation {
   const nano = NANO_BY_ID.get(tool.tool_id);
   if (nano) {
@@ -86,46 +189,90 @@ function getPresentation(tool: ToolRow): Presentation {
     const preview = getAiImageToolPreview(nano.id, nano.category);
     const category = nano.category || 'Photography';
     return {
-      title: display.title, description: display.description, output: display.outputSummary, bestFor: display.bestFor,
-      inputBadge: display.inputBadge, preview: preview.url, fallback: preview.fallbackUrl, category,
-      searchText: [tool.tool_name, tool.tool_id, tool.category, category, display.functionBadge, display.title, display.description, display.outputSummary, display.bestFor].join(' ').toLowerCase(),
+      title: display.title,
+      description: display.description,
+      output: display.outputSummary,
+      bestFor: display.bestFor,
+      inputBadge: display.inputBadge,
+      preview: preview.url,
+      fallback: preview.fallbackUrl,
+      category,
+      searchText: [
+        tool.tool_name,
+        tool.tool_id,
+        tool.category,
+        category,
+        display.functionBadge,
+        display.title,
+        display.description,
+        display.outputSummary,
+        display.bestFor,
+      ].join(' ').toLowerCase(),
     };
   }
   const studio = STUDIOS[tool.tool_id];
-  if (studio) return { ...studio, searchText: [tool.tool_name, tool.tool_id, tool.category, studio.category, studio.title, studio.description, studio.output, studio.bestFor].join(' ').toLowerCase() };
+  if (studio) {
+    return {
+      ...studio,
+      searchText: [tool.tool_name, tool.tool_id, tool.category, studio.category, studio.title, studio.description, studio.output, studio.bestFor]
+        .join(' ')
+        .toLowerCase(),
+    };
+  }
   const meta = getAiImageCategoryMeta(tool.category || 'Photography');
-  return { title: tool.tool_name, description: 'Studio AI Image Tool Fixprom.', output: 'Hasil visual mengikuti konfigurasi studio terkait.', bestFor: '', inputBadge: { label: 'Studio khusus', kind: 'required' }, preview: meta.previewImage, fallback: '/previews/ai-image-tools/photography.jpg', category: tool.category || 'Photography', searchText: [tool.tool_name, tool.tool_id, tool.category, tool.tool_type].join(' ').toLowerCase() };
+  return {
+    title: tool.tool_name,
+    description: 'Studio AI Image Tool Fixprom.',
+    output: 'Hasil visual mengikuti konfigurasi studio terkait.',
+    bestFor: '',
+    inputBadge: { label: 'Studio khusus', kind: 'required' },
+    preview: meta.previewImage,
+    fallback: '/previews/ai-image-tools/photography.jpg',
+    category: tool.category || 'Photography',
+    searchText: [tool.tool_name, tool.tool_id, tool.category, tool.tool_type].join(' ').toLowerCase(),
+  };
 }
 
 export const AiImageToolsManager: React.FC = () => {
   const { showToast } = useToast();
   const [tools, setTools] = useState<ToolRow[]>([]);
   const [activity, setActivity] = useState<ActivityRow[]>([]);
-  const [role, setRole] = useState('admin');
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
-  const [tab, setTab] = useState<ViewTab>('all');
+  const [tab, setTab] = useState<ViewTab>('active');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true);
     try {
-      const [listResult, activityResult] = await Promise.all([requestAdminApi('?action=ai_image_tools_list'), requestAdminApi('?action=ai_image_tools_activity')]);
+      const [listResult, activityResult] = await Promise.all([
+        requestAdminApi('?action=ai_image_tools_list'),
+        requestAdminApi('?action=ai_image_tools_activity'),
+      ]);
       setTools(Array.isArray(listResult.tools) ? listResult.tools : []);
       setActivity(Array.isArray(activityResult.activity) ? activityResult.activity : []);
-      setRole(String(listResult.role || 'admin'));
       setIsSuperAdmin(Boolean(listResult.isSuperAdmin));
+      setLoadError(null);
     } catch (error) {
-      showToast({ type: 'error', title: 'Gagal Memuat AI Image Tools', message: error instanceof Error ? error.message : 'Periksa sesi admin dan koneksi database.' });
-    } finally { if (showSpinner) setLoading(false); }
+      const message = error instanceof Error ? error.message : 'Periksa sesi admin dan koneksi database.';
+      setLoadError(message);
+      showToast({ type: 'error', title: 'Gagal Memuat AI Image Tools', message });
+    } finally {
+      if (showSpinner) setLoading(false);
+    }
   }, [showToast]);
-  useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    queueMicrotask(() => { void load(); });
+  }, [load]);
 
   const counts = useMemo(() => ({
-    total: tools.length, active: tools.filter((item) => item.status === 'active').length,
+    total: tools.length,
+    active: tools.filter((item) => item.status === 'active').length,
     inactive: tools.filter((item) => item.status === 'inactive').length,
     trash: tools.filter((item) => item.status === 'trash').length,
     permanently_deleted: tools.filter((item) => item.status === 'permanently_deleted').length,
@@ -135,7 +282,10 @@ export const AiImageToolsManager: React.FC = () => {
   const categoryCounts = useMemo(() => {
     const result: Record<string, number> = {};
     CATEGORIES.forEach((item) => { result[item] = 0; });
-    statusTools.forEach((tool) => { const item = presentations.get(tool.tool_id); if (item && Object.prototype.hasOwnProperty.call(result, item.category)) result[item.category] += 1; });
+    statusTools.forEach((tool) => {
+      const item = presentations.get(tool.tool_id);
+      if (item && Object.prototype.hasOwnProperty.call(result, item.category)) result[item.category] += 1;
+    });
     return result;
   }, [statusTools, presentations]);
   const visibleTools = useMemo(() => {
@@ -147,171 +297,405 @@ export const AiImageToolsManager: React.FC = () => {
   }, [statusTools, presentations, category, query]);
   const selectableVisibleTools = visibleTools.filter((item) => item.status !== 'permanently_deleted');
   const selectedVisible = selectableVisibleTools.filter((item) => selectedIds.has(item.tool_id));
-  const selectedDeletable = selectedVisible.filter((item) => !item.is_protected);
+  const bulkTargets = getAiImageBulkTargets(selectedVisible, isSuperAdmin);
   const allVisibleSelected = selectableVisibleTools.length > 0 && selectableVisibleTools.every((item) => selectedIds.has(item.tool_id));
-  const requiredCount = visibleTools.filter((item) => presentations.get(item.tool_id)?.inputBadge.kind === 'required').length;
-  const optionalCount = visibleTools.filter((item) => presentations.get(item.tool_id)?.inputBadge.kind === 'optional').length;
+  const hasActiveFilter = query.trim() !== '' || category !== 'All';
 
-  const toggleSelection = (id: string) => setSelectedIds((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const clearSelection = () => setSelectedIds(new Set());
+  const changeTab = (next: ViewTab) => { setTab(next); clearSelection(); };
+  const changeCategory = (next: string) => { setCategory(next); clearSelection(); };
+  const changeQuery = (next: string) => { setQuery(next); clearSelection(); };
+  const resetFilters = () => { setQuery(''); setCategory('All'); clearSelection(); };
+
+  const toggleSelection = (id: string) => setSelectedIds((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
   const selectVisible = () => setSelectedIds((current) => {
     const next = new Set(current);
     if (allVisibleSelected) selectableVisibleTools.forEach((item) => next.delete(item.tool_id));
     else selectableVisibleTools.forEach((item) => next.add(item.tool_id));
     return next;
   });
+
   const deleteConfirm = (items: ToolRow[]) => {
     const labels = items.slice(0, 5).map((item) => item.tool_name).join(', ');
     const extra = items.length > 5 ? ' dan ' + (items.length - 5) + ' tool lainnya' : '';
-    return 'Hapus permanen ' + items.length + ' tool: ' + labels + extra + '?\n\nTindakan ini tidak dapat dibatalkan. Klaim Copy Prompt khusus tool akan dihapus. Riwayat audit dan transaksi kredit tetap disimpan. Studio sistem yang dilindungi tidak ikut dihapus.';
+    return 'Hapus permanen ' + items.length + ' tool: ' + labels + extra
+      + '?\n\nTindakan ini tidak dapat dibatalkan. Klaim Copy Prompt khusus tool akan dihapus. Riwayat audit, transaksi kredit, dan aset gambar tetap disimpan. Studio sistem yang dilindungi tidak ikut dihapus.';
   };
+
   const perform = async (action: string, payload: Record<string, unknown>, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;
     setBusy(true);
     try {
       const result = await requestAdminApi('', 'POST', { action, ...payload });
-      if (Array.isArray(result.failed) && result.failed.length) {
-        showToast({ type: 'warning', title: 'Sebagian perubahan berhasil', message: (result.updated?.length || 0) + ' berhasil, ' + result.failed.length + ' gagal. Periksa kembali daftar tool.' });
-      } else {
-        const deletedRows = Number(result.tool?.deletedPromptCopyRows || 0);
-        showToast({ type: 'success', title: action.includes('permanent_delete') ? 'Tool Dihapus Permanen' : 'Perubahan Tersimpan', message: action.includes('permanent_delete') ? 'Data operasional tool dibersihkan. ' + deletedRows + ' catatan Copy Prompt dihapus; audit dan transaksi kredit tetap disimpan.' : 'Status katalog AI Image Tools berhasil diperbarui.' });
+      const feedback = summarizeAiImageAction(action, result as AiImageAdminActionResult);
+      showToast(feedback);
+
+      const succeededIds = new Set<string>();
+      if (Array.isArray(result.updated)) {
+        result.updated.forEach((item: { tool_id?: string }) => { if (item?.tool_id) succeededIds.add(item.tool_id); });
       }
-      setSelectedIds(new Set());
+      if (typeof result.tool?.tool_id === 'string') succeededIds.add(result.tool.tool_id);
+      if (succeededIds.size > 0) {
+        setSelectedIds((current) => new Set([...current].filter((id) => !succeededIds.has(id))));
+      } else if (!action.includes('_bulk_') && feedback.type === 'success') {
+        clearSelection();
+      }
       await load(false);
     } catch (error) {
-      showToast({ type: 'error', title: 'Aksi Gagal', message: error instanceof Error ? error.message : 'Tidak dapat menyelesaikan perubahan.' });
+      showToast({
+        type: 'error',
+        title: 'Aksi Gagal',
+        message: error instanceof Error ? error.message : 'Tidak dapat menyelesaikan perubahan.',
+      });
     } finally { setBusy(false); }
   };
+
   const permanentDeleteOne = (tool: ToolRow) => {
-    if (!isSuperAdmin || tool.is_protected) return;
+    if (!canPermanentlyDeleteAiImageTool(tool, isSuperAdmin)) return;
     void perform('ai_image_tools_permanent_delete', { toolId: tool.tool_id }, deleteConfirm([tool]));
   };
 
-  const renderCard = (tool: ToolRow) => {
+  const moveToTrash = (tool: ToolRow) => {
+    void perform(
+      'ai_image_tools_change_status',
+      { toolId: tool.tool_id, status: 'trash' },
+      'Pindahkan "' + tool.tool_name + '" ke Trash?\n\nTool tidak akan tampil di katalog publik dan masih dapat dipulihkan dari tab Trash.'
+    );
+  };
+
+  const renderActionButtons = (tool: ToolRow) => {
+    const buttons: React.ReactNode[] = [];
+    if (tool.status === 'active') {
+      buttons.push(
+        <button key="deactivate" type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'inactive' })} className={ACTION_NEUTRAL}>
+          <Power className="h-3.5 w-3.5" aria-hidden="true" /> Nonaktifkan
+        </button>
+      );
+    }
+    if (tool.status === 'inactive') {
+      buttons.push(
+        <button key="activate" type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'active' })} className={ACTION_POSITIVE}>
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Aktifkan
+        </button>
+      );
+    }
+    if (tool.status === 'active' || tool.status === 'inactive') {
+      buttons.push(
+        <button key="trash" type="button" disabled={busy} onClick={() => moveToTrash(tool)} className={ACTION_DANGER}>
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Pindahkan ke Trash
+        </button>
+      );
+    }
+    if (tool.status === 'trash') {
+      buttons.push(
+        <button key="restore" type="button" disabled={busy} onClick={() => void perform('ai_image_tools_restore', { toolId: tool.tool_id })} className={ACTION_POSITIVE}>
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Pulihkan
+        </button>
+      );
+      if (canPermanentlyDeleteAiImageTool(tool, isSuperAdmin)) {
+        buttons.push(
+          <button key="permanent" type="button" disabled={busy} onClick={() => permanentDeleteOne(tool)} className={ACTION_PERMANENT}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Hapus permanen
+          </button>
+        );
+      }
+    }
+    if (buttons.length) return <div className="flex flex-wrap gap-2 lg:justify-end">{buttons}</div>;
+    if (tool.status === 'permanently_deleted') {
+      return <p className="text-[11px] leading-relaxed text-zinc-500 lg:max-w-44 lg:text-right">Tidak dapat dipulihkan. Riwayat tetap tersimpan.</p>;
+    }
+    return null;
+  };
+
+  const renderRow = (tool: ToolRow) => {
     const item = presentations.get(tool.tool_id);
     if (!item) return null;
     const catMeta = getAiImageCategoryMeta(item.category);
-    const buttons: React.ReactNode[] = [];
-    if (tool.status === 'active') {
-      buttons.push(<button key="off" type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'inactive' })} className="rounded-lg border border-paper-line bg-white px-3 py-2 text-[11px] font-semibold text-ink-secondary hover:border-ink/35 disabled:opacity-40"><Power className="mr-1 inline h-3.5 w-3.5" /> Nonaktifkan</button>);
-      buttons.push(<button key="delete" type="button" disabled={busy || (isSuperAdmin && tool.is_protected)} onClick={() => isSuperAdmin ? permanentDeleteOne(tool) : void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'trash' }, 'Pindahkan "' + tool.tool_name + '" ke Trash?')} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] font-semibold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" /> {isSuperAdmin ? 'Hapus permanen' : 'Hapus'}</button>);
-    } else if (tool.status === 'inactive') {
-      buttons.push(<button key="on" type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'active' })} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800 disabled:opacity-40"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Aktifkan</button>);
-      buttons.push(<button key="delete" type="button" disabled={busy || (isSuperAdmin && tool.is_protected)} onClick={() => isSuperAdmin ? permanentDeleteOne(tool) : void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'trash' }, 'Pindahkan "' + tool.tool_name + '" ke Trash?')} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] font-semibold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" /> {isSuperAdmin ? 'Hapus permanen' : 'Hapus'}</button>);
-    } else if (tool.status === 'trash') {
-      buttons.push(<button key="restore" type="button" disabled={busy} onClick={() => void perform('ai_image_tools_restore', { toolId: tool.tool_id })} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800 disabled:opacity-40"><RotateCcw className="mr-1 inline h-3.5 w-3.5" /> Pulihkan</button>);
-      if (isSuperAdmin && !tool.is_protected) buttons.push(<button key="delete" type="button" disabled={busy} onClick={() => permanentDeleteOne(tool)} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] font-semibold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" /> Hapus permanen</button>);
-    }
-
-    return <div key={tool.tool_id} className="min-w-0 space-y-2">
-      <div className="overflow-hidden rounded-xl border border-paper-line bg-white">
-        <div className="relative aspect-video w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
-          <img src={item.preview} alt={item.title} loading="lazy" onError={(event) => {
-            if (event.currentTarget.dataset.fallbackApplied === 'true') return;
-            event.currentTarget.dataset.fallbackApplied = 'true'; event.currentTarget.src = item.fallback;
-          }} className="h-full w-full object-cover transition-transform duration-500" />
-          <span className={'absolute left-2.5 top-2.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold ' + (item.inputBadge.kind === 'required' ? 'border-paper-line bg-white/95 text-ink' : item.inputBadge.kind === 'optional' ? 'border-emerald-200 bg-emerald-50/95 text-emerald-900' : 'border-cinema-accent/20 bg-cinema-accent/10 text-cinema-accent')}>{item.inputBadge.label}</span>
-          {tool.tool_type === 'studio' && <span className="absolute right-2.5 top-2.5 rounded-md bg-ink/85 px-2 py-0.5 text-[10px] font-semibold text-paper">Studio khusus</span>}
-          {tool.is_protected && <span className="absolute bottom-2.5 left-2.5 rounded-md border border-amber-200 bg-amber-50/95 px-2 py-0.5 text-[10px] font-semibold text-amber-900">Dilindungi</span>}
-        </div>
-        <div className="space-y-2 p-4">
-          <h3 className="font-display text-sm font-bold text-ink">{item.title}</h3>
-          <p className="text-xs leading-relaxed text-ink-secondary">{item.description}</p>
-          <div className="space-y-1 border-t border-paper-line/80 pt-1.5 text-[11px] leading-snug">
-            <div><strong className="text-emerald-800">Hasil akhir: </strong>{item.output}</div>
-            {item.bestFor && <div className="text-ink-secondary"><strong className="text-ink">Cocok untuk: </strong>{item.bestFor}</div>}
+    return (
+      <div key={tool.tool_id} className="flex flex-col gap-3 p-4 transition-colors hover:bg-white/[0.025] lg:flex-row lg:items-center lg:justify-between lg:gap-5">
+        <div className="flex min-w-0 items-start gap-3">
+          <input
+            type="checkbox"
+            aria-label={'Pilih ' + item.title + ' (' + tool.tool_id + ')'}
+            checked={selectedIds.has(tool.tool_id)}
+            onChange={() => toggleSelection(tool.tool_id)}
+            disabled={busy || tool.status === 'permanently_deleted'}
+            className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
+          />
+          <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-black/40 sm:h-[72px] sm:w-28">
+            <img
+              src={item.preview}
+              alt=""
+              width={112}
+              height={72}
+              loading="lazy"
+              onError={(event) => {
+                if (event.currentTarget.dataset.fallbackApplied === 'true') return;
+                event.currentTarget.dataset.fallbackApplied = 'true';
+                event.currentTarget.src = item.fallback;
+              }}
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="mr-1 text-sm font-semibold leading-snug text-zinc-100">{item.title}</h3>
+              <span className={'rounded-md border px-2 py-0.5 text-[10px] font-semibold ' + statusBadgeClass(tool.status)}>{statusLabel(tool.status)}</span>
+              {tool.tool_type === 'studio' && (
+                <span className="rounded-md border border-violet-400/20 bg-violet-400/10 px-2 py-0.5 text-[10px] font-medium text-violet-200">Studio khusus</span>
+              )}
+              {tool.is_protected && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[10px] font-medium text-amber-200">
+                  <ShieldCheck className="h-3 w-3" aria-hidden="true" /> Dilindungi
+                </span>
+              )}
+            </div>
+            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">{item.description}</p>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-zinc-500">
+              <span className="font-medium text-zinc-400">{catMeta.labelId}</span>
+              <span aria-hidden="true">·</span>
+              <code className="break-all font-mono text-zinc-500">{tool.tool_id}</code>
+            </p>
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2 border-t border-paper-line bg-[#fbf7f2] px-4 py-2.5">
-          <span className="text-xs font-medium text-ink-secondary">{catMeta.labelId}</span>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent">Gunakan tool <ChevronRight className="h-3.5 w-3.5" /></span>
-        </div>
+        {renderActionButtons(tool)}
       </div>
-      <div className="flex flex-col gap-2 rounded-xl border border-paper-line bg-white p-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <input type="checkbox" aria-label={'Pilih ' + item.title} checked={selectedIds.has(tool.tool_id)} onChange={() => toggleSelection(tool.tool_id)} disabled={busy || tool.status === 'permanently_deleted'} className="h-4 w-4 accent-amber-600" />
-          <span className={'rounded-md px-2 py-0.5 text-[10px] font-semibold ' + (tool.status === 'active' ? 'bg-emerald-50 text-emerald-800' : tool.status === 'inactive' ? 'bg-amber-50 text-amber-800' : tool.status === 'trash' ? 'bg-rose-50 text-rose-800' : 'bg-zinc-100 text-zinc-600')}>{statusLabel(tool.status)}</span>
-          <span className="truncate font-mono text-[10px] text-zinc-500">{tool.tool_id}</span>
-        </div>
-        {buttons.length ? <div className="flex flex-wrap gap-2">{buttons}</div> : <p className="text-[11px] text-zinc-500">Tool sudah dihapus permanen dan tidak dapat dipulihkan.</p>}
-      </div>
-    </div>;
+    );
   };
 
-  return <div className="space-y-5">
-    <section className="space-y-5">
-      <div className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-cinema-accent">AI Image Tools · 6 Kategori Visual</div>
-            <h2 className="mt-1 font-display text-xl font-bold text-ink">Kelola AI Image Tools</h2>
-            <p className="mt-1 max-w-2xl text-sm text-ink-secondary">Tampilan katalog dan preview menggunakan sumber yang sama dengan halaman publik. Fungsi administrasi diletakkan terpisah dari kartu katalog.</p>
+  const statCards: Array<{ label: string; value: number; icon: React.ReactNode; tone: string }> = [
+    { label: 'Total terdaftar', value: counts.total, icon: <Layers className="h-4 w-4" />, tone: 'text-zinc-400' },
+    { label: 'Aktif', value: counts.active, icon: <CheckCircle2 className="h-4 w-4" />, tone: 'text-emerald-300' },
+    { label: 'Nonaktif', value: counts.inactive, icon: <Power className="h-4 w-4" />, tone: 'text-amber-300' },
+    { label: 'Di Trash', value: counts.trash, icon: <Trash2 className="h-4 w-4" />, tone: 'text-rose-300' },
+    { label: 'Dihapus permanen', value: counts.permanently_deleted, icon: <XCircle className="h-4 w-4" />, tone: 'text-zinc-500' },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-2xl border border-white/10 bg-[#111115] p-5 sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-amber-300">
+              <ImageIcon className="h-4 w-4" aria-hidden="true" />
+              <span className="text-[11px] font-bold uppercase tracking-[0.16em]">AI Image Tools Management</span>
+            </div>
+            <h2 className="mt-2 font-display text-xl font-bold text-white">Kelola AI Image Tools</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-zinc-400">
+              Atur tool yang tampil di katalog publik. Hapus memindahkan tool ke Trash agar masih bisa dipulihkan. Hapus permanen hanya tersedia untuk Super Admin dari tab Trash.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-lg border border-paper-line bg-white px-3 py-2 text-xs text-ink-muted">Role: <strong className="text-ink">{role === 'superadmin' ? 'Super Admin' : 'Admin'}</strong></span>
-            <button type="button" onClick={() => void load()} disabled={loading || busy} className="inline-flex items-center gap-2 rounded-lg border border-paper-line bg-white px-3 py-2 text-xs font-semibold text-ink-secondary hover:border-ink/35 disabled:opacity-50"><RefreshCw className={'h-3.5 w-3.5 ' + (loading ? 'animate-spin' : '')} /> Refresh</button>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-zinc-300">
+              <ShieldCheck className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              Role: <strong className={isSuperAdmin ? 'text-amber-200' : 'text-white'}>{isSuperAdmin ? 'Super Admin' : 'Admin'}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => void load()}
+              disabled={loading || busy}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw className={'h-3.5 w-3.5 ' + (loading ? 'animate-spin' : '')} aria-hidden="true" /> Refresh
+            </button>
           </div>
         </div>
-        <div className="rounded-lg border border-paper-line bg-white px-3 py-2 text-xs text-ink-muted"><strong className="text-ink">{visibleTools.length}</strong> tools terlihat · {requiredCount} wajib foto · {optionalCount} foto opsional · {counts.total} total terdaftar</div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {CATEGORIES.map((name) => {
-            const meta = getAiImageCategoryMeta(name); const active = category === name;
-            return <button key={name} type="button" onClick={() => setCategory(active ? 'All' : name)} aria-pressed={active} className={'group relative cursor-pointer overflow-hidden rounded-xl border bg-white text-left transition-colors duration-150 ' + (active ? 'border-ink ring-2 ring-ink/10' : 'border-paper-line hover:border-ink/35')}>
-              <div className="relative h-36 w-full overflow-hidden border-b border-paper-line bg-paper-subtle">
-                <img src={meta.previewImage} alt={meta.labelId} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                <div className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-ink/85 px-2.5 py-1 text-[11px] font-semibold text-paper"><span>{meta.symbol}</span><span>{meta.badgeId}</span></div>
-                <div className="absolute right-2.5 top-2.5 rounded-md border border-white/15 bg-ink/85 px-2.5 py-1 text-[11px] font-mono text-paper">{categoryCounts[name] || 0} tools</div>
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {statCards.map((item) => (
+            <div key={item.label} className="rounded-xl border border-white/5 bg-black/25 p-3">
+              <div className="flex items-center justify-between gap-2 text-zinc-500">
+                <span className="text-[10px] leading-tight">{item.label}</span>
+                <span className={item.tone} aria-hidden="true">{item.icon}</span>
               </div>
-              <div className="space-y-1.5 p-3.5">
-                <div className="flex items-center justify-between gap-2"><h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent">{meta.labelId}</h3><span className="shrink-0 text-xs font-semibold text-cinema-accent">{active ? 'Aktif ✓' : 'Filter →'}</span></div>
-                <p className="line-clamp-2 text-xs leading-relaxed text-ink-secondary">{meta.summaryId}</p>
-              </div>
-            </button>;
+              <div className="mt-2 text-2xl font-bold tabular-nums text-white">{item.value}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#111115]">
+        <div className="flex gap-1 overflow-x-auto border-b border-white/5 bg-black/20 px-3 py-2 scrollbar-none" role="tablist" aria-label="Filter status AI Image Tools">
+          {TABS.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => changeTab(item.id)}
+                className={'inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 ' + (active ? 'border-amber-400/30 bg-amber-400/10 font-semibold text-amber-200' : 'border-transparent text-zinc-400 hover:bg-white/5 hover:text-zinc-100')}
+              >
+                {item.label}
+                {item.id !== 'activity' && (
+                  <span className={'rounded px-1.5 py-0.5 text-[10px] tabular-nums ' + (active ? 'bg-amber-400/15 text-amber-100' : 'bg-white/5 text-zinc-500')}>{item.id === 'all' ? counts.total : counts[item.id]}</span>
+                )}
+              </button>
+            );
           })}
         </div>
-      </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-paper-line pb-2">
-        {TABS.map((item) => <button key={item.id} type="button" onClick={() => { setTab(item.id); setSelectedIds(new Set()); }} className={'rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ' + (tab === item.id ? 'border-ink bg-ink text-paper' : 'border-paper-line bg-white text-ink-secondary hover:border-ink/35 hover:text-ink')}>
-          {item.label}{item.id !== 'activity' && <span className="ml-2 rounded bg-black/10 px-1.5 py-0.5 text-[10px]">{item.id === 'all' ? counts.total : counts[item.id]}</span>}
-        </button>)}
-      </div>
-
-      {tab !== 'activity' ? <div className="space-y-4">
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari berdasarkan fungsi, kategori, atau nama… contoh: foto produk, karakter 3D, poster makanan" aria-label="Cari AI Image Tools" className="w-full rounded-xl border border-paper-line bg-white py-3 pl-10 pr-3 text-base text-ink outline-none placeholder:text-ink-muted focus:border-ink sm:text-sm" />
-        </div>
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <button type="button" onClick={() => setCategory('All')} aria-pressed={category === 'All'} className={'whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ' + (category === 'All' ? 'border-ink bg-ink text-paper font-semibold' : 'border-paper-line bg-white text-ink-secondary hover:border-ink/35 hover:text-ink')}>Semua Kategori ({statusTools.length})</button>
-          {CATEGORIES.map((name) => {
-            const meta = getAiImageCategoryMeta(name); const active = category === name;
-            return <button key={name} type="button" onClick={() => setCategory(active ? 'All' : name)} aria-pressed={active} className={'whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ' + (active ? 'border-ink bg-ink text-paper font-semibold' : 'border-paper-line bg-white text-ink-secondary hover:border-ink/35 hover:text-ink')}>{meta.symbol} {meta.labelId} ({categoryCounts[name] || 0})</button>;
-          })}
-        </div>
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"><h3 className="font-display text-base font-bold text-ink">{category === 'All' ? 'Semua tools visual' : getAiImageCategoryMeta(category).labelId}</h3><p className="text-xs tabular-nums text-ink-muted">{query.trim() ? visibleTools.length + ' dari ' + statusTools.length + ' tools cocok' : 'Menampilkan ' + visibleTools.length + ' dari ' + statusTools.length + ' tools'}</p></div>
-        <div className="flex flex-col gap-3 rounded-xl border border-paper-line bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-secondary"><input type="checkbox" checked={allVisibleSelected} onChange={selectVisible} disabled={visibleTools.length === 0 || busy} className="accent-amber-600" /> Pilih semua yang dapat dikelola ({selectableVisibleTools.length}) <span className="text-ink-muted">· {selectedVisible.length} dipilih</span></label>
-          <div className="flex flex-wrap gap-2">
-            {(tab === 'active' || tab === 'all') && <button type="button" disabled={!selectedVisible.some((item) => item.status === 'active') || busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: selectedVisible.filter((item) => item.status === 'active').map((item) => item.tool_id), status: 'inactive' })} className="rounded-lg border border-paper-line bg-white px-3 py-2 text-xs font-semibold text-ink-secondary hover:border-ink/35 disabled:opacity-40">Nonaktifkan</button>}
-            {(tab === 'inactive' || tab === 'all') && <button type="button" disabled={!selectedVisible.some((item) => item.status === 'inactive') || busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: selectedVisible.filter((item) => item.status === 'inactive').map((item) => item.tool_id), status: 'active' })} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-40">Aktifkan</button>}
-            {(tab === 'active' || tab === 'inactive' || tab === 'all') && <button type="button" disabled={!selectedVisible.some((item) => item.status === 'active' || item.status === 'inactive') || busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: selectedVisible.filter((item) => item.status === 'active' || item.status === 'inactive').map((item) => item.tool_id), status: 'trash' }, 'Pindahkan tool terpilih ke Trash? Tool tidak akan tampil di katalog publik.')} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-40">Pindahkan ke Trash</button>}
-            {tab === 'trash' && <button type="button" disabled={!selectedVisible.length || busy} onClick={() => void perform('ai_image_tools_bulk_restore', { toolIds: selectedVisible.map((item) => item.tool_id) })} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-40">Pulihkan</button>}
-            {isSuperAdmin && tab !== 'permanently_deleted' && <button type="button" disabled={!selectedDeletable.length || busy} onClick={() => void perform('ai_image_tools_bulk_permanent_delete', { toolIds: selectedDeletable.map((item) => item.tool_id) }, deleteConfirm(selectedDeletable))} className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" /> Hapus permanen ({selectedDeletable.length})</button>}
+        {tab === 'activity' ? (
+          <div>
+            <div className="flex items-center justify-between gap-3 border-b border-white/5 px-4 py-3.5">
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">Riwayat Aktivitas Admin</h3>
+                <p className="mt-0.5 text-xs text-zinc-500">150 aktivitas terbaru terkait katalog AI Image Tools.</p>
+              </div>
+              <History className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+            </div>
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 p-10 text-sm text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Memuat riwayat...</div>
+            ) : loadError && tools.length === 0 ? (
+              <div className="p-10 text-center text-sm text-rose-200">{loadError}</div>
+            ) : activity.length === 0 ? (
+              <div className="p-10 text-center text-sm text-zinc-500">Belum ada aktivitas.</div>
+            ) : (
+              <div className="divide-y divide-white/5">
+                {activity.map((item) => (
+                  <div key={item.id} className="flex flex-col gap-1.5 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-zinc-200">{actionLabel(item.action)} · {item.tool_name}</p>
+                      <p className="mt-1 truncate font-mono text-[10px] text-zinc-500">{item.tool_id}</p>
+                      <p className="mt-1 text-[10px] text-zinc-500">{item.actor_email || 'Admin via PIN'} · {item.actor_role}</p>
+                    </div>
+                    <time className="shrink-0 text-[10px] text-zinc-500">{formatDate(item.created_at)}</time>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
+        ) : (
+          <div>
+            <div className="flex flex-col gap-3 border-b border-white/5 p-4 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
+                <input
+                  value={query}
+                  onChange={(event) => changeQuery(event.target.value)}
+                  placeholder="Cari nama tool, ID, atau kategori..."
+                  aria-label="Cari AI Image Tools"
+                  className="w-full rounded-xl border border-white/10 bg-[#0b0b0e] py-2.5 pl-10 pr-3 text-base text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-amber-400/60 sm:text-sm"
+                />
+              </div>
+              <select
+                value={category}
+                onChange={(event) => changeCategory(event.target.value)}
+                aria-label="Filter kategori AI Image Tools"
+                className="w-full cursor-pointer rounded-xl border border-white/10 bg-[#0b0b0e] px-3 py-2.5 text-base text-zinc-200 outline-none transition-colors focus:border-amber-400/60 sm:w-64 sm:text-sm"
+              >
+                <option value="All">Semua kategori ({statusTools.length})</option>
+                {CATEGORIES.map((name) => (
+                  <option key={name} value={name}>{getAiImageCategoryMeta(name).labelId} ({categoryCounts[name] || 0})</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              {tab === 'permanently_deleted' ? (
+                <span className="text-xs text-zinc-500">Tool yang dihapus permanen tidak dapat dipulihkan atau dipilih.</span>
+              ) : (
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={selectVisible}
+                    disabled={selectableVisibleTools.length === 0 || busy}
+                    className="h-4 w-4 cursor-pointer accent-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  />
+                  Pilih semua yang dapat dikelola ({selectableVisibleTools.length})
+                  <span className="text-zinc-500">· {selectedVisible.length} dipilih</span>
+                </label>
+              )}
+              <p className="text-xs tabular-nums text-zinc-500">
+                {query.trim() ? visibleTools.length + ' dari ' + statusTools.length + ' tools cocok' : 'Menampilkan ' + visibleTools.length + ' dari ' + statusTools.length + ' tools'}
+              </p>
+            </div>
+
+            {selectedVisible.length > 0 && (
+              <div className="mx-4 mb-3 flex flex-col gap-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-amber-100"><strong className="tabular-nums">{selectedVisible.length}</strong> tool dipilih</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {bulkTargets.deactivate.length > 0 && (
+                    <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: bulkTargets.deactivate, status: 'inactive' })} className={ACTION_NEUTRAL}>
+                      <Power className="h-3.5 w-3.5" aria-hidden="true" /> Nonaktifkan ({bulkTargets.deactivate.length})
+                    </button>
+                  )}
+                  {bulkTargets.activate.length > 0 && (
+                    <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: bulkTargets.activate, status: 'active' })} className={ACTION_POSITIVE}>
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Aktifkan ({bulkTargets.activate.length})
+                    </button>
+                  )}
+                  {bulkTargets.restore.length > 0 && (
+                    <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_bulk_restore', { toolIds: bulkTargets.restore })} className={ACTION_POSITIVE}>
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Pulihkan ({bulkTargets.restore.length})
+                    </button>
+                  )}
+                  {bulkTargets.trash.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: bulkTargets.trash, status: 'trash' }, 'Pindahkan ' + bulkTargets.trash.length + ' tool terpilih ke Trash?\n\nTool tidak akan tampil di katalog publik dan masih dapat dipulihkan dari tab Trash.')}
+                      className={ACTION_DANGER}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Pindahkan ke Trash ({bulkTargets.trash.length})
+                    </button>
+                  )}
+                  {isSuperAdmin && bulkTargets.permanentDelete.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        const targets = selectedVisible.filter((item) => bulkTargets.permanentDelete.includes(item.tool_id));
+                        void perform('ai_image_tools_bulk_permanent_delete', { toolIds: bulkTargets.permanentDelete }, deleteConfirm(targets));
+                      }}
+                      className={ACTION_PERMANENT}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Hapus permanen ({bulkTargets.permanentDelete.length})
+                    </button>
+                  )}
+                  <button type="button" onClick={clearSelection} className={ACTION_QUIET}>Batalkan pilihan</button>
+                </div>
+              </div>
+            )}
+
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 border-t border-white/5 p-10 text-sm text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Memuat katalog...</div>
+            ) : loadError && tools.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 border-t border-white/5 p-10 text-center">
+                <AlertTriangle className="h-5 w-5 text-rose-300" aria-hidden="true" />
+                <p className="max-w-md text-sm text-rose-200">{loadError}</p>
+                <button type="button" onClick={() => void load()} className={ACTION_NEUTRAL}><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Coba Lagi</button>
+              </div>
+            ) : visibleTools.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 border-t border-white/5 p-10 text-center text-sm text-zinc-500">
+                <span>{hasActiveFilter ? 'Tidak ada tool yang cocok dengan filter ini.' : 'Belum ada tool pada status ini.'}</span>
+                {hasActiveFilter && <button type="button" onClick={resetFilters} className={ACTION_NEUTRAL}>Bersihkan filter</button>}
+              </div>
+            ) : (
+              <div className="divide-y divide-white/5 border-t border-white/5">{visibleTools.map(renderRow)}</div>
+            )}
+          </div>
+        )}
+      </section>
+
+      <p className="flex items-start gap-2 rounded-xl border border-white/5 bg-[#111115] px-4 py-3 text-[11px] leading-relaxed text-zinc-400">
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+        <span>
+          Hapus memindahkan tool ke Trash dan masih dapat dipulihkan. Hapus permanen hanya tersedia bagi Super Admin untuk tool di Trash yang tidak dilindungi. Klaim Copy Prompt tool dibersihkan; riwayat audit, transaksi kredit, dan aset gambar tetap disimpan.
+        </span>
+      </p>
+
+      {busy && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-white/10 bg-[#111115] px-4 py-3 text-xs text-zinc-200 shadow-2xl">
+          <Loader2 className="h-4 w-4 animate-spin text-amber-300" aria-hidden="true" /> Memproses perubahan...
         </div>
-        {loading ? <div className="flex items-center justify-center gap-2 rounded-xl border border-paper-line bg-white p-10 text-sm text-ink-secondary"><Loader2 className="h-4 w-4 animate-spin" /> Memuat katalog...</div>
-          : visibleTools.length === 0 ? <div className="rounded-xl border border-dashed border-[#c7bfb0] bg-white p-10 text-center text-sm text-ink-secondary">Tidak ada tool yang cocok pada filter ini.</div>
-            : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleTools.map(renderCard)}</div>}
-        <p className="flex items-start gap-2 text-[11px] leading-relaxed text-ink-muted"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" /> Hapus permanen hanya tersedia untuk Super Admin terverifikasi. Data operasional dibersihkan, sedangkan penanda penghapusan dan riwayat audit disimpan agar tool tidak muncul atau dijalankan kembali.</p>
-      </div> : <div className="overflow-hidden rounded-xl border border-paper-line bg-white">
-        <div className="flex items-center justify-between border-b border-paper-line p-4"><div><h3 className="text-sm font-semibold text-ink">Riwayat Aktivitas Admin</h3><p className="mt-1 text-xs text-ink-muted">150 aktivitas terbaru terkait katalog AI Image Tools.</p></div><History className="h-4 w-4 text-ink-muted" /></div>
-        {loading ? <div className="flex items-center justify-center gap-2 p-10 text-sm text-ink-secondary"><Loader2 className="h-4 w-4 animate-spin" /> Memuat riwayat...</div>
-          : activity.length === 0 ? <div className="p-10 text-center text-sm text-ink-muted">Belum ada aktivitas.</div>
-            : <div className="divide-y divide-paper-line">{activity.map((item) => <div key={item.id} className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0"><p className="text-xs font-semibold text-ink">{actionLabel(item.action)} · {item.tool_name}</p><p className="mt-1 truncate font-mono text-[10px] text-ink-muted">{item.tool_id}</p><p className="mt-1 text-[10px] text-ink-muted">{item.actor_email || 'Admin via PIN'} · {item.actor_role}</p></div><time className="text-[10px] text-ink-muted">{formatDate(item.created_at)}</time>
-            </div>)}</div>}
-      </div>}
-    </section>
-    {busy && <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-paper-line bg-white px-4 py-3 text-xs text-ink shadow-2xl"><Loader2 className="h-4 w-4 animate-spin" /> Menyimpan perubahan...</div>}
-  </div>;
+      )}
+    </div>
+  );
 };
