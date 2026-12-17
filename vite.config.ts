@@ -24,6 +24,7 @@ export function resolveSafeApiDevFilePath(
   if (!decodedPath.startsWith('/api/')) return null;
   let routeName = decodedPath.slice('/api/'.length);
   if (routeName === 'admin-settings') routeName = 'admin-users';
+  if (routeName === 'ai-image-tools-admin') routeName = 'admin-users';
   if (routeName === 'byok') routeName = 'manage-apikey';
   if (routeName === 'image-to-prompt') routeName = 'generate';
   if (

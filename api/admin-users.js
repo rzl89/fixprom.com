@@ -738,13 +738,17 @@ export default async function handler(req, res) {
     const action = req.query?.action || '';
 
 
-    if (action === 'ai_image_tools_public_status') {
+    if (action === 'ai_image_tools_public_status' || action === 'public_status') {
       res.setHeader('Cache-Control', 'no-store, max-age=0');
       try {
         const { data, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE)
           .select('tool_id,status').neq('status', 'active');
         if (error) throw error;
-        return res.status(200).json({ ok: true, hiddenToolIds: (data || []).map((item) => item.tool_id) });
+        return res.status(200).json({
+          ok: true,
+          hiddenToolIds: (data || []).map((item) => item.tool_id),
+          checkedAt: new Date().toISOString(),
+        });
       } catch (error) {
         return aiImageRespondError(res, error);
       }
@@ -833,6 +837,7 @@ export default async function handler(req, res) {
           'hidden_categories',
           'deleted_categories',
           'category_highlights',
+          'category_order',
           LLM_CONFIG_SETTINGS_KEY,
           AI_MODEL_GALLERY_SETTINGS_KEY,
           TREND_RADAR_SETTINGS_KEY,
@@ -1645,6 +1650,7 @@ export default async function handler(req, res) {
         'save_category_visibility',
         'save_deleted_categories',
         'save_category_highlights',
+        'save_category_order',
         'save_category_prompt_overrides',
         'save_payment_methods',
         'save_duitku_config',
@@ -1669,6 +1675,21 @@ export default async function handler(req, res) {
           case 'save_category_highlights': {
             const highlights = payload?.highlights && typeof payload.highlights === 'object' ? payload.highlights : {};
             await upsertSetting('category_highlights', highlights);
+            break;
+          }
+          case 'save_category_order': {
+            const rawOrder = Array.isArray(payload?.order) ? payload.order : [];
+            const seen = new Set();
+            const order = [];
+            for (const value of rawOrder) {
+              if (typeof value !== 'string') continue;
+              const id = value.trim();
+              if (!id || id.length > 160 || seen.has(id)) continue;
+              seen.add(id);
+              order.push(id);
+              if (order.length >= 100) break;
+            }
+            await upsertSetting('category_order', order);
             break;
           }
           case 'save_deleted_categories': {

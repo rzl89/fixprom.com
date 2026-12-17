@@ -78,6 +78,8 @@ export interface CategoryHighlightItem {
   pinToTop: boolean;
 }
 
+export const CATEGORY_ORDER_SETTINGS_KEY = 'category_order';
+
 export type CategoryDeleteTargetOption = 'web' | 'mcp' | 'both';
 
 export type PlatformLlmKeySlot = 'primary' | 'image' | 'gemini' | 'resend';
@@ -184,6 +186,7 @@ export interface AdminSettings {
   deletedCategoryIds?: string[];
   categoryDeleteRules?: Record<string, CategoryDeleteTargets>;
   categoryHighlights?: Record<string, CategoryHighlightItem>;
+  categoryOrder?: string[];
   trendRadarConfig?: TrendRadarConfig;
 }
 
@@ -380,6 +383,10 @@ interface AdminState {
     categoryId: string,
     patch: Partial<CategoryHighlightItem>
   ) => Promise<{ ok: boolean; error?: string }>;
+
+  // Admin-defined category order for the public Fixprom website
+  fetchCategoryOrder: () => Promise<string[]>;
+  saveCategoryOrder: (order: string[]) => Promise<{ ok: boolean; error?: string }>;
 
   // Real-time synchronization
   initRealtimeSync: () => () => void;
@@ -597,6 +604,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   deletedCategoryIds: [],
   categoryDeleteRules: {},
   categoryHighlights: {},
+  categoryOrder: [],
   trendRadarConfig: DEFAULT_TREND_RADAR_CONFIG,
 };
 
@@ -620,8 +628,24 @@ export function parseCategoryHighlightsValue(raw: unknown): Record<string, Categ
 
 export function sortCategoriesWithHighlights<T extends { id: string }>(
   categories: T[],
-  highlights?: Record<string, CategoryHighlightItem>
+  highlights?: Record<string, CategoryHighlightItem>,
+  categoryOrder?: string[]
 ): T[] {
+  const explicitOrder = parseCategoryOrderValue(categoryOrder);
+  if (explicitOrder.length > 0) {
+    const rank = new Map(explicitOrder.map((id, index) => [id, index]));
+    return categories
+      .map((category, index) => ({ category, index }))
+      .sort((a, b) => {
+        const rankA = rank.get(a.category.id);
+        const rankB = rank.get(b.category.id);
+        if (rankA === undefined && rankB === undefined) return a.index - b.index;
+        if (rankA === undefined) return 1;
+        if (rankB === undefined) return -1;
+        return rankA - rankB || a.index - b.index;
+      })
+      .map((entry) => entry.category);
+  }
   if (!highlights || Object.keys(highlights).length === 0) return categories;
   const pinned: T[] = [];
   const rest: T[] = [];
@@ -634,6 +658,66 @@ export function sortCategoriesWithHighlights<T extends { id: string }>(
     }
   }
   return [...pinned, ...rest];
+}
+
+/**
+ * Sanitizes an Admin category order. Accepts a plain ID array or `{ order: [...] }` for forward
+ * compatibility. Unknown/duplicate IDs are removed while the stored relative order is preserved.
+ */
+export function parseCategoryOrderValue(raw: unknown): string[] {
+  const candidate = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { order?: unknown }).order)
+      ? (raw as { order: unknown[] }).order
+      : [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of candidate) {
+    if (typeof value !== 'string') continue;
+    const id = value.trim();
+    if (!id || id.length > 160 || seen.has(id)) continue;
+    seen.add(id);
+    result.push(id);
+    if (result.length >= 100) break;
+  }
+  return result;
+}
+
+/**
+ * Builds the effective web order for a visible subset. When the Admin has saved an explicit
+ * order it is authoritative. Before the first explicit save, legacy `pinToTop` highlights still
+ * apply so existing behavior is preserved. Categories missing from the saved order go last in
+ * their original relative order, which keeps newly added categories safe.
+ */
+export function getEffectiveCategoryOrder<T extends { id: string }>(
+  categories: T[],
+  highlights?: Record<string, CategoryHighlightItem>,
+  categoryOrder?: string[]
+): string[] {
+  return sortCategoriesWithHighlights(categories, highlights, categoryOrder).map((category) => category.id);
+}
+
+/**
+ * Moves one category by one position in the effective order and returns the full replacement
+ * order, keeping categories not present in the visible list at the end.
+ */
+export function moveCategoryInOrder<T extends { id: string }>(
+  visibleCategories: T[],
+  highlights: Record<string, CategoryHighlightItem> | undefined,
+  categoryOrder: string[] | undefined,
+  categoryId: string,
+  direction: -1 | 1,
+  allCategoryIds: string[] = []
+): string[] {
+  const effective = getEffectiveCategoryOrder(visibleCategories, highlights, categoryOrder);
+  const index = effective.indexOf(categoryId);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= effective.length) {
+    return [...effective, ...allCategoryIds.filter((id) => !effective.includes(id))];
+  }
+  const next = [...effective];
+  [next[index], next[target]] = [next[target], next[index]];
+  return [...next, ...allCategoryIds.filter((id) => !next.includes(id))];
 }
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
@@ -775,6 +859,7 @@ function loadSettings(): AdminSettings {
           categoryDeleteRules: parsedDelete.rules,
           deletedCategoryIds: parsedDelete.webDeletedIds,
           categoryHighlights: parseCategoryHighlightsValue(parsed.categoryHighlights),
+          categoryOrder: parseCategoryOrderValue(parsed.categoryOrder),
         };
       })(),
     };
@@ -1448,6 +1533,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             if (map.category_highlights !== undefined) {
               partial.categoryHighlights = parseCategoryHighlightsValue(map.category_highlights);
             }
+            if (map[CATEGORY_ORDER_SETTINGS_KEY] !== undefined) {
+              partial.categoryOrder = parseCategoryOrderValue(map[CATEGORY_ORDER_SETTINGS_KEY]);
+            }
             if (map[TREND_RADAR_SETTINGS_KEY] && typeof map[TREND_RADAR_SETTINGS_KEY] === 'object') {
               const syncedTrends = useTrendStore
                 .getState()
@@ -1478,6 +1566,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       get().fetchHiddenCategoryIds(),
       get().fetchDeletedCategoryIds(),
       get().fetchCategoryHighlights(),
+      get().fetchCategoryOrder(),
     ]);
   },
 
@@ -1868,7 +1957,51 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         pinToTop: nextPin,
       };
     }
-    return await get().saveCategoryHighlights(current);
+    const saved = await get().saveCategoryHighlights(current);
+    if (saved.ok && nextEnabled && nextPin) {
+      const currentOrder = parseCategoryOrderValue(get().settings.categoryOrder);
+      if (currentOrder.length > 0 && currentOrder[0] !== categoryId) {
+        await get().saveCategoryOrder([categoryId, ...currentOrder.filter((id) => id !== categoryId)]);
+      }
+    }
+    return saved;
+  },
+
+  fetchCategoryOrder: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', CATEGORY_ORDER_SETTINGS_KEY)
+        .maybeSingle();
+      if (!error && data?.value !== undefined && data?.value !== null) {
+        const parsed = parseCategoryOrderValue(data.value);
+        get().updateSettings({ categoryOrder: parsed });
+        return parsed;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch category_order from Supabase', e);
+    }
+    return get().settings.categoryOrder || [];
+  },
+
+  saveCategoryOrder: async (order) => {
+    const cleaned = parseCategoryOrderValue(order);
+    const previous = parseCategoryOrderValue(get().settings.categoryOrder);
+    get().updateSettings({ categoryOrder: cleaned });
+    try {
+      const res = await adminApiPost('save_category_order', { order: cleaned });
+      if (!res.ok) {
+        get().updateSettings({ categoryOrder: previous });
+        console.warn('Failed to persist category_order:', res.error);
+        return { ok: false, error: res.error || 'Gagal menyimpan urutan kategori ke Supabase.' };
+      }
+      notifyAdminSync(CATEGORY_ORDER_SETTINGS_KEY);
+      return { ok: true };
+    } catch (error) {
+      get().updateSettings({ categoryOrder: previous });
+      return { ok: false, error: error instanceof Error ? error.message : 'Gagal menyimpan urutan kategori ke Supabase.' };
+    }
   },
 
   // ── Soft-delete categories (per target: web, mcp, or both) ────────────────
@@ -2086,6 +2219,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           void get().fetchHiddenCategoryIds();
         } else if (data.key === 'deleted_categories') {
           void get().fetchDeletedCategoryIds();
+        } else if (data.key === CATEGORY_ORDER_SETTINGS_KEY) {
+          void get().fetchCategoryOrder();
         } else {
           void get().syncAllRemoteSettings();
         }
@@ -2202,6 +2337,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
               get().updateSettings({ categoryHighlights: parseCategoryHighlightsValue(rec.value) });
             } else {
               void get().fetchCategoryHighlights();
+            }
+          } else if (rec?.key === CATEGORY_ORDER_SETTINGS_KEY) {
+            if (rec.value !== undefined && rec.value !== null) {
+              get().updateSettings({ categoryOrder: parseCategoryOrderValue(rec.value) });
+            } else {
+              void get().fetchCategoryOrder();
             }
           } else {
             void get().syncAllRemoteSettings();

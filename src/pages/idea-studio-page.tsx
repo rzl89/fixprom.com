@@ -27,6 +27,7 @@ import {
   Modal,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
+import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
 import { QuarksMotionCanvas } from '@/components/visual/QuarksMotionCanvas';
 import { useProjectStore } from '@/stores/project-store';
 import {
@@ -440,11 +441,13 @@ export const IdeaStudioPage: React.FC = () => {
   const tierDisplayName = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
   const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
   const categoryHighlights = useAdminStore((s) => s.settings.categoryHighlights || {});
+  const categoryOrder = useAdminStore((s) => s.settings.categoryOrder || []);
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedCategoryIds);
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
   const proPriceLabel = `Rp ${Math.round(proPriceMonthly / 1000)}rb/bln`;
+  const { hiddenToolIds: hiddenAiImageToolIds, status: aiImageVisibilityStatus } = useAiImageToolsVisibility();
 
   const routeState = (location.state || {}) as { categoryId?: string; topic?: string };
 
@@ -860,7 +863,11 @@ export const IdeaStudioPage: React.FC = () => {
   const ideaInputSectionRef = useRef<HTMLDivElement>(null);
 
   const rawLocalizedCategories = getLocalizedCategories(language);
-  const localizedCategories = rawLocalizedCategories.filter((cat) => !deletedCategoryIds.includes(cat.id));
+  const localizedCategories = sortCategoriesWithHighlights(
+    rawLocalizedCategories.filter((cat) => !deletedCategoryIds.includes(cat.id)),
+    categoryHighlights,
+    categoryOrder
+  );
   const activeCategory = (selectedCategoryId && !deletedCategoryIds.includes(selectedCategoryId)
     ? getCategoryById(selectedCategoryId, language)
     : null) || localizedCategories[0];
@@ -1318,17 +1325,14 @@ export const IdeaStudioPage: React.FC = () => {
     'How-To & Viral Knowledge',
   ];
 
-  const filteredCategories = sortCategoriesWithHighlights(
-    localizedCategories.filter((cat) => {
-      const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
-      const matchSearch =
-        categorySearch === '' ||
-        cat.name.toLowerCase().includes(categorySearch.toLowerCase()) ||
-        cat.description.toLowerCase().includes(categorySearch.toLowerCase());
-      return matchGroup && matchSearch;
-    }),
-    categoryHighlights
-  );
+  const filteredCategories = localizedCategories.filter((cat) => {
+    const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
+    const matchSearch =
+      categorySearch === '' ||
+      cat.name.toLowerCase().includes(categorySearch.toLowerCase()) ||
+      cat.description.toLowerCase().includes(categorySearch.toLowerCase());
+    return matchGroup && matchSearch;
+  });
 
   useEffect(() => {
     if (categoryVisibility[selectedCategoryId]?.studio || deletedCategoryIds.includes(selectedCategoryId)) {
@@ -2263,8 +2267,12 @@ export const IdeaStudioPage: React.FC = () => {
   }, [consumeTransferredAsset, hasVisualBundleAccess, isCategoryAccessible, showToast, t]);
 
   const categoryToolBundle = useMemo(
-    () => getCategoryToolRecommendations(selectedCategoryId, language),
-    [selectedCategoryId, language]
+    () => getCategoryToolRecommendations(
+      selectedCategoryId,
+      language,
+      aiImageVisibilityStatus === 'ready' ? hiddenAiImageToolIds : null
+    ),
+    [selectedCategoryId, language, aiImageVisibilityStatus, hiddenAiImageToolIds]
   );
 
   const handleLaunchCategoryTool = (tool: RecommendedStudioTool) => {
@@ -2533,6 +2541,7 @@ export const IdeaStudioPage: React.FC = () => {
                 return (
                   <div
                     key={cat.id}
+                    data-category-id={cat.id}
                     onClick={() => {
                       if (isMaintenance) {
                         showToast({

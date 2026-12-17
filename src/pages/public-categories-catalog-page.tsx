@@ -18,6 +18,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
   const categoryHighlights = useAdminStore((s) => s.settings.categoryHighlights || {});
+  const categoryOrder = useAdminStore((s) => s.settings.categoryOrder || []);
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
@@ -47,8 +48,8 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
         c.id.toLowerCase().includes(q)
       );
     });
-    return sortCategoriesWithHighlights(filtered, categoryHighlights);
-  }, [categories, searchQuery, selectedGroup, categoryHighlights]);
+    return sortCategoriesWithHighlights(filtered, categoryHighlights, categoryOrder);
+  }, [categories, searchQuery, selectedGroup, categoryHighlights, categoryOrder]);
 
   const handleTryCategory = (categoryId?: string) => {
     navigate(
@@ -189,6 +190,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
               return (
                 <article
                   key={cat.id}
+                  data-category-id={cat.id}
                   className={`p-5 rounded-2xl border transition-colors flex flex-col justify-between gap-4 shadow-2xs ${
                     isHighlighted
                       ? 'bg-[#fffaf0] border-amber-400 ring-1 ring-amber-400/35 hover:border-amber-500'

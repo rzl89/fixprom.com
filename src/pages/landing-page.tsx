@@ -29,6 +29,8 @@ import {
   sortCategoriesWithHighlights,
 } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
+import { AI_IMAGE_TOOLS_TOTAL } from '@/data/nano-banana-tools.mjs';
 import { CONTENT_CATEGORIES, getLocalizedCategories } from '@/context-engine';
 import {
   LANDING_SHOWCASE_ITEMS,
@@ -53,17 +55,6 @@ type CategoryTabId =
   | 'Social & Short-form Formats'
   | 'knowledge'
   | 'all';
-
-const FEATURED_CATEGORY_IDS = [
-  'time-travel-rekonstruksi-sejarah',
-  'kuliner-ekstrem-asmr-masak',
-  'fashion-lookbook-editorial',
-  'drama-pendek-twist-ending',
-  'eksperimen-sains-visual-3d',
-  'iklan-produk-komersial-umkm',
-  'pov-sinematik-orang-pertama',
-  'animasi-stickman-minimalis',
-];
 
 export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => {
   const navigate = useNavigate();
@@ -93,6 +84,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
     trialDurationHours = 24,
     categoryVisibility = {},
     categoryHighlights = {},
+    categoryOrder = [],
     categoryDeleteRules,
     deletedCategoryIds: legacyDeletedIds = [],
   } = useAdminStore((s) => s.settings);
@@ -115,10 +107,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const [activeTab, setActiveTab] = useState<'fixprom' | 'generic'>('fixprom');
   const [copied, setCopied] = useState(false);
 
+  const { hiddenToolIds: hiddenAiImageToolIds, status: aiImageVisibilityStatus } = useAiImageToolsVisibility();
+  const visibleAiToolCount = aiImageVisibilityStatus === 'ready'
+    ? Math.max(0, AI_IMAGE_TOOLS_TOTAL - hiddenAiImageToolIds.size)
+    : null;
+  const displayAiToolCount = visibleAiToolCount ?? AI_IMAGE_TOOLS_TOTAL;
+  const visibilityReady = aiImageVisibilityStatus === 'ready';
+  const visibleShowcaseItems = LANDING_SHOWCASE_ITEMS.filter((item) => {
+    if (!item.toolId) return true;
+    return visibilityReady && !hiddenAiImageToolIds.has(item.toolId);
+  });
   const filteredShowcaseItems =
     showcaseFilter === 'all'
-      ? LANDING_SHOWCASE_ITEMS
-      : LANDING_SHOWCASE_ITEMS.filter((item) => item.group === showcaseFilter);
+      ? visibleShowcaseItems
+      : visibleShowcaseItems.filter((item) => item.group === showcaseFilter);
 
   const availableCategories = useMemo(() => {
     const rawVisible = CONTENT_CATEGORIES.filter((c) => !deletedCategoryIds.includes(c.id));
@@ -130,42 +132,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
     }));
   }, [language, deletedCategoryIds]);
 
+  const orderedAvailableCategories = useMemo(
+    () => sortCategoriesWithHighlights(availableCategories, categoryHighlights, categoryOrder),
+    [availableCategories, categoryHighlights, categoryOrder]
+  );
+
   const filteredCategories = useMemo(() => {
-    if (categoryTab === 'all') {
-      return sortCategoriesWithHighlights(availableCategories, categoryHighlights);
-    }
-    if (categoryTab === 'featured') {
-      const highlightedPinned = availableCategories.filter(
-        (c) => categoryHighlights[c.id]?.enabled && categoryHighlights[c.id]?.pinToTop
-      );
-      const picked = availableCategories.filter((c) => FEATURED_CATEGORY_IDS.includes(c.id));
-      const base = picked.length >= 6 ? picked.slice(0, 8) : availableCategories.slice(0, 8);
-      const seen = new Set<string>();
-      const merged = [...highlightedPinned, ...base].filter((c) => {
-        if (seen.has(c.id)) return false;
-        seen.add(c.id);
-        return true;
-      });
-      return sortCategoriesWithHighlights(
-        merged.slice(0, Math.max(8, highlightedPinned.length)),
-        categoryHighlights
-      );
-    }
+    if (categoryTab === 'featured') return orderedAvailableCategories.slice(0, 8);
+    if (categoryTab === 'all') return orderedAvailableCategories;
     if (categoryTab === 'knowledge') {
-      return sortCategoriesWithHighlights(
-        availableCategories.filter(
-          (c) =>
-            c.canonicalGroup === 'Education, Facts & Mystery' ||
-            c.canonicalGroup === 'How-To & Viral Knowledge'
-        ),
-        categoryHighlights
+      return orderedAvailableCategories.filter(
+        (c) =>
+          c.canonicalGroup === 'Education, Facts & Mystery' ||
+          c.canonicalGroup === 'How-To & Viral Knowledge'
       );
     }
-    return sortCategoriesWithHighlights(
-      availableCategories.filter((c) => c.canonicalGroup === categoryTab),
-      categoryHighlights
-    );
-  }, [availableCategories, categoryTab, categoryHighlights]);
+    return orderedAvailableCategories.filter((c) => c.canonicalGroup === categoryTab);
+  }, [orderedAvailableCategories, categoryTab]);
 
   const handleOpenShowcaseTool = (item: LandingShowcaseItem) => {
     const query = item.toolId
@@ -734,8 +717,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             <div className="space-y-2 max-w-2xl">
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
                 {t(
-                  '77 AI Visual Tools, Outfit 3 Quarter View & Packshot Studio',
-                  '77 AI Visual Tools, Outfit 3 Quarter View & Packshot Studio'
+                  `${displayAiToolCount} AI Visual Tools, Outfit 3 Quarter View & Packshot Studio`,
+                  `${displayAiToolCount} AI Visual Tools, Outfit 3 Quarter View & Packshot Studio`
                 )}
               </h2>
               <p className="text-sm text-ink-secondary leading-relaxed">
@@ -753,14 +736,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               icon={<ArrowRight className="w-3.5 h-3.5" />}
               className="shrink-0 self-start md:self-auto"
             >
-              {t('Jelajahi Semua 77 Tools', 'Explore All 77 Tools')}
+              {t(`Jelajahi Semua ${displayAiToolCount} Tools`, `Explore All ${displayAiToolCount} Tools`)}
             </Button>
           </div>
 
           {/* Category Filter Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {[
-              { id: 'all' as const, labelId: 'Semua Unggulan (12)', labelEn: 'Featured All (12)' },
+              { id: 'all' as const, labelId: `Semua Unggulan (${visibleShowcaseItems.length})`, labelEn: `Featured All (${visibleShowcaseItems.length})` },
               { id: 'catalog' as const, labelId: 'Katalog Produk & Packshot', labelEn: 'Product & Packshot' },
               { id: 'fashion' as const, labelId: 'Fashion & Kunci Wajah', labelEn: 'Fashion & Face Lock' },
               { id: 'character3d' as const, labelId: 'Karakter 3D & Dunia', labelEn: '3D Characters & Worlds' },
@@ -1119,6 +1102,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               return (
                 <div
                   key={cat.id}
+                  data-category-id={cat.id}
                   onClick={() => {
                     if (isMaintenance) return;
                     navigate('/studio', { state: { categoryId: cat.id } });

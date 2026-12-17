@@ -89,6 +89,7 @@ import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
 import { TrendRadarAdminEditor } from '@/components/admin/TrendRadarAdminEditor';
 import { PlatformLlmKeyManager } from '@/components/admin/PlatformLlmKeyManager';
 import { AiImageToolsManager } from '@/components/admin/AiImageToolsManager';
+import { CategoryOrderManager } from '@/components/admin/CategoryOrderManager';
 
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -2280,6 +2281,7 @@ export const AdminPanelPage: React.FC = () => {
 
           return (
             <div className="space-y-5">
+              <CategoryOrderManager />
               <BentoTile className="p-6 bg-[#111115] border-white/10 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/5">
                   <div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -8,6 +9,8 @@ import {
   Copy,
   Download,
   ImagePlus,
+  Loader2,
+  RefreshCw,
   Search,
   Sparkles,
   X,
@@ -21,6 +24,7 @@ import { buildAiImageToolExternalPrompt } from '@/lib/ai-image-tool-external-pro
 import { copyAiImageToolPromptOnce } from '@/lib/ai-image-tool-prompt-copy';
 import { useLanguageStore } from '@/stores/language-store';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
+import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import {
   NANO_BANANA_CATALOG_STATS,
@@ -204,25 +208,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
-  const [hiddenToolIds, setHiddenToolIds] = useState<Set<string>>(() => new Set());
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetch('/api/ai-image-tools-admin?action=public_status', { cache: 'no-store' })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return response.json();
-      })
-      .then((data) => {
-        if (!cancelled && Array.isArray(data?.hiddenToolIds)) {
-          setHiddenToolIds(new Set(data.hiddenToolIds.filter((id: unknown): id is string => typeof id === 'string')));
-        }
-      })
-      .catch(() => {
-        // Catalog remains available if the status endpoint is temporarily unreachable.
-      });
-    return () => { cancelled = true; };
-  }, []);
+  const { hiddenToolIds, status: visibilityStatus, retry: retryVisibility } = useAiImageToolsVisibility();
   const selectedContentCategoryId = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const requested = params.get('contentCategory');
@@ -352,6 +338,40 @@ export const NanoBananaPromptStudio: React.FC = () => {
       return searchTerms.every((term) => searchableText.includes(term));
     });
   }, [allCatalogItems, category, query]);
+
+  if (visibilityStatus !== 'ready') {
+    return (
+      <section className="rounded-2xl border border-paper-line bg-white p-10 text-center">
+        {visibilityStatus === 'loading' ? (
+          <div className="flex flex-col items-center gap-3 text-ink-secondary" role="status" aria-live="polite">
+            <Loader2 className="h-5 w-5 animate-spin text-cinema-accent" aria-hidden="true" />
+            <p className="text-sm font-medium">{t('Memeriksa ketersediaan AI Image Tools...', 'Checking AI Image Tools availability...')}</p>
+          </div>
+        ) : (
+          <div className="mx-auto flex max-w-md flex-col items-center gap-3" role="alert">
+            <AlertTriangle className="h-6 w-6 text-cinema-accent" aria-hidden="true" />
+            <h2 className="font-display text-lg font-bold text-ink">
+              {t('Katalog belum dapat dimuat', 'Catalog could not be loaded')}
+            </h2>
+            <p className="text-sm leading-relaxed text-ink-secondary">
+              {t(
+                'Status ketersediaan tool belum dapat diverifikasi. Muat ulang status agar tool yang sudah dihapus tetap tidak tampil.',
+                'Tool availability could not be verified. Retry so permanently deleted tools stay hidden.'
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={retryVisibility}
+              className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-paper transition-colors hover:bg-[#292826] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinema-accent/50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('Coba Lagi', 'Try Again')}
+            </button>
+          </div>
+        )}
+      </section>
+    );
+  }
 
   const selectTool = (tool: ToolDefinition) => {
     setUserBrief(returnContext?.brief || '');

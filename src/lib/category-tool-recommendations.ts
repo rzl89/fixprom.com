@@ -281,14 +281,20 @@ const CHARACTER_STUDIO_CATEGORIES = new Set([
 
 export function getCategoryToolRecommendations(
   categoryId: string,
-  lang: 'id' | 'en' = 'id'
+  lang: 'id' | 'en' = 'id',
+  hiddenToolIds?: ReadonlySet<string> | null
 ): CategoryToolBundle {
   const id = normalizeCategoryId(String(categoryId || '').trim());
   const prioritySpecs = CATEGORY_TOOL_MAP[id] || [];
+  // undefined keeps the static recommendation helper usable outside the public catalog;
+  // null means availability is not verified yet and every Admin-managed tool is withheld.
+  const isToolHidden = (toolId: string) => hiddenToolIds === null || Boolean(hiddenToolIds?.has(toolId));
+  const visiblePrioritySpecs = prioritySpecs.filter((spec) => !isToolHidden(spec.toolId));
   const priorityIds = new Set(prioritySpecs.map((spec) => spec.toolId));
   const additionalSpecs: RawToolSpec[] = [...RAW_TOOLS_BY_ID.values()]
     .filter((tool) =>
       !priorityIds.has(tool.id) &&
+      !isToolHidden(tool.id) &&
       (tool.primaryContentCategory === id || tool.relatedContentCategories?.includes(id))
     )
     .map((tool): RawToolSpec => ({
@@ -306,7 +312,7 @@ export function getCategoryToolRecommendations(
         : 'An additional tool that can support this content category.',
     }))
     .slice(0, 14);
-  const tools = [...prioritySpecs, ...additionalSpecs]
+  const tools = [...visiblePrioritySpecs, ...additionalSpecs]
     .map((spec) => buildAiImageToolRecommendation(spec, lang))
     .filter((item): item is RecommendedStudioTool => Boolean(item));
   const isCommercial = id === 'product-story' || id === 'affiliate-marketing';

@@ -169,6 +169,10 @@
       "destination": "/api/admin-users"
     },
     {
+      "source": "/api/ai-image-tools-admin",
+      "destination": "/api/admin-users"
+    },
+    {
       "source": "/api/byok",
       "destination": "/api/manage-apikey?scope=byok"
     },

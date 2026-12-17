@@ -6,7 +6,7 @@ import {
   MAX_TOTAL_PROJECTS,
 } from '@/stores/project-store';
 import { useLanguageStore } from '@/stores/language-store';
-import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
+import { useAdminStore, getWebDeletedCategoryIds, sortCategoriesWithHighlights } from '@/stores/admin-store';
 import { getCategoryById, CONTEXT_PRESETS, getLocalizedCategories } from '@/context-engine';
 import { getVisualStyleById } from '@/lib/visual-styles-catalog';
 import {
@@ -38,11 +38,17 @@ export const ProjectsPage: React.FC = () => {
   const { projects, currentProject, createProject, setCurrentProject, deleteProject } =
     useProjectStore();
   const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
+  const categoryHighlights = useAdminStore((s) => s.settings.categoryHighlights || {});
+  const categoryOrder = useAdminStore((s) => s.settings.categoryOrder || []);
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
-  const availableCategories = getLocalizedCategories(language).filter(
-    (c) => !deletedCategoryIds.includes(c.id) && !categoryVisibility[c.id]?.studio
+  const availableCategories = sortCategoriesWithHighlights(
+    getLocalizedCategories(language).filter(
+      (c) => !deletedCategoryIds.includes(c.id) && !categoryVisibility[c.id]?.studio
+    ),
+    categoryHighlights,
+    categoryOrder
   );
 
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
