@@ -80,7 +80,7 @@ export function validateNanoBananaInput({ tool, userBrief = '', referenceImages 
 export async function generateNanoBananaImage({
   toolId = '', variantId = '', userBrief = '', referenceImages = [], quality = 'medium', aspectRatio = '4:5',
   llmConfig = DEFAULT_LLM_CONFIG, apiKey = process.env.OPENAI_API_KEY || '',
-  fetchImpl = globalThis.fetch, timeoutMs = 55_000,
+  fetchImpl = globalThis.fetch, timeoutMs = 55_000, renderfulByok = null,
 } = {}) {
   const tool = getNanoBananaTool(toolId);
   const validated = validateNanoBananaInput({ tool, userBrief, referenceImages });
@@ -90,6 +90,32 @@ export async function generateNanoBananaImage({
   const ratio = OUTPUT_SIZES[aspectRatio] ? aspectRatio : '4:5';
   const imageUrls = validated.referenceImages.map((item) => item.dataUrl);
   const promptUsed = buildNanoBananaPrompt({ tool, variantId, userBrief, aspectRatio: ratio, referenceImages: validated.referenceImages });
+  const renderfulConfig = renderfulByok;
+  if (renderfulConfig) {
+    const { createRenderfulGeneration, getRenderfulGeneration } = await import('../renderful-client.mjs');
+    if (!renderfulConfig.apiKey || !renderfulConfig.model) return { ok: false, status: 400, reason: 'RENDERFUL_CONFIG_INCOMPLETE', error: 'API key dan model Renderful wajib dipilih.' };
+    const referenceUrls = Array.isArray(renderfulConfig.referenceUrls) ? renderfulConfig.referenceUrls.filter(Boolean) : [];
+    if (imageUrls.length > 0 && referenceUrls.length !== imageUrls.length) return { ok: false, status: 400, reason: 'REFERENCE_UPLOAD_REQUIRED', error: 'Model image-to-image Renderful membutuhkan URL publik untuk setiap foto referensi.' };
+    try {
+      const created = await createRenderfulGeneration(renderfulConfig.apiKey, {
+        type: referenceUrls.length ? 'image-to-image' : 'text-to-image',
+        model: renderfulConfig.model,
+        prompt: promptUsed,
+        ...(referenceUrls.length ? { image_url: referenceUrls[0], ...(referenceUrls.length > 1 ? { images: referenceUrls } : {}) } : {}),
+      }, fetchImpl);
+      const deadline = Date.now() + Math.min(timeoutMs, 110_000);
+      let task = created;
+      while (task.status !== 'completed' && task.status !== 'failed') {
+        if (Date.now() >= deadline) return { ok: false, status: 504, reason: 'RENDERFUL_TIMEOUT', error: 'Renderful belum selesai dalam batas waktu. Coba periksa dashboard Renderful sebelum mengirim ulang.' };
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        task = await getRenderfulGeneration(renderfulConfig.apiKey, created.id, fetchImpl);
+      }
+      if (task.status === 'failed' || !task.outputs?.[0]) return { ok: false, status: 502, reason: 'RENDERFUL_GENERATION_FAILED', error: task.error || 'Renderful gagal menghasilkan gambar.' };
+      return { ok: true, imageDataUrl: task.outputs[0], promptUsed, quality: resolvedQuality, aspectRatio: ratio, size: OUTPUT_SIZES[ratio], inputMode: tool.inputMode, toolId: tool.id, variantId, creditsCost: 0, providerId: 'renderful', model: renderfulConfig.model, taskId: created.id };
+    } catch (error) {
+      return { ok: false, status: error?.status || 502, reason: error?.code || 'RENDERFUL_GENERATION_FAILED', error: error?.message || 'Renderful gagal menghasilkan gambar.' };
+    }
+  }
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
   const activeModel = effectiveConfig.defaultModel || DEFAULT_LLM_CONFIG.defaultModel;
   const samplingParams = buildLlmSamplingParams({

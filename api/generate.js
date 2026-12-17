@@ -3093,6 +3093,48 @@ RULES:
       if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'product-packshot-studio-v3', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
+      const requestedImageProvider = String(payload?.imageProvider || 'platform').trim();
+      if (requestedImageProvider === 'renderful') {
+        const renderfulModel = String(payload?.imageModel || '').trim();
+        const { data: planProfile } = await vaultSupabase.from('profiles').select('plan_tier,subscription_expires_at').eq('id', authData.user.id).maybeSingle();
+        const plan = String(planProfile?.plan_tier || '').toLowerCase();
+        const paidActive = (plan === 'pro' || plan === 'studio' || plan === 'admin') && (!planProfile?.subscription_expires_at || new Date(planProfile.subscription_expires_at).getTime() > Date.now());
+        if (!paidActive && !authCtx.isAdmin) return res.status(403).json({ success: false, error: 'BYOK_IMAGE_PRO_ONLY', message: 'Render gambar dengan API key Renderful khusus Creator Pro, Studio Business, atau Admin.' });
+        if (!/^[a-zA-Z0-9._:/-]{2,120}$/.test(renderfulModel)) return res.status(400).json({ success: false, error: 'RENDERFUL_MODEL_REQUIRED', message: 'Pilih model Renderful dari katalog terlebih dahulu.' });
+        const { data: credRow } = await vaultSupabase.from('provider_credentials').select('*').eq('user_id', authData.user.id).eq('provider', 'renderful').maybeSingle();
+        if (!credRow) return res.status(403).json({ success: false, error: 'RENDERFUL_KEY_NOT_CONNECTED', message: 'API key Renderful belum dihubungkan. Permintaan dihentikan tanpa memakai key platform.' });
+        let renderfulKey = '';
+        try {
+          const { decryptEnvelopePayload } = await import('../src/lib/byok-server-engine.mjs');
+          renderfulKey = String(decryptEnvelopePayload(credRow)?.apiKey || '').trim();
+        } catch { renderfulKey = ''; }
+        if (!renderfulKey) return res.status(400).json({ success: false, error: 'RENDERFUL_KEY_UNREADABLE', message: 'API key Renderful tidak dapat dibaca dari vault.' });
+        const referenceUrls = [];
+        try {
+          for (let index = 0; index < (Array.isArray(referenceImages) ? referenceImages.length : 0); index += 1) {
+            const raw = String(referenceImages[index]?.dataUrl || '');
+            const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+            if (!match) throw new Error('Format gambar referensi tidak didukung Renderful.');
+            const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+            const bucket = 'renderful-temp-inputs';
+            const storagePath = `${authData.user.id}/${Date.now()}-${index}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
+            try { await vaultSupabase.storage.createBucket(bucket, { public: false }); } catch { /* exists */ }
+            const { error: uploadErr } = await vaultSupabase.storage.from(bucket).upload(storagePath, Buffer.from(match[2], 'base64'), { contentType: `image/${match[1]}`, upsert: false });
+            if (uploadErr) throw new Error('Gagal mengunggah gambar referensi sementara.');
+            const { data: signed, error: signErr } = await vaultSupabase.storage.from(bucket).createSignedUrl(storagePath, 1800);
+            if (signErr || !signed?.signedUrl) throw new Error('Gagal membuat URL sementara gambar referensi.');
+            referenceUrls.push(signed.signedUrl);
+          }
+        } catch (error) {
+          return res.status(502).json({ success: false, error: 'RENDERFUL_REFERENCE_UPLOAD_FAILED', message: error?.message || 'Gagal menyiapkan gambar referensi untuk Renderful.' });
+        }
+        const result = await generateNanoBananaImage({
+          toolId, variantId, userBrief, referenceImages, quality: resolvedQuality, aspectRatio,
+          fetchImpl: globalThis.fetch, renderfulByok: { apiKey: renderfulKey, model: renderfulModel, referenceUrls },
+        });
+        if (!result.ok) return res.status(result.status || 502).json({ success: false, error: result.reason || 'RENDERFUL_GENERATION_FAILED', message: result.error || 'Renderful gagal menghasilkan gambar.', creditsCharged: 0 });
+        return res.status(200).json({ success: true, imageDataUrl: result.imageDataUrl, promptUsed: result.promptUsed, quality: result.quality, aspectRatio: result.aspectRatio, size: result.size, creditsCost: 0, newBalance: authCtx.currentBalance, toolId: result.toolId, providerId: 'renderful', model: renderfulModel, taskId: result.taskId });
+      }
       const result = await runToolWithKeyFailover('image', (key) =>
         generatePackshotImage({
           referenceImages,
