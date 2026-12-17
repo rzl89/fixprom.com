@@ -63,6 +63,7 @@ const MANUAL_INVITE_TABLE = 'manual_subscription_invitations';
 // ── AI Image Tools lifecycle management (integrated into the existing Admin API) ──
 const AI_IMAGE_REGISTRY_TABLE = 'ai_image_tool_registry';
 const AI_IMAGE_AUDIT_TABLE = 'ai_image_tool_audit_log';
+const AI_IMAGE_PROMPT_COPIES_TABLE = 'ai_image_tool_prompt_copies';
 const AI_IMAGE_SYSTEM_STUDIOS = [
   { tool_id: 'outfit-3-quarter-view', tool_name: 'Outfit 3 Quarter View Studio', category: 'Photography' },
   { tool_id: 'product-packshot-studio-v3', tool_name: 'Product Packshot Studio v3', category: 'Product & Brand' },
@@ -186,35 +187,88 @@ async function aiImagePermanentlyDeleteTool(tool, actor) {
   if (tool.is_protected) {
     throw aiImageAdminError('Studio sistem utama dilindungi dari penghapusan permanen.', 403, 'AI_IMAGE_PROTECTED_STUDIO');
   }
-  if (tool.status !== 'trash') {
-    throw aiImageAdminError('Pindahkan tool ke Trash sebelum menghapus permanen.', 409, 'AI_IMAGE_TOOL_NOT_IN_TRASH');
+  if (!['active', 'inactive', 'trash'].includes(tool.status)) {
+    throw aiImageAdminError('Status tool tidak dapat dihapus permanen.', 409, 'AI_IMAGE_PERMANENT_DELETE_INVALID_STATUS');
   }
-  // PostgREST only exposes the public schema. The private implementation is reached through
-  // the public service-role-only wrapper created in the permanent-delete migration.
-  const { data, error } = await supabase.rpc('admin_permanently_delete_ai_image_tool', {
-    p_tool_id: tool.tool_id,
-    p_actor_user_id: actor.userId,
-    p_actor_email: actor.email,
-    p_actor_role: actor.role,
-  });
-  if (error) {
-    console.error('[admin-users API] Permanent delete RPC failed:', error.code || 'unknown_error');
-    const rpcCode = String(error.code || '');
-    const status = rpcCode === '42501' ? 403
-      : rpcCode === 'P0002' || rpcCode === 'PGRST116' ? 404
-        : rpcCode === '22023' ? 400
-          : rpcCode === '55000' || rpcCode === '40001' || rpcCode === '23505' ? 409
-            : 500;
+
+  // Use the existing public tables through the service-role client. This does not depend on
+  // a custom RPC being present in PostgREST's schema cache, so permanent deletion works on the
+  // already-deployed database schema as well as fresh environments.
+  const deleteFailure = (error, stage) => {
+    console.error('[admin-users API] Permanent delete failed at ' + stage + ':', error?.code || 'unknown_error');
+    const code = String(error?.code || '');
+    const status = code === '42501' ? 403
+      : code === 'PGRST116' || code === 'P0002' ? 404
+        : code === '23505' || code === '40001' ? 409
+          : 500;
     const message = status === 500
       ? 'Penghapusan permanen gagal karena layanan database sementara tidak tersedia. Silakan coba lagi.'
-      : String(error.message || 'Penghapusan permanen gagal.');
-    throw aiImageAdminError(message, status, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
+      : String(error?.message || 'Penghapusan permanen gagal.');
+    return aiImageAdminError(message, status, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
+  };
+
+  const now = new Date().toISOString();
+  let deletedPromptCopyRows = 0;
+  const { data: deletedCopies, error: copiesError } = await supabase
+    .from(AI_IMAGE_PROMPT_COPIES_TABLE)
+    .delete()
+    .eq('tool_id', tool.tool_id)
+    .select('tool_id');
+  if (copiesError) throw deleteFailure(copiesError, 'prompt_copy_cleanup');
+  deletedPromptCopyRows = Array.isArray(deletedCopies) ? deletedCopies.length : 0;
+
+  const { data: updated, error: updateError } = await supabase
+    .from(AI_IMAGE_REGISTRY_TABLE)
+    .update({
+      status: 'permanently_deleted',
+      metadata: {},
+      deleted_at: now,
+      deleted_by: actor.userId,
+      updated_at: now,
+      updated_by: actor.userId,
+    })
+    .eq('tool_id', tool.tool_id)
+    .neq('status', 'permanently_deleted')
+    .eq('is_protected', false)
+    .select('tool_id,tool_name,status')
+    .maybeSingle();
+  if (updateError) throw deleteFailure(updateError, 'registry_update');
+  if (!updated || updated.status !== 'permanently_deleted') {
+    throw aiImageAdminError('Status tool berubah di sesi lain. Muat ulang daftar lalu coba kembali.', 409, 'AI_IMAGE_PERMANENT_DELETE_CONFLICT');
   }
-  if (!data?.success || data.status !== 'permanently_deleted') {
-    throw aiImageAdminError('Penghapusan permanen tidak memberikan konfirmasi sukses.', 500, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
+
+  let auditRecorded = true;
+  try {
+    const { error: auditError } = await supabase.from(AI_IMAGE_AUDIT_TABLE).insert({
+      tool_id: tool.tool_id,
+      tool_name: tool.tool_name,
+      action: 'permanent_delete',
+      actor_user_id: actor.userId,
+      actor_email: actor.email,
+      actor_role: actor.role,
+      details: {
+        previousStatus: tool.status,
+        newStatus: 'permanently_deleted',
+        deletedPromptCopyRows,
+        registryTombstoneKept: true,
+        auditAndCreditLedgerPreserved: true,
+        staticSourceAndPreviewAssetsRetained: true,
+      },
+    });
+    if (auditError) throw auditError;
+  } catch (auditError) {
+    auditRecorded = false;
+    console.error('[admin-users API] Permanent delete audit write failed:', auditError?.code || 'unknown_error');
   }
-  return { tool_id: data.toolId, tool_name: data.toolName, status: data.status,
-    deletedPromptCopyRows: data.deletedPromptCopyRows, registryTombstoneKept: data.registryTombstoneKept };
+
+  return {
+    tool_id: updated.tool_id || tool.tool_id,
+    tool_name: updated.tool_name || tool.tool_name,
+    status: 'permanently_deleted',
+    deletedPromptCopyRows,
+    registryTombstoneKept: true,
+    auditRecorded,
+  };
 }
 
 function aiImageGetIds(value) {

@@ -30,28 +30,32 @@ export interface AdminActionFeedback {
   message: string;
 }
 
+/** Legacy Trash rows are treated as inactive because Trash is no longer offered in the panel. */
+export function isAiImageToolInactive(status: AiImageToolStatus): boolean {
+  return status === 'inactive' || status === 'trash';
+}
+
 /**
- * Permanent deletion is a Trash-only action for verified Super Admins.
- * Regular Admins and protected system studios can only be restored from Trash.
+ * Super Admin can permanently delete any existing, unprotected tool directly from its current
+ * status. No soft-delete or Trash step is required. Regular Admins only manage visibility.
  */
 export function canPermanentlyDeleteAiImageTool(
   tool: Pick<AiImageAdminTool, 'status' | 'is_protected'>,
   isSuperAdmin: boolean
 ): boolean {
-  return Boolean(isSuperAdmin && tool.status === 'trash' && !tool.is_protected);
+  return Boolean(isSuperAdmin && tool.status !== 'permanently_deleted' && !tool.is_protected);
 }
 
 /**
- * Splits a mixed selection into the exact subset each bulk action is allowed to touch.
- * Bulk permanent deletion never includes active, inactive, or protected tools.
+ * Splits a mixed selection into the exact subset each bulk action may touch.
+ * Activation only affects inactive tools. Permanent deletion applies to every selected eligible
+ * tool regardless of whether it is active, inactive, or a legacy Trash row.
  */
 export function getAiImageBulkTargets<T extends AiImageAdminTool>(selected: T[], isSuperAdmin: boolean) {
   const ids = (items: T[]) => items.map((item) => item.tool_id);
   return {
     deactivate: ids(selected.filter((item) => item.status === 'active')),
-    activate: ids(selected.filter((item) => item.status === 'inactive')),
-    trash: ids(selected.filter((item) => item.status === 'active' || item.status === 'inactive')),
-    restore: ids(selected.filter((item) => item.status === 'trash')),
+    activate: ids(selected.filter((item) => isAiImageToolInactive(item.status))),
     permanentDelete: ids(selected.filter((item) => canPermanentlyDeleteAiImageTool(item, isSuperAdmin))),
   };
 }
@@ -70,9 +74,6 @@ function statusSuccessCopy(status: string): Pick<AdminActionFeedback, 'title' | 
   if (status === 'inactive') {
     return { title: 'Tool Dinonaktifkan', message: 'Tool disembunyikan dari katalog publik dan masih dapat diaktifkan kembali.' };
   }
-  if (status === 'trash') {
-    return { title: 'Tool Dipindahkan ke Trash', message: 'Tool tidak tampil di katalog publik dan masih dapat dipulihkan dari tab Trash.' };
-  }
   if (status === 'active') {
     return { title: 'Tool Diaktifkan', message: 'Tool aktif kembali dan tampil di katalog publik.' };
   }
@@ -85,7 +86,6 @@ function statusSuccessCopy(status: string): Pick<AdminActionFeedback, 'title' | 
  */
 export function summarizeAiImageAction(action: string, result: AiImageAdminActionResult): AdminActionFeedback {
   const isPermanentDelete = action.endsWith('permanent_delete');
-  const isRestore = action.endsWith('restore');
   const isBulk = action.includes('_bulk_');
 
   if (!isBulk) {
@@ -96,9 +96,6 @@ export function summarizeAiImageAction(action: string, result: AiImageAdminActio
         title: 'Tool Dihapus Permanen',
         message: `${copies} catatan Copy Prompt dihapus. Audit, transaksi kredit, dan aset gambar tetap tersimpan.`,
       };
-    }
-    if (isRestore) {
-      return { type: 'success', title: 'Tool Dipulihkan', message: 'Tool kembali aktif dan tampil di katalog publik.' };
     }
     return { type: 'success', ...statusSuccessCopy(String(result.tool?.status || '')) };
   }
@@ -146,9 +143,6 @@ export function summarizeAiImageAction(action: string, result: AiImageAdminActio
       title: 'Perubahan Sebagian Berhasil',
       message: `${updatedCount} tool berhasil diperbarui, ${failedCount} gagal. ${reason}`,
     };
-  }
-  if (isRestore) {
-    return { type: 'success', title: 'Tool Dipulihkan', message: `${updatedCount} tool kembali aktif dan tampil di katalog publik.` };
   }
   const copy = statusSuccessCopy(targetStatus);
   return {

@@ -8,7 +8,6 @@ import {
   Loader2,
   Power,
   RefreshCw,
-  RotateCcw,
   Search,
   ShieldCheck,
   Trash2,
@@ -21,13 +20,14 @@ import { useToast } from '@/components/ui/toast';
 import {
   canPermanentlyDeleteAiImageTool,
   getAiImageBulkTargets,
+  isAiImageToolInactive,
   summarizeAiImageAction,
   type AiImageAdminActionResult,
   type AiImageToolStatus,
 } from '@/lib/ai-image-tools-admin';
 
 type ToolStatus = AiImageToolStatus;
-type ViewTab = 'all' | ToolStatus | 'activity';
+type ViewTab = 'all' | 'active' | 'inactive' | 'permanently_deleted' | 'activity';
 type ToolRow = {
   tool_id: string;
   tool_name: string;
@@ -118,7 +118,6 @@ const STUDIOS: Record<string, Omit<Presentation, 'searchText'>> = {
 const TABS: Array<{ id: ViewTab; label: string }> = [
   { id: 'active', label: 'Aktif' },
   { id: 'inactive', label: 'Nonaktif' },
-  { id: 'trash', label: 'Trash' },
   { id: 'all', label: 'Semua' },
   { id: 'permanently_deleted', label: 'Dihapus Permanen' },
   { id: 'activity', label: 'Riwayat Aktivitas' },
@@ -128,7 +127,6 @@ const ACTION_BUTTON =
   'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9';
 const ACTION_NEUTRAL = ACTION_BUTTON + ' border-white/10 bg-white/5 text-zinc-200 hover:border-white/20 hover:bg-white/10';
 const ACTION_POSITIVE = ACTION_BUTTON + ' border-emerald-400/25 bg-emerald-400/10 text-emerald-200 hover:border-emerald-400/40 hover:bg-emerald-400/15';
-const ACTION_DANGER = ACTION_BUTTON + ' border-rose-500/25 bg-rose-500/10 text-rose-200 hover:border-rose-400/40 hover:bg-rose-500/15';
 const ACTION_PERMANENT = ACTION_BUTTON + ' border-rose-500/35 bg-rose-500/15 text-rose-100 hover:border-rose-400/55 hover:bg-rose-500/25';
 const ACTION_QUIET =
   'inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70';
@@ -155,13 +153,12 @@ async function requestAdminApi(path: string, method: 'GET' | 'POST' = 'GET', bod
 }
 
 function statusLabel(status: ToolStatus) {
-  return status === 'active' ? 'Aktif' : status === 'inactive' ? 'Nonaktif' : status === 'trash' ? 'Trash' : 'Dihapus permanen';
+  return status === 'active' ? 'Aktif' : isAiImageToolInactive(status) ? 'Nonaktif' : 'Dihapus permanen';
 }
 
 function statusBadgeClass(status: ToolStatus) {
   if (status === 'active') return 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300';
-  if (status === 'inactive') return 'border-amber-400/20 bg-amber-400/10 text-amber-200';
-  if (status === 'trash') return 'border-rose-400/20 bg-rose-400/10 text-rose-200';
+  if (isAiImageToolInactive(status)) return 'border-amber-400/20 bg-amber-400/10 text-amber-200';
   return 'border-white/10 bg-white/5 text-zinc-400';
 }
 
@@ -273,12 +270,16 @@ export const AiImageToolsManager: React.FC = () => {
   const counts = useMemo(() => ({
     total: tools.length,
     active: tools.filter((item) => item.status === 'active').length,
-    inactive: tools.filter((item) => item.status === 'inactive').length,
-    trash: tools.filter((item) => item.status === 'trash').length,
+    inactive: tools.filter((item) => isAiImageToolInactive(item.status)).length,
     permanently_deleted: tools.filter((item) => item.status === 'permanently_deleted').length,
   }), [tools]);
   const presentations = useMemo(() => new Map(tools.map((item) => [item.tool_id, getPresentation(item)])), [tools]);
-  const statusTools = useMemo(() => tools.filter((item) => tab === 'all' || item.status === tab), [tools, tab]);
+  const statusTools = useMemo(() => tools.filter((item) => {
+    if (tab === 'all') return true;
+    if (tab === 'active') return item.status === 'active';
+    if (tab === 'inactive') return isAiImageToolInactive(item.status);
+    return item.status === tab;
+  }), [tools, tab]);
   const categoryCounts = useMemo(() => {
     const result: Record<string, number> = {};
     CATEGORIES.forEach((item) => { result[item] = 0; });
@@ -360,14 +361,6 @@ export const AiImageToolsManager: React.FC = () => {
     void perform('ai_image_tools_permanent_delete', { toolId: tool.tool_id }, deleteConfirm([tool]));
   };
 
-  const moveToTrash = (tool: ToolRow) => {
-    void perform(
-      'ai_image_tools_change_status',
-      { toolId: tool.tool_id, status: 'trash' },
-      'Pindahkan "' + tool.tool_name + '" ke Trash?\n\nTool tidak akan tampil di katalog publik dan masih dapat dipulihkan dari tab Trash.'
-    );
-  };
-
   const renderActionButtons = (tool: ToolRow) => {
     const buttons: React.ReactNode[] = [];
     if (tool.status === 'active') {
@@ -377,35 +370,21 @@ export const AiImageToolsManager: React.FC = () => {
         </button>
       );
     }
-    if (tool.status === 'inactive') {
+    if (isAiImageToolInactive(tool.status)) {
       buttons.push(
         <button key="activate" type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'active' })} className={ACTION_POSITIVE}>
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Aktifkan
         </button>
       );
     }
-    if (tool.status === 'active' || tool.status === 'inactive') {
+    if (canPermanentlyDeleteAiImageTool(tool, isSuperAdmin)) {
       buttons.push(
-        <button key="trash" type="button" disabled={busy} onClick={() => moveToTrash(tool)} className={ACTION_DANGER}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Pindahkan ke Trash
+        <button key="permanent" type="button" disabled={busy} onClick={() => permanentDeleteOne(tool)} className={ACTION_PERMANENT}>
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Hapus permanen
         </button>
       );
     }
-    if (tool.status === 'trash') {
-      buttons.push(
-        <button key="restore" type="button" disabled={busy} onClick={() => void perform('ai_image_tools_restore', { toolId: tool.tool_id })} className={ACTION_POSITIVE}>
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Pulihkan
-        </button>
-      );
-      if (canPermanentlyDeleteAiImageTool(tool, isSuperAdmin)) {
-        buttons.push(
-          <button key="permanent" type="button" disabled={busy} onClick={() => permanentDeleteOne(tool)} className={ACTION_PERMANENT}>
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Hapus permanen
-          </button>
-        );
-      }
-    }
-    if (buttons.length) return <div className="flex flex-wrap gap-2 lg:justify-end">{buttons}</div>;
+    if (buttons.length) return <div className="flex flex-wrap gap-2 lg:shrink-0 lg:justify-end">{buttons}</div>;
     if (tool.status === 'permanently_deleted') {
       return <p className="text-[11px] leading-relaxed text-zinc-500 lg:max-w-44 lg:text-right">Tidak dapat dipulihkan. Riwayat tetap tersimpan.</p>;
     }
@@ -472,7 +451,6 @@ export const AiImageToolsManager: React.FC = () => {
     { label: 'Total terdaftar', value: counts.total, icon: <Layers className="h-4 w-4" />, tone: 'text-zinc-400' },
     { label: 'Aktif', value: counts.active, icon: <CheckCircle2 className="h-4 w-4" />, tone: 'text-emerald-300' },
     { label: 'Nonaktif', value: counts.inactive, icon: <Power className="h-4 w-4" />, tone: 'text-amber-300' },
-    { label: 'Di Trash', value: counts.trash, icon: <Trash2 className="h-4 w-4" />, tone: 'text-rose-300' },
     { label: 'Dihapus permanen', value: counts.permanently_deleted, icon: <XCircle className="h-4 w-4" />, tone: 'text-zinc-500' },
   ];
 
@@ -487,7 +465,7 @@ export const AiImageToolsManager: React.FC = () => {
             </div>
             <h2 className="mt-2 font-display text-xl font-bold text-white">Kelola AI Image Tools</h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-zinc-400">
-              Atur tool yang tampil di katalog publik. Hapus memindahkan tool ke Trash agar masih bisa dipulihkan. Hapus permanen hanya tersedia untuk Super Admin dari tab Trash.
+              Atur tool yang tampil di katalog publik atau hapus permanen langsung dari daftar. Penghapusan permanen hanya tersedia untuk Super Admin dan tidak dapat dibatalkan.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -505,7 +483,7 @@ export const AiImageToolsManager: React.FC = () => {
             </button>
           </div>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {statCards.map((item) => (
             <div key={item.label} className="rounded-xl border border-white/5 bg-black/25 p-3">
               <div className="flex items-center justify-between gap-2 text-zinc-500">
@@ -631,21 +609,6 @@ export const AiImageToolsManager: React.FC = () => {
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Aktifkan ({bulkTargets.activate.length})
                     </button>
                   )}
-                  {bulkTargets.restore.length > 0 && (
-                    <button type="button" disabled={busy} onClick={() => void perform('ai_image_tools_bulk_restore', { toolIds: bulkTargets.restore })} className={ACTION_POSITIVE}>
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Pulihkan ({bulkTargets.restore.length})
-                    </button>
-                  )}
-                  {bulkTargets.trash.length > 0 && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: bulkTargets.trash, status: 'trash' }, 'Pindahkan ' + bulkTargets.trash.length + ' tool terpilih ke Trash?\n\nTool tidak akan tampil di katalog publik dan masih dapat dipulihkan dari tab Trash.')}
-                      className={ACTION_DANGER}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Pindahkan ke Trash ({bulkTargets.trash.length})
-                    </button>
-                  )}
                   {isSuperAdmin && bulkTargets.permanentDelete.length > 0 && (
                     <button
                       type="button"
@@ -687,7 +650,7 @@ export const AiImageToolsManager: React.FC = () => {
       <p className="flex items-start gap-2 rounded-xl border border-white/5 bg-[#111115] px-4 py-3 text-[11px] leading-relaxed text-zinc-400">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
         <span>
-          Hapus memindahkan tool ke Trash dan masih dapat dipulihkan. Hapus permanen hanya tersedia bagi Super Admin untuk tool di Trash yang tidak dilindungi. Klaim Copy Prompt tool dibersihkan; riwayat audit, transaksi kredit, dan aset gambar tetap disimpan.
+          Hapus permanen langsung membersihkan tool dari katalog tanpa memindahkannya ke Trash. Tindakan ini hanya tersedia bagi Super Admin, tidak dapat dibatalkan, dan tidak berlaku untuk studio yang dilindungi. Klaim Copy Prompt tool dibersihkan; riwayat audit, transaksi kredit, dan aset gambar tetap disimpan.
         </span>
       </p>
 

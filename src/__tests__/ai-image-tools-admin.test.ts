@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   canPermanentlyDeleteAiImageTool,
   getAiImageBulkTargets,
+  isAiImageToolInactive,
   summarizeAiImageAction,
   type AiImageAdminTool,
 } from '../lib/ai-image-tools-admin';
@@ -15,39 +16,47 @@ const tool = (tool_id: string, status: AiImageAdminTool['status'], is_protected 
   is_protected,
 });
 
-describe('AI Image Tools deletion policy', () => {
-  it('allows permanent deletion only for a verified Super Admin and only after the tool is in Trash', () => {
+describe('AI Image Tools direct permanent deletion policy', () => {
+  it('allows a verified Super Admin to permanently delete any existing unprotected tool without a Trash step', () => {
+    expect(canPermanentlyDeleteAiImageTool(tool('a', 'active'), true)).toBe(true);
+    expect(canPermanentlyDeleteAiImageTool(tool('a', 'inactive'), true)).toBe(true);
     expect(canPermanentlyDeleteAiImageTool(tool('a', 'trash'), true)).toBe(true);
-    expect(canPermanentlyDeleteAiImageTool(tool('a', 'trash'), false)).toBe(false);
-    expect(canPermanentlyDeleteAiImageTool(tool('a', 'active'), true)).toBe(false);
-    expect(canPermanentlyDeleteAiImageTool(tool('a', 'inactive'), true)).toBe(false);
     expect(canPermanentlyDeleteAiImageTool(tool('a', 'permanently_deleted'), true)).toBe(false);
+    expect(canPermanentlyDeleteAiImageTool(tool('studio', 'active', true), true)).toBe(false);
     expect(canPermanentlyDeleteAiImageTool(tool('studio', 'trash', true), true)).toBe(false);
   });
 
-  it('splits a mixed selection so each bulk action only touches tools in a valid status', () => {
+  it('does not expose permanent deletion to regular Admins', () => {
+    expect(canPermanentlyDeleteAiImageTool(tool('a', 'active'), false)).toBe(false);
+    expect(canPermanentlyDeleteAiImageTool(tool('a', 'inactive'), false)).toBe(false);
+    expect(canPermanentlyDeleteAiImageTool(tool('a', 'trash'), false)).toBe(false);
+  });
+
+  it('treats legacy Trash rows as inactive and offers no soft-delete, restore, or trash bulk targets', () => {
+    expect(isAiImageToolInactive('inactive')).toBe(true);
+    expect(isAiImageToolInactive('trash')).toBe(true);
+    expect(isAiImageToolInactive('active')).toBe(false);
+    expect(isAiImageToolInactive('permanently_deleted')).toBe(false);
+
     const selection = [
       tool('active-a', 'active'),
       tool('active-b', 'active'),
       tool('inactive-a', 'inactive'),
-      tool('trash-a', 'trash'),
+      tool('legacy-trash', 'trash'),
       tool('studio-trash', 'trash', true),
       tool('deleted-a', 'permanently_deleted'),
     ];
-
     const adminTargets = getAiImageBulkTargets(selection, false);
     expect(adminTargets).toEqual({
       deactivate: ['active-a', 'active-b'],
-      activate: ['inactive-a'],
-      trash: ['active-a', 'active-b', 'inactive-a'],
-      restore: ['trash-a', 'studio-trash'],
+      activate: ['inactive-a', 'legacy-trash', 'studio-trash'],
       permanentDelete: [],
     });
+    expect('trash' in adminTargets).toBe(false);
+    expect('restore' in adminTargets).toBe(false);
 
     const superAdminTargets = getAiImageBulkTargets(selection, true);
-    expect(superAdminTargets.permanentDelete).toEqual(['trash-a']);
-    expect(superAdminTargets.trash).toEqual(['active-a', 'active-b', 'inactive-a']);
-    expect(superAdminTargets.restore).toEqual(['trash-a', 'studio-trash']);
+    expect(superAdminTargets.permanentDelete).toEqual(['active-a', 'active-b', 'inactive-a', 'legacy-trash']);
   });
 });
 
@@ -90,8 +99,8 @@ describe('AI Image Tools action feedback', () => {
     const feedback = summarizeAiImageAction('ai_image_tools_bulk_permanent_delete', {
       updated: [],
       failed: [
-        { toolId: 'a', message: 'Pindahkan tool ke Trash sebelum menghapus permanen.' },
-        { toolId: 'b', message: 'Pindahkan tool ke Trash sebelum menghapus permanen.' },
+        { toolId: 'a', message: 'Penghapusan permanen gagal karena layanan database sementara tidak tersedia.' },
+        { toolId: 'b', message: 'Penghapusan permanen gagal karena layanan database sementara tidak tersedia.' },
       ],
     });
     expect(feedback.type).toBe('error');
@@ -100,10 +109,14 @@ describe('AI Image Tools action feedback', () => {
     expect(feedback.message).not.toContain('0 berhasil');
   });
 
-  it('uses clear soft-delete copy and distinguishes successful, partial, and failed status changes', () => {
-    expect(summarizeAiImageAction('ai_image_tools_change_status', { tool: { status: 'trash' } })).toMatchObject({
+  it('keeps visibility feedback clear and distinguishes successful, partial, and failed status changes', () => {
+    expect(summarizeAiImageAction('ai_image_tools_change_status', { tool: { status: 'inactive' } })).toMatchObject({
       type: 'success',
-      title: 'Tool Dipindahkan ke Trash',
+      title: 'Tool Dinonaktifkan',
+    });
+    expect(summarizeAiImageAction('ai_image_tools_change_status', { tool: { status: 'active' } })).toMatchObject({
+      type: 'success',
+      title: 'Tool Diaktifkan',
     });
     expect(summarizeAiImageAction('ai_image_tools_bulk_change_status', {
       updated: [{ tool_id: 'a', status: 'inactive' }],
@@ -120,40 +133,45 @@ describe('AI Image Tools action feedback', () => {
   });
 });
 
-describe('AI Image Tools permanent delete transport and database contract', () => {
-  const api = read('api/admin-users.js');
-  const migration = read('supabase/migrations/20261217180000_ai_image_tools_delete_rpc.sql');
+describe('AI Image Tools permanent delete uses existing REST tables, not an unapplied RPC', () => {
+  const api = read('api/admin-users.js').replace(/\r\n/g, '\n');
   const component = read('src/components/admin/AiImageToolsManager.tsx');
 
-  it('calls the PostgREST-exposed public RPC instead of the unreachable private schema', () => {
+  it('does not depend on a private schema or custom RPC and allows permanent deletion from any live status', () => {
     expect(api).not.toContain(".schema('private')");
-    expect(api).toContain("supabase.rpc('admin_permanently_delete_ai_image_tool'");
-    expect(api).toContain("if (tool.status !== 'trash')");
-    expect(migration).toContain('create or replace function public.admin_permanently_delete_ai_image_tool(');
-    expect(migration).toContain('select private.admin_permanently_delete_ai_image_tool(');
+    expect(api).not.toContain("supabase.rpc('admin_permanently_delete_ai_image_tool'");
+    expect(api).toContain("if (!['active', 'inactive', 'trash'].includes(tool.status))");
+    expect(api).not.toContain('Pindahkan tool ke Trash sebelum menghapus permanen.');
+    expect(fs.existsSync(path.resolve(process.cwd(), 'supabase/migrations/20261217180000_ai_image_tools_delete_rpc.sql'))).toBe(false);
   });
 
-  it('locks the public wrapper to service_role only', () => {
-    expect(migration).toContain('revoke all on function public.admin_permanently_delete_ai_image_tool(text, uuid, text, text) from public, anon, authenticated;');
-    expect(migration).toContain('grant execute on function public.admin_permanently_delete_ai_image_tool(text, uuid, text, text) to service_role;');
-    expect(migration).not.toMatch(/grant execute on function public\.admin_permanently_delete_ai_image_tool[^;]+to (anon|authenticated)/);
+  it('performs cleanup through existing public tables with the service-role client', () => {
+    expect(api).toContain("const AI_IMAGE_PROMPT_COPIES_TABLE = 'ai_image_tool_prompt_copies';");
+    expect(api).toContain('.from(AI_IMAGE_PROMPT_COPIES_TABLE)');
+    expect(api).toContain(".delete()\n    .eq('tool_id', tool.tool_id)\n    .select('tool_id')");
+    expect(api).toContain("status: 'permanently_deleted'");
+    expect(api).toContain(".neq('status', 'permanently_deleted')\n    .eq('is_protected', false)");
+    expect(api).toContain('.from(AI_IMAGE_AUDIT_TABLE).insert({');
+    expect(api).not.toMatch(/\.from\(AI_IMAGE_PROMPT_COPIES_TABLE\)[\s\S]{0,200}\.delete\(\)[\s\S]{0,150}\.eq\('user_id'/);
   });
 
-  it('cleans operational prompt-copy claims atomically but preserves tombstones, audit, and credit records', () => {
-    expect(migration).toContain("if v_tool.status <> 'trash' then");
-    expect(migration).toContain('delete from public.ai_image_tool_prompt_copies where tool_id = v_tool.tool_id;');
-    expect(migration).toContain("set status = 'permanently_deleted'");
-    expect(migration).toContain('where tool_id = v_tool.tool_id and status = \'trash\' and is_protected = false;');
-    expect(migration).toContain("insert into public.ai_image_tool_audit_log");
-    expect(migration).not.toMatch(/delete from public\.(ai_image_tool_audit_log|credit_transactions)/);
-    expect(migration).not.toContain('delete from public.ai_image_tool_registry');
+  it('logs the failing database stage and returns a clear message without leaking schema internals', () => {
+    expect(api).toContain("console.error('[admin-users API] Permanent delete failed at ' + stage + ':', error?.code || 'unknown_error')");
+    expect(api).toContain("'Penghapusan permanen gagal karena layanan database sementara tidak tersedia. Silakan coba lagi.'");
+    expect(api).not.toContain('Invalid schema: private');
   });
 
-  it('keeps the UI aligned with the trash-first policy and handles failures honestly', () => {
+  it('removes every soft-delete, Trash, and restore choice from the admin manager', () => {
     expect(component).toContain('canPermanentlyDeleteAiImageTool(tool, isSuperAdmin)');
     expect(component).toContain('getAiImageBulkTargets(selectedVisible, isSuperAdmin)');
+    expect(component).not.toContain("id: 'trash'");
+    expect(component).not.toContain('moveToTrash');
+    expect(component).not.toContain('Pindahkan ke Trash');
+    expect(component).not.toContain('Pulihkan (');
+    expect(component).not.toContain('ACTION_DANGER');
     expect(component).not.toContain("isSuperAdmin ? 'Hapus permanen' : 'Hapus'");
     expect(component).not.toContain('Sebagian perubahan berhasil');
+    expect(component).toContain('Hapus permanen');
     expect(component).toContain('summarizeAiImageAction(action, result as AiImageAdminActionResult)');
   });
 });
