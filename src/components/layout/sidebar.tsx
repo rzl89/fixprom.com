@@ -24,7 +24,7 @@ import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
-import { AI_IMAGE_TOOLS_TOTAL } from '@/data/nano-banana-tools.mjs';
+import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -51,6 +51,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
   const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
+  const { visibleToolCount, status: aiToolsVisibilityStatus } = useAiImageToolsVisibility();
+  const visibleToolBadge = visibleToolCount !== null ? String(visibleToolCount) : aiToolsVisibilityStatus === 'loading' ? '…' : '—';
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
 
   const displayName =
@@ -80,7 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           to: '/tools',
           label: t('AI Image Tools', 'AI Image Tools'),
           icon: <Sparkles className="w-4 h-4" />,
-          badge: canAccessVisualTools(subscription) ? String(AI_IMAGE_TOOLS_TOTAL) : 'PRO',
+          badge: canAccessVisualTools(subscription) ? visibleToolBadge : 'PRO',
           end: true,
         },
         {

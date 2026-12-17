@@ -122,7 +122,8 @@ describe('AI Image Tools public visibility response', () => {
     expect(studio).toContain('onClick={retryVisibility}');
     expect(studio).toContain('tools.filter((tool) => !hiddenToolIds.has(tool.id))');
     expect(landing).toContain('useAiImageToolsVisibility()');
-    expect(landing).toContain('return visibilityReady && !hiddenAiImageToolIds.has(item.toolId)');
+    expect(landing).toContain('getActivePublicAiImageTools(language, visibilityReady ? hiddenAiImageToolIds : null)');
+    expect(read('src/lib/ai-image-tools-public.ts')).toContain('if (hiddenToolIds === null) return [];');
     expect(read('src/lib/category-tool-recommendations.ts')).toContain('hiddenToolIds === null || Boolean(hiddenToolIds?.has(toolId))');
     expect(read('src/pages/idea-studio-page.tsx')).toContain("aiImageVisibilityStatus === 'ready' ? hiddenAiImageToolIds : null");
     expect(read('api/generate.js')).toContain("if (data && data.status !== 'active')");

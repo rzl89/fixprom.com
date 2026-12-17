@@ -68,13 +68,15 @@ describe('Three.Quarks motion graphic presets & integration', () => {
     expect(canvasSource).toContain('Trigger Burst VFX');
   });
 
-  it('integrates Three.Quarks into Landing Hero, Style #21 live preview, and Style #21 registry keywords', () => {
+  it('keeps Three.Quarks for Style #21 while the refreshed Landing Hero uses the real interactive catalog stage', () => {
     const landingSource = fs.readFileSync(
       path.join(ROOT, 'src/pages/landing-page.tsx'),
       'utf8'
     );
-    expect(landingSource).toContain('<QuarksMotionCanvas');
-    expect(landingSource).toContain('variant="editorial_hero"');
+    expect(landingSource).not.toContain('<QuarksMotionCanvas');
+    expect(landingSource).toContain('<LandingHeroDemo');
+    expect(landingSource).toContain('getActivePublicAiImageTools');
+    expect(landingSource).toContain('<LandingToolDirectory');
 
     const studioSource = fs.readFileSync(
       path.join(ROOT, 'src/pages/idea-studio-page.tsx'),

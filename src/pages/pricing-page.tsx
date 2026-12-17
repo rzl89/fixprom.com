@@ -28,6 +28,7 @@ import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import { useAuthStore } from '@/stores/auth-store';
+import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
 import { supabase } from '@/lib/supabase';
 import {
   useSubscriptionStore,
@@ -49,6 +50,8 @@ export const PricingPage: React.FC = () => {
   const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
   const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
+  const { visibleToolCount } = useAiImageToolsVisibility();
+  const displayAiToolCount = visibleToolCount === null ? '…' : String(visibleToolCount);
   const { user, profile } = useAuthStore();
   const {
     subscription,
@@ -663,8 +666,8 @@ export const PricingPage: React.FC = () => {
                     `All ${activeCategoryCount} Content Categories Unlocked`
                   ),
                   t(
-                    'AI Image Tools (77 Tools dalam 6 Kategori — termasuk Product Advertising Storyboard, Outfit 3 Quarter View & Packshot Studio)',
-                    'AI Image Tools (77 Tools across 6 Categories — incl. Product Advertising Storyboard, Outfit 3 Quarter View & Packshot Studio)'
+                    `AI Image Tools (${displayAiToolCount} Tools Aktif dalam 6 Kategori, termasuk Outfit 3 Quarter View, Packshot Studio & Character Turnaround)`,
+                    `AI Image Tools (${displayAiToolCount} Active Tools across 6 Categories, incl. Outfit 3 Quarter View, Packshot Studio & Character Turnaround)`
                   ),
                   t(
                     '1 Brand Style Profile Tersimpan di Packshot Studio',

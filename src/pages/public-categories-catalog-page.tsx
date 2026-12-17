@@ -68,7 +68,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             <div className="leading-tight">
               <span className="font-display font-bold text-base text-ink block">Fixprom</span>
               <span className="text-[11px] text-ink-secondary hidden sm:block">
-                {t('Direktori 24 Kategori & 27 Gaya Visual AI', '24 Categories & 27 AI Visual Styles Directory')}
+                {t(`Direktori ${categories.length} Kategori & 27 Gaya Visual AI`, `${categories.length} Categories & 27 AI Visual Styles Directory`)}
               </span>
             </div>
           </NavLink>
@@ -117,13 +117,13 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
 
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF2DC] border border-[#F0CFA0] text-[#B85D14] text-xs font-bold">
               <Grid3X3 className="w-3.5 h-3.5" />
-              <span>{t('Katalog Resmi Fixprom Studio v2.7', 'Official Fixprom Studio v2.7 Catalog')}</span>
+              <span>{t('Katalog Resmi Fixprom Studio', 'Official Fixprom Studio Catalog')}</span>
             </div>
 
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink tracking-tight leading-[1.12]">
               {t(
-                '24 Kategori Ide Konten TikTok, Reels & YouTube Shorts Viral + 27 Gaya Visual Video AI',
-                '24 Viral TikTok, Reels & YouTube Shorts Categories + 26 Cinematic AI Video Styles'
+                `${categories.length} Kategori Ide Konten TikTok, Reels & YouTube Shorts Viral + 27 Gaya Visual Video AI`,
+                `${categories.length} Viral TikTok, Reels & YouTube Shorts Categories + 27 Cinematic AI Video Styles`
               )}
             </h1>
 
@@ -181,7 +181,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
           </div>
 
           {/* 24 Categories Grid */}
-          <section aria-label="24 Kategori Konten" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <section aria-label={`${categories.length} Kategori Konten`} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredCategories.map((cat, index) => {
               const smart = resolveMcpCategorySmartDefaults(cat.id);
               const matchingGuide = getSeoGuideByCategoryId(cat.id);

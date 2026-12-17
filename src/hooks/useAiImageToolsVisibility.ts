@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { getVisiblePublicAiImageToolCount } from '@/lib/ai-image-tools-public';
 
 export const AI_IMAGE_TOOLS_PUBLIC_STATUS_URL = '/api/admin-users?action=ai_image_tools_public_status';
 export type AiImageToolsVisibilityStatus = 'loading' | 'ready' | 'error';
@@ -65,5 +66,6 @@ export function useAiImageToolsVisibility() {
   }, [attempt]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  return { hiddenToolIds, status, retry };
+  const visibleToolCount = status === 'ready' ? getVisiblePublicAiImageToolCount(hiddenToolIds) : null;
+  return { hiddenToolIds, status, visibleToolCount, retry };
 }
