@@ -177,18 +177,27 @@ async function aiImageRestoreTool(tool, actor) {
 }
 
 async function aiImagePermanentlyDeleteTool(tool, actor) {
-  if (!actor.isSuperAdmin) throw aiImageAdminError('Hanya Super Admin yang dapat menghapus permanen.', 403, 'AI_IMAGE_SUPERADMIN_REQUIRED');
-  if (!tool || tool.status !== 'trash') throw aiImageAdminError('Pindahkan tool ke Trash terlebih dahulu sebelum menghapus permanen.', 409, 'AI_IMAGE_TOOL_MUST_BE_IN_TRASH');
-  if (tool.is_protected) throw aiImageAdminError('Studio sistem utama dilindungi dari penghapusan permanen.', 403, 'AI_IMAGE_PROTECTED_STUDIO');
-  const now = new Date().toISOString();
-  const { data, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE).update({
-    status: 'permanently_deleted', deleted_at: now, deleted_by: actor.userId, updated_at: now, updated_by: actor.userId,
-  }).eq('tool_id', tool.tool_id).eq('status', 'trash').eq('is_protected', false)
-    .select('tool_id,tool_name,tool_type,category,status,is_protected,deleted_at').maybeSingle();
-  if (error) throw aiImageAdminError(error.message, 500, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
-  if (!data) throw aiImageAdminError('Penghapusan permanen gagal karena status tool berubah.', 409, 'AI_IMAGE_PERMANENT_DELETE_CONFLICT');
-  await aiImageWriteAudit(tool, 'permanent_delete', actor, { previousStatus: tool.status, newStatus: 'permanently_deleted' });
-  return data;
+  if (!actor.isSuperAdmin || !actor.userId) {
+    throw aiImageAdminError('Hanya Super Admin terverifikasi yang dapat menghapus permanen.', 403, 'AI_IMAGE_SUPERADMIN_REQUIRED');
+  }
+  if (!tool || tool.status === 'permanently_deleted') {
+    throw aiImageAdminError('Tool tidak ditemukan atau sudah dihapus permanen.', 404, 'AI_IMAGE_TOOL_NOT_FOUND');
+  }
+  if (tool.is_protected) {
+    throw aiImageAdminError('Studio sistem utama dilindungi dari penghapusan permanen.', 403, 'AI_IMAGE_PROTECTED_STUDIO');
+  }
+  const { data, error } = await supabase.schema('private').rpc('admin_permanently_delete_ai_image_tool', {
+    p_tool_id: tool.tool_id,
+    p_actor_user_id: actor.userId,
+    p_actor_email: actor.email,
+    p_actor_role: actor.role,
+  });
+  if (error) throw aiImageAdminError(error.message || 'Penghapusan permanen gagal.', 500, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
+  if (!data?.success || data.status !== 'permanently_deleted') {
+    throw aiImageAdminError('Penghapusan permanen tidak memberikan konfirmasi sukses.', 500, 'AI_IMAGE_PERMANENT_DELETE_FAILED');
+  }
+  return { tool_id: data.toolId, tool_name: data.toolName, status: data.status,
+    deletedPromptCopyRows: data.deletedPromptCopyRows, registryTombstoneKept: data.registryTombstoneKept };
 }
 
 function aiImageGetIds(value) {
