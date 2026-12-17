@@ -31,6 +31,8 @@ export interface ByokProviderSpec {
 
 export const BYOK_PROVIDERS: ByokProviderSpec[];
 export const ALLOWED_PROVIDER_ORIGINS_MAP: Record<string, string[]>;
+export const BYOK_DYNAMIC_CAPABILITIES: Readonly<Record<string, readonly string[]>>;
+export const BYOK_SERVICE_LABELS: Readonly<Record<string, string>>;
 
 export function getByokProviderSpec(idOrModelOrName?: string): ByokProviderSpec | null;
 export function isUrlAllowlistedForProvider(providerId: string, targetUrl: string): boolean;

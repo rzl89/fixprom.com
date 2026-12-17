@@ -1,186 +1,239 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image as ImageIcon, Loader2, Play, RefreshCw, Upload, Video } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Image as ImageIcon, Loader2, Play, RefreshCw, Upload } from 'lucide-react';
 import { useByokStore } from '@/stores/byok-store';
 import { useToast } from '@/components/ui/toast';
+import { BYOK_DYNAMIC_CAPABILITIES, BYOK_SERVICE_LABELS } from '@/lib/byok-providers.mjs';
 
-type StudioMode = 'image' | 'video';
-type RemoteModel = { id: string; name?: string; provider?: string };
-const IMAGE_FALLBACK: RemoteModel[] = [{ id: 'flux-schnell', name: 'Flux Schnell' }, { id: 'flux-dev', name: 'Flux Dev' }];
-const EDIT_FALLBACK: RemoteModel[] = [{ id: 'flux-kontext-pro-i2i', name: 'Flux Kontext Pro (Edit)' }, { id: 'flux-2-pro-i2i', name: 'Flux 2 Pro (Edit)' }];
-const VIDEO_FALLBACK: RemoteModel[] = [{ id: 'kling-v2-6-i2v', name: 'Kling v2.6 Image-to-Video' }, { id: 'wan-2.6-i2v', name: 'WAN 2.6 Image-to-Video' }];
+type RemoteModel = { id: string; name?: string; provider?: string; type?: string };
+const MEDIA_SERVICES = new Set(['image-to-image', 'image-to-video', 'upscale']);
+const PROMPT_REQUIRED_SERVICES = new Set(['text-to-image', 'text-to-video', 'image-to-video']);
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.onerror = () => reject(new Error('Gagal membaca file sumber.'));
     reader.readAsDataURL(file);
   });
 }
-
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Renderful BYOK studio: uses the user's own encrypted Renderful key for image generation
- * (text-to-image or image-to-image) and image-to-video. No Fixprom credits are deducted.
+ * Unified BYOK studio. Providers come only from verified stored credentials that declare
+ * dynamic catalog capabilities. Services are filtered by provider capability and models come
+ * from the provider catalog. No provider/model is hardcoded as a default or fallback.
  */
 export const RenderfulStudio: React.FC = () => {
   const { showToast } = useToast();
+  const credentials = useByokStore((s) => s.credentials);
   const renderfulInvoke = useByokStore((s) => s.renderfulInvoke);
-  const connected = useByokStore((s) => s.credentials.some((c) => c.providerId === 'renderful' && c.status === 'active'));
-  const [mode, setMode] = useState<StudioMode>('image');
-  const [prompt, setPrompt] = useState('');
-  const [model, setModel] = useState('flux-schnell');
-  const [models, setModels] = useState<RemoteModel[]>(IMAGE_FALLBACK);
+  const connectedProviders = useMemo(
+    () => credentials.filter((credential) => {
+      const providerId = String(credential.providerId || '');
+      return credential.status === 'active' && (BYOK_DYNAMIC_CAPABILITIES[providerId]?.length || 0) > 0;
+    }),
+    [credentials]
+  );
+  const [selectedProviderId, setSelectedProviderId] = useState('');
+  const [selectedService, setSelectedService] = useState('');
+  const [selectedModel, setSelectedModel] = useState('');
+  const [models, setModels] = useState<RemoteModel[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
-  const [referenceFile, setReferenceFile] = useState<File | null>(null);
+  const [modelsError, setModelsError] = useState('');
+  const [prompt, setPrompt] = useState('');
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusText, setStatusText] = useState('');
-  const [imageOutputs, setImageOutputs] = useState<string[]>([]);
-  const [videoOutput, setVideoOutput] = useState('');
+  const [outputs, setOutputs] = useState<string[]>([]);
   const [error, setError] = useState('');
   const cancelledRef = useRef(false);
   useEffect(() => () => { cancelledRef.current = true; }, []);
 
+  const effectiveProviderId = connectedProviders.some((item) => item.providerId === selectedProviderId)
+    ? selectedProviderId
+    : connectedProviders.length === 1 ? String(connectedProviders[0]?.providerId || '') : '';
+  const capabilities = useMemo(() => [...(BYOK_DYNAMIC_CAPABILITIES[effectiveProviderId] || [])], [effectiveProviderId]);
+  const effectiveService = capabilities.includes(selectedService) ? selectedService : capabilities.length === 1 ? String(capabilities[0] || '') : '';
+  const effectiveModel = models.some((item) => item.id === selectedModel) ? selectedModel : models.length === 1 ? String(models[0]?.id || '') : '';
+  const needsMedia = MEDIA_SERVICES.has(effectiveService);
+  const needsPrompt = PROMPT_REQUIRED_SERVICES.has(effectiveService);
+  const acceptsVideo = effectiveService === 'upscale';
+
   const loadModels = useCallback(async () => {
-    if (!connected) return;
-    setModelsLoading(true);
+    if (!effectiveProviderId || !effectiveService) { setModels([]); setModelsError(''); return; }
+    setModelsLoading(true); setModelsError(''); setSelectedModel('');
     try {
-      const types = mode === 'image' ? ['text-to-image', 'image-to-image'] : ['image-to-video'];
-      const loaded: RemoteModel[] = [];
-      for (const type of types) {
-        const result = await renderfulInvoke({ byokAction: 'renderful_models', type });
-        if (result.ok && Array.isArray(result.data?.models)) {
-          for (const item of result.data.models as RemoteModel[]) if (item?.id && !loaded.some((existing) => existing.id === item.id)) loaded.push(item);
-        }
-      }
-      const fallback = mode === 'image' ? [...IMAGE_FALLBACK, ...EDIT_FALLBACK] : VIDEO_FALLBACK;
-      const merged = loaded.length ? loaded : fallback;
-      setModels(merged);
-      setModel((current) => merged.some((item) => item.id === current) ? current : mode === 'image' ? (referenceFile ? 'flux-kontext-pro-i2i' : 'flux-schnell') : 'kling-v2-6-i2v');
-    } finally { setModelsLoading(false); }
-  }, [connected, mode, referenceFile, renderfulInvoke]);
+      const result = await renderfulInvoke({ byokAction: 'renderful_models', type: effectiveService });
+      if (cancelledRef.current) return;
+      if (!result.ok) { setModels([]); setModelsError(result.message || 'Katalog model provider gagal dimuat.'); return; }
+      const loaded = Array.isArray(result.data?.models) ? result.data.models as RemoteModel[] : [];
+      setModels(loaded);
+      if (loaded.length === 0) setModelsError('Provider tidak mengembalikan model yang tersedia untuk layanan ini.');
+    } catch (err) {
+      if (cancelledRef.current) return;
+      setModels([]); setModelsError(err instanceof Error ? err.message : 'Katalog model provider gagal dimuat.');
+    } finally { if (!cancelledRef.current) setModelsLoading(false); }
+  }, [effectiveProviderId, effectiveService, renderfulInvoke]);
 
   useEffect(() => {
     queueMicrotask(() => { void loadModels(); });
   }, [loadModels]);
 
-  const selectMode = (next: StudioMode) => {
-    setMode(next); setError(''); setStatusText(''); setPrompt('');
-    setModel(next === 'video' ? 'kling-v2-6-i2v' : 'flux-schnell');
+  const changeProvider = (providerId: string) => {
+    setSelectedProviderId(providerId); setSelectedService(''); setSelectedModel(''); setModels([]); setModelsError(''); setOutputs([]); setError('');
+  };
+  const changeService = (service: string) => {
+    setSelectedService(service); setSelectedModel(''); setModels([]); setModelsError(''); setMediaFile(null); setOutputs([]); setError('');
   };
 
-  const waitForTask = async (taskId: string): Promise<{ status: string; outputs: string[]; error?: string }> => {
+  const waitForTask = async (taskId: string): Promise<{ status: string; outputs: string[] }> => {
     for (let attempt = 0; attempt < 120; attempt += 1) {
       if (cancelledRef.current) throw new Error('Proses dibatalkan.');
       await sleep(attempt === 0 ? 1500 : 2500);
       const polled = await renderfulInvoke({ byokAction: 'renderful_task', taskId });
-      if (!polled.ok) throw new Error(polled.message || 'Gagal memeriksa status Renderful.');
+      if (!polled.ok) throw new Error(polled.message || 'Gagal memeriksa status tugas provider.');
       const task = polled.data?.task;
       if (task?.status === 'completed') return { status: 'completed', outputs: Array.isArray(task.outputs) ? task.outputs : [] };
-      if (task?.status === 'failed') throw new Error(task.error || 'Renderful gagal memproses tugas.');
-      setStatusText(task?.status === 'processing' ? 'Renderful sedang memproses...' : 'Menunggu antrean Renderful...');
+      if (task?.status === 'failed') throw new Error(task.error || 'Provider gagal memproses tugas.');
+      setStatusText(task?.status === 'processing' ? 'Provider sedang memproses...' : 'Menunggu antrean provider...');
     }
-    throw new Error('Tugas Renderful melewati batas waktu. Periksa dashboard Renderful untuk hasilnya.');
-  };
-
-  const uploadReference = async (file: File): Promise<string> => {
-    const dataUrl = await readFileAsDataUrl(file);
-    const uploaded = await renderfulInvoke({ byokAction: 'renderful_upload_input', dataUrl });
-    const url = String(uploaded.data?.url || '');
-    if (!uploaded.ok || !/^https:\/\//i.test(url)) throw new Error(uploaded.message || 'Gagal menyiapkan URL publik gambar referensi.');
-    return url;
+    throw new Error('Tugas melewati batas waktu. Periksa dashboard provider untuk hasilnya.');
   };
 
   const run = async () => {
-    if (!connected || busy) return;
-    if (!prompt.trim()) { showToast({ type: 'warning', title: 'Prompt Kosong', message: 'Tulis prompt terlebih dahulu.' }); return; }
-    if (mode === 'video' && !referenceFile) { showToast({ type: 'warning', title: 'Foto Sumber Wajib', message: 'Pilih gambar sumber untuk diubah menjadi video.' }); return; }
-    setBusy(true); setError(''); setStatusText('Menyiapkan tugas Renderful...'); setImageOutputs([]); setVideoOutput('');
+    if (busy || !effectiveProviderId || !effectiveService || !effectiveModel) {
+      if (!busy) showToast({ type: 'warning', title: 'Pilihan Belum Lengkap', message: 'Pilih penyedia, layanan, dan model yang tersedia.' });
+      return;
+    }
+    if (needsPrompt && !prompt.trim()) { showToast({ type: 'warning', title: 'Prompt Kosong', message: 'Tulis prompt terlebih dahulu.' }); return; }
+    if (needsMedia && !mediaFile) { showToast({ type: 'warning', title: 'Media Sumber Wajib', message: 'Pilih gambar atau video sumber terlebih dahulu.' }); return; }
+    setBusy(true); setError(''); setOutputs([]); setStatusText('Menyiapkan tugas...');
     try {
-      const imageUrl = referenceFile ? await uploadReference(referenceFile) : '';
-      const submitted = await renderfulInvoke(mode === 'image'
-        ? { byokAction: 'renderful_generate_image', model, prompt: prompt.trim(), ...(imageUrl ? { imageUrl } : {}) }
-        : { byokAction: 'submit_job', providerId: 'renderful', modelId: model, projectId: '', prompt: prompt.trim(), imageUrl, aspectRatio: '16:9', durationSec: 5 });
-      if (!submitted.ok) throw new Error(submitted.message || 'Renderful menolak permintaan.');
-      const taskId = mode === 'image' ? submitted.data?.task?.id : submitted.data?.job?.providerJobId;
-      if (!taskId) throw new Error('ID tugas Renderful tidak ditemukan.');
-      setStatusText('Tugas dikirim. Menunggu Renderful...');
-      const result = await waitForTask(String(taskId));
-      if (!result.outputs.length) throw new Error('Renderful selesai tetapi tidak mengembalikan URL hasil.');
-      if (mode === 'image') setImageOutputs(result.outputs);
-      else setVideoOutput(result.outputs.find((url) => /\.(mp4|webm|mov)(\?|$)/i.test(url)) || result.outputs[0]);
-      setStatusText('Selesai.');
-      showToast({ type: 'success', title: 'Renderful Selesai', message: 'Hasil dibuat memakai kuota API key Renderful Anda.' });
+      let mediaUrl = ''; let mediaKind = '';
+      if (mediaFile) {
+        const dataUrl = await readFileAsDataUrl(mediaFile);
+        setStatusText('Mengunggah media sumber ke URL sementara...');
+        const uploaded = await renderfulInvoke({ byokAction: 'renderful_upload_input', dataUrl });
+        mediaUrl = String(uploaded.data?.url || ''); mediaKind = String(uploaded.data?.mediaKind || '');
+        if (!uploaded.ok || !/^https:\/\//i.test(mediaUrl)) throw new Error(uploaded.message || 'Gagal menyiapkan URL publik media sumber.');
+      }
+      const submitted = await renderfulInvoke({
+        byokAction: 'renderful_submit', service: effectiveService, model: effectiveModel,
+        prompt: prompt.trim(), ...(mediaUrl ? { mediaUrl, mediaKind } : {}),
+      });
+      if (!submitted.ok) throw new Error(submitted.message || 'Provider menolak permintaan.');
+      const taskId = String(submitted.data?.task?.id || '');
+      if (!taskId) throw new Error('ID tugas provider tidak ditemukan.');
+      setStatusText('Tugas dikirim. Menunggu provider...');
+      const result = await waitForTask(taskId);
+      if (!result.outputs.length) throw new Error('Provider selesai tetapi tidak mengembalikan URL hasil.');
+      setOutputs(result.outputs); setStatusText('Selesai.');
+      showToast({ type: 'success', title: 'Proses Selesai', message: 'Hasil dibuat memakai kuota API key provider pilihan Anda.' });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Permintaan Renderful gagal.';
+      const message = err instanceof Error ? err.message : 'Permintaan provider gagal.';
       setError(message); setStatusText('');
-      showToast({ type: 'error', title: 'Renderful Gagal', message });
+      showToast({ type: 'error', title: 'Proses Gagal', message });
     } finally { setBusy(false); }
   };
 
-  const showEditModels = Boolean(referenceFile);
-  const visibleModels = mode === 'image' ? models.filter((item) => {
-    const isEdit = /i2i|kontext|edit/i.test(item.id);
-    return showEditModels ? isEdit : !isEdit;
-  }) : models;
+  const canRun = Boolean(effectiveProviderId && effectiveService && effectiveModel && !modelsLoading && !modelsError && (!needsPrompt || prompt.trim()) && (!needsMedia || mediaFile));
 
   return (
     <section className="rounded-2xl border border-paper-line bg-white p-5 sm:p-6 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-cinema-accent">Renderful BYOK Studio</div>
-          <h2 className="mt-1 font-display text-xl font-bold text-ink">Generate Gambar &amp; Image-to-Video dengan API Key Anda</h2>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-secondary">Permintaan dikirim langsung ke Renderful memakai key terenkripsi Anda. Tidak ada potongan kredit Fixprom dan tidak ada fallback diam-diam ke key platform.</p>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-cinema-accent">BYOK Studio Dinamis</div>
+          <h2 className="mt-1 font-display text-xl font-bold text-ink">Pilih Penyedia, Layanan, lalu Model dari Katalog Aktual</h2>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-secondary">Layanan disaring otomatis sesuai kemampuan provider yang key-nya sudah Anda simpan. Katalog model diambil langsung dari API provider, tanpa model default hardcoded dan tanpa fallback ke key platform.</p>
         </div>
-        <span className={'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ' + (connected ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-800')}>
-          <span className={'h-1.5 w-1.5 rounded-full ' + (connected ? 'bg-emerald-600' : 'bg-amber-600')} />{connected ? 'Renderful terhubung' : 'Renderful belum terhubung'}
+        <span className={'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ' + (connectedProviders.length ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-800')}>
+          <span className={'h-1.5 w-1.5 rounded-full ' + (connectedProviders.length ? 'bg-emerald-600' : 'bg-amber-600')} />{connectedProviders.length ? `${connectedProviders.length} provider siap` : 'Belum ada provider dinamis'}
         </span>
       </div>
 
-      {!connected ? (
-        <p className="rounded-xl border border-dashed border-paper-line bg-paper p-4 text-xs leading-relaxed text-ink-secondary">Hubungkan API key Renderful terlebih dahulu melalui kartu <strong className="text-ink">Renderful — Gambar &amp; Video Multi-Model (BYOK)</strong> di daftar konektor di atas. Key tidak pernah dikirim balik ke browser.</p>
+      {!connectedProviders.length ? (
+        <p className="rounded-xl border border-dashed border-paper-line bg-paper p-4 text-xs leading-relaxed text-ink-secondary">Hubungkan API key provider terlebih dahulu melalui kartu konektor di bawah. Untuk saat ini katalog model dinamis lima layanan inti tersedia melalui provider <strong className="text-ink">Renderful</strong>. Key provider video native tetap dapat dipakai pada alur video BYOK yang sudah ada.</p>
       ) : (
         <>
-          <div className="flex gap-2 rounded-xl border border-paper-line bg-paper p-1">
-            <button type="button" onClick={() => selectMode('image')} className={'inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ' + (mode === 'image' ? 'bg-white text-ink shadow-xs border border-paper-line' : 'text-ink-secondary hover:text-ink')}><ImageIcon className="h-3.5 w-3.5" />Gambar</button>
-            <button type="button" onClick={() => selectMode('video')} className={'inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ' + (mode === 'video' ? 'bg-white text-ink shadow-xs border border-paper-line' : 'text-ink-secondary hover:text-ink')}><Video className="h-3.5 w-3.5" />Image-to-Video</button>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-ink">1. Penyedia</span>
+              <select value={effectiveProviderId} onChange={(event) => changeProvider(event.target.value)} disabled={busy} aria-label="Pilih penyedia BYOK" className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent sm:text-sm">
+                {connectedProviders.length !== 1 && <option value="">Pilih penyedia...</option>}
+                {connectedProviders.map((credential) => <option key={credential.providerId} value={credential.providerId}>{credential.provider}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-ink">2. Layanan</span>
+              <select value={effectiveService} onChange={(event) => changeService(event.target.value)} disabled={busy || !effectiveProviderId} aria-label="Pilih layanan BYOK" className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent disabled:opacity-50 sm:text-sm">
+                {capabilities.length !== 1 && <option value="">Pilih layanan...</option>}
+                {capabilities.map((service) => <option key={service} value={service}>{BYOK_SERVICE_LABELS[service] || service}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-ink">3. Model</span>
+              <div className="flex gap-2">
+                <select value={effectiveModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={busy || modelsLoading || !models.length} aria-label="Pilih model BYOK" className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent disabled:opacity-50 sm:text-sm">
+                  {models.length !== 1 && <option value="">{modelsLoading ? 'Memuat katalog...' : models.length ? 'Pilih model...' : 'Katalog belum tersedia'}</option>}
+                  {models.map((item) => <option key={item.id} value={item.id}>{item.name || item.id}{item.provider ? ` · ${item.provider}` : ''}</option>)}
+                </select>
+                <button type="button" onClick={() => void loadModels()} disabled={busy || modelsLoading || !effectiveService} aria-label="Muat ulang katalog model" className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-paper-line bg-paper text-ink-secondary hover:text-ink disabled:opacity-50"><RefreshCw className={'h-3.5 w-3.5 ' + (modelsLoading ? 'animate-spin' : '')} /></button>
+              </div>
+            </label>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="space-y-3">
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-ink">{mode === 'video' ? 'Foto sumber (wajib)' : 'Foto referensi (opsional untuk edit gambar)'}</span>
-                <span className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-paper-line bg-paper px-3 py-2 text-xs text-ink-secondary hover:border-cinema-accent">
-                  <Upload className="h-3.5 w-3.5 shrink-0 text-cinema-accent" /><span className="truncate">{referenceFile ? referenceFile.name : 'Pilih PNG, JPG, atau WEBP (maks. 8 MB)'}</span>
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busy} onChange={(event) => { const file = event.target.files?.[0] || null; setReferenceFile(file); setModel(mode === 'image' ? (file ? 'flux-kontext-pro-i2i' : 'flux-schnell') : model); }} />
-                </span>
-              </label>
-              {mode === 'image' && referenceFile && (
-                <p className="text-[11px] text-ink-muted">Gambar referensi membutuhkan model image-to-image. Foto diunggah ke URL sementara lalu dikirim ke Renderful.</p>
-              )}
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-ink">Model Renderful</span>
-                <div className="flex gap-2">
-                  <select value={model} onChange={(event) => setModel(event.target.value)} disabled={busy || modelsLoading} className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent sm:text-sm">{(visibleModels.length ? visibleModels : models).map((item) => <option key={item.id} value={item.id}>{item.name || item.id} ({item.id})</option>)}</select>
-                  <button type="button" onClick={() => void loadModels()} disabled={busy || modelsLoading} aria-label="Muat ulang katalog model Renderful" className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-paper-line bg-paper text-ink-secondary hover:text-ink disabled:opacity-50"><RefreshCw className={'h-3.5 w-3.5 ' + (modelsLoading ? 'animate-spin' : '')} /></button>
-                </div>
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-ink">Prompt {mode === 'video' ? 'gerakan video' : 'gambar'}</span>
-                <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={4} maxLength={mode === 'video' ? 2000 : 8000} disabled={busy} placeholder={mode === 'video' ? 'Contoh: Kamera perlahan mendekat, rambut tertiup angin, sinematik hangat...' : 'Contoh: Foto produk skincare di atas batu basah, cahaya pagi lembut, sinematik...'} className="w-full resize-y rounded-xl border border-paper-line bg-paper px-3 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted focus:border-cinema-accent sm:text-sm" />
-              </label>
-              <button type="button" onClick={() => void run()} disabled={busy || !prompt.trim() || modelsLoading} className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-paper transition-colors hover:bg-[#292826] disabled:cursor-not-allowed disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{busy ? (statusText || 'Memproses...') : mode === 'image' ? 'Generate Gambar dengan Key Renderful' : 'Ubah Foto Menjadi Video'}</button>
+          {modelsError && (
+            <div role="alert" className="flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 sm:flex-row sm:items-center sm:justify-between">
+              <span className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{modelsError} Tidak ada model cadangan yang dipakai.</span>
+              <button type="button" onClick={() => void loadModels()} disabled={modelsLoading} className="shrink-0 cursor-pointer rounded-lg border border-red-300 bg-white px-3 py-1.5 font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50">Coba Lagi</button>
             </div>
+          )}
 
-            <div className="rounded-xl border border-paper-line bg-paper p-4 min-h-52 flex flex-col items-center justify-center gap-3">
-              {busy && <><Loader2 className="h-6 w-6 animate-spin text-cinema-accent" /><p className="text-center text-xs text-ink-secondary">{statusText || 'Renderful sedang memproses...'}</p></>}
-              {!busy && error && <div className="text-center space-y-2"><p className="text-sm font-semibold text-red-700">Permintaan gagal tanpa fallback ke key admin</p><p className="text-xs leading-relaxed text-ink-secondary break-words max-w-md">{error}</p></div>}
-              {!busy && !error && imageOutputs.length === 0 && !videoOutput && <><ImageIcon className="h-7 w-7 text-ink-muted" /><p className="max-w-xs text-center text-xs leading-relaxed text-ink-secondary">Hasil gambar atau video akan tampil di sini. Biaya pemakaian ditagihkan langsung oleh Renderful ke akun API key Anda.</p></>}
-              {!busy && imageOutputs.map((url) => <div key={url} className="w-full space-y-2"><img src={url} alt="Hasil generate Renderful" className="max-h-96 w-full rounded-lg border border-paper-line object-contain bg-white" /><a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-lg border border-paper-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-cinema-accent">Buka / unduh hasil</a></div>)}
-              {!busy && videoOutput && <div className="w-full space-y-2"><video src={videoOutput} controls playsInline className="w-full rounded-lg border border-paper-line bg-black max-h-96" /><a href={videoOutput} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-lg border border-paper-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-cinema-accent">Buka / unduh video</a></div>}
+          {effectiveService && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="space-y-3">
+                {needsMedia && (
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-ink">{acceptsVideo ? 'Gambar atau video sumber (wajib)' : 'Gambar sumber (wajib)'}</span>
+                    <span className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-paper-line bg-paper px-3 py-2 text-xs text-ink-secondary hover:border-cinema-accent">
+                      <Upload className="h-3.5 w-3.5 shrink-0 text-cinema-accent" /><span className="truncate">{mediaFile ? mediaFile.name : acceptsVideo ? 'Pilih PNG, JPG, WEBP, MP4, WEBM, atau MOV' : 'Pilih PNG, JPG, atau WEBP (maks. 8 MB)'}</span>
+                      <input type="file" accept={acceptsVideo ? 'image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime' : 'image/png,image/jpeg,image/webp'} className="sr-only" disabled={busy} onChange={(event) => {
+                        const file = event.target.files?.[0] || null;
+                        if (file && file.size > (/^video\//.test(file.type) ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
+                          setMediaFile(null); showToast({ type: 'warning', title: 'File Terlalu Besar', message: /^video\//.test(file.type) ? 'Ukuran video maksimal 40 MB.' : 'Ukuran gambar maksimal 8 MB.' }); return;
+                        }
+                        setMediaFile(file);
+                      }} />
+                    </span>
+                    <span className="mt-1 block text-[11px] text-ink-muted">Media diunggah ke URL sementara privat agar dapat dibaca Renderful. Tidak ada data URI/base64 yang dikirim ke API.</span>
+                  </label>
+                )}
+                {(needsPrompt || effectiveService === 'image-to-image') && (
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-ink">Prompt {needsPrompt ? '(wajib)' : '(opsional untuk edit)'}</span>
+                    <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={4} maxLength={8000} disabled={busy} placeholder="Tuliskan instruksi sesuai layanan yang dipilih..." className="w-full resize-y rounded-xl border border-paper-line bg-paper px-3 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted focus:border-cinema-accent sm:text-sm" />
+                  </label>
+                )}
+                <button type="button" onClick={() => void run()} disabled={busy || !canRun} className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-paper transition-colors hover:bg-[#292826] disabled:cursor-not-allowed disabled:opacity-50">
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                  {busy ? (statusText || 'Memproses...') : `Jalankan ${BYOK_SERVICE_LABELS[effectiveService] || effectiveService}`}
+                </button>
+                <p className="text-[11px] leading-relaxed text-ink-secondary">Jika provider gagal, proses berhenti tanpa fallback ke key admin dan tanpa potongan kredit Fixprom.</p>
+              </div>
+
+              <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-xl border border-paper-line bg-paper p-4">
+                {busy && <><Loader2 className="h-6 w-6 animate-spin text-cinema-accent" /><p className="text-center text-xs text-ink-secondary">{statusText || 'Sedang memproses...'}</p></>}
+                {!busy && error && <div className="space-y-2 text-center"><p className="text-sm font-semibold text-red-700">Permintaan gagal tanpa fallback ke key admin</p><p className="max-w-md break-words text-xs leading-relaxed text-ink-secondary">{error}</p></div>}
+                {!busy && !error && outputs.length === 0 && <><ImageIcon className="h-7 w-7 text-ink-muted" /><p className="max-w-xs text-center text-xs leading-relaxed text-ink-secondary">Hasil akan tampil di sini. Biaya pemakaian ditagihkan langsung ke akun API key {connectedProviders.find((item) => item.providerId === effectiveProviderId)?.provider || 'yang dipilih'}.</p></>}
+                {!busy && outputs.map((url) => {
+                  const videoOutput = /\.(mp4|webm|mov)(\?|$)/i.test(url) || effectiveService === 'text-to-video' || effectiveService === 'image-to-video';
+                  return <div key={url} className="w-full space-y-2">{videoOutput ? <video src={url} controls playsInline className="max-h-96 w-full rounded-lg border border-paper-line bg-black" /> : <img src={url} alt="Hasil generate BYOK" className="max-h-96 w-full rounded-lg border border-paper-line bg-white object-contain" />}<a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-lg border border-paper-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-cinema-accent">Buka / unduh hasil</a></div>;
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
     </section>

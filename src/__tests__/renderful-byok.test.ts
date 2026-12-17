@@ -68,8 +68,15 @@ describe('Renderful BYOK provider contract', () => {
     expect(engine).toContain("type: cleanImageUrl ? 'image-to-video' : 'text-to-video'");
     expect(engine).toContain("byokAction === 'submit_job'");
     const studio = fs.readFileSync(path.resolve(process.cwd(), 'src/components/byok/RenderfulStudio.tsx'), 'utf8');
-    expect(studio).toContain('renderful_generate_image');
-    expect(studio).toContain('Image-to-Video');
-    expect(studio).toContain('Tidak ada potongan kredit Fixprom');
+    expect(studio).toContain('BYOK Studio Dinamis');
+    expect(studio).toContain('renderful_submit');
+    expect(studio).toContain('BYOK_DYNAMIC_CAPABILITIES');
+    expect(studio).toContain('tanpa model default hardcoded');
+    expect(studio).not.toContain('flux-schnell');
+    expect(studio).not.toContain('flux-dev');
+    expect(studio).not.toContain('kling-v2-6-i2v');
+    expect(engine).toContain("'upscale'");
+    expect(engine).toContain("renderfulAction === 'renderful_submit'");
+    expect(engine).toContain("if (!requestedModel) return res.status(400)");
   });
 });

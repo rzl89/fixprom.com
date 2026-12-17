@@ -284,6 +284,22 @@ export const ALLOWED_PROVIDER_ORIGINS_MAP = Object.fromEntries(
   BYOK_PROVIDERS.map((p) => [p.id, p.allowedOrigins])
 );
 
+/**
+ * Providers whose models can be listed dynamically for the unified BYOK studio.
+ * Capabilities are declared per provider; no model is hardcoded as a default.
+ */
+export const BYOK_DYNAMIC_CAPABILITIES = Object.freeze({
+  renderful: Object.freeze(['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'upscale']),
+});
+
+export const BYOK_SERVICE_LABELS = Object.freeze({
+  'text-to-image': 'Text to Image',
+  'image-to-image': 'Image to Image',
+  'text-to-video': 'Text to Video',
+  'image-to-video': 'Image to Video',
+  upscale: 'Upscale Gambar / Video',
+});
+
 export function getByokProviderSpec(idOrModelOrName = '') {
   const needle = String(idOrModelOrName || '').trim().toLowerCase();
   if (!needle) return null;

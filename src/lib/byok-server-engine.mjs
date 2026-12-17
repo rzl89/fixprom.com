@@ -10,7 +10,6 @@ import {
   listRenderfulModels,
   createRenderfulGeneration,
   getRenderfulGeneration,
-  DEFAULT_RENDERFUL_IMAGE_MODEL,
 } from './renderful-client.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -443,7 +442,8 @@ export async function dispatchByokVideoJob({
     if (cleanImageUrl && !/^https:\/\//i.test(cleanImageUrl)) {
       throw new Error('Renderful hanya menerima URL gambar publik HTTPS untuk image-to-video.');
     }
-    const remoteModel = String(modelId || '').trim() || (cleanImageUrl ? 'kling-v2-6-i2v' : spec.defaultRemoteModel);
+    const remoteModel = String(modelId || '').trim();
+    if (!remoteModel) throw new Error('Pilih model Renderful dari katalog terlebih dahulu.');
     const created = await createRenderfulGeneration(creds.apiKey, {
       type: cleanImageUrl ? 'image-to-video' : 'text-to-video',
       model: remoteModel,
@@ -1056,17 +1056,17 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
     error: error?.code || 'RENDERFUL_REQUEST_FAILED',
     message: error?.message || 'Permintaan Renderful gagal diproses.',
   });
-  const renderfulActions = new Set(['renderful_models', 'renderful_generate_image', 'renderful_task', 'renderful_upload_input']);
+  const renderfulActions = new Set(['renderful_models', 'renderful_generate_image', 'renderful_submit', 'renderful_task', 'renderful_upload_input']);
   const renderfulAction = renderfulActions.has(byokAction) ? byokAction : '';
   if (renderfulAction) {
     try {
       const { apiKey, rowId } = await loadRenderfulKey();
       if (renderfulAction === 'renderful_models') {
         const requestedType = String(req.body?.type || req.query?.type || 'text-to-image').trim();
-        const type = ['text-to-image', 'image-to-image', 'image-to-video', 'text-to-video'].includes(requestedType) ? requestedType : 'text-to-image';
+        const type = ['text-to-image', 'image-to-image', 'image-to-video', 'text-to-video', 'upscale'].includes(requestedType) ? requestedType : 'text-to-image';
         const models = await listRenderfulModels(apiKey, type);
         await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
-        return res.status(200).json({ success: true, type, models, defaultImageModel: DEFAULT_RENDERFUL_IMAGE_MODEL });
+        return res.status(200).json({ success: true, type, models });
       }
       if (renderfulAction === 'renderful_generate_image') {
         const prompt = String(req.body?.prompt || '').trim();
@@ -1075,7 +1075,8 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
         if (prompt.length > 8000) return res.status(400).json({ success: false, message: 'Prompt gambar melebihi 8.000 karakter.' });
         if (imageUrl && !/^https:\/\//i.test(imageUrl)) return res.status(400).json({ success: false, message: 'Renderful hanya menerima URL gambar publik HTTPS, bukan data URI/base64.' });
         const requestedModel = String(req.body?.model || '').trim();
-        const model = requestedModel || (imageUrl ? 'flux-kontext-pro-i2i' : DEFAULT_RENDERFUL_IMAGE_MODEL);
+        if (!requestedModel) return res.status(400).json({ success: false, message: 'Pilih model Renderful dari katalog terlebih dahulu.' });
+        const model = requestedModel;
         if (!/^[a-zA-Z0-9._:/-]{2,120}$/.test(model)) return res.status(400).json({ success: false, message: 'ID model Renderful tidak valid.' });
         const payload = {
           type: imageUrl ? 'image-to-image' : 'text-to-image',
@@ -1087,25 +1088,51 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
         await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
         return res.status(200).json({ success: true, task: { id: created.id, status: created.status, type: payload.type, model } });
       }
+      if (renderfulAction === 'renderful_submit') {
+        const service = String(req.body?.service || '').trim();
+        const supported = ['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'upscale'];
+        if (!supported.includes(service)) return res.status(400).json({ success: false, message: 'Layanan Renderful tidak didukung.' });
+        const model = String(req.body?.model || '').trim();
+        if (!/^[a-zA-Z0-9._:/-]{2,120}$/.test(model)) return res.status(400).json({ success: false, message: 'Pilih model Renderful dari katalog terlebih dahulu.' });
+        const prompt = String(req.body?.prompt || '').trim();
+        const mediaUrl = String(req.body?.mediaUrl || '').trim();
+        const mediaKind = String(req.body?.mediaKind || '').trim();
+        const promptRequired = service === 'text-to-image' || service === 'text-to-video' || service === 'image-to-video';
+        if (promptRequired && !prompt) return res.status(400).json({ success: false, message: 'Prompt wajib diisi untuk layanan ini.' });
+        if (prompt.length > 8000) return res.status(400).json({ success: false, message: 'Prompt melebihi 8.000 karakter.' });
+        if (['image-to-image', 'image-to-video', 'upscale'].includes(service) && !mediaUrl) return res.status(400).json({ success: false, message: 'Layanan ini membutuhkan gambar atau video sumber.' });
+        if (mediaUrl && !/^https:\/\//i.test(mediaUrl)) return res.status(400).json({ success: false, message: 'Renderful hanya menerima URL media publik HTTPS.' });
+        const payload = { type: service, model, ...(prompt ? { prompt } : {}) };
+        if (mediaUrl) {
+          if (service === 'upscale' && mediaKind === 'video') payload.video_url = mediaUrl;
+          else payload.image_url = mediaUrl;
+        }
+        const created = await createRenderfulGeneration(apiKey, payload);
+        await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
+        return res.status(200).json({ success: true, task: { id: created.id, status: created.status, type: service, model } });
+      }
       if (renderfulAction === 'renderful_task') {
         const task = await getRenderfulGeneration(apiKey, String(req.body?.taskId || ''));
         return res.status(200).json({ success: true, task });
       }
       if (renderfulAction === 'renderful_upload_input') {
         const raw = String(req.body?.dataUrl || '');
-        const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
-        if (!match) return res.status(400).json({ success: false, message: 'File referensi harus PNG, JPG, atau WEBP yang valid.' });
+        const imageMatch = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+        const videoMatch = /^data:video\/(mp4|webm|quicktime);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+        const match = imageMatch || videoMatch;
+        if (!match) return res.status(400).json({ success: false, message: 'File sumber harus gambar PNG/JPG/WEBP atau video MP4/WEBM/MOV yang valid.' });
+        const isVideo = Boolean(videoMatch);
         const bytes = Buffer.from(match[2], 'base64');
-        if (bytes.length === 0 || bytes.length > 8 * 1024 * 1024) return res.status(413).json({ success: false, message: 'Ukuran gambar referensi maksimal 8 MB.' });
-        const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+        if (bytes.length === 0 || bytes.length > (isVideo ? 40 : 8) * 1024 * 1024) return res.status(413).json({ success: false, message: isVideo ? 'Ukuran video sumber maksimal 40 MB.' : 'Ukuran gambar referensi maksimal 8 MB.' });
+        const ext = match[1] === 'jpeg' ? 'jpg' : match[1] === 'quicktime' ? 'mov' : match[1];
         const bucket = 'renderful-temp-inputs';
         const path = `${sessionUser.id}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
         try { await adminSupabase.storage.createBucket(bucket, { public: false }); } catch { /* bucket may already exist */ }
-        const { error: uploadError } = await adminSupabase.storage.from(bucket).upload(path, bytes, { contentType: `image/${match[1]}`, upsert: false });
+        const { error: uploadError } = await adminSupabase.storage.from(bucket).upload(path, bytes, { contentType: `${isVideo ? 'video' : 'image'}/${match[1]}`, upsert: false });
         if (uploadError) return res.status(500).json({ success: false, message: 'Gagal mengunggah gambar referensi sementara ke storage server.' });
         const { data: signed, error: signError } = await adminSupabase.storage.from(bucket).createSignedUrl(path, 1800);
         if (signError || !signed?.signedUrl) return res.status(500).json({ success: false, message: 'Gagal membuat URL sementara untuk Renderful.' });
-        return res.status(200).json({ success: true, url: signed.signedUrl, bucket, path, expiresInSec: 1800 });
+        return res.status(200).json({ success: true, url: signed.signedUrl, bucket, path, mediaKind: isVideo ? 'video' : 'image', expiresInSec: 1800 });
       }
     } catch (error) {
       return renderfulFailure(res, error);
