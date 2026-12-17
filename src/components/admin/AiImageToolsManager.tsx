@@ -145,17 +145,18 @@ export const AiImageToolsManager: React.FC = () => {
       return Boolean(display) && (category === 'All' || display!.category === category) && (!q || display!.searchText.includes(q));
     });
   }, [statusTools, presentations, category, query]);
-  const selectedVisible = visibleTools.filter((item) => selectedIds.has(item.tool_id));
-  const selectedDeletable = selectedVisible.filter((item) => !item.is_protected && item.status !== 'permanently_deleted');
-  const allVisibleSelected = visibleTools.length > 0 && visibleTools.every((item) => selectedIds.has(item.tool_id));
+  const selectableVisibleTools = visibleTools.filter((item) => item.status !== 'permanently_deleted');
+  const selectedVisible = selectableVisibleTools.filter((item) => selectedIds.has(item.tool_id));
+  const selectedDeletable = selectedVisible.filter((item) => !item.is_protected);
+  const allVisibleSelected = selectableVisibleTools.length > 0 && selectableVisibleTools.every((item) => selectedIds.has(item.tool_id));
   const requiredCount = visibleTools.filter((item) => presentations.get(item.tool_id)?.inputBadge.kind === 'required').length;
   const optionalCount = visibleTools.filter((item) => presentations.get(item.tool_id)?.inputBadge.kind === 'optional').length;
 
   const toggleSelection = (id: string) => setSelectedIds((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const selectVisible = () => setSelectedIds((current) => {
     const next = new Set(current);
-    if (allVisibleSelected) visibleTools.forEach((item) => next.delete(item.tool_id));
-    else visibleTools.forEach((item) => next.add(item.tool_id));
+    if (allVisibleSelected) selectableVisibleTools.forEach((item) => next.delete(item.tool_id));
+    else selectableVisibleTools.forEach((item) => next.add(item.tool_id));
     return next;
   });
   const deleteConfirm = (items: ToolRow[]) => {
@@ -289,7 +290,7 @@ export const AiImageToolsManager: React.FC = () => {
         </div>
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"><h3 className="font-display text-base font-bold text-ink">{category === 'All' ? 'Semua tools visual' : getAiImageCategoryMeta(category).labelId}</h3><p className="text-xs tabular-nums text-ink-muted">{query.trim() ? visibleTools.length + ' dari ' + statusTools.length + ' tools cocok' : 'Menampilkan ' + visibleTools.length + ' dari ' + statusTools.length + ' tools'}</p></div>
         <div className="flex flex-col gap-3 rounded-xl border border-paper-line bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-secondary"><input type="checkbox" checked={allVisibleSelected} onChange={selectVisible} disabled={visibleTools.length === 0 || busy} className="accent-amber-600" /> Pilih semua yang terlihat ({visibleTools.length}) <span className="text-ink-muted">· {selectedVisible.length} dipilih</span></label>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-secondary"><input type="checkbox" checked={allVisibleSelected} onChange={selectVisible} disabled={visibleTools.length === 0 || busy} className="accent-amber-600" /> Pilih semua yang dapat dikelola ({selectableVisibleTools.length}) <span className="text-ink-muted">· {selectedVisible.length} dipilih</span></label>
           <div className="flex flex-wrap gap-2">
             {(tab === 'active' || tab === 'all') && <button type="button" disabled={!selectedVisible.some((item) => item.status === 'active') || busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: selectedVisible.filter((item) => item.status === 'active').map((item) => item.tool_id), status: 'inactive' })} className="rounded-lg border border-paper-line bg-white px-3 py-2 text-xs font-semibold text-ink-secondary hover:border-ink/35 disabled:opacity-40">Nonaktifkan</button>}
             {(tab === 'inactive' || tab === 'all') && <button type="button" disabled={!selectedVisible.some((item) => item.status === 'inactive') || busy} onClick={() => void perform('ai_image_tools_bulk_change_status', { toolIds: selectedVisible.filter((item) => item.status === 'inactive').map((item) => item.tool_id), status: 'active' })} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-40">Aktifkan</button>}
